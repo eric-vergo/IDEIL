@@ -28,7 +28,7 @@ destructive call is pointed only inside it.
    (`Tree.trashWith` throws and keeps the item, also with no Trash at all); when the Trash fails,
    VS Code's question with Cancel selected, whose Enter and Esc delete nothing and whose
    **Delete Permanently** asks the shell for the permanent delete. The shell's side of both runs
-   in the terminal scenarios `tests/scenarios/FX5_delete_link*.txt`.
+   in the terminal scenarios `tests/scenarios/delete_link*.txt`.
 -/
 
 namespace LeanTests.SymlinkOperations
@@ -79,7 +79,7 @@ def removal (check : Check) : IO Unit := withTempDir fun tmp => do
   sh tmp s!"ln -s '{out}' root/sub/ln && ln -s '{out / "precious.txt"}' root/f && \
     ln -s nowhere root/dangling && ln -s /fx5-no-such-path root/dangling-abs"
   let r1 ← try Ideil.Rt.IO.removeAll (tmp / "root"); pure "" catch e => pure (toString e)
-  check "FX5 removeAll: a link to a folder outside survives with its contents, as do linked files"
+  check "removeAll: a link to a folder outside survives with its contents, as do linked files"
     (r1.isEmpty && !(← present (tmp / "root")) && (← snapshot out) == before)
     s!"error {r1}; outside now {← snapshot out}"
   -- a link cycle: a link to the folder itself, to its parent and to the removed root
@@ -92,7 +92,7 @@ def removal (check : Check) : IO Unit := withTempDir fun tmp => do
     if ← IO.hasFinished t then ended := true; break
     IO.sleep 25
   let r2 := if ended then (match t.get with | .ok _ => "" | .error e => toString e) else "hung"
-  check "FX5 removeAll: a link cycle ends, the folder is gone, the folder above it is kept"
+  check "removeAll: a link cycle ends, the folder is gone, the folder above it is kept"
     (r2.isEmpty && !(← present (tmp / "cyc")) && (← present (tmp / "outside" / "precious.txt")))
     r2
   -- the removed path is itself a link: only the link goes
@@ -101,13 +101,13 @@ def removal (check : Check) : IO Unit := withTempDir fun tmp => do
       Ideil.Rt.IO.removeAll (tmp / "top-link")
       Ideil.Rt.IO.removeAll (tmp / "file-link"); pure ""
     catch e => pure (toString e)
-  check "FX5 removeAll of a link: the link goes, what it names stays"
+  check "removeAll of a link: the link goes, what it names stays"
     (r3.isEmpty && !(← present (tmp / "top-link")) && !(← present (tmp / "file-link")) &&
       (← snapshot out) == before) s!"error {r3}"
   -- `remove` (one entry) of a link to a directory: unlinked, not `rmdir`'d through
   sh tmp s!"ln -s '{out}' one-link"
   let r4 ← try Ideil.Rt.IO.remove (tmp / "one-link"); pure "" catch e => pure (toString e)
-  check "FX5 remove of a link to a folder: the link goes, the folder stays"
+  check "remove of a link to a folder: the link goes, the folder stays"
     (r4.isEmpty && !(← present (tmp / "one-link")) && (← snapshot out) == before) s!"error {r4}"
 
 /-- A small deterministic generator (a linear congruential one) for the property checks. -/
@@ -171,7 +171,7 @@ def property (check : Check) : IO Unit := withTempDir fun tmp => do
     let after ← snapshot base
     if !r.isEmpty || (← present (base / "root")) || after != before then
       bad := bad.push s!"seed {seed}: {r} {after.size} rows, {before.size} before"
-  check "FX5 property: removeAll root leaves everything outside root byte-identical, root gone"
+  check "property: removeAll root leaves everything outside root byte-identical, root gone"
     (bad.isEmpty && links > 40) s!"{links} links; {bad}"
 
 /-- A workspace for the walks: a link cycle with no file in it (six links to its own folder), a
@@ -200,16 +200,16 @@ def within10s {α} (act : IO α) : IO (Option α) := do
 def walks (check : Check) : IO Unit := withTempDir fun tmp => do
   let w ← walkFixture tmp
   let scan? ← within10s (Ideil.Project.Tree.walkCapped w)
-  check "FX5 scan: a link cycle in the workspace ends the scan (Go to File's index)"
+  check "scan: a link cycle in the workspace ends the scan (Go to File's index)"
     scan?.isSome ""
   let files := ((scan?.map (·.1)).getD #[]).qsort (· < ·)
-  check "FX5 scan: no file outside the workspace is listed through a link; a link inside is"
+  check "scan: no file outside the workspace is listed through a link; a link inside is"
     (files == #["In.lean", "Real.lean"]) s!"{files.extract 0 8} ({files.size})"
   let q : Ideil.UI.SearchQuery := { text := "needle" }
   let hits? ← within10s (Ideil.Project.Search.searchFiles w q)
-  check "FX5 Find in Files: a link cycle ends the search" hits?.isSome ""
+  check "Find in Files: a link cycle ends the search" hits?.isSome ""
   let hitFiles := ((hits?.map (·.1)).getD #[]).map (·.path.fileName.getD "")
-  check "FX5 Find in Files: no hit in a file outside the workspace"
+  check "Find in Files: no hit in a file outside the workspace"
     (hitFiles.qsort (· < ·) == #["In.lean", "Real.lean"]) s!"{hitFiles}"
 
 /-- 4. The Trash fallback: the dialogs, and a move to the Trash that never deletes for good. -/
@@ -217,14 +217,14 @@ def fallback (check : Check) : IO Unit := do
   let s := guiDoc "/w/a.lean" "def a := 1\n"
   let act (s : State) : Option (Array DialogAction) := s.dialog?.map (·.buttons.map (·.2))
   let noDelete (cs : Array Cmd) : Bool := !hasJob cs (· matches .deletePath ..)
-  check "FX5 Delete dialogs: Move to Trash asks for the Trash, the no-Trash Delete for good"
+  check "Delete dialogs: Move to Trash asks for the Trash, the no-Trash Delete for good"
     (act ({ s with trashOn := true }.treeDeleteDialog "/w/d" true) ==
         some #[.deletePath "/w/d" true, .cancel] &&
       act ({ s with trashOn := false }.treeDeleteDialog "/w/d" true) ==
         some #[.deletePath "/w/d" false, .cancel]) ""
   let (f, c) := LeanTests.Support.evs { s with trashOn := true }
     [.app (.pathTrashFailed "/w/d" "trash: it failed")]
-  check "FX5 Trash failed: VS Code's question, Delete Permanently or Cancel, Cancel selected"
+  check "Trash failed: VS Code's question, Delete Permanently or Cancel, Cancel selected"
     (noDelete c && (f.dialog?.map fun d => (d.body, d.buttons.map (·.1), d.sel)) ==
       some (#["Failed to delete using the Trash. Do you want to permanently delete instead?",
         "This action is irreversible!"], #["Delete Permanently", "Cancel"], 1) &&
@@ -232,10 +232,10 @@ def fallback (check : Check) : IO Unit := do
     s!"{repr c} {repr (f.dialog?.map fun d => (d.body, d.sel))}"
   let (fe, ce) := keys f [.enter]
   let (fx, cx) := keys f [.esc]
-  check "FX5 Trash failed: Enter (Cancel selected) and Esc delete nothing"
+  check "Trash failed: Enter (Cancel selected) and Esc delete nothing"
     (noDelete ce && noDelete cx && fe.dialog?.isNone && fx.dialog?.isNone) s!"{repr ce}"
   let (fy, cy) := keys f [.left, .enter]
-  check "FX5 Trash failed: Delete Permanently asks for the permanent delete"
+  check "Trash failed: Delete Permanently asks for the permanent delete"
     (cy == #[.io (.deletePath "/w/d" false)] && fy.dialog?.isNone) s!"{repr cy}"
   withTempDir fun tmp => do
     IO.FS.createDirAll (tmp / "d")
@@ -245,7 +245,7 @@ def fallback (check : Check) : IO Unit := do
       catch e => pure (toString e)
     let r2 ← try Ideil.Project.Tree.trashWith (some "off") (tmp / "d"); pure ""
       catch e => pure (toString e)
-    check "FX5 trashWith: a failed move and no Trash both throw and keep the item"
+    check "trashWith: a failed move and no Trash both throw and keep the item"
       (!r1.isEmpty && !r2.isEmpty && (← (tmp / "d" / "x.txt").pathExists)) s!"{r1} / {r2}"
 
 /-- Every check of this module. -/

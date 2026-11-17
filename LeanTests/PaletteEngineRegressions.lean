@@ -71,23 +71,23 @@ private def part1 (check : Check) : IO Unit := do
   -- `≡` picks are recorded in the palette's recently used list
   let g := gui #[tdoc "/w/ok.lean"] "/w"
   let (g1, c1) := menuPick g "View" "Toggle Sidebar"
-  check "F QA7-401 GUI ≡ ▸ View ▸ Toggle Sidebar runs (the sidebar hides)" (!g1.prefs.sidebar) ""
-  check "F QA7-401 …and is first in the recently used list"
+  check "GUI ≡ ▸ View ▸ Toggle Sidebar runs (the sidebar hides)" (!g1.prefs.sidebar) ""
+  check "…and is first in the recently used list"
     (g1.commandMru[0]? == some Command.toggleSidebar.key) s!"{g1.commandMru}"
-  check "F QA7-401 …with no save job while the MRU is not persisted (tests)"
+  check "…with no save job while the MRU is not persisted (tests)"
     (!c1.any (· matches .io (.saveCommandMru _))) ""
   let (g2, c2) := menuPick { g1 with mruOn := true } "View" "Toggle Sidebar"
-  check "F QA7-401 persisted MRU: picked again, the list is unchanged and not saved again"
+  check "persisted MRU: picked again, the list is unchanged and not saved again"
     (g2.commandMru == g1.commandMru && !c2.any (· matches .io (.saveCommandMru _))) ""
   let (g3, c3) := menuPick { g1 with mruOn := true } "View" "Toggle Infoview"
-  check "F QA7-401 persisted MRU: a new pick is saved"
+  check "persisted MRU: a new pick is saved"
     (g3.commandMru.size == 2 && c3.any (· matches .io (.saveCommandMru _))) s!"{g3.commandMru}"
   let t := tui #[tdoc "/w/ok.lean"] "/w"
   let (t1, _) := menuPick t "View" "Toggle Sidebar"
-  check "F QA7-401 TUI ≡ ▸ View ▸ Toggle Sidebar is recorded"
+  check "TUI ≡ ▸ View ▸ Toggle Sidebar is recorded"
     (t1.commandMru[0]? == some Command.toggleSidebar.key) s!"{t1.commandMru}"
   let (t2, _) := menuPick t "View" "Command Palette…"
-  check "F QA7-401 ≡ ▸ View ▸ Command Palette… is not (noMru)"
+  check "≡ ▸ View ▸ Command Palette… is not (noMru)"
     (t2.commandMru.isEmpty && (pick? t2).isSome) s!"{t2.commandMru}"
   -- a context-menu row is a mouse shortcut for a key: not recorded
   let (k1, _) := evs t (click 20 5 .right)
@@ -96,29 +96,29 @@ private def part1 (check : Check) : IO Unit := do
     "Paste") with
   | some r =>
     let (k2, _) := evs k1 (click (menuCell k1 r).1 (menuCell k1 r).2)
-    check s!"F QA7-401 a context-menu row ({r}) is not recorded" (k2.commandMru.isEmpty)
+    check s!"a context-menu row ({r}) is not recorded" (k2.commandMru.isEmpty)
       s!"{k2.commandMru}"
-  | none => check "F QA7-401 the text context menu opened" false s!"{rows}"
+  | none => check "the text context menu opened" false s!"{rows}"
 
 private def part2 (check : Check) : IO Unit := do
   -- the fallback list (the C file is the table; read it as the script pins are)
   let src ← IO.FS.readFile "c/ideil_gui_glyphs.c"
-  check "F QA7-403 the on-demand fonts include Courier New (U+1D00-1DBF)"
+  check "the on-demand fonts include Courier New (U+1D00-1DBF)"
     (has src "\"/System/Library/Fonts/Supplemental/Courier New.ttf\"") ""
   let nFiles := ((src.splitOn "static const char *FILES[] = {")[1]!.splitOn "};")[0]!.splitOn
     ".tt" |>.length
   let nFiles := nFiles - 1 +
     (((src.splitOn "static const char *FILES[] = {")[1]!.splitOn "};")[0]!.splitOn
     ".otf" |>.length) - 1
-  check "F QA7-403 room for every file but the second Arial Unicode (g_dyn[5], loop bound 5)"
+  check "room for every file but the second Arial Unicode (g_dyn[5], loop bound 5)"
     (has src "static Font g_dyn[5];" && has src "g_ndyn < 5" && nFiles == 6) s!"{nFiles} files"
   let font ← IO.FS.readFile "c/ideil_gui_font.c"
-  check "F QA7-403 the fixed ranges keep U+2070-209F and the math alphanumerics"
+  check "the fixed ranges keep U+2070-209F and the math alphanumerics"
     (has font "{0x2070, 0x209f}" && has font "{0x1d400, 0x1d7ff}") ""
 
   -- relative and `~` paths typed in the path prompt
   check
-    "F QA7-404 resolveTypedDir: `../sB/` under the listed folder, `~/x/` under HOME, absolute kept"
+    "resolveTypedDir: `../sB/` under the listed folder, `~/x/` under HOME, absolute kept"
     (State.resolveTypedDir "/tmp/q/sA" "/Users/h" "../sB/" == some "/tmp/q/sB" &&
      State.resolveTypedDir "/tmp/q/sA" "/Users/h" "sub/" == some "/tmp/q/sA/sub" &&
      State.resolveTypedDir "/tmp/q/sA" "/Users/h" "~/x/" == some "/Users/h/x" &&
@@ -132,30 +132,30 @@ private def part2 (check : Check) : IO Unit := do
     let (p1, c1) := evs p0 (typeStr "../sB/")
     let q := (pick? p1).getD default
     check
-      s!"F QA7-404 {name}: typing `../sB/` lists /tmp/q/sB and the query becomes its absolute path"
+      s!"{name}: typing `../sB/` lists /tmp/q/sB and the query becomes its absolute path"
       (q.pathDir? == some "/tmp/q/sB" && q.query == "/tmp/q/sB/" &&
         c1.any (· matches .io (.listDir _))) s!"{q.pathDir?} {q.query}"
     let (p2, c2) := evs p1 [.key .enter {}]
-    check s!"F QA7-404 {name}: Enter opens /tmp/q/sB (its `[Open this folder]` row), not sA"
+    check s!"{name}: Enter opens /tmp/q/sB (its `[Open this folder]` row), not sA"
       (p2.overlay.isNone &&
         (p2.tree.root == "/tmp/q/sB" || c2.any (· matches .io (.checkPath _ _))))
         s!"{p2.tree.root} {p2.message}"
     let (h1, _) := evs { p0 with homeDir := "/Users/h" } (typeStr "~/Proj/")
-    check s!"F QA7-404 {name}: `~/Proj/` → /Users/h/Proj"
+    check s!"{name}: `~/Proj/` → /Users/h/Proj"
       ((pick? h1).map (·.pathDir?) == some (some ("/Users/h/Proj" : System.FilePath))) ""
     let (a1, _) := evs p0 (typeStr "/tmp/q/sB/")
-    check s!"F QA7-404 {name}: a typed absolute path as before"
+    check s!"{name}: a typed absolute path as before"
       (((pick? a1).map fun q => (q.pathDir?, q.query)) ==
       some (some ("/tmp/q/sB" : System.FilePath), "/tmp/q/sB/")) ""
 
 private def part3 (check : Check) : IO Unit := do
   -- the switch predicate and the shutdown predicate
   let root : Option System.FilePath := some "/m"
-  check "F QA7-405 switchKeepsDoc: back to the engine's own document (same kind, same workspace)"
+  check "switchKeepsDoc: back to the engine's own document (same kind, same workspace)"
     (EngineBridge.switchKeepsDoc (some (.supervised, root)) (some "/m/QaDocs.lean") .supervised root
       "/m/QaDocs.lean") ""
   check
-    "F QA7-405 …another document, kind or workspace, or no engine: openDoc / a new engine as before"
+    "…another document, kind or workspace, or no engine: openDoc / a new engine as before"
     (!EngineBridge.switchKeepsDoc (some (.supervised, root)) (some "/m/QaDocs.lean") .supervised
       root "/m/Other.lean" &&
      !EngineBridge.switchKeepsDoc (some (.embedded, root)) (some "/m/QaDocs.lean") .supervised root
@@ -167,26 +167,26 @@ private def part3 (check : Check) : IO Unit := do
   let t := tui #[tdoc "/m/QaDocs.lean", md]
   let (t1, _) := t.switchTab 1
   check
-    "F QA7-405 on the Markdown tab: no engine for it, but the open Lean tab keeps the engine (no \
+    "on the Markdown tab: no engine for it, but the open Lean tab keeps the engine (no \
     shutdown)"
     (EngineBridge.noEngineFor t1 && EngineBridge.anyEngineTab t1) ""
-  check "F QA7-405 only Markdown tabs: shut down as F-1 (QA7-116)"
+  check "only Markdown tabs: shut down as F-1"
     (!EngineBridge.anyEngineTab (tui #[md])) ""
 
   -- the split placeholder (and every untitled tab) has no engine until saved
   let s := gui #[tdoc "/w/A.lean", tdoc "/w/B.lean"] "/w"
   let (sp, _) := s.splitEditor
-  check "F QA7-406 the split's focused group is the untitled placeholder"
+  check "the split's focused group is the untitled placeholder"
     (sp.cur.isUntitled && sp.cur.untitled) sp.doc.path.toString
-  check "F QA7-406 …no engine for it (no project lookup in the cwd)"
+  check "…no engine for it (no project lookup in the cwd)"
     (EngineBridge.noEngineFor sp) ""
-  check "F QA7-406 …the other group's Lean tabs keep the engine" (EngineBridge.anyEngineTab sp) ""
+  check "…the other group's Lean tabs keep the engine" (EngineBridge.anyEngineTab sp) ""
   let (sn, _) := RunDisk.newFile (tui #[{}])
-  check "F QA7-406 New File and the Close Tab placeholder only: no tab needs an engine"
+  check "New File and the Close Tab placeholder only: no tab needs an engine"
     (EngineBridge.noEngineFor sn && !EngineBridge.anyEngineTab sn && !EngineBridge.anyEngineTab
       (tui #[{}])) ""
   let (sa, _) := RunDisk.saveUntitled { sn with pickAccepted? := some "/w/New.lean" }
-  check "F QA7-406 Save As names it: the engine attaches (`.docSwitched`)"
+  check "Save As names it: the engine attaches (`.docSwitched`)"
     (!EngineBridge.noEngineFor sa && EngineBridge.anyEngineTab sa) sa.doc.path.toString
 
   -- Rename Symbol on a keyword
@@ -195,17 +195,17 @@ private def part3 (check : Check) : IO Unit := do
     exact hq\n\ndef double (n : Nat) : Nat := 2 * n\n"
   let r := { tui #[tdoc "/w/ok.lean" okText] "/w" with engineLabel := "embedded idle" }
   let (r1, _) := Command.rename.run r
-  check "F QA7-407 on `theorem`: `Nothing to rename here`, no prompt"
+  check "on `theorem`: `Nothing to rename here`, no prompt"
     (r1.message == "Nothing to rename here" && r1.overlay.isNone && r1.navReq?.isNone) r1.message
   let (r2, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨5, 1⟩))
-  check "F QA7-407 on `def` too" (r2.message == "Nothing to rename here") r2.message
+  check "on `def` too" (r2.message == "Nothing to rename here") r2.message
   let (r3, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨5, 30⟩))
-  check "F QA7-407 on a number (`2`)" (r3.message == "Nothing to rename here") r3.message
+  check "on a number (`2`)" (r3.message == "Nothing to rename here") r3.message
   let (r4, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨0, 8⟩))
-  check "F QA7-407 on `t`: the prompt as before" (((pick? r4).map (·.query)) == some "t")
+  check "on `t`: the prompt as before" (((pick? r4).map (·.query)) == some "t")
     s!"{r4.message}"
   let (r5, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨5, 5⟩))
-  check "F QA7-407 on `double`: the prompt" (((pick? r5).map (·.query)) == some "double")
+  check "on `double`: the prompt" (((pick? r5).map (·.query)) == some "double")
     s!"{r5.message}"
 
 /-- `tests/gui/input_picks_mouse.txt`: the press on `t` before Rename Symbol, then `[Rename]`. -/
@@ -216,21 +216,21 @@ def part4 (check : Check) : IO Unit := do
   let g := gui #[tdoc "/w/ok.lean" okText] "/w"
   let scr := render g g.cols g.rows
   let some row := (List.range g.rows).find? (fun r => has (scr.rowText r) "theorem t (p")
-    | check "F QA7-407 script: `theorem t` on screen" false ""
+    | check "script: `theorem t` on screen" false ""
   let line := scr.rowText row
   let col := ((line.splitOn "theorem t (p")[0]!).length + 8
   let ls := (script.splitOn "\n").map (·.trimAscii.toString)
   let iPress := ls.findIdx? (· == "mouse press @text:t_(p_q")
   let iMenu := ls.findIdx? (· == "menu Lean Rename Symbol")
-  check "F QA7-407 script: the press on `t` (a text target), before Rename Symbol"
+  check "script: the press on `t` (a text target), before Rename Symbol"
     (hasL "mouse release @text:t_(p_q" && hasL "expect cursor = 1:9" && match iPress,
       iMenu with | some a, some b => a < b | _, _ => false)
     s!"expected `mouse press @text:t_(p_q` before `menu Lean Rename Symbol` ({col} {row})"
   let (g1, _) := evs g (click col row)
-  check "F QA7-407 script: the press puts the cursor on `t`" (g1.buf.cur == ⟨0, 8⟩)
+  check "script: the press puts the cursor on `t`" (g1.buf.cur == ⟨0, 8⟩)
     s!"{repr g1.buf.cur}"
   let (r1, _) := Command.rename.run g1
-  check "F QA7-407 script: Rename Symbol asks for `t`'s new name"
+  check "script: Rename Symbol asks for `t`'s new name"
     (((pick? r1).map (·.query)) == some "t") r1.message
 
 /-- The regression checks of the final fix round of the fourth round. -/

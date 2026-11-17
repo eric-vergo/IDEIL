@@ -113,21 +113,21 @@ def gitConfig (check : Check) : IO Unit := withTempDir fun tmp => do
   let hunks ← Git.diffU0 (← LeanTests.Support.permit .git) repo a
   let shown ← Git.«show» (← LeanTests.Support.permit .git) repo a
   let ms ← markers marks
-  check "TR2 git: status, diff and show run no program the repository's configuration names"
+  check "git: status, diff and show run no program the repository's configuration names"
     ms.isEmpty s!"markers written: {ms}"
-  check "TR2 git: status still reports the branch and the changed file"
+  check "git: status still reports the branch and the changed file"
     (match st with
      | some (b, es) => b == "main" && es.any (fun (p, _) => p.fileName == some "a.txt")
      | none => false)
     s!"{st.map fun (b, es) => (b, es.map fun (e : System.FilePath × Ideil.UI.GitMark) => e.1)}"
-  check "TR2 git: the gutter's diff and the committed text still arrive"
+  check "git: the gutter's diff and the committed text still arrive"
     (hunks.map (·.size) == some 1 && shown == some "one\n") s!"{hunks.map (·.size)} {shown}"
   -- the same repository through plain git, as before the fix: the fixture does mark
   let plain ← Ideil.Rt.IO.runUngated
     { cmd := "git", args := #["status", "--porcelain=v1"], cwd := some repo,
       env := #[("GIT_OPTIONAL_LOCKS", some "0")] } (timeoutMs? := some 20000)
   let ms ← markers marks
-  check "TR2 git: the fixture is live (plain `git status` there runs its programs)"
+  check "git: the fixture is live (plain `git status` there runs its programs)"
     (plain.isSome && ms.contains "fsmonitor" && ms.contains "clean") s!"{ms}"
 
 /-! ## 2. Toolchain names -/
@@ -137,21 +137,21 @@ instead of anything under elan's home. -/
 def toolchainNames (check : Check) : IO Unit := do
   let bad := [".", "..", "./x", "../x", "../..", ".hidden", "..--bin"]
   let refused (t : String) := match parseToolchain t with | .ok _ => false | .error _ => true
-  check "TR2 parseToolchain: `.`, `..` and names starting with `.` are refused"
+  check "parseToolchain: `.`, `..` and names starting with `.` are refused"
     (bad.all refused) s!"{bad.filter (!refused ·)}"
   let good := ["leanprover/lean4:v4.35.0", "v4.35.0", "stable", "nightly-2026-01-01", "my.link"]
-  check "TR2 parseToolchain: elan's forms still accepted" (good.all (!refused ·)) ""
+  check "parseToolchain: elan's forms still accepted" (good.all (!refused ·)) ""
   let ws (t : String) : Workspace :=
     { root := "/w", lakefile := "/w/lakefile.toml", name := "w", toolchain? := some t }
   let elan := (← Ideil.Rt.elanHome?).getD "/nonexistent-elan"
   let own := (← Ideil.Rt.sysroot) / "bin"
   for t in [".", ".."] do
     let why ← (ws t).toolchainProblem?
-    check s!"TR2 toolchainProblem?: `{t}` is refused with a message"
+    check s!"toolchainProblem?: `{t}` is refused with a message"
       (match why with | some m => (m.splitOn "names a path").length > 1 | none => false)
       s!"{why}"
     let b ← binDir (some (ws t))
-    check s!"TR2 binDir: `{t}` resolves to IDEiL's own toolchain, nothing under elan's home"
+    check s!"binDir: `{t}` resolves to IDEiL's own toolchain, nothing under elan's home"
       (b == own && b != elan / "bin" && b != elan / "toolchains" / t / "bin") s!"{b}"
 
 /-! ## 3. The `.gitignore` glob -/
@@ -206,11 +206,11 @@ def globTiming (check : Check) : IO Unit := do
   let as (n : Nat) := String.ofList (List.replicate n 'a')
   for (name, want) in [(as 40, false), (as 19 ++ "b", false), (as 40 ++ "b", true)] do
     let (ns, r) ← leastNs 5 fun _ => Ignore.globName pat.toList name.toList
-    check s!"TR2 glob: `*a` × 20 + `*b` against {name.length} letters ending `{name.takeEnd 1}` \
+    check s!"glob: `*a` × 20 + `*b` against {name.length} letters ending `{name.takeEnd 1}` \
       is decided ({want}) in under 1 ms" (r == want && ns < 1000000) s!"{ns} ns, matched {r}"
   let rules := Ignore.parse (pat ++ "\n")
   let (ns, r) ← leastNs 5 fun _ => Ignore.ignored rules ("src/" ++ as 19 ++ "b") false
-  check "TR2 glob: the same pattern in a `.gitignore`, one path, under 1 ms"
+  check "glob: the same pattern in a `.gitignore`, one path, under 1 ms"
     (!r && ns < 1000000) s!"{ns} ns, ignored {r}"
 
 /-- The behaviour checks (parts 1 to 3; the glob's time, `globTiming`, is a unit of its own):
@@ -242,19 +242,19 @@ def globAgrees (check : Check) : IO Unit := do
   let ps := strings ['a', 'b', '*', '?'] 5
   let ns := strings ['a', 'b', '*'] 6
   let bad := ps.flatMap fun p => (ns.filter (!same p ·)).map (String.ofList p, String.ofList ·)
-  check s!"TR2 glob: equal to the reference on all {ps.length} × {ns.length} small pairs"
+  check s!"glob: equal to the reference on all {ps.length} × {ns.length} small pairs"
     bad.isEmpty s!"{bad.take 5}"
   let rp := randomStrings #['a', 'b', '.', '*', '?', '*'] 12 4000 0x9E3779B97F4A7C15
   let rn := randomStrings #['a', 'b', '.', '*'] 16 4000 0xD1B54A32D192ED03
   -- at most eight stars, so the reference stays quick
   let pairs := (rp.zip rn).filter fun (p, _) => (p.filter (· == '*')).length ≤ 8
   let bad := pairs.filter fun (p, s) => !same p s
-  check s!"TR2 glob: equal to the reference on {pairs.size} random pairs" bad.isEmpty
+  check s!"glob: equal to the reference on {pairs.size} random pairs" bad.isEmpty
     s!"{(bad.take 5).map fun (p, s) => (String.ofList p, String.ofList s)}"
   let pats ← repoPatterns
   let names := ((← Tree.walk "." (cap := 20000)).toList.flatMap (·.splitOn "/")).eraseDups
   let bad := pats.toList.flatMap fun p => (names.filter (!same p.toList ·.toList)).map (p, ·)
-  check s!"TR2 glob: equal to the reference on this repository's {pats.size} patterns × \
+  check s!"glob: equal to the reference on this repository's {pats.size} patterns × \
     {names.length} names" (!pats.isEmpty && names.length > 100 && bad.isEmpty) s!"{bad.take 5}"
 
 /-- `localFilters` and `guardedArgs`. -/
@@ -262,26 +262,26 @@ def gitArgs (check : Check) : IO Unit := do
   let out := "global\u0000filter.lfs.clean\u0000local\u0000filter.mark.clean\u0000\
     local\u0000filter.mark.process\u0000worktree\u0000filter.a.b.smudge\u0000\
     command\u0000filter.c.clean\u0000"
-  check "TR2 localFilters: the repository's drivers (local, worktree), once, dotted names whole"
+  check "localFilters: the repository's drivers (local, worktree), once, dotted names whole"
     (Git.localFilters out == #["mark", "a.b"]) s!"{Git.localFilters out}"
   let g := Git.guardedArgs #["mark"] #["status", "--porcelain=v1", "-z", "-b"]
-  check "TR2 guardedArgs: status starts with the monitor off, the driver off, no submodule status"
+  check "guardedArgs: status starts with the monitor off, the driver off, no submodule status"
     (g == some (#["-c", "core.fsmonitor=false", "-c", "filter.mark.clean=",
       "-c", "filter.mark.smudge=", "-c", "filter.mark.process=", "-c", "filter.mark.required=false",
       "status", "--ignore-submodules=dirty", "--porcelain=v1", "-z", "-b"])) s!"{g}"
   let d := Git.guardedArgs #[] #["diff", "-U0", "HEAD"]
   let s := Git.guardedArgs #[] #["show", "HEAD:./a"]
-  check "TR2 guardedArgs: diff and show get --no-textconv after the subcommand"
+  check "guardedArgs: diff and show get --no-textconv after the subcommand"
     (d == some #["-c", "core.fsmonitor=false", "diff", "--no-textconv", "-U0", "HEAD"] &&
      s == some #["-c", "core.fsmonitor=false", "show", "--no-textconv", "HEAD:./a"]) s!"{d} {s}"
-  check "TR2 guardedArgs: a driver name `-c` cannot carry means no call"
+  check "guardedArgs: a driver name `-c` cannot carry means no call"
     ((Git.guardedArgs #["a=b"] #["status"]).isNone &&
      (Git.guardedArgs #["a\x01"] #["status"]).isNone &&
      (Git.guardedArgs #["a\uFFFD"] #["status"]).isNone) ""
 
 /-- `toolchainDir?`: one component under `toolchains/`, for elan's forms and random names. -/
 def toolchainDirs (check : Check) : IO Unit := do
-  check "TR2 toolchainDir?: elan's directory names"
+  check "toolchainDir?: elan's directory names"
     (toolchainDir? "leanprover/lean4:v4.35.0" == some "leanprover--lean4---v4.35.0" &&
      toolchainDir? "stable" == some "stable" && toolchainDir? ".." == none &&
      toolchainDir? "." == none && toolchainDir? "" == none) ""
@@ -289,7 +289,7 @@ def toolchainDirs (check : Check) : IO Unit := do
   let bad := rs.filter fun s => match toolchainDir? (String.ofList s) with
     | some d => !isOneComponent d || d.startsWith "."
     | none => false
-  check "TR2 toolchainDir?: every accepted random name is one component, not starting with `.`"
+  check "toolchainDir?: every accepted random name is one component, not starting with `.`"
     bad.isEmpty s!"{(bad.take 5).map String.ofList}"
 
 /-- The pure checks (part 4). -/
@@ -314,23 +314,23 @@ def pathspecsAndEnv (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (repo / "ab.lean") "def a := 10\ndef b := 20\n"
   for n in ["*.lean", ":(glob)*.lean"] do
     let hs ← Git.diffU0 (← LeanTests.Support.permit .git) repo (repo / n)
-    check s!"A5 the gutter of the unchanged `{n}` shows no other file's changes"
+    check s!"the gutter of the unchanged `{n}` shows no other file's changes"
       (hs == some #[]) s!"{repr hs}"
     let r ← Git.run (← LeanTests.Support.permit .git) repo #["add", "--", n]
     let staged ← fixtureGit repo #["diff", "--cached", "--name-only"]
-    check s!"A5 adding `{n}` stages no other file"
+    check s!"adding `{n}` stages no other file"
       ((r.map (·.1)) == some 0 && staged.trimAscii.isEmpty) s!"{staged} {repr r}"
   let hs ← Git.diffU0 (← LeanTests.Support.permit .git) repo (repo / "ab.lean")
-  check "A5 the changed file's own gutter still shows its change"
+  check "the changed file's own gutter still shows its change"
     ((hs.map (·.size)) == some 1) s!"{repr hs}"
   let cleared := Git.callEnv.filterMap fun (k, v) => if v.isNone then some k else none
-  check "A6 every git call clears the variables that choose another repository or program"
+  check "every git call clears the variables that choose another repository or program"
     (["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_CONFIG_PARAMETERS",
       "GIT_CONFIG_COUNT", "GIT_EXTERNAL_DIFF", "GIT_EXEC_PATH", "GIT_NAMESPACE"].all
         cleared.contains &&
       Git.callEnv.contains ("GIT_LITERAL_PATHSPECS", some "1") &&
       !cleared.contains "GIT_CONFIG_GLOBAL") s!"{cleared}"
-  check "A6 the Library's git calls clear them too"
+  check "the Library's git calls clear them too"
     (Git.envCleared.all fun k => Ideil.Project.Library.gitEnv.contains (k, none)) ""
 
 /-! ## 6. The user's own git commands and the repository's filter drivers -/
@@ -345,11 +345,11 @@ private def gitInstalled : IO Bool := do
 
 /-- The refusal's wording for one driver and for two. -/
 def filtersRefusalWording (check : Check) : IO Unit := do
-  check "TR10 filtersRefusal: one driver is named, in the singular"
+  check "filtersRefusal: one driver is named, in the singular"
     (Git.filtersRefusal #["fake"] == "This repository's configuration defines git filter driver \
       (fake), which IDEiL does not run: use git in a terminal for this repository")
     (Git.filtersRefusal #["fake"])
-  check "TR10 filtersRefusal: two drivers are named, in the plural"
+  check "filtersRefusal: two drivers are named, in the plural"
     (Git.filtersRefusal #["a", "b"] == "This repository's configuration defines git filter \
       drivers (a, b), which IDEiL does not run: use git in a terminal for this repository")
     (Git.filtersRefusal #["a", "b"])
@@ -359,7 +359,7 @@ driver: refused with `filtersRefusal` before git runs, so the driver's program l
 the file stays unstaged; in a repository with no driver the same command runs. Needs `git`. -/
 def userGitFilters (check : Check) : IO Unit := withTempDir fun tmp => do
   if !(← gitInstalled) then
-    IO.println "TR10 user git commands and filter drivers: git is not installed, skipped"
+    IO.println "user git commands and filter drivers: git is not installed, skipped"
     return
   let marker := tmp / "marker"
   let script := tmp / "fake-clean.sh"
@@ -376,14 +376,14 @@ def userGitFilters (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (repo / "a.txt") "one and two\n"
   let permit ← LeanTests.Support.permit .git
   let r ← Git.run permit repo #["add", "-A"]
-  check "TR10 Git.run add in a repository with a filter driver: refused, naming the driver"
+  check "Git.run add in a repository with a filter driver: refused, naming the driver"
     (r == some (1, Git.filtersRefusal #["fake"]) && ((r.map (·.2)).getD "").contains "fake")
     s!"{repr r}"
-  check "TR10 Git.run add in a repository with a filter driver: the driver's program never ran"
+  check "Git.run add in a repository with a filter driver: the driver's program never ran"
     (!(← marker.pathExists)) ""
   let st ← Git.git permit repo #["status", "--porcelain"]
   let lines := ((st.map (·.stdout)).getD "").splitOn "\n"
-  check "TR10 Git.run add in a repository with a filter driver: the file is still unstaged"
+  check "Git.run add in a repository with a filter driver: the file is still unstaged"
     (lines.contains " M a.txt" && !(← marker.pathExists)) s!"{lines}"
   let plain := tmp / "plain"
   IO.FS.createDirAll plain
@@ -394,7 +394,7 @@ def userGitFilters (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (plain / "a.txt") "one and two\n"
   let r ← Git.run permit plain #["add", "-A"]
   let staged ← fixtureGit plain #["diff", "--cached", "--name-only"]
-  check "TR10 Git.run add in a repository without a filter driver: runs and stages the file"
+  check "Git.run add in a repository without a filter driver: runs and stages the file"
     ((r.map (·.1)) == some 0 && staged.trimAscii.toString == "a.txt") s!"{repr r} {staged}"
 
 /-- Every check of this file except the timing unit. -/

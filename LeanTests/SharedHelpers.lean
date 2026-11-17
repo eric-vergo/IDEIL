@@ -364,14 +364,14 @@ private def panelRingTests (check : Check) : IO Unit := do
 private def linkTests (check : Check) : IO Unit := do
   let s := State.ofDoc { buf := Buffer.ofString "x" }
   let open1 (url : String) : Array Cmd := (s.followLink "/d/a.md" url).2
-  check "Q6: %20, %23 and UTF-8 escapes in a relative link"
+  check "%20, %23 and UTF-8 escapes in a relative link"
     (open1 "my%20notes.md" == #[.openFile "/d/my notes.md"] && open1 "b%23c.md#top" ==
         #[.openFile "/d/b#c.md"] &&
      open1 "caf%C3%A9.md" == #[.openFile "/d/café.md"] && open1 "/abs/x%2Fy.md" ==
      #[.openFile "/abs/x/y.md"]) s!"{repr (open1 "caf%C3%A9.md")}"
-  check "Q6: a malformed escape is kept as written" (open1 "100%.md" == #[.openFile "/d/100%.md"])
+  check "a malformed escape is kept as written" (open1 "100%.md" == #[.openFile "/d/100%.md"])
       ""
-  check "Q6: Core.Url.percentDecode"
+  check "Core.Url.percentDecode"
       (Url.percentDecode "a%2b+c" == some "a++c" && Url.percentDecode "%C3" == none) ""
 
 /-! ## Q8: Toggle Line Comment uses the file's comment syntax -/
@@ -382,11 +382,11 @@ private def toggleIn (path text : String) : State :=
   ((Ideil.UI.RunEdit.handle .toggleComment s).map (·.1)).getD s
 
 private def commentTests (check : Check) : IO Unit := do
-  check "Q8: Lean files unchanged: -- on, -- off"
+  check "Lean files unchanged: -- on, -- off"
     ((toggleIn "a.lean" "  x := 1").buf.lines == #["  -- x := 1"] &&
         (toggleIn "a.lean" "  -- x := 1").buf.lines == #["  x := 1"] &&
      (toggleIn "a.lean" "--x").buf.lines == #["x"]) s!"{(toggleIn "a.lean" "  x := 1").buf.lines}"
-  check "Q8: TOML, YAML, shell and Python files get #"
+  check "TOML, YAML, shell and Python files get #"
     ((toggleIn "a.toml" "k = 1").buf.lines == #["# k = 1"] &&
         (toggleIn "a.toml" "# k = 1").buf.lines == #["k = 1"] &&
      (toggleIn "c.yaml" "  k: 1").buf.lines == #["  # k: 1"] &&
@@ -394,12 +394,12 @@ private def commentTests (check : Check) : IO Unit := do
      (toggleIn "p.py" "x = 1").buf.lines == #["# x = 1"])
      s!"{(toggleIn "a.toml" "k = 1").buf.lines}"
   let j := toggleIn "a.json" "{}"
-  check "Q8: no line comment in JSON / Markdown / plain text: nothing written, a message"
+  check "no line comment in JSON / Markdown / plain text: nothing written, a message"
     (j.buf.lines == #["{}"] && j.message ==
         "Toggle Line Comment: JSON files have no line comments" &&
      (toggleIn "r.md" "x").buf.lines == #["x"] && (toggleIn "n.txt" "x").buf.lines == #["x"])
      j.message
-  check "Q8: Comment.isCommented with a prefix"
+  check "Comment.isCommented with a prefix"
       (Ideil.Edit.Comment.isCommented "  # a" "#" && !Ideil.Edit.Comment.isCommented "  # a") ""
 
 /-- Every check of this file, in order (called by `ideil-gui-test`). -/

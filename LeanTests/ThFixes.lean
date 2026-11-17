@@ -423,7 +423,7 @@ def breakdown (_ck : Check) : IO Unit := do
     let oAns ← answerOf afterM [k 'o']
     let cAns ← answerOf s0 [k 'C']
     let fAns ← answerOf s0 [k 'M']
-    let (load, rows) ← ThProv.withTimingLock (owner := "FX-THa (LeanTests/ThFixes.lean)") do
+    let (load, rows) ← ThProv.withTimingLock (owner := "(LeanTests/ThFixes.lean)") do
       let _ ← ThProv.timeRuns 3 (step s0 [k 'C'])
       let mut out : Array (String × Array Float) := #[]
       out := out.push ("m, the key", ← ThProv.timeRuns 8 (step s0 [k 'm']))
@@ -495,7 +495,7 @@ def shellTiming (ck : Check) : IO Unit := do
   let s0 := ThDesigner.withRecipe (ThPixel.openAt 2560 1440 .ideilDark)
   let s0 := { s0 with sysLight? := some false }
   let afterM := ThPixel.feedG s0 [k 'm']
-  let (load, rows) ← ThProv.withTimingLock (owner := "FX-THa (LeanTests/ThFixes.lean shell)") do
+  let (load, rows) ← ThProv.withTimingLock (owner := "(LeanTests/ThFixes.lean shell)") do
     let mut out : Array (Char × Float) := #[]
     for (c, st) in [('m', s0), ('o', afterM), ('C', s0), ('s', s0)] do
       let mut diffs : Array Float := #[]
@@ -516,7 +516,7 @@ def shellTiming (ck : Check) : IO Unit := do
       out := out.push (c, (ThProv.stats diffs).1)
     return (← ThProv.loadAvg, out)
   let over := rows.filter (·.2 > 4)
-  for (c, d) in rows do IO.println s!"  FX-THa shell: {c} adds {d} ms to a step (load {load})"
+  for (c, d) in rows do IO.println s!"  shell: {c} adds {d} ms to a step (load {load})"
   ck "jobs: m, o, C and s add at most 4 ms to the GUI shell's step (the work runs in the tasks)"
     over.isEmpty s!"load {load}: {over}"
 

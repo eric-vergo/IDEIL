@@ -46,29 +46,29 @@ def run (check : Check) : IO Unit := do
     for k in [EngineKind.embedded, .supervised] do
       let (k1, m1) ← EngineBridge.kindFor { kind := k } (other / "P" / "A.lean")
       -- the guard says nothing: the bridge's banner says it once per project
-      check s!"kindFor: foreign toolchain, {k.name} → external (QA6-A11)"
+      check s!"kindFor: foreign toolchain, {k.name} → external"
         (k1 == .external && m1 == "") m1
       let (k2, m2) ← EngineBridge.kindFor { kind := k } (mine / "A.lean")
-      check s!"kindFor: IDEiL's toolchain keeps {k.name} (QA6-A11)" (k2 == k && m2 == "") m2
+      check s!"kindFor: IDEiL's toolchain keeps {k.name}" (k2 == k && m2 == "") m2
     let (k3, _) ← EngineBridge.kindFor { kind := .external } (other / "P" / "A.lean")
-    check "kindFor: external stays external (QA6-A11)" (k3 == .external) ""
+    check "kindFor: external stays external" (k3 == .external) ""
     -- Replace is Ctrl-Alt-F (Cmd-Alt-F) in the GUI, the first key the find bar names;
     -- completion is shown as Ctrl-Space, never Cmd-Space; F5 from the editor
     let dec := Keys.decodeEvents
     let ctrlAltF := dec #[70 ||| Keys.ctrlBit ||| Keys.altBit]
-    check "Ctrl-Alt-F decodes to Replace (QA6-A05)"
+    check "Ctrl-Alt-F decodes to Replace"
       (ctrlAltF.map (KeyMap.lookup .editor) == #[some .findReplace]) s!"{repr ctrlAltF}"
     let rk := KeyMap.guiKeysFor .findReplace
-    check "GUI replace key: Ctrl-Alt-F first, no Cmd-H (QA6-A05)"
+    check "GUI replace key: Ctrl-Alt-F first, no Cmd-H"
       (rk[0]? == some (if System.Platform.isOSX then "Cmd-Alt-F" else "Ctrl-Alt-F") &&
        !rk.contains "Cmd-H") s!"{rk}"
     let ck := KeyMap.guiKeysFor .completion
-    check "GUI completion key: Ctrl-Space, not Cmd-Space (QA6-A07)" (ck == #["Ctrl-Space"]) s!"{ck}"
-    check "macOS-owned keys keep Ctrl- (QA6-A07)"
+    check "GUI completion key: Ctrl-Space, not Cmd-Space" (ck == #["Ctrl-Space"]) s!"{ck}"
+    check "macOS-owned keys keep Ctrl-"
       (KeyMap.macLabel "Ctrl-Space" == "Ctrl-Space" && KeyMap.macLabel "Ctrl-H" == "Ctrl-H" &&
        KeyMap.macLabel "Ctrl-S" == "Cmd-S" && KeyMap.macLabel "Ctrl-Shift-P" == "Cmd-Shift-P") ""
     let f5 := dec #[294]
-    check "F5 refreshes from the editor and the infoview (QA6-A09)"
+    check "F5 refreshes from the editor and the infoview"
       (f5.map (KeyMap.lookup .editor) == #[some .refreshTree] &&
        f5.map (KeyMap.lookup .infoview) == #[some .refreshTree]) s!"{repr f5}"
     -- Ctrl-B with one tab and no infoview drops the sidebar's edge line
@@ -80,17 +80,17 @@ def run (check : Check) : IO Unit := do
                 prefs := { ns.prefs with sidebar := true } }.ensureVisible
     let rec_ ← Stub.new 100 24
     let rb := Stub.backend rec_
-    let some sh ← step rb {} { st := ns } | check "A12 step" false ""; return
+    let some sh ← step rb {} { st := ns } | check "step" false ""; return
     let log0 ← Stub.take rec_
     rec_.keys.set #[.ctrl 'b']
-    let some sh ← step rb {} sh | check "A12 step 2" false ""; return
-    let some _ ← step rb {} sh | check "A12 step 3" false ""; return
+    let some sh ← step rb {} sh | check "step 2" false ""; return
+    let some _ ← step rb {} sh | check "step 3" false ""; return
     let log1 ← Stub.take rec_
     -- the side bar's edge: the vertical line down its last column, as long as the side bar; the
     -- cursor line's outline keeps its own two one-row edges
     let sb := (layout ns.prepareFrame).sidebar
     let edgeCol := s!"deco vline {sb.x + sb.w - 1} "
-    check "Ctrl-B clears the sidebar's edge line (QA6-A12)"
+    check "Ctrl-B clears the sidebar's edge line"
       (sb.w > 0 && sb.h > 1 && log0.any (·.startsWith s!"{edgeCol}{sb.y} {sb.h} ") &&
        log1.contains "deco clear" && !log1.any (·.startsWith edgeCol))
          s!"{sb.x} {sb.w} {sb.h} / {log0.filter (·.startsWith "deco")} / \
@@ -102,17 +102,17 @@ def run (check : Check) : IO Unit := do
     let qs : State := { docs := #[mk "a.lean", mk "b.lean", mk "c.lean", mk "d.lean"], cols := 120,
                         rows := 24 }
     let (q1, _) := update qs (.key (.ctrl 'q') { ctrl := true })
-    check "quit prompt names the files (QA6-A14)"
+    check "quit prompt names the files"
       (q1.mode == .confirmQuit && q1.message ==
         "Unsaved changes in a.lean, b.lean (+2). Ctrl-Q again discards, Ctrl-S saves all, Esc \
           cancels") q1.message
     let (q2, c2) := update q1 (.key (.ctrl 's') { ctrl := true })
-    check "Ctrl-S in the quit prompt saves all (QA6-A14)" (q2.mode == .normal && c2 == #[.saveAll])
+    check "Ctrl-S in the quit prompt saves all" (q2.mode == .normal && c2 == #[.saveAll])
       s!"{repr c2}"
     let gq := (update { qs with isGui := true } (.key (.ctrl 'q') { ctrl := true })).1
     let gw := (update { qs with isGui := true } (.key (.ctrl 'w') { ctrl := true })).1
     let want (k : String) := if System.Platform.isOSX then s!"Cmd-{k}" else s!"Ctrl-{k}"
-    check "GUI prompts name Cmd keys on macOS (QA6-A02)"
+    check "GUI prompts name Cmd keys on macOS"
       ((gq.message.splitOn s!"{want "Q"} again discards, {want "S"} saves all").length == 2 &&
        (gw.message.splitOn s!"{want "W"} again closes").length == 2 &&
        (State.changedOnDiskMessage { qs with isGui := true }).startsWith
@@ -125,9 +125,9 @@ def run (check : Check) : IO Unit := do
     let (t3, _) := update t1 (.resize 40 12)
     let scr := render t3 40 12
     let rowsTxt := (List.range 12).map scr.rowText
-    check "sidebar message: shown at 80, cleared at 140 (QA6-A13)"
+    check "sidebar message: shown at 80, cleared at 140"
       (t1.message == "Sidebar needs at least 100 columns (now 80)" && t2.message == "") t2.message
-    check "sidebar message at 40x12: its start is shown, not its tail (QA6-A13)"
+    check "sidebar message at 40x12: its start is shown, not its tail"
       (t3.message == "Sidebar needs at least 100 columns (now 40)" &&
        rowsTxt.any (·.startsWith "Sidebar needs"))
       s!"{rowsTxt}"
@@ -137,7 +137,7 @@ def run (check : Check) : IO Unit := do
     let pr ← Stub.new 10 1
     let _ ← frame (Stub.backend pr) (some old) new
     let plog ← Stub.take pr
-    check "repaint covers both neighbours of a changed cell (QA6-A03)"
+    check "repaint covers both neighbours of a changed cell"
       (plog.any (·.startsWith "run 0 0 \"a\"") && plog.any (·.startsWith "run 1 0 \" \"") &&
         plog.any (·.startsWith "run 2 0 \"x\"")) s!"{plog}"
     -- usability (PASS-A L7): Ctrl-F reopening on the last query selects it; typing replaces it

@@ -113,7 +113,7 @@ def inMathCases : Array (String × DocLang × List String × Nat × String × Bo
 private def scannerChecks (check : Check) : IO Unit := do
   for (n, k, ls, col, typed, want) in inMathCases do
     let got := inMath k ls col typed
-    check s!"QA9-101 inMathAt: {n}" (got == want) s!"got {got}"
+    check s!"inMathAt: {n}" (got == want) s!"got {got}"
 
 /-! ### typed scenarios -/
 
@@ -176,31 +176,31 @@ private def typedChecks (check : Check) : IO Unit := do
       for frames in [true, false] do
         let s := typeIn (at' (mk path txt) p) typed frames
         let got := linesFrom s p.line want.length
-        check s!"QA9-101 typed ({ui}, {if frames then "frames" else "no frames"}): {n}"
+        check s!"typed ({ui}, {if frames then "frames" else "no frames"}): {n}"
             (got == want) s!"{got}"
   -- outside a formula, abbreviations still expand: after a closed one, in code, preview off
   let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "-- $$x$$ \\to " true
-  check "QA9-101 after a closed `$$x$$` the abbreviation expands" (s.buf.getLine 0 == "-- $$x$$ → ")
+  check "after a closed `$$x$$` the abbreviation expands" (s.buf.getLine 0 == "-- $$x$$ → ")
       (s.buf.getLine 0)
   let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "-- \\(x\\) \\to " true
-  check "QA9-101 after a closed `\\(x\\)` the abbreviation expands"
+  check "after a closed `\\(x\\)` the abbreviation expands"
       (s.buf.getLine 0 == "-- \\(x\\) → ") (s.buf.getLine 0)
   let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "def f := \\(x\\to " true
-  check "QA9-101 `\\(` in code stays an abbreviation prefix" (has (s.buf.getLine 0) "→")
+  check "`\\(` in code stays an abbreviation prefix" (has (s.buf.getLine 0) "→")
       (s.buf.getLine 0)
   let s := typeIn (at' (tui "/w/A.lean" "\n" (on := false)) ⟨0, 0⟩) "-- $$\\alpha$$" true
-  check "QA9-101 preview off: abbreviations as before" (s.buf.getLine 0 == "-- $$α$$")
+  check "preview off: abbreviations as before" (s.buf.getLine 0 == "-- $$α$$")
       (s.buf.getLine 0)
   let s := typeIn (at' (tui "/w/C.lean" "import VersoBlueprint\n#doc (Manual) \"T\" =>\n\n") ⟨2, 0⟩)
       "a $\\to b" true
-  check "QA9-101 Verso text: a plain `$` is text (abbreviation expands)"
+  check "Verso text: a plain `$` is text (abbreviation expands)"
       (s.buf.getLine 2 == "a $→ b") (s.buf.getLine 2)
   -- `\((` in a comment: `\(` then `(` is TeX, not `⸨`
   let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "-- \\((a+b)^2\\)" true
-  check "QA9-101 `\\((a+b)^2\\)` in a comment stays TeX" (s.buf.getLine 0 == "-- \\((a+b)^2\\)")
+  check "`\\((a+b)^2\\)` in a comment stays TeX" (s.buf.getLine 0 == "-- \\((a+b)^2\\)")
       (s.buf.getLine 0)
   let s := typeIn (at' (tui "/w/A.lean" "\n") ⟨0, 0⟩) "def f := \\(( " true
-  check "QA9-101 `\\((` in code is still `⸨`" (has (s.buf.getLine 0) "⸨") (s.buf.getLine 0)
+  check "`\\((` in code is still `⸨`" (has (s.buf.getLine 0) "⸨") (s.buf.getLine 0)
 
 /-! ### a key in another pane keeps the editor's scroll -/
 
@@ -212,16 +212,16 @@ private def scrollChecks (check : Check) : IO Unit := do
     let s := (s.setScrollLine 200).prepareFrame
     let sf := { s with focus := .sidebar }
     let up := ((update sf (.key .up {})).1).prepareFrame
-    check s!"QA9-105 ({ui}) Up in the Explorer keeps the editor's scroll"
+    check s!"({ui}) Up in the Explorer keeps the editor's scroll"
         (up.scrollLine == 200 && up.focus == .sidebar)
       s!"scroll {up.scrollLine} focus {repr up.focus}"
     let dn := ((update sf (.key .down {})).1).prepareFrame
-    check s!"QA9-105 ({ui}) Down in the Explorer keeps it too" (dn.scrollLine == 200)
+    check s!"({ui}) Down in the Explorer keeps it too" (dn.scrollLine == 200)
         s!"{dn.scrollLine}"
     -- a key in the editor still brings the caret into view
     let se := { s with focus := .editor }
     let r := ((update se (.key .right {})).1).prepareFrame
-    check s!"QA9-105 ({ui}) a key in the editor reveals the caret" (r.scrollLine == 0)
+    check s!"({ui}) a key in the editor reveals the caret" (r.scrollLine == 0)
         s!"{r.scrollLine}"
 
 /-! ### Find in Files turns `.*` on with the query as typed -/
@@ -239,7 +239,7 @@ private def searchChecks (check : Check) : IO Unit := do
       let first := s3.search.query
       let (s4, c4) := Command.searchToggleRegex.run s3
       check
-          s!"QA9-104 ({ui}) `{typed}` typed with `.*` off, then `.*` on: the search runs on what \
+          s!"({ui}) `{typed}` typed with `.*` off, then `.*` on: the search runs on what \
                 was typed"
         (first == typed && s4.search.regex && s4.search.query == typed &&
           c4.any fun | .io (.searchFiles _ _ q) => q.regex && q.text == typed | _ => false)
@@ -247,7 +247,7 @@ private def searchChecks (check : Check) : IO Unit := do
       -- off again and on again: no second rewrite
       let (s5, _) := Command.searchToggleRegex.run s4
       let (s6, _) := Command.searchToggleRegex.run s5
-      check s!"QA9-104 ({ui}) `.*` off and on again keeps `{typed}`" (s6.search.query == typed)
+      check s!"({ui}) `.*` off and on again keeps `{typed}`" (s6.search.query == typed)
           s6.search.query
   -- with `.*` off a backslash sequence is text too (inputs take the text as typed)
   let s0 : State :=
@@ -257,15 +257,15 @@ private def searchChecks (check : Check) : IO Unit := do
   let s1 := (Command.findInFiles.run s0).1
   let s2 := "\\R ".foldl (fun st c => (update st (.key (.char c) {})).1) s1
   let (s3, _) := update s2 (.key .enter {})
-  check "QA9-104 `\\R ` with `.*` off searches for `\\R ` as typed" (s3.search.query == "\\R ")
+  check "`\\R ` with `.*` off searches for `\\R ` as typed" (s3.search.query == "\\R ")
       s3.search.query
 
 /-! ### one `KaTeX:` prefix -/
 
 private def katexChecks (check : Check) : IO Unit := do
   let t := State.mathErrorText "KaTeX parse error: Unexpected end of input in a macro argument"
-  check "QA9-108 KaTeX's prefix once" (t == "KaTeX: Unexpected end of input in a macro argument") t
-  check "QA9-108 another message keeps its text" (State.mathErrorText "Unknown" == "KaTeX: Unknown")
+  check "KaTeX's prefix once" (t == "KaTeX: Unexpected end of input in a macro argument") t
+  check "another message keeps its text" (State.mathErrorText "Unknown" == "KaTeX: Unknown")
       ""
 
 /-! ### approximation gaps -/
@@ -281,7 +281,7 @@ private def approxCases : Array (String × String) := #[
 private def approxChecks (check : Check) : IO Unit := do
   for (tex, want) in approxCases do
     let got := Ideil.Lang.TexUnicode.approx tex
-    check s!"QA9-106 approx {tex}" (got == want) got
+    check s!"approx {tex}" (got == want) got
 
 /-! ### no hover pill on a disabled ◀ / ▶ -/
 
@@ -301,11 +301,11 @@ private def webHoverChecks (check : Check) : IO Unit := do
     | none => s
   let (gh, _) := update g1 (.app (.webEvent "hist" 1 "10"))
   for n in ["web:back", "web:forward"] do
-    check s!"QA9-109 no history: no hover pill under the pointer on {n}" (!pillAt (hoverOn g1 n) n)
+    check s!"no history: no hover pill under the pointer on {n}" (!pillAt (hoverOn g1 n) n)
         ""
-  check "QA9-109 with history: ◀ under the pointer has the pill"
+  check "with history: ◀ under the pointer has the pill"
       (pillAt (hoverOn gh "web:back") "web:back") ""
-  check "QA9-109 ⟳ (always enabled) keeps its pill" (pillAt (hoverOn g1 "web:reload") "web:reload")
+  check "⟳ (always enabled) keeps its pill" (pillAt (hoverOn g1 "web:reload") "web:reload")
       ""
 
 /-! ### the pixel web toolbar in the other group of a split -/
@@ -317,8 +317,8 @@ private def webSplitChecks (check : Check) : IO Unit := do
   let sp := sp.prepareFrame
   let urlText (s : State) : Bool := (PxWeb.ops s).any fun
     | .text _ _ t _ _ _ => (t.splitOn "127.0.0.1").length > 1 | _ => false
-  check "QA9-110 unsplit: the pixel toolbar (the URL in its box)" (urlText g1.prepareFrame) ""
-  check "QA9-110 split, the web tab in the other group: still the pixel toolbar"
+  check "unsplit: the pixel toolbar (the URL in its box)" (urlText g1.prepareFrame) ""
+  check "split, the web tab in the other group: still the pixel toolbar"
       (sp.isSplit && urlText sp)
     s!"{(PxWeb.ops sp).size}"
 
@@ -342,18 +342,18 @@ private def declJumpChecks (check : Check) : IO Unit := do
   let opensAt (c : Array Cmd) (l : Nat) : Bool := c.any fun
     | .openFile p _ (some pos) => p.toString == "/p/Exact.lean" && pos.line == l | _ => false
   let (_, c1) := s.declFoundMsg "Exact.c1_norm_one" (some ("/p/Exact.lean", diskLine))
-  check "QA9-112 the jump lands on the declaration in the edited buffer (another tab active)"
+  check "the jump lands on the declaration in the edited buffer (another tab active)"
       (opensAt c1 5 && diskLine == 4)
     s!"{repr c1} disk {diskLine}"
   let (s1, _) :=
       { s with active := 0 }.declFoundMsg "Exact.c1_norm_one" (some ("/p/Exact.lean", diskLine))
-  check "QA9-112 the same with the edited tab active" (s1.buf.cur.line == 5) s!"{s1.buf.cur.line}"
+  check "the same with the edited tab active" (s1.buf.cur.line == 5) s!"{s1.buf.cur.line}"
   -- a clean tab: the disk line as before
   let dc := { d with doc := { d.doc with dirty := false } }
   let (_, c2) :=
       { s with docs := #[dc, s.docs[1]!] }.declFoundMsg "Exact.c1_norm_one"
       (some ("/p/Exact.lean", 4))
-  check "QA9-112 a clean tab uses the found line" (opensAt c2 4) s!"{repr c2}"
+  check "a clean tab uses the found line" (opensAt c2 4) s!"{repr c2}"
 
 /-! ### inline formulas at 1×, the slack beside a blank -/
 
@@ -362,10 +362,10 @@ private def inlineChecks (check : Check) : IO Unit := do
   let s := MathRendered.gui "def a := 1\n-- the set $\\mathbb{R}^{23}$. ok\n-- (x $y$) and z $w$\n"
   let ms := (MathRendered.frame s).formulas
   let places := ms.toList.map (·.place)
-  check "QA9-115 `$…$.` after a blank: flush right (5); `$y$)` too; `z $w$` at the end: centred (1)"
+  check "`$…$.` after a blank: flush right (5); `$y$)` too; `z $w$` at the end: centred (1)"
     (places == [5, 5, 1]) s!"{ms.map (fun d => (d.y, d.place))}"
   let ms2 := (MathRendered.frame (MathRendered.gui "def a := 1\n-- a($x$ b\n")).formulas
-  check "QA9-115 `($x$ ` text before, blank after: flush left (9)" (ms2.toList.map (·.place) == [9])
+  check "`($x$ ` text before, blank after: flush left (9)" (ms2.toList.map (·.place) == [9])
       s!"{ms2.map (·.place)}"
   -- An inline formula that would shrink below 70 % of its height at 1× keeps the approximation
   let base := MathRendered.gui
@@ -376,12 +376,12 @@ private def inlineChecks (check : Check) : IO Unit := do
     { base with pxGeom := some { g with dpi } }
   let g := base.pxGeom.get!
   let ext := ((base.texDrawn? sp.tex false).map (·.extent base.mathEm)).getD 0
-  check "QA9-107 1×: an inline formula over two rows high is not drawn shrunk; the approximation \
+  check "1×: an inline formula over two rows high is not drawn shrunk; the approximation \
       stays"
     (ext > g.cellH * 3 && ((atDpi 100).mathSized? sp).isNone &&
       (atDpi 100).mathCells sp == placeholderCells sp) s!"extent {ext} cellH {g.cellH}"
-  check "QA9-107 2×: the same formula is drawn" (((atDpi 200).mathSized? sp).isSome) ""
-  check "QA9-107 1×: a formula one row high is drawn" (((atDpi 100).mathSized? sx).isSome) ""
+  check "2×: the same formula is drawn" (((atDpi 200).mathSized? sp).isSome) ""
+  check "1×: a formula one row high is drawn" (((atDpi 100).mathSized? sx).isSome) ""
 
 /-! ### after a window size change every docked web view gets its rect again -/
 
@@ -396,11 +396,11 @@ private def webResizeChecks (check : Check) : IO Unit := do
   discard <| Stub.take r
   let ws2 ← IdeilGui.webSync b st scr ws toPt
   let same ← Stub.take r
-  check "QA9-111 the same window: no second show" (!same.any (·.startsWith "webview show"))
+  check "the same window: no second show" (!same.any (·.startsWith "webview show"))
       s!"{same}"
   let ws3 ← IdeilGui.webSync b st scr { ws2 with win := (1, 1) } toPt
   let again ← Stub.take r
-  check "QA9-111 another window size: the view is shown again (its exact rect)"
+  check "another window size: the view is shown again (its exact rect)"
     (again.any (·.startsWith "webview show") && ws3.win == ws2.win) s!"{again}"
 
 /-! ## The editor's scrollbar counts display-math rows (M2's leftover) -/
@@ -411,29 +411,29 @@ private def thumbChecks (check : Check) : IO Unit := do
         if i % 4 == 0 then s!"-- $$x_\{{i}}$$" else s!"def d{i} := {i}")
   let s := (tui "/w/B.lean" txt).prepareFrame
   let s := (s.setScrollLine 20).prepareFrame
-  let some si := s.scrollInfo .editor | check "QA-F1 thumb: scroll info" false ""; return
+  let some si := s.scrollInfo .editor | check "thumb: scroll info" false ""; return
   -- lines 0, 4, …, 16 hold a block (one row each in the terminal) above line 20
-  check "F-1 thumb: the top counts the block rows above (20 lines + 5 blocks)" (si.top == 25)
+  check "thumb: the top counts the block rows above (20 lines + 5 blocks)" (si.top == 25)
       s!"{si.top}"
-  check "F-1 thumb: the total counts the scanned blocks" (si.total > s.buf.lineCount) s!"{si.total}"
+  check "thumb: the total counts the scanned blocks" (si.total > s.buf.lineCount) s!"{si.total}"
   let back := s.setScrollTop .editor si.top
-  check "F-1 thumb: a drag to that row is line 20 again" (back.scrollLine == 20)
+  check "thumb: a drag to that row is line 20 again" (back.scrollLine == 20)
       s!"{back.scrollLine}"
   let off := ((tui "/w/B.lean" txt (on := false)).setScrollLine 20).prepareFrame
-  check "F-1 thumb: preview off, lines as before"
+  check "thumb: preview off, lines as before"
       ((off.scrollInfo .editor).map (fun i => (i.top, i.total)) == some (20, 100)) ""
 
 /-! ## Quick open: a path query from a later segment (S5's scripts' Go to File… step) -/
 
 private def quickOpenChecks (check : Check) : IO Unit := do
   check
-      "F-1 quick open: `RokickiBlueprint/PartialSums` finds \
+      "quick open: `RokickiBlueprint/PartialSums` finds \
             blueprint/RokickiBlueprint/PartialSums.lean"
     ((Fuzzy.pathScore "RokickiBlueprint/PartialSums"
           "blueprint/RokickiBlueprint/PartialSums.lean").isSome &&
      (Fuzzy.pathScore "RokickiBlueprint/PartialSums" "RokickiConstant/PartialSums.lean").isNone) ""
   let r := Fuzzy.rank "Ch/Ba" #["x/Chapters/Basic.lean", "Chapters/Basic.lean"] (path := true)
-  check "F-1 quick open: a match from the first segment ranks first" (r.map (·.1) == #[1, 0])
+  check "quick open: a match from the first segment ranks first" (r.map (·.1) == #[1, 0])
       s!"{r}"
 
 /-! ### an overlay opened over a page takes the keys -/
@@ -452,14 +452,14 @@ private def overlayFocusChecks (check : Check) : IO Unit := do
       sp.overlay.isSome
   let log ← Stub.take r
   check
-      "QA9-102 a prompt opened over a page: the main window and the GL view take the keys (go main)"
+      "a prompt opened over a page: the main window and the GL view take the keys (go main)"
     (log.contains "webview go 1 main") s!"{log}"
   let _ ← IdeilGui.webSync b sp (IdeilGui.screenOf sp) ws2 (PxFrame.webRect sp) #[] true
-  check "QA9-102 once per opening (the next frame sends nothing)"
+  check "once per opening (the next frame sends nothing)"
       (!(← Stub.take r).contains "webview go 1 main") ""
   let ws3 := { ws2 with modal := true }
   let _ ← IdeilGui.webSync b st (IdeilGui.screenOf st) ws3 toPt #[] false
-  check "QA9-102 the prompt closed on the web tab: the page may take its keys back (go refocus)"
+  check "the prompt closed on the web tab: the page may take its keys back (go refocus)"
     ((← Stub.take r).contains "webview go 1 refocus") ""
 
 /-! ## D1 note: the terminal viewer names what it opened -/
@@ -471,9 +471,9 @@ private def viewerMsgChecks (check : Check) : IO Unit := do
                            "viewerOpened" 0 "http://127.0.0.1:1/"
   let (b, _) := { s with message := "Opening the blueprint…" }.webTabEvent "viewerOpened" 0
       "http://127.0.0.1:2/"
-  check "F-1 viewer: the manual says Documentation viewer open"
+  check "viewer: the manual says Documentation viewer open"
       (d.message.startsWith "Documentation viewer open:") d.message
-  check "F-1 viewer: a blueprint still says Blueprint viewer open"
+  check "viewer: a blueprint still says Blueprint viewer open"
       (b.message.startsWith "Blueprint viewer open:") b.message
 
 /-- Runs the checks of this module, reporting each through `check`. -/

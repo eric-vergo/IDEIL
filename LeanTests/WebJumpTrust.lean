@@ -94,7 +94,7 @@ def stepUntil (r : Stub.Rec) (sh : Shell) (evs : Array Event) (done : Shell → 
     match ← step (Stub.backend r) {} sh 50 with
     | some sh' => sh := sh'; if done sh then return some sh
     | none => return none
-  IO.eprintln s!"FX4 stepUntil: the condition did not hold within {waitMs} ms ({steps} steps)"
+  IO.eprintln s!"stepUntil: the condition did not hold within {waitMs} ms ({steps} steps)"
   return some sh
 
 /-- The active tab shows file `p` with the cursor on line `ln` (0-based). -/
@@ -113,21 +113,21 @@ def trustedSteps (check : Check) (root : System.FilePath) : IO Unit := do
   let alpha := root / "B" / "Alpha.lean"
   let r ← Stub.new 140 40
   let some sh ← stepUntil r { st := state root } #[.app (.command .blueprintOpen)]
-      (·.st.curWeb?.isSome) | check "FX4 trusted: step" false ""; return
+      (·.st.curWeb?.isSome) | check "trusted: step" false ""; return
   let w? := sh.st.curWeb?
-  check "FX4 trusted folder: Blueprint: Open serves the site and shows it in a web tab"
+  check "trusted folder: Blueprint: Open serves the site and shows it in a web tab"
     (sh.st.site.url?.isSome && w?.isSome && sh.st.dialog?.isNone) s!"{repr sh.st.site.url?}"
   let some w := w? | return
   let base := sh.st.site.url?.getD ""
   let some sh ← stepUntil r sh (follow w.id "lean:decl/B.alpha") (atLine alpha 3)
-    | check "FX4 trusted: step" false ""; return
-  check "FX4 trusted folder: a lean:decl link from the web tab opens the file at its line"
+    | check "trusted: step" false ""; return
+  check "trusted folder: a lean:decl link from the web tab opens the file at its line"
     (atLine alpha 3 sh) s!"{sh.st.doc.path} {repr sh.st.buf.cur} {sh.st.message}"
   let sh := { sh with st := sh.st.setCursorAt ⟨0, 0⟩ }
   let sh := toWeb sh w.id
   let some sh ← stepUntil r sh (follow w.id "lean:source/B/Alpha.lean:4:0") (atLine alpha 3)
-    | check "FX4 trusted: step" false ""; return
-  check "FX4 trusted folder: a lean:source link from the web tab opens the file at its line"
+    | check "trusted: step" false ""; return
+  check "trusted folder: a lean:source link from the web tab opens the file at its line"
     (atLine alpha 3 sh) s!"{sh.st.doc.path} {repr sh.st.buf.cur} {sh.st.message}"
   -- the graph's page with a node's view in the URL: the toolbar's Lean
   let sh := { sh with st := sh.st.setCursorAt ⟨0, 0⟩ }
@@ -135,9 +135,9 @@ def trustedSteps (check : Check) (root : System.FilePath) : IO Unit := do
   let url := base ++ "Dependency-Graph/#node=alpha_node"
   let some sh ← stepUntil r sh #[.app (.webEvent "done" w.id url)]
       (fun sh => (sh.st.webTab? w.id).any (·.declsPage == WebTab.pageOf url))
-    | check "FX4 trusted: step" false ""; return
+    | check "trusted: step" false ""; return
   let w2 := (sh.st.webTab? w.id).getD default
-  check "FX4 trusted folder: the graph page's declarations: the node view's from the manifest"
+  check "trusted folder: the graph page's declarations: the node view's from the manifest"
     (w2.leanTargets == #["B.alpha"])
     s!"{w2.decls} on {w2.declsPage} (want {WebTab.pageOf url}); tab at {w2.url}; {sh.st.message}"
   -- a press and a release on the toolbar's Lean (the stub draws the cell chrome: its cell; the
@@ -146,8 +146,8 @@ def trustedSteps (check : Check) (root : System.FilePath) : IO Unit := do
   let bx := ((RunWebTab.toolbar a.w (sh.st.webSlim w2)).find? (·.2.2 == .lean)).map (·.1) |>.getD 0
   let some sh ← stepUntil r sh #[LeanTests.Support.Mouse.press (a.x + bx + 1) a.y,
       LeanTests.Support.Mouse.release (a.x + bx + 1) a.y] (atLine alpha 3)
-    | check "FX4 trusted: step" false ""; return
-  check "FX4 trusted folder: the toolbar's Lean on #node= opens the node's declaration, its line"
+    | check "trusted: step" false ""; return
+  check "trusted folder: the toolbar's Lean on #node= opens the node's declaration, its line"
     (atLine alpha 3 sh) s!"{sh.st.doc.path} {repr sh.st.buf.cur} {sh.st.message}"
 
 /-- A trusted folder: the site served and shown; links and the toolbar's Lean open the file at
@@ -170,8 +170,8 @@ def restricted (check : Check) (root : System.FilePath) : IO Unit := do
   withMode (.store (some store)) do
     let r ← Stub.new 140 40
     let some sh ← stepUntil r { st := state root } #[.app (.command .blueprintOpen)]
-        (·.st.dialog?.isSome) | check "FX4 restricted: step" false ""; return
-    check "FX4 restricted folder: Blueprint: Open serves nothing and opens the trust prompt"
+        (·.st.dialog?.isSome) | check "restricted: step" false ""; return
+    check "restricted folder: Blueprint: Open serves nothing and opens the trust prompt"
       (sh.st.site.url?.isNone && sh.st.curWeb?.isNone &&
        (sh.st.dialog?.any (·.title == TrustPrompt.title))) s!"{repr sh.st.site.url?}"
     let sh := { sh with st := (LeanTests.TrustPrompt.pressButton sh.st "Stay restricted").1 }
@@ -179,7 +179,7 @@ def restricted (check : Check) (root : System.FilePath) : IO Unit := do
     let (st, _) := sh.st.openWebTab "file:///tmp/fx-page.html" "Page"
     let fid := (st.curWeb?.map (·.id)).getD 0
     let (st, _) := evs st (follow fid "lean:decl/B.alpha").toList
-    check "FX4 restricted folder: a lean:decl link from a file's page is refused, with the reason"
+    check "restricted folder: a lean:decl link from a file's page is refused, with the reason"
       (st.cur.kind.isWeb && st.message.startsWith "Only IDEiL's own pages") st.message
     -- a page of IDEiL's manual in a web tab (not the folder's site): its links
     let docs := "http://127.0.0.1:41234/0123456789abcdef0123456789abcdef/"
@@ -188,23 +188,23 @@ def restricted (check : Check) (root : System.FilePath) : IO Unit := do
     let sh := { sh with st }
     let id := (sh.st.curWeb?.map (·.id)).getD 0
     let some sh ← stepUntil r sh (follow id "lean:decl/B.alpha") (atLine alpha 3)
-      | check "FX4 restricted: step" false ""; return
-    check "FX4 restricted folder: a lean:decl link from a web tab opens the file at its line"
+      | check "restricted: step" false ""; return
+    check "restricted folder: a lean:decl link from a web tab opens the file at its line"
       (atLine alpha 3 sh && sh.st.dialog?.isNone)
       s!"{sh.st.doc.path} {repr sh.st.buf.cur} {sh.st.message}"
     let sh := { sh with st := sh.st.setCursorAt ⟨0, 0⟩ }
     let sh := toWeb sh id
     let some sh ← stepUntil r sh (follow id "lean:source/B/Alpha.lean:4:0") (atLine alpha 3)
-      | check "FX4 restricted: step" false ""; return
-    check "FX4 restricted folder: a lean:source link from a web tab opens the file at its line"
+      | check "restricted: step" false ""; return
+    check "restricted folder: a lean:source link from a web tab opens the file at its line"
       (atLine alpha 3 sh) s!"{sh.st.doc.path} {repr sh.st.buf.cur} {sh.st.message}"
     let sh := toWeb sh id
     let sh := { sh with st := sh.st.loadWebTab id (docs ++ "reference/Terms/") }
     let code := "lean:scratch/example%20%3A%20True%20%3A%3D%20trivial"
     let some sh ← stepUntil r sh (follow id code)
         (fun sh => Scratch.shown sh.st.scratch.input == "example : True := trivial")
-      | check "FX4 restricted: step" false ""; return
-    check "FX4 restricted folder: a lean:scratch link from a book's page fills the Scratchpad"
+      | check "restricted: step" false ""; return
+    check "restricted folder: a lean:scratch link from a book's page fills the Scratchpad"
       (Scratch.shown sh.st.scratch.input == "example : True := trivial")
       (Scratch.shown sh.st.scratch.input)
 
@@ -223,22 +223,22 @@ def siteCopy (check : Check) (tmp : System.FilePath) : IO Unit := do
     let some info ← ws.blueprint? | return .failed "no blueprint"
     Ideil.Project.BlueprintCache.check ws info
   let v0 ← verdictOf src
-  check "FX4 a site older than lake-manifest.json, no record: stale (Open rebuilds it)"
+  check "a site older than lake-manifest.json, no record: stale (Open rebuilds it)"
     (v0 matches .stale _ true _) (Ideil.Project.BlueprintCache.verdictText v0)
   let dst := tmp / "copy"
   let out ← IO.Process.output
     { cmd := "bash", args := #["tests/gui/site-copy.sh", src.toString, dst.toString] }
-  check "FX4 site-copy.sh: exit 0" (out.exitCode == 0) out.stderr
+  check "site-copy.sh: exit 0" (out.exitCode == 0) out.stderr
   let v1 ← verdictOf (dst / "proj")
-  check "FX4 the flows' copy (site-copy.sh): the site fresh (adopted), so no fake rebuild"
+  check "the flows' copy (site-copy.sh): the site fresh (adopted), so no fake rebuild"
     (v1 == .fresh true) (Ideil.Project.BlueprintCache.verdictText v1)
   let ds ← Ideil.Project.BlueprintAnchors.pageDecls
     (dst / "proj" / "_out/site/html-multi/Dependency-Graph/index.html")
-  check "FX4 the flows' copy keeps the graph's node declarations"
+  check "the flows' copy keeps the graph's node declarations"
     (ds == #[("node=alpha_node", #["B.alpha"])]) s!"{ds}"
   let trust ← try IO.FS.readFile (dst / "trust") catch _ => pure ""
   let realDst ← try IO.FS.realPath dst catch _ => pure dst
-  check "FX4 the flows' copy names its trust: the copy by its real path"
+  check "the flows' copy names its trust: the copy by its real path"
     (trust.trimAscii.toString == (realDst / "proj").toString) trust
 
 /-- Runs the checks of this module, reporting each through `check`. -/

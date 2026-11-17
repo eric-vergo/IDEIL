@@ -129,39 +129,39 @@ def predicate (check : Check) : IO Unit := do
   let ops := ctorNames% BlueprintOp
   let missing := uncovered cmds (cmdTable.map (·.1.ctorIdx)) ++
     uncovered jobs (jobTable.map (·.1.ctorIdx)) ++ uncovered ops (blueprintTable.map (·.1.ctorIdx))
-  check s!"TR6 tables: a sample of every constructor (Cmd {cmds.size}, AppJob {jobs.size}, \
+  check s!"tables: a sample of every constructor (Cmd {cmds.size}, AppJob {jobs.size}, \
       BlueprintOp {ops.size})"
     (missing.isEmpty && cmds.size ≥ 16 && jobs.size ≥ 79 && ops.size ≥ 6)
     s!"no row for {missing}"
   let wrong := cmdTable.filter fun (c, e) => c.effect != e
-  check "TR6 Cmd.effect: every command classified as the table says" wrong.isEmpty
+  check "Cmd.effect: every command classified as the table says" wrong.isEmpty
     s!"{wrong.map fun (c, e) => (repr c, repr c.effect, repr e)}"
   let folderCode := [Effect.git, .lake, .engine, .blueprint, .site]
   let bad := cmdTable.filter fun (c, _) =>
     allowed .restricted c == folderCode.contains c.effect
-  check "TR6 allowed: restricted refuses exactly git, Lake, the engine, blueprint builds and the \
+  check "allowed: restricted refuses exactly git, Lake, the engine, blueprint builds and the \
     folder's site"
     bad.isEmpty s!"{bad.map (repr ·.1)}"
-  check "TR6 allowed: trusted and unchecked allow every command"
+  check "allowed: trusted and unchecked allow every command"
     (cmdTable.all fun (c, _) => allowed .trusted c && allowed .unchecked c) ""
   let refused := cmdTable.filter fun (c, _) => !allowed .restricted c
-  check "TR6 allowed: restricted refuses 16 of the table's commands (4 git jobs, build, restart, \
+  check "allowed: restricted refuses 16 of the table's commands (4 git jobs, build, restart, \
     5 blueprint operations, serving the folder's site, reading its declarations, creating a \
     blueprint, generating and serving its generated site)"
     (refused.length == 16)
     s!"{refused.map (repr ·.1)}"
-  check "TR6 refusedAnswer: every refused job answers (the reducer never waits for it)"
+  check "refusedAnswer: every refused job answers (the reducer never waits for it)"
     (jobTable.all fun (j, _) => allowed .restricted (.io j) || j.refusedAnswer.isSome) ""
-  check "TR6 refusedAnswer: git status answers 'not read', git run says why"
+  check "refusedAnswer: git status answers 'not read', git run says why"
     (AppJob.refusedAnswer (.gitStatus 7 "/w") == some (.gitStatus 7 {}) &&
      (match AppJob.refusedAnswer (.gitRun "/w" #["commit"] "commit") with
       | some (.gitDone "commit" 1 out) => (Git.failReason out).contains "Restricted mode"
       | _ => false)) ""
-  check "TR6 fullSubmodules: only in a trusted folder"
+  check "fullSubmodules: only in a trusted folder"
     (Trust.trusted.fullSubmodules && !Trust.restricted.fullSubmodules &&
      !Trust.unchecked.fullSubmodules) ""
   let g := Ideil.Project.Git.guardedArgs #[] #["status", "-z"] (fullSubmodules := true)
-  check "TR6 guardedArgs: a trusted status has no --ignore-submodules, keeps the monitor off"
+  check "guardedArgs: a trusted status has no --ignore-submodules, keeps the monitor off"
     (g == some #["-c", "core.fsmonitor=false", "status", "-z"]) s!"{g}"
 
 /-! ## 2. The store's text and the mode -/
@@ -169,34 +169,34 @@ def predicate (check : Check) : IO Unit := do
 /-- Records, coverage, edits and `IDEIL_TRUST`'s values. -/
 def storeText (check : Check) : IO Unit := do
   let es := TrustStore.parse "# trusted\n/a/b\n\n  /c/d/  \nrel/x\n/e/f.lean\n"
-  check "TR6 parse: absolute records, trimmed, no trailing slash; comments, blanks, relative \
+  check "parse: absolute records, trimmed, no trailing slash; comments, blanks, relative \
     lines dropped" (es == #["/a/b", "/c/d", "/e/f.lean"]) s!"{es}"
   let cov := TrustStore.covers es
-  check "TR6 covers: the record and everything below it"
+  check "covers: the record and everything below it"
     (cov "/a/b" && cov "/a/b/x.lean" && cov "/a/b/c/d" && cov "/c/d/e" && cov "/e/f.lean") ""
-  check "TR6 covers: a sibling sharing a prefix, a parent, another file: not covered"
+  check "covers: a sibling sharing a prefix, a parent, another file: not covered"
     (!cov "/a/bc" && !cov "/a/b.lean" && !cov "/a" && !cov "/e/f.lean2" && !cov "/c") ""
-  check "TR6 covers: no record covers nothing; `/` covers every absolute path"
+  check "covers: no record covers nothing; `/` covers every absolute path"
     (!TrustStore.covers #[] "/a" && TrustStore.covers (TrustStore.parse "/\n") "/x/y") ""
-  check "TR6 decide: off is unchecked whatever the records; a store decides by coverage"
+  check "decide: off is unchecked whatever the records; a store decides by coverage"
     (TrustStore.decide .off #[] "/a" == .unchecked &&
      TrustStore.decide (.store none) #["/a"] "/a/x" == .trusted &&
      TrustStore.decide (.store (some "/t")) #["/a"] "/b" == .restricted) ""
   let t1 := TrustStore.add "" "/a/b/"
   let t2 := TrustStore.add t1 "/a/b"
   let t3 := TrustStore.add "/x" "/y"
-  check "TR6 add: once, without the trailing slash, on its own line"
+  check "add: once, without the trailing slash, on its own line"
     (t1 == "/a/b\n" && t2 == t1 && t3 == "/x\n/y\n") s!"{t1.quote} {t2.quote} {t3.quote}"
   let r := TrustStore.remove "# c\n/a\n/a/b\n/a\n" "/a"
-  check "TR6 remove: exactly that record, other lines kept" (r == "# c\n/a/b\n") r.quote
+  check "remove: exactly that record, other lines kept" (r == "# c\n/a/b\n") r.quote
   let m (e : Option String) (on : Bool) := TrustMode.of e (some "/h") on (offAllowed := true)
   check "TrustMode.of: off is refused unless the caller allows it (the default fails closed)"
     (TrustMode.of (some "off") (some "/h") true == .store (some "/h/trust")) ""
-  check "TR6 IDEIL_TRUST: off; an absolute file; unset or empty follows the default"
+  check "IDEIL_TRUST: off; an absolute file; unset or empty follows the default"
     (m (some "off") true == .off && m (some "/t/f") false == .store (some "/t/f") &&
      m none false == .off && m (some "") false == .off && m none true == .store (some "/h/trust") &&
      TrustMode.of none none true == .store none) ""
-  check "TR6 IDEIL_TRUST: any other value turns trust on with no record (fail closed)"
+  check "IDEIL_TRUST: any other value turns trust on with no record (fail closed)"
     (m (some "on") false == .store none && m (some "rel/file") false == .store none &&
      m (some "OFF") false == .store none) ""
 
@@ -221,18 +221,18 @@ def storeDisk (check : Check) : IO Unit := withTempDir fun tmp => do
   let link := tmp / "link"
   discard <| Ideil.Rt.IO.runUngated { cmd := "ln", args := #["-s", proj.toString, link.toString] }
   let lvl (p : System.FilePath) := withMode (.store (some f)) (Ideil.Project.Trust.levelOf p)
-  check "TR6 store: nothing recorded: restricted (no file yet)" ((← lvl proj) == .restricted) ""
+  check "store: nothing recorded: restricted (no file yet)" ((← lvl proj) == .restricted) ""
   let ok ← withMode (.store (some f)) (Ideil.Project.Trust.grant link)
   let text ← IO.FS.readFile f
-  check "TR6 grant: written by the canonical path (the link resolved)"
+  check "grant: written by the canonical path (the link resolved)"
     (ok && text == s!"{proj}\n") text.quote
-  check "TR6 store: the folder, a file below it and the link are trusted; a sibling is not"
+  check "store: the folder, a file below it and the link are trusted; a sibling is not"
     ((← lvl proj) == .trusted && (← lvl (proj / "sub" / "deeper" / "A.lean")) == .trusted &&
      (← lvl link) == .trusted && (← lvl (tmp / "projX")) == .restricted) ""
   let sub := proj / "sub" / "deeper"
   let wsT ← withMode (.store (some f)) (Ideil.Project.Trust.forWorkspace (sub / "A.lean"))
   let gitT ← withMode (.store (some f)) (Ideil.Project.Trust.forGit sub)
-  check "TR6 subjects: the engine's is the Lake root, git's the repository top"
+  check "subjects: the engine's is the Lake root, git's the repository top"
     ((← Ideil.Project.Trust.workspaceSubject (sub / "A.lean")) == proj &&
      (← Ideil.Project.Trust.gitSubject sub) == proj && wsT == .trusted && gitT == .trusted) ""
   -- a record on a folder below the Lake root does not cover the lakefile that would run
@@ -241,14 +241,14 @@ def storeDisk (check : Check) : IO Unit := withTempDir fun tmp => do
   let wsT ← withMode (.store (some f)) (Ideil.Project.Trust.forWorkspace (sub / "A.lean"))
   let gitT ← withMode (.store (some f)) (Ideil.Project.Trust.forGit sub)
   let fileT ← lvl (sub / "A.lean")
-  check "TR6 subjects: a record below the Lake root and the repository top covers neither"
+  check "subjects: a record below the Lake root and the repository top covers neither"
     (wsT == .restricted && gitT == .restricted && fileT == .trusted) s!"{repr wsT} {repr gitT}"
-  check "TR6 revoke: only the exact record went"
+  check "revoke: only the exact record went"
     ((← IO.FS.readFile f) == s!"{sub}\n") (← IO.FS.readFile f).quote
   let offT ← withMode .off (Ideil.Project.Trust.levelOf (tmp / "projX"))
   let noFile ← withMode (.store none) (Ideil.Project.Trust.levelOf proj)
   let noGrant ← withMode (.store none) (Ideil.Project.Trust.grant proj)
-  check "TR6 store: off is unchecked; on without a file trusts nothing and records nothing"
+  check "store: off is unchecked; on without a file trusts nothing and records nothing"
     (offT == .unchecked && noFile == .restricted && !noGrant) ""
 
 /-! ## 4. The chokepoint -/
@@ -295,7 +295,7 @@ def gitJobs (check : Check) : IO Unit := withTempDir fun tmp => do
     if ← IO.hasFinished t then
       if let .ok e := t.get then evs := evs.push e
   let want := jobs.filterMap fun j => j.refusedAnswer.map Event.app
-  check "TR6 runJob, restricted: the four git jobs answer at once with their refusal"
+  check "runJob, restricted: the four git jobs answer at once with their refusal"
     (sh.jobs.size == 4 && evs == want) s!"{sh.jobs.size} tasks, {evs.size} answers"
   -- the answer of one `gitStatus` job, run to its end
   let statusWith (m : TrustMode) : IO GitAnswer := withMode m do
@@ -308,7 +308,7 @@ def gitJobs (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile f s!"{repo}\n"
   let trusted ← statusWith (.store (some f))
   let marked (a : GitAnswer) := a.entries.any fun (p, _) => p.fileName == some "sub"
-  check "TR6 git status: the submodule's own change is marked only in a trusted folder"
+  check "git status: the submodule's own change is marked only in a trusted folder"
     (trusted.ok && unchecked.ok && marked trusted && !marked unchecked)
     s!"trusted {trusted.entries.map (·.1)} unchecked {unchecked.entries.map (·.1)}"
 
@@ -329,7 +329,7 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     let loc ← br.loc.get
     let label := (ups.findSome? (·.engineLabel)).getD ""
     let goals := ((ups.findSome? (·.goalsText)).getD #[]).toList
-    check "TR6 bridge, restricted: the tab has no engine and says why"
+    check "bridge, restricted: the tab has no engine and says why"
       (loc.noEngine && loc.restricted && label == "engine: - (restricted)" &&
        goals.any (·.contains "Restricted mode") && (← br.sh.engine.get).isNone &&
        !(← br.sh.opBusy.get)) s!"{label} {goals}"
@@ -337,21 +337,21 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
         discard <| EngineBridge.createEngine br.cfg .embedded file
         pure ""
       catch e => pure (toString e)
-    check "TR6 createEngine, restricted: refused before anything runs"
+    check "createEngine, restricted: refused before anything runs"
       (thrown.contains "Restricted mode") thrown
-    check "TR6 createEngine, restricted: the refusal is the engine's, and no engine was made"
+    check "createEngine, restricted: the refusal is the engine's, and no engine was made"
       (thrown == Trust.refusal .engine && (← br.sh.engine.get).isNone) thrown
     hk.onBuild s
     let lines ← match ← br.sh.build.get with
       | some r => pure (← r.snapshot).lines
       | none => pure #[]
-    check "TR6 onBuild, restricted: the Build panel says why, no lake"
+    check "onBuild, restricted: the Build panel says why, no lake"
       (lines.any (·.contains "Lake builds are off")) s!"{lines}"
     hk.onBlueprint s .build
     let lines ← match ← br.sh.build.get with
       | some r => pure (← r.snapshot).lines
       | none => pure #[]
-    check "TR6 onBlueprint, restricted: the Build panel says why, no vbp"
+    check "onBlueprint, restricted: the Build panel says why, no vbp"
       (lines.any (·.contains "blueprint builds are off")) s!"{lines}"
     hk.onRestart s
     discard <| hk.poll s
@@ -359,20 +359,20 @@ def bridge (check : Check) : IO Unit := withTempDir fun tmp => do
     discard <| hk.poll s
     hk.onQuit
   let ms ← RepoHardening.markers marks
-  check "TR6 bridge, restricted: no marker, no `.lake`, no manifest"
+  check "bridge, restricted: no marker, no `.lake`, no manifest"
     (ms.isEmpty && !(← (tmp / "proj" / ".lake").pathExists) &&
      !(← (tmp / "proj" / "lake-manifest.json").pathExists)) s!"{ms}"
   IO.FS.writeFile f s!"{tmp / "proj"}\n"
   let ok ← withMode (.store (some f)) (EngineBridge.engineAllowed file)
   let ok2 ← withMode .off (EngineBridge.engineAllowed file)
-  check "TR6 engineAllowed: trusted and unchecked allow the engine" (ok && ok2) ""
+  check "engineAllowed: trusted and unchecked allow the engine" (ok && ok2) ""
 
 /-! ## 5. The default and the suites' trust -/
 
 /-- Trust is on by default; the test mains' store covers the fixture roots and nothing else; a new
 file is under its folder's real path. -/
 def suites (check : Check) : IO Unit := do
-  check "TR8 trust is on by default: an unset IDEIL_TRUST is the settings folder's trust file"
+  check "trust is on by default: an unset IDEIL_TRUST is the settings folder's trust file"
     (Ideil.Project.Trust.onByDefault &&
      TrustMode.of none (some "/h") Ideil.Project.Trust.onByDefault == .store (some "/h/trust")) ""
   let old ← Ideil.Project.Trust.override.get
@@ -382,7 +382,7 @@ def suites (check : Check) : IO Unit := do
     let tmp ← Ideil.Rt.IO.createTempDir
     let got := (← lv "/tmp/tr8-fixture", ← lv tmp, ← lv ((← IO.currentDir) / "tests" / "fixtures"),
       ← lv "/usr/bin", ← lv "/")
-    check "TR8 test mains: /tmp, the temporary folder and the checkout trusted; other folders not"
+    check "test mains: /tmp, the temporary folder and the checkout trusted; other folders not"
       (got == (.trusted, .trusted, .trusted, .restricted, .restricted)) s!"{repr got}"
     discard <| (IO.FS.removeDirAll tmp).toBaseIO
   finally Ideil.Project.Trust.override.set old
@@ -397,7 +397,7 @@ def suites (check : Check) : IO Unit := do
     IO.FS.createDirAll (real / "proj")
     let lv ← withMode (.store (some f)) (Ideil.Project.Trust.levelOf (link / "proj" / "new.lean"))
     let c ← Ideil.Project.Trust.canonical (link / "proj" / "sub" / "new.lean")
-    check "TR8 canonical: a new file through a symbolic link is under its folder's real path"
+    check "canonical: a new file through a symbolic link is under its folder's real path"
       (lv == .trusted && c == (real / "proj" / "sub" / "new.lean").toString) s!"{repr lv} {c}"
 
 /-! ## 6. The permit -/
@@ -436,8 +436,8 @@ def permits (check : Check) : IO Unit := withTempDir fun tmp => do
       let r ← askRefusal e uFile
       refused := refused && r == some (Trust.refusal eff)
       said := said ++ s!"{repr e}: {r}; "
-    check "TR9 Permit.ask: each of the four kinds is given for the recorded folder" allowed ""
-    check "TR9 Permit.ask: each kind throws its effect's refusal for an unrecorded folder"
+    check "Permit.ask: each of the four kinds is given for the recorded folder" allowed ""
+    check "Permit.ask: each kind throws its effect's refusal for an unrecorded folder"
       refused said
     let mut agrees := true
     for (e, eff) in permitKinds do
@@ -445,19 +445,19 @@ def permits (check : Check) : IO Unit := withTempDir fun tmp => do
       let u ← Ideil.Project.Trust.decide e uFile
       agrees := agrees && (match t with | .ok s => s == tFile.toString | .error _ => false) &&
         (match u with | .error why => why == Trust.refusal eff | .ok _ => false)
-    check "TR9 Trust.decide: ok for the recorded folder, the refusal for the other" agrees ""
+    check "Trust.decide: ok for the recorded folder, the refusal for the other" agrees ""
     let again ← try
         Ideil.Rt.Permit.installTrustDecision fun _ p => pure (.ok p.toString)
         pure ""
       catch ex => pure (toString ex)
-    check "TR9 installTrustDecision: a second decision is refused" (again.contains "already") again
-    check "TR9 Permit.ask after the refused second decision: the unrecorded folder is still refused"
+    check "installTrustDecision: a second decision is refused" (again.contains "already") again
+    check "Permit.ask after the refused second decision: the unrecorded folder is still refused"
       ((← askRefusal .engine uFile) == some (Trust.refusal .engine)) ""
   withMode .off do
     let mut allowed := true
     for (e, _) in permitKinds do
       allowed := allowed && (← askRefusal e uFile).isNone
-    check "TR9 Permit.ask with trust off: each kind is given for any folder" allowed ""
+    check "Permit.ask with trust off: each kind is given for any folder" allowed ""
 
 /-- Every check of the module. -/
 def run (check : Check) : IO Unit := do

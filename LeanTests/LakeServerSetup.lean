@@ -57,33 +57,33 @@ def options (check : Check) : IO Unit := do
   let sf := "{\"dynlibs\": [], \"importArts\": {}, \"options\": {\"autoImplicit\": false, \
     \"maxSynthPendingDepth\": 3, \"weak.linter.x\": true}, \"plugins\": []}"
   let r := parseSetupFile sf
-  check "EN7 parseSetupFile: Lake's options are kept as a JSON object"
+  check "parseSetupFile: Lake's options are kept as a JSON object"
     ((r.toOption.map (·.options)) ==
       some "{\"autoImplicit\":false,\"maxSynthPendingDepth\":3,\"weak.linter.x\":true}")
     s!"{repr (r.toOption.map (·.options))}"
-  check "EN7 parseSetupFile: an answer without options has none"
+  check "parseSetupFile: an answer without options has none"
     (((parseSetupFile "{\"importArts\": {}}").toOption.map (·.options)) == some "{}") ""
   let a : Ideil.Engine.Worker.Args :=
     { options := "{\"autoImplicit\":false}", plugins := fps #["/p/libA.dylib"] }
   let back := Ideil.Engine.Worker.parseArgs {} (a.toList.toList.drop 1)
-  check "EN7 worker arguments: --options and --plugin round-trip"
+  check "worker arguments: --options and --plugin round-trip"
     ((back.toOption.map fun b => (b.options, b.plugins)) == some (a.options, a.plugins) &&
      (back.toOption.map fun b => (b.leanOptions.values.toList.map (·.1))) ==
        some [`autoImplicit]) s!"{a.toList}"
-  check "EN7 worker arguments: malformed --options is refused"
+  check "worker arguments: malformed --options is refused"
     ((Ideil.Engine.Worker.parseArgs {} ["--options", "{not json"]) matches .error _) ""
   let started : SetupResult := { searchPath := fps #["/l/a"], options := "{}" }
-  check "EN7 late answer: other options restart the engine and say so"
+  check "late answer: other options restart the engine and say so"
     (lateVerdict started { started with options := "{\"autoImplicit\":false}" } ==
       .restart "engine restarted: this file's Lake options differ from its quick start's") ""
-  check "EN7 late answer: a plugin the engine lacks restarts it"
+  check "late answer: a plugin the engine lacks restarts it"
     (lateVerdict started { started with plugins := fps #["/p/libA.dylib"] } ==
       .restart (restartReason 0 1)) ""
-  check "EN7 late answer: the same options and libraries change nothing"
+  check "late answer: the same options and libraries change nothing"
     (lateVerdict started started == .same) ""
   let rec_ : ProjectRecord := { root := "/w", stamp := #[], leanPath := #[], srcPath := #[],
                                 precompiled := false, options := "{\"autoImplicit\":false}" }
-  check "EN7 quick start: a later file starts with the record's options"
+  check "quick start: a later file starts with the record's options"
     (rec_.setup.options == rec_.options) ""
   -- end to end: the answers of A and B differ only in their options
   withTempDir fun tmp => do
@@ -99,10 +99,10 @@ def options (check : Check) : IO Unit := do
       let da ← diagsOf (root / "A.lean")
       invalidate root
       let db ← diagsOf (root / "B.lean")
-      check "EN7 engine: the lakefile's options apply (no sorry warning, no auto-bound α)"
+      check "engine: the lakefile's options apply (no sorry warning, no auto-bound α)"
         (!mentions da "declaration uses `sorry`" && mentions da "Unknown identifier `α`")
         s!"{repr (da.map (·.message))}"
-      check "EN7 engine: without Lake options, Lean's defaults"
+      check "engine: without Lake options, Lean's defaults"
         (mentions db "declaration uses `sorry`" && !mentions db "Unknown identifier")
         s!"{repr (db.map (·.message))}"
     invalidate root
@@ -121,25 +121,25 @@ def fakeMachO (name : String) (cmd : Nat := 0xc) : ByteArray := Id.run do
 /-- The argument, the Mach-O check and a static worker given a plugin. -/
 def plugins (check : Check) : IO Unit := do
   let lean := (← Ideil.Rt.sysroot) / "bin" / "lean"
-  check "EN7 Mach-O: the toolchain's lean links the shared Lean runtime"
+  check "Mach-O: the toolchain's lean links the shared Lean runtime"
     (← Ideil.Engine.Embedded.linksSharedLean lean) lean.toString
-  check "EN7 Mach-O: this static test executable does not, so it hosts no plugin"
+  check "Mach-O: this static test executable does not, so it hosts no plugin"
     (!(← Ideil.Engine.Embedded.linksSharedLean (← IO.appPath)) &&
      !(← Ideil.Engine.Embedded.hostsPlugins)) ""
-  check "EN7 Mach-O: a header naming @rpath/libleanshared.dylib, weak or not"
+  check "Mach-O: a header naming @rpath/libleanshared.dylib, weak or not"
     (Ideil.Engine.Embedded.machOLinksSharedLean (fakeMachO "@rpath/libleanshared.dylib") &&
      Ideil.Engine.Embedded.machOLinksSharedLean
        (fakeMachO "@rpath/libleanshared.dylib" 0x80000018)) ""
-  check "EN7 Mach-O: another library, another format, a short header"
+  check "Mach-O: another library, another format, a short header"
     (!Ideil.Engine.Embedded.machOLinksSharedLean (fakeMachO "@rpath/libleanshared_1.dylib") &&
      !Ideil.Engine.Embedded.machOLinksSharedLean "#!/bin/sh\n".toUTF8 &&
      !Ideil.Engine.Embedded.machOLinksSharedLean ((fakeMachO "x").extract 0 20)) ""
   let left ← Ideil.Engine.Embedded.takePlugins (fps #["/p/libA.dylib", "/p/libB.dylib"])
-  check "EN7 takePlugins: a process that cannot host plugins gives the import none"
+  check "takePlugins: a process that cannot host plugins gives the import none"
     (left.isEmpty && (← Ideil.Engine.Embedded.pluginsLeftOut.get) == 2) ""
   let preRec : ProjectRecord :=
     { root := "/w", stamp := #[], leanPath := #[], srcPath := #[], precompiled := true }
-  check "EN7 quick start: a precompiled project is served to an engine that cannot load plugins"
+  check "quick start: a precompiled project is served to an engine that cannot load plugins"
     (preRec.serves "/w" #[] "/w/A.lean" (servePrecompiled := true) &&
      !preRec.serves "/w" #[] "/w/A.lean") ""
   let started : SetupResult := { searchPath := fps #["/w/lib"] }
@@ -149,7 +149,7 @@ def plugins (check : Check) : IO Unit := do
       checkFile? := some "/w/A.lean", hostsPlugins := hosts }
   let vStatic ← (info false).lateVerdict? (some "/w/A.lean")
   let vShared ← (info true).lateVerdict? (some "/w/A.lean")
-  check "EN7 late answer: plugins count only for an engine that can load them"
+  check "late answer: plugins count only for an engine that can load them"
     (vStatic == some .same && vShared == some (.restart (restartReason 0 1)))
     s!"{repr vStatic} {repr vShared}"
   -- a static worker given the toolchain's own plugin library elaborates without it
@@ -172,7 +172,7 @@ def plugins (check : Check) : IO Unit := do
         eng.openDoc (root / "A.lean") (← IO.FS.readFile (root / "A.lean"))
         let idle ← eng.waitIdle 120000
         let ds ← eng.diagnostics
-        check "EN7 static worker: a file whose setup lists a plugin is checked without it"
+        check "static worker: a file whose setup lists a plugin is checked without it"
           (idle && ds.isEmpty && (info.setup?.map (·.plugins.size)) == some 1)
           s!"{repr (ds.map (·.message))}"
       finally eng.shutdown
@@ -185,7 +185,7 @@ def threads (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
   let set? ← IO.getEnv "LEAN_NUM_THREADS"
   let want := set?.getD (toString lookupThreads)
-  check "EN7 lookup: LEAN_NUM_THREADS for Lake unless the user set it"
+  check "lookup: LEAN_NUM_THREADS for Lake unless the user set it"
     ((← lookupEnv) == (if set?.isSome then #[] else #[("LEAN_NUM_THREADS", some want)])) ""
   let root := tmp / "proj"
   project root #[("A.lean", "def a := 1\n")]
@@ -202,7 +202,7 @@ esac
   withLake lake do
     discard <| computeFull (← LeanTests.Support.permit .engine) (wsAt root) (root / "A.lean")
   let ls := ((← IO.FS.readFile log).splitOn "\n").filter (!·.isEmpty)
-  check s!"EN7 lookup: setup-file and lake env run with {want} threads"
+  check s!"lookup: setup-file and lake env run with {want} threads"
     (ls.length == 2 && ls.all (·.endsWith s!"threads={want}")) s!"{ls}"
   invalidate root
 

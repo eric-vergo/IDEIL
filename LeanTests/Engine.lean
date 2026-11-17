@@ -486,10 +486,10 @@ def dependentSorryTests (r : IO.Ref Result) : IO Unit := do
     { range := rng 7 7, severity := .warning, message := "declaration uses 'sorry'",
       tag? := some .hasSorry }
   let out := Ideil.UI.EngineBridge.demoteDependentSorry ds #[sorryW]
-  check r "QA6-212: dependant of an errored decl is ok, own sorry stays"
+  check r "dependant of an errored decl is ok, own sorry stays"
     (out.decls.map (·.status) == #[.error, .ok, .sorry]) s!"{repr (out.decls.map (·.status))}"
   let noErr := { ds with decls := ds.decls.extract 1 3 }
-  check r "QA6-212: without an error in the file, sorryAx alone stays sorry"
+  check r "without an error in the file, sorryAx alone stays sorry"
     ((Ideil.UI.EngineBridge.demoteDependentSorry noErr #[]).decls.map (·.status) ==
       #[.sorry, .sorry]) ""
 
@@ -549,7 +549,7 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
     (22000, 7630, true, false, true), (25000, 7630, true, false, false),
     (28000, 7626, true, false, false)]
   let acts := replay cfg vTrace
-  check r "watch F-V: exact? growth 5557 -> 7630 MB is not killed (QA6-520)"
+  check r "watch F-V: exact? growth 5557 -> 7630 MB is not killed"
     (acts == [.setBaseline 5557, .none, .none, .none, .rebase 7630, .none, .none]) s!"{repr acts}"
   check r "watch F-V: a request (code actions) that grew the worker rebases after it"
     (replay cfg [(10000, 5557, true, false, false), (13000, 7700, true, true, false),
@@ -582,11 +582,11 @@ def watchdogTests (r : IO.Ref Result) : IO Unit := do
   let fold (ps : List (Bool × Bool × Nat × Nat)) : StuckRun :=
     ps.foldl (fun run (i, f, w, c) => stuckStep cfg run i f w c) {}
   let starved := List.replicate 7 (true, false, 1000, 300)
-  check r "QA9-302 stuck: a loop starved to 30 % of a core is still found"
+  check r "stuck: a loop starved to 30 % of a core is still found"
     (fold starved == { polls := 7, cpuMs := 2100 } &&
      stuckDecide cfg 20000 (some 4000) true false (fold starved) &&
      !stuckDecide cfg 20000 (some 4000) true false (fold (starved.take 6)))
-  check r "QA9-302 stuck: an idle worker on a busy machine never adds up"
+  check r "stuck: an idle worker on a busy machine never adds up"
     (fold (List.replicate 600 (true, false, 3000, 20)) == {} &&
      -- a short burst (a push, a GC) then quiet ends the run
      fold [(true, false, 1000, 900), (true, false, 1000, 10)] == {} &&
@@ -703,7 +703,7 @@ def sorryActionTests (r : IO.Ref Result) : IO Unit := do
   let _ ← eng.waitIdle 60000
   let ds ← eng.diagnostics
   let ua ← eng.codeActionsAt ⟨⟨0, 15⟩, ⟨0, 23⟩⟩
-  check r "QA9-306 an unknown identifier: an error, and no code action for it"
+  check r "an unknown identifier: an error, and no code action for it"
     (ds.any (fun d => d.severity == .error) && ua.isEmpty) s!"{repr ds} {repr ua}"
   eng.shutdown
 
@@ -721,7 +721,7 @@ def goalWidthTests (r : IO.Ref Result) : IO Unit := do
   let _ ← eng.waitIdle 60000
   for w in [40, 60] do
     match ← eng.goalsStructuredAt ⟨1, 2⟩ w with
-    | none => check r s!"QA9-607 goals at width {w}" false "no goals"
+    | none => check r s!"goals at width {w}" false "no goals"
     | some gs =>
       let fits := gs.goals.all fun g =>
         (g.hyps.all fun h =>
@@ -729,7 +729,7 @@ def goalWidthTests (r : IO.Ref Result) : IO Unit := do
           (h.type.splitOn "\n").all (lead + ·.length ≤ w)) &&
         (g.type.splitOn "\n").all (7 + ·.length ≤ w)
       let broken := gs.goals.any fun g => g.hyps.any fun h => (h.type.splitOn "\n").length > 1
-      check r s!"QA9-607 goals for a {w}-column pane fit it after their leads"
+      check r s!"goals for a {w}-column pane fit it after their leads"
         (fits && broken && !gs.goals.isEmpty) s!"{repr gs.goals}"
   eng.shutdown
 
@@ -751,7 +751,7 @@ def importSerialTests (r : IO.Ref Result) : IO Unit := do
     let _ ← eng.waitIdle 60000
     for d in ← eng.diagnostics do
       if d.severity == .error then bad := bad.push s!"{i}: {d.message}"
-  check r "QA9-301 a tab switch during an import: the next file imports cleanly" bad.isEmpty
+  check r "a tab switch during an import: the next file imports cleanly" bad.isEmpty
     s!"{bad}"
   eng.shutdown
 
@@ -768,20 +768,20 @@ def scratchTests (r : IO.Ref Result) : IO Unit := do
   let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
   eng.openDoc "/tmp/ideil-b6-scratch.lean" "def two := 2\n"
   let ds ← eng.evalScratch "#eval two + two\n#check Nat.add_comm\n#eval foo"
-  check r "B6 evalScratch: #eval two + two is 4 at 0:0" (ds.any fun d => d.severity == .info &&
+  check r "evalScratch: #eval two + two is 4 at 0:0" (ds.any fun d => d.severity == .info &&
     d.message.trimAscii == "4" && d.range.start == ⟨0, 0⟩) s!"{repr ds}"
-  check r "B6 evalScratch: #check Nat.add_comm on line 1" (ds.any fun d => d.severity == .info &&
+  check r "evalScratch: #check Nat.add_comm on line 1" (ds.any fun d => d.severity == .info &&
     d.message.startsWith "Nat.add_comm" && d.range.start.line == 1) s!"{repr ds}"
-  check r "B6 evalScratch: unknown identifier is an error on line 2"
+  check r "evalScratch: unknown identifier is an error on line 2"
     (ds.any fun d => d.severity == .error && d.range.start == ⟨2, 6⟩ &&
     (d.message.splitOn "foo").length > 1) s!"{repr ds}"
-  check r "B6 evalScratch: sorted by position" (ds.size == 3 && ds[0]!.range.start.line == 0 &&
+  check r "evalScratch: sorted by position" (ds.size == 3 && ds[0]!.range.start.line == 0 &&
     ds[2]!.range.start.line == 2) ""
   eng.update 1 ""
   let ds2 ← eng.evalScratch "#eval 1 + 1"
-  check r "B6 evalScratch on an empty file: the header state"
+  check r "evalScratch on an empty file: the header state"
     (ds2.any fun d => d.message.trimAscii == "2") s!"{repr ds2}"
-  check r "B6 evalScratch: no message → #[]" ((← eng.evalScratch "def x := 1").isEmpty) ""
+  check r "evalScratch: no message → #[]" ((← eng.evalScratch "def x := 1").isEmpty) ""
   eng.shutdown
   let ext : Engine := {
     openDoc := (fun _ _ => pure ())
@@ -792,8 +792,8 @@ def scratchTests (r : IO.Ref Result) : IO Unit := do
     waitIdle := (fun _ => pure true)
     restart := pure ()
     shutdown := pure () }
-  check r "B6 Engine.evalScratch default: #[]" ((← ext.evalScratch "#eval 1").isEmpty) ""
-  check r "B6 scratchError / messages" ((scratchError "m").severity == .error &&
+  check r "Engine.evalScratch default: #[]" ((← ext.evalScratch "#eval 1").isEmpty) ""
+  check r "scratchError / messages" ((scratchError "m").severity == .error &&
     (scratchError "m").range.start == ⟨0, 0⟩ &&
     (scratchTimeoutMsg 3000).startsWith "scratch evaluation did not finish in 3000 ms") ""
 
@@ -805,7 +805,7 @@ error. The info message comes cut with the marker that says how much is not show
 is there after the edit, and a scratch answer of that size arrives cut too. The cut and the cap
 themselves (`Worker.cutText`, `Worker.capMessages`) on small sizes. -/
 def bigMessageTests (r : IO.Ref Result) : IO Unit := do
-  check r "A3 cutText: a text that fits is unchanged; a longer one cut at a character boundary"
+  check r "cutText: a text that fits is unchanged; a longer one cut at a character boundary"
     (Worker.cutText "abc" 3 == "abc" &&
       (Worker.cutText "ab€cd" 4).startsWith "ab\n… [5 more bytes" &&
       (Worker.cutText (String.ofList (List.replicate 10 'x')) 4).endsWith "10 in all]") ""
@@ -813,30 +813,30 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
                             message := String.ofList (List.replicate (Worker.msgMaxBytes + 9) 'a') }
   let capped := Worker.capMessages (Array.replicate 20 big)
   let total := capped.foldl (fun n d => n + d.message.utf8ByteSize) 0
-  check r "A3 capMessages: each message at most its cap, the push at most a few MiB"
+  check r "capMessages: each message at most its cap, the push at most a few MiB"
     (capped.size == 20 && capped.all (·.message.utf8ByteSize ≤ Worker.msgMaxBytes + 120) &&
       total ≤ Worker.pushMaxBytes + Worker.msgMaxBytes + 20 * 400 &&
       (capped.back?.any (·.message.utf8ByteSize ≤ Worker.msgTailBytes + 120))) s!"{total}"
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
-  let some exe := exe? | check r "A3: ideil-engine worker found" false ""; return
+  let some exe := exe? | check r "big message: ideil-engine worker found" false ""; return
   let eng ← Supervised.create exe ({} : Worker.Args).toList 60000
     (gate := LeanTests.Support.permit .engine)
   let text := "#eval \"\".pushn 'a' 17500000\n"
   eng.openDoc "/tmp/ideil-fx-tr1-big.lean" text
   let _ ← eng.waitIdle 120000
   let ds ← eng.diagnostics
-  check r "A3 a 17.5 MB #eval output arrives as a message cut with its marker"
+  check r "a 17.5 MB #eval output arrives as a message cut with its marker"
     (ds.any fun d => d.severity == .info &&
       (d.message.splitOn "more bytes of this message not shown").length == 2 &&
       d.message.utf8ByteSize < 2 * Worker.msgMaxBytes) s!"{ds.size} {repr (ds.map (·.severity))}"
   eng.update 1 (text ++ "example : Nat := \"x\"\n")
   let _ ← eng.waitIdle 120000
   let ds2 ← eng.diagnostics
-  check r "A3 an error added after it is shown (the push is not lost)"
+  check r "an error added after it is shown (the push is not lost)"
     (ds2.any fun d => d.severity == .error && d.range.start.line == 1)
     s!"{repr (ds2.map (·.range))}"
   let sc ← eng.evalScratch "#eval \"\".pushn 'b' 17500000"
-  check r "A3 a scratch answer of that size arrives, cut with its marker"
+  check r "a scratch answer of that size arrives, cut with its marker"
     (sc.any fun d => (d.message.splitOn "more bytes of this message not shown").length == 2)
     s!"{repr (sc.map (·.message.length))}"
   eng.shutdown
@@ -856,10 +856,10 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
     IO.sleep 100
     st2 ← eng2.status
     ds3 ← eng2.diagnostics
-  check r "A3 a line over the cap: the file shows the lost report and the status is not busy"
+  check r "a line over the cap: the file shows the lost report and the status is not busy"
     (ds3 == #[Supervised.lostMessagesDiag] && !st2.busy) s!"busy={st2.busy} {ds3.size}"
   eng2.shutdown
-  check r "A3 the diagnostic shown when a report was lost all the same says so"
+  check r "the diagnostic shown when a report was lost all the same says so"
     (Supervised.lostMessagesDiag.severity == .error &&
       Supervised.lostMessagesDiag.message.startsWith "The engine's report for this file was larger \
         than 16 MiB") ""
@@ -871,19 +871,19 @@ open Ideil.Engine in
 is reported as not responding: the label tag, the note once; a normal worker is not. -/
 def helloTests (r : IO.Ref Result) : IO Unit := do
   let tag := Supervised.noAnswerTag
-  check r "QA6-102: stalled while the engine is created"
+  check r "stalled while the engine is created"
     (Ideil.UI.EngineBridge.supervisedStalled .supervised none true)
-  check r "QA6-102: stalled by the worker's label"
+  check r "stalled by the worker's label"
     (Ideil.UI.EngineBridge.supervisedStalled .supervised (some s!"supervised (pid 1){tag}") false)
-  check r "QA6-102: not stalled otherwise" (!Ideil.UI.EngineBridge.supervisedStalled .supervised
+  check r "not stalled otherwise" (!Ideil.UI.EngineBridge.supervisedStalled .supervised
     (some "supervised (pid 1)") false &&
     !Ideil.UI.EngineBridge.supervisedStalled .embedded none true)
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
-  let some exe := exe? | check r "QA6-102: ideil-engine worker found" false; return
+  let some exe := exe? | check r "hello: ideil-engine worker found" false; return
   -- the worker that hangs is the engine program's test build: the product honours no fault
   let hooked := ((System.FilePath.mk exe).parent.getD ".") / "ideil-engine-hooks"
   unless ← hooked.pathExists do
-    check r "QA6-102: ideil-engine-hooks built (lake build ideil-engine-hooks)" false; return
+    check r "ideil-engine-hooks built (lake build ideil-engine-hooks)" false; return
   let args := ({} : Worker.Args).toList
   -- The normal worker first, the hung one's fresh status right after its
   -- creation, then poll for the report (no fixed sleep); the normal worker proves its hello by
@@ -895,7 +895,7 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
     (env := #[("IDEIL_FAULT", some "worker-hang-hello"), ("IDEIL_FAULT_HANG_MS", some "6000")])
       (helloMs? := some 400)
   let h0 ← hung.status
-  check r "QA6-102: a fresh worker is not reported at once"
+  check r "a fresh worker is not reported at once"
     (!h0.label.endsWith tag && h0.note?.isNone) h0.label
   let mut h1 ← hung.status
   let mut notes : Array (Option String) := if h1.note?.isSome then #[h1.note?] else #[]
@@ -905,13 +905,13 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
     h1 ← hung.status
     if h1.note?.isSome then notes := notes.push h1.note?
   let h2 ← hung.status
-  check r "QA6-102: a worker without hello is reported (label)" (h1.label.endsWith tag) h1.label
-  check r "QA6-102: …with the note once" (notes == #[some Supervised.stalledNote] &&
+  check r "a worker without hello is reported (label)" (h1.label.endsWith tag) h1.label
+  check r "…with the note once" (notes == #[some Supervised.stalledNote] &&
     h2.note?.isNone) s!"{notes} {h2.note?}"
   ok.openDoc "/tmp/ideil-qa6-102-ok.lean" "def one := 1\n"
   let _ ← ok.waitIdle 60000
   let o1 ← ok.status
-  check r "QA6-102: a worker that said hello is not reported"
+  check r "a worker that said hello is not reported"
     (!o1.label.endsWith tag && o1.note?.isNone) o1.label
   hung.shutdown
   ok.shutdown
@@ -932,7 +932,7 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
       let o ← IO.Process.output { cmd := "ps", args := #["-o", "comm=", "-p", p] }
       pure o.stdout.trimAscii.toString
     | none => pure ""
-  check r "QA9-304 the hello's pid: the worker behind a wrapper, not the wrapper"
+  check r "the hello's pid: the worker behind a wrapper, not the wrapper"
     (comm.endsWith "ideil-engine") s!"{wl} {comm}"
   w.shutdown
 
@@ -943,7 +943,7 @@ replaced at once (new pid, the old process gone, so its memory is released) with
 the next scratch command runs in the new worker without a manual restart. -/
 def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
-  let some exe := exe? | check r "QA7-202: ideil-engine worker found" false; return
+  let some exe := exe? | check r "scratch runaway: ideil-engine worker found" false; return
   let pidOf (label : String) : Option Nat :=
     match label.splitOn " (pid " with
     | _ :: rest :: _ => ((rest.splitOn ")").headD "").toNat?
@@ -955,16 +955,16 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
   let some pid0 := pidOf st0.label
-    | check r "QA7-202: the worker's pid in the label" false st0.label; eng.shutdown; return
+    | check r "scratch runaway: the worker's pid in the label" false st0.label; eng.shutdown; return
   let t0 ← IO.monoMsNow
   let ds ← eng.evalScratch
     "#eval Id.run do\n  let mut i := 0\n  while i < 10 ^ 18 do\n    i := i + 1\n  pure i"
   let dt := (← IO.monoMsNow) - t0
-  check r "QA7-202: the runaway is answered with the restarted wording within the call's bound"
+  check r "the runaway is answered with the restarted wording within the call's bound"
     (ds.any (·.message == scratchTimeoutRestartedMsg (2 * gt)) && ds.all isScratchTimeout &&
       dt < 4 * gt + 4000) s!"{repr ds} in {dt} ms"
   let st1 ← eng.status
-  check r "QA7-202: a new worker (pid changed), the note says so"
+  check r "a new worker (pid changed), the note says so"
     (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? ==
       some "worker restarted (a scratch evaluation did not stop)")
     s!"{st0.label} → {st1.label} {st1.note?}"
@@ -973,18 +973,18 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
   for _ in [0:30] do
     if (← Supervised.sample pid0 none).isNone then gone := true; break
     IO.sleep 100
-  check r "QA7-202: the previous worker process has exited" gone s!"pid {pid0} still listed"
+  check r "the previous worker process has exited" gone s!"pid {pid0} still listed"
   -- the next command runs in the new worker (the document was replayed), no Ctrl-R needed;
   -- once the replayed document is elaborated, not after a fixed delay
   let _ ← eng.waitIdle 60000
   let ds2 ← eng.evalScratch "#eval two + 2"
-  check r "QA7-202: the next scratch command answers in the new worker"
+  check r "scratch runaway: the next scratch command answers in the new worker"
     (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
   let st2 ← eng.status
-  check r "QA7-202: the worker is kept after a good answer" (pidOf st2.label == pidOf st1.label)
+  check r "the worker is kept after a good answer" (pidOf st2.label == pidOf st1.label)
     s!"{st1.label} {st2.label}"
   eng.shutdown
-  check r "QA7-202: messages"
+  check r "messages"
     ((scratchTimeoutRestartedMsg 3000).endsWith "the worker was restarted" &&
     isScratchTimeout (scratchError (scratchTimeoutMsg 3000)) && !isScratchTimeout
       (scratchError scratchNotReadyMsg)) ""
@@ -997,13 +997,13 @@ note says so, and the next command runs in the new worker. A cap of `none` keeps
 time-based rule only. -/
 def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
-  let some exe := exe? | check r "QA7-311: ideil-engine worker found" false; return
+  let some exe := exe? | check r "scratch memory cap: ideil-engine worker found" false; return
   let pidOf (label : String) : Option Nat :=
     match label.splitOn " (pid " with
     | _ :: rest :: _ => ((rest.splitOn ")").headD "").toNat?
     | _ => none
   let gt := 5000
-  check r "QA7-311: the cap's message and its test"
+  check r "the cap's message and its test"
     (isScratchRssRestart (scratchError (scratchRssRestartedMsg 900 64)) &&
     (scratchRssRestartedMsg 900 64).endsWith
       "exceeded 64 MB of growth (RSS 900 MB) and was restarted" &&
@@ -1015,17 +1015,18 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
   let some pid0 := pidOf st0.label
-    | check r "QA7-311: the worker's pid in the label" false st0.label; eng.shutdown; return
+    | check r "scratch memory cap: the worker's pid in the label" false st0.label
+      eng.shutdown; return
   let t0 ← IO.monoMsNow
   -- a list of 10^9 boxed naturals: gigabytes if it ran to the end (QA's 44 GB spike)
   let ds ← eng.evalScratch "#eval (List.range 1000000000).length"
   let dt := (← IO.monoMsNow) - t0
-  check r "QA7-311: the runaway is stopped by the memory cap, long before the 10 s budget"
+  check r "the runaway is stopped by the memory cap, long before the 10 s budget"
     (ds.any isScratchRssRestart && dt < 2 * gt) s!"{repr ds} in {dt} ms"
-  check r "QA7-311: the row names the cap"
+  check r "the row names the cap"
     (ds.any fun d => (d.message.splitOn "exceeded 64 MB of growth (RSS ").length > 1) s!"{repr ds}"
   let st1 ← eng.status
-  check r "QA7-311: a new worker (pid changed), the note names the cap"
+  check r "a new worker (pid changed), the note names the cap"
     (pidOf st1.label != some pid0 && (pidOf st1.label).isSome && st1.note? ==
       some "worker restarted (a scratch evaluation exceeded 64 MB of growth)")
     s!"{st0.label} → {st1.label} {st1.note?}"
@@ -1033,16 +1034,16 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   for _ in [0:50] do
     if (← Supervised.sample pid0 none).isNone then gone := true; break
     IO.sleep 100
-  check r "QA7-311: the previous worker process has exited (its memory released)" gone
+  check r "the previous worker process has exited (its memory released)" gone
     s!"pid {pid0} still listed"
   -- the new worker replays the document first; an evaluation started meanwhile would count the
   -- replay's import loading as its own growth and be stopped
   let _ ← eng.waitIdle 60000
   let ds2 ← eng.evalScratch "#eval two + 2"
-  check r "QA7-311: the next scratch command answers in the new worker"
+  check r "scratch memory cap: the next scratch command answers in the new worker"
     (ds2.any fun d => d.message.trimAscii == "4") s!"{repr ds2}"
   let st2 ← eng.status
-  check r "QA7-311: a small evaluation keeps the worker" (pidOf st2.label == pidOf st1.label)
+  check r "a small evaluation keeps the worker" (pidOf st2.label == pidOf st1.label)
     s!"{st1.label} {st2.label}"
   eng.shutdown
   -- the cap off: a modest allocation (tens of MB) passes
@@ -1052,11 +1053,11 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   eng2.openDoc "/tmp/ideil-f3-rss2.lean" "def two := 2\n"
   let _ ← eng2.waitIdle 60000
   let ds3 ← eng2.evalScratch "#eval (List.range 2000000).length"
-  check r "QA7-311: with the cap off a 2-million list evaluates"
+  check r "with the cap off a 2-million list evaluates"
     (ds3.any fun d => d.message.trimAscii == "2000000") s!"{repr ds3}"
   eng2.shutdown
   -- the environment rule
-  check r "QA7-311: IDEIL_SCRATCH_RSS_MB default" ((← Supervised.scratchRssCapFromEnv) ==
+  check r "IDEIL_SCRATCH_RSS_MB default" ((← Supervised.scratchRssCapFromEnv) ==
     some 8192 || (← IO.getEnv "IDEIL_SCRATCH_RSS_MB").isSome) ""
 
 open Ideil.Engine in
@@ -1065,7 +1066,7 @@ scratch command that runs code at once (V's runaway grew the app ≈ 5 GB/s and 
 process can stop it), and still answers `#check` / `#reduce`; the engine CLI's embedded engine
 (`Project.createEmbedded`, a short-lived process) keeps `#eval`. -/
 def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
-  check r "QA7-502: scratchRunsCode"
+  check r "scratchRunsCode"
     (scratchRunsCode "#eval 1" && scratchRunsCode "  #eval! (List.range 9).length" &&
     scratchRunsCode "#check 1\n#eval 2" && scratchRunsCode "#guard_msgs in\n#eval 1" &&
       scratchRunsCode "run_cmd pure ()" &&
@@ -1085,14 +1086,14 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   let t0 ← IO.monoMsNow
   let ds ← eng.evalScratch "#eval (List.range 100000000000).length"
   let dt := (← IO.monoMsNow) - t0
-  check r "QA7-502: the app's embedded engine refuses a runaway #eval at once"
+  check r "the app's embedded engine refuses a runaway #eval at once"
     (ds.size == 1 && ds[0]!.message == embeddedEvalRefusedMsg && ds[0]!.severity == .error &&
       dt < 500) s!"{repr ds} in {dt} ms"
-  check r "QA7-502: the message" (embeddedEvalRefusedMsg ==
+  check r "the message" (embeddedEvalRefusedMsg ==
     "#eval is not available with the embedded engine (use the default supervised engine); \
       #check/#print/#reduce work") ""
   let ds2 ← eng.evalScratch "#check two\n#reduce two + two"
-  check r "QA7-502: #check and #reduce still answer in the file's context"
+  check r "#check and #reduce still answer in the file's context"
     (ds2.any (fun d => d.message.startsWith "two : Nat") &&
       ds2.any (fun d => d.message.trimAscii == "4")) s!"{repr ds2}"
   eng.shutdown
@@ -1100,7 +1101,7 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   cli.openDoc f "def two := 2\n"
   let _ ← cli.waitIdle 60000
   let ds3 ← cli.evalScratch "#eval two + two"
-  check r "QA7-502: the engine CLI's embedded engine keeps #eval"
+  check r "the engine CLI's embedded engine keeps #eval"
     (ds3.any fun d => d.message.trimAscii == "4") s!"{repr ds3}"
   cli.shutdown
   IO.FS.removeFile f

@@ -278,7 +278,7 @@ def c1InText (check : Check) : IO Unit := do
   let l := layout s
   let row := (scr.cells.getD l.text.y #[]).extract l.text.x (l.text.x + 40)
   let shown := String.ofList (row.toList.map (·.ch))
-  check "C1 controls in the GUI editor's cells: U+0085 as U+FFFD, the others as VS Code draws them"
+  check "controls in the GUI editor's cells: U+0085 as U+FFFD, the others as VS Code draws them"
     ((shown.splitOn "a\u0080b\uFFFDc\u009Bd\u009Fe").length > 1) shown.quote
   let tdoc : EditorDoc := { buf := Buffer.ofString (line ++ "\u202E") }
   let t : State := { docs := #[tdoc], cols := 100, rows := 20 }
@@ -286,10 +286,10 @@ def c1InText (check : Check) : IO Unit := do
   let tl := layout t
   let trow := String.ofList (((ts.cells.getD tl.text.y #[]).extract tl.text.x
     (tl.text.x + 60)).toList.map (·.ch))
-  check "C1 controls in the terminal UI's cells: every one as U+FFFD, no raw C1 code point"
+  check "controls in the terminal UI's cells: every one as U+FFFD, no raw C1 code point"
     ((trow.splitOn "a\uFFFDb\uFFFDc\uFFFDd\uFFFDe").length > 1 &&
       !trow.any fun c => 0x80 ≤ c.toNat && c.toNat < 0xA0) trow.quote
-  check "C1 controls: a bidirectional control stays marked in both front ends"
+  check "controls: a bidirectional control stays marked in both front ends"
     (!trow.contains '\u202E' && Screen.guiCellChar '\u202E' != '\u202E') trow.quote
 
 /-- Every Unicode space other than U+0020 that VS Code's invisible-character highlight boxes shows

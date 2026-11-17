@@ -160,14 +160,14 @@ def listChecks (ck : Check) : IO Unit := do
         rows.contains (.check i) && rows.contains (.checkOn i)
       let sorted := (List.range (meas.size - min meas.size 1)).all fun i =>
         (rp.failures[i]!).ratio ≤ (rp.failures[i + 1]!).ratio
-      ck s!"TH7: the Check list is the failing measured pairs worst first, then the declared ones \
+      ck s!"the Check list is the failing measured pairs worst first, then the declared ones \
           (Dark 2026, {fe})"
         (got == want && twoRows && sorted && rp.failures.size > 0)
         s!"{got.size} vs {want.size}: {(rp.failures.extract 0 4).map failStr}"
-      ck s!"TH7: the Check pill counts the Check list (Dark 2026, {fe})"
+      ck s!"the Check pill counts the Check list (Dark 2026, {fe})"
         ((ThemeEditor.pills.pillText s .check true).endsWith s!"✗{rp.failures.size}")
         (ThemeEditor.pills.pillText s .check true)
-    | _, _ => ck s!"TH7: the Check page has its report (Dark 2026, {fe})" false ""
+    | _, _ => ck s!"the Check page has its report (Dark 2026, {fe})" false ""
 
 /-! ## 2. Fix all -/
 
@@ -217,10 +217,10 @@ def fixAllChecks (ck : Check) : IO Unit := do
             rp.apartAt i
           if !why then unexplained := unexplained.push s!"{tb.label}: {failStr f}"
       | none => unexplained := unexplained.push s!"{tb.label}: no report"
-    IO.println s!"  TH7: a on Dark 2026 ({fe}), failures per page before → after: {summary}"
-    ck s!"TH7: a on every page of Dark 2026 leaves nothing Fix all could fix and moves no pin \
+    IO.println s!"  a on Dark 2026 ({fe}), failures per page before → after: {summary}"
+    ck s!"a on every page of Dark 2026 leaves nothing Fix all could fix and moves no pin \
         ({fe})" (left.isEmpty && moved.isEmpty) s!"{left.toList.take 6} moved {moved}"
-    ck s!"TH7: every failure a leaves on Dark 2026 says why on the Check page ({fe})"
+    ck s!"every failure a leaves on Dark 2026 says why on the Check page ({fe})"
       unexplained.isEmpty s!"{unexplained.toList.take 6}"
 
 /-! ## 3. Fix on a default colour, 4. Fix on a reversed cell -/
@@ -245,14 +245,14 @@ def defaultChecks (ck : Check) : IO Unit := do
     let explicit := (if bg then st.bg else st.fg) matches .rgb ..
     let after := (cacheOf s1).scoredPairs.filter fun (p, _) =>
       ThemeCheck.inkSlot? p == some (k, bg) && f.pair?.any fun q => q.bg == p.bg && q.role == p.role
-    ck "TH7: Fix on a default colour says first that it becomes an override, then makes one"
+    ck "Fix on a default colour says first that it becomes an override, then makes one"
       (says && (r1.any fun r => (r.override? r.mode k).isSome) && explicit &&
         ((ted s1).hint.splitOn "an override").length > 1)
       s!"{failStr f}: {(ted s1).hint}"
-    ck "TH7: Fix on a default colour raises the pair to its target"
+    ck "Fix on a default colour raises the pair to its target"
       (!after.isEmpty && after.all fun (p, r?) => r?.any (· ≥ p.role.target - 0.005))
       s!"{after.map (·.2)}"
-  | _, _ => ck "TH7: Dark 2026 has a failure whose ink is a default colour" false ""
+  | _, _ => ck "Dark 2026 has a failure whose ink is a default colour" false ""
 
 /-- Fix on a reversed cell's pair, by the keys alone (select the slot's background, `f`), so that
 the check runs on the parent too. -/
@@ -262,13 +262,13 @@ def reverseChecks (ck : Check) : IO Unit := do
   let rev := (cacheOf s).scoredPairs.filter fun (p, r?) =>
     (p.fg.owner?.any (·.2 == .bg)) && failing p r?
   match rev[0]? with
-  | none => ck "TH7: Dark+ GUI has a failing reversed pair" false ""
+  | none => ck "Dark+ GUI has a failing reversed pair" false ""
   | some (p, r0) =>
     let (k, _) := p.fg.owner?.getD (.editor, .bg)
     let s1 := go (s.select (.slot k .bg)) [key (.char 'f')]
     let after := (cacheOf s1).scoredPairs.filter fun (q, _) =>
       q.fg.owner? == some (k, .bg) && q.bg.owner? == p.bg.owner? && q.role == p.role
-    ck "TH7: Fix on a reversed cell moves the colour it draws, and the measured pair meets its \
+    ck "Fix on a reversed cell moves the colour it draws, and the measured pair meets its \
         target"
       (!after.isEmpty && after.all (fun (q, r?) => r?.any (· ≥ q.role.target - 0.005)) &&
         (s1.themeSpec.get k).bg != (s.themeSpec.get k).bg &&
@@ -286,10 +286,10 @@ def depthChecks (ck : Check) : IO Unit := do
     let labelled := rows.any fun
       | .note t => t.startsWith "16-colour fallback: " && (t.splitOn "chrome.border").length > 1
       | _ => false
-    ck "TH7: at 16 colours the Check page labels the terminal border swap \"16-colour fallback\""
+    ck "at 16 colours the Check page labels the terminal border swap \"16-colour fallback\""
       (rp.depth? == some Ansi.Caps.c16 && !rp.measuring && labelled && !rp.fallbacks.isEmpty)
       s!"{rp.fallbacks.size} {rows.size}"
-  | none => ck "TH7: the Check page at 16 colours has a report" false ""
+  | none => ck "the Check page at 16 colours has a report" false ""
   -- the pixel GUI: q shows the terminal rendition with its caption; its pairs are the terminal's
   let g0 := openIn .dark2026 "px"
   let (g, cs) := feed g0 [key (.char '9'), key (.char 'q')]
@@ -306,15 +306,15 @@ def depthChecks (ck : Check) : IO Unit := do
   let rp? := report? g
   let cellsOnly := rp?.any fun rp => rp.failures.all fun f =>
     f.pair?.any fun p => p.role == .glyph || p.role == .line
-  ck "TH7: in the pixel GUI q shows the terminal rendition at 256 colours with its caption"
+  ck "in the pixel GUI q shows the terminal rendition at 256 colours with its caption"
     (cap.startsWith "as a 256-colour terminal shows it" && !rgbIn &&
       (ted g).depthFrame?.isSome) cap
-  ck "TH7: in the pixel GUI the pairs at 256 colours come from the terminal rendition only"
+  ck "in the pixel GUI the pairs at 256 colours come from the terminal rendition only"
     (issued == #[(Scene.refSize none, Ansi.Caps.c256)] && cellsOnly &&
       (rp?.any fun rp => rp.depth? == some Ansi.Caps.c256 && !rp.measuring))
     s!"{issued.size} {rp?.map (·.failures.size)}"
   let g2 := go g [key (.char 'q'), key (.char 'q')]
-  ck "TH7: q steps 24-bit, 256, 16 and back to 24-bit in the designer"
+  ck "q steps 24-bit, 256, 16 and back to 24-bit in the designer"
     ((ted g2).depthCaps?.isNone && !(ThemeEditor.probeLine g2).startsWith "as a") ""
 
 /-! ## 6. The presets -/
@@ -334,39 +334,39 @@ def presetChecks (ck : Check) : IO Unit := do
         if fs?.isNone then bad := bad.push s!"{k} {fe}: not measured"
         for f in fs do bad := bad.push s!"{k} {fe}: {failStr f}"
       else sizes := sizes.push s!"{k} {fe} {fs.size}"
-  IO.println s!"  TH7: Check list sizes of the VS Code presets: {sizes}"
-  ck "TH7: IDEiL Dark and IDEiL Light have no contrast failure in any front end" bad.isEmpty
+  IO.println s!"  Check list sizes of the VS Code presets: {sizes}"
+  ck "IDEiL Dark and IDEiL Light have no contrast failure in any front end" bad.isEmpty
     s!"{bad.toList.take 6}"
-  ck "TH7: the Check page reports a preset and never changes it" changed.isEmpty s!"{changed}"
+  ck "the Check page reports a preset and never changes it" changed.isEmpty s!"{changed}"
 
 /-! ## 8. By mouse -/
 
 /-- The Check page by mouse in the pixel GUI. -/
 def mouseChecks (ck : Check) : IO Unit := do
   let s := openIn .dark2026 "px"
-  let some s := clickAt? s "theme.tab:9" | ck "TH7: the Check pill is a target" false ""
-  ck "TH7: a press on the Check pill shows the Check page with its failures"
+  let some s := clickAt? s "theme.tab:9" | ck "the Check pill is a target" false ""
+  ck "a press on the Check pill shows the Check page with its failures"
     ((ted s).page == .check && (report? s).any (·.failures.size > 1)) ""
-  let some s := clickAt? s "theme.check:1" | ck "TH7: a failure's row is a target" false ""
-  ck "TH7: a press on a failure selects it" ((ted s).checkSel == 1) s!"{(ted s).checkSel}"
+  let some s := clickAt? s "theme.check:1" | ck "a failure's row is a target" false ""
+  ck "a press on a failure selects it" ((ted s).checkSel == 1) s!"{(ted s).checkSel}"
   let i := ((report? s).bind fun rp =>
     (Array.range rp.failures.size).find? (ThemeEditor.fixable (ted s))).getD 0
   let before := s.themeSpec
   let some s := clickAt? s s!"theme.check.fix:{i}" |
-    ck s!"TH7: failure {i}'s Fix button is a target" false ""
-  ck "TH7: a press on Fix fixes that failure"
+    ck s!"failure {i}'s Fix button is a target" false ""
+  ck "a press on Fix fixes that failure"
     (s.themeSpec != before && ((ted s).hint.startsWith "Fixed")) (ted s).hint
   let before := s.themeSpec
-  let some s := clickAt? s "theme.check.button:fixall" | ck "TH7: Fix all is a target" false ""
-  ck "TH7: a press on Fix all fixes the page"
+  let some s := clickAt? s "theme.check.button:fixall" | ck "Fix all is a target" false ""
+  ck "a press on Fix all fixes the page"
     (s.themeSpec != before && ((ted s).hint.splitOn "fixed").length > 1) (ted s).hint
   let some s := clickAt? s "theme.check.button:depth" |
-    ck "TH7: the depth control is a target" false ""
-  ck "TH7: a press on the depth control shows the 256-colour terminal rendition"
+    ck "the depth control is a target" false ""
+  ck "a press on the depth control shows the 256-colour terminal rendition"
     ((ted s).depthCaps? == some Ansi.Caps.c256 &&
       (ThemeEditor.probeLine s).startsWith "as a 256-colour terminal shows it") ""
   let tx := texts (PxThemeEd.ops s)
-  ck "TH7: the Check page's pixel rows draw its controls"
+  ck "the Check page's pixel rows draw its controls"
     (tx.contains "q 256" && tx.contains "a Fix all" && tx.contains "F Fit") s!"{tx.size}"
 
 /-! ## The model -/
@@ -375,7 +375,7 @@ def mouseChecks (ck : Check) : IO Unit := do
 def run (ck : Check) : IO Unit := do
   let s := (openD (base 140 40 .dark2026)).1
   let (s1, _) := feed s [key (.char 'c')]
-  ck "TH7: c says the colour-blindness view is not available"
+  ck "c says the colour-blindness view is not available"
     ((ted s1).hint == "c: the colour-blindness view is not available") (ted s1).hint
   let mut sim : Array String := #[]
   for f in ["Ideil/UI/ThemeCheck.lean", "Ideil/UI/ThemeCheck/Depth.lean",
@@ -383,14 +383,14 @@ def run (ck : Check) : IO Unit := do
     let t := (← IO.FS.readFile f).toLower
     for w in ["simulat", "cvd", "protan", "deutan", "tritan", "machado"] do
       if (t.splitOn w).length > 1 then sim := sim.push s!"{f}: {w}"
-  ck "TH7: the Check page's modules hold no colour-blindness simulation" sim.isEmpty s!"{sim}"
-  ck "TH7: q steps 24-bit, 256, 16, 24-bit"
+  ck "the Check page's modules hold no colour-blindness simulation" sim.isEmpty s!"{sim}"
+  ck "q steps 24-bit, 256, 16, 24-bit"
     (ThemeEditor.nextDepth none == some Ansi.Caps.c256 &&
       ThemeEditor.nextDepth (some Ansi.Caps.c256) == some Ansi.Caps.c16 &&
       ThemeEditor.nextDepth (some Ansi.Caps.c16) == none) ""
   let keys (tb : ThemeSlot.Tab) : String :=
     ThemeEditor.pageKeys (s.setThemeEd { (ted s) with page := tb })
-  ck "TH7: the hint rows list a (fix all), F (fit) and q (depth)"
+  ck "the hint rows list a (fix all), F (fit) and q (depth)"
     ([ThemeSlot.Tab.editor, .syntax, .check].all fun tb =>
       let k := keys tb
       (k.splitOn "a fix all").length > 1 && (k.splitOn "F fit").length > 1 &&
@@ -455,7 +455,7 @@ def runTiming (ck : Check) : IO Unit := do
     [("↓", [key .down]), ("f", [key (.char 'f')]), ("a", [key (.char 'a')]),
       ("q", [key (.char 'q')]), ("Enter", [key .enter])]
   let measure : IO (Float × Array (String × Float × Float)) :=
-    ThProv.withTimingLock (owner := "TH7 (LeanTests/ThCheck.lean timing)") do
+    ThProv.withTimingLock (owner := "(LeanTests/ThCheck.lean timing)") do
       let load0 ← ThProv.loadAvg
       let mut rows : Array (String × Float × Float) := #[]
       for (fe, s) in [("cells", cells), ("px", px)] do
@@ -479,11 +479,11 @@ def runTiming (ck : Check) : IO Unit := do
     let (l', r') ← measure
     pure (max first.1 l', (first.2.zip r').map fun (a, b) => if b.2.2 < a.2.2 then b else a)
   let line := ", ".intercalate (rows.toList.map fun (n, m, p) => s!"{n} {m}/{p}")
-  IO.println s!"TH7 timing (median/p95 ms, load {load}): {line}"
+  IO.println s!"timing (median/p95 ms, load {load}): {line}"
   if load > 33 then
-    ck "TH7: Check page key timing (not comparable above load 33)" true ""
+    ck "Check page key timing (not comparable above load 33)" true ""
   else
-    ck "TH7: no Check page key costs the main thread more than 10 ms in cells (p95; a, every \
+    ck "no Check page key costs the main thread more than 10 ms in cells (p95; a, every \
       failure fixed as one edit, 50 ms)" (!keysOver rows) line
 
 end ThCheck

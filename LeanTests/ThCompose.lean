@@ -70,13 +70,13 @@ def runGuard (ck : Check) : IO Unit := do
     let rows := PixelHitPath.scenes.map fun (n, s) => s!"{n} {hex (IdeilGui.screenOf s)}"
     IO.FS.createDirAll "tests/th"
     IO.FS.writeFile digestPath ("\n".intercalate rows.toList ++ "\n")
-    IO.println s!"TH15: wrote {digestPath} ({rows.size} scenes)"
+    IO.println s!"wrote {digestPath} ({rows.size} scenes)"
     return
   let gold ← recorded
   let differ := guardScenes.filterMap fun (n, s) =>
     let d := hex (IdeilGui.screenOf s)
     if (gold.find? (·.1 == n)).map (·.2) == some d then none else some n
-  ck "TH15: the window frame of every scene without the designer is the recorded one (guard)"
+  ck "the window frame of every scene without the designer is the recorded one (guard)"
     (gold.size == PixelHitPath.scenes.size && differ.isEmpty) s!"{differ} ({gold.size} recorded)"
 
 /-! ## The embed -/
@@ -146,15 +146,15 @@ def embedFailure? (s : State) : Option String := Id.run do
 def runEmbed (ck : Check) : IO Unit := do
   let bad := Scene.Id.all.filterMap fun id =>
     (embedFailure? (showing 1440 900 .dark2026 id)).map (s!"{id.key}: " ++ ·)
-  ck "TH15: every scene embedded equals the scene composed alone, translated (cells, ops, tiles)"
+  ck "every scene embedded equals the scene composed alone, translated (cells, ops, tiles)"
     bad.isEmpty s!"{bad}"
   -- the preview's cells in the window are the scene's, the cell's point is the preview's origin
   let s := showing 1440 900 .dark2026 .workbench
   match Draw.designerEmbed s, (layout s).px with
   | some e, some px =>
-    ck "TH15: the host cell rectangle's corner is the preview's origin"
+    ck "the host cell rectangle's corner is the preview's origin"
       (px.cellPt px.tiles e.col e.row == (e.x, e.y)) s!"{e.x},{e.y}"
-  | _, _ => ck "TH15: the designer embeds its preview" false ""
+  | _, _ => ck "the designer embeds its preview" false ""
   -- inside a card's outline the cells answer for themselves: a point on an editor line's text
   let c := cacheOf s
   let inText := match PxTargets.find? s "theme.preview:editor-line-6", ThemeEditor.previewPt? s with
@@ -164,9 +164,9 @@ def runEmbed (ck : Check) : IO Unit := do
       | some (cc, rr) => ThemeEditor.markAt? s x y == c.map.atCell? cc rr
       | none => false
     | _, _ => false
-  ck "TH15: a point inside the scene's editor card names the cell there, not the card's outline"
+  ck "a point inside the scene's editor card names the cell there, not the card's outline"
     inText ""
-  ck "TH15: no 'terminal rendition' caption: the probe line names the element"
+  ck "no 'terminal rendition' caption: the probe line names the element"
     (!(ThemeEditor.probeLine s).startsWith "terminal rendition") (ThemeEditor.probeLine s)
 
 /-! ## Provenance on the composed scenes -/
@@ -181,14 +181,14 @@ def runProvenance (ck : Check) : IO Unit := do
       let p := ThProv.probe .gui id.key id key sp base
       let c := cacheOf s
       let ops := ((ThProv.drawnElems p.map).filter (· ≥ 2 * p.map.cols * p.map.rows)).size
-      ck s!"TH15: {id.key}/{key}: the designer's map is the decode of the composed scene"
+      ck s!"{id.key}/{key}: the designer's map is the decode of the composed scene"
         (p.err.isNone && c.inPoints && c.map.paints.map (·.drawn) == p.map.paints.map (·.drawn) &&
           c.map.ops.size == p.map.ops.size && ops > 0) s!"{p.err} {ops} ops"
       if key == "dark2026" then
-        ThProv.ckList ck s!"TH15: {id.key}/{key}: value decode equals perturbation (ops included)"
+        ThProv.ckList ck s!"{id.key}/{key}: value decode equals perturbation (ops included)"
           (ThProv.perturbationFailures p)
       else
-        ThProv.ckList ck s!"TH15: {id.key}/{key}: owner inclusion" (ThProv.inclusionFailures p)
+        ThProv.ckList ck s!"{id.key}/{key}: owner inclusion" (ThProv.inclusionFailures p)
   -- the reach: the diff of a fresh nudged render, containing the owner regions
   let s := showing 1440 900 .dark2026 .workbench
   let s := feedG (s.select (.slot .editor .fg)) [.focus true]
@@ -201,12 +201,12 @@ def runProvenance (ck : Check) : IO Unit := do
     let fresh := Paint.diffBoxes real (frameOf st) pal (palFor .gui st) port.placement
     let regs := c.map.regions .editor .fg
     let inside := regs.all fun r => bs.any (·.covers r)
-    ck "TH15: the reach of editor.text is the diff of a fresh nudged render, in points"
+    ck "the reach of editor.text is the diff of a fresh nudged render, in points"
       (fresh matches .ok _ && (match fresh with | .ok f => f == bs | _ => false) && !bs.isEmpty &&
         bs.all fun b => b.x + b.w ≤ (ThemeEditor.previewPt? s).get!.w)
       s!"{bs.size} boxes"
-    ck "TH15: the reach of editor.text contains its owner regions" (inside) s!"{regs.size}"
-  | _, _ => ck "TH15: the reach of editor.text" false ""
+    ck "the reach of editor.text contains its owner regions" (inside) s!"{regs.size}"
+  | _, _ => ck "the reach of editor.text" false ""
 
 /-! ## The scene's own palette -/
 
@@ -214,7 +214,7 @@ def runProvenance (ck : Check) : IO Unit := do
 preview's cells and ops change, every other cell, op and tile of the window frame stays. -/
 def runPalette (ck : Check) : IO Unit := do
   let s := showing 1440 900 .darkPlusGui .workbench
-  let some e := Draw.designerEmbed s | ck "TH15: palette: the embed" false ""; return
+  let some e := Draw.designerEmbed s | ck "palette: the embed" false ""; return
   let c := cacheOf s
   let pal2 := ThemePalette.ofTheme (Theme.ofSpec .light {})
   let e2 := { e with frame := c.frame.resolve pal2 }
@@ -239,13 +239,13 @@ def runPalette (ck : Check) : IO Unit := do
     let nu := if u.isEmpty then 0 else (PxFrame.clipRun e r u).size
     let no := if o.isEmpty then 0 else (PxFrame.clipRun e r o).size
     a.extract 0 (k - nu) ++ a.extract k (k + 1) ++ a.extract (k + 1 + no) a.size
-  ck "TH15: a second palette changes the preview's cells and ops"
+  ck "a second palette changes the preview's cells and ops"
     (cellsIn && f1.chrome != f2.chrome) ""
-  ck "TH15: a second palette leaves every host cell, op and tile of the window as it was"
+  ck "a second palette leaves every host cell, op and tile of the window as it was"
     (cellsOut && strip f1 u1 o1 == strip f2 u2 o2 && f1.tiles == f2.tiles &&
       ThemePalette.ofTheme s.theme == ThemePalette.ofTheme s.theme) ""
   -- the window's backend palette is the window theme's, whatever the scene's
-  ck "TH15: the embedded scene's colours are resolved: no palette-relative colour reaches the host"
+  ck "the embedded scene's colours are resolved: no palette-relative colour reaches the host"
     (e.frame.chrome.all fun op => (Paint.opColor op).all fun (c, _, _) => c matches .rgb ..) ""
 
 /-! ## The GUI's stores -/
@@ -263,7 +263,7 @@ def runCaps (ck : Check) : IO Unit := do
   let nops ← cDefine "c/ideil_gui_px.c" "NOPS"
   let npool ← cDefine "c/ideil_gui_px.c" "NPOOL"
   let ntiles ← cDefine "c/ideil_gui_tiles.c" "NTILES"
-  ck "TH15: the Lean store sizes mirror the C ones (NOPS, NPOOL, NTILES)"
+  ck "the Lean store sizes mirror the C ones (NOPS, NPOOL, NTILES)"
     (nops == some Draw.opStore && npool == some Draw.textPool && ntiles == some Draw.tileStore)
     s!"{nops} {npool} {ntiles}"
   let mut worst := (0, 0, 0)
@@ -278,9 +278,9 @@ def runCaps (ck : Check) : IO Unit := do
     worst := (max worst.1 o, max worst.2.1 b, max worst.2.2 n)
     if o ≥ 3000 || b ≥ 48 * 1024 || n ≥ 48 || o > Draw.opStore then
       bad := bad.push s!"{id.key}: {o} ops, {b} bytes, {n} tiles"
-  ck "TH15: every scene's designer frame stays below 3,000 ops, 48 KiB of text, 48 tiles"
+  ck "every scene's designer frame stays below 3,000 ops, 48 KiB of text, 48 tiles"
     bad.isEmpty s!"{bad} (worst {worst.1} ops, {worst.2.1} bytes, {worst.2.2} tiles)"
-  IO.println s!"  TH15 caps: the largest designer frame has {worst.1} ops, {worst.2.1} pool bytes, \
+  IO.println s!"  caps: the largest designer frame has {worst.1} ops, {worst.2.1} pool bytes, \
     {worst.2.2} tiles"
 
 /-! ## Live resize -/
@@ -290,20 +290,20 @@ issues nothing; the next reducer step decodes it. -/
 def runLive (ck : Check) : IO Unit := do
   let s := openAt 1440 900 .dark2026
   let (r, b) ← PixelChrome.pxShell 1440 900
-  let some sh ← IdeilGui.step b {} { st := s } | ck "TH15 live: a shell" false ""; return
+  let some sh ← IdeilGui.step b {} { st := s } | ck "live: a shell" false ""; return
   discard <| IdeilGui.Stub.take r
   r.pixRef.set (1360 * 2, 860 * 2)
   let lv ← IdeilGui.liveResize b sh
   let c := cacheOf lv.st
   let p := ThemeEditor.previewPt? lv.st
   let shownSize := (lv.prev.bind fun _ => (Draw.designerEmbed lv.st).map fun e => (e.w, e.h))
-  ck "TH15 live: a live resize composes the preview at the window's new size"
+  ck "live: a live resize composes the preview at the window's new size"
     (c.key.size == previewSize lv.st && (p.map (·.w)) == (shownSize.map (·.1)) &&
       c.shown.cols > 0 && c.key.size != (cacheOf sh.st).key.size)
     s!"{repr (p.map (·.w))} {repr shownSize}"
   let (k, cmds) := kick lv.st
   let k := ThDesigner.mapsOnly k cmds
-  ck "TH15 live: the next step decodes the scene at its size (the map job's answer)"
+  ck "live: the next step decodes the scene at its size (the map job's answer)"
     ((cacheOf k).mapKeys.1 == Paint.valueKey k.themeSpec {} && (cacheOf k).map.paints.size > 0 &&
       !(cacheOf k).mapPending) ""
 
@@ -317,7 +317,7 @@ def runHand (ck : Check) : IO Unit := do
   let size (j : Nat) : Nat := (ThemeEditor.rows (tabs.getD j .palette)).size
   let i := (List.range tabs.size).foldl (init := 0) fun b j => if size j > size b then j else b
   let s := feedG (openAt 1440 900 .dark2026) [.key (.char (Char.ofNat (49 + i)))]
-  let some lb := PxTargets.find? s "theme.list" | ck "TH15 hand: theme.list" false ""; return
+  let some lb := PxTargets.find? s "theme.list" | ck "hand: theme.list" false ""; return
   let wheel := IdeilGui.remapMouse (VM.Hit.Map.of s)
     { kind := .wheelDown, col := 0, row := 0, pt := some (lb.x + 40, lb.y + 40) }
   let s := feedG s [.mouse wheel]
@@ -336,7 +336,7 @@ def runHand (ck : Check) : IO Unit := do
       !((ThemeEditor.cardRect? s rg).any (·.contains col (rg.list.y + k)))
     if ThemeEditor.clickable { s with hoverPt := some (x, y) } col row != want then
       off := off.push y
-  ck "TH15 hand: with the list scrolled by part of a row the pointing hand follows the drawn row"
+  ck "hand: with the list scrolled by part of a row the pointing hand follows the drawn row"
     (sub > 0 && off.isEmpty) s!"sub {sub}; wrong at {off.size} points, first {off[0]?}"
 
 /-! ## Timing -/
@@ -386,7 +386,7 @@ def runTiming (ck : Check) : IO Unit := do
     let bare (i : Nat) : Nat :=
       let s := at_ i
       (PxFrame.screen s (render s s.cols s.rows)).chrome.size
-    let (load, r) ← ThProv.withTimingLock (owner := "TH15 (LeanTests/ThCompose.lean timing)") do
+    let (load, r) ← ThProv.withTimingLock (owner := "(LeanTests/ThCompose.lean timing)") do
       let _ ← ThProv.timeRuns 5 nudge
       let a ← ThProv.timeRuns 40 nudge
       let b ← ThProv.timeRuns 30 probes
@@ -400,14 +400,14 @@ def runTiming (ck : Check) : IO Unit := do
     let added := (r.getD 5 (0, 0)).1 - (r.getD 6 (0, 0)).1
     let over (i : Nat) (budget : Float) : String :=
       if (r.getD i (0, 0)).2 > budget then s!" (p95 over the {budget} ms budget)" else ""
-    lines := lines.push s!"TH15 timing ({w} × {h} pt, scene {pr.w} × {pr.h}, \
+    lines := lines.push s!"timing ({w} × {h} pt, scene {pr.w} × {pr.h}, \
       {(c0.pairs.map (·.size)).getD 0} pairs, median / p95, load {load}): seed nudge {fmt 0}\
       {over 0 4}; probes on a value-key change {fmt 1}{over 1 10}; all-scene re-score {fmt 2}; \
       reach {fmt 3}{over 3 4}; live resize of the preview {fmt 4}{over 4 4}; window frame \
       {fmt 5}, without the embed {fmt 6}, the embed adds {added} ms\
       {if added > 0.5 then " (over the 0.5 ms budget)" else ""}"
   for l in lines do IO.println l
-  ck "TH15: composed preview timing reported" true ""
+  ck "composed preview timing reported" true ""
 
 /-- Every check of this module (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`). -/
 def runAll (ck : Check) : IO Unit := do

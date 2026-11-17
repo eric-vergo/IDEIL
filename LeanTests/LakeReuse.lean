@@ -70,7 +70,7 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
   let wa := wsAt a
   let wb := wsAt b
   putRecord (← recordFor wa)
-  check "EN5b record: kept per workspace root, not given to another root"
+  check "record: kept per workspace root, not given to another root"
     ((← record? wa).isSome && (← record? wb).isNone) ""
   -- each watched file, changed, created or removed, invalidates
   let changes : Array (String × (System.FilePath → IO Unit)) := #[
@@ -86,62 +86,62 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
     putRecord (← recordFor wa)
     let before := (← record? wa).isSome
     act a
-    check s!"EN5b record: invalidated when {what}" (before && (← record? wa).isNone) ""
-  check "EN5b record: watched files are the root's lakefiles, manifest and toolchain file"
+    check s!"record: invalidated when {what}" (before && (← record? wa).isNone) ""
+  check "record: watched files are the root's lakefiles, manifest and toolchain file"
     ((watchedFiles a).map (·.fileName.getD "") ==
       #["lakefile.lean", "lakefile.toml", "lake-manifest.json", "lean-toolchain"]) ""
   -- serving
   let r ← recordFor wb
-  check "EN5b record: serves a file of its project"
+  check "record: serves a file of its project"
     (r.serves wb.root r.stamp (b / "Sub" / "F.lean")) ""
-  check "EN5b record: a file outside the project is not served"
+  check "record: a file outside the project is not served"
     (!r.serves wb.root r.stamp (tmp / "elsewhere" / "F.lean") &&
      !r.serves wa.root r.stamp (a / "F.lean")) ""
-  check "EN5b record: a precompiled project serves no file"
+  check "record: a precompiled project serves no file"
     (!({ r with precompiled := true }).serves wb.root r.stamp (b / "F.lean")) ""
-  check "EN5b record: another stamp serves no file"
+  check "record: another stamp serves no file"
     (!r.serves wb.root #[none] (b / "F.lean")) ""
-  check "EN5b record: the fast setup is the project-wide path, no libraries"
+  check "record: the fast setup is the project-wide path, no libraries"
     (r.setup.searchPath == fps #["/l/a"] && r.setup.dynlibs.isEmpty &&
       r.setup.source == "project") ""
   -- the merge of a late per-file answer
   let late : SetupResult := { searchPath := (fps #["/l/a", "/l/b"]) }
   let m := r.merge late
-  check "EN5b merge: new roots are added once, no libraries keeps it fast"
+  check "merge: new roots are added once, no libraries keeps it fast"
     (m.leanPath == (fps #["/l/a", "/l/b"]) && !m.precompiled) s!"{m.leanPath}"
-  check "EN5b merge: an answer with libraries marks the project precompiled"
+  check "merge: an answer with libraries marks the project precompiled"
     ((r.merge { late with dynlibs := (fps #["/l/x.dylib"]) }).precompiled) ""
-  check "EN5b merge: an answer with plugins marks the project precompiled"
+  check "merge: an answer with plugins marks the project precompiled"
     ((r.merge { late with plugins := fps #["/l/p.dylib"] }).precompiled) ""
-  check "EN5b merge: an answer with a warning changes nothing"
+  check "merge: an answer with a warning changes nothing"
     (r.merge { late with warning? := some notBuiltWarning } == r) ""
   -- verdicts
   let started : SetupResult := { searchPath := (fps #["/l/a", "/l/b"]) }
-  check "EN5b verdict: the same roots, no library: nothing"
+  check "verdict: the same roots, no library: nothing"
     (lateVerdict started { searchPath := (fps #["/l/b"]) } == .same) ""
-  check "EN5b verdict: imports not built: the warning"
+  check "verdict: imports not built: the warning"
     (lateVerdict started { warning? := some notBuiltWarning } == .warn notBuiltWarning) ""
-  check "EN5b verdict: another root: restart"
+  check "verdict: another root: restart"
     (lateVerdict started { searchPath := (fps #["/l/c"]) } == .restart (restartReason 1 0)) ""
-  check "EN5b verdict: a precompiled library: restart"
+  check "verdict: a precompiled library: restart"
     (lateVerdict started { searchPath := (fps #["/l/a"]), dynlibs := (fps #["/l/x.dylib"]) } ==
       .restart (restartReason 0 1)) ""
-  check "EN5b verdict: the reason names what was missing"
+  check "verdict: the reason names what was missing"
     (restartReason 2 1 ==
       "engine restarted: this file needs 2 .olean folders, 1 precompiled library its quick \
         start did not have") (restartReason 2 1)
   -- parsers
   let sf := "{\"dynlibs\": [], \"plugins\": [{\"path\": \"/p/lib/libV.dylib\"}], \
     \"importArts\": {\"A.B\": [[\"/p/lib/lean/A/B.olean\"]]}}"
-  check "EN5b parseSetupFile: Lake 5's plugins, and the roots"
+  check "parseSetupFile: Lake 5's plugins, and the roots"
     ((parseSetupFile sf).toOption.map (fun r => (r.plugins, r.searchPath)) ==
       some (fps #["/p/lib/libV.dylib"], fps #["/p/lib/lean"])) ""
   let sys : System.FilePath := "/tc/lib/lean"
-  check "EN5b parseEnvDump: LEAN_PATH without the toolchain's, and LEAN_SRC_PATH"
+  check "parseEnvDump: LEAN_PATH without the toolchain's, and LEAN_SRC_PATH"
     (parseEnvDump "HOME=/h\nLEAN_PATH=/p/a:/tc/lib/lean:/p/b\nLEAN_SRC_PATH=/p/s\n" sys ==
       some ((fps #["/p/a", "/p/b"]), (fps #["/p/s"]))) ""
-  check "EN5b parseEnvDump: no LEAN_PATH: none" (parseEnvDump "HOME=/h\n" sys == none) ""
-  check "EN5b lakefilePrecompiles: on, off, commented, extern_lib"
+  check "parseEnvDump: no LEAN_PATH: none" (parseEnvDump "HOME=/h\n" sys == none) ""
+  check "lakefilePrecompiles: on, off, commented, extern_lib"
     (lakefilePrecompiles "package x where\n  precompileModules := true\n" &&
      !lakefilePrecompiles "precompileModules = false # We would like true\n" &&
      !lakefilePrecompiles "-- precompileModules := true\n# precompileModules = true\n" &&
@@ -233,11 +233,11 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
     ea.shutdown
     let ls ← logLines tmp
     let rec? ← record? ws
-    check "EN5b first file: the full lookup (setup-file and one lake env, side by side)"
+    check "first file: the full lookup (setup-file and one lake env, side by side)"
       (ls.contains "start setup-file A.lean" && ls.contains "start env" &&
        idx ls "start env" < idx ls "end setup-file A.lean" &&
        ia.check?.isNone && (ia.setup?.map (·.source)) == some "setup-file") s!"{ls}"
-    check "EN5b first file: the record holds the project-wide path"
+    check "first file: the record holds the project-wide path"
       ((rec?.map (·.leanPath)) == some #[lib] && (rec?.map (·.precompiled)) == some false)
       s!"{repr rec?}"
     -- the second file: B's setup-file is held until the engine exists
@@ -249,15 +249,15 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
       | some t => waitUntil (IO.hasFinished t)
       | none => pure false
     let ls ← logLines tmp
-    check "EN5b second file: the engine starts before its setup-file returns"
+    check "second file: the engine starts before its setup-file returns"
       (idx ls "engine started B.lean" < idx ls "end setup-file B.lean" &&
        (ib.setup?.map (·.source)) == some "project") s!"{ls}"
-    check "EN5b second file: its setup-file still runs behind the engine"
+    check "second file: its setup-file still runs behind the engine"
       (started && done && ls.contains "end setup-file B.lean") s!"{ls}"
     let v ← ib.lateVerdict? (some (root / "B.lean"))
-    check "EN5b second file: the same roots: nothing visible (verdict same)" (v == some .same)
+    check "second file: the same roots: nothing visible (verdict same)" (v == some .same)
       s!"{repr v}"
-    check "EN5b second file: its own answer is cached for its next start"
+    check "second file: its own answer is cached for its next start"
       ((← cached? ws (root / "B.lean")).isSome) ""
     -- the running engine pointed at a third file: judged behind it
     IO.FS.writeFile (tmp / "release-C.lean") ""
@@ -266,10 +266,10 @@ def fastStart (check : Check) : IO Unit := withTempDir fun tmp => do
       | some t => waitUntil (IO.hasFinished t)
       | none => pure false
     let vc ← ic.lateVerdict? (some (root / "C.lean"))
-    check "EN5b switch to a third file: its own setup-file runs and is judged"
+    check "switch to a third file: its own setup-file runs and is judged"
       (doneC && (← logLines tmp).contains "end setup-file C.lean" && vc == some .same)
       s!"{repr vc}"
-    check "EN5b a verdict for a file the engine has left is dropped"
+    check "a verdict for a file the engine has left is dropped"
       ((← ic.lateVerdict? (some (root / "A.lean"))).isNone) ""
     eb.shutdown
   invalidate root
@@ -327,12 +327,12 @@ def restart (check : Check) : IO Unit := withTempDir fun tmp => do
         let some ds ← diags.get | return false
         return !ds.any (·.severity == Ideil.UI.Severity.error) && !(← br.sh.opBusy.get)) 60000
     let ms ← msgs.get
-    check "EN5b restart: the fast start first shows the import as missing"
+    check "restart: the fast start first shows the import as missing"
       (c.isSome && wrong) s!"{repr wrongShown}"
-    check "EN5b restart: the engine is restarted once and the message line says why"
+    check "restart: the engine is restarted once and the message line says why"
       (restarted && (ms.filter (·.contains "engine restarted")).size == 1 &&
        ms.contains s!"project: {restartReason 1 0}") s!"{ms}"
-    check "EN5b restart: no wrong diagnostics are left standing"
+    check "restart: no wrong diagnostics are left standing"
       clean s!"{repr (← diags.get)}"
     hk.onQuit
   invalidate root
@@ -383,7 +383,7 @@ def restartCheck (check : Check) : IO Unit := withTempDir fun tmp => do
         let after := labelsAfter (← events.get)
         return after[0]? == some "check: -" && after.any isVerdict) 90000
       let es ← events.get
-      check "EN5b restart with the checker on: the old check is not left shown, a new one runs"
+      check "restart with the checker on: the old check is not left shown, a new one runs"
         (first && (restartAt es).isSome && again) s!"first check {first}; {es}"
     finally hk.onQuit
   invalidate root
@@ -423,7 +423,7 @@ def trust (check : Check) : IO Unit := withTempDir fun tmp => do
           pure ""
         catch e => pure (toString e)
       hk.onQuit
-      check "EN5b restricted: no lake process, no record"
+      check "restricted: no lake process, no record"
         ((← logLines tmp).isEmpty && (← record? (wsAt root)).isNone &&
          thrown.contains "Restricted mode") s!"{← logLines tmp} {thrown}"
   finally

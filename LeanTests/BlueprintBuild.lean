@@ -72,24 +72,24 @@ def statusCell : Nat × Nat :=
 /-- The blueprint build / serve / cancel checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. Project.Build: arguments, URL, progress, a vbp error line
-  check "B1 vbpArgs" (Ideil.Project.vbpArgs .blueprint == #["exe", "vbp", "build", "--verbose"] &&
+  check "vbpArgs" (Ideil.Project.vbpArgs .blueprint == #["exe", "vbp", "build", "--verbose"] &&
     Ideil.Project.vbpArgs .blueprintServe == #["exe", "vbp", "build", "--verbose", "--serve"] &&
     Ideil.Project.vbpArgs .lake == #["build", "--no-ansi"]) ""
-  check "B1 parsePreviewUrl?" (Ideil.Project.parsePreviewUrl? "Preview URL: http://127.0.0.1:8123/" == some "http://127.0.0.1:8123/" &&
+  check "parsePreviewUrl?" (Ideil.Project.parsePreviewUrl? "Preview URL: http://127.0.0.1:8123/" == some "http://127.0.0.1:8123/" &&
     Ideil.Project.parsePreviewUrl? "  Preview URL: http://127.0.0.1:8000" == some "http://127.0.0.1:8000" &&
     Ideil.Project.parsePreviewUrl? "Preview URL: http://localhost:9999/ (Ctrl-C stops)" == some "http://localhost:9999/" &&
     Ideil.Project.parsePreviewUrl? "Blueprint: finished html-multi in 12ms" == none &&
     Ideil.Project.parsePreviewUrl? "Preview URL: nothing" == none) ""
-  check "B1 previewPort?" (Ideil.Project.previewPort? "http://127.0.0.1:8123/" == some 8123 &&
+  check "previewPort?" (Ideil.Project.previewPort? "http://127.0.0.1:8123/" == some 8123 &&
     Ideil.Project.previewPort? "http://127.0.0.1:8000" == some 8000 && Ideil.Project.previewPort? "http://example.org/" == none) ""
-  check "B1 isBlueprintProgress"
+  check "isBlueprintProgress"
     (Ideil.Project.isBlueprintProgress "Blueprint: starting html-multi build" &&
     Ideil.Project.isBlueprintProgress "  Blueprint: finished html-multi in 12ms" &&
     !Ideil.Project.isBlueprintProgress "error: blueprint/Chapter.lean:3:1: unknown label") ""
   let es := Ideil.Project.parseOutput
     #["$ lake exe vbp build --verbose", "Blueprint: starting html-multi build",
     "error: blueprint/Chapter.lean:3:1: unknown label 'thm:missing'", "Preview URL: http://127.0.0.1:8123/"]
-  check "B1 parseOutput on a vbp error line"
+  check "parseOutput on a vbp error line"
     (es.size == 1 && es[0]!.file == "blueprint/Chapter.lean" && es[0]!.line == 3 &&
     es[0]!.col == 1 && es[0]!.isError && es[0]!.outLine == 2) s!"{repr es}"
   -- 2. Workspace.blueprint? per marker
@@ -99,155 +99,155 @@ def run (check : Check) : IO Unit := do
       IO.FS.writeFile (d / "lakefile.toml") "name = \"p\"\n"
       return { root := d, lakefile := d / "lakefile.toml", name := "p", toolchain? := none }
     let w0 ← mkWs (tmp / "none")
-    check "B1 blueprint?: none without a marker" ((← w0.blueprint?).isNone) ""
+    check "blueprint?: none without a marker" ((← w0.blueprint?).isNone) ""
     let w1 ← mkWs (tmp / "main")
     IO.FS.writeFile (w1.root / "BlueprintMain.lean") "def main := 1\n"
     let i1 ← w1.blueprint?
-    check "B1 blueprint?: BlueprintMain.lean (outDir _out/site/html-multi)" (i1.any fun i =>
+    check "blueprint?: BlueprintMain.lean (outDir _out/site/html-multi)" (i1.any fun i =>
       i.mainFile == w1.root / "BlueprintMain.lean" && i.outDir == w1.root / "_out" / "site" /
         "html-multi" && i.root == w1.root) s!"{repr i1}"
     let w2 ← mkWs (tmp / "vbp")
     IO.FS.writeFile (w2.root / "VbpMain.lean") ""
-    check "B1 blueprint?: VbpMain.lean"
+    check "blueprint?: VbpMain.lean"
       ((← w2.blueprint?).any (·.mainFile == w2.root / "VbpMain.lean")) ""
     let w3 ← mkWs (tmp / "dir")
     IO.FS.createDirAll (w3.root / "blueprint")
-    check "B1 blueprint?: a blueprint/ directory alone is none (it may be LaTeX)"
+    check "blueprint?: a blueprint/ directory alone is none (it may be LaTeX)"
       ((← w3.blueprint?).isNone) ""
     let w4 ← mkWs (tmp / "manifest")
     IO.FS.writeFile (w4.root / "lake-manifest.json")
       "{\"packages\": [{\"name\": \"VersoBlueprint\", \"url\": \"x\"}]}\n"
-    check "B1 blueprint?: VersoBlueprint in lake-manifest.json"
+    check "blueprint?: VersoBlueprint in lake-manifest.json"
       ((← w4.blueprint?).any (·.mainFile == w4.manifest)) ""
     let w5 ← mkWs (tmp / "other")
     IO.FS.writeFile (w5.root / "lake-manifest.json") "{\"packages\": [{\"name\": \"mathlib\"}]}\n"
-    check "B1 blueprint?: another manifest is none" ((← w5.blueprint?).isNone) ""
+    check "blueprint?: another manifest is none" ((← w5.blueprint?).isNone) ""
     -- a synthetic finished run and the cancel of a run without a child
     let r ← Ideil.Project.Run.message tmp #["x"] .blueprint 3
     let snap ← r.snapshot
-    check "B1 Run.message: finished, kind, no url" (snap.exitCode? == some 3 && r.kind == .blueprint
+    check "Run.message: finished, kind, no url" (snap.exitCode? == some 3 && r.kind == .blueprint
       && snap.url?.isNone && !(← r.running)) ""
     r.cancel  -- no child: nothing happens
-    check "B1 Run.cancel without a child is a no-op" ((← r.snapshot).lines == #["x"]) ""
+    check "Run.cancel without a child is a no-op" ((← r.snapshot).lines == #["x"]) ""
   -- 3. the reducer: commands
   let g := gui
   let (b1, c1) := cmd g .blueprintBuild
-  check "B1 Blueprint: Build → Cmd.blueprint .build, the Build tab shown, building"
+  check "Blueprint: Build → Cmd.blueprint .build, the Build tab shown, building"
     (c1.contains (.blueprint .build) &&
     b1.build.visible && b1.panel.tab == .build && b1.blueprint.building && b1.message.startsWith
       "Building the blueprint") s!"{repr c1}"
   let (s1, c2) := cmd g .blueprintServe
-  check "B1 Blueprint: Build and Serve (B8) → .build + the site served in process when it exists"
+  check "Blueprint: Build and Serve → .build + the site served in process when it exists"
     (c2.contains (.blueprint .build) &&
     (s1.blueprint.outExists == hasJob c2 (· matches .serveSite _)) &&
       (s1.site.pending?.map (·.serveOnly)) == some true) s!"{repr c2}"
   let (st0, c3) := cmd g .blueprintStop
-  check "B1 Stop Server with none: message, no Cmd"
+  check "Stop Server with none: message, no Cmd"
     ((ops c3).isEmpty && st0.message == RunBlueprint.noServerMsg) st0.message
   let (st1, c4) := cmd { s1 with site := { s1.site with url? := some "http://127.0.0.1:9/" } } .blueprintStop
-  check "B1 Stop Server while serving (B8) → stopSite, url cleared"
+  check "Stop Server while serving → stopSite, url cleared"
     (hasJob c4 (· == .stopSite) && st1.site.url?.isNone &&
     st1.message == "Stopped the blueprint server") ""
   let (x0, c5) := cmd g .buildCancel
-  check "B1 Build: Cancel with no build: 'No build running'"
+  check "Build: Cancel with no build: 'No build running'"
     ((ops c5).isEmpty && x0.message == RunBlueprint.noBuildMsg) x0.message
   let (x1, c6) := cmd (running g) .buildCancel
-  check "B1 Build: Cancel while running → .cancelBuild" (c6.contains (.blueprint .cancelBuild) &&
+  check "Build: Cancel while running → .cancelBuild" (c6.contains (.blueprint .cancelBuild) &&
     x1.message == "Cancelling the build") ""
   -- 4. the mirror
   let m1 := g.applyEngineUpdate { blueprint := some {
     detected? := some true, outDir? := some "/w/_out/site/html-multi",
     url? := some (some "http://127.0.0.1:8123/"), serving? := some true, building? := some false, exit? := some none, outExists? := some true } }
-  check "B1 applyEngineUpdate: BlueprintUpdate → State.blueprint" (m1.blueprint.serving && m1.blueprint.url? == some "http://127.0.0.1:8123/" &&
+  check "applyEngineUpdate: BlueprintUpdate → State.blueprint" (m1.blueprint.serving && m1.blueprint.url? == some "http://127.0.0.1:8123/" &&
     m1.blueprint.outExists && !m1.blueprint.building && m1.blueprint.port? == some 8123)
       s!"{repr m1.blueprint}"
   let m2 := m1.applyEngineUpdate { blueprint := some { serving? := some false, url? := some none } }
-  check "B1 applyEngineUpdate: partial update keeps the rest"
+  check "applyEngineUpdate: partial update keeps the rest"
     (!m2.blueprint.serving && m2.blueprint.url?.isNone && m2.blueprint.outExists &&
     m2.blueprint.detected) ""
-  check "B1 applyEngineUpdate: no blueprint field leaves it"
+  check "applyEngineUpdate: no blueprint field leaves it"
     ((m1.applyEngineUpdate { message := some "x" }).blueprint == m1.blueprint) ""
   -- 5. status items (chrome and plain), hit, hand
-  check "B1 statusLeft: ▤ blueprint :8123 while served, ▤ blueprint when detected"
+  check "statusLeft: ▤ blueprint :8123 while served, ▤ blueprint when detected"
     (Chrome.statusLeft m1 == "⊗ 0 ⚠ 0  ▤ blueprint :8123" &&
     Chrome.statusLeft g == "⊗ 0 ⚠ 0  ▤ blueprint" && Chrome.statusLeft { g with blueprint := {} } ==
       "⊗ 0 ⚠ 0") (Chrome.statusLeft m1)
-  check "B1 statusChrome shows the item" (((statusText m1).splitOn "▤ blueprint :8123").length > 1)
+  check "statusChrome shows the item" (((statusText m1).splitOn "▤ blueprint :8123").length > 1)
     (statusText m1)
   let plain : State :=
     { (State.ofDoc { buf := Buffer.ofString "x" } 120 30) with blueprint := m1.blueprint }
-  check "B1 plain status: | blueprint :8123"
+  check "plain status: | blueprint :8123"
     (((statusText plain).splitOn "| blueprint :8123").length > 1) (statusText plain)
-  check "B1 plain status without a blueprint: no item"
+  check "plain status without a blueprint: no item"
     (((statusText (State.ofDoc { buf := Buffer.ofString "x" } 120 30)).splitOn
     "blueprint").length == 1) ""
   let sc := statusCell
-  check "B1 statusHit: the item (through the wide ▤ glyph) → .blueprint"
+  check "statusHit: the item (through the wide ▤ glyph) → .blueprint"
     (RunChrome.statusHit (running m1) sc.1 == some .blueprint &&
     RunChrome.statusHit (running m1) (sc.1 - 5) == some .blueprint && RunChrome.statusHit
       (running m1) 1 == none) s!"{sc} {statusText m1}"
   -- the Ln item right of the wide glyph is still hit on its own cells
   let t := statusText m1
   let lnIdx := (RunChrome.findSub t s!"Ln 1, Col 1").getD 0
-  check "B1 statusHit: Ln, Col after the wide glyph (cells, not codepoints)"
+  check "statusHit: Ln, Col after the wide glyph (cells, not codepoints)"
     (RunChrome.statusHit m1 (Ideil.Term.prefixWidth t lnIdx + 1) == some .gotoLine) s!"{lnIdx}"
   let (o1, oc) := evs (running m1) [press sc.1 sc.2]
-  check "B1 a click on the status item runs Blueprint: Open (B8: built → the in-process server)"
+  check "a click on the status item runs Blueprint: Open (built → the in-process server)"
     (o1.message == "Serving the blueprint…" && (ops oc).isEmpty &&
     hasJob oc (fun | .serveSite o => o.toString == "/w/_out/site/html-multi" | _ => false))
       o1.message
-  check "B1 shapeAt: hand over the status item" (IdeilGui.shapeAt (running m1) sc.1 sc.2 ==
+  check "shapeAt: hand over the status item" (IdeilGui.shapeAt (running m1) sc.1 sc.2 ==
     .pointingHand) ""
   let plainHit :=
     { plain with prefs :=
       { plain.prefs with chrome := { plain.prefs.chrome with statusItems := false } } }
   let pt := statusText plainHit
   let pIdx := (RunChrome.findSubLast pt "| blueprint").getD 0
-  check "B1 statusHit (plain bar): | blueprint" (RunChrome.statusHit plainHit (pIdx + 4) ==
+  check "statusHit (plain bar): | blueprint" (RunChrome.statusHit plainHit (pIdx + 4) ==
     some .blueprint && RunChrome.statusHit plainHit (pIdx + 1) == none) s!"{pIdx} {pt}"
   -- 6. Blueprint: Open and the pending open (a web tab over the in-process server)
   let (p1, pc) := cmd g .blueprintOpen  -- no _out: build first
-  check "B1 Blueprint: Open with no site builds first (B8: site.pending?)"
+  check "Blueprint: Open with no site builds first (site.pending?)"
     (pc.contains (.blueprint .build) &&
     p1.site.pending? == some {} && p1.blueprint.building) s!"{repr p1.site.pending?}"
   let (_, pc1) := evs p1 [.tick 4]
-  check "B1 pending: nothing while building" (!hasJob pc1 (· matches .serveSite _)) ""
+  check "pending: nothing while building" (!hasJob pc1 (· matches .serveSite _)) ""
   let p2 := p1.applyEngineUpdate
     { blueprint := some { building? := some false, exit? := some (some 0),
                           outExists? := some true } }
   let (p3, p3c) := evs p2 [.tick 5]
-  check "B1 the build ended: the site is served (serveSite), still pending"
+  check "the build ended: the site is served (serveSite), still pending"
     (hasJob p3c (fun | .serveSite o => o.toString == "/w/_out/site/html-multi" | _ => false) &&
     (p3.site.pending?.map (·.serveAsked)) == some true) s!"{repr p3c}"
   let (p3b, p3bc) := evs p3 [.app (.siteServed "/w/_out/site/html-multi" (some "http://127.0.0.1:8123/") "")]
-  check "B1 siteServed: the web tab opens at the URL, pending cleared"
+  check "siteServed: the web tab opens at the URL, pending cleared"
     (p3bc.contains .docSwitched &&
     (p3b.curWeb?.map (·.url)) == some "http://127.0.0.1:8123/" && p3b.site.pending?.isNone && p3b.site.url? == some "http://127.0.0.1:8123/") s!"{repr p3bc}"
   let p4 := p1.applyEngineUpdate
     { blueprint := some { building? := some false, exit? := some (some 1) } }
   let (p5, _) := evs p4 [.tick 6]
-  check "B1 a failed build: the message names the exit code"
+  check "a failed build: the message names the exit code"
     (p5.message.startsWith "Blueprint build failed (exit 1)" && p5.site.pending?.isNone) p5.message
   let served := { m1 with site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:8124/" } }
   let (w4', w4c) := cmd served .blueprintOpenWeb
-  check "B1 Open in Web View while served: the tab at once" (w4c.contains .docSwitched && (w4'.curWeb?.map (·.url)) == some "http://127.0.0.1:8124/") s!"{repr w4c}"
+  check "Open in Web View while served: the tab at once" (w4c.contains .docSwitched && (w4'.curWeb?.map (·.url)) == some "http://127.0.0.1:8124/") s!"{repr w4c}"
   let (w5', w5c) := cmd w4' .blueprintOpen
-  check "B1 Open again: the same tab (reused), no new one"
+  check "Open again: the same tab (reused), no new one"
     (w5'.webTabs.size == 1 && !w5c.contains .docSwitched) s!"{repr w5c}"
   let (_, bc) := cmd served .blueprintOpenBrowser
-  check "B1 Open in Browser while served: Cmd.openUrl" (bc.contains (.openUrl "http://127.0.0.1:8124/")) ""
+  check "Open in Browser while served: Cmd.openUrl" (bc.contains (.openUrl "http://127.0.0.1:8124/")) ""
   let (b2', b2c) := cmd m1 .blueprintOpenBrowser
-  check "B1 Open in Browser, not served yet: serveSite, pending browser"
+  check "Open in Browser, not served yet: serveSite, pending browser"
     (hasJob b2c (· matches .serveSite _) && (b2'.site.pending?.map (·.browser)) == some true) ""
   let (b4', b4c) := evs b2' [.app (.siteServed "/w/_out/site/html-multi" none "address in use")]
-  check "B1 the server could not start: message, nothing opened"
+  check "the server could not start: message, nothing opened"
     (b4'.message.startsWith "Could not serve the blueprint" && !b4c.any (· matches .openUrl _))
     b4'.message
   -- 7. the panel button row
-  check "B1 Panel.buttons: [Cancel] on a running Build tab only"
+  check "Panel.buttons: [Cancel] on a running Build tab only"
     ((Panel.buttons .build true).map (·.label) == #["Cancel"] &&
     (Panel.buttons .build false).isEmpty && (Panel.buttons .problems true).isEmpty) ""
-  check "B1 Panel.buttonAt: columns 1..8 of ` [Cancel]`"
+  check "Panel.buttonAt: columns 1..8 of ` [Cancel]`"
     (Panel.buttonAt .build true 1 == some .buildCancel && Panel.buttonAt .build true 8 ==
     some .buildCancel &&
     Panel.buttonAt .build true 0 == none && Panel.buttonAt .build true 9 == none && Panel.buttonAt
@@ -256,31 +256,31 @@ def run (check : Check) : IO Unit := do
   let l := layout rs
   let scr := render rs rs.cols rs.rows
   let rowAt (y : Nat) : String := ((scr.rowText y).drop l.panel.x).toString
-  check "B1 the button row drawn as body row 0, the output below it"
+  check "the button row drawn as body row 0, the output below it"
     ((rowAt (l.panel.y + 1)).startsWith " [Cancel]" &&
     ((rowAt (l.panel.y + 2)).splitOn "$ lake exe vbp build").length > 1 &&
     ((rowAt l.panel.y).splitOn "[Cancel] stops").length > 1) s!"{rowAt (l.panel.y + 1)}"
-  check "B1 panelBody: one row less while the button row shows"
+  check "panelBody: one row less while the button row shows"
     (rs.panelBody + 1 == (layout rs).panel.h - 1 && g.panelBody == (layout g).panel.h - 1) ""
   let cc := cancelCell
   let (k1, kc) := evs rs [press cc.1 cc.2]
-  check "B1 a click on [Cancel] → .cancelBuild" (kc.contains (.blueprint .cancelBuild) &&
+  check "a click on [Cancel] → .cancelBuild" (kc.contains (.blueprint .cancelBuild) &&
     k1.message == "Cancelling the build") s!"{cc} {repr kc}"
-  check "B1 shapeAt: hand over [Cancel], arrow beside it"
+  check "shapeAt: hand over [Cancel], arrow beside it"
     (IdeilGui.shapeAt rs cc.1 cc.2 == .pointingHand &&
     IdeilGui.shapeAt rs (l.panel.x + 20) cc.2 == .default) ""
   let (_, kc2) := evs g [press cc.1 cc.2]
-  check "B1 no button when nothing runs: the click does nothing special"
+  check "no button when nothing runs: the click does nothing special"
     (!kc2.contains (.blueprint .cancelBuild)) ""
   -- a dimmed progress line in the Build panel
   let cell := scr.get (l.panel.y + 3) l.panel.x
   -- Dark 2026 paints default backgrounds
-  check "B1 progress line dimmed" ((rowAt (l.panel.y + 3)).startsWith "Blueprint: starting" &&
+  check "progress line dimmed" ((rowAt (l.panel.y + 3)).startsWith "Blueprint: starting" &&
     cell.style.fg == rs.theme.dim.fg &&
     (cell.style.bg == rs.theme.dim.bg || rs.theme.dim.bg == .default))
       s!"{rowAt (l.panel.y + 3)} {repr cell.style}"
   -- 8. commands, menus, script
-  check "B1 titles / guiOnly / all" (Command.blueprintBuild.title == "Blueprint: Build" &&
+  check "titles / guiOnly / all" (Command.blueprintBuild.title == "Blueprint: Build" &&
     Command.blueprintServe.title == "Blueprint: Build and Serve" &&
     Command.blueprintStop.title == "Blueprint: Stop Server" && Command.blueprintOpen.title ==
       "Blueprint: Open" &&
@@ -291,7 +291,7 @@ def run (check : Check) : IO Unit := do
     Command.all.contains .buildCancel && Command.all.contains .blueprintOpen) ""
   let bp := (Menu.menus.find? (·.1 == "Blueprint")).map fun (_, es) => es.map (·.title)
   -- Reveal: the last group (Scratchpad is in the Lean menu)
-  check "B1 Blueprint menu between Git and Terminal"
+  check "Blueprint menu between Git and Terminal"
     (bp == some #["Build", "Rebuild (force)", "Build and Serve", "Stop Server", "", "Open",
     "Open in Web View", "Open in Browser", "Reveal in Blueprint", "", "Ready to Prove",
     "Sorry Tracker"] &&
@@ -299,9 +299,9 @@ def run (check : Check) : IO Unit := do
     (Menu.menus.map (·.1)) == #["IDEiL", "File", "Edit", "View", "Go", "Lean", "Git", "Blueprint",
       "Terminal", "Window", "Help"]) s!"{repr bp}"
   -- moved from View
-  check "B1 Lean menu: Cancel Build" ((Menu.menus.find? (·.1 == "Lean")).any fun (_, its) =>
+  check "Lean menu: Cancel Build" ((Menu.menus.find? (·.1 == "Lean")).any fun (_, its) =>
     its.any (·.title == "Cancel Build")) ""
-  check "B1 Script.parse: menu Blueprint Build and Serve"
+  check "Script.parse: menu Blueprint Build and Serve"
     ((Script.parse "menu Blueprint Build and Serve\n").toOption.any (·.size == 1)) ""
   -- 9. the hook through the stub: the menu's command reaches Hooks.onBlueprint
   let ops ← IO.mkRef (#[] : Array BlueprintOp)
@@ -309,25 +309,25 @@ def run (check : Check) : IO Unit := do
   let r ← Stub.new 140 40
   let b := Stub.backend r
   r.menuRef.set #[(Menu.flat.findIdx? (·.cmd == some .blueprintServe)).getD 0]
-  let some sh ← step b hooks { st := g } | check "B1 step" false ""; return
-  check "B1 stub: Blueprint ▸ Build and Serve → onBlueprint .build (B8: the server is in process)"
+  let some sh ← step b hooks { st := g } | check "step" false ""; return
+  check "stub: Blueprint ▸ Build and Serve → onBlueprint .build (the server is in process)"
     ((← ops.get) == #[.build] && sh.st.blueprint.building) s!"{repr (← ops.get)}"
   r.events.set #[press cc.1 cc.2]
-  let some _ ← step b hooks { sh with st := running sh.st } | check "B1 step 2" false ""; return
-  check "B1 stub: the [Cancel] click → onBlueprint .cancelBuild"
+  let some _ ← step b hooks { sh with st := running sh.st } | check "step 2" false ""; return
+  check "stub: the [Cancel] click → onBlueprint .cancelBuild"
     ((← ops.get) == #[.build, .cancelBuild]) s!"{repr (← ops.get)}"
   -- terminal: Blueprint: Open asks for the standalone viewer
   let tserved := { served with isGui := false }
   let (_, tc) := cmd tserved .blueprintOpen
-  check "B1 terminal: Blueprint: Open → viewerOpen url" (hasJob tc (· == .viewerOpen "http://127.0.0.1:8124/")) s!"{repr tc}"
+  check "terminal: Blueprint: Open → viewerOpen url" (hasJob tc (· == .viewerOpen "http://127.0.0.1:8124/")) s!"{repr tc}"
   -- 10. the mouse-only script and its pinned cells
   let script ← IO.FS.readFile "tests/gui/blueprint_build_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "B1 script: mouse-only steps" (steps.size > 8 && Flow.mouseOnly script) ""
-  check "B1 script: presses the panel's Cancel and the status item by name"
+  check "script: mouse-only steps" (steps.size > 8 && Flow.mouseOnly script) ""
+  check "script: presses the panel's Cancel and the status item by name"
     (Flow.presses script ["panel.button:Cancel", "status:blueprint"] && Flow.expects script ≥ 8)
     s!"cancel {cc} status {sc}"
-  check "B1 script: every Blueprint menu item and Lean ▸ Cancel Build"
+  check "script: every Blueprint menu item and Lean ▸ Cancel Build"
     (["menu Blueprint Build\n", "menu Blueprint Build and Serve", "menu Blueprint Stop Server",
     -- Lean menu
     "menu Blueprint Open in Web View", "menu Blueprint Open in Browser", "menu Lean Cancel Build",

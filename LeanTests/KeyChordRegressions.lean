@@ -41,20 +41,20 @@ private def chordCharChecks (check : Check) : IO Unit := do
   let (a, _) := update g (cmdK (.char '0'))
   let (b, _) := update g (cmdK (.char '3'))
   let (c, _) := update g (.key (.char '0') { ctrl := true })
-  check "QA9-701 Cmd-0, Cmd-3 and Control-0 type nothing"
+  check "Cmd-0, Cmd-3 and Control-0 type nothing"
     (a.buf.lines == #["x"] && b.buf.lines == #["x"] && c.buf.lines == #["x"])
     s!"{a.buf.lines} {b.buf.lines} {c.buf.lines}"
   let (d, _) := update g (.key (.char '0'))
-  check "QA9-701 the plain key still types" (d.buf.lines == #["x0"]) s!"{d.buf.lines}"
+  check "the plain key still types" (d.buf.lines == #["x0"]) s!"{d.buf.lines}"
   -- a bound character chord still runs (Cmd-[ outdents) and is not typed
   let (e, _) := update g (cmdK (.char '['))
-  check "QA9-701 bound character chords still run (Cmd-[ is not typed)"
+  check "bound character chords still run (Cmd-[ is not typed)"
     (e.buf.lines == #["x"]) s!"{e.buf.lines}"
 
 /-! ## The chord message names the key as pressed -/
 
 private def chordMessageChecks (check : Check) : IO Unit := do
-  check "QA9-702 chordKeyName: Cmd-P with Cmd, Ctrl-P with Control, the app's letters in upper case"
+  check "chordKeyName: Cmd-P with Cmd, Ctrl-P with Control, the app's letters in upper case"
     (State.chordKeyName (.ctrl 'p') { ctrl := true, cmd := true } true == "Cmd-P" &&
      State.chordKeyName (.ctrl 'p') { ctrl := true } true == "Ctrl-P" &&
      State.chordKeyName (.char 'o') {} true == "O" &&
@@ -64,7 +64,7 @@ private def chordMessageChecks (check : Check) : IO Unit := do
   if KeyMap.macGui true then
     let g := { oneFile with chord? := some (.ctrl 'k') }
     let (s, _) := update g (cmdK (.ctrl 'p'))
-    check "QA9-702 the macOS app says Cmd-K Cmd-P is not bound"
+    check "the macOS app says Cmd-K Cmd-P is not bound"
       (s.message == "Cmd-K Cmd-P is not bound") s.message
 
 /-- Runs the checks of this module, reporting each through `check`. -/

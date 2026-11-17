@@ -135,53 +135,53 @@ def run (check : Check) : IO Unit := do
     | .ok r =>
       let got := (r.findAll line).1
       if got != want then bad := bad.push s!"{pat} on {line}: {got} (want {want})"
-  check s!"A3 regex: {table.size} table cases match as JavaScript does" (bad.isEmpty) s!"{bad}"
+  check s!"regex: {table.size} table cases match as JavaScript does" (bad.isEmpty) s!"{bad}"
   -- the errors
   let mut badE : Array String := #[]
   for (pat, want) in errors do
     let got := showE (Regex.compile pat true)
     if got != want then badE := badE.push s!"{pat}: {got} (want {want})"
-  check s!"A3 regex: {errors.size} invalid patterns give their message" (badE.isEmpty) s!"{badE}"
+  check s!"regex: {errors.size} invalid patterns give their message" (badE.isEmpty) s!"{badE}"
   -- captures and expansion
-  let some r := (Regex.compile "(\\w+)=(\\d+)?" true).toOption | check "A3 regex compile" false ""
+  let some r := (Regex.compile "(\\w+)=(\\d+)?" true).toOption | check "regex compile" false ""
   let ms := r.allMatches "a=1 b="
-  check "A3 regex: groups, an unmatched group is none"
+  check "regex: groups, an unmatched group is none"
     (ms.map (·.groups) == #[#[some "a=1", some "a", some "1"], #[some "b=", some "b", none]])
         s!"{repr ms}"
   let exp (pat line repl : String) : String :=
     match Regex.compile pat true with
     | .ok r => ((r.allMatches line)[0]?.map fun m => r.expand m repl).getD "<no match>"
     | .error e => e
-  check "A3 expand: $1 $2 swap" (exp "(\\w+) (\\w+)" "hello world" "$2 $1" == "world hello") ""
-  check "A3 expand: $& and $0 the whole match" (exp "b+" "abbc" "[$&|$0]" == "[bb|bb]") ""
-  check "A3 expand: $$ is a dollar, a lone $ stays" (exp "x" "x" "$$ $ $z" == "$ $ $z") ""
-  check "A3 expand: $3 with two groups is literal" (exp "(a)(b)" "ab" "$3$1" == "$3a") ""
-  check "A3 expand: $10 with one group is $1 then 0" (exp "(a)" "a" "$10" == "a0") ""
-  check "A3 expand: $12 with twelve groups is group 12"
+  check "expand: $1 $2 swap" (exp "(\\w+) (\\w+)" "hello world" "$2 $1" == "world hello") ""
+  check "expand: $& and $0 the whole match" (exp "b+" "abbc" "[$&|$0]" == "[bb|bb]") ""
+  check "expand: $$ is a dollar, a lone $ stays" (exp "x" "x" "$$ $ $z" == "$ $ $z") ""
+  check "expand: $3 with two groups is literal" (exp "(a)(b)" "ab" "$3$1" == "$3a") ""
+  check "expand: $10 with one group is $1 then 0" (exp "(a)" "a" "$10" == "a0") ""
+  check "expand: $12 with twelve groups is group 12"
     (exp "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)" "abcdefghijkl" "$12" == "l") ""
-  check "A3 expand: an unmatched group is empty" (exp "a(x)?" "a" "[$1]" == "[]") ""
-  check "A3 matchAt?: the match at a column with its length"
+  check "expand: an unmatched group is empty" (exp "a(x)?" "a" "[$1]" == "[]") ""
+  check "matchAt?: the match at a column with its length"
     ((r.matchAt? "a=1 bb=22" 4 5).map (·.groups) == some #[some "bb=22", some "bb", some "22"] &&
      (r.matchAt? "a=1 bb=22" 4 2).isNone) ""
   -- whole word (Lean identifiers)
   let ww (pat line : String) : Array (Nat × Nat) :=
     match Regex.compile pat true (wholeWord := true) with | .ok r =>
                                                             (r.findAll line).1 | .error _ => #[]
-  check "A3 whole word: `_` and `'` continue an identifier, `.` does not"
+  check "whole word: `_` and `'` continue an identifier, `.` does not"
     (ww "foo" "foo_bar foo' x.foo foo" == #[(15, 18), (19, 22)])
         s!"{ww "foo" "foo_bar foo' x.foo foo"}"
-  check "A3 whole word: a match starting with a non-identifier character"
+  check "whole word: a match starting with a non-identifier character"
       (ww "\\.foo" "x.foo" == #[(1, 5)]) ""
-  check "A3 whole word: subscripts and Greek are identifier characters"
+  check "whole word: subscripts and Greek are identifier characters"
     (ww "x" "x₁ αx x" == #[(6, 7)]) s!"{ww "x" "x₁ αx x"}"
-  check "A3 whole word: \\w+ takes whole identifiers only" (ww "\\w+" "ab cd" == #[(0, 2), (3, 5)])
+  check "whole word: \\w+ takes whole identifiers only" (ww "\\w+" "ab cd" == #[(0, 2), (3, 5)])
       ""
   -- smart case for patterns
-  check "A3 smart case: escapes do not count as capitals"
+  check "smart case: escapes do not count as capitals"
     (!Regex.hasUpperLiteral "\\W\\S\\D\\u00C0" && Regex.hasUpperLiteral "Nat\\." &&
         Regex.hasUpperLiteral "[A-Z]") ""
   -- identifier test shared
-  check "A3 isIdentChar: Lean identifier characters"
+  check "isIdentChar: Lean identifier characters"
       (isIdentChar 'x' && isIdentChar '_' && isIdentChar '\'' &&
     isIdentChar '₁' && isIdentChar 'α' && !isIdentChar 'λ' && !isIdentChar '.' && !isIdentChar ' ')
     ""
@@ -199,23 +199,23 @@ def timing (check : Check) : IO Unit := do
     | .ok r =>
       let (ms, n) ← timeMs fun _ => (r.findAll as10k).1.size
       if ms ≥ 50 || n != 0 then slow := slow.push s!"{p}: {ms} ms, {n} matches"
-  check s!"A3 regex: {pats.size} pathological patterns on 10k chars, no match, each < 50 ms"
+  check s!"regex: {pats.size} pathological patterns on 10k chars, no match, each < 50 ms"
     slow.isEmpty s!"{slow}"
-  let some r2 := (Regex.compile "(a*)*a" true).toOption | check "A3 compile" false ""
+  let some r2 := (Regex.compile "(a*)*a" true).toOption | check "compile" false ""
   let (ms2, n2) ← timeMs fun _ => (r2.findAll as10k).1.size
-  check "A3 regex: (a*)*a on 10k chars: one greedy match < 50 ms" (n2 == 1 && ms2 < 50)
+  check "regex: (a*)*a on 10k chars: one greedy match < 50 ms" (n2 == 1 && ms2 < 50)
       s!"{ms2} ms {n2}"
   -- the quadratic case is time-boxed
-  let some r3 := (Regex.compile "a*x|a" true).toOption | check "A3 compile" false ""
+  let some r3 := (Regex.compile "a*x|a" true).toOption | check "compile" false ""
   let (ms3, _) ← timeMs fun _ => (r3.findAll as10k).1.size
   let (_, cut) := r3.scan as10k.toList.toArray
-  check "A3 regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" (cut && ms3 < 2000)
+  check "regex: a*x|a on 10k chars is cut by the step budget (< 2 s)" (cut && ms3 < 2000)
       s!"{ms3} ms"
   -- a 50k-line file
   let lines := (Array.range 50000).map fun i => s!"theorem t{i} : {i} + 0 = {i} := by simp"
-  let some r4 := (Regex.compile "t\\d*5 :" true).toOption | check "A3 compile" false ""
+  let some r4 := (Regex.compile "t\\d*5 :" true).toOption | check "compile" false ""
   let (ms4, n4) ← timeMs fun _ => lines.foldl (fun n l => n + (r4.findAll l).1.size) 0
-  check s!"A3 regex: 50k lines searched in {ms4} ms (< 3000), 5000 hits" (n4 == 5000 && ms4 < 3000)
+  check s!"regex: 50k lines searched in {ms4} ms (< 3000), 5000 hits" (n4 == 5000 && ms4 < 3000)
       s!"{n4}"
 
 end RegexEngine

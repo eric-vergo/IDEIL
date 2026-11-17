@@ -53,35 +53,35 @@ def run (check : Check) : IO Unit := do
   -- 1. the reducer
   let g := state true
   let (g1, c1) := evs g [.app (.command .blueprintWorkQueue)]
-  check "B7 Ready to Prove → findReadyPage job, message"
+  check "Ready to Prove → findReadyPage job, message"
     (hasJob c1 (· == .findReadyPage "/w/_out/site/html-multi") &&
     g1.message.startsWith "Looking for the blueprint's Ready to Prove page") s!"{repr c1}"
   let served := { g1 with site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
   let (g2, c2) := evs served [.app (.readyPageFound (some "Ready-to-Prove/index.html"))]
-  check "B7 readyPageFound (served) → a web tab at the page" ((g2.curWeb?.map (·.url)) == some "http://127.0.0.1:9/Ready-to-Prove/" &&
+  check "readyPageFound (served) → a web tab at the page" ((g2.curWeb?.map (·.url)) == some "http://127.0.0.1:9/Ready-to-Prove/" &&
     c2.contains .docSwitched) s!"{repr g2.curWeb?}"
   let (g3, c3) := evs g1 [.app (.readyPageFound (some "Ready-to-Prove/index.html"))]
-  check "B7 readyPageFound (no server yet) → serveSite, pending with the page"
+  check "readyPageFound (no server yet) → serveSite, pending with the page"
     (hasJob c3 (· == .serveSite "/w/_out/site/html-multi") &&
     (g3.site.pending?.bind (·.reveal?)) == some ("Ready-to-Prove/index.html", "")) s!"{repr c3}"
   let (g4, _) := evs g3 [.app (.siteServed "/w/_out/site/html-multi" (some "http://127.0.0.1:7/") "")]
-  check "B7 … and opened there once served" ((g4.curWeb?.map (·.url)) == some "http://127.0.0.1:7/Ready-to-Prove/") s!"{repr g4.curWeb?}"
+  check "… and opened there once served" ((g4.curWeb?.map (·.url)) == some "http://127.0.0.1:7/Ready-to-Prove/") s!"{repr g4.curWeb?}"
   let (g5, c5) := evs g1 [.app (.readyPageFound none)]
-  check "B7 readyPageFound none → the no-page message, nothing opened"
+  check "readyPageFound none → the no-page message, nothing opened"
     (g5.message == RunWebJump.noReadyMsg && c5.isEmpty &&
     g5.webTabs.isEmpty) g5.message
   let (g6, c6) := evs { g with blueprint := { g.blueprint with outExists := false } }
     [.app (.command .blueprintWorkQueue)]
-  check "B7 Ready to Prove without a built site → message, no job"
+  check "Ready to Prove without a built site → message, no job"
     (g6.message.startsWith "No built blueprint" &&
     !hasJob c6 (fun _ => true)) g6.message
   let (g7, _) := evs { g with blueprint := {} } [.app (.command .blueprintWorkQueue)]
-  check "B7 Ready to Prove without a blueprint → message"
+  check "Ready to Prove without a blueprint → message"
     (g7.message == "No Verso blueprint in this workspace") g7.message
   let t := { state false with site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
   let (_, tc) := evs t [.app (.readyPageFound (some "Ready-to-Prove/index.html"))]
-  check "B7 terminal: the page in the viewer" (hasJob tc (· == .viewerOpen "http://127.0.0.1:9/Ready-to-Prove/")) s!"{repr tc}"
-  check "B7 command title" (Command.blueprintWorkQueue.title == "Blueprint: Ready to Prove") ""
+  check "terminal: the page in the viewer" (hasJob tc (· == .viewerOpen "http://127.0.0.1:9/Ready-to-Prove/")) s!"{repr tc}"
+  check "command title" (Command.blueprintWorkQueue.title == "Blueprint: Ready to Prove") ""
   -- the declaration at the cursor: a `section` (namespace kind in Lean's symbols) adds nothing
   let syms : Array UISymbol := #[
     { name := "RC", kind := "namespace", selection := (⟨0, 10⟩, ⟨0, 12⟩), depth := 0,
@@ -96,19 +96,19 @@ def run (check : Check) : IO Unit := do
       buf := Buffer.ofString
         "namespace RC\nsection Bounded\ntheorem t : True := by\n  trivial\nend Bounded\nend RC\n",
       symbols := syms }).setCursorAt ⟨3, 2⟩
-  check "B7 declAtCursor: a section is not part of the name" (sd.declAtCursor == "RC.t")
+  check "declAtCursor: a section is not part of the name" (sd.declAtCursor == "RC.t")
     sd.declAtCursor
   -- a web tab has no infoview (it had one beside the page: "Plain Text file; no engine")
   let gi := { g2 with prefs := { g2.prefs with infoview := true } }
-  check "B7 a web tab: no infoview, the page gets the width"
+  check "a web tab: no infoview, the page gets the width"
     ((layout gi).infoview.w == 0 && gi.cur.kind.isWeb) s!"{(layout gi).infoview.w}"
   -- 2. finding the page
   let fx : System.FilePath := "tests/fixtures/blueprint/_out/site/html-multi"
   let p1 ← Ideil.Project.BlueprintAnchors.readyPage fx
-  check "B7 readyPage on the fixture" (p1 == some "Ready-to-Prove/index.html") s!"{p1}"
+  check "readyPage on the fixture" (p1 == some "Ready-to-Prove/index.html") s!"{p1}"
   let p2 ← Ideil.Project.BlueprintAnchors.readyPage "tests/fixtures/web-site"
-  check "B7 readyPage on a site without the page → none" p2.isNone s!"{p2}"
-  check "B7 isReadyPage: the class attribute, not the CSS rule"
+  check "readyPage on a site without the page → none" p2.isNone s!"{p2}"
+  check "isReadyPage: the class attribute, not the CSS rule"
     (Ideil.Project.BlueprintAnchors.isReadyPage "<div class=\"bp_work_queue\">" &&
      Ideil.Project.BlueprintAnchors.isReadyPage "<div class=\"bp_work_queue wide\">" &&
      !Ideil.Project.BlueprintAnchors.isReadyPage
@@ -120,12 +120,12 @@ def run (check : Check) : IO Unit := do
       (← Ideil.Project.BlueprintAnchors.pages noper)
     -- only meaningful on a site built with the fork (it has the anchors and the page)
     if hasAnchors then
-      check "B7 real site (/tmp/noper5): readyPage" (p3 == some "Ready-to-Prove/index.html")
+      check "real site (/tmp/noper5): readyPage" (p3 == some "Ready-to-Prove/index.html")
         s!"{p3}"
       let n ← Ideil.Project.BlueprintAnchors.findNode noper "Cayley.Bad"
-      check "B7 real site (/tmp/noper5): Cayley.Bad through data-lean-decls" (n.isSome) s!"{n}"
+      check "real site (/tmp/noper5): Cayley.Bad through data-lean-decls" (n.isSome) s!"{n}"
   -- 3. the manifest fallback
-  check "B7 splitHref" (splitHref "chap-a/#x" == ("chap-a/index.html", "x") && splitHref "A/B/#y" ==
+  check "splitHref" (splitHref "chap-a/#x" == ("chap-a/index.html", "x") && splitHref "A/B/#y" ==
     ("A/B/index.html", "y") &&
     splitHref "#z" == ("index.html", "z") && splitHref "./p.html#a#b" == ("p.html", "a#b")) ""
   let m :=
@@ -135,11 +135,11 @@ def run (check : Check) : IO Unit := do
       \"codeData\":{\"externalDecls\":[{\"written\":\"X.t\"}]}}," ++
     "{\"facet\":\"statement\",\"kind\":\"definition\",\"href\":\"Ch/Sub/#d\",\
       \"codeData\":{\"literateDeclarations\":{\"definedDefs\":[{\"name\":\"X.d\"}]}}}]}"
-  check "B7 nodeOf: statement entries only, `written` when no `canonical`"
+  check "nodeOf: statement entries only, `written` when no `canonical`"
     (nodeOf m "X.t" == some ("Ch/index.html", "t")) s!"{nodeOf m "X.t"}"
-  check "B7 nodeOf: literate declarations, sub-pages"
+  check "nodeOf: literate declarations, sub-pages"
     (nodeOf m "X.d" == some ("Ch/Sub/index.html", "d")) ""
-  check "B7 nodeOf: unknown name, bad JSON" (nodeOf m "X.none" == none && nodeOf "{" "X.t" == none)
+  check "nodeOf: unknown name, bad JSON" (nodeOf m "X.none" == none && nodeOf "{" "X.t" == none)
     ""
   -- only the members the readers use are built; the answer is the full parse's
   let text := "{\"graphs\":[{\"nodes\":[{\"label\":\"X.t\",\"previewKey\":\"k1\",\"visual\":{}},\
@@ -151,7 +151,7 @@ def run (check : Check) : IO Unit := do
   let pruned := (Ideil.Project.JsonCap.parsePruned text.toUTF8
     Ideil.Project.BlueprintManifest.readKeys.contains).toOption
   let kept := (Ideil.Project.JsonCap.parsePruned text.toUTF8 (fun _ => true)).toOption
-  check "B7 manifest: read with only the members its readers use, the same answer"
+  check "manifest: read with only the members its readers use, the same answer"
     (Ideil.Project.BlueprintManifest.graphNodeDecls text == #[("node=X.t", #["X.t"])] &&
       (pruned.map Ideil.Project.BlueprintManifest.graphNodeDeclsIn) ==
         some #[("node=X.t", #["X.t"])] &&
@@ -185,12 +185,12 @@ def run (check : Check) : IO Unit := do
     let first ← Ideil.Project.BlueprintAnchors.graphNodeDeclsOf rokManifest
     let cached ← Ideil.Project.BlueprintAnchors.graphDeclsCache.get
     let again ← Ideil.Project.BlueprintAnchors.graphNodeDeclsOf rokManifest
-    check "B7 real site (/tmp/rok5): the graph nodes' declarations as from the whole manifest, kept"
+    check "real site (/tmp/rok5): the graph nodes' declarations as from the whole manifest, kept"
       (first == reference && !first.isEmpty && again == first &&
         (cached.map (·.1)) == some rokManifest.toString) s!"{first.size} {reference.size}"
   -- 5. the stable port
   let pp := Ideil.Project.Serve.preferredPort "tests/fixtures/web-site"
-  check "B7 preferredPort: the same for the same root, in 41000..48999"
+  check "preferredPort: the same for the same root, in 41000..48999"
     (pp == Ideil.Project.Serve.preferredPort "tests/fixtures/web-site" && 41000 ≤ pp && pp < 49000)
       s!"{pp}"
   -- the port may be taken by another process: then any free port is fine
@@ -202,21 +202,21 @@ def run (check : Check) : IO Unit := do
   -- someone else between the probe and the start counts as busy
   let takenNow ← if srv.port == pp || busy then pure true else
     (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ => pure true)
-  check "B7 start: on the preferred port (when it was free)" (srv.port == pp || busy || takenNow)
+  check "start: on the preferred port (when it was free)" (srv.port == pp || busy || takenNow)
     s!"{srv.port} {pp}"
   Ideil.Project.Serve.stop "B7"
   -- 4. nothing left of the reader and the queue
   let titles := Command.all.map (·.title)
-  check "B7 no reader / work-queue command"
+  check "no reader / work-queue command"
     (!titles.any (fun t => t == "Blueprint: Open Reader" || t == "Blueprint: Work Queue" ||
     t == "Blueprint: Refresh Work Queue")) ""
   let bp := (MenuTree.menus.find? (·.1 == "Blueprint")).map (·.2)
   let labels := (bp.getD #[]).map (·.title)
-  check "B7 Blueprint menu: Ready to Prove, no Open Reader / Work Queue"
+  check "Blueprint menu: Ready to Prove, no Open Reader / Work Queue"
     (labels.contains "Ready to Prove" &&
     !labels.contains "Open Reader" && !labels.contains "Work Queue") s!"{labels}"
   let panelTitles := (ContextMenu.forStatusPanel false).map (·.title)
-  check "B7 panel menu: no Work Queue" (!panelTitles.contains "Work Queue" && panelTitles.contains
+  check "panel menu: no Work Queue" (!panelTitles.contains "Work Queue" && panelTitles.contains
     "Sorries") s!"{panelTitles}"
 
 end ReadyToProve

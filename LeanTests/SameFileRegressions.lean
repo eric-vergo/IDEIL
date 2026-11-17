@@ -62,10 +62,10 @@ def run (check : Check) : IO Unit := do
     let r ← Stub.new 140 40
     r.events.set #[.app (.declFound "Test.thm_a" (some (real / "A.lean", 2)))]
     match ← step (Stub.backend r) {} { st := s0 } with
-    | none => check "F2 QA7-201 step" false ""
+    | none => check "step" false ""
     | some sh =>
       check
-        "F2 QA7-201 openFile: the real-path spelling focuses the open tab (no second tab), cursor \
+        "openFile: the real-path spelling focuses the open tab (no second tab), cursor \
         at the line"
         (sh.st.allDocs.size == 1 && sh.st.doc.path == tmpRoot / "A.lean" && sh.st.buf.cur.line == 2)
         s!"{sh.st.allDocs.map (·.doc.path)} {repr sh.st.buf.cur}"
@@ -74,18 +74,18 @@ def run (check : Check) : IO Unit := do
     let r1 ← Stub.new 140 40
     r1.events.set #[.app (.declFound "Test.thm_a" (some (tmpRoot / "A.lean", 1)))]
     match ← step (Stub.backend r1) {} { st := s1 } with
-    | none => check "F2 QA7-201 step (reverse)" false ""
+    | none => check "step (reverse)" false ""
     | some sh =>
-      check "F2 QA7-201 openFile: the root spelling finds the tab held under the real path"
+      check "openFile: the root spelling finds the tab held under the real path"
         (sh.st.allDocs.size == 1 && sh.st.buf.cur.line == 1) s!"{sh.st.allDocs.map (·.doc.path)}"
     -- a different file still opens
     let r2 ← Stub.new 140 40
     IO.FS.writeFile (tmpRoot / "B.lean") "def b := 1\n"
     r2.events.set #[.app (.declFound "b" (some (real / "B.lean", 0)))]
     match ← step (Stub.backend r2) {} { st := s0 } with
-    | none => check "F2 QA7-201 step (other file)" false ""
+    | none => check "step (other file)" false ""
     | some sh =>
-      check "F2 QA7-201 openFile: another file still opens a tab" (sh.st.allDocs.size == 2)
+      check "openFile: another file still opens a tab" (sh.st.allDocs.size == 2)
         s!"{sh.st.allDocs.map (·.doc.path)}"
 
     -- a blueprint run's output: dependency warnings and progress lines are not problems
@@ -99,7 +99,7 @@ def run (check : Check) : IO Unit := do
       "Blueprint: starting multi-page HTML traversal",
       "error: blueprint/Chapter.lean:3:1: unknown label 'thm:missing'",
       "Blueprint: finished multi-page HTML traversal in 46ms"]
-    check "F2 QA7-203 parseOutputFor: the located lines, never a progress line"
+    check "parseOutputFor: the located lines, never a progress line"
       ((Ideil.Project.parseOutputFor .blueprint vbpLines).map (·.file) ==
         #["src/VersoBlueprint/Data.lean", "src/VersoBlueprint/Data.lean", "blueprint/Chapter.lean"]
         &&
@@ -112,25 +112,25 @@ def run (check : Check) : IO Unit := do
     let runB ← Ideil.Project.Run.message tmpRoot vbpLines .blueprint 1
     let dB ← EngineBridge.buildData s0 runB (← runB.snapshot)
     check
-      "F2 QA7-203 buildData (vbp build): only this project's file is an entry; the summary counts \
+      "buildData (vbp build): only this project's file is an entry; the summary counts \
       it"
       (dB.entries.map (·.file) == #[(tmpRoot / "blueprint" / "Chapter.lean").toString] &&
         dB.summary == "vbp build: exit 1 in 0.0 s, 1 error")
       s!"{dB.entries.map (·.file)} {dB.summary}"
     let runS ← Ideil.Project.Run.message tmpRoot vbpLines .blueprintServe 1
     let dS ← EngineBridge.buildData s0 runS (← runS.snapshot)
-    check "F2 QA7-203 buildData (vbp serve): the same" (dS.entries.size == 1)
+    check "buildData (vbp serve): the same" (dS.entries.size == 1)
       s!"{dS.entries.map (·.file)}"
     let runL ← Ideil.Project.Run.message tmpRoot vbpLines .lake 1
     let dL ← EngineBridge.buildData s0 runL (← runL.snapshot)
-    check "F2 QA7-203 buildData (lake build): unchanged, every located line" (dL.entries.size == 3)
+    check "buildData (lake build): unchanged, every located line" (dL.entries.size == 3)
       s!"{dL.entries.map (·.file)}"
-    check "F2 QA7-203 Problems: a blueprint run's entries, none about the dependency"
+    check "Problems: a blueprint run's entries, none about the dependency"
       (((({ s0 with build := { data := dB, visible := true } } : State).problems).map (·.label)) ==
         #["blueprint/Chapter.lean"]) ""
 
     -- the header hint stops before the right-hand buttons
-    check "F2 QA7-205 fitHint: whole, cut to `…`, dropped under the minimum"
+    check "fitHint: whole, cut to `…`, dropped under the minimum"
       (Panel.fitHint "(F7 rebuild, Esc hides)" 40 == "(F7 rebuild, Esc hides)" &&
        Panel.fitHint "(F7 rebuild, Esc hides)" 12 == "(F7 rebuild…" && Panel.fitHint
          "(F7 rebuild, Esc hides)" 7 == "") ""
@@ -142,13 +142,13 @@ def run (check : Check) : IO Unit := do
       { tui #[tdoc "/w/A.lean"] "/w" 80 24 with build := { visible := true },
                                                 panel := { tab := .scratch } }
     let h80 := hintRow t80
-    check "F2 QA7-205 80 cols, Scratchpad: the hint ends in `…` before ` ⤢ ×`, never `(Ente ⤢`"
+    check "80 cols, Scratchpad: the hint ends in `…` before ` ⤢ ×`, never `(Ente ⤢`"
       (h80.endsWith " ⤢ ×" && has h80 "… ⤢ ×" && !has h80 "(Ente ⤢" && has h80 "[Scratchpad]") h80
     let t120 :=
       { tui #[tdoc "/w/A.lean"] "/w" 120 24 with build := { visible := true },
                                                  panel := { tab := .scratch } }
     let h120 := hintRow t120
-    check "F2 QA7-205 120 cols, Scratchpad: the hint is whole or cut, never clipped"
+    check "120 cols, Scratchpad: the hint is whole or cut, never clipped"
       (h120.endsWith " ⤢ ×" &&
         (has h120 "(Enter runs, Up/Down history, Ctrl-L clears, Esc leaves)" || has h120 "… ⤢ ×"))
         h120
@@ -160,7 +160,7 @@ def run (check : Check) : IO Unit := do
                                           panel := { tab := .build } }
     let hg := hintRow g140
     check
-      "F2 QA7-205 GUI 140 cols, Build tab: `[⟳] ⤢ ×` on the right, the hint whole or cut to `…` \
+      "GUI 140 cols, Build tab: `[⟳] ⤢ ×` on the right, the hint whole or cut to `…` \
       before it"
       (hg.endsWith " [⟳] ⤢ ×" && (has hg "(F7 rebuild, Esc hides) [⟳]" || has hg "… [⟳]") &&
         !has hg "hi [⟳]") hg
@@ -168,7 +168,7 @@ def run (check : Check) : IO Unit := do
       { gui #[tdoc "/w/A.lean"] "/w" 100 40 with build := { data := bd, visible := true },
                                                  panel := { tab := .build } }
     let hg100 := hintRow g100
-    check "F2 QA7-205 GUI 100 cols: cut or dropped, the buttons intact"
+    check "GUI 100 cols: cut or dropped, the buttons intact"
       (hg100.endsWith " [⟳] ⤢ ×" && !has hg100 "hi [⟳]" && !has hg100 "hid [⟳]") hg100
     -- no reserve (chrome off): the hint uses the whole row as before
     let plain :=
@@ -176,23 +176,23 @@ def run (check : Check) : IO Unit := do
                                                  panel := { tab := .scratch } } : State).withChrome
       (some "off")
     let hp := hintRow plain
-    check "F2 QA7-205 chrome off: nothing reserved" (!hp.endsWith " ⤢ ×") hp
+    check "chrome off: nothing reserved" (!hp.endsWith " ⤢ ×") hp
 
     -- an untitled tab's breadcrumbs are its name (the cwd is another directory)
     let sw := gui #[tdoc "/w/A.lean"] "/w" (cwd := "/Users/me/proj")
     let (sp, _) := sw.splitEditor
     let crumbs := Chrome.breadcrumbParts sp
-    check "F2 QA7-207 split: the blank tab's crumb is `untitled-1.lean` alone"
+    check "split: the blank tab's crumb is `untitled-1.lean` alone"
       (sp.cur.untitled && crumbs.map (·.1) == #["untitled-1.lean"] && crumbs[0]!.2 == .file)
         s!"{crumbs.map (·.1)}"
     let (sn, _) := RunDisk.newFile sw
-    check "F2 QA7-207 New File: the same" ((Chrome.breadcrumbParts sn).map (·.1) ==
+    check "New File: the same" ((Chrome.breadcrumbParts sn).map (·.1) ==
       #["untitled-1.lean"]) s!"{(Chrome.breadcrumbParts sn).map (·.1)}"
-    check "F2 QA7-207 a named file keeps its directories" ((Chrome.breadcrumbParts sw).map (·.1) ==
+    check "a named file keeps its directories" ((Chrome.breadcrumbParts sw).map (·.1) ==
       #["A.lean"]) ""
     let sOther := gui #[tdoc "/Users/me/proj/x/A.lean"] "/w"
       (cwd := "/Users/me/proj")
-    check "F2 QA7-207 a file outside the root still shows its path"
+    check "a file outside the root still shows its path"
       ((Chrome.breadcrumbParts sOther).map (·.1) ==
       #["Users", "me", "proj", "x", "A.lean"]) ""
 

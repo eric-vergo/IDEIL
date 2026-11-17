@@ -43,14 +43,14 @@ def run (check : Check) : IO Unit := do
   -- Cmd-Q goes through the app menu (a key equivalent): it comes back as the key, so
   -- the second one confirms; Quit chosen twice with the mouse quits too; the TUI is unchanged
   let qKey := Menu.eventOf (menuId .quit ||| Menu.keyFlag)
-  check "menu key equivalent Cmd-Q is the key again (QA6-101)"
+  check "menu key equivalent Cmd-Q is the key again"
     (qKey == some (.key (.ctrl 'q') gcmd)) s!"{repr qKey}"
   let (q2, c2) := evs dirtyGui [qKey.get!, qKey.get!]
-  check "GUI: Cmd-Q twice on a dirty tab quits (QA6-101)" (c2.contains .quit)
+  check "GUI: Cmd-Q twice on a dirty tab quits" (c2.contains .quit)
     s!"{q2.message} {repr c2}"
   let mq := Menu.eventOf (menuId .quit)
   let (_, cm) := evs dirtyGui [mq.get!, mq.get!]
-  check "GUI: IDEiL > Quit chosen twice quits (QA6-101)"
+  check "GUI: IDEiL > Quit chosen twice quits"
     (mq == some (.app (.command .quit)) && cm.contains .quit) s!"{repr cm}"
   let (t1, tc1) := evs { dirtyGui with isGui := false } [.key (.ctrl 'q'), .key (.ctrl 'q')]
   let (t0, _) := evs { dirtyGui with isGui := false } [.key (.ctrl 'q')]
@@ -61,14 +61,14 @@ def run (check : Check) : IO Unit := do
                        isGui := true }
   let mw := Menu.eventOf (menuId .closeTab)
   let (w2, _) := evs two [mw.get!, mw.get!]
-  check "GUI: File > Close Tab twice on a dirty tab closes it (QA6-101)" (w2.docs.size == 1)
+  check "GUI: File > Close Tab twice on a dirty tab closes it" (w2.docs.size == 1)
     s!"{w2.docs.size}"
   -- Cmd-K then Cmd-P (Go to File's key equivalent) is a chord, not Go to File; in the macOS
   -- app it is not bound (VS Code's is another command), elsewhere it pins the infoview
   let pKey := Menu.eventOf (menuId .quickOpen ||| Menu.keyFlag)
   let clean : State := { docs := #[mk "a.lean" false], cols := 120, rows := 30, isGui := true }
   let (k2, _) := evs clean [.key (.ctrl 'k') gcmd, pKey.get!]
-  check "GUI: Cmd-K Cmd-P is a chord, not Go to File (QA6-105)"
+  check "GUI: Cmd-K Cmd-P is a chord, not Go to File"
     (k2.overlay.isNone && k2.cur.info.pinned.isSome == !KeyMap.macGui true)
     s!"{repr pKey} {k2.message}"
   let (k3, _) := evs clean [pKey.get!]
@@ -77,7 +77,7 @@ def run (check : Check) : IO Unit := do
   check "TUI: Ctrl-K Ctrl-P pins (unchanged)" k4.cur.info.pinned.isSome k4.message
   -- Option-` (key event with Alt) and its dead-key backtick in the same frame: one toggle
   let ag := Keys.decodeEvents #[96 ||| Keys.altBit, 96 ||| Keys.charBit]
-  check "Alt-` drops the composed backtick of the same frame (QA6-103)"
+  check "Alt-` drops the composed backtick of the same frame"
     (ag == #[.key (.char '`') { alt := true }]) s!"{repr ag}"
   let plain := Keys.decodeEvents #[96 ||| Keys.charBit]
   check "a plain backtick still types" (plain == #[.key (.char '`') {}]) s!"{repr plain}"
@@ -89,14 +89,14 @@ def run (check : Check) : IO Unit := do
   let (sd, _) := evs s [.mouse { kind := .press, button := .left, col := 0, row := 15 },
     .mouse { kind := .drag, button := .left, col := 1, row := 16 },
     .mouse { kind := .release, button := .left, col := 1, row := 16 }]
-  check "terminal drag selects (QA6-107)" (Terminal.selText sd.term == "copyme\nse")
+  check "terminal drag selects" (Terminal.selText sd.term == "copyme\nse")
     s!"{repr (Terminal.selText sd.term)}"
   let (sc, cc) := update sd (.key (.ctrl 'c') { ctrl := true, cmd := true })
-  check "terminal Cmd-C copies the selection (QA6-107)"
+  check "terminal Cmd-C copies the selection"
     (cc == #[.setClipboard "copyme\nse"] && sc.clipboard == "copyme\nse") s!"{repr cc}"
   let scr := render sd 80 24
   let selBg := (scr.cells.getD 15 #[]).getD 2 default
-  check "terminal selection drawn in the selection colour (QA6-107)"
+  check "terminal selection drawn in the selection colour"
     (selBg.style.bg == sd.theme.selection.bg && ((scr.cells.getD 17 #[]).getD 0 default).style.bg !=
       sd.theme.selection.bg) ""
   let (so, _) := update sd (.app (.ptyOutput 1 ⟨"x".toUTF8⟩))
@@ -106,44 +106,44 @@ def run (check : Check) : IO Unit := do
   let (cmS, _) := update sd (.mouse { kind := .press, button := .right, col := 5, row := 18 })
   let titles := match cmS.overlay
     with | some (.contextMenu m) => m.items.toList.map (fun (it : MenuItem) => it.title) | _ => []
-  check "terminal context menu: Copy, Paste, Kill Shell (QA6-107)"
+  check "terminal context menu: Copy, Paste, Kill Shell"
     (titles.take 3 == ["Copy", "Paste", "Kill Shell"]) s!"{titles}"
   let (_, cp) := update s (.app (.command .paste))
   let (_, cv) := update s (.key (.paste "ls") {})
-  check "terminal Paste: asks for the clipboard, the text goes to the shell (QA6-107)"
+  check "terminal Paste: asks for the clipboard, the text goes to the shell"
     (cp.contains .requestPaste && cv == #[.io (.ptyInput 1 ⟨"ls".toUTF8⟩)]) s!"{repr cv}"
   -- a header drag that passes over the body is not a selection
   let (sh, _) := evs s [.mouse { kind := .press, button := .left, col := 3, row := 14 },
     .mouse { kind := .drag, button := .left, col := 3, row := 16 }]
-  check "terminal: a header drag selects nothing (QA6-107)" (Terminal.selRange sh.term).isNone ""
+  check "terminal: a header drag selects nothing" (Terminal.selRange sh.term).isNone ""
   -- the GUI key reference shows the GUI keys
   let gl := KeyMap.helpLines true
   let want := if System.Platform.isOSX then "Cmd-S" else "Ctrl-S"
-  check "GUI key reference lists GUI keys (QA6-109)"
+  check "GUI key reference lists GUI keys"
     (gl.any (·.startsWith want) && KeyMap.helpLines.any (·.startsWith "Ctrl-S")) ""
   -- Ctrl-Alt-Left / Right change the infoview width (the terminal; in the macOS app they are
   -- the previous / next editor, as VS Code's Cmd-Option-Left / Right)
-  check "Ctrl-Alt-Left / Right bound to the infoview width (QA6-110)"
+  check "Ctrl-Alt-Left / Right bound to the infoview width"
     (KeyMap.lookup .editor (.key .left { ctrl := true, alt := true }) == some .infoviewWider &&
      KeyMap.lookup .editor (.key .right { ctrl := true, alt := true }) == some .infoviewNarrower) ""
   let iv : State := { clean with prefs := { clean.prefs with infoview := true }, isGui := false }
   let (iw, _) := update iv (.key .left { ctrl := true, alt := true })
   let (inn, _) := update iv (.key .right { ctrl := true, alt := true })
-  check "infoview wider / narrower by 2 (QA6-110)"
+  check "infoview wider / narrower by 2"
     (iw.prefs.infoWidth == iv.prefs.infoWidth + 2 && inn.prefs.infoWidth + 2 == iv.prefs.infoWidth)
     s!"{iv.prefs.infoWidth} {iw.prefs.infoWidth} {inn.prefs.infoWidth}"
   -- a read-only tab's infoview title follows the cursor
   let roDoc : EditorDoc := { (mk "Function.lean" false) with readOnly := true }
   let roDoc := { roDoc with buf := (Buffer.ofString "a\nb\nc").setCursor ⟨2, 1⟩ }
   let ro : State := { docs := #[roDoc], cols := 120, rows := 30 }
-  check "read-only tab: infoview title at the cursor (QA6-113)" (ro.infoState.pos == ⟨2, 1⟩) ""
+  check "read-only tab: infoview title at the cursor" (ro.infoState.pos == ⟨2, 1⟩) ""
   -- no check mark beside unsaved edits or errors
   let ck : State := { clean with checkLabel := "check: con-leche ✓ 26 (70 ms)" }
   let ckD : State := ck.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
   let dg : Diag :=
     { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "unexpected identifier" }
   let ckE : State := ck.modifyDoc fun d => { d with diagnostics := #[dg] }
-  check "check badge: ✓ when clean, not when dirty or with errors (QA6-114)"
+  check "check badge: ✓ when clean, not when dirty or with errors"
     (checkShown ck == ck.checkLabel && checkShown ckD == "check: - (unsaved)" &&
      checkShown ckE == "check: con-leche partial 26 (70 ms)")
        s!"{checkShown ckD} / {checkShown ckE}"
@@ -155,13 +155,13 @@ def run (check : Check) : IO Unit := do
   let rows := (Infoview.build st Theme.dark 40).1.map fun r =>
     rtrim (String.ofList (r.toList.map (·.ch)))
   let gi := rows.findIdx? (·.contains '⊢')
-  check "wrapped goal indents to the ⊢ text (QA6-116)"
+  check "wrapped goal indents to the ⊢ text"
     (match gi with
      | some i => (rows.getD (i + 1) "").startsWith "       " && !(rows.getD (i + 1) "").startsWith
                   "        "
      | none => false) s!"{rows}"
   -- temporary directories are not recent files
-  check "recent: temp paths dropped (QA6-117)"
+  check "recent: temp paths dropped"
     (Ideil.Project.Tree.isTempPath none "/tmp/ideil-app.Ftl2eE/ok.lean" &&
      Ideil.Project.Tree.isTempPath none "/private/tmp/qa7/lp/A.lean" &&
      Ideil.Project.Tree.isTempPath (some "/var/folders/xy/T/") "/var/folders/xy/T/a.lean" &&
@@ -175,24 +175,24 @@ def run (check : Check) : IO Unit := do
   let (_, more, _) := many.tabBarItems l.tabBar.w
   let boxes := (decorations many l).filterMap
     fun | .box x y w _ _ _ _ => if y == l.tabBar.y then some (x + w) else none | _ => none
-  check "active tab box ends before the › marker (QA6-119)"
+  check "active tab box ends before the › marker"
     (!more || boxes.all (· ≤ l.tabBar.x + l.tabBar.w - 1)) s!"more={more} {boxes} w={l.tabBar.w}"
   let many2 := { many with active := 0 }
   let (_, more2, _) := many2.tabBarItems (layout many2).tabBar.w
   let boxes2 := (decorations many2 (layout many2)).filterMap fun
     | .box x y w _ _ _ _ => if y == (layout many2).tabBar.y then some (x + w) else none | _ => none
-  check "first tab active, › shown: the box stops before it (QA6-119)"
+  check "first tab active, › shown: the box stops before it"
     (more2 && boxes2.all (· ≤ (layout many2).tabBar.x + (layout many2).tabBar.w - 1)) s!"{boxes2}"
   -- a running command makes Quit ask, and the prompt says so
   let busy := clean.setTerm { clean.term with alive := true, busy := true }
   let (b1, bc1) := update busy (.key (.ctrl 'q') gcmd)
   let (_, bc2) := update b1 (.key (.ctrl 'q') gcmd)
-  check "quit asks while a terminal command runs (QA6-121)"
+  check "quit asks while a terminal command runs"
     (b1.mode == .confirmQuit && bc1.isEmpty &&
       (b1.message.splitOn "running in the terminal").length == 2 &&
      bc2.contains .quit) b1.message
   let (nb, nbc) := update (clean.setTerm { clean.term with alive := true }) (.key (.ctrl 'q') gcmd)
-  check "quit without a running command does not ask (QA6-121)"
+  check "quit without a running command does not ask"
     (nbc.contains .quit && nb.mode == .normal) ""
   -- at a tiny size the message covers no more rows than the editor keeps
   let tinyDoc : EditorDoc :=
@@ -205,7 +205,7 @@ def run (check : Check) : IO Unit := do
   let pieces := wrapLine 30 longMsg
   let covered := (List.range 7).filter fun r =>
     pieces.any fun p => !p.isEmpty && rtrim (tscr.rowText r) == rtrim p
-  check "tiny window: the message keeps to half the editor (QA6-122)"
+  check "tiny window: the message keeps to half the editor"
     (covered.length ≥ 1 && covered.length ≤ (lt.text.h + 1) / 2)
     s!"text.h={lt.text.h} covered={covered} {(List.range 7).map tscr.rowText}"
 

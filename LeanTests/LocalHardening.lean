@@ -134,7 +134,7 @@ reach the terminal's output. -/
 def controls (check : Check) : IO Unit := do
   let s := (Screen.blank 10 1).putStr 0 0 "a\u0085b\u009bc"
   let row := (s.cells[0]!.toList.take 5).map (·.ch)
-  check "C1: putStr shows U+0085 and U+009B as U+FFFD" (row == ['a', '�', 'b', '�', 'c'])
+  check "putStr shows U+0085 and U+009B as U+FFFD" (row == ['a', '�', 'b', '�', 'c'])
     s!"{row.map Char.toNat}"
   let raw := (Screen.blank 4 1).set 0 0 { ch := '\x1b' } |>.set 0 1 { ch := '\u009b' }
     |>.set 0 2 { ch := '\x07' }
@@ -142,7 +142,7 @@ def controls (check : Check) : IO Unit := do
   let clean := Ansi.frame none ((Screen.blank 4 1).set 0 0 { ch := ' ' } |>.set 0 1 { ch := ' ' }
     |>.set 0 2 { ch := ' ' })
   let count (t : String) (c : Char) := (t.toList.filter (· == c)).length
-  check "C1: no cell sends ESC, CSI or BEL to the terminal"
+  check "no cell sends ESC, CSI or BEL to the terminal"
     (count out '\x1b' == count clean '\x1b' && count out '\u009b' == 0 && count out '\x07' == 0)
     (toString (repr out))
 

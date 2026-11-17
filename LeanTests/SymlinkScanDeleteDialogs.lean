@@ -35,7 +35,7 @@ drawn; a name without such characters is drawn as it is.
 **The Explorer's delete dialogs** speak VS Code's words (the permanent delete's "Are you sure you
 want to permanently delete 'x'?" / "This action is irreversible!", its folder form), a failed
 permanent delete offers VS Code's Retry, and every one of them starts on Cancel. The shell's side
-runs in the terminal scenario `tests/scenarios/FX8_delete_retry.txt`.
+runs in the terminal scenario `tests/scenarios/delete_retry.txt`.
 
 **A web tab's shown location** (`WebLocation.shown`) stays raw when its decoded text would hold
 an invisible formatting character, as it does for control and bidirectional characters.
@@ -95,23 +95,23 @@ def expected : Array String :=
 def walks (check : Check) : IO Unit := withRtTempDir fun tmp => do
   let w ← fixture tmp
   let scan? ← within10s (Ideil.Project.Tree.walkCapped w)
-  check "FX8 scan: links out, dangling, cycles and ancestors end the scan" scan?.isSome ""
+  check "scan: links out, dangling, cycles and ancestors end the scan" scan?.isSome ""
   let files := ((scan?.map (·.1)).getD #[]).qsort (· < ·)
-  check "FX8 scan: a linked folder inside is walked, a linked file listed, nothing outside"
+  check "scan: a linked folder inside is walked, a linked file listed, nothing outside"
     (files == expected) s!"{files}"
-  check "FX8 scan: each real folder once (alias → sub, c2 and c3 not listed again)"
+  check "scan: each real folder once (alias → sub, c2 and c3 not listed again)"
     (!files.any fun f => f.startsWith "alias/" || f.startsWith "c2/" || f.startsWith "c3/")
     s!"{files}"
   let rules ← Ideil.Project.Tree.quickOpenRules w
   let (qo, _) ← Ideil.Project.Tree.walkCapped w (rules := rules)
-  check "FX8 Go to File: a package folder linked into the workspace is listed under the link"
+  check "Go to File: a package folder linked into the workspace is listed under the link"
     (qo.contains "pkg/P.lean" && !qo.any (·.startsWith ".lake/")) s!"{qo}"
   let q : SearchQuery := { text := "needle" }
   let hits? ← within10s (Ideil.Project.Search.searchFiles w q)
-  check "FX8 Find in Files: ends on the fixture" hits?.isSome ""
+  check "Find in Files: ends on the fixture" hits?.isSome ""
   let rels := (((hits?.map (·.1)).getD #[]).map fun h =>
     (Ideil.Core.Path.relTo? h.path w).getD h.path.toString).qsort (· < ·)
-  check "FX8 Find in Files: hits through inside links, none in the folder outside"
+  check "Find in Files: hits through inside links, none in the folder outside"
     (rels == expected) s!"{rels}"
 
 /-- Replace in Files writes through a link inside and never outside, also when a link is swapped
@@ -124,12 +124,12 @@ def replace (check : Check) : IO Unit := withRtTempDir fun tmp => do
   sh w "rm In.lean && ln -s ../out/O.lean In.lean"
   let (files, n) ← Ideil.Project.Search.replaceOnDisk w hits "pin" q
   let o ← IO.FS.readFile (tmp / "out" / "O.lean")
-  check "FX8 Replace in Files: a link swapped to point outside after the search is not written"
+  check "Replace in Files: a link swapped to point outside after the search is not written"
     (o == "-- needle o\n") s!"{o}"
   let p ← IO.FS.readFile (w / ".lake" / "pkg" / "P.lean")
   let d ← IO.FS.readFile (w / ".lake" / "deep" / "D.lean")
   let r ← IO.FS.readFile (w / "Real.lean")
-  check "FX8 Replace in Files: writes the real files behind inside links, and the real ones"
+  check "Replace in Files: writes the real files behind inside links, and the real ones"
     (p == "-- pin p\n" && d == "-- pin d\n" && r == "def pin := 0\n" && files == 4 && n == 4)
     s!"{files} files, {n} hits; {p} {d} {r}"
   -- a hit naming a path outside the workspace (as a stale or forged list could) is refused
@@ -137,13 +137,13 @@ def replace (check : Check) : IO Unit := withRtTempDir fun tmp => do
   let outHit : SearchHit := { path := outPath, pos := { line := 0, col := 3 }, len := 6
                               text := "-- needle o" }
   let (f2, _) ← Ideil.Project.Search.replaceOnDisk w #[outHit] "pin" q
-  check "FX8 Replace in Files: a file outside the workspace is never written"
+  check "Replace in Files: a file outside the workspace is never written"
     (f2 == 0 && (← IO.FS.readFile (tmp / "out" / "O.lean")) == "-- needle o\n") ""
 
 /-- The pure check every link decision goes through. -/
 def inside (check : Check) : IO Unit := do
   let i := Ideil.Project.Tree.insideReal
-  check "FX8 insideReal: the root and below it, not a sibling with the same prefix"
+  check "insideReal: the root and below it, not a sibling with the same prefix"
     (i "/w" "/w" && i "/w" "/w/a" && !i "/w" "/wx/a" && !i "/w" "/" && i "/" "/a") ""
 
 /-- The site path of a web tab falls back to its raw form for every invisible formatting
@@ -153,9 +153,9 @@ def webShown (check : Check) : IO Unit := do
   let raws := #["a%E2%80%8Bb", "a%E2%80%8Cb", "a%E2%80%8Db", "a%E2%81%A0b", "a%E2%81%A1b",
     "a%E2%81%A4b", "a%EF%BB%BFb", "a%C2%ADb", "x/#a%E2%80%8Bb"]
   let bad := raws.filter fun r => WebLocation.shown (base ++ r) [base] != "/" ++ r
-  check "FX8 web location: an invisible formatting character keeps the path raw" bad.isEmpty
+  check "web location: an invisible formatting character keeps the path raw" bad.isEmpty
     s!"{bad.map fun r => WebLocation.shown (base ++ r) [base]}"
-  check "FX8 web location: ordinary escapes still decode"
+  check "web location: ordinary escapes still decode"
     (WebLocation.shown (base ++ "It%27s%20%C3%BC/") [base] == "/It's ü/") ""
 
 /-- The texts one frame of the stub GUI shell with pixel chrome draws (`ui text` lines, their
@@ -185,20 +185,20 @@ def shownNames (check : Check) : IO Unit := do
   let marked := "ab⇄cd.lean"
   let rawIn (l : String) : Bool := l.contains '\u202E' || (l.splitOn "\\u202e").length > 1 ||
     (l.splitOn "\\u{202e}").length > 1
-  check "FX8 shown names: U+202E is never drawn by the pixel chrome"
+  check "shown names: U+202E is never drawn by the pixel chrome"
     (!texts.isEmpty && !texts.any rawIn) s!"{texts}"
   let withName := texts.filter fun l => (l.splitOn marked).length > 1
-  check "FX8 shown names: the tab, the Explorer, Problems and the breadcrumbs show the marker"
+  check "shown names: the tab, the Explorer, Problems and the breadcrumbs show the marker"
     (withName.size ≥ 4) s!"{withName.size}: {texts}"
-  check "FX8 shown names: the window title shows the marker"
+  check "shown names: the window title shows the marker"
     (titles.any (fun l => (l.splitOn marked).length > 1) && !titles.any rawIn) s!"{titles}"
   -- a plain name draws exactly as before: the same lines with the plain name's own text
   let (plain, _) ← drawn (bidiState "abcd.lean")
-  check "FX8 shown names: a plain name is drawn as it is"
+  check "shown names: a plain name is drawn as it is"
     ((plain.filter fun l => (l.splitOn "abcd.lean").length > 1).size ≥ 4) s!"{plain}"
   -- the shared function and the measurement agree with the cells
   let m : UiMetrics := {}
-  check "FX8 safeText: markers as in the cells; measured as drawn"
+  check "safeText: markers as in the cells; measured as drawn"
     (Ideil.Term.Screen.safeText "a\u202Eb\u200Bc" == "a⇄b▯c" &&
       Ideil.Term.Screen.safeText "plain é ⊢" == "plain é ⊢" &&
       m.width 13 400 "a\u202Eb" == m.width 13 400 "a⇄b") ""
@@ -208,28 +208,28 @@ def dialogs (check : Check) : IO Unit := do
   let s := guiDoc "/w/a.lean" "def a := 1\n"
   let shape (s : State) := s.dialog?.map fun d => (d.body, d.buttons.map (·.1), d.sel)
   let noTrash := { s with trashOn := false }
-  check "FX8 Delete without a Trash: VS Code's words for a file, [Delete] [Cancel], Cancel selected"
+  check "Delete without a Trash: VS Code's words for a file, [Delete] [Cancel], Cancel selected"
     (shape (noTrash.treeDeleteDialog "/w/f.lean" false) ==
       some (#["Are you sure you want to permanently delete 'f.lean'?",
         "This action is irreversible!"], #["Delete", "Cancel"], 1)) ""
-  check "FX8 Delete without a Trash: the folder form"
+  check "Delete without a Trash: the folder form"
     (shape (noTrash.treeDeleteDialog "/w/d" true) ==
       some (#["Are you sure you want to permanently delete 'd' and its contents?",
         "This action is irreversible!"], #["Delete", "Cancel"], 1)) ""
-  check "FX8 Delete to the Trash: Cancel selected too"
+  check "Delete to the Trash: Cancel selected too"
     ((shape ({ s with trashOn := true }.treeDeleteDialog "/w/d" true)).map (·.2.2) == some 1) ""
   let (f, c) := LeanTests.Support.evs noTrash [.app (.pathDeleted "/w/d" false "permission denied")]
-  check "FX8 a failed permanent delete: the error and [Retry] [Cancel], Cancel selected"
+  check "a failed permanent delete: the error and [Retry] [Cancel], Cancel selected"
     (!hasJob c (· matches .deletePath ..) && shape f ==
       some (#["Could not delete 'd': permission denied"], #["Retry", "Cancel"], 1) &&
       f.message == "Could not delete d: permission denied") s!"{repr (shape f)}"
   let (fe, ce) := keys f [.enter]
   let (fx, cx) := keys f [.esc]
-  check "FX8 a failed permanent delete: Enter (Cancel selected) and Esc delete nothing"
+  check "a failed permanent delete: Enter (Cancel selected) and Esc delete nothing"
     (!hasJob ce (· matches .deletePath ..) && !hasJob cx (· matches .deletePath ..) &&
       fe.dialog?.isNone && fx.dialog?.isNone) s!"{repr ce}"
   let (fr, cr) := keys f [.left, .enter]
-  check "FX8 a failed permanent delete: Retry runs the permanent delete again"
+  check "a failed permanent delete: Retry runs the permanent delete again"
     (cr == #[.io (.deletePath "/w/d" false)] && fr.dialog?.isNone) s!"{repr cr}"
 
 /-- Every check of this module. -/

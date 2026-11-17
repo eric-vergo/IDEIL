@@ -60,21 +60,21 @@ def auditTests (check : Check) : IO Unit := do
   let e (ds : Array UIAuditDecl) (ready := true) (errors := 0) : AuditCacheEntry :=
     { path := "", version := 0, decls := ds, ready, errors }
   -- every reason of `Comparator.incomplete?`
-  check "QA6-301: Challenge not elaborated is incomplete"
+  check "Challenge not elaborated is incomplete"
     (Comparator.incomplete? (e #[] false) (e chal) ==
       some "engine answered nothing for Challenge.lean (still elaborating?)") ""
-  check "QA6-301: empty Challenge is incomplete"
+  check "empty Challenge is incomplete"
     (Comparator.incomplete? (e #[]) (e chal) == some "Challenge.lean has no declarations") ""
-  check "QA6-301: Solution not elaborated is incomplete"
+  check "Solution not elaborated is incomplete"
     (Comparator.incomplete? (e chal) (e #[] false) ==
       some "engine answered nothing for Solution.lean (still elaborating?)") ""
-  check "QA6-301: Solution with errors is incomplete"
+  check "Solution with errors is incomplete"
     (Comparator.incomplete? (e chal) (e chal (errors := 2)) == some "Solution.lean has errors: 2")
       ""
   check "Comparator: a Challenge with errors gives no match verdict"
     (Comparator.incomplete? (e chal (errors := 1)) (e chal) == some "Challenge.lean has errors: 1")
       ""
-  check "QA6-301: complete answers compare" (Comparator.incomplete? (e chal) (e chal) == none) ""
+  check "complete answers compare" (Comparator.incomplete? (e chal) (e chal) == none) ""
   -- a save drops the kept answers of the other files (they may name what it defined)
   let kept : State := { (pairState (chalBusy := false)) with
     auditCache := #[{ e chal with path := "/w/Challenge.lean" },
@@ -86,16 +86,16 @@ def auditTests (check : Check) : IO Unit := do
   let s0 := pairState (chalBusy := true)
   let (s1, _) := Command.comparatorAudit.run s0
   let (s2, _) := s1.update (.tick 10)
-  check "QA6-301: the audit waits while the Challenge elaborates"
+  check "the audit waits while the Challenge elaborates"
     (s2.navReq?.isNone && s2.message == "Comparator: waiting for Challenge.lean to elaborate…" &&
       s2.comparator?.isSome) s2.message
   -- elaboration done: it asks; an answer without a finished elaboration is asked again
   let s3 := s2.modifyDoc fun d => { d with progressLine := none }
   let (s4, _) := s3.update (.tick 20)
-  check "QA6-301: asks once idle" ((s4.navReq?.map (·.kind)) == some .audit) ""
+  check "asks once idle" ((s4.navReq?.map (·.kind)) == some .audit) ""
   let (s5, _) := (answer s4 #[] (ready := false)).update (.tick 30)
   let (s6, _) := s5.update (.tick 40)
-  check "QA6-301: an unready answer is asked again"
+  check "an unready answer is asked again"
     ((s6.navReq?.map (·.kind)) == some .audit && s6.navReqId != s4.navReqId &&
       s6.auditCache.isEmpty) s6.message
   -- still nothing after the 60 s cap: the verdict says so, no ✓ and no diff tab
@@ -104,7 +104,7 @@ def auditTests (check : Check) : IO Unit := do
   let s9 := answer s8 chal
   let (s10, _) := s9.update (.tick (Comparator.waitCapMs + 200))
   let (s11, _) := s10.update (.tick (Comparator.waitCapMs + 300))
-  check "QA6-301: never a ✓ for an engine that answered nothing"
+  check "never a ✓ for an engine that answered nothing"
     (s11.comparator?.isNone &&
      s11.message ==
        "✗ Audit incomplete: engine answered nothing for Challenge.lean (still elaborating?)" &&
@@ -119,15 +119,15 @@ def auditTests (check : Check) : IO Unit := do
     let (s, _) := s.update (.tick 5)
     return s
   let se := run (pairState) #[] chal
-  check "QA6-301: empty Challenge → Audit incomplete"
+  check "empty Challenge → Audit incomplete"
     (se.message == "✗ Audit incomplete: Challenge.lean has no declarations" && !se.cur.kind.isDiff)
       se.message
   let sr := run (pairState) chal chal #[errDiag, errDiag]
-  check "QA6-301: Solution with errors → Audit incomplete"
+  check "Solution with errors → Audit incomplete"
     (sr.message == "✗ Audit incomplete: Solution.lean has errors: 2" && !sr.cur.kind.isDiff)
       sr.message
   let sk := run (pairState) chal chal
-  check "QA6-301: complete answers still give the ✓ and the diff"
+  check "complete answers still give the ✓ and the diff"
     (sk.message.startsWith "✓ Printed statements match: 2 declarations" && sk.cur.kind.isDiff)
     sk.message
   -- the Challenge is missing (scan) / opened but not on disk
@@ -136,7 +136,7 @@ def auditTests (check : Check) : IO Unit := do
   let sp := { sp0 with tree := FileTree.ofRoot "/w" "/w", scan := some #["C/Solution.lean"] }
   let (sp1, cp1) := Command.comparatorAudit.run sp
   -- `checkDisk` first
-  check "QA6-303: no Challenge.lean in the scan → no-pair message"
+  check "no Challenge.lean in the scan → no-pair message"
     (sp1.message == "Comparator: no Challenge.lean next to Solution.lean" && sp1.comparator?.isNone
       && (cp1.filter (· != .checkDisk true)).isEmpty) sp1.message
   let sq := { (State.ofDoc sol 120 40) with engineLabel := "supervised idle" }
@@ -150,7 +150,7 @@ def auditTests (check : Check) : IO Unit := do
   -- the shell opens the missing file as an empty, never-saved tab
   let sq3 := sq2.openDoc (docAt "/w/C/Challenge.lean" "" (existed := false))
   let (sq4, _) := sq3.update (.tick 2)
-  check "QA6-303: a pair file that is not on disk → no-pair message, its tab closed"
+  check "a pair file that is not on disk → no-pair message, its tab closed"
     (opened && sq4.message == "Comparator: no Challenge.lean next to Solution.lean" &&
       sq4.comparator?.isNone &&
      sq4.docs.size == 1 && !sq4.cur.kind.isDiff) s!"{sq4.message} {sq4.docs.size}"
@@ -162,11 +162,11 @@ def setupTests (check : Check) : IO Unit := do
     "{\"type\": \"git\", \"name\": \"sub\", \"subDir\": \"lib\"}," ++
     "{\"type\": \"path\", \"name\": \"loc\", \"dir\": \"../loc\"}]}"
   let ds := Ideil.Project.manifestPackageDirs "/r" m
-  check "QA6-302: manifest package dirs"
+  check "manifest package dirs"
     (ds.map (·.toString) == #["/r/.lake/packages/mathlib", "/r/.lake/packages/sub/lib",
       "/r/../loc"]) s!"{ds}"
-  check "QA6-302: bad manifest → none" (Ideil.Project.manifestPackageDirs "/r" "nope").isEmpty ""
-  check "QA6-302: appendNew keeps order, drops duplicates"
+  check "bad manifest → none" (Ideil.Project.manifestPackageDirs "/r" "nope").isEmpty ""
+  check "appendNew keeps order, drops duplicates"
     ((Ideil.Project.appendNew #["/a", "/b"] #["/b", "/c"]).map (·.toString) == #["/a", "/b", "/c"])
       ""
 
@@ -186,33 +186,33 @@ def inputTests (check : Check) : IO Unit := do
   -- Cmd-V (the GUI sends Ctrl-V with `cmd`) asks for the clipboard; the paste lands in the box
   let (_, cv) := update f0 (.key (.ctrl 'v') { ctrl := true, cmd := true })
   let (f1, _) := update f0 (.key (.paste "ℝ") {})
-  check "QA6-304: Cmd-V in Find in Files asks for the clipboard" (cv.contains .requestPaste)
+  check "Cmd-V in Find in Files asks for the clipboard" (cv.contains .requestPaste)
     s!"{repr cv}"
-  check "QA6-304: the paste goes into the box" (queryOf f1 == "ℝ") (queryOf f1)
+  check "the paste goes into the box" (queryOf f1 == "ℝ") (queryOf f1)
   -- Edit ▸ Paste from the menu bar keeps the box open and pastes into it
   let (fm, cm) := update f0 (.app (.command .paste))
-  check "QA6-304: menu Paste with the box open" (cm.contains .requestPaste && queryOf fm == "")
+  check "menu Paste with the box open" (cm.contains .requestPaste && queryOf fm == "")
     s!"{repr cm} {queryOf fm}"
   -- the palette too
   let (p0, _) := Command.palette.run g0
   let (_, cp) := update p0 (.key (.ctrl 'v') { ctrl := true, cmd := true })
-  check "QA6-304: Cmd-V in the palette" (cp.contains .requestPaste) s!"{repr cp}"
+  check "Cmd-V in the palette" (cp.contains .requestPaste) s!"{repr cp}"
   -- the box takes the text as typed: Unicode abbreviations expand in the editor only (VS Code's
   -- inputs; `LeanTests/SearchScale.lean` has the full table), a pasted `ℝ` is searched for
   let qs (ks : List Key) := queryOf (keys f0 ks)
-  check "QA6-304: \\R Space stays as typed" (qs [.char '\\', .char 'R', .char ' '] == "\\R ")
+  check "\\R Space stays as typed" (qs [.char '\\', .char 'R', .char ' '] == "\\R ")
     (qs [.char '\\', .char 'R', .char ' '])
   let (fx, cx) := (keys f1 []).updateKey .enter
-  check "QA6-304: a pasted ℝ, Enter searches for ℝ"
+  check "a pasted ℝ, Enter searches for ℝ"
     (fx.overlay.isNone && fx.panel.search.query == "ℝ") s!"{fx.panel.search.query} {repr cx}"
   -- the GUI loop: the stub clipboard reaches the box through `requestPaste`
   let rec_ ← Stub.new 140 40
   let b := Stub.backend rec_
-  let some sh ← step b {} { st := f0 } | check "QA6-304 stub step" false ""; return
+  let some sh ← step b {} { st := f0 } | check "stub step" false ""; return
   rec_.clipRef.set (some "∑ x")
   rec_.keys.set #[.ctrl 'v']
-  let some sh ← step b {} sh | check "QA6-304 stub paste step" false ""; return
-  check "QA6-304: GUI loop: Ctrl-V pastes the clipboard into Find in Files" (queryOf sh.st == "∑ x")
+  let some sh ← step b {} sh | check "stub paste step" false ""; return
+  check "GUI loop: Ctrl-V pastes the clipboard into Find in Files" (queryOf sh.st == "∑ x")
     (queryOf sh.st)
 
 /-- The checks of the status bar's fix part, the commit summary, the git status jobs, change
@@ -233,10 +233,10 @@ def p3Tests (check : Check) : IO Unit := do
   let g :=
     { g with prefs := { g.prefs with chrome := { g.prefs.chrome with statusItems := true } } }
   let st := statusText g
-  check "QA6-305: `1 fix (Cmd-.)` kept in a 140-column chrome status bar"
+  check "`1 fix (Cmd-.)` kept in a 140-column chrome status bar"
     ((st.splitOn "1 fix (Cmd-.)").length > 1 && st.length ≤ 140) st
   -- the commit summary
-  check "QA6-306: commit summary" (State.commitSummary "[main c170035] qa9 commit from IDEiL" ==
+  check "commit summary" (State.commitSummary "[main c170035] qa9 commit from IDEiL" ==
     "c170035 qa9 commit from IDEiL" &&
     State.commitSummary "[main (root-commit) 1a2b3c4] first" == "1a2b3c4 first" &&
       State.commitSummary "nothing" == "nothing") ""
@@ -245,42 +245,42 @@ def p3Tests (check : Check) : IO Unit := do
   let gs := { gs with git := { enabled := true, want := false } }
   let (gc, _) := update gs
     (.app (.gitDone "commit" 0 "[main c170035] qa9 commit from IDEiL\n 1 file changed\n"))
-  check "QA6-306: `Committed: <sha> <subject>`"
+  check "`Committed: <sha> <subject>`"
     (gc.message == "Committed: c170035 qa9 commit from IDEiL") gc.message
   -- a terminal command finishing (pty busy → idle) and a tab switch ask for a status
   let statusJobs (cs : Array Cmd) := cs.filter fun | .io (.gitStatus ..) => true | _ => false
   let (_, cb) := update gs (.app (.ptyBusy 0 false))
   let (_, cb2) := update gs (.app (.ptyBusy 0 true))
-  check "QA6-307: pty idle asks for a git status"
+  check "pty idle asks for a git status"
     ((statusJobs cb).size == 1 && (statusJobs cb2).isEmpty) s!"{repr cb}"
   let gt := { gs with docs := gs.docs.push (docAt "/r/b.lean" "y") }
   let (_, ct) := gt.switchTab 1 |> fun (s, c) => let (s', c') := s.gitKick (.tick 0)
                                                   c; (s', c ++ c')
-  check "QA6-307: a tab switch asks for a git status" ((statusJobs ct).size == 1) s!"{repr ct}"
+  check "a tab switch asks for a git status" ((statusJobs ct).size == 1) s!"{repr ct}"
   -- F8 / Shift-F8 in a diff tab; `N changes` in the status
   let left := (List.range 30).toArray.map (s!"l{·}")
   let right := (left.set! 5 "changed5").set! 20 "changed20"
   let dd := DiffData.make "HEAD" "a.lean" left right
   let (sd, _) := gs.openDiffDoc dd (State.diffDocPath "/r/a.lean" "HEAD") "a.lean ⇄ HEAD"
-  check "QA6-308: change starts" (dd.changeStarts.size == 2) s!"{dd.changeStarts}"
+  check "change starts" (dd.changeStarts.size == 2) s!"{dd.changeStarts}"
   let (s1, _) := sd.updateKey (.fn 8)
   let (s2, _) := s1.updateKey (.fn 8)
   let (s3, _) := s2.updateKey (.fn 8)
   let (s4, _) := s3.keyEvent (.fn 8) { shift := true }
   let r0 := dd.changeStarts[0]!
   let r1 := dd.changeStarts[1]!
-  check "QA6-308: F8 goes to the next change, wraps; Shift-F8 back"
+  check "F8 goes to the next change, wraps; Shift-F8 back"
     (s1.buf.cur.line == r0 && s1.message == "Change 1/2" && s2.buf.cur.line == r1 && s2.message ==
       "Change 2/2" &&
      s3.buf.cur.line == r0 && s4.buf.cur.line == r1)
        s!"{s1.buf.cur.line} {s2.buf.cur.line} {s3.buf.cur.line} {s4.buf.cur.line} {s1.message}"
-  check "QA6-308: `2 changes` in the status" (((statusText sd).splitOn "2 changes").length > 1)
+  check "`2 changes` in the status" (((statusText sd).splitOn "2 changes").length > 1)
     (statusText sd)
   -- a diff tab's breadcrumbs are its title
   let crumbs := (Chrome.breadcrumbParts sd).map (·.1)
-  check "QA6-309: diff tab breadcrumb" (crumbs == #["a.lean ⇄ HEAD"]) s!"{crumbs}"
+  check "diff tab breadcrumb" (crumbs == #["a.lean ⇄ HEAD"]) s!"{crumbs}"
   let (sc, _) := gs.compareDiff "/r/a.lean" #["z"] "B2.lean" "/private/tmp/qa9/gr/B2.lean"
-  check "QA6-309: compare breadcrumb" ((Chrome.breadcrumbParts sc).map (·.1) ==
+  check "compare breadcrumb" ((Chrome.breadcrumbParts sc).map (·.1) ==
     #["a.lean ⇄ B2.lean"])
     s!"{(Chrome.breadcrumbParts sc).map (·.1)}"
   -- a capped search ends with a truncation row
@@ -291,10 +291,10 @@ def p3Tests (check : Check) : IO Unit := do
   let ss := { ss with build := { ss.build with visible := true } }
   let scr := render ss 100 30
   let rows := (List.range 30).map scr.rowText
-  check "QA6-310: truncation row and label"
+  check "truncation row and label"
     (rows.any (fun t => (t.splitOn "… Results cut at 20,000").length > 1) &&
     rows.any fun t => (t.splitOn "Search (3+)").length > 1) s!"{rows}"
-  check "QA6-310: the row is reachable" (ss.panelListSize == 4) ""
+  check "the row is reachable" (ss.panelListSize == 4) ""
 
 /-- The regression checks of the third QA pass of the third round. -/
 def run (check : Check) : IO Unit := do

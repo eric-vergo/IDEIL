@@ -156,14 +156,14 @@ def run (check : Check) : IO Unit := do
     pr.pointerRef.set (some (bx + 3, iy + 1))
     let some sh ← step pb {} sh | check "pointer header step" false ""; return
     let log ← Stub.take pr
-    check "pointer: pointing-hand over the Tactic state row (U11)"
+    check "pointer: pointing-hand over the Tactic state row"
         (log.contains "cursor-shape pointing-hand")
       s!"{log.filter (·.startsWith "cursor-shape")}"
     pr.pointerRef.set (some (bx + 3, iy + 3))
     let some sh ← step pb {} sh | check "pointer hyp step" false ""; return
     let log ← Stub.take pr
     let hypRow := (render sh.st 100 20).rowText (iy + 3)
-    check "pointer: arrow over a hypothesis row (U11)" (log.contains "cursor-shape default" &&
+    check "pointer: arrow over a hypothesis row" (log.contains "cursor-shape default" &&
       (hypRow.splitOn "hp : p").length == 2) s!"{log.filter (·.startsWith "cursor-shape")} {hypRow}"
     -- 9. raylib motion (kind 5) decodes to `.drag`/`.none`; dropped beside a button
     -- drag; one event per new cell; a motion then a tick 600 ms later asks for the hover
@@ -185,7 +185,7 @@ def run (check : Check) : IO Unit := do
     hr.mouseRef.set #[{ m1 with col := State.textLeft + 5, row := 0 }]
     let some sh ← step hb {} { st := hs } | check "hover step" false ""; return
     let (st, _) := State.updateCore sh.st (.tick (sh.st.nowMs + 600))
-    check "mouse: resting pointer asks for the hover (QA5-01)"
+    check "mouse: resting pointer asks for the hover"
       (sh.st.mouseRest?.isSome && st.navReq?.any (·.kind == .hover)) s!"{sh.st.mouseRest?.isSome}"
     -- 10. zoom keeps the side panes' pixel width (fewer columns), back on reset
     let zr ← Stub.new 120 30
@@ -195,7 +195,7 @@ def run (check : Check) : IO Unit := do
     zr.events.set #[ctrlKey (.char '='), ctrlKey (.char '=')]
     let some sh ← step zb {} { st := zs } | check "zoom panes step" false ""; return
     let l1 := layout sh.st
-    check "zoom: side panes shrink in columns with the editor (QA5-15)"
+    check "zoom: side panes shrink in columns with the editor"
       (sh.fontPx == 14 && l1.sidebar.w < l0.sidebar.w && l1.infoview.w < l0.infoview.w &&
        sh.st.prefs.sidebarWidth == 24 && sh.st.prefs.infoWidth == 34)  -- 12 → 14
       s!"{l0.sidebar.w}/{l0.infoview.w} -> {l1.sidebar.w}/{l1.infoview.w} {sh.st.cols} \
@@ -208,7 +208,7 @@ def run (check : Check) : IO Unit := do
     -- 11. definition targets in `.lake/` (Lake packages) or outside the root are
     -- read-only; a dirty read-only tab never gets a recovery copy
     let root : System.FilePath := "/w/proj"
-    check "read-only: <root>/.lake/packages/mathlib/X.lean (QA5-02)"
+    check "read-only: <root>/.lake/packages/mathlib/X.lean"
       (EngineBridge.readOnlyTarget root "/w/proj/.lake/packages/mathlib/Mathlib/X.lean" &&
        EngineBridge.readOnlyTarget root "/w/proj/sub/.lake/build/Y.lean" &&
        EngineBridge.readOnlyTarget root "/w/other/Z.lean" &&
@@ -225,7 +225,7 @@ def run (check : Check) : IO Unit := do
     let some _ ← step (Stub.backend rr) {} { st := ls, recoveryMs := 0, recoverDue := some 0 }
       | check "read-only recovery step" false ""; return
     let libCopy := (← Ideil.Project.Recovery.path? lib).getD (lib.toString ++ ".none")
-    check "recovery: never for a read-only tab (QA5-02)" (!(← libCopy.pathExists)) ""
+    check "recovery: never for a read-only tab" (!(← libCopy.pathExists)) ""
     -- 12. F2 with the external engine asks for the name as with the others (the language server
     -- renames)
     let (es, _) :=
@@ -255,21 +255,21 @@ def run (check : Check) : IO Unit := do
         p0.startsWith s!"deco hline 0 {lt.tabBar.x} {x - lt.tabBar.x} " &&
         p1.startsWith s!"deco hline 0 {x + w} "
       | _, _, _ => false
-    check "deco: infoview vline at column 60 on its left edge (U1)"
+    check "deco: infoview vline at column 60 on its left edge"
       (sh.st.showGoals &&
           decos.any (fun d => d.startsWith "deco vline 60 0 " && (d.splitOn " left ").length == 2))
       s!"{decos}"
-    check "deco: tab bar line in two pieces around the active label (U1)"
+    check "deco: tab bar line in two pieces around the active label"
         (pieces.size == 2 && gapOk)
       s!"{lbl} {pieces}"
-    check "deco: the active tab is a box with rounded top corners (U1)"
+    check "deco: the active tab is a box with rounded top corners"
       ((decos.filter fun d => d.startsWith "deco box " && d.endsWith " r6 top").size == 1 &&
        log.contains "deco clear") s!"{decos}"
-    check "deco: the border column is a blank cell in the GUI (U1)"
+    check "deco: the border column is a blank cell in the GUI"
       (log.any (·.startsWith "run 60 5 \" \"")) s!"{log.filter (·.startsWith "run 60 ")}"
     let some _ ← step dbk {} sh | check "deco step 2" false ""; return
     let log2 ← Stub.take dr
-    check "deco: an identical frame sends no decorations (U1)" (!log2.any (·.startsWith "deco"))
+    check "deco: an identical frame sends no decorations" (!log2.any (·.startsWith "deco"))
         s!"{log2}"
     -- 8. the smoke demo on the stub: keys, title with •, α, close + Ctrl-Q confirm
     let dfile := tmp / "ok.lean"
@@ -317,9 +317,9 @@ def run (check : Check) : IO Unit := do
               right\n\
               mouse wheel 1 2 -3\nmove 7 8\nresize 90 20\nshot /tmp/x.png\nquit\n"
     match Script.parse src with
-    | .error e => check "script: parses every step kind (QA-0)" false e
+    | .error e => check "script: parses every step kind" false e
     | .ok steps =>
-      check "script: parses every step kind (QA-0)" (steps.size == 18 &&
+      check "script: parses every step kind" (steps.size == 18 &&
         steps[0]? == some (.wait 300) && steps[1]? ==
         some (.input #[.key (.ctrl 's') { ctrl := true }]) &&
         steps[3]? == some (.input #[.key (.fn 10) { shift := true }]) &&
@@ -347,9 +347,9 @@ def run (check : Check) : IO Unit := do
       let e4 ← sb.pollInput   -- quit
       let c4 ← sb.shouldClose
       let ms := e2.filterMap fun | .mouse m => some (m.kind, m.button, m.col, m.row) | _ => none
-      check "script: wait holds the steps until the clock reaches it (QA-0)"
+      check "script: wait holds the steps until the clock reaches it"
           (e0.isEmpty && e1.isEmpty) ""
-      check "script: key/type/mouse/move events in one frame (QA-0)" (
+      check "script: key/type/mouse/move events in one frame" (
         e2.contains (.key (.fn 9) {}) && e2.contains (.key .esc {}) &&
         e2.contains (.key .enter {}) &&
         e2.contains (.key (.char '\\') {}) && e2.contains (.key (.char 'b') {}) &&
@@ -358,13 +358,13 @@ def run (check : Check) : IO Unit := do
           (.drag, .right, 5, 4), (.wheelUp, .none, 1, 2), (.wheelUp, .none, 1, 2),
           (.wheelUp, .none, 1, 2),
           (.drag, .none, 7, 8)]) s!"{repr e2}"
-      check "script: resize and pointer (QA-0)"
+      check "script: resize and pointer"
           ((← sr.sizeRef.get) == (90, 20) && (← sb.pointer) == some (7, 8)) ""
       let log ← Stub.take sr
-      check "script: the shot is logged in its own frame, before its end (QA-0)"
+      check "script: the shot is logged in its own frame, before its end"
         (e3.isEmpty && log.contains "shot /tmp/x.png" &&
          log.idxOf "shot /tmp/x.png" + 2 == log.size) s!"{log}"
-      check "script: quit presses the close button once (QA-0)"
+      check "script: quit presses the close button once"
           (!c3 && e4.isEmpty && c4 && !(← sb.shouldClose)) ""
     -- 14. context menu on the stub: a right press opens it (deco box around it), the hand
     -- over it, motion moves the selection
@@ -378,26 +378,26 @@ def run (check : Check) : IO Unit := do
     let menu? := match csh.st.overlay with | some (.contextMenu m) => some m | _ => none
     let log ← Stub.take cmr
     match menu? with
-    | none => check "context menu: right press opens it (U2)" false s!"{repr csh.st.overlay}"
+    | none => check "context menu: right press opens it" false s!"{repr csh.st.overlay}"
     | some m =>
       let r := m.rect
-      check "context menu: right press opens it (U2)"
+      check "context menu: right press opens it"
           (r.y == 2 && m.items.any (·.title == "Go to Definition")) s!"{repr r}"
-      check "context menu: a rounded deco box around it (U2)"
+      check "context menu: a rounded deco box around it"
         (log.contains s!"deco box {r.x} {r.y} {r.w} {r.h} rgb 71 71 71 r6 all")
             s!"{log.filter (·.startsWith "deco")}"
       cmr.pointerRef.set (some (r.x + 2, r.y + 1))
       cmr.events.set #[.mouse { kind := .drag, button := .none, col := r.x + 2, row := r.y + 3 }]
       let some csh ← step cmb {} csh | check "context menu motion step" false ""; return
       let log ← Stub.take cmr
-      check "context menu: pointing hand over it (U2)" (log.contains "cursor-shape pointing-hand")
+      check "context menu: pointing hand over it" (log.contains "cursor-shape pointing-hand")
         s!"{log.filter (·.startsWith "cursor-shape")}"
       let sel := match csh.st.overlay with | some (.contextMenu m) => m.sel | _ => 99
-      check "context menu: motion moves the selection (U2)" (sel == 3) s!"{sel}"
+      check "context menu: motion moves the selection" (sel == 3) s!"{sel}"
       cmr.events.set #[.key .esc {}]
       let some csh ← step cmb {} csh | check "context menu esc step" false ""; return
       let log ← Stub.take cmr
-      check "context menu: Esc closes it, the box goes (U2)" (csh.st.overlay.isNone &&
+      check "context menu: Esc closes it, the box goes" (csh.st.overlay.isNone &&
         !log.any (·.startsWith s!"deco box {r.x} {r.y} ")) s!"{log.filter (·.startsWith "deco")}"
     -- 15. terminal output reaches the panel cells; the cursor sits in the body. The shell
     -- itself is not started here (the pty scenarios 61-63 do): the spawn is answered by hand.
@@ -413,9 +413,9 @@ def run (check : Check) : IO Unit := do
     let log ← Stub.take tr3
     let hasRun := log.any fun l =>
         l.startsWith s!"run {body.x} {body.y} " && (l.splitOn "hello-term").length > 1
-    check "terminal: Ctrl-` spawns, output drawn in the panel body (T3)" (spawned && hasRun)
+    check "terminal: Ctrl-` spawns, output drawn in the panel body" (spawned && hasRun)
       s!"{body.x} {body.y} {log.filter (·.startsWith "run")}"
-    check "terminal: the cursor after the prompt (T3)"
+    check "terminal: the cursor after the prompt"
         (log.contains s!"cursor {body.x + 2} {body.y + 1}")
       s!"{log.filter (·.startsWith "cursor")}"
     -- 16. the GUI's start theme is `Theme.ofSpec darkPlusGui` (darkPlus + the GUI
@@ -423,16 +423,16 @@ def run (check : Check) : IO Unit := do
     let gs := { stateOf "theorem t : True := trivial -- c\n#check t\n" 100 30 with isGui := true }
     -- The GUI starts in Dark 2026; Dark+ (`darkPlusGui`) still draws as `Theme.gui` did
     let g26 := gs.initTheme {}
-    check "theme: GUI start spec is Dark 2026 (V2)" (g26.themeSpec == .dark2026) ""
+    check "theme: GUI start spec is Dark 2026" (g26.themeSpec == .dark2026) ""
     let gNew := gs.setTheme .darkPlusGui
     let gOld := { gs with theme := Theme.gui }
-    check "theme: GUI start spec = darkPlus + gui overlay (U10a)" (gNew.themeSpec == .darkPlusGui &&
+    check "theme: GUI start spec = darkPlus + gui overlay" (gNew.themeSpec == .darkPlusGui &&
       ThemeSpec.darkPlus.overlay ThemeSpec.guiOverlay == .darkPlusGui) ""
     let fr (s : State) := render s.prepareFrame 100 30
     -- the cursor line's outline takes `editor.currentLineBorder` (Dark+'s `#282828`), and the
     -- hand-built `Theme.gui`, which has no slots, the line's own colour, the same `#282828`; its
     -- left edge is on the text's edge in that colour too, so the two frames are the same
-    check "theme: GUI frame identical to Theme.gui's (U10a), the outline's edges included"
+    check "theme: GUI frame identical to Theme.gui's, the outline's edges included"
       ((fr gNew).cells == (fr gOld).cells && (fr gNew).decos == (fr gOld).decos)
       s!"{repr ((fr gNew).decos.zip (fr gOld).decos |>.filter fun (x, y) => x != y)}"
     let logOf (s : State) : IO (Array String) := do
@@ -442,7 +442,7 @@ def run (check : Check) : IO Unit := do
     let lNew ← logOf gNew
     let lOld ← logOf gOld
     let logDiff := (lNew.zip lOld).filter fun (x, y) => x != y
-    check "theme: GUI draw log identical to Theme.gui's (U10a), the outline's edges included"
+    check "theme: GUI draw log identical to Theme.gui's, the outline's edges included"
       (lNew.size == lOld.size && logDiff.isEmpty) s!"{logDiff}"
     -- The outline's edges never carry `default` (a decoration at `default` is painted in the
     -- border line's colour): every built-in preset, the hand-built themes and a theme file that
@@ -472,23 +472,23 @@ def run (check : Check) : IO Unit := do
       let some _ ← step (Stub.backend tr) {} { st := s } | return #[]
       tr.palRef.get
     let p26 ← palOf g26
-    check "palette: Dark 2026 clear / text / cursor / line / ANSI from the theme (V2)"
+    check "palette: Dark 2026 clear / text / cursor / line / ANSI from the theme"
       (p26.size == 1 && (p26[0]!.map Palette.hexOf).extract 0 5 ==
           #["#BBBEBF", "#121314", "#BBBEBF", "#2A2B2C", "#000000"] &&
         p26[0]!.size == 20) s!"{p26.map (·.map Palette.hexOf)}"
-    check "palette: Dark+ keeps the former constants (V2)"
+    check "palette: Dark+ keeps the former constants"
       ((← palOf gNew) == #[Palette.legacy] && (← palOf gOld) == #[Palette.legacy]) ""
     let (g26l, _) := Command.run .themeLight g26
     let tpl ← Stub.new 100 30
     let some sh26 ← step (Stub.backend tpl) {} { st := g26 } | check "palette step" false ""; return
     let some _ ← step (Stub.backend tpl) {} { sh26 with st := g26l }
       | check "palette step 2" false ""; return
-    check "palette: a theme change sends the new palette once (V2)"
+    check "palette: a theme change sends the new palette once"
       ((← tpl.palRef.get).map (·.getD 1 0 |> Palette.hexOf) == #["#121314", "#FFFFFF"])
           s!"{(← tpl.palRef.get).map (·.map Palette.hexOf)}"
     -- live apply in the GUI: the light theme repaints everything (`Cmd.redraw` = `prev := none`)
     let (gl, gc) := Command.run .themeLight gNew
-    check "theme: light in the GUI, full repaint (U10a)" (gc == #[.redraw] &&
+    check "theme: light in the GUI, full repaint" (gc == #[.redraw] &&
       (fr gl).cells[0]!.all (·.style.bg != .default)) ""
     -- 17. the error lens is in the GUI frame (and the stub's draw log) when on; the
     -- engine label's progress tag
@@ -498,12 +498,12 @@ def run (check : Check) : IO Unit := do
             "unsolved goals\n⊢ 1 = 2" }]
     let lensIn (s : State) : Bool := (((fr s).rowText 1).splitOn "unsolved goals").length == 2
     let lensLog ← logOf ls
-    check "lens: in the GUI frame when on, absent when off (U4)"
+    check "lens: in the GUI frame when on, absent when off"
         (lensIn ls && !lensIn { ls with errorLens := false }) ""
-    check "lens: drawn by the GUI stub (U4)"
+    check "lens: drawn by the GUI stub"
         (lensLog.any fun l => l.startsWith "run" && (l.splitOn "unsolved goals").length > 1)
       s!"{lensLog.filter (·.startsWith "run")}"
-    check "label: progress tag L42 (U4)" (EngineBridge.progressTagOf (some 41) false == " L42" &&
+    check "label: progress tag L42" (EngineBridge.progressTagOf (some 41) false == " L42" &&
       EngineBridge.progressTagOf (some 41) true == "" && EngineBridge.progressTagOf none false ==
       "") ""
     -- 18. Ctrl-Shift-F (raylib key F with Ctrl and Shift) opens the Find in Files box, drawn
@@ -517,7 +517,7 @@ def run (check : Check) : IO Unit := do
     let flog ← Stub.take trF
     let isBox := match fsh.st.overlay with
       | some (.quickPick q) => q.title == State.findInFilesPrompt | _ => false
-    check "find in files: Ctrl-Shift-F opens the quick pick (U5)" (isBox && flog.any fun l =>
+    check "find in files: Ctrl-Shift-F opens the quick pick" (isBox && flog.any fun l =>
       l.startsWith "run" && (l.splitOn "Find in Files").length > 1)
       s!"{repr fevs} {flog.filter (·.startsWith "run")}"
     -- 19. coloured goal spans in the GUI frame and the stub's draw log (a run of its
@@ -534,14 +534,14 @@ def run (check : Check) : IO Unit := do
     let ey := el.infoview.y + 3
     let ex := el.infoview.x + 1 + 11
     let fnFg := (es.theme.token .function).fg
-    check "E2b: Nat in the infoview frame in the function colour"
+    check "Nat in the infoview frame in the function colour"
       (((er.rowText ey).splitOn "n m : Nat").length == 2 && (er.get ey ex).ch == 'N' &&
         (er.get ey ex).style.fg == fnFg) s!"{er.rowText ey}"
     let elog ← logOf es
-    check "E2b: the GUI stub draws Nat as its own run"
+    check "the GUI stub draws Nat as its own run"
       (elog.any fun l => l.startsWith s!"run {ex} {ey} \"Nat\"")
       s!"{elog.filter fun l => (l.splitOn "Nat").length > 1} {repr fnFg}"
-    check "E2b: pointing hand over a goal span" (shapeAt es ex ey == .pointingHand &&
+    check "pointing hand over a goal span" (shapeAt es ex ey == .pointingHand &&
       shapeAt es (el.infoview.x + 3) ey == .default) ""
     -- 20. E3: the lightbulb `✦` in the marker cell of the cursor line (drawn by the stub), and
     -- Ctrl-. (raylib KEY_PERIOD with Ctrl; Cmd-. arrives the same way) opens the Quick Fix pick
@@ -555,14 +555,14 @@ def run (check : Check) : IO Unit := do
     let cmk := cl.gutter.x + cl.gutter.w - 1
     let cfr := fr cs
     let clog ← logOf cs
-    check "E3: lightbulb ✦ in the GUI frame and drawn by the stub"
+    check "lightbulb ✦ in the GUI frame and drawn by the stub"
       ((cfr.get (cl.text.y + 1) cmk).ch == '✦' && clog.any fun l =>
           l.startsWith "run" && (l.splitOn "✦").length > 1)
       s!"{cfr.rowText (cl.text.y + 1)}"
     let trC ← Stub.new 100 30
     trC.events.set (Keys.decodeEvents #[46 ||| Keys.ctrlBit])
     let some csh ← step (Stub.backend trC) {} { st := cs } | check "quick fix step" false ""; return
-    check "E3: Ctrl-. opens the Quick Fix pick" (match csh.st.overlay with
+    check "Ctrl-. opens the Quick Fix pick" (match csh.st.overlay with
       | some (.quickPick q) => q.title == CodeActions.pickTitle | _ => false) ""
     -- 21. a 140x40 GUI frame with the chrome on (as `IdeilGui.run` sets it): the
     -- breadcrumbs row, ` × ` tab labels, `⌖ ‖` in the infoview title, ` ⤢ ×` in the panel
@@ -586,28 +586,28 @@ def run (check : Check) : IO Unit := do
             some { decls := #[fine], text := (Buffer.ofString ctext).lines, complete := true } }
     let ul := layout u8s
     let ufr := render u8s.prepareFrame 140 40
-    check "U8: breadcrumbs row in the GUI frame"
+    check "breadcrumbs row in the GUI frame"
         (ul.breadcrumbs.h == 1 &&
           (ufr.rowText ul.breadcrumbs.y).startsWith
           (String.ofList (List.replicate ul.breadcrumbs.x ' ') ++ " Ex.lean"))
           s!"{ufr.rowText ul.breadcrumbs.y}"
-    check "U8: tab labels end in ×"
+    check "tab labels end in ×"
         (((ufr.rowText ul.tabBar.y).splitOn " Ex.lean × ").length == 2 &&
           ((ufr.rowText ul.tabBar.y).splitOn " B.lean × ").length == 2)
           s!"{ufr.rowText ul.tabBar.y}"
-    check "U8: ⌖ ‖ in the infoview title"
+    check "⌖ ‖ in the infoview title"
         (((ufr.rowText ul.infoview.y).splitOn "Ex.lean:1:1  ⌖ ‖").length == 2)
         s!"{ufr.rowText ul.infoview.y}"
-    check "U8: ⤢ × in the panel header"
+    check "⤢ × in the panel header"
         ((ufr.rowText ul.panel.y).trimAsciiEnd.toString.endsWith " ⤢ ×")
         s!"{ufr.rowText ul.panel.y}"
-    check "U8: – on the first line of a declaration no second checker has checked"
+    check "– on the first line of a declaration no second checker has checked"
         ((ufr.get ul.text.y ul.gutter.x).ch == '–' && (ufr.get (ul.text.y + 1) ul.gutter.x).ch ==
           ' ') s!"{ufr.rowText ul.text.y}"
     let ulog ← logOf u8s
-    check "U8: the stub draws the – mark"
+    check "the stub draws the – mark"
         (ulog.any fun l => l.startsWith "run" && (l.splitOn "–").length > 1) ""
-    check "U8: a hand over the breadcrumbs"
+    check "a hand over the breadcrumbs"
         (shapeAt u8s (ul.breadcrumbs.x + 2) ul.breadcrumbs.y == .pointingHand) ""
     -- 22. the theme editor's picker on the stub: a hand over the hue strip, a press on
     -- hue cell 8 (120°) turns #569CD6 green (86 214 86) in the swatch run; the picker has a rounded
@@ -621,7 +621,7 @@ def run (check : Check) : IO Unit := do
     let ts := ts.select (.slot .tokKeyword .fg)
     let ts := (updateKey (updateKey ts .enter).1 .enter).1  -- the card, then the picker
     match ThemeEditor.pickerRect ts (layout ts) with
-    | none => check "theme editor: picker open (U10b)" false ""
+    | none => check "theme editor: picker open" false ""
     | some pr0 =>
       tr.pointerRef.set (some (pr0.x + 1 + 8, pr0.y + 1))
       tr.events.set #[.mouse
@@ -630,18 +630,18 @@ def run (check : Check) : IO Unit := do
       let some tsh ← step tb {} { st := ts } | check "theme editor step" false ""; return
       let some tsh ← step tb {} tsh | check "theme editor step 2" false ""; return
       let log ← Stub.take tr
-      check "theme editor: pointing hand over the hue strip (U10b)"
+      check "theme editor: pointing hand over the hue strip"
           (log.contains "cursor-shape pointing-hand")
         s!"{log.filter (·.startsWith "cursor-shape")}"
-      check "theme editor: a press on a hue cell sets the colour (U10b)"
+      check "theme editor: a press on a hue cell sets the colour"
         ((tsh.st.themeSpec.get .tokKeyword).fg == .rgb 86 214 86)
             s!"{repr (tsh.st.themeSpec.get .tokKeyword)}"
-      check "theme editor: the swatch run turns green (U10b)"
+      check "theme editor: the swatch run turns green"
         (log.any fun l =>
             l.startsWith "run " && (l.splitOn "■").length > 1 &&
             (l.splitOn "fg=rgb 86 214 86 bg=rgb 86 214 86").length > 1)
         s!"{log.filter fun l => (l.splitOn "■").length > 1}"
-      check "theme editor: rounded deco box around the picker (U10b)"
+      check "theme editor: rounded deco box around the picker"
         (log.any fun l => l.startsWith s!"deco box {pr0.x} {pr0.y} {pr0.w} {pr0.h} ")
             s!"{log.filter (·.startsWith "deco box")}"
 

@@ -46,7 +46,7 @@ UNIT_FILES = {"Unit", "Engine", "Kernel", "Rt", "Interp", "SpawnClass", "LakeReu
 # KeptEngines, ExternalProbe, GoalsSlowTail: run by Engine; NotBuiltImports by LakeServerSetup
 SECTIONS = OrderedDict([
     ("Commands", "command"), ("Menu items", "menu"), ("Key bindings", "key"),
-    ("Mouse targets", "mouse"), ("Settings and environment", "setting"), ("Pending", "pending"),
+    ("Mouse targets", "mouse"), ("Settings and environment", "setting"), ("Behaviours", "behaviour"),
 ])
 
 

@@ -31,7 +31,7 @@ private def sampleChecks (check : Check) : IO Unit := do
   let scr := Draw.frame te.prepareFrame
   let rg := te.themeRegions
   match te.cur.themeEd.preview with
-  | none => check "QA9-203 the preview is filled" false ""
+  | none => check "the preview is filled" false ""
   | some c =>
     -- the preview is the scene's own cells, resolved with the scene's palette
     let same := (List.range (min c.shown.rows rg.preview.h)).all fun y =>
@@ -39,12 +39,12 @@ private def sampleChecks (check : Check) : IO Unit := do
         let a := scr.get (rg.preview.y + y) (rg.preview.x + x)
         let b := c.shown.get y x
         a.ch == b.ch && a.style.fg == b.style.fg && a.style.bg == b.style.bg
-    check "QA9-203 the preview's cells are the scene's frame, colours kept"
+    check "the preview's cells are the scene's frame, colours kept"
       (c.shown.cols > 0 && same) s!"{c.shown.cols}×{c.shown.rows}"
 
 private def fontChecks (check : Check) : IO Unit := do
   check
-      "QA9-207 IDEIL_GUI_FONT: a file is used, unset is Menlo, a missing file is Menlo with a \
+      "IDEIL_GUI_FONT: a file is used, unset is Menlo, a missing file is Menlo with a \
             message"
     (Launch.guiFont "/f/x.ttf" true == ("/f/x.ttf", "") && Launch.guiFont "" false == ("", "") &&
      Launch.guiFont "/no/such.ttf" false ==

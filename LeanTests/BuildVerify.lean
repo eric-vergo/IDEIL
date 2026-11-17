@@ -62,25 +62,25 @@ private def okReport : Report :=
 
 /-- The checks of the command and the menu. -/
 private def command (check : Check) : IO Unit := do
-  check "PV4 command: Help: Verify This Build, in the palette in both UIs"
+  check "command: Help: Verify This Build, in the palette in both UIs"
     (Command.helpVerifyBuild.title == "Help: Verify This Build" &&
       Command.all.contains .helpVerifyBuild && !Command.helpVerifyBuild.guiOnly &&
       !Command.helpVerifyBuild.hidden) ""
   let help := (MenuTree.entries "Help").map (·.title)
   let iv := help.findIdx? (· == "Verify This Build")
   let ia := help.findIdx? (· == "About IDEiL")
-  check "PV4 menu: Help ▸ Verify This Build, before About IDEiL"
+  check "menu: Help ▸ Verify This Build, before About IDEiL"
     (iv.isSome && iv.map (· + 1) == ia) s!"{help}"
   let ids := Menu.flatWithMenu.zipIdx.filterMap fun ((m, e), i) =>
       if m == "Help" && e.title == "Verify This Build" then some i else none
-  check "PV4 menu: the macOS bar's entry runs the command"
+  check "menu: the macOS bar's entry runs the command"
     ((ids[0]?.bind Menu.eventOf) == some (.app (.command .helpVerifyBuild))) s!"{ids}"
 
 /-- The checks of the reducer in state `s0` (the app or the terminal), named with `ui`. -/
 private def reducer (check : Check) (ui : String) (s0 : State) : IO Unit := do
   let (s1, c1) := cmd s0 .helpVerifyBuild
   let d1 := s1.dialog?
-  check s!"PV4 reducer: the command opens the dialog with Cancel and asks for check 1 ({ui})"
+  check s!"reducer: the command opens the dialog with Cancel and asks for check 1 ({ui})"
     ((d1.map (·.title)) == some VerifyBuild.title && c1.contains (.io (.verifyBuild 1)) &&
       !c1.any (· matches .io (.verifyCancel _)) &&
       (d1.map (·.buttons.map (·.1))) == some #["Cancel"] && s1.verify.active &&
@@ -88,15 +88,15 @@ private def reducer (check : Check) (ui : String) (s0 : State) : IO Unit := do
   let p : Progress := { done := 3, total := 1200, bytesDone := 5000000, bytesTotal := 700000000 }
   let (s2, _) := evs s1 [.app (.verifyProgress 1 p)]
   let body2 := (s2.dialog?.map (·.body)).getD #[]
-  check s!"PV4 reducer: progress shows files and megabytes in the dialog ({ui})"
+  check s!"reducer: progress shows files and megabytes in the dialog ({ui})"
     (body2.contains "Checking the files: 3 of 1,200 files · 5 MB of 700 MB" &&
       body2.any (·.startsWith "The Lean toolchain's runtime")) s!"{body2}"
   let (s2b, _) := evs s2 [.app (.verifyProgress 7 { p with done := 9 })]
-  check s!"PV4 reducer: progress of another check is dropped ({ui})"
+  check s!"reducer: progress of another check is dropped ({ui})"
     ((s2b.dialog?.map (·.body)) == some body2) ""
   let (s3, _) := evs s2 [.app (.verifyDone 1 okReport)]
   let body3 := (s3.dialog?.map (·.body)).getD #[]
-  check s!"PV4 reducer: the report replaces it: the verdict, the identity, the group, Close ({ui})"
+  check s!"reducer: the report replaces it: the verdict, the identity, the group, Close ({ui})"
     (body3[0]? == some "This build matches its build manifests." &&
       body3[1]? == some "Identity: 0.0.1 (x)" &&
       body3.any (·.startsWith "Source          matches     1 file") &&
@@ -104,29 +104,29 @@ private def reducer (check : Check) (ui : String) (s0 : State) : IO Unit := do
       (s3.dialog?.map (·.buttons.map (·.1))) == some #["Close"] &&
       !s3.verify.active && s3.message == "Verify This Build: matches") s!"{body3}"
   let (s4, c4) := keys s3 [.esc]
-  check s!"PV4 reducer: Esc closes the report, nothing to cancel ({ui})"
+  check s!"reducer: Esc closes the report, nothing to cancel ({ui})"
     (s4.dialog?.isNone && c4.isEmpty) s!"{repr c4}"
   let (s5, _) := evs s1 [.app (.verifyDone 1 differs)]
   let body5 := (s5.dialog?.map (·.body)).getD #[]
-  check s!"PV4 reducer: a report that differs names the first problem of its group ({ui})"
+  check s!"reducer: a report that differs names the first problem of its group ({ui})"
     (body5[0]? == some "This build differs from its build manifests: 2 problems." &&
       body5.contains "  first: Contents/Resources/other.css: changed (and 1 more)" &&
       s5.message == "Verify This Build: differs (2)") s!"{body5}"
   let (c, cc) := keys s1 [.esc]
-  check s!"PV4 reducer: Esc on the running dialog cancels check 1 ({ui})"
+  check s!"reducer: Esc on the running dialog cancels check 1 ({ui})"
     (c.dialog?.isNone && cc == #[.io (.verifyCancel 1)] && !c.verify.active &&
       c.message == "Verify This Build: cancelled") s!"{repr cc}"
   let (c2, _) := evs c [.app (.verifyDone 1 { cancelled := true })]
-  check s!"PV4 reducer: the cancelled check's answer is dropped ({ui})" (c2.dialog?.isNone) ""
+  check s!"reducer: the cancelled check's answer is dropped ({ui})" (c2.dialog?.isNone) ""
   let (r2, rc) := cmd s1 .helpVerifyBuild
-  check s!"PV4 reducer: a second start cancels the first ({ui})"
+  check s!"reducer: a second start cancels the first ({ui})"
     (rc.contains (.io (.verifyCancel 1)) && rc.contains (.io (.verifyBuild 2)) &&
       r2.verify.run == 2) s!"{repr rc}"
   let (r3, _) := evs r2 [.app (.verifyDone 1 okReport)]
-  check s!"PV4 reducer: the first check's late answer is dropped ({ui})"
+  check s!"reducer: the first check's late answer is dropped ({ui})"
     (r3.verify.active && (r3.dialog?.map (·.buttons.map (·.1))) == some #["Cancel"]) ""
   let w := s5.verifyWidth
-  check s!"PV4 reducer: the dialog fits the window ({s0.cols} columns) ({ui})"
+  check s!"reducer: the dialog fits the window ({s0.cols} columns) ({ui})"
     (body5.all (·.length ≤ w) &&
       (s5.dialog?.map fun d => decide ((d.rect s5.cols s5.rows).w ≤ s5.cols))
       == some true) s!"{w}"
@@ -162,40 +162,40 @@ private def pure_ (check : Check) : IO Unit := do
   let slot := marker ++ ByteArray.mk (List.replicate slotBytes 35).toArray
   let code := "code".toUTF8 ++ slot ++ "tail".toUTF8
   let n (b : ByteArray) := (normalise b).toOption.map (·.toList)
-  check "PV4 normalise: two signatures of one program hash the same"
+  check "normalise: two signatures of one program hash the same"
     (n (fakeMacho code 40) == n (fakeMacho code 72) && (n (fakeMacho code 40)).isSome) ""
-  check "PV4 normalise: a changed byte of the code is a difference"
+  check "normalise: a changed byte of the code is a difference"
     (n (fakeMacho ("cod2".toUTF8 ++ slot ++ "tail".toUTF8) 40) != n (fakeMacho code 40)) ""
   let stamped := "code".toUTF8 ++ marker ++
     ("0.0.1 (commit x)".toUTF8 ++ ByteArray.mk (List.replicate (slotBytes - 16) 35).toArray) ++
     "tail".toUTF8
-  check "PV4 normalise: a stamped identity slot hashes as an empty one"
+  check "normalise: a stamped identity slot hashes as an empty one"
     (n (fakeMacho stamped 40) == n (fakeMacho code 40)) ""
-  check "PV4 normalise: two identity slots are refused"
+  check "normalise: two identity slots are refused"
     ((normalise (slot ++ slot)).toOption.isNone) ""
-  check "PV4 normalise: the marker is the program's own slot's, 16 bytes"
+  check "normalise: the marker is the program's own slot's, 16 bytes"
     (marker.size == 16 && String.fromUTF8? marker == some ("@ideil-" ++ "identity@")) ""
   let hay := "abcabcabd".toUTF8
   let cases := [("abd", 0), ("abc", 1), ("abc", 4), ("", 3), ("x", 0), ("abd", 7), ("d", 9),
     ("d", 8), ("", 9), ("", 10), ("abcabcabdx", 0), ("bd", 6), ("abcabcabd", 0), ("ca", 0)]
-  check "PV4 bytesFind: memmem agrees with the Lean search"
+  check "bytesFind: memmem agrees with the Lean search"
     (cases.all fun (nd, st) => find? hay nd.toUTF8 st == findSpec? hay nd.toUTF8 st) ""
-  check "PV4 findSpec?: the specification's own answers"
+  check "findSpec?: the specification's own answers"
     (findSpec? hay "abd".toUTF8 == some 6 && findSpec? hay "abc".toUTF8 1 == some 3 &&
       findSpec? hay "x".toUTF8 == none && findSpec? hay "".toUTF8 10 == none &&
       findSpec? hay "abcabcabdx".toUTF8 == none) ""
   -- a planted fault: a search that answers one byte late is caught by the same comparison
   let late (h n : ByteArray) (st : Nat) : Option Nat := (find? h n st).map (· + 1)
-  check "PV4 bytesFind: the comparison catches a planted fault (an answer one byte late)"
+  check "bytesFind: the comparison catches a planted fault (an answer one byte late)"
     (!cases.all fun (nd, st) => late hay nd.toUTF8 st == findSpec? hay nd.toUTF8 st) ""
-  check "PV4 relOk: relative paths inside the app only"
+  check "relOk: relative paths inside the app only"
     (relOk "Contents/MacOS/IDEiL" && !relOk "../x" && !relOk "a/../b" && !relOk "/etc/passwd" &&
       !relOk "a//b" && !relOk "./a" && !relOk "a\\b" && !relOk "" && !relOk "a\nb" &&
       !relOk (String.ofList (List.replicate 1025 'a'))) ""
-  check "PV4 nameOk: the terminal editor's name is a plain file name"
+  check "nameOk: the terminal editor's name is a plain file name"
     (nameOk "ideil" && !nameOk "../ideil" && !nameOk "a/b" && !nameOk ".." && !nameOk "") ""
   let deep := String.join (List.replicate 17 "[") ++ String.join (List.replicate 17 "]")
-  check "PV4 scanJson: nesting, numbers and size are bounded before parsing"
+  check "scanJson: nesting, numbers and size are bounded before parsing"
     ((scanJson deep.toUTF8).toOption.isNone &&
       (scanJson "[[[[1]]]]".toUTF8).toOption.isSome &&
       (scanJson "{\"a\": 1e999999999}".toUTF8).toOption.isNone &&
@@ -203,16 +203,16 @@ private def pure_ (check : Check) : IO Unit := do
       (scanJson "{\"a\": 123456789012345678901}".toUTF8).toOption.isNone &&
       (scanJson "{\"a\": \"[[[[[[[[[[[[[[[[[[[[1e9\"}".toUTF8).toOption.isSome) ""
   let plist := "<dict>\n\t<key>IDEiLBuildIdentity</key>\n\t<string>0.0.1 (a &amp; b)</string>\n"
-  check "PV4 plistIdentity: the identity, unescaped; none without the key"
+  check "plistIdentity: the identity, unescaped; none without the key"
     (plistIdentity plist == some "0.0.1 (a & b)" && plistIdentity "<dict></dict>" == none) ""
   let hex := String.ofList (List.replicate 64 'a')
   let man := s!"# identity: x\n{hex}  3  Ideil/A.lean\n{hex}  4  b c.lean\n"
-  check "PV4 parseManifest: the entry lines after the identity, paths with spaces"
+  check "parseManifest: the entry lines after the identity, paths with spaces"
     (match parseManifest man.toUTF8 with
       | .ok (body, es) => body == s!"{hex}  3  Ideil/A.lean\n{hex}  4  b c.lean\n".toUTF8 &&
           es.map (·.2.2) == #["Ideil/A.lean", "b c.lean"]
       | .error _ => false) ""
-  check "PV4 parseManifest: a path out of the source is refused"
+  check "parseManifest: a path out of the source is refused"
     ((parseManifest s!"# identity: x\n{hex}  3  ../A.lean\n".toUTF8).toOption.isNone) ""
   -- the terminal editor, outside the app's seal: the parts the normalisation leaves out
   let ident := "0.0.1 (commit x)"
@@ -273,9 +273,9 @@ private def onApps (check : Check) : IO Unit := do
   try
     let o ← IO.Process.output { cmd := "bash", args := #["tests/build/verify-build.sh", "fixture",
       (t / "fresh").toString] }
-    check "PV4 test app: made by tests/build/verify-build.sh fixture" (o.exitCode == 0) o.stderr
+    check "test app: made by tests/build/verify-build.sh fixture" (o.exitCode == 0) o.stderr
     let r ← checkApp (t / "fresh" / "IDEiL.app")
-    check "PV4 a fresh test app matches in every group"
+    check "a fresh test app matches in every group"
       (r.ok && r.groups.map (·.name) == #["Source", "Build record", "Programs", "Other files",
         "Manual", "Terminal editor", "Signature"] &&
         r.groups.all (·.verdict == .matches)) r.text
@@ -283,31 +283,31 @@ private def onApps (check : Check) : IO Unit := do
     let f ← variant t "flip"
     flip (f / res / "other.css") 3
     let r ← checkApp (f / "IDEiL.app")
-    check "PV4 a flipped byte in a copy is reported with the file"
+    check "a flipped byte in a copy is reported with the file"
       (!r.ok && ((group r "Other files").bind (·.problems[0]?)) ==
         some "Contents/Resources/other.css: changed") r.text
     let p ← variant t "prog"
     flip (p / "IDEiL.app/Contents/Frameworks/libideil_engine.dylib") 20000
     let r ← checkApp (p / "IDEiL.app")
-    check "PV4 a flipped byte in a program is reported under Programs"
+    check "a flipped byte in a program is reported under Programs"
       (((group r "Programs").bind (·.problems[0]?)) ==
         some "Contents/Frameworks/libideil_engine.dylib: changed") r.text
     let m ← variant t "missing"
     IO.FS.removeFile (m / res / "src/b.c")
     let r ← checkApp (m / "IDEiL.app")
-    check "PV4 a missing file is reported (under Source, once)"
+    check "a missing file is reported (under Source, once)"
       (((group r "Source").map (·.problems)) ==
         some #["Contents/Resources/src/b.c: missing from the app"]) r.text
     let e ← variant t "extra"
     IO.FS.writeFile (e / res / "added.txt") "new\n"
     let r ← checkApp (e / "IDEiL.app")
-    check "PV4 an extra file is reported"
+    check "an extra file is reported"
       (((group r "Other files").bind (·.problems[0]?)) ==
         some "Contents/Resources/added.txt: not in BUILD-OUTPUTS.json") r.text
     let d ← variant t "damaged"
     IO.FS.writeFile (d / res / "BUILD-OUTPUTS.json") "{\"schema\": \"ideil-build-outputs/1\", "
     let r ← checkApp (d / "IDEiL.app")
-    check "PV4 a damaged manifest gives a clear message"
+    check "a damaged manifest gives a clear message"
       ((r.error?.getD "").startsWith "BUILD-OUTPUTS.json is damaged: " &&
         r.lines[0]!.startsWith "This build could not be verified: BUILD-OUTPUTS.json is damaged")
       r.text
@@ -316,27 +316,27 @@ private def onApps (check : Check) : IO Unit := do
     IO.FS.writeFile (x / res / "BUILD-OUTPUTS.json")
       (txt.replace "\"Contents/Resources/other.css\"" "\"../../../etc/hosts\"")
     let r ← checkApp (x / "IDEiL.app")
-    check "PV4 a path outside the app in the manifest is refused, naming it"
+    check "a path outside the app in the manifest is refused, naming it"
       ((r.error?.getD "").endsWith "leaves the app or is malformed: \"../../../etc/hosts\"") r.text
     let exe := t / "fresh/IDEiL.app/Contents/MacOS/IDEiL"
     let a1 ← Ideil.Project.BuildVerify.appOf exe
     let a2 ← Ideil.Project.BuildVerify.appOf (t / "fresh/ideil")
     let a3 ← Ideil.Project.BuildVerify.appOf (t / "ideil")
-    check "PV4 the app is found from a program in it and from the terminal editor beside it"
+    check "the app is found from a program in it and from the terminal editor beside it"
       (a1 == some (t / "fresh/IDEiL.app") && a2 == some (t / "fresh/IDEiL.app") && a3.isNone)
       s!"{a1} {a2} {a3}"
     let r ← checkApp (t / "nothing.app")
-    check "PV4 no app at the path: a clear message" (r.error?.isSome && !r.ok) r.text
+    check "no app at the path: a clear message" (r.error?.isSome && !r.ok) r.text
     -- the app named with a trailing slash (shell completion of a folder): the same app, and the
     -- terminal editor is looked for beside it, not inside it
     let r ← checkApp ((t / "fresh/IDEiL.app").toString ++ "/")
-    check "PV4 a fresh test app named with a trailing slash: the terminal editor matches"
+    check "a fresh test app named with a trailing slash: the terminal editor matches"
       (r.ok && ((group r "Terminal editor").map (·.verdict)) == some .matches) r.text
     let te ← variant t "term"
     flip (te / "ideil") 20000
     for form in ["/", "/.", "//"] do
       let r ← checkApp ((te / "IDEiL.app").toString ++ form)
-      check s!"PV4 a changed terminal editor is reported with the app named IDEiL.app{form}"
+      check s!"a changed terminal editor is reported with the app named IDEiL.app{form}"
         (!r.ok && ((group r "Terminal editor").map (·.verdict)) == some .differs &&
           ((group r "Terminal editor").bind (·.problems[0]?)) ==
             some "ideil (beside the app): changed") r.text
@@ -363,7 +363,7 @@ private def onApps (check : Check) : IO Unit := do
         "ideil (beside the app): 8 bytes follow its code signature")) == some true) r.text
     let real ← IO.FS.realPath (te / "IDEiL.app")
     let r ← checkApp ((te / "IDEiL.app").toString ++ "/.")
-    check "PV4 the report names the app's real path" (r.app == real.toString) r.app
+    check "the report names the app's real path" (r.app == real.toString) r.app
     -- a folder of the manual that cannot be listed: a report with the reason, from the check and
     -- from the job, never an exception
     let lk ← variant t "locked"
@@ -373,13 +373,13 @@ private def onApps (check : Check) : IO Unit := do
     let r ← try checkApp (lk / "IDEiL.app") catch e => pure { error? := some s!"THROWN {e}" }
     let j ← Ideil.Project.BuildVerify.job (pure (some (lk / "IDEiL.app")))
     discard <| IO.Process.output { cmd := "chmod", args := #["755", locked.toString] }
-    check "PV4 a manual folder that cannot be read: the check reports why, it does not throw"
+    check "a manual folder that cannot be read: the check reports why, it does not throw"
       (!r.ok && r.lines[0]!.startsWith "This build could not be verified: permission denied" &&
         !(r.error?.getD "").startsWith "THROWN") r.text
-    check "PV4 a manual folder that cannot be read: the job's report says why"
+    check "a manual folder that cannot be read: the job's report says why"
       (!j.ok && j.lines[0]!.startsWith "This build could not be verified: permission denied") j.text
     let j ← Ideil.Project.BuildVerify.job (throw (IO.userError "no executable path"))
-    check "PV4 an exception of the job itself is the report's error (the dialog's answer)"
+    check "an exception of the job itself is the report's error (the dialog's answer)"
       (j.error? == some "no executable path") j.text
   finally
     discard <| IO.Process.output { cmd := "rm", args := #["-rf", t.toString] }

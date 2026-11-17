@@ -43,15 +43,15 @@ def defaults (check : Check) : IO Unit := do
     allowNonModules = true\n\n[leanOptions]\nautoImplicit = false\n\n[[require]]\n\
     name = \"mathlib\"\ngit = \"https://example.invalid/mathlib4.git\"\n\n[[lean_lib]]\n\
     name = \"PrimeNumberTheoremAnd\"\n"
-  check "BP7 lakefile.toml: a library without roots is its own root (PrimeNumberTheoremAnd)"
+  check "lakefile.toml: a library without roots is its own root (PrimeNumberTheoremAnd)"
     (parseToml pnt == some #[.one "PrimeNumberTheoremAnd"]) s!"{repr (parseToml pnt)}"
   let multi := "name = \"p\"\ndefaultTargets = [\n  \"A\",\n  \"main\"\n]\n[[lean_lib]]\n\
     name = \"A\"\nroots = [\"A\", \"A.Extra\"]\nglobs = [\"A.Tactic.*\", \"A.Gen.+\"]\n\
     [[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n[[lean_lib]]\nname = \"Other\"\n"
-  check "BP7 lakefile.toml: roots, globs (.* and .+), an executable's root, a multi-line array"
+  check "lakefile.toml: roots, globs (.* and .+), an executable's root, a multi-line array"
     (parseToml multi == some #[.one "A", .one "A.Extra", .sub "A.Tactic" true,
       .sub "A.Gen" false, .one "Main"]) s!"{repr (parseToml multi)}"
-  check "BP7 lakefile.toml: no defaultTargets, or an unknown one: not known"
+  check "lakefile.toml: no defaultTargets, or an unknown one: not known"
     ((parseToml "name = \"p\"\n[[lean_lib]]\nname = \"A\"\n").isNone &&
      (parseToml "name = \"p\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"A\"\n").isNone) ""
   let lf := "import Lake\nopen Lake DSL\n\npackage «p» where\n  leanOptions := #[]\n\n\
@@ -60,17 +60,17 @@ def defaults (check : Check) : IO Unit := do
     globs := #[.submodules `P.Gen, .andSubmodules `P.T]\n\n\
     lean_lib Q where\n  roots := #[`Q]\n\n@[default_target] lean_exe tool where\n\
     root := `Tool.Main\n"
-  check "BP7 lakefile.lean: @[default_target] libraries and executables, roots, globs, root"
+  check "lakefile.lean: @[default_target] libraries and executables, roots, globs, root"
     (parseLean lf == some #[.one "P", .one "P.Main", .sub "P.Gen" false, .sub "P.T" true,
       .one "Tool.Main"]) s!"{repr (parseLean lf)}"
-  check "BP7 lakefile.lean: a library without a where block is its own root; none marked: none"
+  check "lakefile.lean: a library without a where block is its own root; none marked: none"
     (parseLean "package p\n@[default_target]\nlean_lib Foo\n" == some #[.one "Foo"] &&
      (parseLean "package p\nlean_lib Foo\n").isNone) ""
   let own ← try Ideil.Rt.IO.readFile "lakefile.lean" catch _ => pure ""
-  check "BP7 lakefile.lean: IDEiL's own lakefile (the Ideil library, the ideil executable)"
+  check "lakefile.lean: IDEiL's own lakefile (the Ideil library, the ideil executable)"
     ((parseLean own).any fun ps => ps.contains (.one "Ideil") && ps.contains (.one "Main"))
     s!"{repr (parseLean own)}"
-  check "BP7 patterns: one, below (without and with the module itself)"
+  check "patterns: one, below (without and with the module itself)"
     ((Pat.one "A").matches "A" && !(Pat.one "A").matches "A.B" &&
      (Pat.sub "A" false).matches "A.B.C" && !(Pat.sub "A" false).matches "A" &&
      (Pat.sub "A" true).matches "A" && !(Pat.sub "A" true).matches "AB") ""
@@ -85,10 +85,10 @@ def message (check : Check) : IO Unit := do
     ✖ [4297/4298] Building PrimeNumberTheoremAnd.IEANTN.FKS2Cor24TrustedNumerics\n\
     error: target is out-of-date and needs to be rebuilt\n\
     Some required targets logged failures:\n- PrimeNumberTheoremAnd.IEANTN.KLN\n"
-  check "BP7 lakeUnbuilt: the modules of Lake's ✖ Building lines, in order"
+  check "lakeUnbuilt: the modules of Lake's ✖ Building lines, in order"
     (lakeUnbuilt out == #["PrimeNumberTheoremAnd.IEANTN.KLN",
       "PrimeNumberTheoremAnd.IEANTN.FKS2Cor24TrustedNumerics"]) s!"{lakeUnbuilt out}"
-  check "BP7 notBuiltMessage: F7 inside the default target, lake build outside or unknown"
+  check "notBuiltMessage: F7 inside the default target, lake build outside or unknown"
     (notBuiltMessage (some "A.B") (some true) == "imports not built: A.B; run build (F7)" &&
      notBuiltMessage (some "A.C") (some false) ==
        "imports not built: A.C is outside the default target; run lake build A.C" &&
@@ -120,26 +120,26 @@ def project (check : Check) : IO Unit := withTempDir fun tmp => do
   let root := tmp / "proj"
   fixture root
   let ws := wsAt root
-  check "BP7 closure: the default target's root and what it imports, not the rest"
+  check "closure: the default target's root and what it imports, not the rest"
     ((← closure root #[.one "P"]).toList.length == 2 &&
      (← inDefault? ws "P.In") == some true && (← inDefault? ws "P.Out") == some false) ""
   let f ← notBuiltFor ws (root / "F.lean") ""
-  check "BP7 not built, outside the default target: the module and lake build <Module>"
+  check "not built, outside the default target: the module and lake build <Module>"
     (f == "imports not built: P.Out is outside the default target; run lake build P.Out") f
   let g ← notBuiltFor ws (root / "G.lean") ""
-  check "BP7 not built, inside the default target: the module and Build (F7)"
+  check "not built, inside the default target: the module and Build (F7)"
     (g == "imports not built: P.In; run build (F7)") g
   let h ← notBuiltFor ws (root / "H.lean") ""
-  check "BP7 not built, a dependency's module: the explicit command"
+  check "not built, a dependency's module: the explicit command"
     (h == "imports not built: Dep.X; run lake build Dep.X") h
   let k ← notBuiltFor ws (root / "K.lean") ""
-  check "BP7 not built: the toolchain's own modules count as built" (k.contains "P.In") k
+  check "not built: the toolchain's own modules count as built" (k.contains "P.In") k
   -- built: the olean is there; Lake's own report names the next one
   IO.FS.createDirAll (root / ".lake" / "build" / "lib" / "lean" / "P")
   IO.FS.writeFile (root / ".lake" / "build" / "lib" / "lean" / "P" / "In.olean") ""
   let g2 ← notBuiltFor ws (root / "G.lean")
     "✖ [3/4] Building P.Deep\nerror: target is out-of-date"
-  check "BP7 not built: imports all have .olean files: the module Lake reports"
+  check "not built: imports all have .olean files: the module Lake reports"
     (g2 == "imports not built: P.Deep; run lake build P.Deep") g2
 
 /-! ## 4. Early and late -/
@@ -159,7 +159,7 @@ def paths (check : Check) : IO Unit := withTempDir fun tmp => do
     IO.FS.writeFile (tmp / "release-F.lean") ""
     IO.FS.writeFile (tmp / "unbuilt-F.lean") lakeErr
     let r ← computeSearchPath (← LeanTests.Support.permit .engine) ws (root / "F.lean")
-    check "BP7 early: the first file's own lookup names the module and the command"
+    check "early: the first file's own lookup names the module and the command"
       (r.warning? == some outside) s!"{r.warning?}"
     invalidate root
     -- the record from a clean first file
@@ -176,7 +176,7 @@ def paths (check : Check) : IO Unit := withTempDir fun tmp => do
       | none => pure false
     let v ← inf.lateVerdict? (some (root / "F.lean"))
     ef.shutdown
-    check "BP7 late: a file started from the record gets the named warning from its check"
+    check "late: a file started from the record gets the named warning from its check"
       (fromRecord && done && v == some (.warn outside)) s!"{fromRecord} {done} {repr v}"
     -- late, in the editor: the message line
     try IO.FS.removeFile (tmp / "release-F.lean") catch _ => pure ()
@@ -197,7 +197,7 @@ def paths (check : Check) : IO Unit := withTempDir fun tmp => do
     IO.FS.writeFile (tmp / "release-F.lean") ""
     let shown ← waitUntil (do step; return (← msgs.get).contains s!"project: {outside}") 60000
     hk.onQuit
-    check "BP7 late, in the editor: the message line shows the named warning"
+    check "late, in the editor: the message line shows the named warning"
       shown s!"{← msgs.get}"
   invalidate root
 

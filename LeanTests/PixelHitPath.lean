@@ -299,17 +299,17 @@ def run (check : Check) : IO Unit := do
       IO.FS.writeFile (System.FilePath.mk dir / s!"{name}.txt") ("\n".intercalate ls.toList ++ "\n")
     if !update? then
       let want := (gold.find? (·.1 == name)).map (·.2)
-      check s!"R6B5a hit and frame digest unchanged: {name}" (want == some d)
+      check s!"hit and frame digest unchanged: {name}" (want == some d)
           s!"digest {d}, file {want}"
   if update? then
     IO.FS.createDirAll "tests/b5"
     IO.FS.writeFile goldenPath ("\n".intercalate rows.toList ++ "\n")
-    IO.println s!"R6B5a: wrote {goldenPath} ({rows.size} scenes)"
-  check "R6B5a every scene has pixel geometry and named targets"
+    IO.println s!"wrote {goldenPath} ({rows.size} scenes)"
+  check "every scene has pixel geometry and named targets"
     (scenes.all fun (_, s) => s.pxGeom.isSome && !(PxTargets.targets s).isEmpty) ""
   -- the stub frame times (printed, not checked: the oracle is the digests)
   let base := (scenes.find? (·.1 == "split-panel-infoview")).map (·.2)
   if let some s := base then
-    IO.println s!"R6B5a stub frame (1440×900 pt, split, panel, infoview): {← timing s}"
+    IO.println s!"stub frame (1440×900 pt, split, panel, infoview): {← timing s}"
 
 end PixelHitPath

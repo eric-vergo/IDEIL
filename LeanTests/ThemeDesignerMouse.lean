@@ -83,17 +83,17 @@ def run (check : Check) : IO Unit := do
   let top0 := ThemeEditor.listTop lw rg
   let w3 := evs lw [wheel (lc.x + 4) (lc.y + 5), wheel (lc.x + 4) (lc.y + 5),
     wheel (lc.x + 4) (lc.y + 5)]
-  check "W5: wheel ×3 over the list moves its first row, keeps the selection"
+  check "wheel ×3 over the list moves its first row, keeps the selection"
     (ThemeEditor.listTop w3 rg > top0 && w3.cur.themeEd.sel == lw.cur.themeEd.sel &&
       w3.cur.themeEd.wheelTop?.isSome)
     s!"{top0} {ThemeEditor.listTop w3 rg}"
   let wup := evs w3 [wheel (lc.x + 4) (lc.y + 5) (up := true)]
-  check "W5: wheel up" (ThemeEditor.listTop wup rg < ThemeEditor.listTop w3 rg) ""
+  check "wheel up" (ThemeEditor.listTop wup rg < ThemeEditor.listTop w3 rg) ""
   let d1 := evs w3 [.key .down]
-  check "W5: a Down key clears wheelTop?, the selection is visible"
+  check "a Down key clears wheelTop?, the selection is visible"
     (d1.cur.themeEd.wheelTop?.isNone && (ThemeEditor.selRowY? d1 rg).isSome) ""
   let ws := evs s0k [wheel (rg.preview.x + 5) (rg.preview.y + 5)]
-  check "W5: wheel over the preview: nothing"
+  check "wheel over the preview: nothing"
       (ws.cur.themeEd.wheelTop?.isNone && ws.scrollLine == s0k.scrollLine) ""
   -- 2. the picker: wheel, nudges, buttons, title glyphs
   let p0 := keys s0k [.enter, .enter]
@@ -101,37 +101,37 @@ def run (check : Check) : IO Unit := do
   let h0 := (picker p0).map fun p => (ColorPicker.hslNat p.hsl).1
   let ph := evs p0 [wheel (r.x + 1 + 3) (r.y + 1)]
   -- Wheel down lowers a value (wheel up raises it)
-  check "W5: wheel down on a hue cell → hue −15"
+  check "wheel down on a hue cell → hue −15"
     ((picker ph).map (fun p => (ColorPicker.hslNat p.hsl).1) == h0.map (fun h => (h + 345) % 360))
         s!"{h0}"
   let gj0 := ((picker p0).map (·.gridCell.2)).getD 0
   let pg := evs p0 [wheel (r.x + 5) (r.y + ColorPicker.gridRow + 2)]
-  check "W5: wheel on the grid → the next lightness row"
+  check "wheel on the grid → the next lightness row"
     ((picker pg).map (fun p => p.hsl.2.2) == some (ColorPicker.gridL (gj0 + 1))) s!"{gj0}"
   let g0 := (kw p0).fg
   let pG := evs p0 [wheel (r.x + 12) (r.y + ColorPicker.fieldRow)]
   let pGs := evs p0 [wheel (r.x + 12) (r.y + ColorPicker.fieldRow) (up := true) (shift := true)]
-  check "W5: wheel down on G −1, Shift-wheel-up +16 (F-1, QA7-110)"
+  check "wheel down on G −1, Shift-wheel-up +16"
     -- Dark 2026 #FF7B72
     (g0 == .rgb 255 123 114 && (kw pG).fg == .rgb 255 122 114 && (kw pGs).fg == .rgb 255 139 114)
     s!"{repr (kw pG).fg} {repr (kw pGs).fg}"
   let pB := evs p0 (click (r.x + 23) (r.y + ColorPicker.fieldRow))
-  check "W5: press ▸ of B → +1" ((kw pB).fg == .rgb 255 123 115 && (picker pB).isSome)
+  check "press ▸ of B → +1" ((kw pB).fg == .rgb 255 123 115 && (picker pB).isSome)
       s!"{repr (kw pB).fg}"
   let pR := evs p0 (click (r.x + 1) (r.y + ColorPicker.fieldRow))
-  check "W5: press ◂ of R → −1" ((kw pR).fg == .rgb 254 123 114) s!"{repr (kw pR).fg}"
+  check "press ◂ of R → −1" ((kw pR).fg == .rgb 254 123 114) s!"{repr (kw pR).fg}"
   let pH := evs p0 (click (r.x + 1 + 8) (r.y + 1))  -- green
   let pc := evs pH (click (r.x + 8) (r.y + ColorPicker.buttonRow))
-  check "W5: [Cancel] → orig restored, closed"
+  check "[Cancel] → orig restored, closed"
       ((kw pH).fg != g0 && (kw pc).fg == g0 && (picker pc).isNone) ""
   let pk := evs pH (click (r.x + 2) (r.y + ColorPicker.buttonRow))
-  check "W5: [OK] → kept, closed" ((kw pk).fg == (kw pH).fg && (picker pk).isNone) ""
+  check "[OK] → kept, closed" ((kw pk).fg == (kw pH).fg && (picker pk).isNone) ""
   let pd := evs pH (click (r.x + 20) (r.y + ColorPicker.buttonRow))
-  check "W5: [Default] → fg default, closed"
+  check "[Default] → fg default, closed"
       ((kw pd).fg == .default && (kw pd).bold == (kw p0).bold && (picker pd).isNone) ""
   let pt := evs pH (click (r.x + 35) r.y)
-  check "W5: title ✓ applies" ((kw pt).fg == (kw pH).fg && (picker pt).isNone) ""
-  check "W5: clickable on nudges, buttons, title glyphs"
+  check "title ✓ applies" ((kw pt).fg == (kw pH).fg && (picker pt).isNone) ""
+  check "clickable on nudges, buttons, title glyphs"
     ([(r.x + 1, r.y + ColorPicker.fieldRow), (r.x + 23, r.y + ColorPicker.fieldRow),
           (r.x + 2, r.y + ColorPicker.buttonRow),
       (r.x + 10, r.y + ColorPicker.buttonRow), (r.x + 20, r.y + ColorPicker.buttonRow),
@@ -147,7 +147,7 @@ def run (check : Check) : IO Unit := do
   let rs := prect sm
   let fs := render sm.prepareFrame sm.cols sm.rows
   let rowAt (dy : Nat) := fs.rowText (rs.y + dy)
-  check "W5: compact box: 13 rows, flags row, no buttons row"
+  check "compact box: 13 rows, flags row, no buttons row"
     (rs.h == ColorPicker.compactH && ColorPicker.compactH == 13 &&
         ((rowAt ColorPicker.flagRow).splitOn "[B]old").length > 1 &&
       !(((List.range rs.h).map rowAt).any fun t => (t.splitOn "[Cancel]").length > 1))
@@ -155,70 +155,70 @@ def run (check : Check) : IO Unit := do
   let smH := evs sm (click (rs.x + 1 + 8) (rs.y + 1))
   let smX := evs smH (click (rs.x + 38) rs.y)
   let ss (s : State) : Style := s.themeSpec.get s.selectedSlot
-  check "W5: compact box: title ✗ cancels"
+  check "compact box: title ✗ cancels"
       ((ss smH).fg != (ss sm).fg && (ss smX).fg == (ss sm).fg && (picker smX).isNone)
     s!"{repr sm.selectedSlot} {repr rs}"
   let fl := evs sm (click (rs.x + 9) (rs.y + ColorPicker.flagRow))
-  check "W5: compact box: a flag toggles" ((ss fl).italic != (ss sm).italic) ""
+  check "compact box: a flag toggles" ((ss fl).italic != (ss sm).italic) ""
   -- 4. the keys that replaced the slot action row
   let st0 := kw s0k
-  check "W5: Enter, Enter opens the fg picker"
+  check "Enter, Enter opens the fg picker"
       ((picker p0).any fun p => p.field == .fg && p.slot == .tokKeyword) ""
   let pb := keys s0k [.char 'b', .enter, .enter]
-  check "W5: b, Enter, Enter opens the bg picker" ((picker pb).any fun p => p.field == .bg) ""
-  check "W5: d = fg → default" ((kw (keys s0k [.char 'd'])).fg == .default) ""
+  check "b, Enter, Enter opens the bg picker" ((picker pb).any fun p => p.field == .bg) ""
+  check "d = fg → default" ((kw (keys s0k [.char 'd'])).fg == .default) ""
   let sb := (s0k.setSlotStyle .tokKeyword { st0 with bg := .rgb 1 2 3 }).1
-  check "W5: D = bg → default" ((kw (keys sb [.char 'D'])).bg == .default && (kw sb).bg ==
+  check "D = bg → default" ((kw (keys sb [.char 'D'])).bg == .default && (kw sb).bg ==
     .rgb 1 2 3) ""
-  check "W5: i, u toggle" ((kw (keys s0k [.char 'i'])).italic != st0.italic &&
+  check "i, u toggle" ((kw (keys s0k [.char 'i'])).italic != st0.italic &&
     (kw (keys s0k [.char 'u'])).underline != st0.underline) ""
   let sw := keys (s0.select (.slot .trailingWsBg .bg)) [.enter, .enter]
-  check "W5: a bg-only slot: its picker is on the background"
+  check "a bg-only slot: its picker is on the background"
     ((picker sw).any (·.field == .bg)) ""
   -- 5. pointing at the preview and ofToken
   let fr := render s0.prepareFrame s0.cols s0.rows
   match findIn fr rg.preview "theorem" with
-  | none => check "W5: the preview shows theorem" false ""
+  | none => check "the preview shows theorem" false ""
   | some (tx, ty) =>
     let sp := evs s0 (click tx ty)
-    check "W5: press on the preview's theorem selects token.keyword, on the hint row"
+    check "press on the preview's theorem selects token.keyword, on the hint row"
       (sp.cur.themeEd.sel == .slot .tokKeyword .fg && sp.message.isEmpty &&
         sp.cur.themeEd.hint == "token.keyword · foreground — from the preview")
       s!"{repr sp.cur.themeEd.sel} {sp.cur.themeEd.hint}"
     let dp := evs s0 [press tx ty, mouse .release tx ty, press tx ty (clicks := 2)]
-    check "W5: double press opens its card" (dp.cur.themeEd.cardOpen) ""
-    check "W5: clickable: a slot row, a preview cell; not the divider"
+    check "double press opens its card" (dp.cur.themeEd.cardOpen) ""
+    check "clickable: a slot row, a preview cell; not the divider"
       (ThemeEditor.clickable s0k (lc.x + 4) ((ThemeEditor.selRowY? s0k rg).getD 0) &&
           ThemeEditor.clickable s0 tx ty && !ThemeEditor.clickable s0 rg.divider.x rg.divider.y)
       ""
   match findIn fr rg.preview "-- a" with
-  | none => check "W5: the preview shows the comment" false ""
+  | none => check "the preview shows the comment" false ""
   | some (cx, cy) =>
     let sc := evs s0 (click (cx + 3) cy)
-    check "W5: press on the preview's comment selects token.comment"
+    check "press on the preview's comment selects token.comment"
       (sc.cur.themeEd.sel == .slot .tokComment .fg) s!"{repr sc.cur.themeEd.sel}"
   let kinds : List Ideil.Lang.Lex.Kind :=
       [.text, .comment, .docComment, .string, .interp, .char, .number, .keyword,
     .hashCommand, .attribute, .sorry, .ident, .symbol, .variable, .property, .function]
   let thms := [Theme.dark, Theme.gui, Theme.dark16, Theme.ofSpec .light {}]
-  check "W5: ofToken agrees with Theme.token for every Lex.Kind"
+  check "ofToken agrees with Theme.token for every Lex.Kind"
     (kinds.length == 16 && thms.all fun t => kinds.all fun k =>
         ThemeSpec.themeSlot? t (ThemeSlot.ofToken k) == some (t.token k)) ""
-  check "W5: ofToken is injective" ((kinds.map ThemeSlot.ofToken).eraseDups.length == 16) ""
+  check "ofToken is injective" ((kinds.map ThemeSlot.ofToken).eraseDups.length == 16) ""
   -- 6. the stub backend: the hand, a wheel repaint, [Cancel]
   let tr ← Stub.new 140 40
   let tb := Stub.backend tr
-  let some sh ← step tb {} { st := lw } | check "W5 stub: step" false ""; return
+  let some sh ← step tb {} { st := lw } | check "stub: step" false ""; return
   let _ ← Stub.take tr
   let (tx, ty) := (findIn fr rg.preview "theorem").getD (0, 0)
   let selY := (ThemeEditor.selRowY? s0k rg).getD 0
-  check "W5 stub: hand over a slot row and over the preview"
+  check "stub: hand over a slot row and over the preview"
     (shapeAt s0k (lc.x + 4) selY == .pointingHand && shapeAt s0k tx ty == .pointingHand) ""
   tr.events.set #[wheel (lc.x + 4) (lc.y + 5), wheel (lc.x + 4) (lc.y + 5)]
-  let some sh ← step tb {} sh | check "W5 stub: wheel step" false ""; return
+  let some sh ← step tb {} sh | check "stub: wheel step" false ""; return
   let log ← Stub.take tr
   let runs := log.filter (·.startsWith "run ")
-  check "W5 stub: a wheel over the list repaints its rows"
+  check "stub: a wheel over the list repaints its rows"
     (sh.st.cur.themeEd.wheelTop?.isSome && runs.any fun l =>
       (l.splitOn " ").getD 2 "" == toString lc.y) s!"{runs.size}"
   let sp := keys s0k [.enter, .enter]
@@ -226,10 +226,10 @@ def run (check : Check) : IO Unit := do
   tr.events.set #[press (rp.x + 1 + 8) (rp.y + 1), mouse .release (rp.x + 1 + 8) (rp.y + 1),
     press (rp.x + 8) (rp.y + ColorPicker.buttonRow),
     mouse .release (rp.x + 8) (rp.y + ColorPicker.buttonRow)]
-  let some sh2 ← step tb {} { sh with st := sp } | check "W5 stub: cancel step" false ""; return
-  let some sh2 ← step tb {} sh2 | check "W5 stub: cancel step 2" false ""; return
+  let some sh2 ← step tb {} { sh with st := sp } | check "stub: cancel step" false ""; return
+  let some sh2 ← step tb {} sh2 | check "stub: cancel step 2" false ""; return
   let _ ← Stub.take tr
-  check "W5 stub: [Cancel] restores #FF7B72"
+  check "stub: [Cancel] restores #FF7B72"
       ((sh2.st.themeSpec.get .tokKeyword).fg == .rgb 0xFF 0x7B 0x72 &&
     (sp.themeSpec.get .tokKeyword).fg == .rgb 0xFF 0x7B 0x72 && (picker sh2.st).isNone)
     s!"{repr (sh2.st.themeSpec.get .tokKeyword).fg}"

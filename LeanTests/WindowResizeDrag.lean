@@ -57,21 +57,21 @@ def run (check : Check) : IO Unit := do
   -- 1. the title row's controls
   for (w, h) in [(1440, 900), (1000, 700), (640, 420)] do
     let rs := noDragAt w h
-    check s!"F7 title: the no-drag rectangles lie in the title row and the window ({w} × {h})"
+    check s!"title: the no-drag rectangles lie in the title row and the window ({w} × {h})"
       (!rs.isEmpty && rs.all fun (x, y, rw, rh) => y + rh ≤ 32 && x + rw ≤ w) s!"{rs}"
     let gap := widestGap (rs.map fun (x, _, rw, _) => (x, rw)) 80 w
-    check s!"F7 title: a stretch of the row is free to move the window by ({w} × {h}: {gap} pt)"
+    check s!"title: a stretch of the row is free to move the window by ({w} × {h}: {gap} pt)"
       (gap ≥ 48) s!"{rs}"
   -- 2. Screen.set in place
   let cell : Cell := { ch := 'x', style := { bold := true } }
   let s0 := Screen.blank 20 3
   let s1 := (List.range 20).foldl (fun s c => s.set 1 c cell) s0
-  check "F7 Screen.set: a row filled cell by cell is that row of the cell, the others untouched"
+  check "Screen.set: a row filled cell by cell is that row of the cell, the others untouched"
     (s1.cells[1]! == Array.replicate 20 cell && s1.cells[0]! == s0.cells[0]! &&
       s1.cells[2]! == s0.cells[2]! && s0.cells[1]! == Array.replicate 20 Cell.blank) ""
   let wide := (Screen.blank 6 1).set 0 2 { ch := '世' } |>.set 0 3 { ch := ' ', cont := true }
   let over := wide.set 0 2 { ch := 'a' }
-  check "F7 Screen.set: overwriting a wide glyph's first half still blanks its continuation"
+  check "Screen.set: overwriting a wide glyph's first half still blanks its continuation"
     (over.get 0 2 == { ch := 'a' } && !(over.get 0 3).cont) s!"{repr (over.get 0 3)}"
 
 /-- Filling an 800 × 300 grid cell by cell costs linear time (CPU time): a timing unit, the timing
@@ -82,7 +82,7 @@ def fillTiming (check : Check) : IO Unit := do
     let mut s := Screen.blank 800 300
     for r in [0:300] do s := s.fill r 0 800 cell
     return s
-  check s!"F7 Screen.fill: an 800 × 300 grid filled cell by cell in linear time ({cpu} ms CPU)"
+  check s!"Screen.fill: an 800 × 300 grid filled cell by cell in linear time ({cpu} ms CPU)"
     (cpu < 60 && big.get 299 799 == cell) ""
 
 end WindowResizeDrag

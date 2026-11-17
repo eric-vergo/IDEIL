@@ -126,7 +126,7 @@ def breakdown (_ck : Check) : IO Unit := do
     let deriveAll (i : Nat) : Nat :=
       (ThemeEditor.deriveAll (r0.setSeed .background .light
         ⟨bg.r - (i % 5).toUInt8 - 1, bg.g, bg.b⟩)).1.styles.size
-    let (load, r) ← ThProv.withTimingLock (owner := "TH18 (LeanTests/ThBudget.lean breakdown)") do
+    let (load, r) ← ThProv.withTimingLock (owner := "(LeanTests/ThBudget.lean breakdown)") do
       let _ ← ThProv.timeRuns 5 kickOnly
       let parts : Array (String × (Nat → Nat)) := #[("edit (rederive + setTheme)", edit),
         ("setTheme alone", setThemeOnly), ("keys (specHash, valueKey, ownerKey)", keys),
@@ -160,7 +160,7 @@ def breakdown (_ck : Check) : IO Unit := do
     let st2 ← ThProv.timeRuns 20 seedOnly
     IO.println s!"memo {m1.size} entries ({seeds.length} seeds) for {codes.size} solving slots; \
       surfacesOf all {ThProv.stats st1}; seed solves {ThProv.stats st2}"
-    IO.println s!"TH18 breakdown {w} × {h} (median / p95 ms, load {load}, \
+    IO.println s!"breakdown {w} × {h} (median / p95 ms, load {load}, \
       {(c0.pairs.map (·.size)).getD 0} pairs, scene {fr.cols} × {fr.rows}, \
       {fr.chrome.size} ops):"
     for (n, (a, b)) in r do IO.println s!"  {n}: {a} / {b}"
@@ -205,7 +205,7 @@ def checkBreakdown (_ck : Check) : IO Unit := do
     | some ps => (ThemeCheck.build (UInt64.ofNat i) ps c.scoredPairs fk.themeSpec
         (ThemeCheck.palFor fk.frontEnd fk.themeSpec)).failures.size
     | none => 0
-  let (load, r) ← ThProv.withTimingLock (owner := "TH18 (LeanTests/ThBudget.lean breakdown)") do
+  let (load, r) ← ThProv.withTimingLock (owner := "(LeanTests/ThBudget.lean breakdown)") do
     let parts : Array (String × (Nat → Nat)) := #[("↓ update", upd), ("  selectCheck", selOnly),
       ("  ThemePreview.kick after ↓", kickSel), ("  ThemeCheck.kick after ↓", checkKick),
       ("f update", fUpd), ("  fixFailure", fixOnly), ("  ThemePreview.kick after f", fKick),
@@ -214,7 +214,7 @@ def checkBreakdown (_ck : Check) : IO Unit := do
     for (n, f) in parts do
       out := out.push (n, ThProv.stats (← ThProv.timeRuns 20 f))
     return (← ThProv.loadAvg, out)
-  IO.println s!"TH18 check breakdown 1440 × 900 (median / p95 ms, load {load}; ↓ to scene \
+  IO.println s!"check breakdown 1440 × 900 (median / p95 ms, load {load}; ↓ to scene \
     {(ted afterUpd).scene.key}, reach changed \
     {((cacheOf afterUpd).reach.map (·.1.sel)) != ((cacheOf px).reach.map (·.1.sel))}):"
   for (n, (a, b)) in r do IO.println s!"  {n}: {a} / {b}"
@@ -370,7 +370,7 @@ def timing (ck : Check) : IO Unit := do
     let fWork ← answerStep k0 (key 'M') workAnswer
     let sMap ← answerStep k0 (key 's') mapAnswer
     let zMap ← answerStep afterM (key 'z') mapAnswer
-    let (load', r) ← ThProv.withTimingLock (owner := "TH18 (LeanTests/ThBudget.lean timing)") do
+    let (load', r) ← ThProv.withTimingLock (owner := "(LeanTests/ThBudget.lean timing)") do
       let _ ← ThProv.timeRuns 5 (nudge s0)
       let mut out : Array Row := #[]
       out := out.push ⟨"seed nudge, one preview", 4, ← ThProv.timeRuns 40 (nudge s0)⟩
@@ -412,11 +412,11 @@ def timing (ck : Check) : IO Unit := do
   let mut over : Array String := #[]
   for (w, h, x) in rows do
     let (m, p) := ThProv.stats x.samples
-    IO.println s!"TH18 timing {w} × {h}: {x.name} {m} / {p} ms (budget {x.budget})"
+    IO.println s!"timing {w} × {h}: {x.name} {m} / {p} ms (budget {x.budget})"
     if p > x.budget then over := over.push s!"{x.name} at {w} × {h}: {p} ms"
-  IO.println s!"TH18 timing: load {load}{if load > 8 then " (above 8: the end batch measures \
+  IO.println s!"timing: load {load}{if load > 8 then " (above 8: the end batch measures \
     on a quiet machine)" else ""}"
-  ck "TH18: every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" over.isEmpty
+  ck "every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" over.isEmpty
     s!"load {load}: {over}"
 
 end ThBudget

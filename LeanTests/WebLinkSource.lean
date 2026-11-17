@@ -141,28 +141,28 @@ def scratch (check : Check) : IO Unit := do
       ("a blueprint", bp ++ "Chapter-One/")] do
     let s := withTab url
     let (r, c) := evs s [pressEv, ev "jump" scratchLink]
-    check s!"A1 a pressed scratch link from {what}: the input stays empty and the message says why"
+    check s!"a pressed scratch link from {what}: the input stays empty and the message says why"
       (r.scratch.input.isEmpty && !r.scratch.fromPage && r.navReq?.isNone &&
         r.message.startsWith "Only the books that come with IDEiL can put code")
       s!"{r.message} {c.size}"
   -- from a book: filled, the focus kept
   let s := withTab bookPage
   let (r, c) := evs s [pressEv, ev "jump" scratchLink]
-  check "A1 a pressed scratch link from a book's page fills the input, marked as the page's"
+  check "a pressed scratch link from a book's page fills the input, marked as the page's"
     (r.scratch.input == code && r.scratch.fromPage && r.scratch.cursor == 0 &&
       r.panel.tab == .scratch && r.build.visible) s!"{r.scratch.input}"
-  check "A1 the fill moves no focus: the web tab keeps it, no window is raised"
+  check "the fill moves no focus: the web tab keeps it, no window is raised"
     (r.focus == s.focus && r.cur.kind.isWeb && r.focus != .panel &&
       !hasJob c fun | .webTabGo _ _ => true | _ => false) s!"{repr r.focus}"
-  check "A1 the fill runs nothing" (r.navReq?.isNone && r.scratch.pending?.isNone) ""
+  check "the fill runs nothing" (r.navReq?.isNone && r.scratch.pending?.isNone) ""
   let rs := screenRows r
-  check "A1 the input row shows the code's first characters"
+  check "the input row shows the code's first characters"
     (rs.any fun l => (l.splitOn "λ> #eval IO.println \"first command").length == 2) ""
-  check "A1 the body shows where the code came from and each of its lines from the first"
+  check "the body shows where the code came from and each of its lines from the first"
     (rs.any (fun l => (l.splitOn ScratchState.pageHead).length == 2) &&
       rs.any (fun l => (l.splitOn "theorem t : True := by").length == 2) &&
       rs.any (fun l => (l.splitOn "  trivial").length == 2)) ""
-  check "A1 a code longer than the body says how many lines follow"
+  check "a code longer than the body says how many lines follow"
     (ScratchState.pageRows "a\nb\nc\nd\ne" 3 ==
       #[(ScratchState.pageHead, false), ("a", false), ("… 4 more lines (→ and End move through \
         the input)", true)]) s!"{repr (ScratchState.pageRows "a\nb\nc\nd\ne" 3)}"
@@ -170,29 +170,29 @@ def scratch (check : Check) : IO Unit := do
   let d := withTab bookPage
   let (d, _) := d.detachWebTab 1
   let (dr, dc) := evs d [pressEv, ev "jump" scratchLink]
-  check "A1 a detached book's fill sends no focus change to the main window"
+  check "a detached book's fill sends no focus change to the main window"
     (dr.scratch.input == code &&
       !hasJob dc fun | .webTabGo _ v => v == "main" | _ => false) s!"{repr dc}"
   -- Enter does not run it; Run does
   let (p, _) := evs { r with focus := .panel } [.key .enter]
-  check "A1 Enter alone does not run a page's code; the message says how"
+  check "Enter alone does not run a page's code; the message says how"
     (p.navReq?.isNone && p.scratch.input == code && p.message == RunScratch.pageEnterMsg)
     p.message
   let sb := withTab bookPage (side := true)
   let (sb, _) := evs sb [pressEv, ev "jump" scratchLink]
-  check "A1 beside a Lean file the fill keeps the web tab active"
+  check "beside a Lean file the fill keeps the web tab active"
     (sb.cur.kind.isWeb && sb.scratch.input == code) ""
   let (q, _) := Command.scratchRun.run sb
-  check "A1 the Scratchpad's Run runs it, in the Lean file beside the book"
+  check "the Scratchpad's Run runs it, in the Lean file beside the book"
     ((q.navReq?.map (·.kind)) == some (.scratch code) && !q.cur.kind.isWeb &&
       !q.scratch.fromPage) s!"{repr (q.navReq?.map (·.kind))} {q.message}"
   let (e, _) := evs { sb with focus := .panel } [.key .endKey, .key (.char ' ')]
-  check "A1 an edit makes it the user's" (!e.scratch.fromPage && e.scratch.input == code ++ " ") ""
+  check "an edit makes it the user's" (!e.scratch.fromPage && e.scratch.input == code ++ " ") ""
   let (e2, _) := evs e [.key .enter]
-  check "A1 … and Enter runs it then"
+  check "… and Enter runs it then"
     ((e2.navReq?.map (·.kind)) == some (.scratch (code ++ " ").trimAscii.toString)) e2.message
   let (m, _) := evs { sb with focus := .panel } [.key .right, .key .left]
-  check "A1 moving the cursor is not an edit" m.scratch.fromPage ""
+  check "moving the cursor is not an edit" m.scratch.fromPage ""
   -- no recovery copy
   withTempDir fun tmp => do
     let saved ← Ideil.Project.Recovery.dirOverride.get
@@ -200,7 +200,7 @@ def scratch (check : Check) : IO Unit := do
     try
       let page ← wantedCopies r
       let own ← wantedCopies { r with scratch := r.scratch.setInput "#eval 1" }
-      check "A1 a page's code gets no recovery copy; the user's input does"
+      check "a page's code gets no recovery copy; the user's input does"
         (!page.any (·.head.kind == .scratch) && own.any (·.head.kind == .scratch)) ""
     finally Ideil.Project.Recovery.dirOverride.set saved
 
@@ -209,25 +209,25 @@ def jumps (check : Check) : IO Unit := do
   for (what, url) in [("the manual", docs ++ "manual/API/"), ("a book", bookPage),
       ("a blueprint", bp ++ "Chapter-One/")] do
     let (_, c) := evs (withTab url) [pressEv, ev "jump" "lean:decl/B.alpha"]
-    check s!"A1 a lean:decl link from {what} jumps" (finds c "B.alpha") ""
+    check s!"a lean:decl link from {what} jumps" (finds c "B.alpha") ""
     let (_, c2) := evs (withTab url) [pressEv, ev "jump" "ideil:source/c/ideil_sys.c:1:1"]
-    check s!"A1 an ideil:source link from {what} opens IDEiL's source" (opensSource c2) ""
+    check s!"an ideil:source link from {what} opens IDEiL's source" (opensSource c2) ""
   for (what, url) in [("https://example.org/page", "https://example.org/page"),
       ("a file", "file:///tmp/fx-page.html")] do
     for link in ["lean:decl/B.alpha", "lean:source/B/Alpha.lean:4:0",
         "ideil:source/c/ideil_sys.c:1:1", "lean:B.alpha"] do
       let (r, c) := evs (withTab url) [pressEv, ev "jump" link]
-      check s!"A1 {link} from {what} is refused with the reason"
+      check s!"{link} from {what} is refused with the reason"
         (!finds c "B.alpha" && !opensSource c &&
           r.message.startsWith "Only IDEiL's own pages") r.message
   -- a navigation under way to an internet page: the link counts as the internet page's
   let s := withTab (bp ++ "Chapter-One/")
   let (r, c) := evs s [ev "nav" "https://example.org/x", pressEv, ev "jump" "lean:decl/B.alpha"]
-  check "A8 a link while the tab is going to another page counts as that page's too"
+  check "a link while the tab is going to another page counts as that page's too"
     (!finds c "B.alpha" && r.message.startsWith "Only IDEiL's own pages") r.message
   let (r2, c2) := evs s [ev "nav" "https://example.org/x", ev "done" (bp ++ "Two/"), pressEv,
     ev "jump" "lean:decl/B.alpha"]
-  check "A8 … and no longer once the load ended" (finds c2 "B.alpha" && r2.cur.kind.isWeb) ""
+  check "… and no longer once the load ended" (finds c2 "B.alpha" && r2.cur.kind.isWeb) ""
 
 /-- Part 4. -/
 def addresses (check : Check) : IO Unit := do
@@ -237,91 +237,91 @@ def addresses (check : Check) : IO Unit := do
     let s := withTab "https://example.org/a"
     let s := s.setWebTab { (s.webTab? 1).get! with url := u }
     let (r, c) := s.webAction (s.webTab? 1).get! .browser
-    check s!"B5 Open in Browser on {u}: {if ok then "opened" else "refused with a message"}"
+    check s!"Open in Browser on {u}: {if ok then "opened" else "refused with a message"}"
       (if ok then c.contains (.openUrl u)
        else !c.any (fun | .openUrl _ => true | _ => false) && r.message.startsWith "Not opened")
       r.message
   -- a page's link outside
   let s := withTab "https://example.org/a"
   let (_, c) := evs s [pressEv, ev "open" "mailto:a@example.org"]
-  check "B5 a pressed mailto link opens outside" (c.contains (.openUrl "mailto:a@example.org")) ""
+  check "a pressed mailto link opens outside" (c.contains (.openUrl "mailto:a@example.org")) ""
   -- WebKit reports a pressed `mailto:` link (with or without a target) as the page's own
   -- navigation: the tab shows its page again and the address goes to the system
   let (r, c) := evs s [pressEv, ev "nav" "mailto:a@example.org"]
-  check "B5 a pressed mailto link the page navigates to opens outside, the tab keeps its page"
+  check "a pressed mailto link the page navigates to opens outside, the tab keeps its page"
     (c.contains (.openUrl "mailto:a@example.org") &&
       r.message == "Opening mailto:a@example.org in the browser" &&
       (r.webTab? 1).any (fun w => w.url == "https://example.org/a" &&
         w.loadSeq > (s.webTab? 1).get!.loadSeq)) r.message
   let (r, c) := evs s [pressEv, ev "nav" "mailto:a@example.org",
     ev "fail" "mailto:a@example.org\tunsupported URL"]
-  check "B5 … and a failure of that load changes nothing"
+  check "… and a failure of that load changes nothing"
     (c.contains (.openUrl "mailto:a@example.org") &&
       r.message == "Opening mailto:a@example.org in the browser" &&
       (r.webTab? 1).any (fun w => w.url == "https://example.org/a" && !w.failed)) r.message
   let (r, c) := evs s [ev "nav" "mailto:a@example.org"]
-  check "B5 a script's mailto navigation without a press opens nothing; the tab keeps its page"
+  check "a script's mailto navigation without a press opens nothing; the tab keeps its page"
     (!c.any (fun | .openUrl _ => true | _ => false) &&
       (r.webTab? 1).any (·.url == "https://example.org/a")) r.message
   let (r, c) := evs s [pressEv, ev "nav" "mailto:a@example.org", ev "nav" "mailto:b@example.org"]
-  check "B5 one press opens one mailto address"
+  check "one press opens one mailto address"
     (c.contains (.openUrl "mailto:a@example.org") &&
       !c.contains (.openUrl "mailto:b@example.org")) r.message
   let (r, c) := evs s [pressEv, ev "open" "file:///etc/hosts"]
-  check "B5 a pressed link to a file is refused with a message"
+  check "a pressed link to a file is refused with a message"
     (!c.any (fun | .openUrl _ => true | _ => false) && r.message.startsWith "Not opened" &&
       (r.webTab? 1).any (·.url == "https://example.org/a")) r.message
   let (r, c) := evs s [pressEv, ev "open" "https://example.org/b"]
-  check "B5 a new window on the page's own origin loads in the tab"
+  check "a new window on the page's own origin loads in the tab"
     ((r.webTab? 1).any (·.url == "https://example.org/b") &&
       !c.any (fun | .openUrl _ => true | _ => false)) ""
   let (r, c) := evs s [ev "open" "vnc://127.0.0.1:1"]
-  check "B5 without a press nothing happens and nothing is said"
+  check "without a press nothing happens and nothing is said"
     (c.isEmpty && r.message == s.message) ""
   -- a page's own navigation
   let (r, _) := evs s [ev "nav" "vnc://127.0.0.1:1"]
   let w := (r.webTab? 1).get!
-  check "B5 a page's navigation to another scheme is refused: the tab loads its page again"
+  check "a page's navigation to another scheme is refused: the tab loads its page again"
     (w.url == "https://example.org/a" && w.loadSeq > (s.webTab? 1).get!.loadSeq &&
       r.message.startsWith "The page tried to load a vnc: address") r.message
   let (r, _) := evs s [ev "nav" "vnc://127.0.0.1:1",
     ev "fail" "vnc://127.0.0.1:1\tunsupported URL"]
-  check "B5 … and its failure does not become the tab's address"
+  check "… and its failure does not become the tab's address"
     ((r.webTab? 1).any fun w => w.url == "https://example.org/a" && !w.failed) ""
   let f := withTab "file:///tmp/a.html"
   let (r, _) := evs f [ev "nav" "file:///tmp/b.html", ev "done" "file:///tmp/b.html"]
-  check "B5 a local file the user opened may follow a link to another local file"
+  check "a local file the user opened may follow a link to another local file"
     ((r.webTab? 1).any (·.url == "file:///tmp/b.html")) ""
   -- redirects and navigations to another origin
   let (o, _) := (ScratchpadPanel.gui "x\n").openWebTab "http://example.org/" "Web"
   let (o, c) := evs o [ev "open" "https://example.org/"]
-  check "A8 a redirect of IDEiL's own load of an internet page is followed in the tab"
+  check "a redirect of IDEiL's own load of an internet page is followed in the tab"
     ((o.webTab? 1).any (·.url == "https://example.org/") &&
       !c.any (fun | .openUrl _ => true | _ => false)) ""
   let (o2, c2) := evs (withTab "https://example.org/a") [ev "open" "https://evil.example/"]
-  check "A8 once loaded, the page's script cannot take the tab to another site"
+  check "once loaded, the page's script cannot take the tab to another site"
     ((o2.webTab? 1).any (·.url == "https://example.org/a") && c2.isEmpty) ""
   let b := (withTab (bp ++ "Chapter-One/"))
   let b := b.setWebTab { (b.webTab? 1).get! with loading := true }
   let (b2, c3) := evs b [ev "open" "https://evil.example/"]
-  check "A8 a page of IDEiL's own site never redirects the tab elsewhere"
+  check "a page of IDEiL's own site never redirects the tab elsewhere"
     ((b2.webTab? 1).any (·.url == bp ++ "Chapter-One/") && c3.isEmpty) ""
   -- the terminal viewer
   let t := { ScratchpadPanel.tui "x\n" with
                     site := { docsUrl? := some docs, docsBooks := ["reference"], url? := some bp } }
   let (_, tc) := evs t [ev "viewer-jump" s!"lean:decl/B.alpha\t{bp}Chapter-One/\t"]
-  check "A1 the terminal viewer's link from a blueprint page jumps" (finds tc "B.alpha") ""
+  check "the terminal viewer's link from a blueprint page jumps" (finds tc "B.alpha") ""
   let (tr, tc2) := evs t [ev "viewer-jump" s!"lean:decl/B.alpha\t{bp}Chapter-One/\thttps://x/"]
-  check "A1 … not while its page is going to an internet page"
+  check "… not while its page is going to an internet page"
     (!finds tc2 "B.alpha" && tr.message.startsWith "Only IDEiL's own pages") tr.message
   let (tr2, _) := evs t [ev "viewer-jump" s!"{scratchLink}\t{bookPage}\t"]
-  check "A1 the terminal viewer's scratch link from a book fills the input"
+  check "the terminal viewer's scratch link from a book fills the input"
     (tr2.scratch.input == code && tr2.scratch.fromPage) ""
   let (tr3, tc3) := evs t [ev "viewer-jump" s!"{bp}Graph/"]
-  check "B6 the viewer's Lean button asks for the page's declarations, as a web tab's does"
+  check "the viewer's Lean button asks for the page's declarations, as a web tab's does"
     (hasJob tc3 (fun | .pageDecls 0 _ rel _ => rel == "Graph/index.html" | _ => false)) ""
   let (tr4, _) := evs t [ev "viewer-jump" s!"{docs}manual/"]
-  check "B6 … and on a page with none says so, with no token"
+  check "… and on a page with none says so, with no token"
     (((tr3.message ++ tr4.message).splitOn "0123456789abcdef").length == 1 &&
       tr4.message == RunWebJump.noDeclMsg) s!"{tr3.message} | {tr4.message}"
 

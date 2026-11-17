@@ -36,38 +36,38 @@ def targets : Array VM.Find.Target :=
 
 /-- The find bar's view model: content, flags, buttons. -/
 def findVM (check : Check) : IO Unit := do
-  check "B5b find VM: none while the bar is closed" (VM.Find.compute tui).isNone ""
+  check "find VM: none while the bar is closed" (VM.Find.compute tui).isNone ""
   let f1 := typed (keys tui [.ctrl 'f']).1 "ab"
   match VM.Find.compute f1 with
-  | none => check "B5b find VM: open on `ab`" false ""
+  | none => check "find VM: open on `ab`" false ""
   | some vm =>
-    check "B5b find VM: the find field active with its cursor, the count, no replace row"
+    check "find VM: the find field active with its cursor, the count, no replace row"
       (vm.find == { text := "ab", cursor := 2, active := true, selectAll := false } &&
        !vm.replace.active && vm.count == "1/3" && !vm.empty && !vm.countIsError &&
        !vm.showReplace && vm.focused && vm.replaceKey == "Ctrl-F")
       s!"{repr vm.find} {vm.count}"
     check
-      "B5b find VM: the find row's buttons in the terminal's order, labels, the options flagged"
+      "find VM: the find row's buttons in the terminal's order, labels, the options flagged"
       ((vm.buttons.map (·.button)) == #[.prev, .next, .matchCase, .wholeWord, .regex, .close] &&
        (vm.buttons.map (·.label)) == #["[↑]", "[↓]", "[Aa]", "[ab]", "[.*]", "[×]"] &&
        (vm.buttons.filter (·.option)).map (·.button) == #[.matchCase, .wholeWord, .regex] &&
        vm.buttons.all (!·.on) && vm.buttons.all (·.icon != 0))
       s!"{repr (vm.buttons.map (·.button))}"
   let f2 := (cmd f1 .findToggleCase).1
-  check "B5b find VM: match case on lights `[Aa]` only"
+  check "find VM: match case on lights `[Aa]` only"
     (((VM.Find.compute f2).map fun vm => (vm.buttons.filter (·.on)).map (·.button)) ==
       some #[.matchCase]) ""
   let f3 := typed (keys f1 [.ctrl 'f']).1 "Z"
-  check "B5b find VM: the replace row: its field active, `[Replace] [All]` after the find row"
+  check "find VM: the replace row: its field active, `[Replace] [All]` after the find row"
     ((VM.Find.compute f3).any fun vm =>
       vm.showReplace && vm.replace.active && vm.replace.text == "Z" && !vm.find.active &&
       vm.find.cursor == 0 && (vm.row true).map (·.button) == #[.replaceOne, .replaceAll]) ""
   let f4 := typed (keys tui [.ctrl 'f']).1 "qq"
   let e := VM.Find.ofFind {}
-  check "B5b find VM: no match is an error count; an empty query has none"
+  check "find VM: no match is an error count; an empty query has none"
     ((VM.Find.compute f4).any (fun vm => vm.count == "No results" && vm.countIsError) &&
      e.count == "" && e.empty && !e.countIsError) ""
-  check "B5b find VM: target names (today's `@name`s)"
+  check "find VM: target names (today's `@name`s)"
     (targets.map VM.Named.name ==
      #["find", "find.input", "find.toggle", "find.replaceInput", "find.prev", "find.next",
        "find.close", "find.case", "find.word", "find.regex", "find.replace", "find.replaceAll"]) ""
@@ -78,7 +78,7 @@ def findCells (check : Check) : IO Unit := do
   let l := layout f1
   let vm := (VM.Find.compute f1).get!
   let hs := CellFind.cellHits vm l.find
-  check "B5b find cells: the box, the find row, the buttons right-aligned one cell from the edge"
+  check "find cells: the box, the find row, the buttons right-aligned one cell from the edge"
     (hs.map (fun (t, _) => VM.Named.name t) ==
        #["find", "find.input", "find.prev", "find.next", "find.case", "find.word", "find.regex",
          "find.close"] &&
@@ -86,45 +86,45 @@ def findCells (check : Check) : IO Unit := do
        r.x + r.w + 1 == l.find.x + l.find.w && r.y == l.find.y) &&
      (hs.get? (.button .prev)).any (·.w == 3)) s!"{repr hs}"
   let (scr, cur, hs2) := CellFind.cells (Screen.blank 80 24) vm l.find Theme.dark
-  check "B5b find cells: the painter returns the same hits and the cursor after the query"
+  check "find cells: the painter returns the same hits and the cursor after the query"
     (hs2 == hs && cur == some (l.find.y, l.find.x + CellFind.labelW + 2) &&
      (scr.rowText l.find.y).endsWith "[↑] [↓] [Aa] [ab] [.*] [×] ") s!"{cur}"
   let m := VM.CellHit.CellMap.of f1
   let nx := (hs.get? (.button .next)).getD {}
-  check "B5b cell map: a button, the field, nothing outside the bar"
+  check "cell map: a button, the field, nothing outside the bar"
     (m.targetAt? (nx.x + 1) nx.y == some (.find (.button .next)) &&
      m.targetAt? (l.find.x + 12) l.find.y == some (.find .input) && m.targetAt? 0 0 == none) ""
-  check "B5b find cells: a 30-column bar has no buttons, the count still fits on 30 columns"
+  check "find cells: a 30-column bar has no buttons, the count still fits on 30 columns"
     ((CellFind.cellHits vm ⟨0, 0, 30, 1⟩).size == 2 && CellFind.showsCount "1/3" 30 &&
      !CellFind.showsCount "1/3" 20) ""
 
 /-- The key reference's view model and cell hits. -/
 def help (check : Check) : IO Unit := do
-  check "B5b help VM: none while closed" (VM.Help.compute tui).isNone ""
+  check "help VM: none while closed" (VM.Help.compute tui).isNone ""
   let h := (cmd tui .help).1
   match VM.Help.compute h with
-  | none => check "B5b help VM: open" false ""
+  | none => check "help VM: open" false ""
   | some vm =>
     let lines := KeyMap.helpLines false
-    check "B5b help VM: the title, one row per reference line then the legend, the terminal's lines"
+    check "help VM: the title, one row per reference line then the legend, the terminal's lines"
       (vm.title == lines[0]! && vm.rows.size + 1 == lines.size &&
        (vm.rows.map (·.line)) == lines.extract 1 lines.size &&
        (vm.rows.filter (!·.legend)).size == (KeyMap.referenceLines false).size) ""
-    check "B5b help VM: a command row's keys and title from the key map"
+    check "help VM: a command row's keys and title from the key map"
       ((vm.rows.find? (!·.legend)).any fun r =>
         !r.keys.isEmpty && !r.title.isEmpty && r.line.startsWith r.keys) ""
-    check "B5b help VM: the legend split at its first run of two spaces"
+    check "help VM: the legend split at its first run of two spaces"
       ((vm.rows.find? fun r => r.legend && !r.keys.isEmpty).any fun r =>
         r.keys == "Arrows, Home/End, PgUp/PgDn" && r.title == "move (Shift selects)") ""
-    check "B5b help VM: scroll and its largest value"
+    check "help VM: scroll and its largest value"
       (vm.scroll == 0 && vm.maxScroll == KeyMap.helpMaxScroll 24 false) ""
     let r := CellHelp.rect vm 80 24
     let cm := VM.CellHit.CellMap.of h
-    check "B5b help cells: the box, `[×]` on the title row 3 cells before the frame"
+    check "help cells: the box, `[×]` on the title row 3 cells before the frame"
       (CellHelp.cellHits r == #[(.box, r), (.close, ⟨r.x + r.w - 5, r.y + 1, 3, 1⟩)] &&
        cm.targetAt? (r.x + r.w - 4) (r.y + 1) == some (.help .close) &&
        cm.targetAt? (r.x + 1) (r.y + 3) == some (.help .box)) s!"{repr r}"
-    check "B5b help VM: the GUI rows name the GUI's keys"
+    check "help VM: the GUI rows name the GUI's keys"
       (VM.Help.guiRows.size == (KeyMap.helpLines true).size - 1) ""
 
 /-- The pixel painters' targets and layers. -/
@@ -132,27 +132,27 @@ def pixels (check : Check) : IO Unit := do
   let s := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let g := typed (keys s [.ctrl 'f']).1 "a"
   match PxFind.frame? g with
-  | none => check "B5b find pixels: a widget" false ""
+  | none => check "find pixels: a widget" false ""
   | some (vm, hs) =>
-    check "B5b find pixels: targets in today's order" (hs.named.map (·.1) ==
+    check "find pixels: targets in today's order" (hs.named.map (·.1) ==
       #["find", "find.input", "find.toggle", "find.prev", "find.next", "find.close", "find.case",
         "find.word", "find.regex"]) ""
     let cs := (hs.get? (.button .matchCase)).getD {}
     let input := (hs.get? .input).getD {}
-    check "B5b find pixels: the topmost target wins (a toggle inside the input)"
+    check "find pixels: the topmost target wins (a toggle inside the input)"
       (hs.at? (cs.x + 2) (cs.y + 2) == some (.button .matchCase) &&
        hs.at? (input.x + 2) (input.y + 2) == some .input) ""
     let cell := ((CellFind.cellHits vm (layout g).find).get? (.button .matchCase)).map fun r =>
       VM.PointHit.cell r.x r.y
-    check "B5b find pixels: a toggle stands for its cell of the cell bar, the box for no cell"
+    check "find pixels: a toggle stands for its cell of the cell bar, the box for no cell"
       (PxFind.hitOf vm (layout g) (.button .matchCase) == cell.getD .offGrid &&
        PxFind.hitOf vm (layout g) .box == .offGrid) ""
   let gh := (cmd s .help).1
   match PxHelp.frame? gh with
-  | none => check "B5b help pixels: a page" false ""
+  | none => check "help pixels: a page" false ""
   | some (vm, hs) =>
     let r := CellHelp.rect vm gh.cols gh.rows
-    check "B5b help pixels: the box and the close action; close stands for `[×]`, the page is modal"
+    check "help pixels: the box and the close action; close stands for `[×]`, the page is modal"
       (hs.named.map (·.1) == #["help", "help.close"] &&
        PxHelp.hitOf vm gh.cols gh.rows .close == .cell (r.x + r.w - 5) (r.y + 1) &&
        (PxHelp.layer vm gh hs).answer 0 0 true == .hit .offGrid) ""

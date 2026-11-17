@@ -126,10 +126,10 @@ def runGuards (ck : Check) : IO Unit := do
   -- the palette words
   let ansi := IdeilGui.Palette.legacy.extract 4 20
   let bad := wordTable.filter fun (c, w) => IdeilGui.Palette.word ansi c 0x11223344 != w
-  ck "TH14: the GUI palette's word of every colour class is unchanged" bad.isEmpty
+  ck "the GUI palette's word of every colour class is unchanged" bad.isEmpty
     s!"{bad.map fun (c, _) => reprStr c}"
   let short := ansi.extract 0 4
-  ck "TH14: a palette entry the palette lacks takes the default word"
+  ck "a palette entry the palette lacks takes the default word"
     ([Color.std 5, .bright 2, .idx 9].all fun c =>
       IdeilGui.Palette.word short c 0x11223344 == 0x11223344) ""
   -- the frame digests
@@ -137,11 +137,11 @@ def runGuards (ck : Check) : IO Unit := do
   if (← IO.getEnv "IDEIL_TH_DIGEST_UPDATE").isSome then
     IO.FS.createDirAll "tests/th"
     IO.FS.writeFile digestPath ("\n".intercalate lines.toList ++ "\n")
-    IO.println s!"TH14: wrote {digestPath} ({lines.size} frames)"
+    IO.println s!"wrote {digestPath} ({lines.size} frames)"
   else
     let want := ((← IO.FS.readFile digestPath).splitOn "\n").filter (!·.isEmpty) |>.toArray
     let diff := lines.filter (!want.contains ·)
-    ck s!"TH14: every preset's frame of every scene and front end is unchanged ({lines.size})"
+    ck s!"every preset's frame of every scene and front end is unchanged ({lines.size})"
       (diff.isEmpty && want.size == lines.size) s!"{diff.size} differ, first {diff[0]?}"
   -- the information recolour: a keyword coloured as the editor text keeps its colour
   let kw := (keywordAsText.get .tokHashCommand).fg
@@ -149,7 +149,7 @@ def runGuards (ck : Check) : IO Unit := do
   for fe in #[ThemeSlot.FrontEnd.gui, .terminal] do
     let st := themed (built (Scene.get .workbench) fe) keywordAsText {}
     let fgs := evalFgs (render st st.cols st.rows)
-    ck s!"TH14: a keyword coloured as the editor text keeps its colour under an information \
+    ck s!"a keyword coloured as the editor text keeps its colour under an information \
         diagnostic ({feName fe})"
       (fgs.size == 5 && fgs.all (· == kw) && kw != info) s!"{fgs.map reprStr}"
 
@@ -594,13 +594,13 @@ def runCodes (ck : Check) : IO Unit := do
   -- the import closure of the types holds no state
   let c ← ThScenes.closure "Ideil.UI.Paint.Types"
   let isState (x : String) := x == "Ideil.UI.State" || x.startsWith "Ideil.UI.State."
-  ck "TH14: the import closure of Paint.Types holds no Ideil.UI.State module"
+  ck "the import closure of Paint.Types holds no Ideil.UI.State module"
     (!c.any isState && c.contains "Ideil.UI.Scene.Id") s!"{c.filter isState}"
-  ck "TH14: presetMatrix is ThemeSpec.presets and the two terminal defaults, keyed"
+  ck "presetMatrix is ThemeSpec.presets and the two terminal defaults, keyed"
     (presetMatrix == matrix.map (·.2) && presetKeys == matrix.map (·.1)) ""
   -- the palette words under their new name
   let ansi := ThemePalette.legacy.extract 4 20
-  ck "TH14: ThemePalette.word gives the frozen word of every colour class"
+  ck "ThemePalette.word gives the frozen word of every colour class"
     (wordTable.all fun (c, w) => ThemePalette.word ansi c 0x11223344 == w) ""
   -- Screen.resolve
   let pal := ThemePalette.ofTheme (Theme.ofSpec .dark2026)
@@ -612,7 +612,7 @@ def runCodes (ck : Check) : IO Unit := do
   let r := scr.resolve pal
   let word (c : Color) (d : Nat) := ThemePalette.rgbOf (ThemePalette.wordIn pal c d)
   let rgbC (c : Ideil.Core.Color.Rgb) : Color := .rgb c.r c.g c.b
-  ck "TH14: Screen.resolve makes every colour rgb as the backend draws it, reverse swapped"
+  ck "Screen.resolve makes every colour rgb as the backend draws it, reverse swapped"
     ((r.get 0 0).style == { fg := rgbC (word .default 0), bg := rgbC (word .default 1) } &&
       (r.get 0 1).style == { fg := rgbC (word .default 1), bg := rgbC (word (.std 2) 0) } &&
       r.chrome == #[.text 0 0 "x" 12 (rgbC (word .default 0)),
@@ -620,26 +620,26 @@ def runCodes (ck : Check) : IO Unit := do
         .icon 1 0 0 8 (rgbC (word (.std 1) 0))] &&
       r.decos == #[.hline 0 0 1 .bottom (rgbC (word .default 3))]) s!"{repr (r.get 0 1)}"
   let inv := scr.resolve pal (some fun c => ⟨255 - c.r, 255 - c.g, 255 - c.b⟩)
-  ck "TH14: Screen.resolve maps every resolved colour"
+  ck "Screen.resolve maps every resolved colour"
     ((inv.get 0 0).style.fg == (let w := word .default 0; .rgb (255 - w.r) (255 - w.g) (255 - w.b)))
     ""
   -- the codes
   let cs := codes
-  ck "TH14: the written-out codes are the allocation's" (cs == allocateCodes avoid) ""
+  ck "the written-out codes are the allocation's" (cs == allocateCodes avoid) ""
   let distinct := cs.size == (cs.toList.eraseDups).length
-  ck s!"TH14: {cs.size} distinct codes, one per slot channel and four per tested channel"
+  ck s!"{cs.size} distinct codes, one per slot channel and four per tested channel"
     (distinct && cs.size == channelCount + 4 * sideChannels.size) ""
   let mut alias := 0
   for i in [0:cs.size] do
     for j in [i + 1:cs.size] do
       if aliases cs[i]! cs[j]! then alias := alias + 1
-  ck "TH14: no two codes differ by a hover-mix alias (every channel 0, ±192 or ±204)" (alias == 0)
+  ck "no two codes differ by a hover-mix alias (every channel 0, ±192 or ±204)" (alias == 0)
     s!"{alias}"
   let lits ← sourceLiterals
   let close := cs.filter fun v => (lits ++ avoid).any (near 6 v)
-  ck s!"TH14: every code is more than 6 from each of the painters' {lits.size} colour literals"
+  ck s!"every code is more than 6 from each of the painters' {lits.size} colour literals"
     (close.isEmpty && lits.size > 40) s!"{close.size}"
-  ck "TH14: the hover mix of two codes is never a code"
+  ck "the hover mix of two codes is never a code"
     ((List.range 64).all fun i =>
       let (a, b) := (cs[i]!, cs[(i * 7 + 13) % cs.size]!)
       let (r, g, bl) := unpack a
@@ -659,9 +659,9 @@ def runCodes (ck : Check) : IO Unit := do
         (if isRgb real then [chValue vsp site.slot site.ch] else [])
       for c in codesOf do
         if site.answer c != site.answer real then bad := bad.push s!"{sp.name}: {site.site}"
-  ck "TH14: every probe code answers every side test as the real colour does (every preset, std 7)"
+  ck "every probe code answers every side test as the real colour does (every preset, std 7)"
     bad.isEmpty s!"{bad}"
-  ck "TH14: the value probe keeps every channel that is not explicit, the owner probe codes all"
+  ck "the value probe keeps every channel that is not explicit, the owner probe codes all"
     (specs.all fun sp =>
       let (vsp, _) := valueProbe sp
       let (osp, ob) := ownerProbe sp
@@ -669,7 +669,7 @@ def runCodes (ck : Check) : IO Unit := do
         let v := chValue sp k ch
         (isRgb v || chValue vsp k ch == v) && isRgb (chValue osp k ch)) &&
         ob.decode.size == channelCount) ""
-  ck "TH14: ownerKey ignores a slot set to .default; valueKey does not"
+  ck "ownerKey ignores a slot set to .default; valueKey does not"
     (let sp := ThemeSpec.dark2026
      let sp' := sp.set .tokKeyword { sp.get .tokKeyword with fg := .default }
      ownerKey sp {} == ownerKey sp' {} && valueKey sp {} != valueKey sp' {} &&
@@ -682,22 +682,22 @@ open Ideil.UI.Paint in
 def runTests (ck : Check) (ps reach : Array Probed) (tag : String) (full : Bool) : IO Unit := do
   -- 8.2.5 shape
   let shapeBad := ps.filterMap fun p => p.err.map fun e => s!"{p.label}: {e}"
-  ckList ck s!"TH14 8.2.5: real, value and owner frames have the same shape ({ps.size} probes{tag})"
+  ckList ck s!"8.2.5: real, value and owner frames have the same shape ({ps.size} probes{tag})"
     shapeBad
   -- 8.2.4 substitution
-  ckList ck s!"TH14 8.2.4: every attributed element reproduces the real one; the rest are known \
+  ckList ck s!"8.2.4: every attributed element reproduces the real one; the rest are known \
       sites{tag}" (over ps substitutionFailures)
   -- 8.2.3 owners
-  ckList ck s!"TH14 8.2.3: every kept default or ANSI element has an owner or a known site{tag}"
+  ckList ck s!"8.2.3: every kept default or ANSI element has an owner or a known site{tag}"
     (over ps ownerFailures)
-  ckList ck s!"TH14 8.2.3: owners agree with the value decode{tag}" (over ps agreementFailures)
+  ckList ck s!"8.2.3: owners agree with the value decode{tag}" (over ps agreementFailures)
   let incl := ps.filter fun p => full || (p.key == "darkPlusGui" && p.fe == .gui) ||
     (p.key == "dark16" && p.fe == .terminal)
-  ckList ck s!"TH14 8.2.3: every element a channel owns changes when it alone is nudged \
+  ckList ck s!"8.2.3: every element a channel owns changes when it alone is nudged \
       ({incl.size} probes{tag})" (over incl inclusionFailures)
   -- 8.2.2 perturbation
   let pert := ps.filter fun p => full || p.key == "dark2026" || p.key == "light2026"
-  ckList ck s!"TH14 8.2.2: the value decode equals perturbation ({pert.size} probes{tag})"
+  ckList ck s!"8.2.2: the value decode equals perturbation ({pert.size} probes{tag})"
     (over pert perturbationFailures)
   -- 8.2.1 reach partition
   for fe in ThemeSlot.FrontEnd.all do
@@ -709,7 +709,7 @@ def runTests (ck : Check) (ps reach : Array Probed) (tag : String) (full : Bool)
         k == sl && f.contains fe && m == drawn[i]!
       if sl.drawnIn fe == drawn[i]! || known then none
       else some s!"{sl.key} {if drawn[i]! then "reached" else "not reached"}"
-    ckList ck s!"TH14 8.2.1: drawnIn {feName fe} equals the measured reach, apart from the known \
+    ckList ck s!"8.2.1: drawnIn {feName fe} equals the measured reach, apart from the known \
         exceptions{tag}" diff
   -- 8.2.9 depth
   let deep := ps.filter fun p =>
@@ -724,7 +724,7 @@ def runTests (ck : Check) (ps reach : Array Probed) (tag : String) (full : Bool)
       let (f, n) := depthFailures p caps
       fails := fails ++ f.map (s!"{p.label} {caps.colors}: " ++ ·)
       swaps := swaps + n
-  ckList ck s!"TH14 8.2.9: at 256 and 16 colours the terminal frames keep their shape and slot \
+  ckList ck s!"8.2.9: at 256 and 16 colours the terminal frames keep their shape and slot \
       elements quantise ({deep.size} probes, {swaps} border swaps{tag})" fails
 
 /-! ## The acceptance points -/
@@ -765,10 +765,10 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
       (Array.range b.w).filterMap fun dx => p.map.at? (b.x + dx) (b.y + b.h / 2)
     let surf := marks.find? (·.fg?.isNone)
     let text := marks.find? fun mk => mk.role matches .text ..
-    ck "TH14: Dark+ GUI: the status band is owned and drawn by chrome.titleBar.bg"
+    ck "Dark+ GUI: the status band is owned and drawn by chrome.titleBar.bg"
       (surf.any fun mk => mk.bg.owner == .slot .titleBar .bg && mk.bg.drawn == .slot .titleBar .bg)
       s!"{(surf.map fun mk => paintStr mk.bg).getD "none"}"
-    ck "TH14: Dark+ GUI: the status bar's text is owned and drawn by chrome.status.fg"
+    ck "Dark+ GUI: the status bar's text is owned and drawn by chrome.status.fg"
       (text.any fun mk => mk.fg?.any fun f =>
         f.owner == .slot .status .fg && f.drawn == .slot .status .fg)
       s!"{(text.bind (·.fg?) |>.map paintStr).getD "none"}"
@@ -778,7 +778,7 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
     let blank := (List.range l.status.w).reverse.find? fun dx =>
       (p.real.get l.status.y (l.status.x + dx)).ch == ' '
     let mk := blank.bind fun dx => p.map.atCell? (l.status.x + dx) l.status.y
-    ck "TH14: darkPlus terminal: the status bar's background is owned by chrome.status.fg, drawn \
+    ck "darkPlus terminal: the status bar's background is owned by chrome.status.fg, drawn \
         as the terminal's default"
       (mk.any fun mk => mk.bg.owner == .slot .status .fg && mk.bg.drawn == .termDefault)
       s!"{(mk.map fun mk => paintStr mk.bg).getD "none"}"
@@ -786,7 +786,7 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
   if let some p := find? ps "workbench" "dark2026" .gui then
     let at? := (textAt? p.real "(name :").map fun (r, c) => (r, c + 1)
     let mk := at?.bind fun (r, c) => p.map.atCell? c r
-    ck "TH14: Dark 2026: an identifier is owned by token.ident and drawn as editor.text"
+    ck "Dark 2026: an identifier is owned by token.ident and drawn as editor.text"
       (mk.any fun mk => mk.fg?.any fun f =>
         f.owner == .slot .tokIdent .fg && f.drawn == .slot .editor .fg)
       s!"{(mk.bind (·.fg?) |>.map paintStr).getD "none"}"
@@ -800,7 +800,7 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
       let pt := p.map.paints.getD i default
       pt.owner == .slot .tokIdent .fg && pt.drawn == .slot .editor .fg
     let idBoxes := idents.filterMap p.map.elemBox?
-    ck "TH14: Dark 2026: the reach of editor.text contains its owner regions and the identifier \
+    ck "Dark 2026: the reach of editor.text contains its owner regions and the identifier \
         glyphs"
       (!regions.isEmpty && !idBoxes.isEmpty && regions.all covered && idBoxes.all covered)
       s!"{regions.size} regions, {idBoxes.size} identifiers, {boxes.size} reach boxes"
@@ -814,7 +814,7 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
       (pr.fg.owner == .slot .editor .fg || pr.fg.drawn == .slot .editor .fg) &&
         pr.bg.drawn == .slot .selection .bg
     let r := (hit.bind fun pr => pr.ratio q.sp q.pal).getD 0
-    ck "TH14 8.2.7: Dark 2026 draws editor.text on editor.selection at 3.94, with a place"
+    ck "8.2.7: Dark 2026 draws editor.text on editor.selection at 3.94, with a place"
       ((r * 100).round == 394 && hit.any fun pr => !pr.where_.isEmpty && !pr.place.isEmpty)
       s!"{r} at {(hit.map (·.where_)).getD "none"}"
     let pairs := p.map.pairs .workbench (regionsOf p.st)
@@ -829,7 +829,7 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
       | some x => (x - measuredRatio fresh pr).abs > 1e-9
       | none => false
     let scored := pairs.filter fun pr => (pr.ratio edit fresh.pal).isSome
-    ck s!"TH14: every pair's ratio from provenance equals the fresh render's after a colour edit \
+    ck s!"every pair's ratio from provenance equals the fresh render's after a colour edit \
         ({scored.size} of {pairs.size} pairs)"
       (keys && fresh.err.isNone && bad.isEmpty && scored.size * 2 > pairs.size)
       s!"{bad.size} differ"
@@ -839,11 +839,11 @@ def runAcceptance (ck : Check) (ps : Array Probed) : IO Unit := do
     let p := probe .gui n .workbench "darkPlusGui" .darkPlusGui st
     let pills := p.map.ops.filter fun o =>
       o.role == .surface && (p.map.paints.getD o.elem default).owner == .site .hoverTint
-    ck "TH14: Dark+ GUI: the tab hover pill is the known site 'tab hover tint'"
+    ck "Dark+ GUI: the tab hover pill is the known site 'tab hover tint'"
       (p.err.isNone && !pills.isEmpty &&
         pills.all fun o => ((p.map.paints.getD o.elem default).site?) == some .hoverTint)
       s!"{pills.size} pills"
-  | none => ck "TH14: the hover-tab window exists" false ""
+  | none => ck "the hover-tab window exists" false ""
 
 /-! ## Timing -/
 
@@ -852,7 +852,7 @@ def loadAvg : IO Float := LeanTests.Support.loadAvg
 
 /-- Run `act` under the machine-wide timing lock (`LeanTests.Support.withTimingLock`). -/
 def withTimingLock {α : Type} (act : IO α)
-    (owner : String := "TH14 (LeanTests/ThProv.lean timing)") : IO α :=
+    (owner : String := "(LeanTests/ThProv.lean timing)") : IO α :=
   LeanTests.Support.withTimingLock act owner
 
 /-- The median and the 95th percentile of samples (ms). -/
@@ -913,11 +913,11 @@ def runTiming (ck : Check) : IO Unit := do
   let line := s!"real + value probe + decode {a.1} ms median, {a.2} ms p95; owner job {b.1} ms \
     median, {b.2} ms p95 (load {load})"
   if load > 33 then
-    IO.println s!"TH14 timing: not comparable (load {load}): {line}"
-    ck "TH14: probe timing (not comparable above load 33)" true ""
+    IO.println s!"timing: not comparable (load {load}): {line}"
+    ck "probe timing (not comparable above load 33)" true ""
   else
-    IO.println s!"TH14 timing: {line}"
-    ck "TH14: real + value probe + decode p95 ≤ 10 ms; owner job p95 ≤ 10 ms"
+    IO.println s!"timing: {line}"
+    ck "real + value probe + decode p95 ≤ 10 ms; owner job p95 ≤ 10 ms"
       (a.2 ≤ 10 && b.2 ≤ 10)
       line
 
@@ -951,9 +951,9 @@ def runAll (ck : Check) : IO Unit := do
     let p := probe fe "workbench" .workbench "keywordAsText" keywordAsText
       (built (Scene.get .workbench) fe)
     { p with key := "keywordAsText" }
-  ckList ck "TH14 8.2.4: substitution holds on a theme whose keywords are coloured as the text"
+  ckList ck "8.2.4: substitution holds on a theme whose keywords are coloured as the text"
     (over kw substitutionFailures)
-  ckList ck "TH14 8.2.2: perturbation holds on a theme whose keywords are coloured as the text"
+  ckList ck "8.2.2: perturbation holds on a theme whose keywords are coloured as the text"
     (over kw perturbationFailures)
 
 end ThProv

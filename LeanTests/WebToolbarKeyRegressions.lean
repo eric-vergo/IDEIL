@@ -56,17 +56,17 @@ private def webSplitChecks (check : Check) : IO Unit := do
       | some i => all.toList.zipIdx.any fun (o, j) => j > i && match o with
         | .rect x y w h _ _ => x ≤ r.x && r.x < x + w && y ≤ r.y + 2 && r.y + 2 < y + h
         | _ => false
-  check "F-5 split, a web tab in each group: the focused group's ⟳ is drawn and stays visible"
+  check "split, a web tab in each group: the focused group's ⟳ is drawn and stays visible"
     (sp.isSplit && !covered "web:reload") s!"{ts.filter (·.1.startsWith "web") |>.map (·.1)}"
-  check "F-5 split, a web tab in each group: the other group's ⟳ too"
+  check "split, a web tab in each group: the other group's ⟳ too"
     (!covered "web:2:reload") ""
-  check "F-5 split: each group's toolbar is a set of named targets, the other's with 2:"
+  check "split: each group's toolbar is a set of named targets, the other's with 2:"
     (["back", "forward", "reload", "url", "lean", "browser", "detach"].all fun a =>
       ts.any (·.1 == s!"web:{a}") && ts.any (·.1 == s!"web:2:{a}")) ""
   let rOf (n : String) := (ts.find? (·.1 == n)).map (·.2.x) |>.getD 0
-  check "F-5 split: the focused (right) group's toolbar right of the other's"
+  check "split: the focused (right) group's toolbar right of the other's"
     (rOf "web:back" > rOf "web:2:detach") s!"{rOf "web:back"} {rOf "web:2:detach"}"
-  check "F-5 split: the other group's ◀ has the same tooltip"
+  check "split: the other group's ◀ has the same tooltip"
     (PxTargets.tooltipText "web:2:back" == some "Back") ""
   -- a lone web tab in the other group, the focus on a text tab: its toolbar has names too
   let (f, _) := Command.focusOtherGroup.run sp
@@ -76,7 +76,7 @@ private def webSplitChecks (check : Check) : IO Unit := do
     Command.focusOtherGroup.run f.prepareFrame else (f, #[])
   let f := f.prepareFrame
   let tf := PxTargets.targets f
-  check "F-5 split, the web tab only in the other group: web:2:* names, no web:*"
+  check "split, the web tab only in the other group: web:2:* names, no web:*"
     (f.isSplit && tf.any (·.1 == "web:2:reload") && !tf.any (·.1 == "web:reload"))
     s!"{f.cur.tabName} {f.otherCur?.map (·.tabName)} \
       {tf.filter (·.1.startsWith "web") |>.map (·.1)}"
@@ -85,19 +85,19 @@ private def webSplitChecks (check : Check) : IO Unit := do
 
 private def budgetChecks (check : Check) : IO Unit := do
   let line := String.ofList (List.replicate 20000 'a')
-  let some r := (Regex.compile "a*x|a" true).toOption | check "F-5 compile" false ""; return
+  let some r := (Regex.compile "a*x|a" true).toOption | check "compile" false ""; return
   let (ms, cut) := r.findAll line
-  check "F-5 findAll keeps the budget's flag: a*x|a on 20,000 a, cut, fewer matches"
+  check "findAll keeps the budget's flag: a*x|a on 20,000 a, cut, fewer matches"
     (cut && ms.size < 20000) s!"{ms.size} {cut}"
-  let some r2 := (Regex.compile "a+" true).toOption | check "F-5 compile" false ""; return
-  check "F-5 findAll: a search that ends is not flagged" (!(r2.findAll line).2) ""
+  let some r2 := (Regex.compile "a+" true).toOption | check "compile" false ""; return
+  check "findAll: a search that ends is not flagged" (!(r2.findAll line).2) ""
   let f : FindState := { query := "a*x|a", regex := true }
   let f := f.recompute "/w/x.txt" #[line, "a"] ⟨0, 0⟩
-  check "F-5 find bar: the count says the search stopped early"
+  check "find bar: the count says the search stopped early"
     (f.cutLines == 1 && (f.countText.splitOn "+ (stopped early)").length > 1) f.countText
   let g : FindState := { query := "a+", regex := true }
   let g := g.recompute "/w/x.txt" #[line, "a"] ⟨0, 0⟩
-  check "F-5 find bar: a complete search has a plain count"
+  check "find bar: a complete search has a plain count"
     (g.cutLines == 0 && g.countText == "1/2")
     g.countText
   let root : System.FilePath := s!"/tmp/ideil-f5-budget-{← IO.monoNanosNow}"
@@ -106,7 +106,7 @@ private def budgetChecks (check : Check) : IO Unit := do
     IO.FS.writeFile (root / "a-long.txt") (line ++ "\n")
     IO.FS.writeFile (root / "b.txt") "xa\n"
     let (hs, trunc) ← Ideil.Project.Search.searchFiles root { text := "a*x|a", regex := true }
-    check "F-5 Find in Files: truncated by the budget, the next file still searched"
+    check "Find in Files: truncated by the budget, the next file still searched"
       (trunc && hs.any (·.path == root / "b.txt")) s!"{hs.size} {trunc}"
   finally
     try IO.FS.removeDirAll root catch _ => pure ()
@@ -137,7 +137,7 @@ private def keyChecks (check : Check) : IO Unit := do
     ("Option-Shift-Up Copy Line Up", app .editor (.key .up { shift := true, alt := true }),
       some .copyLineUp),
     ("Option-Cmd-F Replace", app .editor (cmdK (.ctrl 'f') (alt := true)), some .findReplace),
-    ("F8 Next Problem", app .editor (.key (.fn 8)), some .nextDiag),
+    ("Next Problem", app .editor (.key (.fn 8)), some .nextDiag),
     ("Shift-F8 Previous Problem", app .editor (.key (.fn 8) { shift := true }), some .prevDiag),
     ("Cmd-P Go to File", app .editor (cmdK (.ctrl 'p')), some .quickOpen),
     ("Cmd-Shift-P palette", app .editor (cmdK (.ctrl 'p') (shift := true)), some .palette),
@@ -174,8 +174,8 @@ private def keyChecks (check : Check) : IO Unit := do
     ("Cmd-0 (focus side bar): none", app .editor (cmdK (.char '0')), none),
     ("Cmd-Shift-D (Run and Debug): none", app .editor (cmdK (.ctrl 'd') (shift := true)), none),
     ("Control-H (delete left): none", app .editor (ctlK (.ctrl 'h')), none),
-    ("F4: none", app .editor (.key (.fn 4)), none), ("F5: none", app .editor (.key (.fn 5)), none),
-    ("F7: none", app .editor (.key (.fn 7)), none), ("F9: none", app .editor (.key (.fn 9)), none),
+    ("none", app .editor (.key (.fn 4)), none), ("none", app .editor (.key (.fn 5)), none),
+    ("none", app .editor (.key (.fn 7)), none), ("none", app .editor (.key (.fn 9)), none),
     ("F10: none", app .editor (.key (.fn 10)), none),
     -- chords
     ("Cmd-K Cmd-I hover", ch (cmdK (.ctrl 'i')), some .hover),
@@ -189,11 +189,11 @@ private def keyChecks (check : Check) : IO Unit := do
     ("Cmd-K Cmd-F: none", ch (cmdK (.ctrl 'f')), none),
     ("Cmd-K O: none", ch (.key (.char 'o')), none)]
   let bad := want.filter fun (_, got, w) => got != w
-  check "F-5 keys: the macOS app's keys are VS Code for Mac's"
+  check "keys: the macOS app's keys are VS Code for Mac's"
     bad.isEmpty s!"{want.length} keys; {bad.map fun (n, g, _) => s!"{n}: {repr g}"}"
   -- the terminal keeps its keys
   let tui (e : Event) : Option Command := KeyMap.lookup .editor e false
-  check "F-5 keys: the terminal keeps Ctrl-G, Ctrl-O, Ctrl-D, Ctrl-E, F9, F7, Ctrl-T, Ctrl-L"
+  check "keys: the terminal keeps Ctrl-G, Ctrl-O, Ctrl-D, Ctrl-E, F9, F7, Ctrl-T, Ctrl-L"
     (tui (.key (.ctrl 'g')) == some .gotoLine && tui (.key (.ctrl 'o')) == some .back &&
       tui (.key (.ctrl 'd')) == some .duplicateLine && tui (.key (.ctrl 'e')) == some .nextDiag &&
       tui (.key (.fn 9)) == some .toggleInfoview && tui (.key (.fn 7)) == some .build &&
@@ -201,13 +201,13 @@ private def keyChecks (check : Check) : IO Unit := do
       KeyMap.lookupChord .editor (.key (.ctrl 'p')) false == some .pinInfoview) ""
   -- the labels the app shows (menus, palette, key reference)
   if KeyMap.macGui true then
-    check "F-5 keys: the app shows Cmd-O / Ctrl-G / Cmd-G / Cmd-] / Option-Shift-Down"
+    check "keys: the app shows Cmd-O / Ctrl-G / Cmd-G / Cmd-] / Option-Shift-Down"
       (KeyMap.guiKeysFor .openFileDialog == #["Cmd-O"] && KeyMap.guiKeysFor .gotoLine == #["Ctrl-G"]
         && KeyMap.guiKeysFor .findNext == #["Cmd-G", "F3"] &&
         KeyMap.guiKeysFor .indentLines == #["Cmd-]"] &&
         KeyMap.guiKeysFor .duplicateLine == #["Alt-Shift-Down"] &&
         KeyMap.guiKeysFor .back == #["Ctrl--"]) s!"{KeyMap.guiKeysFor .findNext}"
-    check "F-5 menus: Open File… ⌘O, Go to Line ⌃G, Find Next ⌘G, Open Recent ⌃R"
+    check "menus: Open File… ⌘O, Go to Line ⌃G, Find Next ⌘G, Open Recent ⌃R"
       (IdeilGui.Menu.keySpec (IdeilGui.Menu.keyEquiv .openFileDialog) == "1o" &&
         IdeilGui.Menu.keySpec (IdeilGui.Menu.keyEquiv .gotoLine) == "8g" &&
         IdeilGui.Menu.keySpec (IdeilGui.Menu.keyEquiv .findNext) == "1g" &&
@@ -216,15 +216,15 @@ private def keyChecks (check : Check) : IO Unit := do
   -- the editing commands
   let b := (Buffer.ofString "a\n  b\n\nc").setCursor ⟨1, 3⟩
   let (u, _) := Ideil.Edit.LineOps.copyLinesUp b 1 1
-  check "F-5 Copy Line Up: the line above itself, the cursor on the upper copy"
+  check "Copy Line Up: the line above itself, the cursor on the upper copy"
     (u.lines == #["a", "  b", "  b", "", "c"] && u.cur == ⟨1, 3⟩) s!"{u.lines} {repr u.cur}"
   let (i1, _) := Ideil.Edit.LineOps.indentLines b 1 3
-  check "F-5 Indent Line: two spaces on each line, a blank line of a block left, cursor moves"
+  check "Indent Line: two spaces on each line, a blank line of a block left, cursor moves"
     (i1.lines == #["a", "    b", "", "  c"] && i1.cur == ⟨1, 5⟩) s!"{i1.lines} {repr i1.cur}"
   let (i2, _) := Ideil.Edit.LineOps.indentLines (b.setCursor ⟨2, 0⟩) 2 2
-  check "F-5 Indent Line: a blank cursor line alone is indented" (i2.lines[2]! == "  ") ""
+  check "Indent Line: a blank cursor line alone is indented" (i2.lines[2]! == "  ") ""
   let (o1, _) := Ideil.Edit.LineOps.outdentLines (b.setCursor ⟨1, 1⟩) 0 3
-  check "F-5 Outdent Line: up to two spaces off each line, the cursor not before column 0"
+  check "Outdent Line: up to two spaces off each line, the cursor not before column 0"
     (o1.lines == #["a", "b", "", "c"] && o1.cur == ⟨1, 0⟩) s!"{o1.lines} {repr o1.cur}"
   -- the reducer: Option-Shift-Down in the macOS app is not taken by the text keys first
   if KeyMap.macGui true then
@@ -232,12 +232,12 @@ private def keyChecks (check : Check) : IO Unit := do
     let g := g.modifyDoc fun d => { d with buf := Buffer.ofString "x\ny" }
     let (g1, _) := update g (.key .down { shift := true, alt := true })
     let (g2, _) := update g (cmdK (.ctrl ']'))
-    check "F-5 reducer: Option-Shift-Down copies the line, Cmd-] indents it"
+    check "reducer: Option-Shift-Down copies the line, Cmd-] indents it"
       (g1.buf.lines == #["x", "x", "y"] && g2.buf.lines == #["  x", "y"])
       s!"{g1.buf.lines} {g2.buf.lines}"
   -- Cmd-[ decodes (KEY_LEFT_BRACKET with Cmd)
   let evs := Keys.decodeEvents #[91 ||| Keys.ctrlBit ||| Keys.cmdBit]
-  check "F-5 decode: Cmd-[ is [ with Ctrl and Cmd"
+  check "decode: Cmd-[ is [ with Ctrl and Cmd"
     (evs == #[.key (.char '[') { ctrl := true, cmd := true }]) s!"{repr evs}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/

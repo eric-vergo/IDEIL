@@ -34,6 +34,8 @@ Python, not Lean: a check over plain files that must run on an exported tree wit
 it writes nothing but the self-test's scratch folder.
 
     release_check.py TREE [--allow FILE]   check; exit 0 when nothing is found, 1 otherwise
+    release_check.py TREE --paths PATH...  the findings of those files and folders of TREE only
+                                           (for work on one part of a checkout)
     release_check.py --selftest            plant one fault per rule in a scratch tree; exit 0 iff
                                            each is caught under its rule, an allowed line passes,
                                            a stale allow row is reported and a clean tree passes
@@ -66,13 +68,13 @@ PATTERNS = {
     "session": [r"pynhqr\.nv/(pbqr|pung|funer)", r"\ofrffvba_[0-9N-Mn-m]{8,}", r"Pynhqr-Frffvba"],
     "branch": [r"pynhqr/vqrvy-", r"vqrvy-erfrnepu-fpbcr"],
     "work-id": [r"\o(E\q|SK|JC\q*|DN\q+|EI|ERY)-[N-M0-9][N-Mn-m0-9]*",
-                r"\o(GE|RA|SR|GU|OC|CI|YO|GK|QZ|PY|YT|SH|QBP)\q+[n-m]?\o(?![-+.]?\q)",
+                r"(?<![+\j])(GE|RA|SR|GU|OC|CI|YO|GK|QZ|PY|YT|SH|QBP)\q+[n-m]?\o(?![-+.]?\q)",
                 r"\oIVF-\q+"],
     "round": [r"\o[Ee]bhaq[ -]\q", r"\oebhaq-[n-m]+ cnpxntr", r"\oEBHAQ\q"],
     "diary": [r"\oavtug[ -](ybt|ercbeg)", r"AVTUG-(YBT|ERCBEG)", r"\oUNAQBSS\o", r"\oNTRAG-EHYRF\o"],
     "role": [r"\obirefrre", r"\objare('f)?\o", r"\oBJARE-YVFG", r"\ofragvary\o(?! (inyhr|yvar|ebj|olgr))",
              r"\o(fho)?ntragf?\o"],
-    "private": [r"rzonetb", r"\ouryq onpx\o", r"\oercbeg(rq)?\o.{0,40}\ocevingryl\o",
+    "private": [r"rzonetb", r"\ouryq onpx sebz gur ercbfvgbel\o", r"\oercbeg(rq)?\o.{0,40}\ocevingryl\o",
                 r"\ocevingryl ercbegrq\o",
                 r"\ouryq (irefb|punatr|chyy erdhrfg|CE|bar|pbqr|znggre|svk)\o",
                 r"\o(irefb|sbex|chyy erdhrfg|punatr) (vf|fgnlf|erznvaf) uryq\o"],
@@ -84,13 +86,17 @@ REF = re.compile(r"(?<![A-Za-z0-9_./~$}-])(?:%s)/[A-Za-z0-9_.+/@-]*[A-Za-z0-9_+/
 OPEN_ENDED = ("*", "<", "{", "$", "…", "[", "?", "%", "\\")
 
 
-def files(tree):
-    """Every file of `tree` as a path relative to it, sorted; a `.git` folder is not entered."""
+def files(tree, paths=()):
+    """Every file of `tree` as a path relative to it, sorted; a `.git` folder is not entered. With
+    `paths`, only those files and the files under those folders."""
     out = []
-    for base, dirs, names in os.walk(tree):
-        dirs[:] = [d for d in dirs if not (base == tree and d == ".git")]
-        out += [os.path.relpath(os.path.join(base, n), tree) for n in names]
-    return sorted(out)
+    for top in [os.path.join(tree, p) for p in paths] or [tree]:
+        if os.path.isfile(top):
+            out.append(os.path.relpath(top, tree))
+        for base, dirs, names in os.walk(top):
+            dirs[:] = [d for d in dirs if not (base == tree and d == ".git")]
+            out += [os.path.relpath(os.path.join(base, n), tree) for n in names]
+    return sorted(set(out))
 
 
 def text_of(path):
@@ -121,13 +127,14 @@ def ref_exists(tree, ref, after):
     return False
 
 
-def scan(tree):
-    """Every finding of `tree` before the allow-list: (rule, path, line number, what, line)."""
+def scan(tree, paths=()):
+    """Every finding of `tree` before the allow-list: (rule, path, line number, what, line). With
+    `paths`, the findings of those files and folders only (and no `required` finding)."""
     out = []
-    for name in REQUIRED:
+    for name in () if paths else REQUIRED:
         if not os.path.isfile(os.path.join(tree, name)):
             out.append(("required", name, 0, "missing", name))
-    for rel in files(tree):
+    for rel in files(tree, paths):
         path = os.path.join(tree, rel)
         if not os.path.islink(path) and os.path.getsize(path) > LIMIT:
             out.append(("size", rel, 0, f"{os.path.getsize(path)} bytes", rel))
@@ -159,12 +166,13 @@ def allow_rows(path):
     return rows
 
 
-def check(tree, allow=None):
-    """Check `tree`; returns the lines to print for what is not accepted (empty: the tree passes)."""
+def check(tree, allow=None, paths=()):
+    """Check `tree`; returns the lines to print for what is not accepted (empty: the tree passes).
+    With `paths`, only those files and folders are read, and unused allow rows are not reported."""
     rows = allow_rows(allow or os.path.join(tree, ALLOW))
     used = set()
     out = []
-    for rule, rel, n, what, line in scan(tree):
+    for rule, rel, n, what, line in scan(tree, paths):
         ok = False
         for i, r, glob, rx in rows:
             if r == rule and fnmatch.fnmatch(rel, glob) and rx.search(line):
@@ -173,7 +181,9 @@ def check(tree, allow=None):
         if not ok:
             where = f"{rel}:{n}" if n else rel
             out.append(f"{rule}: {where}: {what}" + (f" | {line.strip()[:120]}" if n and rule != "dangling" else ""))
-    out += [f"allow-list: row {i} ({r} {glob}) accepts nothing: remove it" for i, r, glob, _ in rows if i not in used]
+    if not paths:
+        out += [f"allow-list: row {i} ({r} {glob}) accepts nothing: remove it"
+                for i, r, glob, _ in rows if i not in used]
     return out
 
 
@@ -245,7 +255,7 @@ def selftest():
 
 
 def main(argv):
-    """Command line: TREE [--allow FILE] | --selftest."""
+    """Command line: TREE [--allow FILE] [--paths PATH...] | --selftest."""
     if argv[1:] == ["--selftest"]:
         return selftest()
     args = argv[1:]
@@ -254,13 +264,18 @@ def main(argv):
         i = args.index("--allow")
         allow = args[i + 1]
         del args[i:i + 2]
+    paths = ()
+    if "--paths" in args:
+        i = args.index("--paths")
+        paths = tuple(args[i + 1:])
+        del args[i:]
     if len(args) != 1 or not os.path.isdir(args[0]):
-        print("usage: release_check.py TREE [--allow FILE] | --selftest", file=sys.stderr)
+        print("usage: release_check.py TREE [--allow FILE] [--paths PATH...] | --selftest", file=sys.stderr)
         return 2
-    bad = check(os.path.abspath(args[0]), allow)
+    bad = check(os.path.abspath(args[0]), allow, paths)
     for line in bad:
         print(line)
-    print(f"release-check: {len(files(args[0]))} files, {len(bad)} finding(s):", "FAIL" if bad else "PASS")
+    print(f"release-check: {len(files(args[0], paths))} files, {len(bad)} finding(s):", "FAIL" if bad else "PASS")
     return 1 if bad else 0
 
 

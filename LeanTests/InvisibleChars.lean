@@ -171,7 +171,7 @@ def charChecks (check : Check) : IO Unit := do
   -- a name that differs from another only by a variation selector is marked, and counted
   let vs17 := Char.ofNat 0xE0100
   let line := s!"#eval \"x\u206Ay{vs17}z\u180B\""
-  check "A7 a variation selector in a name shows and is counted (a Problems row)"
+  check "a variation selector in a name shows and is counted (a Problems row)"
     (Invisible.lineCount "def «main\uFE01» := 1" == 1 && Invisible.lineCount line == 3 &&
       Invisible.describe '\uFE01' == "U+FE01 VARIATION SELECTOR-2" &&
       Invisible.describe vs17 == "U+E0100 VARIATION SELECTOR-17")

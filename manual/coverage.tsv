@@ -8,7 +8,7 @@
 #   key      a key label (`Ctrl-S`) that needs its own section (override)
 #   setting  a row of "Settings and environment": a config key, an IDEIL_* variable, a file
 #   mouse    a row of "Mouse targets": `<Area> | <Target>`, or `<Area>` for every target of it
-#   pending  a row of "Pending": the start of its first cell (the longest matching prefix wins)
+#   behaviour  a row of "Behaviours": the start of its first cell (the longest matching prefix wins)
 # The generated reference chapters (scripts/docs-reference.sh) link each command to its tag.
 
 command	save	saving
@@ -246,473 +246,383 @@ mouse	Deferred list	mac-menus
 mouse	Deferred list | `≡` submenu switching	tui-menus
 mouse	Deferred list | Web window content	web-tabs
 mouse	Context menu	context-menus
-mouse	Context menu | Gutter git bar, left press (M2)	git-marks
-mouse	Context menu | Status `⑂ branch`, left press (M2)	git-commands
-mouse	Context menu | `≡` button, left press (M3)	tui-menus
-mouse	13 Pixel chrome (V3)	window
-mouse	13 Pixel chrome (V3) | Activity bar: Explorer	activity-bar
-mouse	13 Pixel chrome (V3) | Activity bar: Search / Blueprint / gear	activity-bar
-mouse	13 Pixel chrome (V3) | Activity bar: Source Control	activity-bar
-mouse	13 Pixel chrome (V3) | Tab close button	tabs
-mouse	13 Pixel chrome (V3) | Tab dirty dot	tabs
-mouse	13 Pixel chrome (V3) | Group actions: split / more	split-editor
-mouse	13 Pixel chrome (V3) | Side bar title actions	explorer-files
-mouse	13 Pixel chrome (V3) | Tree rows / section headers (22 pt)	explorer
-mouse	13 Pixel chrome (V3) | Breadcrumb segment	breadcrumbs
-mouse	13 Pixel chrome (V3) | Panel tab pills / icon actions	panel
-mouse	13 Pixel chrome (V3) | Sashes (side bar gap, panel gap)	window-layout
-mouse	13 Pixel chrome (V3) | Overlay scrollbar sliders	scrollbars
-mouse	13 Pixel chrome (V3) | Title bar items, command center	command-bar
-mouse	13 Pixel chrome (V3) | Infoview strip pin / pause	infoview-pin
-mouse	13 Pixel chrome (V3) | Find widget chevron, buttons, fields	find-bar
-mouse	13 Pixel chrome (V3) | Dialog buttons, quick pick rows, menu rows (pixel widgets)	overlays
-mouse	13 Pixel chrome (V3) | Message toast	notifications
-mouse	13 Pixel chrome (V3) | Named targets (`@name` script steps, the targets file)	scripted-runs
-mouse	13 Pixel chrome (V3) | Find widget toggles `Aa` `ab` `.*` (`@find.case`, `@find.word`, `@find.regex`)	find-bar
-mouse	13 Pixel chrome (V3) | Search tab header toggles (`@panel.action:case`, `:word`, `:regex`; TUI `[Aa] [ab] [.*]`)	find-in-files
-mouse	13 Pixel chrome (V3) | Web tab toolbar history (`@web:back`, `@web:forward`)	web-tabs
-mouse	13 Pixel chrome (V3) | Web tab toolbar names `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach`	web-tabs
-mouse	13 Pixel chrome (V3) | A link in a web page to another site	web-tabs
-mouse	14 Visual polish (V4)	window
-mouse	14 Visual polish (V4) | Connected editor tabs, packed widths, hover pills	tabs
-mouse	14 Visual polish (V4) | Unified title bar	mac-window
-mouse	14 Visual polish (V4) | Pixel Problems rows	panel
-mouse	14 Visual polish (V4) | Pixel Welcome page	welcome
-mouse	15 Polish (V5)	window
-mouse	15 Polish (V5) | Pixel hover (signature, docstring, Go to Definition)	hovers
-mouse	15 Polish (V5) | Pixel suggest widget (`suggest`, `suggest.row:<k>`, `suggest.item:<label>`)	completion
-mouse	15 Polish (V5) | Tab strip scrolling by points (wheel, reveal, `@tab:` scroll into view)	tabs
-mouse	15 Polish (V5) | Key reference in pixels (`help`, `help.close`)	help-menu
-mouse	15 Polish (V5) | Theme designer in pixels (`theme.list`, `theme.slot:<key>`, `theme.tab:<n>`, `theme.button:<label>`, `theme.card.button:<label>`), drawn over the cells they stand for	theme-editor
-mouse	16 Pages (V6)	window
-mouse	16 Pages (V6) | Infoview body in pixels (`infoview.section:<name>`, `infoview.goal:<n>`, `infoview.restart`)	infoview
-mouse	16 Pages (V6) | Panel list rows in pixels: Search / References as a file tree, Sorries, Audit (`panel.row:<n>`, `panel.file:<name>`)	panel
-mouse	16 Pages (V6) | Panel body buttons in the header (`panel.button:<Cancel\|Refresh\|Run\|Clear\|History>`)	panel
-mouse	16 Pages (V6) | Tab strip scrollbar thumb (`tabs.thumb`, `tabs.thumb2`)	tabs
-mouse	16 Pages (V6) | Toast close buttons, stacked toasts (`toast.close`, `toast:<i>`, `toast.close:<i>`)	notifications
-mouse	16 Pages (V6) | Image controls (`image.fit`, `image.actual`, `image.zoomIn`, `image.zoomOut`)	images
-mouse	16 Pages (V6) | Colour picker in pixels (`picker`, `picker.button:<OK\|Cancel\|Default>`, `picker.hue`, `picker.grid`)	theme-editor
-mouse	16 Pages (V6) | Tooltips on icon-only controls (activity bar, title toggles, tab / panel / infoview actions)	window
-mouse	17 Polish (V7)	window
-mouse	17 Polish (V7) | Explorer inline name input (`tree.input`)	explorer-files
-mouse	17 Polish (V7) | Split editor sash at a point (`split.sash`)	split-editor
-mouse	17 Polish (V7) | Search / References file twisties (`panel.twistie:<name>`)	panel
-mouse	17 Polish (V7) | Build output links (`file:line:col` under the pointer)	lake-build
-mouse	17 Polish (V7) | Image status items (`Whole Image` / percent, dimensions, file size)	images
+mouse	Context menu | Gutter git bar, left press	git-marks
+mouse	Context menu | Status `⑂ branch`, left press	git-commands
+mouse	Context menu | `≡` button, left press	tui-menus
+mouse	13 Pixel chrome	window
+mouse	13 Pixel chrome | Activity bar: Explorer	activity-bar
+mouse	13 Pixel chrome | Activity bar: Search / Blueprint / gear	activity-bar
+mouse	13 Pixel chrome | Activity bar: Source Control	activity-bar
+mouse	13 Pixel chrome | Tab close button	tabs
+mouse	13 Pixel chrome | Tab dirty dot	tabs
+mouse	13 Pixel chrome | Group actions: split / more	split-editor
+mouse	13 Pixel chrome | Side bar title actions	explorer-files
+mouse	13 Pixel chrome | Tree rows / section headers (22 pt)	explorer
+mouse	13 Pixel chrome | Breadcrumb segment	breadcrumbs
+mouse	13 Pixel chrome | Panel tab pills / icon actions	panel
+mouse	13 Pixel chrome | Sashes (side bar gap, panel gap)	window-layout
+mouse	13 Pixel chrome | Overlay scrollbar sliders	scrollbars
+mouse	13 Pixel chrome | Title bar items, command center	command-bar
+mouse	13 Pixel chrome | Infoview strip pin / pause	infoview-pin
+mouse	13 Pixel chrome | Find widget chevron, buttons, fields	find-bar
+mouse	13 Pixel chrome | Dialog buttons, quick pick rows, menu rows (pixel widgets)	overlays
+mouse	13 Pixel chrome | Message toast	notifications
+mouse	13 Pixel chrome | Named targets (`@name` script steps, the targets file)	scripted-runs
+mouse	13 Pixel chrome | Find widget toggles `Aa` `ab` `.*` (`@find.case`, `@find.word`, `@find.regex`)	find-bar
+mouse	13 Pixel chrome | Search tab header toggles (`@panel.action:case`, `:word`, `:regex`; TUI `[Aa] [ab] [.*]`)	find-in-files
+mouse	13 Pixel chrome | Web tab toolbar history (`@web:back`, `@web:forward`)	web-tabs
+mouse	13 Pixel chrome | Web tab toolbar names `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach`	web-tabs
+mouse	13 Pixel chrome | A link in a web page to another site	web-tabs
+mouse	14 Visual polish	window
+mouse	14 Visual polish | Connected editor tabs, packed widths, hover pills	tabs
+mouse	14 Visual polish | Unified title bar	mac-window
+mouse	14 Visual polish | Pixel Problems rows	panel
+mouse	14 Visual polish | Pixel Welcome page	welcome
+mouse	15 Polish	window
+mouse	15 Polish | Pixel hover (signature, docstring, Go to Definition)	hovers
+mouse	15 Polish | Pixel suggest widget (`suggest`, `suggest.row:<k>`, `suggest.item:<label>`)	completion
+mouse	15 Polish | Tab strip scrolling by points (wheel, reveal, `@tab:` scroll into view)	tabs
+mouse	15 Polish | Key reference in pixels (`help`, `help.close`)	help-menu
+mouse	15 Polish | Theme designer in pixels (`theme.list`, `theme.slot:<key>`, `theme.tab:<n>`, `theme.button:<label>`, `theme.card.button:<label>`), drawn over the cells they stand for	theme-editor
+mouse	16 Pages	window
+mouse	16 Pages | Infoview body in pixels (`infoview.section:<name>`, `infoview.goal:<n>`, `infoview.restart`)	infoview
+mouse	16 Pages | Panel list rows in pixels: Search / References as a file tree, Sorries, Audit (`panel.row:<n>`, `panel.file:<name>`)	panel
+mouse	16 Pages | Panel body buttons in the header (`panel.button:<Cancel\|Refresh\|Run\|Clear\|History>`)	panel
+mouse	16 Pages | Tab strip scrollbar thumb (`tabs.thumb`, `tabs.thumb2`)	tabs
+mouse	16 Pages | Toast close buttons, stacked toasts (`toast.close`, `toast:<i>`, `toast.close:<i>`)	notifications
+mouse	16 Pages | Image controls (`image.fit`, `image.actual`, `image.zoomIn`, `image.zoomOut`)	images
+mouse	16 Pages | Colour picker in pixels (`picker`, `picker.button:<OK\|Cancel\|Default>`, `picker.hue`, `picker.grid`)	theme-editor
+mouse	16 Pages | Tooltips on icon-only controls (activity bar, title toggles, tab / panel / infoview actions)	window
+mouse	17 Polish	window
+mouse	17 Polish | Explorer inline name input (`tree.input`)	explorer-files
+mouse	17 Polish | Split editor sash at a point (`split.sash`)	split-editor
+mouse	17 Polish | Search / References file twisties (`panel.twistie:<name>`)	panel
+mouse	17 Polish | Build output links (`file:line:col` under the pointer)	lake-build
+mouse	17 Polish | Image status items (`Whole Image` / percent, dimensions, file size)	images
 
-# Pending rows (behaviours that are not registry entries), by the start of their first cell
-pending	Blueprint: Open shows the served site	blueprint-open
-pending	Web tab toolbar	web-tabs
-pending	Web view shown only	web-tabs
-pending	Web tabs in a split	web-tabs
-pending	Detach a web tab	web-tabs
-pending	Blueprint: Reveal in Blueprint	blueprint-navigation
-pending	Jumps from the page	blueprint-navigation
-pending	Dependency graph node view	blueprint-navigation
-pending	Blueprint chapter pages	blueprint-navigation
-pending	Blueprint sites' status colours	blueprint-navigation
-pending	Blueprint sites' Project Stats page	blueprint-stats
-pending	Blueprint sites' project statistics	blueprint-stats-sections
-pending	Project Stats headline	blueprint-stats-headline
-pending	Project Stats page turned off	blueprint-stats-off
-pending	Web tab location	web-tabs
-pending	Open in Scratchpad from a bundled book	scratchpad
-pending	Status messages about IDEiL's own sites	web-tabs
-pending	Web tab links act only after a press in the page	web-tabs
-pending	Crash-recovery copies in the settings folder	recovery
-pending	Crash-recovery copies without a settings folder	recovery
-pending	Recovery copies that survive a power cut	recovery
-pending	Automatic restore at start	recovery
-pending	Quit without a save prompt	quitting
-pending	Stderr logs	environment
-pending	A child's line over 16 MiB	arch-rt-proc
-pending	The terminal shows C1 controls	arch-term-ansi
-pending	Scheduling classes	arch-rt-qos
-pending	Children started from a terminal with a crash reporter	arch-rt-qos
-pending	Bidirectional controls and invisible characters	abbreviations
-pending	In-process static server	blueprint-open
-pending	Menu keys with the web view focused	web-tabs
-pending	Web-view content in scripted shots	scripted-runs
-pending	Terminal `ideil`: Blueprint: Open	tui-web
-pending	Open URL in Web View… and Open Documentation	web-tabs
-pending	Blueprint reader tab, HTML tokenizer	blueprint
-pending	Freshness	blueprint-freshness
-pending	Resident blueprint builds	blueprint-freshness
-pending	Rebuild on save	blueprint-freshness
-pending	Blueprint cache files	caches
-pending	Pixel chrome primitives	window
-pending	Editor font	zoom
-pending	Dark 2026 default theme	theme-presets
-pending	Tab strip	tabs
-pending	Activity bar	activity-bar
-pending	Sidebar view title	breadcrumbs
-pending	Panel header	panel
-pending	Quick pick and in-window context menus	overlays
-pending	Golden-image comparison	scripted-runs
-pending	Inline math preview	math
-pending	Rendered math in the GUI	math
-pending	Math errors and hovers	math-errors
-pending	Rendered math in the Markdown preview	markdown-math
-pending	Math preview movement	math-editing
-pending	Manual source links	own-source-links
-pending	What a manual source link may open	own-source-links
-pending	Build identity	this-build
-pending	Search and picker inputs take the text as typed	find-in-files
-pending	Go to File: a query and Enter that come before the workspace scan	quick-open
-pending	Find in Files streams	find-in-files
-pending	Find in Files lists at most 20,000 hits	find-in-files
-# TR6 begin
+# Behaviour rows (what is not a registry entry), by the start of their first cell
+behaviour	Blueprint: Open shows the served site	blueprint-open
+behaviour	Web tab toolbar	web-tabs
+behaviour	Web view shown only	web-tabs
+behaviour	Web tabs in a split	web-tabs
+behaviour	Detach a web tab	web-tabs
+behaviour	Blueprint: Reveal in Blueprint	blueprint-navigation
+behaviour	Jumps from the page	blueprint-navigation
+behaviour	Dependency graph node view	blueprint-navigation
+behaviour	Blueprint chapter pages	blueprint-navigation
+behaviour	Blueprint sites' status colours	blueprint-navigation
+behaviour	Blueprint sites' Project Stats page	blueprint-stats
+behaviour	Blueprint sites' project statistics	blueprint-stats-sections
+behaviour	Project Stats headline	blueprint-stats-headline
+behaviour	Project Stats page turned off	blueprint-stats-off
+behaviour	Web tab location	web-tabs
+behaviour	Open in Scratchpad from a bundled book	scratchpad
+behaviour	Status messages about IDEiL's own sites	web-tabs
+behaviour	Web tab links act only after a press in the page	web-tabs
+behaviour	Crash-recovery copies in the settings folder	recovery
+behaviour	Crash-recovery copies without a settings folder	recovery
+behaviour	Recovery copies that survive a power cut	recovery
+behaviour	Automatic restore at start	recovery
+behaviour	Quit without a save prompt	quitting
+behaviour	Stderr logs	environment
+behaviour	A child's line over 16 MiB	arch-rt-proc
+behaviour	The terminal shows C1 controls	arch-term-ansi
+behaviour	Scheduling classes	arch-rt-qos
+behaviour	Children started from a terminal with a crash reporter	arch-rt-qos
+behaviour	Bidirectional controls and invisible characters	abbreviations
+behaviour	In-process static server	blueprint-open
+behaviour	Menu keys with the web view focused	web-tabs
+behaviour	Web-view content in scripted shots	scripted-runs
+behaviour	Terminal `ideil`: Blueprint: Open	tui-web
+behaviour	Open URL in Web View… and Open Documentation	web-tabs
+behaviour	Blueprint reader tab, HTML tokenizer	blueprint
+behaviour	Freshness	blueprint-freshness
+behaviour	Resident blueprint builds	blueprint-freshness
+behaviour	Rebuild on save	blueprint-freshness
+behaviour	Blueprint cache files	caches
+behaviour	Pixel chrome primitives	window
+behaviour	Editor font	zoom
+behaviour	Dark 2026 default theme	theme-presets
+behaviour	Tab strip	tabs
+behaviour	Activity bar	activity-bar
+behaviour	Sidebar view title	breadcrumbs
+behaviour	Panel header	panel
+behaviour	Quick pick and in-window context menus	overlays
+behaviour	Golden-image comparison	scripted-runs
+behaviour	Inline math preview	math
+behaviour	Rendered math in the GUI	math
+behaviour	Math errors and hovers	math-errors
+behaviour	Rendered math in the Markdown preview	markdown-math
+behaviour	Math preview movement	math-editing
+behaviour	Manual source links	own-source-links
+behaviour	What a manual source link may open	own-source-links
+behaviour	Build identity	this-build
+behaviour	Search and picker inputs take the text as typed	find-in-files
+behaviour	Go to File: a query and Enter that come before the workspace scan	quick-open
+behaviour	Find in Files streams	find-in-files
+behaviour	Find in Files lists at most 20,000 hits	find-in-files
 setting	~/.config/ideil/trust	env-files
-pending	Workspace trust	env-files
-# TR6 end
-# TR7 begin
+behaviour	Workspace trust	env-files
 command	trustManage	workspace-trust
 command	trustGrant	workspace-trust
-mouse	18 Workspace trust (TR7)	workspace-trust
-pending	Trust prompt	workspace-trust
-pending	Restricted mode serves and shows no site	workspace-trust
-# TR7 end
-# EN5b begin
-pending	Lake lookup reused across a project's files	arch-engine-start
-# EN5b end
-# EN7 begin
-pending	The engines elaborate a project file with what `lake setup-file` reports	arch-engine-start
-pending	The supervised engine's worker runs on the installed Lean toolchain's shared runtime	arch-engine-shared-runtime
-pending	Before the first shared-runtime worker starts	arch-engine-shared-runtime
-pending	A crash in a plugin ends that file's worker only	arch-engine-shared-runtime
-# EN7 end
-# EN6 begin
+mouse	18 Workspace trust	workspace-trust
+behaviour	Trust prompt	workspace-trust
+behaviour	Restricted mode serves and shows no site	workspace-trust
+behaviour	Lake lookup reused across a project's files	arch-engine-start
+behaviour	The engines elaborate a project file with what `lake setup-file` reports	arch-engine-start
+behaviour	The supervised engine's worker runs on the installed Lean toolchain's shared runtime	arch-engine-shared-runtime
+behaviour	Before the first shared-runtime worker starts	arch-engine-shared-runtime
+behaviour	A crash in a plugin ends that file's worker only	arch-engine-shared-runtime
 command	showEngineWorkers	engine-workers
-pending	A worker per open Lean file	engine-workers
-pending	Engine workers' memory	engine-workers
-pending	A worker that stops	engine-workers
-# EN6 end
-# EN2 begin
-pending	External engine for a project on another toolchain	arch-engine-external
-pending	External engine requests	arch-engine-external
-pending	Structured goals on lean-beam	arch-engine-external
-pending	External engine in the document pool	arch-engine-pool
-pending	A folder in restricted mode starts no external engine	arch-engine-external
-# EN2 end
-# EN3 begin
-pending	Navigation over the external engine, on both routes	engines
-pending	A request the project's server does not answer	arch-engine-external-nav
-pending	lean-beam's own requests on the Beam route	arch-engine-external-nav
-# EN3 end
-# EN4 begin
-pending	A project on another toolchain than IDEiL's	toolchains
-pending	What a project on another toolchain lacks says so plainly	toolchains
-pending	A Lake project without `lean-toolchain` uses the toolchain elan picks	toolchains
-pending	The external engine when the server's worker for a file stops	arch-engine-external-nav
-# EN4 end
-# TH3 begin
+behaviour	A worker per open Lean file	engine-workers
+behaviour	Engine workers' memory	engine-workers
+behaviour	A worker that stops	engine-workers
+behaviour	External engine for a project on another toolchain	arch-engine-external
+behaviour	External engine requests	arch-engine-external
+behaviour	Structured goals on lean-beam	arch-engine-external
+behaviour	External engine in the document pool	arch-engine-pool
+behaviour	A folder in restricted mode starts no external engine	arch-engine-external
+behaviour	Navigation over the external engine, on both routes	engines
+behaviour	A request the project's server does not answer	arch-engine-external-nav
+behaviour	lean-beam's own requests on the Beam route	arch-engine-external-nav
+behaviour	A project on another toolchain than IDEiL's	toolchains
+behaviour	What a project on another toolchain lacks says so plainly	toolchains
+behaviour	A Lake project without `lean-toolchain` uses the toolchain elan picks	toolchains
+behaviour	The external engine when the server's worker for a file stops	arch-engine-external-nav
 command	themeIdeilDark	theme-presets
 command	themeIdeilLight	theme-presets
-pending	Theme recipes: seeds, the 188-slot rule table	arch-ui-themes-recipes
-# TH3 end
-# TH13 begin
-pending	Theme designer's sample scenes	arch-ui-themes-scenes
-# TH13 end
-# TH14 begin
-pending	Theme designer's paint provenance	arch-ui-themes-provenance
-# TH14 end
-# TH12 begin
-pending	Theme slots drawn by the views	arch-ui-themes-drawn
-# TH12 end
-# TH5 begin
-pending	Theme designer, preview first, in cells	theme-editor
-# TH5 end
-# TH5b begin
-pending	Theme designer's recipe kept	theme-editor
-# TH5b end
-# TH6 begin
-pending	Theme designer in pixels	theme-editor
-# TH6 end
-# TH7 begin
-pending	Theme designer's Check page	theme-editor
-# TH7 end
-# TH15 begin
-pending	Theme designer's preview composed in the GUI	theme-editor
-# TH15 end
-# TH16 begin
-pending	Terminal colours	theme-editor
-# TH16 end
-# BP3 begin
+behaviour	Theme recipes: seeds, the 188-slot rule table	arch-ui-themes-recipes
+behaviour	Theme designer's sample scenes	arch-ui-themes-scenes
+behaviour	Theme designer's paint provenance	arch-ui-themes-provenance
+behaviour	Theme slots drawn by the views	arch-ui-themes-drawn
+behaviour	Theme designer, preview first, in cells	theme-editor
+behaviour	Theme designer's recipe kept	theme-editor
+behaviour	Theme designer in pixels	theme-editor
+behaviour	Theme designer's Check page	theme-editor
+behaviour	Theme designer's preview composed in the GUI	theme-editor
+behaviour	Terminal colours	theme-editor
 command	blueprintExtract	blueprint-from-code
-pending	Auto-blueprint data from a project's build	arch-sites-autobp
-pending	Auto-blueprint cache	caches
-# BP3 end
-# BP4 begin
+behaviour	Auto-blueprint data from a project's build	arch-sites-autobp
+behaviour	Auto-blueprint cache	caches
 command	blueprintCodeSite	blueprint-generated-site
 command	blueprintScaffold	blueprint-create-from-code
-pending	Generated blueprint site for a project without a Verso blueprint	blueprint-generated-site
-pending	Generated blueprint site freshness	blueprint-generated-site
-pending	Generated blueprint site behind workspace trust	blueprint-generated-site
-pending	Verso blueprint freshness with the Project Stats page	blueprint-freshness
-pending	leanblueprint folders recognised	blueprint-generated-site
-pending	A failed build or blueprint run whose output has no parsed error	lake-build
-pending	"imports not built" names the first unbuilt import	lake-build
+behaviour	Generated blueprint site for a project without a Verso blueprint	blueprint-generated-site
+behaviour	Generated blueprint site freshness	blueprint-generated-site
+behaviour	Generated blueprint site behind workspace trust	blueprint-generated-site
+behaviour	Verso blueprint freshness with the Project Stats page	blueprint-freshness
+behaviour	leanblueprint folders recognised	blueprint-generated-site
+behaviour	A failed build or blueprint run whose output has no parsed error	lake-build
+behaviour	"imports not built" names the first unbuilt import	lake-build
 setting	IDEIL_BLUEPRINT_GENERATOR	blueprint-generated-site
 setting	IDEIL_CODE_SITE_TIMEOUT_MS	blueprint-generated-site
-# BP4 end
-# BP4b begin
-pending	Generated blueprint site's dependency graph laid out when the site is generated	blueprint-generated-site
-pending	Generated blueprint site's API entries	blueprint-generated-site
-pending	Generated blueprint site's Project Stats headline	blueprint-generated-site
-# BP4b end
-# BP4c begin
-pending	Generated blueprint site from the generator shipped in the app	blueprint-generated-site
-pending	Generated blueprint site's build message says how the dependency graph was laid out	blueprint-generated-site
-# BP4c end
-# LB2 begin
-pending	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
-# LB2 end
-# BP5 begin
-pending	Generated blueprint site's informal statements	blueprint-generated-site
-pending	Auto-blueprint extraction on the shared-runtime worker	arch-sites-autobp
-pending	Web tab's page declarations read again	blueprint-generated-site
-# BP5 end
-# LB3 begin
+behaviour	Generated blueprint site's dependency graph laid out when the site is generated	blueprint-generated-site
+behaviour	Generated blueprint site's API entries	blueprint-generated-site
+behaviour	Generated blueprint site's Project Stats headline	blueprint-generated-site
+behaviour	Generated blueprint site from the generator shipped in the app	blueprint-generated-site
+behaviour	Generated blueprint site's build message says how the dependency graph was laid out	blueprint-generated-site
+behaviour	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
+behaviour	Generated blueprint site's informal statements	blueprint-generated-site
+behaviour	Auto-blueprint extraction on the shared-runtime worker	arch-sites-autobp
+behaviour	Web tab's page declarations read again	blueprint-generated-site
 command	libraryOpen	library
 command	libraryAccept	library
-mouse	20 Library (LB3)	library
-pending	The Library's catalogue	arch-sites-library
-pending	Library Get	library
-pending	Library fetch hardening	arch-sites-library
-pending	Library Update and Remove	library
-# LB3 end
-# FX5 begin
-pending	Delete for good never follows a symbolic link	explorer-files
-pending	Explorer Delete when the Trash fails	explorer-files
-pending	Workspace scan (Go to File, Find and Replace in Files, the sorry scan)	arch-project-files
-# FX5 end
-# FX8 begin
-pending	Workspace scan (Go to File, Find and Replace in Files, the sorry scan) follows	explorer-files
-pending	Names drawn by the macOS app outside the cells	abbreviations
-pending	Explorer permanent Delete in VS Code's words	explorer-files
-# FX8 end
-# FE9 begin
-mouse	19 Point layout (FE9)	window-layout
-# FE9 end
-# FE11 begin
-pending	Sub-point drawing (GUI)	arch-term-layers
-# FE11 end
-# FE12 begin
-pending	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
-# FE12 end
-# FE13 begin
-pending	Pixel scrolling in the panes, the lists and the other tab kinds (GUI)	arch-ui-pane-scroll
-# FE13 end
-# FE13b begin
-pending	The row a view cuts and the ends, as VS Code (GUI)	arch-ui-pane-scroll
-mouse	19 Point layout (FE13b)	window-layout
-# FE13b end
-# FE17 begin
-pending	The last surfaces by points (GUI)	arch-ui-pane-scroll
-pending	Smooth scrolling (GUI	arch-ui-smooth-scroll
-# FE17 end
-# TX4 begin
-pending	Rendered math laid out in Lean (GUI)	arch-ui-math-lean
-# TX4 end
-# TR9 begin
-pending	Two builds of one tree	arch-gui-launch
-# TR9 end
-# FE10 begin
-pending	Terminal layout on the GUI's split views	arch-ui-views-layout
-pending	Sessions in points	sessions
-# FE10 end
-# PV3 begin
-pending	Build manifests in every bundle	arch-gui-launch
-# PV3 end
-# TH8 begin
+mouse	20 Library	library
+behaviour	The Library's catalogue	arch-sites-library
+behaviour	Library Get	library
+behaviour	Library fetch hardening	arch-sites-library
+behaviour	Library Update and Remove	library
+behaviour	Delete for good never follows a symbolic link	explorer-files
+behaviour	Explorer Delete when the Trash fails	explorer-files
+behaviour	Workspace scan (Go to File, Find and Replace in Files, the sorry scan)	arch-project-files
+behaviour	Workspace scan (Go to File, Find and Replace in Files, the sorry scan) follows	explorer-files
+behaviour	Names drawn by the macOS app outside the cells	abbreviations
+behaviour	Explorer permanent Delete in VS Code's words	explorer-files
+mouse	19 Point layout	window-layout
+behaviour	Sub-point drawing (GUI)	arch-term-layers
+behaviour	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
+behaviour	Pixel scrolling in the panes, the lists and the other tab kinds (GUI)	arch-ui-pane-scroll
+behaviour	The row a view cuts and the ends, as VS Code (GUI)	arch-ui-pane-scroll
+mouse	19 Point layout	window-layout
+behaviour	The last surfaces by points (GUI)	arch-ui-pane-scroll
+behaviour	Smooth scrolling (GUI	arch-ui-smooth-scroll
+behaviour	Rendered math laid out in Lean (GUI)	arch-ui-math-lean
+behaviour	Two builds of one tree	arch-gui-launch
+behaviour	Terminal layout on the GUI's split views	arch-ui-views-layout
+behaviour	Sessions in points	sessions
+behaviour	Build manifests in every bundle	arch-gui-launch
 command	importVsCodeTheme	theme-vscode
 command	exportVsCodeTheme	theme-vscode
-pending	VS Code colour theme import	theme-vscode
-pending	VS Code colour theme export	theme-vscode
-# TH8 end
-# PV4 begin
+behaviour	VS Code colour theme import	theme-vscode
+behaviour	VS Code colour theme export	theme-vscode
 command	helpVerifyBuild	verify-this-build
-pending	Verify This Build	verify-this-build
-pending	Two-folder rebuild comparison	verify-this-build
-# PV4 end
-# TH9 begin
+behaviour	Verify This Build	verify-this-build
+behaviour	Two-folder rebuild comparison	verify-this-build
 command	themeFollowMac	theme-follow
-mouse	15 Polish (V5) | Theme designer's Mode switch, Follow macOS and Pair controls (`theme.mode:dark`, `theme.mode:light`, `theme.follow`, `theme.pair`; the Pair view's second preview `theme.preview.other`)	theme-editor
-pending	Theme designer's light and dark pair	theme-editor
-pending	Theme designer's Pair view	theme-editor
-pending	Following the macOS appearance	theme-follow
-# TH9 end
-# FX3 begin
-pending	Goals after a caret move	arch-ui-shell-bridge
-# FX3 end
-pending	Math in hovers and the infoview	arch-ui-math-panes
-pending	Layout cache of the infoview	arch-ui-math-panes
-# FE16 begin
+mouse	15 Polish | Theme designer's Mode switch, Follow macOS and Pair controls (`theme.mode:dark`, `theme.mode:light`, `theme.follow`, `theme.pair`; the Pair view's second preview `theme.preview.other`)	theme-editor
+behaviour	Theme designer's light and dark pair	theme-editor
+behaviour	Theme designer's Pair view	theme-editor
+behaviour	Following the macOS appearance	theme-follow
+behaviour	Goals after a caret move	arch-ui-shell-bridge
+behaviour	Math in hovers and the infoview	arch-ui-math-panes
+behaviour	Layout cache of the infoview	arch-ui-math-panes
 command	workspaceSymbols	workspace-symbols
-pending	Go to Symbol in Workspace	workspace-symbols
-# FE16 end
-# DM3 begin
-pending	Disk image's designed window	install-dmg-window
-# DM3 end
-pending	The OUTLINE section, the Key Reference and the scratchpad scroll by points	scrollbars
-pending	A hover scrolls with the wheel	scrollbars
-pending	Theme designer's filter	theme-editor
-pending	Theme designer's Contrast control	theme-editor
-pending	Theme designer's header at narrow widths	theme-editor
-pending	Theme designer's budgets	arch-ui-themes-editor
-pending	A formula wider than its pane is drawn once	math-panes
-pending	A rejected formula is marked	math-errors
-pending	Characters KaTeX's fonts lack in a formula	math-errors
-pending	The chrome never gives way to formulas	arch-gui-render-draw
-pending	A slow Lake lookup says what runs	engine-status
-pending	Without a settings folder	no-settings-folder
-pending	The editor's embedded engine refuses	arch-engine-embedded
-pending	A deprecated import's warning stays	arch-engine-embedded
-pending	After a Lake build a hidden tab	engine-workers
-pending	The Library's buttons show the pointing hand	library
-pending	A quit asks about unsaved tabs	quitting
-pending	Restoring a copy of a file that no longer reads as text	recovery
-pending	Explorer delete with unsaved changes	explorer-files
-pending	Go to File, Find in Files and Replace in Files never	explorer-files
-pending	One tree walk with rules	arch-project-files
-pending	The app's start-up runs nothing in the opened folder	arch-gui-launch
-pending	The site server's content policy	arch-project-serve
-pending	A generated site's headline compares	blueprint-generated-site
-pending	A generated site is stale when	blueprint-generated-site
-pending	Workspace: Manage Trust… on a trusted folder	workspace-trust
-pending	Workspace trust is asked again at every engine start	workspace-trust
-pending	The restricted-mode banner is readable	workspace-trust
-pending	Names and texts IDEiL did not write show markers	abbreviations
-pending	The window's close button with recovery off	quitting
-pending	A start without a folder restores the recovery copies	recovery
-pending	In a narrow window the panel leaves out the tabs	panel
-# DOC6 begin
-pending	A project whose `lean-toolchain` names a toolchain	toolchains
-pending	A project's own `lean-toolchain` in elan's short form	toolchains
-pending	Control files read before trust	trouble-lean
-pending	A killed or crashed file worker	toolchains
-pending	A stopped file is never shown	toolchains
-pending	A crash switches a feature off	toolchains
-pending	Each tab shows its own project's route	toolchains
-pending	Go to Definition into Lean's own sources	navigation
-pending	A server that stops reading	toolchains
-pending	A kept tab always shows	engine-workers
-pending	Stop Trusting stops every kept worker	workspace-trust
-pending	JSON read from a project	toolchains
-pending	Go to Symbol in Workspace answers	workspace-symbols
-pending	A panel list that shrinks	scrollbars
-pending	With smooth scrolling on, a press during	smooth-scrolling
-pending	A zoom in or out keeps	zoom
-pending	A large file reopened during	long-lines
-pending	Open in Scratchpad acts only	scratchpad
-pending	Page links act by where	web-tabs
-pending	Addresses opened outside IDEiL	web-tabs
-pending	A pressed `mailto:` link	web-tabs
-pending	A flood of page events	web-tabs
-pending	Git paths are literal	git
-pending	The quit names the Scratchpad's input	quitting
-pending	The quit key with a dialog open	quitting
-pending	An engine answer with new goals	infoview-goals
-pending	Dialogs are drawn with the VS Code chrome off	notifications
-pending	A formula costs a bounded amount	math-errors
-pending	A formula too large to draw	math-errors
-pending	A generation of a generated site	blueprint-generated-site
-pending	The Comparator challenge is left out	blueprint-generated-site
-pending	A served page runs only	web-tabs
-pending	Names on generated pages	blueprint-generated-site
-pending	A saved statements source	blueprint-generated-site
-pending	Module docstrings with HTML-like text	blueprint-generated-site
-pending	Verify This Build checks the terminal editor	verify-this-build
-pending	The printed Verify This Build report	verify-this-build
-pending	Dialogs wrap their text	notifications
-pending	The Library shows a catalogue	library
-pending	Library Update names	library
-pending	The stand-in Trash	env-files
-pending	Library Remove and Update without a Trash	library
-pending	The Library's record keeps	library
-pending	String control sequences	tui-differences
-pending	Settings files are read bounded	config-dir
-pending	Settings writes are atomic	config-dir
-pending	Export asks before replacing	theme-vscode
-pending	Save Theme outside the designer	theme-file
-pending	A hand-edited recipe line	theme-file
-pending	Theme designer: a pin, and a link	theme-editor
-pending	Theme designer: the filter	theme-editor
-pending	Theme designer: the reach	theme-editor
-pending	Controls without a text colour	theme-file
-pending	IDEiL Dark and IDEiL Light have no contrast	theme-editor
-pending	The import line counts	theme-vscode
-pending	The designer's slow keys	theme-editor
-pending	A theme that leaves the cursor line's border	moving-selecting
-pending	A press in a scroll bar's track	scrollbars
-pending	The OUTLINE section does not follow	outline
-pending	The find widget narrows	find-bar
-pending	Names show spaces other than U+0020	abbreviations
-pending	C1 controls in the editor	abbreviations
-pending	Scroll bar thumbs are dragged	scrollbars
-pending	A press on a list the wheel scrolled	scrollbars
-pending	A press in a batch with wheel	scrollbars
-pending	Smart case counts the capitals	find-bar
-pending	Commands that leave the caret	scrollbars
-pending	The wheel during a drag selection	moving-selecting
-pending	A very long line is drawn	long-lines
-pending	Rows that quote a very long line	long-lines
-pending	Typing on a very long line	long-lines
-pending	The editor's common glyphs	arch-gui-render-draw
-pending	A background job's starting frame	long-lines
-pending	Goals show while the file is checked	infoview-goals
-pending	The find bar in a very large document	find-bar
-pending	Keystrokes in a large file of declarations	long-lines
-pending	A build ends with the editor	lake-build
-pending	Library Remove names the book's open tabs	library
-# DOC6 end
-# CL2 begin
-pending	The engine item after a tab switch	engine-status
-# CL2 end
-pending	Find in Files searches as you type	find-in-files
-pending	Go to Symbol in Workspace asks 200 ms	workspace-symbols
-pending	Stay restricted remembered per folder	workspace-trust
-pending	The terminal panel's `lean` and `lake`	workspace-trust
-pending	The cursor line's outline on the text's left edge	arch-ui-chrome-ops
+behaviour	Go to Symbol in Workspace	workspace-symbols
+behaviour	Disk image's designed window	install-dmg-window
+behaviour	The OUTLINE section, the Key Reference and the scratchpad scroll by points	scrollbars
+behaviour	A hover scrolls with the wheel	scrollbars
+behaviour	Theme designer's filter	theme-editor
+behaviour	Theme designer's Contrast control	theme-editor
+behaviour	Theme designer's header at narrow widths	theme-editor
+behaviour	Theme designer's budgets	arch-ui-themes-editor
+behaviour	A formula wider than its pane is drawn once	math-panes
+behaviour	A rejected formula is marked	math-errors
+behaviour	Characters KaTeX's fonts lack in a formula	math-errors
+behaviour	The chrome never gives way to formulas	arch-gui-render-draw
+behaviour	A slow Lake lookup says what runs	engine-status
+behaviour	Without a settings folder	no-settings-folder
+behaviour	The editor's embedded engine refuses	arch-engine-embedded
+behaviour	A deprecated import's warning stays	arch-engine-embedded
+behaviour	After a Lake build a hidden tab	engine-workers
+behaviour	The Library's buttons show the pointing hand	library
+behaviour	A quit asks about unsaved tabs	quitting
+behaviour	Restoring a copy of a file that no longer reads as text	recovery
+behaviour	Explorer delete with unsaved changes	explorer-files
+behaviour	Go to File, Find in Files and Replace in Files never	explorer-files
+behaviour	One tree walk with rules	arch-project-files
+behaviour	The app's start-up runs nothing in the opened folder	arch-gui-launch
+behaviour	The site server's content policy	arch-project-serve
+behaviour	A generated site's headline compares	blueprint-generated-site
+behaviour	A generated site is stale when	blueprint-generated-site
+behaviour	Workspace: Manage Trust… on a trusted folder	workspace-trust
+behaviour	Workspace trust is asked again at every engine start	workspace-trust
+behaviour	The restricted-mode banner is readable	workspace-trust
+behaviour	Names and texts IDEiL did not write show markers	abbreviations
+behaviour	The window's close button with recovery off	quitting
+behaviour	A start without a folder restores the recovery copies	recovery
+behaviour	In a narrow window the panel leaves out the tabs	panel
+behaviour	A project whose `lean-toolchain` names a toolchain	toolchains
+behaviour	A project's own `lean-toolchain` in elan's short form	toolchains
+behaviour	Control files read before trust	trouble-lean
+behaviour	A killed or crashed file worker	toolchains
+behaviour	A stopped file is never shown	toolchains
+behaviour	A crash switches a feature off	toolchains
+behaviour	Each tab shows its own project's route	toolchains
+behaviour	Go to Definition into Lean's own sources	navigation
+behaviour	A server that stops reading	toolchains
+behaviour	A kept tab always shows	engine-workers
+behaviour	Stop Trusting stops every kept worker	workspace-trust
+behaviour	JSON read from a project	toolchains
+behaviour	Go to Symbol in Workspace answers	workspace-symbols
+behaviour	A panel list that shrinks	scrollbars
+behaviour	With smooth scrolling on, a press during	smooth-scrolling
+behaviour	A zoom in or out keeps	zoom
+behaviour	A large file reopened during	long-lines
+behaviour	Open in Scratchpad acts only	scratchpad
+behaviour	Page links act by where	web-tabs
+behaviour	Addresses opened outside IDEiL	web-tabs
+behaviour	A pressed `mailto:` link	web-tabs
+behaviour	A flood of page events	web-tabs
+behaviour	Git paths are literal	git
+behaviour	The quit names the Scratchpad's input	quitting
+behaviour	The quit key with a dialog open	quitting
+behaviour	An engine answer with new goals	infoview-goals
+behaviour	Dialogs are drawn with the VS Code chrome off	notifications
+behaviour	A formula costs a bounded amount	math-errors
+behaviour	A formula too large to draw	math-errors
+behaviour	A generation of a generated site	blueprint-generated-site
+behaviour	The Comparator challenge is left out	blueprint-generated-site
+behaviour	A served page runs only	web-tabs
+behaviour	Names on generated pages	blueprint-generated-site
+behaviour	A saved statements source	blueprint-generated-site
+behaviour	Module docstrings with HTML-like text	blueprint-generated-site
+behaviour	Verify This Build checks the terminal editor	verify-this-build
+behaviour	The printed Verify This Build report	verify-this-build
+behaviour	Dialogs wrap their text	notifications
+behaviour	The Library shows a catalogue	library
+behaviour	Library Update names	library
+behaviour	The stand-in Trash	env-files
+behaviour	Library Remove and Update without a Trash	library
+behaviour	The Library's record keeps	library
+behaviour	String control sequences	tui-differences
+behaviour	Settings files are read bounded	config-dir
+behaviour	Settings writes are atomic	config-dir
+behaviour	Export asks before replacing	theme-vscode
+behaviour	Save Theme outside the designer	theme-file
+behaviour	A hand-edited recipe line	theme-file
+behaviour	Theme designer: a pin, and a link	theme-editor
+behaviour	Theme designer: the filter	theme-editor
+behaviour	Theme designer: the reach	theme-editor
+behaviour	Controls without a text colour	theme-file
+behaviour	IDEiL Dark and IDEiL Light have no contrast	theme-editor
+behaviour	The import line counts	theme-vscode
+behaviour	The designer's slow keys	theme-editor
+behaviour	A theme that leaves the cursor line's border	moving-selecting
+behaviour	A press in a scroll bar's track	scrollbars
+behaviour	The OUTLINE section does not follow	outline
+behaviour	The find widget narrows	find-bar
+behaviour	Names show spaces other than U+0020	abbreviations
+behaviour	C1 controls in the editor	abbreviations
+behaviour	Scroll bar thumbs are dragged	scrollbars
+behaviour	A press on a list the wheel scrolled	scrollbars
+behaviour	A press in a batch with wheel	scrollbars
+behaviour	Smart case counts the capitals	find-bar
+behaviour	Commands that leave the caret	scrollbars
+behaviour	The wheel during a drag selection	moving-selecting
+behaviour	A very long line is drawn	long-lines
+behaviour	Rows that quote a very long line	long-lines
+behaviour	Typing on a very long line	long-lines
+behaviour	The editor's common glyphs	arch-gui-render-draw
+behaviour	A background job's starting frame	long-lines
+behaviour	Goals show while the file is checked	infoview-goals
+behaviour	The find bar in a very large document	find-bar
+behaviour	Keystrokes in a large file of declarations	long-lines
+behaviour	A build ends with the editor	lake-build
+behaviour	Library Remove names the book's open tabs	library
+behaviour	The engine item after a tab switch	engine-status
+behaviour	Find in Files searches as you type	find-in-files
+behaviour	Go to Symbol in Workspace asks 200 ms	workspace-symbols
+behaviour	Stay restricted remembered per folder	workspace-trust
+behaviour	The terminal panel's `lean` and `lake`	workspace-trust
+behaviour	The cursor line's outline on the text's left edge	arch-ui-chrome-ops
 command	toggleStatusBar	status-bar
 command	webOpenBrowser	web-tabs
 setting	statusBarVisible	status-bar
 setting	IDEIL_STATUS_BAR	status-bar
-pending	The status bar hidden by default	status-bar
-pending	The slim row of IDEiL's own sites	web-tabs
+behaviour	The status bar hidden by default	status-bar
+behaviour	The slim row of IDEiL's own sites	web-tabs
 command	panelTabsMore	panel
-pending	The panel's overflow menu (GUI)	panel
-pending	The OUTLINE section at any height (GUI)	outline
+behaviour	The panel's overflow menu (GUI)	panel
+behaviour	The OUTLINE section at any height (GUI)	outline
 mouse	3 Pages | Library page slider (`library.slider`, `library.slider.track`)	library
-pending	The restricted-mode banner reads an imported theme	theme-vscode
-pending	An idle window draws no frames	arch-gui-loop
-pending	The named-targets file is written only while a script runs	arch-ui-chrome-targets
-pending	Window > Zoom (the menu item, the title row's double click, the green button) and View > Enter / Exit Full Screen redraw the window at each step	arch-gui-resize
-pending	The frame a live resize leaves on screen looks exactly like the ordinary frame of that size	arch-gui-resize
-pending	Pane edges stay or follow the window's bottom by points while the window is resized	outline
-pending	PILean figures on a blueprint site	blueprint-navigation
-pending	A file that is not an ordinary file never makes the window wait	status-bar
-pending	A right press on the terminal editor's panel header	tui-differences
-pending	With the status bar hidden a Lean tab never shows all good for what the bar would qualify	status-bar
-pending	Mathematics in Lean is pinned to one commit	library
-pending	A project's own TeX macros in the formulas	math-macros
+behaviour	The restricted-mode banner reads an imported theme	theme-vscode
+behaviour	An idle window draws no frames	arch-gui-loop
+behaviour	The named-targets file is written only while a script runs	arch-ui-chrome-targets
+behaviour	Window > Zoom (the menu item, the title row's double click, the green button) and View > Enter / Exit Full Screen redraw the window at each step	arch-gui-resize
+behaviour	The frame a live resize leaves on screen looks exactly like the ordinary frame of that size	arch-gui-resize
+behaviour	Pane edges stay or follow the window's bottom by points while the window is resized	outline
+behaviour	PILean figures on a blueprint site	blueprint-navigation
+behaviour	A file that is not an ordinary file never makes the window wait	status-bar
+behaviour	A right press on the terminal editor's panel header	tui-differences
+behaviour	With the status bar hidden a Lean tab never shows all good for what the bar would qualify	status-bar
+behaviour	Mathematics in Lean is pinned to one commit	library
+behaviour	A project's own TeX macros in the formulas	math-macros
 setting	fileIcons	file-icons
-pending	Drawn file icons	file-icons
-pending	Every display that says something was checked says what was checked and no more	marks
-pending	Informal text beside a Lean statement is shown with its source	marks-informal
-pending	Each Lean tab shows exactly what the engine reported of that file	status-bar
-pending	Smart case: a lowercase letter that folds	find-bar
-pending	Project TeX macros read as TeX reads them	math-macros
-pending	Restricted mode on a hostile project	guide-hostile-projects
-pending	Verify This Build names the groups it could not check	verify-this-build
-pending	The Comparator's match needs a Challenge without errors	comparator
-pending	Figures in the manual drawn by PILean	arch-docs-figures
-pending	A tab's check mark is a statement of a running engine	marks
-pending	Workspace trust is held by a type	guide-hostile-projects
-pending	The trust gate, the bounded readers and the one tree walk are checked	hostile-tests
-pending	The shipped programs read only documented variables	scripted-runs
-pending	A second checker's verdict is taken only	env-lean
-pending	`ideil-engine`: a folder command that fails	env-lean
-pending	A generated site says *proved* only after a kernel replay	marks-site
-pending	Generated blueprint site's kernel replay while it runs	blueprint-generated-site
-pending	A file is shown as checked only when it was checked with the options its project sets	marks-editor
+behaviour	Drawn file icons	file-icons
+behaviour	Every display that says something was checked says what was checked and no more	marks
+behaviour	Informal text beside a Lean statement is shown with its source	marks-informal
+behaviour	Each Lean tab shows exactly what the engine reported of that file	status-bar
+behaviour	Smart case: a lowercase letter that folds	find-bar
+behaviour	Project TeX macros read as TeX reads them	math-macros
+behaviour	Restricted mode on a hostile project	guide-hostile-projects
+behaviour	Verify This Build names the groups it could not check	verify-this-build
+behaviour	The Comparator's match needs a Challenge without errors	comparator
+behaviour	Figures in the manual drawn by PILean	arch-docs-figures
+behaviour	A tab's check mark is a statement of a running engine	marks
+behaviour	Workspace trust is held by a type	guide-hostile-projects
+behaviour	The trust gate, the bounded readers and the one tree walk are checked	hostile-tests
+behaviour	The shipped programs read only documented variables	scripted-runs
+behaviour	A second checker's verdict is taken only	env-lean
+behaviour	`ideil-engine`: a folder command that fails	env-lean
+behaviour	A generated site says *proved* only after a kernel replay	marks-site
+behaviour	Generated blueprint site's kernel replay while it runs	blueprint-generated-site
+behaviour	A file is shown as checked only when it was checked with the options its project sets	marks-editor

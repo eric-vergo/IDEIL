@@ -28,32 +28,32 @@ open LeanTests.Support (Check withTempDir)
 
 private def toolchainTests (check : Check) : IO Unit := do
   let ok (t : String) := match Ideil.Project.parseToolchain t with | .ok _ => true | _ => false
-  check "QA9-601 parseToolchain: elan's forms"
+  check "parseToolchain: elan's forms"
     (ok "leanprover/lean4:v4.35.0\n" && ok "v4.35.0" && ok "stable" && ok "nightly-2026-01-01" &&
      ok "leanprover/lean4-pr-releases:pr-release-1234" && ok "my-linked" && ok "4.35.0") ""
-  check "QA9-601 parseToolchain: empty, two lines, spaces, odd bytes are malformed"
+  check "parseToolchain: empty, two lines, spaces, odd bytes are malformed"
     (!ok "" && !ok "  \n" && !ok "leanprover/lean4:v4.35.0\nx" && !ok "theorem t : True" &&
      !ok "a\uFFFDb" && !ok (String.ofList (List.replicate 201 'a'))) ""
-  check "QA9-601 parseToolchain: the trimmed name"
+  check "parseToolchain: the trimmed name"
     (match Ideil.Project.parseToolchain "  v4.35.0 \n" with | .ok t => t == "v4.35.0" | _ => false)
     ""
   let ws (t : Option String) : Ideil.Project.Workspace :=
     { root := "/w", lakefile := "/w/lakefile.toml", name := "w", toolchain? := t }
-  check "QA9-601 toolchainProblem?: none for no file and for IDEiL's own toolchain"
+  check "toolchainProblem?: none for no file and for IDEiL's own toolchain"
     ((← (ws none).toolchainProblem?).isNone &&
      (← (ws (some Ideil.Project.ideilToolchain)).toolchainProblem?).isNone) ""
   let p ← (ws (some "two words")).toolchainProblem?
-  check "QA9-601 toolchainProblem?: a malformed file says why"
+  check "toolchainProblem?: a malformed file says why"
     ((p.getD "").startsWith "cannot resolve the toolchain of /w: lean-toolchain does not name")
     (p.getD "none")
-  check "QA9-601 IDEiL's own toolchain name matches the one it is built with"
+  check "IDEiL's own toolchain name matches the one it is built with"
     (Ideil.Rt.ownToolchain == Ideil.Project.ideilToolchain) Ideil.Rt.ownToolchain
 
 /-! ## A special tab is never written under its pseudo-name -/
 
 private def pseudoSaveTests (check : Check) : IO Unit := do
   let isFile := Ideil.Core.Document.isFilePath
-  check "QA9-610 isFilePath: pseudo-names and web tabs are no files"
+  check "isFilePath: pseudo-names and web tabs are no files"
     (!isFile "<Welcome>" && !isFile "/r/<Color Theme>" && !isFile "web:3" && !isFile "" &&
      isFile "/r/A.lean" && isFile "a<b>.lean") ""
   withTempDir fun dir => do
@@ -63,7 +63,7 @@ private def pseudoSaveTests (check : Check) : IO Unit := do
           discard <| d.save (Ideil.Core.Buffer.ofLines #["typed"]) (force := true)
           pure false
         catch _ => pure true
-      check s!"QA9-610 Document.save refuses {name} and writes nothing"
+      check s!"Document.save refuses {name} and writes nothing"
         (threw && !(← (dir / name).pathExists)) ""
 
 /-! ## Messages name the keys of the shell's key map -/
@@ -77,22 +77,22 @@ private def keyMessageTests (check : Check) : IO Unit := do
   for (st, name) in [(tui, "terminal"), (gui, "GUI")] do
     let (s1, _) := st.restoreRecovery "/p/R.lean" (some "def a := 2\n")
     let want := s!"({KeyMap.keyName st.isGui .save} saves, {KeyMap.keyName st.isGui .undo} undoes)"
-    check s!"QA9-611 restore message names the {name}'s keys" (has s1.message want) s1.message
-  check "QA9-611 the terminal still says Ctrl-S; the macOS app its own key"
+    check s!"restore message names the {name}'s keys" (has s1.message want) s1.message
+  check "the terminal still says Ctrl-S; the macOS app its own key"
     (KeyMap.keyName false .save == "Ctrl-S" &&
      (!System.Platform.isOSX || KeyMap.keyName true .save == "Cmd-S")) (KeyMap.keyName true .save)
-  check "QA9-611 Restart Engine, eval warning and quit prompt follow the key map"
+  check "Restart Engine, eval warning and quit prompt follow the key map"
     (has (Ideil.UI.EngineBridge.evalWarnMessage true) (KeyMap.keyName true .restartEngine) &&
      has (Ideil.UI.EngineBridge.evalWarnMessage false) "Ctrl-R" &&
      has gui.quitPromptFor (KeyMap.keyName true .quit)) gui.quitPromptFor
-  check "QA9-611 the split hint and the Find in Files hint follow the key map"
+  check "the split hint and the Find in Files hint follow the key map"
     (has gui.splitHint (KeyMap.keyName true .quickOpen) &&
      KeyMap.keyNames false .findInFiles == "Alt-Shift-F or Ctrl-K Ctrl-F") (gui.splitHint)
   -- on macOS, no message of the GUI names a key with `Ctrl-` that the app binds with `Cmd-`
   if System.Platform.isOSX then
     let msgs := #[(gui.restoreRecovery "/p/R.lean" (some "x\n")).1.message, gui.quitPromptFor,
       gui.splitHint, Ideil.UI.EngineBridge.evalWarnMessage true]
-    check "QA9-611 no Ctrl-S / Ctrl-Z / Ctrl-R / Ctrl-Q / Ctrl-P in the macOS app's messages"
+    check "no Ctrl-S / Ctrl-Z / Ctrl-R / Ctrl-Q / Ctrl-P in the macOS app's messages"
       (msgs.all fun m => ["Ctrl-S", "Ctrl-Z", "Ctrl-R", "Ctrl-Q", "Ctrl-P"].all (!has m ·))
       (" | ".intercalate msgs.toList)
 
@@ -106,52 +106,52 @@ private def highlightTests (check : Check) : IO Unit := do
     navReq? := some { id := 7, kind := .references, pos := ⟨0, 10⟩, path := "/p/D.lean" } }
   let (s1, _) := s.handleAnswer (.references 7 #[(⟨0, 10⟩, ⟨0, 29⟩)])
   match s1.panel.refs[0]? with
-  | none => check "QA9-605 a reference row" false ""
+  | none => check "a reference row" false ""
   | some e =>
     let mt := String.ofList ((e.text.toList.drop e.pos.col).take (PxPanelList.identLen e.text
       e.pos.col))
-    check "QA9-605 the reference row keeps the whole line: the highlight is the name"
+    check "the reference row keeps the whole line: the highlight is the name"
       (mt == "rokickiDigit_le_one" && e.text == line) s!"{mt} | {e.text}"
-    check "QA9-605 the cell row still shows the line without its indentation"
+    check "the cell row still shows the line without its indentation"
       (e.row == "D.lean:1:11 theorem rokickiDigit_le_one (n : Nat) : rokickiDigit n ≤ 1 := by")
       e.row
   -- the UI font's table holds every character of QA's search rows (an unmeasured `₄` was drawn
   -- narrower than measured, a gap before the hit)
   let rows := ["RokickiConstant.oddPrime", "χ₄_oddPrime", "(ZMod.χ₄ (oddPrime k)",
     "∑ i ∈ Finset.range n, α₁ ≤ ∏ j, β⁻¹", "a ∘ b ≃ c ∣ d ∈ s ⊆ t ∪ u ∩ v"]
-  check "QA9-606 the measured characters cover subscripts, Greek and operators"
+  check "the measured characters cover subscripts, Greek and operators"
     (rows.all fun r => r.toList.all fun c => (UiMetrics.indexOf c).isSome)
     (String.ofList ((rows.foldl (· ++ ·) "").toList.filter fun c => (UiMetrics.indexOf c).isNone))
-  check "QA9-606 the table's order is kept (ASCII, Latin-1, then the chrome's symbols)"
+  check "the table's order is kept (ASCII, Latin-1, then the chrome's symbols)"
     (UiMetrics.indexOf 'A' == some 33 && UiMetrics.indexOf '…' == some 191) ""
 
 /-! ## A failed git command says why -/
 
 private def gitTests (check : Check) : IO Unit := do
   let out := "On branch qa2-scratch\nnothing to commit, working tree clean\n"
-  check "QA9-612 the reason of a failed commit, not git's first line"
+  check "the reason of a failed commit, not git's first line"
     (Git.failReason out == "nothing to commit, working tree clean") (Git.failReason out)
-  check "QA9-612 fatal: and error: lines win; else the last line"
+  check "fatal: and error: lines win; else the last line"
     (Git.failReason "x\nfatal: not a git repository\ny\n" == "fatal: not a git repository" &&
      Git.failReason "a\nb\n" == "b" && Git.failReason "" == "") ""
   let doc : EditorDoc := { buf := Buffer.ofString "x\n", doc := { path := "/r/a.lean" } }
   let s := State.ofDoc doc 120 40
   let (s1, _) := update s (.app (.gitDone "commit" 1 out))
-  check "QA9-612 the toast names the reason"
+  check "the toast names the reason"
     (s1.message == "Git commit failed: nothing to commit, working tree clean") s1.message
 
 /-! ## IDEiL's per-process files in `$TMPDIR` -/
 
 private def tmpFileTests (check : Check) : IO Unit := do
   let pid := Ideil.UI.Launch.processFilePid?
-  check "QA9-613 the exact names of IDEiL's per-process files"
+  check "the exact names of IDEiL's per-process files"
     (pid "ideil-gui-targets-123.txt" == some 123 && pid "ideil-gui-stderr-9.log" == some 9 &&
      pid "ideil-gui-geometry-77.txt" == some 77 && pid "ideil-stderr-5.log" == some 5) ""
-  check "QA9-613 any other name is never touched"
+  check "any other name is never touched"
     (pid "ideil-gui-targets-12x.txt" == none && pid "ideil-gui-targets-.txt" == none &&
      pid "ideil-gui-targets-12.txt.bak" == none && pid "my-ideil-gui-targets-1.txt" == none &&
      pid "ideil-home.abc" == none && pid "ideil-gui-stderr-1.txt" == none) ""
-  check "A2 a stderr log's fresh name (`-<pid>-<k>.log`) is the process's; nothing looser is"
+  check "a stderr log's fresh name (`-<pid>-<k>.log`) is the process's; nothing looser is"
     (pid "ideil-stderr-5-1.log" == some 5 && pid "ideil-gui-stderr-9-12.log" == some 9 &&
      pid "ideil-stderr-5-.log" == none && pid "ideil-stderr-5-1-2.log" == none &&
      pid "ideil-gui-targets-5-1.txt" == none) ""

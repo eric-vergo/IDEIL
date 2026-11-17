@@ -39,7 +39,7 @@ private def state : State :=
   { s with tree := FileTree.ofRoot "/w" "/" }.initTheme {}
 
 private def jumpChecks (check : Check) : IO Unit := do
-  check "D4 parse?: ideil:source/<path>:<line>:<col>, percent-decoded"
+  check "parse?: ideil:source/<path>:<line>:<col>, percent-decoded"
     (RunWebJump.parse? "ideil:source/Ideil/Core/Buffer.lean:23:1" ==
         some (.ownSource "Ideil/Core/Buffer.lean" 23 1) &&
      RunWebJump.parse? "ideil:source/c/ideil_sys.c:7:1" == some (.ownSource "c/ideil_sys.c" 7 1) &&
@@ -52,7 +52,7 @@ private def jumpChecks (check : Check) : IO Unit := do
   let id := (s1.curWeb?.map (·.id)).getD 0
   let (_, c2) := evs s1 [.app (.webEvent "focus" id "page"),
       .app (.webEvent "jump" id "ideil:source/Ideil/Core/Buffer.lean:23:1")]
-  check "D4 an ideil:source link asks for IDEiL's own source (findOwnSource job)"
+  check "an ideil:source link asks for IDEiL's own source (findOwnSource job)"
     (hasJob c2 (· == .findOwnSource "Ideil/Core/Buffer.lean" 23)) s!"{repr c2}"
   -- the answer opens the file read-only at the line
   let p : System.FilePath := "/app/Contents/Resources/src/Ideil/Core/Buffer.lean"
@@ -61,26 +61,26 @@ private def jumpChecks (check : Check) : IO Unit := do
   let opens := c3.any fun
     | .openFile q true (some pos) => q == p && pos.line == 22
     | _ => false
-  check "D4 the answer opens the shipped file read-only at the line" opens s!"{repr c3}"
-  check "D4 the source tree is remembered for the status bar"
+  check "the answer opens the shipped file read-only at the line" opens s!"{repr c3}"
+  check "the source tree is remembered for the status bar"
     (s3.ownSourceRoot == "/app/Contents/Resources/src") ""
   -- a read-only tab under it: the status bar says so
   let d4 : EditorDoc := { doc := { path := p }, buf := Buffer.ofString "x\n", readOnly := true }
   let s4 := s3.openDoc d4
-  check "D4 the status bar names IDEiL's source on such a tab"
+  check "the status bar names IDEiL's source on such a tab"
     ((statusText s4).contains "[read-only: IDEiL source]") (statusText s4)
   let d5 : EditorDoc :=
     { doc := { path := "/lib/X.lean" }, buf := Buffer.ofString "x\n", readOnly := true }
   let s5 := s3.openDoc d5
-  check "D4 another read-only tab is just read-only"
+  check "another read-only tab is just read-only"
     ((statusText s5).contains "[read-only]" && !(statusText s5).contains "IDEiL source") ""
   -- no file, no source tree
   let (s6, c6) := evs s1 [.app (.ownSourceFound "X.lean" "/src" none)]
-  check "D4 a path that is no file of the source: a message, nothing opened"
+  check "a path that is no file of the source: a message, nothing opened"
     (s6.message.contains "X.lean is not a file of IDEiL's source" &&
       !c6.any (· matches .openFile ..)) s6.message
   let (s7, _) := evs s1 [.app (.ownSourceFound "X.lean" "" none)]
-  check "D4 no source tree: a message" (s7.message.contains "not available") s7.message
+  check "no source tree: a message" (s7.message.contains "not available") s7.message
 
 private def boundsChecks (check : Check) : IO Unit := withRtTempDir fun t => do
   let root := t / "src"
@@ -94,29 +94,29 @@ private def boundsChecks (check : Check) : IO Unit := withRtTempDir fun t => do
   let r (rel : String) : IO (Option String) := do
     return (← Ideil.Project.OwnSource.resolve root rel).map fun p =>
       (p.toString.drop (root.toString.length + 1)).toString
-  check "D4 ideil:source: Lean, C, Objective-C and header files of the tree"
+  check "ideil:source: Lean, C, Objective-C and header files of the tree"
     ((← r "Ideil/Core/Buffer.lean") == some "Ideil/Core/Buffer.lean" &&
      (← r "c/ideil_sys.c") == some "c/ideil_sys.c" &&
      (← r "c/ideil_gui.h") == some "c/ideil_gui.h" &&
      (← r "c/ideil_gui_ct.m") == some "c/ideil_gui_ct.m") ""
-  check "D4 ideil:source: other file types refused (the manifest, a text file)"
+  check "ideil:source: other file types refused (the manifest, a text file)"
     ((← r "MANIFEST") == none && (← r "notes.txt") == none) ""
-  check "D4 ideil:source: `..`, absolute paths, `~`, backslash and NUL refused"
+  check "ideil:source: `..`, absolute paths, `~`, backslash and NUL refused"
     ((← r "../outside/secret.lean") == none && (← r "Ideil/../../outside/secret.lean") == none &&
      (← r (out / "secret.lean").toString) == none && (← r "/etc/hosts") == none &&
      (← r "~/x.lean") == none && (← r "Ideil\\Core\\Buffer.lean") == none &&
      (← r "Ideil.lean\x00") == none) ""
-  check "D4 ideil:source: a link inside the tree to a folder outside is not followed"
+  check "ideil:source: a link inside the tree to a folder outside is not followed"
     ((← r "Out/secret.lean") == none) ""
-  check "D4 ideil:source: a missing file is none" ((← r "Ideil/Core/Nope.lean") == none) ""
-  check "D4 OwnSource.isTree: a tree has Ideil.lean and lakefile.lean"
+  check "ideil:source: a missing file is none" ((← r "Ideil/Core/Nope.lean") == none) ""
+  check "OwnSource.isTree: a tree has Ideil.lean and lakefile.lean"
     ((← Ideil.Project.OwnSource.isTree root) && !(← Ideil.Project.OwnSource.isTree out)) ""
-  check "D4 OwnSource.candidates: the bundle's Resources/src, then the checkout"
+  check "OwnSource.candidates: the bundle's Resources/src, then the checkout"
     ((Ideil.Project.OwnSource.candidates "/A/IDEiL.app/Contents/MacOS/IDEiL").map (·.toString) ==
       ["/A/IDEiL.app/Contents/MacOS/../Resources/src", "/A/IDEiL.app/Contents/MacOS/../../.."]) ""
 
 private def identityChecks (check : Check) : IO Unit := do
-  check "D4 an unstamped build: no identity, the version line says so"
+  check "an unstamped build: no identity, the version line says so"
     (Ideil.identity?.isNone &&
       Ideil.versionLine == s!"{Ideil.version} (development build, not stamped)" &&
       Ideil.identitySlot.length == 256 && Ideil.identitySlot.startsWith "@ideil-identity@") ""

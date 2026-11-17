@@ -8,9 +8,9 @@
 #   bash scripts/docs-coverage.sh --list     also print every row with the section it maps to
 #
 # 1. Every row of the FEATURES sections Commands, Menu items, Key bindings, Mouse targets, Settings
-#    and environment, Pending (parsed by scripts/feature-coverage.py's `load_matrix`) resolves to a
+#    and environment, Behaviours (parsed by scripts/feature-coverage.py's `load_matrix`) resolves to a
 #    section tag through manual/coverage.tsv (its header says how: a key or a menu entry follows its
-#    command; mouse rows by area; pending rows by prefix), and that tag is a `tag := "…"` in
+#    command; mouse rows by area; behaviour rows by prefix), and that tag is a `tag := "…"` in
 #    manual/Manual/**/*.lean. A missing mapping or a tag that does not exist fails.
 # 2. Every IDEIL_* variable of the Settings rows is named (in backticks) in the User Guide's
 #    Environment Variables chapter (manual/Manual/Guide/Environment.lean).
@@ -71,10 +71,10 @@ def resolve(kind, cells):
     if kind == "mouse":
         area, target = cells[0], cells[1]
         return m.get(("mouse", f"{area} | {target}")) or m.get(("mouse", area))
-    if kind == "pending":
+    if kind == "behaviour":
         best = None
         for (k, pre), v in m.items():
-            if k == "pending" and cells[0].startswith(pre) and (best is None or len(pre) > len(best[0])):
+            if k == "behaviour" and cells[0].startswith(pre) and (best is None or len(pre) > len(best[0])):
                 best = (pre, v)
         return best[1] if best else None
 for kind, rs in rows.items():

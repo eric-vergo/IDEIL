@@ -85,7 +85,7 @@ def runClicks (ck : Check) : IO Unit := do
       -- the cursor line's outline has its left edge in the gutter's last point
       let inRegion := hit.any fun ((x, y), _) => (regionOf p x y).startsWith region ||
         (k == .currentLineBorder && (regionOf p x y).startsWith "gutter")
-      ck s!"TH12 click: {k.key} is drawn in the {id.key} scene ({key}, {ThProv.feName fe}) and a \
+      ck s!"click: {k.key} is drawn in the {id.key} scene ({key}, {ThProv.feName fe}) and a \
           click in the {region} names it"
         (k.drawnIn fe && hit.isSome && inRegion)
         s!"{p.err.getD ""} regions {(p.map.regions k ch).size} hit {hit.map (·.1)} in \
@@ -105,18 +105,18 @@ def runLook (ck : Check) : IO Unit := do
     let scr := render st st.cols st.rows
     let l := layout st
     let y := l.text.y + (st.buf.cur.line - st.scrollLine)
-    ck s!"TH12: {key}: the current line's outline is the line's background (VS Code draws none)"
+    ck s!"{key}: the current line's outline is the line's background (VS Code draws none)"
       (lineBox? scr y == some st.theme.currentLineBg && st.theme.currentLineBg != .default)
       s!"{reprStr (lineBox? scr y)}"
   -- Dark Modern draws it in its border colour (VS Code: the theme gives the line no background)
   let st := themed (ThProv.built (Scene.get .hover) .gui) ThemeSpec.darkModern {}
   let scr := render st st.cols st.rows
   let y := (layout st).text.y + (st.buf.cur.line - st.scrollLine)
-  ck "TH12: Dark Modern: the current line's outline is editor.lineHighlightBorder"
+  ck "Dark Modern: the current line's outline is editor.lineHighlightBorder"
     (lineBox? scr y == some (ThemeSpec.darkModern.get .currentLineBorder).fg) ""
   -- Dark+ (GUI): the terminal panel and the section headers keep the panel's and the side bar's
   -- colours (their slots are unset)
-  ck "TH12: Dark+ leaves the terminal panel's and the section headers' slots unset"
+  ck "Dark+ leaves the terminal panel's and the section headers' slots unset"
     ([ThemeSlot.terminal, .terminalCursor, .terminalSelectionBg, .sectionHeader].all fun k =>
       [ThemeSpec.darkPlusGui, .darkPlus, .dark16, .dark2026Term].all fun sp => sp.get k == {}) ""
   -- the terminal UI's terminal panel: the program's default colours stay the terminal's
@@ -126,7 +126,7 @@ def runLook (ck : Check) : IO Unit := do
     let b := Terminal.bodyRect (layout st)
     let row := scr.cells.getD (b.y + 6) #[]
     let dollar := row.findIdx? (·.ch == '$')
-    ck s!"TH12: {key} terminal UI: the shell's default text keeps the terminal's own colours"
+    ck s!"{key} terminal UI: the shell's default text keeps the terminal's own colours"
       (dollar.any fun i => (row[i]!).style.fg == .default && (row[i]!).style.bg == .default)
       s!"{(dollar.map fun i => reprStr (row[i]!).style).getD "no $"}"
 
@@ -174,7 +174,7 @@ def runContrast (ck : Check) : IO Unit := do
             if r < pr.role.target - 0.005 && bad.size < 40 then
               bad := bad.push s!"{sc.id.key}/{ThProv.feName fe}: {ownerKey pr.fg} on \
                 {ownerKey pr.bg} {r} < {pr.role.target} at {pr.where_}"
-    ck s!"TH12 contrast: {key}: the newly drawn slots' measured pairs ({n}) all meet their targets"
+    ck s!"contrast: {key}: the newly drawn slots' measured pairs ({n}) all meet their targets"
       (bad.isEmpty && n > 0) s!"{bad}"
 
 /-- Checks 4: the slots no view draws are group (b). -/
@@ -187,7 +187,7 @@ def groupB : Array ThemeSlot :=
 def runGroups (ck : Check) : IO Unit := do
   let undrawn := ThemeSlot.all.filter (!·.drawn)
   let doc ← IO.FS.readFile "docs/THEMES.md"
-  ck s!"TH12: the undrawn slots are group (b), {groupB.size}, the count of docs/THEMES.md"
+  ck s!"the undrawn slots are group (b), {groupB.size}, the count of docs/THEMES.md"
     (undrawn == groupB && Dark2026Theme.undrawnCount == groupB.size &&
       Dark2026Theme.documentedCount doc == some groupB.size &&
       newSlots.all (·.drawn) && newSlots.size + groupB.size == 41)

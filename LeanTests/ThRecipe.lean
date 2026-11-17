@@ -147,7 +147,7 @@ private def tableChecks (ck : Check) : IO Unit := do
     (sl.paints.usesFg && r.fg == .none &&
       ![ThemeSlot.tokSymbol, .tokIdent, .tokText, .currentLineBorder].contains sl) ||
     (sl.paints.usesBg && r.bg == .none)
-  ck "TH3: every slot has a rule for each colour it draws (the plain-text tokens keep the default; \
+  ck "every slot has a rule for each colour it draws (the plain-text tokens keep the default; \
       so does the current line's border, as VS Code's presets with a line background do)"
     unruled.isEmpty (keys unruled)
   let anchorsOk := Seed.all.all fun s =>
@@ -157,22 +157,22 @@ private def tableChecks (ck : Check) : IO Unit := do
       | .seed s' t => s' == s && t.asIs
       | _ => false
     | _, _ => false
-  ck "TH3: every seed's anchor slot keeps it as picked" anchorsOk ""
+  ck "every seed's anchor slot keeps it as picked" anchorsOk ""
   let deep := ThemeSlot.all.filter fun sl =>
     (linkDepth fuelSlots sl .fg).isNone || (linkDepth fuelSlots sl .bg).isNone
-  ck "TH3: the rule table has no link cycles" deep.isEmpty (keys deep)
+  ck "the rule table has no link cycles" deep.isEmpty (keys deep)
   let backward := ThemeSlot.all.filter fun sl =>
     ((rule sl).fg.links ++ (rule sl).bg.links).any (·.1.index ≥ sl.index)
-  ck "TH3: every link points at an earlier slot" backward.isEmpty (keys backward)
+  ck "every link points at an earlier slot" backward.isEmpty (keys backward)
   let bgReadsFg := ThemeSlot.all.filter fun sl =>
     (rule sl).bg.links.any (·.2 == .fg) ||
       match (rule sl).bg with
       | .text _ | .seed .. => true
       | _ => false
-  ck "TH3: no background rule reads a foreground" bgReadsFg.isEmpty (keys bgReadsFg)
+  ck "no background rule reads a foreground" bgReadsFg.isEmpty (keys bgReadsFg)
   let described := ThemeSlot.all.all fun sl =>
     !(ThemeRecipe.ideil.source .dark sl).isEmpty
-  ck "TH3: every slot has a source description" described ""
+  ck "every slot has a source description" described ""
 
 /-- Fit on every preset, and the round trips. -/
 private def fitChecks (ck : Check) : IO Unit := do
@@ -186,15 +186,15 @@ private def fitChecks (ck : Check) : IO Unit := do
     allExact := allExact && exact
     report := report.push
       s!"{sp.name} ({m.key}): {r.overrideCount m} overrides, {r.links.size} links, {t1 - t0} ms"
-    ck s!"TH3: Fit then derive reproduces {sp.name} ({m.key}) exactly" exact ""
-  IO.println s!"  TH3 Fit: {"; ".intercalate report.toList}"
+    ck s!"Fit then derive reproduces {sp.name} ({m.key}) exactly" exact ""
+  IO.println s!"  Fit: {"; ".intercalate report.toList}"
   let r := ThemeRecipe.fit .ideilDark .dark
-  ck "TH3: Fit of IDEiL Dark is IDEiL's recipe (no override)" (r == ThemeRecipe.ideil)
+  ck "Fit of IDEiL Dark is IDEiL's recipe (no override)" (r == ThemeRecipe.ideil)
     s!"{r.overrideCount .dark} overrides"
-  ck "TH3: derive then Fit returns IDEiL's recipe" (roundTrips ThemeRecipe.ideil) ""
+  ck "derive then Fit returns IDEiL's recipe" (roundTrips ThemeRecipe.ideil) ""
   -- a recipe Fit made of a preset is in normal form
   let presetsOk := fitted.all fun (sp, m) => roundTrips (ThemeRecipe.fit sp m)
-  ck "TH3: derive then Fit returns the recipe Fit made of each preset" presetsOk ""
+  ck "derive then Fit returns the recipe Fit made of each preset" presetsOk ""
   -- seeded random recipes with overrides, a pin and a link, in both native modes
   let mut g : Gen := ⟨mkStdGen 7⟩
   let mut bad := #[]
@@ -211,7 +211,7 @@ private def fitChecks (ck : Check) : IO Unit := do
     let r := ((r.link? .codeLens .dim).getD r)
     let r := normal r
     if !roundTrips r then bad := bad.push i
-  ck "TH3: derive then Fit returns seeded random recipes (overrides, a pin, a link)" bad.isEmpty
+  ck "derive then Fit returns seeded random recipes (overrides, a pin, a link)" bad.isEmpty
     s!"cases {bad}"
 
 /-- The `#@` lines. -/
@@ -222,20 +222,20 @@ private def lineChecks (ck : Check) : IO Unit := do
   let rich := { rich with nameDark := "My = theme", contrast := .high, tint := 50, mode := .light }
   let back (r : ThemeRecipe) := (ThemeRecipe.ofLines r.toLines).1 == some r
   let fromPresets := fitted.all fun (sp, m) => back (ThemeRecipe.fit sp m)
-  ck "TH3: #@ lines round trip (IDEiL, a rich recipe, every preset's Fit)"
+  ck "#@ lines round trip (IDEiL, a rich recipe, every preset's Fit)"
     (back ThemeRecipe.ideil && back rich && fromPresets) ""
   -- a theme file: the slot lines then the recipe lines
   let file := ThemeSpec.toLines (rich.derive .light) ++ rich.toLines
   let (sp, ignored) := ThemeSpec.ofLinesReport file
-  ck "TH3: a theme file with #@ lines reads the same and reports no ignored line"
+  ck "a theme file with #@ lines reads the same and reports no ignored line"
     (sp == (rich.derive .light).complete && ignored.isEmpty &&
       (ThemeRecipe.ofLines file).1 == some rich) s!"{ignored}"
   let noisy := #[ThemeRecipe.header, "#@ tint = lots", "#@ seed.accent = #12345", "#@ shade = 3",
     "editor.text = #FFFFFF", "#@ pin = nowhere", "#@ link.editor.gutter = editor.gutter"]
   let (r?, badLines) := ThemeRecipe.ofLines noisy
-  ck "TH3: #@ lines it does not understand are reported, the rest read"
+  ck "#@ lines it does not understand are reported, the rest read"
     (r? == some ThemeRecipe.ideil && badLines == #[2, 3, 4, 6, 7]) s!"{badLines}"
-  ck "TH3: a file without the #@ header has no recipe"
+  ck "a file without the #@ header has no recipe"
     ((ThemeRecipe.ofLines #["#@ tint = 50", "name = x"]).1.isNone) ""
 
 /-- Contrast of the derived themes. -/
@@ -243,10 +243,10 @@ private def contrastChecks (ck : Check) : IO Unit := do
   for (sp, m) in [(ThemeSpec.ideilDark, ThemeMode.dark), (ThemeSpec.ideilLight, .light)] do
     let fails := failures sp
     let real := fails.filter fun p => !shadows.contains p.fg
-    ck s!"TH3: every declared pair of {sp.name} meets its target ({m.key})" real.isEmpty
+    ck s!"every declared pair of {sp.name} meets its target ({m.key})" real.isEmpty
       (", ".intercalate (real.map fun p => s!"{p.fg.key} on {p.surface.key} {r2 p.ratio}").toList)
     let worst := (declaredPairs sp).qsort fun a b => a.ratio / a.target < b.ratio / b.target
-    IO.println (s!"  TH3 {sp.name}: {(declaredPairs sp).size} declared pairs; closest: " ++
+    IO.println (s!"  {sp.name}: {(declaredPairs sp).size} declared pairs; closest: " ++
       ", ".intercalate ((worst.extract 0 8).map fun p =>
         s!"{p.fg.key} on {p.surface.key} {r2 p.ratio}/{r2 p.target}").toList)
   -- random seeds: every text or mark rule meets its minimum where the extreme does
@@ -277,9 +277,9 @@ private def contrastChecks (ck : Check) : IO Unit := do
                 misses := misses.push s!"{sl.key} on {su.key} {r2 (contrast f b)} < {minT}"
           else infeasible := infeasible + 1
         | _, _ => pure ()
-  IO.println (s!"  TH3 random recipes: {checked} derived text and mark pairs checked; " ++
+  IO.println (s!"  random recipes: {checked} derived text and mark pairs checked; " ++
     s!"{infeasible} slots whose surfaces no single colour can meet")
-  ck "TH3: derived text and marks meet their minimum on every surface where a colour can"
+  ck "derived text and marks meet their minimum on every surface where a colour can"
     misses.isEmpty (", ".intercalate (misses.extract 0 6).toList)
 
 /-- One seed changed. -/
@@ -304,14 +304,14 @@ private def feedChecks (ck : Check) : IO Unit := do
       let exact := if s == .background then changed.all (affects s).contains
         else changed.all (affects s).contains && still.all fun sl => extreme d sl && extreme d' sl
       if !still.isEmpty then
-        IO.println s!"  TH3 {m.key}: {s.key} feeds {keys still}, held at white or black"
+        IO.println s!"  {m.key}: {s.key} feeds {keys still}, held at white or black"
       if !exact then
         wrong := wrong.push (s!"{s.key}: changed {changed.size} fed {fed.size} " ++
           s!"(extra {keys (changed.filter (!fed.contains ·))}; " ++
           s!"unchanged {keys (fed.filter (!changed.contains ·))})")
-    ck s!"TH3: changing one seed changes exactly the slots it feeds ({m.key})" wrong.isEmpty
+    ck s!"changing one seed changes exactly the slots it feeds ({m.key})" wrong.isEmpty
       ("; ".intercalate wrong.toList)
-  ck "TH3: the background feeds every neutral; the accent its fills and marks"
+  ck "the background feeds every neutral; the accent its fills and marks"
     ((feeds .background).contains .sidebar && (feeds .background).contains .editor &&
       (feeds .accent).contains .selection && (feeds .accent).contains .button &&
       !(feeds .accent).contains .tokKeyword) ""
@@ -330,12 +330,12 @@ private def fixChecks (ck : Check) : IO Unit := do
   let f0 := (rgbOf? (ThemeSpec.dark2026.get .editor).fg).getD Rgb.black
   let f1 := (rgbOf? (sp.get .editor).fg).getD Rgb.black
   let (l0, l1) := (f0.toOkLch, f1.toOkLch)
-  ck "TH3: Dark 2026 reports text on the selection at 3.94:1 as a failure"
+  ck "Dark 2026 reports text on the selection at 3.94:1 as a failure"
     ((failures .dark2026).any fun p => p.fg == .editor && p.surface == .selection &&
       p.ratio < 3.95 && p.ratio > 3.93) s!"{r2 before}"
   -- the slots that follow the editor's text by a link follow it; nothing else changes
   let others := (diff sp .dark2026).filter (· != .editor)
-  ck "TH3: Fix raises it to 4.5 by lightness alone; only the slots that follow it change with it"
+  ck "Fix raises it to 4.5 by lightness alone; only the slots that follow it change with it"
     (after ≥ 4.5 && before < 4.5 && Float.abs (l1.c - l0.c) < 0.01 &&
       (diff sp .dark2026).contains .editor &&
       others.all fun sl => (sp.get sl).fg == (sp.get .editor).fg)
@@ -343,13 +343,13 @@ private def fixChecks (ck : Check) : IO Unit := do
   -- a default foreground (Dark 2026's identifiers) becomes an override
   let r' := r.setOverride .dark .selection { bg := .rgb 0x70 0x70 0x70 }
   let fixedIdent := fixLiveR r' .tokIdent .selection 4.5
-  ck "TH3: Fix of a default foreground makes it an override"
+  ck "Fix of a default foreground makes it an override"
     ((r'.override? .dark .tokIdent).isNone &&
       ((fixedIdent.override? .dark .tokIdent).bind fun st => rgbOf? st.fg).isSome &&
       pairRatio (fixedIdent.derive .dark) .tokIdent .selection ≥ 4.5) ""
   let pinned := r.pin .editor
-  ck "TH3: Fix never moves a pinned slot" (fixLiveR pinned .editor .selection 4.5 == pinned) ""
-  ck "TH3: a pair that meets its target is left alone"
+  ck "Fix never moves a pinned slot" (fixLiveR pinned .editor .selection 4.5 == pinned) ""
+  ck "a pair that meets its target is left alone"
     (fixLiveR fixed .editor .selection 4.5 == fixed) ""
 
 /-- The other mode, the counts, the presets, the pick. -/
@@ -362,16 +362,16 @@ private def otherChecks (ck : Check) : IO Unit := do
   let numOk := match rgbOf? (l.get .tokNumber).fg, rgbOf? (l.get .editor).bg with
     | some f, some b => contrast f b ≥ 4.5 && relLum f < relLum b
     | _, _ => false
-  ck "TH3: the other mode re-solves an override's lightness and copies a pinned slot"
+  ck "the other mode re-solves an override's lightness and copies a pinned slot"
     (numOk && p.override? .light .dim == r.override? .dark .dim) ""
   -- the counts on the page tabs
   let sp := ThemeSpec.dark2026
   let total := (ThemeSlot.Tab.all.map (failuresOnTab sp)).foldl (· + ·) 0
-  ck "TH3: the per-page counts add up to every failing declared pair"
+  ck "the per-page counts add up to every failing declared pair"
     (total == (failures sp).size && failuresOnTab sp .palette == 0 &&
       failuresOnTab sp .check == 0 && failuresOnTab .ideilDark .syntax == 0) s!"{total}"
   -- the presets
-  ck "TH3: presets: VS Code's exact ones, then IDEiL Dark and IDEiL Light"
+  ck "presets: VS Code's exact ones, then IDEiL Dark and IDEiL Light"
     (ThemeSpec.presets.map (·.name) == #["Dark 2026", "Dark Modern", "Dark+",
       "Dark (16 colours)", "Light+", "Light 2026", "IDEiL Dark", "IDEiL Light"] &&
      ThemeSpec.ideilDark.isComplete && ThemeSpec.ideilLight.isComplete &&
@@ -385,7 +385,7 @@ private def otherChecks (ck : Check) : IO Unit := do
     | _ => #[]
   let (g1, _) := Command.run .themeIdeilDark g
   let (g2, _) := Command.run .themeIdeilLight g1
-  ck "TH3: the Color Theme pick lists IDEiL Dark and IDEiL Light; their commands apply them"
+  ck "the Color Theme pick lists IDEiL Dark and IDEiL Light; their commands apply them"
     (labels.contains "IDEiL Dark" && labels.contains "IDEiL Light" &&
       g.themeSpec == .dark2026 && g1.themeSpec == .ideilDark && g2.themeSpec == .ideilLight &&
       Command.themeIdeilDark.title == "Preferences: IDEiL Dark Theme") s!"{labels}"
@@ -414,12 +414,12 @@ def run (ck : Check) : IO Unit := do
   feedChecks ck
   fixChecks ck
   otherChecks ck
-  IO.println s!"  TH3 fidelity, IDEiL Dark vs Dark 2026: {fidelity .ideilDark .dark2026}"
-  IO.println s!"  TH3 fidelity, IDEiL Light vs Light 2026: {fidelity .ideilLight .light2026}"
+  IO.println s!"  fidelity, IDEiL Dark vs Dark 2026: {fidelity .ideilDark .dark2026}"
+  IO.println s!"  fidelity, IDEiL Light vs Light 2026: {fidelity .ideilLight .light2026}"
   let t0 ← IO.monoMsNow
   let n ← (pure ((ThemeRecipe.ideil.setSeed .accent .dark ⟨1, 2, 3⟩).derive .dark).styles.size :
     IO Nat)
   let t1 ← IO.monoMsNow
-  IO.println s!"  TH3 timing: derive of {n} slots {t1 - t0} ms"
+  IO.println s!"  timing: derive of {n} slots {t1 - t0} ms"
 
 end ThRecipe

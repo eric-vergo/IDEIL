@@ -74,15 +74,15 @@ def contrastChecks (ck : Check) : IO Unit := do
     let src := r.mode
     let p := r.pairUp src
     let bad := lost r src p
-    ck s!"TH9: the generated {src.other.key} mode of {n} meets every target its {src.key} mode \
+    ck s!"the generated {src.other.key} mode of {n} meets every target its {src.key} mode \
       meets"
       bad.isEmpty (showLost bad)
     -- and back: the generated mode generating the first one again
     let p2 := { p with mode := src.other }.pairUp src.other
     let bad2 := lost { p with mode := src.other } src.other p2
-    ck s!"TH9: generated back from {src.other.key}, {n}'s {src.key} mode meets every target"
+    ck s!"generated back from {src.other.key}, {n}'s {src.key} mode meets every target"
       bad2.isEmpty (showLost bad2)
-    ck s!"TH9: generating {n}'s other mode keeps its pins and their colours"
+    ck s!"generating {n}'s other mode keeps its pins and their colours"
       (p.pins == r.pins && p.paired && p.mode == r.mode &&
         r.pins.all fun sl => p.override? src.other sl == r.override? src sl) ""
   -- a pinned surface is copied as it is: the dark gutter in the light mode. A target is lost only
@@ -97,21 +97,21 @@ def contrastChecks (ck : Check) : IO Unit := do
       met.contains (x.fg, x.surface)).map fun x => (x.surface, false, x.target)
     p.isPinned q.surface &&
       ({ p with mode := .light }.fixJointIn sp q.fg surfaces matches .unreachable ..)
-  ck "TH9: with a pinned surface, only the targets no lightness can meet beside it are lost"
+  ck "with a pinned surface, only the targets no lightness can meet beside it are lost"
     (impossible && p.override? .light .gutter == r.override? .dark .gutter) (showLost bad)
 
 /-- The `#@` lines of a pair. -/
 def lineChecks (ck : Check) : IO Unit := do
   let one := ThemeRecipe.ideil.toLines
-  ck "TH9: a recipe of one mode prints no pair or follow line"
+  ck "a recipe of one mode prints no pair or follow line"
     (!one.any fun l => l.startsWith "#@ pair" || l.startsWith "#@ follow") ""
   let p := { edited.pairUp .dark with follow := true }
   let back := (ThemeRecipe.ofLines p.toLines).1
-  ck "TH9: a pair with the follow flag reads back as it was printed" (back == some p)
+  ck "a pair with the follow flag reads back as it was printed" (back == some p)
     s!"{(back.map (·.paired))} {(back.map (·.follow))}"
-  ck "TH9: a file without the new lines reads as one mode, not following"
+  ck "a file without the new lines reads as one mode, not following"
     ((ThemeRecipe.ofLines one).1.any fun r => !r.paired && !r.follow) ""
-  ck "TH9: the other mode's name is made from the shown one's"
+  ck "the other mode's name is made from the shown one's"
     (ThemeRecipe.otherName "Solarized Dark" .dark == "Solarized Light" &&
       ThemeRecipe.otherName "Dark 2026" .dark ThemeEditor.takenNames == "Dark 2026 (light)" &&
       ThemeRecipe.otherName "Mine" .light == "Mine (dark)") ""
@@ -125,19 +125,19 @@ def fileChecks (ck : Check) : IO Unit := do
   let both := c.recipe.any fun q => q.paired && q.follow &&
     q.overrides .dark == p.overrides .dark && q.overrides .light == p.overrides .light &&
     (q.derive .light).styles == (p.derive .light).styles
-  ck "TH9: a theme file saved with a pair and read again has both modes"
+  ck "a theme file saved with a pair and read again has both modes"
     (both && c.bad.isEmpty && c.editedOutside.isEmpty && c.spec.styles == sp.styles) s!"{c.bad}"
   let light := p.derive .light
   let (dr, outside) := ThemeFile.designerRecipe light (some c)
-  ck "TH9: the designer takes the file's pair in its other mode for that mode's theme"
+  ck "the designer takes the file's pair in its other mode for that mode's theme"
     (dr.mode == .light && dr.paired && outside.isEmpty && (dr.derive).styles == light.styles) ""
   let (dr1, _) := ThemeFile.designerRecipe light
     (some (ThemeFile.ofText (ThemeFile.toText (r.derive .dark) (some r))))
-  ck "TH9: a recipe of one mode is not taken for a theme of its other mode"
+  ck "a recipe of one mode is not taken for a theme of its other mode"
     (dr1 == light.designRecipe) ""
   let t1 := ThemeFile.toText (r.derive .dark) (some r)
   let c1 := ThemeFile.ofText t1
-  ck "TH9: a theme file of one mode is written and read as before"
+  ck "a theme file of one mode is written and read as before"
     (!(t1.splitOn "#@ pair").length > 1 && !(t1.splitOn "#@ follow").length > 1 &&
       c1.recipe.any (fun q => !q.paired && !q.follow && q.overrides .light == r.overrides .light) &&
       c1.bad.isEmpty) ""
@@ -170,21 +170,21 @@ def modeChecks (ck : Check) : IO Unit := do
   let s := designer .ideilDark
   let s1 := go s [k 'm']
   let r1 := recipeOf s1
-  ck "TH9: m shows and edits the light mode of IDEiL Dark, live"
+  ck "m shows and edits the light mode of IDEiL Dark, live"
     (r1.mode == .light && r1.paired && s1.themeSpec.styles == (r1.derive .light).styles &&
       (s1.theme.editor.bg == (Theme.ofSpec (r1.derive .light) {}).editor.bg)) s1.themeSpec.name
   let s2 := go s1 [k 'm']
-  ck "TH9: m again shows the dark mode, as it was"
+  ck "m again shows the dark mode, as it was"
     ((recipeOf s2).mode == .dark && s2.themeSpec.styles == ThemeSpec.ideilDark.styles) ""
   let s3 := go s1 [k 'z']
-  ck "TH9: undo after the Mode switch goes back to the mode before"
+  ck "undo after the Mode switch goes back to the mode before"
     (s3.themeSpec.styles == ThemeSpec.ideilDark.styles) s3.themeSpec.name
   -- a fitted theme: the other mode is generated (its overrides re-solved) the first time
   let d := designer .dark2026
   let r := recipeOf d
   let d1 := go d [k 'm']
   let want := (r.pairUp .dark ThemeEditor.takenNames).derive .light
-  ck "TH9: the first switch of a theme of one mode generates its other mode"
+  ck "the first switch of a theme of one mode generates its other mode"
     (d1.themeSpec.styles == want.styles && (recipeOf d1).paired &&
       d1.themeSpec.name.startsWith "Dark 2026 (light)") d1.themeSpec.name
   -- the toolbar's Mode switch, by mouse
@@ -193,19 +193,19 @@ def modeChecks (ck : Check) : IO Unit := do
   let dm := match ctl with
     | some (x, _, _) => go d (ThDesigner.click (rg.toolbar.x + x) rg.toolbar.y)
     | none => d
-  ck "TH9: a press on the Mode switch's Light side switches the mode"
+  ck "a press on the Mode switch's Light side switches the mode"
     (ctl.isSome && dm.themeSpec.styles == want.styles) ""
   -- `o`: generated again from the shown mode, undoable; the shown theme is unchanged
   let e := (go d1 [k 'm']).setThemeEd { ted (go d1 [k 'm']) with hint := "" }
   let ec := go e [k 'i']  -- an override in the dark mode
   let eo := go ec [k 'o']
   let ro := recipeOf eo
-  ck "TH9: o generates the other mode again from the shown one"
+  ck "o generates the other mode again from the shown one"
     (ro.overrides .light == ((recipeOf ec).pairUp .dark ThemeEditor.takenNames).overrides .light &&
       eo.themeSpec.styles == ec.themeSpec.styles && (ted eo).undo.size == (ted ec).undo.size + 1)
     (ted eo).hint
   let eu := go eo [k 'z']
-  ck "TH9: undo after o restores the other mode as it was"
+  ck "undo after o restores the other mode as it was"
     ((recipeOf eu).overrides .light == (recipeOf ec).overrides .light) ""
 
 /-- The Pair view in cells. -/
@@ -215,7 +215,7 @@ def pairChecks (ck : Check) : IO Unit := do
   let te := ted s
   let c := cacheOf s
   let o? := te.other?
-  ck "TH9: P shows the scene in both modes side by side, the same size"
+  ck "P shows the scene in both modes side by side, the same size"
     (te.pairView && !rg.other.isEmpty && rg.preview.w == rg.other.w && rg.preview.x < rg.other.x &&
       (o?.any fun o => o.mode == .light && o.frame.cols == c.frame.cols &&
         o.frame.rows == c.frame.rows)) s!"{repr rg.preview} {repr rg.other}"
@@ -225,7 +225,7 @@ def pairChecks (ck : Check) : IO Unit := do
       dg (p.frame ThemeSpec.ideilDark) == dg c.frame &&
         dg (p.frame ThemeSpec.ideilLight) == dg o.frame && dg c.frame != dg o.frame
     | _, _ => false
-  ck "TH9: the Pair view's previews are one scene themed with each mode" same ""
+  ck "the Pair view's previews are one scene themed with each mode" same ""
   -- drawn: the other preview's cells at its region (the terminal keeps their colours)
   let scr := render s s.cols s.rows
   let drawn := match o? with
@@ -233,8 +233,8 @@ def pairChecks (ck : Check) : IO Unit := do
         (List.range (min o.frame.cols rg.other.w)).all fun x =>
           scr.get (rg.other.y + y) (rg.other.x + x) == o.frame.get y x
     | none => false
-  ck "TH9: the terminal draws the other mode's cells at its preview" drawn ""
-  ck "TH9: the probe row names both previews' modes"
+  ck "the terminal draws the other mode's cells at its preview" drawn ""
+  ck "the probe row names both previews' modes"
     ((Screen.rowText scr rg.probe.y).contains "Dark ·" &&
       (Screen.rowText scr rg.probe.y).contains "Light · m shows and edits this mode") ""
   -- what only one mode has leaves the other preview as it was: an override of the shown mode,
@@ -243,18 +243,18 @@ def pairChecks (ck : Check) : IO Unit := do
   -- shared)
   let (s0, cs) := s.setSlotStyle .tokString { fg := .rgb 0xE0 0x90 0x40 }
   let s0 := go (runJobs s0 cs) []
-  ck "TH9: an override in the dark mode leaves the light preview as it was"
+  ck "an override in the dark mode leaves the light preview as it was"
     (s0.themeSpec != s.themeSpec && ((ted s0).other?.map (dg ·.frame)) == o?.map (dg ·.frame)) ""
   let sl := go s [k 'm']
   let ol := (ted sl).other?
   let bg := ThemeRecipe.ideil.seeds.get .background .light
   let (s1, cs) := sl.setSeedColor .background ⟨bg.r - 8, bg.g - 4, bg.b⟩
   let s1 := go (runJobs s1 cs) []
-  ck "TH9: an edit of the light background leaves the dark preview as it was"
+  ck "an edit of the light background leaves the dark preview as it was"
     (s1.themeSpec != sl.themeSpec && (ol.any (·.mode == .dark)) &&
       ((ted s1).other?.map (dg ·.frame)) == ol.map (dg ·.frame) &&
       ((ted s1).other?.map (·.key)) == ol.map (·.key)) ""
-  ck "TH9: in the light mode the light preview is on the right and is the one edited"
+  ck "in the light mode the light preview is on the right and is the one edited"
     (sl.themeRegions.preview.x > sl.themeRegions.other.x) ""
   -- a shared seed changes both
   let kw := ThemeRecipe.ideil.seeds.get .keyword .dark
@@ -263,7 +263,7 @@ def pairChecks (ck : Check) : IO Unit := do
   let r2 := recipeOf s2
   let fresh := (r2.derive .light)
   let o2 := (ted s2).other?
-  ck "TH9: an edit of a shared seed changes the other preview too, as a whole derive gives it"
+  ck "an edit of a shared seed changes the other preview too, as a whole derive gives it"
     ((o2.map (dg ·.frame)) != o?.map (dg ·.frame) &&
       (((ted s2).otherFor?.map (·.2.1.styles)) == some fresh.styles) &&
       (match (ted s2).port, o2 with
@@ -275,7 +275,7 @@ def pairChecks (ck : Check) : IO Unit := do
   let on := match ThemeEditor.pairCtl t.w with
     | some (x, _) => go off (ThDesigner.click (t.x + x + 1) (t.y + 2))
     | none => off
-  ck "TH9: P again shows one preview; the tray's Pair control shows two again"
+  ck "P again shows one preview; the tray's Pair control shows two again"
     (!(ted off).pairView && off.themeRegions.other.isEmpty && (ted off).other?.isNone &&
       (ted on).pairView && (ted on).other?.isSome) ""
 
@@ -293,7 +293,7 @@ def otherDeriveChecks (ck : Check) : IO Unit := do
     ("a control", { r with tint := 50 })]
   for (n, r') in edits do
     let (_, sp, _) := ThemeEditor.otherSpec r' (some held)
-    ck s!"TH9: the other mode after {n} equals a whole derive"
+    ck s!"the other mode after {n} equals a whole derive"
       (sp.styles == (r'.derive .light).styles) ""
 
 /-- Following the macOS appearance. -/
@@ -303,42 +303,42 @@ def followChecks (ck : Check) : IO Unit := do
   let s := designer .ideilDark (gui := true)
   let s := app s false
   let f := go s [k 'M']
-  ck "TH9: M follows the macOS appearance with the designer's pair"
+  ck "M follows the macOS appearance with the designer's pair"
     (f.themeFollow.on && (recipeOf f).follow && (recipeOf f).paired &&
       f.themeSpec.styles == ThemeSpec.ideilDark.styles) ""
   let l := app f true
-  ck "TH9: the system turning light applies the light mode, live"
+  ck "the system turning light applies the light mode, live"
     ((recipeOf l).mode == .light && l.themeSpec.styles == ThemeSpec.ideilLight.styles) ""
   let d := app l false
-  ck "TH9: and dark again the dark mode"
+  ck "and dark again the dark mode"
     ((recipeOf d).mode == .dark && d.themeSpec.styles == ThemeSpec.ideilDark.styles) ""
   -- edits of the pair are followed: a keyword seed changed, then the appearance changes
   let kw := ThemeRecipe.ideil.seeds.get .keyword .dark
   let (e, cs) := (d.select (.seed .keyword)).setSeedColor .keyword ⟨kw.r, kw.g, 0x20⟩
   let e := go (runJobs e cs) []
   let el := app e true
-  ck "TH9: an edit of the pair is followed into the other mode"
+  ck "an edit of the pair is followed into the other mode"
     (el.themeSpec.styles == ((recipeOf e).derive .light).styles) ""
   -- following off: an appearance change changes nothing
   let o := go d [k 'M']
   let o2 := app o true
-  ck "TH9: with following off an appearance change leaves the theme as it was"
+  ck "with following off an appearance change leaves the theme as it was"
     (!o.themeFollow.on && o2.themeSpec == o.themeSpec && o2.sysLight? == some true) ""
   -- outside the designer: the command, IDEiL's presets as a pair
   let g := app (base 140 40 .ideilDark (gui := true)) false
   let (g1, _) := feed g [.app (.command .themeFollowMac)]
   let g2 := app g1 true
-  ck "TH9: Follow macOS Appearance on IDEiL Dark applies IDEiL Light when the system is light"
+  ck "Follow macOS Appearance on IDEiL Dark applies IDEiL Light when the system is light"
     (g1.themeFollow.on && g2.themeSpec.styles == ThemeSpec.ideilLight.styles) g2.themeSpec.name
   -- VS Code: a theme picked by hand while following is the theme for the present appearance
   let (g3, _) := feed g2 [.app (.command .themeLight2026)]
   let g4 := app g3 false
   let g5 := app g4 true
-  ck "TH9: a theme picked while following becomes the theme for the present appearance (VS Code)"
+  ck "a theme picked while following becomes the theme for the present appearance (VS Code)"
     (g3.themeFollow.light == .spec .light2026 && g4.themeSpec.styles == ThemeSpec.ideilDark.styles
       && g5.themeSpec == ThemeSpec.light2026) g5.themeSpec.name
   let items := g3.themePickItems
-  ck "TH9: the Color Theme pick offers Follow macOS appearance, on, and names the appearance"
+  ck "the Color Theme pick offers Follow macOS appearance, on, and names the appearance"
     ((items.find? (·.label == "Follow macOS appearance")).any (·.detail == "on") &&
       ((g3.openThemePick.overlay.bind fun
         | .quickPick q => q.titleOverride?
@@ -348,13 +348,13 @@ def followChecks (ck : Check) : IO Unit := do
   let (t1, _) := feed t [.app (.command .nextTab)]
   let t2 := app t1 true
   let back := go t2 [.app (.command .nextTab)]
-  ck "TH9: off the designer's tab the pair still follows, and the designer keeps it"
+  ck "off the designer's tab the pair still follows, and the designer keeps it"
     (t1.cur.kind != .themeEditor && t2.themeSpec.styles == ThemeSpec.ideilLight.styles &&
       back.cur.kind == .themeEditor && (recipeOf back).mode == .light &&
       (recipeOf back).paired && (ted back).recipeWant?.isNone) s!"{t2.themeSpec.name}"
   -- the terminal never reads the appearance; the command says so
   let (tm, _) := feed (base 140 40 .ideilDark) [.app (.command .themeFollowMac)]
-  ck "TH9: in the terminal Follow macOS Appearance says it needs the GUI"
+  ck "in the terminal Follow macOS Appearance says it needs the GUI"
     (!tm.themeFollow.on && tm.message.contains "needs the GUI") tm.message
 
 /-- Every check of this module that runs in the stub suite. -/
@@ -393,7 +393,7 @@ def guiChecks (ck : Check) : IO Unit := do
         {osp.styles == ThemeSpec.ideilLight.styles} \
         {dg e1.frame == dg ((p.frame s.themeSpec).resolve (p.pal s.themeSpec))}"
     | _, _, _, _ => "missing"
-  ck "TH9 GUI: the Pair view embeds the scene twice, each resolved with its own mode's palette"
+  ck "GUI: the Pair view embeds the scene twice, each resolved with its own mode's palette"
     (es.size == 2 && ok) s!"{es.size} embeds: {why}"
   -- no tile of an embed reaches past its points (a scene's grid is wider than the points it is
   -- composed at): with two previews one would draw over the other
@@ -410,9 +410,9 @@ def guiChecks (ck : Check) : IO Unit := do
             bad := bad.push s!"tile at {n 4} {n 5}, {n 2} cells, ends at {right} past {e.x + e.w}"
     return bad
   let bad := overrun s ++ overrun (ThPixel.feedG s [k 'P'])
-  ck "TH9 GUI: no tile of an embedded scene reaches past the embed (one preview or two)"
+  ck "GUI: no tile of an embedded scene reaches past the embed (one preview or two)"
     bad.isEmpty s!"{bad}"
-  ck "TH9 GUI: the second embed's colours are resolved: no palette-relative colour reaches the host"
+  ck "GUI: the second embed's colours are resolved: no palette-relative colour reaches the host"
     (es[1]?.any fun e => e.frame.chrome.all fun op =>
       (Paint.opColor op).all fun (c, _, _) => c matches .rgb ..) ""
   -- the second embed under another palette: only its own rectangle changes
@@ -429,7 +429,7 @@ def guiChecks (ck : Check) : IO Unit := do
       for j in [0:f1.cols] do
         if f1.get i j != f2.get i j then
           if r.contains j i then inn := true else out := false
-    ck "TH9 GUI: the other mode's palette leaves every host cell and tile as it was"
+    ck "GUI: the other mode's palette leaves every host cell and tile as it was"
       (inn && out && f1.tiles == f2.tiles) ""
   -- the stores, at the two sizes TH15 measured
   for (w, h) in #[(1440, 900), (2560, 1440)] do
@@ -438,27 +438,27 @@ def guiChecks (ck : Check) : IO Unit := do
     let t := { t with hoverPt := some (pr.x + pr.w / 2, pr.y + pr.h / 2) }
     let f := Draw.frame t
     let (o, b, n) := (f.chrome.size, Draw.poolBytes f, f.tiles.size / 6)
-    IO.println s!"  TH9 caps at {w} × {h} pt with the Pair view: {o} ops, {b} pool bytes, \
+    IO.println s!"  caps at {w} × {h} pt with the Pair view: {o} ops, {b} pool bytes, \
       {n} tiles (stores {Draw.opStore}, {Draw.textPool}, {Draw.tileStore})"
-    ck s!"TH9 GUI: the Pair view's frame fits the GUI's stores at {w} × {h} pt"
+    ck s!"GUI: the Pair view's frame fits the GUI's stores at {w} × {h} pt"
       (o < Draw.opStore && b < Draw.textPool && n < Draw.tileStore &&
         (Draw.designerEmbeds t).size == 2) s!"{o} ops, {b} bytes, {n} tiles"
   -- the targets, and presses on them
   let names := (PxThemeEd.targets s).map (·.1)
-  ck "TH9 GUI: the Mode switch, Follow macOS, Pair and the second preview are targets"
+  ck "GUI: the Mode switch, Follow macOS, Pair and the second preview are targets"
     (#["theme.mode:dark", "theme.mode:light", "theme.follow", "theme.pair",
       "theme.preview.other"].all names.contains) ""
   let s1 := (ThPixel.clickAt? s "theme.pair").getD s
   let s2 := (ThPixel.clickAt? s1 "theme.mode:light").getD s1
-  ck "TH9 GUI: a press on Pair shows one preview; on the Mode switch's Light side the light mode"
+  ck "GUI: a press on Pair shows one preview; on the Mode switch's Light side the light mode"
     (!(ted s1).pairView && (Draw.designerEmbeds s1).size == 1 &&
       (recipeOf s2).mode == .light && s2.themeSpec.styles == ThemeSpec.ideilLight.styles) ""
   let s3 := (ThPixel.clickAt? s "theme.follow").getD s
-  ck "TH9 GUI: a press on Follow macOS follows the appearance with the pair"
+  ck "GUI: a press on Follow macOS follows the appearance with the pair"
     (s3.themeFollow.on && (recipeOf s3).follow) ""
   -- the pixel layer draws the Mode switch's shown side filled and the Pair control marked
   let ops := PxThemeEd.ops s
-  ck "TH9 GUI: the header draws the Mode switch and Follow macOS, the tray the Pair control"
+  ck "GUI: the header draws the Mode switch and Follow macOS, the tray the Pair control"
     (["Dark", "Light", "Follow macOS", "Pair  P"].all fun t =>
       ops.any fun | .text _ _ x .. => x == t | _ => false) ""
 
@@ -472,11 +472,11 @@ def loopChecks (ck : Check) : IO Unit := do
   let reads ← IO.mkRef 0
   let b := { b with systemLight := do reads.modify (· + 1); return some (← light.get) }
   IdeilGui.appearAt.set 0
-  let some sh ← IdeilGui.step b {} { st := s } | ck "TH9 loop: a shell" false ""; return
+  let some sh ← IdeilGui.step b {} { st := s } | ck "loop: a shell" false ""; return
   light.set true
   IdeilGui.appearAt.set 0
-  let some sh ← IdeilGui.step b {} sh | ck "TH9 loop: a step" false ""; return
-  ck "TH9 loop: the system turning light applies the light mode in the next step"
+  let some sh ← IdeilGui.step b {} sh | ck "loop: a step" false ""; return
+  ck "loop: the system turning light applies the light mode in the next step"
     (sh.st.themeSpec.styles == ThemeSpec.ideilLight.styles && sh.st.sysLight? == some true)
     sh.st.themeSpec.name
   -- following off: nothing is read, nothing changes
@@ -484,8 +484,8 @@ def loopChecks (ck : Check) : IO Unit := do
   let n0 ← reads.get
   light.set false
   IdeilGui.appearAt.set 0
-  let some sh2 ← IdeilGui.step b {} { sh with st := off } | ck "TH9 loop: a step" false ""; return
-  ck "TH9 loop: with following off the appearance is not read and the theme stays"
+  let some sh2 ← IdeilGui.step b {} { sh with st := off } | ck "loop: a step" false ""; return
+  ck "loop: with following off the appearance is not read and the theme stays"
     ((← reads.get) == n0 && sh2.st.themeSpec == off.themeSpec) ""
 
 /-- The checks on the scenes (the th-only stage). -/
@@ -536,7 +536,7 @@ def runTiming (ck : Check) : IO Unit := do
       | some p => ((p.frame (if i % 2 == 0 then .ideilLight else .light2026)).resolve
           (p.pal .ideilLight)).cols
       | none => 0
-    let (load, r) ← ThProv.withTimingLock (owner := "TH9 (LeanTests/ThPair.lean timing)") do
+    let (load, r) ← ThProv.withTimingLock (owner := "(LeanTests/ThPair.lean timing)") do
       let _ ← ThProv.timeRuns 5 (nudge two)
       let a ← ThProv.timeRuns 30 (nudge two)
       let b ← ThProv.timeRuns 30 (nudge one)
@@ -552,7 +552,7 @@ def runTiming (ck : Check) : IO Unit := do
     let over (i : Nat) (budget : Float) : String :=
       if (r.getD i (0, 0)).2 > budget then s!" (p95 over the {budget} ms budget)" else ""
     let added := (r.getD 3 (0, 0)).1 - (r.getD 4 (0, 0)).1
-    lines := lines.push s!"TH9 timing ({w} × {h} pt, each preview {pr.w} × {pr.h}, median / p95, \
+    lines := lines.push s!"timing ({w} × {h} pt, each preview {pr.w} × {pr.h}, median / p95, \
       load {load}): seed nudge with the Pair view {fmt 0}{over 0 4}, with one preview {fmt 1}\
       {over 1 4} (of the difference: the other mode derived again {fmt 7}, drawn and resolved \
       {fmt 8}); the light mode's own background with the Pair view {fmt 2}{over 2 4}, with one \
@@ -561,6 +561,6 @@ def runTiming (ck : Check) : IO Unit := do
       {if added > 0.5 then " (over the 0.5 ms budget)" else ""}; live resize of both previews \
       {fmt 5}{over 5 4}"
   for l in lines do IO.println l
-  ck "TH9: the Pair view's timing reported" true ""
+  ck "the Pair view's timing reported" true ""
 
 end ThPair

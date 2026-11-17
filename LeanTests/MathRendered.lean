@@ -66,54 +66,54 @@ private def reducerChecks (check : Check) : IO Unit := do
   let n := s2.mathCells sq
   let scr0 := render s2 s2.cols s2.rows
   let fs := scr0.formulas
-  check "R6M2 view: the concealed span's cells are blank, the formula drawn over them"
+  check "view: the concealed span's cells are blank, the formula drawn over them"
     (n < "$x^2$".length && (textRow s2 scr0 1).startsWith
       ("-- the square " ++ String.ofList (List.replicate n ' ') ++ " here"))
     s!"{n} {textRow s2 scr0 1}"
   let comp := (frame s2).formulas
   check
-      "R6M2 view: an inline formula (place 1) and a display block (place 2), clipped to the \
+      "view: an inline formula (place 1) and a display block (place 2), clipped to the \
             text area"
     (comp.size == 2 && comp.any (·.place == 1) && comp.any (·.place == 2) &&
         comp.all (·.clip.isSome)) s!"{comp.map (·.place)}"
   let rows := s2.mathExtraRows 2
   check
-      "R6M2 view: the inline formula covers the span's cells on its row, the block its rows \
+      "view: the inline formula covers the span's cells on its row, the block its rows \
             below line 3"
     (fs.any (fun d => d.place == 1 && d.x == t.x + 14 && d.y == t.y + 1 && d.w == n && d.h == 1) &&
      fs.any (fun d => d.place == 2 && d.y == t.y + 3 && d.h == rows))
     s!"{fs.map fun d => (d.place, d.x, d.y, d.w, d.h)}"
-  check "R6M2 rows: the block takes its laid-out rows (line 4 two rows further down)"
+  check "rows: the block takes its laid-out rows (line 4 two rows further down)"
     ((s2.viewRows t.h).rowOf? 3 == some 5 && rows == 2)
         s!"{(s2.viewRows t.h).rowOf? 3}"
   -- the error: the source, squiggled, KaTeX's message in the hover
   let bad := (s2.cur.math.on 4)[0]!
-  check "R6M2 error: KaTeX's message kept, the span shows its source"
+  check "error: KaTeX's message kept, the span shows its source"
       ((s2.mathError? bad).any (has · "KaTeX parse error") &&
     (textRow s2 (render s2 s2.cols s2.rows) 6).startsWith "-- bad $\\frac{1$ end")
     (textRow s2 (render s2 s2.cols s2.rows) 6)
   let cells := (render s2 s2.cols s2.rows).cells[t.y + 6]!
-  check "R6M2 error: the squiggle (underline in the error colour) on the span only"
+  check "error: the squiggle (underline in the error colour) on the span only"
     ((cells[t.x + 7]!).style.underline && (cells[t.x + 7]!).style.fg == (s2.theme.diag .error).fg &&
         !(cells[t.x + 3]!).style.underline) ""
   let inBad := at' s2 ⟨4, 10⟩
-  check "R6M2 error: no squiggle while the caret is inside"
+  check "error: no squiggle while the caret is inside"
       (!((render inBad inBad.cols inBad.rows).cells[t.y + 6]![t.x + 7]!).style.underline) ""
   let hv := s2.mathHover? (t.x + 8) (t.y + 6)
-  check "R6M2 hover: KaTeX's message over a failed span"
+  check "hover: KaTeX's message over a failed span"
       (hv.any fun h =>
         h.sig == "$\\frac{1$" && h.doc.startsWith "KaTeX: " && !has h.doc "KaTeX parse error")
         s!"{hv.map (·.doc)}"
   let hv2 := s2.mathHover? (t.x + 15) (t.y + 1)
-  check "R6M2 hover: the source over a concealed span"
+  check "hover: the source over a concealed span"
       (hv2.any fun h => h.sig == "$x^2$" && h.doc.isEmpty && h.byMouse) s!"{hv2.map (·.sig)}"
-  check "R6M2 hover: the source over a display block's row"
+  check "hover: the source over a display block's row"
       ((s2.mathHover? (t.x + 4) (t.y + 4)).any (·.sig == "$$\\sum_i i$$")) ""
-  check "R6M2 hover: nothing over plain text" ((s2.mathHover? (t.x + 2) (t.y + 1)).isNone) ""
+  check "hover: nothing over plain text" ((s2.mathHover? (t.x + 2) (t.y + 1)).isNone) ""
   -- the mouse rests over the span: the hover comes from the reducer, no engine request
   let rest := { s2 with mouseRest? := some (t.x + 15, t.y + 1, 0), nowMs := 10_000 }
   let (rested, _) := rest.navTick
-  check "R6M2 hover: a resting mouse over a formula opens it"
+  check "hover: a resting mouse over a formula opens it"
       (rested.hover?.any (·.sig == "$x^2$") && rested.navReq?.isNone) ""
   -- the same through the reducer's events: a motion, then ticks past the rest delay
   let (mv, _) :=
@@ -121,7 +121,7 @@ private def reducerChecks (check : Check) : IO Unit := do
       (.mouse { kind := .drag, button := .none, col := t.x + 8, row := t.y + 6 })
   let (mv2, _) := update mv (.tick 5_100)
   let (mv3, _) := update mv2 (.tick 6_000)
-  check "R6M2 hover: events (motion, rest) over a failed span open KaTeX's message"
+  check "hover: events (motion, rest) over a failed span open KaTeX's message"
     (mv3.hover?.any (has ·.doc "KaTeX"))
         s!"rest {mv.mouseRest?} asked {mv3.mouseHoverAsked} hover {mv3.hover?.map (·.sig)}"
   let (mc, _) :=
@@ -129,7 +129,7 @@ private def reducerChecks (check : Check) : IO Unit := do
       (.mouse { kind := .drag, button := .none, col := t.x + 15, row := t.y + 1 })
   let (mc2, _) := update mc (.tick 7_100)
   let (mc3, _) := update mc2 (.tick 8_000)
-  check "R6M2 hover: events over a concealed span (after another hover) open its source"
+  check "hover: events over a concealed span (after another hover) open its source"
     (mc3.hover?.any (·.sig == "$x^2$"))
         s!"rest {mc.mouseRest?} asked {mc3.mouseHoverAsked} hover {mc3.hover?.map (·.sig)}"
   -- after a rest on an identifier (an engine hover request), over a formula
@@ -142,19 +142,19 @@ private def reducerChecks (check : Check) : IO Unit := do
       (.mouse { kind := .drag, button := .none, col := t.x + 15, row := t.y + 1 })
   let (mf2, _) := update mf (.tick 11_100)
   let (mf3, _) := update mf2 (.tick 12_000)
-  check "R6M2 hover: over a formula after an engine hover request"
+  check "hover: over a formula after an engine hover request"
     (mf3.hover?.any (·.sig == "$x^2$"))
         s!"req {me2.navReq?.isSome} rest {mf.mouseRest?} asked {mf3.mouseHoverAsked} hover \
               {mf3.hover?.map (·.sig)}"
   -- keystrokes in code lay out nothing; typing in a formula lays out the new one only
   let k1 := key (at' s2 ⟨0, 10⟩) (.char '2')
-  check "R6M2 keystroke: an edit outside the formulas lays out none"
+  check "keystroke: an edit outside the formulas lays out none"
       (k1.texCache.size == s2.texCache.size) s!"{k1.texCache.size} {s2.texCache.size}"
   let k2 := key (at' k1 ⟨1, 18⟩) (.char '3')
   let added := k2.texCache.toList.filter fun (k, _) => !k1.texCache.contains k
-  check "R6M2 keystroke: an edit in a formula lays out its new TeX only"
+  check "keystroke: an edit in a formula lays out its new TeX only"
       (added.map (·.1) == [TexMath.key "x^23" false]) s!"{added.map (·.1)}"
-  check "R6M2 counts" (s2.mathCounts == (2, 1)) s!"{s2.mathCounts}"
+  check "counts" (s2.mathCounts == (2, 1)) s!"{s2.mathCounts}"
 
 private def markdownChecks (check : Check) : IO Unit := do
   let th := Theme.gui
@@ -164,21 +164,21 @@ private def markdownChecks (check : Check) : IO Unit := do
   let ls := Markdown.render md 60 th {} (some look)
   let b := Infoview.layoutLines ls 60
   let spans := b.spans.flatMap id
-  check "R6M2 preview: an inline formula's no-break spaces under a `math` span"
+  check "preview: an inline formula's no-break spaces under a `math` span"
     (spans.any (fun (a, z, r) => r.kind == "math" && z - a == 4) &&
         has (Infoview.rowStrings b.rows)[0]! "Inline      here.") s!"{Infoview.rowStrings b.rows}"
-  check "R6M2 preview: a display paragraph → a block of its rows (`mathBlock`, 3 rows)"
+  check "preview: a display paragraph → a block of its rows (`mathBlock`, 3 rows)"
     (spans.any (fun (_, _, r) => r.kind == "mathBlock" && r.line == 3)) ""
-  check "R6M2 preview: code spans keep their `$`"
+  check "preview: code spans keep their `$`"
       (has ("\n".intercalate (Infoview.rowStrings b.rows).toList) "$x$") ""
   let ls0 := Markdown.render md 60 th {} (some fun _ _ => .pending)
-  check "R6M2 preview: the approximation where a formula is not drawn (the terminal)"
+  check "preview: the approximation where a formula is not drawn (the terminal)"
       (has ("\n".intercalate (Infoview.rowStrings (Infoview.layoutLines ls0 60).rows).toList) "∑")
       ""
   let plain := Markdown.render md 60 th
-  check "R6M2 preview: math off → unchanged rows"
+  check "preview: math off → unchanged rows"
       ((Infoview.rowStrings (Infoview.layoutLines plain 60).rows).any (has · "$e^{i\\pi}$")) ""
-  check "R6M2 preview: formulas listed for the layout"
+  check "preview: formulas listed for the layout"
       ((Markdown.formulas (md.splitOn "\n").toArray).size == 2) ""
 
 private def miscChecks (check : Check) : IO Unit := do
@@ -186,41 +186,41 @@ private def miscChecks (check : Check) : IO Unit := do
   let s := gui src
   let ov := { s with mathPreview := true, mathOverride := true, configSaved :=
                        { mathPreview := some false } }
-  check "R6M2 config: IDEIL_MATH_PREVIEW=on for the run, the stored `off` stays"
+  check "config: IDEIL_MATH_PREVIEW=on for the run, the stored `off` stays"
       (ov.uiConfig.mathPreview == some false) s!"{repr ov.uiConfig.mathPreview}"
   let (tg, _) := update ov (.app (.command .toggleMathPreview))
   let (tg2, _) := update tg (.app (.command .toggleMathPreview))
-  check "R6M2 config: the toggle is the user's choice (saved)"
+  check "config: the toggle is the user's choice (saved)"
       (!tg.mathOverride && tg2.uiConfig.mathPreview == some true) ""
   let none0 := { s with mathPreview := true, mathOverride := true, configSaved := {} }
-  check "R6M2 config: with no stored value nothing is written" (none0.uiConfig.mathPreview == none)
+  check "config: with no stored value nothing is written" (none0.uiConfig.mathPreview == none)
       ""
   -- vertical moves landing on a formula: the column of its source
   let s2 := gui "-- abcdefghijklmnopqrst\n-- the square $x^2$ here\n"
   let d0 := at' s2 ⟨0, 16⟩
   let d1 := key d0 .down
-  check "R6M2 down onto a formula: the caret keeps its column in the revealed source"
+  check "down onto a formula: the caret keeps its column in the revealed source"
       (d1.buf.cur == ⟨1, 16⟩) s!"{repr d1.buf.cur}"
   let one := gui "# T\n$$a + b$$\nafter\n" (path := "/w/N.md")
   let o1 := key (at' one ⟨0, 2⟩) .down
-  check "R6M2 down onto a line holding only a display formula: into its source at the column"
+  check "down onto a line holding only a display formula: into its source at the column"
       (o1.buf.cur == ⟨1, 2⟩) s!"{repr o1.buf.cur}"
   -- typing TeX in a formula: no abbreviation (`\sum` stays); outside a formula and with the preview
   -- off it still expands
   let ty (st : State) (txt : String) : State := txt.foldl (fun st c => key st (.char c)) st
   let tx := ty (at' (gui "-- see \n") ⟨0, 7⟩) "$\\sum_i$ \\to "
-  check "R6M2 typing TeX: no abbreviation inside `$…$` in a comment, one after it"
+  check "typing TeX: no abbreviation inside `$…$` in a comment, one after it"
     (tx.buf.getLine 0 == "-- see $\\sum_i$ → ") (tx.buf.getLine 0)
   -- keys faster than frames: no `prepareFrame` between them (the spans stale)
   let fast := "/-- $\\sum_i$".foldl (fun st c => (update st (.key (.char c) {})).1)
       (at' (gui "\ndef x := 1\n") ⟨0, 0⟩)
-  check "R6M2 typing TeX: keys faster than frames, a new docstring: no abbreviation"
+  check "typing TeX: keys faster than frames, a new docstring: no abbreviation"
       (fast.buf.getLine 0 == "/-- $\\sum_i$") (fast.buf.getLine 0)
   let tOff := ty (at' (gui "-- see \n" (on := false)) ⟨0, 7⟩) "$\\sum_i$"
-  check "R6M2 typing TeX: the preview off → abbreviations as before"
+  check "typing TeX: the preview off → abbreviations as before"
       (tOff.buf.getLine 0 != "-- see $\\sum_i$") (tOff.buf.getLine 0)
   let tCode := ty (at' (gui "def f := 1\n") ⟨0, 10⟩) " $ \\to "
-  check "R6M2 typing TeX: `$` in code is not math (the abbreviation expands)"
+  check "typing TeX: `$` in code is not math (the abbreviation expands)"
       (has (tCode.buf.getLine 0) "→") (tCode.buf.getLine 0)
   -- Page Down counts the block rows
   let many := "\n".intercalate
@@ -229,7 +229,7 @@ private def miscChecks (check : Check) : IO Unit := do
   let h := (layout pm).text.h
   let pd := key pm .pageDown
   let rows := (List.range pd.buf.cur.line).foldl (fun n l => n + 1 + pm.mathExtraRows l) 0
-  check "R6M2 Page Down: a page of rows (blocks counted), not of lines"
+  check "Page Down: a page of rows (blocks counted), not of lines"
       (pd.buf.cur.line < h && rows ≤ h && rows + 3 > h)
     s!"line {pd.buf.cur.line} rows {rows} h {h}"
 
@@ -268,9 +268,9 @@ def timing (check : Check) : IO Unit := do
     let t1 ← IO.monoNanosNow
     res := res.push s!"targets {if on then "on" else "off"} {(t1 - t0) / 20 / 1000} µs"
   IO.println
-      s!"R6M2 keystroke frame (update + prepareFrame + render + composition, 1200×800 \
+      s!"keystroke frame (update + prepareFrame + render + composition, 1200×800 \
             pt, 2000 lines, drawn formulas): {", ".intercalate res.toList}"
-  check "R6M2 timing: a keystroke frame with the formulas drawn stays under 9 ms"
+  check "timing: a keystroke frame with the formulas drawn stays under 9 ms"
       (times.getD 1 0 < 9000) s!"{res}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/

@@ -71,65 +71,65 @@ def jobChecks (ck : Check) : IO Unit := do
   let (s, cs) := openD (base 140 40 .dark2026Term)
   let jobs := recipeJobs cs
   let h := specHash s.themeSpec
-  ck "TH5b: opening the designer asks for the recipe once, off the main thread"
+  ck "opening the designer asks for the recipe once, off the main thread"
     (jobs.size == 1 && jobs.all (fun (sp, f, k) => sp == s.themeSpec && !f && k == h) &&
       (ted s).recipe?.isNone && (ted s).recipeWant? == some h) s!"{jobs.size}"
-  ck "TH5b: until the recipe arrives the source column says preset"
+  ck "until the recipe arrives the source column says preset"
     (ThemeEditor.sourceOf s .tokKeyword == "preset") (ThemeEditor.sourceOf s .tokKeyword)
   -- a second step asks for nothing more while the job runs
   let (s1, c1) := update s (.focus true)
-  ck "TH5b: no second recipe job while one runs" (recipeJobs c1).isEmpty ""
+  ck "no second recipe job while one runs" (recipeJobs c1).isEmpty ""
   -- edits made before it arrives: kept, the theme unchanged, then applied in order
   let s2 := s1.select (.slot .tokKeyword .fg)
   let (s2, c2) := feed s2 [key (.char 'i'), key (.char 'p')]
-  ck "TH5b: an edit made before the recipe arrives is kept, not applied, and the hint says so"
+  ck "an edit made before the recipe arrives is kept, not applied, and the hint says so"
     ((ted s2).pending.size == 2 && s2.themeSpec == s.themeSpec && (recipeJobs c2).isEmpty &&
       ((ted s2).hint.splitOn "applied when the recipe is ready").length > 1) (ted s2).hint
   let (s3, _) := answer s2 s.themeSpec h
   let r3 := (ted s3).recipe?
-  ck "TH5b: when the recipe arrives the kept edits are applied, in order"
+  ck "when the recipe arrives the kept edits are applied, in order"
     ((s3.themeSpec.get .tokKeyword).italic && (r3.any (·.isPinned .tokKeyword)) &&
       (ted s3).pending.isEmpty && ThemeEditor.sourceOf s3 .tokKeyword == "pinned" &&
       ((ted s3).hint.splitOn "2 edits applied").length > 1) (ted s3).hint
-  ck "TH5b: the fit is exact: the recipe derives the theme"
+  ck "the fit is exact: the recipe derives the theme"
     ((ThemeSpec.dark2026Term.designRecipe.derive).styles == ThemeSpec.dark2026Term.complete.styles)
     ""
   -- a picker drag before it arrives keeps only its last colour
   let s4 := s1.select (.seed .keyword)
   let (s4, _) := s4.setSeedColor .keyword ⟨200, 10, 10⟩
   let (s4, _) := s4.setSeedColor .keyword ⟨210, 20, 20⟩
-  ck "TH5b: a dragged colour is kept once, its last value shown"
+  ck "a dragged colour is kept once, its last value shown"
     ((ted s4).pending.size == 1 && s4.seedRgb? .keyword == some ⟨210, 20, 20⟩) ""
   -- undo takes back a kept edit
   let (s5, _) := feed s2 [key (.char 'z')]
-  ck "TH5b: z takes back the last kept edit" ((ted s5).pending.size == 1) (ted s5).hint
+  ck "z takes back the last kept edit" ((ted s5).pending.size == 1) (ted s5).hint
   -- a stale answer: the theme changed meanwhile (a preset picked from outside the designer)
   let (sl, _) := s2.applyTheme .light
   let (sl, cl) := update sl (.focus true)
   let hl := specHash sl.themeSpec
-  ck "TH5b: a theme set from outside asks for its own recipe and drops the kept edits"
+  ck "a theme set from outside asks for its own recipe and drops the kept edits"
     ((recipeJobs cl).any (·.2.2 == hl) && (ted sl).pending.isEmpty &&
       ((ted sl).hint.splitOn "dropped").length > 1) (ted sl).hint
   let (sl2, _) := answer sl s.themeSpec h
-  ck "TH5b: a stale recipe answer is dropped"
+  ck "a stale recipe answer is dropped"
     ((ted sl2).recipe?.isNone && sl2.themeSpec == sl.themeSpec && (ted sl2).recipeWant? == some hl)
     ""
   -- Save before the recipe arrives: made with the recipe when it does
   let (s6, c6) := feed s1 [key (.ctrl 's')]
-  ck "TH5b: Save before the recipe arrives waits for it" ((saves c6).isEmpty && (ted s6).saveWanted)
+  ck "Save before the recipe arrives waits for it" ((saves c6).isEmpty && (ted s6).saveWanted)
     (ted s6).hint
   let (s7, c7) := answer s6 s.themeSpec h
-  ck "TH5b: when it arrives the Save is made, with the recipe"
+  ck "when it arrives the Save is made, with the recipe"
     ((saves c7).any fun (sp, r?) => sp == s7.themeSpec && r?.isSome && r? == (ted s7).recipe?) ""
   -- Preferences: Save Theme outside the designer writes no recipe
   let (_, c8) := Command.run .saveTheme (base 100 30 .dark2026Term)
-  ck "TH5b: Save Theme outside the designer is the plain save (no recipe)"
+  ck "Save Theme outside the designer is the plain save (no recipe)"
     (c8 == #[.io (.saveTheme ThemeSpec.dark2026Term)]) s!"{c8.size}"
   -- the answer while the designer is not the active tab: dropped, asked again when it is
   let sOther := { s with active := 0 }
   let (sO, _) := answer sOther s.themeSpec h
   let te := (sO.docs.find? (·.kind == .themeEditor)).map (·.themeEd)
-  ck "TH5b: an answer while another tab is active is dropped and asked again later"
+  ck "an answer while another tab is active is dropped and asked again later"
     (te.any fun te => te.recipe?.isNone && te.recipeWant?.isNone) ""
 
 /-! ## The theme file -/
@@ -165,7 +165,7 @@ def shortcutChecks (ck : Check) : IO Unit := do
     let sp := r.derive r.mode
     for sl in #[ThemeSlot.tokKeyword, .editor, .selection, .status, .ansiBlack] do
       if r.pinWith sp sl != r.pin sl then bad := bad.push s!"pin {sl.key}"
-  ck "TH5b: one slot's style and the pin equal a whole derive's, in both modes"
+  ck "one slot's style and the pin equal a whole derive's, in both modes"
     bad.isEmpty s!"{bad.toList.take 6}"
 
 /-- Save, reload, the edited line, the old format, hostile lines. -/
@@ -175,7 +175,7 @@ def fileChecks (ck : Check) : IO Unit := do
   match saves cs with
   | #[(sp, some r)] =>
     let text := ThemeFile.toText sp (some r)
-    ck "TH5b: the designer's Save writes the slot lines, then the recipe"
+    ck "the designer's Save writes the slot lines, then the recipe"
       ((text.splitOn ThemeRecipe.header).length == 2 && (text.splitOn "\n#@").length > 10 &&
         (ThemeFile.ofText text).spec.complete.styles == sp.complete.styles) ""
     withRtTempDir fun dir => do
@@ -185,22 +185,22 @@ def fileChecks (ck : Check) : IO Unit := do
       let (start, custom) ← ThemeFile.choose (some f.toString) none
       let c? ← ThemeFile.readContents? f
       match start with
-      | none => ck "TH5b: the saved file gives the start theme" false ""
+      | none => ck "the saved file gives the start theme" false ""
       | some st =>
         let b := { base 140 40 st with themeCustom? := custom }
         let (s2, cs2) := openD b
         let jobs := recipeJobs cs2
-        ck "TH5b: on the file's theme the designer asks for the file's recipe"
+        ck "on the file's theme the designer asks for the file's recipe"
           (ok && jobs.size == 1 && jobs.all (·.2.1)) s!"{jobs.size}"
         let (s2, _) := answer s2 st (specHash s2.themeSpec) c?
         let r2 := (ted s2).recipe?
-        ck "TH5b: Save and restart keep the seeds, pins, links and overrides"
+        ck "Save and restart keep the seeds, pins, links and overrides"
           (r2.any fun r2 => r2.seeds == r.seeds && r2.pins == r.pins && r2.links == r.links &&
             r2.overrides r2.mode == r.overrides r.mode && r2.isPinned .tokNumber &&
             r2.linkOf? .tokChar == some .tokKeyword &&
             r2.seeds.get .keyword r2.mode == ⟨0xC0, 0x60, 0xE0⟩)
           s!"{r2.map (·.pins.map (·.key))}"
-        ck "TH5b: the restarted designer shows them in its source column"
+        ck "the restarted designer shows them in its source column"
           (ThemeEditor.sourceOf s2 .tokNumber == "pinned" &&
             ThemeEditor.sourceOf s2 .tokString == "override" &&
             ThemeEditor.sourceOf s2 .tokChar == "linked to token.keyword")
@@ -218,25 +218,25 @@ def fileChecks (ck : Check) : IO Unit := do
         let (s3, _) := openD b
         let (s3, _) := answer s3 st (specHash s3.themeSpec) c?
         let r3 := (ted s3).recipe?
-        ck "TH5b: a slot line edited outside wins and becomes an override"
+        ck "a slot line edited outside wins and becomes an override"
           (c.editedOutside == #[.tokKeyword] &&
             (s3.themeSpec.get .tokKeyword).fg == .rgb 0x12 0xAB 0x34 &&
             (r3.any fun r3 => (r3.override? r3.mode .tokKeyword).isSome && r3.seeds == r.seeds &&
               r3.isPinned .tokNumber))
           s!"{c.editedOutside.map (·.key)}"
-        ck "TH5b: the hint row says once that the line was edited outside the designer"
+        ck "the hint row says once that the line was edited outside the designer"
           (((ted s3).hint.splitOn "token.keyword was edited outside the designer").length == 2)
           (ted s3).hint
         let (s4, _) := feed s3 [key .down]
-        ck "TH5b: the note goes with the next key" (ted s4).hint.isEmpty (ted s4).hint
-      | _, _ => ck "TH5b: the edited file reads" false ""
-  | other => ck "TH5b: Ctrl-S in the designer saves once, with the recipe" false s!"{other.size}"
+        ck "the note goes with the next key" (ted s4).hint.isEmpty (ted s4).hint
+      | _, _ => ck "the edited file reads" false ""
+  | other => ck "Ctrl-S in the designer saves once, with the recipe" false s!"{other.size}"
   -- a file without the recipe header reads as before; saving it adds no recipe
   let plain := ThemeSpec.dark2026Term.toText
   let cp := ThemeFile.ofText (plain ++ "#@ a comment of the user's\n")
-  ck "TH5b: a file without the header has no recipe and reports no #@ line"
+  ck "a file without the header has no recipe and reports no #@ line"
     (cp.recipe.isNone && cp.bad.isEmpty && cp.editedOutside.isEmpty) ""
-  ck "TH5b: its designer recipe is the fit, nothing edited outside"
+  ck "its designer recipe is the fit, nothing edited outside"
     ((ThemeFile.designerRecipe ThemeSpec.dark2026Term (some cp)).2.isEmpty &&
       (ThemeFile.designerRecipe ThemeSpec.dark2026Term (some cp)).1 ==
         ThemeSpec.dark2026Term.designRecipe) ""
@@ -244,7 +244,7 @@ def fileChecks (ck : Check) : IO Unit := do
     (ThemeFile.saveRecipeFor ThemeSpec.dark2026Term (some cp) ==
       ThemeSpec.dark2026Term.designRecipe) ""
   let withR := ThemeFile.ofText (ThemeFile.toText ThemeSpec.ideilDark (some ThemeRecipe.ideil))
-  ck "TH5b: the file's recipe is kept for its own theme only"
+  ck "the file's recipe is kept for its own theme only"
     (ThemeFile.keptRecipe ThemeSpec.ideilDark (some withR) == withR.recipe &&
       ThemeFile.keptRecipe ThemeSpec.dark2026 (some withR) == none) ""
   ck "Save Theme outside the designer keeps the file's own recipe; another theme gets its own"
@@ -257,7 +257,7 @@ def fileChecks (ck : Check) : IO Unit := do
     "#@seed.keyword.dark=#FF0000‮\n#@" ++ "".pushn 'x' 600 ++ "\n"
   let ch := ThemeFile.ofText hostile
   let (rh, _) := ThemeFile.designerRecipe ThemeSpec.ideilDark (some ch)
-  ck "TH5b: hostile #@ lines are rejected one by one, the recipe still loads"
+  ck "hostile #@ lines are rejected one by one, the recipe still loads"
     (ch.bad.size == 2 && ch.recipe.isSome &&
       rh.seeds.get .keyword .dark == ThemeRecipe.ideil.seeds.get .keyword .dark) s!"{ch.bad}"
 
@@ -273,10 +273,10 @@ def fixChecks (ck : Check) : IO Unit := do
   match res with
   | .fixed r' _ flipped =>
     let after := (ratioIn (r'.derive .dark) .ansiBlack .terminal).getD 0
-    ck "TH5b: terminal.black on Dark 2026's terminal goes to the lighter side and meets 3:1"
+    ck "terminal.black on Dark 2026's terminal goes to the lighter side and meets 3:1"
       (before < 1.25 && flipped && after ≥ 3) s!"{before} → {after}, flipped {flipped}"
-  | other => ck "TH5b: terminal.black on Dark 2026's terminal is fixed" false s!"{repr other}"
-  ck "TH5b: the recipe of a moved pair differs" (ThRecipe.fixLiveR r .ansiBlack .terminal 3 != r) ""
+  | other => ck "terminal.black on Dark 2026's terminal is fixed" false s!"{repr other}"
+  ck "the recipe of a moved pair differs" (ThRecipe.fixLiveR r .ansiBlack .terminal 3 != r) ""
   -- a light foreground on a light surface: to the darker side
   let rl := ThemeRecipe.fit .light2026 .light
   -- (the editor a light grey, the keyword lighter still: its own side cannot reach 4.5:1)
@@ -288,20 +288,20 @@ def fixChecks (ck : Check) : IO Unit := do
   match ThRecipe.fixLive rl spl .tokKeyword .editor 4.5 with
   | .fixed r' _ flipped =>
     let after := (ratioIn (r'.derive .light) .tokKeyword .editor).getD 0
-    ck "TH5b: a light keyword on Light 2026's editor goes to the darker side and meets 4.5:1"
+    ck "a light keyword on Light 2026's editor goes to the darker side and meets 4.5:1"
       (flipped && after ≥ 4.5) s!"{after}, flipped {flipped}"
-  | other => ck "TH5b: a light-on-light pair is fixed" false s!"{repr other}"
+  | other => ck "a light-on-light pair is fixed" false s!"{repr other}"
   -- no lightness reaches 7:1 on a mid grey: reported, nothing moved
   let rg := r.setOverride .dark .selection { bg := .rgb 0x77 0x77 0x77 }
   let spg := rg.derive .dark
   match ThRecipe.fixLive rg spg .editor .selection 7 with
   | .unreachable w b =>
     let note := (ThemeCheck.reason? (.unreachable w b)).getD ""
-    ck "TH5b: a pair no lightness can fix is reported with the best white and black give"
+    ck "a pair no lightness can fix is reported with the best white and black give"
       (w < 7 && b < 7 && ThRecipe.fixLiveR rg .editor .selection 7 == rg &&
         (note.splitOn "no lightness of its hue reaches").length > 1) note
-  | other => ck "TH5b: the mid-grey pair is out of reach" false s!"{repr other}"
-  ck "TH5b: Fix never moves a pin"
+  | other => ck "the mid-grey pair is out of reach" false s!"{repr other}"
+  ck "Fix never moves a pin"
     (ThRecipe.fixLive (r.pin .ansiBlack) sp .ansiBlack .terminal 3 == .pinned) ""
   -- the property over seeded pairs
   let fgs : Array ThemeSlot := ThemeSlot.all.filter (·.paints.usesFg)
@@ -355,7 +355,7 @@ def fixChecks (ck : Check) : IO Unit := do
     | .pinned => unless rr.isPinned fg do bad := bad.push s!"{fg.key}: not pinned"
     | .notExplicit =>
       counts := (counts.1, counts.2.1, counts.2.2.1, counts.2.2.2 + 1)
-  ck "TH5b: over seeded pairs Fix reaches the target or says it cannot, by lightness only, never \
+  ck "over seeded pairs Fix reaches the target or says it cannot, by lightness only, never \
     a pin" (bad.isEmpty && counts.1 > 20) s!"{bad.toList.take 5} fixed/meets/out/none {counts}"
 
 /-- `f` on terminal.black and `a` on every page of Dark 2026, in the GUI drawn in cells. -/
@@ -368,7 +368,7 @@ def runScenes (ck : Check) : IO Unit := do
   let s1 := runJobs s1 c1
   let after := (ThemeEditor.pairsOf (cacheOf s1) .ansiBlack .fg).filter fun (p, _) =>
     p.role != .surface
-  ck "TH5b: f on terminal.black (Dark 2026, 1.13:1) raises it to its target"
+  ck "f on terminal.black (Dark 2026, 1.13:1) raises it to its target"
     (((ted s1).hint.splitOn "Fixed terminal.black").length > 1 && !after.isEmpty &&
       after.all fun (p, r?) => r?.any (· ≥ p.role.target - 0.005))
     s!"{(ted s1).hint} {after.map (·.2)}"
@@ -405,8 +405,8 @@ def runScenes (ck : Check) : IO Unit := do
         if let .fixed .. := r.fixJointOn sa.themeSpec k inkBg ink bs then
           left := left.push s!"{tb.label}: {ThemeCheck.chanName k inkBg}"
     | _, _, _ => left := left.push s!"{tb.label}: no pairs or recipe"
-  IO.println s!"  TH5b: a on Dark 2026, failing pairs per page before → after: {summary}"
-  ck "TH5b: a on every page of Dark 2026 leaves no failure Fix could remove, and moves no pin"
+  IO.println s!"  a on Dark 2026, failing pairs per page before → after: {summary}"
+  ck "a on every page of Dark 2026 leaves no failure Fix could remove, and moves no pin"
     (left.isEmpty && moved.isEmpty && fewer) s!"{left.toList.take 6} moved {moved} {summary}"
 
 /-- The stub suite's checks: the job, the file, Fix on recipes. -/
@@ -469,7 +469,7 @@ def runTiming (ck : Check) : IO Unit := do
   let (g0, gc) := openD (base 140 40 .dark2026 (gui := true))
   let onBlack := (runJobs g0 gc).select (.slot .ansiBlack .fg)
   let fixes := ((feed onBlack [key (.char 'f')]).1, (feed onBlack [key (.char 'a')]).1)
-  ck "TH5b: the timed f and a move terminal.black"
+  ck "the timed f and a move terminal.black"
     ((fixes.1.themeSpec.get .ansiBlack).fg != (onBlack.themeSpec.get .ansiBlack).fg &&
       (fixes.2.themeSpec.get .ansiBlack).fg != (onBlack.themeSpec.get .ansiBlack).fg)
     s!"{(ted fixes.1).hint} / {(ted fixes.2).hint}"
@@ -499,7 +499,7 @@ def runTiming (ck : Check) : IO Unit := do
     let t1 ← IO.monoNanosNow
     return (t1 - t0).toFloat / 1e6 + (if st.isNone then 1000 else 0)
   let measure : IO (Float × Array (String × Float × Float) × Array (Float × Float)) :=
-    ThProv.withTimingLock (owner := "TH5b (LeanTests/ThRecipeJobs.lean timing)") do
+    ThProv.withTimingLock (owner := "(LeanTests/ThRecipeJobs.lean timing)") do
       let load0 ← ThProv.loadAvg
       let mut rows : Array (String × Float × Float) := #[]
       let _ ← ThProv.timeRuns 3 firstReady
@@ -544,13 +544,13 @@ def runTiming (ck : Check) : IO Unit := do
     {extra[1]!.1}/{extra[1]!.2} ms (slot lines only), {extra[2]!.1}/{extra[2]!.2} ms (with a \
     recipe); before the job, the first edit's fit and derive on the main thread \
     {extra[3]!.1}/{extra[3]!.2} ms"
-  IO.println s!"TH5b timing (median/p95 ms, load {load}): {line}; {ex}"
+  IO.println s!"timing (median/p95 ms, load {load}): {line}; {ex}"
   if load > 33 then
-    IO.println s!"TH5b timing: not comparable (load {load})"
-    ck "TH5b: designer key and click timing (not comparable above load 33)" true ""
+    IO.println s!"timing: not comparable (load {load})"
+    ck "designer key and click timing (not comparable above load 33)" true ""
   else
     let firstOk := rows.all fun (n, _, p) => !n.startsWith "first edit" || p ≤ 4
-    ck "TH5b: the first colour edit costs the main thread at most 4 ms (p95), recipe ready or not; \
+    ck "the first colour edit costs the main thread at most 4 ms (p95), recipe ready or not; \
       no designer key or click more than 10 ms" (over.isEmpty && firstOk)
       s!"worst {worst}: {over.map (·.1)}; {line}"
 

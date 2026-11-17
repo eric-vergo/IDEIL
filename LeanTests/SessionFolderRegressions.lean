@@ -61,13 +61,13 @@ def run (check : Check) : IO Unit := do
     let link := tmp / "link"
     discard <| IO.Process.output { cmd := "ln", args := #["-s", proj.toString, link.toString] }
     let real ← Session.canonical proj.toString
-    check "QA7-501 canonical: /tmp and /private/tmp are one key"
+    check "canonical: /tmp and /private/tmp are one key"
       ((← Session.canonical "/tmp") == (← Session.canonical "/private/tmp") &&
        Session.fileName (← Session.canonical "/tmp") == Session.fileName
          (← Session.canonical "/private/tmp"))
       s!"{← Session.canonical "/tmp"} {← Session.canonical "/private/tmp"}"
     check
-      "QA7-501 canonical: a symlinked folder and its target are one key; a missing folder as given"
+      "canonical: a symlinked folder and its target are one key; a missing folder as given"
       ((← Session.canonical link.toString) == real && (← Session.canonical "/nonexistent/fv") ==
         "/nonexistent/fv")
       s!"{← Session.canonical link.toString} {real}"
@@ -79,11 +79,11 @@ def run (check : Check) : IO Unit := do
       let (ok, f) ← Session.save sess
       let back ← Session.load proj
       let back2 ← Session.load link
-      check "QA7-501 save under one spelling, load under the other: the same file, the tabs back"
+      check "save under one spelling, load under the other: the same file, the tabs back"
         (ok && f == (sdir / Session.fileName real).toString && back.map (·.tabs.size) == some 1 &&
          back2.map (·.tabs.size) == some 1 && (← Session.fileFor proj) == (← Session.fileFor link))
         s!"{ok} {f} {repr back}"
-      check "QA7-501 another folder's file is still not ours"
+      check "another folder's file is still not ours"
         ((← Session.loadFrom (sdir / Session.fileName real) "/elsewhere").isNone) ""
     finally
     Session.testDir.set none
@@ -93,7 +93,7 @@ def run (check : Check) : IO Unit := do
     do called.modify (· + 1); pure #[]
   let ds ← Ideil.Engine.guardEmbeddedScratch fake "#eval (List.range 100000000000).length"
   let ds2 ← Ideil.Engine.guardEmbeddedScratch fake "#check Nat.add_comm"
-  check "QA7-502 guardEmbeddedScratch: #eval refused without running, #check goes through"
+  check "guardEmbeddedScratch: #eval refused without running, #check goes through"
     (ds.size == 1 && ds[0]!.message == Ideil.Engine.embeddedEvalRefusedMsg && ds2.isEmpty &&
       (← called.get) == 1)
     s!"{repr ds} {← called.get}"
@@ -105,20 +105,20 @@ def run (check : Check) : IO Unit := do
   let bCells := (List.range 140).filter fun c => g1f.tabAt l1f.tabBar.x c == some (1, false)
   let bCol := bCells[bCells.length / 2]?
   match bCol with
-  | none => check "QA7-503 b.lean's tab cell in G1" false s!"{repr l1f.tabBar}"
+  | none => check "b.lean's tab cell in G1" false s!"{repr l1f.tabBar}"
   | some bc =>
     let l1 := layout g1
-    check "QA7-503 the cell is on the unfocused group's strip"
+    check "the cell is on the unfocused group's strip"
       (l1.hit bc l1.tabBar.y g1.isGui == some .tabBar2)
       s!"{repr (l1.hit bc l1.tabBar.y g1.isGui)}"
     let (g2, _) := evs g1 (click bc l1.tabBar.y .middle)
-    check "QA7-503 middle press on G1's b.lean while G2 is focused: closed, a and c stay"
+    check "middle press on G1's b.lean while G2 is focused: closed, a and c stay"
       (g2.isSplit && g2.activeGroup == 0 && g2.docs.map (·.tabName) == #["a.lean", "c.lean"])
       s!"{g2.activeGroup} {g2.docs.map (·.tabName)} \
         {(g2.other?.map fun o => o.docs.map (·.tabName))}"
     -- the focused group's middle press still closes there
     let (g3, _) := evs g1f (click bc l1f.tabBar.y .middle)
-    check "QA7-503 the focused group's middle press is unchanged"
+    check "the focused group's middle press is unchanged"
       (g3.activeGroup == 0 && g3.docs.map (·.tabName) == #["a.lean", "c.lean"])
         s!"{g3.docs.map (·.tabName)}"
   -- V's case: G1 holds one tab (Defs), G2 one (Chi4, dragged there), G2 focused
@@ -132,11 +132,11 @@ def run (check : Check) : IO Unit := do
   -- the label's middle cell (the strip's first cell is also the sidebar border's)
   let aCol := aCells[aCells.length / 2]?
   match aCol with
-  | none => check "QA7-503 a.lean's tab cell in G1 (one tab)" false ""
+  | none => check "a.lean's tab cell in G1 (one tab)" false ""
   | some ac =>
     let (h2, _) := evs h1 (click ac (layout h1).tabBar.y .middle)
     check
-      "QA7-503 one tab per group: middle press on the unfocused G1's only tab closes it (the split \
+      "one tab per group: middle press on the unfocused G1's only tab closes it (the split \
       joins)"
       (h1.isSplit && h1.activeGroup == 1 && !h2.isSplit && h2.docs.map (·.tabName) == #["b.lean"])
       s!"{h1.isSplit} {h1.activeGroup} {h1.docs.map (·.tabName)} \
@@ -151,16 +151,16 @@ def run (check : Check) : IO Unit := do
     let upto := engAt + "| external idle |".length
     let pre := rows.map fun r => String.ofList (r.toList.take upto)
     check
-      s!"QA7-505 {cols} cols: the hit table up to the engine item is the same for the three engine \
+      s!"{cols} cols: the hit table up to the engine item is the same for the three engine \
       texts"
       (pre.all (· == pre.headD "") && engAt > 0) s!"{texts}\n{rows}"
     let labels := texts.map fun t => (t.splitOn "Defs.lean").headD ""
-    check s!"QA7-505 {cols} cols: one file label spelling for the three engine texts"
+    check s!"{cols} cols: one file label spelling for the three engine texts"
       (labels.all (· == labels.headD "")) s!"{texts}"
-    check s!"QA7-505 {cols} cols: a click on `external idle` lands on the engine item in each frame"
+    check s!"{cols} cols: a click on `external idle` lands on the engine item in each frame"
       (rows.all fun r => (List.range "| external idle |".length).all fun j =>
         r.toList[engAt + j]? == some 'E') s!"{rows}"
-  check "QA7-505 120 cols: the short spelling, 160 cols: the whole path"
+  check "120 cols: the short spelling, 160 cols: the whole path"
     ((statusText (rok 120 "external idle")).contains "…/Defs.lean" &&
      (statusText (rok 160 "external ◦ L1 [v4.34.1] (updating…)")).contains
        "RokickiConstant/Defs.lean")

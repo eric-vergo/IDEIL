@@ -707,12 +707,12 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
       { kind := .press, button := .left, col := State.textLeft + 9, row := 1, mods :=
           { ctrl := true } }
   let (n1, _) := update ns (.mouse ctrlClick)
-  check r "P7: Ctrl-click emits the definition request" (n1.buf.cur == ⟨1, 9⟩ &&
+  check r "Ctrl-click emits the definition request" (n1.buf.cur == ⟨1, 9⟩ &&
     (n1.navReq?.map (·.kind)) == some .definition) s!"{repr n1.navReq?}"
   let n2 := n1.applyEngineUpdate { definitions := some (n1.navReqId,
     #[{ path := "/tc/Init/Prelude.lean", selection := (⟨3, 4⟩, ⟨3, 8⟩), readOnly := true }]) }
   let (_, nc) := update n2 (.tick 100)
-  check r "P7: the definition answer emits openFile"
+  check r "the definition answer emits openFile"
       (nc.contains (.openFile "/tc/Init/Prelude.lean" true (some ⟨3, 4⟩))) s!"{repr nc}"
   let cs := { (stateOf "#check Nat." 60 12).setBuf
                 ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) with
@@ -722,7 +722,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
       ⟨0, 11⟩ ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) }
   let _ ← frame b none (render cs 60 12)
   let log ← Stub.take rec_
-  check r "P7: completion popup drawn" ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
+  check r "completion popup drawn" ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
     (runs log).any (fun l => (l.splitOn "pred").length > 1)) s!"{runs log}"
 
 -- one `do` block of every module's run: deeper than the default limit

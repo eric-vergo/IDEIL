@@ -50,15 +50,15 @@ open Ideil.Core Ideil.Term Ideil.UI
 /-- `allowed` over serving a site and the manual. -/
 def model (check : Check) : IO Unit := do
   let site : AppJob := .serveSite "/w/_out/site/html-multi"
-  check "TR7 allowed: restricted mode serves no site of the folder (decision 68)"
+  check "allowed: restricted mode serves no site of the folder (decision 68)"
     (!allowed .restricted (.io site) && allowed .trusted (.io site) &&
       allowed .unchecked (.io site)) s!"{repr site.effect}"
-  check "TR7 allowed: IDEiL's own manual is served in restricted mode"
+  check "allowed: IDEiL's own manual is served in restricted mode"
     (allowed .restricted (.io .serveDocs)) ""
-  check "TR7 refusedAnswer: a refused serve answers with the refusal at once"
+  check "refusedAnswer: a refused serve answers with the refusal at once"
     (site.refusedAnswer == some (.siteServed "/w/_out/site/html-multi" none
       (Trust.refusal .site))) ""
-  check "TR7 the prompt's jobs run nothing of the folder's"
+  check "the prompt's jobs run nothing of the folder's"
     (allowed .restricted (.io (.checkTrust "/w" false)) &&
       allowed .restricted (.io (.grantTrust #["/w"]))) ""
 
@@ -100,56 +100,56 @@ def pressButton (s : State) (label : String) : State × Array Cmd :=
 def reducer (check : Check) : IO Unit := do
   -- trust off: nothing is asked, no banner
   let (off, cs) := evs (base false) [.focus false]
-  check "TR7 kick, trust off: no check, no banner"
+  check "kick, trust off: no check, no banner"
     (!hasJob cs (· matches .checkTrust ..) && (layout off).banner.isEmpty) ""
   -- trust on: the root and the active Lean file, once each
   let (s, cs) := evs (base) [.focus false]
   let (_, cs2) := evs s [.focus false]
-  check "TR7 kick: the root and the active Lean file are checked, once"
+  check "kick: the root and the active Lean file are checked, once"
     (hasJob cs (· == .checkTrust "/w/proj" false) &&
      hasJob cs (· == .checkTrust "/w/proj/A.lean" true) && !hasJob cs2 (· matches .checkTrust ..))
     s!"{repr cs}"
   -- a restricted answer: the prompt, naming the subject; the banner row
   let (s, _) := answered s
   let d? := s.dialog?
-  check "TR7 prompt: opens on a restricted answer, names the Lake project, Stay restricted selected"
+  check "prompt: opens on a restricted answer, names the Lake project, Stay restricted selected"
     (match d? with
      | some d => d.title == TrustPrompt.title &&
        d.body.any (·.contains "Lake project: /w/proj") &&
        d.body.any (·.contains "can run code when IDEiL checks it") &&
        (d.buttons.map (·.1)) == #["Trust", "Stay restricted"] && d.sel == 1
      | none => false) s!"{repr d?}"
-  check "TR7 prompt: the message line asks too (the terminal UI's question)"
+  check "prompt: the message line asks too (the terminal UI's question)"
     (s.message.startsWith "Trust proj?") s.message
   let l := layout s
-  check "TR7 banner: its row under the command bar while restricted"
+  check "banner: its row under the command bar while restricted"
     (!l.banner.isEmpty && l.banner.y == l.commandBar.y + 1 && l.banner.w == s.cols &&
      l.tabBar.y == l.banner.y + 1) s!"{repr l.banner}"
   -- Stay restricted: nothing written, not asked again
   let (s1, cs) := pressButton s "Stay restricted"
   let (s1, cs2) := evs s1 [.focus false, .focus false]
-  check "TR7 Stay restricted: the prompt closes, nothing is recorded, no prompt again this session"
+  check "Stay restricted: the prompt closes, nothing is recorded, no prompt again this session"
     (s1.dialog?.isNone && !hasJob (cs ++ cs2) (· matches .grantTrust ..) &&
      s1.trust.asked == #["/w/proj"]) s!"{repr s1.trust.asked}"
   let row := (frame s1).cells.getD (layout s1).banner.y #[]
   let text := String.ofList (row.map (·.ch)).toList
-  check "TR7 banner: the notice names the folder; Trust… and × at the right"
+  check "banner: the notice names the folder; Trust… and × at the right"
     (text.contains "Restricted mode: Lean, Lake, Git and the blueprint site are off for proj" &&
      text.contains "Trust…" && text.contains "×") text
   -- the banner's Trust… opens the prompt again
   let lb := (layout s1).banner
   let (tx, _, cx) := Banner.cols lb
   let (s2, _) := evs s1 [press (tx + 1) lb.y]
-  check "TR7 banner: Trust… opens the prompt" (s2.dialog?.isSome) ""
+  check "banner: Trust… opens the prompt" (s2.dialog?.isSome) ""
   -- Trust: exactly the subject is recorded
   let (s3, cs) := pressButton s2 "Trust"
-  check "TR7 Trust: the prompt closes and the shell records exactly the subject"
+  check "Trust: the prompt closes and the shell records exactly the subject"
     (s3.dialog?.isNone && hasJob cs (· == .grantTrust #["/w/proj"])) s!"{repr cs}"
   -- its answer: the engine's start path again, git status, the checks again (the first status
   -- answered, as the shell would have)
   let s3 := { s3 with git := { s3.git with pending := none } }
   let (s4, cs) := evs s3 [.app (.trustGranted #["/w/proj"] true)]
-  check "TR7 Trust answered: docSwitched, a git status, the root and file checked again"
+  check "Trust answered: docSwitched, a git status, the root and file checked again"
     (cs.contains .docSwitched && hasJob cs (· matches .gitStatus ..) &&
      hasJob cs (· == .checkTrust "/w/proj" false) &&
      hasJob cs (· == .checkTrust "/w/proj/A.lean" true)) s!"{repr cs}"
@@ -157,28 +157,28 @@ def reducer (check : Check) : IO Unit := do
     { path := "/w/proj", subjects := #[lakeSubject "/w/proj" .trusted] }),
     .app (.trustChecked
       { path := "/w/proj/A.lean", subjects := #[lakeSubject "/w/proj" .trusted] })]
-  check "TR7 trusted: no banner, no prompt" ((layout s4).banner.isEmpty && s4.dialog?.isNone) ""
+  check "trusted: no banner, no prompt" ((layout s4).banner.isEmpty && s4.dialog?.isNone) ""
   let (s5, _) := evs s4 [.app (.trustGranted #["/w/proj"] false)]
-  check "TR7 Trust not recorded (no trust file): said, nothing else"
+  check "Trust not recorded (no trust file): said, nothing else"
     (s5.message.contains "Could not record the trust") s5.message
   -- × closes the banner for the session
   let (s6, _) := evs s1 [press cx lb.y]
-  check "TR7 banner: × closes it (the rows move back up); no prompt"
+  check "banner: × closes it (the rows move back up); no prompt"
     ((layout s6).banner.isEmpty && s6.dialog?.isNone && (layout s6).tabBar.y == lb.y) ""
   let (s7, _) := cmd s6 .trustManage
-  check "TR7 Workspace: Manage Trust… asks again after the banner closed" (s7.dialog?.isSome) ""
+  check "Workspace: Manage Trust… asks again after the banner closed" (s7.dialog?.isSome) ""
   -- Esc is Stay restricted
   let (s8, cs) := keys s [.esc]
-  check "TR7 Esc: Stay restricted" (s8.dialog?.isNone && !hasJob cs (· matches .grantTrust ..)) ""
+  check "Esc: Stay restricted" (s8.dialog?.isNone && !hasJob cs (· matches .grantTrust ..)) ""
   -- another surface asks for its own folder: Trust records exactly that one
   let lib : TrustSubject := { path := "/lib/book", kind := .lakeRoot, level := .restricted }
   let (s10, cs) := pressButton (s1.openTrustPromptFor #[lib]) "Trust"
-  check "TR7 openTrustPromptFor: the prompt for any subjects; Trust records exactly them"
+  check "openTrustPromptFor: the prompt for any subjects; Trust records exactly them"
     (s10.dialog?.isNone && hasJob cs (· == .grantTrust #["/lib/book"]) &&
      s10.trust.asked.contains "/lib/book") s!"{repr cs}"
   -- trust off: Manage Trust says so
   let (s9, _) := cmd (base false) .trustManage
-  check "TR7 Manage Trust, trust off: says everything runs" (s9.message.contains "trust is off") ""
+  check "Manage Trust, trust off: says everything runs" (s9.message.contains "trust is off") ""
 
 /-- The banner in pixels: the band under the title bar, its controls through the hit map. -/
 def pixels (check : Check) : IO Unit := do
@@ -192,24 +192,24 @@ def pixels (check : Check) : IO Unit := do
     | some p => p.banner == ⟨0, VsM.titleH, p.window.w, VsM.bannerH⟩ &&
       p.editor.y == VsM.titleH + VsM.bannerH
     | none => false
-  check "TR7 pixel banner: 26 points under the title bar, the cards below it" ok
+  check "pixel banner: 26 points under the title bar, the cards below it" ok
     s!"{repr (l.px.map (·.banner))}"
   let h := VM.Hit.Map.of s
   let hit (name : String) : Option (Nat × Nat) := (h.find? name).bind fun r =>
     h.cellAt? (r.x + r.w / 2) (r.y + r.h / 2)
   let (tx, _, cx) := Banner.cols l.banner
-  check "TR7 pixel banner: Trust… and × stand for their cells of the banner row"
+  check "pixel banner: Trust… and × stand for their cells of the banner row"
     (hit "banner.trust" == some (tx, l.banner.y) && hit "banner.close" == some (cx, l.banner.y))
     s!"{hit "banner.trust"} {hit "banner.close"}"
   let opsOk := (PxTrust.ops s l).any fun
     | .text _ _ t _ _ _ _ => t.startsWith "Restricted"
     | _ => false
-  check "TR7 pixel banner: drawn with its notice" opsOk ""
+  check "pixel banner: drawn with its notice" opsOk ""
   match hit "banner.trust" with
   | some (c, r) =>
     let (s2, _) := evs s [press c r]
-    check "TR7 pixel banner: a press on Trust… opens the prompt" s2.dialog?.isSome ""
-  | none => check "TR7 pixel banner: a press on Trust… opens the prompt" false "no target"
+    check "pixel banner: a press on Trust… opens the prompt" s2.dialog?.isSome ""
+  | none => check "pixel banner: a press on Trust… opens the prompt" false "no target"
 
 /-! ## 5. The site entry points -/
 
@@ -228,7 +228,7 @@ def site (check : Check) : IO Unit := do
   let opened (cs : Array Cmd) := cs.any (· matches .openUrl _)
   let entry (name : String) (r : State × Array Cmd) (reveal : Bool := false) : IO Unit := do
     let (s', cs) := r
-    check s!"TR7 site entry point, restricted: nothing served or shown, the prompt instead ({name})"
+    check s!"site entry point, restricted: nothing served or shown, the prompt instead ({name})"
       (!served cs && !opened cs && s'.webTabs.isEmpty &&
        (s'.dialog?.any (·.body.extract 0 2 == State.siteWhy)) &&
        (s'.site.afterTrust?.any (·.reveal?.isSome == reveal)))
@@ -243,19 +243,19 @@ def site (check : Check) : IO Unit := do
   let (s1, _) := cmd s .blueprintOpen
   let (s2, cs) := pressButton s1 "Trust"
   let (_, cs2) := evs s2 [.app (.trustGranted #["/w/proj"] true)]
-  check "TR7 site after Trust: the kept open serves the site"
+  check "site after Trust: the kept open serves the site"
     (hasJob cs (· matches .grantTrust ..) && hasJob cs2 (· matches .serveSite ..)) s!"{repr cs2}"
   -- the shell's refusal (the root's answer not in yet) leads to the prompt too
   let (t, _) := evs (withSite (base)) [.focus false]
   let (t, cs) := cmd t .blueprintOpen
   let (t, _) := evs t [.app (.siteServed "/w/proj/_out/site/html-multi" none (Trust.refusal .site))]
   let (t, _) := answered t
-  check "TR7 a refused serve: the open waits, the prompt opens with the answer"
+  check "a refused serve: the open waits, the prompt opens with the answer"
     (hasJob cs (· matches .serveSite ..) && t.site.afterTrust?.isSome && t.dialog?.isSome &&
      t.webTabs.isEmpty) s!"{repr t.site}"
   -- IDEiL's own manual is not the folder's site
   let (_, cs) := cmd s .helpDocs
-  check "TR7 Help: Documentation in restricted mode: the manual is served"
+  check "Help: Documentation in restricted mode: the manual is served"
     (hasJob cs (· matches .serveDocs)) s!"{repr cs}"
 
 /-! ## 6. With the real store -/
@@ -283,25 +283,25 @@ def store (check : Check) : IO Unit := withTempDir fun tmp => do
                      trust := { enabled := true } }
   let s := (s.openRecentPick).1
   let (s, cs) := keys s [.enter]
-  check "TR7 recent project: its open asks for its subjects"
+  check "recent project: its open asks for its subjects"
     (hasJob cs (· == .checkTrust proj false)) s!"{repr cs}"
   let es ← runJobs f cs
   let (s, _) := evs s es.toList
-  check "TR7 recent project: prompts on its next open, naming the Lake project"
+  check "recent project: prompts on its next open, naming the Lake project"
     (s.dialog?.any (·.body.any (·.contains s!"Lake project: {proj}"))) s!"{repr s.dialog?}"
-  check "TR7 recent project: no trust record before the answer"
+  check "recent project: no trust record before the answer"
     ((← IO.FS.readFile f).isEmpty) (← IO.FS.readFile f)
   let (c, r) := buttonCell s "Trust"
   let (s, cs) := evs s [press c r]
   let es ← runJobs f cs
   let (_, cs2) := evs s es.toList
-  check "TR7 Trust: the record is the Lake project's canonical path; the engine starts again"
+  check "Trust: the record is the Lake project's canonical path; the engine starts again"
     ((← IO.FS.readFile f) == s!"{proj}\n" && cs2.contains .docSwitched) (← IO.FS.readFile f)
   -- a loose Lean file is its own subject
   let loose := tmp / "loose.lean"
   IO.FS.writeFile loose "def x := 1\n"
   let subs ← withMode (.store (some f)) (Ideil.Project.Trust.subjectsOf loose true)
-  check "TR7 subjects: a loose Lean file is its own subject; a trusted project's file is trusted"
+  check "subjects: a loose Lean file is its own subject; a trusted project's file is trusted"
     (subs.map (·.kind) == #[.file] && subs.map (·.level) == #[.restricted] &&
      (← withMode (.store (some f)) (Ideil.Project.Trust.subjectsOf file true)).map (·.level) ==
        #[.trusted]) s!"{repr subs}"
@@ -312,10 +312,10 @@ def store (check : Check) : IO Unit := withTempDir fun tmp => do
   let g := tmp / "trust-empty"
   IO.FS.writeFile g ""
   let refused ← runJobs g #[.io (.serveSite out)]
-  check "TR7 runJob, restricted: the site is not served (the refusal, no server)"
+  check "runJob, restricted: the site is not served (the refusal, no server)"
     (refused == #[.app (.siteServed out none (Trust.refusal .site))]) s!"{repr refused}"
   let ok ← runJobs f #[.io (.serveSite out)]
-  check "TR7 runJob, trusted: the site is served"
+  check "runJob, trusted: the site is served"
     (match ok with | #[.app (.siteServed _ (some u) _)] => u.startsWith "http://" | _ => false)
     s!"{repr ok}"
   discard <| runJobs f #[.io .stopSite]
@@ -330,11 +330,11 @@ def afterTrustLines (check : Check) : IO Unit := do
   for (what, ts) in [("a folder", #[folder]), ("a file", #[file])] do
     let b := TrustPrompt.body ts
     let i := (b.findIdx? (· == authors)).getD b.size
-    check s!"TR7 the prompt's body for {what}: the three lines of what runs after Trust, in order"
+    check s!"the prompt's body for {what}: the three lines of what runs after Trust, in order"
       (TrustPrompt.afterTrust.size == 3 && b.extract (i + 1) (i + 4) == TrustPrompt.afterTrust &&
         TrustPrompt.afterTrust[0]!.startsWith "After Trust") s!"{b}"
     let long := b.filter fun l => !l.startsWith "  " && l.length > 58
-    check s!"TR7 the prompt's body for {what}: no line but a subject's is over 58 characters"
+    check s!"the prompt's body for {what}: no line but a subject's is over 58 characters"
       long.isEmpty s!"{long}"
 
 /-- Every check of the module. -/
