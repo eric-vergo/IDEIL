@@ -110,7 +110,7 @@ state it, licence text and source), `/<token>/manual/` the manual, `/<token>/<id
 keeps every link between the listing, the manual and the books inside the tab, while links to other sites
 open the browser as on every IDEiL site. Every check of the server applies to each mounted root; an unknown
 first segment is 404. Without a book the manual is served alone at `/<token>/`, so a stand-in manual
-behaves as before.
+is served on its own.
 
 `Docs.booksDir` finds the books: `IDEIL_BOOKS` (`off`, or a directory of `<id>/index.html` sites); with
 `IDEIL_DOCS` set, none (a stand-in manual comes alone); else beside the manual found
@@ -186,7 +186,7 @@ in the browser.
 ### Documentation lookup
 
 **Go: Open Documentation** (`Command.openDocs`; the Go menu, the text context menu over an identifier,
-the palette; in the terminal and in GUIs other than the macOS app also `Ctrl-Shift-D`) shows the hosted
+the palette; in GUIs other than the macOS app also `Ctrl-Shift-D`) shows the hosted
 documentation page of the identifier at the cursor:
 
 1. the command puts a `NavKind.docs` request into `State.navReq?`;

@@ -427,7 +427,7 @@ took 1.9 s wall (1.4 s user, 2.6 s system) and `lake env printenv LEAN_SRC_PATH`
 instead of one after the other, the lookup went from 2.9 s to 1.9 s. Ten runs each of `--diags`,
 `--decl-status` and `--symbols` on four fixtures with `Elab.async` on gave one output per query.
 
-**A blueprint chapter with and without plugins** (Apple M2 Ultra, load 6.8–20.1): see `engine-worker.md`;
+**A blueprint chapter with and without plugins**: measured in `engine-worker.md`;
 the built-in worker takes 3.35× `lean`'s time with plugins, the shared-runtime worker 1.16×, with the
 same diagnostics (none). Without plugins `lean` itself took 22.7–25.9 s on that chapter against 6.7–7.9
 s with them: the packages' elaborators run interpreted.

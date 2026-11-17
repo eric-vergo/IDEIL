@@ -290,6 +290,8 @@ they would be published; `--selftest` plants one fault per rule.
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 - Docstring check, peak memory footprint measured with `/usr/bin/time -l`: importing all import
   groups in one process, 13 GB; the parent with one child per group, 13 MB, each child about one
   `import Lean`, 6–10 s for the whole tree.

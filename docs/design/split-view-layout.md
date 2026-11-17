@@ -281,6 +281,8 @@ value. The theme designer's preview is the one user (`Draw.designerEmbed`, `desi
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 The full tables are in `docs/measurements/vscode-parity.md` and `docs/measurements/live-resize-flicker.md`.
 
 **VS Code** (the pinned VS Code 1.145.3 driven by the parity harness on an Apple M2 Ultra, display

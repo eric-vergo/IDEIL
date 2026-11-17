@@ -193,7 +193,7 @@ parts, up to 9.1 during M10's burners and M11.
 
 | Metric | Figure | IDEiL | VS Code | Target |
 |---|---|---|---|---|
-| M1 | live frames a second, caret at column 5 / 200 | 122 / 122.7 | 117.4 (at 120 Hz) | at least 45 at 60 Hz |
+| M1 | live frames a second, caret at column 5 / 200 | 122 / 122.7 | 117.5 / 117.4 (at 120 Hz) | at least 45 at 60 Hz |
 | M1 | live frames one refresh apart | 100 % / 100 % | 97.8 % | at least 70 % |
 | M1 | document column 0 moves while the side bar keeps its width | 0 points / 0 points | 0 | 0 |
 | M1 | editor groups' width when the side bar first changes | it never changed | 220 points | at most 220 |

@@ -86,8 +86,9 @@ agree with `render`'s.
   done (`UIGoals.accomplished`), in the theme's `success` colour.
 - **Selection and keys.** Up/Down/PgUp/PgDn/Home/End move a selected row, which the body scrolls to keep
   visible; Enter toggles the section or goal on it, or jumps on a message row; Left/Right collapse or
-  expand. Ctrl-K Ctrl-P pins the infoview at the cursor (`[pinned]`); F9 toggles it and ends auto-show for
-  the document; Ctrl-Shift-Left/Right resize it while it has the focus, 2 columns a step. Pins keep their
+  expand. Ctrl-K Ctrl-P (the terminal UI and GUIs other than the macOS app; in the macOS app the palette's
+  command) pins the infoview at the cursor (`[pinned]`); F9 there, Ctrl-Shift-Enter in the GUI, toggles it
+  and ends auto-show for the document; Ctrl-Shift-Left/Right resize it while it has the focus, 2 columns a step. Pins keep their
   line and column while text above them changes.
 - **Mouse** (`RunInfoview`): a press in the pane focuses it; on a body row it selects and toggles as Enter
   does; on a `Messages` or `All messages` row it moves the editor's cursor to the diagnostic's start
@@ -156,7 +157,7 @@ per span on cursor moves: one `hoverGoalTerm` per explicit hover.
 
 In the UI the bridge passes the width it asked goals with, so the engine re-prints exactly the shown text.
 With the infoview focused, Left/Right on a row with spans move a span cursor (on a toggle row they fold
-as before); F4 or Ctrl-K Ctrl-I hovers the span under it, else the row's first span; Enter on a `const`
+as before); F4 (not in the macOS app) or Ctrl-K Ctrl-I hovers the span under it, else the row's first span; Enter on a `const`
 span jumps to its definition (`NavKind.goalHover … (jump := true)`, through the navigation stack,
 read-only outside the workspace), on another span hovers; a click selects and hovers, Ctrl-click on a
 `const` jumps; in the GUI the 600 ms mouse rest (`RunNav.hoverRestMs`) also fires over a span. The box
@@ -288,17 +289,17 @@ with the whole reducer, so an answer can emit commands such as `Cmd.openFile`. A
 the latest id (hover also needs the same cursor; completion the cursor still in its word). Rename edits
 are dropped when an op ran or an edit is pending since the request (`Rename cancelled: the file changed`).
 
-- **Go to Definition** (F12, Ctrl-], Ctrl-click): a target in the open file moves the cursor; any other
+- **Go to Definition** (F12, Ctrl-click; Ctrl-] outside the macOS app): a target in the open file moves the cursor; any other
   opens it, read-only when outside the workspace root (both path spellings compared, so a path
   through a symbolic link and its resolved path agree); several targets open a filterable list. Every jump is pushed on the navigation
   stack.
-- **Hover** (F4, Ctrl-K Ctrl-I, the GUI's mouse rest of 600 ms on an identifier): the signature rows, then
+- **Hover** (Ctrl-K Ctrl-I, F4 outside the macOS app, the GUI's mouse rest of 600 ms on an identifier): the signature rows, then
   the docstring with its Markdown rendered, in a box of at most `maxRows` rows, ending with a `Go to
   Definition` link row when the definition is known; the wheel scrolls a box whose text was cut; any
   key, edit, movement or press closes it.
 - **Rename** (F2): the prompt is pre-filled with the word under the cursor; the edits go through one edit
   (one undo step). It renames in the open file and counts the other files that name the identifier.
-- **Outline** (Ctrl-T, `@` in quick open): `Loading symbols…` until the answer, `No symbols` when empty;
+- **Outline** (Ctrl-Shift-O in the GUI, Ctrl-T outside the macOS app, `@` in quick open): `Loading symbols…` until the answer, `No symbols` when empty;
   labels indented by depth.
 - **A request the engine cannot answer** gets an empty answer and, for an explicit request, the engine's
   message; a tab without an engine answers `No engine for this file (…)` at once.
@@ -467,15 +468,14 @@ complete it.
 
 - **The goal diff by unions of free variables** (a hypothesis inserted when none of its variables was in
   any goal before, and so on): almost every tactic replaces the main goal with a fresh metavariable, so
-  every goal before a tactic was marked removed and every hypothesis after a closing `exact`; term goals,
-  which have no before or after, had every hypothesis removed. Mirroring `diffInteractiveGoals` gives VS
+  this rule marks every goal before a tactic removed and every hypothesis after a closing `exact`; term
+  goals, which have no before or after, get every hypothesis removed. Mirroring `diffInteractiveGoals` gives VS
   Code's marks. Reading parent links in the displayed context, as Lean's infoview code does, marks every
   replaced goal removed before the tactic; IDEiL reads them after the tactic in both modes.
 - **`pp.tagAppFns`** for application heads: it changes the printed text (no field notation).
 - **Polling the whole bridge every tick** for goals: `poll` reads the status, the diagnostics, the pool and
   the build; the goals need two refs. **No wait at all, the single flight alone**: a held key would ask for
-  about every other position. **A wake from the answer's task into the GUI's idle wait** would cut up to
-  16 ms; it needs new C, not done.
+  about every other position.
 - **Sorting completion by label then truncating**: drops the best matches.
 - **Waiting inside the engine for references** (blocking `referencesAt` until the file is checked): holds a
   request task for as long as the file takes, the goal timeout would cut it, and both IDEiL engines would
@@ -495,6 +495,8 @@ complete it.
   dependency-free and needs no new hook.
 
 ## Measurements
+
+Where a figure below names no machine or no date, it was not recorded.
 
 **Goals after a cursor move** (parity metric M7: ten moves between lines 60 and 61 of the Rokicki
 project's `PartialSums.lean`, from the move to the goals drawn, five runs; the bridge's `fgo` trace and the

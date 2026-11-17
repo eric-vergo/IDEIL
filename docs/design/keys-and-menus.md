@@ -226,8 +226,8 @@ toggles) carries the whole menu tree by mouse, so it is the terminal's menu bar.
 `IDEIL_COMMAND_BAR=on|off` wins; otherwise the bar is on in the GUI, and in the terminal at 100 columns or
 more (and 8 rows or more, `Layout.barShown`), whatever `IDEIL_CHROME` says. 100 columns is where the bar's
 three parts fit beside a 60-column centre box. Below that the terminal keeps the plain layout, and the
-status bar's right-press panel menu is the mouse path to the panel. The pty harness keeps the bar off by
-default (`tests/pty/harness_py.py`) so that scenarios pinning row numbers stay valid; a scenario that unsets
+status bar's right-press panel menu is the mouse path to the panel. The pty harness keeps the bar off unless a
+scenario sets `IDEIL_CHROME=on` (`tests/pty/harness_py.py`) so that scenarios pinning row numbers stay valid; a scenario that unsets
 `IDEIL_COMMAND_BAR` sees the real default.
 
 ### Backspace, Esc and Alt in the terminal
@@ -260,7 +260,7 @@ bytes (`Decoder.timeout`).
   what dispatches. The single table with per-shell rows (`mac`, `control`) keeps every displayed key true.
 - **Command menus that consume their key equivalents**: a key equivalent would become a menu command, which
   closes overlays first; Cmd-V in the find bar or the palette would close it instead of pasting.
-- **Keeping IDEiL's earlier Mac keys (Cmd-O for Go Back, Cmd-D for Duplicate Line, F-keys)**: the app's
+- **The terminal UI's keys in the macOS app (Cmd-O for Go Back, Cmd-D for Duplicate Line, F-keys)**: the app's
   goal is VS Code's look and feel, and a Mac user's VS Code habits would do something else.
 - **Hand-written macOS menus beside a terminal menu table**: one tree, wrapped by the two native menus, makes
   a command added to the bar appear in the terminal's menu by construction.

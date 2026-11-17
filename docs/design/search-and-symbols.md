@@ -113,7 +113,9 @@ lazy quantifiers, and capture groups.
 ### Find and Replace in Files
 
 - **The disk side** (`Ideil/Project/Search.lean`, on a job thread): `searchFiles` walks the workspace
-  (`Tree.walk`, which skips `.lake`, `.git`, `node_modules` and hidden suffixes), in path order, and
+  (`Tree.walk`: at most 20,000 files and 12 levels; `.lake`, `.git`, `node_modules` and hidden suffixes
+  skipped; the ignore files' rules that quick open applies are not applied; a walk cut at a limit is not
+  reported), in path order, and
   runs `Search.inLines` over every text file; a file over `maxBytes`, with a NUL byte in its first 8 KiB,
   or not valid UTF-8 is skipped. Lines are the editor's (`Document` parsing), so columns match an opened
   buffer. `replaceOnDisk` loads each file with `Document.load`, replaces, and saves with
@@ -248,8 +250,9 @@ on a recent row, *Forget "<title>"*. The list is saved beside the configuration 
 
 - **A backtracking regex engine, or a subprocess per search.** A backtracking engine has exponential
   cases; a subprocess per keystroke is too slow and is IO in the UI core. The Pike VM was chosen.
-- **The hand-written fold of ASCII, Latin-1 and basic Greek.** Replaced by the generated simple folding:
-  the fold and smart case then cover every script and agree by construction.
+- **A hand-written fold of ASCII, Latin-1 and basic Greek**: it covers few scripts and can disagree with
+  smart case; with the generated simple folding the fold and smart case cover every script and agree by
+  construction.
 - **Full case folding** (`ß` to `ss`): changes match lengths, so match positions and replacement spans
   would not correspond to the query's characters.
 - **A job per batch, or a reducer timer, for streaming.** A job per batch walks the tree again per batch
@@ -267,10 +270,12 @@ on a recent row, *Forget "<title>"*. The list is saved beside the configuration 
   toolchain's declarations too); **two paths** (an index through jobs and the server through the bridge;
   one request and one answer path was chosen).
 - **For the outline: replacing the syntactic rows by the engine's answer** (rows inside `mutual` and
-  `lemma` rows disappeared when the answer came), or switching back to the syntactic outline on every
+  `lemma` rows would disappear when the answer comes), or switching back to the syntactic outline on every
   edit (flicker).
 
 ## Measurements
+
+Where a figure below names no machine or no date, it was not recorded.
 
 - The fuzzy scorer against VS Code's own: the `fuzzyScore` of the bundle of the pinned VS Code release,
   run in node, and `Ideil/UI/FuzzyScore.lean` were compared on 22,558 pattern and name pairs drawn from a
@@ -309,6 +314,8 @@ on a recent row, *Forget "<title>"*. The list is saved beside the configuration 
 - No backreferences, lookaround, named groups or Unicode property classes.
 - Folding is simple: `ß` and `ẞ` match each other but not `ss`; no Turkic folding (`İ` and `ı` match
   only themselves); no normalisation (a composed letter does not match its decomposed form).
+- Find in Files searches at most 20,000 files and 12 folder levels, does not apply the ignore files, and
+  says nothing when its walk is cut at a limit.
 - Find in Files has no include or exclude boxes; the Search tab's toggles search again at once rather
   than after the typing delay.
 - A half-typed regular expression reports `Invalid regular expression` while it is typed.

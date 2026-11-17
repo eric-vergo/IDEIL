@@ -207,7 +207,8 @@ other events keep their place, so text typed before a press goes where it was ty
 
 ### Scroll bars in points
 
-The sliders are VS Code's overlay sliders: 14 points wide on the editor, 10 on the lists, over the
+The sliders are VS Code's overlay sliders: 14 points wide on the editor, an 8-point thumb in a 10-point band on
+the lists, over the
 content at the pane's right edge (`PxScroll`). The thumb is placed at the position's exact share of
 the deepest position (`PxScroll.thumbY`), so it moves continuously, also between rows.
 
@@ -345,6 +346,8 @@ drag, middle press, menu, close) is unchanged. The terminal UI keeps its cell st
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 The full tables are in `docs/measurements/smooth-scrolling.md` and `docs/measurements/vscode-parity.md`.
 
 **VS Code, observed** (the pinned VS Code 1.145.3 driven by the parity harness, window 1440 × 900
@@ -388,7 +391,10 @@ Proved (in `proofs/`):
 - `IdeilProofs.UI.Wheel.advance_total`, `advance_remainder_lt`, `take_total`, `wheelRun_total`,
   `distance_notch` (`proofs/IdeilProofs/UI/Wheel.lean`): one step's rows and remainder account for its
   distance, the carried remainder is less than one row, over any run of events on one surface no
-  distance is lost or invented, and a notch without Option is 50 points. Which surface takes an event
+  distance is lost or invented (`wheelRun`, a model in `proofs/` of the reducer applying
+  `WheelState.accept` then `take` to each event; that `State.update` does exactly this is not proved), and an
+  event of unknown size (amount 0: a terminal's report, a scripted `wheel` step) without Option is 50 points
+  (a GLFW notch's 50 points also depend on the classifier's verdict and are tested, not proved). Which surface takes an event
   and the row heights the surfaces pass are not covered.
 - `IdeilProofs.UI.RowScroll.ofPos_sub_lt`, `pos_ofPos` (`proofs/IdeilProofs/UI/RowScroll.lean`): for
   rows of one height the part of a row stays below the row's height and splitting a position and

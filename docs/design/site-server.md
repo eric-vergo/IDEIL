@@ -337,6 +337,8 @@ the reason.
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 **The content policy** (machine and date not recorded) was measured in IDEiL's own web view (a
 hidden instance), first against a
 scratch server that sent each candidate policy, then through IDEiL's server: a probe page that tries

@@ -214,6 +214,8 @@ axioms and replays the solution (with `--paranoid` through further checkers). Th
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 The size of an export, measured on the 4.35.0 toolchain in a Linux container with 4 cores, for a small test
 file: the whole import closure including `Init` was 57,921 declarations, 345 MB, checked by
 `con-leche --verified --jobs=2` in 52 s; the file's own constants with their dependency closure were 26

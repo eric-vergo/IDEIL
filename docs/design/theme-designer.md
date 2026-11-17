@@ -139,7 +139,8 @@ with the background.
   over a grid starting from the defaults (depending only on the seeds and the spec, so fitting is idempotent), then
   overrides, backgrounds first, in link order, so a slot that follows an overridden slot needs none; a link to an
   equal slot replaces an override where it reproduces the slot exactly; a last pass overrides whatever still
-  differs. `derive (fit sp m) m` equals `sp.complete` for every spec. The shipped VS Code presets fit to 110 to 144
+  differs. `derive (fit sp m) m` equals `sp.complete` on each of the ten presets it is tested on
+  (`LeanTests/ThRecipe.lean`); the last pass is there to make it hold for every spec, which is not proved. The shipped VS Code presets fit to 110 to 144
   overrides, IDEiL Dark to none. Fit keeps the contrast level it was asked with.
 - **IDEiL Dark and IDEiL Light** are the default recipe in its two modes. Every declared pair of both (each
   foreground against every surface `surfaces` lists) meets its target, except the two shadows, which no colour
@@ -479,7 +480,7 @@ follows the machine it is built on:
 - **The product** is the snapshot named by `PRODUCT` (`vscode-1.146.0.json`). `--check` builds the Lean file from
   it and diffs, reading nothing outside the repository, so it gives the same answer on every machine and after
   every VS Code update. Taking a new VS Code release is a commit that changes `PRODUCT` (and the goldens when
-  colours change), never a side effect. `vscode-1.145.2.json` is kept as a rebuild of the earlier tables.
+  colours change), never a side effect. `vscode-1.145.2.json` holds the release before it (rebuilt from the generated Lean file), for `--diff`.
 - **The extractor** (`--refresh`, `--diff-installed`, `--diff A B`) is not part of the gate. It reads VS Code's
   bundled theme files, colour registry and git extension; it resolves the minified bundle's names structurally
   (the registering function as the one called with known keys first, the colour class as the identifier most used
@@ -550,7 +551,7 @@ follows the machine it is built on:
 
 ## Measurements
 
-The machine is not recorded for these figures. All were taken on compiled test builds under the timing lock, with
+Where a figure below names no machine or no date, it was not recorded. All were taken on compiled test builds under the timing lock, with
 the one-minute load average noted.
 
 - **The designer's keys** (November 2026, load 10.8): every designer key and click 1.3 to 4.7 ms median on the main
@@ -614,8 +615,7 @@ Proved (`proofs/`):
   `fixOn_fixed`, `fixJointOn_fixed` (a Fix that moved an ink gives an 8-bit colour that meets the target on every
   surface asked for, at the old ink's hue and chroma or white or black), `fixOn_keeps_pins`,
   `fixJointOn_keeps_pins`, `setInk_rest`, `setInk_override_self`, `setInk_override_of_ne` (the only change is
-  the shown mode's override of one slot's ink channel), `get_set`, `get_set_of_ne` (a seed set reads back, the
-  others are unchanged).
+  the shown mode's override of one slot's ink channel).
 - `proofs/IdeilProofs/UI/ThemeRules.lean`: `other_other`, `inMode_ne_dual`, `inMode_inMode` (modes form a pair;
   resolving a rule for a mode leaves no mode-dependent rule, and resolving twice is resolving once).
 - `proofs/IdeilProofs/UI/ThemeSlot.lean`: `tab_not_virtual` (no slot on the Palette or Check page),

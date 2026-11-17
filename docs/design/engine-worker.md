@@ -166,8 +166,10 @@ file's start, so a file never looks checked with its messages missing.
     parent → worker   {"id": n, "req": <Req>}
     worker → parent   {"id": n, "resp": <Resp>}   and   {"notify": <Notify>}  (status, diagnostics, hello)
 
-Every `Engine` field except `status`, `diagnostics` (pushed) and `restart` (done by replacing the
-worker) is one `Req` constructor answered by one `Resp` constructor; adding a field adds one of each,
+Every `Engine` field the worker answers is one `Req` constructor answered by one `Resp` constructor (the
+others: `status` and `diagnostics` are pushed, `restart` is done by replacing the worker, `setParked` is a
+signal, `memoryMb` is the supervisor's own sample, and `projectReferencesAt`, `workspaceSymbols` and
+`closeDoc` keep their defaults on the supervised engine); adding a field adds one of each,
 one case in `Worker.query` (or `Worker.serve` for a mutation) and one line in `Supervised`. `elabResult`
 (an environment) never crosses the wire: the supervised engine answers `none`. `Req.autoBlueprint` is
 the one request that is not an `Engine` field; the worker answers it through a handler its caller
@@ -463,6 +465,8 @@ fields costs little memory.
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 Each figure is as recorded, with its method. Loads are one-minute load averages.
 
 **Repeated imports in the embedded engine** (macOS arm64, Lean 4.35.0). `B.lean` of a copy of
@@ -548,7 +552,7 @@ Tested:
   `LeanTests/HeaderDiags.lean`.
 - `LeanTests/Interp.lean` (`ideil-interp-test`): the interpreter against `Lean.Environment.evalConst` on
   `tests/interp/corpus.lean`; it fails below 45 of 50 matches.
-- `tests/pty/test_crash.py` (the `#eval` guard's modes, the line guard, runaway `#eval` under embedded and
+- `tests/pty/test_crash.py` (the `#eval` guard's `external` and default `warn` modes, the line guard, runaway `#eval` under embedded and
   supervised, a deleted runaway `#eval`, a stack overflow under supervised), `tests/pty/test_engine_ui.py`
   (`SupervisedEngineUI`, including a killed worker that recovers), `tests/pty/test_interp.py`,
   `tests/pty/test_kernel.py`, `tests/pty/test_stress.py` (a 60 s key and resize monkey on a small file;

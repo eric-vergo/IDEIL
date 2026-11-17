@@ -290,6 +290,8 @@ decided by a fingerprint of its inputs, not of the site (`Ideil/Project/Blueprin
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 Verify This Build, on a shared machine under a load average of 12 to 19, `ideil --verify-build`:
 
 | App | Files | Bytes hashed | Warm | Cold | `build-manifest.py check` |

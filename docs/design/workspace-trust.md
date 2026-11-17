@@ -519,6 +519,8 @@ action. When the build is reaped normally the placeholder is killed and reaped w
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 **The glob** (compiled `ideil-gui-test`, on the development Mac with other builds running; model and
 date not recorded):
 

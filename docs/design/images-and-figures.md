@@ -276,7 +276,7 @@ including the difference between drawing through exact samples and proving a bou
 
 ## Measurements
 
-The machine is not recorded for these figures.
+Where a figure below names no machine or no date, it was not recorded.
 
 - **Drawn file icons in the side bar** (the side bar's ops for a 5,000-file tree, 400 scroll positions, three
   rounds, load about 6 on a 24-core machine): codicon glyphs 1,165, 1,190 and 1,182 µs a frame; drawn icons
