@@ -21,7 +21,10 @@ there); m10/goals.txt and m10/type-{idle,burn}.json
 Each row has a mode: `fail` rows fail the gate when IDEiL misses the target or the probe produced nothing;
 `report` rows are shown and never fail it; `not run` rows belong to a part of the runner that did not run (not
 selected with `--only`, or without its project copy), so they neither pass nor fail (a run directory without
-`parts` in its meta.json counts every part as run). A metric becomes `fail` once it has passed with margin in
+`parts` in its meta.json counts every part as run). A part that was selected but could not start (its binary
+refused by the stale-binary guard, its script without a log) is listed in meta.json's `refused` (part -> reason):
+its rows are `refused`, shown as NOT RUN with the reason, counted apart from the not selected ones, and each one
+fails the gate. A metric becomes `fail` once it has passed with margin in
 five consecutive runs on this machine (docs/design/vscode-parity.md); MODES below is the one place that says
 which.
 
@@ -596,6 +599,7 @@ def collect(d):
     rows = []
     meta = load(os.path.join(d, "meta.json")) or {}
     ran = meta.get("parts")
+    refused = meta.get("refused") or {}
     for f in (m1, m2, m3, m4, m5m7m8, m6, m6_decls, m9, m10, m11, m12):
         n = len(rows)
         f(rows, d)
@@ -604,6 +608,10 @@ def collect(d):
             if ran is not None and ps and not set(ps) & set(ran):
                 r["mode"], r["pass"] = "not run", None
                 r["note"] = "not run (part %s not selected)" % " or ".join(ps)
+            chosen = set(ps) & set(ran) if ran is not None else set(ps)
+            if chosen and chosen <= set(refused):
+                r["mode"], r["pass"] = "refused", None
+                r["note"] = "NOT RUN: %s" % "; ".join(refused[x] for x in sorted(chosen))
     return {"meta": meta, "rows": rows}
 
 
@@ -620,6 +628,8 @@ def verdict(r):
     """PASS / FAIL for a failing row (a missing figure fails), else the comparison's result in lower case."""
     if r["mode"] == "not run":
         return "not run"
+    if r["mode"] == "refused":
+        return "NOT RUN"
     if r["mode"] == "fail":
         return "PASS" if r["pass"] else "FAIL"
     return {True: "pass (report)", False: "miss (report)", None: "report"}[r["pass"]]
@@ -642,8 +652,10 @@ def markdown(res):
 
 
 def gate(res):
-    """The failing rows that fail (list of figures); empty when the gate passes."""
-    return [r["metric"] + " " + r["figure"] for r in res["rows"] if r["mode"] == "fail" and not r["pass"]]
+    """The rows that fail the gate (list of figures): a failing row that missed, and every row of a part that was
+    selected and could not run (with its reason); empty when the gate passes."""
+    return [r["metric"] + " " + r["figure"] + (" (" + r["note"] + ")" if r["mode"] == "refused" else "")
+            for r in res["rows"] if (r["mode"] == "fail" and not r["pass"]) or r["mode"] == "refused"]
 
 
 def write(path, obj):
@@ -823,6 +835,33 @@ def selftest():
             f.write("ft k=main te=1\n")
         if m4row()["ideil"] is not None or "stamp" not in m4row()["note"]:
             errs.append("M4 from a log without the stamp: %s" % m4row())
+        # a part that was selected and refused (the guard on its binary): NOT RUN with the reason, counted apart from
+        # the parts not selected, and a failure of the gate; a part that was not selected is not
+        os.remove(os.path.join(t, "launch", "launch-1.log"))
+        why = "gui-drive: FAIL (stale binary)"
+        write(os.path.join(t, "meta.json"), {"parts": ["feel", "launch"], "refused": {"launch": why}})
+        resr = collect(t)
+        m4r = next(r for r in resr["rows"] if r["metric"] == "M4")
+        if m4r["mode"] != "refused" or why not in m4r["note"] or verdict(m4r) != "NOT RUN":
+            errs.append("a refused launch part is not reported NOT RUN with its reason: %s" % m4r)
+        if not any(x.startswith("M4 ") for x in gate(resr)):
+            errs.append("a refused launch part does not fail the gate")
+        if "| NOT RUN |" not in markdown(resr):
+            errs.append("the table does not say NOT RUN for a refused part")
+        write(os.path.join(t, "meta.json"), {"parts": ["feel"]})
+        resn = collect(t)
+        m4n = next(r for r in resn["rows"] if r["metric"] == "M4")
+        if m4n["mode"] != "not run" or any(x.startswith("M4 ") for x in gate(resn)):
+            errs.append("a part that was not selected is reported as refused or fails the gate: %s" % m4n)
+        write(os.path.join(t, "meta.json"), {"parts": ["feel", "launch"], "refused": {"launch": why}})
+        for sub in ("gate", "collect"):
+            out = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), sub, t],
+                                 capture_output=True, text=True)
+            if sub == "gate" and (out.returncode != 1 or "NOT RUN part launch: " + why not in out.stdout
+                                  or " NOT RUN)" not in out.stdout):
+                errs.append("the gate's summary does not name the refused part: %s" % out.stdout)
+            if sub == "collect" and out.returncode != 0:
+                errs.append("collect fails on a refused part: %s" % out.stderr)
     for e in errs:
         print("selftest:", e)
     print("parity selftest: %s" % ("FAIL" if errs else "PASS"))
@@ -909,8 +948,11 @@ def main(argv):
         print("parity gate: FAIL %s" % x)
     n = sum(1 for r in res["rows"] if r["mode"] == "fail")
     k = sum(1 for r in res["rows"] if r["mode"] == "not run")
-    print("parity: %s (%d failing rows checked, %d reported, %d not run)" % (
-        "FAIL" if f else "PASS", n, len(res["rows"]) - n - k, k))
+    u = sum(1 for r in res["rows"] if r["mode"] == "refused")
+    print("parity: %s (%d failing rows checked, %d reported, %d not selected, %d NOT RUN)" % (
+        "FAIL" if f else "PASS", n, len(res["rows"]) - n - k - u, k, u))
+    for part, why in sorted((res["meta"].get("refused") or {}).items()):
+        print("parity: NOT RUN part %s: %s" % (part, why))
     return 1 if f else 0
 
 

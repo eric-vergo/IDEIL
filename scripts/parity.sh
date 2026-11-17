@@ -36,7 +36,9 @@
 #   --out: the run directory (default .lake/parity/<date-time>; .lake/parity/latest links it).
 #   --gate: exit 1 when a failing row fails (tests/parity/ideil/parity.py MODES); without it the exit is 0 unless
 #     the runner itself broke. Rows of parts that did not run (not in --only, or --rok / --pfm / --pnt not given)
-#     are reported "not run", never failed. PARITY_OWNER names the lock's owner (default parity).
+#     are reported "not run", never failed. A part that was selected and could not start (its binary refused by the
+#     stale-binary guard, no log left) is reported "NOT RUN" with its reason, counted apart from the parts not
+#     selected (meta.json's `refused`), and fails the gate. PARITY_OWNER names the lock's owner (default parity).
 # Shell, not Lean: it launches the built app and the engine as black boxes from outside, around the locks.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
@@ -100,26 +102,32 @@ take_lock() {
   done
   held=1; echo "$owner $$ parity $(date +%s)" > "$lock/owner"
 }
-loads=(); ran=()
+loads=(); ran=(); refused=()
+# refuse <part> <why>: part <part> was selected and could not run (the first reason is kept); the gate fails on it.
+refuse() { local r; for r in ${refused[@]+"${refused[@]}"}; do [ "${r%%=*}" = "$1" ] && return 0; done; refused+=("$1=$2"); }
 # loadavg <label>: append the 1-minute load average under <label> to the run's load list.
 loadavg() { loads+=("$1 $(sysctl -n vm.loadavg | awk '{print $2}')"); }
-# meta: write meta.json (commit, binary, date, the parts that ran, the load averages so far).
+# meta: write meta.json (commit, binary, date, the parts that ran, the parts refused with their reasons, the load
+# averages so far).
 meta() {
-  python3 -I -c 'import json, sys; print(json.dumps({"commit": sys.argv[1], "bin": sys.argv[2], "date": sys.argv[3], "nice": int(sys.argv[4] or 0), "parts": [p for p in sys.argv[5].split(",") if p], "load": [x.split(" ", 1) for x in sys.argv[6:]]}))' \
+  PARITY_REFUSED="$(printf '%s\n' ${refused[@]+"${refused[@]}"})" python3 -I -c 'import json, os, sys; print(json.dumps({"commit": sys.argv[1], "bin": sys.argv[2], "date": sys.argv[3], "nice": int(sys.argv[4] or 0), "parts": [p for p in sys.argv[5].split(",") if p], "refused": dict(x.split("=", 1) for x in os.environ.get("PARITY_REFUSED", "").split("\n") if x), "load": [x.split(" ", 1) for x in sys.argv[6:]]}))' \
     "$(git -C "$root" rev-parse --short HEAD)$(git -C "$root" diff --quiet HEAD 2>/dev/null || echo +)" "$bin" "$(date '+%Y-%m-%d %H:%M')" "$runnice" \
     "$(IFS=,; echo "${ran[*]+"${ran[*]}"}")" ${loads[@]+"${loads[@]}"} > "$out/meta.json"
 }
 # part <name>: note that part <name> runs (the gate then checks its rows; rows of parts not run are "not run").
 part() { ran+=("$1"); }
 want() { case ",$only," in *",$1,"*) return 0 ;; esac; return 1; }  # want <part>: the part is in --only
-# drive <dir> <name> <script> <files...>: one hidden instance under the trace, its log to <dir>/<name>.log.
+# drive <dir> <name> <script> <files...>: one hidden instance under the trace, its log to <dir>/<name>.log. With
+# DRIVE_PART=<part> set, a run that leaves no log (the stale-binary guard refused it, the instance did not start)
+# marks the part refused with the driver's last line. DRIVE_BIN is a wrapper around $bin: the guard checks $bin.
 drive() {
   local d="$1" name="$2" script="$3"; shift 3
   mkdir -p "$d/$name.work"
-  (cd "$root" && GUI_DRIVE_NOBUILD=1 GUI_DRIVE_BIN="${DRIVE_BIN:-$bin}" GUI_DRIVE_TIMEOUT="${TIMEOUT:-120}" GUI_DRIVE_WORK="$d/$name.work" \
+  (cd "$root" && GUI_DRIVE_NOBUILD=1 GUI_DRIVE_BIN="${DRIVE_BIN:-$bin}" GUI_DRIVE_GUARD_BIN="${DRIVE_BIN:+$bin}" GUI_DRIVE_TIMEOUT="${TIMEOUT:-120}" GUI_DRIVE_WORK="$d/$name.work" \
     GUI_DRIVE_ENV="IDEIL_GUI_TRACE=1 IDEIL_CHROME=on IDEIL_GUI_SCALE=1 ${RUN_ENV:-}" bash scripts/gui-drive.sh "$script" "$@" >"$d/$name.drive" 2>&1)
   local code=$?
   cp "$d/$name.work/gui.log" "$d/$name.log" 2>/dev/null
+  [ -z "${DRIVE_PART:-}" ] || [ -s "$d/$name.log" ] || refuse "$DRIVE_PART" "$name left no log: $(grep -m1 REFUSED "$d/$name.drive" || tail -1 "$d/$name.drive")"
   echo "parity: $name: $(tail -1 "$d/$name.drive")"
   return $code
 }
@@ -145,7 +153,7 @@ if want launch || want big; then
     part launch
     printf 'wait 1500\nquit\n' > "$scratch/launch.txt"
     for k in 1 2 3; do
-      DRIVE_BIN="$here/launch_stamp.py" RUN_ENV="PARITY_EXEC=$bin IDEIL_DOCS=off" TIMEOUT=60 \
+      DRIVE_PART=launch DRIVE_BIN="$here/launch_stamp.py" RUN_ENV="PARITY_EXEC=$bin IDEIL_DOCS=off" TIMEOUT=60 \
         drive "$out/launch" "launch-$k" "$scratch/launch.txt" "$root/tests/fixtures/big5k.lean"
     done
   fi
@@ -175,7 +183,7 @@ with open(sys.argv[1], "w") as f:
       echo "probe tab"; echo "mouse drag @status:gotoLine"; echo "wait 200"; echo "mouse release @status:gotoLine"
       echo "wait 1500"; echo "quit"
     } > "$scratch/big.txt"
-    TIMEOUT=150 GUI_DRIVE_CWD="$scratch/big" GUI_DRIVE_NOFILE=1 RUN_ENV="IDEIL_RECOVERY=on" \
+    TIMEOUT=150 GUI_DRIVE_CWD="$scratch/big" GUI_DRIVE_NOFILE=1 RUN_ENV="IDEIL_RECOVERY=on" DRIVE_PART=big \
       drive "$out/big" big "$scratch/big.txt" "$scratch/big"
     # M6 on a file of 500,001 declarations (the side bar's OUTLINE section, the breadcrumbs and the current symbol
     # have something to show): keys at its start, its middle and its end, and a far jump; recovery copies on, as in
@@ -195,7 +203,7 @@ with open(sys.argv[1], "w") as f:
       echo "key C-g"; echo "expect 5000 overlay ~ pick"; echo "type 375000"; echo "wait 300"; echo "probe tab"
       echo "key Enter"; echo "expect 5000 cursor = 375000:1"; echo "wait 1500"; echo "quit"
     } > "$scratch/decls.txt"
-    TIMEOUT=150 GUI_DRIVE_CWD="$scratch/decls" GUI_DRIVE_NOFILE=1 RUN_ENV="IDEIL_RECOVERY=on" \
+    TIMEOUT=150 GUI_DRIVE_CWD="$scratch/decls" GUI_DRIVE_NOFILE=1 RUN_ENV="IDEIL_RECOVERY=on" DRIVE_PART=big \
       drive "$out/big" decls "$scratch/decls.txt" "$scratch/decls"
   fi
   loadavg launch-big-end; drop_lock; meta
@@ -220,7 +228,7 @@ if want m7 && ! want rok && [ -n "$rok" ]; then
   part m7
   { m7steps; echo "quit"; } > "$scratch/m7.txt"
   take_lock; loadavg m7
-  TIMEOUT=1900 GUI_DRIVE_CWD="$rok" GUI_DRIVE_NOFILE=1 drive "$out/m7" m7 "$scratch/m7.txt" "$rok"
+  TIMEOUT=1900 GUI_DRIVE_CWD="$rok" GUI_DRIVE_NOFILE=1 DRIVE_PART=m7 drive "$out/m7" m7 "$scratch/m7.txt" "$rok"
   loadavg m7-end; drop_lock; meta
 fi
 if want rok && [ -n "$rok" ]; then
@@ -255,7 +263,7 @@ if want rok && [ -n "$rok" ]; then
     [ -n "$p" ] && python3 -I "$here/parity.py" tree "$p" 10 "$out/rok/rok.mem" ) &
   sampler=$!
   take_lock; loadavg rok
-  TIMEOUT=1900 GUI_DRIVE_CWD="$rok" GUI_DRIVE_NOFILE=1 drive "$out/rok" rok "$scratch/rok.txt" "$rok"
+  TIMEOUT=1900 GUI_DRIVE_CWD="$rok" GUI_DRIVE_NOFILE=1 DRIVE_PART=rok drive "$out/rok" rok "$scratch/rok.txt" "$rok"
   loadavg rok-end; drop_lock; meta
   wait "$sampler" 2>/dev/null
 fi

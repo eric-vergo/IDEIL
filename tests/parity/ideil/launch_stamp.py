@@ -3,7 +3,8 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Launch stamp for metric M4 (scripts/parity.sh): run as GUI_DRIVE_BIN, it prints `parity-launch t=<ns>` on
 stderr (CLOCK_MONOTONIC_RAW, the frame trace's clock) and replaces itself with the app named by $PARITY_EXEC
-(same process, same arguments), so the stamp is the app's exec and the trace's first swap ends the launch.
+(same process, same arguments), so the stamp is the app's exec and the trace's first swap ends the launch. The stale-binary guard checks the
+app ($PARITY_EXEC, through GUI_DRIVE_GUARD_BIN), not this wrapper.
 Python, not Lean: a test shim that must exist before the app runs; it reads no input and ships nowhere.
 """
 import os

@@ -29,6 +29,8 @@
 #   GUI_DRIVE_NOBUILD=1: skip `lake build ideil-gui` (the suite runners build once first).
 #   GUI_DRIVE_BIN=<path>: run this executable instead of .lake/build/bin/ideil-gui (the bundled app's
 #     Contents/MacOS/IDEiL, which finds its manual and source in the bundle; implies no build).
+#   GUI_DRIVE_GUARD_BIN=<path>: the executable the stale-binary guard checks when GUI_DRIVE_BIN is a wrapper that
+#     replaces itself with the real one (the parity runner's launch stamp); default: the binary itself.
 #   Either way the binary must be built from the checkout's sources (scripts/fresh-binary.sh);
 #     GUI_DRIVE_STALE_OK=1 runs an older one on purpose.
 # Exit code: the app's (124 when the timeout killed it); 2 on a usage error; 1 when the build fails.
@@ -48,7 +50,7 @@ bin="${GUI_DRIVE_BIN:-$root/.lake/build/bin/ideil-gui}"
 [ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || [ -n "${GUI_DRIVE_BIN:-}" ] || lake build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-drive: FAIL (build)"; exit 1; }
 # a binary that was not just built is checked against the checkout's sources (GUI_DRIVE_STALE_OK=1 runs a
 # stale one on purpose)
-bash "$root/scripts/fresh-binary.sh" "$bin" || { echo "gui-drive: FAIL (stale binary)"; exit 1; }
+bash "$root/scripts/fresh-binary.sh" "${GUI_DRIVE_GUARD_BIN:-$bin}" || { echo "gui-drive: FAIL (stale binary)"; exit 1; }
 out="${GUI_DRIVE_OUT:-/tmp/ideil-gui-drive.$(basename "$root")}"
 case "$out" in /*) ;; *) out="$root/$out" ;; esac
 mkdir -p "$out"
