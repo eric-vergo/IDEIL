@@ -166,6 +166,36 @@ def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option En
     kernel := at_ KernelRun.isVerdict k? v.kernel
     check := at_ CheckRun.isVerdict c? v.check }
 
+/-- Whether the engine item says that a running engine finished the text at generation `gen`,
+against inputs it confirmed and with its project's settings (`EngineRun.ready`, reported for that
+generation). Every positive statement about a document starts from this. -/
+def finishedAt (v : DocVerdict) (gen : Nat) : Bool := v.engine == some (.ready, gen)
+
+/-- Whether the re-check item `c?` is an acceptance of the text at generation `gen`, of a saved
+buffer (`dirty`: it has unsaved changes). The item is one value: while a re-check is asked for or
+runs it reads `pending` or `running`, so an acceptance here is one that no re-check of this text
+is pending or in flight behind. -/
+def checkAccepts (c? : Option (CheckRun × Nat)) (gen : Nat) (dirty : Bool) : Bool :=
+  !dirty && c? == some (.accepted, gen)
+
+/-- **The rule of the tick.** A second checker's acceptance may be shown for a document whose
+text is at generation `gen` (`dirty`: it has unsaved changes) exactly when the engine item says a
+running engine finished that generation against confirmed inputs and with the project's settings
+(`finishedAt`), the buffer is saved, and the re-check item is `accepted` for that same generation
+(`checkAccepts`). The tab's double tick, the tick beside a declaration, the status bar's check
+item and the words of the hovers and presses all read this one function. -/
+def recheckAccepted (v : DocVerdict) (gen : Nat) (dirty : Bool) : Bool :=
+  v.finishedAt gen && checkAccepts v.check gen dirty
+
+/-- How many of the file's own declarations lean4lean's replay accepted, when the replay's
+verdict is of the text at generation `gen` and the engine finished that generation (`finishedAt`):
+the rule of the ring, read by the tab's `K+` and the ring beside a declaration. -/
+def replayPassedAt? (v : DocVerdict) (gen : Nat) : Option Nat :=
+  if !v.finishedAt gen then none else
+  match v.kernel with
+  | some (.replayPassed n, g) => if g == gen then some n else none
+  | _ => none
+
 end DocVerdict
 
 end Ideil.UI

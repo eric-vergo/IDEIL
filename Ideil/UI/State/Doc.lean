@@ -269,6 +269,47 @@ the cursor alone assigns `buf` directly. -/
 def EditorDoc.withText (d : EditorDoc) (b : Buffer) : EditorDoc :=
   { d with buf := b, editGen := d.editGen + 1 }
 
+/-- Whether a running engine's statement that it finished this tab's text as it is now is on
+record (`DocVerdict.finishedAt` for `editGen`), with no line of a check in progress. -/
+def EditorDoc.checked (d : EditorDoc) : Bool :=
+  d.progressLine.isNone && d.verdict.finishedAt d.editGen
+
+/-- Whether a second checker's acceptance may be shown for this tab: the rule of the tick
+(`DocVerdict.recheckAccepted`) for the text as it is now, with no line of a check in progress.
+The one predicate behind the tab's double tick (`State.tabCheck?`), the tick beside a declaration
+(`EditorDoc.declKernel`), the status bar's check item (`checkShown`) and their hovers. -/
+def EditorDoc.recheckAccepted (d : EditorDoc) : Bool :=
+  d.progressLine.isNone && d.verdict.recheckAccepted d.editGen d.doc.dirty
+
+/-- How many of the file's own declarations lean4lean's replay of the text as it is now accepted
+(`DocVerdict.replayPassedAt?`), with no line of a check in progress: the rule of the ring. -/
+def EditorDoc.replayPassed? (d : EditorDoc) : Option Nat :=
+  if d.progressLine.isSome then none else d.verdict.replayPassedAt? d.editGen
+
+/-- Whether the tab's declaration statuses are those of the engine's present run on the text as
+it is now (`UIDeclStatuses.gen?`). -/
+def EditorDoc.declCurrent (d : EditorDoc) : Bool :=
+  d.declStatus.any (·.gen? == some d.editGen)
+
+/-- What a second checker says of declaration `x` of this tab, as the gutter and a press on its
+mark show it. A rejection, and a run still in flight, are shown as the bridge merged them
+(`UIDeclStatus.kernel`). An acceptance is decided here, by the document's own rule and never by
+the merged state alone: `verified` exactly when the statuses are current (`declCurrent`), the
+declaration has constants and the document's re-check is accepted (`recheckAccepted`); `replayed`
+when the statuses are current, the bridge recorded its command as replayed and the replay's verdict
+is of this text (`replayPassed?`); else `notRun`. So the tab and the gutter cannot disagree about
+an acceptance. -/
+def EditorDoc.declKernel (d : EditorDoc) (x : UIDeclStatus) : UIKernelState :=
+  match x.kernel with
+  | .failed => .failed
+  | .fileRejected => .fileRejected
+  | .pending => .pending
+  | k =>
+    if !d.declCurrent then .notRun
+    else if !x.constants.isEmpty && d.recheckAccepted then .verified
+    else if k == .replayed && d.replayPassed?.isSome then .replayed
+    else .notRun
+
 /-- A tab with no file behind it: File > New File's `untitled-N.lean`
 (`untitled`), or the placeholder `untitled.lean` left when the last tab closes (the default
 `EditorDoc`, never loaded from disk). Such a tab has no directory: it is not resolved against

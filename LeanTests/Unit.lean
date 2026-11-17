@@ -1745,6 +1745,9 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
                       cols := 80,
                       engineLabel := "embedded idle", kernelLabel := "kernel: cpp",
                       checkLabel := "check: con-leche ✓" }
+  -- (the label keeps its tick only for a document the engine finished and the re-check accepted)
+  let s5 := s5.modifyDoc fun d =>
+    { d with verdict := { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) } }
   let t5 := statusText s5
   check r "status: the check label fits the width"
     (t5.length ≤ 80 && (t5.splitOn "check: con-leche ✓").length == 2)
@@ -4237,15 +4240,39 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "decl marks: an edit in the body clears the mark until the next status"
     (((frame sE).get 2 gx).ch == ' ' && ((frame sE).get 5 gx).ch == '?')
   let sV0 := (st0 false).modifyDoc fun d => { d with declStatus := d.declStatus.map fun ds =>
-    { ds with decls := ds.decls.modify 0 fun x => { x with kernel := .verified } } }
+    { ds with decls := ds.decls.modify 0 fun x =>
+        { x with kernel := .verified, constants := #["Foo.fine"] } } }
   check r "decl marks: no tick for a verified declaration while no engine item was reported"
-    (((frame sV0).get 2 gx).ch == ' ')
-  -- the engine stated this text finished
-  let sV := sV0.modifyDoc fun d =>
+    (((frame sV0).get 2 gx).ch == '–')
+  -- the engine stated this text finished: still no tick from the merged state alone
+  let sV1 := sV0.modifyDoc fun d =>
     { d with verdict := { d.verdict with engine := some (.ready, d.editGen) } }
+  check r "decl marks: no tick from the statuses' own verified state while the document's \
+      re-check item is not an acceptance of this text"
+    (((frame sV1).get 2 gx).ch == '–')
+  -- and the re-check accepted this text, the statuses those of this run
+  let sV := sV1.modifyDoc fun d =>
+    { d with verdict := { d.verdict with check := some (.accepted, d.editGen) }
+             declStatus := d.declStatus.map ({ · with gen? := some d.editGen }) }
   check r "decl marks: ✓✓ when verified and two cells are free"
     (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓' &&
       ((frame sV).get 2 gx).style.fg == sV.theme.success.fg)
+  -- every way the rule of the tick fails takes the tick away, whatever the statuses say
+  let noTick (t : State) : Bool := ((frame t).get 2 gx).ch != '✓'
+  check r "decl marks: no tick with statuses of a run before, a re-check asked for, running or of \
+      another version, an engine that checks again, or unsaved changes"
+    (noTick (sV.modifyDoc fun d =>
+        { d with declStatus := d.declStatus.map ({ · with gen? := none }) }) &&
+      noTick (sV.modifyDoc fun d =>
+        { d with verdict := { d.verdict with check := some (.pending, d.editGen) } }) &&
+      noTick (sV.modifyDoc fun d =>
+        { d with verdict := { d.verdict with check := some (.running, d.editGen) } }) &&
+      noTick (sV.modifyDoc fun d =>
+        { d with verdict := { d.verdict with check := some (.accepted, d.editGen + 1) } }) &&
+      noTick (sV.modifyDoc fun d =>
+        { d with verdict := { d.verdict with engine := some (.busy, d.editGen) } }) &&
+      noTick (sV.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }) &&
+      noTick (sV.applyEngineUpdate { engineRun := some .busy }))
   -- outline: rows, the current one, a press jumps (Go Back returns), the header folds
   let sO := { s with prefs := { s.prefs with sidebar := true } }
   let lO := layout sO

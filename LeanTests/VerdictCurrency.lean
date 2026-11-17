@@ -345,8 +345,10 @@ def gutter (check : Check) : IO Unit := do
   let lines := (text.splitOn "\n").toArray
   let decl (n : String) (l : Nat) : UIDeclStatus :=
     { name := n, kind := "theorem", start := ⟨l, 0⟩, stop := ⟨l, 27⟩, sel := ⟨l, 8⟩,
-      status := .accomplished, kernel := .verified }
-  let ds : UIDeclStatuses := { decls := #[decl "a" 0, decl "b" 2], text := lines, complete := true }
+      status := .accomplished, kernel := .verified, constants := #[n] }
+  let ds : UIDeclStatuses :=
+    { decls := #[decl "a" 0, decl "b" 2], text := lines, complete := true,
+      gen? := some base.docs[0]!.editGen }
   let s := { base with docs := base.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
   let s := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some ds }
   -- statuses alone are no statement that the engine finished this text: no engine item was
@@ -356,21 +358,59 @@ def gutter (check : Check) : IO Unit := do
   let dash := { ds with decls := ds.decls.map fun d => { d with kernel := .notRun } }
   let sDash := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some dash }
   check "verdicts: gutter: without any engine item a verified or replayed declaration shows no \
-      tick and no ring; the dash of an elaborated one stays"
-    (s.docs[0]!.verdict.engine.isNone && (Chrome.declMark s 0).isNone &&
-      (Chrome.declMark s 2).isNone && (Chrome.declMark sRing 0).isNone &&
+      tick and no ring, only the dash of an elaborated one"
+    (s.docs[0]!.verdict.engine.isNone && (Chrome.declMark s 0).map (·.2) == some .elaborated &&
+      (Chrome.declMark s 2).map (·.2) == some .elaborated &&
+      (Chrome.declMark sRing 0).map (·.2) == some .elaborated &&
       (Chrome.declMark sDash 0).map (·.2) == some .elaborated)
     s!"{(Chrome.declMark s 0).map (·.1)} {(Chrome.declMark sRing 0).map (·.1)} \
       {(Chrome.declMark sDash 0).map (·.1)}"
   -- a `ready` that names no generation is dropped by the reducer: still no tick
   let sDrop := s.applyEngineUpdate (report s.docs[0]!.doc.path none (some .ready))
   check "verdicts: gutter: a ready report that names no generation brings no tick"
-    (sDrop.docs[0]!.verdict.engine.isNone && (Chrome.declMark sDrop 0).isNone) ""
+    (sDrop.docs[0]!.verdict.engine.isNone &&
+      (Chrome.declMark sDrop 0).map (·.2) == some .elaborated) ""
   let s := s.applyEngineUpdate
     (report s.docs[0]!.doc.path (some s.docs[0]!.editGen) (some .ready))
-  check "verdicts: gutter: both declarations are marked once the engine stated this text finished"
+  check "verdicts: gutter: the engine's finished check alone brings no tick: the statuses' own \
+      verified state is not the document's acceptance"
+    ((Chrome.declMark s 0).map (·.2) == some .elaborated) ""
+  let s := s.applyEngineUpdate
+    (report s.docs[0]!.doc.path (some s.docs[0]!.editGen) none none (some .accepted))
+  check "verdicts: gutter: both declarations are marked once the engine stated this text finished \
+      and the re-check accepted it"
     ((Chrome.declMark s 0).map (·.2) == some .proved &&
       (Chrome.declMark s 2).map (·.2) == some .proved) ""
+  -- one rule for the tab, the gutter, the bar and the press: each loses the acceptance with it
+  let agree (t : State) : Bool :=
+    let d := t.docs[0]!
+    let tab := isPassed (t.tabCheck? 0)
+    let tick := (Chrome.declMark t 0).map (·.2) == some .proved
+    let words := ((Chrome.declShown t 0).map State.declStatusText).any
+      (·.endsWith ", accepted by a second checker")
+    let bar := ((checkShown { t with checkLabel := "check: con-leche ✓ 2" }).splitOn "✓").length > 1
+    tab == d.recheckAccepted && tick == d.recheckAccepted && words == d.recheckAccepted &&
+      bar == d.recheckAccepted
+  let path := s.docs[0]!.doc.path
+  let gen := s.docs[0]!.editGen
+  let s := s.applyEngineUpdate (report path (some gen) none (some .inline))
+  let variants : List (String × State) :=
+    [("accepted", s),
+     ("a re-check asked for", s.applyEngineUpdate (report path none none none (some .pending))),
+     ("a re-check running", s.applyEngineUpdate (report path none none none (some .running))),
+     ("the engine checking again", s.applyEngineUpdate (report path none (some .busy))),
+     ("the engine stopped", s.applyEngineUpdate (report path none (some .stopped))),
+     ("no project settings", s.applyEngineUpdate (report path (some gen) (some (.noProject "p")))),
+     ("an acceptance of another version",
+       s.applyEngineUpdate (report path (some (gen + 1)) none none (some .accepted))),
+     ("unsaved changes", s.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }),
+     ("a check in progress", s.modifyDoc fun d => { d with progressLine := some 0 })]
+  let off := variants.filter fun (_, t) => !agree t
+  check "verdicts: one rule: the tab's double tick, the gutter's tick, the words of a press on it \
+      and the bar's check item show the acceptance in exactly the same states"
+    (off.isEmpty && s.docs[0]!.recheckAccepted &&
+      (variants.drop 1).all fun (_, t) => !t.docs[0]!.recheckAccepted)
+    s!"{off.map (·.1)}"
   -- an edit on the blank line between them (the dash: a tick is of the text before any edit)
   let (e, _) := (sDash.modifyDoc fun d => { d with buf := d.buf.setCursor ⟨1, 0⟩ }).edit
     (fun b => b.insertText "-- x")

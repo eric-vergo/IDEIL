@@ -384,6 +384,7 @@ def startInputs (br : Bridge) (active? : Option (Engine.Engine × Nat))
       for (k, e) in members do
         let i ← try e.inputs catch _ => pure .untracked
         br.sh.inputsAnswers.modify (·.push (k, 0, afterBuild, i))
+      br.sh.inputsRounds.modify (· + 1)
     finally
       br.sh.inputsBusy.set false
 
@@ -471,6 +472,8 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
     else if periodic then hidden[loc.inputsCursor % max hidden.size 1]?.toArray
     else #[]
   if active?.isNone && members.isEmpty then
+    -- a round with no engine to ask is answered in full at once
+    br.sh.inputsRounds.modify (· + 1)
     return { loc with inputsSweep := false, lastInputsMs := if periodic then now else
       loc.lastInputsMs }
   let (afterBuild, lastInputsMs, inputsCursor) :=
@@ -492,7 +495,8 @@ def forgetCheck (loc : Local) : Local :=
   { loc with openCheckDone := false, checkWanted := false, routeWanted := false,
              kernelLabelSent := false, lastKernelLabel := none, lastCheckLabel := none,
              lastKernelRun := none, lastCheckRun := none, lastVerdict? := none,
-             lastRoute? := none, kernelDiags := #[], lastDecl? := none, kernelRetries := 0 }
+             lastRoute? := none, kernelDiags := #[], lastDecl? := none, lastDeclGen? := none,
+             declWanted := false, kernelRetries := 0 }
 
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
@@ -878,9 +882,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc := { loc with lastSemMs := now }
       startSemTokens br eng (← br.sh.opEpoch.get) loc.sentLines
     -- 4a'. declaration status: the same schedule as the semantic tokens
-    let declDue := finished || (busy && now - loc.lastDeclMs ≥ every)
+    -- (the statuses of a finished text stay wanted while another request is in flight: a
+    -- request of the tab shown before, a progressive one)
+    if finished then loc := { loc with declWanted := true }
+    let declDue := loc.declWanted || (busy && now - loc.lastDeclMs ≥ every)
     if declDue && err.isNone && !opBusy && loc.kind != .external && !(← br.sh.declBusy.get) then
-      loc := { loc with lastDeclMs := now }
+      loc := { loc with lastDeclMs := now, declWanted := false, declRunGen? := loc.sentGen }
       startDeclStatus br eng (← br.sh.opEpoch.get) loc.sentLines
     -- 4b. kernel checks: embedded and supervised (through `kernelCheck` / `verify`)
     if finished && err.isNone && loc.kind != .external then
@@ -947,10 +954,21 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
                         diagnostics := some ((loc.lastDiags ++ loc.kernelDiags).map convertDiag) }
   let curEpoch ← br.sh.opEpoch.get
   if let some (epoch, lines, ds?) ← br.sh.declAnswer.swap none then
-    if epoch == curEpoch && !switching then
-      if let some ds := ds? then
-        loc := { loc with lastDecl? := some (epoch, lines, ds) }
+    -- the statuses are the present run's, of the text the engine holds, only when no op has ended
+    -- since they were asked for (the epoch) and none is in flight (an op in flight has not moved
+    -- the epoch yet: a restart on its way would let the statuses of the run before it through)
+    let current := epoch == curEpoch && !switching
+    match ds? with
+    | some ds =>
+      if current && !opBusy then
+        loc := { loc with lastDecl? := some (epoch, lines, ds),
+                          lastDeclGen? := if loc.declRunGen? == loc.sentGen then loc.sentGen
+                            else none }
         declChanged := true
+      -- dropped for an op in flight that may leave the epoch (a hidden tab's hand-over): the
+      -- statuses are asked for again once it has ended
+      else if current then loc := { loc with declWanted := true }
+    | none => pure ()
   let kernelRunning := ((← br.sh.routeBusy.get) && loc.routeRunEpoch? == some curEpoch) ||
     ((← br.sh.checkBusy.get) && loc.checkRunEpoch? == some curEpoch)
   if kernelRunning != loc.kernelRunning then
@@ -962,7 +980,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         let merged := mergeKernel ds loc.lastRoute? loc.lastVerdict? epoch kernelRunning
         out :=
           { out with declStatus :=
-                       some (uiDeclStatusesOf (demoteDependentSorry merged loc.lastDiags) lines) }
+                       some (uiDeclStatusesOf (demoteDependentSorry merged loc.lastDiags) lines
+                         loc.lastDeclGen?) }
   -- progress line, sent when it changes (`none` while idle)
   if !switching && loc.lastProgress != some progress? then
     loc := { loc with lastProgress := some progress? }
@@ -1089,6 +1108,62 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- with the generation of the text the engine holds: what its items are about
   return (if empty then #[] else #[{ out with path := some loc.path, gen := loc.sentGen }]) ++
     inputUps ++ navOut
+
+/-- What keeps the bridge from being at rest for state `s`, as of its last `poll` (`none`: it is
+at rest): something it owes the marks is pending, in flight or queued. An op runs or is wanted (a
+switch, a restart, an edit not sent, a hidden tab whose kept engine does not hold its text, a kept
+engine no tab holds); the shown document's engine was busy at the last poll, or its inputs are
+not confirmed at the present op epoch (unless it is stopped); a re-check, replay or
+declaration-status request is wanted or running, or one of their answers waits to be taken; Lake's
+own answer for the file is still to come. The periodic question about the inputs goes on at rest
+and is no part of this: `Shared.inputsRounds` counts its rounds. Nor are the requests that feed no
+mark (goals, tokens, navigation). What the world changed without telling the bridge (a file, an
+import, a worker's death) is found by a later poll or round, so a reader lets those pass before it
+asks. -/
+def unrest? (br : Bridge) (s : State) : IO (Option String) := do
+  let loc ← br.loc.get
+  let sh := br.sh
+  let epoch ← sh.opEpoch.get
+  if ← sh.opBusy.get then return some "an op is in flight"
+  if loc.switchWanted || epoch < loc.switchEpoch then return some "a tab switch is under way"
+  if loc.inputsSweep then return some "the engines are to be asked about their inputs"
+  if loc.leftUnkept.isSome then return some "a document left without an engine is to be reported"
+  if ← sh.checkBusy.get then return some "a re-check runs"
+  if ← sh.routeBusy.get then return some "a replay runs"
+  if ← sh.declBusy.get then return some "the declaration statuses are being asked for"
+  if (← sh.checkAnswer.get).isSome || (← sh.verdictAnswer.get).isSome then
+    return some "a re-check's answer waits"
+  if (← sh.routeAnswer.get).isSome then return some "a replay's answer waits"
+  if (← sh.declAnswer.get).isSome then return some "declaration statuses wait"
+  if (← sh.checkLost.get) || (← sh.routeLost.get) then return some "a lost check is to run again"
+  if !loc.noEngine then
+    -- (a restart asked for on a tab without an engine starts nothing and is dropped at the next
+    -- switch)
+    if loc.restartAt.isSome then return some "a restart is scheduled"
+    if loc.pending then return some "an edit is not sent"
+    if loc.wasBusy then return some "the engine is busy"
+    if loc.checkWanted then return some "a re-check is wanted"
+    if loc.routeWanted then return some "a replay is wanted"
+    if loc.declWanted then return some "the declaration statuses are wanted"
+    let halted := loc.stopped || loc.shownError.isSome
+    if !halted && loc.inputsEpoch? != some epoch then return some "the inputs are not confirmed"
+    if (← sh.project.get).any (·.check?.isSome) then return some "Lake's answer is to come"
+  -- the pool against the open tabs (`poolUpkeep`)
+  let pool ← sh.pool.get
+  let (held, _) ← openEngineDocs br s
+  if !(pool.unheld held).isEmpty then return some "a kept engine no tab holds is to be closed"
+  let focus ← if loc.noEngine then pure none else pure (some (← docKey br loc.path).toString)
+  for d in s.allDocs do
+    if !needsEngine d then continue
+    let k := (← docKey br d.doc.path).toString
+    if focus == some k then continue
+    let some m := pool.find? k | continue
+    if m.state.gen != some d.editGen && m.state.snap.isSome then
+      return some "a hidden tab's text is to be handed to its engine"
+  return none
+
+/-- Whether the bridge is at rest for state `s` (`unrest?` names nothing). -/
+def quiescent (br : Bridge) (s : State) : IO Bool := return (← unrest? br s).isNone
 
 end EngineBridge
 

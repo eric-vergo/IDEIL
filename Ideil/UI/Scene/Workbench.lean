@@ -71,7 +71,7 @@ def build (m : UiMetrics) (sz : Size) : State :=
                                         marks, dirs := #[Build.root / "Sample"], want := false } }
   let s := Build.atSize s m sz
   let s := s.applyEngineUpdate
-    { path := some sample.doc.path, goals := some (goals, ⟨1, 26⟩),
+    { path := some sample.doc.path, gen := some sample.editGen, goals := some (goals, ⟨1, 26⟩),
       engineLabel := some "engine: embedded idle", kernelLabel := some "kernel: lean4lean ✓",
       checkLabel := some "check: ✓", engineRun := some .ready, kernelRun := some (.replayPassed 3),
       checkRun := some .accepted }

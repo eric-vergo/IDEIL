@@ -94,6 +94,12 @@ structure UIDeclStatuses where
   coveredThroughLine : Nat := 0
   /-- The whole version is elaborated. -/
   complete : Bool := false
+  /-- The text generation (`EditorDoc.editGen`) the engine held when it was asked for these
+  statuses, while they are those of the engine's present run: set by the bridge for an answer it
+  took with no operation ended or in flight since the question, and cleared when the engine is
+  reported as anything but finished (a restart, a stop, another text on its way). `none`: the
+  statuses may be of a run or a text before, so no tick and no ring is drawn from them. -/
+  gen? : Option Nat := none
 deriving Repr, BEq, Inhabited
 
 /-- The declaration starting on current buffer line `line` (text `cur`, `n` lines in the

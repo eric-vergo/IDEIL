@@ -171,7 +171,7 @@ def declStatusText (d : UIDeclStatus) : String :=
 
 /-- A press on a declaration mark: its status; for `✗ ? !` also the Problems tab on its row. -/
 def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
-  match s.cur.declStatus.bind fun ds => Chrome.declAt ds s.buf line with
+  match Chrome.declShown s line with
   | none => (s, #[])
   | some d =>
     let s := s.withMessage (declStatusText d)

@@ -312,7 +312,8 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     pool := ← IO.mkRef {},
     activeKey := ← IO.mkRef none, keys := ← IO.mkRef {},
     bannerShown := ← IO.mkRef #[]
-    inputsBusy := ← IO.mkRef false, inputsAnswers := ← IO.mkRef #[] }
+    inputsBusy := ← IO.mkRef false, inputsAnswers := ← IO.mkRef #[],
+    inputsRounds := ← IO.mkRef 0 }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
 /-- A tab without an engine: read-only (go-to-definition targets), unreadable, a language without
@@ -396,7 +397,8 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     -- (`initialKernelLabel`, `check: -`) by the next `poll`, then the new tab's check runs
     restartAt := none, kernelLabelSent := false,
     projectShown := false, toolchainTag := "", toolchain := "", projectWarning := false,
-    lastDecl? := none, lastRoute? := none, lastVerdict? := none, lastProgress := none,
+    lastDecl? := none, lastDeclGen? := none, declWanted := false, lastRoute? := none,
+    lastVerdict? := none, lastProgress := none,
     -- the labels and the stale mark are the previous document's (`restoreDoc` brings a kept
     -- document's back)
     lastKernelLabel := none, lastCheckLabel := none, lastKernelRun := none, lastCheckRun := none,

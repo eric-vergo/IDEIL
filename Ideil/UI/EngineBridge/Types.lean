@@ -185,6 +185,16 @@ structure Local where
   lastDeclMs : Nat := 0
   /-- Last declaration statuses (op epoch, line texts) before the kernel merge. -/
   lastDecl? : Option (Nat × Array String × Engine.DeclStatuses) := none
+  /-- The text generation the engine held (`sentGen`) when the statuses in `lastDecl?` were asked
+  for (`UIDeclStatuses.gen?`). -/
+  lastDeclGen? : Option Nat := none
+  /-- The text generation the engine held (`sentGen`) when the declaration statuses were last
+  asked for. -/
+  declRunGen? : Option Nat := none
+  /-- The declaration statuses of the text the engine finished are still to be asked for: set at
+  the end of a busy stretch and kept while another request is in flight, so the statuses of a
+  finished text are always fetched. -/
+  declWanted : Bool := false
   /-- Last lean4lean route outcome, with its op epoch. -/
   lastRoute? : Option (Nat × Kernel.Route.Outcome) := none
   /-- Last checker verdict, with its op epoch. -/
@@ -381,6 +391,10 @@ structure Shared where
   /-- The answers of the last round: the pool key of the engine asked (`""`: the active engine),
   the op epoch it was asked at, whether the round followed a build, and its answer. -/
   inputsAnswers : IO.Ref (Array (String × Nat × Bool × Engine.InputsState))
+  /-- How many rounds of questions about the engines' inputs have been answered in full
+  (`startInputs`): the periodic question goes on while the bridge is at rest (`quiescent`), and a
+  reader that waits for every engine to have been asked counts the rounds. -/
+  inputsRounds : IO.Ref Nat
 
 /-- The engine bridge: its configuration, the refs it shares with its tasks and its UI-thread
 state. `EngineBridge.hooks` turns it into the editor's `Hooks`. -/

@@ -287,7 +287,8 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
     else if c == .accepted then "the text changed since the re-check (it runs again on save)"
     else c.notRun?.getD "not re-checked yet"
   -- what was skipped (Lean's kernel inside the elaborating process) and what did not run either
-  let recheckAccepted := !dirty && c == .accepted && cur
+  -- (the rule of the tick, `DocVerdict.checkAccepts`: the caller has the engine's half of it)
+  let recheckAccepted := DocVerdict.checkAccepts c? gen dirty
   let none? := if k == .skipped && !recheckAccepted then
       some s!"Lean's own kernel is switched off (kernel: NONE), and no second checker has \
         checked this text: {(c.qualifier?.map (· ++ earlier)).getD weak}"

@@ -76,16 +76,31 @@ def kernelShown (s : State) : String :=
   | .noProject _ => withoutTick s.kernelLabel
   | _ => replayWords s.kernelLabel
 
-/-- The check label as shown. A pass (`✓`) is about the saved file's
-declarations that elaborated: with unsaved edits it reads `check: - (unsaved)`, with an
-error in the file `partial` instead of the check mark, and for a file checked without the
-project's settings (`EngineRun.noProject`) no tick at all (`withoutTick`). -/
+/-- What the check item reads in place of a `✓` label when the tab's text is no longer the text
+the re-check accepted (an edit and its Undo, a reload): the acceptance was of another version. -/
+def checkTextChanged : String := "check: - (text changed)"
+
+/-- What the check item reads in place of a `✓` label while no running engine's finished check of
+the tab's text is on record (it checks again, stopped, its imports are no longer confirmed). -/
+def checkNotConfirmed : String := "check: - (not confirmed)"
+
+/-- The check label as shown. A label with a `✓` is shown only under the rule of the tick
+(`EditorDoc.recheckAccepted`), the one the tab's double tick and the gutter's tick follow: for a
+file checked without the project's settings (`EngineRun.noProject`) it reads without its tick
+(`withoutTick`), with unsaved edits `check: - (unsaved)`, for a text other than the one the
+re-check accepted `checkTextChanged`, without a finished check of this text on record
+`checkNotConfirmed`; and with an error in the file `partial` in place of the tick (the re-check
+covers the declarations that elaborated). -/
 def checkShown (s : State) : String :=
   let l := match s.engineRun with
     | .noProject _ => withoutTick s.checkLabel
     | _ => s.checkLabel
   if (l.splitOn "✓").length ≤ 1 then l
   else if s.dirty then "check: - (unsaved)"
+  else if !s.cur.recheckAccepted then
+    match s.cur.verdict.check with
+    | some (.accepted, g) => if g != s.cur.editGen then checkTextChanged else checkNotConfirmed
+    | _ => checkNotConfirmed
   else if s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
   else l
 
