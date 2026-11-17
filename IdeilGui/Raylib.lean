@@ -183,7 +183,7 @@ radius, `f` blur), all in points; in hundredths of a point, each word a signed 3
 `b`), em `c`, face `d`, mirrored when `e` is 1, 12 the canvas cells (`a`, `b`, `c`, `d`) at (`e`,
 `f`), 13 the next op moved by (`a`, `b`). Main thread. -/
 @[extern "ideil_gui_px_op"] opaque rlPxOp (kind a b c d e f color s : UInt32) : IO Unit
-/-- Makes glyph face `face` (3 to 31) the font file at `path`, `""`: none (`c/ideil_gui_subpt.c`).
+/-- Makes glyph face `face` (3 to 31) the font file at `path`, `""`: none (`c/ideil_gui_tiles.c`).
 Main thread. -/
 @[extern "ideil_gui_glyph_face"] opaque rlGlyphFace (face : UInt32) (path : @& String) : IO Unit
 /-- The advance of code point `cp` as op kind 11 draws it in glyph face `face` (its font, or the

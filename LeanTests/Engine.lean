@@ -798,7 +798,7 @@ def scratchTests (r : IO.Ref Result) : IO Unit := do
     (scratchTimeoutMsg 3000).startsWith "scratch evaluation did not finish in 3000 ms") ""
 
 open Ideil.Engine in
-/-- A message longer than the parent's line cap (16 MiB) no longer loses the file's diagnostics:
+/-- A message longer than the parent's line cap (16 MiB) does not lose the file's diagnostics:
 through the supervised engine, an `#eval` whose output is 17.5 MB, then an edit that adds a type
 error. The info message comes cut with the marker that says how much is not shown, the type error
 is there after the edit, and a scratch answer of that size arrives cut too. The cut and the cap

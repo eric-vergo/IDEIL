@@ -394,7 +394,7 @@ tag := "arch-testing-gates"
   {file}`scripts/release-check.sh` reads the tracked files as they would be published
   ({file}`scripts/release-tree.sh` exports that tree) and fails on a machine path, a work
   identifier or workflow word, a path a text names that the tree does not hold, a file over 1 MiB
-  or a missing `README.md`, `LICENSE` or `SECURITY.md`; accepted hits are rows of
+  or a missing {file}`README.md`, {file}`LICENSE` or {file}`SECURITY.md`; accepted hits are rows of
   {file}`scripts/release-allow.txt`, and its self-test plants one fault per rule.
 
 : `reach`, `product-names`, `gui-flows`

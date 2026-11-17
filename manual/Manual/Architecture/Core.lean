@@ -271,7 +271,7 @@ tag := "arch-core-helpers"
 %%%
 
 The remaining modules are small, and each exists because several layers needed the same function
-and used to carry private copies that had drifted apart. Each states its contract precisely,
+and private copies would drift apart. Each states its contract precisely,
 including the places where two similar-looking functions must stay different.
 
 : {api}`Ideil.Core.Path` — paths as text

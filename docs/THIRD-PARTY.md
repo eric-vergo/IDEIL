@@ -464,7 +464,7 @@ here.
 
 - What: The Lean Language Reference for Lean 4.35.0, bundled as `Contents/Resources/books/reference/`
   and served with the manual in Help ▸ Documentation (`Ideil.Project.Docs`); the only bundled book
-  (decision 86: Theorem Proving in Lean is a Library link until a revision for IDEiL's Lean version
+  (Theorem Proving in Lean is a Library link until a revision for IDEiL's Lean version
   exists, and nothing of it ships).
 - Source: <https://github.com/leanprover/reference-manual>, tag `v4.35.0` =
   `54e83e8e886c960ae86deb160e52c8f234290364`, fetched shallow by `scripts/books-build.sh --fetch` and built

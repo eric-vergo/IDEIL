@@ -32,10 +32,10 @@
 # cannot import because each defines `main`: their
 # usage text, their module docstring and their declarations' docstrings, copied from the source).
 # Every page is generated: it says so in its header and is never edited by hand.
-# The allow-list: one line per style-pass package, `<package> <selector>...` (a file, a directory
+# The allow-list: one line per group of files, `<group> <selector>...` (a file, a directory
 # ending in /, a glob with * within a segment and ** across), for the modules that may still lack
 # docstrings. Their declarations are written `{apiDecl … +pending}`: the page shows the gap instead
-# of failing the docs build. The package deletes its line when it is done; regenerating then drops
+# of failing the docs build. A line is deleted when its files are documented; regenerating then drops
 # `pending` and a gap fails scripts/docs-build.sh. A file both on the allow-list and in
 # scripts/style-enforced.txt fails the gate (enforced means documented: the entry must go). Every
 # other module (the enforced directories) must be fully documented: this gate fails on an

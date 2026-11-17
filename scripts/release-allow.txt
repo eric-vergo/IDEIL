@@ -90,3 +90,8 @@ dangling scripts/trust-suites-check.py ^(tests/gui|LeanTests)/(good|bad|Good|Bad
 # Files of other repositories named with their repository (`pilean:`, the generator's fork).
 dangling docs/proved/FIGURES.md ^docs/(PROOFS|TRUST)\.md
 dangling docs/proved/SITES.md ^tests/VersoBlueprintTests/
+# The harness's installed packages (ignored by git).
+dangling * ^tests/harness/node_modules
+# The paths the published tree leaves out, where the exclude list is defined and followed.
+dangling scripts/release-tree.sh ^docs/(AGENT-RULES|HANDOFF)\.md
+dangling scripts/purity-doc.py ^docs/(AGENT-RULES|HANDOFF)\.md

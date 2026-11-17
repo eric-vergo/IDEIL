@@ -82,7 +82,7 @@ infoWidthPt = 280
     ({ref "quitting"}[Quitting]; off unless set: they are kept as recovery copies and restored at
     the next start)
 * * `webFrame`
-  * kept from older versions of IDEiL, which had a separate web window; no longer used
+  * read and written back unchanged; IDEiL does not use it
 :::
 
 `IDEIL_CONFIG=<path>` uses another file, and `IDEIL_CONFIG=off` neither reads nor writes one.

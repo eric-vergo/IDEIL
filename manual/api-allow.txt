@@ -1,12 +1,12 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The API reference's allow-list: the modules that may still lack docstrings while their style
-# pass runs (scripts/api-coverage.sh). One line per style-pass package: the package's name, then
+# The API reference's allow-list: the modules that may still lack docstrings
+# (scripts/api-coverage.sh). One line per group of files: the group's name, then
 # its files as selectors (a file, a directory ending in /, a glob: * within one path segment, **
 # across segments). A listed module's declarations are written `{apiDecl ... +pending}`: its page
 # shows what is missing instead of failing the docs build. Every module not listed must be fully
-# documented. When its package is done, it deletes its line and runs
-# `bash scripts/api-coverage.sh --update`; from then on a missing docstring there fails
-# scripts/docs-build.sh. The list must be empty before the round closes
+# documented. A group that is fully documented loses its line (then
+# `bash scripts/api-coverage.sh --update`); from then on a missing docstring there fails
+# scripts/docs-build.sh. The list is meant to be empty
 # (`bash scripts/api-coverage.sh --strict`). New modules are not added here.
 

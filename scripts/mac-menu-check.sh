@@ -73,7 +73,7 @@ if [ "$front" = "$pid" ]; then step frontmost PASS; else step frontmost FAIL "fr
 
 bash "$here/mac-drive.sh" activate
 # a missing or empty shot proves nothing (`cmp -s` of two missing files is non-zero, which
-# used to read as "changed"): stale shots are removed first and an absent / empty one is a SKIP that
+# would read as "changed"): stale shots are removed first and an absent / empty one is a SKIP that
 # names the file (Screen Recording not granted), never a PASS. A failed menu click stays a FAIL.
 rm -f "$shots/sidebar-before.png" "$shots/sidebar-after.png"
 bash "$here/mac-drive.sh" shot "$shots/sidebar-before.png" >/dev/null 2>&1

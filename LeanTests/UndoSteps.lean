@@ -9,7 +9,7 @@ import LeanTests.Support.SnapshotUndo
 /-!
 # Undo steps on very large documents
 
-What an undo step costs where the history used to take a whole-buffer snapshot: the first key of a
+What an undo step costs where a whole-buffer snapshot would be dearest: the first key of a
 step (a key after a cursor move) against the keys that continue it, on the file of 500,001
 declarations (`LargeFileChrome.declState`) and on a line of 2,000,000 characters
 (`LongLine.longState`).

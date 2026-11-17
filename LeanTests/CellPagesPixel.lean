@@ -277,7 +277,7 @@ private def tooltips (check : Check) : IO Unit := do
 
 /-- A scripted `move @target` keeps the hover (and so the tooltip) where it went, also when the
 backend knows an older point of the real pointer: in a foreground run the real pointer was over the
-window at some time, and the next frame used to put the hover back there. -/
+window at some time, and the next frame must not put the hover back there. -/
 private def scriptedHover (check : Check) : IO Unit := do
   let (r, b) ← PixelChrome.pxShell 1440 900
   let st := guiDocs 1440 900 #["/w/a.lean"]
