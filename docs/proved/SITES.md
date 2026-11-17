@@ -155,7 +155,7 @@ generator was compiled, with the neutral verdict.
   loaded together, no worker program, a checker that did not say it accepted); "the kernel replay was switched
   off for this build"; "this site was generated without a kernel replay".
 - **Limits.** Time: the whole replay (worker and checker) has 900 s in the generator; for a site IDEiL generates
-  from code, the generator's limit less two minutes, 480 s with the default 600 s (`CodeSite.replaySeconds`,
+  from code, the generator's limit less two minutes, 780 s with the default 900 s (`CodeSite.replaySeconds`,
   `IDEIL_CODE_SITE_TIMEOUT_MS`), so a replay that does not finish leaves time to write a site that says so.
   Memory: the worker and the checker each have a cap (`VERSO_BLUEPRINT_KERNEL_REPLAY_MEMORY_MB`; by default a
   quarter of the machine's physical memory each, 4 GiB when it cannot be read), sampled every 500 ms (the

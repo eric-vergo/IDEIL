@@ -163,7 +163,7 @@ compiled generator is its own worker. IDEiL's bundled generator is a library tha
 
 | Limit | Default | Set by |
 |---|---|---|
-| time of the whole replay (worker and checker) | 900 s in the generator; for a site IDEiL generates from code, the generator's limit less two minutes: 480 s with the default 600 s (`CodeSite.replaySeconds`, `IDEIL_CODE_SITE_TIMEOUT_MS`), so a replay that does not finish leaves time to write a site that says so | `VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS` |
+| time of the whole replay (worker and checker) | 900 s in the generator; for a site IDEiL generates from code, the generator's limit less two minutes: 780 s with the default 900 s (`CodeSite.replaySeconds`, `IDEIL_CODE_SITE_TIMEOUT_MS`), so a replay that does not finish leaves time to write a site that says so | `VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS` |
 | memory of the worker, and of the checker | a quarter of the machine's physical memory each (4 GiB when it cannot be read), sampled every 500 ms: the physical footprint on macOS, the anonymous and swapped memory on Linux, the resident size elsewhere | `VERSO_BLUEPRINT_KERNEL_REPLAY_MEMORY_MB` (`0`: none) |
 | size of the export | 4 GiB | `VERSO_BLUEPRINT_KERNEL_REPLAY_EXPORT_MB` (`0`: none) |
 

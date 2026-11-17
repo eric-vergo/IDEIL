@@ -551,6 +551,23 @@ runtime 53,608,560 bytes; the bundle grew by 53,315,425 bytes. Generating Rokick
 local checkouts with the folder removed and building took 90 s without network, and the library wrote a
 byte-identical Rokicki site.
 
+**The graph drawn at generation time** (Apple M2 Ultra, 17 November 2026, load average 4 to 7; other
+work ran on the machine). The generator library at verso-blueprint `7fa5b31a` and PILean `03a97d84` is
+65,797,744 bytes (63,290,816 at `9f7cabb5`, whose sites lay the graph out in the page); a test bundle is
+815,140 KiB against 812,584 KiB for one at `9f7cabb5` (`du -sk`). A site generated from
+PrimeNumberTheoremAnd's build (2,866 declarations in 104 modules, a copy of `/tmp/pnt7`) through the
+bundle's `ideil-engine --code-site` with the kernel replay on: 531 s in all, 34 s reading the build and
+497 s in the generator, of which the kernel replay (84,978 constants accepted) ended 144 s after the
+generator started and the rest wrote the site and its drawings. The process tree's resident memory peaked
+at 4.9 GiB in all (the generator 4.15 GiB, the replay's checker 1.05 GiB, the engine 349 MiB; sampled
+every 2 s). The site is 952 MiB in 10,462 files, 260 MiB of them the graph's drawings (10,160 files: 87
+views in four directions and the neighbourhoods; of 5,337 neighbourhood sets, 237 are larger than 150
+nodes, and 1,075 drawings are left out); a site of the same project from the generator at `9f7cabb5` was
+611 MiB. The generator's limit (`CodeSite.timeoutMs`) is fifteen minutes for that reason: ten would leave
+a project of this size about 100 s, less on a slower machine. The written blueprints: Rokicki's site
+went from 22 to 31 MiB (`lake exe vbp build`, 131 s with the replay), Noperthedron's from 31 to 39 MiB
+(107 s).
+
 ## What is tested and what is proved
 
 Tested:

@@ -226,7 +226,7 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
     `code-site`); `off`: none. The app as shipped, and by default the test build, use the generator
     shipped in the app, else the project's own VersoBlueprint build.
 * * {env}`IDEIL_CODE_SITE_TIMEOUT_MS`
-  * How long one generation of the site may take before it is ended (default 600000: ten
+  * How long one generation of the site may take before it is ended (default 900000: fifteen
     minutes).
 * * {env}`IDEIL_LIBRARY`
   * The folder of the Library's downloads (default `~/Library/Caches/ideil/library` on macOS);

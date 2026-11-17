@@ -229,9 +229,12 @@ structure Result where
   busy? : Option String := none
   deriving Inhabited, Repr
 
-/-- How long the generator may run (`IDEIL_CODE_SITE_TIMEOUT_MS`, default ten minutes). -/
+/-- How long the generator may run (`IDEIL_CODE_SITE_TIMEOUT_MS`, default fifteen minutes: the
+generator draws every view of the dependency graph and the neighbourhoods while it writes the
+site, which with the kernel replay took 497 s on PrimeNumberTheoremAnd's 2,866 declarations;
+`docs/design/blueprint.md`, "Measurements"). -/
 def timeoutMs : IO Nat := do
-  return ((← IO.getEnv "IDEIL_CODE_SITE_TIMEOUT_MS").bind String.toNat?).getD 600000
+  return ((← IO.getEnv "IDEIL_CODE_SITE_TIMEOUT_MS").bind String.toNat?).getD 900000
 
 /-- The generator's variable for the time limit of its kernel replay, in seconds. -/
 def replaySecondsVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS"
