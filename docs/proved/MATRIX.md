@@ -30,7 +30,10 @@ environment it reads):
   the marks are therefore the same in the product is read from the build, not shown by a picture.
 
 The pins: Lean 4.35.0 (`lean-toolchain`); IDEiL's generator at VersoBlueprint
-`9f7cabb5826719440e1caf42974af41545f36ce9` (`generator/lake-manifest.json`). The rows M1 to M5 and M9 to M11 are
+`9f7cabb5826719440e1caf42974af41545f36ce9`, except the three pictures of the dependency graph
+(`m1-proved-graph.png`, `m10-forged-graph.png`, `m11-nochecker-graph.png`), taken again with the generator at
+`7fa5b31a4c843fa39647efed196864a87ab6bc61`, which draws the graph when the site is generated
+(`generator/lake-manifest.json` pins that revision). The rows M1 to M5 and M9 to M11 are
 small projects (a definition `Cmp.double` / `Demo.double`, lemmas, a challenge `Comparator/Challenge.lean`
 stating `Cmp.double_even` with `sorry`, its solution); their counts are those of these projects. M9 is a project
 with statements from TeX, a docstring and an author's claim.
