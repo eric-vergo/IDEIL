@@ -385,9 +385,20 @@ def matches(pattern, path):
     return fnmatch.fnmatchcase(path, pattern) if any(c in pattern for c in "*?[") else path == pattern
 
 
-# Paths the published tree leaves out (the exclude list of scripts/release-tree.sh): they have no
-# ledger row, so the ledger is the same with and without them.
-NOT_PUBLISHED = (".claude/", "docs/AGENT-RULES.md", "docs/HANDOFF.md")
+def not_published():
+    """The paths the published tree leaves out (scripts/release-tree.sh: `.claude/` and the paths
+    `.claude/unpublished.txt` lists): they have no ledger row, so the ledger is the same with and
+    without them."""
+    out = [".claude/"]
+    try:
+        with open(os.path.join(ROOT, ".claude", "unpublished.txt"), encoding="utf-8") as f:
+            out += [p.strip() for p in f if p.strip() and not p.startswith("#")]
+    except OSError:
+        pass
+    return tuple(out)
+
+
+NOT_PUBLISHED = not_published()
 
 
 def tracked_non_lean():

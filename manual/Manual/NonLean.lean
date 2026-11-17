@@ -912,8 +912,9 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/release-tree.sh` (code)
 
   The tree that is published: the files of the commit `HEAD` written into an empty folder, without
-  the paths of its one exclude list and without any untracked file. Why not Lean: Shell, not Lean:
-  it runs git and tar on the checkout and must work without a build. Licence: Apache-2.0.
+  the tools' folder `.claude/` and the paths `.claude/unpublished.txt` lists, and without any
+  untracked file. Why not Lean: Shell, not Lean: it runs git and tar on the checkout and must work
+  without a build. Licence: Apache-2.0.
 
 : `scripts/release-check.sh` (code)
 
@@ -924,11 +925,13 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/release_check.py` (code)
 
   Release check: what a published tree must not contain (machine paths, session and branch names,
-  work identifiers and workflow words, words of matters that are not public, paths that do not
+  work identifiers, short work tags in names and texts, workflow words, history wording, mail
+  addresses outside the example domains, words of matters that are not public, paths that do not
   exist, files over 1 MiB) and what it must (README, LICENSE, SECURITY.md), with an allow-list and
   a self-test of planted faults. Why not Lean: Python, not Lean: a check over plain files that must
   run on an exported tree without a build. Licence: Apache-2.0. Defines `rot`, `files`, `text_of`,
-  `line_hits`, `ref_exists`, `scan`, `allow_rows`, `check`, `selftest`, `main`.
+  `line_hits`, `ref_exists`, `scan`, `allow_rows`, `check`, `selftest`, `main`, `lean_prose`,
+  `tag_hits`.
 
 : `scripts/release-allow.txt` (data)
 
@@ -1001,7 +1004,7 @@ file := "Build-bundle-and-gate-scripts"
   `js_definitions`, `py_problems`, `file_problems`, `count_functions`, `top_level_names`,
   `listed_names`, `ledger_rows`, `matches`, `tracked_non_lean`, `code_files`, `ledger_problems`,
   `esc`, `wrap`, `chapter_text`, `chapter`, `totals`, `selftest`, `main`, `header_text`,
-  `cut_short`, `swift_definitions`.
+  `cut_short`, `swift_definitions`, `not_published`.
 
 : `scripts/style-check.py` (code)
 
@@ -1012,8 +1015,8 @@ file := "Build-bundle-and-gate-scripts"
   needs, a scanner that tells Lean's comments from its string literals, is text processing with the
   standard library. Licence: Apache-2.0. Defines `scan`, `Violation`, `line_starts`,
   `header_attempt`, `check_header`, `check_module_doc`, `check_text`, `fix_safe`, `glob_re`,
-  `under`, `package_of`, `lean_files`, `enforced_entries`, `read`, `doc_rows`, `select`, `collect`,
-  `report`, `parse_sels`, `main`, `code_tokens`, `selftest`.
+  `under`, `group_of`, `lean_files`, `enforced_entries`, `read`, `doc_rows`, `select`, `collect`,
+  `report`, `parse_sels`, `main`, `code_tokens`, `selftest`, `rot`.
 
 : `scripts/style-check.sh` (code)
 

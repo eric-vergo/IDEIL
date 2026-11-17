@@ -3,9 +3,6 @@
 # the expression is searched in the line the rule matched (for `dangling`, in the path named).
 # A row that accepts nothing fails the check.
 
-# The exclude list of the published tree, where it is defined and where the ledger follows it.
-diary scripts/release-tree.sh ^  docs/
-diary scripts/purity-doc.py NOT_PUBLISHED
 # Licence texts: "the copyright owner".
 role LICENSE copyright owner
 role vendor/licenses/* [Oo]wner
@@ -89,9 +86,6 @@ dangling docs/proved/FIGURES.md ^docs/(PROOFS|TRUST)\.md
 dangling docs/proved/SITES.md ^tests/VersoBlueprintTests/
 # The harness's installed packages (ignored by git).
 dangling * ^tests/harness/node_modules
-# The paths the published tree leaves out, where the exclude list is defined and followed.
-dangling scripts/release-tree.sh ^docs/(AGENT-RULES|HANDOFF)\.md
-dangling scripts/purity-doc.py ^docs/(AGENT-RULES|HANDOFF)\.md
 # Licence texts quote their own words and their authors' addresses.
 history vendor/licenses/* .
 email vendor/licenses/Lean-4-bundled-LICENSES.txt @
@@ -134,7 +128,7 @@ tag manual/static/shots/theme-editor-*.targets.txt ^[SK]\d$
 # Text the product shows: the editor groups (G1, G2), a progress line (L42), a diagnostic's line.
 tag Ideil/UI/View/StatusBar.lean ^(G2|L1)$
 tag Ideil/UI/EngineBridge/Poll.lean ^L42$
-tag docs/design/proved-and-marks.md ^L42$
+tag docs/design/proved-and-marks.md ^(L42|Q2c)$
 tag tests/gui/split_mouse.txt ^G2$
 tag tests/scenarios/85_split_editor.txt ^G2$
 tag tests/scenarios/60_infoview_mouse.txt ^L8$
