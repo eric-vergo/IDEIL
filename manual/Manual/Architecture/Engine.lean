@@ -63,8 +63,10 @@ only. The three differ in where Lean runs:
 : External ({api}`Ideil.Engine.External`, {api}`Ideil.Engine.Beam`)
 
   The project toolchain's own language server, `lean --server`, driven over LSP as VS Code drives
-  it: with lean-beam's plugin from Lean 4.36 on, plain on older toolchains. It implements
-  diagnostics, goals and the outline today, but it runs any toolchain, so it is the engine for
+  it: with lean-beam's plugin from Lean 4.36 on, plain on older toolchains. It answers
+  diagnostics, goals, the outline, hovers, definition, references, completion, rename, code
+  actions and semantic tokens (structured goals and the scratchpad with Beam only); it has no
+  second checker and no declaration marks. It runs any toolchain, so it is the engine for
   projects on a Lean version other than IDEiL's.
 
 ```
@@ -93,8 +95,11 @@ the fly (Restart, a change of engine), and wrap it in tests. Its contract, state
 {api}`Ideil.Engine.Types`, is what makes an editor built on it responsive:
 
 * *One document.* {name}`Ideil.Engine.Engine.openDoc` opens (or replaces) the document and
-  {name}`Ideil.Engine.Engine.update` replaces its whole text under an increasing version. The
-  editor holds one engine, which follows the active tab: a tab switch opens that tab's text.
+  {name}`Ideil.Engine.Engine.update` replaces its whole text under an increasing version. An
+  engine value has one document at a time; the editor keeps one supervised engine (one worker)
+  per open Lean file, one external engine per project, re-pointed at the tab shown, and the one
+  embedded engine of the process, which follows the active tab: a tab switch opens that tab's
+  text.
 * *Mutations never block on elaboration.* `openDoc` and `update` hand the text over and return;
   elaboration runs in background tasks. {name}`Ideil.Engine.Engine.status` (busy, how far
   elaboration got, the last error, a label for the status bar, a one-shot note) and

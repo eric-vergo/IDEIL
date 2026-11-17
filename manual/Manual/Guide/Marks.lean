@@ -51,7 +51,8 @@ tag := "marks-kinds"
     this: it replays the declarations of the open file alone and takes what they use from
     imported modules as given, so it has its own words and marks (below)
   * the exporter, which runs inside the engine, and the second checker. On a generated site the
-    second checker is the toolchain's `leanchecker`: the generator exports the declarations of
+    second checker is the `leanchecker` of the project's own toolchain (the program found there,
+    not compared with a recorded hash as the editor's checker is): the generator exports the declarations of
     the site's nodes and the judged theorems with everything they use, in the project, in its
     dependencies and in Lean's own library, and `leanchecker` checks the export from an empty
     environment while the site is generated; it takes on trust the export, which the generator
@@ -262,7 +263,8 @@ Constants that no node and no judged theorem depends on are not checked.
   with every constant it depends on, in the project, in its dependencies and in Lean's own
   library. The comparison and the axioms are taken from the same loaded modules as the export
   that was checked. `lake comparator` does more: it builds the project from its sources in a
-  sandbox, and with `--paranoid` uses four more checkers. Run it, on Linux, before you rely on
+  sandbox, and with `--paranoid` runs five more checkers
+  (`leanchecker-paranoid`, `lean4lean`, `nanoda`, `con-leche`, `con-ron`). Run it, on Linux, before you rely on
   a result.
 
 : *Proof rejected by the kernel checker* in the headline

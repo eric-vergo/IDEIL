@@ -42,7 +42,7 @@ tag := "trouble-lean"
   says so once and leaves the feature off for the project; the rest works. IDEiL uses it
   when the project is on a different Lean version than IDEiL's own (4.35.0; the
   notification says so when the project opens), for a file longer than 10,000 lines, and when you
-  chose it. See {ref "toolchains"}[Toolchains and Engines].
+  chose it. See {ref "toolchains"}[Which Engine a Project Gets].
 
 : A file's Lean worker `stopped with a fatal error`, or `crashed again`.
 
@@ -69,7 +69,7 @@ tag := "trouble-lean"
   The project names a toolchain elan does not have. IDEiL does not install toolchains; until you
   install it (`elan toolchain install v4.x`, the message gives the command) the file is checked by
   IDEiL's own Lean outside the project, so the project's imports are not found
-  ({ref "toolchains"}[Toolchains and Engines]).
+  ({ref "toolchains"}[Which Engine a Project Gets]).
 
 : The status bar says `engine: - (no toolchain)` (with the bar hidden, the file's tab shows no check
 mark).
