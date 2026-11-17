@@ -221,7 +221,8 @@ private def project (check : Check) : IO Unit := do
       f
       let fp ← compute ws info #[]
       let chs := staleChapters fp1.chapters fp.chapters
-      check s!"fingerprint flips: {what}" (fp.total != fp1.total &&
+      check s!"fingerprint flips: a changed {what} changes the fingerprint"
+          (fp.total != fp1.total &&
         (match expectCh
           with | some c => chs == #[c] && fp.global == fp1.global | none => chs.isEmpty))
           s!"{chs} {fp.global == fp1.global}"

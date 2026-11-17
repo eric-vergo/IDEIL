@@ -231,11 +231,13 @@ def abbrevTests (r : IO.Ref Result) : IO Unit := do
   check r "abbrev \\a keeps pending" (step p0 "" (.char 'a') == .keep { p0 with len := 2 } &&
     (run (keys "\\a")).2 == some { p0 with len := 2 })
   -- "alpha" is not a prefix of any other key, so it is replaced as soon as the `a` is typed
-  check r "abbrev \\alpha eager" (step { p0 with len := 5 } "alph" (.char 'a') == .replace "α"
+  check r "abbrev: typing \\alpha replaces it eagerly"
+      (step { p0 with len := 5 } "alph" (.char 'a') == .replace "α"
     none none &&
     txt (keys "\\alpha") == "α" && (run (keys "\\alpha")).1.cur == ⟨0, 1⟩ &&
     (run (keys "\\alpha")).2 == none)
-  check r "abbrev \\to space" (step { p0 with len := 3 } "to" (.char ' ') == .replace "→" none
+  check r "abbrev: a space after \\to replaces it with the arrow"
+      (step { p0 with len := 3 } "to" (.char ' ') == .replace "→" none
     (some (.char ' ')) &&
     txt (keys "\\to ") == "→ " && txt (keys "\\to" ++ [.enter]) == "→\n")
   -- "<", "lam", "N" are complete keys with longer keys after them ("<-", "lambda", "Nat"): they
@@ -248,7 +250,8 @@ def abbrevTests (r : IO.Ref Result) : IO Unit := do
   check r "abbrev \\\\ → \\" (step p0 "" (.char '\\') == .replace "\\" none none &&
     txt (keys "\\\\") == "\\" &&
     (run (keys "\\\\")).2 == none)
-  check r "abbrev \\foo cancel" (step { p0 with len := 4 } "foo" (.char ' ') ==
+  check r "abbrev: a space after an unknown key cancels it"
+      (step { p0 with len := 4 } "foo" (.char ' ') ==
     .cancel (.char ' ') &&
     txt (keys "\\foo ") == "\\foo " && (run (keys "\\foo")).2 == none)
   let (bb, pb) := run (keys "\\a" ++ [.backspace, .char 'b'])
@@ -717,7 +720,8 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
     #["\\alpha"] &&
     (Command.toggleAbbrev.run off).1.abbrevEnabled && Command.toggleAbbrev.title ==
       "Toggle Unicode Abbreviations")
-  check r "abbrev wired: \\foo\\alpha" (ln (typeStr s0 "\\foo\\alpha") == #["\\fooα"])
+  check r "abbrev wired: a literal \\foo before \\alpha is kept"
+      (ln (typeStr s0 "\\foo\\alpha") == #["\\fooα"])
   check r "abbrev wired: backspace shrinks"
     (ln (typeStr (feed (typeStr s0 "\\alph") [.backspace]).1 "ha") == #["α"] &&
     (feed (typeStr s0 "\\alph") [.backspace]).1.pendingAbbrev? == some (⟨0, 0⟩, 4))
