@@ -1373,9 +1373,9 @@ SELF_EXPECT = {  # tests/fixtures/theme-vscode, its dark theme; the values worke
     "lean4:lean4.infoView.turnstile": "#C586C0",   # the Lean 4 extension's package.json
     "alpha:errorForeground:40": "#F4877140",
 }
-# the fixture's minified names, and a renaming as a future release could make
-RENAME = {"ue": "Qx", "et": "nt", "ki": "_i", "Mi": "Li", "th": "lh", "Sb": "Hb", "u0": "V0",
-          "C_e": "_Ee", "eP": "EP", "mX": "zz", "rT": "kQ", "fB": "y7"}
+# the fixture's names, and a renaming to minified names as a release makes them
+RENAME = {"defCol": "Qx", "Tint": "nt", "Quad": "_i", "tFade": "Li", "tDim": "lh", "tLift": "Hb",
+          "tAny": "V0", "tWhen": "_Ee", "tFlat": "EP", "cBtn": "zz", "cFocus": "kQ", "cFg": "y7"}
 
 
 def self_test():
@@ -1408,7 +1408,7 @@ def self_test():
 
     base = os.path.join(FIXTURE, "app")
     names = run(base, "fixture")
-    if (names.register, names.color, names.rgba) != ("ue", "et", "ki"):
+    if (names.register, names.color, names.rgba) != ("defCol", "Tint", "Quad"):
         fails.append(f"fixture: names {names.summary()}")
     tmp = tempfile.mkdtemp(prefix="ideil-theme-selftest.")
     broken = []
@@ -1428,7 +1428,7 @@ def self_test():
         # 2. shapes the extractor does not know: a clear ExtractError, not a crash
         broken = [
             ("unknown helper", lambda s: s.replace('Qx("widget.shadow",{dark:Li(', 'Qx("widget.shadow",{dark:Zq(')),
-            ("unknown transform", lambda s: s.replace("{return{op:4,values:s}}", "{return{op:4,vals:s}}")),
+            ("unknown transform", lambda s: s.replace("{return{op:4,values:v}}", "{return{op:4,vals:v}}")),
             ("unknown variable", lambda s: s.replace('Qx("input.border",kQ', 'Qx("input.border",kZ')),
             ("no registerColor", lambda s: re.sub(r"(?<![\w$.])Qx\(", "Qx.reg(", s)),
             ("no Color constants", lambda s: s.replace("static{this.white=", "static{this.whyte=")),

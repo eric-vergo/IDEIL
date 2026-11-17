@@ -82,7 +82,7 @@ A file without imports has a blank line, then the module docstring. A file using
 literal: the gate compares the four lines, so a different name or a stray line is "malformed" and
 fixed by hand. There is no copyright line: the header names the licence (the `LICENSE` file) and the
 authors (`docs/decisions/WP6-H1-headers.md`). `--fix-safe` inserts the block into a file that has
-none and rewrites the former header, the one with a copyright line, into it. Generated
+none and rewrites a header with a copyright line into it. Generated
 files (`Ideil/Lang/AbbrevTable.lean`, `Ideil/UI/ThemeVsCode.lean`, `Ideil/UI/Codicon.lean`,
 `manual/Manual/NonLean.lean`) are checked too, but `--fix-safe` skips them: their sync stages compare
 them with the generator's output, so the generator emits the header (and wraps its lines).

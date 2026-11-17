@@ -43,7 +43,7 @@ HEADER = [
     "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)",
     "-/",
 ]
-# The header the files carried before WP6-H1 (a copyright line); --fix-safe rewrites it.
+# A header with a copyright line; --fix-safe rewrites it.
 OLD_HEADERS = [[
     "/-",
     "Copyright (c) 2026 Eric Vergo. All rights reserved.",
@@ -105,8 +105,8 @@ EXPLAIN = {
 followed directly by the imports (`import`, `module`, `public import`, ...), or by a blank line
 and the module docstring when there are no imports. Generated files (AbbrevTable, ThemeVsCode,
 Codicon, the manual's NonLean chapter) get it from their generator; --fix-safe skips them.
-There is no copyright line. --fix-safe inserts the block when the file has none, and rewrites the
-former header (with the line "Copyright (c) 2026 Eric Vergo. All rights reserved.") into it; any
+There is no copyright line. --fix-safe inserts the block when the file has none, and rewrites a
+header with a copyright line ("Copyright (c) 2026 Eric Vergo. All rights reserved.") into it; any
 other block that differs (another name, a stray line) is reported as malformed and must be
 corrected by hand.""",
     "module-doc": """module-doc: the first thing after the imports is the module docstring, opening with a
@@ -327,7 +327,7 @@ def check_header(path, lines):
     if lines[:4] == HEADER:
         return [], 4
     if lines[:5] in OLD_HEADERS:
-        return [Violation(path, 1, 1, "header", "the former header with a copyright line (it must "
+        return [Violation(path, 1, 1, "header", "a header with a copyright line (it must "
                           "be exactly the four lines of --explain header)", True)], 5
     if header_attempt(lines):
         return [Violation(path, 1, 1, "header", "malformed header (it must be exactly "

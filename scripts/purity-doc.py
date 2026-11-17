@@ -34,7 +34,7 @@ HEADER = (
     "Released under Apache 2.0 license as described in the file LICENSE.",
     "Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)",
 )
-OLD_COPYRIGHT = "Copyright (c) 2026 Eric Vergo. All rights reserved."  # the former first line
+OLD_COPYRIGHT = "Copyright (c) 2026 Eric Vergo. All rights reserved."  # a header's copyright line
 LANG = {".c": "c", ".h": "c", ".m": "c", ".sh": "sh", ".py": "py", ".js": "js", ".mjs": "js",
         ".swift": "swift", ".html": "markup", ".plist": "markup"}
 
@@ -98,8 +98,8 @@ def leading_comment(lang, lines):
 
 
 def header_problems(lang, lines):
-    """What the file's header lacks: the two header lines, a purpose comment after them; and the
-    former copyright line must be gone."""
+    """What the file's header lacks: the two header lines, a purpose comment after them; and a
+    copyright line must be absent."""
     text = leading_comment(lang, lines)
     flat = re.sub(r"\s+", " ", re.sub(r"(^|\n)\s*(\*|//|#)", " ", text))
     missing = [c for c in HEADER if c not in flat]
@@ -620,7 +620,7 @@ def selftest():
                    OLD_COPYRIGHT + ("\n# " if lang in ("sh", "py") else "\n// ")) + hdr
             cases = {"documented": (tmpl.format(H=hdr, DOC=DOCS[lang]), False),
                      "undocumented function": (tmpl.format(H=hdr, DOC=""), True),
-                     "former header with a copyright line": (tmpl.format(H=old, DOC=DOCS[lang]), True),
+                     "a header with a copyright line": (tmpl.format(H=old, DOC=DOCS[lang]), True),
                      "no header": (tmpl.format(H="(c) someone", DOC=DOCS[lang]), True)}
             for what, (src, should_fail) in cases.items():
                 open(os.path.join(d, name), "w").write(src)

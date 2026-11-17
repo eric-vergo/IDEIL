@@ -1,2 +1,2 @@
 KaTeX 0.19.1 in WebKit (IDEIL_MATH_ENGINE=katex), drawn by tests/gui/math_parity.sh --regen
-at IDEiL commit 4f557fda, 900 x 560 points, IDEIL_GUI_SCALE=1 and 2.
+at 900 x 560 points, IDEIL_GUI_SCALE=1 and 2.

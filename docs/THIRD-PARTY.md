@@ -236,12 +236,16 @@ and update the commit and date above.
   `Ideil/UI/ThemeVsCode.lean`; `scripts/qa.sh` stage `theme-sync` checks the two agree. Each file holds
   about 200 colour values per preset (Dark 2026, Dark Modern, Light 2026, Dark+, Light+) and where each
   came from. `docs/decisions/WP6-X2-theme-sync.md`.
-- Source: the VS Code installed on the development Mac (read-only): the built-in themes
-  (`extensions/theme-defaults`, `"license": "MIT"`), the colour registry defaults compiled into the
-  workbench (`src/vs/platform/theme/common/colors` in <https://github.com/microsoft/vscode>, MIT), the git
-  extension's colours (`extensions/git`, `"license": "MIT"`). 1.146.0 = product.json commit
-  `69047191fc427f2f92828279aae1d90d8eeda7ab`, extracted 2026-11-11. The three `lean4.infoView.*` values
-  are the vscode-lean4 extension's (0.0.240; Apache 2.0, text above).
+- Source: Code - OSS, <https://github.com/microsoft/vscode> (MIT): the built-in themes
+  (`extensions/theme-defaults`, `"license": "MIT"`), the colour registry's defaults
+  (`src/vs/platform/theme/common/colors`) and the git extension's colours (`extensions/git`,
+  `"license": "MIT"`). The values were read from an installed VS Code 1.146.0 (product.json commit
+  `69047191fc427f2f92828279aae1d90d8eeda7ab`, read 2026-11-11, nothing written), which is how
+  `scripts/gen-theme-vscode.py --refresh` extracts them. The three `lean4.infoView.*` values are the
+  vscode-lean4 extension's (0.0.240; Apache 2.0, text above).
+- Test fixture: `tests/fixtures/theme-vscode/` is a miniature written by hand for the extractor's
+  self-test (a stand-in bundle in the shapes the extractor reads, two small theme files and three
+  manifests); it holds no VS Code file.
 - Copyright: Microsoft Corporation. Licence: MIT (text in `vendor/vscode-theme/LICENSE`).
 - Modifications: values selected and evaluated (registry references and transforms resolved, alpha
   colours pre-blended for the cell grid), not copied as files.
@@ -573,6 +577,9 @@ here.
   `scripts/bundle-app.sh` (`slide_font_problems`) fails a bundle in which any of their files appears.
 - Not shipped: the Lean runtime (the library binds to the user's installed toolchain, checked against the
   hashes compiled into IDEiL, as the engine worker does), Graphviz's native `dot`.
+- Test fixture: `tests/fixtures/blueprint/_out/site/html-multi/` holds five small pages and data
+  files in the shape of verso-blueprint's output for the fixture's own `A.lean` (generated output
+  cut down for the tests that read a built site; no verso-blueprint source).
 <!-- BP4c end -->
 
 <!-- TH1 begin -->
