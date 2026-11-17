@@ -389,6 +389,14 @@ tag := "arch-testing-gates"
   {file}`scripts/merge-marker-check.py` fails when a tracked text file holds the opening or closing
   marker line of an unresolved merge; its self-test plants a conflict in a scratch repository.
 
+: `release-check`
+
+  {file}`scripts/release-check.sh` reads the tracked files as they would be published
+  ({file}`scripts/release-tree.sh` exports that tree) and fails on a machine path, a work
+  identifier or workflow word, a path a text names that the tree does not hold, a file over 1 MiB
+  or a missing `README.md`, `LICENSE` or `SECURITY.md`; accepted hits are rows of
+  {file}`scripts/release-allow.txt`, and its self-test plants one fault per rule.
+
 : `reach`, `product-names`, `gui-flows`
 
   Checks of the code's shape. The reach gate ({file}`LeanTests/Reach.lean`, `lake exe ideil-reach`)
