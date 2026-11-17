@@ -8,7 +8,7 @@ Lean toolchain's own `leanchecker`. This note describes what the replay reaches,
 time and memory, what it leaves trusted, and IDEiL's part in it.
 
 The replay is code of the verso-blueprint fork that builds IDEiL's sites, at the revision
-`generator/lake-manifest.json` pins (`VersoBlueprint` at `f51aabea54ab807513e977b5c7729004b9df19f2`).
+`generator/lake-manifest.json` pins (`VersoBlueprint` at `08a5079dfc7967b6a01fa5f54b8809e203557185`).
 Paths written `fork:…` are in that package's sources at that revision, which Lake checks out under
 `generator/.lake/packages/VersoBlueprint/`: `fork:src/VersoBlueprint/Stats/RunReplay.lean` holds the two halves
 of a replay (`loadModules`, `restingAxioms`, `prepareExport` in the worker; `checkExport` for the checker),

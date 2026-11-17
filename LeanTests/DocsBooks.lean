@@ -28,8 +28,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 4. **The reducer**: the Library's **Open** of the Reference asks for the server and opens the
    Reference's page in the documentation's tab (its site the documentation's URL, so Help:
    Documentation finds it again); with that tab open, **Open** loads the page there; Theorem
-   Proving in Lean is a link whose row says it will be bundled when a revision for this Lean
-   version exists, with **Open in Browser** and no **Open**; a build without the Reference says
+   Proving in Lean is a link whose row says "A link: it opens in your browser", with **Open in
+   Browser** and no **Open**; a build without the Reference says
    so and offers no **Open**.
 -/
 

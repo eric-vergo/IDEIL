@@ -6,8 +6,8 @@
 # pages load is the local server's (no request leaves), the toolbar shows the page path; the code of an example
 # goes into the Scratchpad without taking the focus, Enter does not run it and the Scratchpad's Run button does;
 # a link into the tutorials (online) goes to the browser, not into the tab; the Library shows the Reference as
-# included and Theorem Proving in Lean as a link that will be bundled, and its Open shows the Reference in the
-# documentation's tab.
+# included and Theorem Proving in Lean as a link (its title, authors and address, opened in the browser), and its
+# Open shows the Reference in the documentation's tab.
 resize 140 40
 wait 1500
 expect 90000 chrome ~ supervised idle
@@ -81,7 +81,11 @@ expect tab = Library
 expect 10000 library ~ reference included [Open, Website]
 expect library ~ tpil link [Open in Browser]
 expect screen ~ Included with IDEiL: Open shows it in Help
-expect screen ~ will be bundled when a revision for this Lean version exists
+# the link-only book: its title, its authors, its address and that it opens in the browser
+expect screen ~ Theorem Proving in Lean 4
+expect screen ~ Jeremy Avigad
+expect screen ~ lean-lang.org/theorem_proving_in_lean4
+expect screen ~ A link: it opens in your browser
 shot bundle_books_library.png
 mouse press @library:reference:Open
 mouse release @library:reference:Open
