@@ -17,7 +17,7 @@ span, so it is coloured as a comment and the math preview renders its formulas:
    comment, a line comment, a string holding brackets or a comment opener, comments that nest, a
    comment opened right after `@[`, the state a multi-line docstring carries (the attribute's
    bracket depth to go back to) and the lexer cache across it;
-2. the math scanner on `docs/research/round7/s1/math_attr_repro.txt` (the text is copied below): all
+2. the math scanner on the reproduction text below: all
    four docstrings give their formula, the attributes without a docstring none;
 3. the stub GUI on the same text: one render request per formula, four images drawn;
 4. the lexer's properties over random lines from every kind of start state: spans in bounds,
@@ -31,7 +31,7 @@ open Ideil.Core Ideil.UI Ideil.Lang
 open Ideil.Lang.Lex (Kind Span scanLine LexCache)
 open LeanTests.Support (Check)
 
-/-- The scale test's reproduction (`docs/research/round7/s1/math_attr_repro.txt`). -/
+/-- The reproduction text of the scale test. -/
 def repro : String :=
   "/-- Plain docstring $x^2 + y^2$. -/\n" ++
   "theorem a : True := trivial\n\n" ++

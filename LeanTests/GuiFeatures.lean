@@ -543,7 +543,7 @@ def run (check : Check) : IO Unit := do
       s!"{elog.filter fun l => (l.splitOn "Nat").length > 1} {repr fnFg}"
     check "pointing hand over a goal span" (shapeAt es ex ey == .pointingHand &&
       shapeAt es (el.infoview.x + 3) ey == .default) ""
-    -- 20. E3: the lightbulb `✦` in the marker cell of the cursor line (drawn by the stub), and
+    -- 20. the lightbulb `✦` in the marker cell of the cursor line (drawn by the stub), and
     -- Ctrl-. (raylib KEY_PERIOD with Ctrl; Cmd-. arrives the same way) opens the Quick Fix pick
     let tca : UICodeAction := { title := "Try this: exact Nat.add_comm a b", edits :=
       #[{ start := ⟨1, 2⟩, stop := ⟨1, 8⟩, newText := "exact Nat.add_comm a b" }] }

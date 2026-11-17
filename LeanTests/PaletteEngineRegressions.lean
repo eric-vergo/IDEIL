@@ -13,16 +13,12 @@ import LeanTests.Support.Mouse
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: final fix round of the fourth round
+# Regression checks: palette MRU, path prompt, engine document
 
-Regression checks for the final fix round of the fourth round (the rows of `docs/qa/BUGS.md`), run
-from `LeanTests/Gui.lean`'s `main`: `≡` menu picks in the palette MRU, the modifier-letter
-fallback font, relative and `~` paths in the path prompt, a Lean → Markdown → Lean switch keeps
-the engine's document, untitled tabs get no engine, Rename Symbol on a keyword.
-
-## References
-
-* `docs/decisions/WP4-F-fixes.md`
+Regression checks run from `LeanTests/Gui.lean`'s `main`: `≡` menu picks in the palette MRU,
+the modifier-letter fallback font, relative and `~` paths in the path prompt, a Lean → Markdown
+→ Lean switch keeps the engine's document, untitled tabs get no engine, Rename Symbol on a
+keyword.
 -/
 
 namespace PaletteEngineRegressions

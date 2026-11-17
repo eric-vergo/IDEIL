@@ -431,7 +431,7 @@ def guiChecks (ck : Check) : IO Unit := do
           if r.contains j i then inn := true else out := false
     ck "GUI: the other mode's palette leaves every host cell and tile as it was"
       (inn && out && f1.tiles == f2.tiles) ""
-  -- the stores, at the two sizes TH15 measured
+  -- the stores, at the two sizes of the recorded measurement
   for (w, h) in #[(1440, 900), (2560, 1440)] do
     let t := pairAt w h .dark2026
     let pr := (ThemeEditor.previewPt? t).getD {}
@@ -499,7 +499,7 @@ other mode derived again and drawn) and with one preview, a nudge of the shown m
 background (the other preview kept) with both and with one preview, the window frame with two
 embeds and with one, the live resize with both, and the parts of the difference (the other mode
 derived again, its scene drawn and resolved). Reported with the load average; no budget fails the
-check (the end of the round re-measures on a quiet machine). -/
+check (a quiet machine gives the figures to read). -/
 def runTiming (ck : Check) : IO Unit := do
   let mut lines : Array String := #[]
   for (w, h) in #[(1440, 900), (2560, 1440)] do

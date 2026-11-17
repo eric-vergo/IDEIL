@@ -15,7 +15,7 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`):
 
 1. **The catalogue** (`mac/library/catalogue.txt`, `Catalogue.parse`): it reads without a
    problem; Mathematics in Lean is the one item with Get; the bundled Language Reference is
-   `included`, Theorem Proving in Lean a link until it is bundled (decision 86); Functional
+   `included`, Theorem Proving in Lean a link until it is bundled; Functional
    Programming in Lean waits for its author; the games are links. No row but a `get`
    one offers **Get** in any state of the page (and
    `IdeilProofs.UI.Library.actions_get_only` proves it). The parser's rules: a `get` row
@@ -568,7 +568,7 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
     "commit = 1234\ntoolchain = a\u202eb\nref = --upload-pack=x\nbytes = 999999999999999999999999\n"
   check "Library record: values that break their rules read as empty (commit 40 hex digits)"
     (bad.commit == "" && bad.toolchain == "" && bad.ref == "" && bad.bytes == 0) s!"{repr bad}"
-  -- the reviewer's scenario: a lean-toolchain whose second line is a commit line
+  -- a lean-toolchain whose second line is a commit line
   let src := tmp / "src"
   let (c1, _) ← fixture src Lean.versionStringCore
   IO.FS.writeFile (src / "lean-toolchain")

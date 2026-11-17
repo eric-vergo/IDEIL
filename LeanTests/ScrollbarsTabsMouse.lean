@@ -799,7 +799,7 @@ private def part6 (check : Check) : IO Unit := do
                        (click (lp.panel.x + 10) (lp.panel.y + 1))
   check "script: the Problems row jumps" (x14.buf.cur == dE.start && x14.focus == .editor)
       s!"{repr x14.buf.cur}"
-  -- the Terminal tab by its header label (no Terminal menu until M3; before the Build summary
+  -- the Terminal tab by its header label (there is no Terminal menu; before the Build summary
   -- widens the labels), then [+]
   let termLabel? := (x14.panel.tabLabels x14.build x14.problems.size).find? fun (t, _, _, _) =>
       t == PanelTab.terminal

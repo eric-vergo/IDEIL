@@ -123,7 +123,7 @@ def routing (check : Check) : IO Unit := do
   finally
     discard <| (IO.FS.removeDirAll tmp).toBaseIO
 
-/-- The goals Beam's `$/lean/goalsPrev` answered on the fixture (EN1's transcript). -/
+/-- The goals Beam's `$/lean/goalsPrev` answered on the fixture (the recorded transcript). -/
 def beamGoals (check : Check) : IO Unit := do
   let j := json% {goals: [{goalPrefix: "⊢ ", hyps: [{names: ["a", "b"], type: "Nat"}],
     target: "a + b + (a + b) = a + a + (b + b)"}]}

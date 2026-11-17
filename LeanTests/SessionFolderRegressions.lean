@@ -14,17 +14,12 @@ import LeanTests.Support.Mouse
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: real-input verification of the fourth round
+# Regression checks: session per folder, scratch guard, tab press
 
-Regression checks for the fixes after the real-input verification of the fourth round (the rows
-of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`: one session per folder whatever its
+Regression checks run from `LeanTests/Gui.lean`'s `main`: one session per folder whatever its
 spelling, the embedded engine's scratch guard (the engine side is `embeddedScratchGuardTests` in
 `LeanTests/Engine.lean`), a middle press on the unfocused group's tab, the chrome status bar's
 file label slot. The macOS menu fix is covered by `scripts/mac-menu-check.sh`.
-
-## References
-
-* `docs/decisions/WP4-FV-fixes.md`
 -/
 
 namespace SessionFolderRegressions
@@ -51,7 +46,7 @@ def hitRow (s : State) : String := String.ofList ((List.range s.cols).map fun c 
   | some .check => 'C' | some .problems => 'P' | some .gitRefresh => 'G' | some .help => 'H'
   | some .lang => 'l' | some _ => '?' | none => '.')
 
-/-- The regression checks of the real-input verification of the fourth round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   -- one session per folder, whatever its spelling
   withTempDir fun tmp => do
@@ -97,7 +92,7 @@ def run (check : Check) : IO Unit := do
     (ds.size == 1 && ds[0]!.message == Ideil.Engine.embeddedEvalRefusedMsg && ds2.isEmpty &&
       (← called.get) == 1)
     s!"{repr ds} {← called.get}"
-  -- a middle press on a tab of the unfocused group closes it (C4's refocus + re-dispatch)
+  -- a middle press on a tab of the unfocused group closes it (refocus and re-dispatch)
   let g0 := SplitEditor.guiState (SplitEditor.three 140 36) 140 36
   let g1 := SplitEditor.cmd g0 .splitEditor  -- G2 focused (blank), G1 = a b c
   let g1f := (g1.focusGroup 0).1
@@ -121,7 +116,7 @@ def run (check : Check) : IO Unit := do
     check "the focused group's middle press is unchanged"
       (g3.activeGroup == 0 && g3.docs.map (·.tabName) == #["a.lean", "c.lean"])
         s!"{g3.docs.map (·.tabName)}"
-  -- V's case: G1 holds one tab (Defs), G2 one (Chi4, dragged there), G2 focused
+  -- G1 holds one tab (Defs), G2 one (Chi4, dragged there), G2 focused
   let h0 := SplitEditor.guiState
     { docs := #[SplitEditor.tab "a", SplitEditor.tab "b"], cols := 140, rows := 36 } 140 36
   let h1 := SplitEditor.cmd h0 .splitEditor

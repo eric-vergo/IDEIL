@@ -12,14 +12,11 @@ import LeanTests.Support.Events
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: second pass of the third round
+# Regression checks: terminal selection, quick open paths, chrome
 
-Regression checks for the fixes of the second QA pass of the third round, run from
-`LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
-
-## References
-
-* `docs/decisions/WP3-F2-fixes.md`
+Regression checks for terminal drag selection, the maximised panel, path queries in quick open,
+tab close and pin messages, status bar items, breadcrumb picks, the infoview's width and the dead
+key Alt-`, run from `LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
 -/
 
 namespace QuickOpenChromeRegressions
@@ -27,7 +24,7 @@ namespace QuickOpenChromeRegressions
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check evs)
 
-/-- The regression checks of the second QA pass of the third round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   -- the GUI layout (sidebar on): a drag that starts in the blank strip left of the
   -- terminal body (under the file tree) selects from the row's first column

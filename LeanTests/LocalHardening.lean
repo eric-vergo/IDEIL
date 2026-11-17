@@ -28,15 +28,15 @@ Run from `LeanTests/Gui.lean`'s `main`:
 5. **The build**: this test executable (linked with the same C objects as the app) does not
    contain the path of the toolchain under the builder's home.
 
-Parts 1 to 5 (`behaviour`) use only APIs that existed before the fix (`LineReader.new`,
-`readLspBody`, `Screen.putStr`, `Ansi.frame`, the GUI loop's `step`, `openMessage`), so they run
-unchanged against the parent commit, where they fail. Part 6 (`afterFix`) checks the functions
-the fix added: `LineCut.find`, a small `maxLine`, `truncationMarker`, `Screen.safeChar`,
-`Recovery.fileName` / `fnv1a64`, the copy's place, its modes and a planted link; and with no
-settings folder (`IDEIL_HOME=off`, no `HOME`) the per-user temporary folder (`dirFrom`,
-`userTempDir`, `privateDir`, a copy written there). The end-to-end runs of those two cases are
-`tests/pty/test_crash.py` (`NoSettingsRecoveryTest`) and `tests/gui/t1b.sh` (`recover-off`,
-`recover-nohome`), which set the environment the app starts with.
+Parts 1 to 5 (`behaviour`) go through the long-standing entry points (`LineReader.new`,
+`readLspBody`, `Screen.putStr`, `Ansi.frame`, the GUI loop's `step`, `openMessage`). Part 6
+(`afterFix`) checks the functions that implement the limits: `LineCut.find`, a small `maxLine`,
+`truncationMarker`, `Screen.safeChar`, `Recovery.fileName` / `fnv1a64`, the copy's place, its
+modes and a planted link; and with no settings folder (`IDEIL_HOME=off`, no `HOME`) the per-user
+temporary folder (`dirFrom`, `userTempDir`, `privateDir`, a copy written there). The end-to-end
+runs of those two cases are `tests/pty/test_crash.py` (`NoSettingsRecoveryTest`) and
+`tests/gui/t1b.sh` (`recover-off`, `recover-nohome`), which set the environment the app starts
+with.
 -/
 
 namespace LocalHardening

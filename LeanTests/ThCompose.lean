@@ -341,8 +341,8 @@ def runHand (ck : Check) : IO Unit := do
 
 /-! ## Timing -/
 
-/-- The composed preview's costs, under the timing lock with the load (reported, not gated: the
-end-of-round batch measures on a quiet machine), at 1440 × 900 points and in a window of a 5K
+/-- The composed preview's costs, under the timing lock with the load (reported, not gated: a quiet
+machine gives the figures to read), at 1440 × 900 points and in a window of a 5K
 display at 2x (2560 × 1440 points), against the record's budgets (median; p95): a seed nudge with
 the visible scene drawn, composed and resolved (≤ 4 ms added to the step); the probes when the
 value key changes (real and value probe and decode, ≤ 10 ms); the all-scene re-score from

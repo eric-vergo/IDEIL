@@ -13,14 +13,12 @@ import LeanTests.Support.Events
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: pass A of the third round
+# Regression checks: engine choice, GUI keys, quit prompt and repaint
 
-Regression checks for the fixes of QA pass A of the third round, run from `LeanTests/Gui.lean`'s
-`main` on the recording backend.
-
-## References
-
-* `docs/decisions/WP3-FA-fixes.md`
+Regression checks for the engine kind of a project on another toolchain, the GUI's replace,
+completion and refresh keys, the sidebar's edge line, the quit prompt, the find bar's reopened
+query and the completion popup's Enter, run from `LeanTests/Gui.lean`'s `main` on the recording
+backend.
 -/
 
 namespace MacKeysRegressions
@@ -28,7 +26,7 @@ namespace MacKeysRegressions
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check withTempDir)
 
-/-- The regression checks of QA pass A of the third round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   withTempDir fun tmp => do
     -- a project on another toolchain goes to the external engine for embedded and
@@ -140,7 +138,7 @@ def run (check : Check) : IO Unit := do
     check "repaint covers both neighbours of a changed cell"
       (plog.any (·.startsWith "run 0 0 \"a\"") && plog.any (·.startsWith "run 1 0 \" \"") &&
         plog.any (·.startsWith "run 2 0 \"x\"")) s!"{plog}"
-    -- usability (PASS-A L7): Ctrl-F reopening on the last query selects it; typing replaces it
+    -- usability: Ctrl-F reopening on the last query selects it; typing replaces it
     let fs0 : State :=
       { docs := #[{ doc := { path := tmp / "f.lean" }, buf := Buffer.ofString "exact apply" }],
                          cols := 80, rows := 24, findLast := "exact" }
@@ -148,11 +146,11 @@ def run (check : Check) : IO Unit := do
     let (fs2, _) := update fs1 (.key (.char 'a') {})
     let (fs3, _) := update fs1 (.key .endKey {})
     let (fs4, _) := update fs3 (.key (.char 'X') {})
-    check "find: reopened query is selected, typing replaces it (L7)"
+    check "find: reopened query is selected, typing replaces it"
       ((fs1.find?.map (·.selectAll)) == some true && (fs2.find?.map (·.query)) == some "a" &&
        (fs4.find?.map (·.query)) == some "exactX")
          s!"{fs2.find?.map (·.query)} {fs4.find?.map (·.query)}"
-    -- usability (PASS-A L11): Enter on an untouched popup whose item is the typed word: newline
+    -- usability: Enter on an untouched popup whose item is the typed word: newline
     let cb := (Buffer.ofString "Nat").setCursor ⟨0, 3⟩
     let cbase : State := { docs := #[{ doc := { path := tmp / "c.lean" }, buf := cb }], cols := 80,
                            rows := 24 }
@@ -162,9 +160,9 @@ def run (check : Check) : IO Unit := do
     let (cd, _) := update cs0 (.key .down {})
     let (cd2, _) := update cd (.key .enter {})
     let (ct, _) := update cs0 (.key .tab {})
-    check "completion: Enter on an exact match inserts a newline (L11)"
+    check "completion: Enter on an exact match inserts a newline"
       (ce.buf.lines == #["Nat", ""] && ce.completion?.isNone) s!"{ce.buf.lines}"
-    check "completion: Enter after Down accepts, Tab accepts (L11)"
+    check "completion: Enter after Down accepts, Tab accepts"
       (cd2.buf.lines == #["Nat.succ"] && ct.buf.lines == #["Nat"])
         s!"{cd2.buf.lines} {ct.buf.lines}"
 

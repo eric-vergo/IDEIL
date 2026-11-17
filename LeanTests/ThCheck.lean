@@ -434,7 +434,7 @@ def runAll (ck : Check) : IO Unit := do
 
 /-- The main thread's cost of the Check page's keys and of building its report, on Dark 2026 in
 the GUI drawn in cells (140 × 40) and in the pixel GUI (1440 × 900), under the timing lock: no key
-more than 10 ms in cells (p95, the designer's budget for a step, as TH5b measures it), `a` (every
+more than 10 ms in cells (p95, the designer's budget for a step, as measured here), `a` (every
 failure of the theme fixed as one edit) 50 ms; the pixel GUI's figures and the report's build
 printed. A stretch over
 budget is measured once more, each row keeping its better run; not comparable above load 33. -/
@@ -462,13 +462,13 @@ def runTiming (ck : Check) : IO Unit := do
         for (n, es) in acts do
           rows := rows.push (s!"{n} ({fe})", ThProv.stats (← ThProv.timeRuns 20 (step s es)))
         rows := rows.push (s!"report build ({fe})", ThProv.stats (← ThProv.timeRuns 20 (build s)))
-      -- the same Fix outside the Check page, for comparison (TH5b's measure)
+      -- the same Fix outside the Check page, for comparison (the same measure)
       let black := (go (openIn .dark2026 "cells") []).select (.slot .ansiBlack .fg)
       rows := rows.push ("f on terminal.black, Terminal page (cells)",
         ThProv.stats (← ThProv.timeRuns 20 (step black [key (.char 'f')])))
       return (max load0 (← ThProv.loadAvg), rows)
   -- `a` on the Check page fixes every failure of the theme as one edit: 50 ms
-  -- (the budget holds in the GUI drawn in cells, as TH5b's; the pixel GUI's figures are printed:
+  -- (the budget holds in the GUI drawn in cells, as above; the pixel GUI's figures are printed:
   -- there a move to another scene composes it in points, the compositor's cost)
   let keysOver (rows : Array (String × Float × Float)) : Bool :=
     rows.any fun (n, _, p) =>

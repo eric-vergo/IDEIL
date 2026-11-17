@@ -31,7 +31,7 @@ import LeanTests.ToolchainSources
 import LeanTests.ProjectToolchain
 import LeanTests.AutoBlueprint
 import LeanTests.WorkspaceSymbolsEngine
-import LeanTests.GoalsSlowTail  -- FX-FE2c
+import LeanTests.GoalsSlowTail
 import LeanTests.GoalsSlowTail
 
 /-!
@@ -151,7 +151,7 @@ def failingDeclTests (r : IO.Ref Result) : IO Unit := do
     (p "progress 10\ncon-leche: declined: x [at axiom evil, fold position 1]\n" == some `evil)
   check r "parseFailingDecl?: no tag" (p "con-leche: accepted 26 declarations (--verified)").isNone
   check r "parseFailingDecl?: malformed tag" (p "error [at , x]").isNone
-/-! ## E4a: worker protocol -/
+/-! ## Worker protocol -/
 
 section Protocol
 open Ideil.Engine.Protocol
@@ -270,7 +270,7 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
 
 end Protocol
 
-/-! ## E2a: spans -/
+/-! ## Spans -/
 
 section Spans
 open Lean.Widget
@@ -797,7 +797,6 @@ def scratchTests (r : IO.Ref Result) : IO Unit := do
     (scratchError "m").range.start == ⟨0, 0⟩ &&
     (scratchTimeoutMsg 3000).startsWith "scratch evaluation did not finish in 3000 ms") ""
 
--- FX-TR1 begin
 open Ideil.Engine in
 /-- A message longer than the parent's line cap (16 MiB) no longer loses the file's diagnostics:
 through the supervised engine, an `#eval` whose output is 17.5 MB, then an edit that adds a type
@@ -863,7 +862,6 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
     (Supervised.lostMessagesDiag.severity == .error &&
       Supervised.lostMessagesDiag.message.startsWith "The engine's report for this file was larger \
         than 16 MiB") ""
--- FX-TR1 end
 
 open Ideil.Engine in
 /-- a worker that never says `hello` (here: `ideil-engine-hooks` with
@@ -1018,7 +1016,7 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
     | check r "scratch memory cap: the worker's pid in the label" false st0.label
       eng.shutdown; return
   let t0 ← IO.monoMsNow
-  -- a list of 10^9 boxed naturals: gigabytes if it ran to the end (QA's 44 GB spike)
+  -- a list of 10^9 boxed naturals: gigabytes if it ran to the end
   let ds ← eng.evalScratch "#eval (List.range 1000000000).length"
   let dt := (← IO.monoMsNow) - t0
   check r "the runaway is stopped by the memory cap, long before the 10 s budget"
@@ -1189,13 +1187,12 @@ def main (args : List String) : IO UInt32 := do
     LeanTests.Support.trustFixtureRoots
     scratchTests r
     scratchRunawayTests r
-    bigMessageTests r  -- FX-TR1
+    bigMessageTests r
     scratchRssCapTests r
     embeddedScratchGuardTests r
     let res ← r.get
     IO.println s!"scratch: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- FX-FE2c begin
   if args == ["--goals-slow-tail"] then
     -- goals while the rest of the file is checked alone (both engines)
     Lean.initSearchPath (← Lean.findSysroot)
@@ -1204,7 +1201,6 @@ def main (args : List String) : IO UInt32 := do
     let res ← r.get
     IO.println s!"goals-slow-tail: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- FX-FE2c end
   if args == ["--header-diags"] then
     -- the header's diagnostics across edits alone (the embedded engine imports)
     Lean.initSearchPath (← Lean.findSysroot)
@@ -1304,7 +1300,7 @@ def main (args : List String) : IO UInt32 := do
   dependentSorryTests r
   helloTests r
   scratchRunawayTests r
-  bigMessageTests r  -- FX-TR1: messages over the line cap
+  bigMessageTests r  -- messages over the line cap
   scratchRssCapTests r
   embeddedScratchGuardTests r
   importSerialTests r

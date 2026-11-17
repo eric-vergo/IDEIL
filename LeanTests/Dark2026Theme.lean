@@ -300,9 +300,9 @@ def run (check : Check) : IO Unit := do
       if Ideil.Core.Color.contrast f b < 4.5 then some sl else none
     check s!"{n}: text roles ≥ 4.5:1 except VS Code's own {exc.map (·.key)}" (low.toList == exc)
       s!"{low.map (·.key)}"
-  -- 6. the older presets keep their colours; their V2 slots: VS Code Dark+ / Light+, the GUI's
-  -- former cursor and ANSI
-  check "an old 74-slot theme.conf (Dark+) still loads, the V2 slots from Dark+"
+  -- 6. the older presets keep their colours; their slots added with Dark 2026: VS Code Dark+ /
+  -- Light+, the GUI's cursor and ANSI
+  check "an old 74-slot theme.conf (Dark+) still loads, the later slots from Dark+"
     (let v2 := (ThemeVsCode.dark2026Rows.filter (·.new)).map (·.slot.key)
      let old := ThemeSpec.darkPlusGui.toLines.filter fun l =>
      !(v2.any fun k => l.startsWith (k ++ " ="))

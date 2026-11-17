@@ -17,7 +17,7 @@ independent acceptance of that same text (the re-check's, or a passed lean4lean 
 re-check that rejected, declined or failed; Lean's own kernel inline alone is the weaker
 `TabCheck.elaborated`. This module checks that rule:
 
-1. The reproduction of the QA pass: a file the verified re-check rejected, then another tab shown,
+1. The reproduction: a file the verified re-check rejected, then another tab shown,
    through the reducer (`State.applyEngineUpdate`) as the engine bridge sends the items; the left
    tab keeps its own rejection, in its mark and its hover.
 2. A tab whose text changed after its report (Replace in Files, a reload from disk, an edit) shows
@@ -64,7 +64,7 @@ def isElaborated : Option TabCheck → Bool
 /-- `s` with tab `i` active (as a tab switch leaves it). -/
 def showTab (s : State) (i : Nat) : State := { s with active := i }
 
-/-- 1. The QA pass's reproduction, through the reducer. -/
+/-- 1. The reproduction, through the reducer. -/
 def qaCase (check : Check) : IO Unit := do
   let a := base.docs[0]!.doc.path
   let b := base.docs[1]!.doc.path
@@ -76,7 +76,7 @@ def qaCase (check : Check) : IO Unit := do
   let s := s.applyEngineUpdate
     (report a (some ga) (c? := some (.rejected "sneaky: not type correct")))
   -- its declarations elaborated, each one merged as verified (the re-check's failing constant,
-  -- added by a command, is no declaration's), as in the QA pass's file
+  -- added by a command, is no declaration's), as in the reproduction's file
   let s := s.applyEngineUpdate { path := some a, declStatus := some (declsOf [.verified]) }
   check "verdicts: the active rejected file shows the rejection"
     (TabCheckStates.tag (s.tabCheck? 0) == "kernelRejected") s!"{repr (s.tabCheck? 0)}"
@@ -89,7 +89,7 @@ def qaCase (check : Check) : IO Unit := do
     (isElaborated (s.tabCheck? 1)) s!"{repr (s.tabCheck? 1)}"
   let s := s.applyEngineUpdate (report b (some gb) (c? := some .accepted))
   let r := s.tabCheck? 0
-  check "verdicts: the rejected file keeps its rejection once another tab is active (QA-R8 01)"
+  check "verdicts: the rejected file keeps its rejection once another tab is active"
     (TabCheckStates.tag r == "kernelRejected" && !isPassed r) s!"{repr r}"
   let tip := (s.tabCheck? 0).map TabCheck.describe
   check "verdicts: its hover names the rejection, never \"accepted by the kernel\""
@@ -100,7 +100,7 @@ def qaCase (check : Check) : IO Unit := do
   -- the terminal UI's mark: `K✗`, not `✓`
   check "verdicts: the terminal mark of the left tab is K✗"
     ((s.tabCheck? 0).map TabCheck.mark == some "K✗") ""
-  -- an inactive tab nothing was reported for has no mark (it used to pass on its declarations)
+  -- an inactive tab nothing was reported for has no mark (never passed on its declarations alone)
   let t := withDoc (showTab base 1) 0 #[] (some (declsOf [.verified]))
   check "verdicts: a tab no report was kept for shows nothing, not passed"
     (t.tabCheck? 0 == none) s!"{repr (t.tabCheck? 0)}"

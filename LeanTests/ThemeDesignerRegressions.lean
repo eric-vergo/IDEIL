@@ -10,14 +10,11 @@ import LeanTests.Support.Check
 import LeanTests.Support.Events
 
 /-!
-# QA fixes: fourth pass of the third round
+# Regression checks: theme designer layout, picker and hex field
 
-Regression checks for the fixes of the fourth QA pass of the third round, run from
-`LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
-
-## References
-
-* `docs/decisions/WP3-F4-fixes.md`
+Regression checks for the theme designer's preview layout, the colour picker's fit and grid, the
+hex field and the renaming of an edited theme, run from `LeanTests/Gui.lean`'s `main` on pure
+state and the stub backend.
 -/
 
 namespace ThemeDesignerRegressions
@@ -35,7 +32,7 @@ def guiState (cols : Nat := 140) (rows : Nat := 40) : State :=
       isGui := true }
   let s := (s.withBar none).withChrome none
   let s := { s with prefs := { s.prefs with sidebar := true, infoview := true } }
-  (s.initTheme {}).setTheme .darkPlusGui  -- these checks pin Dark+ (the pre-V2 default)
+  (s.initTheme {}).setTheme .darkPlusGui  -- these checks pin Dark+ (the default before Dark 2026)
 
 private def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 private def has (scr : Screen) (t : String) : Bool := (rows scr).any fun r =>
@@ -275,7 +272,7 @@ def layoutTests (check : Check) : IO Unit := do
   check "a user toggle is saved" (a3.uiConfig.infoview == some true && !a3.infoAuto)
     s!"{repr a3.uiConfig.infoview}"
 
-/-- The remaining checks of the fourth QA pass (hover wrapping, dialog titles). -/
+/-- The remaining checks (hover wrapping, dialog titles). -/
 def miscTests (check : Check) : IO Unit := do
   -- the hover wraps at the pane width
   let h : UIHover :=
@@ -312,7 +309,7 @@ def miscTests (check : Check) : IO Unit := do
   let title := match r1.overlay with | some (.quickPick q) => q.title | _ => ""
   check "note: Replace in Files box title" (title.startsWith "Replace in Files") title
 
-/-- The regression checks of the fourth QA pass of the third round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   themeTests check
   themeFileTests check

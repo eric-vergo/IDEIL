@@ -34,7 +34,7 @@ namespace SharedHelpers
 open Ideil.Core Ideil.Term Ideil.UI
 open LeanTests.Support (Check withTempDir)
 
-/-! ## Hex digits and colour text (B1 §1.4) -/
+/-! ## Hex digits and colour text -/
 
 private def hexTests (check : Check) : IO Unit := do
   -- upper case: theme files, the colour picker, the GUI palette log, percent-encoding
@@ -87,7 +87,7 @@ private def hexTests (check : Check) : IO Unit := do
     (Hex.hexLower 0xab 4 == "00ab" && Hex.hexLower 0xabc 2 == "abc" && Hex.hexLower 0 0 == "0") ""
   check "hex: Core.Hex.rgbHexUpper" (Hex.rgbHexUpper 1 0xab 255 == "#01ABFF") ""
 
-/-! ## `key = value` files and clamping (B1 §1.5, §1.17) -/
+/-! ## `key = value` files and clamping -/
 
 private def kvTests (check : Check) : IO Unit := do
   -- UIConfig refuses a value with `=`; the session and theme files split at the first `=`
@@ -128,7 +128,7 @@ private def kvTests (check : Check) : IO Unit := do
       (clampTo (2, 5) 1 == 2 && clampTo (2, 5) 9 == 5 && clampTo (2, 5) 3 == 3 &&
     clampTo (5, 2) 3 == 5) ""
 
-/-! ## Text: the two ellipsize rules (B1 §1.3) -/
+/-! ## Text: the two ellipsize rules -/
 
 private def textTests (check : Check) : IO Unit := do
   -- cells: one cell is kept for `…`, so width 1 is `…` alone; width 0 is empty
@@ -160,10 +160,10 @@ private def textTests (check : Check) : IO Unit := do
       (Text.leadingSpaces "  \tx" == 2 && Text.leadingSpaces "" == 0) ""
   check "text: oneLine" (Text.oneLine "a\nb\n" == "a b ") ""
 
-/-! ## Identifier predicates and the word under the cursor (B1 §1.6) -/
+/-! ## Identifier predicates and the word under the cursor -/
 
 private def identTests (check : Check) : IO Unit := do
-  -- three different predicates on purpose (Q3: whole-word find keeps `isIdentChar`)
+  -- three different predicates on purpose (whole-word find keeps `isIdentChar`)
   check "ident: Latin-1 letters: lexer yes, whole-word find no, word motions yes"
     (Ideil.Lang.Lex.isIdRest 'é' && !isIdentChar 'é' && Buffer.isWordChar 'é') ""
   check "ident: λ is no identifier character anywhere"
@@ -185,7 +185,7 @@ private def identTests (check : Check) : IO Unit := do
   check "ident: Go to Definition identifier, not in a comment"
     (ia 0 3 && !ia 0 10 && ia 0 14 && !ia 0 18 && !ia 1 3) ""
 
-/-! ## Path helpers: the two normalisations and the two `relTo`s (B1 §1.2, Q4) -/
+/-! ## Path helpers: the two normalisations and the two `relTo`s -/
 
 private def pathTests (check : Check) : IO Unit := do
   let ft (p : String) : String := (Path.normPath p).toString
@@ -220,7 +220,7 @@ private def pathTests (check : Check) : IO Unit := do
       ((Path.absOf "a/../b" "/c").toString == "/c/b" && (Path.absOf "a" "").toString == "a" &&
     (Path.absOf "/x/./y" "/c").toString == "/x/y") ""
 
-/-! ## Settings files: the path rules per file and the writes (B1 §1.7, Q5) -/
+/-! ## Settings files: the path rules per file and the writes -/
 
 open Ideil.Project in
 private def settingsTests (check : Check) : IO Unit := do
@@ -291,10 +291,11 @@ private def settingsTests (check : Check) : IO Unit := do
       (ok3 && ((← IO.FS.readFile target).splitOn "root = /w").length == 2 &&
           (← IO.Process.output { cmd := "test", args := #["-L", link.toString] }).exitCode == 0) ""
 
-/-! ## Lean declaration heads: one table for Search, Sorries and the outline (B1 §1.9, Q2)
+/-! ## Lean declaration heads: one table for Search, Sorries and the outline
 
-The lines below are where the three old tables disagreed; the expected values are the unified
-behaviour (`docs/decisions/WP6-B2-decl-heads.md` lists the old ones). -/
+The lines below are the heads that Search, Sorries and the outline must treat alike; the expected
+values are the unified behaviour (`docs/decisions/WP6-B2-decl-heads.md`
+lists the earlier tables). -/
 
 private def declLines : Array String := #[
   "meta def foo := 1",                     -- 0: `meta` was a modifier only for the outline
@@ -330,7 +331,7 @@ private def declTests (check : Check) : IO Unit := do
      h "  simp [foo]" == none && h "" == none && h "@[simp]" == none && h "theorem x(y : Nat)" ==
      some ("theorem", some "x")) ""
 
-/-! ## The debounced-save rule (B1 §1.14) -/
+/-! ## The debounced-save rule -/
 
 private def debounceTests (check : Check) : IO Unit := do
   let d (saved : Bool) (p : Option (Nat × Nat)) (cur now : Nat) (q : Bool := false) :=
@@ -344,7 +345,7 @@ private def debounceTests (check : Check) : IO Unit := do
         d false (some (1, 5)) 1 2005 == .save &&
      d false (some (2, 5)) 1 3000 == .wait (1, 3000) && d false none 1 5 (q := true) == .save) ""
 
-/-! ## The panel's tab ring (B1 §1.15) -/
+/-! ## The panel's tab ring -/
 
 private def panelRingTests (check : Check) : IO Unit := do
   -- the old `nextPanelTab'` match, as a table of (tab, forward, expected)
@@ -359,7 +360,7 @@ private def panelRingTests (check : Check) : IO Unit := do
     (.references, false, .problems), (.terminal, false, .references)]
   check "panel ring: every step as the old match" (old.all fun (t, f, e) => t.step f == e) ""
 
-/-! ## Q6: the Markdown preview's links are percent-decoded -/
+/-! ## The Markdown preview's links are percent-decoded -/
 
 private def linkTests (check : Check) : IO Unit := do
   let s := State.ofDoc { buf := Buffer.ofString "x" }
@@ -374,7 +375,7 @@ private def linkTests (check : Check) : IO Unit := do
   check "Core.Url.percentDecode"
       (Url.percentDecode "a%2b+c" == some "a++c" && Url.percentDecode "%C3" == none) ""
 
-/-! ## Q8: Toggle Line Comment uses the file's comment syntax -/
+/-! ## Toggle Line Comment uses the file's comment syntax -/
 
 private def toggleIn (path text : String) : State :=
   let s := State.ofDoc

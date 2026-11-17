@@ -12,7 +12,7 @@ import LeanTests.PointLayout
 
 Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE10-terminal-sessions.md`).
 
-1. **The old form loads.** Two session files as IDEiL wrote them before the sizes were points
+1. **The older form loads.** Two session files in the form written before sizes were points
    (`tests/fixtures/session/old-terminal.session`, cells only, and `old-gui.session`, cells and
    points, both written by that code): the cells become points, a point key wins over its cell
    key, `panelRows = auto` is the automatic height; the terminal gets back the cells it wrote, the

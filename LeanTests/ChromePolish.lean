@@ -10,7 +10,7 @@ import LeanTests.Support.Fixtures
 /-!
 # Pixel chrome polish tests
 
-Checks of the polish after the visual review (`docs/status/WP5-V5.md`), run from
+Checks of the pixel chrome's polish, run from
 `LeanTests/Gui.lean`'s `main`: the pixel popups, the pane sizes in points, the icon gaps, the tab
 strip scrolling by points, the 1 point carets.
 -/

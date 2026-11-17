@@ -23,7 +23,7 @@ along the references the compiler follows, and requires each to be one of:
 * a **listed** declaration (`Entry`), with its kind and reason. A *sealed* kind says the
   declaration is safe to call from anywhere (it runs one of IDEiL's own tools by full path, it
   is a bounded reader), so nothing is followed beyond it: its callers are not examined, and
-  that it is safe whatever arguments it is given is the reviewer's reading of it, which the
+  that it is safe whatever arguments it is given is a reading of the code, which the
   reason records. A declaration that takes the program or the folder to run in from its caller
   is listed as open instead. An *open* kind (`primitive`, `inner`)
   says only that the declaration itself may refer to the primitive: every declaration that
@@ -154,7 +154,7 @@ def recursionMark (n : Name) : Bool :=
 structure Finding where
   /-- The class's name. -/
   cls : String
-  /-- The owner's module. -/
+  /-- The module of the owning declaration. -/
   module : Name
   /-- The owning declaration, by its user name. -/
   decl : Name

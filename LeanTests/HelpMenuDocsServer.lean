@@ -30,8 +30,6 @@ Run from `LeanTests/Gui.lean`'s `main`:
    Key Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
    commands, About IDEiL there is the native About panel; the palette lists the commands; the
    mouse script `tests/gui/d1_help_mouse.txt` is mouse-only and uses the Help menu.
-
-See `docs/status/WP6-D1.md`.
 -/
 
 namespace HelpMenuDocsServer

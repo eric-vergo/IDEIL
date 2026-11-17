@@ -20,7 +20,7 @@ Remove, Verify This Build running and its reports), each at the smallest window 
 * the box lies inside the window, and the drawn texts of the body are the lines shown;
 * a body taller than the box scrolls with the wheel to its last line, and no further.
 
-Then the cases of the bundle QA pass at 1280 × 800: the Library's Update says the copy goes to the
+Then the cases of the bundled app at 1280 × 800: the Library's Update says the copy goes to the
 Trash, Verify's report keeps the identity's inputs hash, and its group table lines up (each column
 at one offset in points). Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`).
 -/
@@ -154,7 +154,7 @@ def run (check : Check) : IO Unit := do
     (PxDialog.scrollMax (big.openDialog (big.verifyResultDialog (report false))) == 0 &&
       ((wheel (big.openDialog (big.verifyResultDialog (report false))) 5).dialog?.map
         (·.scroll)) == some 0) ""
-  -- the bundle QA pass's cases at 1280 × 800
+  -- the bundled app's cases at 1280 × 800
   let s := PixelChrome.guiDocs 1280 800 #["/w/a.lean"]
   let ds ← dialogs s
   let texts (n : String) : String :=

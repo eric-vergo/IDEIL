@@ -251,7 +251,7 @@ def run (check : Check) : IO Unit := do
   check "replace: click [Cancel]"
       ((evs s3 (click rb1.1 rb1.2)).1.docs[1]!.buf.lines == #["two x"] &&
         (evs s3 (click rb1.1 rb1.2)).1.overlay.isNone) ""
-  -- 6. `DialogAction.run` and `deletePath` (M2's arm)
+  -- 6. `DialogAction.run` and `deletePath`
   let dr := tuiDirty.openDialog
       { title := "Run", buttons := #[("Palette", .run .palette), ("Cancel", .cancel)] }
   check "dialog: run c closes and runs the command"

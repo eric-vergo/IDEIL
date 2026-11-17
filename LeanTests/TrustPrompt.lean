@@ -50,7 +50,7 @@ open Ideil.Core Ideil.Term Ideil.UI
 /-- `allowed` over serving a site and the manual. -/
 def model (check : Check) : IO Unit := do
   let site : AppJob := .serveSite "/w/_out/site/html-multi"
-  check "allowed: restricted mode serves no site of the folder (decision 68)"
+  check "allowed: restricted mode serves no site of the folder"
     (!allowed .restricted (.io site) && allowed .trusted (.io site) &&
       allowed .unchecked (.io site)) s!"{repr site.effect}"
   check "allowed: IDEiL's own manual is served in restricted mode"

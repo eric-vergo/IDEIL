@@ -18,7 +18,7 @@ import Ideil.UI.Panel
 The rule of `Ideil/Project/ConfigDir.lean`: `IDEIL_HOME`, else `IDEIL_CONFIG`'s directory, else
 `~/.config/ideil`, with each file's own variable as an override. Checked per file through the
 owners' `pathIn` functions, the blueprint cache through `BlueprintCache.dirFor`, and the theme
-editor's Save, which with `IDEIL_THEME=off` once wrote the real home's `theme.conf`. The
+editor's Save, which with `IDEIL_THEME=off` must not write the real home's `theme.conf`. The
 process-level check (a real run with `HOME` and `IDEIL_CONFIG` in two different folders) is
 `tests/pty/test_f6.py`. Run from `LeanTests/Gui.lean`'s `main`.
 -/

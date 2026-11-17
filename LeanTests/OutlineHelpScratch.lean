@@ -62,8 +62,8 @@ def swipeK (s : State) (kind : MouseKind) (x y : Nat) (amounts : List Nat) (per 
     s := PixelHitPath.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
   return s
 
-/-- The editor's travel in points for the recorded swipe (FE12's measured path): the reference
-every surface's swipe is checked against. -/
+/-- The editor's travel in points for the recorded swipe (the measured path of the pixel scroll
+checks): the reference every surface's swipe is checked against. -/
 def editorSwipe : Nat :=
   let base := PaneScroll.base
   match (layout base).px.bind fun p => (p.tiles.find? (·.name == "editor")).map (p, ·) with

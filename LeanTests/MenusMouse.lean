@@ -101,25 +101,15 @@ def exempt : Array (Command × String) := #[
   (.blueprintAutoRebuildToggle, "palette; the blueprint status item's menu while stale"),
   -- the Search tab's header
   (.searchToggleCase, "button"), (.searchToggleWord, "button"), (.searchToggleRegex, "button"),
-  (.toggleMathPreview, "palette (an experimental setting until the QA pass)"),
-  -- FE17 begin
+  (.toggleMathPreview, "palette (an experimental setting)"),
   (.toggleSmoothScrolling, "palette (a setting, as VS Code's editor.smoothScrolling)"),
-  -- FE17 end
-  -- TR7 begin
   (.trustManage, "palette; the restricted-mode banner's Trust…"),
   (.trustGrant, "hidden: the trust prompt's Trust button"),
   (.libraryAccept, "hidden: the Library dialogs' accept button"),
-  -- TR7 end
-  -- EN6 begin
   (.showEngineWorkers, "palette; the engine status item's hover shows the same list"),
-  -- EN6 end
-  -- BP3 begin
   (.blueprintExtract, "palette; the generated site's entry point is Blueprint: Open"),
-  -- BP3 end
-  -- BP4 begin
   (.blueprintCodeSite, "palette; Blueprint: Open opens it in a project without a Verso blueprint"),
   (.blueprintScaffold, "palette; it writes a new folder, from the generated site it reads")]
-  -- BP4 end
 
 private def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree

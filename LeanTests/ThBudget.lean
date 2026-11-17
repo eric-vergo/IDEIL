@@ -414,7 +414,7 @@ def timing (ck : Check) : IO Unit := do
     let (m, p) := ThProv.stats x.samples
     IO.println s!"timing {w} × {h}: {x.name} {m} / {p} ms (budget {x.budget})"
     if p > x.budget then over := over.push s!"{x.name} at {w} × {h}: {p} ms"
-  IO.println s!"timing: load {load}{if load > 8 then " (above 8: the end batch measures \
+  IO.println s!"timing: load {load}{if load > 8 then " (above 8: measure \
     on a quiet machine)" else ""}"
   ck "every designer budget is met at 1440 × 900 and 2560 × 1440 (p95)" over.isEmpty
     s!"load {load}: {over}"

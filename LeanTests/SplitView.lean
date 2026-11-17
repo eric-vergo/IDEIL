@@ -11,7 +11,7 @@ import LeanTests.Support.Check
 Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE8-point-first.md`).
 
 1. The workbench row on a window resize, the two cases the resize traces measured
-   (`docs/qa/round8/resize-scroll/README.md`, "What still moves"): from 1500 to 400 points in
+   (`docs/measurements/vscode-parity.md`, "The layout during a shrink"): from 1500 to 400 points in
    10-point steps the side bar keeps its 196 points and the editor's left edge stays put until
    the editor is at its 220-point minimum; then the side bar shrinks to 170; below that the
    views overflow (`layout`, as Code-OSS). With the infoview shown, both Low views keep their

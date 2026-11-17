@@ -13,20 +13,15 @@ import LeanTests.Support.Mouse
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: third pass of the fourth round
+# Regression checks: placeholder tab, menus, prompts, breadcrumbs
 
-Regression checks for the fixes of the third QA pass of the fourth round (the rows of
-`docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`: the Close Tab placeholder stays
+Regression checks run from `LeanTests/Gui.lean`'s `main`: the Close Tab placeholder stays
 writable across a workspace switch, menus taller than the screen scroll, the status bar's panel
 menu opens the menu tree when the bar is hidden, the `.input` prompts' accept rows, the Close Tab
 dialog's `[Save]` closes the tab once saved, the placeholder's breadcrumbs, the panel's size
 message counts the bar, the scratchpad's hint on a non-Lean tab and the split placeholder's
 language, Quick Fix… without an engine, the path prompt's start. The scratch memory cap is
 `scratchRssCapTests` in `LeanTests/Engine.lean`.
-
-## References
-
-* `docs/decisions/WP4-F3-fixes.md`
 -/
 
 namespace PlaceholderMenuRegressions
@@ -485,7 +480,7 @@ def part7 (check : Check) : IO Unit := do
   check "script: an empty query's `[Search]` says so and closes"
     (f2.overlay.isNone && f2.message == "Nothing to search for") f2.message
 
-/-- The regression checks of the third QA pass of the fourth round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   part1 check
   part2 check

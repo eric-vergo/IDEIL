@@ -13,17 +13,12 @@ import LeanTests.Support.Fixtures
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: second pass of the fourth round
+# Regression checks: same file across spellings, blueprint warnings
 
-Regression checks for the fixes of the second QA pass of the fourth round (the rows of
-`docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`: the manifest's realpath respelled
+Regression checks run from `LeanTests/Gui.lean`'s `main`: the manifest's realpath respelled
 under the workspace root and the shell's "same file never open twice" across spellings, a
 blueprint run's dependency warnings and progress lines kept out of Problems, the panel header hint
 cut before the right-hand buttons, an untitled tab's breadcrumbs.
-
-## References
-
-* `docs/decisions/WP4-F2-fixes.md`
 -/
 
 namespace SameFileRegressions
@@ -50,7 +45,7 @@ def tui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 120) (r
 
 private def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 
-/-- The regression checks of the second QA pass of the fourth round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   let tmpRoot : System.FilePath := s!"/tmp/ideil-f2r4-{← IO.monoNanosNow}"
   try
@@ -137,7 +132,7 @@ def run (check : Check) : IO Unit := do
     let hintRow (s : State) : String :=
       let l := layout s
       ((render s s.cols s.rows).rowText l.panel.y).drop l.panel.x |>.toString
-    -- the terminal at 80 × 24 with the Scratchpad tab (QA: `(Ente ⤢ ×`)
+    -- the terminal at 80 × 24 with the Scratchpad tab (`(Ente ⤢ ×`)
     let t80 :=
       { tui #[tdoc "/w/A.lean"] "/w" 80 24 with build := { visible := true },
                                                 panel := { tab := .scratch } }
@@ -152,7 +147,7 @@ def run (check : Check) : IO Unit := do
       (h120.endsWith " ⤢ ×" &&
         (has h120 "(Enter runs, Up/Down history, Ctrl-L clears, Esc leaves)" || has h120 "… ⤢ ×"))
         h120
-    -- the GUI at 140 × 40 after a vbp build (QA: `(F7 rebuild, Esc hi [⟳] ⤢ ×`)
+    -- the GUI at 140 × 40 after a vbp build (`(F7 rebuild, Esc hi [⟳] ⤢ ×`)
     let bd : BuildData := { summary := "vbp build: exit 0 in 22.3 s, 0 errors", kind := .blueprint,
                             lines := #["$ lake exe vbp build --verbose"] }
     let g140 :=

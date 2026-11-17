@@ -190,9 +190,9 @@ structure Target where
   check : ByteArray → IO (Option String)
   /-- Inputs per run, in quarters of the run's count (a slow target less, a fast one more). -/
   weight : Nat := 4
-  /-- A known defect that is not fixed yet: the row of `docs/qa/BUGS.md` that names it, for an
-  input that shows it (such an input is counted, not failed); `none` for any other input. The
-  package that fixes the defect removes its case here. -/
+  /-- A known defect that is not fixed yet: a description of it, for an input that shows it
+  (such an input is counted, not failed); `none` for any other input. The change that fixes the
+  defect removes its case here. -/
   knownOpen : ByteArray → Option String := fun _ => none
   /-- Whether an input reaches the oracle's real check rather than a refusal the oracle passes
   (a decoder's `.error`, a parser's `none`); `none`: the target does not count it. A target

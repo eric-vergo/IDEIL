@@ -9,10 +9,9 @@ import LeanTests.Support.Events
 import LeanTests.Support.Check
 
 /-!
-# Fixes of the final regression
+# Regression checks: unbound chords on the macOS app's key table
 
-Found by the real-input check of the macOS app's key table on the bundled app
-(`docs/status/WP6-R.md`; the final regression's rows of `docs/qa/BUGS.md`). Run from
+Checks of the macOS app's key table on the bundled app's input path, run from
 `LeanTests/Gui.lean`'s `main`.
 
 1. An unbound Cmd or Control chord on a character key (Cmd-0, Cmd-3, Control-0) types nothing;

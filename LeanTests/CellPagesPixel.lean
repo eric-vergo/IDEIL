@@ -10,7 +10,7 @@ import Ideil.UI.Panel
 /-!
 # Cell pages on the pixel layer
 
-Checks of the remaining cell pages on the pixel layer (`docs/status/WP5-V6.md`), run from
+Checks of the cell pages on the pixel layer, run from
 `LeanTests/Gui.lean`'s `main`: op-log geometry, named targets and states per surface.
 -/
 
@@ -387,7 +387,7 @@ private def pressNoMove (check : Check) : IO Unit := do
                    (ok st') s!"{st'.message}"
     | none => check s!"press without a prior move: {what}" false "no shell"
 
-/-- The infoview's redraw cost with 200 hypotheses (printed; the brief's measure; a timing unit:
+/-- The infoview's redraw cost with 200 hypotheses (printed; a timing unit:
 the timing stage of `scripts/qa.sh` runs it). -/
 def infoTiming (check : Check) : IO Unit := do
   let hs : Array UIHyp := (Array.range 200).map fun i =>

@@ -10,7 +10,7 @@ import Ideil.UI.Panel
 /-!
 # Visual polish tests
 
-Checks of the visual polish (`docs/qa/round6/VISUAL.md`), run from
+Checks of the visual polish, run from
 `LeanTests/Gui.lean`'s `main`: packed tab widths and their point → cell mapping, the title row's
 inset and no-drag rectangles, the inactive window's shell, the Problems rows and the Welcome page
 in pixels, the soft shadows.

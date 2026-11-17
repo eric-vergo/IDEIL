@@ -11,9 +11,9 @@ import IdeilGui.Probe
 `LargeFileKeys` measures the parity runner's file, 500,001 comment lines: no declaration, so
 nothing for the side bar's OUTLINE section, the breadcrumbs or the current-symbol highlight to
 show. This module measures a file of 500,001 declarations (`def f<i> : Nat := <i> -- n`, as the
-QA pass's file) on the pixel GUI state with the side bar shown and every chrome part on (the GUI's
-default), the outline being the file's syntactic one, at its start, at line 100,000, its middle and
-line 400,000 and at its end.
+large-file fixture) on the pixel GUI state with the side bar shown and every chrome part on
+(the GUI's default), the outline being the file's syntactic one, at its start, at line 100,000,
+its middle and line 400,000 and at its end.
 
 1. The keystroke frame at line 400,000 costs at most 2 × the one at line 1 (the current symbol was
    found by a scan of every symbol before it, with a structural comparison, four times a frame).
@@ -21,8 +21,8 @@ line 400,000 and at its end.
 3. A frame adopting the outline's answer costs at most 2 × a keystroke frame (the replaced outline
    of half a million symbols was freed in that frame, about 20 ms).
 4. The outline task's answer arrives marked as shared between threads: the frame loop of the test
-   build, which keeps each state in a global reference, no longer walks its symbols to mark them
-   (about 10 ms).
+   build, which keeps each state in a global reference, does not walk its symbols to mark them
+   (that cost about 10 ms).
 5. The product's frame loop keeps no state for scripts (`IdeilGui.Probe.wanted`); the timing unit
    reports what keeping it costs a keystroke at the end of the file.
 
@@ -38,7 +38,7 @@ namespace LargeFileChrome
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui LargeFileKeys
 open LeanTests.Support (Check)
 
-/-- The QA pass's file: `n` declarations, one a line, and an empty last line. -/
+/-- The large-file fixture: `n` declarations, one a line, and an empty last line. -/
 def declLines (n : Nat) : Array String :=
   (Array.range n).map (fun i => s!"def f{i} : Nat := {i} -- n") ++ #[""]
 
@@ -272,7 +272,7 @@ def lineChecks (check : Check) (s : State) : IO Unit := do
 
 /-- 3. The frames adopting outline answers one after another (each replacing the outline before it,
 which only the state held) against a keystroke frame: at most 2 × (freeing the replaced half a
-million symbols took about 20 ms of the frame; they go to a job thread now). -/
+million symbols is done on a job thread, not in the frame). -/
 def outlineChecks (check : Check) (s : State) : IO Unit := do
   let mid := at' s ⟨250000, 5⟩
   let (ok, d) ← twice do

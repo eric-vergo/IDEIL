@@ -11,16 +11,13 @@ import LeanTests.Support.Events
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: end-of-round verification of the third round
+# Regression checks: function-key sequences, Try exact?, rescans, hover docs
 
-Regression checks for the fixes after the end-of-round verification of the third round (the rows
-of `docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
+Regression checks for the decoding of Shift-F5..F12 sequences, the `Try exact? here` search from
+`Alt-Enter` on a `sorry`, the F5 rescan for quick open and the unescaped hover docstring, run from
+`LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
 The engine side (the `Try exact? here` search, the watchdog rule) is in `LeanTests/Engine.lean`
 and `tests/engine/run.sh`.
-
-## References
-
-* `docs/decisions/WP3-FV-fixes.md`
 -/
 
 namespace KeySequenceRegressions
@@ -30,7 +27,7 @@ open LeanTests.Support (Check)
 
 private def keyOf (s : String) : Option InputEvent := (Input.decodeStringEv s)[0]?
 
-/-- The regression checks of the end-of-round verification of the third round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   -- Terminal.app's Shift-F5..F12 (VT220 F13..F20 numbering, measured with `cat -v`)
   let esc := "\x1b["

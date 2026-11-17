@@ -12,14 +12,11 @@ import LeanTests.Support.Events
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: first pass of the third round
+# Regression checks: quit and close prompts, chords, terminal selection
 
-Regression checks for the fixes of the first QA pass of the third round, run from
+Regression checks for the quit and close prompts, the `Cmd-K Cmd-P` chord, the dead-key backtick,
+terminal selection and its context menu, the infoview's width keys and tab boxes, run from
 `LeanTests/Gui.lean`'s `main` on pure state (the reducer, the menu decoding, the key decoder).
-
-## References
-
-* `docs/decisions/WP3-F1-fixes.md`
 -/
 
 namespace MenuTerminalRegressions
@@ -33,7 +30,7 @@ private def menuId (c : Command) : Nat :=
 private def rtrim (t : String) : String := String.ofList
   (t.toList.reverse.dropWhile (· == ' ')).reverse
 
-/-- The regression checks of the first QA pass of the third round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   let gcmd : Mods := { ctrl := true, cmd := System.Platform.isOSX }
   let mk (n : String) (dirty : Bool) : EditorDoc :=

@@ -25,10 +25,6 @@ hidden until a scan, both bars, the hit, the click), the reducer (list + scan jo
 Enter jumps, save / F5 / `[Refresh]` re-scan), the panel plumbing (labels, nextTab, session names,
 buttons, drawing under the button row), the commands and the Blueprint menu, the cell GUI's cells,
 and the steps of `tests/gui/sorry_tracker_mouse.txt` (named targets, an `expect` after each).
-
-## References
-
-* `docs/status/WP4-B5.md`
 -/
 
 namespace SorryTracker

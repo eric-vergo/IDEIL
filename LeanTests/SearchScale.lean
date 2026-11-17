@@ -43,7 +43,7 @@ def base (gui : Bool) : State :=
 
 /-! ### Inputs take the text as typed -/
 
-/-- The checks of decision 34: search and picker inputs keep backslash sequences. -/
+/-- The checks of typed input: search and picker inputs keep backslash sequences. -/
 def typedChecks (check : Check) : IO Unit := do
   for (ui, gui) in [("TUI", false), ("GUI", true)] do
     let s0 := base gui

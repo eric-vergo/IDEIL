@@ -13,7 +13,8 @@ import Ideil.UI.Panel
 
 Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE17-smooth-scrolling.md`). With the
 `smoothScrolling` setting on, a wheel notch and the editor's keys and jumps ease to their target
-over 125 ms on VS Code's curve, as observed in the pinned VS Code (`docs/qa/round8/fe17-vscode/`):
+over 125 ms on VS Code's curve, as observed in the pinned VS Code
+(`docs/measurements/smooth-scrolling.md`):
 
 1. **the curve** (`SmoothScroll.Ease`): a 50 point notch's positions at 120 Hz frames are within two
    points of VS Code's observed ones, frame by frame, and it ends at the target exactly; a jump of
@@ -34,8 +35,8 @@ namespace SmoothScrollTests
 open Ideil.Core Ideil.Term Ideil.UI IdeilGui SmoothScroll
 open LeanTests.Support (Check)
 
-/-- VS Code's positions of one notch (50 px) in the frames after it, at 120 Hz (`notch`, run 2 of
-`docs/qa/round8/fe17-vscode/smoothobs-run1.json`): the first changed frame on. -/
+/-- VS Code's positions of one notch (50 px) in the frames after it, at 120 Hz (the notch of the
+second run in `docs/measurements/smooth-scrolling.md`): the first changed frame on. -/
 def observed : List Int := [10, 17, 24, 29, 34, 38, 41, 43, 46, 47, 48, 49, 49, 49, 49, 50]
 
 /-- The frame times of a 120 Hz display from `t0` (ms, rounded): `t0 + 8.333 × k`. -/

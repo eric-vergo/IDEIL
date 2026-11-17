@@ -11,9 +11,9 @@ import LeanTests.Support.Events
 /-!
 # The math preview at its edges
 
-Formulas where they meet the rest of the window, as the TeX QA pass found them (run from
+Formulas where they meet the rest of the window (run from
 `LeanTests/Gui.lean`'s `main`; `IDEIL_MATH_EDGES_ONLY=1`: these checks with the math back end's
-and the panes' formula checks). The fixtures are the pass's, in `tests/fixtures/math/qa/`.
+and the panes' formula checks). The fixtures are in `tests/fixtures/math/qa/`.
 
 1. **store**: a formula-dense window (`Dense.lean` at 2560 × 1440 points zoomed out three times,
    with the command palette open) and one with very large formulas (`Deep.lean` at 1100 × 640
@@ -43,7 +43,7 @@ open LeanTests.Support (Check)
 
 private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-- A QA fixture's text. -/
+/-- A fixture's text. -/
 def fixture (name : String) : IO String :=
   IO.FS.readFile (System.FilePath.mk "tests/fixtures/math/qa" / name)
 

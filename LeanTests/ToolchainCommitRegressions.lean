@@ -13,10 +13,9 @@ import LeanTests.Support.TempDir
 import Ideil.UI.Panel
 
 /-!
-# Fixes of the second regression pass
+# Regression checks: toolchain files and committing a toolchain
 
-One section per fixed finding (`docs/qa/round7/FINDINGS-2.md`). Run from
-`LeanTests/Gui.lean`'s `main`.
+One section per behaviour, run from `LeanTests/Gui.lean`'s `main`.
 -/
 
 namespace ToolchainCommitRegressions
@@ -99,7 +98,7 @@ private def keyMessageTests (check : Check) : IO Unit := do
 /-! ## The match highlight in reference and search rows -/
 
 private def highlightTests (check : Check) : IO Unit := do
-  -- QA's rows: `rokickiDigit_le_one` at column 12 of a line indented by two spaces
+  -- a row of a search result: `rokickiDigit_le_one` at column 12 of a line indented by two spaces
   let line := "  theorem rokickiDigit_le_one (n : Nat) : rokickiDigit n ≤ 1 := by"
   let doc : EditorDoc := { buf := Buffer.ofString (line ++ "\n"), doc := { path := "/p/D.lean" } }
   let s := { State.ofDoc doc 120 40 with
@@ -115,7 +114,7 @@ private def highlightTests (check : Check) : IO Unit := do
     check "the cell row still shows the line without its indentation"
       (e.row == "D.lean:1:11 theorem rokickiDigit_le_one (n : Nat) : rokickiDigit n ≤ 1 := by")
       e.row
-  -- the UI font's table holds every character of QA's search rows (an unmeasured `₄` was drawn
+  -- the UI font's table holds every character of the search rows (an unmeasured `₄` was drawn
   -- narrower than measured, a gap before the hit)
   let rows := ["RokickiConstant.oddPrime", "χ₄_oddPrime", "(ZMod.χ₄ (oddPrime k)",
     "∑ i ∈ Finset.range n, α₁ ≤ ∏ j, β⁻¹", "a ∘ b ≃ c ∣ d ∈ s ⊆ t ∪ u ∩ v"]

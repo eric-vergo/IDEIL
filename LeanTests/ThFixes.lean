@@ -6,7 +6,7 @@ import LeanTests.ThHeader
 import LeanTests.ThBudget
 
 /-!
-# The theme designer's fixes from its review and QA pass
+# The theme designer's undo, filter, reach, contrast and import checks
 
 Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THFIX_ONLY=1`):
 

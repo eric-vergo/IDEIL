@@ -271,7 +271,7 @@ def runElements (ck : Check) : IO Unit := do
   let some sa := clickAt? s "theme.seed:keyword" | ck "theme.seed:keyword" false ""; return
   ck "a press on a seed chip selects the seed" ((ted sa).sel == .seed .keyword) ""
 
-/-- The list scrolls by points in the GUI (FE13's `RowScroll`): a wheel notch moves it by the
+/-- The list scrolls by points in the GUI (`RowScroll`): a wheel notch moves it by the
 notch's points, the rows drawn moved up by the part of a row, and a press on the row shown in part
 under the last whole row selects that row. -/
 def runScroll (ck : Check) : IO Unit := do
@@ -327,7 +327,7 @@ def runAll (ck : Check) : IO Unit := do
 the load: a seed nudge (the edit, the visible scene's refresh, the re-score of every scene's
 pairs), a reach (the selection's nudged render and diff), the designer's pixel ops for a pointer
 moving over the preview, and the whole frame (`render`, `PxFrame.screen`) with it. Reported, not
-gated: the end-of-round batch measures on a quiet machine. -/
+gated: a quiet machine gives the figures to read. -/
 def runTiming (ck : Check) : IO Unit := do
   let s0 := openAt 1440 900 .ideilDark
   let s0 := ThDesigner.withRecipe s0

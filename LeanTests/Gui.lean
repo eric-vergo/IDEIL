@@ -47,7 +47,6 @@ def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
--- FE17 begin
 /-- `IDEIL_FE17_ONLY=1`: the scrolling checks alone (the wheel, the point layout, the editor's and
 the panes' pixel scrolling, the Library, the frame pace, smooth scrolling), with the exit code;
 `none` otherwise. -/
@@ -73,9 +72,7 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FE17 end
 
--- FE18 begin
 /-- `IDEIL_FE18_ONLY=1`: the checks of the OUTLINE section, the key reference and the scratchpad by
 points, with the code they touch (the wheel, the panes' and the side bar's scrolling, smooth
 scrolling, the hit path and frame digests, the mouse on those surfaces, the scratchpad's and the
@@ -107,9 +104,7 @@ def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FE18 end
 
--- FX-FE2 begin
 /-- `IDEIL_FXFE2_ONLY=1`: the checks that a view changed under the user is drawn in its normal form
 and that a press lands on what is drawn, with the code they touch (the wheel, the panes' and the
 editor's pixel scrolling, smooth scrolling, far jumps, the hit path and frame digests, sessions,
@@ -132,9 +127,7 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FX-FE2 end
 
--- FX-FE2c begin
 /-- `IDEIL_FXFE2C_ONLY=1`: the checks of goals while a file is checked, the find bar and Replace All
 in very large files and the keystrokes in a large file of declarations, with the find and
 large-file checks they touch, alone, with the exit code; `none` otherwise. -/
@@ -152,8 +145,6 @@ def fxFe2cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FX-FE2c end
--- FX-FE2b begin
 /-- `IDEIL_FXFE2B_ONLY=1`: the checks that every scroll bar is dragged and pressed in points and
 that a press acts on the row drawn, with the code they touch (the panes' and lists' scrolling, the
 outline, the key reference, the hover and completion list, the tab strip's thumb, the terminal UI's
@@ -173,9 +164,7 @@ def fxFe2bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FX-FE2b end
 
--- FX-FE1b begin
 /-- `IDEIL_FXFE1B_ONLY=1`: the editor-behaviour fixes (smart case, the scroll kept by commands
 that leave the caret, the workspace symbol search's timing, the wheel during a drag selection)
 with the code they touch (find and project search, the wheel, menus, dialogs, the mouse), alone,
@@ -220,9 +209,7 @@ def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FX-FE1b end
 
--- FX-FE1c begin
 /-- `IDEIL_FXFE1C_ONLY=1`: the very long lines' checks and the zoom's part rows, with the checks of
 the code they touch (the display map, the editor's rows and scroll clamp, the wheel, the panes'
 lists, the infoview and hovers, find, brackets, the hit map and frame digests, the scratch output,
@@ -267,15 +254,13 @@ def fxFe1cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   SessionPoints.run ck
   LeanTests.DialogLayout.run ck
   ThDraw.runAll ck
-  -- the recorded frame digests (TH14, TH15) and the hit digests (`PixelHitPath` above)
+  -- the recorded frame digests and the hit digests (`PixelHitPath` above)
   ThCompose.runAll ck
   ThProv.run ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FX-FE1c end
 
--- TX6 begin
 /-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
 and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
 def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
@@ -300,7 +285,6 @@ def mathEdgesOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Optio
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FX-TX2 begin
 /-- `IDEIL_MATH_COST_ONLY=1`: what looking at a formula may cost (the mask store, masks, rows and
 ops bounded in every place a formula is drawn, the per-frame work), with the math edges and the
 math back end's checks, alone, with the exit code; `none` otherwise. -/
@@ -314,9 +298,8 @@ def mathCostOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
--- FX-TX2 end
 
-/-- `IDEIL_THFIX_ONLY=1`: the theme designer's fixes found by its review and QA pass (the Fix the
+/-- `IDEIL_THFIX_ONLY=1`: the theme designer's fixes (the Fix the
 designer runs, undo of a pin, the filter and the selection, the reach with followers, controls on
 themed fills, the keys that wait for the recipe job, Contrast High, the import's count) and the
 designer's suites over the code they touch; with the timing unit unless `IDEIL_TH_NO_TIMING=1`.
@@ -411,9 +394,7 @@ private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Op
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   if let some code ← mathEdgesOnly r ck then return some code
-  -- FX-TX2 begin
   if let some code ← mathCostOnly r ck then return some code
-  -- FX-TX2 end
   return none
 
 /-- The checks of this file: the stub backend, the loop and the shell's jobs (a failed step ends
@@ -742,65 +723,48 @@ def main : IO UInt32 := do
   if let some code ← LeanTests.SettingsFiles.writerChild then return code
   -- the large-file and far-jump tables only (`LeanTests/LargeFileKeys.lean`, `FarJump.lean`)
   if ← FarJump.benchesAsked then return 0
-  -- FX-FE1c begin
   if ← LongLine.benchAsked then return 0  -- the long-line table only
   if ← UndoSteps.benchAsked then return 0  -- the undo-step table only
-  -- FX-FE1c end
-  -- FX-FE2c begin
   -- the phase table of the large file of declarations only (`LeanTests/LargeFileChrome.lean`)
   if (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_BENCH") == some "1" then
     LargeFileChrome.bench
     return 0
-  -- FX-FE2c end
   -- what each test module's `run` gets
   let ck : LeanTests.Support.Check := fun n ok d => check r n ok d
   if let some code ← thSuites r ck then return code
   if let some code ← thFixOnly r ck then return code
-  if let some code ← fe17Only r ck then return code  -- FE17: the scrolling checks alone
-  if let some code ← fe18Only r ck then return code  -- FE18: the last surfaces by points alone
-  if let some code ← fxFe2Only r ck then return code  -- FX-FE2: changed views and presses alone
-  -- FX-FE2c: goals while checking, find and keys in large files alone
+  if let some code ← fe17Only r ck then return code  -- the scrolling checks alone
+  if let some code ← fe18Only r ck then return code  -- the last surfaces by points alone
+  if let some code ← fxFe2Only r ck then return code  -- changed views and presses alone
+  -- goals while checking, find and keys in large files alone
   if let some code ← fxFe2cOnly r ck then return code
-  if let some code ← fxFe2bOnly r ck then return code  -- FX-FE2b: scroll bars, presses alone
-  -- FX-FE1c begin
-  if let some code ← fxFe1cOnly r ck then return code  -- FX-FE1c: long lines and zoom alone
-  -- FX-FE1c end
-  -- FX-FE1b begin
-  if let some code ← fxFe1bOnly r ck then return code  -- FX-FE1b: the editor-behaviour fixes alone
-  -- FX-FE1b end
-  -- TR15 begin
+  if let some code ← fxFe2bOnly r ck then return code  -- scroll bars, presses alone
+  if let some code ← fxFe1cOnly r ck then return code  -- long lines and zoom alone
+  if let some code ← fxFe1bOnly r ck then return code  -- the editor-behaviour fixes alone
   -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
   if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
     LeanTests.HotExit.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- TR15 end
-  -- FX-TR2a begin
   -- `IDEIL_UNSAVED_ONLY=1`: the checks that unsaved work is never lost without a word, alone
   if (← IO.getEnv "IDEIL_UNSAVED_ONLY").isSome then
     LeanTests.UnsavedWork.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- FX-TR2a end
-  -- FX5 begin
   -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
   if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
     LeanTests.SymlinkOperations.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- FX5 end
-  -- FX8 begin
   -- `IDEIL_FX8_ONLY=1`: the links in the workspace scan, shown names and delete dialogs alone
   if (← IO.getEnv "IDEIL_FX8_ONLY").isSome then
     LeanTests.SymlinkScanDeleteDialogs.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- FX8 end
-  -- FX-TR2c begin
   -- `IDEIL_FXTR2C_ONLY=1`: the trust fixes found by using the app (the banner's colours, the close
   -- request, the prompt after a menu, Stop Trusting, shown names) and the modules they touch
   if (← IO.getEnv "IDEIL_FXTR2C_ONLY").isSome then
@@ -818,8 +782,6 @@ def main : IO UInt32 := do
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- FX-TR2c end
-  -- FX-ENa begin
   -- `IDEIL_FXENA_ONLY=1`: the modules over the workspace detection and the toolchain rules (the
   -- toolchain name, trust's subjects, blueprint folders and builds, the welcome page's projects)
   if (← IO.getEnv "IDEIL_FXENA_ONLY").isSome then
@@ -837,7 +799,6 @@ def main : IO UInt32 := do
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- FX-ENa end
   -- theme files and terminal input begin
   -- `IDEIL_FXTHB_ONLY=1`: the theme files and the terminal's input (string control sequences,
   -- the settings folder's reader and writer, export, Save Theme, the recipe digest)
@@ -854,7 +815,6 @@ def main : IO UInt32 := do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- theme files and terminal input end
-  -- FX-TR2b begin
   -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone;
   -- `IDEIL_FXTR2B_ONLY=1`: those and the modules over the code they share (the walks, the trust
   -- store and its hooks, the blueprint build's start, the product's hooks)
@@ -877,7 +837,6 @@ def main : IO UInt32 := do
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- FX-TR2b end
   LeanTests.StubUnits.all r ck coreChecks
   let res ← r.get
   let failed := res.failed + (← LeanTests.Support.unitErrors.get)  -- the units that threw

@@ -24,15 +24,15 @@ The quick checks (`run`, in `ideil-engine-test`, also `--external`):
   (`Ideil.Project.ElanToolchain`): the settings file, channels, elan's order (`ELAN_TOOLCHAIN`, an
   override, a `lean-toolchain` above, the default), and three scratch elan homes: the default is
   IDEiL's version, another installed version, or none;
-* against a fake server: a request pending when its document's worker crashes twice for the same
-  text switches its feature off for that document until an edit, with one note and no engine error
-  (the first crash sends the document again); a request the server never answers ends at its
-  deadline; a server that exits on a request leaves the next requests answering at once and says
-  it exited.
+* against a fake server: a request pending when the server reports its document's worker gone,
+  twice for the same text, switches its feature off for that document until an edit, with one note
+  and no engine error (the first report sends the document again); a request the server never
+  answers ends at its deadline; a server that exits on a request leaves the next requests
+  answering at once and says it exited.
 
-`ideil-engine-test --toolchain-crash FILE L:C` (`crashProbe`): code actions that may crash an old
-server's worker (Lean 4.8.0), on a real server. `ideil-engine-test --toolchain-route DIR` (`probe`):
-for the Lake project at `DIR`, prints
+`ideil-engine-test --toolchain-crash FILE L:C` (`crashProbe`): code actions on an old server (Lean
+4.8.0) whose worker may end the request abnormally, on a real server.
+`ideil-engine-test --toolchain-route DIR` (`probe`): for the Lake project at `DIR`, prints
 `route <name>`, `toolchain <spec>`, `origin <file|elan …|unresolved …>`, `lake <path>` (the build
 commands' `lake`), `problem <text>` or `problem none`, and `refusal <text>` or `refusal none`
 (the bridge's: no engine starts). The engine suite's lane `elandefault` runs it under scratch elan
@@ -230,7 +230,7 @@ def elanHomes (check : Check) : IO Unit := do
 
 /-! ## A server that misbehaves -/
 
-/-- A fake server: hover crashes its worker as Lean's watchdog reports it (the pending request
+/-- A fake server: hover ends its worker as the server's watchdog reports it (the pending request
 answered with `workerCrashed`, then a `fatalError` progress; the dead worker answers nothing more
 until a `didChange` starts a new one), references are never answered, definition makes it exit.
 Each request is logged as `<method>`. -/
@@ -292,9 +292,9 @@ while True:
         send({'jsonrpc': '2.0', 'id': m['id'], 'result': None})
 "
 
-/-- Against `fakeMisbehavingPy`: a request pending at a crash of its document's worker (twice: its
-feature off for that document, until an edit), a request never answered, an exit; and a
-restart. -/
+/-- Against `fakeMisbehavingPy`: a request pending when its document's worker is reported gone
+(twice: its feature off for that document, until an edit), a request never answered, an exit; and
+a restart. -/
 def misbehaving (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
@@ -400,10 +400,10 @@ def posOf? (s : String) : Option Pos :=
 
 /-- `ideil-engine-test --toolchain-crash FILE L:C` (the engine suite's lane `oldtc48crash`): the
 code actions on line `L` up to column `C` of `FILE` (a project copy) on its own route, a request
-that may crash an old server's worker. Whatever the server does, the request ends within its
-deadline, without an engine error; when the worker crashed, the feature is off with its message and
-the next request answers at once; a hover afterwards answers. Prints `PASS`/`FAIL` lines and
-`toolchain-crash: N passed, M failed`; exit code 1 on a failure. -/
+that an old server's worker may end abnormally. Whatever the server does, the request ends within
+its deadline, without an engine error; when the worker was reported gone, the feature is off with
+its message and the next request answers at once; a hover afterwards answers. Prints
+`PASS`/`FAIL` lines and `toolchain-crash: N passed, M failed`; exit code 1 on a failure. -/
 def crashProbe (args : List String) : IO UInt32 := do
   let [file, p] := args | IO.eprintln "toolchain-crash: FILE L:C"; return 2
   let file : System.FilePath := file

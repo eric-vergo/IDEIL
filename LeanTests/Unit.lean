@@ -56,7 +56,7 @@ open LeanTests.Support (Result count countPair failIndented disableHomeFiles wit
 def check (r : IO.Ref Result) (name : String) (ok : Bool) : IO Unit :=
   count r name ok fun _ => s!"FAIL: {name}"
 
-/-! WP-L1: the Lean lexer (`Ideil.Lang.Lex`). -/
+/-! The Lean lexer (`Ideil.Lang.Lex`). -/
 
 open Ideil.Lang in
 private def lexSpans (line : String) (st : Lex.State := .normal) : Array Lex.Span :=
@@ -198,7 +198,7 @@ def plain (b : Buffer) : Key → Buffer
   | .backspace => b.backspace
   | _ => b
 
-/-- A miniature of P2b's pre-dispatch: drives `step` and applies each `Outcome`. -/
+/-- A miniature of the key pre-dispatch: drives `step` and applies each `Outcome`. -/
 def run (ks : List Key) (b : Buffer := {}) : Buffer × Option Pending :=
   ks.foldl (fun (b, p?) k =>
     match p? with
@@ -914,11 +914,11 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   check r "find bar shrinks the editor" (f1.editorRows == 21 && (layout f1).find == ⟨0, 21, 80, 1⟩)
   let (f2, _) := feed f1 [.enter]
   let (f3, _) := feed f2 [.enter]
-  -- F1b
+  -- find wraps around
   check r "find next wraps" (f2.buf.cur == ⟨2, 3⟩ && f3.buf.cur == ⟨0, 0⟩ &&
     (findOf f3).countText == "1/4")
   let (f4, _) := feed f3 [.up]
-  check r "find prev wraps" (f4.buf.cur == ⟨2, 3⟩ && (findOf f4).countText == "4/4")  -- F1b
+  check r "find prev wraps" (f4.buf.cur == ⟨2, 3⟩ && (findOf f4).countText == "4/4")
   check r "find F3 / Shift-F3" ((kev f3 [(.fn 3, {})]).1.buf.cur == ⟨1, 0⟩ &&
     (kev f3 [(.fn 3, { shift := true })]).1.buf.cur == ⟨2, 3⟩)
   check r "find esc keeps the place after Enter" ((feed f3 [.esc]).1.buf.cur == ⟨0, 0⟩ &&
@@ -981,7 +981,7 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   let rp := render pp 80 24
   check r "problems header and rows"
     ((rp.rowText 14).startsWith "  Build [Problems (4)] References" &&
-    (rp.rowText 15).startsWith " untitled.lean:1:6 error: first")  -- F1b
+    (rp.rowText 15).startsWith " untitled.lean:1:6 error: first")
   check r "F10 again hides" (!(feed pp [.fn 10]).1.build.visible)
   let (pj, pjc) := feed pp [.fn 6, .down, .down, .down, .enter]
   check r "problems jump to another file emits openFile"
@@ -1564,7 +1564,7 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "mouse rest asks for the hover" (g2.navReq?.isNone && match g3.navReq? with
     | some q => q.kind == .hover && q.auto && q.pos == ⟨1, 9⟩ | none => false)
 
-/-- The checks of UI fixes of the third round: ellipsis, tab counter, palette per shell, gutter
+/-- The checks of UI details: ellipsis, tab counter, palette per shell, gutter
 width and more. -/
 def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "F1b ellipsize" (ellipsize "abcdef" 4 == "abc…" && ellipsize "abc" 3 == "abc" &&
@@ -1698,7 +1698,6 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
     "No recovery copy")
   check r "recovery command emits the job"
     (((Command.restoreRecovery.run s0).2).contains (.io (.readRecovery "untitled.lean")))
--- F1b end
 
 /-! ### Kernel merge, `UIDeclStatuses.atLine`, decl status / progress line / audit updates. -/
 private def e1bDecl (name : String) (startLine stopLine : Nat) (constants : Array String := #[name])
@@ -2957,7 +2956,7 @@ open Infoview InfoviewTests
 
 private def natSpan : UISpan := { start := 0, stop := 3, kind := "const", name? := some "Nat" }
 
-/-- `n m : Nat`, `h : n = m`, `⊢ n = m` with E2a-style spans. -/
+/-- `n m : Nat`, `h : n = m`, `⊢ n = m` with spans of goal text. -/
 def spanGoals : UIGoals := { goals := #[
   { type := "n = m", typeSpans := #[#[{ start := 0, stop := 1, kind := "local" },
       { start := 2, stop := 3, kind := "other" }, { start := 4, stop := 5, kind := "local" }]],
@@ -4605,7 +4604,7 @@ def main : IO UInt32 := units% do
   ContextMenuTests.run r
   p6Tests r
   p7Tests r
-  f1bTests r  -- F1b
+  f1bTests r
   e1bTests r
   u4Tests r
   VtT.run r

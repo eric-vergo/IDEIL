@@ -122,7 +122,7 @@ def gitConfig (check : Check) : IO Unit := withTempDir fun tmp => do
     s!"{st.map fun (b, es) => (b, es.map fun (e : System.FilePath × Ideil.UI.GitMark) => e.1)}"
   check "git: the gutter's diff and the committed text still arrive"
     (hunks.map (·.size) == some 1 && shown == some "one\n") s!"{hunks.map (·.size)} {shown}"
-  -- the same repository through plain git, as before the fix: the fixture does mark
+  -- the same repository through plain git, run ungated: the fixture does mark
   let plain ← Ideil.Rt.IO.runUngated
     { cmd := "git", args := #["status", "--porcelain=v1"], cwd := some repo,
       env := #[("GIT_OPTIONAL_LOCKS", some "0")] } (timeoutMs? := some 20000)
@@ -214,7 +214,7 @@ def globTiming (check : Check) : IO Unit := do
     (!r && ns < 1000000) s!"{ns} ns, ignored {r}"
 
 /-- The behaviour checks (parts 1 to 3; the glob's time, `globTiming`, is a unit of its own):
-they need only what existed before the fix. -/
+they need only the long-standing entry points. -/
 def behaviour (check : Check) : IO Unit := do
   gitConfig check
   toolchainNames check

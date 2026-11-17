@@ -15,7 +15,7 @@ regression cases (`replay`), and checks the harness itself (`selftest`) on plant
 
 **Regression cases.** `tests/fixtures/fuzz/<target>/<hash>.bin` holds an input that once failed
 and must pass now; every run replays them first. A case named `open-<hash>.bin` is a defect that
-is known and not fixed yet (its row in `docs/qa/BUGS.md` names it): it is replayed and reported,
+is known and not fixed yet: it is replayed and reported,
 and its failing does not fail the run; when it passes, the run says so, and the case is renamed
 to a plain regression case. A folder that names no target fails the run (a renamed target).
 

@@ -15,20 +15,15 @@ import LeanTests.Support.Fixtures
 import LeanTests.Support.Mouse
 
 /-!
-# QA fixes: first pass of the fourth round
+# Regression checks: path prompt, documents sent to the app, session file
 
-Regression checks for the fixes of the first QA pass of the fourth round (the rows of
-`docs/qa/BUGS.md`), run from `LeanTests/Gui.lean`'s `main`: documents sent to the running app
+Regression checks run from `LeanTests/Gui.lean`'s `main`: documents sent to the running app
 (`Backend.pollOpen` → `AppMsg.openPaths`), the raw Ctrl-\ / Cmd-\ key events, the path prompt's
 typed folder (`typedPath`, `checkPath`, `pathMissing`), `/` refused, temporary directories, Open
 File with no folder, the session file ignored once, the restored horizontal scroll, Markdown
 autolinks, the theme name after Cancel, the picker wheel's direction, the status items of special
 tabs, the 80-column palette's tag, the infoview auto-show width, a press in the other group, the
 engine with no Lean tab, the empty sidebar's `[Open Folder…]`.
-
-## References
-
-* `docs/decisions/WP4-F1-fixes.md`
 -/
 
 namespace PathPromptRegressions
@@ -49,7 +44,7 @@ def gui (docs : Array EditorDoc) (root : System.FilePath := "") (cols := 140) (r
   guiDocs docs cols rows (if root.toString.isEmpty then { cwd := "/" } else FileTree.ofRoot
     root "/")
 
-/-- The regression checks of the first QA pass of the fourth round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   -- documents sent to the running app
   let s0 := gui #[tdoc "/w/a.lean"] "/w"
@@ -211,7 +206,7 @@ def run (check : Check) : IO Unit := do
   check "a tab changed away from Lean: no tab needs the engine, .docSwitched"
     (EngineBridge.anyEngineTab e0 && !EngineBridge.anyEngineTab e1 &&
       ec1.any (· matches .docSwitched)) ""
-  -- W1 open issue: the empty sidebar's [Open Folder…]
+  -- the empty sidebar's [Open Folder…]
   let b0 := gui #[tdoc "/tmp/x.lean"]
   let lb := layout b0
   let scr := render b0 140 40

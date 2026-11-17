@@ -13,14 +13,11 @@ import LeanTests.Support.Events
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: third pass of the third round
+# Regression checks: Comparator verdicts, paste into Find in Files, status bar
 
-Regression checks for the fixes of the third QA pass of the third round, run from
-`LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
-
-## References
-
-* `docs/decisions/WP3-F3-fixes.md`
+Regression checks for the Comparator audit's incomplete answers and its flow, manifest package
+directories, pasting into the Find in Files box and the palette, and the chrome status bar's
+`1 fix` item, run from `LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
 -/
 
 namespace ComparatorSearchRegressions
@@ -296,7 +293,7 @@ def p3Tests (check : Check) : IO Unit := do
     rows.any fun t => (t.splitOn "Search (3+)").length > 1) s!"{rows}"
   check "the row is reachable" (ss.panelListSize == 4) ""
 
-/-- The regression checks of the third QA pass of the third round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   auditTests check
   setupTests check

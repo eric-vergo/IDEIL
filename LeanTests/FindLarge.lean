@@ -24,7 +24,7 @@ search.
    back, one redo step forward, the bar then reads `No results`; its time and memory are printed.
 6. **Edits with the bar open**: an inserted character, a split line and a joined line keep the
    matches of a search of the new text, without starting a search.
-7. **Timing** (a timing unit): each of the QA pass's six keys (`f`, `4`, `9`, `9`, `9`, `9`) typed
+7. **Timing** (a timing unit): each of six keys (`f`, `4`, `9`, `9`, `9`, `9`) typed
    into the bar over 500,001 lines costs at most 2 × a keystroke in the editor of that file.
 -/
 
@@ -289,9 +289,8 @@ def run (check : Check) : IO Unit := do
   editChecks check big
   replaceChecks check big
 
-/-- 7. The QA pass's six keys typed into the bar over 500,001 lines against keystrokes in the
-editor of that file: the median at most 2 ×, the slowest at most 4 × the editor's median (it
-was one scan of the file per key, about 0.8 s). -/
+/-- 7. Six keys typed into the bar over 500,001 lines against keystrokes in the
+editor of that file: the median at most 2 ×, the slowest at most 4 × the editor's median. -/
 def timing (check : Check) : IO Unit := do
   let big := declState 500000
   let ed := at' big ⟨250000, 5⟩

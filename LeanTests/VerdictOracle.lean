@@ -496,8 +496,8 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
   | _ => return sh
 
 /-- The run: `n` random operations from `seed` over two Lean tabs and a Markdown tab; the loop
-looks at the disk on every step (`diskPollMs`: 0), or never when a run plants the old behaviour.
-The violations (at most eight), and the weak and strong positive marks seen. -/
+looks at the disk on every step (`diskPollMs`: 0), or never when a run plants a loop that does not
+look. The violations (at most eight), and the weak and strong positive marks seen. -/
 def explore (seed n : Nat) (diskPollMs : Nat := 0) : IO (Array String × Nat × Nat × Array Nat) :=
   withTempDir fun dir => do
     let old ← Ideil.Project.Trust.override.get
@@ -895,8 +895,8 @@ def diskUnits (check : Check) : IO Unit :=
         s!"{repr (sh.st.tabCheck? 0)} {sh.st.message}"
     finally Ideil.Project.Trust.override.set old
 
-/-- The old behaviour planted: a loop that never looks at the disk on its own (as one that looks
-only at the shown tab, or only when the window comes to the front, does for a hidden tab). The
+/-- A planted fault: a loop that never looks at the disk on its own (as one that looks
+only at the shown tab, or only when the window comes to the front, would for a hidden tab). The
 oracle must find a tab that keeps the stronger mark over a file that no longer holds its text. -/
 def planted (check : Check) : IO Unit := do
   -- which operation meets which state depends on the stand-ins' timing, so a run may not put a

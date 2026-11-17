@@ -156,7 +156,7 @@ def listing (check : Check) : IO Unit := do
   check "listing: Lean books (community), never official, no Theorem Proving in Lean"
     (p.contains "Lean books (community)" && !p.toLower.contains "official" &&
       !p.contains "Theorem Proving") ""
-  check "listing: one book today (decision 86), its licence text shipped"
+  check "listing: one book today, its licence text shipped"
     (Ideil.Project.Docs.books.map (·.id) == ["reference"] &&
       (← System.FilePath.pathExists "vendor/licenses/Lean-Language-Reference-Apache-2.0.txt")) ""
   check "listing: text is escaped"

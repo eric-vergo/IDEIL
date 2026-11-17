@@ -68,7 +68,7 @@ is only rebuilt by building a target that imports it, so without this check an o
 would be read as if it were the source. The modules are imported in groups: every
 module that does not define `main` in one `importModules` call, and each executable root
 (`Main`, `EngineMain`, the test drivers) on its own, because two roots both declare `main`.
-D4's API-coverage gate reads the same entries through `--tsv`.
+The API-coverage gate reads the same entries through `--tsv`.
 -/
 
 open Lean

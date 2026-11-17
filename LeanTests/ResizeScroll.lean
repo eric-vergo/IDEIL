@@ -209,7 +209,7 @@ def runMore (check : Check) : IO Unit := do
   check "build output (the panel opening) keeps the editor's scroll"
     (b1.build.visible && b1.scrollLine == 45) s!"{b1.scrollLine}"
 
-/-- 5000 short lines (as the QA pass's `big5k.lean`). -/
+/-- 5000 short lines (as `big5k.lean`). -/
 def bigText : String :=
   String.intercalate "\n" ((List.range 5000).map fun i => s!"theorem t{i} : {i} = {i} := rfl")
 

@@ -26,10 +26,6 @@ reducer (open / toggle, Enter → `NavKind.scratch` request, the answer through
 buttons by mouse, the history pick, a click on an output row, the history file jobs, drawing and
 the cursor), commands / menu / panel tab plumbing, the stub, the cell GUI's button cells, and the
 steps of `tests/gui/scratchpad_mouse.txt` (named targets, an `expect` after each).
-
-## References
-
-* `docs/status/WP4-B6.md`
 -/
 
 namespace ScratchpadPanel

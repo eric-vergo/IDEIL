@@ -48,7 +48,7 @@ private def labelAt (q : QuickPickState) (g : PickGeo) (c : Nat × Nat) : String
 private def isSaveMru (c : Cmd) : Bool := match c with | .io (.saveCommandMru _) =>
                                                          true | _ => false
 
-/-- The palette as it was before W3 (the empty-MRU case must stay byte-identical). -/
+/-- The palette with an empty MRU (the empty-MRU case must stay byte-identical). -/
 private def oldItems (gui : Bool) : Array PickItem :=
   (Command.all.filter fun c => (gui || !c.guiOnly) && !c.hidden).map fun c =>
     { label := c.title, detail := ", ".intercalate (KeyMap.shellKeysFor gui c).toList, action :=

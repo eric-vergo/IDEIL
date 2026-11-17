@@ -13,14 +13,11 @@ import LeanTests.Support.TempDir
 import LeanTests.Support.Events
 
 /-!
-# QA fixes: final fix round of the third round
+# Regression checks: declaration marks, disk reload, New File, audit rows
 
-Regression checks for the final fix round of the third round (the rows of `docs/qa/BUGS.md`), run
-from `LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
-
-## References
-
-* `docs/decisions/WP3-F5-fixes.md`
+Regression checks for declaration marks, the reload rule for files changed on disk, New File and
+Save As, file-local rename, the audit's axiom rows, the Search tab after an undo and the quit's
+child processes, run from `LeanTests/Gui.lean`'s `main` on pure state and the stub backend.
 -/
 
 namespace EditorFileRegressions
@@ -32,7 +29,7 @@ private def docAt (path text : String) : EditorDoc :=
   { buf := Buffer.ofString text, doc := { path := path } }
 private def rows (scr : Screen) : List String := (List.range scr.rows).map scr.rowText
 
-/-- The regression checks of the final fix round of the third round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   -- documented / attributed / private declarations get their mark on the keyword line
   -- (the ranges and selections are those of `tests/engine/fixtures/docdecl.status.expected`)

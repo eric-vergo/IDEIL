@@ -9,10 +9,9 @@ import LeanTests.Support.Check
 import LeanTests.Support.Events
 
 /-!
-# Regression tests for the findings of a QA pass of the manual, the Help menu and the bundle
+# Regression tests: web toolbars, regular-expression budget, macOS keys
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/qa/BUGS.md`, `docs/status/WP6-F5.md`). One section
-per finding:
+Run from `LeanTests/Gui.lean`'s `main`. One section per behaviour:
 
 1. Two web tabs side by side: each group's toolbar is drawn over its own page, and both groups'
    toolbars are named targets (`web:*` in the focused group, `web:2:*` in the other).

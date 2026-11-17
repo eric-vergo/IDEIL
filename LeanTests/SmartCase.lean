@@ -288,7 +288,7 @@ def cyrillicFlowChecks (check : Check) : IO Unit := do
       check s!"smart case: fold: Replace in Files {q} → {r} rewrites only what the case matched"
         (t == want) s!"{t.quote}"
 
-/-- The QA pass's fixture: Greek with final sigma, long s, a Greek symbol variant, and two files
+/-- The fixture: Greek with final sigma, long s, a Greek symbol variant, and two files
 no query may touch. -/
 def lowerFiles : List (String × String) :=
   [("greek.txt", "ΣΊΣΥΦΟΣ A\nσίσυφος B\nΣίσυφος C\n"),
@@ -297,8 +297,8 @@ def lowerFiles : List (String × String) :=
    ("other.txt", "plain\nno match here: ΣΙ\n"),
    ("kelvin.txt", "\u212A K k\n")]
 
-/-- 7. Lowercase letters that fold: the find bar, Find in Files and Replace in Files on the QA
-pass's cases. -/
+/-- 7. Lowercase letters that fold: the find bar, Find in Files and Replace in Files on the
+fixture's cases. -/
 def lowerChecks (check : Check) : IO Unit := do
   -- the find bar, literal and as a pattern
   for rx in [false, true] do

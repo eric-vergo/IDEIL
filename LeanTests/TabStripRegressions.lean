@@ -16,15 +16,12 @@ import LeanTests.Support.Events
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: third pass of the fifth round
+# Regression checks: Lake package names, caret placement, Cmd keys, sessions
 
-Regression checks for the fixes of the third real-input QA pass of the fifth round
-(`docs/qa/round6/FINDINGS-3.md` and the matching rows of `docs/qa/BUGS.md`), run from
-`LeanTests/Gui.lean`'s `main`.
-
-## References
-
-* `docs/status/WP5-F3.md`
+Regression checks for Lake package directory names and missing dependencies, the caret's column
+under a press, the Explorer's inline rename, the macOS Cmd and Option editing keys, the tab menu,
+the session's groups and window size, gitignore rules in quick open's scan, menu hover and the
+Delete dialog's Trash, run from `LeanTests/Gui.lean`'s `main`.
 -/
 
 namespace TabStripRegressions
@@ -221,7 +218,7 @@ def treeFocus (check : Check) : IO Unit := do
     check "in the tree: Explorer rename of b.lean (not Rename Symbol)"
       ((sh2.st.treeOp?.map (·.path.fileName)) == some (some "b.lean") && sh2.st.buf.lines ==
         sh.st.buf.lines) sh2.st.message
-    check "in the tree: V7's inline rename input on the row"
+    check "in the tree: the inline rename input on the row"
       ((PxTargets.find? sh2.st "tree.input").isSome) ""
 
 /-- the terminal's Ctrl-T on a Lean file whose header fails (the engine answers no
@@ -372,7 +369,7 @@ def gearMenu (check : Check) : IO Unit := do
   let s := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let s1 := (Command.run .manageMenu s).1
   let boxes := PxMenu.boxes s1
-  -- V7's note: the pointer on the second row: only that row highlighted
+  -- the pointer on the second row: only that row highlighted
   if let some b := boxes[0]? then
     let r2 := PxMenu.rowRect b 1
     let ops := PxMenu.ops { s1 with hoverPt := some (r2.x + 5, r2.y + 5) }
@@ -435,7 +432,7 @@ def trash (check : Check) : IO Unit := do
      Ideil.Project.Tree.trashName ".hidden" 2 == ".hidden 2" &&
      Ideil.Project.Tree.trashName "a.tar.gz" 2 == "a.tar 2.gz") ""
 
-/-- FINDINGS-3 visual: the side bar's minimum is 170 points (a drag left stops there, and snaps
+/-- The side bar's minimum is 170 points (a drag left stops there, and snaps
 the side bar shut more than half the minimum below it, as VS Code's split view); Go
 Forward is dimmed and takes no hover pill without a place to go. -/
 def visualS3 (check : Check) : IO Unit := do
@@ -461,7 +458,7 @@ def visualS3 (check : Check) : IO Unit := do
     (!ops.any fun | .rect x y w h _ _ => x == b.x && y == b.y && w == b.w && h == b.h | _ => false)
       ""
 
-/-- FINDINGS-3 V-5: quick open's file rows show the file name first, its folder dimmed after it. -/
+/-- Quick open's file rows show the file name first, its folder dimmed after it. -/
 def quickOpenRows (check : Check) : IO Unit := do
   let s := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
   let s := { s with tree := FileTree.ofRoot "/w" "/w", scan := some #["Review/Basic.lean"] }
@@ -495,7 +492,7 @@ def hoverAfterMove (check : Check) : IO Unit := do
   check "the window moved away from under the pointer: no hover point (no stale pill)"
     gone.st.hoverPt.isNone s!"{gone.st.hoverPt}"
 
-/-- The regression checks of the third real-input QA pass of the fifth round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   hoverAfterMove check
   quickOpenRows check

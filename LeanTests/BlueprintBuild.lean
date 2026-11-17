@@ -26,10 +26,6 @@ Checks for the blueprint build / serve / cancel feature (`Ideil/Project/Build.le
 → `Cmd.blueprint`, the mirror, the pending open), the status item (text, hit, hand), the `[Cancel]`
 button (`Panel.buttons` / `buttonAt`, the click, the hand), the Blueprint menu, the hook through the
 stub and the mouse-only script's pinned cells.
-
-## References
-
-* `docs/status/WP4-B1.md`
 -/
 
 namespace BlueprintBuild

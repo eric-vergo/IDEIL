@@ -13,10 +13,9 @@ import LeanTests.Support.Events
 import Ideil.UI.Panel
 
 /-!
-# Regression tests for the findings of one QA pass
+# Regression tests: typing in formulas, panes, Find in Files, web views
 
-Regression tests for the bugs of one QA pass (`docs/qa/BUGS.md`,
-`docs/status/WP6-F1.md`); run from `LeanTests/Gui.lean`'s `main`. One section per bug:
+Regression tests run from `LeanTests/Gui.lean`'s `main`. One section per behaviour:
 
 1. TeX typed into a formula of any delimiter is never rewritten by the Unicode abbreviations
    (`MathScan.inMathAt`, `Reduce.texAt`): a table on the scanner, then typed scenarios (left to
@@ -403,7 +402,7 @@ private def webResizeChecks (check : Check) : IO Unit := do
   check "another window size: the view is shown again (its exact rect)"
     (again.any (·.startsWith "webview show") && ws3.win == ws2.win) s!"{again}"
 
-/-! ## The editor's scrollbar counts display-math rows (M2's leftover) -/
+/-! ## The editor's scrollbar counts display-math rows -/
 
 private def thumbChecks (check : Check) : IO Unit := do
   let txt := "\n".intercalate
@@ -423,7 +422,7 @@ private def thumbChecks (check : Check) : IO Unit := do
   check "thumb: preview off, lines as before"
       ((off.scrollInfo .editor).map (fun i => (i.top, i.total)) == some (20, 100)) ""
 
-/-! ## Quick open: a path query from a later segment (S5's scripts' Go to File… step) -/
+/-! ## Quick open: a path query from a later segment (the Go to File… step of the scripted runs) -/
 
 private def quickOpenChecks (check : Check) : IO Unit := do
   check
@@ -462,7 +461,7 @@ private def overlayFocusChecks (check : Check) : IO Unit := do
   check "the prompt closed on the web tab: the page may take its keys back (go refocus)"
     ((← Stub.take r).contains "webview go 1 refocus") ""
 
-/-! ## D1 note: the terminal viewer names what it opened -/
+/-! ## The terminal viewer names what it opened -/
 
 private def viewerMsgChecks (check : Check) : IO Unit := do
   let s := tui "/w/A.lean" "x"

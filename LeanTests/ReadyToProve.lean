@@ -21,9 +21,9 @@ What is left of the non-HTML blueprint feature, run from `LeanTests/Gui.lean`'s 
 1. Blueprint: Ready to Prove: the `findReadyPage` job, the site opened at the page (web tab in the
    GUI, served first when no server runs), the message for a site without the page, the unbuilt /
    no-blueprint messages, the terminal (viewer).
-2. `BlueprintAnchors.readyPage` / `isReadyPage` on the B1 fixture (`Ready-to-Prove/index.html` in
-   the fork's markup), on a site without the page, and on the real Noperthedron site under
-   `/tmp/noper5` when it is there (skipped otherwise).
+2. `BlueprintAnchors.readyPage` / `isReadyPage` on the blueprint fixture
+   (`Ready-to-Prove/index.html` in the fork's markup), on a site without the page, and on the
+   real Noperthedron site under `/tmp/noper5` when it is there (skipped otherwise).
 3. `BlueprintManifest` (Reveal's fallback): `splitHref`, `nodeOf` (literate declarations, unknown
    names, bad JSON).
 4. Nothing of the reader / work queue is left: no such menu rows, commands or panel tab.

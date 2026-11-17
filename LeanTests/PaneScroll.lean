@@ -21,7 +21,7 @@ out above the surface; the rows are drawn moved up by those points and the row a
 row shows in part. Checked on a 1440 × 900 point scene with 18 point cells:
 
 1. **distance**: on every surface a notch is 50 points and a hundred 0.1-step precise deltas 125
-   (FE5's wheel, FU1's trackpad factor), the selection stays where it is;
+   (the wheel step and the trackpad factor), the selection stays where it is;
 2. **hit**: at every sub-row offset of a row, a press in the visible part of drawn rows (the top,
    the middle and the bottom of a row shown in part, the middle of a whole one; all of them at
    offset 0 and at half a row; elsewhere the first two, the middle one, the last whole one and the
@@ -450,7 +450,8 @@ def swipe (s : State) (x y : Nat) (amounts : List Nat) (per : Nat) : State := Id
     s := PixelHitPath.settle (ms.foldl (fun s m => (update s (.mouse m)).1) s')
   return s
 
-/-- A recorded trackpad swipe with its momentum tail (hundredths of a step), as FE12's. -/
+/-- A recorded trackpad swipe with its momentum tail (hundredths of a step), as in the
+pixel scroll checks. -/
 def swipeTrace : List Nat := [30, 60, 90, 120, 150, 150, 120, 100, 80, 64, 51, 41, 33, 26, 21, 17,
   13, 11, 9, 7, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1]
 
@@ -474,7 +475,7 @@ def completion (check : Check) : IO Unit := do
     (monotone (ps.1.map some) && ps.1.getLast? == some ((60 - sg.rows) * ih)) s!"{ps.1}"
   let s120 := swipe s0 x y swipeTrace 1
   let s60 := swipe s0 x y swipeTrace 2
-  -- the editor's travel for the same swipe (FE12's measured path) is the reference
+  -- the editor's travel for the same swipe (the pixel scroll checks' path) is the reference
   let some (ep, et) := ((layout base).px.bind fun p =>
       (p.tiles.find? (·.name == "editor")).map (p, ·)) | check "pane scroll: editor" false ""
   let er := ep.tileRect et

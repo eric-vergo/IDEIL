@@ -10,7 +10,7 @@ import LeanTests.PixelHitPath
 
 What a Lean tab says about its file's check, over every combination of the engine's report
 (`EngineRun`, `KernelRun`, `CheckRun`), the diagnostics and the declarations' kernel verdicts: the
-reviewer's case (the kernel switched off, the re-check rejected, a declaration failed), the table of
+case of the kernel switched off, the re-check rejected and a declaration failed, the table of
 all combinations of the active tab against an independent statement of the rules, the principle
 that a tab never says "checked" for something the status bar would have qualified, another tab's
 state, the read-only and non-Lean cases, the hover texts and marks, the status bar's colours from
@@ -180,9 +180,9 @@ def table : List (EngineRun × KernelRun × CheckRun × Array Diag × Option UID
 /-- The kernel verdicts of the declarations `d`. -/
 def declKernels (d : UIDeclStatuses) : Array UIKernelState := d.decls.map (·.kernel)
 
-/-- The reviewer's case, the tab check of the active tab, the table, the principle. -/
+/-- The kernel-off case, the tab check of the active tab, the table, the principle. -/
 def active (check : Check) : IO Unit := do
-  -- the reviewer's case
+  -- the kernel switched off, the re-check rejected, a declaration failed
   let s0 : State :=
     { base with
       engineLabel := "supervised idle", engineRun := .ready, kernelRun := .skipped,

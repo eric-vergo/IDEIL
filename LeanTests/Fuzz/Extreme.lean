@@ -57,7 +57,7 @@ private structure Case where
   name : String
   /-- The longest it may take (ms). -/
   limitMs : Nat := 5000
-  /-- A known defect not fixed yet (its row in `docs/qa/BUGS.md`): over the limit, the case is
+  /-- A known open defect: over the limit, the case is
   reported and not failed; within it, the run says that it passes now. -/
   knownOpen : Option String := none
   /-- The work. -/

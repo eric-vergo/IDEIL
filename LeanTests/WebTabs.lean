@@ -48,7 +48,7 @@ open LeanTests.Support.Mouse (press)
 
 private def key (k : Key) (m : Mods := {}) : Event := .key k m
 
-/-- The GUI state (140×40, sidebar, command bar and chrome on), as B3's tests. -/
+/-- The GUI state (140×40, sidebar, command bar and chrome on), as in the other web tab tests. -/
 def gui (cols := 140) (rows := 40) : State :=
   guiDoc "/w/a.lean" "a\nb\n" cols rows
 

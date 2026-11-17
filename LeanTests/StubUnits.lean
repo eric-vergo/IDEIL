@@ -219,15 +219,15 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
     IO Unit := units% do
   coreChecks r  -- the checks of `LeanTests/Gui.lean`
   GuiFeatures.run ck  -- GUI layer checks (LeanTests/GuiFeatures.lean)
-  MacKeysRegressions.run ck  -- fix pass (LeanTests/MacKeysRegressions.lean)
+  MacKeysRegressions.run ck  -- LeanTests/MacKeysRegressions.lean
   MacMenuBar.run ck  -- macOS menu bar (LeanTests/MacMenuBar.lean)
-  MenuTerminalRegressions.run ck  -- fix pass (LeanTests/MenuTerminalRegressions.lean)
+  MenuTerminalRegressions.run ck  -- LeanTests/MenuTerminalRegressions.lean
   BoundsCommandBar.run ck  -- boundaries, command bar, UI config (LeanTests/BoundsCommandBar.lean)
-  QuickOpenChromeRegressions.run ck  -- fix pass (LeanTests/QuickOpenChromeRegressions.lean)
-  ComparatorSearchRegressions.run ck  -- fix pass (LeanTests/ComparatorSearchRegressions.lean)
-  ThemeDesignerRegressions.run ck  -- fix pass (LeanTests/ThemeDesignerRegressions.lean)
-  EditorFileRegressions.run ck  -- final fix round (LeanTests/EditorFileRegressions.lean)
-  KeySequenceRegressions.run ck  -- fix pass for the end-of-round verification
+  QuickOpenChromeRegressions.run ck  -- LeanTests/QuickOpenChromeRegressions.lean
+  ComparatorSearchRegressions.run ck  -- LeanTests/ComparatorSearchRegressions.lean
+  ThemeDesignerRegressions.run ck  -- LeanTests/ThemeDesignerRegressions.lean
+  EditorFileRegressions.run ck  -- LeanTests/EditorFileRegressions.lean
+  KeySequenceRegressions.run ck  -- LeanTests/KeySequenceRegressions.lean
   QuickPickMouse.run ck  -- the quick pick and the mouse (LeanTests/QuickPickMouse.lean)
   WelcomeTab.run ck  -- the Welcome tab, Open Folder / File / Recent, the workspace switch
   ImageViewer.run ck  -- the image viewer (LeanTests/ImageViewer.lean)
@@ -237,11 +237,11 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   SplitEditor.run ck  -- the split editor (LeanTests/SplitEditor.lean)
   SessionRestore.run ck  -- session restore per project (LeanTests/SessionRestore.lean)
   ThemeDesignerMouse.run ck  -- mouse control on the colour theme page
-  PathPromptRegressions.run ck  -- the QA fixes (LeanTests/PathPromptRegressions.lean)
-  SameFileRegressions.run ck  -- the QA fixes (LeanTests/SameFileRegressions.lean)
-  PlaceholderMenuRegressions.run ck  -- the QA fixes (LeanTests/PlaceholderMenuRegressions.lean)
-  PaletteEngineRegressions.run ck  -- the Q fixes (LeanTests/PaletteEngineRegressions.lean)
-  SessionFolderRegressions.run ck  -- the V fixes (LeanTests/SessionFolderRegressions.lean)
+  PathPromptRegressions.run ck  -- LeanTests/PathPromptRegressions.lean
+  SameFileRegressions.run ck  -- LeanTests/SameFileRegressions.lean
+  PlaceholderMenuRegressions.run ck  -- LeanTests/PlaceholderMenuRegressions.lean
+  PaletteEngineRegressions.run ck  -- LeanTests/PaletteEngineRegressions.lean
+  SessionFolderRegressions.run ck  -- LeanTests/SessionFolderRegressions.lean
   WebCommands.run ck  -- the web window (LeanTests/WebCommands.lean)
   WebTabs.run ck  -- web tabs, jumps, Reveal, the site server (LeanTests/WebTabs.lean)
   PixelChromeBase.run ck  -- pixel chrome foundation (LeanTests/PixelChromeBase.lean)
@@ -279,8 +279,8 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanOutline.run ck  -- the Lean outline everywhere (LeanTests/LeanOutline.lean)
   LeanOutline.timing ck  -- a timing unit
   FeatureGaps.run ck  -- the feature matrix's gap tests (LeanTests/FeatureGaps.lean)
-  WebPageRegressions.run ck  -- the QA fixes (LeanTests/WebPageRegressions.lean)
-  TabStripRegressions.run ck  -- the QA fixes (LeanTests/TabStripRegressions.lean)
+  WebPageRegressions.run ck  -- LeanTests/WebPageRegressions.lean
+  TabStripRegressions.run ck  -- LeanTests/TabStripRegressions.lean
   MathPreviewModel.run ck  -- the inline math preview's model (LeanTests/MathPreviewModel.lean)
   MathPreviewModel.timing ck  -- a timing unit: the timing stage runs it
   MathRendered.run ck  -- rendered math (LeanTests/MathRendered.lean)
@@ -308,8 +308,8 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   FindAndSearch.run ck
   FindAndSearch.scanTiming ck  -- a timing unit
   LiveResize.run ck  -- live resize
-  MathTypingRegressions.run ck  -- the QA fixes
-  WebToolbarKeyRegressions.run ck  -- the third QA pass's findings
+  MathTypingRegressions.run ck  -- typing in formulas, panes, web views
+  WebToolbarKeyRegressions.run ck  -- web toolbars, the regex budget, macOS keys
   MacAppKeys.run ck  -- the macOS app's keys
   WebTabLinks.run ck  -- the web tab's links
   OwnSourceLinks.run ck  -- links into IDEiL's own source, the build identity
@@ -335,10 +335,10 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   GuiFlowHarness.run ck  -- the flows' harness: target offsets, a quit step with a dialog open
   SharedHelpers.run ck  -- the shared production helpers
   ConfigDirectory.run ck  -- one settings directory for every per-user file
-  ToolchainCommitRegressions.run ck  -- the second QA pass's fixes
+  ToolchainCommitRegressions.run ck  -- toolchain files and commits
   WindowResizeDrag.run ck  -- window resizing
   WindowResizeDrag.fillTiming ck  -- a timing unit
-  KeyChordRegressions.run ck  -- the final regression's fixes
+  KeyChordRegressions.run ck  -- unbound chords on the macOS key table
   PixelHitPath.run ck  -- the hit path and the frame, pinned over a matrix of states
   FindHelpViewModels.run ck  -- the find bar's and the key reference's view models
   FrameTraceTests.run ck  -- the frame trace's lines
@@ -351,8 +351,8 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   PxEmbed.run ck  -- composed frames embedded in the composed frame
   PixelScroll.run ck  -- pixel scrolling in the editor
   PaneScroll.run ck  -- pixel scrolling in the panes, the lists and the other tab kinds
-  SmoothScrollTests.run ck  -- FE17: the smooth-scrolling setting and its eases
-  ViewConsistency.run ck  -- FX-FE2: a changed view drawn in its normal form, presses on it
+  SmoothScrollTests.run ck  -- the smooth-scrolling setting and its eases
+  ViewConsistency.run ck  -- a changed view drawn in its normal form, presses on it
   TargetsFile.run ck  -- the named-targets file: written for a scripted run only
   IdleFrames.run ck  -- an idle window: a background frame showing what is shown is not drawn
   LongLine.run ck  -- very long lines: what is drawn and done past the render limit
@@ -361,7 +361,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   GlyphWarm.run ck  -- the editor's common glyphs rasterised once after the first frame
   LongLine.timing ck  -- very long lines: each frame kind within the budget (a timing unit)
   JobStart.timing ck  -- a job's starting frame does not do its work (a timing unit)
-  OutlineHelpScratch.run ck  -- FE18: the outline, the key reference, the scratchpad by points
+  OutlineHelpScratch.run ck  -- the outline, the key reference, the scratchpad by points
   CellLayoutTests.run ck  -- the terminal's layout on the split views, in cells
   SessionPoints.run ck  -- sessions in points: the old form, the split's ratio
   SearchScaleTests.run ck  -- search box and pickers at scale
@@ -372,7 +372,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.TexBackend.run ck  -- the math preview drawn by LeAnTeX
   LeanTests.PaneMath.run ck  -- formulas in hovers and the infoview, the panes' layout cache
   LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
-  LeanTests.MathEdges.run ck  -- the math preview at its edges (the TeX QA pass's findings)
+  LeanTests.MathEdges.run ck  -- the math preview at its edges (formulas where they meet the window)
   LeanTests.MathCost.run ck  -- what looking at a formula may cost
   DocsButton.run ck  -- the activity bar's Documentation item
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code

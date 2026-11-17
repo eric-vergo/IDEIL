@@ -30,10 +30,6 @@ Run from `LeanTests/Gui.lean`'s `main`.
 4. **The scripted runs** (`script`): a `web <id> click` step sends IDEiL a press, `eval` does not.
 5. **The messages** (`messages`): "Opening …", "Cannot load …", "Blueprint served at …" and the
    terminal viewers' messages show a page of IDEiL's own site by its path, as the toolbar does.
-
-Parts 1 and 2 use only what existed before the gate (`openWebTab`, `docsServedMsg`,
-`siteServedMsg`, `AppMsg.webEvent`, `.tick`, `RunWebTab.draw`, `PxWeb.ops`, `webAction`), so
-they run unchanged on the parent commit, where they fail (`docs/status/WP7-TR3.md`).
 -/
 
 namespace LeanTests.WebGate

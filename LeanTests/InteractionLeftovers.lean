@@ -10,9 +10,9 @@ import Ideil.UI.Draw.Frame
 import Ideil.UI.Panel
 
 /-!
-# Visual and interaction leftovers
+# Visual and interaction details
 
-Checks of the last visual and interaction leftovers (`docs/status/WP5-V7.md`), run from
+Checks of the visual and interaction details of the pixel GUI, run from
 `LeanTests/Gui.lean`'s `main`.
 -/
 

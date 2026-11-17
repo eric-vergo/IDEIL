@@ -198,7 +198,7 @@ def run (check : Check) : IO Unit := do
      kindOf py pyS 7 "Point" == some .function && kindOf py pyS 10 "norm" == some .function &&
      kindOf py pyS 11 "# a comment" == some .comment && kindOf py pyS 13 "0x1F" == some .number &&
      kindOf py pyS 18 "two'''" == some .string) ""
-  -- 3. inlines (shared with C2)
+  -- 3. inlines (shared with the Markdown preview)
   check "MarkdownLex.inlines"
     (MarkdownLex.inlines "a **b** `c` [d](e)" ==
       #[.text "a ", .bold "b", .text " ", .code "c", .text " ", .link "d" "e"] &&

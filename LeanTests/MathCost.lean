@@ -262,7 +262,7 @@ private def masksBounded (s : State) (ms : Array MaskSpec) : Bool :=
 private def leanDoc : String :=
   s!"-- wide ${wide}$ x\n-- tall\n-- $${tall}$$\n-- too wide ${tooWide}$\ndef a := 1"
 
-/-- A Markdown file with the review's formulas, the rule of AB3 and a formula cut at the rows. -/
+/-- A Markdown file with wide and tall formulas, a rule and a formula cut at the rows. -/
 private def mdDoc : String :=
   s!"Wide ${wide}$ here.\n\n$${tall}$$\n\n$$\\rule\{1pt}\{10000em}$$\n\n" ++
     s!"$$\\begin\{matrix}{rep "\\rule{1pt}{80em}\\\\" 11}\\end\{matrix}$$\n\n" ++

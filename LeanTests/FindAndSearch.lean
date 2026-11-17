@@ -28,8 +28,6 @@ Run from `LeanTests/Gui.lean`'s `main`:
 3. web tabs: the toolbar's named targets `web:*`, a press on `@web:back` through the stub shell,
    `hist` dims ◀ ▶, an `open` event (a link to another site) → the system browser, or the tab
    with `IDEIL_WEB_EXTERNAL=tab`.
-
-See `docs/status/WP6-A3.md`.
 -/
 
 namespace FindAndSearch

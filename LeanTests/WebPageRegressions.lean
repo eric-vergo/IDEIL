@@ -16,15 +16,11 @@ import LeanTests.Support.Permits
 import Ideil.UI.Panel
 
 /-!
-# QA fixes: first two real-input passes of the fifth round
+# Regression checks: web page beside a split, path packages, failed loads
 
-Regression checks for the fixes of the first two real-input QA passes of the fifth round
-(`docs/qa/round6/FINDINGS-12.md` and the matching rows of `docs/qa/BUGS.md`), run from
+Regression checks for the infoview beside a web page in a split, path packages and their
+dependencies, the outline after an undo or an insert, and a failed or refused page load, run from
 `LeanTests/Gui.lean`'s `main`.
-
-## References
-
-* `docs/status/WP5-F12.md`
 -/
 
 namespace WebPageRegressions
@@ -34,7 +30,7 @@ open LeanTests.Support (Check evs withTempDir)
 
 private def cmd (s : State) (c : Command) : State := (Command.run c s).1
 
-/-- The GUI state (140×40, sidebar, command bar and chrome on), as B8's tests. -/
+/-- The GUI state (140×40, sidebar, command bar and chrome on), as in the other web tab tests. -/
 def gui (cols := 140) (rows := 40) (infoview := true) : State :=
   let s : State :=
     { docs := #[{ doc := { path := "/w/a.lean" },
@@ -52,7 +48,7 @@ def ownSite (s : State) (u := "http://127.0.0.1:9/") : State :=
 
 /-- the blueprint page beside the code survives focus on the Lean side. -/
 def splitInfoview (check : Check) : IO Unit := do
-  -- the QA repro: 140 × 40, sidebar on, the infoview on, the page in the other group
+  -- 140 × 40, sidebar on, the infoview on, the page in the other group
   let (s1, _) := (gui).openWebTab "http://127.0.0.1:9/" "Blueprint" (side := true)
   check "setup: the page in the focused right group, split shown"
     (s1.isSplit && s1.cur.kind.isWeb &&
@@ -209,9 +205,9 @@ def webFail (check : Check) : IO Unit := do
   check "⟳ after a failure loads the URL again (a new loadSeq, no plain reload)"
     (((s4.webTab? 1).map (·.loadSeq)) == some (w3.loadSeq + 1) && c4.isEmpty) s!"{repr c4}"
   let (s5, _) := evs s4 [.app (.webEvent "done" 1 "http://127.0.0.1:9/ok")]
-  check "a later load clears the failure; F-12: the `Opening` message goes with the load"
+  check "a later load clears the failure; the `Opening` message goes with the load"
     (((s5.webTab? 1).map (·.failed)) == some false && s5.message.isEmpty) s5.message
-  -- the QA case: WebKit answers a refused URL (port 9) with an empty page and no failure
+  -- a refused URL (port 9) shown as an empty page without a load failure
   let (b1, _) := (gui).openWebTab "http://127.0.0.1:9/nothing" "Web View"
   let (b2, _) := evs b1 [.app (.webEvent "nav" 1 "http://127.0.0.1:9/nothing"), .app (.webEvent "done" 1 "about:blank")]
   check "a refused URL answered by about:blank: URL kept, failed, message"
@@ -311,7 +307,7 @@ def smallOnes (check : Check) : IO Unit := do
     (r.message == "Restarting engine" && r2.message == "Restarting engine" && r3.message.isEmpty)
       r3.message
 
-/-- The regression checks of the first two real-input QA passes of the fifth round. -/
+/-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
   smallOnes check
   themeReread check
