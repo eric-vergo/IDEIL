@@ -592,8 +592,8 @@ def overlays (check : Check) : IO Unit := do
         update sb (.mouse
           { kind := .press, button := .left, col := 0, row := sb.rows - 1, pt := some r.centre })
     check
-        "status: a press on the blueprint item (· rebuilding: …) opens its menu, drawn as a pixel menu \
-              above the status bar"
+        "status: a press on the blueprint item (· rebuilding: …) opens its menu, drawn as a pixel \
+              menu above the status bar"
       ((match sb1.overlay with | some (.contextMenu _) => true | _ => false) &&
        (PxMenu.boxes sb1).all (fun b => b.box.y + b.box.h ≤ (layout sb1).px.get!.status.y))
        s!"{repr r}"

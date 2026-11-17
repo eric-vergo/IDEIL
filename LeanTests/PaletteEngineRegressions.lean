@@ -166,7 +166,7 @@ private def part3 (check : Check) : IO Unit := do
     "on the Markdown tab: no engine for it, but the open Lean tab keeps the engine (no \
     shutdown)"
     (EngineBridge.noEngineFor t1 && EngineBridge.anyEngineTab t1) ""
-  check "only Markdown tabs: shut down as F-1"
+  check "only Markdown tabs: shut down with the last engine tab"
     (!EngineBridge.anyEngineTab (tui #[md])) ""
 
   -- the split placeholder (and every untitled tab) has no engine until saved
