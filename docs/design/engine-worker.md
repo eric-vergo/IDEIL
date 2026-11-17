@@ -554,7 +554,7 @@ Tested:
   `tests/pty/test_kernel.py`, `tests/pty/test_stress.py` (a 60 s key and resize monkey on a small file;
   RSS must stay within three times its start; the undo history's own bounded growth, at most 1000 steps
   and 2,000,000 lines, is not a leak), scenarios `tests/scenarios/46_supervised_default.txt`,
-  `47_supervised_worker_crash.txt`, `QA1-01_embedded_stack_overflow_survives.txt`, and the GUI flows
+  `47_supervised_worker_crash.txt`, `embedded_stack_overflow_survives.txt`, and the GUI flows
   `tests/gui/worker_kill_check.txt`, `tests/gui/worker_kill_goals.txt`.
 
 Proved: nothing in this note is proved in `proofs/`. The watchdog policy, the protocol's round trips and
