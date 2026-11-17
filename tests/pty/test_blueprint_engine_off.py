@@ -31,7 +31,7 @@ MKPROJ = os.path.join(ROOT, "tests", "fixtures", "blueprint", "mkproj.sh")
 class F12EngineOffBlueprintTest(unittest.TestCase):
     def setUp(self):
         """Build a temporary fake blueprint project with a built site newer than its sources."""
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-f12-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-bp-engine-off-"))
         subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True)
         self.proj = os.path.join(self.tmp, "proj")
         os.remove(os.path.join(self.proj, ".slow"))

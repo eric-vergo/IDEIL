@@ -1,4 +1,4 @@
-# Decision 68 (tests/gui/app-flows.sh flow trust): restricted mode serves and shows no site built inside the folder. The
+# Trust and sites (tests/gui/app-flows.sh flow trust): restricted mode serves and shows no site built inside the folder. The
 # fake blueprint project with its built site and an empty trust file: Stay restricted by mouse, then Blueprint: Open
 # starts no server and opens no web tab, only the trust prompt (with why); its Trust (by mouse) serves the site and
 # shows it in a web tab.

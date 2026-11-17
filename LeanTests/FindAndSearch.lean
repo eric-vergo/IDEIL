@@ -190,7 +190,7 @@ private def projectSearch (check : Check) : IO Unit := do
   check "Search: an invalid regex is not searched"
       (!cbad.any fun | .io (.searchFiles ..) => true | _ => false) s!"{repr cbad}"
   -- on disk
-  let root : System.FilePath := s!"/tmp/ideil-a3-search-{← IO.monoMsNow}"
+  let root : System.FilePath := s!"/tmp/ideil-search-toggles-{← IO.monoMsNow}"
   try
     IO.FS.createDirAll (root / "sub")
     IO.FS.writeFile (root / "a.lean") "theorem t1 : True := trivial\ndef t22 := 1\n"

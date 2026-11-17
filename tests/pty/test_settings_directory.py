@@ -38,7 +38,7 @@ def files_under(d):
 class SettingsDirTest(unittest.TestCase):
     def setUp(self):
         """A home, a settings directory and a project folder, each a fresh temporary directory."""
-        self.tmp = tempfile.mkdtemp(prefix="ideil-f6-")
+        self.tmp = tempfile.mkdtemp(prefix="ideil-settings-dir-")
         self.home = os.path.join(self.tmp, "home")
         self.cfg = os.path.join(self.tmp, "settings")
         self.proj = os.path.join(self.tmp, "proj")

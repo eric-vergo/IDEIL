@@ -624,7 +624,7 @@ if lane nested; then
 # not downloaded" warning instead of a fetch; external: its server's `lake` runs from `/`, outside any workspace). Every `lake` is a logging wrapper: the
 # bin of ELAN_HOME's stand-in IDEiL toolchain (embedded, supervised: `Project.binDir`; external: the server runs that toolchain's
 # `lean` with LEAN_SYSROOT at it, so its workers' `lake setup-file` is the wrapper too; an inherited LAKE is not passed on).
-np="$(cd "$(mktemp -d /tmp/ideil-f12-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
+np="$(cd "$(mktemp -d /tmp/ideil-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
 (cd "$np/proj" && "$lake" build >"$out/nestedpkg-build.log" 2>&1)
 realbin="${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.35.0/bin"; mkdir -p "$tcb"
 ln -s "$realbin/lean" "$tcb/lean"; ln -s "$realbin/../lib" "$tcb/../lib"
@@ -660,7 +660,7 @@ if lane rok; then
 # prefix`), and a scratch file in the project gets Mathlib's `norm_num` answer. On an APFS clone of /tmp/rok5 (never
 # the original); skipped when /tmp/rok5 is absent.
 if [ -f /tmp/rok5/lake-manifest.json ] && [ -d /tmp/rok5/.lake/packages/verso-slides ]; then
-  rk="$(cd "$(mktemp -d /tmp/ideil-f3-rok.XXXXXX)" && pwd -P)"
+  rk="$(cd "$(mktemp -d /tmp/ideil-rok.XXXXXX)" && pwd -P)"
   cp -c -R /tmp/rok5 "$rk/rok" 2>/dev/null || cp -R /tmp/rok5 "$rk/rok"
   "$bin" --engine supervised --timeout 300000 --diags "$rk/rok/RokickiConstant/Defs.lean" >"$out/rok-defs.diags" 2>"$out/rok-defs.diags.err"
   if [ ! -s "$out/rok-defs.diags" ] && ! grep -q "not downloaded" "$out/rok-defs.diags.err"; then pass=$((pass+1)); else
@@ -888,7 +888,7 @@ cp "$fx/comparator/Challenge.lean" "$cmp/Comparator/Challenge.lean"
 printf 'import Cmp\n\ntheorem double_eq (n : Nat) : double n = 2 * n := by\n  unfold double; omega\n' \
   >"$cmp/Comparator/Solution.lean"
 (cd "$cmp" && "$lake" build >"$out/cmpproj-build.log" 2>&1) || { echo "cmpproj build failed"; cat "$out/cmpproj-build.log"; }
-cmplink="$(mktemp -d /tmp/ideil-f3-cmp.XXXXXX)"
+cmplink="$(mktemp -d /tmp/ideil-cmp.XXXXXX)"
 cp -R "$cmp/lakefile.toml" "$cmp/lean-toolchain" "$cmp/Cmp.lean" "$cmp/Comparator" "$cmplink/"
 [ -f "$cmp/lake-manifest.json" ] && cp "$cmp/lake-manifest.json" "$cmplink/"
 ln -s "$cmp/.lake" "$cmplink/.lake"

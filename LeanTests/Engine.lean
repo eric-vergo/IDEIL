@@ -746,7 +746,7 @@ def goalWidthTests (r : IO.Ref Result) : IO Unit := do
   let l := s!"[{", ".intercalate ((List.range 30).map toString)}]"
   let text := s!"theorem t (this : {l}.length = 30) (h2 : {l}.length = 30) : {l}.length = 30 := \
     by\n  exact this\n"
-  eng.openDoc "/tmp/ideil-f6-width.lean" text
+  eng.openDoc "/tmp/ideil-width.lean" text
   let _ ← eng.waitIdle 60000
   for w in [40, 60] do
     match ← eng.goalsStructuredAt ⟨1, 2⟩ w with
@@ -769,8 +769,8 @@ is process-global and `importModules` clears it when it ends, so an overlapping 
 with "`enableInitializersExecution` must be run before calling `importModules`". -/
 def importSerialTests (r : IO.Ref Result) : IO Unit := do
   let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
-  let a := "/tmp/ideil-f3-import-a.lean"
-  let b := "/tmp/ideil-f3-import-b.lean"
+  let a := "/tmp/ideil-import-a.lean"
+  let b := "/tmp/ideil-import-b.lean"
   let mut bad : Array String := #[]
   for i in [0:6] do
     -- the slow import first, then the switch while it runs (a sleep from 0 to 250 ms)
@@ -947,12 +947,12 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
   ok.shutdown
   -- a worker behind a wrapper that starts it as its own child (no `exec`): after `hello` the
   -- label and the watchdog name the worker, whose parent is the spawned wrapper
-  let wrap := "/tmp/ideil-f3-wrapper.sh"
+  let wrap := "/tmp/ideil-wrapper.sh"
   IO.FS.writeFile wrap s!"#!/bin/sh\n'{exe}' \"$@\"\n"
   let _ ← IO.Process.output { cmd := "chmod", args := #["+x", wrap] }
   let w ← Supervised.create wrap args 5000
     (gate := LeanTests.Support.permit .engine)
-  w.openDoc "/tmp/ideil-f3-wrapper.lean" "def one := 1\n"
+  w.openDoc "/tmp/ideil-wrapper.lean" "def one := 1\n"
   let _ ← w.waitIdle 60000
   let pidOf (label : String) : Option String :=
     ((label.splitOn "(pid ").getD 1 "").splitOn ")" |>.head?
@@ -981,7 +981,7 @@ def scratchRunawayTests (r : IO.Ref Result) : IO Unit := do
   let gt := 1500
   let eng ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
     (gate := LeanTests.Support.permit .engine)
-  eng.openDoc "/tmp/ideil-f2-runaway.lean" "def two := 2\n"
+  eng.openDoc "/tmp/ideil-runaway.lean" "def two := 2\n"
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
   let some pid0 := pidOf st0.label
@@ -1041,7 +1041,7 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   let eng ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
     (gate := LeanTests.Support.permit .engine)
     (scratchRssCapMb? := some (some 64))
-  eng.openDoc "/tmp/ideil-f3-rss.lean" "def two := 2\n"
+  eng.openDoc "/tmp/ideil-rss.lean" "def two := 2\n"
   let _ ← eng.waitIdle 60000
   let st0 ← eng.status
   let some pid0 := pidOf st0.label

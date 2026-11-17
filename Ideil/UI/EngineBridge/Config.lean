@@ -81,7 +81,8 @@ def hasEval (text : String) : Bool :=
 terminal (`gui` false) or the GUI (`KeyMap.keyName`). -/
 def evalWarnMessage (gui : Bool := false) : String :=
   s!"#eval runs inside the editor; a runaway #eval cannot be stopped by \
-    {KeyMap.keyName gui .restartEngine} (IDEIL_EVAL_GUARD=external for the old behaviour)"
+    {KeyMap.keyName gui .restartEngine} (IDEIL_EVAL_GUARD=external checks such a file with the \
+    external engine)"
 
 /-- The embedded engine may import at most this many headers in one process
 (`IDEIL_EMBEDDED_MAX_IMPORTS`, default 4, 0 = no limit): every header change, tab switch to

@@ -93,7 +93,7 @@ PATTERNS = {
                 r"(?<![+\j])(GE|RA|SR|GU|OC|CI|YO|GK|QZ|PY|YT|SH|QBP)\q+[n-m]?\o(?![-+.]?\q)",
                 r"\oIVF-\q+"],
     "round": [r"\o[Ee]bhaq[ -]\q", r"\oebhaq-[n-m]+ cnpxntr", r"\oEBHAQ\q"],
-    "diary": [r"\oavtug[ -](ybt|ercbeg)", r"AVTUG-(YBT|ERCBEG)", r"\oUNAQBSS\o", r"\oNTRAG-EHYRF\o"],
+    "diary": [r"\oavtug[ -](ybt|ercbeg)", r"AVTUG-(YBT|ERCBEG)", r"\oUNAQBSS\o", r"\oNTRAG-EHYRF\o", r"\oCYNA-\q"],
     "role": [r"\obirefrre", r"\objare('f)?\o", r"\oBJARE-YVFG", r"\ofragvary\o(?! (inyhr|yvar|ebj|olgr))",
              r"\o(fho)?ntragf?\o"],
     "private": [r"rzonetb", r"\ouryq onpx sebz gur ercbfvgbel\o", r"\oercbeg(rq)?\o.{0,40}\ocevingryl\o",
@@ -114,7 +114,11 @@ PATTERNS = {
                 r"\oab ybatre (?:uvqrf|pybfrf|penfurf|qenjf|fubjf|arrqf|hfrf|jevgrf|nfxf|bcraf|ybfrf|oernxf|"
                 r"snvyf|syvpxref|oybpxf|yrnxf|unatf|serrmrf|qrcraqf|erdhverf|jbexf|unccraf|nccrnef)\o"],
 }
-RULES = {rule: [re.compile(rot(p)) for p in pats] for rule, pats in PATTERNS.items()}
+# The rules made of words match in any case (a capital at the start of a sentence); the others
+# are shapes.
+ANY_CASE = {"workflow", "history"}
+RULES = {rule: [re.compile(rot(p), re.I if rule in ANY_CASE else 0) for p in pats]
+         for rule, pats in PATTERNS.items()}
 HOME = re.compile(r"(?:/Users|(?<![\w.~/>}$)-])/home)/([A-Za-z0-9._-]+)")
 # A work tag: one to three letters and one or two digits, maybe a letter or two and more digits
 # after; in capitals a word of its own, in lower case joined to a name by `_` or `-`, before a
@@ -135,7 +139,11 @@ TAG_PART = re.compile(r"[A-Za-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?")
 # Common technical words of that shape: function keys, encodings, digests, architectures,
 # control-code and character-set names, heading levels, colour spaces, integer types, release
 # candidates, library and format names, percentiles, coordinates.
-TAG_WORDS = ({f"f{i}" for i in range(1, 25)} | {f"h{i}" for i in range(1, 7)}
+# A function key: in capitals anywhere (F12), in lower case in a name (`shift_f10`) except right
+# after `ideil-`, where it names a scratch folder or file by a tag (a function key there is a letter and digits).
+FKEYS = {f"F{i}" for i in range(1, 25)}
+FKEY_LOWER = re.compile(r"f(?:[1-9]|1\d|2[0-4])")
+TAG_WORDS = ({f"h{i}" for i in range(1, 7)}
              | {"utf8", "utf16", "utf32", "sha1", "md5", "x86", "x64", "arm64", "i18n", "l10n", "c0",
                 "c1", "g0", "g1", "x11", "p3", "py3", "mp4", "b64", "int8", "int16", "int32", "int64",
                 "u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64", "s3", "es6",
@@ -208,6 +216,11 @@ def lean_prose(text):
             continue
         elif text.startswith("/-", i):
             depth = 1; cur.append("  "); i += 2; continue
+        elif c == "'" and (text.startswith("'\"'", i) or text.startswith("'\\\"'", i)):
+            # a character literal of a quote, not the start of a string
+            k = 3 if text.startswith("'\"'", i) else 4
+            cur.append(" " * k); i += k
+            continue
         elif c == '"':
             string = True; cur.append(" ")
         else:
@@ -221,9 +234,12 @@ def tag_hits(line, path=False):
     """The work tags of one line, or of one path (`path`: every part between `/`, `_`, `-` and
     `.` that has the shape is one)."""
     if path:
-        return [p for p in re.split(r"[/_.@-]", line) if TAG_PART.fullmatch(p) and p.lower() not in TAG_WORDS]
-    found = [m.group(0) for m in TAG_UPPER.finditer(line)] + [m.group(0) for m in TAG_LOWER.finditer(line)]
-    return [t for t in found if t.lower() not in TAG_WORDS]
+        return [p for p in re.split(r"[/_.@-]", line) if TAG_PART.fullmatch(p) and p.upper() not in FKEYS
+                and p.lower() not in TAG_WORDS]
+    found = [m.group(0) for m in TAG_UPPER.finditer(line)]
+    found += [m.group(0) for m in TAG_LOWER.finditer(line)
+              if not (FKEY_LOWER.fullmatch(m.group(0)) and not line[:m.start()].endswith(("ideil-", "ideil_")))]
+    return [t for t in found if t not in FKEYS and t.lower() not in TAG_WORDS]
 
 
 def line_hits(line, path=False, prose=None):
@@ -389,7 +405,11 @@ def selftest():
                  ("home-path", "docs/q.md", "/" + "home/" + rot("wnarqbr") + "/x\n"),
                  ("dangling", "docs/q.md", "see Ideil/Missing.lean\n"),
                  ("history", "docs/q.md", "it is " + rot("ab ybatre penfurf") + "\n"),
-                 ("workflow", "docs/q.md", "the " + rot("ongpu tngr") + " passed\n")]
+                 ("workflow", "docs/q.md", "the " + rot("ongpu tngr") + " passed\n"),
+                 ("workflow", "docs/q.md", rot("Qrpvfvba") + " 68 says so\n"),
+                 ("diary", "docs/q.md", "the " + rot("CYNA") + "-3 checklist\n"),
+                 ("tag", "Ideil/Q.lean", "def q := '\"'\ndef r := \"the " + "T" "1b flow\"\n"),
+                 ("tag", "LeanTests/Q.lean", "def p := \"/tmp/ideil-" + "f" "3-import.lean\"\n")]
         for rule, rel, text in cases:
             root = os.path.join(d, "case-" + str(cases.index((rule, rel, text))))
             clean(root)

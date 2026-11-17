@@ -526,7 +526,7 @@ PY
       echo Chapter-One/index.html > "$w/proj/.change"; echo index.html > "$w/proj/.change2"
       run blueprint_freshness "$w/proj" "$(bpenv "$w") IDEIL_FAKE_LAKE_LOG=$w/lake.log IDEIL_BLUEPRINT_TRACE=$w/trace.txt APP_FLOWS_LOG=$w/proj/gui.log" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       stop_fakebp "$w" ;;
-    infoview)  # the PLAN-3 infoview checklist (embedded engine, ok.lean)
+    infoview)  # the infoview checklist (embedded engine, ok.lean)
       w="$(mktemp -d /tmp/ideil-app-info.XXXXXX)"; run infoview_checklist "$w" "IDEIL_ENGINE=embedded" tests/fixtures/ok.lean && rm -rf "$w" ;;
     chrome)  # every chrome target by name with its effect
       w="$(mktemp -d /tmp/ideil-app-chrome.XXXXXX)"

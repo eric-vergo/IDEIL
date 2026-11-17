@@ -78,7 +78,7 @@ dangling scripts/docs-ratchet.py ^docs/x\.md
 dangling scripts/gen-registry.py ^LeanTests/Self
 dangling scripts/gui-flow-check.py ^(tests/gui/run|scripts/runner)\.sh
 dangling scripts/purity-doc.py not-in-the-ledger
-dangling scripts/release_check.py .
+dangling scripts/release_check.py ^(docs/(a|f|p|q|big|missing)\.(md|bin)|scripts/[bq]\.sh|tests/x/(one\.txt)?|(Ideil|LeanTests)/[FQ]\.lean|Ideil/Missing\.lean)$
 dangling scripts/toolchain-suites-check.py ^tests/
 dangling scripts/trust-suites-check.py ^(tests/gui|LeanTests)/(good|bad|Good|Bad)
 # Files of other repositories named with their repository (`pilean:`, the generator's fork).
@@ -117,7 +117,7 @@ tag docs/PURITY.md ^([Mm]\d{1,2}|tp60)$
 tag scripts/parity.sh ^([Mm]\d{1,2}|c5)$
 tag scripts/accept.sh ^M\d$
 tag scripts/trace-stats.py ^M\d$
-tag tests/parity/* ^([Mm]\d{1,2}|c5|r5|tp60)$
+tag tests/parity/* ^([Mm]\d{1,2}|c5|tp60)$
 # The theme designer's neutral ladder and scroll-bar steps (S0..S6, K1..K3), shown in its tray.
 tag Ideil/UI/ThemeRules.lean ^[SK]\d$
 tag Ideil/UI/ThemeRecipe.lean ^S0$
@@ -192,12 +192,12 @@ tag LeanTests/ThTermColors.lean ^d0d0$
 tag LeanTests/StringSequences.lean ^P1$
 tag LeanTests/ThPixel.lean ^S0$
 tag LeanTests/ThRecipe.lean ^l[01]$
-tag LeanTests/Fuzz/Theme.lean ^f0$
+tag LeanTests/Fuzz/Theme.lean ^f[03]$
 tag LeanTests/ThImport.lean ^(f0|t2)$
 tag LeanTests/SymlinkOperations.lean ^(f0|o[01])$
 tag LeanTests/PaneMath.lean ^t[23]$
-tag LeanTests/FindAndSearch.lean ^(a3|t1|t22|u11)$
-tag LeanTests/SearchScale.lean ^f0\d$
+tag LeanTests/FindAndSearch.lean ^(t1|t22|u11)$
+tag LeanTests/SearchScale.lean ^f\d\d$
 tag LeanTests/KeptEngines.lean ^A2$
 tag LeanTests/Library.lean ^(C0\d|D2)$
 tag LeanTests/DialogLayout.lean ^(C02|S0[12])$

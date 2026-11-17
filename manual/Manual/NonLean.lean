@@ -894,7 +894,7 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/gate.sh` (code)
 
-  The one gate a batch runs before it lands: the build with warnings as errors, the batch's own
+  The one gate a change runs before it lands: the build with warnings as errors, the change's own
   tests with the units that pin recorded values, every fast static and documentation check of
   `qa.sh --quick`, the proofs when the branch changed them, the digests' guards and the manual
   build when asked; a summary naming the `qa.sh --quick` stages not run and one PASS or FAIL line;

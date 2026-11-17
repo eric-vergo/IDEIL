@@ -22,7 +22,7 @@
 #      drawn for the window's size at that moment (the size probe, IDEIL_GUI_LIVE_MARK=1); then `zoom`
 #      (the green button's animated zoom) and back, and full screen on and off, with captures.
 #   bash tests/gui/live_resize_check.sh [captures] [off]   (captures per drag, default 20; off:
-#                                                       IDEIL_GUI_LIVE=off, the old behaviour)
+#                                                       IDEIL_GUI_LIVE=off, no live layer)
 # LIVE_RESIZE_BIN: the binary (default .lake/build/bin/ideil-gui; an older build shows what this check finds).
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Exit 0 iff every zone resized, the title
 # row dragged, the pacing met the bound, every capture matched and the live frames ran inside AppKit's
