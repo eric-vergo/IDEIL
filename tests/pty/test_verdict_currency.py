@@ -44,6 +44,18 @@ must be a statement of a running engine about the text the tab holds and the bui
   the Undo, as the text after the Undo is handed to the engine, or after that: in no order does the
   forgery show `✓✓`.
 
+* **A file or folder renamed in the Explorer.** Two re-checked tabs; the file of the hidden one, or the
+  folder that holds it, is renamed in the Explorer, which stops the worker of the old name. The hidden
+  tab must leave the double tick at once (`?`, not confirmed any more) and stay without it when its
+  import is rebuilt into a state that breaks it; shown again it is checked afresh.
+
+* **Stop Trusting.** Two re-checked tabs of a trusted project; Workspace: Manage Trust, Stop Trusting.
+  Every worker ends, and both tabs, the hidden one too, show the restricted mark `⊘`; none keeps a tick.
+
+* **A worker the engine replaced by itself.** A runaway Scratchpad evaluation takes the worker over its
+  memory limit and the engine starts another: from the notice on, the tab and the theorem's line show no
+  tick until the new worker has checked the file and the second checker has accepted it again.
+
 Each test starts the real `ideil` under the pty harness with the supervised engine. Python because the
 tests drive the app from outside as a black box through a pseudo-terminal (harness_py.py), and one of
 them runs the toolchain's `lake` beside it; Lean has no pty test stack here.
@@ -479,6 +491,185 @@ class VerdictCurrencyTest(unittest.TestCase):
         marks = watch_marks(app, "K.lean", 8)
         self.assertEqual(marks[-1], "K-", "an unsaved text with the kernel off should end K-: %r" % marks)
         self.assertNotIn("✓✓", marks[1:], "a tick without a second check of this text: %r" % marks)
+
+    def two_checked_tabs(self, env=None, sub=""):
+        """A built project `p` with `A.lean` and `B.lean` (`B` imports `A`; both under `sub` when
+        given, then without the import), both tabs re-checked (`✓✓`), `A` shown and `B` hidden, the
+        status bar hidden. The app, and the two paths."""
+        lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
+        self.write("lean-toolchain", TOOLCHAIN)
+        if sub:
+            a = self.write(sub + "/A.lean", "def n : Nat := 1\n")
+            b = self.write(sub + "/B.lean", "theorem t : 1 = 1 := rfl\n")
+        else:
+            self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\n'
+                       'name = "A"\n[[lean_lib]]\nname = "B"\n')
+            a = self.write("A.lean", "def n : Nat := 1\n")
+            b = self.write("B.lean", "import A\ntheorem t : n = 1 := rfl\n")
+            r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        e = {"IDEIL_STATUS_BAR": "off"}
+        e.update(env or {})
+        # (with the folder named first the Explorer's root is the project, whatever the files' own)
+        self.app = app = App(([self.proj] if sub else []) + [b, a], cols=150, rows=34,
+                             env=dict({"IDEIL_ENGINE": "supervised"}, **e))
+        app.wait_for(r"B\.lean ✓✓ ", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"A\.lean ✓✓ ", timeout=120)
+        self.assertEqual(tab_mark(app, "B.lean"), "✓✓")
+        return app, a, b
+
+    def explorer_rename(self, app, old, new):
+        """Renames the Explorer's row `old` to `new` (Explorer: Rename on the selected row)."""
+        if "▾ proj" not in app.text():
+            app.send_keys("<C-b>")
+        app.wait_for(r"▾ proj", timeout=10)
+        app.wait_until(lambda x: any(old in l[:26] for l in x.text().splitlines()[1:]),
+                       "the Explorer's row " + old, timeout=10)
+        rows = app.text().splitlines()
+        top = next(i for i, l in enumerate(rows) if "▾ proj" in l)
+        at = next(i for i, l in enumerate(rows) if i > top and old in l[:26])
+        app.send_keys("<F6>")
+        time.sleep(0.3)
+        app.send_keys("<Home>")
+        time.sleep(0.2)
+        for _ in range(at - top):
+            app.send_keys("<Down>")
+            time.sleep(0.15)
+        app.send_keys("<C-p>")
+        time.sleep(0.4)
+        app.send_keys(">Explorer: Rename")
+        time.sleep(0.4)
+        app.send_keys("<Enter>")
+        time.sleep(0.4)
+        app.send_keys(new)
+        time.sleep(0.2)
+        app.send_keys("<Enter>")
+        app.wait_for(r"Renamed to " + re.escape(new), timeout=10)
+
+    def test_renamed_file_of_a_hidden_tab(self):
+        """The hidden tab's file renamed in the Explorer: its worker ends, and its tab stops saying
+        checked at once; its import rebuilt into a breaking state leaves no tick; shown again, the
+        file is checked afresh and shows its errors."""
+        lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
+        app, a, b = self.two_checked_tabs()
+        before = app.engine_workers()
+        self.explorer_rename(app, "B.lean", "B2.lean")
+        self.assertTrue(os.path.exists(os.path.join(self.proj, "B2.lean")))
+        self.assertFalse(os.path.exists(b))
+        app.wait_until(lambda x: len(x.engine_workers()) < len(before), "the renamed file's worker to end",
+                       timeout=30)
+        marks = watch_marks(app, "B2.lean", 3)
+        self.assertEqual(marks[-1], "?", "the renamed hidden tab does not say it is no longer "
+                         "confirmed: %r" % marks)
+        # the import is rebuilt outside: `t : n = 1` is now false
+        self.write("A.lean", "def n : Nat := 2\n")
+        r = subprocess.run([lake, "build", "+A"], cwd=self.proj, capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        marks = watch_marks(app, "B2.lean", 8)
+        self.assertNotIn("✓✓", marks, "the renamed hidden tab shows the double tick with no worker: "
+                         "%r" % marks)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B2\.lean ⊗\d", timeout=60)
+
+    def test_renamed_folder_of_a_hidden_tab(self):
+        """The folder of two re-checked tabs renamed in the Explorer: the hidden tab stops saying
+        checked, the shown one is checked afresh under its new path, and so is the hidden one once
+        it is shown."""
+        app, a, b = self.two_checked_tabs(sub="sub")
+        self.explorer_rename(app, "sub", "moved")
+        self.assertTrue(os.path.exists(os.path.join(self.proj, "moved", "B.lean")))
+        marks = watch_marks(app, "B.lean", 3)
+        self.assertEqual(marks[-1], "?", "the hidden tab of the renamed folder does not say it is no "
+                         "longer confirmed: %r" % marks)
+        app.wait_for(r"A\.lean ✓✓ ", timeout=120)
+        self.assertEqual(tab_mark(app, "B.lean"), "?")
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓ ", timeout=120)
+
+    def test_stop_trusting_marks_every_tab_of_the_folder(self):
+        """Stop Trusting with a re-checked hidden tab: every worker ends and both tabs, the hidden
+        one too, show the restricted mark; no tick stays."""
+        trust = os.path.join(self.tmp, "trust")
+        with open(trust, "w") as f:
+            f.write(self.proj + "\n")
+        app, a, b = self.two_checked_tabs(env={"IDEIL_TRUST": trust,
+                                               "IDEIL_HOME": os.path.join(self.tmp, "home")})
+        app.send_keys("<F1>")
+        time.sleep(0.5)
+        app.send_keys("Manage Trust")
+        time.sleep(0.5)
+        app.send_keys("<Enter>")
+        app.wait_for(r"Workspace Trust", timeout=10)
+        app.send_keys("<Left>")
+        app.send_keys("<Enter>")
+        app.wait_for(r"Restricted mode: Lean, Lake, Git and the blueprint site are off", timeout=15)
+        app.wait_until(lambda x: not x.engine_workers(), "the workers to end", timeout=30)
+
+        def marks(x):
+            x.pump()
+            both = []
+            for name in ("B.lean", "A.lean"):
+                found = None
+                for i in (0, 1, 2):
+                    m = re.search(re.escape(name) + r"\*?((?: \S+)?)  ", x.row(i) + "  ")
+                    if m:
+                        found = m.group(1).strip()
+                        break
+                both.append(found)
+            return both
+
+        app.wait_until(lambda x: marks(x) == ["⊘", "⊘"], "both tabs to show the restricted mark", timeout=20)
+        end = time.time() + 4
+        while time.time() < end:
+            self.assertEqual(marks(app), ["⊘", "⊘"], "a tab of the restricted folder left the restricted mark")
+            time.sleep(0.05)
+
+    def test_worker_replaced_by_the_engine(self):
+        """A runaway Scratchpad evaluation takes the worker over its memory limit and the engine
+        starts another: after the notice no tick is shown on the tab or beside the theorem until the
+        new worker checked the file and the second checker accepted it again; then both are back,
+        and the status bar's check item agrees."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        t = self.write("T.lean", "theorem t : 1 = 1 := rfl\n\ntheorem u : 2 = 2 := rfl\n")
+        c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
+        self.app = app = App([t, c], cols=150, rows=36,
+                             env={"IDEIL_ENGINE": "supervised", "IDEIL_STATUS_BAR": "off",
+                                  "IDEIL_SCRATCH_RSS_MB": "300"})
+        tick = r"✓+ +1  theorem t"
+        app.wait_for(r"T\.lean ✓✓ ", timeout=180)
+        app.wait_for(tick, timeout=30)
+        first = app.engine_workers()
+        app.send_keys("<F1>")
+        app.wait_for(r"IDEiL commands")
+        app.send_keys("Lean: Scratchpad")
+        time.sleep(0.4)
+        app.send_keys("<Enter>")
+        app.wait_for(r"λ> ", timeout=20)
+        app.send_keys("#eval (List.range 100000000000).length<Enter>")
+        seen, end = [], time.time() + 90
+        while time.time() < end:
+            app.pump()
+            text = app.text()
+            m = re.search(r"T\.lean\*?((?: \S+)?)  ", app.row(0) + "  ")
+            state = (m.group(1).strip() if m else None, bool(re.search(tick, text)),
+                     "worker restarted" in text or "was restarted" in text)
+            if not seen or seen[-1] != state:
+                seen.append(state)
+            if state[2] and state[0] == "✓✓" and state[1] and len(seen) > 2:
+                break
+            time.sleep(0.02)
+        self.assertTrue(any(s[2] for s in seen), "the worker was never replaced: %r" % seen)
+        noticed = next(i for i, s in enumerate(seen) if s[2])
+        self.assertTrue(any(s[0] != "✓✓" and not s[1] for s in seen[noticed:]),
+                        "the tab or the theorem kept a tick across the replaced worker: %r" % seen)
+        self.assertEqual(seen[-1][:2], ("✓✓", True), "the new worker's check never came back: %r" % seen)
+        self.assertNotEqual(app.engine_workers(), first, "the worker is the one from before")
+        sys.stderr.write("    [tab mark, tick beside the theorem, notice: %r]\n" % (seen,))
+        app.send_keys("<Esc>")
+        time.sleep(0.5)
+        app.send_keys(HIDE_BAR)
+        app.wait_for(r"check: con-leche ✓", timeout=30)
 
     def held_checker(self):
         """A toolchain root (for the test build's `IDEIL_TOOLCHAIN` hook: the product takes a
