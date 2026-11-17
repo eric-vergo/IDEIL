@@ -80,14 +80,8 @@ what IDEiL uses it for.
   Font License is, with a request to rename modified fonts.
 * [`MD4Lean-MIT.txt`](licenses/MD4Lean-MIT.txt), [`md4c-MIT.txt`](licenses/md4c-MIT.txt): MD4Lean
   and md4c, in the generator.
-* [`D3-ISC.txt`](licenses/D3-ISC.txt),
-  [`d3-graphviz-BSD-3-Clause.txt`](licenses/d3-graphviz-BSD-3-Clause.txt),
-  [`hpcc-js-wasm-Apache-2.0.txt`](licenses/hpcc-js-wasm-Apache-2.0.txt): D3, d3-graphviz and
-  @hpcc-js/wasm, the dependency graph's renderer in the sites the generator writes.
-* [`Graphviz-EPL-1.0.txt`](licenses/Graphviz-EPL-1.0.txt): Graphviz 12.1.0, compiled to WebAssembly
-  inside @hpcc-js/wasm, under the Eclipse Public License 1.0; its source code is at
-  <https://gitlab.com/graphviz/graphviz> (tag `12.1.0`).
-* [`Expat-MIT.txt`](licenses/Expat-MIT.txt): Expat, in the Graphviz WebAssembly module.
+* [`PILean-Apache-2.0.txt`](licenses/PILean-Apache-2.0.txt): PILean, in the generator, which lays
+  out and draws the dependency graph while a site is generated.
 * [`reveal.js-MIT.txt`](licenses/reveal.js-MIT.txt),
   [`highlight.js-BSD-3-Clause.txt`](licenses/highlight.js-BSD-3-Clause.txt): reveal.js and
   highlight.js styles, which verso-slides compiles into the generator.

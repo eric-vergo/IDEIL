@@ -139,6 +139,25 @@ tag := "blueprint-navigation"
   page's light or dark appearance, and the graph's legend and the *Blueprint Summary* page use the
   same ones.
 
+  The graph is laid out and drawn when the site is built, not in the page: the generator draws
+  every view in each of the four directions (top to bottom, bottom to top, left to right, right to
+  left), with a layered layout written in Lean, so the page shows its first drawing as soon as it
+  loads and needs no layout program, graph library or WebAssembly. The wheel zooms about the
+  pointer, a drag pans, two fingers pinch, and a double click zooms in; with the drawing focused,
+  `+` and `-` zoom, the arrow keys pan and `0` goes back to the first view (pressed there, it shows
+  the whole drawing). *Graph options* switches the direction and whether separate parts of the
+  graph are packed side by side. A large graph starts at the smallest size at which its labels can
+  be read. A node's *neighbourhood* (the nodes within one to three hops of it) is a drawing of its
+  own too; the site leaves out the neighbourhoods of more than 150 nodes, and stops drawing them
+  once they take 192 MiB in all, so on a very large project some are not drawn: the page then says
+  so in a notice under the controls (or shows the other direction's drawing when that one was
+  drawn). The algorithms (cycle removal, network-simplex layers, crossing reduction, coordinates,
+  edge routes, packing) and their measured comparison with Graphviz's `dot` are described in
+  PILean's design notes, section "Graph layout"
+  (<https://github.com/eric-vergo/PILean/blob/main/docs/DESIGN.md>), and the table for blueprint
+  graphs in the verso-blueprint fork's manual, "How the graph is laid out"
+  (<https://github.com/eric-vergo/verso-blueprint/blob/v4.35.0/doc/MANUAL.md>).
+
 : Chapter pages
 
   On a site built with VersoBlueprint's side-by-side layout, each node shows its statement on the
@@ -479,8 +498,9 @@ with a Verso blueprint too.
   Lean statement"). A declaration without one shows Lean at full width. The message line after
   generating counts the statements per source. The project's text is shown as text: HTML in it is
   not run, and links go only to web and mail addresses.
-- *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint, laid out when the
-  site is generated so the graph is drawn at once; a click opens the node view with the
+- *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint, laid out and
+  drawn when the site is generated ({ref "blueprint-navigation"}[From the dependency graph]); a
+  click opens the node view with the
   declarations it uses and is used by and the axioms it rests on. With more than 300 declarations it
   opens on the module view. *Neighbourhood* (in the node view and on each declaration's card) shows
   just the declaration, what it uses and what uses it, one to three hops (the *Hops* list).
@@ -543,13 +563,10 @@ its
 own, else the project's own VersoBlueprint build; without one the message line says so. The app's
 generator runs on the Lean toolchain IDEiL itself uses (4.35.0) once that toolchain's runtime
 passed the check the engine worker makes; when it does not, the message line says what is wrong.
-
-When Graphviz is installed (its `dot` on the `PATH`; the app also looks in Homebrew's and
-`/usr/local`'s `bin`), the dependency graph is laid out while the site is generated and the page
-draws it at once; otherwise the page lays it out when it opens. The message line says which, once
-the site is open: it ends with `the graph was laid out with Graphviz (/opt/homebrew/bin/dot)`,
-naming the `dot` that ran, or with `the graph is laid out in the page`, followed by the reason.
-IDEiL does not bundle Graphviz.
+The generator lays out and draws the dependency graph itself, so nothing else needs to be
+installed for it. Every generation writes the site into an empty folder that then takes the place
+of the earlier one, so nothing of an earlier site (a page of a module that is gone, a drawing of a
+graph that changed) is left in it.
 
 
 ## Creating a Blueprint from Code

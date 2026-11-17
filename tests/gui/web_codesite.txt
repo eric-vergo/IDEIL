@@ -5,8 +5,8 @@
 # statement; `both`: the statement beside Lean), a declaration with an informal statement @SNODE@, and keeps the
 # `#FRESH` lines for the project whose freshness is checked (an edit of @FILE@, a Lake build). An APFS clone of the built project, the clone
 # trusted (IDEIL_TRUST), the generator named by IDEIL_BLUEPRINT_GENERATOR.
-# The site is generated, served and opened; it says what it is; the graph has the project's nodes, drawn from the
-# layout computed when the site was generated; the probe's node view shows its Lean side alone, its editor link
+# The site is generated, served and opened; it says what it is; the graph has the project's nodes, its first drawing
+# written into the page when the site was generated (no layout or drawing library in the page); the probe's node view shows its Lean side alone, its editor link
 # opens the declaration, and the tab is still on the view after going back; @SNODE@'s view shows its informal
 # statement beside its Lean side with its formulas typeset when the site was built (the project's TeX macros known); the view's Neighbourhood link opens the
 # probe's ego view, whose hop count can be raised; the search box finds the probe by name and opens its module's
@@ -32,7 +32,8 @@ expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').leng
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
 expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
-expect 60000 page 1 attr data-bp-graph-layout-source .bp_graph_canvas = build
+expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET',location.href,false);x.send();return /<div class="bp_graph_first_drawing"[^>]*>\s*<svg[^>]*>[\s\S]*?<g id="[^"]+" class="node[ "]/.test(x.responseText)})() = true
+expect page 1 js document.querySelectorAll('script[src*="graphviz"], script[src*="d3"]').length = 0
 # the probe's graph node and the view that has it, found once (the graph data is large)
 web 1 eval (window.__cs=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})(), window.__cs[0])
 expect 60000 page 1 js Array.isArray(window.__cs) = true

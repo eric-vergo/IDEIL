@@ -75,7 +75,7 @@ Every response carries, in `Serve.head` so that no answer leaves without them, t
 `Serve.contentPolicy` and `X-Content-Type-Options: nosniff`:
 
 ```
-default-src 'self'; script-src 'self' 'wasm-unsafe-eval' <hashes>; script-src-attr 'none';
+default-src 'self'; script-src 'self' <hashes>; script-src-attr 'none';
 style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none';
 frame-src 'none'; frame-ancestors 'none'
 ```
@@ -93,9 +93,9 @@ being answered (`Serve.inlineScriptHashes`, computed from the bytes the server s
    `importmap`): the sites' own inline scripts are all in the head, a page's text is in its body, so
    an inline script in a page's body never runs.
 2. **`script-src-attr 'none'`.** No inline event-handler attribute runs.
-3. **`'wasm-unsafe-eval'`.** The dependency graph of a Verso blueprint site lays itself out with
-   WebAssembly; without it the graph stays empty. No worker from a `blob:` address is needed, so none
-   is allowed.
+3. **No WebAssembly, no `eval`, no workers from `blob:` addresses.** A blueprint site's dependency
+   graph is laid out and drawn when the site is generated, so a page shows it without compiling
+   anything; no served site needs `'wasm-unsafe-eval'` or `'unsafe-eval'`, and neither is allowed.
 4. **`style-src 'self' 'unsafe-inline'`.** Every site sets styles inline (typeset formulas among
    them); a style loads nothing from elsewhere, since `default-src 'self'` covers images and fonts.
 5. **`base-uri 'self'`**, not `'none'`: Verso pages set `<base href>` to the site's root, and
@@ -228,10 +228,14 @@ button acts as a web tab's.
 
 The site generator IDEiL pins (its forks of verso and verso-blueprint, `generator/lake-manifest.json`)
 writes the scripts the pages need into the site's own `-verso-data/` folder (the Markdown renderer,
-D3 and d3-graphviz with their licences), so a blueprint page asks the network for nothing; the
+Popper, Tippy and KaTeX with their licences, and Verso's and the blueprint's own scripts) and the
+dependency graph's drawings into its `blueprint-graph/` folder, so a blueprint page asks the network
+for nothing; the
 content policy's `default-src 'self'` and `script-src 'self'` would refuse a script from another
 origin in any case. The GUI flow `tests/gui/web_noper.txt` checks that the graph draws and that
-the flow's pages recorded no resource outside the local server.
+the flow's pages recorded no resource outside the local server; `tests/gui/web_graph_drawing.txt`
+checks that the graph page's first drawing is in the page as served and on screen before any of the
+page's scripts runs.
 
 ### Site freshness
 
@@ -346,10 +350,11 @@ content, a frame, a base address elsewhere and a form post, recording what ran a
 site generated from the Rokicki project's code, the manual and the Lean Language Reference), each
 page loaded with a violation recorder in front of it and its function checked (the dependency graph
 laid out, node views, hovers, formulas typeset, search results). Figures: Verso's pages carry 5 to 11
-distinct inline script elements per page, so the header stays under a kilobyte; with
-`'wasm-unsafe-eval'` the graph drew all 58 nodes, without it none; with `worker-src` left at `'self'`
-the graph drew all 58 nodes; the inline handler on the contents backdrop is on 26, 17, 363 and 235
-pages of the four Verso sites, and `<base href>` on 27, 18, 364 and 236; the Language Reference's
+distinct inline script elements per page, so the header stays under a kilobyte; the graph is drawn
+when the site is generated, and every site flow (`codesite`, `nodeview`, `stats`, `policy`,
+`staticmath`, `replay`, `noper`, `figures`, `docs`, `bundle-codesite`, `bundle-books`) passes under
+the policy without `'wasm-unsafe-eval'`; the inline handler on the contents backdrop is on 26, 17,
+363 and 235 pages of the four Verso sites, and `<base href>` on 27, 18, 364 and 236; the Language Reference's
 "Live" links are `javascript:` addresses (407 on 235 pages) and do nothing in IDEiL's web view (the
 Open in Scratchpad link IDEiL adds beside each example works).
 

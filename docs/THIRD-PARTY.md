@@ -21,7 +21,8 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
   `src/` (IDEiL's own source: the Lean, C and Objective-C files, the lakefile, the toolchain and
   manifest files, `LICENSE` and `src/MANIFEST`; no third-party code);
 - `Contents/Frameworks/libideil_vbp.dylib`: the blueprint site generator (verso-blueprint with the
-  web assets it writes into sites; section below), run by `Contents/MacOS/ideil-engine-rt`;
+  web assets it writes into sites, and PILean, which lays out and draws their dependency graphs;
+  section below), run by `Contents/MacOS/ideil-engine-rt`;
 - the terminal editor `dist/ideil` next to the app is the same Lean code without raylib.
 
 The sections below cover everything in them that is not IDEiL's. The licence texts themselves are in
@@ -380,12 +381,16 @@ and the tag's `LICENSE` into `vendor/katex/`, move LeAnTeX to the same release (
 from it), run `tests/gui/math_*_mouse.txt` and `tests/gui/math_parity.sh`, and update the version, date and hashes
 here.
 
-## PILean (build time only)
+## PILean
 
-- What: the project's image library in pure Lean. `ideil-art` (IdeilArt/) uses it to draw IDEiL's own pictures:
-  the app icon, the Welcome mark, the disk-image art and the drawn file icons. Its code is not in the app: no
-  IDEiL executable links it, and only the pictures it draws ship.
-- Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json`.
+- What: the project's image library in pure Lean. `ideil-art` (IdeilArt/) uses it at build time to draw
+  IDEiL's own pictures: the app icon, the Welcome mark, the disk-image art and the drawn file icons; no
+  IDEiL executable links it, and only those pictures ship from that use. The blueprint site generator
+  links its graph layout and drawing (`PILean.Graph`, with the parts of the library they use), so that
+  code is in `Contents/Frameworks/libideil_vbp.dylib` (section on the generator below), with its licence
+  text `PILean-Apache-2.0.txt`.
+- Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json`,
+  and at the same revision in `generator/lake-manifest.json`.
 - Copyright: Eric Vergo (Two-Circle Solutions), Claude (Anthropic). Licence: Apache License 2.0.
 
 ## Lean 4 runtime and libraries (statically linked)
@@ -507,9 +512,9 @@ here.
   `docs/design/blueprint.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `10e889c1`, verso `ea2e2ab3`, subverso
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `7fa5b31a`, verso `ea2e2ab3`, subverso
   `f53c070f`, and their dependencies LeAnTeX `1a4a3d93` (the same library IDEiL links, section above),
-  verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
+  PILean `03a97d84` (section above), verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
   (plus ProofWidgets, lean-vir, plausible and Cli, which the workspace needs and the library does not
   link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
   `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
@@ -523,6 +528,9 @@ here.
   - MD4Lean (Jz Pan): MIT (`MD4Lean-MIT.txt`), with md4c (Martin Mitáš): MIT (`md4c-MIT.txt`).
   - LeAnTeX: Apache 2.0, with its KaTeX-derived parts under KaTeX's MIT licence (the notices of the
     LeAnTeX section above, which the app already ships).
+  - PILean (Eric Vergo, Claude): Apache 2.0 (`PILean-Apache-2.0.txt`, PILean's `LICENSE`). It lays
+    out and draws every view of a site's dependency graph while the site is generated; PILean's own
+    `THIRD-PARTY.md` names no code of others in it.
 - Written into generated pages: verso-blueprint typesets formulas when a site is built and writes
   them as inline SVG whose glyphs are outlines of New Computer Modern fonts (`NewCMMath-Book`,
   `NewCMMath-Bold`, `NewCM10-Book`, `NewCM10-BookItalic`, `NewCM10-BoldItalic`; GUST Font License,
@@ -545,14 +553,8 @@ here.
   `leantex` package.
 - Web assets compiled into the library and written into every generated site (`-verso-data/`,
   `-verso-search/`):
-  - verso-blueprint's own scripts and styles (Apache 2.0, as above);
-  - D3 7.9.0 (Mike Bostock; ISC, `D3-ISC.txt`) and d3-graphviz 5.6.0 (Magnus Jacobsson; BSD 3-Clause,
-    `d3-graphviz-BSD-3-Clause.txt`), which bundles @hpcc-js/wasm 2.20.0 (Apache 2.0,
-    `hpcc-js-wasm-Apache-2.0.txt`), whose WebAssembly module is Graphviz 12.1.0 (Eclipse Public License
-    1.0, `Graphviz-EPL-1.0.txt`; source code at <https://gitlab.com/graphviz/graphviz>, tag `12.1.0`)
-    built with Expat (MIT, `Expat-MIT.txt`): verso-blueprint's `static-web/vendor/`, whose README gives
-    the versions, sources and integrity hashes. So the app distributes Graphviz in this form (the
-    pages' layout engine); the native `dot` that lays graphs out while a site is built is not bundled;
+  - verso-blueprint's own scripts and styles (Apache 2.0, as above), and the dependency graph's
+    drawings, SVG files the generator writes (`-verso-data/blueprint-graph/`; no third-party code);
   - Verso's KaTeX 0.16.22, marked, Popper, Tippy.js, elasticlunr, fuzzysort and the W3C combobox
     example, the same files as the manual's (section above).
 - Also compiled into the library (verso-slides' slide decks, which the generated sites do not use):
@@ -564,7 +566,7 @@ here.
   generator's copy of verso-slides (a sparse checkout; generated sites do not use them), and
   `scripts/bundle-app.sh` (`slide_font_problems`) fails a bundle in which any of their files appears.
 - Not shipped: the Lean runtime (the library binds to the user's installed toolchain, checked against the
-  hashes compiled into IDEiL, as the engine worker does), Graphviz's native `dot`.
+  hashes compiled into IDEiL, as the engine worker does).
 - Test fixture: `tests/fixtures/blueprint/_out/site/html-multi/` holds five small pages and data
   files in the shape of verso-blueprint's output for the fixture's own `A.lean` (generated output
   cut down for the tests that read a built site; no verso-blueprint source).

@@ -12,7 +12,7 @@
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
 #        dist/test/IDEiL.app; scripts/bundle-app.sh --test runs it); policy and launch-elan run a built bundle's app
 #        instead of the test build when IDEIL_BUNDLE_APP is set; bundle-codesite (likewise: the generated
-#        blueprint site from the bundle's own generator, with and without a stand-in Graphviz `dot` on the PATH)
+#        blueprint site from the bundle's own generator, which calls no `dot` on the PATH)
 # Environment: GUI_SMOKE_TIMEOUT (seconds per run, default 150).
 # The output folder is a path with a slash; a flow's name in its place is refused (exit 2).
 # Exit status: 0 when every flow passed or was skipped, 1 on a failed flow, 2 on a usage error.
@@ -391,9 +391,11 @@ PY
         run web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
       done ;;
     codesite)  # the blueprint site generated from a project's build (WebKit): generated, served and opened, the graph
-      # from its build-time layout, a node view with Lean alone, its editor link and back, the probe's ego view and its
-      # hop count, the search box finding the probe, a hover in its source excerpt; on the Rokicki copy an edit and a
-      # Lake build make it
+      # drawn when the site was generated, a node view with Lean alone, its editor link and back, the probe's ego view and its
+      # hop count, the search box finding the probe, a hover in its source excerpt; then the graph's drawings
+      # (web_graph_drawing: the first drawing with no script run, the keys' pan and zoom, a neighbourhood by its
+      # address; on PrimeNumberTheoremAnd the notice for a neighbourhood the site did not draw and `#node=` from the
+      # group view the page starts on); on the Rokicki copy an edit and a Lake build make it
       # stale, regenerate it and reload the page, and a saved edit of its Comparator challenge turns the headline's
       # verdict to differs without a build; a declaration's informal statement (from the Verso blueprint's
       # manifest, the leanblueprint TeX, an attribute's docstring) beside its Lean side with its formulas typeset;
@@ -461,6 +463,35 @@ PY
         env_="IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp"
         ok=1
         GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-1800} run web_codesite "$w/work" "$env_" "$w/proj" || ok=0
+        # the graph's drawings on the same generated site (fresh, so it is not generated again): the runner puts a
+        # copy of the graph page without its script elements beside it
+        gpage="$(find "$w/autobp" -path '*/site/html-multi/Dependency-Graph/index.html' 2>/dev/null | head -1)"
+        if [ -z "$gpage" ]; then echo "app-flows: FAIL (codesite $nm: no generated graph page)"; fail=1; ok=0
+        else
+          python3 -I -c 'import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+s = re.sub(r"<script\b[^>]*>.*?</script>", "", s, flags=re.S | re.I)
+open(sys.argv[2], "w", encoding="utf-8").write(s)' "$gpage" "$(dirname "$gpage")/first-drawing.html"
+          group=0; case "$nm" in pnt7*) group=1 ;; esac
+          mkdir -p "$w/work-g"
+          python3 -I - tests/gui/web_graph_drawing.txt "$w/work-g/web_graph_drawing.txt" "$nm" "$open" "$node" "$group" <<'PY'
+import sys
+"""Fill in the graph drawing flow's template: the shots' name, the open, the probe, the #GROUP lines."""
+tpl, out, name, opn, node, group = sys.argv[1:7]
+kept = []
+for line in open(tpl, encoding="utf-8").read().splitlines():
+    if line.startswith("#GROUP "):
+        if group != "1":
+            continue
+        line = line[len("#GROUP "):]
+    elif line.startswith("#"):
+        kept.append(line)
+        continue
+    kept.append(line.replace("@OPEN@", opn).replace("@NAME@", name).replace("@NODE@", node))
+open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
+PY
+          run web_graph_drawing "$w/work-g" "$env_" "$w/proj" || ok=0
+        fi
         if [ -n "$(find "$w/proj" -name 'code-site.json' -o -name 'site.json' -newer "$w/trust" 2>/dev/null | grep -v '/.lake/' | head -1)" ]; then
           echo "app-flows: FAIL (codesite $nm: data written into the project)"; fail=1; ok=0; fi
         case "$nm" in rok5*)
@@ -1048,14 +1079,12 @@ PY
       [ "$ok" = 1 ] && { summary="$summary(no elan call before trust: folder, parent, terminal; the project's toolchain once trusted: at launch, mid-session; IDEiL's own after Stop Trusting)"; rm -rf "$w"; }
       unset GUI_DRIVE_BIN ;;
     bundle-codesite)  # the generated blueprint site from a bundle's own generator: a built copy of the autobp
-      # fixture (no VersoBlueprint), trusted, no IDEIL_BLUEPRINT_GENERATOR. Three runs: the bundle as it is (an
-      # app puts the toolchain, Homebrew's and /usr/local's bin before the PATH it was given, so its `dot` is the
-      # first of those that has one); then the same files in a folder not named .app, which keeps the PATH it is
-      # given: with a stand-in `dot` first (it logs each call and runs Graphviz's dot when the machine has one),
-      # and without one. Each run checks the build message's clause, the site, its graph and, when it can be told
-      # apart, where the graph's layout came from; the stand-in is called in its run only. The copy gets a theorem
-      # with formulas in its docstring: every run checks that they were typeset when the site was built (the
-      # bundle's math fonts) and that the page has no KaTeX.
+      # fixture (no VersoBlueprint), trusted, no IDEIL_BLUEPRINT_GENERATOR, the bundle's files in a folder not named
+      # .app (an app puts the toolchain's, Homebrew's and /usr/local's bin before the PATH it is given; this copy keeps
+      # the PATH as given). The generator lays out and draws the graph itself: a stand-in `dot` first on that PATH
+      # logs each call and must not be called, and the build message says nothing about the graph's layout. The run checks the site, its
+      # graph's first drawing and the copy's theorem with formulas in its docstring: they were typeset when the site
+      # was built (the bundle's math fonts), and the page has no KaTeX.
       app="${IDEIL_BUNDLE_APP:-$root/dist/test/IDEiL.app}"
       if [ ! -f "$app/Contents/Frameworks/libideil_vbp.dylib" ]; then
         echo "app-flows: FAIL (bundle-codesite: no generator in $app)"; fail=1
@@ -1065,50 +1094,15 @@ PY
         # one more theorem, with formulas in its docstring: its statement, typeset by the bundle's generator
         printf '\n/-- For every $n$ we have $$n + 0 = n.$$ -/\ntheorem with_math (n : Nat) : n + 0 = n := rfl\n' >> "$w/proj/AutoBpFix/Sorry.lean"
         (cd "$w/proj" && lake build >"$w/build.log" 2>&1) || { echo "app-flows: FAIL (bundle-codesite: the fixture did not build; $w/build.log)"; fail=1; }
+        mkdir -p "$w/standin" "$w/work"
+        printf '#!/bin/sh\necho "$*" >> "%s/dot.log"\nexit 1\n' "$w" > "$w/standin/dot"
+        chmod +x "$w/standin/dot"; : > "$w/dot.log"
+        path_="$w/standin:$(dirname "$(command -v lean)"):/usr/bin:/bin:/usr/sbin:/sbin"
         cp -c -R "$app" "$w/plain"
-        real_dot=""; for d in /opt/homebrew/bin/dot /usr/local/bin/dot; do [ -z "$real_dot" ] && [ -x "$d" ] && real_dot="$d"; done
-        mkdir -p "$w/standin"
-        { printf '#!/bin/sh\necho "$*" >> "%s/dot.log"\n' "$w"
-          if [ -n "$real_dot" ]; then printf 'exec "%s" "$@"\n' "$real_dot"
-          else printf '[ "$1" = -V ] && { echo "dot - stand-in" >&2; exit 0; }\ncat\n'; fi; } > "$w/standin/dot"
-        chmod +x "$w/standin/dot"
-        base="$(dirname "$(command -v lean)"):/usr/bin:/bin:/usr/sbin:/sbin"
-        export GUI_DRIVE_UNSET="IDEIL_BLUEPRINT_GENERATOR"
+        export GUI_DRIVE_UNSET="IDEIL_BLUEPRINT_GENERATOR" GUI_DRIVE_BIN="$w/plain/Contents/MacOS/IDEiL"
         ok=1
-        for run_ in app dot nodot; do
-          layout=1
-          case "$run_" in
-            app) bin_="$app/Contents/MacOS/IDEiL"; path_="$base"
-                 if [ -n "$real_dot" ]; then clause="the graph was laid out with Graphviz ($real_dot)"; src=build
-                 else clause="the graph is laid out in the page (no Graphviz \`dot\` on the PATH)"; src=page; fi ;;
-            dot) bin_="$w/plain/Contents/MacOS/IDEiL"; path_="$w/standin:$base"; src=build
-                 clause="the graph was laid out with Graphviz ($w/standin/dot)"
-                 [ -n "$real_dot" ] || layout=0 ;;  # a stand-in that is not Graphviz draws nothing
-            nodot) bin_="$w/plain/Contents/MacOS/IDEiL"; path_="$base"; src=page
-                 clause="the graph is laid out in the page (no Graphviz \`dot\` on the PATH)" ;;
-          esac
-          mkdir -p "$w/work-$run_"
-          python3 -I - tests/gui/bundle_codesite.txt "$w/work-$run_/bundle_codesite.txt" "$run_" "$clause" "$src" "$layout" <<'PY'
-import sys
-"""Fill in the bundle-codesite flow's template: the run's name, the message clause, the layout source."""
-tpl, out, name, clause, source, layout = sys.argv[1:7]
-kept = []
-for line in open(tpl, encoding="utf-8").read().splitlines():
-    if line.startswith("#LAYOUT "):
-        if layout != "1":
-            continue
-        line = line[len("#LAYOUT "):]
-    elif line.startswith("#"):
-        kept.append(line)
-        continue
-    kept.append(line.replace("@NAME@", name).replace("@CLAUSE@", clause).replace("@SOURCE@", source))
-open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
-PY
-          : > "$w/dot.log"
-          export GUI_DRIVE_BIN="$bin_"; run bundle_codesite "$w/work-$run_" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_AUTOBP=$w/autobp-$run_ PATH=$path_" "$w/proj" || ok=0
-          if [ "$run_" = dot ] && [ ! -s "$w/dot.log" ]; then echo "app-flows: FAIL (bundle-codesite: the stand-in dot was not called)"; fail=1; ok=0; fi
-          if [ "$run_" != dot ] && [ -s "$w/dot.log" ]; then echo "app-flows: FAIL (bundle-codesite $run_: the stand-in dot was called)"; fail=1; ok=0; fi
-        done
+        run bundle_codesite "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_AUTOBP=$w/autobp PATH=$path_" "$w/proj" || ok=0
+        if [ -s "$w/dot.log" ]; then echo "app-flows: FAIL (bundle-codesite: a dot was called: $(head -1 "$w/dot.log"))"; fail=1; ok=0; fi
         if find "$w/proj" -name vbp -o -name VersoBlueprint | grep -q .; then echo "app-flows: FAIL (bundle-codesite: a VersoBlueprint in the project)"; fail=1; ok=0; fi
         unset GUI_DRIVE_UNSET GUI_DRIVE_BIN
         [ $ok = 1 ] && rm -rf "$w"

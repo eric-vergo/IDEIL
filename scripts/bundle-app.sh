@@ -252,11 +252,7 @@ generator_problems() {
     || echo "ideil-engine-rt does not run libideil_vbp.dylib's code-site on the installed toolchain"
   for f in SubVerso-Apache-2.0.txt=subverso/LICENSE Verso-Slides-Apache-2.0.txt=verso-slides/LICENSE \
       Illuminate-Apache-2.0.txt=illuminate/LICENSE MD4Lean-MIT.txt=MD4Lean/LICENSE md4c-MIT.txt=MD4Lean/md4c/LICENSE.md \
-      D3-ISC.txt=VersoBlueprint/static-web/vendor/d3/LICENSE \
-      d3-graphviz-BSD-3-Clause.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE \
-      hpcc-js-wasm-Apache-2.0.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE-hpcc-js-wasm \
-      Graphviz-EPL-1.0.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE-graphviz \
-      Expat-MIT.txt=VersoBlueprint/static-web/vendor/d3-graphviz/LICENSE-expat \
+      PILean-Apache-2.0.txt=pilean/LICENSE \
       reveal.js-MIT.txt=verso-slides/vendor/reveal.js/LICENSE highlight.js-BSD-3-Clause.txt=verso-slides/vendor/highlight.js/LICENSE \
       Source-Sans-Pro-OFL-1.1.txt=verso-slides/vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE \
       Verso-Apache-2.0.txt=verso/LICENSE marked-MIT.txt=verso-slides/vendor/marked/LICENSE.md \
@@ -265,8 +261,7 @@ generator_problems() {
     [ -s "$r/licenses/$n" ] || { echo "licenses/$n missing"; continue; }
     if [ -n "${f#*=}" ] && [ -f "$p/${f#*=}" ]; then cmp -s "$p/${f#*=}" "$r/licenses/$n" || echo "licenses/$n differs from generator/.lake/packages/${f#*=}"; fi
   done
-  for n in verso-blueprint SubVerso verso-slides Illuminate MD4Lean md4c "D3 7.9.0" d3-graphviz @hpcc-js/wasm \
-      "Graphviz 12.1.0" "Eclipse Public License 1.0" gitlab.com/graphviz/graphviz Expat reveal.js highlight.js \
+  for n in verso-blueprint SubVerso verso-slides Illuminate MD4Lean md4c PILean reveal.js highlight.js \
       "Source Sans Pro"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"
   done

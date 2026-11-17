@@ -1,0 +1,61 @@
+# The dependency graph's drawings on a site generated from a project's build, in IDEiL's web view (WebKit)
+# (tests/gui/app-flows.sh flow `codesite`, after web_codesite on the same generated site, which is fresh; a template:
+# the runner fills in @NAME@ — the project, for the shots —, @OPEN@ — how the site is opened —, the probe declaration
+# @NODE@, and keeps the `#GROUP` lines for a project whose graph starts on its group view and whose largest
+# neighbourhoods the site did not draw (PrimeNumberTheoremAnd)). The runner has put a copy of the graph page without
+# any script element beside it (`Dependency-Graph/first-drawing.html`): its first drawing is on screen with no script
+# run. On the graph page: no layout or drawing library, the keys `-`, `+`, an arrow and `0` zoom, pan and go back to
+# the first view; the probe's neighbourhood by its address; on the large project the notice for a neighbourhood the
+# site left out, and `#node=` opening the node's view from the group view the page starts on.
+resize 1440 900 pt
+wait 1500
+@OPEN@
+expect 300000 site ~ http://
+expect 120000 webtabs ~ http://127.0.0.1:
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
+# the first drawing with no script at all
+web 1 eval (location.href=new URL('Dependency-Graph/first-drawing.html',document.baseURI).href,'first')
+expect 20000 page 1 url ~ first-drawing.html
+expect 20000 page 1 js document.querySelectorAll('.bp_graph_first_drawing > svg g.node').length>0 = true
+expect page 1 js document.scripts.length = 0
+expect page 1 js (()=>{const n=[...document.querySelectorAll('.bp_graph_first_drawing > svg g.node')];return n.filter(g=>{const r=g.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth}).length>0})() = true
+shot graph_@NAME@_first.png
+# the graph page: the drawing under pan and zoom, no layout or drawing library
+web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
+expect 20000 page 1 url ~ Dependency-Graph/
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0 = true
+expect 60000 page 1 js !document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
+expect page 1 js document.querySelectorAll('script[src*="graphviz"], script[src*="d3"], script[src$=".wasm"]').length = 0
+#GROUP expect page 1 attr data-bp-active-view .bp_graph_canvas = group
+# the keys, with the drawing focused: `-` zooms out by 0.8, `+` in by 1.25, an arrow pans, `0` goes back
+web 1 eval (window.__gk=k=>{const s=document.querySelector('.bp_graph_canvas > svg');s.focus();s.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));return k},window.__gz=()=>parseFloat(document.querySelector('.bp_graph_canvas > svg').getAttribute('data-bp-graph-scale')),window.__gt=()=>document.querySelector('.bp_graph_canvas > svg g.graph').getAttribute('transform'),window.__z0=window.__gz(),window.__t0=window.__gt(),'keys')
+expect page 1 js window.__z0>0 = true
+web 1 eval window.__gk('-')
+expect 5000 page 1 js Math.abs(window.__gz()-window.__z0*0.8)<0.01*window.__z0 = true
+web 1 eval window.__gk('+')
+web 1 eval window.__gk('+')
+expect 5000 page 1 js Math.abs(window.__gz()-window.__z0*1.25)<0.01*window.__z0 = true
+web 1 eval (window.__t1=window.__gt(),window.__gk('ArrowLeft'))
+expect 5000 page 1 js window.__gt()!==window.__t1 = true
+web 1 eval window.__gk('0')
+expect 5000 page 1 js Math.abs(window.__gz()-window.__z0)<0.001*window.__z0&&window.__gt()===window.__t0 = true
+# the probe's neighbourhood by its address: its own drawing, the probe at its centre, no notice
+web 1 eval (location.hash='#ego='+encodeURIComponent('@NODE@')+'&k=1','ego')
+expect 60000 page 1 js document.querySelector('.bp_graph_view_select').value = ego
+expect 60000 page 1 count .bp_graph_canvas > svg g.node.bp_graph_ego_center = 1
+expect page 1 js (()=>{const n=document.querySelector('p.bp_graph_notice');return !n||n.hidden})() = true
+shot graph_@NAME@_ego.png
+# a neighbourhood the site did not draw (more nodes than its limit): the page says so under the controls
+#GROUP web 1 eval (window.__big=(()=>{const c=document.querySelector('.bp_graph_canvas');const x=new XMLHttpRequest();x.open('GET',new URL('-verso-data/'+c.getAttribute('data-bp-graph-drawings')+'/index.json',document.baseURI).href,false);x.send();const d=JSON.parse(x.responseText);for(const [l,s] of Object.entries(d.nodes)){const id=s[2];if(d.sizes[id]>d.nodeLimit&&d.drawn[id]===0)return l}return ''})(),window.__big)
+#GROUP expect page 1 js window.__big.length>0 = true
+#GROUP web 1 eval (location.hash='#ego='+encodeURIComponent(window.__big)+'&k=3','big')
+#GROUP expect 60000 page 1 js (()=>{const n=document.querySelector('p.bp_graph_notice');return !!n&&!n.hidden&&n.textContent.includes('not drawn')})() = true
+#GROUP expect page 1 js document.querySelector('.bp_graph_view_select').value = ego
+#GROUP shot graph_@NAME@_notice.png
+# `#node=` on a page that starts on the group view: the node's view opens in a view that has the node
+#GROUP web 1 eval (location.href=new URL('Dependency-Graph/#node='+encodeURIComponent('@NODE@'),document.baseURI).href,location.reload(),'node')
+#GROUP expect 120000 page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @NODE@
+#GROUP expect page 1 js document.querySelector('.bp_graph_canvas').getAttribute('data-bp-active-view')!=='group' = true
+#GROUP expect page 1 js document.querySelector('.bp_graph_canvas > svg g.node[data-bp-node-name="@NODE@"]')!==null = true
+#GROUP shot graph_@NAME@_deeplink.png
+quit

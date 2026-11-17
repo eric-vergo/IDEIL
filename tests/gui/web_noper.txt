@@ -35,12 +35,14 @@ expect 20000 page 1 url ~ /The-Noperthedron/
 # Ready to Prove: the site's page in the blueprint tab
 menu Blueprint Ready to Prove
 expect 20000 page 1 url ~ Ready-to-Prove
-# the dependency graph page: the graph's <svg>, drawn by the d3 and d3-graphviz copies the site ships
-# (`-verso-data/vendor/`, verso-blueprint `sbs`; the <svg> is drawn offline), and no page of the flow asked for anything outside the local server (the page's resource timing
-# entries, failed requests included)
+# the dependency graph page: the graph's drawing, made when the site was built (the first one in the page, the
+# others in `-verso-data/blueprint-graph/`), under the page's pan and zoom, no layout or drawing library loaded, and
+# no page of the flow asked for anything outside the local server (the page's resource timing entries, failed
+# requests included)
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
 expect 20000 page 1 count .bp_graph_fullwidth = 1
-expect 30000 page 1 js document.querySelectorAll('.bp_graph_canvas svg').length>0 = true
+expect 30000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0 = true
+expect page 1 js document.querySelectorAll('script[src*="graphviz"], script[src*="d3"]').length = 0
 expect page 1 js performance.getEntriesByType('resource').filter(e => !e.name.startsWith(location.origin)).map(e => e.name).join(' ') || 'none' = none
 quit

@@ -362,6 +362,29 @@ names IDEiL, and any tool that reads a build can write the input format.
   (`CodeSiteView.afterTrust?`). Serving is a `site` effect whose subject is the project, not the cache
   folder.
 
+**Every generation writes the whole site.** The generator adds to the folder it writes into and
+removes nothing, so a site written over an earlier one would keep that one's leftovers: the pages of
+a module that is gone, the drawings of a graph that changed, the files of an earlier generator. Each
+generation therefore writes into an empty folder (`CodeSite.nextSite`, `site.next` beside `site/`),
+and `CodeSite.replaceSite` moves the earlier site aside, renames the new one into its place and
+removes the earlier one once the generator succeeded; a failed generation removes its own folder and
+leaves the earlier site as it was. Emptying `site/` before the run instead would leave an open web tab
+without its pages for the whole generation (minutes on a large project), and the renames take a
+moment.
+
+**The dependency graph** is laid out and drawn by the generator while it writes the site
+(verso-blueprint's `Informal.GraphLayout` over PILean's layered layout, in Lean): every view in the
+four directions and, for a graph of several parts, packed and unpacked, and the neighbourhood views
+(one drawing per distinct set of nodes within one to three hops, the sets of at most 150 nodes, up
+to 192 MiB of such drawings for a graph), as inert SVG; the first drawing is in the graph page, the
+others in the site's data folder, fetched when shown. IDEiL passes the generator nothing for it: no
+option, no program on the `PATH`. The alternatives are Graphviz's `dot` run while the site is built
+(a program the user must install) and the layout in the page by d3-graphviz, whose Graphviz is
+compiled to WebAssembly (a content policy that allows WebAssembly, `'wasm-unsafe-eval'`, a graph
+shown only after a script ran, and five more licences in every site, Graphviz's Eclipse Public
+License among them). Drawing at generation time needs none of these; it costs generation time and
+site size on a large project, measured on PrimeNumberTheoremAnd under "Measurements".
+
 **Which generator runs** (`SiteGenerator.locate`): the test build's `IDEIL_BLUEPRINT_GENERATOR` (the
 product reads no test hook, `product-build.md`); else the app's own generator, when the toolchain's
 shared runtime passes the check; else a `vbp` beside the executable; else the project's own
@@ -402,8 +425,8 @@ headline says why the comparison could not be read.
 
 `scripts/generator-build.sh` fills `generator/.lake/packages` from checkouts already on the machine, in
 order: the folders of `IDEIL_GENERATOR_SOURCES`, the main checkout's `generator/.lake/packages` (in a
-git worktree), `manual/.lake/packages`, the forks' clones beside the repository, and the shared test
-projects' packages. A checkout at the pinned revision with no local change is copied as an APFS clone
+git worktree), `manual/.lake/packages`, the checkout's own `.lake/packages` (PILean and LeAnTeX), the
+clones beside the repository (the forks and PILean), and the shared test projects' packages. A checkout at the pinned revision with no local change is copied as an APFS clone
 (its build comes with it); a repository that holds the revision is cloned locally and checked out; a
 partial clone is never a source. Nothing is fetched unless `--fetch` is given; Lake then builds with git
 limited to local transports and no build-cache downloads, so a package Lake would fetch stops the build.

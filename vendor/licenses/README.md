@@ -49,11 +49,7 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `LPPL-1.3c.txt` | the LaTeX Project Public License 1.3c, which the GUST Font License is (with a request to rename modified fonts; <http://tug.org/fonts/licenses/GUST-FONT-LICENSE.txt>) | — | LeAnTeX's `fonts/LPPL-1.3c.txt`, copied from TeX Live (checked identical at the generator's pin) |
 | `MD4Lean-MIT.txt` | MD4Lean (in the generator) | `libideil_vbp.dylib` | MD4Lean's `LICENSE` at the generator's pin |
 | `md4c-MIT.txt` | md4c (in MD4Lean) | `libideil_vbp.dylib` | MD4Lean's `md4c/LICENSE.md` |
-| `D3-ISC.txt` | D3 7.9.0 (the generated sites' graph) | `libideil_vbp.dylib`, the sites it writes | verso-blueprint `static-web/vendor/d3/LICENSE` |
-| `d3-graphviz-BSD-3-Clause.txt` | d3-graphviz 5.6.0 (the generated sites' graph) | `libideil_vbp.dylib`, the sites it writes | verso-blueprint `static-web/vendor/d3-graphviz/LICENSE` |
-| `hpcc-js-wasm-Apache-2.0.txt` | @hpcc-js/wasm 2.20.0 (in d3-graphviz) | `libideil_vbp.dylib`, the sites it writes | verso-blueprint `static-web/vendor/d3-graphviz/LICENSE-hpcc-js-wasm` |
-| `Graphviz-EPL-1.0.txt` | Graphviz 12.1.0 compiled to WebAssembly (in @hpcc-js/wasm); its source code is at <https://gitlab.com/graphviz/graphviz>, tag `12.1.0` | `libideil_vbp.dylib`, the sites it writes | verso-blueprint `static-web/vendor/d3-graphviz/LICENSE-graphviz` |
-| `Expat-MIT.txt` | Expat (in the Graphviz WebAssembly module) | `libideil_vbp.dylib`, the sites it writes | verso-blueprint `static-web/vendor/d3-graphviz/LICENSE-expat` |
+| `PILean-Apache-2.0.txt` | PILean (in the generator: the layout and the drawing of the dependency graph) | `libideil_vbp.dylib` | PILean's `LICENSE` at the generator's pin |
 | `reveal.js-MIT.txt` | reveal.js 5.1.0 (in verso-slides) | `libideil_vbp.dylib` | verso-slides `vendor/reveal.js/LICENSE` |
 | `highlight.js-BSD-3-Clause.txt` | highlight.js theme styles (in verso-slides) | `libideil_vbp.dylib` | verso-slides `vendor/highlight.js/LICENSE` |
 | `Source-Sans-Pro-OFL-1.1.txt` | Source Sans Pro (Adobe; a reveal.js theme font in verso-slides): SIL Open Font License 1.1 | `libideil_vbp.dylib` | verso-slides `vendor/reveal.js/dist/theme/fonts/source-sans-pro/LICENSE` |

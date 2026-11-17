@@ -529,13 +529,18 @@ anything but a backtick); labels and file names come from a fixed alphabet, and 
 into an `import` line only as guillemet-quoted components. The folder is filled under a temporary
 name and renamed into place, so a failure leaves nothing.
 
-The generator lays the dependency graph out while it builds the site when Graphviz's `dot` is on
-the `PATH` it inherits (an app run from the Finder puts the toolchain's, Homebrew's and
-`/usr/local`'s `bin` first), and otherwise leaves the layout to the page.
-{name Ideil.Project.SiteGenerator.layoutNote}`SiteGenerator.layoutNote`
-ends the build message with which of the two happened (from the `PATH`, and the generator's own
-warning when its `dot` did not run); the message is shown once the site is open, in place of the
-opening message ({name Ideil.UI.SiteOpen.note?}`SiteOpen.note?`).
+The generator lays out and draws every view of the dependency graph while it builds the site
+(verso-blueprint's `Informal.GraphLayout`, the layered layout of the PILean library, in Lean):
+the first drawing is in the graph page, the others are files of the site's data folder the page
+fetches when it shows them, so a served page runs no layout and IDEiL passes the generator
+nothing for the graph. The build message ends with the kernel replay's outcome
+({name Ideil.Project.SiteGenerator.replayNote}`SiteGenerator.replayNote`); it is shown once the
+site is open, in place of the opening message ({name Ideil.UI.SiteOpen.note?}`SiteOpen.note?`).
+The generator adds to the folder it writes into and removes nothing, so each generation writes
+into an empty folder ({name Ideil.Project.CodeSite.nextSite}`CodeSite.nextSite`) that
+{name Ideil.Project.CodeSite.replaceSite}`CodeSite.replaceSite` renames into the place of the
+earlier site once the generator succeeded; a failed generation leaves the earlier site as it
+was.
 
 {api}`Ideil.UI.RunCodeSite` takes Blueprint: Open, Build, Rebuild (force) and Reveal before the
 Verso blueprint's handlers when the workspace has none (no Verso blueprint detected, or the shell's

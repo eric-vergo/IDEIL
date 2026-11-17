@@ -415,11 +415,12 @@ behaviour	A failed build or blueprint run whose output has no parsed error	lake-
 behaviour	"imports not built" names the first unbuilt import	lake-build
 setting	IDEIL_BLUEPRINT_GENERATOR	blueprint-generated-site
 setting	IDEIL_CODE_SITE_TIMEOUT_MS	blueprint-generated-site
-behaviour	Generated blueprint site's dependency graph laid out when the site is generated	blueprint-generated-site
+behaviour	Generated blueprint site's dependency graph laid out and drawn when the site is generated	blueprint-generated-site
 behaviour	Generated blueprint site's API entries	blueprint-generated-site
 behaviour	Generated blueprint site's Project Stats headline	blueprint-generated-site
 behaviour	Generated blueprint site from the generator shipped in the app	blueprint-generated-site
-behaviour	Generated blueprint site's build message says how the dependency graph was laid out	blueprint-generated-site
+behaviour	Generated blueprint site's build message	blueprint-generated-site
+behaviour	Generated blueprint site written whole by every generation	blueprint-generated-site
 behaviour	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
 behaviour	Generated blueprint site's informal statements	blueprint-generated-site
 behaviour	Auto-blueprint extraction on the shared-runtime worker	arch-sites-autobp
