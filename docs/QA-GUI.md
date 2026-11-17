@@ -691,7 +691,9 @@ real-input QA.
 
 `scripts/docs-shots.sh [name…]` runs the `tests/gui/docs_*.txt` flows as hidden background instances and
 writes their shots into the manual's image folder; `--list` prints the flows a run without names takes
-(the `docs_*_mouse.txt` flows are `gui-smoke.sh`'s, not pictures, and are left out). The blueprint shots
+(the `docs_*_mouse.txt` flows are `gui-smoke.sh`'s, not pictures, and are left out). The workspace of a
+run is `/Volumes/Home/odd-sums`, on a small disk image the script attaches as the volume `Home` (never
+browsed, detached at the end), so a path in a picture names no scratch folder. The blueprint shots
 (`docs_blueprint`) need `DOCS_SHOTS_BLUEPRINT` (a built Verso blueprint project, a copy of `/tmp/rok5` or
 `/tmp/noper5`). When watch mode is on for `docs-shots`, the run is shown on the user's display.
 

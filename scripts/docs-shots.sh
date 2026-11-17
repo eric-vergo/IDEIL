@@ -21,11 +21,17 @@
 # x-dark.targets.txt and x-light.targets.txt beside them: the annotated figures of the manual
 # (manual/Manual/Figures/Shots.lean) place their callouts from these.
 #
+# The workspace is /Volumes/Home/odd-sums: a small disk image the script makes under /tmp and attaches
+# as the volume `Home` (never browsed or opened; detached and removed on every exit), so that a path
+# in a picture (the trust prompt's file, the Library's folder) is the same on every machine and names
+# no scratch folder. The script refuses to start when /Volumes/Home exists.
+#
 # A script may ask for more environment with header lines `# docs-env: K=V K=V` (values without
 # spaces; every such line is taken, before the script's first step). Two names expand per run:
 # `@EMPTY@` is an empty file made in the run's folder (IDEIL_TRUST=@EMPTY@ runs the folder
-# untrusted: the trust prompt and restricted mode), `@RUN@` is the run's own folder (a scratch
-# place for IDEIL_LIBRARY=@RUN@/library). The variables follow the common ones, so they win.
+# untrusted: the trust prompt and restricted mode), `@RUN@` is the folder the workspace is in
+# (IDEIL_LIBRARY=@RUN@/Library/Caches/ideil/library). The variables follow the common ones, so they
+# win.
 #
 # docs_blueprint needs a project with a built Verso blueprint: DOCS_SHOTS_BLUEPRINT=<dir> (an APFS
 # clone is made under /tmp and removed afterwards); without it that script is skipped.
@@ -38,9 +44,9 @@
 # every run is shown on the display (IDEIL_GUI_WATCH=1 through gui-drive.sh, a caption, paced), one after
 # the other as always; the caller's lock covers them.
 # Exit status: 0 on PASS or SKIP (not macOS), 1 when a script or shot failed, 2 when the lock is not
-# held.
-# Shell, not Lean: it drives the built app from outside through gui-drive.sh and resizes the
-# pictures with sips.
+# held, /Volumes/Home exists or the image could not be attached.
+# Shell, not Lean: it drives the built app from outside through gui-drive.sh, attaches the image with
+# hdiutil and resizes the pictures with sips.
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # the scripts a run takes (before the set-up below, so that --list changes nothing)
 names=()
@@ -60,22 +66,28 @@ cd "$root" || exit 2
 [ -d /tmp/ideil-gui.lock ] || { echo "docs-shots: hold the GUI lock first (mkdir /tmp/ideil-gui.lock)"; exit 2; }
 dest=manual/static/shots
 mkdir -p "$dest"
-# one fixed work folder (the GUI lock admits one run at a time), so the paths a shot shows (the trust
-# prompt's file, the Library's folder) are the same in every regeneration; /private/tmp: the path IDEiL
-# resolves
+# one fixed work folder (the GUI lock admits one run at a time) for the logs, the pictures as taken
+# and the image; the workspace is on the volume (see the header)
+home=/Volumes/Home
+[ -e "$home" ] && { echo "docs-shots: $home exists: detach or rename it first"; exit 2; }
 rm -rf /tmp/ideil-docs-shots; mkdir -p /tmp/ideil-docs-shots; tmp="$(cd /tmp/ideil-docs-shots && pwd -P)"
+hdiutil create -quiet -type SPARSE -fs HFS+ -volname Home -size 256m "$tmp/home" \
+  && hdiutil attach -quiet -nobrowse -noautoopen "$tmp/home.sparseimage" && [ -d "$home" ] \
+  || { echo "docs-shots: could not attach the image as $home"; rm -rf "$tmp"; exit 2; }
 watched=0; total=$(( ${#names[@]} * 2 )); k=0  # round 6 W1: the user's watch toggle
 if [ -n "$(bash scripts/watch.sh want docs-shots)" ]; then
   if bash scripts/watch.sh claim docs-shots $$; then watched=1; echo "watch: watched docs-shots on this display ($(basename "$root"))"; fi
 fi
-trap 'rm -rf "$tmp"; [ "$watched" = 1 ] && bash scripts/watch.sh release $$' EXIT
+trap 'hdiutil detach -quiet "$home" 2>/dev/null || hdiutil detach -quiet -force "$home"; rm -rf "$tmp"; [ "$watched" = 1 ] && bash scripts/watch.sh release $$' EXIT
 fail=0; made=0
 for n in "${names[@]}"; do
   script="tests/gui/docs_$n.txt"
   [ -f "$script" ] || { echo "docs-shots: no $script"; fail=1; continue; }
   for theme in dark light; do
     # the workspace (its name shows in the window) and gui-drive.sh's own work folder (its log)
-    proj="$tmp/$n-$theme/odd-sums"; work="$tmp/$n-$theme/drive"; out="$tmp/$n-$theme/out"
+    # the volume holds one run's files at a time
+    find "$home" -mindepth 1 -maxdepth 1 ! -name '.*' -exec rm -rf {} +
+    proj="$home/odd-sums"; work="$tmp/$n-$theme/drive"; out="$tmp/$n-$theme/out"
     mkdir -p "$work" "$out"
     # the status bar hidden, as the app starts (the suites' default shows it)
     envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on IDEIL_STATUS_BAR=off"
@@ -91,7 +103,7 @@ for n in "${names[@]}"; do
     # the script's own `# docs-env:` lines (see the header)
     mkdir -p "$tmp/$n-$theme"; : >"$tmp/$n-$theme/empty"
     extra="$(sed -n 's/^# docs-env: *//p' "$script" | tr '\n' ' ' \
-      | sed -e "s|@EMPTY@|$tmp/$n-$theme/empty|g" -e "s|@RUN@|$tmp/$n-$theme|g")"
+      | sed -e "s|@EMPTY@|$tmp/$n-$theme/empty|g" -e "s|@RUN@|$home|g")"
     [ -n "$extra" ] && envs="$envs $extra"
     if [ "$n" = blueprint ]; then
       if [ -z "${DOCS_SHOTS_BLUEPRINT:-}" ]; then echo "docs-shots: docs_blueprint SKIP (DOCS_SHOTS_BLUEPRINT not set)"; continue 2; fi

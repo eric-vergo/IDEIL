@@ -600,8 +600,8 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/docs-shots.sh` (code)
 
   Regenerate the manual's screenshots (`manual/static/shots`/) with the scripted GUI. Why not Lean:
-  Shell, not Lean: it drives the built app from outside through gui-drive.sh and resizes the
-  pictures with sips. Licence: Apache-2.0.
+  Shell, not Lean: it drives the built app from outside through gui-drive.sh, attaches the image
+  with hdiutil and resizes the pictures with sips. Licence: Apache-2.0.
 
 : `scripts/env.sh` (code)
 

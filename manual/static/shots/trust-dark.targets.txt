@@ -42,9 +42,9 @@ title.infoview 1406 5 22 22
 title.centre 446 5 547 22
 banner.trust 1342 35 56 20
 banner.close 1410 34 22 22
-dialog 480 223 480 230
-dialog.button:Trust 738 407 80 26
-dialog.button:Stay_restricted 826 407 114 26
+dialog 480 211 480 266
+dialog.button:Trust 738 431 80 26
+dialog.button:Stay_restricted 826 431 114 26
 math:0 361 167 14 18
 math:1 305 203 1127 36
 math:2 585 275 140 18
