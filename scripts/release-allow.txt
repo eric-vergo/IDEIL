@@ -1,0 +1,36 @@
+# What scripts/release-check.sh accepts although a rule matches (scripts/release_check.py reads
+# this file from the tree it checks). One row a line: <rule> <path glob> <regular expression>;
+# the expression is searched in the line the rule matched (for `dangling`, in the path named).
+# A row that accepts nothing fails the check.
+
+# The exclude list of the published tree, where it is defined and where the ledger follows it.
+diary scripts/release-tree.sh ^  docs/
+diary scripts/purity-doc.py NOT_PUBLISHED
+# Licence texts: "the copyright owner".
+role LICENSE copyright owner
+role vendor/licenses/* [Oo]wner
+role docs/THIRD-PARTY.md copyright owner
+# The security policy asks for private reports.
+private SECURITY.md report a suspected vulnerability privately
+private docs/PURITY.md How to report a vulnerability privately
+private manual/Manual/NonLean.lean How to report a vulnerability privately
+private scripts/gui-lock.sh for a held one
+# "Owner" as a technical term: the slot that owns a painted element (theme designer), the process
+# that owns a lock or a terminal, a file's owner.
+role Ideil/UI/* [Oo]wner
+role Ideil/Project/CodeSite.lean [Oo]wner
+role Ideil/Project/Library.lean [Oo]wner
+role Ideil/Project/ThemeImport.lean owner probe
+role Ideil/Engine/Embedded/Status.lean owner
+role Ideil/Core/LineDiff.lean owner of the log
+role Ideil/Term/Vt.lean the owner writes
+role manual/Manual/Architecture/UiThemes.lean owner
+role manual/Manual/Architecture/Sites.lean owner
+role manual/Manual/Architecture/Term.lean the owner collects
+role manual/Manual/Architecture/Docs.lean of its owner
+role manual/Manual/Api/Ideil/UI/Paint/Types.lean owner
+role manual/Manual/Meta/Excerpt.lean owner\?
+role manual/Manual/ProvedProperties.lean created owner only
+role proofs/IdeilProofs/Project/Recovery.lean created owner only
+# Icon names of the Codicons font.
+role Ideil/UI/Codicon.lean agent

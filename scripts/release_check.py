@@ -36,6 +36,10 @@ it writes nothing but the self-test's scratch folder.
     release_check.py TREE [--allow FILE]   check; exit 0 when nothing is found, 1 otherwise
     release_check.py TREE --paths PATH...  the findings of those files and folders of TREE only
                                            (for work on one part of a checkout)
+    release_check.py TREE --files-from F   the tree is the files F lists (one relative path a
+                                           line), whatever else the folder holds: a checkout's
+                                           tracked files, as scripts/release-check.sh --tracked
+                                           passes them
     release_check.py --selftest            plant one fault per rule in a scratch tree; exit 0 iff
                                            each is caught under its rule, an allowed line passes,
                                            a stale allow row is reported and a clean tree passes
@@ -48,13 +52,15 @@ import sys
 import tempfile
 
 LIMIT = 1024 * 1024
+# With `--files-from`, the files the tree consists of (relative paths); None: every file found.
+LISTED = None
 # The allow-list of the checked tree; its rows are expressions, so its lines are not searched.
 ALLOW = "scripts/release-allow.txt"
 REQUIRED = ("README.md", "LICENSE", "SECURITY.md")
 REF_ROOTS = ("docs", "scripts", "LeanTests", "tests")
 # The account names of the made-up home folders in tests, fixtures and documentation.
-PLACEHOLDER_HOMES = {"me", "u", "h", "x", "a", "someone", "user", "name", "you", "alice", "bob",
-                     "Shared"}
+PLACEHOLDER_HOMES = {"me", "u", "h", "x", "a", "abc", "someone", "user", "name", "you", "alice",
+                     "bob", "runner", "Shared"}
 
 
 def rot(text):
@@ -88,7 +94,10 @@ OPEN_ENDED = ("*", "<", "{", "$", "…", "[", "?", "%", "\\")
 
 def files(tree, paths=()):
     """Every file of `tree` as a path relative to it, sorted; a `.git` folder is not entered. With
-    `paths`, only those files and the files under those folders."""
+    `paths`, only those files and the files under those folders. When the command line named a list
+    of files (LISTED), the tree is exactly those."""
+    if LISTED is not None and not paths:
+        return sorted(LISTED)
     out = []
     for top in [os.path.join(tree, p) for p in paths] or [tree]:
         if os.path.isfile(top):
@@ -264,13 +273,20 @@ def main(argv):
         i = args.index("--allow")
         allow = args[i + 1]
         del args[i:i + 2]
+    if "--files-from" in args:
+        i = args.index("--files-from")
+        global LISTED
+        with open(args[i + 1], encoding="utf-8") as f:
+            LISTED = {line for line in f.read().split("\n") if line}
+        del args[i:i + 2]
     paths = ()
     if "--paths" in args:
         i = args.index("--paths")
         paths = tuple(args[i + 1:])
         del args[i:]
     if len(args) != 1 or not os.path.isdir(args[0]):
-        print("usage: release_check.py TREE [--allow FILE] [--paths PATH...] | --selftest", file=sys.stderr)
+        print("usage: release_check.py TREE [--allow FILE] [--files-from F] [--paths PATH...] | --selftest",
+              file=sys.stderr)
         return 2
     bad = check(os.path.abspath(args[0]), allow, paths)
     for line in bad:
