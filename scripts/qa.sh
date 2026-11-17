@@ -177,7 +177,7 @@ if [ $FAILED -eq 0 ]; then
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
   tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
-  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-reach && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
+  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-reach +Ideil.UI.Layout +IdeilGui +LeanTests.Support && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # against vendor/vscode-theme, no installed VS Code needed
   # the pictures ideil-art draws with PILean (icon, Welcome mark, disk-image art, file icons) against

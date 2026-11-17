@@ -75,9 +75,11 @@ COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs
 # the stages left to a full `qa.sh --quick` run (whole suites, slow or machine-wide checks)
 LEFT_STAGES="unit unit-timing gui-<k> gui-timing engine-unit auto-blueprint fuzz pty provenance
 dmg-build crashdump"
-# the test executables doc-check reads the modules of (their build output must be current)
+# the test executables doc-check reads the modules of (their build output must be current), and the
+# umbrella modules that no executable imports
 DOC_TARGETS="ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-doc-check ideil-features ideil-reach
-ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product"
+ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product
++Ideil.UI.Layout +IdeilGui +LeanTests.Support"
 
 # what the reach gate reads: every program of both builds (their modules' environments, every object of c/)
 REACH_TARGETS="ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks"
