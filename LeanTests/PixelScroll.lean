@@ -9,7 +9,7 @@ import LeanTests.Support.Events
 /-!
 # Pixel scrolling in the editor
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE12-pixel-scroll.md`). A text tab with
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/scrolling.md`). A text tab with
 pixel chrome scrolls by whole points, as VS Code's editor does: its position is `scrollLine` rows of
 the cell height and `scrollSub` hundredths of a point below them; the first row is drawn that far
 above the text area's top and the row after the text shows at its bottom. Checked on a 1440 × 900

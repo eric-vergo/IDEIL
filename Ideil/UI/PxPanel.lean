@@ -10,7 +10,7 @@ import Ideil.UI.Panel
 /-!
 # The panel header and the Problems list in pixels
 
-VS Code 1.145.2's panel title (`docs/decisions/WP5-V3-chrome.md`, "Panel"): 35 points, the tabs in
+VS Code 1.145.2's panel title (`docs/design/chrome.md`, "Panel"): 35 points, the tabs in
 13 point title case (the reference shows `Problems  Output  Terminal …`, not the classic uppercase
 11), the active one on a 24 point pill (`list.inactiveSelectionBackground`, radius 4) in
 `panelTitle.activeForeground`, the others in `panelTitle.inactiveForeground`, a count as a badge;

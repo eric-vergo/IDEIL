@@ -30,7 +30,7 @@ reducer's last step will use, so it sits below `Ideil.UI.Update`. Commands go th
 
 ## References
 
-* `docs/decisions/WP7-TH13-scenes.md`: the scene library.
+* `docs/design/theme-designer.md`: the scene library.
 -/
 
 namespace Ideil.UI.Scene

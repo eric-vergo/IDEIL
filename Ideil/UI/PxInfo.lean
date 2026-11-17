@@ -9,7 +9,7 @@ import Ideil.UI.PxIcons
 # The infoview's header in pixels
 
 In VS Code the Lean infoview is a webview in an editor group of its own: a tab strip with one tab
-(`Lean InfoView`). IDEiL's infoview (`docs/decisions/WP5-V3-chrome.md`, "Infoview") gets the same
+(`Lean InfoView`). IDEiL's infoview (`docs/design/chrome.md`, "Infoview") gets the same
 32 point strip over its columns, its one active tab, the title's position (`File.lean:L:C`, dim)
 after it, `(updating…)` while stale, and the title's pin / pause buttons as icon actions at the
 right (`pin` / `pinned`, `debug-pause`; on while set). The body keeps its cells (the tile under the

@@ -33,7 +33,7 @@ the drawn row (`ThemeEditor/Keys.lean` reads it from the event's point).
 
 ## References
 
-* `docs/decisions/WP7-TH6-pixel-chrome.md`: the designer's pixel chrome.
+* `docs/design/pixel-chrome.md`: the designer's pixel chrome.
 -/
 
 namespace Ideil.UI.PxThemeEd

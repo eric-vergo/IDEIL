@@ -1,5 +1,5 @@
 # Shrink and grow the terminal; the status bar stays on the last row. The view keeps its
-# scroll, as VS Code's editor does (docs/decisions/WP7-FE4-resize-scroll.md): the first line
+# scroll, as VS Code's editor does (docs/design/scrolling.md): the first line
 # shown stays, and the cursor's line may leave the view until the cursor moves.
 open $FIXTURES/big5k.lean 120x40
 key C-End

@@ -43,8 +43,8 @@ Mouse: `Picker.press` (relative cell in the box: the nudges, the buttons, the ti
 
 ## References
 
-* `docs/decisions/WP3-U10b-theme-editor.md`: the theme editor and its picker.
-* `docs/decisions/WP4-W5-theme-mouse.md`: the picker by mouse.
+* `docs/design/theme-designer.md`: the theme editor and its picker.
+* `docs/design/theme-designer.md`: the picker by mouse.
 -/
 
 namespace Ideil.UI

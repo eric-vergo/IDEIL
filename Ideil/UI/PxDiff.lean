@@ -7,7 +7,7 @@ import Ideil.UI.PxThemeEd
 /-!
 # The diff tab's chrome in pixels
 
-`docs/decisions/WP5-V6-panel.md` (diff). VS Code's side-by-side diff editor: the two sides split by
+`docs/design/chrome.md` (diff). VS Code's side-by-side diff editor: the two sides split by
 a 1 point line (`diffEditor.border`, else the widget border), the changed rows' indicators in the
 gutter as `+` / `−` codicons (`diffEditor.renderIndicators`: `add` / `remove`, here in the
 inserted / removed line colours; a changed row shows both halves' colours with a `diff-modified`

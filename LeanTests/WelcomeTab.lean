@@ -20,7 +20,7 @@ Checks of the Welcome tab, Open Folder / File / Recent and the workspace switch,
 `LeanTests/Gui.lean`'s `main`: `Workspace.find?` on a folder, `initialState` with no file, the
 reducer (`State.setWorkspace`, the path prompt, the recent lists' `×`, Close Folder), the stub
 backend (pointer, the native dialog's answer), the menus, and the cells
-`tests/gui/welcome_mouse.txt` presses (`docs/decisions/WP4-W1-welcome-workspace.md`).
+`tests/gui/welcome_mouse.txt` presses (`docs/design/workspace-and-files.md`).
 -/
 
 namespace WelcomeTab

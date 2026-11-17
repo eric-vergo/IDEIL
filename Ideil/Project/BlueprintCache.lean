@@ -68,7 +68,7 @@ tests and the real-project checks assert on.
 
 ## References
 
-* `docs/decisions/WP5-B9-freshness.md`: the definition of the fingerprint.
+* `docs/design/site-server.md`: the definition of the fingerprint.
 -/
 
 namespace Ideil.Project.BlueprintCache

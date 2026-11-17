@@ -11,7 +11,7 @@ import Ideil.UI.Markdown
 
 The contents of the pixel hover (`Ideil.UI.PxHover` draws them) as a flow of items in content
 coordinates: the signature a code block in the editor font, a rule, the docstring's Markdown in the
-UI font at 13 on 19 point lines (`docs/decisions/WP5-V5-popups.md`).
+UI font at 13 on 19 point lines (`docs/design/chrome.md`).
 
 **Formulas.** With the math preview on, the docstring's formulas (`MathScan`'s Markdown rules,
 outside code) are laid out by LeAnTeX at the prose's size × 1.21 (KaTeX's `font-size: 1.21em`)

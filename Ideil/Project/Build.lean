@@ -37,7 +37,7 @@ line `cancelled`).
 
 ## References
 
-* `docs/decisions/WP6-F1-resident-idle.md`: the idle timeout of the resident session.
+* `docs/design/blueprint.md`: the idle timeout of the resident session.
 -/
 
 namespace Ideil.Project

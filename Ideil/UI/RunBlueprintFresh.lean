@@ -10,7 +10,7 @@ import Ideil.Core.Path
 # Blueprint freshness in the reducer
 
 The site shown by Blueprint: Open is compared with its sources (`AppJob.blueprintCheck`, the
-fingerprint of `Ideil/Project/BlueprintCache.lean`; design `docs/decisions/WP5-B9-freshness.md`):
+fingerprint of `Ideil/Project/BlueprintCache.lean`; design `docs/design/site-server.md`):
 
 * **Open** (`openSite`, every way the site opens) serves and shows the existing site at once and
   asks for a check (`CheckWhy.opened`). `fresh` → nothing else happens: no `vbp`, no `lake`.

@@ -9,7 +9,7 @@ import Ideil.UI.PxIcons
 /-!
 # The breadcrumbs in pixels
 
-VS Code's breadcrumbs bar (`BreadcrumbsControl.HEIGHT` 22, `docs/decisions/WP5-V3-chrome.md`,
+VS Code's breadcrumbs bar (`BreadcrumbsControl.HEIGHT` 22, `docs/design/chrome.md`,
 "Breadcrumbs"): from 20 points in, the segments of `Chrome.breadcrumbLayout` in 13 point text
 (`breadcrumb.foreground`; the hovered one `breadcrumb.focusForeground`), the file with its icon,
 symbols with their kind icons, `chevron-right` (16) between them. A point on a segment stands for

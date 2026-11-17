@@ -35,7 +35,7 @@ Also here: the pixel tab strip's scrolling (`tabStripScrollPx`, `syncTabScroll`,
 
 ## References
 
-* `docs/decisions/WP4-C4-split.md`: the split editor's design.
+* `docs/design/split-view-layout.md`: the split editor's design.
 -/
 
 namespace Ideil.UI

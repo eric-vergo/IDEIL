@@ -46,8 +46,8 @@ the preview tab's buffer, the hover box).
 
 ## References
 
-* `docs/decisions/WP4-C2-markdown.md`: the Markdown preview.
-* `docs/decisions/WP6-M2-renderer.md`: the math renderer.
+* `docs/design/workspace-and-files.md`: the Markdown preview.
+* `docs/design/math-renderer.md`: the math renderer.
 -/
 
 namespace Ideil.UI.Markdown

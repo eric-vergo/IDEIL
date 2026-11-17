@@ -60,7 +60,7 @@ event was injected, so the PNG shows the effect of the steps before it. Real inp
 ## References
 
 * `docs/QA-GUI.md`: writing and running GUI scripts.
-* `docs/decisions/WP5-T1b-harness.md`: the `expect`, `probe` and `web` steps.
+* `docs/design/testing.md`: the `expect`, `probe` and `web` steps.
 -/
 
 namespace IdeilGui.Script

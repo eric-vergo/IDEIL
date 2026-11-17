@@ -31,8 +31,8 @@ What the theme designer's Check page lists, as pure data over the measured pairs
 
 ## References
 
-* `docs/decisions/WP7-TH7-check-page.md`: the Check page.
-* `docs/decisions/WP7-TH14-provenance.md`: paint provenance.
+* `docs/design/theme-designer.md`: the Check page.
+* `docs/design/theme-designer.md`: paint provenance.
 -/
 
 namespace Ideil.UI.ThemeCheck

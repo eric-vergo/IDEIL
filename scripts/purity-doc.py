@@ -106,7 +106,7 @@ def header_problems(lang, lines):
     if missing:
         return ["no Apache header (" + "; ".join(missing) + ")"]
     if OLD_COPYRIGHT in flat:
-        return ["the header carries a copyright line (docs/decisions/WP6-H1-headers.md)"]
+        return ["the header carries a copyright line (docs/design/gates.md)"]
     rest = flat
     for c in HEADER:
         rest = rest.replace(c, " ")

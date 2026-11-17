@@ -27,7 +27,7 @@ visible scene at the depth shown, and, while the Check page is shown, builds its
 
 ## References
 
-* `docs/decisions/WP7-TH7-check-page.md`: the Check page.
+* `docs/design/theme-designer.md`: the Check page.
 -/
 
 namespace Ideil.UI.ThemeCheck

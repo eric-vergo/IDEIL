@@ -23,7 +23,7 @@ document generation are dropped.
 
 ## References
 
-* `docs/decisions/WP2-E1-state-location.md`: why the state lives in this module.
+* `docs/design/engine-worker.md`: why the state lives in this module.
 -/
 
 namespace Ideil.Engine.Embedded

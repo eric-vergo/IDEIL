@@ -20,7 +20,7 @@ frame stays within (`PxFrame.screen`; `storeUse` counts a frame's entries); the 
 
 ## References
 
-* `docs/decisions/WP7-TH15-compositor.md`: the compositor.
+* `docs/design/theme-designer.md`: the compositor.
 -/
 
 namespace Ideil.UI.Draw

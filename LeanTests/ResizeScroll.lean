@@ -10,7 +10,7 @@ import LeanTests.Support.Events
 /-!
 # The editor's scroll on a resize, and on events that do not move the caret
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE4-resize-scroll.md`). VS Code keeps
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/scrolling.md`). VS Code keeps
 an editor's scroll on a layout and only clamps it to the new maximum, in both directions, so the
 caret may leave the view; IDEiL's `State.resize` does the same (`State.clampScroll`). Checked
 here, through the reducer's `.resize` event (the path the GUI's main and live frames take):

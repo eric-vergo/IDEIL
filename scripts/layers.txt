@@ -10,7 +10,7 @@
 #   forbid <pattern>...              modules the UI core must not import (globs as for `module`)
 #
 # A module may import its own layer and the layers its layer lists. The decision behind this table
-# is docs/decisions/WP6-B6-layering.md; the chapter that states it is manual/Manual/Architecture/Overview.lean.
+# is docs/design/view-models.md; the chapter that states it is manual/Manual/Architecture/Overview.lean.
 
 source Ideil.lean Ideil/ IdeilGui.lean IdeilGui/ Main.lean ProductMain.lean EngineMain.lean EngineProductMain.lean EngineTestMain.lean
 

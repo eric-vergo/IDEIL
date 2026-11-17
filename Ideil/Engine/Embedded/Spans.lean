@@ -17,7 +17,7 @@ under a character, for hovers inside goals.
 
 ## References
 
-* `docs/decisions/WP3-E2a-spans.md`: the design of goal spans.
+* `docs/design/lean-features.md`: the design of goal spans.
 -/
 
 namespace Ideil.Engine.Embedded

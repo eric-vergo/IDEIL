@@ -179,7 +179,7 @@ with open(sys.argv[1], "w") as f:
       drive "$out/big" big "$scratch/big.txt" "$scratch/big"
     # M6 on a file of 500,001 declarations (the side bar's OUTLINE section, the breadcrumbs and the current symbol
     # have something to show): keys at its start, its middle and its end, and a far jump; recovery copies on, as in
-    # the product (docs/decisions/WP7-FX-FE2c-large-files.md)
+    # the product (docs/design/editor-buffer.md)
     mkdir -p "$scratch/decls"
     python3 -I -c '
 import sys

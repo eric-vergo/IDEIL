@@ -15,7 +15,7 @@ import LeanTests.Support.Fixtures
 /-!
 # Pixel chrome foundation tests
 
-Checks of the pixel chrome foundation (`docs/decisions/WP5-V1-pixel-chrome.md`), run from
+Checks of the pixel chrome foundation (`docs/design/pixel-chrome.md`), run from
 `LeanTests/Gui.lean`'s `main`: the stub's log line for every primitive, `PxLayout` invariants at
 1280×800, 1920×1200 and HiDPI 200 %, the mouse in points, the status bar's pieces, ops and hit
 targets (in points = in cells), the pixel status bar through the reducer and the stub shell.

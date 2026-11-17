@@ -9,7 +9,7 @@ import LeanTests.Support.Check
 # The terminal's layout on the split views, in cells
 
 Run from `LeanTests/Gui.lean`'s `main`, beside the split view's own tests
-(`docs/decisions/WP7-FE10-terminal-sessions.md`).
+(`docs/design/split-view-layout.md`).
 
 1. The three split views in cells give the terminal's rules, over every width and height in a
    range: the infoview gives way (down to 20 columns) before the editor goes under 30, and below

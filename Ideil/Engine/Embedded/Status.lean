@@ -26,7 +26,7 @@ fully elaborated (the Comparator audit).
 
 ## References
 
-* `docs/decisions/WP3-E1a-decl-status.md`: the design of the declaration status.
+* `docs/design/proved-and-marks.md`: the design of the declaration status.
 -/
 
 namespace Ideil.Engine.Embedded

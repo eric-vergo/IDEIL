@@ -22,7 +22,7 @@ The module also finds where a file declares a name (`Search.declLine?`), for the
 
 ## References
 
-* `docs/decisions/WP3-U5-search.md`: project-wide search.
+* `docs/design/search-and-symbols.md`: project-wide search.
 -/
 
 namespace Ideil.UI

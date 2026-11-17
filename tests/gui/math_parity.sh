@@ -2,7 +2,7 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The pixel comparison of formulas drawn by LeAnTeX with the same formulas drawn by KaTeX in WebKit
-# (docs/decisions/WP7-TX4-lean-math.md), against stored KaTeX shots so that it needs no web view: the
+# (docs/design/math-renderer.md), against stored KaTeX shots so that it needs no web view: the
 # fixtures tests/fixtures/math/PathsOnly.lean (every kind of path of the display list alone), Paths.lean and
 # PathsB.lean (the same with glyphs and rules around them) and Unicode.lean (characters KaTeX's fonts lack,
 # drawn in the font that has them) are shot in a 900 x 560 point window at IDEIL_GUI_SCALE=1 and 2, as

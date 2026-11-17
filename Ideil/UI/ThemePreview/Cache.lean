@@ -27,7 +27,7 @@ end of the reducer's step; drawing only reads it.
 
 ## References
 
-* `docs/decisions/WP7-TH5-designer.md`: the designer in cells.
+* `docs/design/theme-designer.md`: the designer in cells.
 -/
 
 namespace Ideil.UI.ThemePreview

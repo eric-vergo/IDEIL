@@ -31,7 +31,7 @@ colour-blindness view: `c` says it is not available.
 
 ## References
 
-* `docs/decisions/WP7-TH7-check-page.md`: the Check page.
+* `docs/design/theme-designer.md`: the Check page.
 -/
 
 namespace Ideil.UI

@@ -14,7 +14,7 @@ import Ideil.UI.FileIcons
 
 VS Code's default file icon theme (Seti) draws coloured glyphs of its own font; IDEiL draws Codicons
 (the vendored font, `docs/THIRD-PARTY.md`) in Seti's colours: a small mapping by extension
-(`docs/decisions/WP5-V3-chrome.md`, "Icons"). Folders: `folder` / `folder-opened` in the icon
+(`docs/design/chrome.md`, "Icons"). Folders: `folder` / `folder-opened` in the icon
 colour.
 
 IDEiL's own drawn file icons (`Ideil.UI.FileIcon`, drawn by PILean at build time) replace those

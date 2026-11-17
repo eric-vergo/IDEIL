@@ -13,7 +13,7 @@ import LeanTests.Support.Fixtures
 /-!
 # Keys the macOS app advertises
 
-The keys the macOS app advertises are the keys that run there (`docs/decisions/WP6-F2-keys.md`).
+The keys the macOS app advertises are the keys that run there (`docs/design/keys-and-menus.md`).
 Every binding the app shows (`KeyMap.appLabel`) is typed as the app receives it (Cmd for a
 `Cmd-` label, the Control key for a `control` row) and must reach its command through the key
 map, never be taken first by the macOS text keys (`Update.macTextKey`); then the chosen keys one

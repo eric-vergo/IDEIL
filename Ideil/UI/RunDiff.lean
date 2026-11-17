@@ -26,7 +26,7 @@ import Ideil.UI.Panel
 
 ## References
 
-* `docs/decisions/WP3-U7-diff-audit.md`: the diff tab and the audit.
+* `docs/design/second-checker.md`: the diff tab and the audit.
 -/
 
 namespace Ideil.UI

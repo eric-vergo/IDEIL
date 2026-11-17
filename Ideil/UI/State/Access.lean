@@ -22,7 +22,7 @@ through `modifyDoc`, so a reducer written against `s.buf`, `s.doc`, `s.scrollLin
 
 ## References
 
-* `docs/decisions/WP6-F1-math-default.md`: why the math preview is on by default.
+* `docs/design/math-renderer.md`: why the math preview is on by default.
 -/
 
 namespace Ideil.UI

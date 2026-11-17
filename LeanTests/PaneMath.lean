@@ -11,7 +11,7 @@ import LeanTests.Support.Events
 # Formulas in hovers and the infoview, and the panes' layout cache
 
 Run from `LeanTests/Gui.lean`'s `main` (`IDEIL_TX6_ONLY=1`: these checks alone;
-`docs/decisions/WP7-TX6-pane-math.md`):
+`docs/design/math-renderer.md`):
 
 1. **infoview**: a message's inline formula is drawn by LeAnTeX over its cells, a display formula is
    a block of its rows; a formula LeAnTeX rejects shows its source; the terminal shows the text as

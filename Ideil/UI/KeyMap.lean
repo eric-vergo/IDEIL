@@ -24,8 +24,8 @@ documentation is generated from the same table that dispatches.
 
 ## References
 
-* `docs/decisions/WP6-F2-keys.md`: the macOS keys (`Binding.mac`, `Binding.control`).
-* `docs/decisions/WP6-F5-keys.md`: the macOS app's keys aligned with VS Code for Mac's defaults
+* `docs/design/keys-and-menus.md`: the macOS keys (`Binding.mac`, `Binding.control`).
+* `docs/design/keys-and-menus.md`: the macOS app's keys aligned with VS Code for Mac's defaults
   (the full before / after table and every departure).
 -/
 

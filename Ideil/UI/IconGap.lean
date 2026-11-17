@@ -26,7 +26,7 @@ One table for the gap between an icon and the label after it in the pixel chrome
 
 ## References
 
-* `docs/decisions/WP5-V5-spacing.md`: the measurements.
+* `docs/design/chrome.md`: the measurements.
 -/
 
 namespace Ideil.UI.IconGap

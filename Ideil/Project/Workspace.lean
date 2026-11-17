@@ -55,7 +55,7 @@ lookups and the builds refuse a workspace with a toolchain problem (`Ideil.Proje
 
 ## References
 
-* `docs/decisions/WP-05-lake-subprocess.md`: why Lake runs as a subprocess.
+* `docs/design/engine-pool-and-lake.md`: why Lake runs as a subprocess.
 -/
 
 namespace Ideil.Project

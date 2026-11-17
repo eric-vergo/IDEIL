@@ -82,7 +82,7 @@ A file without imports has a blank line, then the module docstring. A file using
 (`manual/Manual/Meta.lean`) has `module` on the line after the header, as in Mathlib. The header is
 literal: the gate compares the four lines, so a different name or a stray line is "malformed" and
 fixed by hand. There is no copyright line: the header names the licence (the `LICENSE` file) and the
-authors (`docs/decisions/WP6-H1-headers.md`). `--fix-safe` inserts the block into a file that has
+authors (`docs/design/gates.md`). `--fix-safe` inserts the block into a file that has
 none and rewrites a header with a copyright line into it. Generated
 files (`Ideil/Lang/AbbrevTable.lean`, `Ideil/UI/ThemeVsCode.lean`, `Ideil/UI/Codicon.lean`,
 `manual/Manual/NonLean.lean`) are checked too, but `--fix-safe` skips them: their sync stages compare
@@ -117,7 +117,7 @@ no tabs rather than with the wrong project's).
 
 ## References
 
-* `docs/decisions/WP4-W2-session.md`: the design of the session file.
+* `docs/design/recovery-and-hot-exit.md`: the design of the session file.
 -/
 ```
 
@@ -131,7 +131,7 @@ no tabs rather than with the wrong project's).
   here, without a ticket.
 * **Notation** (when the module declares `notation`, `syntax` or `macro`).
 * **References** (optional): documents a reader may need. Only here may a path name a document
-  whose file name carries a ticket id (`docs/decisions/WP5-V1-pixel-chrome.md`); the gate allows a
+  whose file name carries a ticket id (`docs/design/pixel-chrome.md`); the gate allows a
   `docs/…` path in a module docstring and nowhere else.
 
 Sections inside a file are sectioning comments `/-! ### Heading -/` (level 3, as in Mathlib), not
@@ -366,7 +366,7 @@ another type (`_root_.…`) only in that type's own module.
 ## Layers (`scripts/layer-check.sh`, stage `layer`)
 
 A module imports only modules of its own layer and of the layers below it. The table is
-`scripts/layers.txt` (decision: `docs/decisions/WP6-B6-layering.md`); bottom first, with what each
+`scripts/layers.txt` (decision: `docs/design/view-models.md`); bottom first, with what each
 layer may import (transitively):
 
 | Layer | Modules | May import |
@@ -459,7 +459,7 @@ enforces them (`scripts/style-enforced.txt`).
 
 ## The manual (`manual/`)
 
-Verso documents follow the manual's conventions (`docs/decisions/WP6-D1-manual.md` §8): the header, lines of
+Verso documents follow the manual's conventions (`docs/design/manual.md` §8): the header, lines of
 at most 100 codepoints (never broken inside `{kbd}[…]`), no ticket ids in the text, and no module
 docstring (the `#doc` title stands for it). The manual's ordinary Lean files (`Main.lean`,
 `Manual/Meta.lean`, `lakefile.lean`) follow every rule. `ideil-doc-check` does not cover `manual/`

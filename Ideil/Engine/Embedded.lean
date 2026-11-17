@@ -64,10 +64,10 @@ avoids the problem by replacing its worker instead.
 
 ## References
 
-* `docs/decisions/WP-02-embedded-setup.md`: imports from the header only.
-* `docs/decisions/WP2-F1a-memory.md`: memory of repeated imports.
-* `docs/decisions/WP-11-eval-display.md`: the `#eval` display.
-* `docs/decisions/WP-08-eval-guard.md`: what cancellation cannot stop.
+* `docs/design/engine-worker.md`: imports from the header only.
+* `docs/design/engine-worker.md`: memory of repeated imports.
+* `docs/design/engine-worker.md`: the `#eval` display.
+* `docs/design/engine-worker.md`: what cancellation cannot stop.
 -/
 
 namespace Ideil.Engine.Embedded

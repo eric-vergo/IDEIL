@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Watch mode (docs/decisions/WP6-W1-watch-mode.md): the user's toggle that shows exactly one
+# Watch mode (docs/design/testing.md): the user's toggle that shows exactly one
 # scripted GUI suite on his display, the traditional way (a visible window, one flow after the other, a
 # caption saying what it is), while every other suite stays hidden and parallel. Off by default.
 #   bash scripts/watch.sh on [--suite NAME]   turn it on (NAME: gui-smoke, the default; gui-regress, golden,

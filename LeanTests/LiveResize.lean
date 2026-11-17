@@ -12,7 +12,7 @@ import LeanTests.Support.Events
 # Live resize frame
 
 The live frame `IdeilGui.liveResize` (drawn from inside a window resize) through the stub shell,
-run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP6-A4-resize.md`):
+run from `LeanTests/Gui.lean`'s `main` (`docs/design/live-resize.md`):
 
 1. it lays the shown state out at the window's new size and ends with `drawOnly`
    (`live frame <w> <h>`, no `end`), reads no input (a queued key stays queued) and runs no

@@ -38,7 +38,7 @@ of the process only (`takePlugins`).
 
 ## References
 
-* `docs/decisions/WP7-EN7-worker-memory.md`: the measurements with and without plugins.
+* `docs/design/engine-worker.md`: the measurements with and without plugins.
 * `Lean.Server.FileWorker.setupImports` and `Lean.importModules` in the toolchain: how the
   server passes and loads them.
 -/

@@ -36,7 +36,7 @@ when last read.
 
 ## References
 
-* `docs/decisions/WP7-LB3-library.md`.
+* `docs/design/library-and-books.md`.
 -/
 
 namespace Ideil.UI

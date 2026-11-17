@@ -58,7 +58,7 @@ input, background and watched instances, the page queries of scripts). The **pro
 (`ProductMain.lean`, `IdeilGui/ProductMain.lean`) and links `c/ideil_gui_nohooks.c` in place of
 the test objects. Both share every other module and object, so the second build costs two links.
 `scripts/product-check.sh static` checks a product binary for the hooks' names and the test
-objects' symbols. See `docs/decisions/WP7-TR9-product-build.md`.
+objects' symbols. See `docs/design/product-build.md`.
 
 ## The GUI link
 
@@ -70,8 +70,8 @@ API, which Homebrew's dynamic library does not export. The macOS SDK comes from 
 ## References
 
 * `docs/PURITY.md`: every C and Objective-C file and the function each one exports.
-* `docs/decisions/WP-14-main-thread.md`: the main-thread trampoline.
-* `docs/decisions/mac-sdk-tapi.md`: the SDK choice in `macSdkPath`.
+* `docs/design/frame-pacing.md`: the main-thread trampoline.
+* `docs/design/mac-bundle.md`: the SDK choice in `macSdkPath`.
 -/
 
 open Lake DSL
@@ -584,7 +584,7 @@ target ideil_gui_hooks_a pkg : System.FilePath := do
 SDK's TAPI stubs name a target Lean 4.35's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
 Command Line Tools 27: "could not load TAPI file ... unknown target"); then the newest sibling
 `MacOSX*.sdk` whose stubs it can read (CLT 27 keeps the 26.5 SDK installed next to 27.0). See
-`docs/decisions/mac-sdk-tapi.md`. -/
+`docs/design/mac-bundle.md`. -/
 def macSdkPath : IO String := do
   let sdk :=
     (← IO.Process.output { cmd := "xcrun", args := #["--show-sdk-path"] }).stdout.trimAscii.toString
@@ -701,8 +701,8 @@ lean_exe «ideil-reach» where
 /-! ## Build-time art
 
 IDEiL's pictures are Lean values drawn by PILean when the app is built
-(`docs/decisions/R8-X8-art.md`): `ideil-art` writes the macOS iconset, the disk-image background
-and the comparison sheets on request (`scripts/bundle-app.sh`, `scripts/dmg-build.sh`), and the two
+(`docs/design/images-and-figures.md`): `ideil-art` writes the macOS iconset, the disk-image
+background and the comparison sheets on request (`scripts/bundle-app.sh`, `scripts/dmg-build.sh`), and the two
 targets below draw what a build from source shows into `.lake/build/art/`. -/
 
 /-- The drawing of IDEiL's pictures (`IdeilArt/`): a build tool over PILean, never linked into the

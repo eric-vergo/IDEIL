@@ -24,7 +24,7 @@ import Ideil.UI.Image
 
 ## References
 
-* `docs/decisions/WP4-C3-image.md`: the image tab's design.
+* `docs/design/images-and-figures.md`: the image tab's design.
 -/
 
 namespace Ideil.UI

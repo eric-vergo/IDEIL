@@ -27,7 +27,7 @@ Inline math preview, the pure model (run from `LeanTests/Gui.lean`'s `main`):
    with it off.
 5. The keystroke frame time with the setting on and off (printed).
 
-See `docs/decisions/WP6-M1-display-map.md`.
+See `docs/design/math-renderer.md`.
 -/
 
 namespace MathPreviewModel

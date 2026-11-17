@@ -36,7 +36,7 @@ trace reads, `IO.monoNanosNow`): the parity runner splits a cursor move's latenc
 
 ## References
 
-* `docs/decisions/WP7-FX3-goal-request.md`: why every tick, and the rest time.
+* `docs/design/lean-features.md`: why every tick, and the rest time.
 -/
 
 namespace Ideil.UI

@@ -62,9 +62,9 @@ handler and nothing changes.
 
 ## References
 
-* `docs/decisions/WP6-X1-crash-dumps.md`: the dumps a terminal's crash reporter wrote for test
+* `docs/design/testing.md`: the dumps a terminal's crash reporter wrote for test
   children, and the reset the test scripts apply (`scripts/crashpad_off.py`).
-* `docs/decisions/WP7-FE7-qos.md`: the classes IDEiL gives its threads and children.
+* `docs/design/frame-pacing.md`: the classes IDEiL gives its threads and children.
 -/
 
 namespace Ideil.Rt.IO

@@ -11,7 +11,7 @@ import Ideil.UI.Panel
 /-!
 # The OUTLINE section, the key reference and the scratchpad by points
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE18-outline-help-scratch.md`). With
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/scrolling.md`). With
 pixel chrome the last three surfaces that scrolled by rows scroll by points, as VS Code's Outline
 view and Keyboard Shortcuts list do (and as the build output, for the scratchpad): a position is
 the first row shown and the points of it scrolled out; the rows are drawn moved by those points,

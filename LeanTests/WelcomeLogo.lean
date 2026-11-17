@@ -10,8 +10,8 @@ import LeanTests.Support.Check
 /-!
 # Welcome page logo mark
 
-Checks of the logo mark on the Welcome page (`docs/decisions/WP6-A1b-logo-applied.md`, placed above
-the title by `docs/decisions/WP7-FE14-docs-button.md`), run from `LeanTests/Gui.lean`'s `main`: with
+Checks of the logo mark on the Welcome page (`docs/design/images-and-figures.md`, placed above
+the title by `docs/design/chrome.md`), run from `LeanTests/Gui.lean`'s `main`: with
 a logo the page has exactly one image op, the bundled path, `PxWelcome.logoPt` square, its tile on
 the rows' left edge above the title; the title keeps its column and it and every row under it move
 down by `PxWelcome.logoShift`, and a point on a row is the same row's cell with and without the

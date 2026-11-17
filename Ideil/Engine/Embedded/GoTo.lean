@@ -27,7 +27,7 @@ version is fully reported, the finished prefix while it is still elaborating.
 
 ## References
 
-* `docs/decisions/WP2-E2-navigation.md`: the design of navigation.
+* `docs/design/lean-features.md`: the design of navigation.
 -/
 
 namespace Ideil.Engine.Embedded

@@ -10,7 +10,7 @@ import Ideil.UI.Panel
 /-!
 # Context menus in pixels
 
-VS Code's custom menu (`docs/decisions/WP5-V3-chrome.md`, "Menus"; the `.monaco-menu` styles in the
+VS Code's custom menu (`docs/design/chrome.md`, "Menus"; the `.monaco-menu` styles in the
 workbench bundle): `menu.background`, a 1 point `menu.border`, `cornerRadius.large` 8, the widget
 shadow, 4 points of padding top and bottom; items 24 high with a 4 point margin each side (the
 selected one on `menu.selectionBackground`, radius 6), the title 13 points from 24 in, the key hint

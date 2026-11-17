@@ -12,7 +12,7 @@ mouse-wheel notch, and in the editor a key or a jump that scrolls (Page Up / Pag
 moved off the view, Go to Line, a search hit), move the view to its target over 125 ms instead of
 at once, as VS Code's `Scrollable` with `smoothScrollDuration` 125 does; a trackpad's precise
 deltas, a press on the scroll bar, a thumb drag and a resize are not eased. The figures were
-observed in the pinned VS Code (`docs/decisions/WP7-FE17-smooth-scrolling.md`).
+observed in the pinned VS Code (`docs/design/scrolling.md`).
 
 **The curve** is VS Code's `easeOutCubic`: at a fraction `f` of the duration the view has gone
 `1 - (1 - f)³` of the way, so it starts fast and settles. A distance of more than two and a half

@@ -12,7 +12,7 @@ import LeanTests.Support.Events
 /-!
 # Dark 2026 theme tests
 
-Checks of Dark 2026 as the GUI default (`docs/decisions/WP5-V2-dark-2026.md`), run
+Checks of Dark 2026 as the GUI default (`docs/design/chrome.md`), run
 from `LeanTests/Gui.lean`'s `main`: the generated VS Code tables (one row per slot, in slot order;
 the alpha blend of every row), the presets built from them and the documented VS Code values,
 `docs/THEMES.md`'s table = `ThemeVsCode.markdown`, contrast of the text roles, the text format

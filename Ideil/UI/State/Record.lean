@@ -41,9 +41,9 @@ docstrings say so. Times are in ms on the shell's clock, `nowMs`.
 
 ## References
 
-* `docs/decisions/WP5-V1-pixel-chrome.md`, `docs/decisions/WP5-V3-chrome.md`: the pixel chrome.
-* `docs/decisions/WP5-V5-tabs.md`: tab strips, scrollbars, toasts, tooltips.
-* `docs/decisions/WP6-M1-display-map.md`, `docs/decisions/WP6-M2-renderer.md`: the math preview.
+* `docs/design/pixel-chrome.md`, `docs/design/chrome.md`: the pixel chrome.
+* `docs/design/scrolling.md`: tab strips, scrollbars, toasts, tooltips.
+* `docs/design/math-renderer.md`, `docs/design/math-renderer.md`: the math preview.
 -/
 
 namespace Ideil.UI

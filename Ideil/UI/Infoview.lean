@@ -29,7 +29,7 @@ The goal types are UI mirrors of `Ideil.Engine.Goal`/`Hyp` (this module must not
 
 ## References
 
-* `docs/decisions/WP3-E2b-goal-hover.md`: the tagged goal text and
+* `docs/design/lean-features.md`: the tagged goal text and
   the goal hover.
 -/
 

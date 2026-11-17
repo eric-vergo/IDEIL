@@ -23,7 +23,7 @@ around the cursor.
 
 ## References
 
-* `docs/decisions/WP2-E3-completion.md`: ranking and replace ranges.
+* `docs/design/lean-features.md`: ranking and replace ranges.
 -/
 
 namespace Ideil.Engine.Embedded

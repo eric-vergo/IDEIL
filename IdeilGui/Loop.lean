@@ -74,11 +74,11 @@ once (`ideil_gui_wake`). Frames for background work alone (engine progress) come
 
 ## References
 
-* `docs/decisions/WP6-A4-resize.md`: the live resize.
-* `docs/decisions/WP6-B5-view-models.md`: the per-frame hit map.
-* `docs/decisions/WP6-F2-launch.md`: the launch phases `launchTrace` logs.
-* `docs/decisions/WP7-FE1-trace.md`: the frame trace (`IdeilGui.FrameTrace`).
-* `docs/decisions/WP7-FE6-pacing.md`: the display-rate pace and the poll at the step's start.
+* `docs/design/live-resize.md`: the live resize.
+* `docs/design/view-models.md`: the per-frame hit map.
+* `docs/design/mac-bundle.md`: the launch phases `launchTrace` logs.
+* `docs/design/frame-pacing.md`: the frame trace (`IdeilGui.FrameTrace`).
+* `docs/design/frame-pacing.md`: the display-rate pace and the poll at the step's start.
 -/
 
 namespace IdeilGui

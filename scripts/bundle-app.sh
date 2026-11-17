@@ -7,7 +7,7 @@
 #                              [--no-docs] [--no-books] [--no-generator] [--out DIR]
 #                              [--provenance-only]
 #
-# Two flavours of one tree (docs/decisions/WP7-TR9-product-build.md, lakefile.lean "Two builds of one
+# Two flavours of one tree (docs/design/product-build.md, lakefile.lean "Two builds of one
 # tree"): the product (the default; dist/) is what a user gets: it honours no test hook
 # (Ideil.Rt.TestHooks) and links none of the C test objects, which scripts/product-check.sh static
 # checks before the bundle is signed; the test build (--flavour test, --test; dist/test/) is the same
@@ -26,13 +26,13 @@
 # Contents/Frameworks/libideil_engine.dylib  the engine library the launcher runs on the installed
 #                           toolchain's shared runtime, after the supervisor checked that runtime
 #                           against the hashes compiled into the app (Ideil.Engine.SharedRuntime;
-#                           docs/decisions/WP7-EN9-shared-runtime-worker.md); libraylib too when
+#                           docs/design/engine-worker.md); libraylib too when
 #                           ideil-gui links the dylib (everything else is a system framework)
 # Contents/Frameworks/libideil_vbp.dylib  the blueprint site generator (verso-blueprint's `vbp`, from
 #                           the project's forks at the revisions generator/lake-manifest.json pins),
 #                           built by scripts/generator-build.sh offline as a library on the toolchain's
 #                           shared runtime and run by ideil-engine-rt after the same runtime check
-#                           (Ideil.Project.SiteGenerator; docs/decisions/WP7-BP4c-bundled-generator.md);
+#                           (Ideil.Project.SiteGenerator; docs/design/blueprint.md);
 #                           its third-party notices are in licenses/ and Credits.html
 # Contents/Resources/fonts/newcomputermodern/  the five New Computer Modern font files the generator
 #                           typesets formulas with (GUST Font License), unmodified from the
@@ -68,7 +68,7 @@
 #                           scripts/identity.sh source; the manual's source links open these files
 #                           read-only, found by Ideil.Project.OwnSource.locate);
 #                           BUILD-INPUTS.json and BUILD-OUTPUTS.json (scripts/build-manifest.py;
-#                           docs/decisions/WP7-PV3-build-manifests.md): what went into this build
+#                           docs/design/build-manifests.md): what went into this build
 #                           (its flavour, source, toolchain, raylib, compilers, SDK, settings) and
 #                           the hash of every file that came out of it
 # <out>/ideil               the terminal editor (lake build ideil-product; test build: ideil), stamped

@@ -1136,8 +1136,8 @@ def emit(snap):
     o.append("  `Ideil.Project.ThemeImport` reads and writes VS Code theme files with; "
              "`nullFallbacks`.\n")
     o.append("## References\n")
-    o.append("* `docs/decisions/WP5-V2-dark-2026.md`: the slot mapping and the blending.")
-    o.append("* `docs/decisions/WP6-X2-theme-sync.md`: the vendored snapshot and the sync check.\n-/\n")
+    o.append("* `docs/design/chrome.md`: the slot mapping and the blending.")
+    o.append("* `docs/design/theme-designer.md`: the vendored snapshot and the sync check.\n-/\n")
     o.append("namespace Ideil.UI.ThemeVsCode\n")
     o.append("/-- One theme slot's colours in one VS Code preset: the keys read, the values as VS Code "
              "writes\nthem with their sources, and the opaque colours the preset uses. Empty strings "

@@ -13,7 +13,7 @@ import Ideil.UI.Panel
 /-!
 # Find All References: waiting for the checked file, and the other built modules
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-EN8-references.md`).
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/lean-features.md`).
 
 1. The `.ilean` reader (`Ideil.Project.Ilean`) on a workspace written here: its modules and a
    package's, Lean's own format written with Lean's own `ToJson` (so the reader is checked

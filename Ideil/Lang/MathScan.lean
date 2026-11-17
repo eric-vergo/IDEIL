@@ -10,7 +10,7 @@ import Ideil.Core.LineDiff
 # Math spans in comments, Markdown and Verso text
 
 Finds the TeX formulas an editor line shows as rendered math (inline math preview,
-`docs/decisions/WP6-M1-display-map.md`). Pure, no `Lean.*` import.
+`docs/design/math-renderer.md`). Pure, no `Lean.*` import.
 
 * **Lean** files: only inside the lexer's `comment` / `docComment` spans (line comments, block
   comments, docstrings, module docs), never in strings or code. Delimiters `$…$`, `$$…$$`,

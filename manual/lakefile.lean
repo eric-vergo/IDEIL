@@ -7,7 +7,7 @@ import Lake
 /-!
 # Build of the manual
 
-The Lake package that builds the manual (`docs/decisions/WP6-D1-manual.md`): the `Manual`
+The Lake package that builds the manual (`docs/design/manual.md`): the `Manual`
 library, the `ideil-manual` executable that renders it, the `ideil-book-links` executable the
 books' build uses, and the link stubs for the C symbols that
 only an executable of IDEiL links.

@@ -104,7 +104,7 @@ Script targets read here too: `mouse <kind> @text:<s>` / `@chrome:<s>` is the fi
 
 ## References
 
-* `docs/decisions/WP5-T1b-harness.md`: the scripted-GUI assertion harness.
+* `docs/design/testing.md`: the scripted-GUI assertion harness.
 -/
 
 namespace IdeilGui.Probe

@@ -27,7 +27,7 @@ IDEiL module.
 
 * `Request`: the modules to read and the file to write.
 * `Node`, `ModuleOut`, `Result`: the data written, one `ModuleOut` per module. The schema is
-  described in `docs/decisions/WP7-BP3-auto-blueprint.md`.
+  described in `docs/design/blueprint.md`.
 * `Occurrence`, `Hover`, `occurrencesOf`, `hoversOf`: the constants a declaration's source
   mentions and what a reader sees on them.
 * `axiomClass`, `sortAxioms`: the classes and the display order of the axioms, the same as the

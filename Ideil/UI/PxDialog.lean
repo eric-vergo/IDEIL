@@ -8,7 +8,7 @@ import Ideil.UI.Codicon
 /-!
 # Dialogs and the message toast in pixels
 
-`docs/decisions/WP5-V3-chrome.md`, "Dialogs" and "Messages".
+`docs/design/chrome.md`, "Dialogs" and "Messages".
 
 **Dialogs** (VS Code's custom dialog box): 480 points wide, centred, a third down the window;
 `editorWidget.background`, the widget border and shadow, `cornerRadius.large` 8; a 32 point icon

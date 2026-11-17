@@ -25,7 +25,7 @@ and rejected (its `math` probe).
 
 ## References
 
-* `docs/decisions/WP7-TX4-lean-math.md`: the formulas LeAnTeX lays out.
+* `docs/design/math-renderer.md`: the formulas LeAnTeX lays out.
 -/
 
 namespace Ideil.UI

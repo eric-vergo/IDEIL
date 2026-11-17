@@ -31,8 +31,8 @@ Fallback for sites built with upstream verso-blueprint (no page has the attribut
 
 ## References
 
-* `docs/decisions/WP5-S3-anchors.md`: the source anchors of the verso-blueprint fork.
-* `docs/decisions/WP6-F2-web-links.md`: which source paths a page's link may open.
+* `docs/design/blueprint.md`: the source anchors of the verso-blueprint fork.
+* `docs/design/site-server.md`: which source paths a page's link may open.
 -/
 
 namespace Ideil.Project.BlueprintAnchors

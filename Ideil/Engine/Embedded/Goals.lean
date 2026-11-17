@@ -20,7 +20,7 @@ term goal).
 
 ## References
 
-* `docs/decisions/WP2-E1-goal-diff.md`: how goal changes are marked.
+* `docs/design/lean-features.md`: how goal changes are marked.
 -/
 
 namespace Ideil.Engine.Embedded

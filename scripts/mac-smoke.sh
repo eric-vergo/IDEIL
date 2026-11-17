@@ -12,7 +12,7 @@
 # `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
 #
-# Parts (docs/decisions/WP6-X3-parallel-tests.md): `--part free` runs the steps that need no GUI
+# Parts (docs/design/testing.md): `--part free` runs the steps that need no GUI
 # lock (environment, build, TUI, mathlib-check), `--part locked` the others (gui-smoke, the bundle test,
 # lights-check, the live-resize check, the bundled worker); the default `all` runs both and takes the GUI
 # lock (scripts/gui-lock.sh) only around the steps that activate an app (bundle test, lights-check, live

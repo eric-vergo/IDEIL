@@ -21,7 +21,7 @@ these are separate so that the command handlers (`Ideil/UI/RunCore.lean` and the
 
 ## References
 
-* `docs/decisions/WP6-F1-tex-guard.md`: a backslash typed inside a formula is TeX.
+* `docs/design/math-renderer.md`: a backslash typed inside a formula is TeX.
 -/
 
 namespace Ideil.UI

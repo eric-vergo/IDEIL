@@ -37,7 +37,7 @@ replaces formulas by their rendered images.
 
 ## References
 
-* `docs/decisions/WP6-M1-display-map.md`: the display map.
+* `docs/design/math-renderer.md`: the display map.
 -/
 
 namespace Ideil.UI

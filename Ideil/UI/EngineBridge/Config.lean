@@ -30,8 +30,8 @@ process that a restart replaces, so only the toolchain guard applies to it.
 
 ## References
 
-* `docs/decisions/WP-08-eval-guard.md`, `docs/decisions/WP-08-memory-guard.md`,
-  `docs/decisions/WP2-C-eval-guard-default.md`: the guards.
+* `docs/design/engine-worker.md`, `docs/design/engine-worker.md`,
+  `docs/design/engine-worker.md`: the guards.
 -/
 
 namespace Ideil.UI

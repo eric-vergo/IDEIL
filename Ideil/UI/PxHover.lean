@@ -10,7 +10,7 @@ import Ideil.UI.HoverFlow
 /-!
 # The editor's popups in pixels
 
-VS Code 1.145.2's editor widgets, drawn over the editor (`docs/decisions/WP5-V5-popups.md`); the
+VS Code 1.145.2's editor widgets, drawn over the editor (`docs/design/chrome.md`); the
 reducer keeps its cell boxes (`hoverRect`, `completionRect`: the keys, the wheel, the presses, the
 hand pointer), and a point in a pixel box stands for a cell of the reducer's box (`cellAt?`).
 

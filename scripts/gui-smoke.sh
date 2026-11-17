@@ -10,7 +10,7 @@
 # closeRequest -> confirm -> quit path ran. The window title is asserted on the stub backend
 # (LeanTests/GuiFeatures.lean, "demo: title shows dirty"). Then every other scripted flow (the
 # `flow` arms below, and each tests/gui/t1b.sh flow) with its own checks.
-# Parallel runs (docs/decisions/WP6-X3-parallel-tests.md): the flows are independent jobs (each its own
+# Parallel runs (docs/design/testing.md): the flows are independent jobs (each its own
 # temp dirs, unique shot names, its own background app: IDEIL_GUI_BACKGROUND=1, never active, windows
 # off-screen) run by scripts/par.py on IDEIL_TEST_JOBS workers without the GUI lock; one build first.
 # PASS: every flow exited 0, every shot was written, no WebKit data under ~/Library; the

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Result stamps keyed on the tree state (docs/decisions/WP6-X3-parallel-tests.md), so a check
+# Result stamps keyed on the tree state (docs/design/testing.md), so a check
 # that passed on exactly this tree is not run a second time (mac-smoke reuses gui-smoke's and the bundle
 # test's pass; scripts/accept.sh reuses any fresh pass unless --force).
 #   bash scripts/tree-stamp.sh key [check]      print the key of the current state (for <check>)

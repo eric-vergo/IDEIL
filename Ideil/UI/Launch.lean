@@ -20,7 +20,7 @@ terminal and the window open the same file with the same engine and message:
 
 ## References
 
-* `docs/decisions/WP3-E4b-supervised-default.md`: why the supervised engine is the default.
+* `docs/design/engine-worker.md`: why the supervised engine is the default.
 -/
 
 namespace Ideil.UI.Launch

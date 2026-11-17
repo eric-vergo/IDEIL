@@ -235,7 +235,7 @@ and update the commit and date above.
   earlier values, rebuilt from the generated Lean file), converted by `scripts/gen-theme-vscode.py` into
   `Ideil/UI/ThemeVsCode.lean`; `scripts/qa.sh` stage `theme-sync` checks the two agree. Each file holds
   about 200 colour values per preset (Dark 2026, Dark Modern, Light 2026, Dark+, Light+) and where each
-  came from. `docs/decisions/WP6-X2-theme-sync.md`.
+  came from. `docs/design/theme-designer.md`.
 - Source: Code - OSS, <https://github.com/microsoft/vscode> (MIT): the built-in themes
   (`extensions/theme-defaults`, `"license": "MIT"`), the colour registry's defaults
   (`src/vs/platform/theme/common/colors`) and the git extension's colours (`extensions/git`,
@@ -268,7 +268,7 @@ regenerate the Lean file and the goldens); update the version, commit and date h
   `vendor/vscode-theme/LICENSE`, the same MIT text).
 - Modifications: logic ported, not text; the classifier scored in integer quarters and hundredths of a
   step; its "multiple of the previous delta" rule counts only between whole steps (the verdict picks
-  the distance here, not only the animation: `docs/decisions/WP7-FE5-wheel.md`); a remainder carried in
+  the distance here, not only the animation: `docs/design/scrolling.md`); a remainder carried in
   whole rows until the surfaces scroll by points.
 - Ships in: `ideil` / `ideil-gui` (compiled).
 - Modules: `Ideil/UI/Layout/SplitView.lean` (the split-view layout: a row or a column of panes on a
@@ -292,7 +292,7 @@ regenerate the Lean file and the goldens); update the version, commit and date h
   `setScrollPositionSmooth`'s combine; 125 ms, a composed ease over 2.5 views, its cut at 0.33) and
   `src/vs/base/browser/ui/scrollbar/scrollableElement.ts` (`mouseWheelSmoothScroll`,
   `isPhysicalMouseWheel`); checked against the shipped VS Code 1.145.3 (session `smoothobs` of the parity
-  harness: `docs/decisions/WP7-FE17-smooth-scrolling.md`).
+  harness: `docs/design/scrolling.md`).
 - Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
   `vendor/vscode-theme/LICENSE`, the same MIT text).
 - Modifications: logic ported, not text; integer positions (whole points from the start), the ease of the
@@ -305,7 +305,7 @@ regenerate the Lean file and the goldens); update the version, commit and date h
   `isUpperCaseAtPos`), `src/vs/base/common/fuzzyScorer.ts` (`prepareQuery`, `normalizeQuery`,
   `scoreFuzzy2`), `src/vs/workbench/contrib/search/browser/symbolsQuickAccess.ts` (`doGetSymbolPicks`,
   `compareSymbols`); checked against the shipped VS Code 1.145.3 (its bundle's `fuzzyScore` gives the
-  same score on 22,558 pattern and name pairs: `docs/decisions/WP7-FE16-workspace-symbols.md`).
+  same score on 22,558 pattern and name pairs: `docs/design/search-and-symbols.md`).
 - Copyright: (c) 2015 - present Microsoft Corporation. Licence: MIT (text in
   `vendor/vscode-theme/LICENSE`, the same MIT text).
 - Modifications: logic ported, not text; codepoint positions instead of UTF-16 code units; lower case
@@ -345,7 +345,7 @@ date and sha256 above.
   - `LICENSE` `766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3`
   - the fonts: `shasum -a 256 vendor/katex/fonts/*.woff2` (e.g. `KaTeX_Main-Regular.woff2`
     `c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866`); the full list is in
-    `docs/decisions/WP6-M2-renderer.md`.
+    `docs/design/math-renderer.md`.
 - Copyright and licence, two parts. KaTeX's code: Khan Academy and other contributors, MIT (text in
   `vendor/katex/LICENSE`, identical to the `v0.19.1` tag's `LICENSE`); it covers the KaTeX-derived layout compiled
   into the app. KaTeX's fonts
@@ -403,10 +403,10 @@ here.
     big numbers (`___gmpz_*` symbols). LGPL code linked statically into a distributed binary carries the
     LGPL's relinking obligations (offer the object files or the means to relink against another GMP);
     the Lean toolchain's own binaries are in the same position, and a binary distribution of the app
-    has to meet them (`docs/decisions/WP6-E-purity.md`). The shared-runtime engine worker
+    has to meet them (`docs/design/gates.md`). The shared-runtime engine worker
     (`libideil_engine.dylib`) holds no GMP: it runs on the copy inside the user's installed
     toolchain (`libleanshared.dylib`), which IDEiL does not distribute; the other binaries still
-    carry it statically (`docs/decisions/WP7-EN9-shared-runtime-worker.md`, section 7). The LGPL v3 text ships in the
+    carry it statically (`docs/design/engine-worker.md`, section 7). The LGPL v3 text ships in the
     toolchain's `LICENSES` file (`vendor/licenses/Lean-4-bundled-LICENSES.txt`); the GPL v3 it
     refers to is `vendor/licenses/GNU-GPL-3.0.txt`. The MIT texts of mimalloc and libuv are not in
     the toolchain's files; `vendor/licenses/` has them from the projects' repositories
@@ -445,8 +445,8 @@ here.
 
 - What: the manual (`manual/`, a Verso document built by `scripts/docs-build.sh`) is bundled as
   `Contents/Resources/docs/html-multi`; Verso emits its own JavaScript, CSS and fonts next to the pages.
-- Source: Verso (<https://github.com/leanprover/verso>, the `eric-vergo` fork's `sbs` branch,
-  `docs/decisions/WP5-forks.md`), Apache License 2.0, Lean FRO LLC. Its `vendored-js/README` lists the
+- Source: Verso (<https://github.com/leanprover/verso>, the `eric-vergo` fork's `sbs` branch),
+  Apache License 2.0, Lean FRO LLC. Its `vendored-js/README` lists the
   third-party files it redistributes; those that reach the site:
   - KaTeX 0.16.22 (Khan Academy and contributors; code MIT, fonts SIL OFL 1.1 as above): `-verso-data/katex/`
     (JS, CSS, fonts).
@@ -504,7 +504,7 @@ here.
 
 - What: `Contents/Frameworks/libideil_vbp.dylib`, verso-blueprint's `vbp` built as a library on the
   installed Lean toolchain's shared runtime (`generator/`, `scripts/generator-build.sh`;
-  `docs/decisions/WP7-BP4c-bundled-generator.md`). IDEiL runs it as a child process to write the
+  `docs/design/blueprint.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
   `BUILD-INPUTS.json`, key `generator`): verso-blueprint `10e889c1`, verso `ea2e2ab3`, subverso

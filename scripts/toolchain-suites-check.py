@@ -3,7 +3,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Toolchain gate: no suite can pick up the toolchain `elan default` names.
 
-The toolchain a suite runs under is fixed in one place (docs/decisions/WP7-TR5-suite-toolchain.md):
+The toolchain a suite runs under is fixed in one place (docs/design/testing.md):
 `scripts/env.sh`, sourced by `scripts/home-isolate.sh`, and its Python twin `home_isolate.pin_toolchain`
 read this checkout's `lean-toolchain` and put that toolchain's own bin first on PATH, without asking
 elan. This check fails, naming the file and line, when a suite could still reach elan's default:

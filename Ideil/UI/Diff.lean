@@ -28,7 +28,7 @@ import Ideil.UI.WebPolicy
 
 ## References
 
-* `docs/decisions/WP3-U7-diff-audit.md`: diff tabs and the audit.
+* `docs/design/second-checker.md`: diff tabs and the audit.
 -/
 
 namespace Ideil.UI

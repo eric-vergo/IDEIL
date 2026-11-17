@@ -19,7 +19,7 @@ The gutter's hunk menu works on the same hunks: `hunkAt` (the hunk under a gutte
 
 ## References
 
-* `docs/decisions/WP3-U6-git.md`: git integration.
+* `docs/design/git-marks.md`: git integration.
 -/
 
 namespace Ideil.UI

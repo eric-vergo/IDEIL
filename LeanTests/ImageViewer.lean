@@ -22,7 +22,7 @@ the pointer over the toolbar, and the cells `tests/gui/image_mouse.txt` clicks.
 
 ## References
 
-* `docs/decisions/WP4-C3-image.md`
+* `docs/design/images-and-figures.md`
 -/
 
 namespace ImageViewer

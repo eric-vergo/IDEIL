@@ -21,7 +21,7 @@ like `definitionAt`). Lazy: nothing here runs on cursor moves, only on an explic
 
 ## References
 
-* `docs/decisions/WP3-E2b-goal-hover.md`: the design of hovers inside goals.
+* `docs/design/lean-features.md`: the design of hovers inside goals.
 -/
 
 namespace Ideil.Engine.Embedded

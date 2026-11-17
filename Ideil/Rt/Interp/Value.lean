@@ -7,7 +7,7 @@ import Lean.Compiler.IR.Basic
 /-!
 # `Ideil.Rt.Interp.Value`: run-time values of the IR interpreter
 
-Representation (docs/decisions/WP-11-value-representation.md):
+Representation (docs/design/engine-worker.md):
 
 * Every unsigned scalar (`u8`/`u16`/`u32`/`u64`/`usize`, `Bool`, `Char`, enum tags), every
   scalar ("tagged") constructor and every `Nat` is `.num n`. The primitive that produced a

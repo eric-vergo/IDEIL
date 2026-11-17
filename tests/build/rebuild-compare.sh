@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The second-folder rebuild (docs/decisions/WP7-PV4-verify-this-build.md): every binary IDEiL's bundle
+# The second-folder rebuild (docs/design/build-manifests.md): every binary IDEiL's bundle
 # ships (the two programs, the engine worker, its launcher, the engine library and the blueprint site
 # generator's library), built from this checkout's commit in another folder under a scratch home,
 # compared with this checkout's own build after the normalisation of BUILD-OUTPUTS.json

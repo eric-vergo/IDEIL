@@ -33,7 +33,7 @@ Ctrl-Shift-Left/Right).
 
 ## References
 
-* `docs/decisions/WP2-P6-filetree.md`: the file tree.
+* `docs/design/workspace-and-files.md`: the file tree.
 -/
 
 namespace Ideil.UI

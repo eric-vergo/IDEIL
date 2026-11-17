@@ -16,7 +16,7 @@ the reducer only asks (`AppJob.blueprintCheck`) and hears a `BlueprintVerdict` b
 
 ## References
 
-* `docs/decisions/WP5-B9-freshness.md`: the freshness design.
+* `docs/design/site-server.md`: the freshness design.
 -/
 
 namespace Ideil.UI

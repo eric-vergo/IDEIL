@@ -24,7 +24,7 @@ cells `tests/gui/markdown_mouse.txt` clicks.
 
 ## References
 
-* `docs/decisions/WP4-C2-markdown.md`
+* `docs/design/workspace-and-files.md`
 -/
 
 namespace MarkdownPreview

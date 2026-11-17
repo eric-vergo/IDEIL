@@ -17,7 +17,7 @@ import LeanTests.Support.Events
 # The math preview's LeAnTeX back end
 
 Formulas laid out in Lean by LeAnTeX and drawn as the GUI's chrome ops (run from
-`LeanTests/Gui.lean`'s `main`; `docs/decisions/WP7-TX4-lean-math.md`):
+`LeanTests/Gui.lean`'s `main`; `docs/design/math-renderer.md`):
 
 1. The path fill (`Ideil.Core.PathFill`): coverage of simple shapes, half pixels, holes, a path
    much wider than its mask, overlapping parts counted once (KaTeX's surd draws its vinculum

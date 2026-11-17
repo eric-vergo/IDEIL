@@ -35,7 +35,7 @@ import Ideil.UI.WebPolicy
   Reveal, a graph link), else every node of the page; one is a jump, several a pick. A page
   without any (the graph, the index, a page off the site) dims the button (tooltip: no Lean
   declaration on this page).
-  The links come from the verso-blueprint fork (`docs/decisions/WP5-S3-anchors.md`); every page
+  The links come from the verso-blueprint fork (`docs/design/blueprint.md`); every page
   gets `<html data-lean-links>` from the native side so they are shown.
 * **Blueprint: Open** (`openSite`): the built site in a web tab, served by the in-process server
   (`AppJob.serveSite`, `Project.Serve`; one per process, reused). No site yet: build first; the

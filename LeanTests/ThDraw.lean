@@ -10,7 +10,7 @@ import LeanTests.Dark2026Theme
 
 Run alone with `IDEIL_TH12_ONLY=1` (`LeanTests/Gui.lean`'s `main`), and inside the `IDEIL_TH_ONLY=1`
 run. Checks of the slots that the theme file, the designer and the VS Code mapping knew but that
-no view painted (`docs/decisions/WP7-TH12-undrawn-slots.md`, group (a)):
+no view painted (`docs/design/theme-designer.md`, group (a)):
 
 1. per slot, through the owner probe: a built-in scene draws an element the slot owns, and a click
    there (the designer's `pick?` on the mark under the point; `b` for a background under a glyph)

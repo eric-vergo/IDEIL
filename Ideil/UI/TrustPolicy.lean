@@ -43,7 +43,7 @@ a mistyped setting never trusts everything.
 
 ## References
 
-* `docs/SECURITY.md` S-1; `docs/decisions/WP7-TR6-workspace-trust.md`.
+* `docs/SECURITY.md` S-1; `docs/design/workspace-trust.md`.
 -/
 
 namespace Ideil.UI

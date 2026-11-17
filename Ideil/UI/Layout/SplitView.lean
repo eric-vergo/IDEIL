@@ -72,7 +72,7 @@ and `src/vs/base/common/arrays.ts` (`pushToStart`, `pushToEnd`); the part table 
 (`sidebarPart.ts`, `editorPart.ts`, `editor.ts`'s `DEFAULT_EDITOR_MIN_DIMENSIONS`, `panelPart.ts`,
 `auxiliaryBarPart.ts`), commit `ba311972`; Copyright (c) 2015 - present Microsoft Corporation,
 MIT licence (`docs/THIRD-PARTY.md`, "VS Code layout and scrolling logic (ported)"). The design:
-`docs/decisions/WP7-FE8-point-first.md`.
+`docs/design/split-view-layout.md`.
 -/
 
 namespace Ideil.UI

@@ -11,7 +11,7 @@ import Ideil.Term.Width
 A `Screen` is a grid of styled cells. `Screen.diff` computes the runs of cells that differ between
 two frames; `Ideil.Term.Ansi` turns them into escape sequences. A wide glyph (`charWidth = 2`)
 takes its cell and a `cont` cell to its right; zero-width characters are dropped (see
-`docs/decisions/WP2-D-wide-chars.md`).
+`docs/design/editor-buffer.md`).
 
 The GUI-only parts of a `Screen` (`Deco`, `ImageDraw`, `WebDraw`, `ChromeOp`, `tiles`,
 `cursorPt`) are drawing hints the GUI replays over the cell canvas; the terminal renderer and
@@ -19,9 +19,9 @@ The GUI-only parts of a `Screen` (`Deco`, `ImageDraw`, `WebDraw`, `ChromeOp`, `t
 
 ## References
 
-* `docs/decisions/WP3-U1-decorations.md`: the decorations.
-* `docs/decisions/WP5-V1-pixel-chrome.md`: the pixel chrome.
-* `docs/decisions/WP6-M2-renderer.md`: the in-memory formula images.
+* `docs/design/chrome.md`: the decorations.
+* `docs/design/pixel-chrome.md`: the pixel chrome.
+* `docs/design/math-renderer.md`: the in-memory formula images.
 -/
 
 namespace Ideil.Term

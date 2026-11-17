@@ -33,8 +33,8 @@ the drawn row under it (`rowAt`).
 
 ## References
 
-* `docs/decisions/WP7-FE13-pane-scroll.md`: the surfaces that scroll by points and the choices.
-* `docs/decisions/WP7-FE12-pixel-scroll.md`: the editor's position (`State.scrollPos`), the model.
+* `docs/design/scrolling.md`: the surfaces that scroll by points and the choices.
+* `docs/design/scrolling.md`: the editor's position (`State.scrollPos`), the model.
 -/
 
 namespace Ideil.UI.RowScroll

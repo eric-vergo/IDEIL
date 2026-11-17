@@ -9,7 +9,7 @@
 #   tests/engine/run.sh            # run (builds ideil-engine first)
 #   tests/engine/run.sh --update   # regenerate *.expected from the embedded engine (one process)
 #   tests/engine/run.sh --serial   # one process, every section in order (the run in one process)
-# Parallel runs (docs/decisions/WP6-X3-parallel-tests.md): the sections are lanes (`lane <name>` blocks: one
+# Parallel runs (docs/design/testing.md): the sections are lanes (`lane <name>` blocks: one
 # per fixture of the first loop, one per editor-feature mode, then rename, hovergoal, symbols, tokens,
 # status, scratch, misc, lakeproj, nested, rok, oldtc, overflow, watchdog, plugins, runtime, lakerule, lookup, and the external
 # engine's beam436, oldtclsp, oldtc48) run at once by scripts/par.py

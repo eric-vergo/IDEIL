@@ -15,7 +15,7 @@ close sequence (close the master → SIGHUP, grace period, SIGKILL, reap).
 
 Readiness always comes from `poll`. The master is in non-blocking mode only so that a write
 larger than the free space in the slave's input queue returns short instead of blocking (a
-blocking write on a ready master still blocks; see `docs/decisions/WP3-T1-pty.md`); reads are only
+blocking write on a ready master still blocks; see `docs/design/terminal.md`); reads are only
 issued after `poll` reports the master readable.
 -/
 

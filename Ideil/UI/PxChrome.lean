@@ -34,7 +34,7 @@ import Ideil.UI.PxThemeSample
 # Pixel chrome: the status bar and the frame's chrome
 
 The GUI's chrome drawn with the pixel primitives (`ChromeOp`, window points) instead of cells
-(`docs/decisions/WP5-V1-pixel-chrome.md`). Here: the **status bar**, VS Code's 22 point band at
+(`docs/design/pixel-chrome.md`). Here: the **status bar**, VS Code's 22 point band at
 the window's bottom (`PxLayout.status`), its text in the UI font at 12 points, the branch /
 problem glyphs as Codicons. The reducer keeps its status row (`Layout.status`, the last row): the
 band shows it. Its content is `View.statusText`, cut into pieces at the item separators (`pieces`:

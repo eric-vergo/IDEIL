@@ -14,7 +14,7 @@ tab is a read-only `EditorDoc` of kind `DocKind.image info` (`Ideil.UI.RunImage`
 
 ## References
 
-* `docs/decisions/WP4-C3-image.md`: image tabs.
+* `docs/design/images-and-figures.md`: image tabs.
 -/
 
 namespace Ideil.UI

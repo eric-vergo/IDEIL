@@ -12,7 +12,7 @@ Ambiguous-width symbols (`∀ ⊢ ℕ ⟨⟩ α`) are 1, as in Terminal.app and 
 uses). The bidirectional controls and invisible format characters (`Ideil.Core.Invisible`)
 take one cell each: the screen draws them as a visible marker (`Screen.safeChar`, the editor).
 The table is a sorted array of inclusive ranges searched by bisection; see
-`docs/decisions/WP2-D-wide-chars.md` and `docs/decisions/WP7-TR14-markers.md`.
+`docs/design/editor-buffer.md` and `docs/design/editor-buffer.md`.
 -/
 
 namespace Ideil.Term

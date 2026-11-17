@@ -47,7 +47,7 @@ its map, owners and reach while their keys hold.
 
 ## References
 
-* `docs/decisions/WP7-TH5-designer.md`: the designer in cells.
+* `docs/design/theme-designer.md`: the designer in cells.
 -/
 
 namespace Ideil.UI.ThemePreview

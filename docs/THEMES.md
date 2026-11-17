@@ -108,7 +108,7 @@ editor.text = default
 - When `editor.text` has explicit colours (Light+), every cell left at the default colours is
   painted with them, so no pane shows the terminal's own background.
 - 17 slots are in the theme file, the theme editor and the VS Code snapshot mapping but no view
-  draws them: they wait for features IDEiL does not have (`docs/decisions/WP7-TH12-undrawn-slots.md`;
+  draws them: they wait for features IDEiL does not have (`docs/design/theme-designer.md`;
   their docstrings in `Ideil/UI/ThemeSlot.lean` say "Not drawn yet."):
   `editor.wordHighlightBg`, `editor.ruler`, `editor.codeLens`, `editor.stickyScrollBg`,
   `chrome.activityActive`, `chrome.statusBorder`, `chrome.dropdown`, `chrome.dropdownBorder`,
@@ -151,10 +151,10 @@ extension's grammar scopes matched against the themes' TextMate rules the way VS
 vendored snapshot, `vendor/vscode-theme/vscode-<version>.json`; the script writes
 `Ideil/UI/ThemeVsCode.lean` from the product's snapshot, and `--check` compares the two (the
 `theme-sync` stage), so a VS Code update changes nothing until a snapshot is adopted
-(`docs/decisions/WP6-X2-theme-sync.md`). Colours with an alpha (`#RRGGBBAA`) are blended onto the
+(`docs/design/theme-designer.md`). Colours with an alpha (`#RRGGBBAA`) are blended onto the
 background the role sits on (the editor's for editor overlays, the side bar's for list rows, the
 status bar's for status items; the table's `base`), because a cell colour is opaque. Sources and
-deviations: `docs/decisions/WP5-V2-dark-2026.md`.
+deviations: `docs/design/chrome.md`.
 
 - Lean tokens get what VS Code shows for Lean in Dark 2026: keywords, `#check`-style commands,
   `Type` / `Prop` / `Sort` and the braces of `s!` strings `#FF7B72` (`keyword` / `storage.type`),
@@ -398,7 +398,7 @@ and the question "`<name>` already exists. Replace it?" is answered with Replace
 A symbolic link at the path is replaced by the new file and the file it points to is left as it is.
 The prompt's offered file name is selected, so typing replaces it.
 The colours of an imported theme belong to its author. Decision:
-`docs/decisions/WP7-TH8-vscode-import.md`.
+`docs/design/theme-designer.md`.
 
 ## Keys
 
@@ -777,7 +777,7 @@ Reading and writing the whole file (`Ideil/Project/ThemeFile.lean`):
 
 ## Where the pixel chrome takes its colours
 
-`docs/decisions/WP5-V3-chrome.md` draws VS Code's chrome from the slots: the window (shell) is
+`docs/design/chrome.md` draws VS Code's chrome from the slots: the window (shell) is
 `chrome.titleBar`'s background, the cards `chrome.activityBar`, `chrome.sidebar`, `editor.text` and
 `panel.body`, their borders `chrome.activityBorder`, `chrome.editorGroupBorder`, `panel.border`; the
 tab strip `chrome.widget` (VS Code's `editorGroupHeader.connectedTabsBackground`, which has no slot:

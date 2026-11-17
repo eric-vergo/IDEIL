@@ -24,7 +24,7 @@ stub (status run, click, pick `TOML`), and the cells `tests/gui/lang_mouse.txt` 
 
 ## References
 
-* `docs/decisions/WP4-C1-languages.md`
+* `docs/design/lean-features.md`
 -/
 
 namespace PerTypeLanguages

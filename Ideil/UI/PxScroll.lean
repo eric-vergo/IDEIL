@@ -13,7 +13,7 @@ import Ideil.UI.Panel
 /-!
 # Overlay scrollbars and sashes in pixels
 
-`docs/decisions/WP5-V3-chrome.md`, "Scrollbars and sashes".
+`docs/design/chrome.md`, "Scrollbars and sashes".
 
 **Scrollbars**: VS Code's overlay sliders: 14 points wide on the editor (`editor.scrollbar.
 verticalScrollbarSize`), 10 on the lists (the tree, the panel, the infoview), at the pane's right

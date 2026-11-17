@@ -11,7 +11,7 @@ import Ideil.UI.VM.Types
 /-!
 # The find bar's view model
 
-What the find bar shows, for both painters (`docs/decisions/WP6-B5-view-models.md`): the two fields
+What the find bar shows, for both painters (`docs/design/view-models.md`): the two fields
 (text, cursor, which one is active, a selected query), the match count and whether it is an error,
 the buttons with their on state, and the key that opens the replace row. No geometry: the terminal's
 bar (`CellFind`: ` Find:` and ` Replace:` rows, `[↑] [↓] [Aa] …` right-aligned, the hint shortened

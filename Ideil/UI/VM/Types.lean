@@ -8,7 +8,7 @@ import Ideil.UI.Commands
 /-!
 # View-model types
 
-The shared vocabulary of the view models (`docs/decisions/WP6-B5-view-models.md`). A surface's view
+The shared vocabulary of the view models (`docs/design/view-models.md`). A surface's view
 model carries its content and its *semantic* targets (what an item is: a find button, a tab's close
 button, a title bar control), never geometry. Each painter keeps its own geometry (the cell painter
 in cells, the pixel painter in VS Code's points) and returns, with its drawing, the rectangles of

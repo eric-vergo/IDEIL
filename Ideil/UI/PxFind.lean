@@ -9,7 +9,7 @@ import Ideil.UI.PxIcons
 /-!
 # The find / replace widget in pixels
 
-VS Code's find widget (`docs/decisions/WP5-V3-chrome.md`, "Find widget"): an overlay at the top
+VS Code's find widget (`docs/design/chrome.md`, "Find widget"): an overlay at the top
 right of the editor (14 points in from the right: the scrollbar, 4 below its top), 419 wide, 34
 high (64 with the replace row), `editorWidget.background`, the widget shadow, radius 8
 (`.find-widget`); the replace chevron (18 wide) at the left, the find input

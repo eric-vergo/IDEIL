@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# scripts/generator-build.sh on planted trees, offline (docs/decisions/WP7-BP4c-bundled-generator.md):
+# scripts/generator-build.sh on planted trees, offline (docs/design/blueprint.md):
 # a scratch tree holds the script and a stand-in generator/ package whose manifest pins one git
 # package, `fake`, and whose `ideil-vbp-lib` target writes a file (no Verso is built). Checks:
 #   1. the pin on no source on the machine: exit 1, the message names the package, its revision,

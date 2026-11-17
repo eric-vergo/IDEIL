@@ -8,7 +8,7 @@ import Ideil.UI.VM.Types
 /-!
 # The GUI's hit map
 
-One hit-testing path for the pixel GUI (`docs/decisions/WP6-B5-view-models.md`, "Hit testing"). The
+One hit-testing path for the pixel GUI (`docs/design/view-models.md`, "Hit testing"). The
 shell builds one `Map` per frame state (`Map.of`): the layout once, then every surface's layer in a
 fixed priority (topmost first: the status area, the modal dialog and key reference, the title bar,
 an open menu or quick pick, the find widget, the popups, the sliders, the tab strips, the side bar,

@@ -23,8 +23,8 @@ the menu entries and the mouse-only script.
 
 ## References
 
-* `docs/decisions/WP4-B3-web-window.md`
-* `docs/decisions/WP5-B8-webview-embed.md`
+* `docs/design/site-server.md`
+* `docs/design/site-server.md`
 -/
 
 namespace WebCommands

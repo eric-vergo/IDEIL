@@ -12,7 +12,7 @@ import Ideil.UI.VM.Types
 # The key reference's view model
 
 What the key reference (`Mode.help`, F1, Help ▸ Key Reference) shows, for both painters
-(`docs/decisions/WP6-B5-view-models.md`): its title, one row per bound command (generated from
+(`docs/design/view-models.md`): its title, one row per bound command (generated from
 `KeyMap`, so it cannot drift from the dispatch), then the legend rows; the reducer's scroll
 (`State.helpScroll`, in terminal rows) and its largest useful value. The terminal's box
 (`CellHelp`) and the GUI's page (`PxHelp`) lay the rows out in their own units; the pixel page's

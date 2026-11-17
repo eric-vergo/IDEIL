@@ -69,7 +69,7 @@ for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
 log="$work/gui.log"
 [ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }
 # the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on).
-# IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/decisions/WP6-T0-display.md).
+# IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/design/pixel-chrome.md).
 # A background instance unless GUI_FOREGROUND=1 (GUI_DRIVE_ENV can still override it).
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
 [ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }

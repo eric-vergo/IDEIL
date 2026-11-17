@@ -27,7 +27,7 @@ stands for no cell.
 
 ## References
 
-* `docs/decisions/WP5-V6-panel.md`: the panel lists' design.
+* `docs/design/chrome.md`: the panel lists' design.
 -/
 
 namespace Ideil.UI.PxPanelList

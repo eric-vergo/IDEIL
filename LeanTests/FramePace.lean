@@ -13,7 +13,7 @@ import LeanTests.Support.Events
 
 Run from `LeanTests/Gui.lean`'s `main`. The display-rate pace itself is the backend's
 (`c/ideil_gui_pace.c`, measured by the frame trace); here the parts the loop decides
-(`docs/decisions/WP7-FE6-pacing.md`):
+(`docs/design/frame-pacing.md`):
 
 1. `tickPlan`, pure: when a tick draws, when it waits for input and how long, when a frame only
    background work wants is held back (never one that shows an engine answer's new goals);

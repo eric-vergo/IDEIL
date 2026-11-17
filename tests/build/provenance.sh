@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The provenance of a bundle (docs/decisions/WP7-PV3-build-manifests.md), without building one:
+# The provenance of a bundle (docs/design/build-manifests.md), without building one:
 #   1. scripts/build-manifest.py selftest (the path check, the normalisation, the manifests);
 #   2. the raylib pin (lakefile.lean `raylibPin`, `raylibCheck`, run with the toolchain's `lean` as
 #      tests/build/local_headers.sh runs `localHeaders`): the installed raylib passes when it is

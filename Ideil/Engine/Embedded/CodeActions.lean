@@ -27,7 +27,7 @@ an engine that runs the elaborator itself does not have, so it always answered n
 
 ## References
 
-* `docs/decisions/WP3-E3-code-actions.md`: the design of code actions.
+* `docs/design/lean-features.md`: the design of code actions.
 -/
 
 namespace Ideil.Engine.Embedded

@@ -13,7 +13,7 @@ import Ideil.UI.Panel
 /-!
 # Pixel scrolling in the panes, the lists and the other tab kinds
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE13-pane-scroll.md`). With pixel chrome
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/scrolling.md`). With pixel chrome
 the quick pick, the Explorer tree, the panel's lists (Problems, Search, References …), the hover,
 the infoview, the diff and Markdown preview tabs and the Welcome page scroll by points, as VS Code's
 lists, trees, hovers and editors do: a position is the first row shown and the points of it scrolled

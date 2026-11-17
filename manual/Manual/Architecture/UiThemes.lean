@@ -676,8 +676,8 @@ tag := "arch-ui-themes-drawn"
 
 The theme file, the designer and the VS Code mapping know every VS Code colour role IDEiL maps, also
 those of elements IDEiL does not have. A slot is drawn where the element exists, with VS Code's
-default behaviour as the reference for when it shows (the decision record on the undrawn slots in
-{file}`docs/decisions/`): the current line's outline (in the GUI, while nothing is selected, in the
+default behaviour as the reference for when it shows
+({file}`docs/design/theme-designer.md`): the current line's outline (in the GUI, while nothing is selected, in the
 line's
 own colour where the theme gives the line a background, as VS Code's presets do), the active indent
 guide, the bracket pair's outline, the other occurrences of the selected text, the selection of an

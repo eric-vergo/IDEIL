@@ -2,7 +2,7 @@
 
 `bash scripts/bundle-app.sh [--flavour product|test] [--test] [--dmg] [--install] [--no-docs]
 [--no-books] [--no-generator]` builds the app. There are two flavours of one tree
-(`docs/decisions/WP7-TR9-product-build.md`):
+(`docs/design/product-build.md`):
 
 - the **product** (the default, `dist/IDEiL.app`): what a user gets. It honours no test hook
   (`Ideil.Rt.TestHooks`) and links none of the C test objects, which `scripts/product-check.sh static`
@@ -59,7 +59,7 @@ no font is involved. `tests/build/dmg_layout_test.py` and `tests/build/dmg_build
 | `Contents/MacOS/IDEiL` | `lake build ideil-gui-product` (the test build: `ideil-gui`), renamed; the bundle's only executable (`CFBundleExecutable`). Its start-up Cocoa code is `c/ideil_gui_cocoa.m`. raylib is linked statically |
 | `Contents/MacOS/ideil-engine` | the built-in engine worker (`ideil-engine --serve`), statically linked: the supervised engine's fallback |
 | `Contents/MacOS/ideil-engine-rt` | the shared-runtime worker's launcher (`c/ideil_engine_rt.c`, plain C, system libraries only, no rpath) |
-| `Contents/Frameworks/libideil_engine.dylib` | the engine library the launcher runs on the installed toolchain's shared runtime, after the supervisor checked that runtime against the hashes compiled into the app (`docs/decisions/WP7-EN9-shared-runtime-worker.md`) |
+| `Contents/Frameworks/libideil_engine.dylib` | the engine library the launcher runs on the installed toolchain's shared runtime, after the supervisor checked that runtime against the hashes compiled into the app (`docs/design/engine-worker.md`) |
 | `Contents/Frameworks/libideil_vbp.dylib` | the blueprint site generator (verso-blueprint's `vbp` from the project's forks at the revisions `generator/lake-manifest.json` pins), built offline by `scripts/generator-build.sh` and run by `ideil-engine-rt` after the same runtime check |
 | `Contents/Resources/IDEiL.icns`, `logo.png`, `file-icons.bin` | drawn by `ideil-art` from Lean values (IdeilArt/, with PILean; a turnstile in a gold gradient on a teal-to-navy tile): the icon set (`ideil-art iconset`, joined by `iconutil`; `CFBundleIconFile`), the Welcome page's mark and the manual's logo (`.lake/build/art/logo.png`) and the drawn file icons the Explorer, tabs and breadcrumbs show (`.lake/build/art/file-icons.bin`); `art-sync` fails when a picture is not what `tests/art/hashes.txt` records |
 | `Contents/Resources/codicon.ttf` | `vendor/codicons/codicon.ttf` (CC BY 4.0), the pixel chrome's icons |
@@ -71,7 +71,7 @@ no font is involved. `tests/build/dmg_layout_test.py` and `tests/build/dmg_build
 | `Contents/Resources/library/catalogue.txt` | `mac/library/catalogue.txt`: the Library's rows |
 | `Contents/Resources/src/` | the source the app was built from, with its `MANIFEST`; the manual's source links open it read-only |
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean` and the build identity; declares the `.lean` document type and folders, so the app appears under Open With |
-| `Contents/Resources/BUILD-INPUTS.json`, `BUILD-OUTPUTS.json` | `scripts/build-manifest.py` (`docs/decisions/WP7-PV3-build-manifests.md`): what went into the build and the hash of every file that came out (programs with the signature cut off and the identity slot reset); `bundle-app.sh` checks the signed bundle against both and refuses a binary holding a `/Users/` path other than the Lean toolchain's own. Verify This Build checks the app against them |
+| `Contents/Resources/BUILD-INPUTS.json`, `BUILD-OUTPUTS.json` | `scripts/build-manifest.py` (`docs/design/build-manifests.md`): what went into the build and the hash of every file that came out (programs with the signature cut off and the identity slot reset); `bundle-app.sh` checks the signed bundle against both and refuses a binary holding a `/Users/` path other than the Lean toolchain's own. Verify This Build checks the app against them |
 
 The app is signed ad hoc (`CODESIGN_IDENTITY` or `IDEIL_SIGN_IDENTITY` for a real identity). It runs
 on the Mac that built it; a copy downloaded or built on another Mac is not notarized, so Gatekeeper
@@ -252,7 +252,7 @@ file within its size, and written to a temporary file of its own, flushed and re
   the binary is linked with `-mmacosx-version-min=26.0`.
 - The link uses Lean 4.35's bundled `ld64.lld`, which cannot read the TAPI stubs of the macOS 27 SDK.
   `macSdkPath` in `lakefile.lean` then links against the newest older `MacOSX*.sdk` installed beside it;
-  an explicit `SDKROOT` is honoured first (`docs/decisions/mac-sdk-tapi.md`).
+  an explicit `SDKROOT` is honoured first (`docs/design/mac-bundle.md`).
 - `Contents/MacOS/IDEiL` and `ideil-engine` each link the Lean toolchain's runtime, elaborator and
   kernel statically.
 - Apple Silicon only (`LSArchitecturePriority`), as is the rest of the Mac build.

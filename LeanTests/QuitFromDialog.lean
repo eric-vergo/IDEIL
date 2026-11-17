@@ -11,7 +11,7 @@ import LeanTests.Support.Events
 
 Run from `LeanTests/Gui.lean`'s `main`. VS Code quits on Cmd-Q while one of its dialogs is open
 (observed on the pinned copy with its native dialogs, macOS's default: the copy exits and keeps
-the unsaved buffer's backup; `docs/decisions/WP7-FX13-quit-dialog.md`). IDEiL's dialogs are its
+the unsaved buffer's backup; `docs/design/frame-pacing.md`). IDEiL's dialogs are its
 own, so the reducer decides (`State.keyEvent`): the quit key (Ctrl-Q; Cmd-Q, which the menu bar
 hands on as that key) closes a dialog that has no answer for it, unanswered, and runs the quit
 command.

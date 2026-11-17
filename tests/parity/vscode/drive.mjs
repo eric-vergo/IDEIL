@@ -1,6 +1,6 @@
 // Released under Apache 2.0 license as described in the file LICENSE.
 // Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-// The VS Code side of the parity harness (docs/decisions/WP7-FE3-vscode-harness.md): starts the
+// The VS Code side of the parity harness (docs/design/vscode-parity.md): starts the
 // pinned scratch copy of VS Code, drives it over the Chrome DevTools protocol on a loopback port with
 // the installed Playwright (connectOverCDP; no OS input, no global tap, no AppleScript), measures the
 // parity metrics M1-M12 of docs/measurements/vscode-parity.md and writes one JSON per session.

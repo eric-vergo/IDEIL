@@ -20,7 +20,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    URL's fragment names, else the page's nodes (a pick when several); on a page without any it is
    dimmed with a tooltip and says so;
 2. what a `lean:source/…` link may open (`BlueprintAnchors.resolveSource`,
-   `docs/decisions/WP6-F2-web-links.md`): a `.lean` file inside the project root (or one of its
+   `docs/design/site-server.md`): a `.lean` file inside the project root (or one of its
    top-level folders) or inside a package of `.lake/packages`, symbolic links resolved; never a
    `..` path, an absolute path or a file a link inside the project points to elsewhere. (That a
    page's script cannot follow a `lean:` link at all is the native side's:

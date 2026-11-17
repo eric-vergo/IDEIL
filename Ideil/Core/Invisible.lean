@@ -46,7 +46,7 @@ panel, as VS Code's `editor.unicodeHighlight` and `editor.renderControlCharacter
 
 * `docs/SECURITY.md`, finding S-10.
 * N. Boucher and R. Anderson, *Trojan Source: Invisible Vulnerabilities* (2021).
-* `docs/decisions/WP7-TR14-markers.md`: the marker, the set and the Problems row.
+* `docs/design/editor-buffer.md`: the marker, the set and the Problems row.
 -/
 
 namespace Ideil.Core.Invisible

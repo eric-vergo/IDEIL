@@ -35,7 +35,7 @@ search for a complete spec.
 
 ## References
 
-* `docs/decisions/WP7-TH14-provenance.md`: paint provenance.
+* `docs/design/theme-designer.md`: paint provenance.
 -/
 
 namespace Ideil.UI.Paint

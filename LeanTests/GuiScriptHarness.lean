@@ -15,7 +15,7 @@ import Ideil.UI.WebPolicy
 /-!
 # Scripted-GUI assertion harness tests
 
-Checks of the scripted-GUI assertion harness (`docs/decisions/WP5-T1b-harness.md`), run from
+Checks of the scripted-GUI assertion harness (`docs/design/testing.md`), run from
 `LeanTests/Gui.lean`'s `main`: the `expect` / `probe` / `web` steps parse, `expect` waits for a
 frame without injected events and for the value (fake clock), fails with the value it saw after
 its time; `IdeilGui.Probe` reads the state and screen the shell recorded; `IdeilGui.WebTest`

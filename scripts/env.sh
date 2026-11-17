@@ -2,7 +2,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Source this to put the Lean toolchain on PATH: `source scripts/env.sh`. scripts/home-isolate.sh
 # sources it too, so every suite runs under the toolchain fixed here; scripts/home_isolate.py is
-# its Python twin (docs/decisions/WP7-TR5-suite-toolchain.md).
+# its Python twin (docs/design/testing.md).
 # macOS (elan): the toolchain is the one this checkout's lean-toolchain names, IDEIL_SUITE_TOOLCHAIN
 # (leanprover/lean4:v4.35.0), found in elan's folder by name: IDEIL_SUITE_TOOLCHAIN_DIR =
 # $ELAN_HOME/toolchains/leanprover--lean4---v4.35.0 (ELAN_HOME defaults to the real home's .elan:

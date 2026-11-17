@@ -22,7 +22,7 @@ Each row has a mode: `fail` rows fail the gate when IDEiL misses the target or t
 `report` rows are shown and never fail it; `not run` rows belong to a part of the runner that did not run (not
 selected with `--only`, or without its project copy), so they neither pass nor fail (a run directory without
 `parts` in its meta.json counts every part as run). A metric becomes `fail` once it has passed with margin in
-five consecutive runs on this machine (docs/decisions/WP7-FE2-parity.md); MODES below is the one place that says
+five consecutive runs on this machine (docs/design/vscode-parity.md); MODES below is the one place that says
 which.
 
 Latencies from scripted steps (M5, M6, M7) are read from the frame trace: a step that injects input runs at the
@@ -56,7 +56,7 @@ MODES = {
     "M1 text x": "fail",
     "M2 notch": "fail", "M2 burst": "fail", "M2 precise": "fail", "M2 posted": "fail", "M2 monotone": "fail",
     "M2 trace": "fail",
-    # M7 since the goals are asked for on every tick (docs/decisions/WP7-FX3-goal-request.md): at most VS Code's
+    # M7 since the goals are asked for on every tick (docs/design/lean-features.md): at most VS Code's
     # median; failing only in a run that opened the project (`--rok`, `--only m7`), reported "not run" otherwise
     "M7 goals": "fail",
 }

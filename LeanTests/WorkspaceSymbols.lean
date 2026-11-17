@@ -12,7 +12,7 @@ import Ideil.UI.Panel
 /-!
 # Go to Symbol in Workspace
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE16-workspace-symbols.md`), on the
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/search-and-symbols.md`), on the
 small workspace `FindReferences.writeWorkspace` writes (package `W` with `W.foo`, package `P` with
 `P.bar`, the unbuilt `W/D.lean`), its `.ilean` files written by Lean's own `ToJson`.
 

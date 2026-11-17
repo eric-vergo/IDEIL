@@ -247,7 +247,7 @@ class App:
         # The command bar is on by default in the terminal at 100+ columns. The harness
         # sets it only with IDEIL_CHROME=on, since 44 scenarios at 100+
         # columns pin row numbers without it; `unenv IDEIL_COMMAND_BAR` (scenario 94) sees the
-        # real default. docs/decisions/WP4-M3-command-bar-default.md.
+        # real default. docs/design/keys-and-menus.md.
         if "IDEIL_COMMAND_BAR" not in e and "IDEIL_COMMAND_BAR" not in removed:
             e["IDEIL_COMMAND_BAR"] = "on" if e.get("IDEIL_CHROME") == "on" else "off"
         # With no settings folder IDEiL keeps crash-recovery copies in the per-user temporary

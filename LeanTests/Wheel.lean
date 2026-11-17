@@ -13,7 +13,7 @@ import Ideil.UI.WebPolicy
 /-!
 # The wheel: one size-aware path for every surface
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE5-wheel.md`).
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/scrolling.md`).
 
 1. The pure helper (`Wheel.advance`, `Wheel.distanceU`): tables of event sequences — single
    notches, a burst of notches in one frame, a hundred 0.1-step precise events, a trackpad stream,

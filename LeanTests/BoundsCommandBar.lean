@@ -15,7 +15,7 @@ import Ideil.UI.Panel
 
 Checks of boundaries, command bar, UI config and rounded decorations, run from
 `LeanTests/Gui.lean`'s `main`: the pure layout / reducer parts and the stub backend's pointer
-shapes and decorations (`docs/decisions/WP3-U9-boundaries-commandbar.md`).
+shapes and decorations (`docs/design/split-view-layout.md`).
 -/
 
 namespace BoundsCommandBar

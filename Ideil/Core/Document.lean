@@ -12,7 +12,7 @@ buffer text. Loading and saving are `Ideil.Project.Document` (`Document.load`, `
 
 Loading strips one final `\n` (remembered in `finalNewline`) so a file of
 N newline-terminated lines shows N lines. Saving adds it back.
-See `docs/decisions/WP-01-final-newline.md`.
+See `docs/design/editor-buffer.md`.
 
 The rules the record carries:
 * CRLF files (`crlf`): `\r\n` is a line ending on load, and every `\n` is written

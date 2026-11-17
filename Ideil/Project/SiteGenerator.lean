@@ -52,8 +52,8 @@ with, so the message says once which of the two happened.
 
 ## References
 
-* `docs/decisions/WP7-BP4c-bundled-generator.md`: the build, the size, the licences.
-* `docs/decisions/WP7-EN9-shared-runtime-worker.md`: the launcher and the check.
+* `docs/design/blueprint.md`: the build, the size, the licences.
+* `docs/design/engine-worker.md`: the launcher and the check.
 -/
 
 namespace Ideil.Project.SiteGenerator

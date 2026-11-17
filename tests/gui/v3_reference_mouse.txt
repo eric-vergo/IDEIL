@@ -1,4 +1,4 @@
-# The reference state of the chrome (docs/decisions/WP5-V3-chrome.md, "Reference state";
+# The reference state of the chrome (docs/design/chrome.md, "Reference state";
 # the goldens): scripts/v3-shots.sh runs it on a copy of tests/fixtures/v3review at 1440 x 900
 # points, Dark 2026, engine off. Mouse-only (wait move mouse menu resize shot quit); every chrome item
 # by its named target (Ideil/UI/PxTargets.lean). The shots: the project with the tree and the outline,

@@ -13,7 +13,7 @@ import Ideil.UI.RunMouse
 # What a mark says was checked
 
 The wording of the displays that say something was checked, pinned to the state behind each
-(`docs/decisions/WP8-R8-X5-what-proved-means.md`):
+(`docs/design/proved-and-marks.md`):
 
 1. **The re-check's label.** A checker that declines a file because it uses `sorry` is shown as
    "skipped: the file uses sorry", never as the checker's own "not implemented yet"; any

@@ -29,7 +29,7 @@ Resident blueprint builds (`vbp build --resident`), run from `LeanTests/Gui.lean
    the session (exit 130) and the next request starts a new one; a request for another workspace
    ends the session.
 
-See `docs/decisions/WP6-S5-incremental.md`.
+See `docs/design/blueprint.md`.
 -/
 
 namespace ResidentBuilds

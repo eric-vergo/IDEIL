@@ -44,7 +44,7 @@ built only for the first word of a line and for names.
 
 ## References
 
-* `docs/decisions/WP5-O1-outline.md`: the syntactic outline.
+* `docs/design/search-and-symbols.md`: the syntactic outline.
 -/
 
 namespace Ideil.UI

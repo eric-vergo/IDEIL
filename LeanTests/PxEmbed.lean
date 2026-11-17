@@ -9,7 +9,7 @@ import LeanTests.Support.Events
 /-!
 # Embedded frames in the composed frame
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE9b-embeds.md`). A composed frame
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/split-view-layout.md`). A composed frame
 can carry other composed frames (`Ideil.UI.Embed`, `PxFrame.screen`'s `embeds`): the theme
 designer's preview of the app is one. Checked on a host of `PixelHitPath`'s scenes and a trivial
 embed (one cell, one rectangle under its tiles, one text op over them, one tile):

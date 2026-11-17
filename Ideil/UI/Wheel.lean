@@ -55,7 +55,7 @@ The constants and the classifier are ported (logic, not text) from Code-OSS,
 `src/vs/base/browser/ui/scrollbar/scrollableElement.ts` (`MouseWheelClassifier`,
 `SCROLL_WHEEL_SENSITIVITY`, `_onMouseWheel`) and `src/vs/base/browser/mouseEvent.ts`, commit
 `ba311972`; Copyright (c) 2015 - present Microsoft Corporation, MIT licence (`docs/THIRD-PARTY.md`,
-"VS Code layout and scrolling logic (ported)"). The decision: `docs/decisions/WP7-FE5-wheel.md`.
+"VS Code layout and scrolling logic (ported)"). The decision: `docs/design/scrolling.md`.
 -/
 
 namespace Ideil.UI

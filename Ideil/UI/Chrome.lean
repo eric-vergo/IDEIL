@@ -31,7 +31,7 @@ state; `View` draws it, `RunChrome` reacts to presses on it.
 
 ## References
 
-* `docs/decisions/WP3-U8-chrome.md`: the chrome.
+* `docs/design/chrome.md`: the chrome.
 -/
 
 namespace Ideil.UI

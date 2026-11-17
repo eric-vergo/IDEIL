@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The proof that the suites do not depend on `elan default` (docs/decisions/WP7-TR5-suite-toolchain.md):
+# The proof that the suites do not depend on `elan default` (docs/design/testing.md):
 # it builds a scratch ELAN_HOME whose settings name ANOTHER toolchain as the default (the one
 # tests/fixtures/beam436 names, 4.36.0-rc2) and whose toolchains and proxies are symbolic links to the
 # installed ones, in folders made read-only, then runs the suites under it with every PATH entry of the

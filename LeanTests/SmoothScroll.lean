@@ -11,7 +11,7 @@ import Ideil.UI.Panel
 /-!
 # Smooth scrolling
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE17-smooth-scrolling.md`). With the
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/scrolling.md`). With the
 `smoothScrolling` setting on, a wheel notch and the editor's keys and jumps ease to their target
 over 125 ms on VS Code's curve, as observed in the pinned VS Code
 (`docs/measurements/smooth-scrolling.md`):

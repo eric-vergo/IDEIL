@@ -250,7 +250,7 @@ most
 100 levels deep, a deeper folder refused by name), which decides by `lstat(2)` and unlinks a link
 instead of following it; the other recursive walks (the blueprint site's pages, the `.ilean` index)
 descend only into real directories ({name}`Ideil.Rt.IO.isRealDir`). The audit of every tree walk,
-with what each does with a link, is in the decision records ({file}`docs/decisions/`).
+with what each does with a link, is in {file}`docs/design/workspace-and-files.md`.
 {api}`Ideil.Project.Ignore` reads the root's {file}`.gitignore` and `.git/info/exclude`, with the
 common
 subset of git's syntax — comments, `!` to re-include, a trailing `/` for directories only, patterns

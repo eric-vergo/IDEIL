@@ -19,7 +19,7 @@ the session text, `Session.ofState`, `State.applySession`, `State.sessionKick` (
 save before `.quit`), the workspace hooks, `View: Reopen Session Tabs`, the session files (save /
 load / `fileFor` / `prune`), `initialState` and `IdeilGui.run` on a folder with a session, and
 the cells `tests/gui/session_mouse_1.txt` / `session_mouse_2.txt` press
-(`docs/decisions/WP4-W2-session.md`).
+(`docs/design/recovery-and-hot-exit.md`).
 -/
 
 namespace SessionRestore

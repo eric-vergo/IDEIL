@@ -19,7 +19,7 @@ separators (a context menu has no separator rows).
 
 ## References
 
-* `docs/decisions/WP4-M3-menus.md`: the menus.
+* `docs/design/keys-and-menus.md`: the menus.
 -/
 
 namespace Ideil.UI

@@ -76,7 +76,7 @@ Boundaries and the command bar: `64_boundaries` (120x40, `env IDEIL_CHROME=on`,
 row lower; a raw SGR press / drag / release on the sidebar border moves its `│`, a double click
 resets it to column 27, Ctrl-P puts `> ` on row 0). The harness sets `IDEIL_CONFIG=off`, so no
 scenario reads or writes `~/.config/ideil/config`. The bar is the terminal's default at
-100+ columns (`docs/decisions/WP4-M3-command-bar-default.md`); the harness sets
+100+ columns (`docs/design/keys-and-menus.md`); the harness sets
 `IDEIL_COMMAND_BAR` = `on` iff `IDEIL_CHROME=on`, else `off`, so the scenarios above keep their rows;
 `unenv IDEIL_COMMAND_BAR` sees the real default. Menus by mouse: `94_tui_menus` (120x40 at
 the defaults: row 0 is ` ◀ ▶  ≡ …`; `click 7 1` on `≡` lists the menus on rows 1..8 at x 6, a row opens

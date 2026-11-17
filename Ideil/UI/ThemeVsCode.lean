@@ -33,8 +33,8 @@ what the preset uses: `ThemeVsCode.blend`). `docs/THEMES.md`'s Dark 2026 table i
 
 ## References
 
-* `docs/decisions/WP5-V2-dark-2026.md`: the slot mapping and the blending.
-* `docs/decisions/WP6-X2-theme-sync.md`: the vendored snapshot and the sync check.
+* `docs/design/chrome.md`: the slot mapping and the blending.
+* `docs/design/theme-designer.md`: the vendored snapshot and the sync check.
 -/
 
 namespace Ideil.UI.ThemeVsCode

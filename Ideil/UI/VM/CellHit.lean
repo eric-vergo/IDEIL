@@ -9,7 +9,7 @@ import Ideil.UI.State.Layout
 /-!
 # The cell front end's hit map
 
-The cell-side twin of `VM.Hit.Map` (`docs/decisions/WP6-B5-view-models.md`, "Hit testing"): the hit
+The cell-side twin of `VM.Hit.Map` (`docs/design/view-models.md`, "Hit testing"): the hit
 rectangles of the cell painters of a frame state, topmost last, so that the reducer's mouse rules
 ask what a cell *is* (a find button, the key reference's `[×]`) instead of re-deriving the painters'
 geometry. Only the surfaces on their view models are in it; the others keep their cell rules

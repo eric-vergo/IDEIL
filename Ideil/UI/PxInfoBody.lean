@@ -23,7 +23,7 @@ reaches into the blank row above its own (`cellAt?`).
 
 ## References
 
-* `docs/decisions/WP5-V6-infoview.md`: the infoview body's design.
+* `docs/design/lean-features.md`: the infoview body's design.
 -/
 
 namespace Ideil.UI.PxInfoBody

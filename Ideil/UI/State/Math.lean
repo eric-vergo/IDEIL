@@ -24,9 +24,9 @@ math).
 
 ## References
 
-* `docs/decisions/WP6-M1-display-map.md`: the display map.
-* `docs/decisions/WP7-TX4-lean-math.md`: the formulas LeAnTeX lays out.
-* `docs/decisions/WP7-TX8-web-math-removed.md`: LeAnTeX as the only engine.
+* `docs/design/math-renderer.md`: the display map.
+* `docs/design/math-renderer.md`: the formulas LeAnTeX lays out.
+* `docs/design/math-renderer.md`: LeAnTeX as the only engine.
 -/
 
 namespace Ideil.UI

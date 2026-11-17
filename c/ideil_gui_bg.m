@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * A test hook, the background instance (docs/decisions/WP6-X3-parallel-tests.md): with
+ * A test hook, the background instance (docs/design/testing.md): with
  * IDEIL_GUI_BACKGROUND=1 (the scripted launchers set it) the app never becomes the active or frontmost
  * application and none of its windows is ever on a screen, so scripted runs can go side by side and next
  * to another real-input run without taking its focus, its keys or its window's place. At load:

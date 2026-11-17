@@ -2,8 +2,8 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The whole acceptance of this checkout, in the fastest valid order (parallel tests,
-# docs/decisions/WP6-X3-parallel-tests.md); what a developer runs before landing a change:
-# Two builds of one tree (docs/decisions/WP7-TR9-product-build.md): every suite runs on the test build
+# docs/design/testing.md); what a developer runs before landing a change:
+# Two builds of one tree (docs/design/product-build.md): every suite runs on the test build
 # (ideil, ideil-gui, the test bundle dist/test/IDEiL.app), which honours the test hooks; the product
 # (ideil-product, ideil-gui-product, dist/IDEiL.app) is checked statically and with one launch.
 #   1. build: every target once (lake build --wfail, the three test executables, ideil-gui, ideil-engine,

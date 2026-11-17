@@ -11,7 +11,7 @@ import Ideil.UI.RunTreeOps
 /-!
 # The activity bar and the side bar in pixels
 
-`docs/decisions/WP5-V3-chrome.md`, "Activity bar" and "Side bar".
+`docs/design/chrome.md`, "Activity bar" and "Side bar".
 
 **Activity bar** (VS Code's floating card, 44 wide): Explorer, Search, Source Control (badge: the
 changed files), Blueprint, Documentation; the gear at the bottom. Codicons 24 in

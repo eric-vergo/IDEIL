@@ -14,7 +14,7 @@ import Ideil.UI.Layout.Points
 /-!
 # The GUI's point-first layout
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE9-point-layout.md`). With pixel
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/split-view-layout.md`). With pixel
 chrome the panes are laid out in points by VS Code's split views (`Ideil/UI/Layout/Points.lean`)
 and the cell grid is derived from them. Checked here through the stub shell's own frames
 (`IdeilGui.step`: the window's size read, the grid derived, the reducer's `.resize`, the pane

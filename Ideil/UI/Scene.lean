@@ -38,7 +38,7 @@ only through `Ideil/UI/Scene/Id.lean`.
 
 ## References
 
-* `docs/decisions/WP7-TH13-scenes.md`: the scene library, the reference size and the measured
+* `docs/design/theme-designer.md`: the scene library, the reference size and the measured
   minimum sizes.
 -/
 

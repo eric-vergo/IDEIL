@@ -18,8 +18,8 @@ other length here is in whole points; the DPI scale is a percentage (200 on a Re
 
 ## References
 
-* `docs/decisions/WP5-V1-pixel-chrome.md`: the pixel chrome.
-* `docs/decisions/WP5-V3-chrome.md`: the composed layout ("Layout model") and the source of each
+* `docs/design/pixel-chrome.md`: the pixel chrome.
+* `docs/design/chrome.md`: the composed layout ("Layout model") and the source of each
   VS Code metric.
 -/
 

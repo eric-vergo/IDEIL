@@ -16,8 +16,8 @@ Checks of mouse control on the theme designer, run from `LeanTests/Gui.lean`'s `
 wheel (`wheelTop?`), the picker's wheel / nudges / buttons / title glyphs, the compact box, the
 keys that replaced the slot action row, pointing at the preview (what paints a cell, from the
 scene's provenance) and `ThemeSlot.ofToken`, `clickable`, and the stub backend (hand pointer, a
-wheel repaint, `[Cancel]`); see `docs/decisions/WP4-W5-theme-mouse.md` and
-`docs/decisions/WP7-TH5-designer.md`.
+wheel repaint, `[Cancel]`); see `docs/design/theme-designer.md` and
+`docs/design/theme-designer.md`.
 -/
 
 namespace ThemeDesignerMouse

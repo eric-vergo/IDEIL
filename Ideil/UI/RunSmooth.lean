@@ -10,7 +10,7 @@ import Ideil.UI.Panel
 
 With the `smoothScrolling` setting on and pixel chrome (`State.smoothOn`), the reducer eases what
 VS Code eases with `editor.smoothScrolling`, observed in the pinned copy
-(`docs/decisions/WP7-FE17-smooth-scrolling.md`), over 125 ms on VS Code's curve
+(`docs/design/scrolling.md`), over 125 ms on VS Code's curve
 (`Ideil.UI.SmoothScroll`):
 
 * **A mouse-wheel notch** (the classifier's physical wheel; a trackpad's precise deltas are never

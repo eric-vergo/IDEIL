@@ -15,7 +15,7 @@ import LeanTests.Support.Fixtures
 # Pixel hit path and composed frame
 
 The pixel hit path and the composed frame, pinned over a matrix of GUI states (run from
-`LeanTests/Gui.lean`'s `main`; `docs/decisions/WP6-B5-view-models.md`, "Zero-diff checks").
+`LeanTests/Gui.lean`'s `main`; `docs/design/view-models.md`, "Zero-diff checks").
 
 Every scene is a pixel-chrome state (window size, zoom, side bar, panel, split, overlays, pages,
 math bitmaps). For each scene the check probes a grid of window points (every `step` points, plus

@@ -8,7 +8,7 @@ import LeanTests.Support.Check
 /-!
 # The split view: VS Code's layout of a row or a column of panes
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE8-point-first.md`).
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/split-view-layout.md`).
 
 1. The workbench row on a window resize, the two cases the resize traces measured
    (`docs/measurements/vscode-parity.md`, "The layout during a shrink"): from 1500 to 400 points in

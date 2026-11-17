@@ -12,7 +12,7 @@ import Ideil.UI.Panel
 /-!
 # Pixel chrome tests
 
-Checks of the chrome on the pixel layer (`docs/decisions/WP5-V3-chrome.md`), run
+Checks of the chrome on the pixel layer (`docs/design/chrome.md`), run
 from `LeanTests/Gui.lean`'s `main`: the composed frame (tiles, cards, the cursor and images at their
 points), the named targets and the scripted `@name` steps through the stub shell, and one block per
 chrome element.

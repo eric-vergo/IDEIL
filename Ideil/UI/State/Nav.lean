@@ -22,8 +22,8 @@ their `Lean.*` instances, so the UI core imports nothing of the Lean library.
 
 ## References
 
-* `docs/decisions/WP2-P7-navigation.md`: engine-backed navigation.
-* `docs/decisions/WP3-E3-code-actions.md`: code actions.
+* `docs/design/lean-features.md`: engine-backed navigation.
+* `docs/design/lean-features.md`: code actions.
 -/
 
 namespace Ideil.UI

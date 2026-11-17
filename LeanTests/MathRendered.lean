@@ -11,7 +11,7 @@ import LeanTests.Support.Events
 /-!
 # Rendered math in the GUI
 
-Rendered math in the editor and the Markdown preview (`docs/decisions/WP7-TX4-lean-math.md`;
+Rendered math in the editor and the Markdown preview (`docs/design/math-renderer.md`;
 run from `LeanTests/Gui.lean`'s `main`), on states the stub backend draws: the formulas LeAnTeX
 lays out in the frame that shows them.
 

@@ -13,7 +13,7 @@ import Ideil.UI.PxLibrary
 # Named mouse targets
 
 Every clickable chrome item's rectangle in window points, by name, computed from the same placement
-functions the drawing uses (`docs/decisions/WP5-V3-chrome.md`, "Named targets"). Scripts address
+functions the drawing uses (`docs/design/chrome.md`, "Named targets"). Scripts address
 items by name (`mouse press @status:gotoLine`, `move @tab:ok.lean`, `IdeilGui.Script`), the GUI
 shell resolves a name to its rectangle's centre and sends a real point event (so the point → cell
 path is the one tested), `scripts/mac-drive.sh target <name>` clicks it with real input (the targets

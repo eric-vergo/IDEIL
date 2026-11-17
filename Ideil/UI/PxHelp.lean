@@ -10,7 +10,7 @@ import Ideil.UI.PxPick
 # The key reference in pixels
 
 The key reference (`Mode.help`, F1) is a cell box in the reducer; here it is an IDEiL page in the
-chrome's style (`docs/decisions/WP5-V5-pages.md`): a centred widget like the quick pick
+chrome's style (`docs/design/chrome.md`): a centred widget like the quick pick
 (`quickInput` background, a 1 point `widget.border`, radius 8, `shadow-xl`), a 35 point header (the
 title 13 semibold, a 22 point `close` action), 22 point rows in the UI font: each command's title on
 the left, its keys as VS Code's key caps (`PxPick`'s `.monaco-keybinding-key`) on the right; the

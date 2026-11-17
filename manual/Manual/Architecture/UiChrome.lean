@@ -177,7 +177,7 @@ text) and the reducer reads the drawn row from the point ({name}`Ideil.UI.State.
 press, a drag, Ctrl-click, the hover at rest and the context menu land on the line drawn there. The
 highlight data covers that row too
 ({name Ideil.UI.State.prepareFrameGroup}`State.prepareFrameGroup`). The choices between the ways to
-show that row and to name it in the hit map are in the decision records ({file}`docs/decisions/`).
+show that row and to name it in the hit map are in {file}`docs/design/view-models.md`.
 
 # Pixel Scrolling in the Panes and Lists
 %%%

@@ -41,7 +41,7 @@ Those run in `IO.asTask (prio := .dedicated)` tasks:
 
 The reducer emits no command for cursor moves. `Hooks.pollGoals` (every tick) and
 `Hooks.poll` receive the `State` instead, and the bridge compares `s.buf.cur` with
-the position of the last goals request (`docs/decisions/WP-03-hooks.md`).
+the position of the last goals request (`docs/design/product-build.md`).
 
 ## Kernel checks
 

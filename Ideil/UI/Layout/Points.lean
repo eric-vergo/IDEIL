@@ -48,8 +48,8 @@ cards at the points.
 
 * `Ideil/UI/Layout/SplitView.lean`: the port of Code-OSS `splitview.ts` this module drives, and
   the part table (Code-OSS `layout.ts`, the parts under `src/vs/workbench/browser/parts/`).
-* `docs/decisions/WP7-FE8-point-first.md`: points first in the GUI.
-* `docs/decisions/WP7-FE9-point-layout.md`: this layout, the overflow rule and the measurements.
+* `docs/design/split-view-layout.md`: points first in the GUI.
+* `docs/design/split-view-layout.md`: this layout, the overflow rule and the measurements.
 -/
 
 namespace Ideil.UI.Layout.Points

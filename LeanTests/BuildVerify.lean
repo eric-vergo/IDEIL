@@ -13,7 +13,7 @@ import Ideil.UI.Panel
 # Help: Verify This Build
 
 Checks of Verify This Build (`Ideil.Project.BuildVerify`, `Ideil/UI/RunVerify.lean`,
-`docs/decisions/WP7-PV4-verify-this-build.md`), run from `LeanTests/Gui.lean`'s `main`:
+`docs/design/build-manifests.md`), run from `LeanTests/Gui.lean`'s `main`:
 
 1. the command: its title, in the palette in both UIs, in the Help menu before About IDEiL (the
    macOS bar's id runs it);

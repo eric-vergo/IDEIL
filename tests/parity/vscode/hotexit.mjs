@@ -1,6 +1,6 @@
 // Released under Apache 2.0 license as described in the file LICENSE.
 // Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-// The hot-exit observations on the VS Code side (docs/decisions/WP7-TR15-hot-exit.md): what VS Code does
+// The hot-exit observations on the VS Code side (docs/design/recovery-and-hot-exit.md): what VS Code does
 // with its default `files.hotExit: onExit` to unsaved buffers after a hard kill (SIGKILL), on a save of a file
 // changed on disk since, for a file deleted meanwhile, on closing one unsaved tab, on a quit, with a damaged
 // backup, and with twenty unsaved buffers; and (session `quitdialog`, `quitDialog`) a quit while a modal

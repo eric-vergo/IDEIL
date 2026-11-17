@@ -134,12 +134,12 @@ of the line continues the literal on the next, dropping the next line's indentat
 rewrap long comments. Never by --fix-safe: rewrapping is a reviewed edit.""",
     "ticket": """ticket: no internal ticket or history reference in a comment, docstring, module docstring
 or Verso text: WP6-C1, WP-14, QA8-303, QA-1, USR3, VIS-2, T5-..., F-3, F-A, "round 5". Say what
-the code does and why, in present tense; the history stays in docs/decisions and git log.
+the code does and why, in present tense; the history stays in git log.
   before: -- round 5 F-3 (QA8-302): summed wheel, in order
   after:  -- The wheel deltas of one frame are summed, in arrival order, so a fast flick
           -- scrolls as far as the trackpad moved.
 String literals are not checked (test check names keep their ids). In a module docstring
-(only there), a path to a document under docs/ may name its file (`docs/decisions/WP5-V1-...md`)
+(only there), a path to a document under docs/ may name its file (`docs/design/<topic>.md`)
 in a "References" section. Never by --fix-safe.""",
     "trailing-ws": """trailing-ws: no space or tab at the end of a line. --fix-safe strips it, except on a line
 that ends inside a string literal, where the whitespace is part of the string's value: rewrite
@@ -771,7 +771,7 @@ import Ideil.Core.Text
 Nothing here breaks a rule, though it tries: a URL line may be long, strings may hold anything.
 
 ## References
-* `docs/decisions/WP6-C1-style-gate.md`: a document path in the module docstring is allowed.
+* `docs/design/gates.md`: a document path in the module docstring is allowed.
 -/
 
 namespace Fixture

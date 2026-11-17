@@ -18,7 +18,7 @@
 #   tests/gui/idle_cpu.sh         the idle GUI sleeps (a visible, frontmost window: under the GUI lock)
 #   tests/gui/golden.sh           the golden images of the chrome's stable states
 #   tests/gui/math_parity.sh      formulas of every path kind: LeAnTeX's pixels against stored shots of KaTeX in WebKit
-# Parallel runs (docs/decisions/WP6-X3-parallel-tests.md): each check is a flow (the arms of `flow`) run by
+# Parallel runs (docs/design/testing.md): each check is a flow (the arms of `flow`) run by
 # scripts/par.py on IDEIL_TEST_JOBS workers; the scripted ones are background instances
 # (IDEIL_GUI_BACKGROUND=1: never active, off-screen) without the GUI lock; idle_cpu takes the lock
 # itself (scripts/gui-lock.sh; re-entrant when the caller holds it); --no-idle leaves it out (a caller

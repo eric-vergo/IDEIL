@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The product build honours no test hook (SECURITY S-12, docs/decisions/WP7-TR9-product-build.md): the
+# The product build honours no test hook (SECURITY S-12, docs/design/product-build.md): the
 # checks of a product bundle or binary.
 #
 #   bash scripts/product-check.sh static <IDEiL.app | binary>...

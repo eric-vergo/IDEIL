@@ -35,7 +35,7 @@ crashed worker is never restarted by a goals request.
 
 ## References
 
-* `docs/decisions/WP7-EN1-lean-beam.md`: how Beam was probed, what it answers, the contract.
+* `docs/design/engine-pool-and-lake.md`: how Beam was probed, what it answers, the contract.
 -/
 
 namespace Ideil.Engine.Beam

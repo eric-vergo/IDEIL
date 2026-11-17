@@ -27,7 +27,7 @@ intermediate positions are skipped.
 
 ## References
 
-* `docs/decisions/WP7-FX3-goal-request.md`: the measurements and the alternatives.
+* `docs/design/lean-features.md`: the measurements and the alternatives.
 -/
 
 namespace Ideil.UI.EngineBridge

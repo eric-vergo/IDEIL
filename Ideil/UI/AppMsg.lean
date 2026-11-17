@@ -31,7 +31,7 @@ module, below both `Ideil.UI.Event` (which defines `Event`, whose `app` carries 
 
 ## References
 
-* `docs/decisions/WP2-A-events.md`: the event vocabulary.
+* `docs/design/frame-pacing.md`: the event vocabulary.
 -/
 
 namespace Ideil.UI

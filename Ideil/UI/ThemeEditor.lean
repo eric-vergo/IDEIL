@@ -30,10 +30,10 @@ designer raises no toast: its messages are on its hint row.
 
 ## References
 
-* `docs/decisions/WP3-U10b-theme-editor.md`: the theme editor.
-* `docs/decisions/WP4-W5-theme-mouse.md`: the theme editor by mouse.
-* `docs/decisions/WP7-TH5-designer.md`: the designer in cells.
-* `docs/decisions/WP7-TH6-pixel-chrome.md`: the designer in pixels.
+* `docs/design/theme-designer.md`: the theme editor.
+* `docs/design/theme-designer.md`: the theme editor by mouse.
+* `docs/design/theme-designer.md`: the designer in cells.
+* `docs/design/pixel-chrome.md`: the designer in pixels.
 -/
 
 namespace Ideil.UI

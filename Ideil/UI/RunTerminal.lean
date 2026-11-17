@@ -21,7 +21,7 @@ again while the terminal has the keys, it hides the panel.
 
 ## References
 
-* `docs/decisions/WP3-T3-terminal-panel.md`: the terminal panel's design.
+* `docs/design/terminal.md`: the terminal panel's design.
 -/
 
 namespace Ideil.UI

@@ -10,7 +10,7 @@ import Ideil.UI.Panel
 /-!
 # Search box and pickers at scale
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE15-search-scale.md`).
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/search-and-symbols.md`).
 
 1. Inputs take the text as typed: the Find in Files and Replace in Files prompts, the command
    palette, Go to File and the one-line prompts never rewrite a backslash sequence (`\chapter`

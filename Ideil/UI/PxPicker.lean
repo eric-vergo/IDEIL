@@ -7,7 +7,7 @@ import Ideil.UI.PxThemeEd
 /-!
 # The theme editor's colour picker in pixels
 
-`docs/decisions/WP5-V6-theme.md`. The picker (`ColorPicker.draw`, a `boxW × boxH` cell box over the
+`docs/design/theme-designer.md`. The picker (`ColorPicker.draw`, a `boxW × boxH` cell box over the
 slot list) drawn as a VS Code widget over its cells: the widget background with its border, r6 and
 `shadow-lg`; the title in the UI font (13 semibold) with OK / Cancel as `check` / `close` icon
 actions; the hue strip as one continuous band with a ring marking the hue; the new / old swatches

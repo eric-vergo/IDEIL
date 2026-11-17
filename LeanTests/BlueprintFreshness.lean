@@ -36,7 +36,7 @@ Checks for blueprint freshness (whether the built site is stale), run from `Lean
 
 ## References
 
-* `docs/decisions/WP5-B9-freshness.md`
+* `docs/design/site-server.md`
 -/
 
 namespace BlueprintFreshness

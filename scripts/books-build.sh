@@ -10,7 +10,7 @@
 # master at 4e28129, written for Lean 4.33 / 4.34: its book is built on IDEiL's 4.35.0 toolchain
 # and the forks, its examples on Lean 4.34.0, an installed toolchain whose definitions match the
 # text, where 4.35.0 changed `Decidable`). Both are Apache-2.0 at repository level
-# (docs/decisions/WP7-LB1-books.md). Everything lives under IDEIL_BOOKS_DIR (default <repo>/.lake/books):
+# (docs/design/library-and-books.md). Everything lives under IDEIL_BOOKS_DIR (default <repo>/.lake/books):
 #   src/<book>    the pinned shallow source, fetched by --fetch only (the one network access);
 #   build/<book>  a copy of it, patched (below), with its own .lake: the forks of verso and
 #                 subverso at the manual's pins (manual/lake-manifest.json) and their dependencies,

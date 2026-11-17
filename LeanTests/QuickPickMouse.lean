@@ -16,7 +16,7 @@ import LeanTests.Support.Mouse
 The quick pick and the mouse, the command bar's right-press menu and the GUI script `menu` step,
 run from `LeanTests/Gui.lean`'s `main`: the geometry against the drawn rows, the reducer
 (`State.quickPickMouse` through `update`), the stub backend's pointer, and the cell coordinates
-`tests/gui/quickpick_mouse.txt` uses (`docs/decisions/WP4-P1-pick-mouse.md`).
+`tests/gui/quickpick_mouse.txt` uses (`docs/design/view-models.md`).
 -/
 
 namespace QuickPickMouse

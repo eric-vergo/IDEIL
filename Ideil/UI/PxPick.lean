@@ -10,7 +10,7 @@ import Ideil.UI.ListSlider
 /-!
 # The quick pick in pixels
 
-VS Code's quick input widget (`docs/decisions/WP5-V3-chrome.md`, "Quick pick"): 600 points wide
+VS Code's quick input widget (`docs/design/chrome.md`, "Quick pick"): 600 points wide
 (`QuickInputController.MAX_WIDTH`, at most the window less 2 × 20), centred, its top on the title
 bar's bottom edge; `quickInput.background`, a 1 point `widget.border`, `cornerRadius.large` 8
 (`.modern-ui`'s, not the base `xLarge` 12),

@@ -8,7 +8,7 @@ import Ideil.UI.PxIcons
 /-!
 # The editor tab strips in pixels
 
-VS Code 1.145.2's connected editor tabs (`docs/decisions/WP5-V3-chrome.md`, "Tab strip"): a 32
+VS Code 1.145.2's connected editor tabs (`docs/design/chrome.md`, "Tab strip"): a 32
 point strip on `editorGroupHeader.connectedTabsBackground` with a 1 point bottom border; the active
 tab on the editor background, joined to the editor (no bottom border, 1 point sides); inactive tabs
 with 1 × 16 dividers; each tab: padding 8, the file icon (16), 6, the label (13 points), the

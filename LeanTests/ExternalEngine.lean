@@ -23,7 +23,7 @@ The quick checks of the LSP client that serves lean-beam and plain `lean --serve
   `Ideil.Project.Engines` (own, Beam, plain, missing), and `Project.route` of a copy of the
   `beam436` fixture when its toolchain is installed;
 * Beam's structured goals (`Beam.goalsOfJson?`) on the answer the probe of
-  `docs/decisions/WP7-EN1-lean-beam.md` recorded;
+  `docs/design/engine-pool-and-lake.md` recorded;
 * the wire, against a fake server: a request the server sends before `initialized` is answered
   after it (Lean 4.8's watchdog reads nothing else first and exits otherwise); a document already
   open is made current again without a `didOpen` (a `didChange` only for a changed text);

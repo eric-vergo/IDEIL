@@ -64,7 +64,7 @@ frame's work.
 ## References
 
 * `scripts/trace-stats.py`: the reader, with the C lines and the figures it computes.
-* `docs/decisions/WP7-FE1-trace.md`: why the frame's end was taken apart and which clock.
+* `docs/design/frame-pacing.md`: why the frame's end was taken apart and which clock.
 -/
 
 namespace IdeilGui.FrameTrace

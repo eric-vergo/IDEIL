@@ -12,7 +12,7 @@ A stack of steps, each the change that takes the lines after an edit back to the
 (`LineChange`: the lines kept at the start and at the end, and the lines between), with the cursor
 to give back. The change holds only the lines the edit replaced, so recording a step costs what
 the edit costs, and the buffer's line array is not shared with the history, so the next edit
-updates it in place (see `docs/decisions/WP8-R8-I5b-undo-changes.md`; the history kept whole
+updates it in place (see `docs/design/editor-buffer.md`; the history kept whole
 snapshots before).
 
 Each step also keeps the cursor right after the edit it undoes, so a redo puts the cursor after the

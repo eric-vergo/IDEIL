@@ -21,7 +21,7 @@ an invisible character as its marker, a control character as a space or U+FFFD).
 
 ## References
 
-* `docs/decisions/WP5-V1-pixel-chrome.md`: the pixel chrome.
+* `docs/design/pixel-chrome.md`: the pixel chrome.
 -/
 
 namespace Ideil.UI

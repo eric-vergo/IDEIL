@@ -5,7 +5,7 @@
 
 With workspace trust on by default, an app started without a trust file stops at the trust prompt
 (a modal dialog) on its first project. The suites are opted in centrally
-(docs/decisions/WP7-TR8-suite-trust.md):
+(docs/design/testing.md):
 
   * a script or test module that starts `ideil`, `ideil-gui` or the bundled app sources
     `scripts/home-isolate.sh` or imports `home_isolate` (directly, or through the pty harness

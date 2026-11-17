@@ -10,7 +10,7 @@ import PILean.Raster.Stroke
 # The disk-image background
 
 The background of the mounted IDEiL disk-image window, the "Blueprint" design
-(`docs/decisions/WP7-DM2-blueprint-art.md`): a drafting sheet in the app icon's colours. The paper
+(`docs/design/images-and-figures.md`): a drafting sheet in the app icon's colours. The paper
 is the icon's diagonal gradient; on it a fine grid, a double border with zone marks (1 to 4 across,
 A to C down), crop marks, registration targets, centre lines, corner brackets and part circles 1
 and 2 around the two icon positions, a gold dimension-style arrow from the app to Applications

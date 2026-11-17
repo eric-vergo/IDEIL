@@ -41,7 +41,7 @@ Jumps (`lean:` links, the `Lean` button) and Reveal in Blueprint are in `RunWebJ
 
 ## References
 
-* `docs/decisions/WP5-B8-webview-embed.md`: the embedded web view.
+* `docs/design/site-server.md`: the embedded web view.
 -/
 
 namespace Ideil.UI

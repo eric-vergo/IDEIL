@@ -44,8 +44,8 @@ formula is drawn.
 ## References
 
 * LeAnTeX's `docs/display-list.md`: the display list's contract.
-* `docs/decisions/WP7-FE11-sub-point.md` section 3: items to ops.
-* `docs/decisions/WP7-TX4-lean-math.md`: this back end.
+* `docs/design/pixel-chrome.md` section 3: items to ops.
+* `docs/design/math-renderer.md`: this back end.
 -/
 
 namespace Ideil.UI

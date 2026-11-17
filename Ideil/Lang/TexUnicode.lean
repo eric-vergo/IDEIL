@@ -9,7 +9,7 @@ import Ideil.Lang.AbbrevTable
 
 `approx tex` turns a formula into one line of Unicode text: the terminal's rendering of inline
 math, and the GUI's for an inline formula too tall to read in its row at 1×
-(`docs/decisions/WP6-M1-display-map.md`). Pure.
+(`docs/design/math-renderer.md`). Pure.
 
 * Commands: a TeX-specific table first (`\colon` → `:`, `\to` → `→`, `\ldots` → `…`, function
   names such as `\sin` → `sin`, spacing commands → a space), then the Lean input abbreviations

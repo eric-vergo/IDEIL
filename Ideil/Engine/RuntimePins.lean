@@ -31,7 +31,7 @@ libraries (not macOS) the list is empty and the worker is never started.
 
 ## References
 
-* `docs/decisions/WP7-EN9-shared-runtime-worker.md`: the design and the alternatives.
+* `docs/design/engine-worker.md`: the design and the alternatives.
 * `c/ideil_engine_rt.c`: the launcher, which loads the same libraries in the same order.
 -/
 

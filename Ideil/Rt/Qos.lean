@@ -53,7 +53,7 @@ answer, and is read by the same loop that re-applies the priority.
 
 ## References
 
-* `docs/decisions/WP7-FE7-qos.md`: the choices and the measurements.
+* `docs/design/frame-pacing.md`: the choices and the measurements.
 -/
 
 namespace Ideil.Rt.Qos

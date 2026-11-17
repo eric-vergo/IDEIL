@@ -37,7 +37,7 @@ Checks for web tabs in the main window, run from `LeanTests/Gui.lean`'s `main`.
 
 ## References
 
-* `docs/decisions/WP5-B8-webview-embed.md`
+* `docs/design/site-server.md`
 -/
 
 namespace WebTabs

@@ -10,7 +10,7 @@ import LeanTests.PointLayout
 /-!
 # Sessions in points
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP7-FE10-terminal-sessions.md`).
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/split-view-layout.md`).
 
 1. **The older form loads.** Two session files in the form written before sizes were points
    (`tests/fixtures/session/old-terminal.session`, cells only, and `old-gui.session`, cells and

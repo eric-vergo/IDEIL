@@ -294,7 +294,7 @@ private def settingsTests (check : Check) : IO Unit := do
 /-! ## Lean declaration heads: one table for Search, Sorries and the outline
 
 The lines below are the heads that Search, Sorries and the outline must treat alike; the expected
-values are the unified behaviour (`docs/decisions/WP6-B2-decl-heads.md`
+values are the unified behaviour (`docs/design/lean-features.md`
 lists the earlier tables). -/
 
 private def declLines : Array String := #[

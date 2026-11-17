@@ -12,7 +12,7 @@ import Ideil.UI.Panel
 # The activity bar's Documentation item
 
 Checks of the Documentation item (`Ideil.UI.PxSide.Item.docs`,
-`docs/decisions/WP7-FE14-docs-button.md`), run from `LeanTests/Gui.lean`'s `main`:
+`docs/design/chrome.md`), run from `LeanTests/Gui.lean`'s `main`:
 
 1. the activity bar: the item right under Blueprint with its own codicon (`library`; Blueprint
    keeps `book`), its target `activity:docs` and tooltip, the gear still at the bottom;

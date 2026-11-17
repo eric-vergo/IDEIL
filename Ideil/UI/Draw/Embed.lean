@@ -21,8 +21,8 @@ own mode's palette (`designerEmbeds`).
 
 ## References
 
-* `docs/decisions/WP7-TH15-compositor.md`: the compositor.
-* `docs/decisions/WP7-FE9b-embeds.md`: embedded frames.
+* `docs/design/theme-designer.md`: the compositor.
+* `docs/design/split-view-layout.md`: embedded frames.
 -/
 
 namespace Ideil.UI.Draw

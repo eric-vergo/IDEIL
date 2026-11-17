@@ -13,7 +13,7 @@ import Ideil.UI.VerifyBuild
 # Verify This Build: an app checked against its build manifests
 
 **Help: Verify This Build** (and `ideil --verify-build`) re-hashes an IDEiL app and compares it with
-the two manifests `scripts/bundle-app.sh` put into it (`docs/decisions/WP7-PV3-build-manifests.md`):
+the two manifests `scripts/bundle-app.sh` put into it (`docs/design/build-manifests.md`):
 
 * `Contents/Resources/BUILD-INPUTS.json`: what went into the build (the source's hash, the
   toolchain, the flavour, …);

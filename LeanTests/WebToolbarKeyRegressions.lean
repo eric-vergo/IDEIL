@@ -18,7 +18,7 @@ Run from `LeanTests/Gui.lean`'s `main`. One section per behaviour:
 2. A regular expression's step budget that stops a long line's search is visible: `findAll`'s
    flag, the find bar's count (`n+ (stopped early)`), Find in Files' truncated flag (and the next
    files are still searched).
-3. The macOS app's keys are VS Code for Mac's defaults (`docs/decisions/WP6-F5-keys.md`): each
+3. The macOS app's keys are VS Code for Mac's defaults (`docs/design/keys-and-menus.md`): each
    key typed as the app receives it reaches its command, VS Code's keys for commands IDEiL lacks
    reach nothing, the terminal keeps its keys; the menus show the new keys; Copy Line Up, Indent
    Line and Outdent Line on buffers; Cmd-[ decodes.

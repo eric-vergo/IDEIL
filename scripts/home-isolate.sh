@@ -7,7 +7,7 @@
 # It points HOME (and CFFIXED_USER_HOME, which AppKit and Foundation read instead of HOME:
 # NSHomeDirectory, the Caches and Application Support folders, WebKit's data store) at a fresh
 # per-run scratch directory /tmp/ideil-home.<random>, so that even a product bug cannot write the
-# real ~/.config/ideil, ~/Library/Caches/ideil or the like (docs/decisions/WP6-F6-home-isolation.md).
+# real ~/.config/ideil, ~/Library/Caches/ideil or the like (docs/design/testing.md).
 # What still needs the real home is passed explicitly: ELAN_HOME (and on PATH the bin of the
 # toolchain the checkout names, then elan's: scripts/env.sh, sourced below), PYTHONUSERBASE (pyte lives in the user site), PLAYWRIGHT_BROWSERS_PATH.
 # IDEIL_REAL_HOME keeps the real home for the tools that only read it (crashdump-check.sh,
@@ -42,11 +42,11 @@ if [ -z "${IDEIL_REAL_HOME:-}" ] || [ "$HOME" = "$IDEIL_REAL_HOME" ]; then
   unset _hi_h
 fi
 export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$HOME}"
-# The toolchain every suite runs under (docs/decisions/WP7-TR5-suite-toolchain.md): the one this
+# The toolchain every suite runs under (docs/design/testing.md): the one this
 # checkout's lean-toolchain names, its bin first on PATH, never elan's default (scripts/env.sh).
 # shellcheck source=env.sh
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-# Workspace trust for the suites (docs/decisions/WP7-TR8-suite-trust.md): unless the caller names its
+# Workspace trust for the suites (docs/design/testing.md): unless the caller names its
 # own (a test of trust itself names an empty file), IDEIL_TRUST is a file in the scratch home that
 # trusts the fixture roots: /tmp, $TMPDIR and this checkout, each by its real path. Every launch below
 # inherits it, so a test is trusted without saying so. The Python twin is home_isolate.trust().
@@ -58,11 +58,11 @@ if [ -z "${IDEIL_TRUST:-}" ]; then
   export IDEIL_TRUST="$_hi_t"
   unset _hi_t
 fi
-# The Library's downloads (docs/decisions/WP7-LB3-library.md): off unless the caller names a folder
+# The Library's downloads (docs/design/library-and-books.md): off unless the caller names a folder
 # (a test of the Library names a scratch one), so no suite writes a Library folder. The Python
 # twin is in home_isolate.isolate().
 export IDEIL_LIBRARY="${IDEIL_LIBRARY:-off}"
-# The status bar (docs/decisions/WP8-R8-I3-chrome.md): the product hides it unless the settings file
+# The status bar (docs/design/chrome.md): the product hides it unless the settings file
 # says; the suites keep it shown (the test build's IDEIL_STATUS_BAR hook) unless the caller names
 # another value (a test of the hidden default sets off). The Python twin is in home_isolate.isolate().
 export IDEIL_STATUS_BAR="${IDEIL_STATUS_BAR:-on}"

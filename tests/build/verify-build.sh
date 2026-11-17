@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Verify This Build (Ideil.Project.BuildVerify; docs/decisions/WP7-PV4-verify-this-build.md) on small
+# Verify This Build (Ideil.Project.BuildVerify; docs/design/build-manifests.md) on small
 # test apps, through `ideil --verify-build`, the command's printed form:
 #   bash tests/build/verify-build.sh fixture DIR [TERMINAL]
 #       make DIR/IDEiL.app, a small app as scripts/bundle-app.sh lays one out (a program, the engine

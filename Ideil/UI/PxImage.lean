@@ -17,7 +17,7 @@ that row. The picture itself is the texture (`View.images`).
 
 ## References
 
-* `docs/decisions/WP5-V6-panel.md`: the image viewer's chrome.
+* `docs/design/chrome.md`: the image viewer's chrome.
 -/
 
 namespace Ideil.UI.PxImage

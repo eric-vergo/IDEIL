@@ -49,7 +49,7 @@ machinery for simulating colour-vision deficiencies. Everything here is pure ari
 * <https://bottosson.github.io/posts/oklab/> (OKLab and its matrices).
 * <https://www.w3.org/TR/css-color-4/> (OKLCH, gamut mapping).
 * <https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html> (WCAG 2 contrast).
-* `docs/decisions/WP7-TH1-colour-core.md`: the choices made here.
+* `docs/design/theme-designer.md`: the choices made here.
 -/
 
 namespace Ideil.Core.Color

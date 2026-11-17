@@ -43,7 +43,7 @@ the toolchain's process API.
 
 ## References
 
-* `docs/decisions/WP2-F1a-memory.md`: why imported environments are never freed in-process.
+* `docs/design/engine-worker.md`: why imported environments are never freed in-process.
 * `docs/PURITY.md`: which modules may use the toolchain's process API.
 -/
 

@@ -9,7 +9,7 @@ import Ideil.UI.VM.Types
 /-!
 # The title bar (the command bar row) in pixels
 
-VS Code's custom title bar content (`docs/decisions/WP5-V3-chrome.md`, "Title bar"), under the
+VS Code's custom title bar content (`docs/design/chrome.md`, "Title bar"), under the
 native macOS title bar IDEiL keeps: the `≡` menu and ← → (Go Back / Forward, dim when there is
 nothing that way) at the left, the command center in the middle (`commandCenter.background`, its
 border, radius 6, 22 high, at most 38 % of the window and 600: the search icon and

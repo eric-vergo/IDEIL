@@ -11,7 +11,7 @@ import LeanTests.Support.Timing
 /-!
 # Window resizing: the title row's drag area and the frame's cell writes
 
-Run from `LeanTests/Gui.lean`'s `main` (`docs/decisions/WP6-F7-resize.md`). Where a press resizes
+Run from `LeanTests/Gui.lean`'s `main` (`docs/design/live-resize.md`). Where a press resizes
 the window is AppKit's decision (its resize margin, which the title row's monitor now leaves to
 it: `c/ideil_gui_titlebar.m`, checked with real AppKit by `tests/gui/a4_live_check.sh`); the Lean
 side's part is the rectangles of the title row's controls (`PxTitle.noDrag`), everywhere else on

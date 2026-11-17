@@ -34,7 +34,7 @@ place of the injection, background and page-query objects (`lakefile.lean`).
 
 ## References
 
-* `docs/decisions/WP7-TR9-product-build.md`: the two flavours and the alternatives.
+* `docs/design/product-build.md`: the two flavours and the alternatives.
 * `docs/SECURITY.md`, S-12.
 -/
 

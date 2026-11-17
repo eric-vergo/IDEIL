@@ -2,7 +2,7 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Fetch, verify and prepare the pinned VS Code copy and lean4 extension of the side-by-side harness
-# (docs/decisions/WP7-FE3-vscode-harness.md). Re-run it after a reboot or on a fresh machine:
+# (docs/design/vscode-parity.md). Re-run it after a reboot or on a fresh machine:
 #   bash tests/parity/vscode/fetch.sh            fetch what is missing, verify, unpack, prepare
 #   bash tests/parity/vscode/fetch.sh --status   print the pins and what is in the scratch folder
 # Contract:

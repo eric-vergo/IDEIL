@@ -19,7 +19,7 @@ state (`Ideil/UI/ColorPicker.lean`) refers to them only through this module.
 
 ## References
 
-* `docs/decisions/WP7-TH13-scenes.md`: the scene library.
+* `docs/design/theme-designer.md`: the scene library.
 -/
 
 namespace Ideil.UI

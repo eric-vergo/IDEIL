@@ -4,7 +4,7 @@
 """The build manifests of an IDEiL bundle: what went into the build, and what came out of it.
 
 `scripts/bundle-app.sh` writes both into `IDEiL.app/Contents/Resources/` (decision file
-docs/decisions/WP7-PV3-build-manifests.md):
+docs/design/build-manifests.md):
 
   * BUILD-INPUTS.json: the flavour (product or test), the source (commit, tree, dirty flag, the
     hash of src/MANIFEST's entry lines, where the manual's Source links point), the Lean toolchain

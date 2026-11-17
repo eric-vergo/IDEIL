@@ -64,8 +64,8 @@ respawn); every line to the worker is written under the client's write lock.
 
 ## References
 
-* `docs/decisions/WP2-F1a-memory.md`: why an imported environment is never freed in-process.
-* `docs/decisions/WP7-FE7-qos.md`: the worker's scheduling classes.
+* `docs/design/engine-worker.md`: why an imported environment is never freed in-process.
+* `docs/design/frame-pacing.md`: the worker's scheduling classes.
 -/
 
 namespace Ideil.Engine.Supervised

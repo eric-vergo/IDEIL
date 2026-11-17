@@ -51,7 +51,7 @@ from a local file the user opened, other local files (`WebScheme.navOk`).
 
 ## References
 
-* `docs/SECURITY.md` S-5, S-6; `docs/decisions/WP7-TR3-web-gate.md`.
+* `docs/SECURITY.md` S-5, S-6; `docs/design/site-server.md`.
 -/
 
 namespace Ideil.UI

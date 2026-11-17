@@ -7,7 +7,7 @@
 #   scripts/qa.sh --serial today's order, one stage at a time, the pty suite as one unittest process
 #   scripts/qa.sh --no-pty / --no-docs   leave those stages out (scripts/accept.sh runs them itself)
 #   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
-# Parallel runs (docs/decisions/WP6-X3-parallel-tests.md): the build stages run first, one after the other;
+# Parallel runs (docs/design/testing.md): the build stages run first, one after the other;
 # then every test stage at once (scripts/par.py, IDEIL_TEST_JOBS workers; logs as before), the pty suite
 # sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
 # stage, or a stub-suite shard `gui-<k>`, `gui-timing`, `unit-timing`, `engine-unit` (the test binaries' waits are
@@ -15,11 +15,11 @@
 # stderr go to `<stage>.log` and `<stage>.stderr.log` (a child's stderr cannot split a PASS / FAIL line).
 # The stub suite runs as IDEIL_GUI_SHARDS (4) shards `gui-<k>` that share out its units, and its timing checks in
 # `gui-timing` under the machine-wide timing lock: a failure there while the load stays above IDEIL_TIMING_MAX_LOAD
-# (default: the core count) is `gui-timing=ok(not comparable: <checks>)` (docs/decisions/WP7-FX9-gate-speed.md);
+# (default: the core count) is `gui-timing=ok(not comparable: <checks>)` (docs/design/gates.md);
 # the unit suite's timing checks likewise in `unit-timing`.
 # A retry covers a failed check that depends on timing (a wait that ran out under load), not a stage that ran past its
 # limit for lack of headroom: every limit is at least 1.5 times the longest run seen beside other gates
-# (docs/decisions/WP7-FX6-stage-limits.md, WP7-FX9-gate-speed.md), so `ok(retried)` means a check failed. The
+# (docs/design/gates.md, docs/design/gates.md), so `ok(retried)` means a check failed. The
 # summary line lists the stages in the order of the serial run.
 # IDEIL_QA_LOG_DIR: where the per-stage logs go. Prints one PASS/FAIL summary line; exits 0 when
 # every stage passed, 1 on any failure, 2 on a bad argument.
@@ -99,7 +99,7 @@ if [ $FAILED -eq 0 ]; then
   tstage unit 120 env IDEIL_TEST_SHARD=1/1 ./.lake/build/bin/ideil-test
   tstage unit-timing 120 env IDEIL_TEST_SHARD=timing ./.lake/build/bin/ideil-test
   stage gui-test-build 600 lake build --wfail ideil-gui-test
-  # the stub suite (docs/decisions/WP7-FX9-gate-speed.md): GUI_SHARDS shards that share out its untimed units
+  # the stub suite (docs/design/gates.md): GUI_SHARDS shards that share out its untimed units
   # as they go (LeanTests/Support/Units.lean: each unit runs in the shard that claims it first, the costliest
   # first by the last run's unit times), each under a throwaway HOME that must stay empty
   # (scripts/home-leak-check.sh); its timing units in one stage, one after the other, each under the

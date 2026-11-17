@@ -16,7 +16,7 @@ import Ideil.Rt.TestHooks
 
 Exports the constants the file itself defines (the exporter closes the set
 under dependencies; never the whole import closure, see
-`docs/decisions/phase0-checker-pipeline.md`) as NDJSON with
+`docs/design/second-checker.md`) as NDJSON with
 `LeanExport.dumpEnv`, writes it to a temp file, and runs an external checker:
 
 * `con-leche --verified --jobs=2 FILE` (default): exit 0 accept, 1 reject,

@@ -13,7 +13,7 @@ import Ideil.UI.Panel
 /-!
 # macOS menu bar tests
 
-Checks of the macOS menu bar (`docs/decisions/WP3-U3-mac-menus.md`), run from
+Checks of the macOS menu bar (`docs/design/keys-and-menus.md`), run from
 `LeanTests/Gui.lean`'s `main`: the menu table, `keySpec`, `encode`, the `AppMsg.command`
 reducer arm and the stub backend's `buildMenu` / `pollMenu`.
 -/

@@ -25,7 +25,7 @@ stub (`deco vline`, the two tab boxes, `thick`, `cursor-shape resize-ew`) and th
 
 ## References
 
-* `docs/decisions/WP4-C4-split.md`
+* `docs/design/split-view-layout.md`
 -/
 
 namespace SplitEditor

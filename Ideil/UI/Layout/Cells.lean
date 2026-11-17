@@ -35,8 +35,8 @@ are laid out by the same split views as the GUI's, in cells (`cellRow`, `cellGro
 
 ## References
 
-* `docs/decisions/WP2-B-layout.md`: the cell layout.
-* `docs/decisions/WP5-V3-chrome.md`: the composed pixel layout ("Layout model").
+* `docs/design/split-view-layout.md`: the cell layout.
+* `docs/design/chrome.md`: the composed pixel layout ("Layout model").
 -/
 
 namespace Ideil.UI

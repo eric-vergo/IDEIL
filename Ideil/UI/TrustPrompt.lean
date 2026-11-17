@@ -38,7 +38,7 @@ The reducer side (the checks, the answers, the grant) is `Ideil/UI/RunTrust.lean
 
 ## References
 
-* `docs/decisions/WP7-TR7-trust-prompt.md`; VS Code's workspace trust dialog and its
+* `docs/design/workspace-trust.md`; VS Code's workspace trust dialog and its
   restricted-mode banner (`src/vs/workbench/contrib/workspace/browser/workspace.contribution.ts`).
 -/
 

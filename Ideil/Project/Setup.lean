@@ -42,7 +42,7 @@ same project start its engine at once from that record, and `checkFile` then run
 engine (nothing, a late warning, or one restart with the file's own setup). A project with
 precompiled libraries starts from the record only for an engine that cannot load Lake's plugins
 (the static worker, `Ideil.Engine.Embedded.Plugins`): for one that can, a missing library changes
-what elaboration does (`docs/decisions/WP7-EN5b-lake-reuse.md`).
+what elaboration does (`docs/design/engine-pool-and-lake.md`).
 
 When `setup-file` reports imports that are not built, the warning names the first unbuilt module
 (`firstUnbuilt?`) and says how to build it (`notBuiltMessage`): Build (F7) when a plain

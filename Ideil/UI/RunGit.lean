@@ -21,7 +21,7 @@ then a commit of the active file only), `gitStash`, `gitRefresh`.
 
 ## References
 
-* `docs/decisions/WP3-U6-git.md`: the git integration.
+* `docs/design/git-marks.md`: the git integration.
 -/
 
 namespace Ideil.UI

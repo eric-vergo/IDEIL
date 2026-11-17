@@ -81,7 +81,7 @@ developer's session or act on another app:
    script's EXIT trap when the helper was killed or the shell interrupted; the helper is stopped after
    15 s), and the pointer is put back where it was. `mac-drive.sh selftest` checks the dry run, the
    refusals and the release after an interrupted drag
-   (`docs/decisions/WP8-R8-I1-real-edge-drag.md`).
+   (`docs/design/live-resize.md`).
 8. A check that drives IDEiL on the display runs only a binary or bundle named on its command line
    that is a build (`.lake/build/bin` of the checkout or a worktree, a worktree's `dist/`), the test
    bundle (`dist/test/`) or a copy under `/tmp`: `mac-drive.sh buildpath` decides, and
@@ -92,7 +92,7 @@ developer's session or act on another app:
 
 ## Parallel suites, background instances and the GUI lock
 
-The design is in `docs/decisions/WP6-X3-parallel-tests.md`. `bash scripts/accept.sh` is the whole
+The design is in `docs/design/testing.md`. `bash scripts/accept.sh` is the whole
 acceptance (one build, every lock-free check at once, the short locked tail, the crash-dump check, one
 table: "Reading accept.sh" below).
 
@@ -147,7 +147,7 @@ table: "Reading accept.sh" below).
 
 ### Watch mode: one suite on the user's display
 
-The design is in `docs/decisions/WP6-W1-watch-mode.md`. Watch mode is the user's toggle: the suites
+The design is in `docs/design/testing.md`. Watch mode is the user's toggle: the suites
 never turn it on or off, they honour it.
 
 ```
@@ -201,7 +201,7 @@ hand-over on made-up rows, without running a check.
 
 ## Isolation: a scratch HOME for every run
 
-The design is in `docs/decisions/WP6-F6-home-isolation.md`.
+The design is in `docs/design/testing.md`.
 
 1. **The product** keeps every per-user file in one settings directory: `IDEIL_HOME=<dir>`, else
    `IDEIL_CONFIG`'s folder, else `~/.config/ideil`; each file's own variable still overrides it.
@@ -223,7 +223,7 @@ The design is in `docs/decisions/WP6-F6-home-isolation.md`.
 
 Trust is on by default, and an app with no trust record for its project stops at the trust dialog
 (modal) on the first open: in a hidden instance that is a timeout. The suites are opted in where the
-scratch home is made (`docs/decisions/WP7-TR8-suite-trust.md`):
+scratch home is made (`docs/design/testing.md`):
 
 - `scripts/home-isolate.sh` and `scripts/home_isolate.py` export `IDEIL_TRUST` naming
   `<scratch home>/.ideil-suite-trust`, which trusts `/tmp`, `$TMPDIR` and the checkout (real paths).
@@ -245,7 +245,7 @@ scratch home is made (`docs/decisions/WP7-TR8-suite-trust.md`):
 
 ### The toolchain of the suites
 
-No suite depends on the toolchain `elan default` names (`docs/decisions/WP7-TR5-suite-toolchain.md`):
+No suite depends on the toolchain `elan default` names (`docs/design/testing.md`):
 
 - `scripts/env.sh`, which `scripts/home-isolate.sh` sources (Python: `home_isolate.pin_toolchain`,
   called by `isolate()`), reads the checkout's `lean-toolchain` and puts that toolchain's `bin` (in
@@ -275,7 +275,7 @@ No suite depends on the toolchain `elan default` names (`docs/decisions/WP7-TR5-
 Every hook a suite uses (`IDEIL_GUI_SCRIPT`, `IDEIL_GUI_DEMO`, `IDEIL_GUI_SHOT*`, `IDEIL_GUI_QUIT_MS`,
 `IDEIL_GUI_UNFOCUSED`, `IDEIL_GUI_INJECT`, `IDEIL_GUI_BACKGROUND`, `IDEIL_WATCH_*`, `IDEIL_OPEN_URL`,
 `IDEIL_SHELL`, `IDEIL_SHELL_ARGS`, `IDEIL_TRUST=off`, `IDEIL_GOALS_DELAY_MS`, …) is honoured by the
-**test build** only (`docs/decisions/WP7-TR9-product-build.md`):
+**test build** only (`docs/design/product-build.md`):
 
 - The suites run the test build: `lake build ideil ideil-gui` (`.lake/build/bin/ideil`, `ideil-gui`)
   and the test bundle `dist/test/IDEiL.app` (`bash scripts/bundle-app.sh --flavour test`; `--test`
@@ -297,7 +297,7 @@ A shell started from an app that installs its own crash reporter (an editor's te
 hands that reporter's task exception ports to every test child. Some fixtures abort `lean`, `ideil`
 or `ideil-engine` on purpose (the deep-recursion fault fixture), and each such abort would then be
 reported to that app, with a dump of up to a few GiB (for VS Code's terminal, in
-`~/Library/Application Support/Code/Crashpad`; `docs/decisions/WP6-X1-crash-dumps.md`). The suites
+`~/Library/Application Support/Code/Crashpad`; `docs/design/testing.md`). The suites
 keep those reports out:
 
 1. Every test entry script sources `scripts/crashpad-off.sh` as its first command (`qa.sh`,
@@ -580,7 +580,7 @@ colour. Real clicks in pages: `scripts/mac-drive.sh click` (Accessibility, under
 ## Pixel chrome: named targets and the composed layout
 
 The GUI's chrome is drawn in window points between VS Code's floating cards
-(`docs/decisions/WP5-V3-chrome.md`), so the cells are not at `col × cellW`. To press chrome:
+(`docs/design/chrome.md`), so the cells are not at `col × cellW`. To press chrome:
 
 - in a step script: `mouse press @tab:ok.lean`, `mouse press @status:gotoLine right`, `move
   @tree:a.lean`, `mouse click @pick.close:2` (a quick-pick row's `×`), `mouse click @gutter.mark:12`
@@ -599,7 +599,7 @@ The GUI's chrome is drawn in window points between VS Code's floating cards
 
 ## Assertions in scripts: `expect`, `probe`, `web`
 
-The design is in `docs/decisions/WP5-T1b-harness.md`. A scripted run checks behaviour itself; prefer
+The design is in `docs/design/testing.md`. A scripted run checks behaviour itself; prefer
 this to shots whenever the effect is state or text:
 
 ```

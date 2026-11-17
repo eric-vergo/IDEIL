@@ -32,7 +32,7 @@ What is left of the non-HTML blueprint feature, run from `LeanTests/Gui.lean`'s 
 
 ## References
 
-* `docs/decisions/WP5-B7-removal.md`
+* `docs/design/blueprint.md`
 -/
 
 namespace ReadyToProve

@@ -15,7 +15,7 @@ Lake lists the shared libraries of a file's precompiled imports (a Verso documen
 blueprint's) under `plugins`, and Lean's server loads them, so that those packages' elaborators
 run natively. A process can host them only when it runs on the toolchain's shared runtime
 (`libleanshared.dylib` and its companions), which the statically linked `ideil-engine` does not
-(`docs/decisions/WP7-EN7-worker-memory.md`, section 3). The default worker is therefore IDEiL's
+(`docs/design/engine-worker.md`, section 3). The default worker is therefore IDEiL's
 engine library on the installed toolchain's shared runtime:
 
     ideil-engine-rt <toolchain>/lib/lean <dir>/libideil_engine.dylib --serve …
@@ -61,7 +61,7 @@ for that file and for the rest of the run (`noteLaunchFailure`), with the same k
 
 ## References
 
-* `docs/decisions/WP7-EN9-shared-runtime-worker.md`: the design, the alternatives, the
+* `docs/design/engine-worker.md`: the design, the alternatives, the
   entitlements a notarized build would need, the measurements.
 -/
 

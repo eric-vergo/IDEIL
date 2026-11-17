@@ -28,7 +28,7 @@ The reducer side of the engine's code actions:
 
 ## References
 
-* `docs/decisions/WP3-E3-code-actions.md`: code actions.
+* `docs/design/lean-features.md`: code actions.
 -/
 
 namespace Ideil.UI

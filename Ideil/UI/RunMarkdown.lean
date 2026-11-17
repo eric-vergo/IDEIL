@@ -30,7 +30,7 @@ import Ideil.Core.Url
 
 ## References
 
-* `docs/decisions/WP4-C2-markdown.md`: the preview's design.
+* `docs/design/workspace-and-files.md`: the preview's design.
 -/
 
 namespace Ideil.UI

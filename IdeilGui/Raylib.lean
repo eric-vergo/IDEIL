@@ -54,9 +54,9 @@ and background, the clear colour, the cursor, the decoration line and the 16 ANS
 ## References
 
 * `docs/PURITY.md`: every C and Objective-C file and its exports.
-* `docs/decisions/WP6-A4-resize.md`: the live resize and its threading.
-* `docs/decisions/WP7-TX4-lean-math.md`: the formulas LeAnTeX lays out, in KaTeX's fonts.
-* `docs/decisions/WP6-T0-display.md`: the 2x offscreen frame (`IDEIL_GUI_SCALE=2`).
+* `docs/design/live-resize.md`: the live resize and its threading.
+* `docs/design/math-renderer.md`: the formulas LeAnTeX lays out, in KaTeX's fonts.
+* `docs/design/pixel-chrome.md`: the 2x offscreen frame (`IDEIL_GUI_SCALE=2`).
 -/
 
 namespace IdeilGui.Raylib
