@@ -102,7 +102,7 @@ def run (check : Check) : IO Unit := do
       (PixelChrome.guiDocs 1440 900 #["/w/a.lean"]).openWebTab "http://127.0.0.1:9/" "Page"
   let lweb := layout sweb
   let (spal, _) := update sweb (.app (.command .palette))
-  check "web: the quick pick no longer hides the page; its box is an overlay hole"
+  check "web: the quick pick leaves the page visible; its box is an overlay hole"
     (!(spal.webDrawsGroup (layout spal)).isEmpty &&
         (PxChrome.overlayRects spal).any (fun r => some r == (PxPick.geo? spal).map (·.box))) ""
   let stoast := { sweb with message := "Cannot load http://127.0.0.1:9/" }

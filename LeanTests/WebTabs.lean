@@ -30,7 +30,7 @@ Checks for web tabs in the main window, run from `LeanTests/Gui.lean`'s `main`.
 3. Blueprint: Open and Reveal (`siteServed`, `findNode`, `revealFound`), the declaration at the
    cursor, the context menu row, the menus.
 4. `Project.BlueprintAnchors` on `tests/fixtures/web-site` (anchors, `«…»` names, source paths)
-   and on the B2 fixture (manifest fallback).
+   and on the fixture without a manifest (manifest fallback).
 5. `Project.Serve`: the pure parts, then a real server on the fixture site driven with `curl`
    (GET, 404, `..` refused, a percent-encoded unicode and apostrophe path, ranges, HEAD, the
    directory redirect).

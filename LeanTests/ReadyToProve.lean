@@ -198,7 +198,7 @@ def run (check : Check) : IO Unit := do
   -- the port may be taken by another process: then any free port is fine
   let busy ← (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ =>
     pure true)
-  let srv ← Ideil.Project.Serve.start "tests/fixtures/web-site" "B7"
+  let srv ← Ideil.Project.Serve.start "tests/fixtures/web-site" "ready-to-prove"
   -- "when it was free" is `busy || on pp` (the check had it inverted and failed whenever another
   -- checkout's test held the port: the root is the same relative path everywhere); a port taken by
   -- someone else between the probe and the start counts as busy
@@ -206,7 +206,7 @@ def run (check : Check) : IO Unit := do
     (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ => pure true)
   check "start: on the preferred port (when it was free)" (srv.port == pp || busy || takenNow)
     s!"{srv.port} {pp}"
-  Ideil.Project.Serve.stop "B7"
+  Ideil.Project.Serve.stop "ready-to-prove"
   -- 4. nothing left of the reader and the queue
   let titles := Command.all.map (·.title)
   check "no reader / work-queue command"

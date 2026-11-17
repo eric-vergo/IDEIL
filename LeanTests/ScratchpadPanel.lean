@@ -406,7 +406,7 @@ def run (check : Check) : IO Unit := do
   -- Scratchpad is in the Lean menu's last group
   let ln : Option (Array String) := (Menu.menus.find? (·.1 == "Lean")).map fun (_, es) =>
     es.map (·.title)
-  check "Lean menu ends with | Scratchpad (M3); Blueprint ends with Work Queue, Sorry Tracker"
+  check "Lean menu ends with | Scratchpad; Blueprint ends with Work Queue, Sorry Tracker"
     (ln.any fun (ts : Array String) => ts.back? == some "Scratchpad" && ts[ts.size - 2]? ==
     some "" &&
     ((Menu.menus.find? (·.1 == "Lean")).any fun (_, es) => es.any fun e => e.title == "Scratchpad"

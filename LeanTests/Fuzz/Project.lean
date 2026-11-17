@@ -508,7 +508,7 @@ private def settingsRecipe : Target := .pure "settings-recipe"
 
 /-- A whole theme file with a recipe: read, write, read gives the same slot lines and recipe,
 nothing reported, nothing edited outside. Reading a file with a recipe derives it (tens of
-milliseconds for a random one), so the whole round trip runs on one input in eight (by the input's
+milliseconds for a random one), so the whole write-and-read cycle runs on one input in eight (by the input's
 hash) and the others are only scanned (`ThemeFile.scan`, which must be total). -/
 private def settingsThemeFile : Target := .pure "settings-theme-file"
   "ThemeFile: ofText (toText c.spec c.recipe) = c with nothing reported, for c = ofText t"

@@ -586,13 +586,13 @@ def overlays (check : Check) : IO Unit := do
                        { s.blueprint with detected := true, freshness := .building, freshLabel :=
                                             "rebuilding: Main" } }
   match PxTargets.find? sb "status:blueprint" with
-  | none => check "status: the B9 blueprint item is a packed item" false (statusText sb)
+  | none => check "status: the blueprint item is a packed item" false (statusText sb)
   | some r =>
     let (sb1, _) :=
         update sb (.mouse
           { kind := .press, button := .left, col := 0, row := sb.rows - 1, pt := some r.centre })
     check
-        "status: a press on the B9 item (· rebuilding: …) opens its menu, drawn as a pixel menu \
+        "status: a press on the blueprint item (· rebuilding: …) opens its menu, drawn as a pixel menu \
               above the status bar"
       ((match sb1.overlay with | some (.contextMenu _) => true | _ => false) &&
        (PxMenu.boxes sb1).all (fun b => b.box.y + b.box.h ≤ (layout sb1).px.get!.status.y))

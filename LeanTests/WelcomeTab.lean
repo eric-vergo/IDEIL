@@ -147,7 +147,8 @@ def run (check : Check) : IO Unit := do
       (s7.docs[1]!.readOnly && s7.docs[1]!.roByWorkspace) ""
     let (s8, _) := s7.setWorkspace "/a"
     check
-        "back to the first root: the workspace's read-only tabs are writable again (P7's stays)"
+        "back to the first root: the workspace's read-only tabs are writable again (a tab read-only \
+          by itself stays)"
       (!s8.docs[0]!.readOnly && !s8.docs[1]!.readOnly && s8.docs[2]!.readOnly &&
           s8.docs[3]!.readOnly &&
        !s8.docs[0]!.roByWorkspace) ""

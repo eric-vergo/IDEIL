@@ -529,8 +529,8 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   let (sp, _) := feed sp ("go to".toList.map Key.char)
   let qp : Option QuickPickState := match sp.overlay
     with | some (.quickPick q) => some q | _ => none
-  check r "palette: the filter ranks Go to Line first for "
-      go to"" ((qp.bind (·.selected?)).map (·.label) == some "Go to Line…")
+  check r "palette: the filter ranks Go to Line first for the query go to"
+     ((qp.bind (·.selected?)).map (·.label) == some "Go to Line…")
   -- Enter runs it: the go-to-line box opens
   let (sl, _) := feed sp [.enter]
   let isLine (s : State) : Bool := match s.overlay

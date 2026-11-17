@@ -18,11 +18,11 @@ Run from `LeanTests/Gui.lean`'s `main`; `scripts/parity.sh` drives hidden instan
 frame on every tick (`Backend.frameWanted`), so the loop draws at the display's rate even while a
 `wait` runs; idle CPU measured then is the cost of those frames, not of an idle editor. The
 `idle <ms>` step waits as `wait` does and asks for no frame meanwhile (`IdeilGui.Script.wrap`), so
-the parity runner (`scripts/parity.sh`, metric M9) measures idle CPU inside it. Checked with a fake
+the parity runner (`scripts/parity.sh`, the idle CPU metric) measures idle CPU inside it. Checked with a fake
 clock on the stub backend: the step parses, no frame is wanted while it runs, frames are wanted
 again once it ends and the next step runs in that same tick.
 
-**The `progress` probe.** File open and elaboration times (metric M5) end when the engine has no
+**The `progress` probe.** File open and elaboration times (the open-and-elaborate metric) end when the engine has no
 progress line left for the file: the probe says `line <n>` while it elaborates and `idle` otherwise.
 -/
 
