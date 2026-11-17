@@ -5,7 +5,7 @@ wait 1500
 menu Blueprint Open
 expect 60000 webtabs ~ 1 http://127.0.0.1:
 expect 30000 page 1 title = Noperthedron
-# the theme control (verso `sbs` since S6: Light / Dark / Auto in the table of contents, `[data-verso-theme-toggle]`;
+# the theme control (verso `sbs`: Light / Dark / Auto in the table of contents, `[data-verso-theme-toggle]`;
 # it replaced verso-blueprint's own `.bp_theme_switch`)
 expect 20000 page 1 count [data-verso-theme-toggle] = 1
 web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')

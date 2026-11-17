@@ -327,7 +327,7 @@ its target on its own document when another is shown, and a wheel run is posted 
 reducer routes its point to its surface and the surface shows what it showed at the notch
 ({name}`Ideil.UI.State.postRun`, {name}`Ideil.UI.State.surfaceOwner`). A trackpad's precise deltas,
 a press on the scroll bar, a resize and the terminal are not eased; the observations behind each
-rule are in the decision record.
+rule are in {file}`docs/design/scrolling.md`.
 
 # The Chrome as Operations
 %%%

@@ -35,7 +35,7 @@ class S5ResidentTest(unittest.TestCase):
         """Build a temporary fake resident blueprint project and choose the log and trace file
         paths.
         """
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-s5-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-resident-"))
         subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True,
                        env=dict(os.environ, IDEIL_MKPROJ_RESIDENT="1"))
         self.proj = os.path.join(self.tmp, "proj")

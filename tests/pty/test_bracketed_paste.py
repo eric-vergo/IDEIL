@@ -57,7 +57,7 @@ class FATest(unittest.TestCase):
             secs = secs * 60 + float(x)
         return secs
 
-    def test_qa6_a10_big_paste_is_fast(self):
+    def test_big_paste_is_fast(self):
         """A 2.1 MB bracketed paste (40 000 lines) lands within a few seconds and the editor stays
         responsive.
         """

@@ -14,7 +14,7 @@
 #      window: AppKit hands the move to the window server, which follows the real pointer).
 #   2. pacing: a bottom-right drag with events 4 ms apart (faster than the display) and no captures;
 #      the live frames per second, their intervals in display refreshes and the time of each part;
-#      FAIL below A4_MIN_FPS (default three quarters of the display's refresh rate, `mac-drive.sh display`:
+#      FAIL below LIVE_RESIZE_MIN_FPS (default three quarters of the display's refresh rate, `mac-drive.sh display`:
 #      90 at 120 Hz, 45 at 60 Hz) or with fewer than 70 % of the intervals one refresh long (at 120 Hz the
 #      build before F-7: 52-73 per second, 28 % at one; after: about 115, 96 %).
 #   3. captures: shrink and grow from the bottom-right corner while `screencapture -l <window id>`
@@ -23,7 +23,7 @@
 #      (the green button's animated zoom) and back, and full screen on and off, with captures.
 #   bash tests/gui/live_resize_check.sh [captures] [off]   (captures per drag, default 20; off:
 #                                                       IDEIL_GUI_LIVE=off, the old behaviour)
-# A4_BIN: the binary (default .lake/build/bin/ideil-gui; an older build shows what this check finds).
+# LIVE_RESIZE_BIN: the binary (default .lake/build/bin/ideil-gui; an older build shows what this check finds).
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Exit 0 iff every zone resized, the title
 # row dragged, the pacing met the bound, every capture matched and the live frames ran inside AppKit's
 # live resize. The probe's scale (capture pixels per window point) is measured from a first
@@ -33,10 +33,10 @@
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
-n=${1:-20}; live=${2:-on}; bin=${A4_BIN:-.lake/build/bin/ideil-gui}; hz=$(bash scripts/mac-drive.sh display 2>/dev/null | awk 'NR == 1 && $NF + 0 >= 24 {print $NF + 0}'); hz=${hz:-120}
-minfps=${A4_MIN_FPS:-$((hz * 3 / 4))}
-tmp="$(mktemp -d /tmp/ideil-a4-live.XXXXXX)"; inj="$tmp/inject"; : >"$inj"
-cp Ideil/UI/Layout/Cells.lean "$tmp/Demo.lean"  # a long Lean file (Layout.lean only re-exports since B5a)
+n=${1:-20}; live=${2:-on}; bin=${LIVE_RESIZE_BIN:-.lake/build/bin/ideil-gui}; hz=$(bash scripts/mac-drive.sh display 2>/dev/null | awk 'NR == 1 && $NF + 0 >= 24 {print $NF + 0}'); hz=${hz:-120}
+minfps=${LIVE_RESIZE_MIN_FPS:-$((hz * 3 / 4))}
+tmp="$(mktemp -d /tmp/ideil-live-resize.XXXXXX)"; inj="$tmp/inject"; : >"$inj"
+cp Ideil/UI/Layout/Cells.lean "$tmp/Demo.lean"  # a long Lean file (Layout.lean only re-exports)
 cp IdeilGui/Loop.lean "$tmp/Loop.lean"          # a second tab
 IDEIL_GUI_INJECT="$inj" IDEIL_GUI_STDERR=1 IDEIL_GUI_LIVE_LOG=1 IDEIL_GUI_LIVE_MARK=1 IDEIL_GUI_LIVE="$live" \
   IDEIL_CONFIG="$tmp/config" IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off \
@@ -141,7 +141,7 @@ read -r wid _ _ w h < <(bash scripts/mac-drive.sh window)
 screencapture -l "$wid" -o -x "$tmp/scale.png"
 k=$(python3 -I -c "import sys; from PIL import Image; print(max(1, round(Image.open(sys.argv[1]).size[0] / int(sys.argv[2]))))" "$tmp/scale.png" "$w")
 echo "display scale: $k (capture pixels per window point)"
-# shots <dir> <count>: take <count> numbered window captures (c01.png, ...) of window $wid into
+# shots <dir> <count>: take <count> numbered window captures (shot-01.png, ...) of window $wid into
 # <dir> with screencapture, back to back.
 shots() { local i; mkdir -p "$1"; for i in $(seq -w 1 "$2"); do screencapture -l "$wid" -o -x "$1/c$i.png"; done; }
 echo "drag $((w - 2)) $((h - 2)) -300 -220 120 25" >>"$inj"; shots "$tmp/shrink" "$n"; sleep 1.5
@@ -157,10 +157,10 @@ for d in shrink grow zoom fullscreen; do
   python3 -I tests/gui/resize_probe.py ${a[@]+"${a[@]}"} "$k" "$tmp/$d"/*.png | tail -1 | sed "s/^/$d: /"
   python3 -I tests/gui/resize_probe.py ${a[@]+"${a[@]}"} "$k" "$tmp/$d"/*.png >/dev/null || res=1
 done
-[ -n "${A4_KEEP:-}" ] && mkdir -p "$A4_KEEP" && cp -R "$tmp/shrink" "$tmp/grow" "$tmp/zoom" "$tmp/fullscreen" "$tmp/out" "$A4_KEEP/"
+[ -n "${LIVE_RESIZE_KEEP:-}" ] && mkdir -p "$LIVE_RESIZE_KEEP" && cp -R "$tmp/shrink" "$tmp/grow" "$tmp/zoom" "$tmp/fullscreen" "$tmp/out" "$LIVE_RESIZE_KEEP/"
 inlive=$(grep -c '^live .* 1 t=' "$tmp/out"); all=$(grep -c '^live ' "$tmp/out")
 echo "live frames: $all, inside AppKit's live resize: $inlive"
 [ "$inlive" -gt 0 ] || res=1
-if [ "$live" = off ]; then echo "a4-live-check: done (IDEIL_GUI_LIVE=off baseline)"; exit $res; fi
-[ "$res" = 0 ] && echo "a4-live-check: PASS" || echo "a4-live-check: FAIL"
+if [ "$live" = off ]; then echo "live-resize-check: done (IDEIL_GUI_LIVE=off baseline)"; exit $res; fi
+[ "$res" = 0 ] && echo "live-resize-check: PASS" || echo "live-resize-check: FAIL"
 exit $res

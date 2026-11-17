@@ -18,7 +18,7 @@ for c in "${cfgs[@]}"; do
   case "$c" in d*) theme=dark;; *) theme=light;; esac
   case "$c" in *1024) size="1024 700";; *) size="1440 900";; esac
   case "$c" in *1x) env1="IDEIL_GUI_SCALE=1";; *) env1="";; esac
-  scr="$out/v7_sweep_$c.txt"
+  scr="$out/consistency_sweep_$c.txt"
   { echo "resize $size pt"
     if [ "$theme" = light ]; then echo "menu View Light 2026 Theme"; else echo "wait 200"; fi
     tail -n +8 "$root/tests/gui/consistency_sweep.txt"; } > "$scr"

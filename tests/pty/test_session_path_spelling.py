@@ -52,7 +52,7 @@ class FVSessionSpellingTest(unittest.TestCase):
         self.apps.append(a)
         return a
 
-    def test_qa7_501_other_spelling_restores_the_tabs(self):
+    def test_other_spelling_restores_the_tabs(self):
         """Quitting with two tabs saves one session file, and launching on the same file under the
         `/private` spelling restores both tabs without a second session file.
         """

@@ -771,12 +771,12 @@ class Scenario:
 
     def do_unenv(self, arg):
         """unenv K  (later `open` steps run without K, e.g. `unenv IDEIL_ENGINE` for the default
-        engine; E4b)"""
+        engine)"""
         self.env[arg.strip()] = None
 
     def do_kill_child(self, arg):
         """kill_child <name>  (SIGKILL every descendant process named <name>, `a|b` for either; at least one;
-        E4b)"""
+        )"""
         pids = self.need_app().kill_child(arg.strip())
         if not pids:
             raise AssertionError("no child process named %r: %r"

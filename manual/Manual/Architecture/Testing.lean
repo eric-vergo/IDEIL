@@ -524,10 +524,10 @@ that throws is one failed check (`FAIL: unit <name> ended with an error`, `guard
 {file}`LeanTests/Support/Units.lean`) and the units after it run; a name in `IDEIL_TEST_UNITS` that
 matches no unit is a failed check. The stub main installs a hook table that reads no hook, so the
 frame loop keeps frames for the probes and the `@text:` targets as the test build does. Single
-test modules have selectors of their own for a package's own runs (`IDEIL_LONG_LINES_ZOOM_ONLY=1`,
+test modules have selectors of their own for a change's own runs (`IDEIL_LONG_LINES_ZOOM_ONLY=1`,
 `IDEIL_WORKSPACE_TOOLCHAIN_ONLY=1`, `IDEIL_MATH_COST_ONLY=1`, `IDEIL_THEME_SLOTS_ONLY=1`, …), and the long-line bench
 runs with `IDEIL_LONG_LINE_BENCH=1` (`IDEIL_LONG_LINE_PROFILE=<kind>`, `IDEIL_LONG_LINE_N`).
-Selectors are for a package's own runs only: the stub check `TestEntryPoints` names every `run` or
+Selectors are for a change's own runs only: the stub check `TestEntryPoints` names every `run` or
 timing entry point under {file}`LeanTests/` that no main's unit lines reach, so a module only a
 selector
 runs fails the gate.

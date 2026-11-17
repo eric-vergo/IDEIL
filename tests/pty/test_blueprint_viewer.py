@@ -51,7 +51,7 @@ class B8ViewerTest(unittest.TestCase):
         """Build a temporary fake blueprint project with an already-built site (fresh mtimes, so no
         rebuild starts) and the fake viewer script.
         """
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-b8-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-viewer-"))
         subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True)
         self.proj = os.path.join(self.tmp, "proj")
         os.remove(os.path.join(self.proj, ".slow"))

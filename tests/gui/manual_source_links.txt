@@ -7,7 +7,7 @@
 resize 140 40
 wait 1500
 menu Help Documentation
-expect 15000 page 1 title = D4 source links
+expect 15000 page 1 title = Source links
 expect kind = web 1
 web 1 click #lean
 expect 15000 file ~ Ideil/Core/Buffer.lean
@@ -17,12 +17,12 @@ expect readonly = true
 expect chrome ~ read-only: IDEiL source
 shot manual_source_lean.png
 menu Help Documentation
-expect 15000 page 1 title = D4 source links
+expect 15000 page 1 title = Source links
 web 1 click #c
 expect 15000 file ~ c/ideil_sys.c
 expect readonly = true
 menu Help Documentation
-expect 15000 page 1 title = D4 source links
+expect 15000 page 1 title = Source links
 web 1 click #up
 expect 15000 message ~ ../outside.lean is not a file of IDEiL's source
 web 1 click #txt

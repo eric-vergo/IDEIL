@@ -36,7 +36,7 @@
 #
 # Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/, then the
 # `qa.sh --quick` stages this run did not cover (`not run: ...`), and the
-# last line is `BATCH GATE PASS` (exit 0) or `BATCH GATE FAIL` (exit 1). Start it as an ordinary
+# last line is `GATE PASS` (exit 0) or `GATE FAIL` (exit 1). Start it as an ordinary
 # command of your shell (in the background if it is long), never under nohup or a detached `&`.
 # --selftest checks the argument parsing, the summary, the exit status on stand-in steps, and that
 # every stage of scripts/qa.sh is named here as run or as left to a full `qa.sh --quick` run.
@@ -124,8 +124,8 @@ summary() {
   done
   echo "  logs: $logs"
   echo "  not run (qa.sh --quick stages): $(not_run)"
-  if [ "$fail" = 0 ] && [ "${#names[@]}" -gt 0 ]; then echo "BATCH GATE PASS"; return 0; fi
-  echo "BATCH GATE FAIL"; return 1
+  if [ "$fail" = 0 ] && [ "${#names[@]}" -gt 0 ]; then echo "GATE PASS"; return 0; fi
+  echo "GATE FAIL"; return 1
 }
 
 # main_branch: the branch of the main checkout (the first worktree)
@@ -154,9 +154,9 @@ if [ "$selftest" = 1 ]; then
   out="$(summary)"; st=$?
   echo "$out" | grep -q "^  bad *FAIL$" || { echo "selftest: the failed step is not listed"; bad=1; }
   echo "$out" | grep -q "^  good *ok$" || { echo "selftest: the passed step is not listed"; bad=1; }
-  [ "$st" = 1 ] && [ "$(echo "$out" | tail -1)" = "BATCH GATE FAIL" ] || { echo "selftest: a failed step must fail the gate"; bad=1; }
+  [ "$st" = 1 ] && [ "$(echo "$out" | tail -1)" = "GATE FAIL" ] || { echo "selftest: a failed step must fail the gate"; bad=1; }
   names=(); results=(); step only true; out="$(summary)"; st=$?
-  [ "$st" = 0 ] && [ "$(echo "$out" | tail -1)" = "BATCH GATE PASS" ] || { echo "selftest: all ok must pass"; bad=1; }
+  [ "$st" = 0 ] && [ "$(echo "$out" | tail -1)" = "GATE PASS" ] || { echo "selftest: all ok must pass"; bad=1; }
   names=(); results=(); out="$(summary)"; st=$?
   [ "$st" = 1 ] || { echo "selftest: a gate that ran nothing must not pass"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }

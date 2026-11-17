@@ -932,7 +932,7 @@ if lane plugins; then  # Lake's plugins in the shared-runtime worker (tests/fixt
 # does). A crash in the plugin ends that file's worker only: the supervisor reports it and exits normally.
 # These two lanes are about the default worker: they clear IDEIL_WORKER_RUNTIME, so a run of the suite on
 # the fallback (IDEIL_WORKER_RUNTIME=builtin) still checks the default here.
-pp="$(cd "$(mktemp -d /tmp/ideil-en9-plug.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/pluginproj/." "$pp/proj"
+pp="$(cd "$(mktemp -d /tmp/ideil-engine-plug.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/pluginproj/." "$pp/proj"
 (cd "$pp/proj" && "$lake" build && "$lake" setup-file Native.lean) >"$out/pluginproj-build.log" 2>&1
 env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" >"$out/plugin-native.diags" 2>"$out/plugin-native.err"
 if grep -qx '3:1-3:11 info: native 42' "$out/plugin-native.diags"; then pass=$((pass+1)); else
@@ -959,7 +959,7 @@ if lane runtime; then  # the runtime check against stand-in toolchain folders
 # supervised engine falls back to the built-in engine, says so once (`engine note:`: the toolchain, what is
 # wrong, what is lost) and reports the same diagnostics; `--runtime-check` names the problem and exits 1.
 real="$IDEIL_SUITE_TOOLCHAIN_DIR"
-st="$(cd "$(mktemp -d /tmp/ideil-en9-rt.XXXXXX)" && pwd -P)"
+st="$(cd "$(mktemp -d /tmp/ideil-engine-rt.XXXXXX)" && pwd -P)"
 # standin DIR MODE: the stand-in toolchain at DIR (MODE missing or swapped).
 standin() {
   mkdir -p "$1/lib/lean"

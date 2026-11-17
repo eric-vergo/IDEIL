@@ -28,7 +28,7 @@ class F2R4Test(unittest.TestCase):
         elsewhere).
         """
         # a workspace under the temp dir: the app's cwd (this repo) is another directory
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-f2r4-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-layout-"))
         self.path = os.path.join(self.tmp, "ok.lean")
         with open(self.path, "w") as f:
             f.write("def a : Nat := 1\n")
@@ -59,7 +59,7 @@ class F2R4Test(unittest.TestCase):
         a.wait_for(title)
         a.send_keys("<Enter>")
 
-    def test_qa7_207_split_untitled_crumbs(self):
+    def test_split_untitled_crumbs(self):
         """Split Editor Right opens an untitled tab whose breadcrumbs show the bare name, with no
         directory path.
         """
@@ -73,7 +73,7 @@ class F2R4Test(unittest.TestCase):
         rows = [r for r in text.split("\n") if "untitled-1.lean" in r and "›" not in r.split("untitled-1.lean")[0].split("│")[-1]]
         self.assertTrue(rows, text)
 
-    def test_qa7_205_hint_before_buttons_80_cols(self):
+    def test_hint_before_buttons_80_cols(self):
         """At 80 columns the scratchpad panel header ends with the elided hint then ` ⤢ ×`, not cut
         inside the hint.
         """

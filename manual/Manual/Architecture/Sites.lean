@@ -211,9 +211,9 @@ dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files u
   site. Every response also carries `X-Content-Type-Options: nosniff`, so a file is never run as
   another type than its extension names. The served pages work under it; two things a page did
   otherwise are left out in IDEiL: a
-  click on the backdrop behind Verso's contents panel in a narrow window no longer closes the panel
+  click on the backdrop behind Verso's contents panel in a narrow window does not close the panel
   (its toggle does), and the Language Reference's "Live" links do nothing (its Open in Scratchpad
-  links remain). The measured choices are in the decision records.
+  links remain). The measured choices are in {file}`docs/design/site-server.md`.
 
 The request parsing and the path resolution are pure, so their edge cases are unit-tested rather
 than discovered:
@@ -438,9 +438,9 @@ line; the generated site reads the cache.
 tag := "arch-sites-generated"
 %%%
 
-A project without a Verso blueprint gets a site drawn from the auto-blueprint's data. Where the
-generator lives was a choice (recorded with the decision records): it is in the
-verso-blueprint fork, `vbp code-site`, which reads a schema of its own (`verso-blueprint-code-1`,
+A project without a Verso blueprint gets a site drawn from the auto-blueprint's data. The
+generator lives in the verso-blueprint fork (the choice is in {file}`docs/design/blueprint.md`),
+as `vbp code-site`, which reads a schema of its own (`verso-blueprint-code-1`,
 the fork's `doc/schemas/code-site.schema.json`) and turns it into the same Blueprint state and
 render model a written blueprint gives its generator, so the site has the fork's chapters, node
 cards, dependency graph, node views, summary and Project Stats page with nothing drawn twice.
@@ -611,8 +611,8 @@ opens each test project's Project Stats page from the site's left bar in IDEiL's
 checks its numbers, the headline card or the hint, light and dark, and the link to the summary.
 The page's markup, the statistics and the Comparator comparison are tested in the fork, on
 fixtures with a `sorry`, extra axioms, `native_decide`, and challenges that match their solution
-or differ from it in each way. On real blueprints, the measurements are in the
-project's decision records: an unchanged open is `fresh` in about a millisecond, and a one-chapter
+or differ from it in each way. On real blueprints, the measurements are in
+{file}`docs/design/blueprint.md`: an unchanged open is `fresh` in about a millisecond, and a one-chapter
 edit rebuilds through the resident session in a few seconds.
 
 The auto-blueprint is tested on a fixture project (`tests/fixtures/autobp`: a `sorry`, a theorem

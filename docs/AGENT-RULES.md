@@ -122,7 +122,7 @@ bug-list files in the repository; comments, test names and documents say what th
 - **Anything a person is pointed to is a tracked file**: before a report names a picture, log or evidence path
   in the repository, `git ls-files <path>` must list it (`git status` shows an ignored file as nothing); evidence that is
   not meant to be published goes outside the repository and is named by its full path.
-- **A batch gate that did not end `BATCH GATE PASS` is said first** in the hand-back and the status file, with
+- **A batch gate that did not end `GATE PASS` is said first** in the hand-back and the status file, with
   the failed steps, before anything else: landing on a failed gate is the overseer's call, never implied.
 - Hand-backs lead with the outcome: what works, what does not, what was not verified, then the details; the
   gate line; the checks not run. Report failures plainly, with the output. Never claim a check you did not
@@ -133,7 +133,7 @@ bug-list files in the repository; comments, test names and documents say what th
 **The batch gate** is a batch's one gate, run once at the end of the batch on its branch with main merged in
 (none per task, and no second gate after a clean merge; again only after a conflict):
 `bash scripts/gate.sh --id <ID> --targets "<executables>" [--units <names>] [--test "<command>"]…
-[--frames] [--manual]`. It runs the steps below and ends `BATCH GATE PASS` or `BATCH GATE FAIL` with a table of
+[--frames] [--manual]`. It runs the steps below and ends `GATE PASS` or `GATE FAIL` with a table of
 steps and their logs in `/tmp/<ID>-gate/`:
 
 1. The build: `LEAN_NUM_THREADS=8 lake build --wfail`, plus every test executable the package touches or adds

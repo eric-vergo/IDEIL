@@ -39,7 +39,7 @@ class FR4Test(unittest.TestCase):
         """Create a temporary workspace with folders `sA` and `sB`, a Lean file and a Markdown file
         in `sA`.
         """
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-fr4-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-interface-"))
         for d in ("sA", "sB"):
             os.makedirs(os.path.join(self.tmp, d))
         self.path = os.path.join(self.tmp, "sA", "Main.lean")
@@ -94,7 +94,7 @@ class FR4Test(unittest.TestCase):
         c, r = self.cell_of(a, item)
         self.click(a, c, r)
 
-    def test_qa7_404_relative_path_in_open_folder(self):
+    def test_relative_path_in_open_folder(self):
         """A relative path typed in the Open Folder prompt (`../sB/`) is resolved against the listed
         folder and opens that workspace.
         """
@@ -106,7 +106,7 @@ class FR4Test(unittest.TestCase):
         a.send_keys("<Enter>")
         a.wait_for(r"Workspace: sB")
 
-    def test_qa7_401_menu_tree_pick_in_mru(self):
+    def test_menu_tree_pick_in_mru(self):
         """An item picked through the menu bar is marked `recently used` when the palette is next
         opened.
         """
@@ -118,7 +118,7 @@ class FR4Test(unittest.TestCase):
         rows = [r for r in a.text().split("\n") if "Toggle Sidebar" in r]
         self.assertTrue(rows and "recently used" in rows[0], a.text())
 
-    def test_qa7_407_rename_on_keyword(self):
+    def test_rename_on_keyword(self):
         """F2 (Rename Symbol) with the cursor on a keyword reports `Nothing to rename here`."""
         a = self.open(self.path)
         a.send_keys("<F2>")
@@ -152,12 +152,12 @@ class FR4Test(unittest.TestCase):
         self.assertEqual(seen, set(first), "worker replaced: %r" % sorted(seen))
         return a
 
-    def test_qa7_405_switch_keeps_supervised_worker(self):
+    def test_switch_keeps_supervised_worker(self):
         """Switching between a Lean and a Markdown tab keeps the same supervised worker."""
         self._switch_keeps_worker(self.path, self.md, 60)
 
     @unittest.skipUnless(os.path.exists(MATHLIB_FILE), "IDEIL_MATHLIB_DIR/PreflightMathlib.lean not available")
-    def test_qa7_405_switch_keeps_mathlib_worker(self):
+    def test_switch_keeps_mathlib_worker(self):
         """The same tab switch keeps the worker on a Mathlib file (needs IDEIL_MATHLIB_DIR with
         PreflightMathlib.lean; otherwise skipped).
         """

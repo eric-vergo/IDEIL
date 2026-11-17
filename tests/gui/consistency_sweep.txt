@@ -1,7 +1,7 @@
 # The whole-app consistency sweep. Run by tests/gui/consistency_sweep.sh (gui-drive.sh) at
 # 1440 x 900 and 1024 x 700 points, at 2x and 1x (IDEIL_GUI_SCALE=1), Dark 2026 and Light 2026 (the sh
 # rewrites the first two lines), on copies of tests/fixtures/pixel/Goals.lean, nav.lean, img/alpha.png and
-# md/basic.md (IDEIL_ENGINE=embedded, IDEIL_INFOVIEW_AUTO=off): one shot per surface (V6's 29-surface list),
+# md/basic.md (IDEIL_ENGINE=embedded, IDEIL_INFOVIEW_AUTO=off): one shot per surface (the 29 surfaces of the app),
 # each after an expect that the surface is up. Not part of gui-smoke (the shots are for the contact sheets).
 resize 1440 900 pt
 wait 200

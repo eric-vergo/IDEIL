@@ -116,7 +116,8 @@ HOME = re.compile(r"(?:/Users|(?<![\w.~/>}$)-])/home)/([A-Za-z0-9._-]+)")
 # after (B5, T1b, TH18, f1r4); in capitals a word of its own, in lower case joined to a name by
 # `_` or `-`, before a file extension, a part of a path, or alone in backquotes.
 TAG_CORE = r"[A-Za-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?"
-TAG_UPPER = re.compile(r"(?<![A-Za-z0-9$#@&+\\.%-])[A-Z]{1,3}\d{1,2}(?:[a-z]\d?)?(?![A-Za-z0-9+]|\.\d)")
+TAG_UPPER = re.compile(r"(?<![A-Za-z0-9$#@&+\\.%-])[A-Z]{1,3}\d{1,2}(?:[a-z]\d?)?(?![A-Za-z0-9+]|\.\d)"
+                       r"(?! (?:Ultra|Max|Pro)\b)")  # not a machine's chip (an Apple M2 Ultra)
 TAG_LOWER = re.compile(
     r"(?<![A-Za-z0-9$#@&+\\.])(?:"
     r"[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=[_-][A-Za-z])"          # app_web, qa6-a01

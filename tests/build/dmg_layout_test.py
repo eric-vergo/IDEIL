@@ -97,7 +97,7 @@ def check(cond, what):
 def readback():
     """The Blueprint layout reads back with every field as written."""
     data = W.ds_store(layout())
-    scratch = tempfile.mkdtemp(prefix="dm1-test-", dir="/tmp")
+    scratch = tempfile.mkdtemp(prefix="dmg-layout-test-", dir="/tmp")
     try:
         path = os.path.join(scratch, ".DS_Store")
         W.write_file(path, data)
@@ -245,7 +245,7 @@ def oversized():
     """A file over 1 MiB is rejected, by the library and by the command line (exit 2)."""
     data = W.ds_store(layout())
     rejects(data + bytes(R.MAX_BYTES), "oversized")
-    scratch = tempfile.mkdtemp(prefix="dm1-big-", dir="/tmp")
+    scratch = tempfile.mkdtemp(prefix="dmg-layout-big-", dir="/tmp")
     try:
         path = os.path.join(scratch, "big")
         with open(path, "wb") as f:
@@ -284,7 +284,7 @@ def bytes_key_plist():
     return bytes(data)
 
 
-SCRATCH = tempfile.mkdtemp(prefix="dm1-status-", dir="/tmp")
+SCRATCH = tempfile.mkdtemp(prefix="dmg-layout-status-", dir="/tmp")
 
 
 def status(data, checked=True):
@@ -470,7 +470,7 @@ def image():
     if "--no-image" in sys.argv or not os.path.exists("/usr/bin/hdiutil"):
         print("   (skipped: no image)")
         return
-    work = tempfile.mkdtemp(prefix="dm1-img-", dir="/tmp")
+    work = tempfile.mkdtemp(prefix="dmg-layout-img-", dir="/tmp")
     img, mnt = os.path.join(work, "scratch.dmg"), os.path.join(work, "mnt")
     os.mkdir(mnt)
     p = hdiutil("create", "-quiet", "-size", "4m", "-fs", "HFS+", "-volname", "IDEiL", img)

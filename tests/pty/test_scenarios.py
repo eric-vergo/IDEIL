@@ -118,7 +118,7 @@ class ScenarioInventory(unittest.TestCase):
 
     def test_numbers_check_fails_on_a_planted_duplicate(self):
         """The check names a planted duplicate and passes the real inventory's shared pairs."""
-        planted = ["05_a.txt", "112_x.txt", "112_y.txt", "12_p.txt", "12_q.txt", "12_r.txt", "T1_z.txt"]
+        planted = ["05_a.txt", "112_x.txt", "112_y.txt", "12_p.txt", "12_q.txt", "12_r.txt", "z_unnumbered.txt"]
         self.assertEqual(duplicate_numbers(planted), ["112: 112_x.txt, 112_y.txt",
                                                       "12: 12_p.txt, 12_q.txt, 12_r.txt"])
         self.assertEqual(duplicate_numbers(["12_a.txt", "12_b.txt", "62_a.txt", "62_b.txt"]), [])

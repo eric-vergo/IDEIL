@@ -17,7 +17,7 @@ set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 n=${1:-5}
-tmp="$(mktemp -d /tmp/ideil-a3-first.XXXXXX)"; inj="$tmp/inject"; : >"$inj"
+tmp="$(mktemp -d /tmp/ideil-first-click.XXXXXX)"; inj="$tmp/inject"; : >"$inj"
 mkdir -p "$tmp/proj/Folder"; echo "def a := 1" >"$tmp/proj/A.lean"; echo "def c := 1" >"$tmp/proj/Folder/C.lean"
 # the instance can send no Apple Event at all (c/ideil_aeguard.c)
 cc -Werror -dynamiclib -o "$tmp/aeguard.dylib" c/ideil_aeguard.c -framework CoreServices || exit 2

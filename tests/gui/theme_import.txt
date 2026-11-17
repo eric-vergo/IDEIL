@@ -1,5 +1,5 @@
 # A VS Code colour theme imported into the theme designer's preview, hidden, at 1440 x 900 points:
-#   w=$(mktemp -d /tmp/ideil-th8-import.XXXXXX); cp -R tests/fixtures/theme-import/. "$w/"
+#   w=$(mktemp -d /tmp/ideil-theme-import.XXXXXX); cp -R tests/fixtures/theme-import/. "$w/"
 #   GUI_DRIVE_WORK="$w" GUI_DRIVE_CWD="$w" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_THEME=$w/theme.conf" \
 #     bash scripts/gui-drive.sh tests/gui/theme_import.txt
 # then tests/gui/theme_import_restart.txt on the same folder. Without dialogs the import's file is typed

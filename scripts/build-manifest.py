@@ -527,7 +527,7 @@ def selftest(_args):
         nonlocal ok
         print(("  ok   " if cond else "  FAIL ") + name)
         ok = ok and cond
-    with tempfile.TemporaryDirectory(prefix="pv3-manifest-") as d:
+    with tempfile.TemporaryDirectory(prefix="manifest-selftest-") as d:
         tc = os.path.join(d, "tc")
         os.makedirs(os.path.join(tc, "lib", "lean"))
         with open(os.path.join(tc, "lib", "lean", "libx.a"), "wb") as f:

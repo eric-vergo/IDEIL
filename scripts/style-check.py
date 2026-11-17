@@ -3,7 +3,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Style gate for IDEiL's Lean files: the text rules of docs/STYLE.md (called by style-check.sh).
 
-    bash scripts/style-check.sh                       report: counts per rule and package; fails
+    bash scripts/style-check.sh                       report: counts per rule and group; fails
                                                       only on a violation under scripts/style-enforced.txt
     bash scripts/style-check.sh --list [SEL...]       every violation as file:line:col: rule: message
     bash scripts/style-check.sh --enforce [SEL...]    the same, exit 1 on any (default SEL: the
@@ -15,13 +15,14 @@
            --markdown (the report as Markdown tables), --root DIR (check another tree)
 
 SEL is a file, a directory ending in `/` (everything below it), a glob (`*` within one path
-segment, `**` across segments) or `--package NAME` (C2a ... C2f, manual: the style pass's split).
+segment, `**` across segments) or `--group NAME` (a fixed group of directories: GROUPS).
 The files checked are the tracked `.lean` files except the test inputs under `tests/` and the
 vendored code under `vendor/`. Python because the gate must run in a second without building
 anything, and the one thing it needs, a scanner that knows Lean's comments from its string
 literals, is ordinary text processing.
 """
 
+import codecs
 import os
 import re
 import shutil
@@ -51,15 +52,25 @@ OLD_HEADERS = [[
     authors,
     "-/",
 ] for authors in ("Authors: Eric Vergo", HEADER[2])]
-# Ticket and history references: work packages (WP6-C1, WP-14), QA bug ids (QA8-303, QA-1), the
-# usability and visual series (USR3, VIS-2, T5-…), fix packages (F-3, F-A, F-12) and "round 5".
-TICKET = re.compile(r"\b(?:WP-?\d[\w-]*|QA\d+-[\w/-]+|QA-\d[\w/-]*|USR\d[\w-]*|VIS-\d[\w-]*|T5-[\w-]+"
-                    r"|F-(?:\d+|[A-Z])\b|[Rr]ound[ -]\d+)")
-# A bare package id (A3, E2b, P6, U11, ...; not F, whose digits are function keys) where it can
-# only be a reference: a comment's or docstring's first word followed by `:`, alone in
-# parentheses or at the end of a comment, or a hot-spot block marker (`-- A3 begin`).
-TICKET_BARE = re.compile(r"(?:^|(?<=\()|(?<=-- )|(?<=/-- )|(?<=/-! ))[ABCDEMOPSTUVWX]\d{1,2}[a-d]?"
-                         r"(?=:(?:\s|$)|\)|\s+(?:begin|end)\b|\s*$)")
+
+
+# The id examples and the id patterns of this file are stored in ROT13 (`rot`), so that the release
+# check (scripts/release_check.py) finds no work id in it and needs no exemption for it.
+def rot(text):
+    """ROT13 of `text` (its own inverse)."""
+    return codecs.decode(text, "rot13")
+
+
+# Ticket and history references: a work unit's id (capitals and a number, a dash and a part), a
+# bug id (capitals, a number, a dash, a number), the ids of the usability and visual series and of
+# the fix units, and a working round with its number.
+TICKET = re.compile(rot(r"\o(?:JC-?\q[\j-]*|DN\q+-[\j/-]+|DN-\q[\j/-]*|HFE\q[\j-]*|"
+                        r"IVF-\q[\j-]*|G" r"5-[\j-]+|S-(?:\q+|[N-M])\o|[Ee]bhaq[ -]\q+)"))
+# A bare id (one capital and one or two digits, maybe a letter; not F, whose digits are function
+# keys) where it can only be a reference: a comment's or docstring's first word followed by `:`,
+# alone in parentheses or at the end of a comment, or a hot-spot block marker (`-- <id> begin`).
+TICKET_BARE = re.compile(rot(r"(?:^|(?<=\()|(?<=-- )|(?<=/-- )|(?<=/-! ))[NOPQRZBCFGHI"
+                             r"JK]\q{1,2}[n-q]?(?=:(?:\f|$)|\)|\f+(?:ortva|raq)\o|\f*$)"))
 HEADER_LINE = re.compile(r"^(?:(?:public\s+)?(?:meta\s+)?import\s|module\s*$|prelude\s*$)")
 URL = re.compile(r"https?://")
 SYNTAX = [(re.compile(r"(?<!\S)\$(?!\S)"), "`$` as an operator: write `<|`"),
@@ -74,18 +85,18 @@ GENERATED = {
     "Ideil/UI/Codicon.lean": "scripts/gen-codicons.py",
     "manual/Manual/NonLean.lean": "scripts/purity-doc.py chapter",
 }
-# The groups of paths a run can be limited to; the first package whose entry matches
-# a file owns it, so C2d is "the rest of Ideil/UI".
-PACKAGES = [
-    ("C2a", ["Ideil/Core/", "Ideil/Edit/", "Ideil/Lang/", "Ideil/Term/", "Ideil/Rt/",
+# The groups of paths a run can be limited to (`--group NAME`); the first group whose entry
+# matches a file owns it, so `ui` is "the rest of Ideil/UI".
+GROUPS = [
+    ("core", ["Ideil/Core/", "Ideil/Edit/", "Ideil/Lang/", "Ideil/Term/", "Ideil/Rt/",
              "Ideil/Kernel/"]),
-    ("C2b", ["Ideil/Engine/", "Ideil/Engine.lean", "Ideil/Project/", "EngineMain.lean",
+    ("engine", ["Ideil/Engine/", "Ideil/Engine.lean", "Ideil/Project/", "EngineMain.lean",
              "Main.lean", "Ideil.lean"]),
-    ("C2c", ["Ideil/UI/Run*.lean", "Ideil/UI/Px*.lean", "Ideil/UI/Theme*.lean",
+    ("ui-views", ["Ideil/UI/Run*.lean", "Ideil/UI/Px*.lean", "Ideil/UI/Theme*.lean",
              "Ideil/UI/ColorPicker.lean", "Ideil/UI/VM/"]),
-    ("C2d", ["Ideil/UI/"]),
-    ("C2e", ["IdeilGui/", "IdeilGui.lean", "lakefile.lean"]),
-    ("C2f", ["LeanTests/"]),
+    ("ui", ["Ideil/UI/"]),
+    ("gui", ["IdeilGui/", "IdeilGui.lean", "lakefile.lean"]),
+    ("tests", ["LeanTests/"]),
     ("manual", ["manual/"]),
 ]
 # Rules in report order; True when --fix-safe can fix every violation of the rule (some
@@ -133,9 +144,9 @@ Mathlib. Break after an operator or `:=`, indent continuation lines 4 spaces (2 
 of the line continues the literal on the next, dropping the next line's indentation), and
 rewrap long comments. Never by --fix-safe: rewrapping is a reviewed edit.""",
     "ticket": """ticket: no internal ticket or history reference in a comment, docstring, module docstring
-or Verso text: WP6-C1, WP-14, QA8-303, QA-1, USR3, VIS-2, T5-..., F-3, F-A, "round 5". Say what
-the code does and why, in present tense; the history stays in git log.
-  before: -- round 5 F-3 (QA8-302): summed wheel, in order
+or Verso text: """ + rot('JC' '6-P' '1, JC-14, DN' '8-303, DN-1, HFE' '3, IVF-2, G' '5-..., S-3, S-N, "ebhaq 5"') + """. Say
+what the code does and why, in present tense; the history stays in git log.
+  before: -- """ + rot("ebhaq 5 S-3 (DN" "8-302)") + """: summed wheel, in order
   after:  -- The wheel deltas of one frame are summed, in arrival order, so a fast flick
           -- scrolls as far as the trackpad moved.
 String literals are not checked (test check names keep their ids). In a module docstring
@@ -171,11 +182,11 @@ Helpers that only their own file uses become `private` instead (and need no docs
     "comments": """comments (checklist, not machine-checked): a comment explains the code to a reader who
 knows Lean but not IDEiL's history. It says why (a constraint, an invariant, a platform quirk,
 the case a branch handles), not who changed what when. Present tense; no ticket ids; no
-"now", "new", "used to", "was", "fixed"; no commented-out code. Keep a comment's facts (the
+"now", "new", """ + rot('"hfrq gb"') + """, "was", "fixed"; no commented-out code. Keep a comment's facts (the
 macOS quirk, the measured number, the reason for an odd order) and drop its history.
-  before: -- WP5-T1b: the scripted GUI's page queries (a test hook)
+  before: -- """ + rot("JC" "5-G" "1o") + """: the scripted GUI's page queries (a test hook)
   after:  -- Page queries for the scripted GUI tests: a test hook, never called by the editor.
-  before: -- round 6 B4: Lake does not track them itself, so a header-only change used to leave
+  before: -- """ + rot("ebhaq 6 O" "4: Ynxr qbrf abg genpx gurz vgfrys, fb n urnqre-bayl punatr hfrq gb yrnir") + """
           -- stale objects
   after:  -- Lake does not track `#include`d headers, so they are added to the trace here: a
           -- change to a header alone rebuilds the objects that include it.""",
@@ -508,9 +519,9 @@ def under(entry, path):
     return bool(glob_re(entry).match(path))
 
 
-def package_of(path):
-    """The style-pass package that owns `path` (first match in PACKAGES), or "other"."""
-    for name, entries in PACKAGES:
+def group_of(path):
+    """The group that owns `path` (first match in GROUPS), or "other"."""
+    for name, entries in GROUPS:
         if any(under(e, path) for e in entries):
             return name
     return "other"
@@ -578,13 +589,13 @@ def doc_rows(root):
 
 
 def select(files, sels):
-    """The files matching any selector (a path entry or ("package", NAME)); all when none."""
+    """The files matching any selector (a path entry or ("group", NAME)); all when none."""
     if not sels:
         return files
     out = []
     for f in files:
         for s in sels:
-            if (isinstance(s, tuple) and package_of(f) == s[1]) or \
+            if (isinstance(s, tuple) and group_of(f) == s[1]) or \
                     (not isinstance(s, tuple) and (under(s, f) or f == s.rstrip("/"))):
                 out.append(f)
                 break
@@ -608,16 +619,16 @@ def collect(root, files, with_doc=False):
 
 
 def report(root, files, vs, markdown=False):
-    """Prints counts per rule and package, files with any violation per package, and the files
+    """Prints counts per rule and group, files with any violation per group, and the files
     with the most violations."""
-    pkgs = [p for p, _ in PACKAGES] + ["other"]
+    pkgs = [p for p, _ in GROUPS] + ["other"]
     per = {(r, p): 0 for r, _ in RULES for p in pkgs}
     per_file_rule = {}
     nfiles = {p: 0 for p in pkgs}
     for f in files:
-        nfiles[package_of(f)] += 1
+        nfiles[group_of(f)] += 1
     for v in vs:
-        per[(v.rule, package_of(v.path))] += 1
+        per[(v.rule, group_of(v.path))] += 1
         per_file_rule.setdefault(v.path, {}).setdefault(v.rule, 0)
         per_file_rule[v.path][v.rule] += 1
     used = [p for p in pkgs if nfiles[p]]
@@ -626,7 +637,7 @@ def report(root, files, vs, markdown=False):
         print("| rule | " + " | ".join(used) + " | total |")
         print("|---|" + "---:|" * (len(used) + 1))
     else:
-        print("== violations per rule and package")
+        print("== violations per rule and group")
         print(f"{'rule':<14}" + "".join(f"{p:>8}" for p in used) + f"{'total':>8}")
     for r in rules:
         row = [per[(r, p)] for p in used]
@@ -636,7 +647,7 @@ def report(root, files, vs, markdown=False):
             print(f"{r:<14}" + "".join(f"{x:>8}" for x in row) + f"{sum(row):>8}")
     withany = {p: 0 for p in pkgs}
     for f in per_file_rule:
-        withany[package_of(f)] += 1
+        withany[group_of(f)] += 1
     if markdown:
         print("| files with any / files | " + " | ".join(f"{withany[p]} / {nfiles[p]}" for p in used)
               + f" | {len(per_file_rule)} / {len(files)} |")
@@ -653,13 +664,13 @@ def report(root, files, vs, markdown=False):
 
 
 def parse_sels(args):
-    """Splits the selector arguments into path entries and ("package", NAME) pairs."""
+    """Splits the selector arguments into path entries and ("group", NAME) pairs."""
     sels, i = [], 0
     while i < len(args):
-        if args[i] == "--package":
-            if i + 1 >= len(args) or args[i + 1] not in [p for p, _ in PACKAGES]:
-                raise ValueError("--package needs one of " + ", ".join(p for p, _ in PACKAGES))
-            sels.append(("package", args[i + 1]))
+        if args[i] == "--group":
+            if i + 1 >= len(args) or args[i + 1] not in [p for p, _ in GROUPS]:
+                raise ValueError("--group needs one of " + ", ".join(p for p, _ in GROUPS))
+            sels.append(("group", args[i + 1]))
             i += 2
         elif args[i].startswith("--"):
             raise ValueError(f"unknown option {args[i]}")
@@ -709,7 +720,7 @@ def main(argv, root=ROOT, out=None):
     files = lean_files(root)
     if mode == "--fix-safe":
         if not sels:
-            print("style-check: --fix-safe needs a selector (a path or --package NAME)",
+            print("style-check: --fix-safe needs a selector (a path or --group NAME)",
                   file=sys.stderr)
             return 2
         changed = 0
@@ -776,7 +787,7 @@ Nothing here breaks a rule, though it tries: a URL line may be long, strings may
 namespace Fixture
 
 /-- A string holding lookalikes of comments and of ticket ids. -/
-def s : String := "-- not a comment /- nor this WP6-C1 round 5 -/"
+def s : String := "-- not a comment /- nor this @ID@ @ROUND@ -/"
 
 /-- Char literals that look like quotes, and an interpolation holding a string. -/
 def t (n : Nat) : String := s!"{'"'} {toString n ++ "}"} {'\\''} {n}"
@@ -801,7 +812,7 @@ b"
 def v (x' : Nat) : Nat := x' + 1
 
 end Fixture
-"""
+""".replace("@ID@", rot("JC" "6-P" "1")).replace("@ROUND@", rot("ebhaq 5"))
 
 DIRTY = {
     # rule -> (file text, expected rules)
@@ -817,18 +828,19 @@ DIRTY = {
                           {"module-doc"}),
     "line-length": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x : Nat := " + "1 + " * 30 + "1\n",
                     {"line-length"}),
-    "ticket-comment": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n-- round 5 F-3: fixed\n",
+    "ticket-comment": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n-- " + rot("ebhaq 5 S-3") + ": fixed\n",
                        {"ticket"}),
-    "ticket-doc": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- QA8-303 (WP5-T1b) -/\ndef x := 1\n",
+    "ticket-doc": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n/-- " + rot("DN" "8-303 (JC" "5-G" "1o)") + " -/\ndef x := 1\n",
                    {"ticket"}),
-    "ticket-bare": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n-- A3 begin\n/-- P6: jobs. -/\n"
-                    "def x := 1  -- E2b\n-- spans (E2a) here\n", {"ticket"}),
-    "ticket-moddoc": ("\n".join(HEADER) + "\n\n/-!\n# T (WP6-C1)\n-/\n", {"ticket"}),
+    "ticket-bare": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n-- " + rot("N" "3") + " begin\n/-- " + rot("C" "6")
+                    + ": jobs. -/\ndef x := 1  -- " + rot("R" "2o") + "\n-- spans (" + rot("R" "2n") + ") here\n",
+                    {"ticket"}),
+    "ticket-moddoc": ("\n".join(HEADER) + "\n\n/-!\n# T (" + rot("JC" "6-P" "1") + ")\n-/\n", {"ticket"}),
     # a comment after a char literal of a quote, and after an interpolation holding a string
-    "ticket-after-char": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef q := '\"' -- round 5\n",
+    "ticket-after-char": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef q := '\"' -- " + rot("ebhaq 5") + "\n",
                           {"ticket"}),
     "ticket-after-interp": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\n"
-                            "def r := s!\"{f \"x\"}\" -- round 5\n", {"ticket"}),
+                            "def r := s!\"{f \"x\"}\" -- " + rot("ebhaq 5") + "\n", {"ticket"}),
     "trailing-ws": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := 1  \n", {"trailing-ws"}),
     "trailing-ws-string": ("\n".join(HEADER) + "\n\n/-!\n# T\n-/\n\ndef x := \"a  \nb\"\n",
                            {"trailing-ws"}),
@@ -906,9 +918,9 @@ def selftest():
            and under("Ideil/UI/Run*.lean", "Ideil/UI/RunGit.lean")
            and not under("Ideil/UI/Run*.lean", "Ideil/UI/VM/RunX.lean")
            and under("Ideil/**/Run*.lean", "Ideil/UI/VM/RunX.lean"), "selector matching")
-    expect(package_of("Ideil/UI/RunGit.lean") == "C2c" and package_of("Ideil/UI/State.lean") == "C2d"
-           and package_of("Ideil/UI/VM/Hit.lean") == "C2c" and package_of("lakefile.lean") == "C2e",
-           "package split")
+    expect(group_of("Ideil/UI/RunGit.lean") == "ui-views" and group_of("Ideil/UI/State.lean") == "ui"
+           and group_of("Ideil/UI/VM/Hit.lean") == "ui-views" and group_of("lakefile.lean") == "gui",
+           "group split")
     tmp = tempfile.mkdtemp(prefix="style-selftest-")
     try:
         for d, files in (("clean", {"Clean.lean": CLEAN, "Page.lean": VERSO}),

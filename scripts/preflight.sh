@@ -100,8 +100,8 @@ git push --dry-run origin "$B" >/tmp/ideil-preflight-push.log 2>&1 && ok "git pu
 WT=/tmp/ideil-preflight-wt; git worktree remove --force "$WT" >/dev/null 2>&1; git branch -D preflight-wt >/dev/null 2>&1
 if git worktree add -q -b preflight-wt "$WT" >/dev/null 2>&1; then ok "git worktree add (a second checkout of the repository)"; git worktree remove --force "$WT"; git branch -D preflight-wt -q; else bad "git worktree add failed"; fi
 curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://github.com/leanprover/lean4/releases >/tmp/ideil-c1 2>/dev/null; grep -q 200 /tmp/ideil-c1 && ok "github.com reachable" || warn "github.com: HTTP $(cat /tmp/ideil-c1)"
-curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://lean-lang.org/ >/tmp/ideil-c2 2>/dev/null; grep -q 200 /tmp/ideil-c2 && ok "lean-lang.org reachable (docs, elan)" || warn "lean-lang.org: HTTP $(cat /tmp/ideil-c2)"
-curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://registry.npmjs.org/node-pty >/tmp/ideil-c3 2>/dev/null; grep -q 200 /tmp/ideil-c3 && ok "npm registry reachable" || warn "npm registry: HTTP $(cat /tmp/ideil-c3)"
+curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://lean-lang.org/ >/tmp/ideil-preflight-lean 2>/dev/null; grep -q 200 /tmp/ideil-preflight-lean && ok "lean-lang.org reachable (docs, elan)" || warn "lean-lang.org: HTTP $(cat /tmp/ideil-preflight-lean)"
+curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://registry.npmjs.org/node-pty >/tmp/ideil-preflight-npm 2>/dev/null; grep -q 200 /tmp/ideil-preflight-npm && ok "npm registry reachable" || warn "npm registry: HTTP $(cat /tmp/ideil-preflight-npm)"
 [ -d vendor/lean4lean ] && ok "vendor/lean4lean cloned" || warn "vendor/lean4lean missing (scripts/bootstrap.sh clones it)"
 
 section "mathlib cache (the test project the Mathlib checks use)"

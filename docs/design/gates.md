@@ -256,7 +256,7 @@ checks and their self-tests, the syncs, `doc-check`, `feature-coverage`, the API
 `docs-coverage`); the proofs when the branch changed `proofs/` or a module they import; with
 `--frames`, the guards of the recorded digests; with `--manual`, the full manual build behind a gate
 place (at most two heavy runs at once). Every step runs; the summary names each with ok or FAIL, then
-the `qa.sh --quick` stages it did not run, and ends `BATCH GATE PASS` or `BATCH GATE FAIL`. Its
+the `qa.sh --quick` stages it did not run, and ends `GATE PASS` or `GATE FAIL`. Its
 self-test (stage `gate-selftest`) checks the summary on stand-in steps and that every stage of
 `qa.sh` is named in it as run or as left out.
 

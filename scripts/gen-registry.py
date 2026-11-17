@@ -355,7 +355,7 @@ def append(path, line, before=None):
 def selftest():
     """Two scratch branches each append to every list; the merge is clean and the check passes;
     two different edits of one key merge cleanly and are then reported."""
-    tmp = tempfile.mkdtemp(prefix="r8-gen-registry-")
+    tmp = tempfile.mkdtemp(prefix="gen-registry-")
     try:
         for rel in UNION_FILES + [".gitattributes", "scripts/gui-smoke.sh", "tests/gui/app-flows.sh"]:
             os.makedirs(os.path.join(tmp, os.path.dirname(rel)), exist_ok=True)

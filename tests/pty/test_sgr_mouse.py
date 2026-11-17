@@ -32,7 +32,7 @@ class F3R4Test(unittest.TestCase):
         is elsewhere).
         """
         # a workspace under the temp dir: the app's cwd (this repo) is another directory
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-f3r4-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-sgr-mouse-"))
         self.path = os.path.join(self.tmp, "Main.lean")
         with open(self.path, "w") as f:
             f.write("def a : Nat := 1\n")
@@ -91,7 +91,7 @@ class F3R4Test(unittest.TestCase):
         c, r = self.cell_of(a, item)
         return c, r
 
-    def test_qa7_301_placeholder_writable_after_open_folder(self):
+    def test_placeholder_writable_after_open_folder(self):
         """After Close Tab (leaving an untitled tab) and Open Folder by mouse, the prompt starts at
         the workspace root, the workspace is set and the tab is writable.
         """
@@ -116,7 +116,7 @@ class F3R4Test(unittest.TestCase):
         a.wait_for(r"untitled\.lean\*|Ln 1, Col 2")
         self.assertIn("y", a.text().split("\n")[1])
 
-    def test_qa7_302_view_menu_scrolls_at_24_rows(self):
+    def test_view_menu_scrolls_at_24_rows(self):
         """At 24 rows the View menu shows scroll arrows and a `more` count, and the mouse wheel
         brings its last item into view where a click runs it.
         """
@@ -148,7 +148,7 @@ class F3R4Test(unittest.TestCase):
         a.wait_for_not(r"Redraw Screen")
         self.assertIn("def a : Nat := 1", a.text())
 
-    def test_qa7_303_status_menu_opens_the_tree_without_the_bar(self):
+    def test_status_menu_opens_the_tree_without_the_bar(self):
         """At 80 columns, with no command bar, a right click on the status bar opens a panel menu
         from which the menu tree (File, Close Tab) is reachable.
         """
@@ -167,7 +167,7 @@ class F3R4Test(unittest.TestCase):
         self.click(a, c, r)
         a.wait_for(r"untitled\.lean")
 
-    def test_qa7_305_close_dialog_save_closes_the_tab(self):
+    def test_close_dialog_save_closes_the_tab(self):
         """`[Save]` on the Close Tab dialog of a modified tab writes the file and closes the tab."""
         a = self.open([self.path, os.path.join(self.tmp, "B.lean")])
         a.send_keys("x")

@@ -30,7 +30,7 @@ class HotExitTest(unittest.TestCase):
 
     def setUp(self):
         """A project folder with one saved file, a scratch settings folder, no apps yet."""
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-tr15-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-hot-exit-"))
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
         self.path = os.path.join(self.proj, "a.lean")

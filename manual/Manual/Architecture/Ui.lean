@@ -144,7 +144,7 @@ Three conventions hold everywhere:
   mirror types ({name}`Ideil.UI.Diag`, {name}`Ideil.UI.UILocation`, {name}`Ideil.UI.UISymbol`, …),
   and the engine bridge converts. The layer gate enforces this
   ({ref "arch-overview-layers"}[The Layers]).
-* A module's docstring names the decision records behind it, and each declaration's docstring
+* A module's docstring names the design notes behind it, and each declaration's docstring
   says what it is for; the {ref "api-reference"}[API Reference] shows them.
 
 # A First Example

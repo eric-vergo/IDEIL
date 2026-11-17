@@ -1,5 +1,5 @@
 # Export Color Theme for VS Code over an existing file, hidden, at 1440 x 900 points:
-#   w=$(mktemp -d /tmp/ideil-th8-export.XXXXXX)
+#   w=$(mktemp -d /tmp/ideil-theme-export.XXXXXX)
 #   GUI_DRIVE_WORK="$w" GUI_DRIVE_CWD="$w" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_THEME=$w/theme.conf" \
 #     bash scripts/gui-drive.sh tests/gui/theme_export.txt
 # The path prompt starts with the folder and a file name made from the theme's name, the name

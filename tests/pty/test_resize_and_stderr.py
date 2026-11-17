@@ -27,7 +27,7 @@ from harness_py import App  # noqa: E402
 class QA2Test(unittest.TestCase):
     def setUp(self):
         """Create a temporary directory holding a 40-line Lean file."""
-        self.tmp = tempfile.mkdtemp(prefix="ideil-qa2-")
+        self.tmp = tempfile.mkdtemp(prefix="ideil-resize-stderr-")
         self.apps = []
         self.path = os.path.join(self.tmp, "r.lean")
         with open(self.path, "w") as f:

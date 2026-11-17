@@ -1,3 +1,3 @@
 # Review
 
-The fixture project of the V3 reference shots (`scripts/reference-shots.sh`).
+The fixture project of the reference shots (`scripts/reference-shots.sh`).

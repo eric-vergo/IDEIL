@@ -26,7 +26,7 @@ mkdir -p "$out"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "reference-shots: SKIP (not macOS)"; exit 0; }
 [ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui >/dev/null || { echo "reference-shots: FAIL (build)"; exit 1; }
-work="$(mktemp -d /tmp/ideil-v3-review.XXXXXX)"
+work="$(mktemp -d /tmp/ideil-reference-review.XXXXXX)"
 cp -R tests/fixtures/review "$work/review"
 cfg="$work/ui.conf"
 args=("$work/review" "$work/review/Review/Basic.lean")

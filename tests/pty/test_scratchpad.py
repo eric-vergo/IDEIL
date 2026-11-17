@@ -35,7 +35,7 @@ STATUS_ROW = ROWS - 1
 class B6ScratchTest(unittest.TestCase):
     def setUp(self):
         """Copy ok.lean into a temporary directory and choose the scratchpad history file path."""
-        self.tmp = tempfile.mkdtemp(prefix="ideil-b6-")
+        self.tmp = tempfile.mkdtemp(prefix="ideil-scratchpad-")
         self.apps = []
         self.path = os.path.join(self.tmp, "ok.lean")
         shutil.copy(os.path.join(FIXTURES, "ok.lean"), self.path)

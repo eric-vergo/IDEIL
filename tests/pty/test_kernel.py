@@ -109,7 +109,7 @@ class KernelUI(unittest.TestCase):
     def test_kernel_flag(self):
         """The `--kernel` command-line option (via a wrapper script) beats IDEIL_KERNEL."""
         # `--kernel` on the command line beats IDEIL_KERNEL
-        wrapper = os.path.join(self.tmp, "ideil-l4l")
+        wrapper = os.path.join(self.tmp, "ideil-lean4lean")
         with open(wrapper, "w") as f:
             f.write('#!/bin/sh\nexec "%s" --kernel lean4lean "$@"\n' % BIN)
         os.chmod(wrapper, 0o755)

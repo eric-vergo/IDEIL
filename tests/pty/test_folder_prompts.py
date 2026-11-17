@@ -23,7 +23,7 @@ from harness_py import App, BIN  # noqa: E402
 class F1R4Test(unittest.TestCase):
     def setUp(self):
         """Create a temporary directory holding `proj/` and a one-line `ok.lean`."""
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-f1r4-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-prompts-"))
         os.makedirs(os.path.join(self.tmp, "proj"))
         self.path = os.path.join(self.tmp, "ok.lean")
         with open(self.path, "w") as f:
@@ -55,7 +55,7 @@ class F1R4Test(unittest.TestCase):
         a.wait_for(title)
         a.send_keys("<Enter>")
 
-    def test_qa7_103_typed_folder_checked(self):
+    def test_typed_folder_checked(self):
         """Opening a non-existent typed folder is refused with a message and the prompt stays open;
         an absolute path typed after the prefilled text starts again at `/` and opens that folder.
         """
@@ -71,7 +71,7 @@ class F1R4Test(unittest.TestCase):
         a.send_keys("/" + os.path.join(self.tmp, "proj") + "<Enter>")
         a.wait_for(r"Workspace: proj")
 
-    def test_qa7_113_open_file_no_folder(self):
+    def test_open_file_no_folder(self):
         """Started in `/` with no folder, Open File on a typed path makes that file's folder the
         workspace and opens the file.
         """
@@ -83,7 +83,7 @@ class F1R4Test(unittest.TestCase):
         self.palette(a, "Open File")
         a.wait_for(r"Open file \(a click or Tab")
         a.send_keys("/" + self.path + "<Enter>")
-        a.wait_for(r"Workspace: ideil-f1r4-")
+        a.wait_for(r"Workspace: ideil-prompts-")
         a.wait_for(r"ok\.lean")
 
 

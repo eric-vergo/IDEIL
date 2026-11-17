@@ -127,7 +127,7 @@ def assert_no_leak(tc, app, where):
 class TermColorsTest(unittest.TestCase):
     def setUp(self):
         """A temporary directory with a small Lean file."""
-        self.tmp = tempfile.mkdtemp(prefix="ideil-th16-")
+        self.tmp = tempfile.mkdtemp(prefix="ideil-colour-query-")
         self.path = os.path.join(self.tmp, "a.lean")
         with open(self.path, "w") as f:
             f.write("def foo := 1\ndef bar := foo\ntheorem t : True := trivial\n")

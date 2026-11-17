@@ -497,7 +497,7 @@ class NoSettingsRecoveryTest(unittest.TestCase):
 
     def setUp(self):
         """A project folder with one file and a private temporary folder (`T`, mode 0700)."""
-        self.tmp = tempfile.mkdtemp(prefix="ideil-tr4b-")
+        self.tmp = tempfile.mkdtemp(prefix="ideil-recover-nohome-")
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
         self.path = os.path.join(self.proj, "n.lean")

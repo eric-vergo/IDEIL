@@ -107,7 +107,7 @@ the tab), `70_comparator_audit` (120x40, `IDEIL_ENGINE=embedded`, `run` copies
 `Challenge.lean ⇄ Solution.lean` tab; `run sed` replaces the sorry, a second `open` audits to
 `✓ Printed statements match: 3 declarations, 0 sorry, …`).
 
-Code actions (E3): `71_code_actions` (120x30, embedded engine, `tests/engine/fixtures/actions.lean`
+Code actions: `71_code_actions` (120x30, embedded engine, `tests/engine/fixtures/actions.lean`
 copied to `$TMP`): Down to the `exact?` line gives `1 fix (Alt-Enter)` in the status bar, `<A-Enter>`
 opens "Quick Fix (Enter applies, Esc closes)" with `Try this: exact Nat.add_comm a b`, Enter puts
 it in the buffer (`actions.lean*`, `Applied: …`), one Ctrl-Z restores `exact?`; Down to the
@@ -124,7 +124,7 @@ in `$TMP/proj` with a `B.lean`): row 0 is the command bar, row 1 the breadcrumbs
 the symbols arrived, the status bar has `⊗ 0 ⚠ 0`; quick open of `B.lean` gives ` ok.lean ×  B.lean ×`
 on row 1, `click 20 2` on B's `×` closes it; F9 shows ` ok.lean:1:1  ⌖ ‖`, F10 a panel header ending
 in ` ⤢ ×`, Ctrl-B the sidebar's `▾ OUTLINE` with `ƒ t` / `ƒ double`. `74_decl_marks`
-(`env IDEIL_CHROME=off`, embedded engine, E1a's `status.lean`): the gutter's leading cell has `–`
+(`env IDEIL_CHROME=off`, embedded engine, `tests/engine/fixtures/status.lean`): the gutter's leading cell has `–`
 (`fg=brightblack`: a dim dash, an accomplished declaration without an independent check; `✓✓` in
 the success colour only when a second checker accepted it) on `fine`, `?` (`fg=brown`) on `holed`, `!` on `dropsArg`, `✗` (`fg=red`) on `broken`;
 a space typed at the end of line 1 clears its mark until the next status brings it back. The

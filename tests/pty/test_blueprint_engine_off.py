@@ -36,7 +36,7 @@ class F12EngineOffBlueprintTest(unittest.TestCase):
         self.proj = os.path.join(self.tmp, "proj")
         os.remove(os.path.join(self.proj, ".slow"))
         shutil.copytree(os.path.join(ROOT, "tests", "fixtures", "blueprint", "_out"), os.path.join(self.proj, "_out"))
-        for d, _, fs in os.walk(os.path.join(self.proj, "_out")):  # a site newer than its sources (B9)
+        for d, _, fs in os.walk(os.path.join(self.proj, "_out")):  # a site newer than its sources
             for f in fs:
                 os.utime(os.path.join(d, f))
         self.apps = []
