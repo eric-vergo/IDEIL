@@ -981,11 +981,17 @@ def engineMain (args : List String) : IO UInt32 := do
   if args == ["--version"] then IO.println s!"IDEiL {Ideil.versionLine}"; return 0
   if args == ["--help"] then IO.println usage; return 0
   if let "--serve" :: rest := args then return ← serve rest
-  if let "--auto-blueprint" :: rest := args then return ← autoBlueprint rest
-  if let "--code-site" :: rest := args then return ← codeSite rest
-  if let "--create-blueprint" :: rest := args then return ← createBlueprint rest
+  -- a failure of a folder command is reported like a query's: one line, exit status 2
+  let guarded (act : IO UInt32) : IO UInt32 := do
+    try act
+    catch e =>
+      IO.eprintln s!"engine failure: {e}"
+      return 2
+  if let "--auto-blueprint" :: rest := args then return ← guarded (autoBlueprint rest)
+  if let "--code-site" :: rest := args then return ← guarded (codeSite rest)
+  if let "--create-blueprint" :: rest := args then return ← guarded (createBlueprint rest)
   if args == ["--runtime-pins"] then return ← runtimePins
-  if let "--runtime-check" :: rest := args then return ← runtimeCheck rest.head?
+  if let "--runtime-check" :: rest := args then return ← guarded (runtimeCheck rest.head?)
   match parseArgs {} args with
   | .error e =>
     IO.eprintln e

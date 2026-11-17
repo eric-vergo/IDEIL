@@ -464,6 +464,18 @@ if [ $rc -eq 2 ] && grep -q "worker exited (exit code 3)" "$out/worker-crash.err
 else
   fail=$((fail+1)); echo "FAIL worker crash handling: exit $rc"; sed 's/^/    /' "$out/worker-crash.err"
 fi
+# a folder command whose work fails (TMPDIR names a missing folder, in a built and trusted project) ends with one
+# `engine failure:` line and exit status 2, never an uncaught exception
+tdp="$out/tmpdir-proj"; rm -rf "$tdp"; cp -R "$root/tests/fixtures/autobp" "$tdp"
+(cd "$tdp" && "$lake" build >/dev/null 2>&1)
+IDEIL_TRUST=off TMPDIR="$out/no-such-folder" "$hbin" --auto-blueprint "$tdp" >"$out/tmpdir.out" 2>"$out/tmpdir.err"
+rc=$?
+if [ $rc -eq 2 ] && grep -q "^engine failure: cannot make a temporary folder in $out/no-such-folder" "$out/tmpdir.err" \
+    && ! grep -q "uncaught exception" "$out/tmpdir.err" "$out/tmpdir.out"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL a missing TMPDIR: exit $rc"; sed 's/^/    /' "$out/tmpdir.err"
+fi
 # the shipped engine honours no fault: with the same variable set it answers the goals (exit 0)
 IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
   >"$out/worker-nofault.out" 2>"$out/worker-nofault.err"
