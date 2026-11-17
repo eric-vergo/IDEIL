@@ -167,10 +167,10 @@ it. The scripted launchers set it; a real launch never does.
 tag := "arch-gui-render-keys"
 %%%
 
-raylib's own input queues lose input that an editor cannot lose: its character queue holds sixteen
-code points a frame and drops the rest (a paste typed by a tool, a fast typist during a slow frame),
-and it keeps one state per mouse button per frame, so a press and its release within one frame —
-a trackpad tap — leave no edge. The native side therefore hooks GLFW's callbacks directly and keeps
+An editor needs every character and every edge. raylib's character queue holds sixteen code points
+a frame (a paste typed by a tool, or a fast typist during a slow frame, sends more), and raylib
+keeps one state per mouse button per frame (a press and its release within one frame, a trackpad
+tap, are two edges). The native side therefore hooks GLFW's callbacks directly and keeps
 every key press and character in one ring buffer, in the order they came, so that a key and the
 characters around it are never reordered. The Lean side reads the ring once a frame as words
 ({name}`IdeilGui.Keys.decodeEvents`): a character event carries its code point, a key event

@@ -69,7 +69,7 @@ fi
 
 if [ -f "$HERE/tests/harness/package.json" ]; then
   (cd "$HERE/tests/harness" && npm install --silent)
-  # npm drops the exec bit on node-pty's prebuilt spawn-helper (macOS): pty.spawn then fails with "posix_spawnp failed".
+  # node-pty's prebuilt spawn-helper must be executable for pty.spawn (macOS): set its exec bit.
   chmod +x "$HERE"/tests/harness/node_modules/node-pty/prebuilds/*/spawn-helper 2>/dev/null || true
 fi
 # Playwright + Chromium for screenshots (the Linux container has them preinstalled at /opt/pw-browsers).

@@ -294,7 +294,7 @@ file := "GUI-shims-C-raylib"
 : `c/ideil_gui_keys.c` (code)
 
   Keyboard hooks on GLFW (reachable because ideil-gui links raylib statically): raylib's char queue
-  holds 16 code points a frame and drops the rest, so a GLFW char callback keeps every one in a 64
+  holds 16 code points a frame, so a GLFW char callback keeps every one of a longer burst in a 64
   Ki ring. Why not Lean: C: GLFW callbacks are C function pointers. Licence: Apache-2.0. Defines
   `push`, `on_char`, `repeats`, `on_key`, `ideil_gui_hook_keys`, `ideil_gui_drain_keys`.
 

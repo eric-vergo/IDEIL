@@ -27,8 +27,8 @@ carried as a negative remainder, so a slow stream still travels exactly its dist
 `IdeilProofs.UI.Wheel.advance_total` proves the bookkeeping: rows × row height + remainder = the
 remainder before + the event's distance.
 
-**Notch or precise.** GLFW passes only the delta: it multiplies a precise delta by 0.1 and drops
-the event's precise and phase flags. Without new native code the kind is inferred from the
+**Notch or precise.** GLFW's scroll callback carries only the delta (a precise delta times 0.1),
+not the event's precise and phase flags. Without new native code the kind is inferred from the
 deltas' shape by a port of VS Code's `MouseWheelClassifier` (`accept`, `isPhysical`): the last
 five events, each scored (both axes: a trackpad; a non-integer delta: likelier a trackpad; a
 multiple of the previous delta: likelier a wheel), averaged with weights ½, ¼, …; a score of at

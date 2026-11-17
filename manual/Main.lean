@@ -22,10 +22,9 @@ configuration:
 * the screenshots, `static/shots/` (written by `scripts/docs-shots.sh`), as `shots/`;
 * the licence texts, the repository's `vendor/licenses/`, as `licenses/` (the *Licences* page links
   each file; the app bundle carries the same folder);
-* `marked`, the Markdown renderer that docstring hovers use, as a local file: Verso's page
-  template loads it from a CDN, which fails offline (IDEiL shows the manual without network), and
-  the local copy defines the same global. The copy is the one Verso vendors
-  (`Verso.Code.Highlighted.WebAssets.marked`, MIT);
+* `marked`, the Markdown renderer that docstring hovers use, as a local file: IDEiL shows the
+  manual without network, and the local copy defines the global the page's scripts read. The copy
+  is the one Verso vendors (`Verso.Code.Highlighted.WebAssets.marked`, MIT);
 * three levels of pages (`htmlDepth`): the API reference's module pages sit below its layer pages;
   the User Guide's and the Architecture's chapters keep their sections on one page
   (`htmlSplit := .never` in each chapter);

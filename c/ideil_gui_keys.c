@@ -1,7 +1,7 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * Keyboard hooks on GLFW (reachable because ideil-gui links raylib statically): raylib's char queue holds
- * 16 code points a frame and drops the rest, so a GLFW char callback keeps every one in a 64 Ki ring; F12 is
+ * 16 code points a frame, so a GLFW char callback keeps every one of a longer burst in a 64 Ki ring; F12 is
  * kept from raylib, whose built-in capture would write screenshotNNN.png; every key press is queued too.
  * Callbacks run inside glfwPollEvents on the main thread; the drain in ideil_gui_poll's MAIN. C: GLFW
  * callbacks are C function pointers. */

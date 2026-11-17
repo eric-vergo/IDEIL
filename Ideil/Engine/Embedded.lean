@@ -109,7 +109,7 @@ def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
       Lean.Language.Lean.SetupImportsResult) := do
   -- `importModules` (via `withImporting`) resets the initializer flag when it
   -- finishes, so a second import in this process (header change, restart)
-  -- needs it set again; see the same workaround in `Lean.Elab.runFrontend`.
+  -- needs it set again, as `Lean.Elab.runFrontend` sets it.
   unsafe Lean.enableInitializersExecution
   importCount.modify (· + 1)
   onImport
