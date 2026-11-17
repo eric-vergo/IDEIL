@@ -323,7 +323,8 @@ def cancelledText : String := "cancelled (Build: Cancel)"
 
 /-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`
 (`generatorArgs` with the comparison `comparison`): the build message's clause on the kernel
-replay (`SiteGenerator.replayNote`, empty when the generator printed none), or the error text. Each line the generator prints goes to `onLine` as it comes. The generator runs in a
+replay (`SiteGenerator.replayNote`, empty when the generator printed none), or the error text.
+Each line the generator prints goes to `onLine` as it comes. The generator runs in a
 process group of its own (`SpawnArgs.ownGroup`), which also holds the kernel replay's checker
 processes: at the time limit, at Build: Cancel (`cancel`) and when IDEiL ends, the generator and
 everything it started end. A generator that does not know
