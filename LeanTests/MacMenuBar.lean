@@ -75,7 +75,7 @@ def run (check : Check) : IO Unit := do
      enc.any (·.endsWith "\thide:")) saveLine
   -- the reducer: AppMsg.command saves; with the palette open it closes it first
   let ed : EditorDoc :=
-      { doc := { path := "/tmp/u3-a.lean", dirty := true }, buf := Buffer.ofString "x" }
+      { doc := { path := "/tmp/menu-a.lean", dirty := true }, buf := Buffer.ofString "x" }
   let dirty : State := { docs := #[ed], cols := 120, rows := 30 }
   let (_, c1) := update dirty (.app (.command .save))
   check "mac menu: the save command message saves the file" (c1.contains .save) s!"{repr c1}"

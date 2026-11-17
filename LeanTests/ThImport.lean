@@ -271,7 +271,7 @@ def commandChecks (ck : Check) : IO Unit := do
       Command.all.contains .importVsCodeTheme && Command.all.contains .exportVsCodeTheme &&
       Command.importVsCodeTheme.title == "Preferences: Import VS Code Color Theme…" &&
       Command.exportVsCodeTheme.title == "Preferences: Export Color Theme for VS Code…") s!"{view}"
-  let p : System.FilePath := "/tmp/th8/x.json"
+  let p : System.FilePath := "/tmp/import/x.json"
   let (_, c3) := update s (.app (.pathPicked .themeImport (.picked p)))
   ck "a picked theme file is imported off the main thread"
     (c3.any fun | .io (.importTheme q) => q == p | _ => false) ""

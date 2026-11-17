@@ -8,7 +8,8 @@ import LeanTests.Dark2026Theme
 /-!
 # The slots the views started drawing
 
-Run alone with `IDEIL_THEME_SLOTS_ONLY=1` (`LeanTests/Gui.lean`'s `main`), and inside the `IDEIL_THEME_SUITES_ONLY=1`
+Run alone with `IDEIL_THEME_SLOTS_ONLY=1` (`LeanTests/Gui.lean`'s `main`), and inside the
+`IDEIL_THEME_SUITES_ONLY=1`
 run. Checks of the slots that the theme file, the designer and the VS Code mapping knew but that
 no view painted (`docs/design/theme-designer.md`, group (a)):
 

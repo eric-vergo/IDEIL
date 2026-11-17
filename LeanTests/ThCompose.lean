@@ -11,14 +11,17 @@ import LeanTests.PixelChrome
 /-!
 # The theme designer's preview composed into the window
 
-Run from `LeanTests/Gui.lean`'s `main` (a unit of the stub suite's shards; `IDEIL_THEME_SUITES_ONLY=1` with
-the designer's other suites, `IDEIL_THEME_COMPOSE_ONLY=1` these alone). In the GUI with pixel chrome the
+Run from `LeanTests/Gui.lean`'s `main` (a unit of the stub suite's shards;
+`IDEIL_THEME_SUITES_ONLY=1` with
+the designer's other suites, `IDEIL_THEME_COMPOSE_ONLY=1` these alone). In the GUI with pixel
+chrome the
 designer's preview is the scene composed by the app's own pipeline at the preview's size, resolved
 with the scene's palette and embedded in the window frame (`Draw.frame`, `Draw.designerEmbed`):
 
 1. (**guard**) the frame the GUI shell draws (`IdeilGui.screenOf`) of every `PixelHitPath` scene but
    the theme designer's is the frame recorded in `tests/digests/screen-digests.txt` before the
-   designer's preview was composed into the window (`IDEIL_THEME_COMPOSE_DIGEST_UPDATE=1` rewrites the
+   designer's preview was composed into the window (`IDEIL_THEME_COMPOSE_DIGEST_UPDATE=1` rewrites
+   the
    file);
 2. for every scene, the embedded scene is the scene composed alone and translated: its cells in
    the host cell rectangle, its ops under and over the tiles moved to the preview's origin and

@@ -339,7 +339,8 @@ private def anchorsPart (check : Check) : IO Unit := do
   check "resolveSource: under the root" (src == some (root / "Viewer/Alpha.lean")) s!"{src}"
   let src2 ← resolveSource ("tests/fixtures" : System.FilePath) "Viewer/Alpha.lean"
   check "resolveSource: under a top-level directory (a package beside the root)"
-    (src2 == some (("tests/fixtures" : System.FilePath) / "web-site" / "Viewer/Alpha.lean")) s!"{src2}"
+    (src2 == some (("tests/fixtures" : System.FilePath) / "web-site" / "Viewer/Alpha.lean"))
+      s!"{src2}"
   check "web jump: resolveSource refuses a path with parent segments"
       ((← resolveSource root "../web-site/Viewer/Alpha.lean").isNone)
     ""

@@ -44,7 +44,7 @@ open LeanTests.Support (Check)
 the pty scenarios open a single file. -/
 def base (w h : Nat) (sp : ThemeSpec) (gui : Bool := false) : State :=
   let d : EditorDoc :=
-    { buf := Buffer.ofString ThemeEditor.sampleText, doc := { path := "/tmp/th5/a.lean" } }
+    { buf := Buffer.ofString ThemeEditor.sampleText, doc := { path := "/tmp/designer/a.lean" } }
   let s : State := { State.ofDoc d w h with isGui := gui }
   let s := { s with prefs := { s.prefs with sidebar := false } }.initTheme {}
   let s := s.setTheme sp

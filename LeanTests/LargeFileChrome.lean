@@ -215,13 +215,15 @@ def keptReport (s : State) : IO String := do
   return s!"a keystroke at the end {median a / 1000} µs; with the state kept in a global \
     reference after each frame, as the test build's frame loop keeps it, {median b / 1000} µs"
 
-/-- Prints the phase table of the declarations file (`IDEIL_LARGE_FILE_CHROME_MEM=<frames>`: the memory over
+/-- Prints the phase table of the declarations file (`IDEIL_LARGE_FILE_CHROME_MEM=<frames>`: the
+memory over
 mixed edits instead, `memBench`). -/
 def bench : IO Unit := do
   if let some n := (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_MEM").bind String.toNat? then
     memBench n
     return
-  -- `IDEIL_LARGE_FILE_CHROME_PROFILE=<line>`: 400 keys typed on that line (1-based), for a sampler attached from
+  -- `IDEIL_LARGE_FILE_CHROME_PROFILE=<line>`: 400 keys typed on that line (1-based), for a sampler
+  -- attached from
   -- outside
   if let some l := (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_PROFILE").bind String.toNat? then
     let s := declState 500000

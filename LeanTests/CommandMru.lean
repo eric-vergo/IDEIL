@@ -196,7 +196,7 @@ def run (check : Check) : IO Unit := do
      (Ideil.Project.Config.parseCommands
        (String.join ((Command.all.extract 0 15).toList.map (·.key ++ "\n")))).size == 10) ""
   let tmp := ((← IO.getEnv "TMPDIR").getD "/tmp")
-  let dir : System.FilePath := (tmp : System.FilePath) / s!"ideil-w3-{← IO.monoNanosNow}"
+  let dir : System.FilePath := (tmp : System.FilePath) / s!"ideil-mru-{← IO.monoNanosNow}"
   try
     let f := Ideil.Project.Config.commandsPathFor (dir / "config")
     let ok ← Ideil.Project.Config.saveCommandsTo f #["toggleSidebar", "save"]

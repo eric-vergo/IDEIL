@@ -213,12 +213,12 @@ def themeFileTests (check : Check) : IO Unit := do
   check "Dark 16 borders unchanged" (d16.border == (Theme.ofSpec .dark16 {}).border) ""
   -- the messages name the path written
   let s := guiState
-  let (s1, _) := s.configSavedMsg false "/tmp/qa10/config"
+  let (s1, _) := s.configSavedMsg false "/tmp/work/config"
   check "config failure names IDEIL_CONFIG's path"
-    (s1.message == "Could not write the UI config (/tmp/qa10/config)") s1.message
-  let (s2, _) := s.themeSavedMsg true "/tmp/qa10/nope/missing.conf"
+    (s1.message == "Could not write the UI config (/tmp/work/config)") s1.message
+  let (s2, _) := s.themeSavedMsg true "/tmp/work/nope/missing.conf"
   check "theme save names IDEIL_THEME's path"
-    (s2.message == "Theme saved to /tmp/qa10/nope/missing.conf") s2.message
+    (s2.message == "Theme saved to /tmp/work/nope/missing.conf") s2.message
   let (s3, _) := update s (.app (.themeSaved true "/x/t.conf"))
   check "theme: the saved answer shows the save message"
       (s3.message == "Theme saved to /x/t.conf") s3.message

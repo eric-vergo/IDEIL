@@ -13,7 +13,8 @@ import LeanTests.ThDesigner
 
 Run from `LeanTests/Gui.lean`'s `main`: the query, the parser, the decoder and the scoring in the
 stub suite (`run`); the designer on dark16 in the terminal, which probes every scene, alone with
-`IDEIL_THEME_SUITES_ONLY=1` (`runAll`). The pty side (a fake terminal that answers, one that does not, late
+`IDEIL_THEME_SUITES_ONLY=1` (`runAll`). The pty side (a fake terminal that answers, one that does
+not, late
 and split answers in the editor, a dialog, the find widget and the terminal panel, nothing left
 after exit, the start-up time) is `tests/pty/test_colour_query.py`.
 

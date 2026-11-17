@@ -385,7 +385,8 @@ def jobChecks (ck : Check) : IO Unit := do
 
 /-! ## What the slow keys cost -/
 
-/-- What each part of the slow keys' steps costs, printed (`IDEIL_THEME_FIXES_BREAKDOWN=1`, under the
+/-- What each part of the slow keys' steps costs, printed (`IDEIL_THEME_FIXES_BREAKDOWN=1`, under
+the
 timing lock): the whole step (`update` and `kick`) of `m` on a recipe that is not a pair yet, `z`
 after it, `o`, `C`, `M` and `s` to a scene not shown yet, and the parts of `m`. -/
 def breakdown (_ck : Check) : IO Unit := do

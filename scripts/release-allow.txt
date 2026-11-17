@@ -172,3 +172,40 @@ tag tests/fixtures/autobp/AutoBpFix/* ^Dup\d$
 tag * ^big50?k$
 # The test projects the suites look for under /tmp, by their folder names.
 tag * ^(rok5|noper5|pnt7)$
+# The tests' own data: paths a check plants or expects not to exist, SVG path commands, byte
+# values, the designer's ladder, line labels and editor groups the product shows, Mathematics in
+# Lean's chapter files, a Lean name of a real project, fixture names of a duplicate and a search.
+dangling LeanTests/BuildVerify.lean ^Ideil/A\.lean$
+dangling LeanTests/DocCheck.lean ^(Ideil/CoreX|Ideil/UI/VM/RunX)\.lean$
+dangling LeanTests/Fuzz/Manifest.lean ^Ideil/A\.lean$
+dangling LeanTests/OwnSourceLinks.lean ^Ideil/Core/Nope\.lean$
+dangling LeanTests/SharedHelpers.lean ^Ideil/Core/Hex$
+dangling LeanTests/DocsBooks.lean ^manual/licenses/
+dangling LeanTests/WebLinkSource.lean ^manual/(API|Guide)/$
+dangling LeanTests/WebSlimRow.lean ^manual/index\.html$
+tag LeanTests/TexBackend.lean ^[AHLMV]\d{1,2}$
+tag LeanTests/MathCost.lean ^M0$
+tag LeanTests/CodeSiteStatements.lean ^M0$
+tag LeanTests/SharedHelpers.lean ^A0$
+tag LeanTests/InvisibleChars.lean ^FE01$
+tag LeanTests/ThTermColors.lean ^d0d0$
+tag LeanTests/StringSequences.lean ^P1$
+tag LeanTests/ThPixel.lean ^S0$
+tag LeanTests/ThRecipe.lean ^l[01]$
+tag LeanTests/Fuzz/Theme.lean ^f0$
+tag LeanTests/ThImport.lean ^(f0|t2)$
+tag LeanTests/SymlinkOperations.lean ^(f0|o[01])$
+tag LeanTests/PaneMath.lean ^t[23]$
+tag LeanTests/FindAndSearch.lean ^(a3|t1|t22|u11)$
+tag LeanTests/SearchScale.lean ^f0\d$
+tag LeanTests/KeptEngines.lean ^A2$
+tag LeanTests/Library.lean ^(C0\d|D2)$
+tag LeanTests/DialogLayout.lean ^(C02|S0[12])$
+tag LeanTests/EditorFileRegressions.lean ^chi4$
+tag LeanTests/Unit.lean ^L\d{1,2}$
+tag LeanTests/GuiFeatures.lean ^L42$
+tag LeanTests/ExternalProbe.lean ^L42$
+tag LeanTests/StatusBarHidden.lean ^L4$
+tag LeanTests/SessionFolderRegressions.lean ^(G2|L1)$
+tag LeanTests/SplitEditor.lean ^G2$
+tag docs/FEATURES.md ^G2$

@@ -160,7 +160,7 @@ def run (check : Check) : IO Unit := do
   check "problems sees the inactive group" (pd.problems.any (·.message == "boom")) ""
   -- Save All over both groups (real files)
   -- a directory of this run only (two test processes at once shared the fixed one)
-  let dir : System.FilePath := s!"/tmp/ideil-c4-saveall-{← IO.monoNanosNow}"
+  let dir : System.FilePath := s!"/tmp/ideil-saveall-{← IO.monoNanosNow}"
   try
     IO.FS.createDirAll dir
     IO.FS.writeFile (dir / "p.lean") "old\n"

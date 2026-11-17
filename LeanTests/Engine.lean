@@ -795,7 +795,7 @@ The goal timeout is a minute, not the app's 5 s: the first elaboration of a fres
 than two 5 s timeouts when other gates loaded the machine, and the check then measured the load. -/
 def scratchTests (r : IO.Ref Result) : IO Unit := do
   let eng ← Embedded.create (← LeanTests.Support.permit .engine) 60000
-  eng.openDoc "/tmp/ideil-b6-scratch.lean" "def two := 2\n"
+  eng.openDoc "/tmp/ideil-scratchpad.lean" "def two := 2\n"
   let ds ← eng.evalScratch "#eval two + two\n#check Nat.add_comm\n#eval foo"
   check r "evalScratch: #eval two + two is 4 at 0:0" (ds.any fun d => d.severity == .info &&
     d.message.trimAscii == "4" && d.range.start == ⟨0, 0⟩) s!"{repr ds}"
@@ -852,7 +852,7 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
   let eng ← Supervised.create exe ({} : Worker.Args).toList 60000
     (gate := LeanTests.Support.permit .engine)
   let text := "#eval \"\".pushn 'a' 17500000\n"
-  eng.openDoc "/tmp/ideil-fx-tr1-big.lean" text
+  eng.openDoc "/tmp/ideil-trust-big.lean" text
   let _ ← eng.waitIdle 120000
   let ds ← eng.diagnostics
   check r "a 17.5 MB #eval output arrives as a message cut with its marker"
@@ -874,7 +874,7 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
   -- line swallowed is lost, the file says so, and the status is not left busy
   let eng2 ← Supervised.create exe ({} : Worker.Args).toList 60000
     (gate := LeanTests.Support.permit .engine)
-  eng2.openDoc "/tmp/ideil-fx16a-flood.lean"
+  eng2.openDoc "/tmp/ideil-flood.lean"
     "def flood : IO Unit := do\n  let c ← IO.Process.spawn { cmd := \"/bin/sh\", args := #[\"-c\", \
       \"head -c 20000000 /dev/zero | tr '\\\\000' a\"], stdout := .inherit }\n  discard c.wait\n\n\
       #eval flood\n"
@@ -938,7 +938,7 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
   check r "a worker without hello is reported (label)" (h1.label.endsWith tag) h1.label
   check r "…with the note once" (notes == #[some Supervised.stalledNote] &&
     h2.note?.isNone) s!"{notes} {h2.note?}"
-  ok.openDoc "/tmp/ideil-qa6-102-ok.lean" "def one := 1\n"
+  ok.openDoc "/tmp/ideil-cap-ok.lean" "def one := 1\n"
   let _ ← ok.waitIdle 60000
   let o1 ← ok.status
   check r "a worker that said hello is not reported"
@@ -1080,7 +1080,7 @@ def scratchRssCapTests (r : IO.Ref Result) : IO Unit := do
   let eng2 ← Supervised.create exe ({ goalTimeoutMs := gt } : Worker.Args).toList gt
     (gate := LeanTests.Support.permit .engine)
     (scratchRssCapMb? := some none)
-  eng2.openDoc "/tmp/ideil-f3-rss2.lean" "def two := 2\n"
+  eng2.openDoc "/tmp/ideil-rss-two.lean" "def two := 2\n"
   let _ ← eng2.waitIdle 60000
   let ds3 ← eng2.evalScratch "#eval (List.range 2000000).length"
   check r "with the cap off a 2-million list evaluates"

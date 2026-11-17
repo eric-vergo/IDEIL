@@ -10,7 +10,8 @@ import LeanTests.ThPixel
 
 Run from `LeanTests/Gui.lean`'s `main`: the model's checks in the stub suite (`run`); the checks
 that probe scenes as a unit of the stub suite's shards (with the designer's other suites alone:
-`IDEIL_THEME_SUITES_ONLY=1`) or alone with `IDEIL_THEME_CHECK_ONLY=1` (`runAll`, `runTiming`), in the terminal, the
+`IDEIL_THEME_SUITES_ONLY=1`) or alone with `IDEIL_THEME_CHECK_ONLY=1` (`runAll`, `runTiming`), in
+the terminal, the
 GUI drawn in cells and the pixel GUI (1440 × 900):
 
 1. the Check list equals the judged failing measured pairs, distinct and worst first, then the

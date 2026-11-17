@@ -280,10 +280,10 @@ def p3Tests (check : Check) : IO Unit := do
   let crumbs := (Chrome.breadcrumbParts sd).map (·.1)
   check "diff: the diff tab breadcrumb names the file and HEAD"
       (crumbs == #["a.lean ⇄ HEAD"]) s!"{crumbs}"
-  let (sc, _) := gs.compareDiff "/r/a.lean" #["z"] "B2.lean" "/private/tmp/qa9/gr/B2.lean"
+  let (sc, _) := gs.compareDiff "/r/a.lean" #["z"] "Bee.lean" "/private/tmp/work/gr/Bee.lean"
   check "compare: the compare tab breadcrumb names both files"
       ((Chrome.breadcrumbParts sc).map (·.1) ==
-    #["a.lean ⇄ B2.lean"])
+    #["a.lean ⇄ Bee.lean"])
     s!"{(Chrome.breadcrumbParts sc).map (·.1)}"
   -- a capped search ends with a truncation row
   let hits := (List.range 3).toArray.map fun i =>

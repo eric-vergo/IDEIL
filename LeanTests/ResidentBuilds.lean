@@ -124,7 +124,7 @@ def run (check : Check) : IO Unit := do
     (h4 == #[.blueprint (.prepare "/w/blueprint/Ch1.lean")]) s!"{repr h4}"
   -- 2. feature detection
   let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
-  let root : System.FilePath := s!"{tmp}/ideil-r6s5-{← IO.monoNanosNow}"
+  let root : System.FilePath := s!"{tmp}/ideil-resident-{← IO.monoNanosNow}"
   let vbpMain (dir : System.FilePath) (text : String) : IO Unit := do
     Ideil.Rt.IO.mkdirAll (dir / "src" / "VersoBlueprint")
     Ideil.Rt.IO.writeFile (dir / "src" / "VersoBlueprint" / "VbpMain.lean") text

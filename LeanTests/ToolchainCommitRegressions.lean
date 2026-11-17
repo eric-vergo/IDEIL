@@ -127,7 +127,7 @@ private def highlightTests (check : Check) : IO Unit := do
 /-! ## A failed git command says why -/
 
 private def gitTests (check : Check) : IO Unit := do
-  let out := "On branch qa2-scratch\nnothing to commit, working tree clean\n"
+  let out := "On branch scratch\nnothing to commit, working tree clean\n"
   check "the reason of a failed commit, not git's first line"
     (Git.failReason out == "nothing to commit, working tree clean") (Git.failReason out)
   check "fatal: and error: lines win; else the last line"

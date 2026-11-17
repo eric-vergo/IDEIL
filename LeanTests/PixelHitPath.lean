@@ -27,7 +27,8 @@ frame (`render` and `PxFrame.screen`: cells, chrome ops, tiles, images, cursor).
 compared with `tests/digests/hit-digests.txt`, written by the code before the view-model refactor: a
 refactor of the hit path or of the painters must leave every digest as it was.
 
-- `IDEIL_HIT_DIGESTS_UPDATE=1` rewrites the digest file (only for a change that is meant to change what
+- `IDEIL_HIT_DIGESTS_UPDATE=1` rewrites the digest file (only for a change that is meant to change
+what
   a point hits or what a frame shows; say so in the commit).
 - `IDEIL_HIT_DIGESTS_DUMP=<dir>` writes every scene's probes as text (`<dir>/<scene>.txt`), to diff
   two builds when a digest differs.

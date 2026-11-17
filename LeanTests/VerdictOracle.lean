@@ -447,7 +447,7 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let it : RestoreItem :=
       { backup := { kind := .file, path := (s.absPath d.doc.path).toString,
                     text := s!"kept{#["a", "b", "E", "F"][← run.w.rand 4]!}{← run.w.rand 1000}\n" },
-        copy := "/tmp/r8-fxv-oracle-copy" }
+        copy := "/tmp/verdict-oracle-copy" }
     run.step sh #[.app (.backupsLoaded s.tree.root #[it] #[])]
   | "reopen" =>
     -- the shown Lean tab, when saved, is closed and its file opened again

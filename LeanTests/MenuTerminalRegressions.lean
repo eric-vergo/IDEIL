@@ -161,7 +161,7 @@ def run (check : Check) : IO Unit := do
   -- temporary directories are not recent files
   check "recent: temp paths dropped"
     (Ideil.Project.Tree.isTempPath none "/tmp/ideil-app.Ftl2eE/ok.lean" &&
-     Ideil.Project.Tree.isTempPath none "/private/tmp/qa7/lp/A.lean" &&
+     Ideil.Project.Tree.isTempPath none "/private/tmp/work/lp/A.lean" &&
      Ideil.Project.Tree.isTempPath (some "/var/folders/xy/T/") "/var/folders/xy/T/a.lean" &&
      !Ideil.Project.Tree.isTempPath (some "/var/folders/xy/T/") "/Users/me/proj/A.lean" &&
      !Ideil.Project.Tree.isTempPath none "/tmpfoo/A.lean") ""

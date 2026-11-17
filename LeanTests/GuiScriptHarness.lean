@@ -48,7 +48,8 @@ def run (check : Check) : IO Unit := do
         ""
   check "parse: web <id> <verb> [arg]; unknown verb / bad id are errors"
     ((match Script.parseLine "web 2 click a[href=\"lean:decl/Viewer.alpha\"]" with
-      | .ok (some (.web 2 js _)) => js.contains "querySelector('a[href=\"lean:decl/Viewer.alpha\"]')"
+      | .ok (some (.web 2 js _)) =>
+        js.contains "querySelector('a[href=\"lean:decl/Viewer.alpha\"]')"
       | _ => false) &&
      (Script.parseLine "web 1 button Dock") matches .ok (some (.web 1 "@button:Dock" _)) &&
      (Script.parseLine "web 1 fly x") matches .error _ &&

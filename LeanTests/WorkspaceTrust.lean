@@ -378,7 +378,8 @@ def suites (check : Check) : IO Unit := do
     LeanTests.Support.trustFixtureRoots
     let lv (p : System.FilePath) := Ideil.Project.Trust.levelOf p
     let tmp ← Ideil.Rt.IO.createTempDir
-    let got := (← lv "/tmp/tr8-fixture", ← lv tmp, ← lv ((← IO.currentDir) / "tests" / "fixtures"),
+    let got := (← lv "/tmp/trust-fixture",
+      ← lv tmp, ← lv ((← IO.currentDir) / "tests" / "fixtures"),
       ← lv "/usr/bin", ← lv "/")
     check "test mains: /tmp, the temporary folder and the checkout trusted; other folders not"
       (got == (.trusted, .trusted, .trusted, .restricted, .restricted)) s!"{repr got}"
