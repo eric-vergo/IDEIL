@@ -3440,7 +3440,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sf, _) := update sa (.app (.gitDone "add" 1 "fatal: nope"))
   check r "a failed add commits nothing"
     (sf.message == "Git add failed: fatal: nope" && sf.git.commitAfterAdd.isNone)
-  check r "git commit: palette titles" (Command.all.contains .gitCommit && Command.gitCommit.title ==
+  check r "commit: palette titles" (Command.all.contains .gitCommit && Command.gitCommit.title ==
     "Git: Commit…" &&
     Command.gitStash.title == "Git: Stash" && Command.gitRefresh.title == "Git: Refresh")
   -- missing git: off for the session, quietly; IDEIL_GIT=off: no jobs at all
@@ -3672,7 +3672,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "pair from the active file"
     (((State.ofDoc (docOf "/q/Solution.lean" "") 80 24).comparatorPair?.map
     fun (a, b) => (a.toString, b.toString)) == some ("/q/Challenge.lean", "/q/Solution.lean"))
-  check r "git diff: palette titles" (Command.gitDiffHead.title == "Git: Diff with HEAD" &&
+  check r "diff: palette titles" (Command.gitDiffHead.title == "Git: Diff with HEAD" &&
     Command.all.contains .comparatorAudit && Command.all.contains .compareWith)
   check r "theme diff colours" (Theme.dark16.diffAddedBg == Color.green &&
     Theme.dark16.diffRemovedBg == Color.red &&
@@ -3754,7 +3754,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- the answer is stored for (line 1, generation 0)
   let d := answer c2 id #[tryThis]
   check r "answer stored and current" (d.currentCodeActions == #[tryThis] && d.hasCodeActions)
-  check r "code actions: stale id dropped" ((answer c2 (id + 5) #[tryThis]).currentCodeActions.isEmpty)
+  check r "actions: stale id dropped" ((answer c2 (id + 5) #[tryThis]).currentCodeActions.isEmpty)
   -- typing makes it stale (generation), moving makes it stale (line)
   let (e, _) := update d (.key (.char 'x') {})
   check r "an edit drops it (version)" (e.currentCodeActions.isEmpty && e.cur.editGen == 1)

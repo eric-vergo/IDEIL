@@ -702,8 +702,9 @@ lean_exe «ideil-reach» where
 
 IDEiL's pictures are Lean values drawn by PILean when the app is built
 (`docs/design/images-and-figures.md`): `ideil-art` writes the macOS iconset, the disk-image
-background and the comparison sheets on request (`scripts/bundle-app.sh`, `scripts/dmg-build.sh`), and the two
-targets below draw what a build from source shows into `.lake/build/art/`. -/
+background and the comparison sheets on request (`scripts/bundle-app.sh`,
+`scripts/dmg-build.sh`), and the two targets below draw what a build from source shows into
+`.lake/build/art/`. -/
 
 /-- The drawing of IDEiL's pictures (`IdeilArt/`): a build tool over PILean, never linked into the
 app. -/
