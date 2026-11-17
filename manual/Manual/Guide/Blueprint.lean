@@ -195,7 +195,7 @@ tag := "blueprint-stats-sections"
 : Identity
 
   The project's name and description: the first heading and the first paragraph of prose of its
-  `README.md` (the blueprint's title, else the Lake package's name, when the README has no heading
+  README (the blueprint's title, else the Lake package's name, when the README has no heading
   or one that names no project, such as "Readme"). Its licence: the licence
   file at the project's root, named by its SPDX identifier when the text is one the generator
   knows (`Apache-2.0` for Rokicki's constant), or *No license file*. The Lean version from
@@ -569,7 +569,7 @@ that exists is ever replaced):
   informal statement ("Informal statements: 19 of 51 nodes have one"); each theorem gets a proof
   block, with the proof the site found or "Proof to be written."; the dependency graph and the
   summary pages. Private declarations are left out, and so
-  is a module whose name cannot be written in an `import` line (the folder's `README.md` lists it);
+  is a module whose name cannot be written in an `import` line (the folder's README lists it);
 - its own Lake package: `lakefile.toml` requires the project by path and the verso-blueprint,
   verso and subverso forks at the revisions IDEiL's generator is built from;
   {file}`lake-manifest.json`
