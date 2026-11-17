@@ -33,8 +33,9 @@ re-check that rejected, declined or failed; Lean's own kernel inline alone is th
    kernel.
 4. The bridge keeps a replay's or re-check's verdict label for a return only with the result it
    names (`EngineBridge.restoreKernel`).
-5. The gutter's declaration marks: a declaration below an edit loses its mark until the next
-   statuses (`EditorDoc.declFresh`); one above keeps it.
+5. The gutter's declaration marks: no tick and no ring for a document of which no engine item
+   was reported, whatever its statuses say; a declaration below an edit loses its mark until the
+   next statuses (`EditorDoc.declFresh`); one above keeps it.
 -/
 
 namespace LeanTests.VerdictCurrency
@@ -348,10 +349,30 @@ def gutter (check : Check) : IO Unit := do
   let ds : UIDeclStatuses := { decls := #[decl "a" 0, decl "b" 2], text := lines, complete := true }
   let s := { base with docs := base.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
   let s := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some ds }
-  check "verdicts: gutter: both declarations are marked once their statuses arrive"
-    ((Chrome.declMark s 0).isSome && (Chrome.declMark s 2).isSome) ""
-  -- an edit on the blank line between them
-  let (e, _) := (s.modifyDoc fun d => { d with buf := d.buf.setCursor ⟨1, 0⟩ }).edit
+  -- statuses alone are no statement that the engine finished this text: no engine item was
+  -- reported of the document, so neither the tick nor the ring is shown
+  let ring := { ds with decls := ds.decls.map fun d => { d with kernel := .replayed } }
+  let sRing := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some ring }
+  let dash := { ds with decls := ds.decls.map fun d => { d with kernel := .notRun } }
+  let sDash := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some dash }
+  check "verdicts: gutter: without any engine item a verified or replayed declaration shows no \
+      tick and no ring; the dash of an elaborated one stays"
+    (s.docs[0]!.verdict.engine.isNone && (Chrome.declMark s 0).isNone &&
+      (Chrome.declMark s 2).isNone && (Chrome.declMark sRing 0).isNone &&
+      (Chrome.declMark sDash 0).map (·.2) == some .elaborated)
+    s!"{(Chrome.declMark s 0).map (·.1)} {(Chrome.declMark sRing 0).map (·.1)} \
+      {(Chrome.declMark sDash 0).map (·.1)}"
+  -- a `ready` that names no generation is dropped by the reducer: still no tick
+  let sDrop := s.applyEngineUpdate (report s.docs[0]!.doc.path none (some .ready))
+  check "verdicts: gutter: a ready report that names no generation brings no tick"
+    (sDrop.docs[0]!.verdict.engine.isNone && (Chrome.declMark sDrop 0).isNone) ""
+  let s := s.applyEngineUpdate
+    (report s.docs[0]!.doc.path (some s.docs[0]!.editGen) (some .ready))
+  check "verdicts: gutter: both declarations are marked once the engine stated this text finished"
+    ((Chrome.declMark s 0).map (·.2) == some .proved &&
+      (Chrome.declMark s 2).map (·.2) == some .proved) ""
+  -- an edit on the blank line between them (the dash: a tick is of the text before any edit)
+  let (e, _) := (sDash.modifyDoc fun d => { d with buf := d.buf.setCursor ⟨1, 0⟩ }).edit
     (fun b => b.insertText "-- x")
   check "verdicts: gutter: an edit above keeps the mark of a declaration above it, not below"
     ((Chrome.declMark e 0).isSome && (Chrome.declMark e 2).isNone)

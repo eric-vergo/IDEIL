@@ -98,10 +98,11 @@ def declAt (ds : UIDeclStatuses) (b : Buffer) (line : Nat) : Option UIDeclStatus
 
 /-- The mark of buffer line `line` of the active document: none for a declaration that reaches
 below the leading lines the statuses still describe (`EditorDoc.declFresh`): an edit above it may
-have changed what it means, so its mark waits for the next statuses. The tick (`proved`) is shown
-only while the document's engine item is `ready` for the text's current generation
-(`EditorDoc.verdict`): not while the engine checks again after a restart, is stopped or no longer
-confirmed, and neither tick nor dash for a file checked without the project's settings
+have changed what it means, so its mark waits for the next statuses. The tick (`proved`) and the
+ring (`replayed`) are shown only while the document's engine item is `ready` for the text's
+current generation (`EditorDoc.verdict`): not while the engine checks again after a restart, is
+stopped or no longer confirmed, not for a document of which no engine item was reported, and
+neither tick, ring nor dash for a file checked without the project's settings
 (`EngineRun.noProject`). -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let ds ← s.cur.declStatus
@@ -120,8 +121,9 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   -- busy again (a restart imports again), stopped, no longer confirmed, restricted: the tick
   -- of the check before is not a statement about this run
   | some _ => if kind == .proved || kind == .replayed then none
-  -- nothing reported of the document: the statuses are all there is
-  | none => pure ()
+  -- nothing reported of the document: no engine stated this text finished, so a second
+  -- checker's acceptance in the statuses is not a statement about it
+  | none => if kind == .proved || kind == .replayed then none
   return (g, kind)
 
 /-- The style of a mark: proved in the success colour, sorry and warning in the warning

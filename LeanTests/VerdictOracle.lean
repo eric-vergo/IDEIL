@@ -64,6 +64,13 @@ status. In neither may the text the tab holds get a positive mark from what was 
 the file (`ProjectInfo.warning?`), the engine's finished check was made without the project's
 settings, and the tab that held the double tick loses it and shows no positive mark again.
 
+`noEngineItem` is the gutter's rule for a document of which nothing was reported: its statuses
+alone, a second checker's acceptance in them, give no tick and no ring.
+
+`hiddenOp` is the rule that the tab and the gutter agree: handing the engine of a hidden tab a
+changed text is no operation on the shown document, whose double tick and gutter tick both stay.
+The oracle holds every settled state to the same agreement (`violation`).
+
 `sites` is the static half of the text rule: every place in the UI that assigns a tab's buffer is
 counted per file against a recorded table, so a new one must be classified, and the places that
 change the text go through `EditorDoc.withText`, which moves the version tag.
@@ -251,6 +258,8 @@ def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl
   let gutterMark := if !shown || s.drawingOther then none else (Chrome.declMark s 0).map (·.2)
   let gutter := match gutterMark with
     | some .proved => some true
+    -- the ring is a second checker's word too (lean4lean's replay): held to the same engine
+    | some .replayed => some false
     | _ => none
   let (positive, strong) := match tab, gutter with
     | none, none => (false, false)
@@ -260,6 +269,12 @@ def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl
   if lvl == .settled && sim.noSetup && gutterMark == some .elaborated then
     return some s!"tab {j}: its gutter shows a dash but its engine ran without the project's \
       settings"
+  -- the tab and the gutter agree: once the product had its time, the shown tab's double tick
+  -- comes with the tick beside its one declaration (the same acceptance, of the same text)
+  if lvl == .settled && shown && !s.drawingOther && tab == some true &&
+      gutterMark != some .proved then
+    return some s!"tab {j}: its tab shows the double tick but its gutter shows \
+      {(Chrome.declMark s 0).map (·.1)} beside its declaration"
   if !positive then return none
   let text := EngineBridge.textOf d.buf d.doc.finalNewline
   let inputs ← w.inputs.get
@@ -826,6 +841,145 @@ def noSettings (check : Check) : IO Unit := do
   check "verdict oracle: an error found without the project's settings is still shown as an \
       error" (typed matches some (.errors _ _)) s!"{repr typed}"
 
+/-! ## Statuses without an engine item -/
+
+/-- A tab brought to the double tick through the loop, then taken as a tab has it of which no
+engine item was ever reported: its declaration statuses (a second checker's acceptance in them)
+kept, its verdict empty, its stand-in a worker that never finished a text. Returns the gutter's
+mark and the oracle's finding before, and both after. -/
+def noEngineItemRun :
+    IO (Option Chrome.MarkKind × Option String × Option Chrome.MarkKind × Option String ×
+      Bool) :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let n0 := dir / "N.md"
+      IO.FS.writeFile a "alpha\n"
+      IO.FS.writeFile n0 "notes\n"
+      let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
+                          tree := { root := dir } }
+      let br ← EngineBridge.new
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
+      let sim ← IO.mkRef ({} : Sim)
+      keep br w sim a "alpha\n" 0
+      let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0, diskPollMs := 0 }
+      sh ← run.settle sh "the start"
+      sh ← run.step sh #[.app (.command .nextTab)]
+      sh ← run.settle sh "switch"
+      for _ in [0:400] do
+        if (Chrome.declMark sh.st 0).map (·.2) == some .proved then break
+        IO.sleep 2
+        sh ← run.step sh
+      let before := (Chrome.declMark sh.st 0).map (·.2)
+      let beforeBad ← violation w #[sim] sh.st 0 .step
+      -- nothing reported of the document, and in truth no engine finished its text
+      let hasStatuses := sh.st.docs[0]!.declStatus.isSome
+      let st := { sh.st with docs := sh.st.docs.modify 0 fun d => { d with verdict := {} } }
+      sim.modify fun x => { x with alive := false, finished := none, recheck := none }
+      let after := (Chrome.declMark st 0).map (·.2)
+      let afterBad ← violation w #[sim] st 0 .step
+      run.hk.onQuit
+      return (before, beforeBad, after, afterBad, hasStatuses)
+    finally Ideil.Project.Trust.override.set old
+
+/-- The checks of `noEngineItemRun`: statuses alone, with no engine item of the document, give
+no tick in the gutter. -/
+def noEngineItem (check : Check) : IO Unit := do
+  let (before, beforeBad, after, afterBad, hasStatuses) ← noEngineItemRun
+  check "verdict oracle: the re-checked shown tab has the gutter's tick, granted by the oracle \
+      (the control of the next check)" (before == some .proved && beforeBad.isNone)
+    s!"{repr before} {beforeBad}"
+  check "verdict oracle: a document that keeps its statuses but of which no engine item was \
+      reported shows no tick in the gutter, and the oracle finds no mark to refuse"
+    (hasStatuses && after.isNone && afterBad.isNone) s!"{repr after} {afterBad}"
+
+/-! ## An operation on a hidden tab -/
+
+/-- Two re-checked Lean tabs; the first is shown with the double tick on its tab and the tick in
+its gutter, then Replace in Files changes the text of the hidden one, whose engine is handed the
+new text by the pool's upkeep. Returns the shown tab's check state and gutter mark before, both
+after the hand-over, the hidden tab's state after, and the oracle's violations. -/
+def hiddenOpRun : IO (Option TabCheck × Option Chrome.MarkKind × Option TabCheck ×
+    Option Chrome.MarkKind × Option TabCheck × Array String) :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let b := dir / "B.lean"
+      let n0 := dir / "N.md"
+      IO.FS.writeFile a "alpha\n"
+      IO.FS.writeFile b "beta\n"
+      IO.FS.writeFile n0 "notes\n"
+      let s0 : State := { docs := #[← load a, ← load b, ← load n0], active := 2, cols := 100,
+                          rows := 30, tree := { root := dir } }
+      let br ← EngineBridge.new
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
+      let simA ← IO.mkRef ({} : Sim)
+      let simB ← IO.mkRef ({} : Sim)
+      keep br w simA a "alpha\n" 0
+      keep br w simB b "beta\n" 0
+      let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                         sims := #[(a, simA), (b, simB)], bad := ← IO.mkRef #[],
+                         seen := ← IO.mkRef (0, 0) }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0, diskPollMs := 0 }
+      sh ← run.settle sh "the start"
+      -- each Lean tab shown once (the second so that its engine is kept with its view state),
+      -- then the first again
+      for _ in [0:4] do
+        sh ← run.step sh #[.app (.command .nextTab)]
+        sh ← run.settle sh "switch"
+        for _ in [0:400] do
+          if !sh.st.cur.lang.hasEngine || (sh.st.tabCheck? sh.st.active matches some (.passed _))
+          then break
+          IO.sleep 2
+          sh ← run.step sh
+      for _ in [0:400] do
+        if (Chrome.declMark sh.st 0).map (·.2) == some .proved then break
+        IO.sleep 2
+        sh ← run.step sh
+      let before := (sh.st.tabCheck? 0, (Chrome.declMark sh.st 0).map (·.2))
+      -- Replace in Files reaches the hidden tab; the upkeep (every quarter of a second) hands
+      -- its engine the new text in an op of its own
+      sh ← run.op sh (ops.findIdx? (· == "replace")).get!
+      for _ in [0:60] do
+        IO.sleep 10
+        sh ← run.step sh
+      sh ← run.settle sh "replace"
+      let handed := (← simB.get).held != "beta\n"
+      let after := (sh.st.tabCheck? 0, (Chrome.declMark sh.st 0).map (·.2))
+      let hidden := if handed then sh.st.tabCheck? 1 else none
+      run.hk.onQuit
+      return (before.1, before.2, after.1, after.2, hidden, ← run.bad.get)
+    finally Ideil.Project.Trust.override.set old
+
+/-- The checks of `hiddenOpRun`: an operation on a hidden tab's engine leaves the shown tab's
+still-valid verdict where it was, on its tab and in its gutter alike. -/
+def hiddenOp (check : Check) : IO Unit := do
+  let (tab0, gutter0, tab1, gutter1, hidden, bad) ← hiddenOpRun
+  check "verdict oracle: the shown, re-checked tab has the double tick and its gutter the tick \
+      (the control of the next check)"
+    ((tab0 matches some (.passed _)) && gutter0 == some .proved) s!"{repr tab0} {repr gutter0}"
+  check "verdict oracle: after the engine of a hidden tab was handed a changed text, the shown \
+      tab keeps its double tick and its gutter keeps the tick: the two agree"
+    ((tab1 matches some (.passed _)) && gutter1 == some .proved && bad.isEmpty)
+    s!"{repr tab1} {repr gutter1} {bad.toList.take 2}"
+  check "verdict oracle: the hidden tab whose text changed shows no positive mark"
+    (hidden.isSome && !(hidden matches some (.passed _) | some (.elaborated _)))
+    s!"{repr hidden}"
+
 /-! ## The loop's look at the disk -/
 
 /-- A tab of `f` as the engine's reports leave a file that was re-checked and accepted. -/
@@ -988,6 +1142,8 @@ def run (check : Check) : IO Unit := do
   forced check
   forcedFast check
   noSettings check
+  noEngineItem check
+  hiddenOp check
   planted check
   -- the version tag moves with the text, in the one function
   let d : EditorDoc := {}
