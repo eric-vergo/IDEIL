@@ -23,7 +23,7 @@ compares the project's Comparator challenge (a module stating the main theorems 
 solution. While a site is generated, everything its declarations depend on is exported and checked again by
 the toolchain's `leanchecker` from an empty environment; "proved", a check mark and the success colour need
 that replay's acceptance. The sites are built by the project's fork of verso-blueprint at the revision
-`generator/lake-manifest.json` pins (`7fa5b31a4c843fa39647efed196864a87ab6bc61`), whose changes are meant for
+`generator/lake-manifest.json` pins (`f51aabea54ab807513e977b5c7729004b9df19f2`), whose changes are meant for
 upstream.
 
 ## What you are asked to do

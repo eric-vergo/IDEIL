@@ -3,7 +3,7 @@
 IDEiL can show a project's blueprint site: either the project's own Verso blueprint, or a site IDEiL
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). Both are
 built by the project's fork of verso-blueprint (`fork:` below): IDEiL's generator at the revision
-`generator/lake-manifest.json` pins (`7fa5b31a4c843fa39647efed196864a87ab6bc61`), a project with its own
+`generator/lake-manifest.json` pins (`f51aabea54ab807513e977b5c7729004b9df19f2`), a project with its own
 blueprint with the VersoBlueprint revision that project pins (`MATRIX.md` names it per row). The fork's
 changes are meant for upstream. The site reads everything from the compiled modules of one build, and
 **while it is generated the generator runs a kernel replay of what the site's declarations depend on**: the
@@ -53,8 +53,9 @@ module that proves them) would add one here."
 | Verdict token | Words | When |
 |---|---|---|
 | `proved` | "Lean statement proved" | the conditions hold **and** the replay accepted an export that holds the theorem with every constant it depends on, and found no axiom under it outside the permitted list |
-| `rejected` | "Proof rejected by the kernel checker" | the conditions hold and the replay rejected the export |
-| `not-replayed` | "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel" | the conditions hold and no replay gave a verdict that covers the theorem |
+| `rejected` | "Not accepted: the kernel checker rejected this build" | the conditions hold and the replay rejected the export |
+| `not-replayed` | "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, with no verdict of a kernel replay" (a replay was started and stopped, at a limit or on an error), or "…, not replayed by a kernel" (no replay ran, it was switched off, no checker was found, the export went over its limit before the checker ran, or the replay accepted the build without covering the theorem) | the conditions hold and no replay gave a verdict that covers the theorem |
+| `axioms` | "Same Lean statement as the challenge; replayed and accepted by a kernel; it rests on an axiom outside Lean's standard three (NAME)" (or "… the challenge does not permit (NAME)"), "which a kernel accepts without a proof, so it is not shown as proved" | the conditions hold as the compiled files report, the replay accepted the theorem with everything it depends on, and found under it an axiom the verdict does not allow |
 | `sorry` | "Same Lean statement as the challenge; the proof uses sorry" | |
 | `axioms` | "Same Lean statement as the challenge; the proof rests on an axiom the challenge does not permit (NAME)" or "… an axiom outside Lean's standard three (NAME)" | |
 | `open` | "Same Lean statement as the challenge; not proved" | |
@@ -228,10 +229,11 @@ the node's Lean code. "(Lean 4.35.0)" below is the checker's version as the page
 | Mark | When | Words (tooltip, node view) |
 |---|---|---|
 | `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), no axiom outside the standard three, **and the kernel replay accepted every declaration of the node with everything it depends on, finding no axiom outside the standard three under them** | "Lean proof complete: no sorry in it or in what it uses; checked again in Lean's kernel by leanchecker (Lean 4.35.0), with everything it depends on" (theorem), "Lean definition complete: …" (definition) |
-| `◇` (neutral colour) | the same without an accepted replay that covers it: no replay, no verdict, or the node is not part of the replay (a declaration is not in the compiled modules that were loaded, is in another module there, is unsafe code, or its module is not known: a code block in a file that is never compiled) | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (REASON)" |
+| `◇` (neutral colour) | the same without an accepted replay that covers it: the replay accepted the build without covering the node (a declaration is not in the compiled modules that were loaded, is in another module there, is unsafe code, or its module is not known: a code block in a file that is never compiled), a replay was started and stopped, or nothing was replayed | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (not part of the replay: REASON)", "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
 | `⊘` (error colour) | the same, and the replay rejected the build: every such node, since the checker stops at its first problem | "Lean proof not accepted: leanchecker (Lean 4.35.0) rejected this build" |
-| `⚠` | free of `sorry` but resting on an axiom outside the standard three, or on compiled code | "Lean proof without sorry, resting on an axiom outside Lean's standard three (NAME)" / "… resting on the result of compiled code (NAME)" |
-| `⚠` | the compiled files report no axiom, and the replay found one in the terms | "Lean proof without sorry, resting on an axiom outside Lean's standard three (NAME) (found by the kernel replay in the terms; the compiled files report none)" |
+| `⚠` | free of `sorry`, covered by an accepted replay, and resting on an axiom outside the standard three or on compiled code | "Lean proof without sorry, as the compiled files report; replayed and accepted by leanchecker (Lean 4.35.0), with everything it depends on; it rests on an axiom outside Lean's standard three (NAME), which a kernel accepts without a proof, so it is not shown as proved" / "… it rests on the result of compiled code (NAME) …" |
+| `⚠` | the same, where the compiled files report no axiom and the replay found one in the terms | the same, ending "(the replay found it in the terms; the compiled files report none)" |
+| `⚠` | free of `sorry` and resting on an axiom or compiled code the compiled files report, under a replay that rejected, stopped or did not run | "Lean proof without sorry, as the compiled files report, resting on NAME; not accepted: leanchecker (Lean 4.35.0) rejected this build", "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
 | `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
 | `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three), or code that could not be inspected" |
 | `◐` | a `sorry` in the proof or in what it uses | "Lean code incomplete: a sorry in the proof or in what it uses" |
@@ -257,7 +259,7 @@ only inside an element marked as accepted (the class `bp_replay_accepted`, or th
 |---|---|---|
 | A node: its fill and border in the dependency graph, its mark, the status chips of its Lean code | the check mark's rule: the accepted replay covers every Lean declaration of the node, each with everything it depends on, **and** found no axiom outside the standard three under them (`Replay.provedStanding`) | grey fill and border; `◇`, `⊘` or `⚠` |
 | The graph's darker fill, "dependencies too" | as above, for every node the node depends on as well, directly or not | the node is drawn as complete on its own (the lighter fill) |
-| Counts, bars, legends: the progress bar and its legend on Project Stats, the chapter table's bars, the cards "Fully closed" and "Lean complete, dependencies open" of the Blueprint Summary, the graph's legend | the replay accepted the build, no node with Lean code is left uncovered **and** no node without `sorry` rests on an axiom outside the standard three (`Replay.siteState`: `accepted`) | grey; each legend entry says "(as the compiled files report, not replayed by a kernel)", the page says once why ("The counts are as the compiled files report, not replayed by a kernel: REASON."), a Summary card adds "Counted as the compiled files report, not replayed by a kernel."; Project Stats lists the uncovered nodes and the nodes resting on an axiom |
+| Counts, bars, legends: the progress bar and its legend on Project Stats, the chapter table's bars, the cards "Fully closed" and "Lean complete, dependencies open" of the Blueprint Summary, the graph's legend | the replay accepted the build, no node with Lean code is left uncovered **and** no node without `sorry` rests on an axiom outside the standard three (`Replay.siteState`: `accepted`) | grey, in words that fit the state. After an accepted replay that leaves U nodes uncovered or R nodes resting on an axiom: each legend entry "(the kernel replay accepted the build; on this site U nodes with Lean code are not part of the replay, R nodes without sorry rest on the axiom NAME)", a Summary card "Counted as the compiled files report: the kernel replay accepted the build, and on this site …, which a kernel accepts without a proof, so it is not shown as proved.", the page once "The kernel replay accepted the build, and the counts are as the compiled files report: …"; Project Stats lists those nodes. After a stopped replay: "(as the compiled files report, with no verdict of a kernel replay)" and "The counts are as the compiled files report, with no verdict of a kernel replay: REASON." When nothing was replayed: "(as the compiled files report, not replayed by a kernel)" and "The counts are as the compiled files report, not replayed by a kernel: REASON." |
 | After a rejected replay | nothing | grey fills, bars and cards; the legend entries say "(this build was rejected by the kernel checker)", a Summary card adds "The kernel checker rejected this build."; the sentence "This build was rejected by the kernel checker: the counts say what the compiled files report, and nothing here counts as checked by a kernel." and the headline are in the error colour |
 
 **No per-node green on a partly rejected project.** One export holds what every node depends on, and
@@ -265,18 +267,17 @@ only inside an element marked as accepted (the class `bp_replay_accepted`, or th
 against every node. Per-node grey exists only under an accepted replay, for the nodes it does not cover or
 that rest on an axiom.
 
-**Two wordings of the site that say less than, or other than, what happened.** (1) On a site whose replay ran
-and accepted the build while a node rests on an axiom outside the standard three (`MATRIX.md` row M5), the
-counts are grey for that reason, and the site still words it with the sentence of the state without a replay:
-"The counts are as the compiled files report, not replayed by a kernel: 3 nodes with Lean code rest on an axiom
-…", and each legend entry "(as the compiled files report, not replayed by a kernel)"
-(`fork:src/VersoBlueprint/Replay.lean` `SiteState.none`, `reportedNote`, `SiteState.sentence`). In that state a
-kernel did replay the build; what holds is that the counts are not presented as checked, because they include
-those nodes (`m5-axiom-progress.png`; `OPEN-CHOICES.md` 2). (2) The Blueprint Summary's card "Missing informal
-coverage N" counts the entries with Lean code that lack an informal statement **or** an informal proof block
-(`fork:src/VersoBlueprint/Commands/Summary/Sections.lean`), while Project Stats' "Informal statements: 1 of 5
-nodes has one" counts statements only; so a site can show "Missing informal coverage 5" beside "1 of 5 nodes
-has one" (`m1-proved-summary.png`): the one node with a statement has no proof block.
+**Every sentence about the replay fits its state.** The site's words come from four kinds of state
+(`fork:src/VersoBlueprint/Replay.lean` `SiteState.sentence`, pinned for every combination by
+`fork:tests/VersoBlueprintTests/BlueprintReplayWording.lean`): accepted, rejected, no verdict (a replay
+started and stopped) and nothing replayed. A site whose replay accepted the build while a node rests on an
+axiom outside the standard three (`MATRIX.md` row M5) says that the replay accepted the build and names the
+nodes and the axiom; "not replayed by a kernel" is said only when nothing was replayed. The Blueprint
+Summary's card "Missing informal statement or proof" counts the nodes with Lean code that lack an informal
+statement or, for a theorem-like node, an informal proof, and its description gives both parts ("Nodes with
+Lean code: 4 nodes without an informal statement, 5 nodes of the theorem-like ones without an informal proof;
+a node without either is counted once."); Project Stats' "Informal statements: 1 of 5 nodes has one." counts
+statements over every node, in the same terms (`m1-proved-summary.png`).
 
 **A code block in a file that is never compiled.** A declaration written in a code block of the blueprint's
 own text records the module the block was elaborated in (`Data.LiterateDef`). The node is covered only when

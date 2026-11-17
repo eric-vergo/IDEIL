@@ -14,7 +14,7 @@ below names the code that decides it.
 
 Paths are relative to the repository root unless they start with `fork:` (the project's fork of
 verso-blueprint, the site generator, at the revision `generator/lake-manifest.json` pins,
-`7fa5b31a4c843fa39647efed196864a87ab6bc61`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
+`f51aabea54ab807513e977b5c7729004b9df19f2`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
 the fork's changes are meant for upstream) or `pilean:` (the PILean image library, see `FIGURES.md`).
 
 ## 1. Elaborated without errors
@@ -142,7 +142,7 @@ this area have different strength:
 | Who | What it compares | What it does not do | Words |
 |---|---|---|---|
 | `lake comparator` (not run by IDEiL; needs Linux) | builds both from source in a `bwrap` sandbox, exports both, compares the exports, checks the solution's axioms against `permitted_axioms`, replays the solution in Lean's kernel (with `--paranoid` in further checkers) | — | — |
-| The site's headline (`fork:src/VersoBlueprint/Stats/Comparator.lean` `Headline.compute`, `Headline.computeIn`, `firstDifference`, `axiomsNotAllowed`, `ReplayRequest.run`; `fork:src/VersoBlueprint/Stats/RunReplay.lean` `prepareExport`, `checkExport`) | the same comparison of terms (same kind, universe parameters and type for the judged theorem; every declaration of the challenge module that this type reaches identical in the solution, a definition hole by type only), no `sorryAx`, no axiom outside `permitted_axioms` (Lean's standard three when no list is given); **and a kernel replay**: the judged theorem is exported from the loaded modules with every constant it depends on (project, dependencies, Lean's own library) and the toolchain's `leanchecker --from-export` checks the export from an empty environment; the comparison, the axioms and the export come from the same loaded modules | builds nothing from source; does not check constants the judged theorem does not depend on; reads the challenge from its compiled module and the solution from the modules loaded for the replay, so the comparison is of the `.olean` files the project's own build wrote, and the export that is checked is written from those same loaded modules by the generator | "Lean statement proved" (only with an accepted replay that covers the theorem), "Proof rejected by the kernel checker", "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel", "Same Lean statement as the challenge; the proof uses sorry", "…; the proof rests on an axiom outside …", "Lean statement differs from the challenge: …", and the band "Kernel replay" |
+| The site's headline (`fork:src/VersoBlueprint/Stats/Comparator.lean` `Headline.compute`, `Headline.computeIn`, `firstDifference`, `axiomsNotAllowed`, `ReplayRequest.run`; `fork:src/VersoBlueprint/Stats/RunReplay.lean` `prepareExport`, `checkExport`) | the same comparison of terms (same kind, universe parameters and type for the judged theorem; every declaration of the challenge module that this type reaches identical in the solution, a definition hole by type only), no `sorryAx`, no axiom outside `permitted_axioms` (Lean's standard three when no list is given); **and a kernel replay**: the judged theorem is exported from the loaded modules with every constant it depends on (project, dependencies, Lean's own library) and the toolchain's `leanchecker --from-export` checks the export from an empty environment; the comparison, the axioms and the export come from the same loaded modules | builds nothing from source; does not check constants the judged theorem does not depend on; reads the challenge from its compiled module and the solution from the modules loaded for the replay, so the comparison is of the `.olean` files the project's own build wrote, and the export that is checked is written from those same loaded modules by the generator | "Lean statement proved" (only with an accepted replay that covers the theorem), "Not accepted: the kernel checker rejected this build", "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, with no verdict of a kernel replay" or "…, not replayed by a kernel", "Same Lean statement as the challenge; replayed and accepted by a kernel; it rests on an axiom … (NAME), which a kernel accepts without a proof, so it is not shown as proved", "Same Lean statement as the challenge; the proof uses sorry", "…; the proof rests on an axiom outside …", "Lean statement differs from the challenge: …", and the band "Kernel replay" |
 | The editor's Comparator audit (`Ideil/UI/Diff.lean` `compare`) | the declarations of two open files matched by name, with equal **printed** types, no `sorry` and no axiom outside the standard three | compares no term and no definition body; two different terms can print alike | "✓ Printed statements match: …" (a drafting aid) |
 
 - **Trust.** For the headline: everything of items 2, 4 and 5, plus the compiled challenge being the build of
@@ -153,9 +153,10 @@ this area have different strength:
   of date) when the challenge's source is saved in IDEiL (`CodeSite.challengeSource?`; test `LeanTests/CodeSiteUi.lean`).
 - **A forged proof.** A solution whose proof rests on a constant added with the kernel off has no `sorry` and no
   extra axiom, so the comparison's conditions are met. The kernel replay rejects the export, and the headline
-  says "Proof rejected by the kernel checker" with the checker's message (`MATRIX.md` rows M10 and M12). Where
-  no replay gives a verdict (no checker, a limit reached, a module with two compiled files, a site built
-  without a replay) the headline does not say "proved" (rows M11, M13).
+  says "Not accepted: the kernel checker rejected this build" with the checker's message (`MATRIX.md` rows M10
+  and M12). Where no replay gives a verdict (a replay stopped at a limit or on an error: "with no verdict of a
+  kernel replay"; no checker, a module with two compiled files, a site built without a replay: "not replayed
+  by a kernel") the headline does not say "proved" (rows M11, M13).
 
 ## 7. The Lean statement says what the informal statement says
 

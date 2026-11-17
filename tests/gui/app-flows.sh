@@ -307,9 +307,9 @@ PY
         case $st in
           proved) v=proved; words="Lean statement proved"; note="accepted this theorem and every constant it depends on"
             rp=accepted; sum="Accepted: leanchecker"; sym="✓" ;;
-          forged) v=rejected; words="Proof rejected by the kernel checker"; note="rejected this build"
+          forged) v=rejected; words="Not accepted: the kernel checker rejected this build"; note="rejected this build"
             rp=rejected; sum="Rejected: leanchecker"; sym="⊘"; rejected=1 ;;
-          forgeddep) v=rejected; words="Proof rejected by the kernel checker"; note="rejected this build"
+          forgeddep) v=rejected; words="Not accepted: the kernel checker rejected this build"; note="rejected this build"
             rp=rejected; sum="Rejected: leanchecker"; sym="⊘"; rejected=1; culprit="Lemmas.helper" ;;
           namesake) v=none; words="-"; note="-"; card=0; why="more than one directory of the search path"
             rp=none; sum="module Comparator.Solution has a compiled file in more than one directory of the search path"; sym="◇" ;;

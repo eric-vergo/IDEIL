@@ -269,7 +269,7 @@ Constants that no node and no judged theorem depends on are not checked.
   before you rely on
   a result.
 
-: *Proof rejected by the kernel checker* in the headline
+: *Not accepted: the kernel checker rejected this build* in the headline
 
   The comparison's conditions are met, and the replay rejected the build: the card shows the
   checker's message, which names the declaration. This is what a proof that rests on a
@@ -278,9 +278,16 @@ Constants that no node and no judged theorem depends on are not checked.
 : *Same Lean statement as the challenge; no sorry; permitted axioms …* in the headline
 
   In full: *Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled
-  files report, not replayed by a kernel*. The comparison's conditions are met and no replay
-  gave a verdict; the line under it says why.
+  files report, with no verdict of a kernel replay* (a replay was started and stopped) or *…,
+  not replayed by a kernel* (nothing was replayed). The comparison's conditions are met and no
+  replay gave a verdict that covers the theorem; the line under it says why.
   It is not *proved*.
+
+: *…; replayed and accepted by a kernel; it rests on an axiom …* in the headline
+
+  The comparison's conditions are met as the compiled files report and the replay accepted the
+  theorem, but found under it an axiom the verdict does not allow, which it names. A kernel
+  accepts an axiom without a proof, so it is not *proved*.
 
 : *Informal statements: 20 of 52 nodes have one*
 

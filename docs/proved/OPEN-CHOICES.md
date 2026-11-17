@@ -11,8 +11,12 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
   kernel replay (the toolchain's `leanchecker`, run while the site is generated) accepted the judged theorem
   with every constant it depends on, in the project, in its dependencies and in Lean's own library, starting
   from an empty environment, and found no axiom under it that the challenge does not permit. Otherwise it says
-  "Proof rejected by the kernel checker", or "Same Lean statement as the challenge; no sorry; permitted axioms:
-  as the compiled files report, not replayed by a kernel" (`SITES.md`; `MATRIX.md` rows M1, M10 to M13).
+  "Not accepted: the kernel checker rejected this build", "Same Lean statement as the challenge; no sorry;
+  permitted axioms: as the compiled files report, with no verdict of a kernel replay" (a replay stopped),
+  "…, not replayed by a kernel" (nothing replayed), or, when the replay accepted the theorem and found under it
+  an axiom the verdict does not allow, "Same Lean statement as the challenge; replayed and accepted by a kernel;
+  it rests on an axiom … (NAME), which a kernel accepts without a proof, so it is not shown as proved"
+  (`SITES.md`; `MATRIX.md` rows M1, M10 to M13).
 - **Alternative.** Reserve "proved" for a result of `lake comparator` and say "Same Lean statement; kernel
   replay accepted" here.
 - **For "proved".** It is what the replay establishes for that theorem as a Lean statement: a kernel accepted
@@ -27,16 +31,14 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
 - **Chosen.** "Lean complete" means "no sorry in a node's Lean code or in what it uses", for theorems and
   definitions alike. A node whose proof rests on a project axiom or on compiled code counts as Lean complete
   (`fork:src/VersoBlueprint/Stats/Collect.lean` `leanProgressOf`), while its mark is `⚠`, its fill is grey, and
-  one such node keeps the site's counts, bars and legends grey with the reason ("N nodes with Lean code rest on
-  an axiom outside Lean's standard three, which a kernel accepts without a proof"; `MATRIX.md` row M5).
+  one such node keeps the site's counts, bars and legends grey with the reason ("The kernel replay accepted the
+  build, and the counts are as the compiled files report: N nodes without sorry rest on the axiom NAME, which a
+  kernel accepts without a proof, so it is not shown as proved."; `MATRIX.md` row M5).
 - **Alternatives.** Say "sorry-free" or "no sorry" instead of "Lean complete"; take such nodes out of the count;
   show them as a segment of their own in the bar.
 - **For "complete" as it is.** Consistent with the bar's other states ("dependencies too", "a dependency is
   not"); reads naturally for definitions, which are never "proved"; the colour and the sentence beside the count
   already withhold the positive reading.
-- **A wording that is not exact.** In this state the site's sentence and legend say "not replayed by a
-  kernel", although the replay ran and accepted the build (`SITES.md`, "Two wordings of the site"); the
-  reason after the colon is the true one.
 - **Against.** "Complete" suggests "finished, nothing more to check"; the count and the marks disagree in tone
   for those nodes (`QUESTIONS.md` Q17); "sorry-free" says exactly what is counted.
 

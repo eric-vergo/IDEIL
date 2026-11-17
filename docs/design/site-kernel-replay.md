@@ -8,7 +8,7 @@ Lean toolchain's own `leanchecker`. This note describes what the replay reaches,
 time and memory, what it leaves trusted, and IDEiL's part in it.
 
 The replay is code of the verso-blueprint fork that builds IDEiL's sites, at the revision
-`generator/lake-manifest.json` pins (`VersoBlueprint` at `7fa5b31a4c843fa39647efed196864a87ab6bc61`).
+`generator/lake-manifest.json` pins (`VersoBlueprint` at `f51aabea54ab807513e977b5c7729004b9df19f2`).
 Paths written `fork:…` are in that package's sources at that revision, which Lake checks out under
 `generator/.lake/packages/VersoBlueprint/`: `fork:src/VersoBlueprint/Stats/RunReplay.lean` holds the two halves
 of a replay (`loadModules`, `restingAxioms`, `prepareExport` in the worker; `checkExport` for the checker),
@@ -91,9 +91,12 @@ A kernel accepts an axiom without a proof, so acceptance alone is not "proved". 
 each root for the axioms they rest on; it does not read the axiom tables that compiled modules record. A root
 with an axiom outside Lean's standard three under it (`sorryAx` and the axioms `native_decide` adds are such;
 for a judged theorem, outside the challenge's `permitted_axioms`) is checked and is not shown as proved
-(`Replay.provedStanding`): its node gets the warning mark, and the site's counts and bars stay grey with
-"N nodes with Lean code rest on an axiom outside Lean's standard three, which a kernel accepts without a
-proof".
+(`Replay.provedStanding`): its node gets the warning mark, whose tooltip says the replay accepted it and
+names the axiom, and the site's counts and bars stay grey with "The kernel replay accepted the build, and the
+counts are as the compiled files report: N nodes without sorry rest on the axiom NAME, which a kernel accepts
+without a proof, so it is not shown as proved." A judged theorem in that state gets the verdict "Same Lean
+statement as the challenge; replayed and accepted by a kernel; it rests on an axiom … (NAME), which a kernel
+accepts without a proof, so it is not shown as proved".
 
 ### What the page says
 
@@ -102,12 +105,15 @@ proof".
   what was checked: "Kernel replay: leanchecker (Lean 4.35.0) accepted this theorem and every constant it
   depends on, in this project, in its dependencies and in Lean's own library, starting from an empty
   environment."
-- **A rejected replay** gives "Proof rejected by the kernel checker" with the checker's message, in the error
-  colour. One export holds what every root depends on and `leanchecker` stops at its first problem, so what
+- **A rejected replay** gives "Not accepted: the kernel checker rejected this build" with the checker's
+  message, in the error colour. One export holds what every root depends on and `leanchecker` stops at its first problem, so what
   else it would have rejected is not known: a rejection stands against every node and the headline.
-- **No verdict** (no checker found, a time, memory or size limit reached, a module with two files, no worker,
-  the replay switched off) gives the neutral wording with the reason: "Same Lean statement as the challenge; no
-  sorry; permitted axioms: as the compiled files report, not replayed by a kernel", and the node mark `◇`.
+- **No verdict** (a replay started and stopped: a time or memory limit reached, an error) gives the neutral
+  wording with the reason: "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled
+  files report, with no verdict of a kernel replay", and the node mark `◇`. **Nothing replayed** (no checker
+  found, the export over its size limit, a module with two files, no worker, the replay switched off) says
+  "…, not replayed by a kernel" with the reason. The words of every state are in the fork's manual, "What each
+  state says", and its test `BlueprintReplayWording` renders each combination.
   When the worker stopped before it compared anything, a site from code has no headline card but "Not
   compared: The compiled modules were not loaded for the comparison" with the reason.
 - **The band "Kernel replay"** on the Project Stats page gives the number of declarations and constants checked,

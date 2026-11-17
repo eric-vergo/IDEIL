@@ -312,17 +312,25 @@ blueprint's own. The verdicts:
   constant it depends on, in the project, in its dependencies and in Lean's own library. A line
   under the verdict names the checker.
 
-: Proof rejected by the kernel checker
+: Not accepted: the kernel checker rejected this build
 
   The three conditions hold and the kernel replay rejected the build; the card shows the
   checker's message, which names the declaration, in the error colour.
 
+: Same Lean statement as the challenge; replayed and accepted by a kernel; it rests on an axiom …
+
+  The three conditions hold as the compiled files report, and the replay accepted the theorem
+  but found under it an axiom the verdict does not allow (outside Lean's standard three, or one
+  the challenge does not permit), named in the verdict, "which a kernel accepts without a proof,
+  so it is not shown as proved".
+
 : Same Lean statement as the challenge; no sorry; permitted axioms …
 
   In full: "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled
-  files report, not replayed by a kernel". The three conditions hold and no replay gave a
-  verdict (no checker, a limit of time, memory or size, switched
-  off, a site built without a replay); the line under the verdict says which.
+  files report, with no verdict of a kernel replay" when a replay was started and stopped (at a
+  limit of time or memory, or on an error), and "…, not replayed by a kernel" when nothing was
+  replayed (no checker, an export over its size limit, switched off, a site built without a
+  replay, or a theorem the replay did not cover); the line under the verdict says which.
 
 : Same Lean statement as the challenge; the proof uses sorry
 
