@@ -256,7 +256,8 @@ tag := "blueprint-stats-sections"
 : What this page reports, and what it does not
 
   Seven short entries: what *Lean complete* means, what is drawn green, the kernel replay and the
-  check mark on a node, the axioms, the headline's *Lean statement proved*, the one build the page is about, and
+  check mark on a node, the axioms, the headline's *Lean statement proved*, the one build the page
+  is about, and
   what no tool checks:
   that a Lean statement says what an informal statement, a docstring or a manuscript says. The
   notes elsewhere on the site link here (*What this means*), and in IDEiL the entry *More in the
@@ -287,7 +288,8 @@ blueprint's own. The verdicts:
 
   The solution has the same Lean statement; its proof uses no `sorry`, directly or through what
   it uses; it uses no axiom the challenge does not permit (`permitted_axioms`; Lean's standard
-  three for a challenge without a `comparator.json`); and the kernel replay accepted the theorem with every
+  three for a challenge without a `comparator.json`); and the kernel replay accepted the theorem
+  with every
   constant it depends on, in the project, in its dependencies and in Lean's own library. A line
   under the verdict names the checker.
 
@@ -360,7 +362,8 @@ A project gets the card when it has three things:
 * The two modules. Either a `comparator.json` at the project's root names them (the file
   `lake comparator` reads: `challenge_module`, `solution_module`, `theorem_names` and
   `permitted_axioms`, which the card checks the axioms against, and optionally
-  `definition_names`; a file without one of the four required fields is not valid), or the sources have `Comparator/Challenge.lean`; then the modules are
+  `definition_names`; a file without one of the four required fields is not valid), or the
+  sources have `Comparator/Challenge.lean`; then the modules are
   `Comparator.Challenge` and `Comparator.Solution`, and every theorem of the challenge is shown.
 * A library of its own for the challenge in the lakefile. Nothing imports the challenge (it
   declares the same names as the solution), so no other target builds it; `lake exe vbp build`,

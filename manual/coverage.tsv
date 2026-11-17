@@ -335,7 +335,8 @@ behaviour	Menu keys with the web view focused	web-tabs
 behaviour	Web-view content in scripted shots	scripted-runs
 behaviour	Terminal `ideil`: Blueprint: Open	tui-web
 behaviour	Open URL in Web View… and Open Documentation	web-tabs
-behaviour	Blueprint reader tab, HTML tokenizer	blueprint
+behaviour	No Blueprint reader tab and no work queue	blueprint
+behaviour	The gutter's tick and ring need the engine's word on this text	marks
 behaviour	Freshness	blueprint-freshness
 behaviour	Resident blueprint builds	blueprint-freshness
 behaviour	Rebuild on save	blueprint-freshness

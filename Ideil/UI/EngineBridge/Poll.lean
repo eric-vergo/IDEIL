@@ -267,7 +267,8 @@ not the one their engine holds (a tab reloaded from the disk while hidden, after
 terminal; an edit not sent before the tab was left): each gets the tab's text as an `update`, in one
 op, at the version after the one its tab's view state holds, and the view state forgets its kernel
 results (they describe the older text). The op leaves the op epoch as it is (`runOp` with
-`onActive := false`): nothing of the active document changed. A tab's `EditorDoc.editGen` is compared first, so an
+`onActive := false`): nothing of the active document changed. A tab's `EditorDoc.editGen` is
+compared first, so an
 unchanged tab costs nothing. -/
 def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
   let mut sends : Array (String × Engine.Engine × Nat × String × Nat) := #[]

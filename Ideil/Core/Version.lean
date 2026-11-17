@@ -18,7 +18,8 @@ The application's version string, and the build identity a bundled binary carrie
 ## Implementation notes
 
 The identity (the git commit, with `-dirty` for a tree with changes; a hash of the shipped
-source; for a bundle a hash of its input manifest; the Lean toolchain; the build date) is not compiled in. `lake build` writes the same
+source; for a bundle a hash of its input manifest; the Lean toolchain; the build date) is not
+compiled in. `lake build` writes the same
 binary for the same sources whatever the commit, so builds stay reproducible and the test stamps
 keyed on the binaries (`scripts/tree-stamp.sh`) survive a commit. Instead `identitySlot` is a
 fixed-size string literal that `scripts/identity.sh stamp` overwrites, byte for byte, in the

@@ -91,7 +91,8 @@ file of the project — shows it as it was, checked, without checking it again, 
 its declarations included. A worker whose file
 is not shown runs at a lower priority, so it never slows down the one you are working in.
 
-There is no limit on the number of workers or on their memory together: each worker keeps its file's imports in memory (several gigabytes for a
+There is no limit on the number of workers or on their memory together: each worker keeps its
+file's imports in memory (several gigabytes for a
 file that imports Mathlib), so memory grows with the open tabs, and closing a tab frees its
 worker's. With more than one worker the engine's status item shows how many there are and their
 memory together, for example `supervised idle (pid 4711, 3 workers) rss=9312M`. Resting the

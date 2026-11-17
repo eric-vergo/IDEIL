@@ -59,7 +59,8 @@ def run (check : Check) : IO Unit := do
   let st : State := { State.ofDoc { buf := b } 100 30 with }
   -- (the engine stated this text finished: the tick and the ring need that)
   let st := { st with docs := st.docs.modify 0 fun d =>
-    { d with declStatus := some ds, verdict := { d.verdict with engine := some (.ready, d.editGen) } } }
+    { d with declStatus := some ds,
+             verdict := { d.verdict with engine := some (.ready, d.editGen) } } }
   -- (a replayed command is the ring; the re-check's acceptance of the file is the tick)
   let stAcc := { st with docs := st.docs.modify 0 fun d =>
     { d with declStatus := some (ds.mergeKernel { accepted := true }) } }

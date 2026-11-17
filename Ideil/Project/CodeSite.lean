@@ -236,7 +236,8 @@ declarations and the judged theorems with every constant they depend on, has the
 `leanchecker`, which it finds in `LEAN_SYSROOT`, check the export from an empty environment, and
 only then calls anything proved): its record of accepted exports is kept in `folder`, beside the
 generated site in IDEiL's own cache folder, so that generating a site writes nothing into the
-project and nothing into the generator's own default cache folder; its worker, the process that loads the compiled modules and writes the export, is the
+project and nothing into the generator's own default cache folder; its worker, the process that
+loads the compiled modules and writes the export, is the
 generator `g` itself as IDEiL starts it (the launcher's two paths come first for the app's);
 its time limit fits inside the generator's (`replaySeconds`) unless the environment already
 names one. -/
