@@ -127,10 +127,10 @@
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "9badbe4cac48c2061f738e114dc6cb0b66c316be",
+   "rev": "1a4a3d93cb4eaeb358c3c62d614f59ece06be13b",
    "name": "leantex",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "9badbe4cac48c2061f738e114dc6cb0b66c316be",
+   "inputRev": "1a4a3d93cb4eaeb358c3c62d614f59ece06be13b",
    "inherited": true,
    "configFile": "lakefile.lean"
   }

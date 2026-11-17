@@ -104,13 +104,13 @@ require lean4lean from "vendor/lean4lean"
 /-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list): the math
 preview lays formulas out with it. A git dependency at a pinned revision of its repository;
 Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
-require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "9badbe4cac48c2061f738e114dc6cb0b66c316be"
+require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "1a4a3d93cb4eaeb358c3c62d614f59ece06be13b"
 
 /-- PILean, the image library in pure Lean (Pillow's role): `ideil-art` draws IDEiL's own pictures
 with it at build time (the app icon, the Welcome mark, the disk-image background, the file icons);
 no IDEiL executable links it. A git dependency at a pinned revision of its repository; Lake clones
 it into `.lake/packages/pilean` once, and builds with no network after that. -/
-require pilean from git "https://github.com/eric-vergo/PILean.git" @ "165bf564d0239b4c139f512bcc60c4c0023261b0"
+require pilean from git "https://github.com/eric-vergo/PILean.git" @ "3b6ae17c19b937587484ced231834891447a4557"
 
 /-! ## C and Objective-C objects -/
 
