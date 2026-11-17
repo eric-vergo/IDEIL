@@ -1,0 +1,13 @@
+{
+  "source": { "title": "Notes on doubling", "authors": "A. Author", "version": "draft 3" },
+  "claims": [
+    { "declaration": "Cmp.double_even",
+      "reference": "Proposition 1.4",
+      "statement": "Twice a natural number is even.",
+      "attestations": [
+        { "by": "R. Reader (a made-up name for this test)", "date": "2026-11-15", "note": "compared with draft 3" } ] },
+    { "declaration": "Demo.double_eq",
+      "reference": "Lemma 1.2",
+      "statement": "Twice a number is the number added to itself." }
+  ]
+}

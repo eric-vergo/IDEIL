@@ -1,0 +1,30 @@
+# A file whose #eval ends the engine worker: one automatic restart, then stopped, and never a positive mark.
+resize 1100 640 pt
+wait 1500
+key C-p
+type C.lean
+expect overlay ~ C.lean
+key Enter
+expect 30000 tab = C.lean
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+expect 120000 chrome ~ re-checked by a second checker
+wait 1500
+key C-p
+type K.lean
+expect overlay ~ K.lean
+key Enter
+expect 30000 tab = K.lean
+expect 30000 targets ~ tab.check:1
+move @tab.check:1
+expect 120000 chrome ~ engine stopped
+expect 60000 message ~ stopped again
+wait 2500
+probe chrome
+probe engine
+probe message
+shot stopped_hover.png
+move @tree:lean-toolchain
+wait 2500
+shot stopped_gutter.png
+quit

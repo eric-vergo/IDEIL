@@ -1,0 +1,18 @@
+# A file whose #eval keeps the engine busy: the checking mark, its hover and the gutter.
+resize 1100 640 pt
+wait 1500
+key C-p
+type Sleep.lean
+expect overlay ~ Sleep.lean
+key Enter
+expect 30000 tab = Sleep.lean
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+expect 120000 chrome ~ Checking…
+wait 2500
+probe chrome
+shot checking_hover.png
+move @tree:lean-toolchain
+wait 2500
+shot checking_gutter.png
+quit

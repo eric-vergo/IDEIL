@@ -1,0 +1,28 @@
+# A clean saved file with Lean's own kernel switched off (IDEIL_KERNEL=skip), then an unsaved edit: not checked by any kernel.
+resize 1100 640 pt
+wait 1500
+key C-p
+type Clean.lean
+expect overlay ~ Clean.lean
+key Enter
+expect 30000 tab = Clean.lean
+key s-S-p
+type View: Toggle Status Bar Visibility
+key Enter
+wait 800
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+expect 120000 chrome ~ re-checked by a second checker
+mouse click @tab:Clean.lean
+key C-End
+type -- an edit
+wait 300
+key C-Home
+wait 800
+move @tab.check:0
+expect 60000 chrome ~ unsaved changes
+wait 2500
+probe chrome
+probe dirty
+shot unsaved_hover.png
+quit

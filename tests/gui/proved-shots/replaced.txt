@@ -1,0 +1,45 @@
+# Replace in Files changes the text of a checked tab that is not shown: the tab says it changed since its last check.
+resize 1100 640 pt
+wait 1500
+key C-p
+type X.lean
+expect overlay ~ X.lean
+key Enter
+expect 30000 tab = X.lean
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+expect 120000 chrome ~ re-checked by a second checker
+key C-p
+type Y.lean
+expect overlay ~ Y.lean
+key Enter
+expect 30000 tab = Y.lean
+expect 60000 targets ~ tab.check:1
+move @tab.check:1
+expect 120000 chrome ~ re-checked by a second checker
+menu Edit Find in Files…
+expect overlay ~ pick
+type x1
+key Enter
+expect 15000 panel ~ search
+expect 15000 screen ~ X.lean
+wait 3000
+mouse click @tab:Y.lean
+key C-S-h
+expect overlay ~ pick
+key Enter
+expect overlay ~ pick
+type x1_renamed
+key Enter
+wait 1500
+expect 5000 overlay ~ Replace
+key Enter
+expect 15000 message ~ Replaced
+wait 1500
+move @tab.check:0
+expect 10000 chrome ~ Changed since its last check
+wait 2800
+probe chrome
+probe tabs
+shot hidden_replaced.png
+quit

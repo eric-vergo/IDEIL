@@ -909,6 +909,32 @@ file := "Build-bundle-and-gate-scripts"
   gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
   `tracked`, `scan`, `selftest`, `main`.
 
+: `scripts/release-tree.sh` (code)
+
+  The tree that is published: the files of the commit `HEAD` written into an empty folder, without
+  the paths of its one exclude list and without any untracked file. Why not Lean: Shell, not Lean:
+  it runs git and tar on the checkout and must work without a build. Licence: Apache-2.0.
+
+: `scripts/release-check.sh` (code)
+
+  The release check's entry point: an exported tree, or this checkout's tracked files as they would
+  be published (`--tracked`). Why not Lean: Shell, not Lean: an entry point for a check that must
+  run on an exported tree without a build. Licence: Apache-2.0.
+
+: `scripts/release_check.py` (code)
+
+  Release check: what a published tree must not contain (machine paths, session and branch names,
+  work identifiers and workflow words, words of matters that are not public, paths that do not
+  exist, files over 1 MiB) and what it must (README, LICENSE, SECURITY.md), with an allow-list and
+  a self-test of planted faults. Why not Lean: Python, not Lean: a check over plain files that must
+  run on an exported tree without a build. Licence: Apache-2.0. Defines `rot`, `files`, `text_of`,
+  `line_hits`, `ref_exists`, `scan`, `allow_rows`, `check`, `selftest`, `main`.
+
+: `scripts/release-allow.txt` (data)
+
+  The release check's allow-list: rule, path glob and expression of each accepted hit, with the
+  reason above each group. Why not Lean: Data read by the release check. Licence: Apache-2.0.
+
 : `scripts/gui-flow-check.py` (code)
 
   GUI flow gate: no scripted GUI flow (`tests/gui/*.txt`, the step lines the runners print) aims at

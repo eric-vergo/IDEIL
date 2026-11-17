@@ -16,7 +16,7 @@
 # the `--env` arguments for it (`open -n ${IDEIL_OPEN_ISOLATE[@]+"${IDEIL_OPEN_ISOLATE[@]}"} …`;
 # the `+` form because bash 3.2 calls an empty array unbound under `set -u`).
 # NSUserDefaults cannot be redirected this way (cfprefsd writes the real ~/Library/Preferences
-# whatever HOME says); scripts/home-guard.sh checks that folder instead.
+# whatever HOME says); scripts/home_guard.py checks that folder instead.
 # There is deliberately no switch to turn it off.
 # Exit status: none of its own (it is sourced).
 # Shell, not Lean: it sets the calling shell's environment before any program is started, which only

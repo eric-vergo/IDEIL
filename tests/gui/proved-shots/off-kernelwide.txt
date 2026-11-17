@@ -1,0 +1,22 @@
+# A clean saved file with Lean's own kernel switched off (IDEIL_KERNEL=skip), in a wide window for the whole hover: the status bar, then the tab's mark and hover with the bar hidden.
+resize 1600 640 pt
+wait 1500
+key C-p
+type Clean.lean
+expect overlay ~ Clean.lean
+key Enter
+expect 30000 tab = Clean.lean
+expect 120000 chrome ~ supervised idle
+wait 4000
+probe chrome
+shot bar.png
+key s-S-p
+type View: Toggle Status Bar Visibility
+key Enter
+wait 800
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+wait 2800
+probe chrome
+shot hover.png
+quit

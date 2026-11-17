@@ -1,0 +1,73 @@
+# A constant added with the kernel switched off, typed into a checked file: a dash while unsaved, rejected by the re-check once saved.
+resize 1100 640 pt
+wait 1500
+key C-p
+type K.lean
+expect overlay ~ K.lean
+key Enter
+expect 30000 tab = K.lean
+key C-p
+type C.lean
+expect overlay ~ C.lean
+key Enter
+expect 30000 tab = C.lean
+expect 30000 targets ~ tab.check:1
+move @tab.check:1
+expect 120000 chrome ~ re-checked by a second checker
+wait 1500
+mouse click @tab:K.lean
+expect 10000 tab = K.lean
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+expect 120000 chrome ~ re-checked by a second checker
+wait 1500
+shot forgery_checked.png
+mouse click @tab:K.lean
+key C-End
+wait 200
+key Enter
+wait 200
+type open Lean Elab Command in
+wait 200
+key Enter
+wait 200
+type set_option debug.skipKernelTC true in
+wait 200
+key Enter
+wait 200
+type run_cmd liftCoreM do
+wait 200
+key Enter
+wait 200
+type addDecl <| .thmDecl { name := `sneaky, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro }
+wait 200
+key Enter
+wait 200
+key S-Tab
+wait 200
+type theorem false_holds : False := sneaky
+wait 200
+key Enter
+key C-Home
+probe dirty
+move @tab.check:0 by 3 0
+expect 90000 chrome ~ unsaved changes
+wait 2500
+probe chrome
+probe diags
+shot forgery_unsaved_hover.png
+move @tree:lean-toolchain
+wait 2500
+shot forgery_unsaved_gutter.png
+key C-s
+wait 500
+move @tab.check:0
+expect 90000 chrome ~ Rejected by the kernel
+wait 2500
+probe chrome
+probe diags
+shot forgery_saved_hover.png
+move @tree:lean-toolchain
+wait 2500
+shot forgery_saved_gutter.png
+quit

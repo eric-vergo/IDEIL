@@ -1,0 +1,6 @@
+{ "source": { "title": "Finite lattices", "authors": "A. Author", "version": "v2", "url": "https://example.org/paper" },
+  "claims": [
+    { "declaration": "Demo.double_eq", "reference": "Theorem 2.2",
+      "statement": "Doubling is adding twice.",
+      "attestations": [ { "by": "R. Reader", "date": "2026-01-31", "note": "compared with v2" } ] },
+    { "declaration": "Demo.double", "reference": "Definition 2.1" } ] }
