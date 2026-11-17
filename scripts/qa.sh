@@ -137,6 +137,8 @@ if [ $FAILED -eq 0 ]; then
     bash scripts/product-check.sh static --selftest &&
     bash scripts/product-check.sh static .lake/build/bin/ideil-product .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-engine'
   tstage merge-markers 60 bash -c 'python3 -I scripts/merge-marker-check.py --selftest && python3 -I scripts/merge-marker-check.py'
+  # the tracked files as they would be published (scripts/release_check.py lists the rules)
+  tstage release-check 120 bash -c 'bash scripts/release-check.sh --selftest && bash scripts/release-check.sh --tracked'
   # every scripted GUI flow aims at named targets and checks what it does (no window positions, an
   # expect in every flow that acts, mouse-only names honest): the self-test on planted flows, then the scan
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'

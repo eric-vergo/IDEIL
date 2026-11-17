@@ -130,6 +130,11 @@ A mark is never inferred from the absence of errors. That rule is tested
 (`LeanTests/VerdictOracle.lean`, `LeanTests/VerdictCurrency.lean`,
 `tests/pty/test_verdict_currency.py`), not proved.
 
+[`docs/proved/VOCABULARY.md`](docs/proved/VOCABULARY.md) defines each kind of check and what it
+trusts; the rest of [`docs/proved/`](docs/proved/README.md) lists every mark with the condition
+under which it shows, the states tested with a screenshot of each, and questions for a reviewer who
+wants to make a mark say more than is true.
+
 ## Known limits
 
 - The app is for macOS on Apple silicon only. The terminal editor is meant to run wherever Lean
@@ -185,8 +190,10 @@ revisions.
 | `scripts/` | build, bundle and check scripts |
 | `mac/`, `vendor/` | bundle resources; vendored third-party files with their licences |
 
-[`docs/STYLE.md`](docs/STYLE.md) is the code style (Mathlib's, with the project's additions) and
-[`docs/THEMES.md`](docs/THEMES.md) the theme file format.
+[`docs/design/`](docs/design/) holds a design note per topic (the problem, the design, the
+alternatives rejected, what is tested and proved, known limits), and `docs/measurements/` the
+measurement records they cite. [`docs/STYLE.md`](docs/STYLE.md) is the code style (Mathlib's, with
+the project's additions) and [`docs/THEMES.md`](docs/THEMES.md) the theme file format.
 
 ## Licence
 
