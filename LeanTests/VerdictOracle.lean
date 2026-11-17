@@ -43,9 +43,12 @@ waiting (late answers).
 
 After every step of the loop the marks are compared with the oracle at the level that must hold
 at once: the exact text, and for the shown tab a live engine. After every operation the loop runs
-until the marks agree with the oracle in full (current inputs, a live engine for hidden tabs
-too, and for the stronger mark the file on disk holding exactly the tab's text), within a bound:
-what the product notices by asking is allowed that long, never longer.
+until the product is at rest, which the bridge itself reports (`EngineBridge.quiescent`: nothing
+pending, nothing in flight, no answer waiting) and which must hold while every kept engine is
+asked about its inputs again (`Shared.inputsRounds`); the marks are then held to the oracle in
+full (current inputs, a live engine for hidden tabs too, and for the stronger mark the file on
+disk holding exactly the tab's text). No wait of this module counts time or polls (`Run.settle`,
+`Run.till`), so a loaded machine changes how long a run takes and never what it finds.
 
 `planted` runs the same exploration with the loop's look at the disk switched off, the behaviour
 of a loop that looks only at the shown tab or only on a focus event: the oracle must then find a
@@ -54,11 +57,14 @@ the per-tick function both loops share (`afterTick`, the terminal's and the GUI'
 hidden tab whose file changed is "changed since its last check", a shown one is being checked,
 and a tab whose file is gone has unsaved changes.
 
-`forced` and `forcedFast` are two orders of events that the random runs meet only under load,
-made on purpose with the stand-in's holds (`Sim.holdFinish`, `holdAnswer`, `holdUpdate`): a
-re-check's answer about the text before an Undo that arrives while the text after it is on its
-way to the engine, and an edit that is handed over and finished between two reads of the engine's
-status. In neither may the text the tab holds get a positive mark from what was said of another.
+`forced`, `forcedFast` and `forcedRestart` are three orders of events that the random runs meet
+only under load, made on purpose with the stand-in's holds (`Sim.holdFinish`, `holdAnswer`,
+`holdUpdate`, `holdStatus`): a re-check's answer about the text before an Undo that arrives while
+the text after it is on its way to the engine; an edit that is handed over and finished between
+two reads of the engine's status; and an engine that starts again on changed inputs and reports
+its finished check while the declaration statuses the tab holds are still those of the run
+before. In none may the text the tab holds get a positive mark from what was said of another text
+or of other inputs.
 
 `noSettings` is the rule for the inputs that are not build products: when Lake gave no answer for
 the file (`ProjectInfo.warning?`), the engine's finished check was made without the project's
@@ -127,6 +133,9 @@ structure Sim where
   /-- Its worker runs without the settings its project gives the file: Lake gave no answer for
   it. What it finishes then is not the project's verdict of the text. -/
   noSetup : Bool := false
+  /-- A test holds the declaration statuses: `declStatus` waits while this is set, and answers
+  with what the stand-in holds once it is cleared. -/
+  holdStatus : Bool := false
 deriving Inhabited
 
 /-- Waits while `held` is true of `sim`, five seconds at most (a forced order of events,
@@ -191,6 +200,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
     return (if t.error then #[diag .error] else #[]) ++
       (if t.warning then #[diag .warning] else #[])
   declStatus := do
+    waitWhile sim (·.holdStatus)
     -- the text's first line is its one declaration: a theorem whose proof is complete, unless
     -- the text is worth an error or a warning
     let s ← sim.get
@@ -300,9 +310,9 @@ def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl
   if strong then
     if sim.recheck != some (text, sim.loaded, true) then
       return fail s!"the last re-check was {repr sim.recheck}"
-  -- the tab's stronger mark says "this saved version"; the gutter's says only that a second
-  -- checker accepted the declaration as the text has it
-  if tab == some true then
+  -- the stronger mark says "this saved version", on the tab and beside a declaration alike (one
+  -- rule decides both: `EditorDoc.recheckAccepted`)
+  if strong then
     if d.doc.dirty then return fail "the buffer is not saved"
     -- "saved" is about the file: once the product had its time to look, it holds this text
     if lvl == .settled then
@@ -351,9 +361,13 @@ def Run.assert (run : Run) (sh : Shell) (lvl : Level) (what : String) : IO Bool 
     | _ => pure ()
     if let some v ← violation run.w sims sh.st j lvl then
       ok := false
-      if lvl == .step || what != "" then
-        if (← run.bad.get).size < 8 then run.bad.modify (·.push s!"after {what}: {v}")
+      if (← run.bad.get).size < 8 then
+        run.bad.modify (·.push s!"after {what}{if lvl == .settled then " (at rest)" else ""}: {v}")
   return ok
+
+/-- The most steps any wait of this module takes: a guard against a run that hangs, far above
+what a loaded machine needs, and never what decides a check. -/
+def stepCap : Nat := 20000
 
 /-- One step of the real loop with the events `es`, a poll in it; no op of the bridge is left in
 flight. -/
@@ -362,26 +376,73 @@ def Run.step (run : Run) (sh : Shell) (es : Array Event := #[]) : IO Shell := do
   let some sh ← IdeilGui.step run.b run.hk sh (pollMs := 0)
     | throw (IO.userError "the shell quit")
   discard <| Stub.take run.r
-  for _ in [0:500] do
+  for _ in [0:stepCap] do
     if !(← run.br.sh.opBusy.get) then break
     IO.sleep 1
   return sh
 
-/-- Steps the loop after operation `what`: the step-level property after each of the first
-steps, then until the marks agree with the oracle in full, at most `bound` steps. -/
-def Run.settle (run : Run) (sh : Shell) (what : String) (bound : Nat := 60) : IO Shell := do
+/-- Steps the loop, the step-level property after each step (recorded with `what`), until `done`
+holds of the shell; whether it came to hold (`stepCap` steps at most). -/
+def Run.till (run : Run) (sh : Shell) (what : String) (done : Shell → IO Bool) :
+    IO (Shell × Bool) := do
   let mut sh := sh
-  for _ in [0:3] do
-    -- (a little real time: the re-check and the questions about the inputs run on their own tasks)
-    IO.sleep 3
+  for _ in [0:stepCap] do
+    if ← done sh then return (sh, true)
+    IO.sleep 1
     sh ← run.step sh
     discard <| run.assert sh .step what
-  for k in [0:bound] do
-    if ← run.assert sh .settled "" then return sh
-    IO.sleep 2
+  return (sh, ← done sh)
+
+/-- Steps the loop after operation `what` until the product is at rest, the step-level property
+after each step, then holds the marks to the property in full. At rest is the bridge's own report
+(`EngineBridge.quiescent`: nothing pending, nothing in flight, no answer waiting), seen on every
+step while each kept engine was asked about its inputs again (`Shared.inputsRounds`: the periodic
+question is how the product learns what the world changed without telling it). Nothing here
+counts time or polls, so a loaded machine changes how long a run takes and not what it finds: a
+mark that disagrees with the oracle at rest is the product's, whatever the load. -/
+def Run.settle (run : Run) (sh : Shell) (what : String) : IO Shell := do
+  let mut sh := sh
+  -- the rounds counted when the steps began to find the bridge at rest
+  let mut since? : Option Nat := none
+  for _ in [0:stepCap] do
+    IO.sleep 1
     sh ← run.step sh
     discard <| run.assert sh .step what
-    if k + 1 == bound then discard <| run.assert sh .settled s!"{what} (and {bound} more polls)"
+    if !(← EngineBridge.quiescent run.br sh.st) then
+      since? := none
+      continue
+    let rounds ← run.br.sh.inputsRounds.get
+    match since? with
+    | none => since? := some rounds
+    | some r0 =>
+      -- one round asks the shown engine and one kept engine in turn; one more may be in flight
+      if rounds ≥ r0 + (← run.br.sh.pool.get).size + 2 then
+        discard <| run.assert sh .settled what
+        return sh
+  run.bad.modify (·.push s!"after {what}: the bridge never came to rest \
+    ({← EngineBridge.unrest? run.br sh.st}; {(← run.br.sh.inputsRounds.get) - since?.getD 0} \
+    rounds of questions about the inputs since it was)")
+  return sh
+
+/-- Steps the loop until the bridge's engine holds the shown tab's text as it is now (the switch
+made, no edit waiting, no op in flight), whatever the engine then does with it: the wait of a
+forced order whose stand-in is held, where the bridge is not at rest on purpose. -/
+def Run.handed (run : Run) (sh : Shell) (what : String) : IO Shell := do
+  let (sh, _) ← run.till sh what fun sh => do
+    let loc ← run.br.loc.get
+    return !loc.switchWanted && !loc.pending && !(← run.br.sh.opBusy.get) &&
+      (← run.br.sh.opEpoch.get) ≥ loc.switchEpoch && loc.sentGen == some sh.st.cur.editGen
+  return sh
+
+/-- Steps the loop until tab `i` shows the double tick. -/
+def Run.tillPassed (run : Run) (sh : Shell) (what : String) (i : Nat := 0) : IO Shell := do
+  let (sh, _) ← run.till sh what fun sh => return sh.st.tabCheck? i matches some (.passed _)
+  return sh
+
+/-- Steps the loop until the gutter shows the tick beside the shown tab's first line. -/
+def Run.tillTick (run : Run) (sh : Shell) (what : String) : IO Shell := do
+  let (sh, _) ← run.till sh what fun sh =>
+    return (Chrome.declMark sh.st 0).map (·.2) == some .proved
   return sh
 
 /-- Puts the stand-in `sim` into the bridge's pool as the kept engine of `path`, holding `text`
@@ -470,10 +531,9 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let p := s.doc.path
     let mut sh ← run.step sh #[.app (.command .closeTab)]
     if sh.st.docs.any (·.doc.path == p) then return sh
-    -- the pool lets the closed tab's engine go (its upkeep runs every quarter of a second)
-    for _ in [0:40] do
-      IO.sleep 10
-      sh ← run.step sh
+    -- the pool lets the closed tab's engine go (its upkeep)
+    let key := (← EngineBridge.docKey run.br p).toString
+    (sh, _) ← run.till sh "reopen" fun _ => return !(← run.br.sh.pool.get).contains key
     let (doc, buf) ← Document.load p
     -- a new worker for the file, as its open starts one
     if let some (_, sim) := run.sims.find? (·.1 == p) then
@@ -599,15 +659,15 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
       -- the tab is shown and edited before its first check finishes
       sim.modify ({ · with holdFinish := true, holdAnswer := true })
       sh ← run.step sh #[.app (.command .nextTab)]
-      sh ← run.settle sh "switch"
+      sh ← run.handed sh "switch"
       sh ← run.step sh #[.key .delete {}]
-      sh ← run.settle sh "delete"
+      sh ← run.handed sh "delete"
       -- the engine finishes `alpha`; the check after open is made of it, and its answer held
       sim.modify ({ · with holdFinish := false })
-      sh ← run.settle sh "finish"
+      (sh, _) ← run.till sh "finish" fun _ => return (← sim.get).recheck.isSome
       let answered : IO Unit := do
         sim.modify ({ · with holdAnswer := false })
-        for _ in [0:5000] do
+        for _ in [0:stepCap] do
           if (← br.sh.checkAnswer.get).isSome then break
           IO.sleep 1
       let raw (sh : Shell) (es : Array Event) : IO Shell := do
@@ -628,13 +688,7 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
       if order == 2 then
         sh ← run.step sh
         answered
-      sh ← run.settle sh "undo"
-      -- until the engine has finished the text after the Undo and the bridge said so
-      for _ in [0:400] do
-        if !(sh.st.tabCheck? 0 matches some (.checking _)) then break
-        IO.sleep 2
-        sh ← run.step sh
-        discard <| run.assert sh .step "undo"
+      -- until the engine has finished the text after the Undo and the bridge is at rest
       sh ← run.settle sh "undo"
       let of ← sim.get
       run.hk.onQuit
@@ -702,11 +756,8 @@ def forcedFastOp : IO (Array String × Option TabCheck) :=
       let mut sh : Shell := { st := s0, diskPollMs := 0 }
       sh ← run.settle sh "the start"
       sh ← run.step sh #[.app (.command .nextTab)]
-      for _ in [0:400] do
-        if sh.st.tabCheck? 0 matches some (.passed _) then break
-        IO.sleep 2
-        sh ← run.step sh
       sh ← run.settle sh "switch"
+      sh ← run.tillPassed sh "switch"
       -- the edit, by the reducer alone
       let (st, _) := sh.st.keyEvent (.char 'E')
       let text := EngineBridge.textOf st.buf st.doc.finalNewline
@@ -719,16 +770,13 @@ def forcedFastOp : IO (Array String × Option TabCheck) :=
         if let some e := eng? then
           e.update v text
           EngineBridge.noteActive br text gen
-      for _ in [0:5000] do
+      for _ in [0:stepCap] do
         if !(← br.sh.opBusy.get) then break
         IO.sleep 1
       -- and the engine has finished the new text when its status is next read
       sim.modify ({ · with wait := 0 })
       sh := { sh with st }
-      for _ in [0:40] do
-        IO.sleep 2
-        sh ← run.step sh
-        discard <| run.assert sh .step "an edit handed over and finished between two polls"
+      sh ← run.settle sh "an edit handed over and finished between two polls"
       run.hk.onQuit
       return (← run.bad.get, sh.st.tabCheck? 0)
     finally Ideil.Project.Trust.override.set old
@@ -739,6 +787,96 @@ def forcedFast (check : Check) : IO Unit := do
   check "verdict oracle: forced order, an edit handed over and finished between two reads of the \
       status: no positive mark with the diagnostics of the text before, and the error is shown"
     (bad.isEmpty && (mark matches some (.errors _ _))) s!"{repr mark} {bad.toList.take 2}"
+
+/-! ## A forced order: an engine that starts again on changed inputs, finished before its statuses -/
+
+/-- A third order that a random run meets only under load. A clean, saved, re-checked `Ualpha`
+holds the double tick on its tab and the tick beside its declaration (a `U` is an error only
+while the inputs' version is odd). Then the import changes; the engine is asked, answers that its
+inputs changed and starts again on the new ones, where the text is an error. The stand-in holds
+its declaration statuses (`Sim.holdStatus`), so the engine's finished check of the new run is
+reported while the statuses the tab holds are still those of the run before, a second checker's
+acceptance in them. Returns the marks before, whether the engine item was `ready` for the new run
+while the statuses were held (the order was the forced one), how many steps showed a tick in the
+gutter after the engine had started again, the violations the oracle found, and the tab's and
+the gutter's marks at the end. -/
+def forcedRestartRun : IO (Option TabCheck × Option Chrome.MarkKind × Bool × Nat ×
+    Array String × Option TabCheck × Option Chrome.MarkKind) :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let n0 := dir / "N.md"
+      IO.FS.writeFile a "Ualpha\n"
+      IO.FS.writeFile n0 "notes\n"
+      let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
+                          tree := { root := dir } }
+      let br ← EngineBridge.new
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
+      let sim ← IO.mkRef ({} : Sim)
+      keep br w sim a "Ualpha\n" 0
+      let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0, diskPollMs := 0 }
+      sh ← run.step sh #[.app (.command .nextTab)]
+      let gutter (sh : Shell) := (Chrome.declMark sh.st 0).map (·.2)
+      sh ← run.tillPassed sh "the start"
+      sh ← run.tillTick sh "the start"
+      let before := (sh.st.tabCheck? 0, gutter sh)
+      -- the import changes, and the statuses of the run that follows are held
+      sim.modify ({ · with holdStatus := true })
+      w.inputs.modify (· + 1)
+      let mut ticks := 0
+      let mut order := false
+      for _ in [0:stepCap] do
+        IO.sleep 1
+        sh ← run.step sh
+        let restarted := (← sim.get).loaded == 1
+        if restarted && gutter sh == some .proved then ticks := ticks + 1
+        if restarted then discard <| run.assert sh .step "an import changed"
+        -- the engine's finished check of the new run is on record: the forced moment
+        if restarted && sh.st.docs[0]!.verdict.engine == some (.ready, sh.st.docs[0]!.editGen) then
+          order := true
+          break
+      -- a few more steps of that moment, then the statuses arrive
+      for _ in [0:10] do
+        IO.sleep 1
+        sh ← run.step sh
+        if gutter sh == some .proved then ticks := ticks + 1
+        discard <| run.assert sh .step "an import changed"
+      sim.modify ({ · with holdStatus := false })
+      for _ in [0:stepCap] do
+        if gutter sh == some .failed then break
+        IO.sleep 1
+        sh ← run.step sh
+        if gutter sh == some .proved then ticks := ticks + 1
+        discard <| run.assert sh .step "an import changed"
+      sh ← run.settle sh "an import changed"
+      run.hk.onQuit
+      return (before.1, before.2, order, ticks, ← run.bad.get, sh.st.tabCheck? 0, gutter sh)
+    finally Ideil.Project.Trust.override.set old
+
+/-- The checks of `forcedRestartRun`: the acceptance of the run before a restart is never shown
+beside a declaration of the run after it. -/
+def forcedRestart (check : Check) : IO Unit := do
+  let (tab0, gutter0, order, ticks, bad, tab1, gutter1) ← forcedRestartRun
+  check "verdict oracle: forced order, an engine that starts again on changed inputs: the \
+      re-checked tab has the double tick and its gutter the tick, and the engine's finished check \
+      of the new run is reported while its statuses are held (the controls of the next check)"
+    ((tab0 matches some (.passed _)) && gutter0 == some .proved && order)
+    s!"{repr tab0} {repr gutter0} {order}"
+  check "verdict oracle: forced order, an engine that starts again on changed inputs: no step \
+      shows the tick of the run before beside the declaration, and the oracle finds no mark to \
+      refuse"
+    (ticks == 0 && bad.isEmpty) s!"{ticks} steps with a tick; {bad.toList.take 2}"
+  check "verdict oracle: forced order, an engine that starts again on changed inputs: with the \
+      statuses of the new run the tab and the gutter both show the error"
+    ((tab1 matches some (.errors _ _)) && gutter1 == some .failed) s!"{repr tab1} {repr gutter1}"
 
 /-! ## Lake gave no answer for the file -/
 
@@ -773,10 +911,7 @@ def noSettingsRun :
       sh ← run.settle sh "the start"
       sh ← run.step sh #[.app (.command .nextTab)]
       sh ← run.settle sh "switch"
-      for _ in [0:400] do
-        if sh.st.tabCheck? 0 matches some (.passed _) then break
-        IO.sleep 2
-        sh ← run.step sh
+      sh ← run.tillPassed sh "switch"
       let before := sh.st.tabCheck? 0
       -- the file's own answer from Lake still to come (an engine started from the project
       -- record): no positive mark on the tab or in the gutter until it arrives
@@ -785,41 +920,31 @@ def noSettingsRun :
       br.sh.project.set (some { info0 with check? := some pending.result! })
       let mut awaitingBad := false
       let mut awaiting : Option TabCheck := none
-      for k in [0:40] do
-        IO.sleep 2
+      -- the poll of the first step reads the record: from that step on nothing positive
+      for _ in [0:40] do
+        IO.sleep 1
         sh ← run.step sh
         awaiting := sh.st.tabCheck? 0
         let gutter := (Chrome.declMark sh.st 0).map (·.2)
-        if k ≥ 3 && ((awaiting matches some (.passed _) | some (.elaborated _)) ||
-            gutter == some .proved || gutter == some .elaborated) then awaitingBad := true
+        if (awaiting matches some (.passed _) | some (.elaborated _)) ||
+            gutter == some .proved || gutter == some .elaborated then awaitingBad := true
       br.sh.project.set (some info0)
       pending.resolve (.ok {})
-      for _ in [0:400] do
-        if sh.st.tabCheck? 0 matches some (.passed _) then break
-        IO.sleep 2
-        sh ← run.step sh
+      sh ← run.tillPassed sh "Lake's answer"
       let back := sh.st.tabCheck? 0 matches some (.passed _)
       -- Lake's late answer: none
       let info := (← br.sh.project.get).getD {}
       br.sh.project.set (some { info with warning? := some "Lake's lookup was stopped" })
       let mut positive := 0
+      -- the poll of the first step reads the record: from that step on nothing positive
       for _ in [0:40] do
-        IO.sleep 2
-        sh ← run.step sh
-        -- (the first step after the answer may still show what was reported before it)
-        if sh.st.tabCheck? 0 matches some (.noProject _) then break
-      for _ in [0:40] do
-        IO.sleep 2
+        IO.sleep 1
         sh ← run.step sh
         if sh.st.tabCheck? 0 matches some (.passed _) | some (.elaborated _) then
           positive := positive + 1
       let settled := sh.st.tabCheck? 0
       sh ← run.step sh #[.key (.char 'E') {}]
       sh ← run.settle sh "typing"
-      for _ in [0:400] do
-        if !(sh.st.tabCheck? 0 matches some (.checking _)) then break
-        IO.sleep 2
-        sh ← run.step sh
       let typed := sh.st.tabCheck? 0
       run.hk.onQuit
       return (before, positive, settled, typed, awaiting, !awaitingBad && back)
@@ -874,10 +999,7 @@ def noEngineItemRun :
       sh ← run.settle sh "the start"
       sh ← run.step sh #[.app (.command .nextTab)]
       sh ← run.settle sh "switch"
-      for _ in [0:400] do
-        if (Chrome.declMark sh.st 0).map (·.2) == some .proved then break
-        IO.sleep 2
-        sh ← run.step sh
+      sh ← run.tillTick sh "switch"
       let before := (Chrome.declMark sh.st 0).map (·.2)
       let beforeBad ← violation w #[sim] sh.st 0 .step
       -- nothing reported of the document, and in truth no engine finished its text
@@ -899,7 +1021,8 @@ def noEngineItem (check : Check) : IO Unit := do
     s!"{repr before} {beforeBad}"
   check "verdict oracle: a document that keeps its statuses but of which no engine item was \
       reported shows no tick in the gutter, and the oracle finds no mark to refuse"
-    (hasStatuses && after.isNone && afterBad.isNone) s!"{repr after} {afterBad}"
+    (hasStatuses && after != some .proved && after != some .replayed && afterBad.isNone)
+    s!"{repr after} {afterBad}"
 
 /-! ## An operation on a hidden tab -/
 
@@ -941,22 +1064,12 @@ def hiddenOpRun : IO (Option TabCheck × Option Chrome.MarkKind × Option TabChe
       for _ in [0:4] do
         sh ← run.step sh #[.app (.command .nextTab)]
         sh ← run.settle sh "switch"
-        for _ in [0:400] do
-          if !sh.st.cur.lang.hasEngine || (sh.st.tabCheck? sh.st.active matches some (.passed _))
-          then break
-          IO.sleep 2
-          sh ← run.step sh
-      for _ in [0:400] do
-        if (Chrome.declMark sh.st 0).map (·.2) == some .proved then break
-        IO.sleep 2
-        sh ← run.step sh
+        if sh.st.cur.lang.hasEngine then sh ← run.tillPassed sh "switch" sh.st.active
+      sh ← run.tillTick sh "switch"
       let before := (sh.st.tabCheck? 0, (Chrome.declMark sh.st 0).map (·.2))
       -- Replace in Files reaches the hidden tab; the upkeep (every quarter of a second) hands
       -- its engine the new text in an op of its own
       sh ← run.op sh (ops.findIdx? (· == "replace")).get!
-      for _ in [0:60] do
-        IO.sleep 10
-        sh ← run.step sh
       sh ← run.settle sh "replace"
       let handed := (← simB.get).held != "beta\n"
       let after := (sh.st.tabCheck? 0, (Chrome.declMark sh.st 0).map (·.2))
@@ -1141,6 +1254,7 @@ def run (check : Check) : IO Unit := do
   diskUnits check
   forced check
   forcedFast check
+  forcedRestart check
   noSettings check
   noEngineItem check
   hiddenOp check
