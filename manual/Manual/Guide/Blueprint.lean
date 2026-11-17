@@ -344,7 +344,8 @@ memory), and the file a size limit; a replay stopped at a limit makes the site s
 limit, never "proved". A project that uses a broad part of Mathlib has tens of thousands of
 constants to check, which takes a minute or two. An unchanged project is not checked twice: the
 file is written again, and when it is byte for byte the one a checker accepted before, the
-checker is not run and the page says so. While IDEiL generates a site from code, the message line says what the replay is
+checker is not run and the page says so. While IDEiL generates a site from code, the message
+line says what the replay is
 doing, and Build: Cancel stops the generation with its replay. For a site IDEiL generates from
 code the record of accepted checks is kept with the generated site, and for a blueprint IDEiL
 builds in IDEiL's own cache: never in the project, which could otherwise bring a record with it.

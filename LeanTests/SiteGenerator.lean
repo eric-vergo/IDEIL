@@ -24,7 +24,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
    the generator's warning; the output keeps its last 20 lines and the warning.
 4. **The run** (`CodeSite.runGenerator`, a stand-in generator script): the kernel replay's
    environment (`replayEnv`: the record, the worker; `replayRecordEnv` for a blueprint build),
-   its lines as they come and its last one in the build message (`replayNote`); Build: Cancel ends the
+   its lines as they come and its last one in the build message (`replayNote`); Build: Cancel ends
+   the
    generator and a process it started (its process group); the launcher's arguments
    come before `code-site`; the generator gets the `PATH` given, and the message's clause follows
    it: a `PATH` with a stand-in `dot` (Graphviz), one without (the page), and one whose `dot` the
@@ -222,7 +223,8 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   -- the kernel replay's environment: its record beside the site, its worker the generator as
   -- IDEiL starts it (the launcher's two paths first), its time inside the generator's
   let env ← Ideil.Project.CodeSite.replayEnv
-    { cmd := "/app/rt", pre := #["/tc/lib/lean", "/app/gen.dylib"], origin := .app } "/cache/x" 600000
+    { cmd := "/app/rt", pre := #["/tc/lib/lean", "/app/gen.dylib"], origin := .app } "/cache/x"
+    600000
   check "replay: the record beside the site, the worker with the launcher's paths"
     (env.contains (Ideil.Project.CodeSite.replayRecordVar, some "/cache/x/kernel-replay.json") &&
       env.contains (Ideil.Project.CodeSite.replayWorkerVar,
