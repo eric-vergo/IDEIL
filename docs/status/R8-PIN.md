@@ -3,7 +3,14 @@
 Worktree `/Users/eric/Github/IDEIL-wt-r8-pin`, branch `wt-r8-pin`, from main `12bdf7db`. Started
 2026-11-16 19:42 EST (read from `date`).
 
-Gate: see the last section (filled in when the gate ends).
+**BATCH GATE PASS** (second run, 2026-11-16 21:04 EST, on `a1be890f`, main `049d33aa` merged): build with
+the product executables, stub units (MathCost, TexMacros, ThFixes), engine lookup, the unit suite (1,088), every
+static and documentation check, the proofs (186 theorems, 0 faults), the manual (540 pages). The first run, on
+the same merged head before two test-only fixes, ended `BATCH GATE FAIL` on `style` (one line of 103 columns in
+`LeanTests/MathCost.lean`) and `reach` (LeAnTeX's new `Backend.readSource` not in the allow-list); every other
+step passed there, among them the whole stub suite (6,628), the figures flow, `math_parity.sh` and
+`gui-regress.sh` (goldens 0 px). Not run (left to the sentinel): auto-blueprint crashdump dmg-build engine-unit
+engine-unit-build fuzz fuzz-build gui-<k> gui-timing provenance pty unit-timing.
 
 ## What was done
 
