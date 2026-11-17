@@ -304,7 +304,7 @@ toolchain's `leanchecker` rejects the module.
 - The nine browser shots that `docs/qa/round8/passes/x5/CHECK.md` lists were never in the repository: the
   ignore rule `docs/qa/**/*.png` swallowed them. This packet regenerates them on fresh sites and un-ignores that
   folder.
-- `docs/research/round7/SECURITY.md` has rows S-26 to S-31 and S-33; there is no S-32.
+- `docs/SECURITY.md` has rows S-26 to S-31 and S-33; there is no S-32.
 - After a worker that kills itself, the message "Engine worker stopped and was restarted: …" stayed on screen
   while the tab and the engine item already said stopped. Changed: the error message of a worker that stops
   again after its restart says so ("engine error: … (stopped again after its one automatic restart; Cmd-R

@@ -358,11 +358,23 @@ lean_exe «ideil-product» where
   supportInterpreter := true
 -- TR9 end
 
+/-- The engine program's module (`EngineMain.lean`: `engineMain` and its commands), which the
+program's two roots import: `EngineProductMain.lean` and `EngineTestMain.lean`. -/
+lean_lib EngineMain where
+  roots := #[`EngineMain]
+
 /-- The elaboration engine; also the supervised worker (`--serve`) that the CLI and the editor
 start. -/
 @[default_target]
 lean_exe «ideil-engine» where
-  root := `EngineMain
+  root := `EngineProductMain
+  supportInterpreter := true
+
+/-- The engine program with the test hooks installed (`EngineTestMain.lean`): what the suites run
+when the engine itself must honour a hook (a worker's fault, a worker's memory read from a
+file). Never bundled, not a default target. -/
+lean_exe «ideil-engine-hooks» where
+  root := `EngineTestMain
   supportInterpreter := true
 
 -- EN9 begin
@@ -713,6 +725,13 @@ lean_exe «ideil-features» where
 a docstring, per module, read from the built environment. Not a default target. -/
 lean_exe «ideil-doc-check» where
   root := `LeanTests.DocCheck
+  supportInterpreter := true
+
+/-- The reach gate (`LeanTests/Reach.lean`): which declarations of the built environment can reach
+a process start, a code load, an elaboration, a file open or a folder listing, held against its
+lists, and the symbols the C objects import. Not a default target. -/
+lean_exe «ideil-reach» where
+  root := `LeanTests.Reach
   supportInterpreter := true
 
 /-! ## Build-time art

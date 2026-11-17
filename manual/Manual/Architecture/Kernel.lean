@@ -94,8 +94,13 @@ a checker on it:
 
   The official C++ checker on the same export; any failure is a rejection.
 
-Both are looked up in the toolchain's `bin` directory ({env}`IDEIL_TOOLCHAIN`, else the running
-toolchain's sysroot); a missing checker gives the verdict `unavailable`, not an error. `check`
+Both are looked up in the toolchain's `bin` directory (the folder {name}`Ideil.Rt.sysroot` finds,
+which `LEAN_SYSROOT` can name; in the test build {env}`IDEIL_TOOLCHAIN`). A verdict is taken only
+from the program IDEiL was built with: {api}`Ideil.Kernel.CheckerPins` records the size and
+SHA-256 of each checker while IDEiL is compiled ({name}`Ideil.Kernel.checkerPins`), and
+{name}`Ideil.Kernel.Verify.pinProblem?` compares the program about to run with it, once per file
+state. A missing checker, and a program under its name that differs, give the verdict
+`unavailable` with the reason, not an error and never an acceptance. `check`
 never throws: every outcome, including a timeout or an exception while exporting, is a
 {name}`Ideil.Kernel.Verify.Verdict` with the exit code, the number of declarations accepted, a
 one-line reason for a rejection, the declaration it names when the checker names one, and the

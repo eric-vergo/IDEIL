@@ -70,5 +70,5 @@ simpler and enough (Lean drains the queue every frame).
   Copy Link of its own; WebKit's context menu copies a link's real address.
 
 ## References
-- `docs/research/round7/SECURITY.md` S-5, S-6; `docs/PLAN-7.md` TR3; `docs/decisions/WP7-TR1-path-token.md`.
+- `docs/SECURITY.md` S-5, S-6; `docs/PLAN-7.md` TR3; `docs/decisions/WP7-TR1-path-token.md`.
 - `Ideil/UI/WebPolicy.lean` (`WebGate`, `WebLocation`), `LeanTests/WebGate.lean`, `tests/gui/t1b_web_gate.txt`.

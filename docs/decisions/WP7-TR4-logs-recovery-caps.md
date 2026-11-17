@@ -1,6 +1,6 @@
 # WP7-TR4: stderr logs, recovery copies, input caps, control characters, the build's paths
 
-2026-11-12, TR4. Findings from `docs/research/round7/SECURITY.md` (S-8, S-11, S-13, S-14) and
+2026-11-12, TR4. Findings from `docs/SECURITY.md` (S-8, S-11, S-13, S-14) and
 `HARDENING.md` (the unbounded reads from subprocesses, called H2 in the plan).
 
 ## Recovery copies (S-11)

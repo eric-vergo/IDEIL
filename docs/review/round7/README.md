@@ -101,4 +101,4 @@ head named; the product has changed since, as the fix packages' status files say
 - AB1 (P1, `Ideil/Project/BuildVerify.lean`): With a trailing slash, ideil --verify-build skips a changed terminal editor and reports matches. Fixed by FX-PV.
 
 Severity: P1 a defect a user meets in normal use or a safety boundary crossed; P2 a real defect with a
-narrower reach; P3 minor. Security matters in IDEiL's own code are also in `docs/research/round7/SECURITY.md`.
+narrower reach; P3 minor. Security matters in IDEiL's own code are also in `docs/SECURITY.md`.

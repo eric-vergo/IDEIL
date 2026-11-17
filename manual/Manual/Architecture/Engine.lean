@@ -893,9 +893,11 @@ workers
 on two files: the first file's worker is kept and parked while the second is shown, Back reaches
 it within a second without elaborating again, closing a tab stops its worker, and a killed worker's
 document keeps its diagnostics, marked stale, until the replacement has checked it. The
-{env}`IDEIL_FAULT` hooks of the worker (exit on the first goal request, hang before `hello`) let
-these
-suites produce crashes and stalls on demand. {file}`LeanTests/SharedRuntime.lean` checks the
+{env}`IDEIL_FAULT` test hooks of the worker (exit on the first goal request, hang before `hello`)
+let these
+suites produce crashes and stalls on demand; only the engine program's test build,
+`ideil-engine-hooks` ({file}`EngineTestMain.lean`), honours them, never the `ideil-engine` that
+ships. {file}`LeanTests/SharedRuntime.lean` checks the
 shared-runtime worker: the build's pins against the installed toolchain, the check's verdicts and
 when it is made again, the worker chosen by default and its diagnostics against the built-in
 engine's, stand-in toolchain folders with a library missing or replaced (the built-in engine, the

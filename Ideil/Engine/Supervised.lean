@@ -172,7 +172,7 @@ structure State where
   /-- A worker that has not said `hello` this long after its spawn is reported
   as not responding (`IDEIL_WORKER_HELLO_MS`, default 10 000). -/
   helloMs : Nat := 10000
-  /-- Environment overrides for the worker (tests: `IDEIL_FAULT`). -/
+  /-- Environment overrides for the worker (tests: a fault for a test build of the worker). -/
   env : Array (String × Option String) := #[]
   /-- The not-responding note was given for the current worker. -/
   helloWarned : IO.Ref Bool
@@ -616,8 +616,8 @@ def defaultHardMb : IO Nat := do
   | some b => return b / 1048576 * 6 / 10
   | none => return 14000
 
-/-- RSS (MB) and CPU time (ms) of `pid`; `IDEIL_WORKER_RSS_FAKE=<file>` (tests) replaces the
-RSS by the number in that file. -/
+/-- RSS (MB) and CPU time (ms) of `pid`; `fake?` (the test build's `workerRssFake` hook: a file)
+replaces the RSS by the number in that file. -/
 def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
   let some (kb, cpu?) ← Ideil.Rt.Proc.sample pid | return none
   let mb ← match fake? with
@@ -630,7 +630,7 @@ def sample (pid : Nat) (fake? : Option String) : IO (Option (Nat × Nat)) := do
 /-- Every `pollMs`: the worker's RSS and CPU time (`Ideil.Rt.Proc.sample`); `watchDecide` and
 `stuckDecide`. -/
 partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := do
-  let fake? := (← IO.getEnv "IDEIL_WORKER_RSS_FAKE").filter (!·.isEmpty)
+  let fake? := (← Ideil.Rt.TestHooks.get .workerRssFake).filter (!·.isEmpty)
   let mut waited := 0
   let mut lastKill? : Option Nat := none
   -- (worker gen, ms, cpu ms) of the previous poll, and the run of busy idle polls

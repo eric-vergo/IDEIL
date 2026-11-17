@@ -55,6 +55,44 @@ FLOWS="$(echo $(grep -v '^#' tests/gui/smoke-flows.list))"
 T1B="$(echo $(grep -v '^#' tests/gui/t1b-flows.list))"
 FIRST="t1b_web t1b_fresh t1b_infoview t1b_chrome t1b_noper blueprint_fresh t1b_outline web_tab d1_help"
 
+# Processes this run started are stopped by the process ids it recorded, never by a name pattern: the fake
+# blueprint servers by the ids their fake `lake` appends to <dir>.pids (IDEIL_B1_PIDFILE), each only while its
+# command line still carries the project's tag; a background drive by its own `$!` (own_pids). The EXIT trap
+# stops what is left on every exit path.
+b1_dirs=""; own_pids=""
+# b1_track <dir>: remember a fake blueprint project's directory for the exit cleanup.
+b1_track() { b1_dirs="$b1_dirs $1"; }
+# b1_alive <dir>: the recorded pids of <dir>'s fake servers that are still running (one per line).
+b1_alive() {
+  local pid tag; tag="ideil-b1-$(basename "$1")"
+  [ -f "$1.pids" ] || return 0
+  while read -r pid; do
+    case "$pid" in ''|*[!0-9]*) continue ;; esac
+    case "$(ps -o command= -p "$pid" 2>/dev/null)" in *"$tag"*) echo "$pid" ;; esac
+  done <"$1.pids"
+}
+# b1_stop_pids <pid...>: TERM, a wait of up to 5 s, then KILL, for exactly these pids.
+b1_stop_pids() {
+  local p i
+  [ $# -gt 0 ] || return 0
+  kill "$@" 2>/dev/null
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    for p in "$@"; do kill -0 "$p" 2>/dev/null && { sleep 0.5; continue 2; }; done
+    return 0
+  done
+  kill -9 "$@" 2>/dev/null
+  return 0
+}
+# b1_stop <dir>: stop <dir>'s recorded fake servers and forget the record.
+b1_stop() { b1_stop_pids $(b1_alive "$1"); rm -f "$1.pids"; }
+# gui_smoke_cleanup: the EXIT trap: stop every recorded server and background drive still running.
+gui_smoke_cleanup() {
+  local d
+  for d in $b1_dirs; do b1_stop "$d"; done
+  b1_stop_pids $(for d in $own_pids; do kill -0 "$d" 2>/dev/null && echo "$d"; done)
+}
+trap gui_smoke_cleanup EXIT
+
 # flow <name>: run one flow in this process; prints its lines (shot paths, results), exits 1 on a failed check.
 flow() {
 res=""
@@ -182,10 +220,10 @@ else echo "gui-smoke: web_view_mouse SKIP (the web tab did not load under gui-dr
 blueprint_build)  # round 4 B1: blueprint build / serve / open / stop on a fake toolchain
 # round 4 B1: blueprint build / cancel / serve / open / stop by mouse on a fake toolchain (tests/fixtures/blueprint/mkproj.sh:
 # ELAN_HOME points at a fake `lake`; IDEIL_OPEN_URL logs the browser URL; IDEIL_B1_TAG tags the fake preview server)
-w12="$(mktemp -d /tmp/ideil-b1-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w12" >/dev/null; tag12="ideil-b1-$(basename "$w12")"
-r12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w12/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w12/elan IDEIL_OPEN_URL=$w12/open.sh IDEIL_B1_TAG=$tag12 IDEIL_WEB_TRACE=1" bash scripts/gui-drive.sh tests/gui/blueprint_build_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r12" | grep -q "^shot missing" && res="$res"$'\n'"$r12" || { echo "$r12"; echo "gui-smoke: FAIL (tests/gui/blueprint_build_mouse.txt)"; pkill -f "$tag12" 2>/dev/null; exit 1; }
-grep -q "^http://127.0.0.1:[0-9]*/[0-9a-f]\{32\}/$" "$w12/opened.txt" 2>/dev/null || { echo "gui-smoke: FAIL (blueprint_build_mouse: Open in Browser did not reach IDEIL_OPEN_URL with the in-process server's URL)"; pkill -f "$tag12" 2>/dev/null; exit 1; }  # round 5 B8
-if pgrep -f "$tag12" >/dev/null; then pkill -f "$tag12"; echo "gui-smoke: FAIL (blueprint_build_mouse: the fake preview server outlived the app)"; exit 1; fi
+w12="$(mktemp -d /tmp/ideil-b1-bp.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$w12" >/dev/null; tag12="ideil-b1-$(basename "$w12")"; b1_track "$w12"
+r12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w12/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$w12/elan IDEIL_OPEN_URL=$w12/open.sh IDEIL_B1_TAG=$tag12 IDEIL_B1_PIDFILE=$w12.pids IDEIL_WEB_TRACE=1" bash scripts/gui-drive.sh tests/gui/blueprint_build_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$r12" | grep -q "^shot missing" && res="$res"$'\n'"$r12" || { echo "$r12"; echo "gui-smoke: FAIL (tests/gui/blueprint_build_mouse.txt)"; b1_stop "$w12"; exit 1; }
+grep -q "^http://127.0.0.1:[0-9]*/[0-9a-f]\{32\}/$" "$w12/opened.txt" 2>/dev/null || { echo "gui-smoke: FAIL (blueprint_build_mouse: Open in Browser did not reach IDEIL_OPEN_URL with the in-process server's URL)"; b1_stop "$w12"; exit 1; }  # round 5 B8
+if [ -n "$(b1_alive "$w12")" ]; then b1_stop "$w12"; echo "gui-smoke: FAIL (blueprint_build_mouse: the fake preview server outlived the app)"; exit 1; fi
 if grep -qE "^web [0-9]+ (nav|fail|done)	1	http://127.0.0.1:[0-9]+/" "$w12/proj/gui.log"; then res="$res"$'\n'"blueprint web tab: the served URL reached the tab"; else echo "gui-smoke: blueprint_build_mouse web tab SKIP (no web event for the served URL in $w12/proj/gui.log)"; fi  # round 5 B8
 [ -e "$w12/proj/.slow" ] && { echo "gui-smoke: FAIL (blueprint_build_mouse: the first vbp build never ran)"; exit 1; }
 rm -rf "$w12"
@@ -262,8 +300,8 @@ web_tab)  # round 5 B8: web tabs by mouse
 # dock, close. The shots composite the page snapshot: the page area must be white (the editor is dark). The trace
 # must show both views shown, the reload, the detach / dock / close of tab 2, and no server process.
 wB8="$(mktemp -d /tmp/ideil-b8-web.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wB8" >/dev/null; rm -f "$wB8/proj/.slow"
-mkdir -p "$wB8/proj/_out/site"; cp -R tests/fixtures/web-site "$wB8/proj/_out/site/html-multi"; tagB8="ideil-b1-$(basename "$wB8")"
-rB8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wB8/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wB8/elan IDEIL_OPEN_URL=$wB8/open.sh IDEIL_B1_TAG=$tagB8 IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wB8/proj/_out/site/html-multi/Chapter-One/index.html" bash scripts/gui-drive.sh tests/gui/web_tab_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rB8" | grep -q "^shot missing" && res="$res"$'\n'"$rB8" || { echo "$rB8"; echo "gui-smoke: FAIL (tests/gui/web_tab_mouse.txt)"; pkill -f "$tagB8" 2>/dev/null; exit 1; }
+mkdir -p "$wB8/proj/_out/site"; cp -R tests/fixtures/web-site "$wB8/proj/_out/site/html-multi"; tagB8="ideil-b1-$(basename "$wB8")"; b1_track "$wB8"
+rB8="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wB8/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wB8/elan IDEIL_OPEN_URL=$wB8/open.sh IDEIL_B1_TAG=$tagB8 IDEIL_B1_PIDFILE=$wB8.pids IDEIL_WEB_TRACE=1 IDEIL_WEB_TEST_URL=file://$wB8/proj/_out/site/html-multi/Chapter-One/index.html" bash scripts/gui-drive.sh tests/gui/web_tab_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rB8" | grep -q "^shot missing" && res="$res"$'\n'"$rB8" || { echo "$rB8"; echo "gui-smoke: FAIL (tests/gui/web_tab_mouse.txt)"; b1_stop "$wB8"; exit 1; }
 logB8="$wB8/proj/gui.log"
 for patB8 in "show	1	http://127.0.0.1:[0-9]*/[0-9a-f]*/	" "done	1	http://127.0.0.1:[0-9]*/" "go	1	reload" "show	2	file://" "detach	2" "dock	2" "close	2"; do
   grep -q "^web [0-9]* $patB8" "$logB8" || { grep "^web " "$logB8"; echo "gui-smoke: FAIL (web_tab_mouse: no '$patB8' in the trace)"; exit 1; }
@@ -272,7 +310,7 @@ pageB8="$(python3 tests/gui/png_probe.py near "$out/web_tab_open.png" 140 40 40 
 [ "$pageB8" -gt 500 ] || { echo "gui-smoke: FAIL (web_tab_open.png: the page is not in the shot, white $pageB8/1000)"; exit 1; }
 twoB8="$(python3 tests/gui/png_probe.py near "$out/web_tab_two.png" 140 40 100 8 135 30 255 255 255 8)"
 [ "$twoB8" -gt 500 ] || { echo "gui-smoke: FAIL (web_tab_two.png: the right page is not in the shot, white $twoB8/1000)"; exit 1; }
-if pgrep -f "$tagB8" >/dev/null; then pkill -f "$tagB8"; echo "gui-smoke: FAIL (web_tab_mouse: a fake process outlived the app)"; exit 1; fi
+if [ -n "$(b1_alive "$wB8")" ]; then b1_stop "$wB8"; echo "gui-smoke: FAIL (web_tab_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"web tabs: $(grep -c '^web ' "$logB8") web events; page white $pageB8/1000 in web_tab_open.png, $twoB8/1000 right in web_tab_two.png"
 rm -rf "$wB8"
 ;;
@@ -281,13 +319,13 @@ split_blueprint)  # round 5 F-12: the page beside the code
 # moved to the right group, a click into the Lean group: the page must stay (its group, between the Lean group and the
 # infoview, is white; its last view event a show)
 wF12="$(mktemp -d /tmp/ideil-f12-split.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wF12" >/dev/null; rm -f "$wF12/proj/.slow"
-mkdir -p "$wF12/proj/_out/site"; cp -R tests/fixtures/web-site "$wF12/proj/_out/site/html-multi"; tagF12="ideil-b1-$(basename "$wF12")"
-rF12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wF12/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wF12/elan IDEIL_OPEN_URL=$wF12/open.sh IDEIL_B1_TAG=$tagF12 IDEIL_WEB_TRACE=1" bash scripts/gui-drive.sh tests/gui/split_blueprint_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rF12" | grep -q "^shot missing" && res="$res"$'\n'"$rF12" || { echo "$rF12"; echo "gui-smoke: FAIL (tests/gui/split_blueprint_mouse.txt)"; pkill -f "$tagF12" 2>/dev/null; exit 1; }
+mkdir -p "$wF12/proj/_out/site"; cp -R tests/fixtures/web-site "$wF12/proj/_out/site/html-multi"; tagF12="ideil-b1-$(basename "$wF12")"; b1_track "$wF12"
+rF12="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wF12/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wF12/elan IDEIL_OPEN_URL=$wF12/open.sh IDEIL_B1_TAG=$tagF12 IDEIL_B1_PIDFILE=$wF12.pids IDEIL_WEB_TRACE=1" bash scripts/gui-drive.sh tests/gui/split_blueprint_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rF12" | grep -q "^shot missing" && res="$res"$'\n'"$rF12" || { echo "$rF12"; echo "gui-smoke: FAIL (tests/gui/split_blueprint_mouse.txt)"; b1_stop "$wF12"; exit 1; }
 lastF12="$(grep -E "^web [0-9]+ (show|hide)	1" "$wF12/proj/gui.log" | tail -1 | cut -d' ' -f3 | cut -f1)"
 [ "$lastF12" = "show" ] || { grep "^web " "$wF12/proj/gui.log"; echo "gui-smoke: FAIL (split_blueprint_mouse: the page's last view event is '$lastF12', not show)"; exit 1; }
 pageF12="$(python3 tests/gui/png_probe.py near "$out/split_blueprint_g1.png" 140 40 72 17 98 29 255 255 255 8)"
 [ "$pageF12" -gt 500 ] || { echo "gui-smoke: FAIL (split_blueprint_g1.png: the page's group is gone after the click into the Lean group, white $pageF12/1000)"; exit 1; }
-if pgrep -f "$tagF12" >/dev/null; then pkill -f "$tagF12"; echo "gui-smoke: FAIL (split_blueprint_mouse: a fake process outlived the app)"; exit 1; fi
+if [ -n "$(b1_alive "$wF12")" ]; then b1_stop "$wF12"; echo "gui-smoke: FAIL (split_blueprint_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"split + infoview: the page stays beside the focused Lean group (white $pageF12/1000)"; rm -rf "$wF12"
 ;;
 web_fail)  # round 5 F-12: an unreachable URL in a web tab (the QA8-109 leak check runs after all flows)
@@ -401,14 +439,14 @@ d1_help)  # round 6 D1: the Help menu by mouse, two servers at once
 # tab, then Help ▸ Documentation on a stand-in manual (IDEIL_DOCS: a copy of the fixture site) in a second tab, beside it;
 # the trace must show both pages on two different ports (two servers at once), and both pages white in the shot.
 wD1="$(mktemp -d /tmp/ideil-d1-help.XXXXXX)"; bash tests/fixtures/blueprint/mkproj.sh "$wD1" >/dev/null; rm -f "$wD1/proj/.slow"
-mkdir -p "$wD1/proj/_out/site"; cp -R tests/fixtures/web-site "$wD1/proj/_out/site/html-multi"; cp -R tests/fixtures/web-site "$wD1/docs"; tagD1="ideil-b1-$(basename "$wD1")"
-rD1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wD1/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wD1/elan IDEIL_OPEN_URL=$wD1/open.sh IDEIL_B1_TAG=$tagD1 IDEIL_WEB_TRACE=1 IDEIL_DOCS=$wD1/docs" bash scripts/gui-drive.sh tests/gui/d1_help_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rD1" | grep -q "^shot missing" && res="$res"$'\n'"$rD1" || { echo "$rD1"; echo "gui-smoke: FAIL (tests/gui/d1_help_mouse.txt)"; pkill -f "$tagD1" 2>/dev/null; exit 1; }
+mkdir -p "$wD1/proj/_out/site"; cp -R tests/fixtures/web-site "$wD1/proj/_out/site/html-multi"; cp -R tests/fixtures/web-site "$wD1/docs"; tagD1="ideil-b1-$(basename "$wD1")"; b1_track "$wD1"
+rD1="$(GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wD1/proj" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT:-60}" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=embedded ELAN_HOME=$wD1/elan IDEIL_OPEN_URL=$wD1/open.sh IDEIL_B1_TAG=$tagD1 IDEIL_B1_PIDFILE=$wD1.pids IDEIL_WEB_TRACE=1 IDEIL_DOCS=$wD1/docs" bash scripts/gui-drive.sh tests/gui/d1_help_mouse.txt tests/fixtures/blueprint/A.lean)" && ! echo "$rD1" | grep -q "^shot missing" && res="$res"$'\n'"$rD1" || { echo "$rD1"; echo "gui-smoke: FAIL (tests/gui/d1_help_mouse.txt)"; b1_stop "$wD1"; exit 1; }
 pD1a="$(sed -n 's|^web [0-9]* show	1	http://127.0.0.1:\([0-9]*\)/[0-9a-f]*/	.*|\1|p' "$wD1/proj/gui.log" | head -1)"
 pD1b="$(sed -n 's|^web [0-9]* show	2	http://127.0.0.1:\([0-9]*\)/[0-9a-f]*/	.*|\1|p' "$wD1/proj/gui.log" | head -1)"
 { [ -n "$pD1a" ] && [ -n "$pD1b" ] && [ "$pD1a" != "$pD1b" ]; } || { grep "^web " "$wD1/proj/gui.log"; echo "gui-smoke: FAIL (d1_help_mouse: want the blueprint and the manual on two ports, got '$pD1a' '$pD1b')"; exit 1; }
 sideD1="$(python3 tests/gui/png_probe.py near "$out/d1_help_side.png" 140 40 100 8 135 30 255 255 255 8)"
 [ "$sideD1" -gt 500 ] || { echo "gui-smoke: FAIL (d1_help_side.png: the manual's page is not in the shot, white $sideD1/1000)"; exit 1; }
-if pgrep -f "$tagD1" >/dev/null; then pkill -f "$tagD1"; echo "gui-smoke: FAIL (d1_help_mouse: a fake process outlived the app)"; exit 1; fi
+if [ -n "$(b1_alive "$wD1")" ]; then b1_stop "$wD1"; echo "gui-smoke: FAIL (d1_help_mouse: a fake process outlived the app)"; exit 1; fi
 res="$res"$'\n'"help: blueprint on :$pD1a, manual on :$pD1b, manual page white $sideD1/1000 in d1_help_side.png"; rm -rf "$wD1"
 # D1 end
 ;;
@@ -467,7 +505,7 @@ fi
 worker_kill)  # a killed file worker on the external engine: never shown as checked, started again, no stale goals
 # FX-ENb begin: tests/gui/worker_kill_check.txt (4.34.1's plain server, the worker killed mid-check) and
 # tests/gui/worker_kill_goals.txt (lean-beam, the worker killed while idle); the runner kills the server's
-# `lean --worker` processes, children of this run's own ideil-gui (found by its scratch folder), once the flow's
+# `lean --worker` processes, children of this run's own ideil-gui (its pid recorded by gui-drive.sh's pid file), once the flow's
 # marker probe is in its log; a fixture whose toolchain is not installed is skipped with its name
 # wk_workers <gui pid>: the `lean --worker` processes below it
 wk_workers() {
@@ -489,11 +527,11 @@ for wv in check goals; do
   fi
   wlog="$wW/proj/$wsub/gui.log"
   GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$wW/proj/$wsub" GUI_DRIVE_TIMEOUT="${GUI_SMOKE_TIMEOUT_NAV:-300}" \
-    GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh "tests/gui/worker_kill_$wv.txt" "$wfile" >"$wW/drive.out" 2>&1 &
-  wdrive=$!; wkilled=""
+    GUI_DRIVE_PIDFILE="$wW/gui.pid" GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh "tests/gui/worker_kill_$wv.txt" "$wfile" >"$wW/drive.out" 2>&1 &
+  wdrive=$!; wkilled=""; own_pids="$own_pids $wdrive"
   for _ in $(seq 1 1200); do
     if grep -q "$wmark" "$wlog" 2>/dev/null; then
-      wgui="$(pgrep -f "$wW/proj/$wsub/$(basename "$wfile")" | head -1)"
+      wgui="$(cat "$wW/gui.pid" 2>/dev/null)"  # the app's pid, recorded by gui-drive.sh
       if [ -n "$wgui" ] && [ "$(ps -o comm= -p "$wgui" | sed 's|.*/||')" = ideil-gui ]; then
         wkilled="$(wk_workers "$wgui")"; [ -n "$wkilled" ] && { kill -9 $wkilled 2>/dev/null; break; }
       fi
@@ -501,7 +539,7 @@ for wv in check goals; do
     kill -0 "$wdrive" 2>/dev/null || break
     sleep 0.25
   done
-  wait "$wdrive"; wst=$?
+  wait "$wdrive"; wst=$?; own_pids="${own_pids/ $wdrive/}"
   rW="$(cat "$wW/drive.out")"
   if [ "$wst" = 0 ] && [ -n "$wkilled" ] && ! echo "$rW" | grep -q "^shot missing"; then res="$res"$'\n'"$rW"
   else echo "$rW"; grep -E '^(probe|expect)' "$wlog" | tail -8; echo "gui-smoke: FAIL (tests/gui/worker_kill_$wv.txt; workers killed: '${wkilled}')"; rm -rf "$wW"; exit 1; fi

@@ -422,7 +422,9 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertNotIn("✓✓", marks[1:], "a tick without a second check of this text: %r" % marks)
 
     def held_checker(self):
-        """A toolchain root (for `LEAN_SYSROOT`) that is the suite's toolchain through symbolic links,
+        """A toolchain root (for the test build's `IDEIL_TOOLCHAIN` hook: the product takes a
+        verdict only from the checker program it was built with, so `LEAN_SYSROOT` cannot name a
+        stand-in) that is the suite's toolchain through symbolic links,
         except that its `bin/con-leche` is `HELD_CHECKER` around the real one; and the folder of its
         `hold`, `waiting` and `go`."""
         real_root = os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")
@@ -478,7 +480,12 @@ class VerdictCurrencyTest(unittest.TestCase):
         k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
         tc, ctl = self.held_checker()
-        app = self.open([k, c], env={"LEAN_SYSROOT": tc})
+        hooked = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".lake", "build", "bin", "ideil-engine-hooks")
+        if not os.access(hooked, os.X_OK):
+            self.fail("no ideil-engine-hooks (lake build ideil-engine-hooks)")
+        # the re-check runs in the engine's worker: the worker is the engine program's test build,
+        # which takes its checkers from the toolchain hook
+        app = self.open([k, c], env={"IDEIL_TOOLCHAIN": tc, "IDEIL_WORKER_EXE": hooked})
         app.wait_for("supervised idle", timeout=120)
         app.send_keys(HIDE_BAR)
         app.wait_for(r"K\.lean K✗ ", timeout=60)

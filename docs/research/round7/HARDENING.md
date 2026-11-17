@@ -1,7 +1,7 @@
 # Hardening: fuzzing, sanitizers, limits and recovery for IDEiL's own code
 
 Research document of round 7, exploration agent C (robustness), 2026-11-12, on main `fb090bb9`
-(worktree `wt-r7c`). Companion documents: [`SECURITY.md`](SECURITY.md) (what an attacker can do;
+(worktree `wt-r7c`). Companion documents: [`docs/SECURITY.md`](../../SECURITY.md) (what an attacker can do;
 this file is about what bad input can do by accident or on purpose to stability),
 [`PROVABLE-PROPERTIES.md`](PROVABLE-PROPERTIES.md) (properties stated as theorems; several fuzz
 oracles below are the same properties tested instead of proved). Evidence and harnesses:
@@ -42,7 +42,7 @@ probes against this worktree's library, the app build is untouched).
   length of an LSP header line (`getLine` of the external engine's stream). Proved by: — (the
   readers run in `IO` with `while` loops).
 - **The static server starts one OS thread per connection with no cap** (measured: 500 idle
-  connections → 504 threads; they go after the 10 s timeout). See `SECURITY.md` S-3.
+  connections → 504 threads; they go after the 10 s timeout). See `docs/SECURITY.md` S-3.
 - **Nothing was fuzzed or property-tested** (`LeanTests/`, `tests/`: only the pty "monkey"
   and the deterministic VT chunk-split check). The recommended first step is a `LeanTests/Fuzz`
   library run by `qa.sh` with a fixed seed budget (≤ 20 s) and a nightly long run.

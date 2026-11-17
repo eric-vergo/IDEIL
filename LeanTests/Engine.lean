@@ -866,7 +866,8 @@ def bigMessageTests (r : IO.Ref Result) : IO Unit := do
 -- FX-TR1 end
 
 open Ideil.Engine in
-/-- a worker that never says `hello` (here: `IDEIL_FAULT=worker-hang-hello`)
+/-- a worker that never says `hello` (here: `ideil-engine-hooks` with
+`IDEIL_FAULT=worker-hang-hello`)
 is reported as not responding: the label tag, the note once; a normal worker is not. -/
 def helloTests (r : IO.Ref Result) : IO Unit := do
   let tag := Supervised.noAnswerTag
@@ -879,13 +880,17 @@ def helloTests (r : IO.Ref Result) : IO Unit := do
     !Ideil.UI.EngineBridge.supervisedStalled .embedded none true)
   let exe? ← try some <$> Supervised.findWorker catch _ => pure none
   let some exe := exe? | check r "QA6-102: ideil-engine worker found" false; return
+  -- the worker that hangs is the engine program's test build: the product honours no fault
+  let hooked := ((System.FilePath.mk exe).parent.getD ".") / "ideil-engine-hooks"
+  unless ← hooked.pathExists do
+    check r "QA6-102: ideil-engine-hooks built (lake build ideil-engine-hooks)" false; return
   let args := ({} : Worker.Args).toList
   -- The normal worker first, the hung one's fresh status right after its
   -- creation, then poll for the report (no fixed sleep); the normal worker proves its hello by
   -- answering a document before its status is read
   let ok ← Supervised.create exe args 5000 (helloMs? := some 400)
     (gate := LeanTests.Support.permit .engine)
-  let hung ← Supervised.create exe args 5000
+  let hung ← Supervised.create hooked.toString args 5000
     (gate := LeanTests.Support.permit .engine)
     (env := #[("IDEIL_FAULT", some "worker-hang-hello"), ("IDEIL_FAULT_HANG_MS", some "6000")])
       (helloMs? := some 400)

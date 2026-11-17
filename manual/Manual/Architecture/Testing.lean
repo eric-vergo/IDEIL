@@ -389,20 +389,33 @@ tag := "arch-testing-gates"
   {file}`scripts/merge-marker-check.py` fails when a tracked text file holds the opening or closing
   marker line of an unresolved merge; its self-test plants a conflict in a scratch repository.
 
-: `walk`, `open`, `spawn`, `gui-flows`
+: `reach`, `product-names`, `gui-flows`
 
-  Four static checks of the code's shape. {file}`scripts/walk-check.py` names every place in the
-  code that lists a directory and fails on one it does not know, so every tree walk goes through
-  {name}`Ideil.Project.Tree.walkWith` and its link rules ({ref "arch-project-files"}[Files, Quick
-  Open and Search]). {file}`scripts/open-check.py` names every place that opens a file for reading
-  outside the bounded readers ({name}`Ideil.Rt.IO.readUser` and the functions built on it,
-  {name}`Ideil.Rt.IO.readControl`), with its reason, and fails on a new one.
-  {file}`scripts/spawn-check.py` names every place that starts a process with its kind (a primitive,
-  IDEiL's own program on its own files, the user's own action, or one behind a trust check) and, for
-  each one behind a trust check, the declarations that hold the check and a word they must still
-  hold
-  (`engineGate`, `allowed`, `permits`); a new start, or a check that is
-  gone, fails it ({ref "guide-hostile-projects"}[Opening Projects You Did Not Write]).
+  Checks of the code's shape. The reach gate ({file}`LeanTests/Reach.lean`, `lake exe ideil-reach`)
+  reads the environment and the C objects the build produced. For each kind of effect (a process
+  start, a load of native code, an import of compiled modules, an elaboration, an evaluation, a
+  file open, a folder listing, the making of a permit) it finds every declaration from which a
+  primitive of that kind is reachable along the references the compiler follows
+  (`@[implemented_by]`, `@[csimp]` and the unsafe twin of a `partial def` among them), and requires
+  it to be a function that takes a permit ({api}`Ideil.Rt.Permit`) or to be named with its kind
+  and reason in {file}`LeanTests/Reach/Allow.lean`, up to the first function that takes a permit
+  or is listed as sealed (what lies behind those is not examined). A kind is *sealed* (IDEiL's
+  own program on its
+  own files, the user's own action, a bounded reader such as {name}`Ideil.Rt.IO.readUser`, the one
+  walk {name}`Ideil.Project.Tree.walkWith`: nothing is followed beyond it) or *open* (a primitive
+  or a step towards a gate: whatever refers to it is checked in turn); a listing named as one level
+  may not be recursive. Every `@[extern]` must bind a symbol IDEiL's own C defines. For C and
+  Objective-C the symbols each object imports are compared with the record
+  {file}`scripts/c-symbols.txt`, an import that starts, looks up, opens or lists needs a reason,
+  the objects' string constants are scanned for a short list of names, an object's code must lie
+  in its text section alone, and that section may hold no system-call instruction.
+  `selftest` compiles plants (Lean, C, Objective-C) and requires each to be reported; `plants`
+  removes a trust check from each start site in turn and requires the compiler to refuse the
+  module. What the gate does not establish is stated in {file}`LeanTests/Reach/Rules.lean` and
+  {file}`LeanTests/Reach/CObjects.lean` ({ref "guide-hostile-projects"}[Opening Projects You Did
+  Not Write]). {file}`scripts/product-check.sh` (`names`, `static`) holds every `IDEIL_` variable
+  the product's sources and programs name to the environment page of this manual: none
+  undocumented, none a test hook's.
   {file}`scripts/gui-flow-check.py` keeps the scripted GUI flows honest from their text:
   no step aims at a window position (a named target, with an offset if needed), a flow that acts has
   at least one `expect`, an `expect` pattern has no run of spaces (the parser joins a step's words

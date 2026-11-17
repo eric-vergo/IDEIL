@@ -33,6 +33,15 @@ tag := "env-lean"
 
 How Lean is run. `--engine`, `--kernel` and `--checker` on the command line win over the variables.
 
+IDEiL's own Lean toolchain (its library, its `lean` for a file no project governs, its checker
+programs) is the folder `LEAN_SYSROOT` names when that variable is set, else elan's folder for the
+Lean version IDEiL was built with (`ELAN_HOME`, default `~/.elan`). Whatever folder that is, the
+second checker's verdict is taken only from the checker program this IDEiL was built with: the
+build records the size and SHA-256 of `con-leche` and `leanchecker`, and a program of that name
+that differs gives `check: n/a` with the reason (`unavailable:` on the command line), never a
+tick. The same holds for the runtime libraries the supervised engine's worker loads from that
+folder: they must be the build's, or the worker that carries its own runtime is used.
+
 :::table +header
 * * Variable
   * Effect
@@ -181,7 +190,10 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
   * Effect
 * * {env}`IDEIL_HOME`
   * The folder of every settings file (default `~/.config/ideil`): config, theme, recent files and
-    folders, sessions, command and scratchpad history, and the blueprint cache; `off` keeps none.
+    folders, sessions, command and scratchpad history, the workspace trust records (the file
+    `trust`) and the blueprint cache; `off` keeps none. Moving the folder moves the trust records
+    with it: IDEiL trusts what the `trust` file of the folder it is given lists, so set this
+    variable only to a folder of your own.
     The web views then keep no website data. Each file's own variable below still wins. A `HOME`
     that is unset, empty or not an absolute path also means no settings folder
     ({ref "no-settings-folder"}[Without a Settings Folder]).
@@ -323,11 +335,14 @@ catalogue ({env}`IDEIL_LIBRARY_CATALOGUE`), and from other tables {env}`IDEIL_OP
 {env}`IDEIL_TOOLCHAIN`, {env}`IDEIL_GUI_NO_DIALOGS`, {env}`IDEIL_WEB_TEST_URL`,
 {env}`IDEIL_WEB_EXTERNAL`,
 {env}`IDEIL_DOCS_BASE`, {env}`IDEIL_GOALS_DELAY_MS`, {env}`IDEIL_STATUS_BAR`,
-{env}`IDEIL_KEEP_CRASH_PORTS`, {env}`IDEIL_TRUST_HOLE` and {env}`IDEIL_SPAWN_LOG` — are
+{env}`IDEIL_KEEP_CRASH_PORTS`, {env}`IDEIL_TRUST_HOLE`, {env}`IDEIL_SPAWN_LOG`,
+{env}`IDEIL_FAULT`, {env}`IDEIL_FAULT_HANG_MS` and {env}`IDEIL_WORKER_RSS_FAKE` — are
 *test hooks*:
-only the test build honours them (`lake build ideil ideil-gui`, `scripts/bundle-app.sh --flavour
+only the test build honours them (`lake build ideil ideil-gui ideil-engine-hooks`,
+`scripts/bundle-app.sh --flavour
 test`), and its window and terminal titles then end with "test mode". The app as shipped (`dist/`,
-`lake build ideil-product ideil-gui-product`) ignores them, so a program that can change your
+`lake build ideil-product ideil-gui-product ideil-engine`) ignores them, so a program that can
+change your
 environment cannot use them to drive IDEiL or to run something whenever it opens a link; the
 other variables here are diagnostics and work in both. {env}`IDEIL_GUI_SCRIPT` names a file of
 steps, one
@@ -432,9 +447,11 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     written and no dialog shows.
 * * {env}`IDEIL_TRUST_HOLE`
   * Test build only: the name of one workspace-trust gate to leave open (`engine`, `lake`, `git`,
-    `blueprint`, `tex`, `image`, `symbols`). The trust suites open a deliberately hostile project
-    once per gate with that gate alone open and require their detectors to fire, so a detector
-    that could never fire is found. The app as shipped has no such switch.
+    `blueprint`, `tex`, `image`, `symbols`). The trust suites run their checks of a deliberately
+    hostile project once per gate with that gate alone open and require the check's detector to
+    fire, so a detector that could never fire is found: a GUI flow for the gates it can reach
+    (`engine`, `lake`, `git`, `image`, `symbols`), unit checks for `tex` and `blueprint`. The app
+    as shipped has no such switch.
 * * {env}`IDEIL_SPAWN_LOG`
   * Test build only: a file that gets one line per program IDEiL starts (the program as started,
     a tab, its working folder), whatever `PATH` holds: the trust suites' record of every start.
@@ -445,12 +462,15 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
 * * {env}`IDEIL_SPANS_CHECK`
   * `1`: check the infoview's coloured goal text against Lean's plain text and log differences.
 * * {env}`IDEIL_FAULT`
-  * Fault injection for the engine worker: `worker-hang-hello` (it hangs before it starts) or
-    `worker-exit-on-goals` (it exits on the first goal request).
+  * Test build only (the editor's, and the engine program's own test build, `ideil-engine-hooks`):
+    a fault to inject. `worker-hang-hello`: the engine worker hangs before it starts;
+    `worker-exit-on-goals`: it exits on the first goal request; `blueprint-throws`: the blueprint
+    command fails as an unforeseen error would. The app as shipped, its engine included, reads
+    none of the three variables.
 * * {env}`IDEIL_FAULT_HANG_MS`
-  * How long `worker-hang-hello` hangs (default 60000 ms).
+  * Test build only: how long `worker-hang-hello` hangs (default 60000 ms).
 * * {env}`IDEIL_WORKER_RSS_FAKE`
-  * A file whose number the watchdog reads as the worker's memory in MB.
+  * Test build only: a file whose number the watchdog reads as the worker's memory in MB.
 * * {env}`IDEIL_WATCH_THEN_LINE`
   * The `ideil-engine` test tool switches to its second file only once the engine elaborates this
     line of the first.

@@ -65,7 +65,7 @@ for a git status after a `docSwitched`. `EngineBridge.lean` needed no change.
 6. There is no menu entry for `Workspace: Manage Trust…`; it is in the command palette and behind the banner.
 
 ## References
-- `docs/PLAN-7.md` TR7; `docs/decisions/WP7-TR6-workspace-trust.md`; `docs/research/round7/SECURITY.md` S-1.
+- `docs/PLAN-7.md` TR7; `docs/decisions/WP7-TR6-workspace-trust.md`; `docs/SECURITY.md` S-1.
 - `Ideil/UI/TrustState.lean`, `TrustPolicy.lean`, `TrustPrompt.lean`, `RunTrust.lean`, `PxTrust.lean`,
   `Ideil/Project/Trust.lean` (`subjectsOf`); `LeanTests/TrustPrompt.lean`, `tests/scenarios/112_trust_prompt.txt`,
   `tests/gui/t1b.sh` flow `trust`.

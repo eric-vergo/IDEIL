@@ -444,7 +444,7 @@ the missing-modules row matches `unbuilt-modules.txt`; a stub test on a small fi
 The fix-regardless set first (small, in the project and runtime layers, beside the Feel work without collisions),
 then workspace trust with its single chokepoint and the migration of every suite, then the product / test build
 split, then the proofs of exactly those fixes and a fuzz stage. IDEiL's own findings are referred to by their ids in
-`docs/research/round7/SECURITY.md` (S-n) and `HARDENING.md` (H-n as listed there).
+`docs/SECURITY.md` (S-n) and `HARDENING.md` (H-n as listed there).
 
 | Id | Package | Size | After | Agent | Sonnet | From |
 |---|---|---|---|---|---|---|
@@ -2003,7 +2003,7 @@ point 3); until he says yes, TX7 is developed on local branches only, and nothin
   commits, the forks, LeAnTeX, issues or web searches. Fork work stays clear of the area it concerns unless the
   overseer clears it. Anything that might touch it goes to the overseer in one line.
 - **No time estimates** of any kind in documents, status files, reports or hand-backs; relative size only.
-- **Security findings in IDEiL's own code** are written up in `docs/research/round7/SECURITY.md` (or
+- **Security findings in IDEiL's own code** are written up in `docs/SECURITY.md` (or
   `HARDENING.md` for robustness): the next free id (S-16 onwards), severity, location, a PoC **as a description**
   (never an exploit kit), the fix, the test, and later "fixed in `<commit>`" and "proved by `<theorem>`". Commit
   subjects name the id, not the attack. A suspected flaw in a third-party tool or dependency is never written down: one

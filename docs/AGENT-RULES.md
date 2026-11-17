@@ -17,7 +17,11 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   `scripts/bundle-app.sh` ships) honours no test hook; the test build (`lake build ideil ideil-gui`,
   `bundle-app.sh --flavour test`) is what the suites run. A test hook is a constructor of
   `Ideil.Rt.TestHooks.Hook` with its variable named in `Ideil.Rt.TestBuild` and nowhere else; a C-side hook
-  goes into a test object with an inert stand-in in `c/ideil_gui_nohooks.c`.
+  goes into a test object with an inert stand-in in `c/ideil_gui_nohooks.c`. The engine program has both roots
+  too: `ideil-engine` (`EngineProductMain.lean`, shipped, and the worker of every build) and
+  `ideil-engine-hooks` (`EngineTestMain.lean`, for the tests of the engine's own faults). Every `IDEIL_`
+  variable the product reads is in the manual's environment page (`scripts/product-check.sh names`): a new
+  one is documented there or made a hook.
 - The product name is **IDEiL** in all prose and UI text (the `brand` gate). Unchanged on purpose: the
   `IDEIL_*` environment variables, the binary names, the Lean namespaces, the repository directory name.
 - Source layout: `Ideil/` (Core, Lang, Term, Edit, UI, Rt, Kernel, Engine, Project), `IdeilGui/` (the GUI
@@ -43,7 +47,7 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 | Non-Lean files and why each exists | `docs/PURITY.md` |
 | Third-party code and licences | `docs/THIRD-PARTY.md`, `vendor/licenses/` |
 | Known bugs | `docs/qa/BUGS.md` |
-| Security of IDEiL's own code | `docs/research/round7/SECURITY.md`, `HARDENING.md` |
+| Security of IDEiL's own code | `docs/SECURITY.md` (how to report: `SECURITY.md` at the top), `docs/research/round7/HARDENING.md` |
 | Reviews and QA passes | `docs/review/round7/README.md`, `docs/review/round8/README.md`, `docs/qa/round8/passes/README.md` |
 | Why something is the way it is | `docs/decisions/*.md` |
 | Test projects and their recipe | `docs/PLAN-6.md` "Test projects" |
@@ -141,8 +145,9 @@ steps and their logs in `/tmp/<ID>-gate/`:
    after its output folder (`bash tests/gui/t1b.sh /tmp/<ID>-t1b replay`): a flow's name in the folder's place
    is refused.
 3. Every fast static and documentation check of `qa.sh --quick` (always): the style, brand, purity, layer,
-   local-header, walk, GUI-flow, shared-list (`gen-registry.py --check`), trust-suite and toolchain-suite
-   checks with their self-tests, the other gate self-tests, the theme, abbreviation, icon and disk-image syncs,
+   local-header, reach (`lake exe ideil-reach`: its plants, the trust checks the compiler must refuse, the
+   check of the built programs), product-names, GUI-flow, shared-list (`gen-registry.py --check`), trust-suite
+   and toolchain-suite checks with their self-tests, the other gate self-tests, the theme, abbreviation, icon and disk-image syncs,
    `doc-check` (with the builds it reads), `feature-coverage`, the API pages (`api-coverage.sh`) and
    `docs-coverage`; the stub units that pin recorded values across themes (`ThFixes.run`); and the proofs
    (`proofs-check.sh`, with the generated page) when the branch changed `proofs/` or a module they import
@@ -232,8 +237,14 @@ checks its own rows).
 - Goldens are regenerated only when a change legitimately alters one; say exactly why. Behaviour-preserving work
   leaves them at 0 px and the terminal scenarios byte-identical; `docs/review/tools/leantok.py` proves a
   formatting-only change left the token stream unchanged.
-- Security findings in IDEiL's own code go into `docs/research/round7/SECURITY.md` (or `HARDENING.md`) in the
+- Security findings in IDEiL's own code go into `docs/SECURITY.md` (or `docs/research/round7/HARDENING.md`) in the
   rows' form: what the product does now, its test, and its theorem where there is one.
+- **Starts, loads, opens and listings are checked on the built program** (`lake exe ideil-reach check`,
+  `LeanTests/Reach/`): a new declaration that starts a process, loads or elaborates code, opens a file outside
+  `Rt.IO.readUser` / `readControl` or lists a folder outside `Tree.walkWith` takes a `Permit`, uses the bounded
+  reader or the walker, or gets a line with its kind and reason in `LeanTests/Reach/Allow.lean`; a new import
+  of a C object is recorded with `lake exe ideil-reach c-record` after reading it, with a reason in the same
+  file when it starts, looks up, opens or lists.
 
 ## Downloads, homes and test projects
 

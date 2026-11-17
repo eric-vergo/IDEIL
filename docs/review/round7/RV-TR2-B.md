@@ -140,7 +140,7 @@ run. B1 should be fixed before hot exit ships as the default.
   - `Ideil/Kernel/Verify.lean:79`: `IDEIL_TOOLCHAIN`, whose `bin/con-leche` runs on each check.
   - `Ideil/Project/Docs.lean:87` and `IdeilGui/Raylib.lean:430`: `IDEIL_DOCS` and `IDEIL_KATEX`,
     whose content is loaded into IDEiL's web view.
-  - `docs/research/round7/SECURITY.md:113` marks S-12 "Fixed".
+  - `docs/SECURITY.md:113` marks S-12 "Fixed".
 - **Evidence (ran it):** `strings` on the sentinel's `ideil-product` and `ideil-gui-product` shows
   every one of these names, and none of the 16 hook names.
 - **Consequence:**

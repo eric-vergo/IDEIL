@@ -17,10 +17,10 @@ code disagree:
   with the number of module imports between its two layers, from the real import graph
   (`module_imports%`). Checks: every module of IDEiL has a layer, and every import goes to its
   own layer, a layer below it or an accepted exception (`layerProblems`).
-* `processPicture` — the app and the processes it starts, grouped by `scripts/spawn-check.py`'s
-  kinds, every start site of its `SITES` table named under the process it starts
+* `processPicture` — the app and the processes it starts, grouped by the reach gate's
+  kinds, every start site of its lists named under the process it starts
   (`spawn_sites%`, `processes`). Check: every site is drawn under exactly one process, and every
-  site the drawing names is in the table (`processProblems`).
+  site the drawing names is in the lists (`processProblems`).
 * `trustPicture` — what workspace trust decides: the trust of a folder from the trust store
   (`TrustStore.decide` on three cases) and, for each effect a command can have, whether each trust
   allows it (`Trust.permits` over every constructor of `Effect`).
@@ -186,7 +186,7 @@ def clause (doc : String) : String :=
 /-! ### The processes -/
 
 /-- A kind of process the app starts, drawn as one box: its name, the column of its
-`spawn-check.py` kind, and the start sites (`file:declaration`) that start it. -/
+kind in the reach gate's lists, and the start sites (`file:declaration`) that start it. -/
 structure Proc where
   /-- The name shown. -/
   name : String
@@ -201,9 +201,8 @@ structure Proc where
 groups them (the starts behind a permit are read from the code: `gatedCallers`). -/
 def processes : Array Proc := #[
   { name := "kernel checker", kind := "own",
-    sites := #["Ideil/Kernel/Verify.lean:runWithTimeout"] },
-  { name := "Library git", kind := "own", sites := #["Ideil/Project/Library.lean:runGit",
-      "Ideil/Project/Library.lean:ownGit"] },
+    sites := #["Ideil/Kernel/Verify.lean:runChecker"] },
+  { name := "Library git", kind := "own", sites := #["Ideil/Project/Library.lean:fetch"] },
   { name := "site viewer", kind := "own", sites := #["Ideil/Project/Viewer.lean:launch",
       "Ideil/Project/Viewer.lean:available"] },
   { name := "lean --print-prefix", kind := "own", sites := #["Ideil/Rt/Sysroot.lean:askPrefix"] },
@@ -223,13 +222,12 @@ def permitKinds : Array (String × String) := ctor_names% Ideil.Rt.Permit.For
 `Ideil.Rt.Permit.run`), read from the code. -/
 def gatedCallers : Array String := callers_of% Ideil.Rt.Permit.spawn Ideil.Rt.Permit.run
 
-/-- The ungated start sites of `scripts/spawn-check.py`. -/
+/-- The start sites without a permit, from the reach gate's lists. -/
 def sites : Array (String × String × String) := spawn_sites%
 
-/-- The primitives every start goes through, and the permit's own starts over them (`primitive`
-and `permit` in the table). -/
+/-- The primitives every start goes through (`primitive` in the lists). -/
 def primitives : Array String :=
-  (sites.filter fun (_, k, _) => k == "primitive" || k == "permit").map (·.1)
+  (sites.filter fun (_, k, _) => k == "primitive").map (·.1)
 
 /-- What disagrees between the table of ungated starts and the picture: a site drawn under no
 process or under two, a site drawn that is not in the table, a process in the wrong column. Empty
@@ -237,7 +235,7 @@ when they agree. -/
 def processProblems : Array String := Id.run do
   let mut out := #[]
   for (k, kind, _) in sites do
-    if kind == "primitive" || kind == "permit" then continue
+    if kind == "primitive" then continue
     let under := processes.filter (·.sites.contains k)
     if under.size != 1 then out := out.push s!"{k} is drawn under {under.size} processes"
     for p in under do
@@ -278,7 +276,7 @@ def fitText (s : String) (size width : Float) : String := Id.run do
     if textWidth (t ++ "…") size ≤ width then return t.trimAsciiEnd.toString ++ "…"
   return "…"
 
-/-- The app and the processes it starts, in three columns by `scripts/spawn-check.py`'s kinds:
+/-- The app and the processes it starts, in three columns by the kinds of the reach gate's lists:
 the folder's code behind a trust check, IDEiL's own programs and system tools, and what the user
 asked for; under each process, the declarations that start it. -/
 @[figure]

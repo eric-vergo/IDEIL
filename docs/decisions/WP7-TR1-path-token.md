@@ -43,4 +43,4 @@ How the toolbar shows the URL: today it shows the whole URL, token included (unc
 the token in the toolbar's text is a product-visible choice, reported in the hand-back as a question.
 
 ## References
-- `docs/research/round7/SECURITY.md` S-2, S-3; `docs/PLAN-7.md` TR1.
+- `docs/SECURITY.md` S-2, S-3; `docs/PLAN-7.md` TR1.

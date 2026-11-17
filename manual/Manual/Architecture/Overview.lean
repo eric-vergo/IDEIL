@@ -58,7 +58,8 @@ Around them, the editor starts and supervises other programs, each only through 
 process layer ({ref "arch-rt-proc"}[Processes]) and never on the UI thread. The picture is drawn
 from the code: the starts that may run a folder's code go through a permit only the trust decision
 makes ({api}`Ideil.Rt.Permit`), and the picture lists the declarations that call it; every other
-start is named in the start gate's table ({file}`scripts/spawn-check.py`), and the picture puts each
+start is named in the reach gate's lists ({file}`LeanTests/Reach/Allow.lean`), and the picture
+puts each
 under the process it starts:
 
 :::drawn IdeilManual.Figures.Arch.processPicture

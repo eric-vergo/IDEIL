@@ -43,7 +43,9 @@
 #   --no-mac  leave out the bundles, the product checks, mac-menu-check, mac-smoke and idle-cpu (non-GUI
 #             packages)
 #   --no-engine  leave out tests/engine/run.sh
-#   --only    run just these checks (names as in the table)
+#   --only    run just these checks (names as in the table); the checks that run on the bundles (product-static,
+#             provenance, verify-build, product-launch, menu-check, mac-locked, idle-cpu, flicker) need docs-bundle
+#             in the same selection, or the run stops up front with status 2
 #   --selftest  the rows of skipped checks and the last line, on made-up rows, and the stop when the pinned
 #             toolchain is missing (runs no check)
 # Environment: IDEIL_TEST_JOBS (workers per suite; default min(8, cores / 3)), IDEIL_MATHLIB_DIR (default
@@ -91,6 +93,29 @@ skip() {
 # The checks that need a bundle of this tree (docs-bundle's), and the locked tail's.
 BUNDLE_CHECKS=(product-static provenance verify-build)
 TAIL_CHECKS=(bundle-test product-launch menu-check mac-locked idle-cpu flicker)
+# only_needs_bundles: with --only, name the wanted checks that run on the bundles docs-bundle builds (the product and
+# test bundles in dist/) when docs-bundle is not in the selection; prints them space-separated, nothing when none.
+# The bundle test builds its own test bundle and is not one of them.
+only_needs_bundles() {
+  local c out=""
+  [ -n "$only" ] || return 0
+  case "$only" in *",docs-bundle,"*) return 0 ;; esac
+  for c in "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"; do
+    [ "$c" = bundle-test ] && continue
+    want "$c" && out="$out${out:+ }$c"
+  done
+  echo "$out"
+}
+# check_only_bundles: stop with the precondition status (2) and the way out when the selection needs the bundles
+# and does not build them.
+check_only_bundles() {
+  local need; need="$(only_needs_bundles)"
+  [ -z "$need" ] && return 0
+  local sel="${only#,}"; sel="${sel%,}"
+  echo "accept: --only $sel: $need need the product and test bundles that the docs-bundle check builds;" >&2
+  echo "accept: add it to the selection (--only docs-bundle,$sel); a bundle left in dist/ by an earlier run is not reused, as nothing shows it matches this tree" >&2
+  return 2
+}
 # verdict: the last line; a SKIPPED row counts as not passed. Exit status 0 only for ACCEPT PASS.
 verdict() {
   local f=() k=() i
@@ -142,6 +167,18 @@ accept_selftest() {
   mac=1; only=",qa,"; skip "the build failed" qa pty engine
   expect_verdict "--only qa" 1 "ACCEPT FAIL (1 of 1 checks not passed: 0 failed, 1 skipped (qa))"
   only=""
+  # --only on a bundle check without docs-bundle: refused up front with the way out (status 2); with docs-bundle,
+  # or on a check that needs no bundle, accepted
+  for c in mac-locked flicker; do
+    only=",$c,"; got="$(check_only_bundles 2>&1)"; local st=$?
+    case "$st|$got" in
+      "2|accept: --only $c: $c need"*"--only docs-bundle,$c)"*) ;;
+      *) echo "accept selftest: --only $c: exit $st, got '$got'"; bad=1 ;;
+    esac
+  done
+  only=",docs-bundle,mac-locked,"; check_only_bundles >/dev/null 2>&1 || { echo "accept selftest: --only docs-bundle,mac-locked refused"; bad=1; }
+  only=",qa,bundle-test,"; check_only_bundles >/dev/null 2>&1 || { echo "accept selftest: --only qa,bundle-test refused"; bad=1; }
+  only=""; check_only_bundles >/dev/null 2>&1 || { echo "accept selftest: no --only refused"; bad=1; }
   # the bundle test's result goes to mac-smoke only when this run has one: in the tail, or reused
   local L=/x tail=(mac-locked) given bt bl
   handover
@@ -168,6 +205,7 @@ accept_selftest() {
   return $bad
 }
 if [ "$selftest" = 1 ]; then accept_selftest; exit $?; fi
+check_only_bundles || exit 2
 [ -z "${IDEIL_MATHLIB_DIR:-}" ] && [ -f /tmp/ideil-preflight-mathlib/lake-manifest.json ] && export IDEIL_MATHLIB_DIR=/tmp/ideil-preflight-mathlib
 jobs="${IDEIL_TEST_JOBS:-$(python3 -c 'import os; print(max(1, min(8, (os.cpu_count() or 3) // 3)))')}"
 [ "$serial" = 1 ] && jobs=1
@@ -199,7 +237,7 @@ summary() {
     codesite) pat='^t1b: (PASS|FAIL|codesite .* SKIP)' ;;  # BP4b
     parity) pat='^parity( gate)?: (PASS|FAIL)' ;;  # FE2
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
-    product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|links the)' ;;  # TR9
+    product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|names the undocumented variable|links the)' ;;  # TR9
     provenance) pat='^   provenance: |^   build-manifest: ' ;;  # PV3
     verify-build) pat='^This build |^verify-build: ' ;;  # PV4
     th-provenance) pat='^(gui stub|TH14 timing): ' ;;  # TH14
@@ -216,7 +254,7 @@ watchnote() {
 
 # ------------------------------------------------------------------ 1. build
 ta=$(now)
-if lake build --wfail >"$L/build.log" 2>&1 && lake build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product >>"$L/build.log" 2>&1; then
+if lake build --wfail >"$L/build.log" 2>&1 && lake build --wfail ideil-test ideil-gui-test ideil-engine-test ideil-gui ideil-engine ideil-engine-hooks ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product >>"$L/build.log" 2>&1; then
   row build PASS "$(python3 -c "print(round($(now) - $ta))")" "$(summary build "$L/build.log")" "$L/build.log" "$ta" "$(now)"; built=1
 else
   row build FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(grep -m3 -E 'error' "$L/build.log" | tr '\n' ' ' | cut -c1-150)" "$L/build.log" "$ta" "$(now)"; built=0

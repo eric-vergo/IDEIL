@@ -154,11 +154,12 @@ def bpFinished (br : Bridge) : IO (Option BlueprintFinished) := do
 build`; a serve run sitting in the slot is replaced, it keeps running in `serve`); a serve run
 has its own slot and also shows in the Build panel while nothing else builds; stop cancels the
 server, cancel the build slot's run (descendants included, `Project.Run.cancel`).
-`IDEIL_FAULT=blueprint-throws` makes it throw (a test of the loop's guard, `reportFault`). -/
+The test build's `fault` hook set to `blueprint-throws` makes it throw (a test of the loop's
+guard, `reportFault`). -/
 def onBlueprint (br : Bridge) (s : State) (op : BlueprintOp) : IO Unit := do
   -- a test of the loop's guard: the hook throws as an unforeseen failure would
-  if (← IO.getEnv "IDEIL_FAULT") == some "blueprint-throws" then
-    throw (IO.userError "IDEIL_FAULT=blueprint-throws")
+  if (← Ideil.Rt.TestHooks.get .fault) == some "blueprint-throws" then
+    throw (IO.userError "the test fault blueprint-throws")
   -- workspace trust: a build, a serve run or a file sent to a build session runs the folder's code
   if (Cmd.blueprint op).effect.runsFolderCode then
     if let some ws ← blueprintWs s then

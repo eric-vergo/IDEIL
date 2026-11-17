@@ -8,17 +8,20 @@ import Ideil.Rt.IO
 /-!
 # Permits: the proof that workspace trust allowed a start
 
-macOS gives Lean no sandbox, so a folder the user did not write is hostile code: in restricted mode
+IDEiL runs a folder's code without a sandbox, so a folder the user did not write is treated as
+hostile code: in restricted mode
 IDEiL starts nothing the folder chooses and loads none of its code. That rule is held by a type.
 A process that runs a folder's code (the engine's worker, `lean --server`, Lake, git with the
 folder's configuration, the site generator, the extraction worker) and code loaded into a process
 of IDEiL (a project's precompiled library, its plugins) start only through the functions of this
 module (`Permit.spawn`, `Permit.run`, `Permit.loadDynlib`, `Permit.loadPlugin`),
-and each takes a `Permit`: a value whose constructor is private to this module and that only
-`Permit.ask` makes, by asking the one trust decision of the process
-(`Permit.installTrustDecision`, called once by `Ideil.Project.Trust`), apart from the engine
-program's own invocation (`Permit.ofInvocation`). A start site whose trust check was removed has
-no `Permit` to pass and does not compile.
+and each takes a `Permit`: a value whose constructor is private to this module and that safe
+Lean code obtains only from `Permit.ask`, which asks the one trust decision of the process
+(`Permit.installTrustDecision`, called once by `Ideil.Project.Trust`), or from
+`Permit.ofInvocation` (the engine program's own invocation). A start site that calls one of
+these functions and whose trust check was removed has no `Permit` to pass and does not compile.
+Unsafe code could make a permit out of nothing; the reach gate lists every such route it knows
+(below).
 
 ## Main definitions
 
@@ -34,9 +37,31 @@ no `Permit` to pass and does not compile.
 
 The ungated primitives stay for what runs none of a folder's code (IDEiL's own tools by full
 path, the user's shell): `Ideil.Rt.IO.spawnUngated`, `runUngated` and `Ideil.Rt.Pty.spawnUngated`.
-Their names are their own, so `scripts/spawn-check.py` finds every use, also behind an `open`, and
-holds each to its named declaration; the same script lists the uses of `installTrustDecision` and
-`ofInvocation`, of raw `IO.Process` starts and of raw code loading.
+
+## What holds the rule, and what does not
+
+The type holds this much: a call of `Permit.spawn`, `run`, `loadDynlib` or `loadPlugin` needs a
+`Permit`, and one is made only by `ask` and `ofInvocation`. It does not stop a declaration from
+calling the ungated primitive, Lean's own process start or `Lean.loadDynlib` instead. That
+is checked on the built program, after elaboration, by the reach gate (`lake exe ideil-reach
+check`, `LeanTests/Reach.lean`): every declaration of IDEiL, and of the packages linked with it,
+from which a process start, a load of native code, an import of compiled modules, an elaboration
+or an evaluation is reachable along the references the compiler follows must be a function that
+takes a `Permit` or be named, with its reason, in `LeanTests/Reach/Allow.lean`, up to the first
+function that takes a permit or is listed as safe to call from anywhere (what lies behind
+those is not examined); so must every declaration that refers to `installTrustDecision`,
+`ofInvocation`, the constructor, `unsafeCast`, `sorryAx` or the compiler's erased-proof
+constants, and every declaration that returns a permit and is unsafe, opaque or bound to C. The
+gate reads the environment, not the text, so a reference to one of the primitives it lists is
+found in any spelling (an `open`, a namespace, a second binding of a C symbol); an effect
+reached through a constant on none of its lists is not.
+
+Neither the type nor the gate establishes that a function which takes a permit uses it for the
+folder and the effect it was asked for: that is read in the function. The gate follows
+references, so a function value handed on is checked where the primitive is mentioned, not where
+the value is called; and inside the toolchain's library, where elaborators are found through
+tables, the entry points of elaboration are named one by one. Its limits for the C layer are in
+`LeanTests/Reach/CObjects.lean`.
 
 A permit is not consumed and carries no time: a start site asks for a new one before every start
 (`Supervised.State.gate`), so a folder whose trust was taken back gets none. A process that
@@ -102,8 +127,8 @@ def ask (e : Permit.For) (path : System.FilePath) : IO (Permit e) := do
 /-- The permit of a process whose own start is the authority: the engine's worker, started by a
 supervisor that held a permit for the folder (the worker reads no trust store of its own), and the
 `ideil-engine` command line, where the user named the file or folder themselves (as running `lean`
-on it would be). Not a trust decision: `scripts/spawn-check.py` allows it in the engine program's
-root module and nowhere else in the product. -/
+on it would be). Not a trust decision: the reach gate (`LeanTests/Reach/Allow.lean`, class `mint`)
+allows a reference to it in two declarations of the engine program and nowhere else. -/
 def ofInvocation (e : Permit.For) (subject : String := "this process's own invocation") :
     IO (Permit e) :=
   return ⟨subject, none⟩

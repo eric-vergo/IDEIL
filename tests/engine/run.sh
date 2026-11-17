@@ -41,8 +41,11 @@ update=0; serial=0
 [ "${1:-}" = "--serial" ] && serial=1
 
 # EN9: the shared-runtime worker too (ideil-engine-lib, ideil-engine-rt: the supervised engine's default)
-[ -n "${ENGINE_LANE:-}" ] || "$lake" build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; "$lake" build ideil-engine ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
+[ -n "${ENGINE_LANE:-}" ] || "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test >/dev/null 2>&1 || { echo "build failed"; "$lake" build ideil-engine ideil-engine-hooks ideil-engine-lib ideil-engine-rt ideil-engine-test; exit 1; }
 bin="$root/.lake/build/bin/ideil-engine"
+# the engine program's test build (EngineTestMain.lean): the checks that need a test hook in the engine itself (a
+# worker's fault, a worker's memory read from a file) run it; the shipped engine honours none
+hbin="$root/.lake/build/bin/ideil-engine-hooks"
 tbin="$root/.lake/build/bin/ideil-engine-test"
 fx="$here/fixtures"
 out="$root/.lake/engine-test-out"
@@ -453,13 +456,55 @@ else
 fi
 
 # E4a: a worker that dies mid-request surfaces as exit 2 with its exit code in lastError
-IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
+IDEIL_FAULT=worker-exit-on-goals IDEIL_WORKER_EXE="$hbin" "$hbin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
   >"$out/worker-crash.out" 2>"$out/worker-crash.err"
 rc=$?
 if [ $rc -eq 2 ] && grep -q "worker exited (exit code 3)" "$out/worker-crash.err"; then
   pass=$((pass+1))
 else
   fail=$((fail+1)); echo "FAIL worker crash handling: exit $rc"; sed 's/^/    /' "$out/worker-crash.err"
+fi
+# a folder command whose work fails (TMPDIR names a missing folder, in a built and trusted project) ends with one
+# `engine failure:` line and exit status 2, never an uncaught exception
+tdp="$out/tmpdir-proj"; rm -rf "$tdp"; cp -R "$root/tests/fixtures/autobp" "$tdp"
+(cd "$tdp" && "$lake" build >/dev/null 2>&1)
+IDEIL_TRUST=off TMPDIR="$out/no-such-folder" "$hbin" --auto-blueprint "$tdp" >"$out/tmpdir.out" 2>"$out/tmpdir.err"
+rc=$?
+if [ $rc -eq 2 ] && grep -q "^engine failure: cannot make a temporary folder in $out/no-such-folder" "$out/tmpdir.err" \
+    && ! grep -q "uncaught exception" "$out/tmpdir.err" "$out/tmpdir.out"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL a missing TMPDIR: exit $rc"; sed 's/^/    /' "$out/tmpdir.err"
+fi
+# the second checker's verdict comes only from the checker program this build was made with: under a LEAN_SYSROOT
+# whose bin/con-leche is another program that prints an acceptance (a stand-in of another size, then a copy of the
+# real one with one byte changed), --check gives no verdict (`unavailable`, with the reason) and never `accepted`
+fsr="$out/fake-sysroot"; rm -rf "$fsr"; mkdir -p "$fsr/bin"
+for d in lib include src; do ln -s "$IDEIL_SUITE_TOOLCHAIN_DIR/$d" "$fsr/$d"; done
+for b in "$IDEIL_SUITE_TOOLCHAIN_DIR"/bin/*; do [ "$(basename "$b")" = con-leche ] || ln -s "$b" "$fsr/bin/$(basename "$b")"; done
+printf '#!/bin/sh\necho "con-leche: accepted 99 declarations"\n' >"$fsr/bin/con-leche"; chmod +x "$fsr/bin/con-leche"
+LEAN_SYSROOT="$fsr" "$bin" --check "$fx/ok.lean" >"$out/fake-checker.out" 2>&1; rc1=$?
+cp "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/con-leche" "$fsr/bin/con-leche"
+printf 'X' | dd of="$fsr/bin/con-leche" bs=1 seek=4096 conv=notrunc 2>/dev/null
+LEAN_SYSROOT="$fsr" "$bin" --check "$fx/ok.lean" >"$out/fake-checker2.out" 2>&1; rc2=$?
+"$bin" --check "$fx/ok.lean" >"$out/real-checker.out" 2>&1; rc3=$?
+if [ $rc1 -ne 0 ] && [ $rc2 -ne 0 ] && [ $rc3 -eq 0 ] \
+    && grep -q "unavailable: .*is not the con-leche this IDEiL was built with (.* bytes" "$out/fake-checker.out" \
+    && grep -q "unavailable: .*is not the con-leche this IDEiL was built with (its sha256 differs)" "$out/fake-checker2.out" \
+    && ! grep -q "accepted" "$out/fake-checker.out" "$out/fake-checker2.out" && grep -q "accepted" "$out/real-checker.out"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL a checker that is not the build's gave a verdict: exits $rc1 $rc2 $rc3"
+  sed 's/^/    /' "$out/fake-checker.out" "$out/fake-checker2.out" "$out/real-checker.out"
+fi
+# the shipped engine honours no fault: with the same variable set it answers the goals (exit 0)
+IDEIL_FAULT=worker-exit-on-goals "$bin" --engine supervised --timeout 60000 --goals 3:5 "$fx/ok.lean" \
+  >"$out/worker-nofault.out" 2>"$out/worker-nofault.err"
+rc=$?
+if [ $rc -eq 0 ] && ! grep -q "worker exited" "$out/worker-nofault.err"; then
+  pass=$((pass+1))
+else
+  fail=$((fail+1)); echo "FAIL the shipped engine honoured IDEIL_FAULT: exit $rc"; sed 's/^/    /' "$out/worker-nofault.err"
 fi
 # E4a: a missing worker executable is an engine failure (exit 2), not a hang: a copy of ideil-engine alone in a
 # folder, with no worker beside it and none on the PATH (IDEIL_WORKER_EXE is a test-build hook the shipped

@@ -29,7 +29,7 @@ subject of the root or the active file is restricted and its banner is not close
 
 ## References
 
-* `docs/research/round7/SECURITY.md` S-1; `docs/decisions/WP7-TR6-workspace-trust.md`,
+* `docs/SECURITY.md` S-1; `docs/decisions/WP7-TR6-workspace-trust.md`,
   `docs/decisions/WP7-TR7-trust-prompt.md`.
 -/
 

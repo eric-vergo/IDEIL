@@ -6,7 +6,7 @@
 
 
 Context: `docs/PLAN-7.md` TR12; the owner's decision 57 (the three standard axioms only);
-`docs/research/round7/PROVABLE-PROPERTIES.md`; `docs/research/round7/SECURITY.md`. The tranche
+`docs/research/round7/PROVABLE-PROPERTIES.md`; `docs/SECURITY.md`. The tranche
 proves properties of the security-relevant definitions the app runs, unchanged, in
 `proofs/IdeilProofs/`, one file per IDEiL module.
 

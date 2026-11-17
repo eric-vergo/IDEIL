@@ -510,7 +510,8 @@ file := "Build-bundle-and-gate-scripts"
   lock-free check at once, the short locked real-input tail, the crash-dump check, one table. Why
   not Lean: Shell, not Lean: it is the suite runner around lake and the other test runners.
   Licence: Apache-2.0. Defines `now`, `row`, `want`, `skip`, `verdict`, `accept_selftest`,
-  `reused`, `summary`, `watchnote`, `job`, `add_rows`, `tjob`, `handover`.
+  `reused`, `summary`, `watchnote`, `job`, `add_rows`, `tjob`, `handover`, `only_needs_bundles`,
+  `check_only_bundles`.
 
 : `scripts/api-coverage.sh` (code)
 
@@ -669,7 +670,8 @@ file := "Build-bundle-and-gate-scripts"
   `scripts/gui-drive.sh`, with full-window shots and their checks; each flow a parallel job of
   background instances. Why not Lean: Shell, not Lean: it is the suite runner around the built app,
   driven from outside through gui-drive.sh, and also calls the other scripted GUI checks. Licence:
-  Apache-2.0. Defines `flow`, `wk_workers`.
+  Apache-2.0. Defines `flow`, `wk_workers`, `b1_track`, `b1_alive`, `b1_stop_pids`, `b1_stop`,
+  `gui_smoke_cleanup`.
 
 : `scripts/home-leak-check.sh` (code)
 
@@ -906,37 +908,6 @@ file := "Build-bundle-and-gate-scripts"
   gate over plain source text that must run without a build. Licence: Apache-2.0. Defines
   `tracked`, `scan`, `selftest`, `main`.
 
-: `scripts/open-check.py` (code)
-
-  Open gate: every read of a file by path goes through the bounded readers (Ideil.Rt.IO.readUser,
-  readBytes, readFile, readControl: opened without blocking, a regular file only, a size cap);
-  every other place in the product's sources that opens a file for reading is named with its
-  reason, and a named site that no longer opens fails. Why not Lean: Python, not Lean: a gate over
-  plain source text that must run without a build; it reuses walk-check.py's parsers. Licence:
-  Apache-2.0. Defines `lean_sites`, `c_sites`, `scan`, `check`, `selftest`, `main`.
-
-: `scripts/spawn-check.py` (code)
-
-  Spawn gate, the listing half of the trust gate (the compiler holds the rule: a start of a
-  folder's code takes an `Ideil.Rt.Permit`): every use of what goes around a permit is held to a
-  named declaration, in any spelling: the ungated start primitives, Lean's own process starts, raw
-  code loading, the makers of a permit beside the trust decision, the test build's one-gate-open
-  switch, and in C every mention of a start or load function, counted per function. `--selftest`
-  plants what is caught as text; `--plants` removes the trust check of each start site and requires
-  the module to fail to compile. Why not Lean: Python, not Lean: a gate over plain source text that
-  must run without a build (its `--plants` compiles single modules with the toolchain's
-  `lake env lean`); it reuses walk-check.py's parsers. Licence: Apache-2.0. Defines `lean_files`,
-  `strip_c`, `scan`, `check`, `copy_tree`, `selftest`, `plants`, `main`.
-
-: `scripts/walk-check.py` (code)
-
-  Walk gate: every recursive walk of IDEiL's folders goes through the one tree walk
-  (Ideil.Project.Tree.walkWith); every place in the product's sources that lists a directory is
-  named with its kind and reason, a one-level site may not be recursive, and a named site that no
-  longer lists fails. Why not Lean: Python, not Lean: a gate over plain source text that must run
-  without a build. Licence: Apache-2.0. Defines `strip_lean`, `lean_decls`, `lean_sites`,
-  `c_sites`, `recursive`, `scan`, `check`, `selftest`, `main`.
-
 : `scripts/gui-flow-check.py` (code)
 
   GUI flow gate: no scripted GUI flow (`tests/gui/*.txt`, the step lines the runners print) aims at
@@ -952,12 +923,22 @@ file := "Build-bundle-and-gate-scripts"
 
   The product build honours no test hook (SECURITY S-12): `static` finds no hook variable's name,
   no symbol of Ideil.Rt.TestBuild and none only the C test objects define in a product bundle or
-  binary (with a self-test on the test build); `launch` starts the product once under the GUI lock
-  with every hook set, expects none honoured, and quits it by its pid; `--control` runs the same on
-  a test bundle, hidden, and expects them honoured. Why not Lean: Shell, not Lean: it inspects
-  built binaries with strings and nm and launches the bundle as a black box. Licence: Apache-2.0.
-  Defines `hook_names`, `hook_sources`, `hook_symbols`, `check_binary`, `binaries_of`,
-  `static_check`, `static_selftest`, `launch_probe`.
+  binary (with a self-test on the test build); `names` holds every `IDEIL_*` variable the product's
+  sources name to the manual's environment page (documented, and no test hook's), as `static` does
+  for the binaries' strings; `launch` starts the product once under the GUI lock with every hook
+  set, expects none honoured, and quits it by its pid; `--control` runs the same on a test bundle,
+  hidden, and expects them honoured. Why not Lean: Shell, not Lean: it inspects built binaries with
+  strings and nm and launches the bundle as a black box. Licence: Apache-2.0. Defines `hook_names`,
+  `hook_sources`, `hook_symbols`, `check_binary`, `binaries_of`, `static_check`, `static_selftest`,
+  `launch_probe`, `documented_names`, `source_names`, `names_check`, `names_selftest`.
+
+: `scripts/c-symbols.txt` (data)
+
+  The symbols every object built from c/ imports and defines, as `nm` prints them: the record the
+  reach gate (`lake exe ideil-reach check`, `LeanTests/Reach/CObjects.lean`) compares the built
+  objects with, so a new call out of the C layer fails until it is recorded; rewritten by
+  `lake exe ideil-reach c-record`. Why not Lean: Data, not Lean: one line per symbol, so two
+  branches' additions merge. Licence: Apache-2.0.
 
 : `scripts/toolchain-suites-check.py` (code)
 
@@ -2654,6 +2635,41 @@ file := "Vendored-third-party"
   Licence: Apache-2.0.
 
 
+# Documentation
+%%%
+tag := "non-lean-documentation"
+file := "Documentation"
+%%%
+
+: `SECURITY.md` (docs)
+
+  How to report a vulnerability privately, what IDEiL defends against, and where the security table
+  is (`docs/SECURITY.md`); at the top of the repository, where it is looked for. Why not Lean:
+  Documentation. Licence: Apache-2.0.
+
+: `docs/**` (docs)
+
+  Plans, decisions, status files, QA records and their screenshots, reviews, the night logs and
+  reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. Why
+  not Lean: Documentation. Licence: Apache-2.0.
+
+: `.claude/agents/**` (docs)
+
+  Definitions of the worker agents that develop this repository (implementer, tester,
+  documentation, research, review, forks); their standing brief is `docs/AGENT-RULES.md`. Why not
+  Lean: Documentation. Licence: Apache-2.0.
+
+: `docs/style_guide.png` (docs)
+
+  A style reference image from an early design stage of the interface. Why not Lean: An image.
+  Licence: Apache-2.0.
+
+: `LICENSE` (docs)
+
+  The Apache License 2.0 that IDEiL is released under. Why not Lean: Licence text. Licence:
+  Apache-2.0.
+
+
 # Manual
 %%%
 tag := "non-lean-manual"
@@ -2697,35 +2713,6 @@ file := "Manual"
   The index of the theorems about each IDEiL module, written by `scripts/proofs-check.sh` --update;
   `scripts/api-coverage.sh` adds a line from it to each such module's API page. Why not Lean: A
   table read by a shell gate. Licence: Apache-2.0.
-
-
-# Documentation
-%%%
-tag := "non-lean-documentation"
-file := "Documentation"
-%%%
-
-: `docs/**` (docs)
-
-  Plans, decisions, status files, QA records and their screenshots, reviews, the night logs and
-  reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. Why
-  not Lean: Documentation. Licence: Apache-2.0.
-
-: `.claude/agents/**` (docs)
-
-  Definitions of the worker agents that develop this repository (implementer, tester,
-  documentation, research, review, forks); their standing brief is `docs/AGENT-RULES.md`. Why not
-  Lean: Documentation. Licence: Apache-2.0.
-
-: `docs/style_guide.png` (docs)
-
-  A style reference image from an early design stage of the interface. Why not Lean: An image.
-  Licence: Apache-2.0.
-
-: `LICENSE` (docs)
-
-  The Apache License 2.0 that IDEiL is released under. Why not Lean: Licence text. Licence:
-  Apache-2.0.
 
 
 # Configuration

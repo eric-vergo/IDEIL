@@ -218,9 +218,9 @@ its reason ({name}`Ideil.Rt.IO.UserRefusal`), which {name}`Ideil.Core.Document.l
 tab's load error. An image tab reads its file in a task: {name}`Ideil.UI.syncImageProbes` (once a
 tick) starts {name}`Ideil.UI.probeImage` for each tab that waits ({name}`Ideil.UI.ImageInfo` with
 `checking`) and stops the task of a tab that closed, and {name}`Ideil.UI.State.imageProbedMsg`
-takes only the answer of the probe its tab waits for. {file}`scripts/open-check.py` (the `open`
-stage)
-names every other open of a file for reading and fails on a new one.
+takes only the answer of the probe its tab waits for. The reach gate (`lake exe ideil-reach
+check`, the `reach` stage) names every other declaration that opens a file and fails on a new
+one.
 
 {api}`Ideil.Project.Tree` lists directories for the sidebar, walks the workspace for quick open
 (skipping `.lake`, `.git`, `node_modules` and hidden suffixes, with a cap on the number of files),
@@ -230,9 +230,9 @@ and the Explorer then asks VS Code's question before a permanent delete).
 {name}`Ideil.Project.Tree.walkWith` is the one recursive tree walk, and every recursive walk of the
 code goes through it with its rules ({name}`Ideil.Project.Tree.WalkRules`: what to skip, a file cap,
 and how to treat links, {name}`Ideil.Project.Tree.WalkLinks`: follow those inside the workspace,
-list linked files only, or follow none); {file}`scripts/walk-check.py` (the `walk` stage of `qa.sh`)
-names
-every listing site and fails on a new one, and the table of walks is in the decision records. The
+list linked files only, or follow none); the reach gate (the `reach` stage of `qa.sh`) names
+every other declaration that lists a folder and fails on a new one, and the table of walks is in
+{file}`LeanTests/Reach/Allow.lean`. The
 workspace walk follows a symbolic link only when its target, fully resolved at the time of the walk,
 lies inside the workspace ({name}`Ideil.Project.Tree.walkEntryWith`,
 {name}`Ideil.Project.Tree.insideReal`) and is not inside the repository's `.git`
@@ -454,13 +454,15 @@ before every start ({name Ideil.Engine.Supervised.State.gate}`Supervised.State.g
 lookups and builds, git ({api}`Ideil.Project.Git`), the site generator and the extraction take
 theirs as an argument. A start site whose trust check was removed has no permit to pass and does
 not compile. What runs none of a folder's code (IDEiL's own tools by full path, the user's shell)
-uses the ungated primitives ({name}`Ideil.Rt.IO.spawnUngated`, {name}`Ideil.Rt.IO.runUngated`),
-whose every use {file}`scripts/spawn-check.py` holds to a named declaration; the same script lists
-Lean's own process starts, raw code loading, the engine program's own permit
+uses the ungated primitives ({name}`Ideil.Rt.IO.spawnUngated`, {name}`Ideil.Rt.IO.runUngated`).
+That nothing else goes around a permit is checked on the built program by the reach gate (`lake
+exe ideil-reach check`, {ref "arch-testing"}[Testing]): every declaration that can reach a
+process start, a load of native code, an import, an elaboration or an evaluation takes a permit
+or is named with its reason, and so is every use of the engine program's own permit
 ({name}`Ideil.Rt.Permit.ofInvocation`: a worker started by a supervisor that held the permit, a
-file named on `ideil-engine`'s command line), and every mention of a start or load function in
-the C layer. Its `--selftest` plants what the listing catches and `--plants` what the compiler
-refuses.
+file named on `ideil-engine`'s command line) and every import of a start or load function in the
+C layer. Its `selftest` plants what the check must report and `plants` what the compiler must
+refuse.
 
 A process that outlives its start asks its permit whether it still stands
 ({name}`Ideil.Rt.Permit.stillHeld`): a permit of the trust decision asks the decision again about
