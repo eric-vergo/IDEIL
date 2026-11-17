@@ -1,0 +1,324 @@
+# The editor's buffer, undo and very large files
+
+What a document is in memory, how it is loaded and saved, how characters map to screen cells, how the
+editing operations and the multi-document state work, how undo keeps changes within budgets, what
+stays bounded per keystroke and per frame in very large files and on very long lines, and how
+bidirectional and invisible characters are shown.
+
+Where it lives: `Ideil/Core/Buffer.lean` (the buffer), `Ideil/Core/Document.lean` and
+`Ideil/Project/Document.lean` (file conventions, load and save), `Ideil/Core/Undo.lean` (undo),
+`Ideil/Core/LineDiff.lean` (the change between two versions), `Ideil/Core/Text.lean` (columns, byte
+offsets, long-line limits), `Ideil/Term/Width.lean` and `Ideil/Term/Screen.lean` (cell widths and the
+screen model), `Ideil/Core/Invisible.lean` (flagged characters), `Ideil/Edit/` (indent, comments, line
+operations, words, brackets, abbreviations), `Ideil/UI/Reduce.lean` (`State.edit`),
+`Ideil/UI/State/Doc.lean` (`EditorDoc`), `Ideil/UI/Highlight.lean` and `Ideil/UI/LexAhead.lean` (the
+per-line caches and the background catch-up).
+
+## The problem
+
+1. A file must load and save byte-exactly, whatever its line endings and final newline.
+2. Columns must mean the same thing to the cursor, the engine and the user (`Ln`, `Col`), while the
+   screen gives some characters two cells and others none.
+3. Every editing step must be undoable, with typing grouped as a user expects, and the history must
+   be bounded in memory on any file.
+4. A keystroke and a frame must cost what the visible part costs, not what the file costs, on files of
+   hundreds of thousands of lines and on lines of millions of characters.
+5. Text that reads differently from what Lean reads (bidirectional reordering, invisible characters)
+   must be visible as such (`docs/SECURITY.md` S-10).
+
+## The design
+
+### The buffer
+
+`Ideil.Core.Buffer` is an array of lines (never empty) and a cursor (`Pos`: line and column) with a goal
+column for vertical motion. Columns count Unicode scalar values (codepoints), not bytes or cells.
+Every operation is total: a cursor out of range is clamped first. An edit replaces the line array by a
+new one that shares the unchanged line strings. Within a line, edits cut with `Text.splitAtCol`, which
+finds the cut in constant time on an ASCII line (a line's codepoint length and byte size are stored, and
+equal exactly when it is ASCII) and otherwise walks from the last cut on that line (`Text.ColHint`) or
+from the nearer end, so typing in the middle of a very long line walks only as far as the caret moved.
+`Buffer.ofString` splits a text into its lines in one pass (`Buffer.splitLines`); `Buffer.newlines`
+counts line endings without splitting.
+
+### Load and save
+
+`Ideil.Core.Document` holds what IDEiL knows about the file behind a buffer; `Ideil.Project.Document`
+does the IO.
+
+- Loading strips one final `\n` and remembers it (`finalNewline`), so a file of N newline-terminated
+  lines shows N lines; saving adds it back. A new file defaults to `finalNewline := true`. An existing
+  empty file stays empty.
+- A CRLF file (`crlf`, found by reading up to the first line ending, `Document.detectCrlf`) has `\r\n`
+  as its line ending on load, and every `\n` is written back as `\r\n`.
+- `save` refuses to overwrite a file whose modification time changed since it was loaded or last saved,
+  unless forced (the overwrite dialog in `view-models.md`). A file that cannot be read (not UTF-8, a
+  directory, no permission) opens as an empty buffer with `loadError` set, and saving it is refused.
+
+### Cell widths and wide characters
+
+`Ideil.Term.charWidth c` is the number of cells `c` occupies: 0 for combining marks and zero-width
+characters, 2 for East Asian Wide and Fullwidth characters and emoji, 1 otherwise, including the
+ambiguous-width symbols Lean uses (`∀ ⊢ ℕ ⟨⟩ α`), as Terminal.app and `wcwidth` count them. Control
+characters count 1 (shown as their control picture or a blank), and so do the bidirectional and
+invisible characters (shown as a marker, below). The table (`widthTable`) is a sorted array of inclusive
+ranges searched by bisection, with a fast path below U+0300.
+
+The screen model (`Ideil/Term/Screen.lean`): `Cell.cont` marks the right half of a wide glyph.
+`Screen.putStr` advances by `charWidth`, writes the glyph and a `cont` cell of the same style, drops
+width-0 characters, and writes a space where a wide glyph would cross the edge. `Screen.set` blanks the
+other half when either half of a wide glyph is overwritten. `Screen.diff` widens each changed run so it
+neither starts on a `cont` cell nor ends between a glyph and its `cont`; the terminal output emits
+nothing for `cont` cells; the GUI draws each wide glyph after the background of its continuation cell.
+
+Buffer columns stay codepoints; only the mapping to cells uses widths: the cursor's cell is the width
+of the line from the scroll column to the cursor (columns past the end count one cell each), horizontal
+scrolling keeps that width within the text area, and a click maps a cell back to a codepoint (either
+half of a wide glyph selects it).
+
+### Editing operations
+
+The operations of `Ideil/Edit/` are pure functions on `Buffer`. Block operations return the new buffer
+and a map `Pos → Pos` that moves the selection's other end with the text, so a commented, moved or
+duplicated selection stays selected.
+
+- **Indent** (`Ideil/Edit/Indent.lean`): indentation counts leading spaces. Enter keeps the line's
+  indent and adds two after a block opener (`opensBlock`: the line ends with one of `openers`, a word
+  opener only as a whole word, not the tail of an identifier such as `standby`; or the line is a lone `·`); Enter inside the leading whitespace
+  leaves an empty left part and keeps the indent on the right. Backspace inside the leading whitespace
+  deletes back to the previous two-column stop; Tab there goes to the next stop, elsewhere it inserts
+  two spaces.
+- **Comments** (`Ideil/Edit/Comment.lean`): if every non-blank line of the block starts with the
+  language's comment prefix after its indent, strip it; otherwise insert it at the smallest indent of the
+  non-blank lines. A selection ending at column 0 does not include that line, as in VS Code.
+- **Lines** (`Ideil/Edit/LineOps.lean`): duplicate, move, indent and outdent a block; Home toggles
+  between the first non-blank column and column 0.
+- **Words** (`Ideil/Edit/Words.lean`) delete by the buffer's word motions, whose word class follows
+  Lean identifiers (`h₁`, `α'`).
+- **Abbreviations** (`Ideil/Edit/Abbrev.lean`, wired in `Ideil/UI/Reduce.lean`): the key that completes
+  a unique abbreviation is typed as usual, then the abbreviation is replaced as its own undo step, so
+  Ctrl-Z after `α` gives back `\alpha`. A pending abbreviation is dropped after any event that moves
+  the cursor, so moving away and back cannot revive it.
+
+### The edit and multi-document state
+
+`State.edit` (`Ideil/UI/Reduce.lean`) is the one path for an edit of a text tab: it applies the
+operation, computes the `LineDiff` (common prefix and suffix of the old and new line arrays) once, and
+from it records the undo step, updates the dirty mark, shifts the diagnostics and invalidates the
+lexer cache. An edit that leaves the text unchanged only moves the cursor and records nothing. A
+read-only tab refuses with a message.
+
+The dirty mark compares with the text as last loaded or saved (`EditorDoc.savedLines`, recorded by the
+first edit after a clean state): an edit, undo or redo that comes back to it makes the tab clean again;
+the comparison looks at the changed lines first, and unchanged lines compare by pointer.
+
+Each tab is an `EditorDoc` (`Ideil/UI/State/Doc.lean`): the buffer, its undo history, the file record,
+scroll, selection anchor, diagnostics, the per-line caches and the tab's kind. `State.docs` is never
+empty; `State.active` names the shown tab, and the projections (`State.buf`, `State.undo`, …) and setters
+act on it. Closing a dirty tab asks first; closing the last tab leaves an untitled one. How the engine
+follows the active tab is in `engine-pool-and-lake.md`.
+
+### Undo: changes within budgets
+
+The history (`Ideil.Core.Undo`) is two stacks of steps, `past` and `future`. A step is a list of
+`LineChange`s: the number of lines kept at the start (`pre`) and at the end (`suf`) and the lines put
+between them (`mid`), i.e. what takes the lines after the edit back to the lines before it. A step also
+keeps the cursor before the edit and the cursor after it, so a redo puts the cursor after the redone
+edit. `LineChange.back old d` builds the change from the `LineDiff` the edit computed anyway; a typed
+character's step holds one line.
+
+**Grouping.** `Undo.recordGrouped` adds an edit to the open group when it is of the same `EditKind`
+(`typing` or `deleting`; `other` never groups), within `gapMs` (1,000 ms) of the last, contiguous on one
+line (typing one column right; deleting one column left or in place). When it kept the same lines at
+both ends as the step's newest change, that change already takes the new lines back to the group's
+start and nothing is added; otherwise its own change goes in front, so the step stays exact. Line
+splits and joins (any edit that changes the line count), selection replacements, word deletions and
+abbreviation replacements are `other`. A cursor movement closes the group.
+
+**Budgets.** `limit` (1,000 steps) and `lineBudget` (2,000,000 lines held by the steps of `past`
+together, `UndoStep.lines`); `keepWithin` keeps the longest prefix of the newest steps within both,
+and always the newest one. Because a step holds only the lines its edit replaced, the history keeps
+its 1,000 steps on any file under ordinary editing.
+
+**Undo and redo** rebuild the line array from the step's changes (`UndoStep.restore`), which costs what
+an edit that changes the line count costs; the buffer's line array is not shared with the history, so
+the next edit can update it in place.
+
+### Very large files: what is bounded per keystroke and per frame
+
+The rule: a keystroke and a frame do work proportional to what changed and what is visible; work
+proportional to the file runs in a task, and the frame shows a result that is never of an earlier text.
+
+- **One diff per edit, logged for the caches.** The lexer cache keeps the last eight changes under its
+  version numbers (`LineLog`, `Ideil/Core/LineDiff.lean`); the math cache and the invisible-character
+  scan take the change since their own version from there (`HighlightCache.diffSince`), so no cache
+  compares every line. Version numbers, not array identity, are the key: an identity test of two arrays
+  is not expressible without `unsafe`. A number is never reused, and a cache whose version has left
+  the log falls back to its own comparison.
+- **Write only what changes.** The lexer cache writes a line's start state only when it changed, and the
+  math cache keeps a `valid` count and writes a line's spans and state only when they differ
+  (`MathScan.setIfChanged`), so a keystroke inside a line does not copy the per-line arrays. The scroll
+  bar's count of display-math rows above the view reads a sorted index of the lines that end display math.
+- **Lexing after a far jump.** A frame lexes at most `FarLex.budget` (1,000) lines past the exact
+  states. Visible lines farther down are lexed from a guessed window that starts from the language's first
+  state `FarLex.lookback` (1,000) lines above the first visible line (`HighlightCache.view`); math spans
+  likewise from 200 lines above (`MathScan.Cache.view`). The window is cut at every change above its
+  lines (a line's state depends only on the lines above it), so it never holds a state of an earlier
+  text; a wrong guess is wrong only until the catch-up arrives. The catch-up (`Ideil/UI/LexAhead.lean`)
+  is a task per tab, on a dedicated thread, that brings both caches to the end of the text; its answer is
+  adopted when it is for the tab's current text, and otherwise rebased through the change since its
+  version and used as the seed of the next task, so typing during the catch-up does not restart it from
+  the top. An answer nobody waits for is dropped; one lost for 30 s is given up.
+- **The outline of a large file.** Above `Outline.bigLines` (10,000 lines) the syntactic outline and its
+  merge with the engine's symbols run as jobs, at most one at a time and at most every 250 ms while
+  typing; the rows shown stay until the answer comes (`search-and-symbols.md`). The outline replaced by a
+  new answer is released on a job thread (`AppJob.releaseSymbols`), and answers are marked shared between
+  threads in their own task.
+- **Work made in the task, not before it.** A job's input that costs the file (the engine's text after
+  an edit, `EngineBridge.stateTextLater`) is made inside the job's task.
+- **The find bar** over a document of more than 20,000 lines searches in a task with batches
+  (`search-and-symbols.md`).
+- **Recovery copies** of a tab over 10,000 lines are serialized and written in a task
+  (`recovery-and-hot-exit.md`).
+- **No frame kept for probes in the product.** The test build keeps each presented state for its
+  scripts' probes; the product keeps none (`Probe.wanted`), since a kept state makes the next edit copy
+  the line array instead of updating it in place.
+
+### Very long lines
+
+The limits are VS Code's, so that showing a long line costs what showing its start costs; the text is
+never cut (editing, selection, search, copy and save see the whole line):
+
+- the editor draws the first `Text.renderLimit` (10,000) codepoints of a line (`Text.shownPart`, VS
+  Code's `editor.stopRenderingLineAfter`); a longer line ends with VS Code's `Show more (1.9 MB)` marker,
+  which does nothing when pressed (the limit stays on, so every frame stays bounded); the caret, a
+  click after the marker, find and selection reach the rest;
+- no lexer scans a line of `Text.tokenLimit` (20,000) codepoints or more (`Text.tooLongToLex`, VS Code's
+  `editor.maxTokenizationLineLength`): it is drawn in the text colour, carries no semantic colours, and
+  the lexer's state passes over it unchanged;
+- brackets on such a line are searched at most `tokenLimit` codepoints from where the scan enters it;
+- the word under the cursor is looked for in a window of 500 codepoints on each side
+  (`Buffer.wordWindow`, VS Code's `getWordAtText` window);
+- the panes that quote text (infoview messages, hovers, Problems and References rows) cut each line at
+  `renderLimit` with ` …` (`Text.cutLongLines`); diff halves are drawn up to `renderLimit`;
+- search result rows keep about 30 characters before a match and 250 after it (`Search.previewAfter`).
+
+### Bidirectional and invisible characters
+
+`Ideil.Core.Invisible.kind?` classes a character as bidirectional (Unicode's `Bidi_Control`: U+061C,
+U+200E, U+200F, U+202A–U+202E, U+2066–U+2069) or invisible (the format characters U+200B–U+200D,
+U+2060–U+2064, U+FEFF, and further characters that show as nothing in a name or a line: the soft
+hyphen, the combining grapheme joiner, the Hangul fillers, the Khmer inherent vowels, the Mongolian
+selectors, the line and paragraph separators, the deprecated format characters, the variation selectors
+and the tag characters; the module docstring lists them).
+
+- Each is drawn as one cell with a marker glyph, `⇄` for a bidirectional control and `▯` for an
+  invisible character, in the warning colour; with pixel chrome the cell is also boxed in that colour.
+  One cell keeps every caret, scroll, hit-test and display-map computation unchanged, because they all
+  measure through `charWidth`; VS Code's eight-cell `[U+202E]` placeholder would need a second width
+  function threaded through all of them.
+- `Screen.safeChar`, which every `putStr` and terminal frame goes through, maps them (and C0 and C1
+  controls, shown as their Unicode control pictures) to their markers, so no surface sends one to the
+  terminal. In the GUI's proportionally drawn texts (tab titles, the Explorer, dialogs, search results)
+  spaces other than U+0020 are shown as `␣` (`Screen.safeText`), since there a thin space is a point wide.
+- One warning per open text tab holding any is listed in Problems, at the first one, with the count and
+  the first one's name (`State.invisibleMessage`); the status bar's warning count includes it. The scan
+  is cached per tab (`EditorDoc.invisible`) and brought up to date by `prepareFrame` from the changed
+  lines only; a byte check with no allocation passes over a line before any character is decoded.
+- A U+FEFF at the start of a file is flagged like any other: IDEiL keeps it in the buffer and writes it
+  back, and Lean reads it.
+- The terminal panel's emulator drops these characters rather than showing markers (`terminal.md`).
+
+## Alternatives considered
+
+- **Whole-buffer snapshots per undo step.** Each snapshot shares the line strings but costs one pointer
+  per line, so on a file of 500,001 lines three snapshots fill the line budget and a fourth undo is not
+  possible. Raising the budget would let depth grow only with memory. A persistent vector behind `lines`
+  would change several hundred read sites. A change per step was chosen. The snapshot history is kept as
+  the test reference (`LeanTests/Support/SnapshotUndo.lean`).
+- **An edit region carried in `Buffer`, or a rope.** Every function that builds a buffer would have to
+  keep the region right; a rope would rewrite every user of `Buffer.lines`. The diff computed once per
+  edit and logged was chosen.
+- **For a far jump: the nearest stored state**, which belongs to an earlier text and would colour lines
+  from it; **checkpoints** every N lines, which save memory but re-lex up to N lines per read; **VS
+  Code's guess** from the chain of less-indented lines, which does not see Lean's long-lived states
+  (block comments and module docs at column 0); **lexing synchronously but faster**, still linear in the
+  file.
+- **An incremental outline scan.** The outline's ranges are set retroactively (a namespace's end by its
+  `end` many lines later), so reusing rows after an edit needs a replay of those writes; a task gives the
+  same result with far less code.
+- **No render limit, every pass bounded by the window instead.** Cheaper on a screen of many long lines,
+  but not what VS Code shows.
+- **For invisible characters: VS Code's full table**, which includes spaces of other widths that IDEiL
+  already draws as blanks of their own width.
+
+## Measurements
+
+- Undo depth on a file of 500,001 lines: three steps with whole-buffer snapshots (three snapshots fill the
+  two-million-line budget); 1,000 steps with changes. Counted from the budget rule; it depends on no
+  machine.
+- The far-jump look-back, measured by lexing every 97th line's start state from the first state `w`
+  lines above it and comparing with the exact state, over the 8,624 files and 2,349,551 lines of a
+  Mathlib checkout (25,276 sampled lines; `IDEIL_FAR_JUMP_BENCH=1 IDEIL_FAR_JUMP_CORPUS=<dir>
+  ideil-gui-test`): wrong start states with no look-back 2,975 (11.77 %), 50 lines 78 (0.30 %), 200
+  lines 31 (0.12 %), 1,000 lines 0. A count; it depends on no machine.
+
+## What is tested and what is proved
+
+Proved (in `proofs/`):
+
+- `proofs/IdeilProofs/Core/Undo.lean`: `IdeilProofs.Core.Undo.undo_record` (undo after `record` gives
+  back the buffer before the edit, given a `LineDiff` that describes the edit), `undo_recordGrouped`
+  (undo after a grouped edit gives back the group's start), `redo_undo`, `undo_redo`, `redo_record`,
+  `undo_eq_none_iff`, the budget lemmas `keepWithin_prefix` and `keepWithin_length_le`, and
+  `bounded_record`, `bounded_recordGrouped`, `bounded_undo`, `bounded_redo` (the number of steps in
+  `past` and `future` together stays within `limit`; the line budget is not part of `Bounded`);
+  `apply_inverse` and `apply_back` for `LineChange`.
+- `proofs/IdeilProofs/Core/LineDiff.lean`: `IdeilProofs.Core.LineDiff.of_valid` (`LineDiff.of` always
+  describes the edit it was computed for).
+- `proofs/IdeilProofs/Core/Buffer.lean`: the buffer's validity invariant is kept by every edit and
+  movement (`valid_insertText`, `valid_backspace`, `valid_delete`, `valid_deleteRange`, `valid_move`, …),
+  line counts after edits, and the inverse pairs `insertChar_backspace`, `insertNewline_backspace`,
+  `insertInline_deleteRange`.
+- `proofs/IdeilProofs/Core/Text.lean`: the ASCII fast path and the column-to-byte functions agree with
+  the general walk (`posOfCol_eq`, `splitAtCol_eq`, `window_eq_of_not_ascii`, …).
+- `proofs/IdeilProofs/Edit/Indent.lean`: auto-indent's Enter and Backspace keep validity and invert
+  (`insertNewline_backspace`, `insertChar_backspace`).
+- `proofs/IdeilProofs/Core/Invisible.lean` (`isFlagged_iff`, `markerOf_not_flagged`,
+  `controlShown_safe`) and `proofs/IdeilProofs/Term/Screen.lean` (`safeChar_safe`, `safeChar_blank`):
+  the markers are not themselves flagged characters, and `safeChar` never returns a flagged or control
+  character.
+
+What these do not cover: the theorems are about the Lean definitions; the compiled code is trusted to
+implement them, and the reducer's use of them (`State.edit`) is tested, not proved.
+
+Tested:
+
+- `LeanTests/UndoSteps.lean`: 300 random sequences of edits, undos and redos give the same buffers as the
+  snapshot reference; a planted fault is caught.
+- `LeanTests/LargeFileKeys.lean`, `LeanTests/FarJump.lean`, `LeanTests/LargeFileChrome.lean`,
+  `LeanTests/LongLine.lean`, `LeanTests/JobStart.lean`: the keystroke frame on a file of 500,001 lines
+  against the same work on 5,001 lines in the same run (a ratio, so a loaded machine slows both alike),
+  far jumps and the catch-up, very long lines; their time bounds are timing units (`testing.md`).
+- `LeanTests/Fuzz/EditCaches.lean` (fuzz target `edit-caches`): after random edits, undos, redos and
+  frames, every per-line cache equals a scan from nothing; `LeanTests/Fuzz/Extreme.lean`: very long lines.
+- `LeanTests/InvisibleChars.lean`, `tests/scenarios/113_bidi_markers.txt` and the `bidi` flow of
+  `tests/gui/t1b.sh`: the markers, the Problems row, the terminal UI and the GUI.
+- `LeanTests/SplitEditor.lean` and `LeanTests/ViewConsistency.lean`: multi-document and split state.
+- Terminal scenarios in `tests/scenarios/` for undo and redo, undo grouping, undo back to the saved
+  text, wide characters, CRLF, auto-indent, comment toggling, tabs and abbreviations.
+
+## Known limits
+
+- The width table is an approximation of Unicode's: no tracking of Unicode versions, no grapheme
+  clusters; a ZWJ emoji sequence shows as its parts. Combining marks are dropped from the screen (the
+  buffer keeps them).
+- A tab character is not indentation and is shown as one cell.
+- Typing on a very long non-ASCII line costs a walk to the caret and a copy of the line; only a
+  different storage of lines (a piece tree, a rope, chunked lines) would make an edit independent of the
+  line's length.
+- After a far jump in a very large file, visible lines may be coloured from a guessed state until the
+  catch-up arrives; with 1,000 lines of look-back the measurement above found no wrong state.
+- An edit that changes many lines (Replace All over a large file) is one synchronous step with an undo
+  step that holds every changed line.
+- The `Show more` marker does not lift the render limit.
+- A line too long to tokenise shows no semantic colours.

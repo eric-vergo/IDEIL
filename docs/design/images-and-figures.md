@@ -1,0 +1,324 @@
+# Images, IDEiL's own pictures, and the manual's figures
+
+Three kinds of picture meet in IDEiL. The **image viewer** opens a picture file in a tab. IDEiL's **own
+pictures** (the app icon, the Welcome page's mark, the drawn file icons, the disk image's background) are Lean
+values drawn by PILean, a Lean image library, when the app is built, and checked against recorded hashes. The
+**manual's figures** (architecture diagrams, annotated screenshots, figures of proved properties) are drawn from
+IDEiL's own code and data when the manual is elaborated, so that a picture shows what the code has, and a
+figure presented as proved carries a theorem about exactly the values it draws.
+
+Where the parts live:
+
+- The image viewer: `Ideil/UI/Image.lean` (header probing, zoom state), `Ideil/UI/RunImage.lean` (the tab, keys,
+  mouse), `Ideil/UI/PxImage.lean` (its chrome in pixels), `Ideil/UI/View/Editor.lean` (`images`, the texture's
+  rectangle), `c/ideil_gui_image.c` (decoding and drawing), `Ideil/UI/ImageSource.lean` and
+  `Ideil/UI/RunImageSource.lean` (the source record of a PILean picture).
+- IDEiL's own pictures: `IdeilArt/` (`Brand.lean`, `Icon.lean`, `Dmg.lean`, `FileIcons.lean`, `Sheets.lean`,
+  `Main.lean`: the build tool `ideil-art`, never linked into the app), the build-time targets in `lakefile.lean`
+  ("Build-time art"), `tests/art/hashes.txt`, `IdeilGui/FileIconStore.lean`, `Ideil/UI/FileIcons.lean`,
+  `Ideil/UI/PxIcons.lean`, `Ideil/UI/PxWelcome.lean`.
+- The manual's figures: `manual/Manual/Figures/` (`Pic.lean`, `Data.lean`, `Arch.lean`, `Shots.lean`,
+  `Proofs.lean`, `Legend.lean`, `Style.lean`) and the chapter `manual/Manual/ProvedPictures.lean`.
+
+PILean is pinned in `lakefile.lean` (`require pilean … @ "3b6ae17c…"`) and, for the manual's Verso adapter, at the
+same revision in `manual/lakefile.lean` (`pilean-verso-manual`); `docs/THIRD-PARTY.md`, "PILean (build time
+only)". What a PILean figure's theorem does and does not establish is set out in
+`docs/proved/FIGURES.md`; the words IDEiL uses about proofs are in `docs/proved/VOCABULARY.md`.
+
+## The problem
+
+1. A picture file opened from the Explorer or the command line should show as VS Code's image preview shows it,
+   with zoom, without blocking the window on a slow or hostile file, and without trusting the file's header.
+2. IDEiL's own artwork must be reproducible from source on any build machine, with no committed binaries and no
+   font file, and a change to it must be visible to a check.
+3. A figure in the manual that shows IDEiL's structure must fail the manual's build when the structure changes
+   and the figure does not match it.
+4. A figure presented as illustrating a proved property must be tied to a theorem about the very values drawn, so
+   that changing the figure breaks the build; a theorem about some function the figure happens to call is not
+   enough.
+
+## The design
+
+### The image viewer
+
+Opening a `.png`, `.jpg`, `.jpeg`, `.gif` or `.bmp` file (`Image.isImagePath`, case-insensitive) opens a read-only
+tab of kind `DocKind.image info` (one empty buffer line, no engine, no git marks) that shows "checking…" while the
+shell reads the file's header in a task (`App.Files.syncImageProbes`, for a command, the command line and the
+session alike). `Image.probe?` reads the width, height and format from at most `Image.probeBytes` (128 KiB) without
+decoding: the PNG IHDR chunk, GIF's logical screen, BMP's info or core header, and a JPEG marker walk to the first
+SOF marker, skipping application segments, fill bytes and restart markers. A truncated, unknown or 0 × 0 header is
+`none`, and then the tab closes and the message line says why (an unknown header, a FIFO, a device, a directory, a
+link loop). An `.svg` opens as text with "SVG preview is not supported".
+
+The picture is a texture the GUI draws over the editor area's picture rows (`View.images`, `RunImage.imageRect`),
+decoded and kept by `c/ideil_gui_image.c` in an 8-entry least-recently-used cache; a file that fails to decode is
+remembered and not retried every frame. No texture is drawn while an overlay or the key reference covers the
+editor, nor while the header is being read, since the texture lies over the cell canvas. The terminal shows a
+centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
+
+- **Zoom** (`Image.steps`, `zoomIn`, `zoomOut`, `zoomReset`; Cmd-= / Cmd-− / Cmd-0, the keys `+` `=` `-` `1` `f`,
+  the wheel, the toolbar): from *fit*, zoom in goes to 100 % and zoom out to 75 %, since the Lean side does not
+  know the fitted scale (it depends on the cell size in pixels); reset is fit. 1:1 is one image pixel per
+  device pixel. Fit upscales a small picture, filtered bilinearly with the texture's edges clamped (without the
+  clamp the filter blends an edge with the opposite one). From 300 % the texture is sampled by nearest pixel,
+  as VS Code's image preview turns pixelated from a zoom of 3, never in fit.
+- **The transparency grid** is VS Code's: 16-point cells from the picture's top left with 8-point squares at
+  the top right and bottom left, in grey 20 on a dark editor and 230 on a light one, drawn under the texture
+  and only its visible part, so a large zoom stays cheap.
+- **Chrome** (`PxImage`): VS Code's image preview has no toolbar of its own (its zoom is a status item), but IDEiL
+  keeps its row of controls as VS Code toolbar actions (`screen-full` for fit, `1:1` as a small text action,
+  `zoom-in`, `zoom-out`), each standing for its cell button, so the cell rules and the scripts' cells keep
+  working. In the pixel chrome the status bar's right side carries VS Code's three entries: the zoom (`Whole
+  Image` or `150%`), the dimensions and the file size (`Chrome.statusRightParts`).
+- **The source line of a PILean picture**: a PNG, APNG, GIF or SVG that PILean generated names the Lean declaration
+  that made it. `ImageSource.read?` finds that record (one uncompressed `iTXt` chunk per field before the first
+  `IDAT` with a correct CRC; one GIF comment extension starting `PILean source 1`; one `pilean:source` element of
+  PILean's namespace in an SVG), and the tab's bottom row shows "Generated by <declaration> — <file>:<line>", the
+  fingerprint, and whether a `manifest.json` beside the file lists it with the same SHA-256. Everything read is
+  untrusted: the input and each value are capped, values carry only characters XML can carry, each key appears at
+  most once, `line` and `column` have at most nine digits, a fingerprint is 64 lower-case hexadecimal digits;
+  anything else is no record. Nothing is followed: control and invisible characters are shown marked, and a
+  press on the row (or `g`) jumps to the declaration by name inside the open workspace, the same lookup a
+  blueprint page's `lean:decl/` link takes. The recorded file, repository and commit are shown, never opened.
+  IDEiL does not depend on PILean for this; the reader is written from PILean's published description of the
+  record.
+
+### IDEiL's own pictures, drawn by PILean at build time
+
+Every picture IDEiL ships of its own is a Lean value in `IdeilArt/`, drawn by `ideil-art` with PILean when the
+app is built:
+
+```
+ideil-art logo OUT.png            the Welcome mark (256 px), also the manual's logo
+ideil-art icons OUT.bin           the drawn file icons, the store the GUI reads
+ideil-art iconset DIR             icon_16x16.png … icon_512x512@2x.png (iconutil packs them)
+ideil-art dmg DIR [--version V] [--arch A]   dmg-background.png (72 dpi) and @2x (144 dpi)
+ideil-art check [--record]        the pictures' SHA-256 against tests/art/hashes.txt, and more (below)
+ideil-art check --selftest        the check fails on planted changes
+```
+
+The output is deterministic: PILean's rasteriser works in integers after a few basic floating-point operations, its
+blur is a separable Gaussian with integer weights summing to 2^16, and its PNG writer is a function of its
+input, so the same sources give the same bytes on every machine. That makes a hash the simplest and strongest
+comparison: the `art-sync` stage of `scripts/qa.sh` builds `ideil-art`, runs its self-test, and checks the
+pictures' SHA-256 against `tests/art/hashes.txt`, the label plates' contrast and the lettering's coverage. No
+picture is committed; the container formats are still made by the system's tools (`iconutil` packs the `.icns`,
+`tiffutil` joins the disk-image pair, which is why the PNG writer records a pixel density of 72 or 144 dpi).
+
+A build from source gets the pictures through two default Lake targets, `ideil-art-logo` and `ideil-art-icons`,
+which draw `.lake/build/art/logo.png` and `.lake/build/art/file-icons.bin` and draw them again when `ideil-art`
+changes; the GUI finds them next to the app or in the build folder (`IdeilGui.Raylib.logoPath`,
+`fileIconsPath`; `IDEIL_LOGO` names another logo, `off` none), and `scripts/docs-build.sh` builds the logo
+target before the manual, which reads it for its header and landing banner. `scripts/bundle-app.sh` and
+`scripts/dmg-build.sh` call `ideil-art` for the iconset and the disk-image art.
+
+**The brand** (`IdeilArt/Brand.lean`) holds the colours and gradients shared by the icon, the disk-image art
+and the manual (`manual/Manual/Style.lean` states the same values). A gradient is an angle in degrees from
+vertical and stops: at 0 position 0 is at the top and position 1 at the bottom, a larger angle swings position
+1 toward the bottom right; the axis passes through the centre of the box the gradient fills and positions 0 and
+1 touch its extreme corners. The tile is light teal (6, 128, 132) at the top left through (20, 72, 110) at 0.45
+to navy (10, 16, 48), at 18°; the turnstile's gold runs from (255, 217, 138) to (217, 149, 43) at 198°, on its
+own axis through the turnstile's bounding box (light at the bottom, deep at the top).
+
+**The logo** (`IdeilArt/Icon.lean`): on a 1024-pixel canvas, the standard 824-pixel macOS rounded square (radius
+185) with a soft drop shadow, filled with the tile gradient, and a turnstile (⊢) of two bars in the gold gradient:
+extent 512, stroke 77, the bar ends rounded by 0.18 × the stroke, moved right for optical centring (0.28 of the
+difference between the box's centre and the shape's area centroid) and lifted 6 pixels. Every size is drawn
+from this description directly rather than resized from the largest, so small sizes are as sharp as the
+geometry allows: at 64 pixels and below the bars' leading edges snap to whole pixels, a bar thinner than a
+pixel is widened to one, and at 32 and below the bars end on whole pixels. The macOS icon is the ten sizes of
+the iconset; the Welcome page's mark is the icon at `logoSize` (256 pixels, 64 points at 4×), placed above the
+title (`chrome.md`); the manual's logo is the same file.
+
+**The disk-image art** (`IdeilArt/Dmg.lean`): the mounted disk-image window's background, 640 × 400 points at one
+and two pixels a point, as a drafting sheet in the icon's colours (the paper the tile's gradient; a fine grid, a
+double border with zone marks, crop marks, registration targets, a gold dimension-style arrow from the app to
+Applications labelled DRAG TO INSTALL, a NOTES block, and a title block with the version and architecture the build
+ships). The lettering is PILean's single-stroke lettering, so the art needs no font file and is the same on every
+build machine; a character without a glyph is an error, and the check asserts that every string the art uses is
+covered. The geometry is the contract with the disk-image layout writer (`scripts/dmg-layout.py`): 128-point icons,
+14-point labels, IDEiL.app centred at (170, 168) and Applications at (470, 168) in window points; the label plates
+are 132 × 24 points, in the luminance at which black and white text have the same contrast, so whichever colour
+Finder draws the labels in reads at about 4.6:1.
+
+**The drawn file icons** (`IdeilArt/FileIcons.lean`): one style, shape first (a single bold mark per kind of
+file on a 16-unit grid, straight parts two units thick on whole units, so 16 and 32 pixels are crisp; folders
+an outline over a translucent fill like the Codicons' folders), one hue per icon at two lightnesses (OKLCH
+lightness 0.76 on dark themes and about 0.52 on light ones, each at least 4:1 against the side bar, kept as
+8-bit values so the pictures do not depend on a library's trigonometry), and no project's logo copied (the Lean
+icon is IDEiL's own turnstile). The bitmaps are drawn at the sizes the chrome needs (16 points at 100 % and 200
+%, light and dark) into one file. At start the shell reads it as untrusted input (a regular file, not a link,
+capped; every length checked against the bytes that remain, the entries, keys and sides capped; a file that
+breaks a rule stores nothing and the glyphs stay), stores each bitmap in the mask store the formulas use, and
+`PxIcons.iconOp` draws a `ChromeOp.bitmap` in place of the Codicon glyph when the backing scale is one they
+were drawn for and the `fileIcons` setting is not `glyph`. The store evicts its least recently used masks, so
+before each frame the shell compares the store's eviction count with the last one it saw and puts evicted icons
+back. Light or dark icons follow the editor background's brightness.
+
+### The manual's figures, drawn from the code
+
+Every figure of the manual is a `Pic` (`manual/Manual/Figures/Pic.lean`): a size and a drawing as a function of the
+theme's palette, written by the build as two SVG files (light and dark) that the page shows by its theme. The
+colours, type and sizes come from one module (`Style.lean`, with the brand's teal and gold), so the diagrams, the
+proved-property figures and the screenshot callouts read as one set. Every figure has a text alternative, and
+IDEiL's figures compute theirs from the values they draw. The PILean adapter used is the one for Verso's Manual
+genre, so the manual needs no blueprint packages.
+
+**What the figures are drawn from** (`Data.lean`). Term elaborators turn IDEiL's structure into literals when the
+figure's module is elaborated: `module_imports%` (the imports between IDEiL's modules, from the environment
+and, for modules that define `main`, from their source headers; it fails when a module file has neither, so the
+graph is never partial), `layer_table%` (the layers and rules of `scripts/layers.txt`), `spawn_sites%` (every
+declaration that starts a process, from the reach gate's lists), `callers_of%`, `shot_targets% "name"` (a
+screenshot's named targets), `ctor_names% T` and `ctor_samples% T` (a type's constructors with their
+docstrings). Lake tracks a module's source and imports only, so `scripts/docs-build.sh` elaborates the figure
+modules again when a file these terms read changes.
+
+**The architecture diagrams** (`Arch.lean`) each come with a check that fails the manual's build when the
+drawing and the code disagree: the layer graph (every module has a layer, every import goes to its own layer,
+one below or an accepted exception: `layerProblems`; imports that skip a layer are counted under the picture,
+not drawn), the processes the app starts (every start site drawn under exactly one process and every drawn site
+in the lists: `processProblems`), what workspace trust decides (`Trust.permits` over every constructor of
+`Effect`), the states of a tab's mark (`TabCheck.mark` and `TabCheck.describe` on every constructor), and the
+frame pipeline (every constructor of the backend's `Op`). Adding a constructor, a layer, a module or a start
+site changes the picture.
+
+**The annotated screenshots** (`Shots.lean`, `Legend.lean`). The User Guide's screenshots are taken by the scripted
+app (`scripts/docs-shots.sh`), which also writes the rectangles of the window's named targets beside each shot
+(`manual/static/shots/<name>-<theme>.targets.txt`). An annotated shot is PILean's SVG of numbered callouts,
+outlines and an optional veil, laid by the stylesheet over the PNG of the same theme; the callouts are placed
+from the recorded rectangles, so when the layout moves a control the next shots move its callout, and a
+`#guard` over `shotProblems` fails the build when a callout's target is gone. The legend under the picture
+comes from the same list of marks as the callouts. The shots are taken with the status bar hidden, as the app
+starts.
+
+### Figures presented as proved: the strict rule
+
+The chapter *Proved Properties in Pictures* (`manual/Manual/ProvedPictures.lean`) shows a concrete instance of a
+theorem of the proofs package, drawn by calling the function the theorem is about, so the picture is that
+function's output (`manual/Manual/Figures/Proofs.lean`). Each figure is a drawing function applied to named data
+(`splitFigure := splitPic splitStart splitSizes`), and comes with a theorem of the figure's own module,
+`<figure>_spec`, of the shape
+
+```lean
+theorem splitFigure_spec : splitFigure = splitPic splitStart splitSizes ∧ P splitStart splitSizes
+```
+
+The first conjunct, proved by `rfl`, says which values the figure draws; the second applies the proofs package's
+theorem to those values. The chapter links the figure to the theorem (`proves :=`), and the link is accepted only
+under PILean's rule for it (`figure_proves`): the figure is a declared figure, the linked declaration is a theorem
+that depends on no `sorryAx` and on no axiom beyond `propext`, `Classical.choice` and `Quot.sound`, and the
+theorem's type mentions the figure itself, or a declaration of the figure's own module that the figure's
+definition uses directly. The `<figure>_spec` equation is what names the figure, so a statement about the data
+alone would be refused. The drawing functions are `@[irreducible]`, so a change to what the figure draws that
+the equation no longer describes fails the build with a type mismatch rather than an unfolding that runs out of
+heartbeats. A change of data that leaves the second conjunct true (another container size, another wheel delta,
+another path) is still described correctly by the theorem and builds.
+
+The figures and the theorems they instantiate:
+
+| Figure | What it draws | Theorem (file) |
+|---|---|---|
+| `splitFigure` | a split view laid out at three sizes | `layout_contentSize` (`proofs/IdeilProofs/UI/Layout/SplitView.lean`) |
+| `cellsFigure` | the window's rectangles for a split editor | `place_split_text_disjoint` (`proofs/IdeilProofs/UI/Layout/Cells.lean`) |
+| `wheelFigure` | the distance of mouse-wheel events | `distance_notch` (`proofs/IdeilProofs/UI/Wheel.lean`) |
+| `backspaceFigure` | a character typed and taken back | `insertChar_backspace` (`proofs/IdeilProofs/Core/Buffer.lean`) |
+| `deleteRangeFigure` | an insertion and the deletion of the range it filled | `insertInline_deleteRange` (`proofs/IdeilProofs/Core/Buffer.lean`) |
+| `permitsFigure` | what each trust permits | `permits_unchecked` (`proofs/IdeilProofs/UI/TrustPolicy.lean`) |
+| `coversFigure` | which paths a trust record covers | `coversOne_iff` (`proofs/IdeilProofs/UI/TrustPolicy.lean`) |
+
+What this establishes, and what it does not:
+
+- The link says that the named theorem mentions the figure and is axiom-clean. The rule checks names and
+  axioms, not what the statement says: reading the statement is the reader's job, and the caption should not
+  claim more than it.
+- The theorem is about the Lean values (the layout, the buffer, the trust decision), never about pixels. The
+  drawing functions themselves are not proved; the SVG writer and the browser that shows it are trusted.
+- A theorem about some function the figure calls, defined elsewhere, is not accepted: it would not pin the figure.
+
+IDEiL's own pictures (the icon, the mark, the file icons, the disk-image art) carry no theorems. PILean figures
+in a blueprint site follow the same rule; IDEiL's web tab shows their *Source* and *Proved by* lines and opens
+either declaration, and `docs/proved/FIGURES.md` describes what a PILean figure's theorem establishes,
+including the difference between drawing through exact samples and proving a bound on a function's graph.
+
+## Alternatives considered
+
+- **Probing the header by decoding the image.** Decoding is the C side's work and a header read costs at most
+  128 KiB; probing without decoding lets the tab say what the file is before any decoder sees it.
+- **Committing the generated pictures.** Rejected: no binary is committed; the build draws them and a hash checks
+  them.
+- **A pixel comparison for the art check.** A comparison of pixels was needed only while two encoder versions could
+  write the same picture differently; PILean's output is a function of its input, so a hash suffices.
+- **Resizing the 1024-pixel icon for the small sizes.** Lanczos resizing leaves a light halo on the tile's edge at
+  16 pixels (a mean difference of 7.7 levels against the direct drawing); rejected for drawing every size from the
+  geometry.
+- **System fonts, or a freely licensed font file, for the disk-image lettering.** System fonts differ between macOS
+  releases and their licence for distributed art is unclear; a font file would have to be committed. Rejected for
+  single-stroke lettering drawn as strokes.
+- **File icons replayed as outlines through the formula masks.** They would draw at any scale and tint by
+  theme, but they would no longer be drawn by PILean and multi-tone icons would need a mask per tone; the image
+  op's texture cache holds eight files. Rejected for bitmaps in the shared mask store.
+- **Moving the GUI executables behind the art targets (`needs`).** Rejected for two default targets the GUI
+  finds by path.
+- **The Blueprint adapter for the manual's figures.** It would bring the blueprint packages into the manual's
+  build; rejected for PILean's Manual-genre adapter, split out so that both adapters share their code.
+- **Drawing callouts into new pixels, or embedding the PNG in the SVG.** The first doubles every screenshot in the
+  bundle and letters the callouts in PILean's strokes instead of the manual's face; the second is larger still.
+  Rejected for an SVG laid over the shot.
+- **Callout coordinates written in the figure modules.** A layout change would leave callouts pointing at nothing;
+  rejected for the recorded target rectangles and the `#guard`.
+- **Computing the diagrams at generation time from the files.** The figure's fingerprint would not cover what it
+  shows; rejected for term elaborators.
+- **Module-level dependency graphs.** Hundreds of nodes; rejected for the layer graph with counted skips.
+- **Accepting a theorem about any function a figure calls as its proof link.** Rejected: such a theorem does
+  not pin the figure.
+- **Status glyphs as text in the verdict picture.** PILean refuses an SVG whose text its lettering cannot draw; the
+  marks are drawn as small shapes.
+
+## Measurements
+
+The machine is not recorded for these figures.
+
+- **Drawn file icons in the side bar** (the side bar's ops for a 5,000-file tree, 400 scroll positions, three
+  rounds, load about 6 on a 24-core machine): codicon glyphs 1,165, 1,190 and 1,182 µs a frame; drawn icons
+  1,180, 1,177 and 1,191 µs. No measurable change. The C side draws one textured quad either way; not measured
+  in the running app.
+- **The logo's contrast**: the WCAG ratio of the turnstile against the tile beneath it, from the 1024-pixel render,
+  3 pixels each side of the straight edges, is 2.6:1 at the top of the stem (ink (218, 151, 45) on (12, 103, 122));
+  analytically on the outline, 2.5:1 at the stem's top left corner. That is below the 3:1 guideline for graphics
+  at that spot; the brand's values are kept as they are.
+- **Small sizes**: at stroke 77 the bars are 1.2 pixels wide at 16 pixels and 2.4 at 32. The hinting snaps the
+  leading edge and keeps the true width, so the remaining fraction shows as a half-tone column right of the
+  stem and a half-tone row under the bar.
+
+## What is tested and what is proved
+
+- The image viewer: `LeanTests/ImageViewer.lean` (the probes on every format, truncated and unknown headers, sizes,
+  steps, the tab, keys, mouse, commands, the terminal's box, `View.images`, the stub's draw lines, pointer shapes),
+  `LeanTests/ImageSource.lean` (the source record and its limits), `tests/scenarios/81_image_tab.txt`,
+  `tests/scenarios/image_source_line.txt`, `tests/gui/image_mouse.txt`, `tests/gui/v7_image.txt`,
+  `tests/gui/image_source.txt`; fixtures in `tests/fixtures/img/`.
+- IDEiL's pictures: `ideil-art check` and `ideil-art check --selftest` (the `art-sync` stage of `scripts/qa.sh`),
+  `LeanTests/FileIconsDrawn.lean` (the mapping, the store file's parser and its limits, the drawing),
+  `LeanTests/WelcomeLogo.lean` (the mark's placement and the rows' mapping with and without it).
+- The manual's figures: the manual's build itself (`scripts/docs-build.sh`): the `#guard` over `shotProblems`,
+  `layerProblems` and `processProblems`, the term elaborators that fail on a partial import graph, and the
+  `<figure>_spec` theorems with the `proves :=` links, which fail to elaborate when a figure changes in a way its
+  equation no longer describes.
+- Proved: the theorems of the table above, each in its file under `proofs/`, instantiated at the drawn values
+  by the `<figure>_spec` theorems of `manual/Manual/Figures/Proofs.lean`. Nothing about the image viewer or the
+  art is proved.
+
+## Known limits
+
+1. **The viewer probes headers in Lean but decodes in C**: which of the probed formats a given file decodes to a
+   texture depends on the decoder linked into the app; a file that probes but does not decode shows its toolbar and
+   status line over an empty picture area.
+2. **No panning, no SVG preview, no Ctrl-wheel zoom**, and no checkerboard outside the picture's own rectangle.
+3. **The art check compares hashes of what IDEiL's build draws**, not the look; a deliberate change to a picture
+   needs `ideil-art check --record`.
+4. **The container tools are the system's** (`iconutil`, `tiffutil`), so the `.icns` and the disk-image TIFF are
+   packed outside PILean.
+5. **A figure's proof link checks names and axioms, not meaning.** The theorem must be read to know what the figure
+   illustrates; the drawing functions, the SVG writer and the browser are trusted.
+6. **The logo's turnstile is below 3:1 against the tile at the top of its stem**, and the small sizes are less
+   crisp than a mark whose stroke is a whole number of pixels.
