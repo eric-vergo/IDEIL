@@ -69,6 +69,7 @@ def splitSizes : List Nat := [520, 720, 960]
 
 /-- The split view `start` laid out to each container size of `ns` by `SplitView.layout`: each
 row is the container, each view's size written in it. -/
+@[irreducible]
 def splitPic (start : SplitView) (ns : List Nat) : Pic :=
   let m := sizes.margin
   let k : Float := 0.62
@@ -138,6 +139,7 @@ def cells : Layout := Layout.place 120 40 22 26 (some (30, false)) 1 1 8 0 5 5
 /-- The rectangles of the layout `cells` of a 120 × 40 window, each cell a small square: the
 side bar, the infoview, the panel, the two groups' gutters and text areas, the border column
 between them, the tab bars. -/
+@[irreducible]
 def cellsPic (cells : Layout) : Pic :=
   let m := sizes.margin
   let c : Float := 5.5
@@ -202,6 +204,7 @@ def pointsOf (es : Array (String × Ideil.Term.Mouse)) : Array (String × Float)
 
 /-- Bars of the distance of each named wheel event of `es` by `WheelState.distance`, in points,
 with the line at 50 points. -/
+@[irreducible]
 def wheelPic (es : Array (String × Ideil.Term.Mouse)) : Pic :=
   let wheelPoints := pointsOf es
   let m := sizes.margin
@@ -271,6 +274,7 @@ def bufferPanel (b : Buffer) (title : String) (x y : Float) (pal : Palette) : Sh
       (some { ink := pal.gold, width := 2 })])
 
 /-- Three buffers in a row joined by the edits between them. -/
+@[irreducible]
 def editRow (bs : Array (String × Buffer)) (edits : Array String) : Pic :=
   let m := sizes.margin
   { width := 2 * m + bs.size.toFloat * 150 + (bs.size - 1).toFloat * 96, height := 2 * m + 84
@@ -327,13 +331,17 @@ theorem deleteRangeFigure_spec : deleteRangeFigure =
 /-- The effects, every constructor of `Effect` in the order of the type. -/
 def effects : Array (String × String × Effect) := ctor_samples% Ideil.UI.Effect
 
-/-- The effects of `effects` each trust permits, by `Trust.permits`: restricted, trusted and
-unchecked side by side. -/
-def permitsPic (effects : Array (String × String × Effect)) : Pic :=
+/-- The trusts the figure compares, named, in the order of its columns. -/
+def permitTrusts : Array (String × Trust) :=
+  #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)]
+
+/-- The effects of `effects` each trust of `trusts` permits, by `Trust.permits`, one column a
+trust, side by side. -/
+@[irreducible]
+def permitsPic (trusts : Array (String × Trust)) (effects : Array (String × String × Effect)) :
+    Pic :=
   let m := sizes.margin
   let colW : Float := 150
-  let trusts : Array (String × Trust) :=
-    #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)]
   { width := 2 * m + trusts.size.toFloat * (colW + 16)
     height := 2 * m + 30 + effects.size.toFloat * 24
     alt := "What each trust permits: " ++ "; ".intercalate (trusts.toList.map fun (n, t) =>
@@ -359,20 +367,24 @@ def permitsPic (effects : Array (String × String × Effect)) : Pic :=
 /-- The effects each trust permits, by `Trust.permits`: restricted, trusted and unchecked side by
 side; unchecked permits exactly what trusted does. -/
 @[figure]
-def permitsFigure : Pic := permitsPic effects
+def permitsFigure : Pic := permitsPic permitTrusts effects
 
 open IdeilProofs.UI.TrustPolicy in
-/-- The figure draws the effects `effects`, and for every one of them unchecked permits it exactly
-when trusted does (`permits_unchecked`). -/
-theorem permitsFigure_spec : permitsFigure = permitsPic effects ∧ ∀ e ∈ effects,
-    Trust.permits .unchecked e.2.2 = Trust.permits .trusted e.2.2 :=
-  ⟨rfl, fun e _ => by rw [permits_unchecked]⟩
+/-- The figure draws the effects `effects` in the columns `permitTrusts`, which are restricted,
+trusted and unchecked, and for every effect unchecked permits it exactly when trusted does
+(`permits_unchecked`). -/
+theorem permitsFigure_spec : permitsFigure = permitsPic permitTrusts effects ∧
+    permitTrusts =
+      #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)] ∧
+    ∀ e ∈ effects, Trust.permits .unchecked e.2.2 = Trust.permits .trusted e.2.2 :=
+  ⟨rfl, rfl, fun e _ => by rw [permits_unchecked]⟩
 
 /-- Paths around the record `/a/b`. -/
 def coverPaths : Array String := #["/a", "/a/b", "/a/b/c", "/a/b/c/d", "/a/bc", "/a/b.txt"]
 
 /-- The paths of `paths` and whether the trust record `record` covers each, by
 `TrustStore.coversOne`, each indented by its depth. -/
+@[irreducible]
 def coversPic (record : String) (paths : Array String) : Pic :=
   let m := sizes.margin
   let rowH : Float := 30
