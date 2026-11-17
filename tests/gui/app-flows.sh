@@ -5,7 +5,7 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats replay fresh
-#        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
+#        mailto infoview chrome search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
@@ -24,7 +24,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "app-flows: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-app-flows}"; shift 2>/dev/null
-# The first argument is the output folder. A flow's name there is a mistake that once left a flow unrun:
+# The first argument is the output folder. A flow's name there would leave that flow unrun, so it is
 # refused (a folder is given as a path, with a slash). Every arm of the `case` below is a flow's name.
 known_flow() { grep -Eq "^    ([a-z0-9-]+\|)*$1(\|[a-z0-9-]+)*\)" "$root/tests/gui/app-flows.sh"; }
 case "$out" in
@@ -56,11 +56,11 @@ bpproj() {
 }
 # bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
 # embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
-bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_FAKE_SERVER_TAG=ideil-b1-$(basename "$1") IDEIL_FAKE_SERVER_PIDFILE=$1.pids"; }
-# stop_b1 <dir>: end the fake servers the project in <dir> started, by the process ids its fake `lake` wrote
+bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_FAKE_SERVER_TAG=ideil-fakebp-$(basename "$1") IDEIL_FAKE_SERVER_PIDFILE=$1.pids"; }
+# stop_fakebp <dir>: end the fake servers the project in <dir> started, by the process ids its fake `lake` wrote
 # (<dir>.pids), each only while its command line still carries this project's tag; never by a name pattern.
-stop_b1() {
-  local pid tag; tag="ideil-b1-$(basename "$1")"
+stop_fakebp() {
+  local pid tag; tag="ideil-fakebp-$(basename "$1")"
   [ -f "$1.pids" ] || return 0
   while read -r pid; do
     case "$pid" in ''|*[!0-9]*) continue ;; esac
@@ -107,10 +107,10 @@ for f in $flows; do
   case "$f" in
     web)  # open, navigation, lean:decl, Reveal, history, find bar, detach / dock / close
       w="$(bpproj)"; run web_viewer "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      stop_b1 "$w" ;;
+      stop_fakebp "$w" ;;
     lean)  # the toolbar's Lean on the fixture site's pages, by mouse
       w="$(bpproj)"; run web_lean_button_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      stop_b1 "$w" ;;
+      stop_fakebp "$w" ;;
     gate)  # SECURITY S-5, S-6: a page's lean: links and links to other sites act only after a press in the page
       w="$(mktemp -d /tmp/ideil-app-gate.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-gate.html "$w/docs/index.html"; : >"$w/inject"
       printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
@@ -525,7 +525,7 @@ PY
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"
       echo Chapter-One/index.html > "$w/proj/.change"; echo index.html > "$w/proj/.change2"
       run blueprint_freshness "$w/proj" "$(bpenv "$w") IDEIL_FAKE_LAKE_LOG=$w/lake.log IDEIL_BLUEPRINT_TRACE=$w/trace.txt APP_FLOWS_LOG=$w/proj/gui.log" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      stop_b1 "$w" ;;
+      stop_fakebp "$w" ;;
     infoview)  # the PLAN-3 infoview checklist (embedded engine, ok.lean)
       w="$(mktemp -d /tmp/ideil-app-info.XXXXXX)"; run infoview_checklist "$w" "IDEIL_ENGINE=embedded" tests/fixtures/ok.lean && rm -rf "$w" ;;
     chrome)  # every chrome target by name with its effect
@@ -549,16 +549,16 @@ PY
     interrupt)  # a reload overtaken by a navigation is not a failed load (the manual's stand-in: the fixture site)
       w="$(mktemp -d /tmp/ideil-app-interrupt.XXXXXX)"; cp -R tests/fixtures/web-site "$w/docs"
       run web_reload_interrupt "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs" tests/fixtures/ok.lean && rm -rf "$w" ;;
-    v5)  # V5's pixel pages and popups (key reference, suggest, hover)
-      w="$(mktemp -d /tmp/ideil-app-v5.XXXXXX)"; run pixel_targets "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/ok.lean && rm -rf "$w" ;;
+    pixel-targets)  # the pixel pages and popups (key reference, suggest, hover)
+      w="$(mktemp -d /tmp/ideil-app-pixel.XXXXXX)"; run pixel_targets "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/ok.lean && rm -rf "$w" ;;
     badtc)  # a lean-toolchain that names no toolchain: Build says why, the app goes on
       w="$(bpproj)"; echo garbage > "$w/proj/lean-toolchain"
       run bad_toolchain "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      stop_b1 "$w" ;;
+      stop_fakebp "$w" ;;
     guard)  # an exception in one message's handling is reported, the loop goes on
       w="$(bpproj)"
       run loop_guard "$w/proj" "$(bpenv "$w") IDEIL_FAULT=blueprint-throws" tests/fixtures/blueprint/A.lean && rm -rf "$w"
-      stop_b1 "$w" ;;
+      stop_fakebp "$w" ;;
     termkeys)  # F1 and Cmd chords reach the app while the terminal panel has the focus
       w="$(mktemp -d /tmp/ideil-app-term.XXXXXX)"
       run terminal_keys "$w" "IDEIL_ENGINE=off IDEIL_SHELL=/bin/cat IDEIL_SHELL_ARGS= IDEIL_GUI_NO_DIALOGS=1" tests/fixtures/ok.lean && rm -rf "$w" ;;
@@ -591,7 +591,7 @@ PY
         if [ -n "$tx" ] && [ "$tx" != none ] && [ "${hp%% *}" -ge 950 ] 2>/dev/null; then summary="$summary holes:ok($hp)"; rm -rf "$w"
         else echo "app-flows: FAIL (holes: the toast's box ($tx $ty $tw $th) after the toast went: $hp per mille of the page's colour, want >= 950; $out/web_holes_after.png)"; fail=1; fi
       fi
-      stop_b1 "$w" ;;
+      stop_fakebp "$w" ;;
     recover)  # SECURITY S-11: edit, SIGKILL, open again: the next start restores the copy; it lived only in
       # the scratch settings folder (mode 0700 / 0600), never in the project folder, and a save removed it
       w="$(mktemp -d /tmp/ideil-app-recover.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"

@@ -59,7 +59,7 @@ case "$1" in
     echo "Blueprint: finished html-multi in 12ms"
     if [ -e .slow ]; then
       rm -f .slow
-      python3 -c "import time; time.sleep(60)  # ${IDEIL_FAKE_SERVER_TAG:-ideil-b1}-build" &
+      python3 -c "import time; time.sleep(60)  # ${IDEIL_FAKE_SERVER_TAG:-ideil-fakebp}-build" &
       [ -z "${IDEIL_FAKE_SERVER_PIDFILE:-}" ] || echo $! >>"$IDEIL_FAKE_SERVER_PIDFILE"
       wait $!
       exit 0
@@ -77,7 +77,7 @@ case "$1" in
     case "$*" in
       *--serve*)
         echo "Preview URL: http://127.0.0.1:8123/"
-        python3 -c "import time; time.sleep(600)  # ${IDEIL_FAKE_SERVER_TAG:-ideil-b1}" &
+        python3 -c "import time; time.sleep(600)  # ${IDEIL_FAKE_SERVER_TAG:-ideil-fakebp}" &
         [ -z "${IDEIL_FAKE_SERVER_PIDFILE:-}" ] || echo $! >>"$IDEIL_FAKE_SERVER_PIDFILE"
         wait $!
         ;;

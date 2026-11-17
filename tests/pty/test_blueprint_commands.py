@@ -52,10 +52,10 @@ def ps(pids):
 class B1BlueprintTest(unittest.TestCase):
     def setUp(self):
         """Create a temporary fake blueprint project and a unique process tag for this test."""
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-b1-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="ideil-fakebp-"))
         subprocess.run(["bash", MKPROJ, self.tmp], check=True, capture_output=True)
         self.proj = os.path.join(self.tmp, "proj")
-        self.tag = "ideil-b1-" + os.path.basename(self.tmp)
+        self.tag = "ideil-fakebp-" + os.path.basename(self.tmp)
         self.apps = []
 
     def tearDown(self):

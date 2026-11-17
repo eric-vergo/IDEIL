@@ -134,7 +134,7 @@ TAG_WORDS = ({f"f{i}" for i in range(1, 25)} | {f"h{i}" for i in range(1, 7)}
                 "c1", "g0", "g1", "x11", "p3", "py3", "mp4", "b64", "int8", "int16", "int32", "int64",
                 "u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64", "s3", "es6",
                 "rc1", "rc2", "rc3", "md4c", "gif89a", "gif87a", "rot13", "app1", "sof0", "ss3", "ps1",
-                "d3", "gpl3", "cc0", "x0", "x1", "y0", "y1"})
+                "d3", "gpl3", "cc0", "x0", "x1", "y0", "y1", "z0", "z9"})
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b")
 # The domains reserved for examples (RFC 2606) and the placeholder addresses of tests.
 EMAIL_OK = re.compile(r"(?:^|\.)(?:example\.(?:org|com|net)|invalid|test|example)$")

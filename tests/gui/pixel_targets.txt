@@ -1,5 +1,5 @@
-# V5's pixel pages and popups by their named targets, asserted on the state and the drawn text
-# (tests/gui/app-flows.sh v5; ok.lean, embedded engine): the key reference page and its close button, the
+# The pixel pages and popups by their named targets, asserted on the state and the drawn text
+# (tests/gui/app-flows.sh pixel-targets; ok.lean, embedded engine): the key reference page and its close button, the
 # completion widget (a press on a row inserts it), the hover box.
 resize 1440 900 pt
 wait 1500
