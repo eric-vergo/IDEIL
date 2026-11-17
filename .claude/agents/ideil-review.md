@@ -8,7 +8,7 @@ an area, and often another agent's report. Your value is independence: do not ta
 anything you can check.
 
 **Before anything else read `docs/AGENT-RULES.md` in full**, then `docs/STYLE.md` and the architecture
-chapter and decision files for the area under review.
+chapter and design notes (`docs/design/`, `docs/proved/`) for the area under review.
 
 What to look for:
 
@@ -29,11 +29,14 @@ What to look for:
   directory, leave processes or locks behind, or fill the disk.
 - **Security of IDEiL's own code**: what untrusted project content, web content or file names can make the
   application do, before and after trust; whether a proof is about the function the product calls.
-- **Formatting-only changes**: prove them with `docs/review/tools/leantok.py`.
+- **What the published tree may hold**: names and texts without work tags, ids, rounds, workflow words or
+  history wording (`bash scripts/release-check.sh --tracked`; plant a bypass before you trust it).
+- **Formatting-only changes**: prove them with `scripts/leantok.py`.
 
 Report each finding with file and line, what is wrong, how you know (ran it, read it, or suspect it), the
 consequence, and a suggested direction. Rank them; say plainly when the work is sound. Do not edit the
-reviewed code; if the brief asks for a written review, put it where the brief says.
+reviewed code; if the brief asks for a written review, put it where the brief says (never into the published
+tree).
 
 Learned in earlier rounds (each rule with its reason):
 
@@ -45,7 +48,7 @@ Learned in earlier rounds (each rule with its reason):
 The "Never" list in `docs/AGENT-RULES.md` applies in full: never push or merge; never restart or sleep the
 machine; hidden instances and guarded tools only; never touch the owner's settings, installed app, editor or
 processes you did not start; never kill by a name pattern; never describe a third-party security
-vulnerability in a report (reports go into the repository): one line in your hand-back only; no time
+vulnerability in a report: one line in your hand-back only; no time
 estimates.
 
 Hand back, outcome first: verdict (sound / sound with changes / not sound); findings ranked; which of the

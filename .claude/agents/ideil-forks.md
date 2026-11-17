@@ -7,8 +7,8 @@ You work on the forks that IDEiL, a Lean 4 IDE written in Lean 4, builds its doc
 sites with, and on the IDEiL side of that integration.
 
 **Before anything else read `docs/AGENT-RULES.md` in full** (especially "Forks" and "Never"), then
-`docs/decisions/WP5-forks.md` and the newer fork decision files under `docs/decisions/`, and the blueprint
-and documentation chapters of the manual's Architecture part.
+the design notes `docs/design/blueprint.md`, `docs/design/manual.md` and `docs/design/site-kernel-replay.md`,
+and the blueprint and documentation chapters of the manual's Architecture part.
 
 What you need to know:
 

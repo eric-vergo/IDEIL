@@ -51,10 +51,19 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 | Security of IDEiL's own code | `docs/SECURITY.md` (how to report: `SECURITY.md` at the top), `docs/HARDENING.md` |
 | Measurement records | `docs/measurements/` |
 
-**The repository is published.** Everything tracked except `.claude/`, this file and `docs/HANDOFF.md` is in
-the public tree (`scripts/release-tree.sh`), and `scripts/release-check.sh` refuses work ids, round numbers,
-workflow words, machine paths and pointers to files that do not exist. So: no status, plan, log, review or
-bug-list files in the repository; comments, test names and documents say what the code does, as current truth.
+**The repository is published.** Everything tracked except `.claude/` and the paths `.claude/unpublished.txt`
+lists (this file and `docs/HANDOFF.md`) is in the public tree (`scripts/release-tree.sh`), and
+`scripts/release-check.sh` (a quick-gate stage, `--tracked`; its rules in `scripts/release_check.py`) refuses
+work ids, short work tags (letters and one or two digits, in capitals or joined to a name: in file names, test
+and check names, variables, options, flow and shot names, texts), round and decision numbers, workflow words
+(hand-back, batch gate, seat, work package), history wording ("used to", "previously", "now … instead of"),
+machine paths (`/Users/<name>`, `/home/<name>`), mail addresses outside the example domains and pointers to
+files that do not exist (under `docs/`, `scripts/`, `LeanTests/`, `tests/`, `Ideil/`, `IdeilGui/`, `c/`,
+`manual/`, `proofs/`, `mac/`). So: no status, plan, log, review, decision or bug-list files in the repository
+(`docs/status`, `docs/qa`, `docs/decisions` do not exist); name a file, test, flow, variable or option for what
+it checks; comments and documents say what the code does, as current truth. A legitimate hit (a document's own
+numbering, a label the product shows, a byte value, another project's name) gets a row in
+`scripts/release-allow.txt` with its reason; a row that accepts nothing fails the check.
 
 ## How work is organised
 
@@ -122,7 +131,7 @@ bug-list files in the repository; comments, test names and documents say what th
 - **Anything a person is pointed to is a tracked file**: before a report names a picture, log or evidence path
   in the repository, `git ls-files <path>` must list it (`git status` shows an ignored file as nothing); evidence that is
   not meant to be published goes outside the repository and is named by its full path.
-- **A batch gate that did not end `GATE PASS` is said first** in the hand-back and the status file, with
+- **A gate that did not end `GATE PASS` is said first** in the hand-back and the status file, with
   the failed steps, before anything else: landing on a failed gate is the overseer's call, never implied.
 - Hand-backs lead with the outcome: what works, what does not, what was not verified, then the details; the
   gate line; the checks not run. Report failures plainly, with the output. Never claim a check you did not
@@ -130,7 +139,7 @@ bug-list files in the repository; comments, test names and documents say what th
 
 ## Gates
 
-**The batch gate** is a batch's one gate, run once at the end of the batch on its branch with main merged in
+**The gate** (`scripts/gate.sh`) is a batch's one gate, run once at the end of the batch on its branch with main merged in
 (none per task, and no second gate after a clean merge; again only after a conflict):
 `bash scripts/gate.sh --id <ID> --targets "<executables>" [--units <names>] [--test "<command>"]…
 [--frames] [--manual]`. It runs the steps below and ends `GATE PASS` or `GATE FAIL` with a table of
