@@ -77,7 +77,7 @@ of the root, `Host`, `Origin`, the token, the connection cap); `LeanTests/WebTab
 
 ## References
 
-* `docs/research/round7/SECURITY.md` S-2 and S-3; `docs/decisions/WP7-TR1-path-token.md`.
+* `docs/SECURITY.md` S-2 and S-3; `docs/decisions/WP7-TR1-path-token.md`.
 * `docs/decisions/WP7-FX-BP-content-policy.md`: the content policy, measured directive by
   directive.
 -/

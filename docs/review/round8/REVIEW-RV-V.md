@@ -6,7 +6,7 @@ checked, and the trust audit with the hostile project). Every finding was taken 
 ([`docs/status/WP8-FX-V.md`](../../status/WP8-FX-V.md), decisions in
 [`docs/decisions/WP8-FX-V-verdicts-and-permits.md`](../../decisions/WP8-FX-V-verdicts-and-permits.md)); the rows
 are `R8-RVV-01` to `R8-RVV-15` in [`docs/qa/BUGS.md`](../../qa/BUGS.md), and S-33 in
-[`docs/research/round7/SECURITY.md`](../../research/round7/SECURITY.md). The evidence the report names under
+[`docs/SECURITY.md`](../../research/round7/SECURITY.md). The evidence the report names under
 `/tmp/r8-rvv-report/` is kept with the overseer's records outside the repository; the reproductions re-run before
 the fixes are in [`docs/qa/round8/passes/fx-v/before/`](../../qa/round8/passes/fx-v/before/). The line numbers
 are those of `86a31729`; the code has changed since.

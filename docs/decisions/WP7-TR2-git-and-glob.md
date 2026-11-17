@@ -67,5 +67,5 @@ Measured (compiled `ideil-gui-test`, this Mac, other agents' builds running):
 | the same, PrimeNumberTheoremAnd (`/tmp/pnt7`, 281 files, 54 rules) | 7.0 ms | 6.2 ms |
 
 ## References
-- `docs/research/round7/SECURITY.md` S-4, S-9; `HARDENING.md` (the glob); `docs/PLAN-7.md` TR2, TR6, TR12.
+- `docs/SECURITY.md` S-4, S-9; `HARDENING.md` (the glob); `docs/PLAN-7.md` TR2, TR6, TR12.
 - `Ideil/Project/Git.lean`, `Ideil/Project/Ignore.lean`, `LeanTests/RepoHardening.lean`.

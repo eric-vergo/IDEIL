@@ -182,7 +182,7 @@ the path prompt. It passed on this branch before the merge (3.3 s).
   (checked, not listed). `docs/STYLE.md` "Pure code" (line 410): "no `while` and no `repeat`, whose
   loop Lean cannot unfold in a proof" is too strong: `Loop.forIn` unfolds with
   `Lean.Loop.forIn_eq_of_monadTail`; `for` loops are still easier to reason about.
-- `docs/research/round7/SECURITY.md`: S-11 "Proved by" names `dirFrom_eq_some`, `dirFrom_none`:
+- `docs/SECURITY.md`: S-11 "Proved by" names `dirFrom_eq_some`, `dirFrom_none`:
   now `IdeilProofs.Project.Recovery.dir_some` (the IO `dir`: override, settings `recover/`, or
   `ideil-recover/` in `userTempDir` only when nothing is there or `privateDir` accepted it) and
   `dirFrom_eq_some_iff`. Cite as statements of the rule, not as proofs: S-1

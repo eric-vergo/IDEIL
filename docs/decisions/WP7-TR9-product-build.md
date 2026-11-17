@@ -82,4 +82,4 @@ Two builds of one tree, chosen at the root module and at the link:
 - `Ideil/Rt/TestHooks.lean`, `Ideil/Rt/TestBuild.lean`, `lakefile.lean` "Two builds of one tree".
 - `scripts/product-check.sh`, `scripts/bundle-app.sh`, `scripts/accept.sh`.
 - `LeanTests/ProductBuild.lean`.
-- `docs/research/round7/SECURITY.md`, S-12.
+- `docs/SECURITY.md`, S-12.

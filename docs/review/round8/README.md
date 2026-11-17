@@ -5,7 +5,7 @@ ran on main beside the batches, by an agent that was not the author, against the
 one (a product bundle, a built site, the libraries' own test runs). A report is the record of what was found at
 the head named; the product has changed since, as the fix batches' status files say. Defects have rows in
 [`docs/qa/BUGS.md`](../../qa/BUGS.md) under the ids given; security rows of IDEiL's own code are in
-[`docs/research/round7/SECURITY.md`](../../research/round7/SECURITY.md).
+[`docs/SECURITY.md`](../../research/round7/SECURITY.md).
 
 Where a report is "kept outside the repository", it lives with the overseer's records for the round; its
 findings and fixes are summarised here and in the fix batch's status file or the libraries' own repositories.

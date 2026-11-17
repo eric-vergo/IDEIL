@@ -690,21 +690,21 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | QA9-801 | P2 | **fixed (F-7, `899d0352`)**. Pressing where the pointer shows a resize arrow at the top edge or a top corner moves the window instead of resizing it | the macOS app; press just inside the window's top edge, a top corner, or a side edge within the top 32 points, and drag | the window resizes from that edge (the opposite edge stays) | the window moves: the title row's monitor took every press in the top 32 points that was not on a control as a window drag, including AppKit's resize margin there (2 points inside the top edge, up to 8 at the top corners); presses on the other edges and corners resized (in-process repro: `docs/qa/round7/f7/zones_pre_7238ebda.txt`) | the owner's report; `a4_live_check.sh` zones `t`, `tl`, `tr`, `min` fail on `7238ebda`, pass after |
 | QA9-802 | P2 | **fixed (F-7, `3819aeed`, `5ab5eaa6`)**. A live resize stutters: the window follows the pointer about 34 times a second, at an uneven 16.7 / 33 ms cadence, on a 120 Hz display | the macOS app, a Lean file, the panel; drag the bottom-right corner | the window and its content follow the pointer at the display's refresh | 34 size changes a second in the recording (`docs/qa/round7/f7/rec_edges.txt`), the content always laid out at the window's size; each live frame took 13–40 ms: every rounded shape waited for the GPU (raylib's single vertex buffer, 9 ms a frame), every cell write copied its row (`Screen.set`, quadratic; 15 ms of layout with two groups and a web tab), every text run and chrome op was a thread hand-off (~440 a frame) | `a4_live_check.sh` pacing: 72.6 frames/s, 28 % one refresh apart on `7238ebda`; 115 / s, 96 % after |
 
-## Round 7: TR1 (the site server; ids from `docs/research/round7/SECURITY.md`)
+## Round 7: TR1 (the site server; ids from `docs/SECURITY.md`)
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|
 | S-2 | P2 | **fixed (TR1, `9845a47e`)**. The in-process site server serves files outside its root through symbolic links and answers any `Host`, `Origin` and path | a served site holding a link to a file outside it and a link to a directory outside it; ask for them; ask with `Host: evil.example`, with `Origin: http://evil.example`, at `/index.html` without any prefix | 403 for each; a file is read only at a real path inside the root's real path; URLs carry an unguessable token | `200` with the outside file's contents, `200` for the linked directory's `index.html` (`301` without the slash), `200` for every foreign header and for the bare path | `LeanTests/ServeHardening.lean`: six real-server checks fail on `ae46c73d` (`200` where 403 is wanted), all pass after; model checks: nothing outside the root is read |
 | S-3 | P3 | **fixed (TR1, `9845a47e`)**. The site server starts one thread per connection without limit and gives a slow sender ten seconds per read, however long the whole request takes | open 500 connections that send nothing | at most 32 served at once, the next answered 503; a request head must arrive within 10 s in all | 504 threads in the process; every connection served | `LeanTests/ServeHardening.lean`: with 32 idle connections the 33rd gets `200` on `ae46c73d`, `503` after; a silent connection is dropped after the (shortened) deadline |
 
-## Round 7: TR2 (git configuration, toolchain names, the glob; ids from `docs/research/round7/SECURITY.md` and `HARDENING.md`)
+## Round 7: TR2 (git configuration, toolchain names, the glob; ids from `docs/SECURITY.md` and `HARDENING.md`)
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|
 | S-4 | P2 | **fixed (TR2, `3a1b1478`)**. The background git calls (`status`, `diff`, `show`) run with the opened folder's own configuration, which can name programs | a scratch repository whose `.git/config` names a file system monitor, a filter driver and a diff text converter, with a submodule whose configuration names a filter, each writing a marker file; a tracked file touched; open the folder (the tree marks), open the file (the gutter) | no marker; the marks and the diff still shown | four markers (`fsmonitor`, `clean`, `subclean`, `textconv`) | `LeanTests/RepoHardening.lean` `gitConfig`: fails on `6dc01e8c` (`markers written: #[clean, fsmonitor, subclean, textconv]`), passes after |
 | S-9 | P3 | **fixed (TR2, `3a1b1478`)**. A `lean-toolchain` of `..` is accepted and resolved to `~/.elan/toolchains/../bin`, elan's own directory | a project whose `lean-toolchain` is `..`; open a file of it, or build | "lean-toolchain names a path, not a toolchain", no Lake run; IDEiL's own toolchain for the engine | no problem reported; `binDir` = `~/.elan/toolchains/../bin` | `LeanTests/RepoHardening.lean` `toolchainNames`: fails on `6dc01e8c` (`parseToolchain` accepts all seven names, `toolchainProblem?` `none` for `..`, `binDir` `/Users/…/.elan/toolchains/../bin`), passes after |
 | H1 | P2 | **fixed (TR2, `3a1b1478`, `617bacea`)**. `.gitignore` globbing takes time exponential in the number of stars | a `.gitignore` line `*a*a…*a*b` (20 stars); quick open in that folder with a file named `a` × 40 | decided in microseconds | ×4 per star: 13 stars 0.46 s on `6dc01e8c`, 20 stars did not finish in 240 s | `LeanTests/RepoHardening.lean` `globTiming` (killed by the 240 s timeout on `6dc01e8c`; 1.5–8.5 µs after) and `globAgrees` (equal to the old definition on 1.49 million small pairs, 4,000 random pairs and this repository's patterns × names) |
-## Round 7: TR3 (web tabs fail closed; ids from `docs/research/round7/SECURITY.md`)
+## Round 7: TR3 (web tabs fail closed; ids from `docs/SECURITY.md`)
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|
@@ -712,7 +712,7 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | S-6 | P3 | **fixed (TR3, `b53d478c`)**. A page can open any number of browser windows without a click, and flood the web event queue so that later loads and titles of the tab are lost | a page script clicks a link to another site eight times; separately, five clicks of the user's on such a link in two seconds | no browser for the script; at most three for the clicks, then a message; the queue keeps 16 places for loads, titles, presses and jumps | eight and five browser opens | `LeanTests/WebGate.lean` `behaviour` (three S-6 checks fail on `c60c641b`) and `model`; `t1b.sh gate`: `opened.txt` holds 8 + 5 URLs on `c60c641b`, 0 + 3 after |
 
 <!-- TR4 begin -->
-## Round 7: TR4 (logs, recovery copies, input caps, controls; ids from `docs/research/round7/SECURITY.md` and `HARDENING.md`)
+## Round 7: TR4 (logs, recovery copies, input caps, controls; ids from `docs/SECURITY.md` and `HARDENING.md`)
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|
@@ -723,7 +723,7 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 | H2 | P2 | **fixed (TR4, `d1c9dee8`)**. `LineReader.next` has no maximum line and re-appends its buffer on every read; `readLspBody` trusts any `Content-Length` | a child that prints 1 GiB without a newline (`#eval IO.println (String.replicate 10^9 'x')` reaches it); an LSP header announcing 1 GiB | the first 16 MiB and ` [line truncated at 16 MiB]`, the next line whole, in linear time; the header refused before the body is read | the 1 GiB line not read in 90 s; a 15 MiB line 4.1 s; the 1 GiB body read | `LeanTests/LocalHardening.lean` `lineCap`, `lineLinear`, `lspCap` (fail on `bfbf3a99`; 1.8 s, 84 ms and refused after), `lineChecks` |
 <!-- TR4 end -->
 <!-- TR6 begin -->
-## Round 7: TR6 (workspace trust; id from `docs/research/round7/SECURITY.md`)
+## Round 7: TR6 (workspace trust; id from `docs/SECURITY.md`)
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|
@@ -746,7 +746,7 @@ recording); fixed in F-7 (`wt-f7`; `docs/decisions/WP6-F7-resize.md`, `docs/stat
 <!-- TR4b end -->
 
 <!-- TR14 begin -->
-## Round 7: TR14 (bidirectional and invisible characters; id from `docs/research/round7/SECURITY.md`)
+## Round 7: TR14 (bidirectional and invisible characters; id from `docs/SECURITY.md`)
 
 | ID | Severity | Title | Repro | Expected | Actual | Evidence |
 |---|---|---|---|---|---|---|

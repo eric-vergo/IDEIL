@@ -69,7 +69,7 @@ with no record: a mistyped setting never trusts everything.
    `--ignore-submodules=dirty`; full submodule status needs a trust record (decision 38).
 
 ## References
-- `docs/research/round7/SECURITY.md` S-1; `docs/PLAN-7.md` TR6–TR8, TR12; `docs/decisions/WP7-TR2-git-and-glob.md`.
+- `docs/SECURITY.md` S-1; `docs/PLAN-7.md` TR6–TR8, TR12; `docs/decisions/WP7-TR2-git-and-glob.md`.
 - `Ideil/UI/TrustPolicy.lean`, `Ideil/Project/Trust.lean`, `Ideil/UI/App/Jobs.lean`,
   `Ideil/UI/EngineBridge/Config.lean`, `Ops.lean`, `Build.lean`; `LeanTests/WorkspaceTrust.lean`,
   `tests/gui/t1b.sh` flow `trust`.

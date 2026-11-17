@@ -111,7 +111,7 @@ chapter's sentence (ProofsCheck.lean:220-222) gives the wrong reason (A8).
   never calls `dirFrom` (:60). `git grep` at 52c59dee: besides proofs/ and docs, `dirFrom` is called only
   by LeanTests/LocalHardening.lean:323-328.
 - `dirFrom_eq_some` and `dirFrom_none` (proofs/IdeilProofs/Project/Recovery.lean:77-86) are about
-  `dirFrom`. docs/research/round7/SECURITY.md S-11 cites them under "Proved by", and TR12's decision file
+  `dirFrom`. docs/SECURITY.md S-11 cites them under "Proved by", and TR12's decision file
   says the tranche proves "the security-relevant definitions the app runs". `dir`'s docstring (:120-121)
   names a `dirFrom` call that is not made; its description of the result is right.
 - The finding's planted regression (`dir` falling back to /tmp/ideil-recover) passes both theorems and the

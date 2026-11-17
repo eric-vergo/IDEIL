@@ -35,7 +35,7 @@ place of the injection, background and page-query objects (`lakefile.lean`).
 ## References
 
 * `docs/decisions/WP7-TR9-product-build.md`: the two flavours and the alternatives.
-* `docs/research/round7/SECURITY.md`, S-12.
+* `docs/SECURITY.md`, S-12.
 -/
 
 namespace Ideil.Rt.TestHooks

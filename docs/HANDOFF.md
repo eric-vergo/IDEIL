@@ -129,9 +129,11 @@ allows); the parity runner reads VS Code's recorded figures (`docs/qa/round8/par
   checkout.
 - `bash scripts/qa.sh --quick` — the sentinel's gate; `bash scripts/qa.sh` the whole gate; `bash
   scripts/accept.sh` both builds, the GUI suites and the home guard.
-- The static checks the gates run, among them: `scripts/spawn-check.py` (what goes around a trust permit;
-  `--selftest`, `--plants`), `scripts/merge-marker-check.py` (unresolved merge markers in tracked text),
-  `scripts/open-check.py` (the file opens on the main loop), the `art-sync` stage (the hashes of the pictures
+- The static checks the gates run, among them: `lake exe ideil-reach check` (on the built programs: what
+  starts a process, loads or elaborates code, opens a file or lists a folder around a permit, the bounded
+  readers and the one walk; `selftest`, `plants`; the lists in `LeanTests/Reach/Allow.lean`),
+  `scripts/product-check.sh names` (every variable the product reads is documented, none a test hook's),
+  `scripts/merge-marker-check.py` (unresolved merge markers in tracked text), the `art-sync` stage (the hashes of the pictures
   `ideil-art` draws), `python3 -I scripts/gen-registry.py --check` (the shared lists), the style, brand, purity,
   layer and documentation checks, `scripts/feature-coverage.sh`, `scripts/docs-coverage.sh`,
   `scripts/api-coverage.sh`.
@@ -172,6 +174,6 @@ the screen.
 Plan `docs/PLAN-8.md`; status `docs/status/WP8-*.md`, `docs/status/R8-*.md`; decisions `docs/decisions/WP8-*.md`,
 `docs/decisions/R8-*.md`; reviews `docs/review/round8/` (the index lists every review and QA pass); QA passes
 `docs/qa/round8/passes/`; bugs `docs/qa/BUGS.md`; security of IDEiL's own code
-`docs/research/round7/SECURITY.md`, `HARDENING.md`; features `docs/FEATURES.md`; the manual `manual/` (also in
+`docs/SECURITY.md`, `docs/research/round7/HARDENING.md`; features `docs/FEATURES.md`; the manual `manual/` (also in
 the app: Help ▸ Documentation), its Architecture part the code map; GUI testing `docs/QA-GUI.md`; non-Lean files
 `docs/PURITY.md`; third-party code `docs/THIRD-PARTY.md`.
