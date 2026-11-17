@@ -2,7 +2,7 @@
 
 This file is the standing brief for every agent that works in this repository, in any round. The agent
 definitions in `.claude/agents/` point here; a task brief adds the task, the worktree name and anything
-specific to it, and a round's plan (`docs/PLAN-<n>.md`, section 5) may add round rules. When a rule here and a
+specific to it, and a round's plan (kept by the overseer, outside the repository) may add round rules. When a rule here and a
 task brief disagree, the brief wins for that task, except for the rules marked **never**. The last step of every
 round brings this file and the agent definitions up to date.
 
@@ -39,18 +39,22 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 
 | For | Read |
 |---|---|
-| Current state and what the last round did | `docs/HANDOFF.md`, the newest `docs/NIGHT-REPORT-*.md`, the round's plan |
-| Feature list (every row has a test) | `docs/FEATURES.md` |
+| Current state | `docs/HANDOFF.md` and the task brief |
+| Feature list with the tests of each row | `docs/FEATURES.md` |
 | Architecture, per subsystem | `manual/Manual/Architecture/*.lean` (also in the app: Help ▸ Documentation) |
+| Why something is the way it is | `docs/design/<topic>.md` |
+| What "proved" and each mark mean | `docs/proved/` |
 | Lean style, pure code, proofs | `docs/STYLE.md` |
 | GUI testing, safety, isolation, the lock, watch mode | `docs/QA-GUI.md` |
 | Non-Lean files and why each exists | `docs/PURITY.md` |
 | Third-party code and licences | `docs/THIRD-PARTY.md`, `vendor/licenses/` |
-| Known bugs | `docs/qa/BUGS.md` |
-| Security of IDEiL's own code | `docs/SECURITY.md` (how to report: `SECURITY.md` at the top), `docs/research/round7/HARDENING.md` |
-| Reviews and QA passes | `docs/review/round7/README.md`, `docs/review/round8/README.md`, `docs/qa/round8/passes/README.md` |
-| Why something is the way it is | `docs/decisions/*.md` |
-| Test projects and their recipe | `docs/PLAN-6.md` "Test projects" |
+| Security of IDEiL's own code | `docs/SECURITY.md` (how to report: `SECURITY.md` at the top), `docs/HARDENING.md` |
+| Measurement records | `docs/measurements/` |
+
+**The repository is published.** Everything tracked except `.claude/`, this file and `docs/HANDOFF.md` is in
+the public tree (`scripts/release-tree.sh`), and `scripts/release-check.sh` refuses work ids, round numbers,
+workflow words, machine paths and pointers to files that do not exist. So: no status, plan, log, review or
+bug-list files in the repository; comments, test names and documents say what the code does, as current truth.
 
 ## How work is organised
 
@@ -85,10 +89,11 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   locally (`git clone /Users/eric/Github/PILean <folder>`, check out the manifest's `rev`, set `origin` to
   `https://github.com/eric-vergo/PILean.git`); never fetch it under a changed HOME. If the worktree already exists, an
   earlier attempt was interrupted: read its status file, `git log` and `git status`, and continue.
-- Commit after every completed step and keep the status file current (`docs/status/<pkg>.md`): sessions are
-  resumed from it. A decision file (`docs/decisions/<pkg>-<topic>.md`) when you chose between real
-  alternatives; a product-visible choice the spec leaves open is taken as VS Code does it, recorded under
-  "Defaults taken, pending the owner's review" and listed in the result.
+- Commit after every completed step and keep a status file current, outside the tracked tree
+  (`.claude/status/<pkg>.md` in your worktree, which git ignores): sessions are resumed from it. When you
+  chose between real alternatives, the design note of the topic (`docs/design/<topic>.md`) is brought up to
+  date as current truth (the design, the alternatives rejected, the measurements); a product-visible choice
+  the spec leaves open is taken as VS Code does it and listed in the result as a default taken.
 - An agent may run one subagent at a time (on Sonnet, the model passed explicitly) for mechanical or collection
   work, gives it these rules, reviews what it returns and stays responsible for it. No deeper nesting.
 - **Never write a clock time from memory** in a log, status file or report: read it (`date`); stamps written
@@ -97,8 +102,8 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   in a folder other agents share.
 - **A batch keeps its own documentation current**: the manual's lines for what it changed (user guide and
   architecture chapters), its FEATURES rows with their tests and coverage lines, the API pages (`bash
-  scripts/api-coverage.sh --update` when it adds, removes or renames a public declaration), docstrings, BUGS rows,
-  the ledgers and licence notices. A batch that touched the manual runs the full manual build in its gate
+  scripts/api-coverage.sh --update` when it adds, removes or renames a public declaration), docstrings,
+  the design notes, the ledgers and licence notices. A batch that touched the manual runs the full manual build in its gate
   (`batch-gate.sh --manual`); every sentinel run builds the manual too.
 - **Reviews and QA beside the work.** The independent reviews (`ideil-review`) and QA passes (`ideil-qa`) of
   a finished batch or track run on main beside the remaining batches, by an agent that is not the author,
@@ -109,15 +114,14 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
   `LeanTests/StubUnits.lean` and runs `python3 -I scripts/gen-registry.py` (it writes the imports); a test module
   needs no lakefile entry; a new default GUI flow is one line in `tests/gui/smoke-flows.list` or
   `tests/gui/t1b-flows.list` (its arm in the runner goes beside a related flow, not at the end); `manual/coverage.tsv`,
-  the digest files, the ledger of `docs/PURITY.md`, the allow-lists and the tables of `docs/FEATURES.md` and
-  `docs/qa/BUGS.md` are union-merged, and `gen-registry.py --check` (in the batch gate) fails on a line or key kept
+  the digest files, the ledger of `docs/PURITY.md`, the allow-lists and the tables of `docs/FEATURES.md`
+  are union-merged, and `gen-registry.py --check` (in the batch gate) fails on a line or key kept
   twice, which is what a union merge of two edits of one line leaves: keep the right one. Add no package
   `begin`/`end` marker comments and no new `IDEIL_<X>_ONLY` block in a test main: select units with
   `IDEIL_TEST_UNITS=<name>,…`. In a chapter or a FEATURES row another batch owns, take main's side.
 - **Anything a person is pointed to is a tracked file**: before a report names a picture, log or evidence path
-  in the repository, `git ls-files <path>` must list it (`git status` shows an ignored file as nothing); a
-  `docs/qa/**/*.png` ignore rule once hid every sheet the owner was sent to. Add an exception to `.gitignore`
-  for the folder rather than force-adding one file.
+  in the repository, `git ls-files <path>` must list it (`git status` shows an ignored file as nothing); evidence that is
+  not meant to be published goes outside the repository and is named by its full path.
 - **A batch gate that did not end `BATCH GATE PASS` is said first** in the hand-back and the status file, with
   the failed steps, before anything else: landing on a failed gate is the overseer's call, never implied.
 - Hand-backs lead with the outcome: what works, what does not, what was not verified, then the details; the
@@ -235,9 +239,9 @@ checks its own rows).
   override` outside a scratch folder, never a change to IDEiL's `lean-toolchain`, lakefiles or manifests outside
   a package that owns them.
 - Goldens are regenerated only when a change legitimately alters one; say exactly why. Behaviour-preserving work
-  leaves them at 0 px and the terminal scenarios byte-identical; `docs/review/tools/leantok.py` proves a
+  leaves them at 0 px and the terminal scenarios byte-identical; `scripts/leantok.py` proves a
   formatting-only change left the token stream unchanged.
-- Security findings in IDEiL's own code go into `docs/SECURITY.md` (or `docs/research/round7/HARDENING.md`) in the
+- Security findings in IDEiL's own code go into `docs/SECURITY.md` (or `docs/HARDENING.md`) in the
   rows' form: what the product does now, its test, and its theorem where there is one.
 - **Starts, loads, opens and listings are checked on the built program** (`lake exe ideil-reach check`,
   `LeanTests/Reach/`): a new declaration that starts a process, loads or elaborates code, opens a file outside
@@ -254,8 +258,7 @@ checks its own rows).
   in that shell, the isolation variables on the command line of that launch. **Never run a bare `lean`, `lake` or
   `elan` under a scratch home**, nor in a script that exports one, (elan's proxies would look for, and may fetch, a toolchain there): run the
   toolchain's own binaries by full path (`$ELAN_HOME/toolchains/leanprover--lean4---v4.35.0/bin/lake`).
-- Test projects live under `/tmp` and are wiped by a reboot (recipe: `docs/PLAN-6.md` "Test projects"; the
-  scale fixture `/tmp/pnt7`: `docs/research/round7/SCALE-PNT.md` §1). Work on APFS copies named
+- Test projects live under `/tmp` and are wiped by a reboot (`docs/HANDOFF.md` lists them). Work on APFS copies named
   `/tmp/<project>-<pkg>` (`cp -c -R`), never on the originals; a flow that copies a built site uses
   `tests/gui/site-copy.sh`; Lake in a test project only as the toolchain's `lake`, never `lake update`; remove
   your copies at the end.
@@ -269,7 +272,7 @@ checks its own rows).
   a success colour or a full count needs a current positive statement from a live checker about that exact text
   and its inputs; "not busy and no error" is not one. The checks: `LeanTests/VerdictOracle.lean` (the real loop
   against stand-in engines, with planted old behaviours), `LeanTests/VerdictCurrency.lean`,
-  `tests/pty/test_verdict_currency.py`, and the vocabulary in `docs/decisions/WP8-R8-X5-what-proved-means.md`; a
+  `tests/pty/test_verdict_currency.py`, and the vocabulary in `docs/proved/VOCABULARY.md`; a
   new mark, or a new route to an existing one, gets a case in them.
 - **A figure presented as proved is tied to its theorem**: the theorem mentions the figure's own data
   (`figure_proves`), so a change to the figure breaks the build; an independent re-check tries such a mutation.

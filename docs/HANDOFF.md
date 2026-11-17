@@ -1,11 +1,9 @@
-# Handoff: the start of round 9
+# Handoff
 
-The resume point for the next session. Read this file, then [`docs/NIGHT-REPORT-8.md`](NIGHT-REPORT-8.md) (what
-round 8 delivered, what is not done or not verified, the owner's hand checks), [`docs/AGENT-RULES.md`](AGENT-RULES.md)
-(the standing rules), [`docs/PLAN-8.md`](PLAN-8.md) (round 8's plan and the record of the owner's answers),
-[`docs/qa/round8/OWNER-LIST-8.md`](qa/round8/OWNER-LIST-8.md) (the confirmations that wait for the owner) and
-[`docs/review/round8/README.md`](review/round8/README.md) (every review and QA pass of round 8). Earlier rounds'
-hand-offs are in git history and in their night reports.
+The resume point for the next session. Read this file and [`docs/AGENT-RULES.md`](AGENT-RULES.md) (the standing
+rules). The plans, logs, reports, reviews and QA records of the earlier work are kept by the overseer outside
+the repository; this file and the rules are not part of the published tree (`scripts/release-tree.sh`). A path below under
+`docs/qa/`, `docs/status/`, `docs/research/` or `docs/PLAN-*` is a file of that archive.
 
 ## The state of main
 
@@ -155,26 +153,10 @@ the screen.
   `tests/gui/live_present_check.sh` — the hidden check of the live layer.
 - `scripts/fresh-binary.sh` — the drivers refuse a binary older than its sources.
 
-## What round 9 starts with
-
-1. **The end of round 8**: a full acceptance on main after FX-ACC8 (`IDEIL_BOOKS_DIR=/tmp/lb2-books-accept8`);
-   an independent final check against the installed artifact; the reviews' findings left for batches of their
-   own (`docs/review/round8/README.md`); the install to `/Applications/IDEiL.app`; the
-   Rokicki pin bump to the fork trunk after FX-V2; the owner's confirmations (`OWNER-LIST-8.md`) and hand checks
-   (night report section (e)).
-2. **Testing**, starting with the dogfooding session ([`docs/DOGFOOD.md`](DOGFOOD.md); findings in
-   `docs/qa/round9/DOGFOOD-FINDINGS.md`).
-3. **Verso documentation for PILean and LeAnTeX** (the owner's one feature item for round 9): manuals built from
-   each library's code, figures by PILean, LeAnTeX samples and parity tables at build time, published on GitHub
-   Pages from each repository.
-4. **The quiet-machine figures** the night report's section (b) names, and the deferred rows of the carry-over
-   inventory (`docs/status/WP8-R8-I6.md`) marked for the testing round.
-
 ## Where everything is
 
-Plan `docs/PLAN-8.md`; status `docs/status/WP8-*.md`, `docs/status/R8-*.md`; decisions `docs/decisions/WP8-*.md`,
-`docs/decisions/R8-*.md`; reviews `docs/review/round8/` (the index lists every review and QA pass); QA passes
-`docs/qa/round8/passes/`; bugs `docs/qa/BUGS.md`; security of IDEiL's own code
-`docs/SECURITY.md`, `docs/research/round7/HARDENING.md`; features `docs/FEATURES.md`; the manual `manual/` (also in
-the app: Help ▸ Documentation), its Architecture part the code map; GUI testing `docs/QA-GUI.md`; non-Lean files
-`docs/PURITY.md`; third-party code `docs/THIRD-PARTY.md`.
+Design notes `docs/design/`; what "proved" means `docs/proved/`; measurement records `docs/measurements/`;
+security of IDEiL's own code `docs/SECURITY.md`, `docs/HARDENING.md`; features `docs/FEATURES.md`; the manual
+`manual/` (also in the app: Help ▸ Documentation), its Architecture part the code map; GUI testing
+`docs/QA-GUI.md`; non-Lean files `docs/PURITY.md`; third-party code `docs/THIRD-PARTY.md`; the published tree
+`scripts/release-tree.sh` and its check `scripts/release-check.sh`.
