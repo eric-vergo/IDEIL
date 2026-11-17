@@ -176,7 +176,8 @@ committed.
 A further golden pins the GUI's hit testing without pixels: for a matrix of chrome states, the stub
 suite probes a grid of window points and digests what a press, a drag and a hover at each point
 would do, along with the named targets and the composed frame, and compares the digests with
-{file}`tests/digests/hit-digests.txt`. A refactor of the hit path or the painters must leave every digest
+{file}`tests/digests/hit-digests.txt`. A refactor of the hit path or the painters must leave every
+digest
 unchanged; a change that is meant to change them says so and regenerates the file.
 
 Real input — clicking from another app, physical window drags — is checked by hand or with
@@ -526,7 +527,8 @@ that throws is one failed check (`FAIL: unit <name> ended with an error`, `guard
 matches no unit is a failed check. The stub main installs a hook table that reads no hook, so the
 frame loop keeps frames for the probes and the `@text:` targets as the test build does. Single
 test modules have selectors of their own for a change's own runs (`IDEIL_LONG_LINES_ZOOM_ONLY=1`,
-`IDEIL_WORKSPACE_TOOLCHAIN_ONLY=1`, `IDEIL_MATH_COST_ONLY=1`, `IDEIL_THEME_SLOTS_ONLY=1`, …), and the long-line bench
+`IDEIL_WORKSPACE_TOOLCHAIN_ONLY=1`, `IDEIL_MATH_COST_ONLY=1`, `IDEIL_THEME_SLOTS_ONLY=1`, …), and
+the long-line bench
 runs with `IDEIL_LONG_LINE_BENCH=1` (`IDEIL_LONG_LINE_PROFILE=<kind>`, `IDEIL_LONG_LINE_N`).
 Selectors are for a change's own runs only: the stub check `TestEntryPoints` names every `run` or
 timing entry point under {file}`LeanTests/` that no main's unit lines reach, so a module only a

@@ -254,7 +254,7 @@ selftest() {
   check drive-summary "app_a ok|plain ok|app_b FAIL(3)" "$(cut -f1,2 "$d/L/summary.tsv" | tr '\t\n' ' |' | sed 's/|$//')"
   check drive-watched-env "a watched-env" "$(tr '\n' ' ' <"$d/L/app_a.log" | sed 's/ $//')"
   check drive-said-watched 1 "$(echo "$o" | grep -c '^watch: watched app-flows on this display')"
-  check drive-recorded "FAIL (1 of 2 flows)" "$(bash "$me" status | sed -n 's/.*\tt1b\t\(FAIL[^\t]*\)\t.*/\1/p' | tail -1)"
+  check drive-recorded "FAIL (1 of 2 flows)" "$(bash "$me" status | sed -n 's/.*\tapp-flows\t\(FAIL[^\t]*\)\t.*/\1/p' | tail -1)"
   # the GUI lock held by a live process: the watched jobs run hidden, and say so
   mkdir "$d/gui.lock"; printf 'pid=%s\npidstart=%s\ntoken=x\nwhy=other\n' "$$" "$(started $$)" >"$d/gui.lock/owner"
   o="$(IDEIL_WATCH_PACE_MS=0 bash "$me" drive app-flows -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>&1)"

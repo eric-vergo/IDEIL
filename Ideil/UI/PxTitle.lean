@@ -19,7 +19,8 @@ the layout toggles at the right when there is room beside the command center
 (`layout-sidebar-left`, `layout-panel`, `layout-sidebar-right` for the infoview): filled while
 their part is shown, the `-off` outline while it is hidden, both in the foreground colour, and
 the infoview's filled and dim while it yields to a split. Without icons (the text-only metrics)
-only the command center is drawn. Each item stands for its cell of the bar row (`Layout.barCols`, `barBox`, `cellOf`), so the bar's
+only the command center is drawn. Each item stands for its cell of the bar row (`Layout.barCols`,
+`barBox`, `cellOf`), so the bar's
 cell rules apply. The controls are semantic targets (`Target`): the bar's hit rectangles (`hits`)
 give both its named targets and its layer of the GUI hit map (`layer`). -/
 

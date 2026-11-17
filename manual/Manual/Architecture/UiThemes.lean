@@ -733,7 +733,8 @@ of what one mode has leaves the other preview alone and a shared seed changes it
 would, that the second embed changes no host cell or tile and no embedded tile runs past its embed,
 that the loop's read applies the matching mode and reads nothing while following is off, and a hand
 pick while following (VS Code's rule); {file}`tests/scenarios/theme_pair.txt` and the hidden
-{file}`tests/gui/theme_pair_follow.txt` (a web page's `prefers-color-scheme` included) drive the same.
+{file}`tests/gui/theme_pair_follow.txt` (a web page's `prefers-color-scheme` included) drive the
+same.
 For
 VS Code theme files it checks the comment and trailing-comma reader, a synthetic fixture's counts
 and colours worked out by hand (an include in a subfolder, alpha blending, token rules by prefix and
@@ -761,7 +762,8 @@ measured as drawn are {name Ideil.UI.ThemeSlot.drawnIn}`ThemeSlot.drawnIn`'s (ap
 states no scene shows), that the
 terminal at 256 and 16 colours shows the quantised slot colours, that a pair's ratio from provenance
 equals a fresh render's, and that every preset's frames are unchanged by the information recolour
-({file}`tests/digests/frame-digests.txt`). The stub suite runs the guards and, as units of its shards,
+({file}`tests/digests/frame-digests.txt`). The stub suite runs the guards and, as units of its
+shards,
 the
 provenance checks on each test's quick-gate presets (`ThProv.runAll` and the designer's suites in
 {file}`LeanTests/Gui.lean`; `IDEIL_THEME_SUITES_ONLY=1` runs them alone); the `th-provenance` row of
@@ -770,7 +772,8 @@ columns,
 and in the GUI from 640 to 2560 points, every toolbar item is drawn whole and a wider window never
 shows less; the filter and the Contrast control by keys and presses
 ({file}`LeanTests/ThHeader.lean`,
-{file}`tests/scenarios/theme_designer_header.txt`, the hidden {file}`tests/gui/theme_header.txt`); and
+{file}`tests/scenarios/theme_designer_header.txt`, the hidden {file}`tests/gui/theme_header.txt`);
+and
 every budget
 at both sizes under the timing lock ({file}`LeanTests/ThBudget.lean`).
 

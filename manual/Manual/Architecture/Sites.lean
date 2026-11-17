@@ -612,7 +612,8 @@ checks its numbers, the headline card or the hint, light and dark, and the link 
 The page's markup, the statistics and the Comparator comparison are tested in the fork, on
 fixtures with a `sorry`, extra axioms, `native_decide`, and challenges that match their solution
 or differ from it in each way. On real blueprints, the measurements are in
-{file}`docs/design/blueprint.md`: an unchanged open is `fresh` in about a millisecond, and a one-chapter
+{file}`docs/design/blueprint.md`: an unchanged open is `fresh` in about a millisecond, and a
+one-chapter
 edit rebuilds through the resident session in a few seconds.
 
 The auto-blueprint is tested on a fixture project (`tests/fixtures/autobp`: a `sorry`, a theorem
