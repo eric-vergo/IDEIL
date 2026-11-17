@@ -200,28 +200,40 @@ class VerdictCurrencyTest(unittest.TestCase):
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
         app = self.open([k, c], quiet_crash=True)
 
-        def pids(secs):
-            """The worker pids the engine item shows during `secs` seconds, in order."""
-            seen, end = [], time.time() + secs
-            while time.time() < end:
-                app.pump()
-                m = re.search(r"supervised [^|]*\(pid (\d+)\)", app.text())
-                if m and m.group(1) not in seen:
-                    seen.append(m.group(1))
-                time.sleep(0.05)
-            return seen
+        seen = []
 
-        app.wait_for(r"engine error: worker exited \(exit code 0\) \(restarting in 1 s\)", timeout=60)
-        first = pids(0.2)
+        def note():
+            """Records the worker pid the engine item shows now, if it is a new one."""
+            app.pump()
+            m = re.search(r"supervised [^|]*\(pid (\d+)\)", app.text())
+            if m and m.group(1) not in seen:
+                seen.append(m.group(1))
+
+        def wait_noting(what, done, timeout=60):
+            """Waits for the event `done` (a pattern on the screen, or a function), recording every
+            worker pid shown on the way: the event itself, however long the machine takes."""
+            end = time.time() + timeout
+            while time.time() < end:
+                note()
+                if (re.search(done, app.text()) if isinstance(done, str) else done()):
+                    return
+                time.sleep(0.05)
+            self.fail("%s: not seen in %d s (worker pids shown: %r)\n%s" % (what, timeout, seen, app.text()))
+
         again = (r"engine error: worker exited \(exit code 0\) "
                  r"\(stopped again after its one automatic restart; Ctrl-R restarts\)")
-        app.wait_for(again, timeout=60)
-        app.wait_for(r"supervised ✗", timeout=10)
-        second = pids(0.2)
-        self.assertNotEqual(first, second, "the worker was not restarted once: %r" % (first,))
-        # no further restart: the same stopped worker, the same message, for a while
-        later = pids(8)
-        self.assertEqual(later, second, "a worker was started again by itself: %r" % (later,))
+        wait_noting("the first stop", r"engine error: worker exited \(exit code 0\) \(restarting in 1 s\)")
+        wait_noting("the second stop", again)
+        wait_noting("the stopped engine item", r"supervised ✗", timeout=10)
+        # the one automatic restart: two workers were shown, the one that stopped and its replacement
+        wait_noting("the pid of the worker of the automatic restart", lambda: len(seen) >= 2)
+        self.assertEqual(len(seen), 2, "the worker was not restarted exactly once: %r" % (seen,))
+        # no further restart: no other worker, the same message, for a while
+        end = time.time() + 8
+        while time.time() < end:
+            note()
+            time.sleep(0.05)
+        self.assertEqual(len(seen), 2, "a worker was started again by itself: %r" % (seen,))
         self.assertRegex(app.text(), again)
         self.assertRegex(app.text(), r"supervised ✗")
         self.assertNotIn("restarting in", app.text())
@@ -234,8 +246,9 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.wait_for(r"supervised ✗", timeout=10)
         # Restart Engine, as the message says, starts a worker again (and allows one more restart)
         app.send_keys("<C-r>")
-        app.wait_for(r"engine error: worker exited \(exit code 0\) \(restarting in 1 s\)", timeout=60)
-        self.assertNotIn(pids(0.3)[-1], second, "Restart Engine started no new worker")
+        wait_noting("the worker Restart Engine starts", lambda: len(seen) >= 3)
+        wait_noting("the stop of that worker",
+                    r"engine error: worker exited \(exit code 0\) \(restarting in 1 s\)")
 
     def test_unsaved_forgery_gets_the_weaker_mark(self):
         """Unsaved: the dash `–` only. Saved: rejected, and no tick stays in the gutter."""
