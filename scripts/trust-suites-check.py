@@ -54,6 +54,7 @@ EXEMPT_MAINS = {
     "LeanTests.FuzzMain": "pure parsers and the reducer's text paths, no job is run",
     "LeanTests.FeatureDump": "prints the command and menu registry",
     "LeanTests.DocCheck": "reads the built environment's docstrings",
+    "LeanTests.Reach": "reads the built environment and the built C objects; starts no IDEiL",
 }
 SCAN = ("tests", "scripts", "docs/qa")
 SKIP_DIRS = {"node_modules", "shots", ".lake", "__pycache__"}

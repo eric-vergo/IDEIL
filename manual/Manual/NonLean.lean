@@ -923,7 +923,7 @@ file := "Build-bundle-and-gate-scripts"
 
   The product build honours no test hook (SECURITY S-12): `static` finds no hook variable's name,
   no symbol of Ideil.Rt.TestBuild and none only the C test objects define in a product bundle or
-  binary (with a self-test on the test build); `names` holds every IDEIL\_ variable the product's
+  binary (with a self-test on the test build); `names` holds every `IDEIL_*` variable the product's
   sources name to the manual's environment page (documented, and no test hook's), as `static` does
   for the binaries' strings; `launch` starts the product once under the GUI lock with every hook
   set, expects none honoured, and quits it by its pid; `--control` runs the same on a test bundle,
@@ -2635,6 +2635,41 @@ file := "Vendored-third-party"
   Licence: Apache-2.0.
 
 
+# Documentation
+%%%
+tag := "non-lean-documentation"
+file := "Documentation"
+%%%
+
+: `SECURITY.md` (docs)
+
+  How to report a vulnerability privately, what IDEiL defends against, and where the security table
+  is (`docs/SECURITY.md`); at the top of the repository, where it is looked for. Why not Lean:
+  Documentation. Licence: Apache-2.0.
+
+: `docs/**` (docs)
+
+  Plans, decisions, status files, QA records and their screenshots, reviews, the night logs and
+  reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. Why
+  not Lean: Documentation. Licence: Apache-2.0.
+
+: `.claude/agents/**` (docs)
+
+  Definitions of the worker agents that develop this repository (implementer, tester,
+  documentation, research, review, forks); their standing brief is `docs/AGENT-RULES.md`. Why not
+  Lean: Documentation. Licence: Apache-2.0.
+
+: `docs/style_guide.png` (docs)
+
+  A style reference image from an early design stage of the interface. Why not Lean: An image.
+  Licence: Apache-2.0.
+
+: `LICENSE` (docs)
+
+  The Apache License 2.0 that IDEiL is released under. Why not Lean: Licence text. Licence:
+  Apache-2.0.
+
+
 # Manual
 %%%
 tag := "non-lean-manual"
@@ -2678,35 +2713,6 @@ file := "Manual"
   The index of the theorems about each IDEiL module, written by `scripts/proofs-check.sh` --update;
   `scripts/api-coverage.sh` adds a line from it to each such module's API page. Why not Lean: A
   table read by a shell gate. Licence: Apache-2.0.
-
-
-# Documentation
-%%%
-tag := "non-lean-documentation"
-file := "Documentation"
-%%%
-
-: `docs/**` (docs)
-
-  Plans, decisions, status files, QA records and their screenshots, reviews, the night logs and
-  reports, user-facing notes (MAC-APP, THEMES, QA-GUI), this ledger, the third-party notices. Why
-  not Lean: Documentation. Licence: Apache-2.0.
-
-: `.claude/agents/**` (docs)
-
-  Definitions of the worker agents that develop this repository (implementer, tester,
-  documentation, research, review, forks); their standing brief is `docs/AGENT-RULES.md`. Why not
-  Lean: Documentation. Licence: Apache-2.0.
-
-: `docs/style_guide.png` (docs)
-
-  A style reference image from an early design stage of the interface. Why not Lean: An image.
-  Licence: Apache-2.0.
-
-: `LICENSE` (docs)
-
-  The Apache License 2.0 that IDEiL is released under. Why not Lean: Licence text. Licence:
-  Apache-2.0.
 
 
 # Configuration

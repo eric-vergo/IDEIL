@@ -39,7 +39,7 @@ path, the user's shell): `Ideil.Rt.IO.spawnUngated`, `runUngated` and `Ideil.Rt.
 
 The type holds this much: a call of `Permit.spawn`, `run`, `loadDynlib` or `loadPlugin` needs a
 `Permit`, and one is made only by `ask` and `ofInvocation`. It does not stop a declaration from
-calling the ungated primitive, Lean's own `IO.Process.spawn` or `Lean.loadDynlib` instead. That
+calling the ungated primitive, Lean's own process start or `Lean.loadDynlib` instead. That
 is checked on the built program, after elaboration, by the reach gate (`lake exe ideil-reach
 check`, `LeanTests/Reach.lean`): every declaration of IDEiL, and of the packages linked with it,
 from which a process start, a load of native code, an import of compiled modules, an elaboration

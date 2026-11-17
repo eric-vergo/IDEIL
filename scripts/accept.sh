@@ -237,7 +237,7 @@ summary() {
     codesite) pat='^t1b: (PASS|FAIL|codesite .* SKIP)' ;;  # BP4b
     parity) pat='^parity( gate)?: (PASS|FAIL)' ;;  # FE2
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
-    product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|links the)' ;;  # TR9
+    product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|names the undocumented variable|links the)' ;;  # TR9
     provenance) pat='^   provenance: |^   build-manifest: ' ;;  # PV3
     verify-build) pat='^This build |^verify-build: ' ;;  # PV4
     th-provenance) pat='^(gui stub|TH14 timing): ' ;;  # TH14

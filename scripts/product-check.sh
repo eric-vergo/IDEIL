@@ -63,7 +63,7 @@ documented_names() {
 source_names() {
   local r="${1:-.}" f
   ( cd "$r" || exit 0
-    for f in $(find Ideil IdeilGui -name '*.lean' 2>/dev/null | LC_ALL=C sort) ./*Main.lean; do
+    for f in $(find Ideil/ IdeilGui/ -name '*.lean' 2>/dev/null | sed 's|//|/|' | LC_ALL=C sort) ./*Main.lean; do
       [ -f "$f" ] || continue
       [ "$f" = Ideil/Rt/TestBuild.lean ] && continue
       grep -oE '"IDEIL_[A-Z0-9_]+"' "$f" | tr -d '"' | LC_ALL=C sort -u | sed "s|\$| ${f#./}|"
