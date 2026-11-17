@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+"""Release check: what a published tree must not contain, and what it must.
+
+Run on a tree exported by `scripts/release-tree.sh` (any folder of files; no git needed), it
+reads every file and fails on:
+
+  home-path   a path under a user's home folder whose account name is not one of the placeholder
+              names the tests use (PLACEHOLDER_HOMES);
+  scratch     a session scratch folder of the tools the tree was written with;
+  session     a link to, or the id of, a working session;
+  branch      the name of the working branch the tree was developed on;
+  work-id     an identifier of a unit of work (a batch, a work package, a test pass, a review);
+  round       a numbered working round;
+  diary       a working log or report named as such;
+  role        a word for a role of the development workflow (in a text or in a path);
+  private     a word from the list of matters that are not public;
+  dangling    a path under docs/, scripts/, LeanTests/ or tests/ (REF_ROOTS) that a text file
+              names and the tree does not hold;
+  size        a file over 1 MiB;
+  required    a missing README.md, LICENSE or SECURITY.md at the top.
+
+The first nine are searched in every text file's lines and in every path. A hit is accepted when
+a row of the allow-list covers it: `scripts/release-allow.txt` of the checked tree, one row a
+line, `<rule> <path glob> <regular expression>`; the expression is searched in the hit's line
+(for `dangling`, in the path named). A row that accepts nothing is reported and fails the check,
+so the list cannot grow stale; the list's own lines are expressions and are not searched.
+
+The search patterns are stored in ROT13 (PATTERNS): this file and its tree then pass the check
+without an exemption for the checker itself.
+
+Python, not Lean: a check over plain files that must run on an exported tree without a build;
+it writes nothing but the self-test's scratch folder.
+
+    release_check.py TREE [--allow FILE]   check; exit 0 when nothing is found, 1 otherwise
+    release_check.py --selftest            plant one fault per rule in a scratch tree; exit 0 iff
+                                           each is caught under its rule, an allowed line passes,
+                                           a stale allow row is reported and a clean tree passes
+"""
+import codecs
+import fnmatch
+import os
+import re
+import sys
+import tempfile
+
+LIMIT = 1024 * 1024
+# The allow-list of the checked tree; its rows are expressions, so its lines are not searched.
+ALLOW = "scripts/release-allow.txt"
+REQUIRED = ("README.md", "LICENSE", "SECURITY.md")
+REF_ROOTS = ("docs", "scripts", "LeanTests", "tests")
+# The account names of the made-up home folders in tests, fixtures and documentation.
+PLACEHOLDER_HOMES = {"me", "u", "h", "x", "a", "someone", "user", "name", "you", "alice", "bob",
+                     "Shared"}
+
+
+def rot(text):
+    """ROT13 of `text` (its own inverse)."""
+    return codecs.decode(text, "rot13")
+
+
+# rule -> regular expressions, ROT13 (decode one with `python3 -c "import codecs; ..."`).
+PATTERNS = {
+    "scratch": [r"/cevingr/gzc/pynhqr", r"/gzc/pynhqr-"],
+    "session": [r"pynhqr\.nv/(pbqr|pung|funer)", r"\ofrffvba_[0-9N-Mn-m]{8,}", r"Pynhqr-Frffvba"],
+    "branch": [r"pynhqr/vqrvy-", r"vqrvy-erfrnepu-fpbcr"],
+    "work-id": [r"\o(E\q|SK|JC\q*|DN\q+|EI|ERY)-[N-M0-9][N-Mn-m0-9]*",
+                r"\o(GE|RA|SR|GU|OC|CI|YO|GK|QZ|PY|YT|SH|QBP)\q+[n-m]?\o(?![-+.]?\q)",
+                r"\oIVF-\q+"],
+    "round": [r"\o[Ee]bhaq[ -]\q", r"\oebhaq-[n-m]+ cnpxntr", r"\oEBHAQ\q"],
+    "diary": [r"\oavtug[ -](ybt|ercbeg)", r"AVTUG-(YBT|ERCBEG)", r"\oUNAQBSS\o", r"\oNTRAG-EHYRF\o"],
+    "role": [r"\obirefrre", r"\objare('f)?\o", r"\oBJARE-YVFG", r"\ofragvary\o(?! (inyhr|yvar|ebj|olgr))",
+             r"\o(fho)?ntragf?\o"],
+    "private": [r"rzonetb", r"\ouryq onpx\o", r"\oercbeg(rq)?\o.{0,40}\ocevingryl\o",
+                r"\ocevingryl ercbegrq\o",
+                r"\ouryq (irefb|punatr|chyy erdhrfg|CE|bar|pbqr|znggre|svk)\o",
+                r"\o(irefb|sbex|chyy erdhrfg|punatr) (vf|fgnlf|erznvaf) uryq\o"],
+}
+RULES = {rule: [re.compile(rot(p)) for p in pats] for rule, pats in PATTERNS.items()}
+HOME = re.compile(r"/Users/([A-Za-z0-9._-]+)")
+REF = re.compile(r"(?<![A-Za-z0-9_./~$}-])(?:%s)/[A-Za-z0-9_.+/@-]*[A-Za-z0-9_+/@-]" % "|".join(REF_ROOTS))
+# What follows a named path when it is a pattern or a prefix, not one file.
+OPEN_ENDED = ("*", "<", "{", "$", "…", "[", "?", "%", "\\")
+
+
+def files(tree):
+    """Every file of `tree` as a path relative to it, sorted; a `.git` folder is not entered."""
+    out = []
+    for base, dirs, names in os.walk(tree):
+        dirs[:] = [d for d in dirs if not (base == tree and d == ".git")]
+        out += [os.path.relpath(os.path.join(base, n), tree) for n in names]
+    return sorted(out)
+
+
+def text_of(path):
+    """The file's text, or None for a binary file (a NUL byte in the first 8 KiB) or a link."""
+    if os.path.islink(path):
+        return None
+    with open(path, "rb") as f:
+        data = f.read()
+    return None if b"\0" in data[:8192] else data.decode("utf-8", "replace")
+
+
+def line_hits(line):
+    """The (rule, matched text) pairs of one line or path for the pattern rules."""
+    out = [(rule, m.group(0)) for rule, pats in RULES.items() for p in pats for m in [p.search(line)] if m]
+    out += [("home-path", m.group(0)) for m in HOME.finditer(line) if m.group(1) not in PLACEHOLDER_HOMES]
+    return out
+
+
+def ref_exists(tree, ref, after):
+    """Whether the path `ref` named in a text is in `tree`: the file or folder itself, or, when the
+    text goes on with a pattern character or the name is cut (`after`), something it is a prefix of."""
+    full = os.path.join(tree, ref)
+    if os.path.exists(full):
+        return True
+    parent, stem = os.path.split(full.rstrip("/"))
+    if ref.endswith(".") or after.startswith(OPEN_ENDED):
+        return os.path.isdir(parent) and any(n.startswith(stem) for n in os.listdir(parent))
+    return False
+
+
+def scan(tree):
+    """Every finding of `tree` before the allow-list: (rule, path, line number, what, line)."""
+    out = []
+    for name in REQUIRED:
+        if not os.path.isfile(os.path.join(tree, name)):
+            out.append(("required", name, 0, "missing", name))
+    for rel in files(tree):
+        path = os.path.join(tree, rel)
+        if not os.path.islink(path) and os.path.getsize(path) > LIMIT:
+            out.append(("size", rel, 0, f"{os.path.getsize(path)} bytes", rel))
+        out += [(rule, rel, 0, what, rel) for rule, what in line_hits(rel)]
+        text = None if rel == ALLOW else text_of(path)
+        if text is None:
+            continue
+        for i, line in enumerate(text.split("\n"), 1):
+            out += [(rule, rel, i, what, line) for rule, what in line_hits(line)]
+            for m in REF.finditer(line):
+                if not ref_exists(tree, m.group(0), line[m.end():]):
+                    out.append(("dangling", rel, i, m.group(0), m.group(0)))
+    return out
+
+
+def allow_rows(path):
+    """The rows of the allow-list at `path`: (line number, rule, path glob, compiled expression)."""
+    rows = []
+    if not os.path.isfile(path):
+        return rows
+    for i, line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 2)
+        if len(parts) != 3:
+            raise SystemExit(f"release-check: {path}:{i}: a row is `<rule> <path glob> <expression>`")
+        rows.append((i, parts[0], parts[1], re.compile(parts[2])))
+    return rows
+
+
+def check(tree, allow=None):
+    """Check `tree`; returns the lines to print for what is not accepted (empty: the tree passes)."""
+    rows = allow_rows(allow or os.path.join(tree, ALLOW))
+    used = set()
+    out = []
+    for rule, rel, n, what, line in scan(tree):
+        ok = False
+        for i, r, glob, rx in rows:
+            if r == rule and fnmatch.fnmatch(rel, glob) and rx.search(line):
+                used.add(i)
+                ok = True
+        if not ok:
+            where = f"{rel}:{n}" if n else rel
+            out.append(f"{rule}: {where}: {what}" + (f" | {line.strip()[:120]}" if n and rule != "dangling" else ""))
+    out += [f"allow-list: row {i} ({r} {glob}) accepts nothing: remove it" for i, r, glob, _ in rows if i not in used]
+    return out
+
+
+def selftest():
+    """One planted fault per rule, an allowed line, a stale allow row and a clean tree."""
+    def put(root, rel, text):
+        """Write `text` to `rel` under `root`, making its folders."""
+        full = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def clean(root):
+        """A tree the check accepts."""
+        for name in REQUIRED:
+            put(root, name, "text\n")
+        put(root, "docs/a.md", "see scripts/b.sh and docs/a.md, tests/x/*.txt and /Users/me/proj\n")
+        put(root, "scripts/b.sh", "echo ok\n")
+        put(root, "tests/x/one.txt", "1\n")
+        put(root, "scripts/release-allow.txt", "")
+
+    plants = {
+        "home-path": ("docs/p.md", "/Users/" + rot("wnarqbr") + "/x\n"),
+        "scratch": ("docs/p.md", rot("/cevingr/gzc/pynhqr") + "-501/x\n"),
+        "session": ("docs/p.md", rot("uggcf://pynhqr.nv/pbqr/frffvba_0123NOPQ") + "\n"),
+        "branch": ("docs/p.md", "on " + rot("pynhqr/vqrvy-") + "x\n"),
+        "work-id": ("docs/p.md", "the fix of " + rot("SK-NPP8") + "\n"),
+        "round": ("docs/p.md", "in " + rot("ebhaq 7") + " this moved\n"),
+        "diary": ("docs/p.md", "see the " + rot("avtug ercbeg") + "\n"),
+        "role": ("docs/p.md", "the " + rot("birefrre") + " merges\n"),
+        "private": ("docs/p.md", "under " + rot("rzonetb") + "\n"),
+        "dangling": ("docs/p.md", "see docs/missing.md\n"),
+        "size": ("docs/big.bin", "x" * (LIMIT + 1)),
+        "required": (None, None),
+    }
+    ok = True
+    with tempfile.TemporaryDirectory(prefix="release-check-") as d:
+        base = os.path.join(d, "clean")
+        clean(base)
+        if check(base):
+            print("selftest: the clean tree fails:", check(base)); ok = False
+        for rule, (rel, text) in plants.items():
+            root = os.path.join(d, rule)
+            clean(root)
+            if rel is None:
+                os.remove(os.path.join(root, "SECURITY.md"))
+            else:
+                put(root, rel, text)
+            got = check(root)
+            if not got or not all(g.startswith(rule + ":") for g in got):
+                print(f"selftest: planted {rule} not caught as such: {got}"); ok = False
+        # a path that carries an id, an allowed line, and a stale row
+        root = os.path.join(d, "path")
+        clean(root)
+        put(root, "tests/" + rot("DN1-01") + "_x.txt", "1\n")
+        if not any(g.startswith("work-id:") for g in check(root)):
+            print("selftest: an id in a path is not caught"); ok = False
+        root = os.path.join(d, "allowed")
+        clean(root)
+        put(root, "docs/p.md", "the lock's " + rot("bjare") + " file\n")
+        put(root, "scripts/release-allow.txt", "role docs/*.md " + rot("bjare") + " file\n")
+        if check(root):
+            print("selftest: an allowed line fails:", check(root)); ok = False
+        put(root, "docs/p.md", "nothing\n")
+        if not any(g.startswith("allow-list:") for g in check(root)):
+            print("selftest: a stale allow row is not reported"); ok = False
+    print("release-check selftest:", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+def main(argv):
+    """Command line: TREE [--allow FILE] | --selftest."""
+    if argv[1:] == ["--selftest"]:
+        return selftest()
+    args = argv[1:]
+    allow = None
+    if "--allow" in args:
+        i = args.index("--allow")
+        allow = args[i + 1]
+        del args[i:i + 2]
+    if len(args) != 1 or not os.path.isdir(args[0]):
+        print("usage: release_check.py TREE [--allow FILE] | --selftest", file=sys.stderr)
+        return 2
+    bad = check(os.path.abspath(args[0]), allow)
+    for line in bad:
+        print(line)
+    print(f"release-check: {len(files(args[0]))} files, {len(bad)} finding(s):", "FAIL" if bad else "PASS")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
