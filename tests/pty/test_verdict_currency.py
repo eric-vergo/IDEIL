@@ -33,6 +33,10 @@ must be a statement of a running engine about the text the tab holds and the bui
   declarations and takes the import's constants as given: the tab shows `K+`, the gutter a ring, the
   kernel item "replayed N (imports as given)", and no tick anywhere.
 
+* **A re-check in flight after a restart.** The import is rebuilt with the file still true and the
+  re-check's answer held: while the re-check of the new run runs, neither the tab nor the theorem's line
+  shows a tick; with the answer both do.
+
 * **A re-check's answer against an Undo.** A saved forgery (`K✗`) is saved again and, while that
   re-check runs, saved once more and edited into a text the checker accepts, so the next re-check is
   of the edited text; Undo brings the saved forgery back while that re-check runs. The checker is the
@@ -169,6 +173,48 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertNotRegex(app.row(0), r"B\.lean ✓")
         # no tick is left on the theorem's line
         self.assertNotRegex(app.text(), r"✓+ +2  theorem t")
+
+    def test_no_tick_while_the_recheck_of_a_new_run_is_in_flight(self):
+        """An import rebuilt outside the editor, the file still true, the re-check's answer held: the
+        engine starts again, finishes, and its re-check runs. While it runs neither the tab nor the
+        theorem's line keeps the tick of the run before; with its answer both ticks are back."""
+        lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml",
+                   'name = "p"\ndefaultTargets = ["P"]\n[[lean_lib]]\nname = "P"\nroots = ["P.A", "P.B"]\n')
+        a = self.write("P/A.lean", "def n : Nat := 1\n")
+        b = self.write("P/B.lean", "import P.A\ntheorem t : n = 1 := rfl\n")
+        r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        tc, ctl = self.held_checker()
+        hooked = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                              ".lake", "build", "bin", "ideil-engine-hooks")
+        if not os.access(hooked, os.X_OK):
+            self.fail("no ideil-engine-hooks (lake build ideil-engine-hooks)")
+        app = self.open([b, a], env={"IDEIL_TOOLCHAIN": tc, "IDEIL_WORKER_EXE": hooked})
+        app.wait_for("supervised idle", timeout=120)
+        app.send_keys(HIDE_BAR)
+        tick = r"✓+ +2  theorem t"
+        app.wait_for(r"B\.lean ✓✓ ", timeout=60)
+        app.wait_for(tick, timeout=20)
+        # from here on a re-check's answer is held; the import is rebuilt, and B is still true
+        open(os.path.join(ctl, "hold"), "w").close()
+        self.write("P/A.lean", "def n : Nat := 1\ndef m : Nat := 2\n")
+        r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # the engine started again on the rebuilt import and finished: its re-check runs, held
+        self.held(ctl, 120)
+        end = time.time() + 3
+        while time.time() < end:
+            app.pump()
+            self.assertNotRegex(app.row(0), r"B\.lean ✓", "the tab kept a tick while the re-check ran")
+            self.assertNotRegex(app.text(), tick, "the theorem kept its tick while the re-check ran")
+            time.sleep(0.05)
+        self.assertIn("P.A was rebuilt", app.text())
+        os.remove(os.path.join(ctl, "hold"))
+        self.release(ctl)
+        app.wait_for(r"B\.lean ✓✓ ", timeout=60)
+        app.wait_for(tick, timeout=20)
 
     def test_dead_worker_never_reads_as_checked(self):
         """A worker that ends while a child holds its output open: no positive mark, one restart."""
