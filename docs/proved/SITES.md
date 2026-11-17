@@ -212,7 +212,8 @@ inside a challenge statement that moves no theorem name, made outside IDEiL and 
 comparison on the old compiled module while the card shows the new text (`matchesSource`'s own comment: "An
 edit that moves a theorem breaks this, one inside a statement may not: Lake decides when the module is
 rebuilt"). For a site from code IDEiL builds the challenge before generating (`CodeSite.buildChallenge`), and a
-save of the challenge in IDEiL asks for a new site (`LeanTests/CodeSiteUi.lean`). An edit made outside IDEiL
+save of the challenge in IDEiL asks for a check of the site, which then reports it out of date
+(`LeanTests/CodeSiteUi.lean`). An edit made outside IDEiL
 and not rebuilt is not tested.
 
 **Axioms and "proved".** "Lean statement proved" needs every axiom under the theorem permitted: the list in

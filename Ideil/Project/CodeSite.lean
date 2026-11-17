@@ -31,8 +31,8 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
 * **The generator** (`generator?`, `Ideil.Project.SiteGenerator.locate`):
   the test build's `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else the generator shipped in the app (on the
   toolchain's checked shared runtime); else the project's own
-  `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site` (the fork's
-  `feat/code-site`); an older one is reported as such. The build message ends with how the graph
+  `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site`; an
+  older one is reported as such. The build message ends with how the graph
   was laid out (`SiteGenerator.layoutNote`: with Graphviz's `dot` from the `PATH`, or in the
   page).
 * **The project** (`AutoBlueprint.projectRoot`): the folder's Lake workspace root (a path
@@ -43,11 +43,11 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   current source (`buildChallenge`), the data, the generator under the project's root at utility
   class, then the record (`site.json`): the module keys the data was read with and the
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
-  the project's Lean installation as `LEAN_SYSROOT`: for a project with a Comparator challenge it
-  loads the project's compiled modules in a worker process, compares the solution there as a
-  Verso blueprint site does, and has that installation's `leanchecker` check the site's
+  the project's Lean installation as `LEAN_SYSROOT`: for every site it loads the project's
+  compiled modules in a worker process and has that installation's `leanchecker` check the site's
   declarations and the judged theorems with every constant they depend on (the kernel replay
-  behind the site's "proved" and its check marks; `replayEnv`: the record of accepted exports
+  behind the site's "proved" and its check marks), and for a project with a Comparator challenge
+  it compares the solution there as a Verso blueprint site does (`replayEnv`: the record of accepted exports
   stays in the cache folder, the worker is the generator itself, the time limit is inside the
   generator's);
   when the challenge did not build, it is told why (`--challenge-not-built`, `Comparison`), leaves
@@ -234,8 +234,8 @@ def replaySeconds (timeoutMs : Nat) : Nat := timeoutMs / 1000 - 120
 declarations and the judged theorems with every constant they depend on, has the toolchain's
 `leanchecker`, which it finds in `LEAN_SYSROOT`, check the export from an empty environment, and
 only then calls anything proved): its record of accepted exports is kept in `folder`, beside the
-generated site, so that generating a site writes nothing into the project or the user's cache
-folder; its worker, the process that loads the compiled modules and writes the export, is the
+generated site in IDEiL's own cache folder, so that generating a site writes nothing into the
+project and nothing into the generator's own default cache folder; its worker, the process that loads the compiled modules and writes the export, is the
 generator `g` itself as IDEiL starts it (the launcher's two paths come first for the app's);
 its time limit fits inside the generator's (`replaySeconds`) unless the environment already
 names one. -/

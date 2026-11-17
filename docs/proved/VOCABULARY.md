@@ -149,8 +149,8 @@ this area have different strength:
   the challenge's current source. The headline checks that last point only by the text at each theorem's
   *name* range (`Comparator.lean` `matchesSource`), so an edit inside a statement that moves no name, not
   rebuilt, is not detected there. For a site generated from code IDEiL builds the challenge from its current
-  source before generating (`Ideil/Project/CodeSite.lean` `buildChallenge`) and asks for a new site when the
-  challenge's source is saved in IDEiL (`CodeSite.challengeSource?`; test `LeanTests/CodeSiteUi.lean`).
+  source before generating (`Ideil/Project/CodeSite.lean` `buildChallenge`) and asks for a check of the site (which then reports it out
+  of date) when the challenge's source is saved in IDEiL (`CodeSite.challengeSource?`; test `LeanTests/CodeSiteUi.lean`).
 - **A forged proof.** A solution whose proof rests on a constant added with the kernel off has no `sorry` and no
   extra axiom, so the comparison's conditions are met. The kernel replay rejects the export, and the headline
   says "Proof rejected by the kernel checker" with the checker's message (`MATRIX.md` rows M10 and M12). Where

@@ -11,13 +11,15 @@ VS Code's image preview has no toolbar of its own
 (its zoom is a status bar item); IDEiL keeps its row of controls, drawn as VS Code's toolbar
 actions: `screen-full` (Fit), `1:1` as a small text action (no codicon names it), `zoom-in`,
 `zoom-out`, each a 22 point action on the first row standing for its `[…]` cells (the cell rules,
-the hand pointer and the scripts' cells keep working); the scale (`fit`, `150%`) and the info row
+the hand pointer and the scripts' cells keep working); the scale (`fit`, `150%`; the status bar's
+item says `Whole Image` for `fit`) and the info row
 (`a.png 2×3 PNG 75 B`) in the UI font, dim; while the file is being read, `a.png checking…` in
 that row. The picture itself is the texture (`View.images`).
 
 ## References
 
-* `docs/design/chrome.md`: the image viewer's chrome.
+* `docs/design/images-and-figures.md`: the image viewer; `docs/design/chrome.md`: the toolbar
+  actions' metrics.
 -/
 
 namespace Ideil.UI.PxImage

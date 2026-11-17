@@ -20,7 +20,7 @@ Lake run is in `workspace-trust.md`.
 ## The problem
 
 1. **Switching must not re-elaborate.** With one engine per editor, every switch to another file, every
-   Go to Definition into the project and Back, elaborated the file again from its imports (tens of
+   Go to Definition into the project and Back, elaborates the file again from its imports (tens of
    seconds on a Mathlib file). VS Code keeps a Lean file worker per open document.
 2. **An engine needs Lake's answer.** IDEiL's own engines import from the header only; they must be
    given the `.olean` roots, shared libraries, plugins, options and source roots of the file's
@@ -397,8 +397,9 @@ Loads are one-minute load averages on a 24-core machine; ratios are IDEiL over t
 | `IEANTN/Erdos392.lean` | 31.55 s | 27.86 s | 0.88 (0.77) | 1.26 | 1.00 | same, 0 errors |
 | `IEANTN/ZetaAppendix.lean` | 28.06 s | 21.91 s | 0.78 (0.78) | 0.82 | 1.00 | same, 16 errors |
 
-Every per-file gate check passed. The same gate with the built-in worker and with the shared-runtime
-worker (load 9.9–31.0): wall ratios (pairs) 0.87 (1.10) and 1.12 (1.40) on `Wiener.lean`, 0.95 (0.93)
+Every per-file gate check passed in that run. Two more runs of the same gate, one with the built-in
+worker and one with the shared-runtime worker (load 9.9–31.0), did not pass its wall bound of 1.10 on
+every file: wall ratios (pairs) 0.87 (1.10) and 1.12 (1.40) on `Wiener.lean`, 0.95 (0.93)
 and 1.11 (0.96) on `Erdos392.lean`, 1.36 (1.36) and 0.98 (0.97) on `ZetaAppendix.lean`; RSS ratios
 0.99–1.00 throughout; the same diagnostics. The wall ratios moved both ways with the load on both sides
 (single `lean` runs ranged from 22.9 to 54.7 s on one file in the same stretch); the same objects run on
