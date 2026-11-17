@@ -55,6 +55,10 @@ tag := "api-Ideil.UI.TexMath-defs"
 
 {apiDecl Ideil.UI.TexMath.maxTokens}
 
+{apiDecl Ideil.UI.TexMath.argumentTokens}
+
+{apiDecl Ideil.UI.TexMath.maxNesting}
+
 {apiDecl Ideil.UI.TexMath.maxSizeEm}
 
 {apiDecl Ideil.UI.TexMath.maxExtentEm}
