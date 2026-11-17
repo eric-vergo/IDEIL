@@ -115,7 +115,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Project.Setup"}[`Ideil.Project.Setup`] — Per-file search paths and the project
   record
 * {ref "api-Ideil.Project.SiteGenerator"}[`Ideil.Project.SiteGenerator`] — The blueprint site
-  generator: which one runs, and how it laid the graph out
+  generator: which one runs, and what it printed
 * {ref "api-Ideil.Project.TexMacros"}[`Ideil.Project.TexMacros`] — A project's own TeX macros, for
   the editor's formulas
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file

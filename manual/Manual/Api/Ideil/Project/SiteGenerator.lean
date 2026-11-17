@@ -60,10 +60,6 @@ tag := "api-Ideil.Project.SiteGenerator-defs"
 
 {apiDecl Ideil.Project.SiteGenerator.locate}
 
-{apiDecl Ideil.Project.SiteGenerator.dotOnPath?}
-
-{apiDecl Ideil.Project.SiteGenerator.pageLayoutWarning}
-
 {apiDecl Ideil.Project.SiteGenerator.replayPrefix}
 
 {apiDecl Ideil.Project.SiteGenerator.Output.push}
@@ -71,5 +67,3 @@ tag := "api-Ideil.Project.SiteGenerator-defs"
 {apiDecl Ideil.Project.SiteGenerator.drain}
 
 {apiDecl Ideil.Project.SiteGenerator.replayNote}
-
-{apiDecl Ideil.Project.SiteGenerator.layoutNote}

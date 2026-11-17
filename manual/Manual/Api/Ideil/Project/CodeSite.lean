@@ -60,6 +60,10 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.siteDir}
 
+{apiDecl Ideil.Project.CodeSite.nextSite}
+
+{apiDecl Ideil.Project.CodeSite.replaceSite}
+
 {apiDecl Ideil.Project.CodeSite.inputsOf}
 
 {apiDecl Ideil.Project.CodeSite.stampOf}
