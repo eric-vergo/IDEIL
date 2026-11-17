@@ -7,14 +7,16 @@
 #
 # generator/lake-manifest.json pins every package the generator is built from: verso-blueprint,
 # verso and subverso from the project's forks (the revisions the shared test projects use) and their
-# dependencies. Each must be in generator/.lake/packages/<dir> at its pinned revision; a missing
-# one is filled from a checkout already on this machine, in this order:
+# dependencies, among them PILean (which lays out and draws the dependency graph) and LeAnTeX.
+# Each must be in generator/.lake/packages/<dir> at its pinned revision; a missing one is filled
+# from a checkout already on this machine, in this order:
 #   1. the folders in IDEIL_GENERATOR_SOURCES (colon-separated): each holds package checkouts by
 #      their Lake folder names (a .lake/packages), or is itself a git clone of one package;
 #   2. the main checkout's generator/.lake/packages (when this tree is a git worktree);
 #   3. manual/.lake/packages (verso, subverso and the dependencies they share with the manual);
-#   4. the forks' clones beside this repository (../verso, ../subverso, ../verso-blueprint);
-#   5. the shared test projects' packages (/tmp/rok5, /tmp/noper5).
+#   4. this checkout's own .lake/packages (pilean, leantex);
+#   5. the clones beside this repository (../verso, ../subverso, ../verso-blueprint, ../PILean);
+#   6. the shared test projects' packages (/tmp/rok5, /tmp/noper5).
 # A checkout at the pinned revision with no local changes is copied as an APFS clone (its build
 # comes with it); a git repository that holds the revision is cloned locally and checked out at
 # it; a partial clone (one that fetches files on demand) is never a source, and git is told not to
@@ -39,7 +41,7 @@ for a in "$@"; do
   case "$a" in
     --fetch) fetch=1 ;;
     --pins) pins=1 ;;
-    -h|--help) sed -n '4,29p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,31p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--fetch] [--pins]" >&2; exit 2 ;;
   esac
 done
@@ -65,9 +67,11 @@ candidates() {
     echo "$(dirname "$common")/generator/.lake/packages/$d"
   fi
   echo "$root/manual/.lake/packages/$d"
+  echo "$root/.lake/packages/$d"
   case "$d" in
     verso|subverso) echo "$(dirname "$root")/$d" ;;
     VersoBlueprint) echo "$(dirname "$root")/verso-blueprint" ;;
+    pilean) echo "$(dirname "$root")/PILean" ;;
   esac
   echo "/tmp/rok5/.lake/packages/$d"; echo "/tmp/noper5/.lake/packages/$d"
 }
@@ -84,7 +88,11 @@ fill() {
   while IFS= read -r c; do
     [ -d "$c" ] || continue
     if at_rev "$c" "$rev" && [ "$(basename "$c")" = "$d" ]; then
-      cp -c -R "$c" "$dest"; echo "   $name $rev: copied from $c"; return 0
+      # the copy's remote becomes the manifest's URL, which Lake compares (another spelling, such
+      # as a trailing .git, would make it clone the package again)
+      cp -c -R "$c" "$dest" && git -C "$dest" remote set-url origin "$url" &&
+        { echo "   $name $rev: copied from $c"; return 0; }
+      rm -rf "$dest"
     fi
     # a partial clone may lack the files of a revision and would fetch them: not a source
     if [ "$(git -C "$c" config --get remote.origin.promisor 2>/dev/null)" = true ]; then continue; fi

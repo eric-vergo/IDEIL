@@ -1,7 +1,7 @@
 # What a PILean figure's theorem does and does not establish
 
 PILean is a Lean image library (Apache-2.0); `lake-manifest.json` names its repository and pins it at
-`3b6ae17c19b937587484ced231834891447a4557`, the revision `lakefile.lean` requires and `manual/lakefile.lean`
+`03a97d848bc88622890ec4abfcda108dfda59396`, the revision `lakefile.lean` requires and `manual/lakefile.lean`
 uses for the manual's Verso adapter. Every picture is the value of a Lean declaration; some carry a theorem.
 IDEiL meets these pictures in two places:
 
