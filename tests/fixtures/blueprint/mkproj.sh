@@ -7,7 +7,7 @@
 #               (the first `vbp build` sleeps until cancelled; see fake-lake.sh)
 #   <dir>/elan/toolchains/leanprover--lean4---v4.35.0/bin/{lean,lake}: `lake` is fake-lake.sh
 #   <dir>/open.sh: an `IDEIL_OPEN_URL` opener appending its argument to <dir>/opened.txt
-# Run the app with ELAN_HOME=<dir>/elan IDEIL_OPEN_URL=<dir>/open.sh (IDEIL_B1_TAG tags the fake server).
+# Run the app with ELAN_HOME=<dir>/elan IDEIL_OPEN_URL=<dir>/open.sh (IDEIL_FAKE_SERVER_TAG tags the fake server).
 # IDEIL_MKPROJ_RESIDENT=1 gives the project a VersoBlueprint whose `vbp` has `--resident` and no
 # `.slow`.
 # Output: the project directory, <dir>/proj, on stdout. Exit status: 0, or the failing command's

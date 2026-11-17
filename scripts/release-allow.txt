@@ -3,9 +3,6 @@
 # the expression is searched in the line the rule matched (for `dangling`, in the path named).
 # A row that accepts nothing fails the check.
 
-# The exclude list of the published tree, where it is defined and where the ledger follows it.
-diary scripts/release-tree.sh ^  docs/
-diary scripts/purity-doc.py NOT_PUBLISHED
 # Licence texts: "the copyright owner".
 role LICENSE copyright owner
 role vendor/licenses/* [Oo]wner
@@ -55,9 +52,6 @@ role docs/QA-GUI.md `owner`
 role docs/PURITY.md gui-lock\.sh|gate-slot\.py|owner probe|copyright
 role manual/Manual/NonLean.lean owner
 role vendor/codicons/codicon.css agent
-# The style gate's own description and self-test of the references it refuses in Lean comments.
-work-id scripts/style-check.py .
-round scripts/style-check.py .
 # A drawing op named `round` in a recorded op list.
 round LeanTests/PixelChromeBase.lean ui round
 # In-bundle and build-output paths, and examples of paths in the checker's own text.
@@ -84,7 +78,7 @@ dangling scripts/docs-ratchet.py ^docs/x\.md
 dangling scripts/gen-registry.py ^LeanTests/Self
 dangling scripts/gui-flow-check.py ^(tests/gui/run|scripts/runner)\.sh
 dangling scripts/purity-doc.py not-in-the-ledger
-dangling scripts/release_check.py .
+dangling scripts/release_check.py ^(docs/(a|f|p|q|big|missing)\.(md|bin)|scripts/[bq]\.sh|tests/x/(one\.txt)?|Ideil/[FQ]\.lean|LeanTests/Q\.lean|Ideil/Missing\.lean)$
 dangling scripts/toolchain-suites-check.py ^tests/
 dangling scripts/trust-suites-check.py ^(tests/gui|LeanTests)/(good|bad|Good|Bad)
 # Files of other repositories named with their repository (`pilean:`, the generator's fork).
@@ -92,6 +86,126 @@ dangling docs/proved/FIGURES.md ^docs/(PROOFS|TRUST)\.md
 dangling docs/proved/SITES.md ^tests/VersoBlueprintTests/
 # The harness's installed packages (ignored by git).
 dangling * ^tests/harness/node_modules
-# The paths the published tree leaves out, where the exclude list is defined and followed.
-dangling scripts/release-tree.sh ^docs/(AGENT-RULES|HANDOFF)\.md
-dangling scripts/purity-doc.py ^docs/(AGENT-RULES|HANDOFF)\.md
+# Licence texts quote their own words and their authors' addresses.
+history vendor/licenses/* .
+email vendor/licenses/Lean-4-bundled-LICENSES.txt @
+# The style guide lists the history words it refuses.
+history docs/STYLE.md "used to"
+# Self-test sample paths of the gates (made-up files the self-tests write or refuse).
+dangling manual/tests/RoleChecks.lean ^c/(a|ideil_no_such_file)\.c$
+dangling scripts/docs-ratchet.py ^c/a\.c$
+dangling scripts/docs-shots.sh ^manual/static/shots/x-dark\.png$
+dangling scripts/product-check.sh ^(Ideil/Planted\.lean|c/planted\.c)$
+dangling scripts/proofs-check.sh ^proofs/DIR$
+dangling scripts/style-check.py ^(Ideil/Core/A|Ideil/CoreX|Ideil/UI/VM/RunX|manual/Page)\.lean$
+dangling tests/build/verify-build.sh ^Ideil/A\.lean$
+dangling scripts/brand-check.sh ^mac/IDE[iI]L\.icns$
+# The rows, cases and questions of the documents on what "proved" means are numbered by letter
+# (MATRIX rows M1..M13 and X1..X11 with their editor rows E1..E4, MARKS rows T1..T15,
+# QUESTIONS Q1..Q27), and the pictures of the site rows carry their row's number.
+tag docs/proved/* ^([MXTQELmx]\d{1,2}[a-c]?)$
+tag tests/gui/proved-shots/* ^[Mm]\d{1,2}$
+# The parity metrics M1..M12 of docs/measurements/vscode-parity.md, their scenario names (a
+# 5-column resize, a 60 Hz trackpad swipe) and the files they read.
+tag docs/measurements/vscode-parity.md ^([Mm]\d{1,2}|c5)$
+tag docs/measurements/elaboration-parity.md ^M11$
+tag docs/design/vscode-parity.md ^M\d{1,2}$
+tag docs/design/lean-features.md ^M7$
+tag docs/design/scrolling.md ^M2$
+tag docs/design/split-view-layout.md ^M1$
+tag docs/PURITY.md ^([Mm]\d{1,2}|tp60)$
+tag scripts/parity.sh ^([Mm]\d{1,2}|c5)$
+tag scripts/accept.sh ^M\d$
+tag scripts/trace-stats.py ^M\d$
+tag tests/parity/* ^([Mm]\d{1,2}|c5|tp60)$
+# The theme designer's neutral ladder and scroll-bar steps (S0..S6, K1..K3), shown in its tray.
+tag Ideil/UI/ThemeRules.lean ^[SK]\d$
+tag Ideil/UI/ThemeRecipe.lean ^S0$
+tag Ideil/UI/ThemeEditor/Tray.lean ^S0$
+tag Ideil/UI/PxThemeEd.lean ^S0$
+tag docs/THEMES.md ^[SK]\d$
+tag manual/static/shots/theme-editor-*.targets.txt ^[SK]\d$
+# Text the product shows: the editor groups (G1, G2), a progress line (L42), a diagnostic's line.
+tag Ideil/UI/View/StatusBar.lean ^(G2|L1)$
+tag Ideil/UI/EngineBridge/Poll.lean ^L42$
+tag docs/design/proved-and-marks.md ^(L42|Q2c)$
+tag tests/gui/split_mouse.txt ^G2$
+tag tests/scenarios/85_split_editor.txt ^G2$
+tag tests/scenarios/60_infoview_mouse.txt ^L8$
+tag tests/pty/test_crash.py ^L9$
+# Byte values, markers and formats: UTF-8 bytes, JPEG and GIF markers, struct formats, termios,
+# a Codicons code point base, SVG path commands, a colour in X11 form, an ISO time.
+tag Ideil/Core/Invisible.lean ^[A-F]\d$
+tag Ideil/Core/Hex.lean ^A0$
+tag Ideil/UI/Image.lean ^(C4|C8|GIF8)$
+tag Ideil/Project/Recovery.lean ^c2$
+tag c/ideil_gui_icons.c ^CP0$
+tag c/ideil_term.c ^CS8$
+tag c/ideil_gui_webfind.m ^M\d$
+tag tests/gui/png_probe.py ^I4s$
+tag scripts/dmg-layout-read.py ^II8s$
+tag scripts/bundle-app.sh ^Z85$
+tag scripts/gen-vt-fixtures.py ^T12$
+tag scripts/gen-theme-vscode.py ^V0$
+tag tests/pty/test_colour_query.py ^d0d0$
+tag tests/fixtures/pilean/Example/Figures/*.svg ^[CLM]\d{1,2}$
+tag scripts/c-symbols.txt ^[ev]\d{1,2}$
+# Names from other projects: Lean abbreviations (the vscode-lean4 table and its generated copy),
+# lean4lean's patch (its `l4l_` names), PrimeNumberTheoremAnd's chapter folders, Mathematics in
+# Lean's chapter files, a Verso element id, the W3C, the math fixture's labels.
+tag vendor/vscode-lean4-abbreviations.json ^[IPU]0$
+tag Ideil/Lang/AbbrevTable.lean ^[IPU]0$
+tag vendor/patches/lean4lean.patch ^l4l$
+tag docs/design/second-checker.md ^l4l$
+tag scripts/elab-parity.sh ^CH2$
+tag tests/gui/app-flows.sh ^C0[12]$
+tag tests/gui/web_codesite.txt ^cb1$
+tag vendor/licenses/Verso-search-box.txt ^W3$
+tag tests/fixtures/math/qa/Dense.lean ^L\d{1,2}$
+# Code names in docstrings (fields of the split's layout), the VT's character sets G1..G3, a C
+# timer's fields, the duplicate modules of the auto-blueprint fixture.
+tag Ideil/UI/State/Layout.lean ^(sub|ed)[12]$
+tag docs/design/terminal.md ^G3$
+tag c/ideil_gui_live.m ^t[123]$
+tag tests/fixtures/autobp/AutoBpFix/* ^Dup\d$
+# The large fixtures by their size (5,001 and 50,001 lines).
+tag * ^big50?k$
+# The test projects the suites look for under /tmp, by their folder names.
+tag * ^(rok5|noper5|pnt7)$
+# The tests' own data: paths a check plants or expects not to exist, SVG path commands, byte
+# values, the designer's ladder, line labels and editor groups the product shows, Mathematics in
+# Lean's chapter files, a Lean name of a real project, fixture names of a duplicate and a search.
+dangling LeanTests/BuildVerify.lean ^Ideil/A\.lean$
+dangling LeanTests/DocCheck.lean ^(Ideil/CoreX|Ideil/UI/VM/RunX)\.lean$
+dangling LeanTests/Fuzz/Manifest.lean ^Ideil/A\.lean$
+dangling LeanTests/OwnSourceLinks.lean ^Ideil/Core/Nope\.lean$
+dangling LeanTests/SharedHelpers.lean ^Ideil/Core/Hex$
+dangling LeanTests/DocsBooks.lean ^manual/licenses/
+dangling LeanTests/WebLinkSource.lean ^manual/(API|Guide)/$
+dangling LeanTests/WebSlimRow.lean ^manual/index\.html$
+tag LeanTests/TexBackend.lean ^[AHLMV]\d{1,2}$
+tag LeanTests/MathCost.lean ^M0$
+tag LeanTests/CodeSiteStatements.lean ^M0$
+tag LeanTests/SharedHelpers.lean ^A0$
+tag LeanTests/InvisibleChars.lean ^FE01$
+tag LeanTests/ThTermColors.lean ^d0d0$
+tag LeanTests/StringSequences.lean ^P1$
+tag LeanTests/ThPixel.lean ^S0$
+tag LeanTests/ThRecipe.lean ^l[01]$
+tag LeanTests/Fuzz/Theme.lean ^f[03]$
+tag LeanTests/ThImport.lean ^(f0|t2)$
+tag LeanTests/SymlinkOperations.lean ^(f0|o[01])$
+tag LeanTests/PaneMath.lean ^t[23]$
+tag LeanTests/FindAndSearch.lean ^(t1|t22|u11)$
+tag LeanTests/SearchScale.lean ^f\d\d$
+tag LeanTests/KeptEngines.lean ^A2$
+tag LeanTests/Library.lean ^(C0\d|D2)$
+tag LeanTests/DialogLayout.lean ^(C02|S0[12])$
+tag LeanTests/EditorFileRegressions.lean ^chi4$
+tag LeanTests/Unit.lean ^L\d{1,2}$
+tag LeanTests/GuiFeatures.lean ^L42$
+tag LeanTests/ExternalProbe.lean ^L42$
+tag LeanTests/StatusBarHidden.lean ^L4$
+tag LeanTests/SessionFolderRegressions.lean ^(G2|L1)$
+tag LeanTests/SplitEditor.lean ^G2$
+tag docs/FEATURES.md ^G2$

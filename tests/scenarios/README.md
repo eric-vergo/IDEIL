@@ -107,7 +107,7 @@ the tab), `70_comparator_audit` (120x40, `IDEIL_ENGINE=embedded`, `run` copies
 `Challenge.lean ⇄ Solution.lean` tab; `run sed` replaces the sorry, a second `open` audits to
 `✓ Printed statements match: 3 declarations, 0 sorry, …`).
 
-Code actions (E3): `71_code_actions` (120x30, embedded engine, `tests/engine/fixtures/actions.lean`
+Code actions: `71_code_actions` (120x30, embedded engine, `tests/engine/fixtures/actions.lean`
 copied to `$TMP`): Down to the `exact?` line gives `1 fix (Alt-Enter)` in the status bar, `<A-Enter>`
 opens "Quick Fix (Enter applies, Esc closes)" with `Try this: exact Nat.add_comm a b`, Enter puts
 it in the buffer (`actions.lean*`, `Applied: …`), one Ctrl-Z restores `exact?`; Down to the
@@ -124,7 +124,7 @@ in `$TMP/proj` with a `B.lean`): row 0 is the command bar, row 1 the breadcrumbs
 the symbols arrived, the status bar has `⊗ 0 ⚠ 0`; quick open of `B.lean` gives ` ok.lean ×  B.lean ×`
 on row 1, `click 20 2` on B's `×` closes it; F9 shows ` ok.lean:1:1  ⌖ ‖`, F10 a panel header ending
 in ` ⤢ ×`, Ctrl-B the sidebar's `▾ OUTLINE` with `ƒ t` / `ƒ double`. `74_decl_marks`
-(`env IDEIL_CHROME=off`, embedded engine, E1a's `status.lean`): the gutter's leading cell has `–`
+(`env IDEIL_CHROME=off`, embedded engine, `tests/engine/fixtures/status.lean`): the gutter's leading cell has `–`
 (`fg=brightblack`: a dim dash, an accomplished declaration without an independent check; `✓✓` in
 the success colour only when a second checker accepted it) on `fine`, `?` (`fg=brown`) on `holed`, `!` on `dropsArg`, `✗` (`fg=red`) on `broken`;
 a space typed at the end of line 1 clears its mark until the next status brings it back. The
@@ -133,7 +133,7 @@ harness starts every app with `IDEIL_CHROME=off`; `64_boundaries` does not set
 The declaration marks are not gated: scenarios with an engine see `✓✓`/`–`/`?`/`!`/`✗`/`⟳` in column 0
 of the gutter (`^.  1  …` rather than `^   1  …`).
 
-Blueprint build / serve / cancel: `tests/pty/test_b1.py` (a Python test, not a scenario: it
+Blueprint build / serve / cancel: `tests/pty/test_blueprint_commands.py` (a Python test, not a scenario: it
 checks processes). It fakes the toolchain: `tests/fixtures/blueprint/mkproj.sh <dir>` writes a Lake project
 with `BlueprintMain.lean` whose `lean-toolchain` is `leanprover/lean4:v4.35.0` and a fake elan tree
 `<dir>/elan/toolchains/leanprover--lean4---v4.35.0/bin/{lean,lake}`; the app runs with
@@ -149,7 +149,7 @@ step before `open $TMP/proj/A.lean 160x40` (160 columns: the check label leaves 
 Blueprint viewer in the terminal: `96_blueprint_viewer_tui` (the same project, 160x40): with no
 window server (`IDEIL_VIEWER=off`, the harness default) `Blueprint: Open` serves the site in process (`|
 blueprint :<port>`), falls back to the browser (the URL reaches `IDEIL_OPEN_URL`), Stop Server takes the port
-away. The viewer itself with a fake `IDEIL_GUI_BIN` and the jump back: `tests/pty/test_b8.py`.
+away. The viewer itself with a fake `IDEIL_GUI_BIN` and the jump back: `tests/pty/test_blueprint_viewer.py`.
 
 Sorry tracker: `89_sorry_tracker` (140x40, no engine; `$TMP/proj` with three
 files and four real `sorry`, plus one in a line comment, one in a block comment and one in a string):

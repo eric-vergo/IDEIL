@@ -1,0 +1,31 @@
+# Lean: links act only when the user follows them (tests/gui/app-flows.sh flow `gesture`: a work
+# folder with F2/Gesture.lean and the page tests/fixtures/web/gesture.html served by IDEiL's documentation
+# server as a stand-in manual, IDEIL_DOCS: only IDEiL's own pages may jump; the folder open). On load the page's script navigates to lean:decl/F2.scriptLocation, clicks a lean: link it made
+# (F2.scriptClick) and opens a lean: window (F2.scriptOpen): the native side pushes `blocked` (traced), IDEiL does
+# not jump. `web 1 click` is a click through evaluateJavaScript, which WebKit runs as a user gesture: those jump.
+resize 140 40
+wait 1500
+menu Help Documentation
+expect 15000 page 1 title = F2 gesture ready
+expect 5000 log F2.scriptLocation = true
+expect 5000 log F2.scriptClick = true
+expect 5000 log F2.scriptOpen = true
+expect log blocked = true
+expect log jump = false
+expect message !~ F2.script
+expect kind = web 1
+# followed by the user: a declaration (not in the folder: the message), a source position inside the folder
+web 1 click #decl
+expect 15000 message ~ F2.clicked was not found
+web 1 click #src
+expect 15000 file ~ F2/Gesture.lean
+expect line ~ theorem gesture
+# outside the folder: `..` and an absolute path are refused (no file opens)
+menu Help Documentation
+expect 15000 page 1 title = F2 gesture ready
+web 1 click #up
+expect 15000 message ~ ../outside.lean was not found
+web 1 click #abs
+expect 15000 message ~ /etc/hosts was not found
+expect file !~ hosts
+quit

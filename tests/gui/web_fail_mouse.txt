@@ -1,4 +1,4 @@
-# Mouse-only proof (scripts/gui-smoke.sh rF12b): ideil-gui at 140 x 40 (chrome on) on ok.lean,
+# Mouse-only proof (scripts/gui-smoke.sh flow web_fail): ideil-gui at 140 x 40 (chrome on) on ok.lean,
 # View ▸ Open URL in Web View… prefilled by IDEIL_WEB_TEST_URL with an unreachable URL (127.0.0.1:9, nothing listens),
 # its row clicked (port 9 is one WebKit refuses: it answers with an empty page): the tab keeps the URL
 # and says it could not load it; the toolbar's ⟳ (`web:reload`) loads the URL again. gui-smoke checks

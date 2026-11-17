@@ -178,7 +178,7 @@ static_selftest() {
   printf 'x IDEIL_GUI_SCRIPT y' >"$t/planted"; : >"$t/empty"
   static_check "$t/planted" >/dev/null && { echo "  selftest: a planted name passed"; ok=0; }
   printf 'x IDEIL_PLANTED_NAME y' >"$t/planted2"
-  static_check "$t/planted2" >"$t/p2.out" 2>&1; grep -q 'names the undocumented variable IDEIL_PLANTED_NAME' "$t/p2.out" || { echo "  selftest: a planted undocumented name passed"; ok=0; }
+  static_check "$t/planted2" >"$t/planted2.out" 2>&1; grep -q 'names the undocumented variable IDEIL_PLANTED_NAME' "$t/planted2.out" || { echo "  selftest: a planted undocumented name passed"; ok=0; }
   if [ -x .lake/build/bin/ideil-engine-hooks ]; then
     static_check .lake/build/bin/ideil-engine-hooks >/dev/null && { echo "  selftest: the engine's test build passed"; ok=0; }
   fi

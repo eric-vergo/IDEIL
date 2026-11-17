@@ -427,7 +427,7 @@ Tested:
 - `tests/engine/run.sh` lanes `lakeproj`, `nested`, `lakerule` (Lake never runs under another toolchain; a
   project on a toolchain that is not installed is checked outside the project), `lookup`, `plugins`.
 - `tests/pty/test_other_toolchains.py`, `tests/pty/test_project.py`, `tests/scenarios/45_nav_external.txt`,
-  the GUI flow `tests/gui/f6_bad_toolchain.txt`.
+  the GUI flow `tests/gui/bad_toolchain.txt`.
 - `scripts/elab-parity.sh --gate` is the parity measurement; it is run by hand, not by a gate.
 
 Proved (`proofs/IdeilProofs/Project/Workspace.lean`):

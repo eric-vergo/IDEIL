@@ -35,7 +35,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    next open (the record is written only by **Trust**); the shell refuses to serve a restricted
    folder's site and serves a trusted one's.
 
-The same flows in the real app, answered by mouse, are the `trust` flow of `tests/gui/t1b.sh`.
+The same flows in the real app, answered by mouse, are the `trust` flow of `tests/gui/app-flows.sh`.
 -/
 
 namespace LeanTests.TrustPrompt
@@ -169,7 +169,8 @@ def reducer (check : Check) : IO Unit := do
   check "Workspace: Manage Trust… asks again after the banner closed" (s7.dialog?.isSome) ""
   -- Esc is Stay restricted
   let (s8, cs) := keys s [.esc]
-  check "Esc: Stay restricted" (s8.dialog?.isNone && !hasJob cs (· matches .grantTrust ..)) ""
+  check "trust prompt: Esc chooses Stay restricted"
+      (s8.dialog?.isNone && !hasJob cs (· matches .grantTrust ..)) ""
   -- another surface asks for its own folder: Trust records exactly that one
   let lib : TrustSubject := { path := "/lib/book", kind := .lakeRoot, level := .restricted }
   let (s10, cs) := pressButton (s1.openTrustPromptFor #[lib]) "Trust"

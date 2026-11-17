@@ -29,7 +29,7 @@ folder, whatever its links say:
 
 The end-to-end check of a hostile project in restricted mode (nothing runs, nothing outside the
 folder is read, on every path that builds, elaborates, generates, serves or reads) is the GUI flow
-`tests/gui/t1b.sh hostile`.
+`tests/gui/app-flows.sh hostile`.
 -/
 
 namespace LeanTests.HostileFolder

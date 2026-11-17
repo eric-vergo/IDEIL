@@ -195,7 +195,7 @@ class Tests:
         self.engine = read(os.path.join(ROOT, "tests", "engine", "run.sh"))
         # what runs the gui scripts, and their text (for the stricter checks)
         self.runners = ""
-        for f in ["scripts/gui-smoke.sh", "scripts/gui-regress.sh", "scripts/v3-shots.sh", "scripts/gui-session-check.sh",
+        for f in ["scripts/gui-smoke.sh", "scripts/gui-regress.sh", "scripts/reference-shots.sh", "scripts/gui-session-check.sh",
                   "scripts/mac-smoke.sh", "scripts/mac-menu-check.sh"] + [os.path.join("tests", "gui", n) for n in os.listdir(os.path.join(ROOT, "tests", "gui")) if n.endswith(".sh")]:
             fp = os.path.join(ROOT, f)
             if os.path.exists(fp):

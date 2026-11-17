@@ -2,7 +2,8 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The tree that is published: the files of the commit `HEAD` written into an empty folder, without
-# the paths of EXCLUDE below (the one list of what is tracked but not published) and without any
+# the paths of EXCLUDE below (the one list of what is tracked but not published: the tools'
+# folder `.claude/` and the paths listed in `.claude/unpublished.txt`, one a line) and without any
 # untracked file (the tree is read from the commit with `git archive`, never from the working
 # folder).
 #   bash scripts/release-tree.sh <folder>   export; <folder> must not exist or must be empty
@@ -16,11 +17,12 @@ set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
 # What is tracked and not published. Nothing else is left out.
-EXCLUDE=(
-  .claude
-  docs/AGENT-RULES.md
-  docs/HANDOFF.md
-)
+EXCLUDE=(.claude)
+if [ -f "$root/.claude/unpublished.txt" ]; then
+  while IFS= read -r p; do
+    case "$p" in ''|'#'*) ;; *) EXCLUDE+=("$p") ;; esac
+  done <"$root/.claude/unpublished.txt"
+fi
 
 if [ "${1:-}" = "--list" ]; then printf '%s\n' "${EXCLUDE[@]}"; exit 0; fi
 [ $# -eq 1 ] && [ "${1#-}" = "$1" ] || { echo "usage: release-tree.sh <folder> | --list" >&2; exit 2; }

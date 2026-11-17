@@ -1,0 +1,6 @@
+# An expect that fails (the app exits 3); tests/gui/app-flows.sh (flow tmpfiles) checks that
+# the exit removed the run's per-process files.
+resize 140 40
+wait 500
+expect 300 file = no-such-file
+quit

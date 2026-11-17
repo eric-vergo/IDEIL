@@ -164,7 +164,7 @@ class _EngineUI:
         # after `exact hq` (end of line 4): proof done
         a.send_keys("<Down><Down><End>")
         a.wait_for(r"Ln 4, Col 13")
-        a.wait_for(r"│   (Goals accomplished ✓|No goals)")  # E2b: external has no `accomplished`
+        a.wait_for(r"│   (Goals accomplished ✓|No goals)")  # external has no `accomplished`
         self.assertNotIn("⊢ p", a.text())
         # nothing at the cursor: the blank line 7 (line 5 still says `Goals accomplished ✓`)
         a.send_keys("<Down><Down><Down><Home>")
@@ -260,7 +260,7 @@ class EmbeddedEngineUI(_EngineUI, unittest.TestCase):
 
 
 class SupervisedEngineUI(_EngineUI, unittest.TestCase):
-    """E4b: the embedded engine in an `ideil-engine --serve` worker (the default)."""
+    """The embedded engine in an `ideil-engine --serve` worker (the default)."""
     ENGINE = "supervised"
 
     def test_kill_worker_recovers(self):

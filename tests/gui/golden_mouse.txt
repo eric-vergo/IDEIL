@@ -1,5 +1,5 @@
-# The golden states (tests/gui/golden.sh, scripts/gui-regress.sh): tests/gui/v3_reference_mouse.txt's steps
-# (V3/V4's reference state) with, before each shot, the probes the masks need (`cursorpt`, `targetrects`) and an
+# The golden states (tests/gui/golden.sh, scripts/gui-regress.sh): tests/gui/reference_chrome_mouse.txt's steps
+# (the reference state of the chrome) with, before each shot, the probes the masks need (`cursorpt`, `targetrects`) and an
 # `expect` that the state is the one the golden shows, so a golden never compares a half-drawn frame.
 resize 1440 900 pt
 wait 2500
@@ -7,7 +7,7 @@ expect 10000 targets ~ tree:Basic.lean
 wait 300
 probe cursorpt
 probe targetrects
-shot v3_1_project.png
+shot reference_1_project.png
 mouse press @tree:Algebra.lean
 mouse release @tree:Algebra.lean
 mouse press @tree:Order.lean
@@ -34,21 +34,21 @@ expect tabs2 !~ (no split)
 wait 300
 probe cursorpt
 probe targetrects
-shot v3_2_split_tabs.png
+shot reference_2_split_tabs.png
 menu View Problems
 wait 600
 expect panel ~ problems
 wait 300
 probe cursorpt
 probe targetrects
-shot v3_3_problems.png
+shot reference_3_problems.png
 menu View Command Palette…
 wait 600
 expect overlay ~ pick
 wait 300
 probe cursorpt
 probe targetrects
-shot v3_4_palette.png
+shot reference_4_palette.png
 mouse press @card:status
 mouse release @card:status
 wait 300
@@ -59,7 +59,7 @@ expect overlay ~ menu
 wait 300
 probe cursorpt
 probe targetrects
-shot v3_5_tab_menu.png
+shot reference_5_tab_menu.png
 mouse press @card:status
 mouse release @card:status
 wait 300
@@ -69,5 +69,5 @@ expect targets ~ find.close
 wait 300
 probe cursorpt
 probe targetrects
-shot v3_6_find.png
+shot reference_6_find.png
 quit

@@ -192,7 +192,7 @@ def run (check : Check) : IO Unit := do
   check "keys unique, at most 24 characters (the theme editor's list keeps its width)"
     (all.all (·.key.length ≤ 24) && (all.map (·.key)).toList.eraseDups.length == all.size)
     s!"{(all.filter (·.key.length > 24)).map (·.key)}"
-  check "the V2 slots end their groups (Editor, Chrome, Panel, Diagnostics, Git, then Terminal)"
+  check "the new slots end their groups (Editor, Chrome, Panel, Diagnostics, Git, then Terminal)"
     ((all.map (·.group)).toList.eraseDups ==
       ["Editor", "Tokens", "Semantic", "Chrome", "Infoview", "Panel", "Diagnostics", "Git",
         "Terminal"]) ""
@@ -206,9 +206,10 @@ def run (check : Check) : IO Unit := do
           (!r.bg.isEmpty && ThemeVsCode.blend r.bg r.base != r.bgOut)
     check s!"table {n}: ThemeVsCode.blend = the generated fgOut / bgOut" bad.isEmpty
       s!"{bad.map fun r => (r.slot.key, r.fg, r.bg, r.base, r.fgOut, r.bgOut)}"
-    check s!"table {n}: the V2 rows are exactly the V2 slots"
+    check s!"table {n}: the new rows are exactly the new slots"
         ((rows.filter (·.new)).size == 116) ""
-  check "blend table" (ThemeVsCode.blend "#276782DD" "#121314" == "#245C73" &&
+  check "theme: blending translucent colours over a base gives the table values"
+      (ThemeVsCode.blend "#276782DD" "#121314" == "#245C73" &&
     ThemeVsCode.blend "#FFFFFF22" "#191A1B" == "#383939" &&
     ThemeVsCode.blend "#3994BC55" "#121314" == "#1F3E4C" &&
     ThemeVsCode.blend "#00000000" "#191A1B" == "#191A1B" &&
@@ -317,7 +318,7 @@ def run (check : Check) : IO Unit := do
     (oldGui && Palette.ofTheme (Theme.ofSpec .darkPlusGui) == Palette.legacy &&
         Palette.ofTheme Theme.gui == Palette.legacy &&
      Palette.ofTheme (Theme.ofSpec .light) == lightPal) ""
-  check "Dark+'s V2 slots from VS Code Dark+ (tab hover none: VS Code draws none)"
+  check "Dark+'s new slots from VS Code Dark+ (tab hover none: VS Code draws none)"
     ((ThemeSpec.darkPlusGui.get .listHover).bg == hexOf "#2A2D2E" &&
         (ThemeSpec.darkPlusGui.get .tabHover) == {} &&
      (ThemeSpec.light.get .listHover).bg == hexOf "#E8E8E8") ""

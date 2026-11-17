@@ -166,7 +166,7 @@ private def part3 (check : Check) : IO Unit := do
     "on the Markdown tab: no engine for it, but the open Lean tab keeps the engine (no \
     shutdown)"
     (EngineBridge.noEngineFor t1 && EngineBridge.anyEngineTab t1) ""
-  check "only Markdown tabs: shut down as F-1"
+  check "only Markdown tabs: shut down with the last engine tab"
     (!EngineBridge.anyEngineTab (tui #[md])) ""
 
   -- the split placeholder (and every untitled tab) has no engine until saved
@@ -194,7 +194,8 @@ private def part3 (check : Check) : IO Unit := do
   check "on `theorem`: `Nothing to rename here`, no prompt"
     (r1.message == "Nothing to rename here" && r1.overlay.isNone && r1.navReq?.isNone) r1.message
   let (r2, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨5, 1⟩))
-  check "on `def` too" (r2.message == "Nothing to rename here") r2.message
+  check "rename: a cursor on the def keyword also finds nothing to rename"
+      (r2.message == "Nothing to rename here") r2.message
   let (r3, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨5, 30⟩))
   check "on a number (`2`)" (r3.message == "Nothing to rename here") r3.message
   let (r4, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨0, 8⟩))

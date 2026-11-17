@@ -11,7 +11,8 @@ import LeanTests.Support.Events
 /-!
 # Trust records say what the user agreed to; git's trust subject is the folder git reads; titles
 
-Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FXTR2B_ONLY=1` runs these with the
+Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_TRUST_RECORDS_ONLY=1` runs these
+with the
 other modules of the same fixes).
 
 1. **The trust store's line format** (`Ideil.UI.TrustStore`): recording a path either records

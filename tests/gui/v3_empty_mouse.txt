@@ -1,6 +1,0 @@
-# The empty window (no folder, no file: the Welcome tab), for the reference shots
-# (V3_SHOTS_EMPTY=1 bash scripts/v3-shots.sh tests/gui/v3_empty_mouse.txt). Mouse-only.
-resize 1440 900 pt
-wait 2000
-shot v3_0_empty.png
-quit

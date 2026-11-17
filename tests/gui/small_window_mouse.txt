@@ -1,0 +1,21 @@
+# The smallest window sweep (item 8): 720 x 480 points with the panel, the palette, a
+# tab's menu; nothing may overlap or be cut mid-glyph. Mouse-only; run by scripts/reference-shots.sh.
+resize 720 480 pt
+wait 2500
+menu View Problems
+expect panel ~ problems
+wait 300
+shot small_window_0.png
+menu View Command Palette…
+expect overlay ~ pick
+wait 300
+shot small_window_palette.png
+mouse press @tile:editor
+mouse release @tile:editor
+expect overlay = none
+mouse press @tabs.more
+mouse release @tabs.more
+expect overlay ~ menu
+wait 300
+shot small_window_menu.png
+quit

@@ -153,10 +153,10 @@ menu_item() {
 }
 for _ in $(seq 1 60); do drive window >/dev/null 2>&1 && break; sleep 0.5; done
 drive window >/dev/null || { echo "flicker-run: no window" >&2; exit 1; }
-read -r X0 Y0 <<<"${FLICKER_AT:-40 40}"; W0=$W; H0=$H
+read -r X0 Y0 <<<"${FLICKER_AT:-40 40}"; W_START=$W; H_START=$H
 vis="$(drive visible)"; [ -n "$vis" ] || { echo "flicker-run: no display" >&2; exit 1; }
 # the wanted frame inside the display's visible frame; every drag places the window again for itself
-read -r X Y W H < <(place "$X0" "$Y0" "$W0" "$H0" "$vis" "" "") || exit 1
+read -r X Y W H < <(place "$X0" "$Y0" "$W_START" "$H_START" "$vis" "" "") || exit 1
 sleep 1.5; drive activate; drive axmove "$X" "$Y"; drive axsize "$W" "$H"; sleep 1
 drive display >"$dir/display.txt"  # the displays at the start; every drag checks them again
 case "$scen" in
@@ -173,7 +173,7 @@ for d in "${drags[@]}"; do
   IFS=, read -r -a o <<<"$offs"
   rec="$dir/$name"; rm -rf "$rec"; mkdir -p "$rec"
   # this drag's frame: inside the visible frame with room for the edge it moves (`place`)
-  if ! read -r X Y W H < <(place "$X0" "$Y0" "$W0" "$H0" "$vis" "$zone" "$offs" 2>"$rec/place.err"); then
+  if ! read -r X Y W H < <(place "$X0" "$Y0" "$W_START" "$H_START" "$vis" "$zone" "$offs" 2>"$rec/place.err"); then
     cat "$rec/place.err" >&2; res=1; continue
   fi
   rm -f "$rec/place.err"

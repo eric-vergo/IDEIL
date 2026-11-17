@@ -377,7 +377,7 @@ date and sha256 above.
 
 To update: download the release's `katex.tar.gz`, check its sha256 against the release page, copy `fonts/*.woff2`
 and the tag's `LICENSE` into `vendor/katex/`, move LeAnTeX to the same release (its metric tables are generated
-from it), run `tests/gui/m2_*_mouse.txt` and `tests/gui/math_parity.sh`, and update the version, date and hashes
+from it), run `tests/gui/math_*_mouse.txt` and `tests/gui/math_parity.sh`, and update the version, date and hashes
 here.
 
 ## PILean (build time only)

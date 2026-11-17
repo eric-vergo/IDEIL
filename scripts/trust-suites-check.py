@@ -141,7 +141,7 @@ def check(root):
 def selftest():
     """A tree with one migrated and one unmigrated launcher, and one main of each kind: the check
     must count four suites, two migrated, and name the two others."""
-    with tempfile.TemporaryDirectory(prefix="tr8-trust-suites.") as d:
+    with tempfile.TemporaryDirectory(prefix="trust-suites.") as d:
         for sub in ("scripts", "tests/gui", "LeanTests"):
             os.makedirs(os.path.join(d, sub))
         with open(os.path.join(d, "lakefile.lean"), "w", encoding="utf-8") as fh:

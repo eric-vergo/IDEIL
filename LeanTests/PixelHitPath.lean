@@ -24,12 +24,13 @@ of a pointer there: the cell a press stands for (`strict`) and the cell a drag s
 pixel action of a left press, the point's fraction of its text cell; then the named-target list
 (`PxTargets.lines`), a scripted press at every named target (`resolveTargets`), the composed
 frame (`render` and `PxFrame.screen`: cells, chrome ops, tiles, images, cursor). The digests are
-compared with `tests/b5/hit-digests.txt`, written by the code before the view-model refactor: a
+compared with `tests/digests/hit-digests.txt`, written by the code before the view-model refactor: a
 refactor of the hit path or of the painters must leave every digest as it was.
 
-- `IDEIL_B5_HIT_UPDATE=1` rewrites the digest file (only for a change that is meant to change what
+- `IDEIL_HIT_DIGESTS_UPDATE=1` rewrites the digest file (only for a change that is meant to change
+what
   a point hits or what a frame shows; say so in the commit).
-- `IDEIL_B5_HIT_DUMP=<dir>` writes every scene's probes as text (`<dir>/<scene>.txt`), to diff
+- `IDEIL_HIT_DIGESTS_DUMP=<dir>` writes every scene's probes as text (`<dir>/<scene>.txt`), to diff
   two builds when a digest differs.
 
 It also prints the stub frame times (composition, the named targets, the pointer's cell).
@@ -245,7 +246,7 @@ def digest (ls : Array String) : String :=
   let d := Nat.toDigits 16 h.toNat
   String.ofList (List.replicate (16 - min 16 d.length) '0' ++ d)
 
-private def goldenPath : System.FilePath := "tests/b5/hit-digests.txt"
+private def goldenPath : System.FilePath := "tests/digests/hit-digests.txt"
 
 /-- The grid step in points (a scene's every `step`-th point in both directions). -/
 def step : Nat := 6
@@ -286,8 +287,8 @@ def timing (s : State) : IO String := do
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  let dump? ← IO.getEnv "IDEIL_B5_HIT_DUMP"
-  let update? := (← IO.getEnv "IDEIL_B5_HIT_UPDATE").isSome
+  let dump? ← IO.getEnv "IDEIL_HIT_DIGESTS_DUMP"
+  let update? := (← IO.getEnv "IDEIL_HIT_DIGESTS_UPDATE").isSome
   let gold ← golden
   let mut rows : Array String := #[]
   for (name, s) in scenes do
@@ -302,7 +303,7 @@ def run (check : Check) : IO Unit := do
       check s!"hit and frame digest unchanged: {name}" (want == some d)
           s!"digest {d}, file {want}"
   if update? then
-    IO.FS.createDirAll "tests/b5"
+    IO.FS.createDirAll "tests/digests"
     IO.FS.writeFile goldenPath ("\n".intercalate rows.toList ++ "\n")
     IO.println s!"wrote {goldenPath} ({rows.size} scenes)"
   check "every scene has pixel geometry and named targets"

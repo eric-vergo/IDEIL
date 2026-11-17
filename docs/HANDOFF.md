@@ -113,7 +113,7 @@ the repository and not guaranteed to last).
    `verso-slides` at the generator's pins) are in `<session>/keep/generator-sources/`; point
    `IDEIL_GENERATOR_SOURCES` (colon-separated checkout folders) at a copy for `scripts/generator-build.sh` and
    `bundle-app.sh`; without them the bundle needs `--no-generator`.
-7. **The figures flow** (`tests/gui/t1b.sh figures`) skips unless `T1B_PILEAN` names a PILean checkout whose
+7. **The figures flow** (`tests/gui/app-flows.sh figures`) skips unless `APP_FLOWS_PILEAN` names a PILean checkout whose
    example generator is built (`verso/example`); use a local clone of `/Users/eric/Github/PILean` at the pin.
 
 Then `touch /tmp/ideil-testprojects.ready`. The VS Code test copy is not re-created (a download the owner
@@ -121,7 +121,7 @@ allows); the parity runner reads VS Code's recorded figures (`docs/qa/round8/par
 
 ## Gate tools
 
-- `bash scripts/batch-gate.sh --id <ID> …` — a batch's one gate (AGENT-RULES "Gates"); it always runs every fast
+- `bash scripts/gate.sh --id <ID> …` — a batch's one gate (AGENT-RULES "Gates"); it always runs every fast
   static and documentation check of the quick gate and prints the stages it left to the sentinel; `--manual`
   builds the whole manual and takes a gate place itself, `--no-build` skips the build.
 - `python3 -I scripts/gate-slot.py take|free <ID>` — a gate place for a heavy run; two at once across every

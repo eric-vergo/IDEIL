@@ -12,7 +12,8 @@ import LeanTests.Support.Fixtures
 /-!
 # Symbolic links in recursive file operations
 
-Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FX5_ONLY=1` runs these alone).
+Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_SYMLINK_CHECKS_ONLY=1` runs these
+alone).
 Every tree here is built in a fresh temporary directory (`withTempDir`, under `$TMPDIR`), and every
 destructive call is pointed only inside it.
 
@@ -77,7 +78,7 @@ def removal (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.createDirAll (tmp / "root" / "sub")
   IO.FS.writeFile (tmp / "root" / "sub" / "own.txt") "mine\n"
   sh tmp s!"ln -s '{out}' root/sub/ln && ln -s '{out / "precious.txt"}' root/f && \
-    ln -s nowhere root/dangling && ln -s /fx5-no-such-path root/dangling-abs"
+    ln -s nowhere root/dangling && ln -s /no-such-path-at-all root/dangling-abs"
   let r1 ← try Ideil.Rt.IO.removeAll (tmp / "root"); pure "" catch e => pure (toString e)
   check "removeAll: a link to a folder outside survives with its contents, as do linked files"
     (r1.isEmpty && !(← present (tmp / "root")) && (← snapshot out) == before)
@@ -126,7 +127,7 @@ entry's own folder and its parent (cycles), a sibling inside the root, and dangl
 def targets (base : System.FilePath) : Array String :=
   #[(base / "out").toString, (base / "out" / "o0.txt").toString, (base / "beside").toString,
     (base / "root").toString, base.toString, ".", "..", "d0", "f0.txt", "nowhere",
-    "/fx5-no-such-path", (base / "out" / "l-in-out").toString]
+    "/no-such-path-at-all", (base / "out" / "l-in-out").toString]
 
 /-- Generate the tree of seed `seed` under `base`: `out` (files, a folder, a link of its own),
 `beside` (a file) and `root`, three levels of folders, files and links (`targets`). -/

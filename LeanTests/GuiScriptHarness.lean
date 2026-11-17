@@ -43,12 +43,13 @@ def run (check : Check) : IO Unit := do
   check "parse: expect without an operator or a key is an error"
     ((Script.parseLine "expect tab A.lean") matches .error _ &&
         (Script.parseLine "expect ~ x") matches .error _) ""
-  check "parse: probe <key…>"
+  check "script: parse accepts a probe line with a key and a target"
     ((Script.parseLine "probe target tab:a.lean") matches .ok (some (.probe "target tab:a.lean")))
         ""
   check "parse: web <id> <verb> [arg]; unknown verb / bad id are errors"
-    ((match Script.parseLine "web 2 click a[href=\"lean:decl/B8.alpha\"]" with
-      | .ok (some (.web 2 js _)) => js.contains "querySelector('a[href=\"lean:decl/B8.alpha\"]')"
+    ((match Script.parseLine "web 2 click a[href=\"lean:decl/Viewer.alpha\"]" with
+      | .ok (some (.web 2 js _)) =>
+        js.contains "querySelector('a[href=\"lean:decl/Viewer.alpha\"]')"
       | _ => false) &&
      (Script.parseLine "web 1 button Dock") matches .ok (some (.web 1 "@button:Dock" _)) &&
      (Script.parseLine "web 1 fly x") matches .error _ &&
@@ -232,7 +233,8 @@ def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) (diags : Bool 
       { kind := .press, button := .left, col := 0, row := 0, target := "status:lang" },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:lang" }]
   let some sh ← IdeilGui.step b {} sh | check "lang shell 2" false ""; return
-  check s!"status: a press on @status:lang opens the language picker ({w}x{h})"
+  check s!"status: a press on @status:lang opens the language picker ({w}x{h}{if diags then "
+      , with a diagnostic" else ""})"
     (match sh.st.overlay with | some (.quickPick q) =>
                                 (q.titleOverride?.getD "").startsWith
                                 "Select Language Mode" | _ => false)

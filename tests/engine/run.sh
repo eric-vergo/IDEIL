@@ -624,7 +624,7 @@ if lane nested; then
 # not downloaded" warning instead of a fetch; external: its server's `lake` runs from `/`, outside any workspace). Every `lake` is a logging wrapper: the
 # bin of ELAN_HOME's stand-in IDEiL toolchain (embedded, supervised: `Project.binDir`; external: the server runs that toolchain's
 # `lean` with LEAN_SYSROOT at it, so its workers' `lake setup-file` is the wrapper too; an inherited LAKE is not passed on).
-np="$(cd "$(mktemp -d /tmp/ideil-f12-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
+np="$(cd "$(mktemp -d /tmp/ideil-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
 (cd "$np/proj" && "$lake" build >"$out/nestedpkg-build.log" 2>&1)
 realbin="${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.35.0/bin"; mkdir -p "$tcb"
 ln -s "$realbin/lean" "$tcb/lean"; ln -s "$realbin/../lib" "$tcb/../lib"
@@ -660,7 +660,7 @@ if lane rok; then
 # prefix`), and a scratch file in the project gets Mathlib's `norm_num` answer. On an APFS clone of /tmp/rok5 (never
 # the original); skipped when /tmp/rok5 is absent.
 if [ -f /tmp/rok5/lake-manifest.json ] && [ -d /tmp/rok5/.lake/packages/verso-slides ]; then
-  rk="$(cd "$(mktemp -d /tmp/ideil-f3-rok.XXXXXX)" && pwd -P)"
+  rk="$(cd "$(mktemp -d /tmp/ideil-rok.XXXXXX)" && pwd -P)"
   cp -c -R /tmp/rok5 "$rk/rok" 2>/dev/null || cp -R /tmp/rok5 "$rk/rok"
   "$bin" --engine supervised --timeout 300000 --diags "$rk/rok/RokickiConstant/Defs.lean" >"$out/rok-defs.diags" 2>"$out/rok-defs.diags.err"
   if [ ! -s "$out/rok-defs.diags" ] && ! grep -q "not downloaded" "$out/rok-defs.diags.err"; then pass=$((pass+1)); else
@@ -679,7 +679,7 @@ if lane oldtc; then
 # the external engine there) copied to a path with a space and an apostrophe: symbols, diagnostics
 # and an import of the package through that toolchain's `lean --server` / `lake setup-file`
 if ideil_toolchain_dir "$(cat "$root/tests/fixtures/oldtc/lean-toolchain")" >/dev/null; then  # its own toolchain, installed
-  odir="$out/ideil o1's proj"; rm -rf "$odir"; cp -R "$root/tests/fixtures/oldtc" "$odir"
+  odir="$out/ideil one's proj"; rm -rf "$odir"; cp -R "$root/tests/fixtures/oldtc" "$odir"
   printf 'import Oldtc.Outline\n\ndef q : Oldtc.Pair := default\n#check (q.fst : Nat)\n' >"$odir/Oldtc/Imp.lean"
   "$bin" --engine external --verbose --timeout 180000 --symbols "$odir/Oldtc/Outline.lean" >"$out/oldtc.symbols" 2>"$out/oldtc.symbols.err"
   check "oldtc Outline.symbols [external, 4.34.1, path with space and apostrophe]" "$root/tests/fixtures/oldtc/Outline.symbols.expected" "$out/oldtc.symbols"
@@ -888,7 +888,7 @@ cp "$fx/comparator/Challenge.lean" "$cmp/Comparator/Challenge.lean"
 printf 'import Cmp\n\ntheorem double_eq (n : Nat) : double n = 2 * n := by\n  unfold double; omega\n' \
   >"$cmp/Comparator/Solution.lean"
 (cd "$cmp" && "$lake" build >"$out/cmpproj-build.log" 2>&1) || { echo "cmpproj build failed"; cat "$out/cmpproj-build.log"; }
-cmplink="$(mktemp -d /tmp/ideil-f3-cmp.XXXXXX)"
+cmplink="$(mktemp -d /tmp/ideil-cmp.XXXXXX)"
 cp -R "$cmp/lakefile.toml" "$cmp/lean-toolchain" "$cmp/Cmp.lean" "$cmp/Comparator" "$cmplink/"
 [ -f "$cmp/lake-manifest.json" ] && cp "$cmp/lake-manifest.json" "$cmplink/"
 ln -s "$cmp/.lake" "$cmplink/.lake"
@@ -932,7 +932,7 @@ if lane plugins; then  # Lake's plugins in the shared-runtime worker (tests/fixt
 # does). A crash in the plugin ends that file's worker only: the supervisor reports it and exits normally.
 # These two lanes are about the default worker: they clear IDEIL_WORKER_RUNTIME, so a run of the suite on
 # the fallback (IDEIL_WORKER_RUNTIME=builtin) still checks the default here.
-pp="$(cd "$(mktemp -d /tmp/ideil-en9-plug.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/pluginproj/." "$pp/proj"
+pp="$(cd "$(mktemp -d /tmp/ideil-engine-plug.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/pluginproj/." "$pp/proj"
 (cd "$pp/proj" && "$lake" build && "$lake" setup-file Native.lean) >"$out/pluginproj-build.log" 2>&1
 env -u IDEIL_WORKER_RUNTIME "$bin" --engine supervised --timeout 120000 --diags "$pp/proj/Native.lean" >"$out/plugin-native.diags" 2>"$out/plugin-native.err"
 if grep -qx '3:1-3:11 info: native 42' "$out/plugin-native.diags"; then pass=$((pass+1)); else
@@ -959,7 +959,7 @@ if lane runtime; then  # the runtime check against stand-in toolchain folders
 # supervised engine falls back to the built-in engine, says so once (`engine note:`: the toolchain, what is
 # wrong, what is lost) and reports the same diagnostics; `--runtime-check` names the problem and exits 1.
 real="$IDEIL_SUITE_TOOLCHAIN_DIR"
-st="$(cd "$(mktemp -d /tmp/ideil-en9-rt.XXXXXX)" && pwd -P)"
+st="$(cd "$(mktemp -d /tmp/ideil-engine-rt.XXXXXX)" && pwd -P)"
 # standin DIR MODE: the stand-in toolchain at DIR (MODE missing or swapped).
 standin() {
   mkdir -p "$1/lib/lean"

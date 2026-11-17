@@ -10,7 +10,7 @@
  * queue: where AppKit performs a menu item chosen through Accessibility, mostly the idle wait). `blur` / `unblur`: c/ideil_gui_inject2.m. And the size probe
  * (IDEIL_GUI_LIVE_MARK=1): at the bottom left, 2-point cells white, black, the canvas width and height in
  * pixels (14 bits each, most significant first, white = 1), white; read back from captures by
- * tests/gui/a4_probe.py. Objective-C (ARC): NSEvent and NSWindow are AppKit API. */
+ * tests/gui/resize_probe.py. Objective-C (ARC): NSEvent and NSWindow are AppKit API. */
 #ifdef __APPLE__
 #include "ideil_gui_mac.h"
 #include <stdio.h>

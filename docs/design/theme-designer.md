@@ -292,8 +292,8 @@ elements a nudge changes are exactly those the value map gives that slot; the sl
 `ThemeSlot.drawnIn`'s, apart from an exact table of states no scene shows (pointer or focus states, a semantic
 token, a stale infoview, a slot hidden at the terminal's reference size), so a scene that starts reaching an
 excepted slot fails until the table follows; a pair's ratio from provenance equals a fresh render's; and every
-preset's frames are unchanged by the information recolour (`tests/th/frame-digests.txt`). The quick run takes
-each check's quick presets; `IDEIL_TH_FULL=1` (the `th-provenance` row of `scripts/accept.sh`) takes every preset.
+preset's frames are unchanged by the information recolour (`tests/digests/frame-digests.txt`). The quick run takes
+each check's quick presets; `IDEIL_THEME_FULL=1` (the `th-provenance` row of `scripts/accept.sh`) takes every preset.
 
 ### Drawing the slots nothing painted
 
@@ -573,7 +573,7 @@ the one-minute load average noted.
 
 ## What is tested and what is proved
 
-Tested (the stub suite runs from `LeanTests/Gui.lean`; `IDEIL_TH_ONLY=1` runs the theme checks alone):
+Tested (the stub suite runs from `LeanTests/Gui.lean`; `IDEIL_THEME_SUITES_ONLY=1` runs the theme checks alone):
 
 - The model: `LeanTests/Dark2026Theme.lean` (generated tables, presets, the text format's round trip, the generated
   table in `docs/THEMES.md`), `LeanTests/ThColor.lean` (the colour core), `LeanTests/ThRecipe.lean` (every slot
@@ -589,16 +589,16 @@ Tested (the stub suite runs from `LeanTests/Gui.lean`; `IDEIL_TH_ONLY=1` runs th
   frame, the reference size, every minimum against its neighbour, re-theming equals preparing again, the import
   closures hold no `State`), `LeanTests/ThProv.lean` (above), `LeanTests/ThDraw.lean` (each slot drawn and
   named by a click), `LeanTests/ThCompose.lean` (the embed changes no host cell, op or tile; the store sizes
-  against the C sources), `tests/th/frame-digests.txt`, `tests/th/screen-digests.txt`.
+  against the C sources), `tests/digests/frame-digests.txt`, `tests/digests/screen-digests.txt`.
 - The Check page and the pair: `LeanTests/ThCheck.lean`, `LeanTests/ThPair.lean`.
 - VS Code files and the terminal: `LeanTests/ThImport.lean`, `LeanTests/ThTermColors.lean`,
-  `tests/pty/test_th16.py`, the fuzz targets in `LeanTests/Fuzz/Theme.lean` and `LeanTests/Fuzz/Term.lean`.
+  `tests/pty/test_colour_query.py`, the fuzz targets in `LeanTests/Fuzz/Theme.lean` and `LeanTests/Fuzz/Term.lean`.
 - Through the real binaries: the terminal scenarios `tests/scenarios/72_theme_editor.txt`, `86_theme_mouse.txt`,
   `129_theme_designer.txt`, `133_save_theme_outside_designer.txt`, `134_theme_recipe_hand_edit.txt`,
-  `135_export_theme_replace.txt`, `TH5b_theme_recipe_restart.txt`, `TH7_check_depth16.txt`, `TH8_theme_import.txt`,
-  `TH9_theme_pair.txt`, `TH18_theme_header.txt`, `THFIX_theme_fixes.txt`; the GUI flows
-  `tests/gui/theme_mouse.txt`, `check_mouse.txt`, `th8_import.txt`, `th8_export.txt`, `th8_import_restart.txt`,
-  `th9_pair_follow.txt`, `th12_slots.txt`, `th18_header.txt`, and the theme designer's golden
+  `135_export_theme_replace.txt`, `theme_recipe_restart.txt`, `theme_check_depth16.txt`, `theme_import.txt`,
+  `theme_pair.txt`, `theme_designer_header.txt`, `theme_fixes.txt`; the GUI flows
+  `tests/gui/theme_mouse.txt`, `check_mouse.txt`, `theme_import.txt`, `theme_export.txt`, `theme_import_restart.txt`,
+  `theme_pair_follow.txt`, `theme_slots.txt`, `theme_header.txt`, and the theme designer's golden
   (`tests/gui/golden.sh`).
 - The gate: `scripts/gen-theme-vscode.py --check --self-test` (`theme-sync` in `scripts/qa.sh`).
 

@@ -99,9 +99,9 @@ def run (check : Check) : IO Unit := do
       "Not opening /") r1.message
   -- Open File with no folder; temporary directories
   let n0 := gui #[tdoc "/tmp/x.lean"]
-  let (_, nc) := n0.pathPicked .file (.picked "/tmp/qa1/fx/ok.lean")
+  let (_, nc) := n0.pathPicked .file (.picked "/tmp/work/fx/ok.lean")
   check "Open File with no folder asks for the file's project first"
-    (hasJob nc (· == .checkPath .file "/tmp/qa1/fx/ok.lean") && (opens nc).isEmpty) ""
+    (hasJob nc (· == .checkPath .file "/tmp/work/fx/ok.lean") && (opens nc).isEmpty) ""
   let (_, nc2) := s0.pathPicked .file (.picked "/w/b.lean")
   check "with a folder open the file just opens" (opens nc2 == #["/w/b.lean"]) ""
   check "the temporary directories themselves are temporary"
@@ -110,7 +110,7 @@ def run (check : Check) : IO Unit := do
      Ideil.Project.Tree.isTempPath (some "/var/folders/x/T/") "/var/folders/x/T" &&
      !Ideil.Project.Tree.isTempPath none "/private/tmpx") ""
   -- a session file ignored once, kept aside
-  check "ignoreReason"
+  check "session: ignoreReason names the version mismatch"
     (Session.ignoreReason "version = 7\nroot = /x\n" == "version 7 (this IDEiL reads version 1)" &&
      Session.ignoreReason "garbage" == "unreadable (no version line)") ""
   withTempDir fun tmp => do
@@ -123,7 +123,8 @@ def run (check : Check) : IO Unit := do
       (l1.isNone && !(← f.pathExists) && (← (tmp / "abc.bad").pathExists) && why.startsWith
         "version 7" && again.isEmpty) why
     let (m1, _) := update s0 (.app (.sessionIgnored why))
-    check "the message" (m1.message == s!"session file ignored: {why}") m1.message
+    check "session: the ignored file message names the reason" (m1.message == s!"session file \
+        ignored: {why}") m1.message
     -- a restored cursor column does not scroll the GUI's first view (initialState at 0 ×
     -- 0)
     let proj := tmp / "proj"
@@ -150,7 +151,8 @@ def run (check : Check) : IO Unit := do
     (Ideil.Lang.MarkdownLex.inlines "open <http://localhost:8000>." ==
        #[.text "open ", .link "http://localhost:8000" "http://localhost:8000", .text "."] &&
      Ideil.Lang.MarkdownLex.inlines "<span>x" == #[.html "<span>", .text "x"] &&
-     Ideil.Lang.MarkdownLex.isAutolink "a@b.org" && !Ideil.Lang.MarkdownLex.isAutolink "a b:c") ""
+     Ideil.Lang.MarkdownLex.isAutolink "a@example.org" &&
+       !Ideil.Lang.MarkdownLex.isAutolink "a b:c") ""
   -- Cancel with the colour unchanged gives the theme its name back
   let th0 := (gui #[tdoc "/w/a.lean"] "/w")
   let th1 := LeanTests.Support.withRecipe (Command.run .openThemeEditor th0).1

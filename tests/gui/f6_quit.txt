@@ -1,5 +1,0 @@
-# A short run that quits normally; tests/gui/t1b.sh (flow tmpfiles) checks that the
-# run left none of its per-process files in $TMPDIR and removed a day-old one of a dead process.
-resize 140 40
-wait 800
-quit

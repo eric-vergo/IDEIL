@@ -396,12 +396,12 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   ThFile.run ck  -- the recipe in theme.conf: reader, writer, hostile #@ lines
   ThScenes.run ck  -- the theme designer's sample scenes
   ThProv.runAll ck  -- paint provenance: guards, codes and the quick presets' probes
-  ThProv.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThProv.runTiming ck  -- a timing unit (IDEIL_THEME_NO_TIMING=1 leaves it out)
   LeanTests.WebJumpTrust.run ck  -- jumps out of web tabs into files, trusted and restricted
   LeanTests.WebLinkSource.run ck  -- where a page comes from: its links, Open in Scratchpad, schemes
   ThDesigner.run ck  -- the preview-first theme designer in cells
   ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
-  ThDesigner.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThDesigner.runTiming ck  -- a timing unit (IDEIL_THEME_NO_TIMING=1 leaves it out)
   ThTermColors.run ck  -- the terminal's colours: query, parser, decoder, scoring
   ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
   ThRecipeJobs.run ck  -- the designer's recipe: its job, the theme file, Fix
@@ -409,15 +409,15 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
   ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
   ThDraw.runAll ck  -- the slots the views started drawing
-  ThRecipeJobs.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
-  ThPixel.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
-  ThCompose.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThRecipeJobs.runTiming ck  -- a timing unit (IDEIL_THEME_NO_TIMING=1 leaves it out)
+  ThPixel.runTiming ck  -- a timing unit (IDEIL_THEME_NO_TIMING=1 leaves it out)
+  ThCompose.runTiming ck  -- a timing unit (IDEIL_THEME_NO_TIMING=1 leaves it out)
   ThCheck.run ck  -- the Check page's keys, depth steps, no colour-blindness simulation
   ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
-  ThCheck.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThCheck.runTiming ck  -- a timing unit (IDEIL_THEME_NO_TIMING=1 leaves it out)
   ThPair.run ck  -- the light and dark pair: generation, the #@ lines, the Mode switch
   ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
-  ThPair.runTiming ck  -- a timing unit (IDEIL_TH_NO_TIMING=1 leaves it out)
+  ThPair.runTiming ck  -- a timing unit (IDEIL_THEME_NO_TIMING=1 leaves it out)
   LeanTests.CodeSiteStatements.run ck  -- generated sites' statements; declarations after a rebuild
   ThImport.run ck  -- VS Code colour theme import and export, the import preview
   ThHeader.run ck  -- the designer's header at every width, Filter, Contrast, exactness

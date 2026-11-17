@@ -97,9 +97,9 @@
 #          src/MANIFEST carry one
 #          identity and that the manifest matches the shipped files; then
 #          opens the app on a copy of tests/fixtures/ok.lean twice (document event, argv), then runs
-#          tests/gui/d4_bundle_source.txt on the app's executable (the manual's source link opens the
+#          tests/gui/bundle_manual_source.txt on the app's executable (the manual's source link opens the
 #          shipped file read-only), and with the Reference bundled checks its site, the catalogue and
-#          the notices (books_problems) and runs tests/gui/t1b.sh bundle-books on the app (the Reference
+#          the notices (books_problems) and runs tests/gui/app-flows.sh bundle-books on the app (the Reference
 #          offline, a link inside it, Open in Scratchpad, the tutorials in the browser, the Library),
 #          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG; the
 #          assembly runs without the GUI lock, the two launches (they activate the app) under it
@@ -627,23 +627,23 @@ if [ "$test" = 1 ]; then
   done
   [ "$fail" = 0 ] || exit 1
   if [ "$docs" = 1 ]; then  # the manual's source link opens the shipped file (a background instance, scripted)
-    echo "== test: Help ▸ Documentation → an API page → a source link (tests/gui/d4_bundle_source.txt)"
+    echo "== test: Help ▸ Documentation → an API page → a source link (tests/gui/bundle_manual_source.txt)"
     dw="$work/d4"; mkdir -p "$dw"
     if GUI_DRIVE_BIN="$macos/IDEiL" GUI_DRIVE_OUT="$dw" GUI_DRIVE_WORK="$dw" GUI_DRIVE_TIMEOUT=120 \
          GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_ENGINE=off IDEIL_WEB_TRACE=1" \
-         bash scripts/gui-drive.sh tests/gui/d4_bundle_source.txt >"$dw/drive.out" 2>&1; then
+         bash scripts/gui-drive.sh tests/gui/bundle_manual_source.txt >"$dw/drive.out" 2>&1; then
       echo "   source link: PASS ($(grep -c '^expect ok' "$dw/gui.log") expects; shots in $dw)"
     else echo "   source link: FAIL"; tail -15 "$dw/drive.out"; grep 'expect failed' "$dw/gui.log" | tail -3; exit 1; fi
   fi
   if [ "$books" = 1 ]; then  # the bundled Reference offline (a background instance, scripted)
-    echo "== test: the bundled Reference offline (tests/gui/t1b.sh bundle-books)"
-    if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=240 bash tests/gui/t1b.sh "$work/books" bundle-books >"$work/books.out" 2>&1; then
+    echo "== test: the bundled Reference offline (tests/gui/app-flows.sh bundle-books)"
+    if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=240 bash tests/gui/app-flows.sh "$work/books" bundle-books >"$work/books.out" 2>&1; then
       echo "   $(tail -1 "$work/books.out") (shots in $work/books)"
     else echo "   books: FAIL"; tail -15 "$work/books.out"; exit 1; fi
   fi
   if [ "$gen" = 1 ]; then  # the generated site of a fixture project, with the app's generator only
-    echo "== test: the generated blueprint site from the app's generator (tests/gui/t1b.sh bundle-codesite)"
-    if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=600 bash tests/gui/t1b.sh "$work/codesite" bundle-codesite >"$work/codesite.out" 2>&1; then
+    echo "== test: the generated blueprint site from the app's generator (tests/gui/app-flows.sh bundle-codesite)"
+    if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=600 bash tests/gui/app-flows.sh "$work/codesite" bundle-codesite >"$work/codesite.out" 2>&1; then
       echo "   $(tail -1 "$work/codesite.out") (shots in $work/codesite)"
     else echo "   codesite: FAIL"; tail -15 "$work/codesite.out"; exit 1; fi
   fi

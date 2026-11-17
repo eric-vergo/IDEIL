@@ -35,7 +35,7 @@ Parts 1 to 5 (`behaviour`) go through the long-standing entry points (`LineReade
 modes and a planted link; and with no settings folder (`IDEIL_HOME=off`, no `HOME`) the per-user
 temporary folder (`dirFrom`, `userTempDir`, `privateDir`, a copy written there). The end-to-end
 runs of those two cases are `tests/pty/test_crash.py` (`NoSettingsRecoveryTest`) and
-`tests/gui/t1b.sh` (`recover-off`, `recover-nohome`), which set the environment the app starts
+`tests/gui/app-flows.sh` (`recover-off`, `recover-nohome`), which set the environment the app starts
 with.
 -/
 
@@ -249,7 +249,8 @@ def lineChecks (check : Check) : IO Unit := do
   discard <| c.wait
   c.stdout?.get!.close
   let m := Ideil.Rt.IO.truncationMarker 4
-  check "LineReader: maxLine 4" (ls == #["abcd", "abcd" ++ m, "ij", "klmn" ++ m]) s!"{ls}"
+  check "hardening: LineReader cuts lines at maxLine 4"
+      (ls == #["abcd", "abcd" ++ m, "ij", "klmn" ++ m]) s!"{ls}"
   let lines ← IO.mkRef ["Content-Length: 11\r\n", "\r\n"]
   let r ← try
       discard <| Ideil.Engine.Client.readLspBody
@@ -257,7 +258,8 @@ def lineChecks (check : Check) : IO Unit := do
         (maxBody := 10)
       pure ""
     catch e => pure (toString e)
-  check "LSP: maxBody" (r == "LSP message of 11 bytes (the limit is 10)") r
+  check "hardening: an LSP message over maxBody is refused with its size" (r == "LSP message of \
+      11 bytes (the limit is 10)") r
 
 /-- `safeChar` over the control ranges and their neighbours: a C0 control or DEL as its control
 picture (a tab as a blank), a C1 control as U+FFFD, the line separator as the invisible marker. -/

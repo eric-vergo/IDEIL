@@ -86,7 +86,7 @@ def tree (check : Check) : IO Unit := do
     ((sn.treeInlineMessage? ti.get!.op "").map (·.2) == some true &&
         (sn.treeInlineMessage? ti.get!.op " x").map (·.2) == some false) ""
   let (sx, _) := run1 sd (.key .esc {})
-  check "tree: Esc cancels" (sx.overlay.isNone && sx.treeInline?.isNone) ""
+  check "tree: Esc cancels the inline name box" (sx.overlay.isNone && sx.treeInline?.isNone) ""
   -- Enter creates
   let (sc, cc) := run1 (typeIn sn "x.lean") (.key .enter {})
   check "tree: Enter creates the file" (sc.overlay.isNone && creates cc "/w/x.lean")

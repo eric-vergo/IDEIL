@@ -200,7 +200,7 @@ solution, and a harmless compiled file of the same module name in a dependency's
 loaded, nothing is compared, no verdict is given, and the band says why.
 
 These states, with an honest solution, the honest solution without a checker, and a replay that gets no time,
-are a test: the flow `replay` of `tests/gui/t1b.sh` builds six copies of `tests/fixtures/replay-states` with the
+are a test: the flow `replay` of `tests/gui/app-flows.sh` builds six copies of `tests/fixtures/replay-states` with the
 toolchain's own Lake, generates each site in the app and reads the pages and their computed colours in a
 hidden web view. The fork carries its own tests of the replay
 (`tests/VersoBlueprintTests/BlueprintKernelReplay.lean` in the fork, among them a forged constant in a

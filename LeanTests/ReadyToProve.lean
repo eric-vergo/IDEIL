@@ -81,7 +81,8 @@ def run (check : Check) : IO Unit := do
   let t := { state false with site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
   let (_, tc) := evs t [.app (.readyPageFound (some "Ready-to-Prove/index.html"))]
   check "terminal: the page in the viewer" (hasJob tc (· == .viewerOpen "http://127.0.0.1:9/Ready-to-Prove/")) s!"{repr tc}"
-  check "command title" (Command.blueprintWorkQueue.title == "Blueprint: Ready to Prove") ""
+  check "ready to prove: the command is titled Blueprint: Ready to Prove"
+      (Command.blueprintWorkQueue.title == "Blueprint: Ready to Prove") ""
   -- the declaration at the cursor: a `section` (namespace kind in Lean's symbols) adds nothing
   let syms : Array UISymbol := #[
     { name := "RC", kind := "namespace", selection := (⟨0, 10⟩, ⟨0, 12⟩), depth := 0,
@@ -125,7 +126,8 @@ def run (check : Check) : IO Unit := do
       let n ← Ideil.Project.BlueprintAnchors.findNode noper "Cayley.Bad"
       check "real site (/tmp/noper5): Cayley.Bad through data-lean-decls" (n.isSome) s!"{n}"
   -- 3. the manifest fallback
-  check "splitHref" (splitHref "chap-a/#x" == ("chap-a/index.html", "x") && splitHref "A/B/#y" ==
+  check "ready to prove: splitHref splits a link into page and anchor"
+      (splitHref "chap-a/#x" == ("chap-a/index.html", "x") && splitHref "A/B/#y" ==
     ("A/B/index.html", "y") &&
     splitHref "#z" == ("index.html", "z") && splitHref "./p.html#a#b" == ("p.html", "a#b")) ""
   let m :=
@@ -196,7 +198,7 @@ def run (check : Check) : IO Unit := do
   -- the port may be taken by another process: then any free port is fine
   let busy ← (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ =>
     pure true)
-  let srv ← Ideil.Project.Serve.start "tests/fixtures/web-site" "B7"
+  let srv ← Ideil.Project.Serve.start "tests/fixtures/web-site" "ready-to-prove"
   -- "when it was free" is `busy || on pp` (the check had it inverted and failed whenever another
   -- checkout's test held the port: the root is the same relative path everywhere); a port taken by
   -- someone else between the probe and the start counts as busy
@@ -204,7 +206,7 @@ def run (check : Check) : IO Unit := do
     (try (do let (fd, _) ← Ideil.Rt.Net.listen pp; fd.close; pure false) catch _ => pure true)
   check "start: on the preferred port (when it was free)" (srv.port == pp || busy || takenNow)
     s!"{srv.port} {pp}"
-  Ideil.Project.Serve.stop "B7"
+  Ideil.Project.Serve.stop "ready-to-prove"
   -- 4. nothing left of the reader and the queue
   let titles := Command.all.map (·.title)
   check "no reader / work-queue command"

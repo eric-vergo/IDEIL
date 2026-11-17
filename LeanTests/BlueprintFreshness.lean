@@ -126,8 +126,8 @@ private def pure1 (check : Check) : IO Unit := do
     "dirFor: IDEIL_CONFIG=off → off; IDEIL_CONFIG=<file> → its directory's blueprint-cache \
     (never ~/.config/ideil in a test)"
     (dirFor none (some "off") (some "/h") none true == none &&
-     dirFor none (some "/tmp/ideil-b9/config") (some "/h") none true ==
-       some "/tmp/ideil-b9/blueprint-cache") ""
+     dirFor none (some "/tmp/ideil-bp/config") (some "/h") none true ==
+       some "/tmp/ideil-bp/blueprint-cache") ""
   check "dirFor: default ~/Library/Caches/ideil/blueprint (macOS), XDG / ~/.cache elsewhere"
     (dirFor none none (some "/h") none true == some "/h/Library/Caches/ideil/blueprint" &&
      dirFor none none (some "/h") (some "/x") false == some "/x/ideil/blueprint" &&
@@ -221,7 +221,8 @@ private def project (check : Check) : IO Unit := do
       f
       let fp ← compute ws info #[]
       let chs := staleChapters fp1.chapters fp.chapters
-      check s!"fingerprint flips: {what}" (fp.total != fp1.total &&
+      check s!"fingerprint flips: a changed {what} changes the fingerprint"
+          (fp.total != fp1.total &&
         (match expectCh
           with | some c => chs == #[c] && fp.global == fp1.global | none => chs.isEmpty))
           s!"{chs} {fp.global == fp1.global}"

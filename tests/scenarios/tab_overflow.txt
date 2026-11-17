@@ -15,4 +15,4 @@ expect_row 1 ^   1  def d := 4
 key A-2
 expect_row 0 ^ Untitled\.lean  a_rather_long_file_na…
 expect_row 1 ^   1  def l := 1
-shot f1b_tabs
+shot editor_tabs

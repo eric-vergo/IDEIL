@@ -35,8 +35,8 @@ state and runs the commands and the engine hooks (polled every `pollMs`, 100 ms,
 tick); `present` draws the frame, or waits in `Backend.idle` when nothing changed. The
 close button becomes `Event.closeRequest`, which the reducer treats like Ctrl-Q: a dirty buffer
 asks first, and the loop ends only on `Cmd.quit`. The crash-recovery file is the shared loop's
-(`App.syncRecovery`, 2 s after the last dirty edit); only the terminal also has the signal handler
-(`Raw.setRecovery`), which the GUI never installs.
+(`App.syncRecovery`, 1 s after the last change, at most 3 s after the first one not copied yet);
+only the terminal also has the signal handler (`Raw.setRecovery`), which the GUI never installs.
 
 GUI-only pieces live here: zoom (the zoom keys and View menu items are taken before the reducer
 and become `Platform.setFontSize`, then a resize), the window title `name • — IDEiL` (the

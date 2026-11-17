@@ -86,7 +86,8 @@ def run (check : Check) : IO Unit := do
   let (sd, _) := evs s [.mouse { kind := .press, button := .left, col := 0, row := 15 },
     .mouse { kind := .drag, button := .left, col := 1, row := 16 },
     .mouse { kind := .release, button := .left, col := 1, row := 16 }]
-  check "terminal drag selects" (Terminal.selText sd.term == "copyme\nse")
+  check "terminal menu: a drag in the terminal selects its text"
+      (Terminal.selText sd.term == "copyme\nse")
     s!"{repr (Terminal.selText sd.term)}"
   let (sc, cc) := update sd (.key (.ctrl 'c') { ctrl := true, cmd := true })
   check "terminal Cmd-C copies the selection"
@@ -160,7 +161,7 @@ def run (check : Check) : IO Unit := do
   -- temporary directories are not recent files
   check "recent: temp paths dropped"
     (Ideil.Project.Tree.isTempPath none "/tmp/ideil-app.Ftl2eE/ok.lean" &&
-     Ideil.Project.Tree.isTempPath none "/private/tmp/qa7/lp/A.lean" &&
+     Ideil.Project.Tree.isTempPath none "/private/tmp/work/lp/A.lean" &&
      Ideil.Project.Tree.isTempPath (some "/var/folders/xy/T/") "/var/folders/xy/T/a.lean" &&
      !Ideil.Project.Tree.isTempPath (some "/var/folders/xy/T/") "/Users/me/proj/A.lean" &&
      !Ideil.Project.Tree.isTempPath none "/tmpfoo/A.lean") ""

@@ -225,7 +225,7 @@ class App:
         e.setdefault("IDEIL_LIBRARY", "off")  # nor ~/Library/Caches/ideil/library
         e.setdefault("IDEIL_BLUEPRINT_CACHE", "off")  # Nor ~/Library/Caches/ideil/blueprint
         # Nor a real viewer window (Blueprint: Open in the terminal starts `ideil-gui
-        # --viewer` when a window server is there); test_b8 turns it on with a fake viewer.
+        # --viewer` when a window server is there); test_blueprint_viewer turns it on with a fake viewer.
         e.setdefault("IDEIL_VIEWER", "off")
         # Nor git marks: the repo's own status would show in the tree / status bar;
         # scenario 68 turns them on in a temp repository.
@@ -771,12 +771,12 @@ class Scenario:
 
     def do_unenv(self, arg):
         """unenv K  (later `open` steps run without K, e.g. `unenv IDEIL_ENGINE` for the default
-        engine; E4b)"""
+        engine)"""
         self.env[arg.strip()] = None
 
     def do_kill_child(self, arg):
         """kill_child <name>  (SIGKILL every descendant process named <name>, `a|b` for either; at least one;
-        E4b)"""
+        )"""
         pids = self.need_app().kill_child(arg.strip())
         if not pids:
             raise AssertionError("no child process named %r: %r"

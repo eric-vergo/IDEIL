@@ -146,7 +146,7 @@ Tested: `LeanTests/Unit.lean` (parsing, gutter marks, the status bar, the tree m
 the commit flow, a real temporary repository), `LeanTests/RepoHardening.lean` (`guardedArgs`,
 `localFilters`, the refusals), `LeanTests/WorkspaceTrust.lean`, `LeanTests/ScrollbarsTabsMouse.lean` (the hunk
 menu), `LeanTests/Fuzz/Project.lean` (the parsers on random input), `tests/scenarios/68_git_marks.txt`,
-`tests/scenarios/T1_git_stash_refresh.txt`, and `tests/gui/tr_hostile_hole_git.txt` (the trust audit's control
+`tests/scenarios/git_stash_refresh.txt`, and `tests/gui/hostile_hole_git.txt` (the trust audit's control
 for the git gate: with that one gate opened by a test-build switch, the audit must see git run in a hostile
 folder).
 

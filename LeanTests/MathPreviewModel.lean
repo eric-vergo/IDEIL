@@ -119,12 +119,12 @@ private def scanAndApprox (check : Check) : IO Unit := do
   let mut ok := 0
   for (name, k, lines, want) in scanCases do
     let got := scanStr k lines
-    check s!"scan: {name}" (got == want) got
+    check s!"scan: the case {name} gives its expected spans" (got == want) got
     if got == want then ok := ok + 1
   check s!"scan: at least 40 cases ({scanCases.size})" (scanCases.size ≥ 40) ""
   for (tex, want) in approxCases do
     let got := TexUnicode.approx tex
-    check s!"approx: {tex}" (got == want) got
+    check s!"approx: {tex} converts to its Unicode text" (got == want) got
   check s!"approx: at least 30 cases ({approxCases.size})" (approxCases.size ≥ 30) ""
   -- the fixture
   let doc ← IO.FS.readFile "tests/fixtures/math/Doc.lean"
@@ -209,7 +209,7 @@ private def mapChecks (check : Check) : IO Unit := do
       (m2.segs.all fun | .conceal sp _ => sp.start ≥ 7 | _ => true) ""
   -- ViewRows
   let v := ViewRows.build 10 5 100
-  check "rows: identity rows"
+  check "math preview: without folding the rows map to themselves"
       (v.rows == #[(10, 0), (11, 0), (12, 0), (13, 0), (14, 0)] && v.rowOf? 12 == some 2 &&
         v.rowOf? 9 == none && v.rowOf? 15 == none) ""
   let v := ViewRows.build 0 6 4 (fun l => if l == 1 then 2 else 0)

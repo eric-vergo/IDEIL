@@ -1,0 +1,17 @@
+# Inline math preview, mouse only (scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on
+# IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on", on a copy of tests/fixtures/math/Doc.lean). LeAnTeX draws the module
+# doc's `$\alpha + \beta$` over blank cells and the one-line `$$…$$` on a block row below its line (the source
+# of neither shows); a press on the inline formula (`@math:0`) puts the caret in the span, which shows its source.
+resize 140 40
+wait 1500
+expect math ~ failed 0
+expect screen ~ inline math
+expect screen !~ inline math $\alpha
+expect screen !~ \sum_{i=0}^n i^2 = \frac
+shot math_preview_placeholder.png
+mouse press @math:0
+mouse release @math:0
+wait 400
+expect screen ~ inline math $\alpha + \beta$ and
+shot math_preview_revealed.png
+quit

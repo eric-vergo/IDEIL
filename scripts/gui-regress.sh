@@ -3,16 +3,16 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # GUI regressions for fixes that need the real raylib app (scripted input via
 # scripts/gui-drive.sh, docs/QA-GUI.md), with pixel checks on the window shots.
-#   tests/gui/qa6_a12_ctrl_b.txt  on nav.lean   Ctrl-B leaves no sidebar edge line
-#   tests/gui/qa6_a01_glyphs.txt  on wide.lean  CJK / ₖ / Hangul typed and drawn (the
+#   tests/gui/ctrl_b_one_tab.txt  on nav.lean   Ctrl-B leaves no sidebar edge line
+#   tests/gui/glyphs_cjk.txt  on wide.lean  CJK / ₖ / Hangul typed and drawn (the
 #                                               shot is for the eye: exit 0 and the shot written)
-#   tests/gui/qa6_214_nhds.txt    on wide.lean  𝓝 𝔽 𝕜 𝒜 typed and drawn (shot for the eye)
-#   tests/gui/qa7_403_modifiers.txt on wide.lean ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ (U+1D00-1DBF) drawn (shot for the eye)
+#   tests/gui/glyphs_script_capitals.txt    on wide.lean  𝓝 𝔽 𝕜 𝒜 typed and drawn (shot for the eye)
+#   tests/gui/glyphs_modifier_letters.txt on wide.lean ᵏ ᵢ ᵀ ᵒᵈ ᵐᵒᵖ (U+1D00-1DBF) drawn (shot for the eye)
 #   tests/gui/infoview_click.txt  on ok.lean    clicks on `▾ Tactic state` collapse it: the
 #                                               goal rows' cells lose their ink
 #   tests/gui/dialog_shot.txt     on ok.lean    the quit question in the shot, the chrome off and on: ink
 #                                               in the dialog's box and in the status bar
-#   tests/gui/v2_dark2026_mouse.txt on theme_sample.lean  Dark 2026's key roles in the editor, sidebar,
+#   tests/gui/dark2026_reference_mouse.txt on theme_sample.lean  Dark 2026's key roles in the editor, sidebar,
 #                                               status band, palette and panel
 # PASS: every script exits 0, every shot is written, and the pixel checks hold.
 #   tests/gui/idle_cpu.sh         the idle GUI sleeps (a visible, frontmost window: under the GUI lock)
@@ -72,33 +72,33 @@ run() {  # run <script> <fixture>   (RUN_ENV: extra "K=V" settings for the app)
 # flow <name>: one check in this process; prints its lines and exits 1 when it failed.
 flow() {
 case "$1" in
-qa6_a12)  # Ctrl-B leaves no sidebar edge line
+ctrl_b_one_tab)  # Ctrl-B leaves no sidebar edge line
 # the sidebar's edge (`chrome.borderLine`: Dark 2026 #2A2B2C, Dark+ #474747
 # before) is the column with the most such pixels before Ctrl-B; afterwards that column must not
 # carry the line any more
-run qa6_a12_ctrl_b.txt nav.lean
-if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
+run ctrl_b_one_tab.txt nav.lean
+if [ -f "$out/ctrl_b_start.png" ] && [ -f "$out/ctrl_b_nosidebar.png" ]; then
   # right of the activity bar card (its own border is the same colour): from x 112 px
-  read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/qa6_a12_start.png" 42 43 44 112)"
-  after="$(python3 tests/gui/png_probe.py count "$out/qa6_a12_nosidebar.png" "$ex" 42 43 44)"
-  echo "qa6_a12: edge column x=$ex had $en line pixels, after Ctrl-B $after"
-  if ! isnum "$en" "$after"; then echo "FAIL qa6_a12: the pixel probe gave no number"; fail=1
-  elif [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL qa6_a12: sidebar line left after Ctrl-B"; fail=1; fi
+  read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/ctrl_b_start.png" 42 43 44 112)"
+  after="$(python3 tests/gui/png_probe.py count "$out/ctrl_b_nosidebar.png" "$ex" 42 43 44)"
+  echo "ctrl_b_one_tab: edge column x=$ex had $en line pixels, after Ctrl-B $after"
+  if ! isnum "$en" "$after"; then echo "FAIL ctrl_b_one_tab: the pixel probe gave no number"; fail=1
+  elif [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL ctrl_b_one_tab: sidebar line left after Ctrl-B"; fail=1; fi
 fi
 ;;
 math_parity)  # formulas of every path kind, LeAnTeX against stored shots of KaTeX in WebKit, at 1x and 2x
 bash tests/gui/math_parity.sh "$out/math_parity" || fail=1
 ;;
-qa6_a01)  # CJK / subscripts / Hangul drawn (shot for the eye)
-run qa6_a01_glyphs.txt wide.lean
+glyphs_cjk)  # CJK / subscripts / Hangul drawn (shot for the eye)
+run glyphs_cjk.txt wide.lean
 ;;
-qa6_214)  # math alphanumerics (shot for the eye)
+glyphs_script_capitals)  # math alphanumerics (shot for the eye)
 # 𝓝 and the other math alphanumerics from STIX Two Math (shot for the eye)
-run qa6_214_nhds.txt wide.lean
+run glyphs_script_capitals.txt wide.lean
 ;;
-qa7_403)  # modifier letters (shot for the eye)
+glyphs_modifier_letters)  # modifier letters (shot for the eye)
 # final fix round: the modifier letters from Courier New (shot for the eye)
-run qa7_403_modifiers.txt wide.lean
+run glyphs_modifier_letters.txt wide.lean
 ;;
 infoview_click)  # a click on Tactic state collapses the goals
 # at 100x30 cells the goal rows are cells 61-99 x 4-12 of the infoview (one row below the
@@ -134,8 +134,8 @@ for ch in off on; do
   rm -rf "$w"
 done
 ;;
-v2_dark2026)  # Dark 2026's key roles
-# Dark 2026, the GUI default (tests/gui/v2_dark2026_mouse.txt on theme_sample.lean, chrome
+dark2026_reference)  # Dark 2026's key roles
+# Dark 2026, the GUI default (tests/gui/dark2026_reference_mouse.txt on theme_sample.lean, chrome
 # on): per mille of the pixels near a role's colour (`nearpt`). The window is 1200 x 800
 # points and the rectangles are points of the composed layout: the editor background #121314 right
 # of the text, the side bar card #191A1B under the tree, the status area (the shell #191A1B), line 6's
@@ -143,26 +143,26 @@ v2_dark2026)  # Dark 2026's key roles
 # #202122 under its selected first row #297AA0 (the widget at x 300-900, its rows from y 68), the
 # Problems tab's pill #2C2D2E (`list.inactiveSelectionBackground`) in the panel header (no `panel-edge`
 # row: VS Code 1.145.2's panel has no accent edge)
-RUN_ENV="IDEIL_CHROME=on" run v2_dark2026_mouse.txt theme_sample.lean
-if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
+RUN_ENV="IDEIL_CHROME=on" run dark2026_reference_mouse.txt theme_sample.lean
+if [ -f "$out/dark2026_editor.png" ] && [ -f "$out/dark2026_palette.png" ]; then
   # v2near <png> <winW> <x0> <y0> <x1> <y1> <r> <g> <b> <tol>: print the share (per thousand) of the
   # pixels in a rectangle (window points; the window is <winW> points wide) within <tol> of the
   # colour, through tests/gui/png_probe.py nearpt.
   v2near() { python3 tests/gui/png_probe.py nearpt "$@"; }
   v2fail=0
   v2check() {  # v2check <name> <value> <op> <limit>
-    echo "v2_dark2026: $1 = $2 (want $3 $4)"
+    echo "dark2026_reference: $1 = $2 (want $3 $4)"
     if ! isnum "$2" || ! [ "$2" "-$3" "$4" ]; then v2fail=1; fi
   }
-  v2check editor-bg "$(v2near "$out/v2_editor.png" 1200 800 420 1150 700 18 19 20 2)" ge 900
-  v2check sidebar-bg "$(v2near "$out/v2_editor.png" 1200 60 560 230 620 25 26 27 2)" ge 900
-  v2check status-band "$(v2near "$out/v2_editor.png" 1200 0 774 1200 800 25 26 27 2)" ge 700
-  v2check keyword-ink "$(v2near "$out/v2_editor.png" 1200 290 177 314 195 255 123 114 24)" ge 30
-  v2check darkplus-keyword "$(v2near "$out/v2_editor.png" 1200 290 177 314 195 86 156 214 24)" le 5
-  v2check palette-bg "$(v2near "$out/v2_palette.png" 1200 320 96 880 300 32 33 34 2)" ge 800
-  v2check palette-sel "$(v2near "$out/v2_palette.png" 1200 320 70 880 88 41 122 160 2)" ge 700
-  v2check panel-pill "$(v2near "$out/v2_panel.png" 1200 250 380 800 790 44 45 46 2)" ge 3
-  if [ $v2fail -ne 0 ]; then echo "FAIL v2_dark2026: a Dark 2026 role has the wrong colour"; fail=1; fi
+  v2check editor-bg "$(v2near "$out/dark2026_editor.png" 1200 800 420 1150 700 18 19 20 2)" ge 900
+  v2check sidebar-bg "$(v2near "$out/dark2026_editor.png" 1200 60 560 230 620 25 26 27 2)" ge 900
+  v2check status-band "$(v2near "$out/dark2026_editor.png" 1200 0 774 1200 800 25 26 27 2)" ge 700
+  v2check keyword-ink "$(v2near "$out/dark2026_editor.png" 1200 290 177 314 195 255 123 114 24)" ge 30
+  v2check darkplus-keyword "$(v2near "$out/dark2026_editor.png" 1200 290 177 314 195 86 156 214 24)" le 5
+  v2check palette-bg "$(v2near "$out/dark2026_palette.png" 1200 320 96 880 300 32 33 34 2)" ge 800
+  v2check palette-sel "$(v2near "$out/dark2026_palette.png" 1200 320 70 880 88 41 122 160 2)" ge 700
+  v2check panel-pill "$(v2near "$out/dark2026_panel.png" 1200 250 380 800 790 44 45 46 2)" ge 3
+  if [ $v2fail -ne 0 ]; then echo "FAIL dark2026_reference: a Dark 2026 role has the wrong colour"; fail=1; fi
 fi
 ;;
 idle_cpu)  # the idle GUI sleeps (< 3 % CPU over 10 s on ok.lean); a visible frontmost window, so under the GUI lock
@@ -180,7 +180,7 @@ if [ -n "$one" ]; then flow "$one"; fi
 # the GUI and the pictures it shows from the build folder (the Welcome mark, the drawn file icons)
 lake build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-regress: FAIL (build)"; exit 1; }
 export GUI_DRIVE_NOBUILD=1
-all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click math_parity dialog_shot"; [ "$idle" = 1 ] && all="$all idle_cpu"
+all="golden dark2026_reference ctrl_b_one_tab glyphs_cjk glyphs_script_capitals glyphs_modifier_letters infoview_click math_parity dialog_shot"; [ "$idle" = 1 ] && all="$all idle_cpu"
 logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$jobs"
 for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f" "$out" "$f" "${GUI_REGRESS_UPDATE_GOLDENS:+ --update-goldens}" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)

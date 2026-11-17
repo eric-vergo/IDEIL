@@ -1,0 +1,34 @@
+# The TUI find bar's whole-word and regular-expression toggles (Alt-W, Alt-R in the
+# bar; the buttons [ab] [.*]), a regex replace with $1, an invalid pattern's error in the count
+# area. Whole word uses Lean identifier characters: `_` and `'` continue a name, `.` does not.
+write $TMP/w.lean foo_bar foo' x.foo foo\nt1 t22 t333\n
+open $TMP/w.lean
+key C-f
+type foo
+expect_row -3 ^ Find:    foo .*1/4 .*\[ab\] \[\.\*\]
+key A-w
+expect Whole word: on
+expect_row -3 1/2
+key A-w
+expect Whole word: off
+expect_row -3 1/4
+# a regular expression
+key BS BS BS
+type t(\d+)
+expect_row -3 No results
+key A-r
+expect Regular expression: on
+expect_row -3 1/3
+# replace every match with the group: t1 → n1-1 …
+key C-f
+expect_row -3 ^ Replace:
+type n$1-$1
+key A-Enter
+expect Replaced 3 occurrences
+expect_row 1 ^   2  n1-1 n22-22 n333-333$
+# an invalid pattern matches nothing and says why
+key Tab
+key BS BS BS BS BS BS
+type t(
+expect_row -4 Error: missing \)
+shot find_bar_toggles

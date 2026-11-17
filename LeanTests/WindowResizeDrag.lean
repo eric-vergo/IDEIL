@@ -13,7 +13,8 @@ import LeanTests.Support.Timing
 
 Run from `LeanTests/Gui.lean`'s `main` (`docs/design/live-resize.md`). Where a press resizes
 the window is AppKit's decision (its resize margin, which the title row's monitor now leaves to
-it: `c/ideil_gui_titlebar.m`, checked with real AppKit by `tests/gui/a4_live_check.sh`); the Lean
+it: `c/ideil_gui_titlebar.m`, checked with real AppKit by `tests/gui/live_resize_check.sh`); the
+Lean
 side's part is the rectangles of the title row's controls (`PxTitle.noDrag`), everywhere else on
 the row a press moves the window. Checked here:
 

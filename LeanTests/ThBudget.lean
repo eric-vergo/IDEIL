@@ -13,7 +13,7 @@ The record's budgets (median; p95, compiled): a colour edit 4 ms added to the st
 value-key change 10 ms, the selection's reach 4 ms, a live resize's frame 4 ms, the pixel ops a
 pointer move adds 0.5 ms; measured at 1440 × 900 and 2560 × 1440 points.
 
-`breakdown` (`IDEIL_TH18_BREAKDOWN=1`) prints what each part of a step costs.
+`breakdown` (`IDEIL_THEME_BUDGET_BREAKDOWN=1`) prints what each part of a step costs.
 -/
 
 namespace ThBudget
@@ -23,9 +23,9 @@ open LeanTests.Support (Check)
 open ThDesigner (ted cacheOf)
 open ThPixel (openAt feedG)
 
-/-- The cost of each part of a seed nudge's step, printed (`IDEIL_TH18_BREAKDOWN=1`). -/
+/-- The cost of each part of a seed nudge's step, printed (`IDEIL_THEME_BUDGET_BREAKDOWN=1`). -/
 def breakdown (_ck : Check) : IO Unit := do
-  if (← IO.getEnv "IDEIL_TH18_BREAKDOWN").isNone then return
+  if (← IO.getEnv "IDEIL_THEME_BUDGET_BREAKDOWN").isNone then return
   for (w, h) in #[(1440, 900), (2560, 1440)] do
     let s0 := openAt w h .ideilDark
     let s0 := ThDesigner.withRecipe s0
@@ -174,9 +174,9 @@ open LeanTests.Support (Check)
 open ThDesigner (ted cacheOf feed)
 
 /-- The cost of each part of the Check page's `↓` and `f` in pixels at 1440 × 900, printed
-(`IDEIL_TH18_BREAKDOWN=1`). -/
+(`IDEIL_THEME_BUDGET_BREAKDOWN=1`). -/
 def checkBreakdown (_ck : Check) : IO Unit := do
-  if (← IO.getEnv "IDEIL_TH18_BREAKDOWN").isNone then return
+  if (← IO.getEnv "IDEIL_THEME_BUDGET_BREAKDOWN").isNone then return
   let px := ThCheck.go (ThCheck.openIn .dark2026 "px") [.key (.char '9')]
   let te := ted px
   let fs := (te.check?.map (·.failures)).getD #[]

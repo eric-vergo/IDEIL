@@ -39,8 +39,8 @@ def packageDirs (check : Check) : IO Unit := do
      Ideil.Project.lakePackageDirName "proofwidgets" == "proofwidgets" &&
      Ideil.Project.lakePackageDirName "«a.b»" == "a.b" &&
      Ideil.Project.lakePackageDirName "" == "") ""
-  let rok ← IO.FS.readFile "tests/fixtures/manifests/rok5.json"
-  let noper ← IO.FS.readFile "tests/fixtures/manifests/noper5.json"
+  let rok ← IO.FS.readFile "tests/fixtures/manifests/rokicki.json"
+  let noper ← IO.FS.readFile "tests/fixtures/manifests/noperthedron.json"
   let names (m : String) := (Ideil.Project.manifestPackageDirs "/r" m).map fun d =>
     (d.toString.drop "/r/.lake/packages/".length).toString
   let rn := names rok
@@ -260,7 +260,8 @@ def macKeys (check : Check) : IO Unit := do
   check "Shift variants select (Cmd-Shift-Up: to the top, the anchor kept)"
     (p sel == (0, 0) && sel.anchor == some ⟨1, 8⟩) ""
   let del := k s0 .backspace cmd
-  check "Cmd-Backspace deletes to the line's start" (del.buf.getLine 1 == " := 22")
+  check "tab strip: Cmd-Backspace deletes to the line's start after tab changes"
+      (del.buf.getLine 1 == " := 22")
     (del.buf.getLine 1)
   let t : State := at_ (State.ofDoc { doc := { path := "/w/a.lean" }, buf := Buffer.ofString txt }
     120 30) 1 8

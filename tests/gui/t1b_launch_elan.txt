@@ -1,8 +1,0 @@
-# IDEiL.app opened on a folder whose lean-toolchain (or its parent's) names a toolchain that is not installed
-# (tests/gui/t1b.sh flow launch-elan): the app starts on the folder, untrusted, shows the trust prompt and quits from
-# it; the runner then checks the stubs' log: before trust the start-up ran none of elan's tools, anywhere.
-resize 120 36
-wait 1500
-expect overlay ~ dialog Trust this folder?
-expect chrome ~ Restricted mode
-quit

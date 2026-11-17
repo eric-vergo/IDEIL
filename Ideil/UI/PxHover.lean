@@ -21,8 +21,9 @@ Lean's token colours), a rule between it and the docstring (`hr`: the border col
 widget, margins 4 / −4), the docstring's Markdown in the UI font at 13 on 19 point lines (code spans
 in the editor font on `textCodeBlock.background` r3, bold, links in `textLink.foreground`, bullets
 20 in), blocks 8 apart; IDEiL's `Go to Definition` link in VS Code's hover status bar (22 high, 12
-point, `editorHoverWidget.statusBarBackground`, a border line above). Taller than its room: the
-contents scroll (the wheel, as in the cells) with a slider while the pointer is over it.
+point, `editorHoverWidget.statusBarBackground`, a border line above). The box is at most its room
+and at most half the editor (at least 250 points high); taller contents scroll (the wheel, as in
+the cells) with a slider while the pointer is over the box.
 
 **Suggest widget** (`.monaco-editor .suggest-widget`): 430 wide, rows of the editor's line height
 in the editor font (`suggestFontSize` / `suggestLineHeight` 0 = the editor's), the kind's codicon
@@ -33,8 +34,10 @@ labels start under the word. The focused item's type (`detail`) in the details p
 (VS Code's `suggest-details` with the docs expanded: Lean's labels are plain strings, whose type is
 shown only there), else right-aligned dim in the focused row. A list longer than its rows: a slider.
 
-Both open below the anchor's line when they fit, else above when there is more room (the reducer's
-rule, in points), kept inside the editor card.
+The suggest widget opens below its line when it fits there or has the more room, else above; the
+hover opens above its line first (VS Code's `editor.hover.above`, on by default) and below when it
+does not fit above and below has the more room (`place`). Both are kept inside the editor card,
+moved left to stay inside and cut to the room.
 -/
 
 namespace Ideil.UI.PxHover

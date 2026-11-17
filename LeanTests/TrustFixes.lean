@@ -19,7 +19,8 @@ import Ideil.UI.Panel
 /-!
 # Workspace trust as a user meets it: the banner, the close request, the prompt after a menu
 
-Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FXTR2C_ONLY=1` runs this module
+Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_TRUST_FIXES_ONLY=1` runs this
+module
 with the other modules of the same fixes).
 
 1. **The banner is readable in every shipped theme** (`PxTrust.colors`): its text on its

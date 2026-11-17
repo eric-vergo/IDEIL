@@ -454,7 +454,7 @@ private def externalTests (check : Check) (dir : System.FilePath) : IO Unit := d
       "shutdown 3", "exit", "bye"]) s!"{lines}"
   check "engine client: external orderly shutdown needs no kill" (ms < 1500) s!"{ms} ms"
   -- a server that ignores `exit`: killed once the exit wait is over
-  let log2 := dir / "lsp2.log"
+  let log2 := dir / "lsp-second.log"
   let eng2 ← External.create (LeanTests.Support.permit .engine)
     (cwd := some dir) (serverArgs := #[log2.toString, "noexit"])
     (goalTimeoutMs := 300) (leanCmd := fake)

@@ -84,7 +84,7 @@ frames, 0 affected; control 2 of 2 drags affected)`.
 |---|---|
 | live frames a second during the recorded drags | 59.2–60.5 |
 | live frames one refresh apart | 95–100 % |
-| in-process check (`tests/gui/a4_live_check.sh`) | 59.9 a second, all one refresh apart |
+| in-process check (`tests/gui/live_resize_check.sh`) | 59.9 a second, all one refresh apart |
 | a live frame | 5–7 ms of the 16.7 ms refresh |
 | of it, a new surface for the frame (copy, wait for the GPU, a new surface) | 1.1 ms (0.5 ms with reused surfaces) |
 | a live frame in the theme designer | 18 ms (45–48 a second): composition of the stored drawing operations 11–12 ms, the Lean side 3–5 ms, the present 1–2 ms |

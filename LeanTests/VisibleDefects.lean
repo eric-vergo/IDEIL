@@ -100,7 +100,7 @@ def findInside (s : State) : Bool :=
 
 /-- The find widget in a narrow editor group: VS Code's rules (`PxFind.fit`), every button inside
 the widget and the widget inside its group; its `×` closes it (two groups and the infoview at
-1280 × 800 points, as `tests/gui/chrome_v3_mouse.txt`). -/
+1280 × 800 points, as `tests/gui/pixel_chrome_mouse.txt`). -/
 def findNarrow (check : Check) : IO Unit := do
   check "find: VS Code's widths (419; less the 43 points; 257; 170 without the controls)"
     (PxFind.fit 1000 == { w := 419, count := true, controls := true } &&

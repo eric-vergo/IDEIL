@@ -142,7 +142,7 @@ engine of a hidden tab its changed text (`sendHidden`, after Replace in Files or
 operation on the shown document and leaves the epoch, so the shown tab's double tick and the ticks beside its
 declarations stay together; the hidden tab's own kept verdicts are dropped with its old text and its tab says
 "Changed since its last check". The oracle holds every settled state to this agreement and has the case on
-purpose (`LeanTests/VerdictOracle.lean`, `hiddenOp`; picture `p2-04-hidden-replaced-hover.png`).
+purpose (`LeanTests/VerdictOracle.lean`, `hiddenOp`; picture `editor-04-hidden-replaced-hover.png`).
 
 | Mark | Colour | Condition (first match) | Message ("KIND NAME: …") |
 |---|---|---|---|
@@ -251,7 +251,7 @@ The rule is held by a type and checked on the built programs:
   and reason. `lake exe ideil-reach selftest` compiles a module of ways around the rule and requires each to be
   reported. A long-running Lake lookup asks its permit again every 250 ms and ends when trust is taken back
   (`Permit.stillHeld`; `LeanTests/LookupPermit.lean`).
-- **The hostile project.** `tests/gui/t1b.sh` flows `trust` and `hostile` (`tests/gui/hostile-project.sh`): a
+- **The hostile project.** `tests/gui/app-flows.sh` flows `trust` and `hostile` (`tests/gui/hostile-project.sh`): a
   restricted folder leaves no marker, no `.lake`, no git call and no Lake, git or worker process; in the test
   build one gate at a time is left open (the `trustHole` hook) and that gate's detector must fire.
 

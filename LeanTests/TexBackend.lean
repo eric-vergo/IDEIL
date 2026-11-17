@@ -82,7 +82,8 @@ private def fillChecks (check : Check) : IO Unit := do
   -- viewport rules: `none` stretches, `xMinYMin slice` scales by the larger ratio at the top left
   let t := ({ vbW := 100, vbH := 10, w := 50, h := 20, aspect := "none" } :
     PathFill.Viewport).transform
-  check "viewport: none" (t == (0.5, 2, 0, 0)) s!"{t}"
+  check "tex backend: a viewport without a box gives the default transform"
+      (t == (0.5, 2, 0, 0)) s!"{t}"
   let t := ({ vbW := 400000, vbH := 1080, w := 40, h := 30, aspect := "xMinYMin slice" } :
     PathFill.Viewport).transform
   check "viewport: xMinYMin slice (a stretchy image)" (t.1 == 30 / 1080 && t.2.2 == (0, 0)) s!"{t}"

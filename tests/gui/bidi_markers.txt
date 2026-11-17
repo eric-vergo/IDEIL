@@ -1,4 +1,4 @@
-# SECURITY S-10 in the GUI (tests/gui/t1b.sh flow bidi): tests/fixtures/bidi.lean's bidirectional
+# SECURITY S-10 in the GUI (tests/gui/app-flows.sh flow bidi): tests/fixtures/bidi.lean's bidirectional
 # controls show as boxed `⇄` markers and its zero-width space as `▯`; the Problems panel has one
 # warning row for the file at the first of them.
 resize 1280 800 pt

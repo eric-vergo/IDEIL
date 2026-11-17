@@ -21,7 +21,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-session-check: SKIP (not macOS)"; exit 0; }
 out="${1:-/tmp/ideil-gui-smoke.$(basename "$root")}"
-work="$(mktemp -d /tmp/ideil-w2-session.XXXXXX)"
+work="$(mktemp -d /tmp/ideil-session-check.XXXXXX)"
 mkdir -p "$work/proj"
 printf 'def a := 1\n' > "$work/proj/A.lean"
 printf 'def b1 := 1\ndef b2 := 2\ndef b3 := 3\n' > "$work/proj/B.lean"

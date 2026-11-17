@@ -12,7 +12,7 @@ import LeanTests.Support.Events
 /-!
 # Keystrokes in a very large file
 
-The Lean side of a keystroke in a file of 500,001 lines (the parity runner's M6 file,
+The Lean side of a keystroke in a file of 500,001 lines (the parity runner's large file,
 `scripts/parity.sh`), at its end, its start and its middle, on the pixel GUI state with the VS Code
 chrome and the math preview on: the reducer, `prepareFrame`, the composed screen and the named
 targets, phase by phase. Every bound compares the large file with the same work on a file of

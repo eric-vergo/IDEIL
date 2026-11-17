@@ -143,7 +143,7 @@ def quickFixCmd (s : State) : State × Array Cmd :=
     | some (l, g, _) => l == c.line && g == s.cur.editGen
     | none => false
   if fresh then (s.openQuickFixPick, #[]) else
-  -- no engine will answer: say so now instead of `Looking…` for ever
+  -- no engine will answer: say so at once rather than `Looking…` for ever
   if s.readOnly || s.cur.kind != .text || !s.cur.lang.hasEngine || s.doc.loadError.isSome then
     s.say CodeActions.noEngineTabMessage else
   if s.engineLabel.startsWith "engine:" then s.say CodeActions.engineOffMessage else

@@ -28,10 +28,10 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui Ideil.Project
 open LeanTests.Support (Check evs withTempDir)
 open LeanTests.Support.Mouse (click mouse)
 
-/-- a rok4-like GUI state (chrome on): `RokickiConstant/Defs.lean`, three tabs, `⑂ main`.
+/-- a GUI state like a large project (chrome on): `RokickiConstant/Defs.lean`, three tabs, `⑂ main`.
 -/
 def rok (cols : Nat) (eng : String) : State :=
-  let d : EditorDoc := { doc := { path := "/tmp/rok4/RokickiConstant/Defs.lean", existed := true,
+  let d : EditorDoc := { doc := { path := "/tmp/rokicki/RokickiConstant/Defs.lean", existed := true,
                                   displayName := "RokickiConstant/Defs.lean" },
                          buf := Buffer.ofString "def a := 1\n" }
   let s : State := { docs := #[d, d, d], cols, rows := 40, isGui := true }

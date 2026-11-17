@@ -5,5 +5,5 @@ expect 10000 kind = welcome
 wait 300
 probe cursorpt
 probe targetrects
-shot v3_0_empty.png
+shot reference_0_empty.png
 quit

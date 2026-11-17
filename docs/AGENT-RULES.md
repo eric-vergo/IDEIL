@@ -51,10 +51,19 @@ A Lean 4 IDE written in Lean 4 (toolchain in `lean-toolchain`), for macOS today.
 | Security of IDEiL's own code | `docs/SECURITY.md` (how to report: `SECURITY.md` at the top), `docs/HARDENING.md` |
 | Measurement records | `docs/measurements/` |
 
-**The repository is published.** Everything tracked except `.claude/`, this file and `docs/HANDOFF.md` is in
-the public tree (`scripts/release-tree.sh`), and `scripts/release-check.sh` refuses work ids, round numbers,
-workflow words, machine paths and pointers to files that do not exist. So: no status, plan, log, review or
-bug-list files in the repository; comments, test names and documents say what the code does, as current truth.
+**The repository is published.** Everything tracked except `.claude/` and the paths `.claude/unpublished.txt`
+lists (this file and `docs/HANDOFF.md`) is in the public tree (`scripts/release-tree.sh`), and
+`scripts/release-check.sh` (a quick-gate stage, `--tracked`; its rules in `scripts/release_check.py`) refuses
+work ids, short work tags (letters and one or two digits, in capitals or joined to a name: in file names, test
+and check names, variables, options, flow and shot names, texts), round and decision numbers, workflow words
+(hand-back, batch gate, seat, work package), history wording ("used to", "previously", "now … instead of"),
+machine paths (`/Users/<name>`, `/home/<name>`), mail addresses outside the example domains and pointers to
+files that do not exist (under `docs/`, `scripts/`, `LeanTests/`, `tests/`, `Ideil/`, `IdeilGui/`, `c/`,
+`manual/`, `proofs/`, `mac/`). So: no status, plan, log, review, decision or bug-list files in the repository
+(`docs/status`, `docs/qa`, `docs/decisions` do not exist); name a file, test, flow, variable or option for what
+it checks; comments and documents say what the code does, as current truth. A legitimate hit (a document's own
+numbering, a label the product shows, a byte value, another project's name) gets a row in
+`scripts/release-allow.txt` with its reason; a row that accepts nothing fails the check.
 
 ## How work is organised
 
@@ -104,7 +113,7 @@ bug-list files in the repository; comments, test names and documents say what th
   architecture chapters), its FEATURES rows with their tests and coverage lines, the API pages (`bash
   scripts/api-coverage.sh --update` when it adds, removes or renames a public declaration), docstrings,
   the design notes, the ledgers and licence notices. A batch that touched the manual runs the full manual build in its gate
-  (`batch-gate.sh --manual`); every sentinel run builds the manual too.
+  (`gate.sh --manual`); every sentinel run builds the manual too.
 - **Reviews and QA beside the work.** The independent reviews (`ideil-review`) and QA passes (`ideil-qa`) of
   a finished batch or track run on main beside the remaining batches, by an agent that is not the author,
   **against the real artifact** (the product bundle, the published fork site), not only the source; what they
@@ -113,7 +122,7 @@ bug-list files in the repository; comments, test names and documents say what th
   (`scripts/gen-registry.py`, `.gitattributes`): a new stub-suite module adds one line anywhere in
   `LeanTests/StubUnits.lean` and runs `python3 -I scripts/gen-registry.py` (it writes the imports); a test module
   needs no lakefile entry; a new default GUI flow is one line in `tests/gui/smoke-flows.list` or
-  `tests/gui/t1b-flows.list` (its arm in the runner goes beside a related flow, not at the end); `manual/coverage.tsv`,
+  `tests/gui/app-flows.list` (its arm in the runner goes beside a related flow, not at the end); `manual/coverage.tsv`,
   the digest files, the ledger of `docs/PURITY.md`, the allow-lists and the tables of `docs/FEATURES.md`
   are union-merged, and `gen-registry.py --check` (in the batch gate) fails on a line or key kept
   twice, which is what a union merge of two edits of one line leaves: keep the right one. Add no package
@@ -122,7 +131,7 @@ bug-list files in the repository; comments, test names and documents say what th
 - **Anything a person is pointed to is a tracked file**: before a report names a picture, log or evidence path
   in the repository, `git ls-files <path>` must list it (`git status` shows an ignored file as nothing); evidence that is
   not meant to be published goes outside the repository and is named by its full path.
-- **A batch gate that did not end `BATCH GATE PASS` is said first** in the hand-back and the status file, with
+- **A gate that did not end `GATE PASS` is said first** in the hand-back and the status file, with
   the failed steps, before anything else: landing on a failed gate is the overseer's call, never implied.
 - Hand-backs lead with the outcome: what works, what does not, what was not verified, then the details; the
   gate line; the checks not run. Report failures plainly, with the output. Never claim a check you did not
@@ -130,10 +139,10 @@ bug-list files in the repository; comments, test names and documents say what th
 
 ## Gates
 
-**The batch gate** is a batch's one gate, run once at the end of the batch on its branch with main merged in
+**The gate** (`scripts/gate.sh`) is a batch's one gate, run once at the end of the batch on its branch with main merged in
 (none per task, and no second gate after a clean merge; again only after a conflict):
-`bash scripts/batch-gate.sh --id <ID> --targets "<executables>" [--units <names>] [--test "<command>"]…
-[--frames] [--manual]`. It runs the steps below and ends `BATCH GATE PASS` or `BATCH GATE FAIL` with a table of
+`bash scripts/gate.sh --id <ID> --targets "<executables>" [--units <names>] [--test "<command>"]…
+[--frames] [--manual]`. It runs the steps below and ends `GATE PASS` or `GATE FAIL` with a table of
 steps and their logs in `/tmp/<ID>-gate/`:
 
 1. The build: `LEAN_NUM_THREADS=8 lake build --wfail`, plus every test executable the package touches or adds
@@ -145,8 +154,8 @@ steps and their logs in `/tmp/<ID>-gate/`:
    other tests or the manual pin down (a text shown in the UI, a menu entry or its position, a command name, a
    key, an id), `grep -rn` for it in `tests/`, `LeanTests/` and `manual/` and run those tests too. The gate
    itself always adds the engine suite's `lookup` lane (the engine program on the command line applies a
-   project's options; a file Lake gives no answer for gets no verdict). A flow of `tests/gui/t1b.sh` is named
-   after its output folder (`bash tests/gui/t1b.sh /tmp/<ID>-t1b replay`): a flow's name in the folder's place
+   project's options; a file Lake gives no answer for gets no verdict). A flow of `tests/gui/app-flows.sh` is named
+   after its output folder (`bash tests/gui/app-flows.sh /tmp/<ID>-app replay`): a flow's name in the folder's place
    is refused.
 3. Every fast static and documentation check of `qa.sh --quick` (always): the style, brand, purity, layer,
    local-header, reach (`lake exe ideil-reach`: its plants, the trust checks the compiler must refuse, the
@@ -161,8 +170,8 @@ steps and their logs in `/tmp/<ID>-gate/`:
    chapter` regenerates it.
 4. **Recorded digests are re-recorded by whoever changes what a frame draws** (`--frames` runs their guards) (a colour, an outline, a row, a
    dialog, a toolbar), on the merged head, each file in its own commit with the reason:
-   `tests/b5/hit-digests.txt` (`IDEIL_B5_HIT_UPDATE=1`), `tests/th/frame-digests.txt`,
-   `tests/th/screen-digests.txt`; the stub units that guard them must pass. Goldens likewise
+   `tests/digests/hit-digests.txt` (`IDEIL_HIT_DIGESTS_UPDATE=1`), `tests/digests/frame-digests.txt`,
+   `tests/digests/screen-digests.txt`; the stub units that guard them must pass. Goldens likewise
    (`gui-regress.sh --update-goldens`), one re-baselining package at a time.
 5. No proof on the parent commit: a test that a fix needs is written, and the result says in one line what it
    would catch. Timing runs, repeat runs and planted faults stay where a brief asks for them.
@@ -182,7 +191,7 @@ checks its own rows).
 - Builds run as `LEAN_NUM_THREADS=8 lake build …`, except inside a timing measurement.
 - A heavy run (a full manual build with `scripts/docs-build.sh`, a whole suite, `qa.sh`) takes a gate place
   first: `python3 -I scripts/gate-slot.py take <ID>` (at most two at once across every checkout; exit status 3
-  means still waiting: run it again), and `… free <ID>` when it ends, also when it fails. `batch-gate.sh
+  means still waiting: run it again), and `… free <ID>` when it ends, also when it fails. `gate.sh
   --manual` does this itself, and fails rather than build without a place.
 - **Start a gate as an ordinary command of your shell** (in the background if it is long), never under `nohup`
   and never from a shell detached with `&`: zsh runs such a job at a raised nice level, and the scheduling
@@ -230,7 +239,7 @@ checks its own rows).
   test files get topical names (no round or package numbers).
 - A GUI flow, a served test page or a runner never pins a line number of IDEiL's own source
   (`Ideil/…/X.lean:<line>`, `expect cursor = <line>:…` in such a file): the runner computes the line from
-  the file it copies (`@LINE@`, `tests/gui/t1b.sh ownsrc`); `gui-flow-check.py` refuses a pinned one.
+  the file it copies (`@LINE@`, `tests/gui/app-flows.sh ownsrc`); `gui-flow-check.py` refuses a pinned one.
 - **Workspace trust is on by default** and every suite gets its trust from the harness (`scripts/home-isolate.sh`,
   `scripts/home_isolate.py`, the Lean test mains): a test through the existing harnesses needs nothing; a
   restricted case names its own `IDEIL_TRUST` file; a test that opens a project's site trusts it first.

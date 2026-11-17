@@ -1,0 +1,17 @@
+# The content policy on a real blueprint site (tests/gui/app-flows.sh flow `policy`, second part): a copy of the Rokicki
+# Verso blueprint site (tests/gui/site-copy.sh) whose dependency graph page has one more inline script element in its
+# body, among the page's text, beside the site's own inline scripts in its head. The policy names only the head's
+# scripts: the extra one does not run, and the page still works (its head scripts ran, the graph is drawn).
+resize 160 44
+wait 1500
+menu Blueprint Open
+expect 60000 webtabs ~ 1 http://127.0.0.1:
+expect 30000 page 1 count [data-verso-theme-toggle] = 1
+web 1 clicktext Dependency Graph
+expect 20000 page 1 url ~ Dependency-Graph
+expect 20000 page 1 count .bp_graph_fullwidth = 1
+expect 30000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length > 50 = true
+expect page 1 count #probe-body-script = 1
+expect page 1 js typeof window.__probeBodyScript = undefined
+expect page 1 js typeof window.bpTexPreludeTable = object
+quit

@@ -113,7 +113,7 @@ if [ $FAILED -eq 0 ]; then
     ./.lake/build/bin/ideil-gui-test
   # the theme designer's paint provenance on its quick-gate presets and the designer's other suites run
   # as units of the shards above (LeanTests/Gui.lean: ThProv.runAll and the Th*.runAll lines; their timing checks
-  # are units of gui-timing); IDEIL_TH_ONLY=1 runs them alone, and scripts/accept.sh's th-provenance row runs every
+  # are units of gui-timing); IDEIL_THEME_SUITES_ONLY=1 runs them alone, and scripts/accept.sh's th-provenance row runs every
   # preset
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh'  # the lakefile's header and embedded-file tracking
@@ -144,7 +144,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage batch-gate-selftest 60 bash -c 'bash scripts/batch-gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
@@ -179,6 +179,7 @@ if [ $FAILED -eq 0 ]; then
   tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
   tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-reach +Ideil.UI.Layout +IdeilGui +LeanTests.Support && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
+  tstage casefold-sync 30 python3 -I scripts/gen-casefold.py --check  # Ideil/Core/CaseFold.lean against the Unicode data
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # against vendor/vscode-theme, no installed VS Code needed
   # the pictures ideil-art draws with PILean (icon, Welcome mark, disk-image art, file icons) against
   # tests/art/hashes.txt, label plates >= 4.5:1, glyph coverage; its self-test plants changes
@@ -278,7 +279,7 @@ stage crashdump 300 bash scripts/crashdump-check.sh compare "$LOG_DIR/crashdump.
 
 # the results in the serial run's order (the build stages ran before the parallel test stages)
 ORD=(build unit-build unit unit-timing gui-test-build $(for k in $(seq 1 "$GUI_SHARDS"); do echo "gui-$k"; done) gui-timing purity brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest par-selftest docs-selftest accept-selftest
-  engine-unit-build engine-unit style doc-check abbrev-sync theme-sync art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
+  engine-unit-build engine-unit style doc-check abbrev-sync casefold-sync theme-sync art-sync dmg-layout dmg-build menu-check-guard feature-coverage pty docs crashdump)
 SORTED=()
 for o in "${ORD[@]}"; do for r in "${RESULTS[@]}"; do [ "${r%%=*}" = "$o" ] && SORTED+=("$r"); done; done
 for r in "${RESULTS[@]}"; do case " ${ORD[*]} " in *" ${r%%=*} "*) ;; *) SORTED+=("$r") ;; esac; done

@@ -86,7 +86,8 @@ def run (check : Check) : IO Unit := do
      DocsUrl.moduleOfPath "/w" "/w/.lake/packages/importGraph/ImportGraph/Imports.lean" == none &&
      DocsUrl.moduleOfPath "/w" "Foo/Bar.lean" == none && DocsUrl.moduleOfPath "/w"
        "/w/.lake/packages/mathlib/README.md" == none) ""
-  check "docsUrl?, moduleOfName?" (DocsUrl.docsUrl? "/w" initSrc "Nat.add_comm" ==
+  check "mathlib docs: docsUrl? and moduleOfName? build the page URL"
+      (DocsUrl.docsUrl? "/w" initSrc "Nat.add_comm" ==
     some natAddComm &&
     DocsUrl.docsUrl? "/w" "/w/A.lean" "A.x" == none && DocsUrl.moduleOfName? "Init.Prelude" ==
       some "Init/Prelude" &&
@@ -132,7 +133,8 @@ def run (check : Check) : IO Unit := do
       .docSwitched && a1.message == "Documentation: Nat.foo") s!"{repr c1} {a1.message}"
   let (t0, _) := evs ((tui text).setCursorAt ⟨5, 17⟩) [.app (.command .openDocs)]
   let (t1, tc) := t0.handleAnswer (.docs t0.navReqId (some mathlibLoc) "Nat.foo")
-  check "answer (terminal): Cmd.openUrl" (tc.contains (.openUrl url) && t1.message ==
+  check "mathlib docs: the terminal answers with an open-URL command"
+      (tc.contains (.openUrl url) && t1.message ==
     s!"Opening {url}") s!"{repr tc}"
   let (a2, c2) := g1.handleAnswer
     (.docs id (some { path := "/w/A.lean", selection := (⟨0, 0⟩, ⟨0, 1⟩) }) "A.x")
@@ -210,7 +212,8 @@ def run (check : Check) : IO Unit := do
     (m2.overlay.isNone && m2.navReq?.any (·.kind == .docs)) s!"{repr m2.navReq?}"
   let script ← IO.FS.readFile "tests/gui/open_docs_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: mouse-only steps" (steps.size > 4 && Flow.mouseOnly script) ""
+  check "script: the mathlib docs flow parses into mouse-only steps"
+      (steps.size > 4 && Flow.mouseOnly script) ""
   check "script: presses `Nat` and the menu's row by name, each step checked"
     (Flow.hasStep script "mouse press @text:Nat)_: right" &&
       Flow.presses script ["menu.item:Open_Documentation"] && Flow.expects script ≥ 3) ""

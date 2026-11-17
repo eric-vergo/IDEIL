@@ -13,8 +13,8 @@ import LeanTests.Support.Events
 
 The GUI's loop asks its backend once, right after the first frame, to rasterise the editor's
 common glyphs (`IdeilGui.warmGlyphSet`, `Backend.warmGlyphs`), so the first frame of the first file
-opened draws from the atlas instead of rasterising each glyph (M5's text figure: the frame after
-Go to File's Enter took about 20 ms more in the hidden GUI before).
+opened draws from the atlas instead of rasterising each glyph (the parity runner's text figure:
+the frame after Go to File's Enter took about 20 ms more in the hidden GUI before).
 -/
 
 namespace GlyphWarm

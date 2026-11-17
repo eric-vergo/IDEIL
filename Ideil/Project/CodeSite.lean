@@ -43,15 +43,16 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   current source (`buildChallenge`), the data, the generator under the project's root at utility
   class, then the record (`site.json`): the module keys the data was read with and the
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
-  the project's Lean installation as `LEAN_SYSROOT`: for every site it loads the project's
-  compiled modules in a worker process and has that installation's `leanchecker` check the site's
-  declarations and the judged theorems with every constant they depend on (the kernel replay
-  behind the site's "proved" and its check marks), and for a project with a Comparator challenge
-  it compares the solution there as a Verso blueprint site does (`replayEnv`: the record of accepted exports
-  stays in the cache folder, the worker is the generator itself, the time limit is inside the
-  generator's);
-  when the challenge did not build, it is told why (`--challenge-not-built`, `Comparison`), leaves
-  the comparison out and the page says why.
+  the project's Lean installation as `LEAN_SYSROOT` (`sysrootOf?`, when it is installed). On every
+  generation it loads the project's compiled modules in a worker process and has that
+  installation's `leanchecker` check the site's declarations, with every constant they depend on,
+  from an empty environment: the kernel replay behind the site's "proved" and its check marks
+  (`replayEnv`: the record of accepted exports stays in the cache folder, the worker is the
+  generator itself, the time limit is inside the generator's; `docs/design/site-kernel-replay.md`).
+  For a project with a Comparator challenge the worker also compares the solution as a Verso
+  blueprint site does, and the replay covers the judged theorems too; when the challenge did not
+  build, the generator is told why (`--challenge-not-built`, `Comparison`), leaves the comparison
+  out and the page says why.
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import), the
   stats inputs, the files the informal statements were read from (a Verso blueprint's manifest,
   HTML cache and front page, a leanblueprint folder's TeX) and the generator's identity

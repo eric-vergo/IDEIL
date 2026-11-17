@@ -3,13 +3,13 @@
 # tests/fixtures/web-site standing in for the manual. A press on the item opens the manual in a web tab;
 # the reader follows a link to another page and goes back to the Lean file by its tab; a second press brings
 # the manual's tab forward on that page (no second tab, no reload of the front page).
-# Mouse-only: wait/move/mouse/resize/shot/quit steps and the T1b steps (`expect`, `web 1 click`).
+# Mouse-only: wait/move/mouse/resize/shot/quit steps and the page steps (`expect`, `web 1 click`).
 resize 140 40
 wait 1500
 expect targets ~ activity:docs
 mouse press @activity:docs
 mouse release @activity:docs
-expect 15000 page 1 title = B8 Fixture Blueprint
+expect 15000 page 1 title = Viewer Fixture Blueprint
 expect kind = web 1
 web 1 click a[href="Chapter-One/"]
 expect 15000 webtabs ~ Chapter-One/

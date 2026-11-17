@@ -24,17 +24,17 @@ What you need to know:
 - Each batch keeps its own documentation current; a documentation batch writes what the brief names (and,
   where an older status file ends with a **Docs to write** list, checks each item against the code, writes
   the chapters, FEATURES rows with their tests and `manual/coverage.tsv` lines, and ticks them off). Documents describe the current truth: no history, no package ids, no "fixed
-  in" narration in the manual and the guides (history belongs in git, the status and decision files and the
-  round's plan).
+  in" narration in the manual and the guides (history belongs in git and the overseer's records outside the
+  repository; `bash scripts/release-check.sh --tracked` refuses work tags, workflow words and history wording).
 - The gates that judge your work: `bash scripts/docs-build.sh` in a gate place (the site builds; every
   `docs/FEATURES.md` row and every module is covered), `docs-coverage.sh`, `feature-coverage.sh` (every cited
   test exists), `api-coverage.sh` (run it with `--update` after changing docstrings or public declarations),
-  `style` (100 columns, header, no ticket or round identifiers), `brand` (the product is "IDEiL"), `purity`
+  `style` (100 columns, header, no ticket or round identifiers), `release-check` (what may be published), `brand` (the product is "IDEiL"), `purity`
   for the ledger. A changed chapter can be built alone first (`cd manual && LEAN_NUM_THREADS=8 lake build
   Manual.Guide.<Chapter>` with the toolchain's `lake`).
 - Write for a reader who has not seen the code or the conversation: say what the thing is for, then how it
-  works, then the non-obvious constraints. Docstrings describe the contract, not the history. Knowledge from
-  decision files that a maintainer needs belongs in module docs; the decision file keeps the alternatives.
+  works, then the non-obvious constraints. Docstrings describe the contract, not the history. Knowledge a
+  maintainer needs belongs in module docs; the design note of the topic (`docs/design/`) keeps the alternatives.
 - Reports, status files and night-log lines state what happened, including what failed and what was not
   verified. No time estimates.
 
@@ -42,15 +42,15 @@ Learned in earlier rounds (each rule with its reason):
 
 - Every picture or evidence file a document points to is tracked (`git ls-files <path>`): an ignore rule once hid the sheets the owner was sent to.
 - A review packet is written for a cold reader (another model, a mathematician): self-contained, each claim with what it rests on and how to reproduce it, open choices and pointed questions.
-- Words about checking ("checked", "proved", "verified", "accepted by the kernel") follow `docs/decisions/WP8-R8-X5-what-proved-means.md` exactly: guide sentences that overclaimed were review findings.
+- Words about checking ("checked", "proved", "verified", "accepted by the kernel") follow `docs/proved/VOCABULARY.md` exactly: guide sentences that overclaimed were review findings.
 - A gate that did not end PASS is the first line of your hand-back.
 
 Work in your own worktree as the rules describe; commit as you go; never push or merge to main other than landing your own batch under the merge lock. The "Never"
 list in `docs/AGENT-RULES.md` applies in full — in particular, never describe a third-party security
-vulnerability in any file: before a review report or a QA pass goes into the repository, read it for one, and
-leave a file that has one out (say so in your hand-back, nowhere else).
+vulnerability in any file: read every file you write for one, and leave out a file that has one (say so in your
+hand-back, nowhere else).
 
-Finish with the documentation checks green and `bash scripts/batch-gate.sh --manual` (or the gate the brief
+Finish with the documentation checks green and `bash scripts/gate.sh --manual` (or the gate the brief
 names).
 Hand back, outcome first: branch head; what was written or changed; the gate summary line; anything in the
 code you found to be undocumented, wrong in the docs, or contradicting them; the passages you are least sure of

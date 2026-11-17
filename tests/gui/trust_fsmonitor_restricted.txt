@@ -1,0 +1,16 @@
+# Workspace trust and a repository's own git configuration (tests/gui/app-flows.sh flow trust-fsmonitor): a repository
+# whose .git/config names a file system monitor program that writes a marker, with an empty trust file. The prompt
+# names the Git repository; Stay restricted by mouse; Git Refresh. The runner then checks that git was never called
+# and the monitor never ran.
+resize 1280 800 pt
+wait 1500
+expect tab = README.md
+expect overlay ~ dialog Trust this folder? [Trust, Stay restricted]
+expect chrome ~ Git repository: /
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+expect overlay = none
+expect chrome ~ Restricted mode
+menu Git Refresh
+wait 3000
+quit

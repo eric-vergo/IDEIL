@@ -1,5 +1,5 @@
 # The VS Code chrome in the terminal (`IDEIL_CHROME=on`, 120x40, embedded engine). Row 0
-# is the command bar (U9), row 1 the breadcrumbs `ok.lean › t` once the symbols arrived; the status
+# is the command bar, row 1 the breadcrumbs `ok.lean › t` once the symbols arrived; the status
 # bar has `⊗ 0 ⚠ 0`. A second tab (quick open) gives ` ok.lean ×  B.lean × ` on row 1 (breadcrumbs
 # row 2); a click on B's `×` closes it. F9: the infoview title ` ok.lean:L:C  ⌖ ‖`; F10: the panel
 # header ends in ` ⤢ ×`; Ctrl-B: the sidebar's OUTLINE section lists `ƒ t` and `ƒ double`.

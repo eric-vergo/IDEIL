@@ -8,5 +8,5 @@ expect 10000 math ~ failed 0
 wait 500
 probe cursorpt
 probe targetrects
-shot m2_golden_preview.png
+shot math_golden_preview.png
 quit

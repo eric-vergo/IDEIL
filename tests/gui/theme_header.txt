@@ -1,0 +1,52 @@
+# The theme designer's filter, Contrast control and narrow header, hidden, by mouse and keys:
+#   GUI_DRIVE_ENV="IDEIL_CHROME=on" bash scripts/gui-drive.sh tests/gui/theme_header.txt \
+#     tests/fixtures/theme_sample.lean
+# At 1440 x 900 points on Dark 2026: a press on the filter field takes typing, `keyword` narrows the
+# Syntax page to the keyword slots, Esc clears it; a press on the Contrast control sets High (the
+# header says so), another sets Normal. Then the window at the narrowest size the GUI allows
+# (640 x 420 points): the toolbar keeps one row with the name, the Mode switch and the count.
+# LeanTests/ThHeader.lean runs the same on the reducer.
+resize 1440 900 pt
+wait 1500
+menu View Color Theme Editor
+expect kind = themeEditor
+# the scenes measured: every pill shows its count
+expect 20000 chrome !~ ✗…
+expect chrome ~ filter values
+key 3
+expect targets ~ theme.slot:token.string
+# the filter by a press and typed text
+mouse press @theme.filter
+mouse release @theme.filter
+type keyword
+expect chrome ~ keyword▏
+expect targets ~ theme.slot:token.keyword
+expect targets !~ theme.slot:token.string
+shot theme_header_filter.png
+key Esc
+expect chrome ~ filter values
+expect targets ~ theme.slot:token.string
+# a filter that hides the selection (token.keyword) moves it to the first row it keeps
+key /
+type token.string
+key Enter
+expect themeslot = token.string
+key Esc
+expect chrome ~ filter values
+# the Contrast control by a press
+mouse press @theme.contrast
+mouse release @theme.contrast
+expect chrome ~ ◂ High ▸
+expect chrome ~ WCAG AAA
+shot theme_header_contrast.png
+mouse press @theme.contrast
+mouse release @theme.contrast
+expect chrome ~ ◂ Normal ▸
+# the narrowest window: one toolbar row, the Mode switch and the count kept
+resize 640 420 pt
+wait 800
+expect chrome ~ Light
+expect chrome ~ ✗
+expect targets ~ theme.mode:light
+shot theme_header_narrow.png
+quit

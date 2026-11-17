@@ -1,0 +1,50 @@
+# The manual and the bundled books served by IDEiL's site server under its content policy (tests/gui/app-flows.sh flow
+# `docs`: IDEIL_DOCS a built manual, IDEIL_BOOKS a folder of built books with the Reference): the listing, the
+# manual's search page and a hover on an API page, the Reference's pages with their formulas and its search, no
+# request leaving the server, the Library's Open of the Reference (Help ▸ Documentation opens the manual, whose top
+# links the listing). Each page's scripts, styles, fonts, search index
+# and hovers work as the policy allows them.
+resize 140 40
+wait 1500
+menu Help Documentation
+expect 20000 page 1 url ~ /manual/
+expect kind = web 1
+expect page 1 count a[href="../reference/"] = 1
+web 1 click a[href="../"]
+expect 20000 page 1 title = IDEiL Documentation
+expect page 1 count a[href="manual/"] = 1
+expect page 1 count a[href="reference/"] = 1
+web 1 click a[href="manual/"]
+expect 20000 page 1 url ~ /manual/
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
+# the manual's search page: the index fetched, the results drawn by its module scripts
+web 1 eval (location.href = location.href.split('/manual/')[0] + '/manual/search/?q=Buffer', 'go')
+expect 20000 page 1 url ~ /manual/search/
+expect 20000 page 1 js document.querySelectorAll('#search-page-results a').length > 3 = true
+# an API page's hover
+web 1 eval (location.href = location.href.split('/manual/')[0] + '/manual/API-Reference/Core/Ideil___Core___Buffer/', 'go')
+expect 20000 page 1 url ~ Ideil___Core___Buffer
+expect 20000 page 1 js document.querySelectorAll('[data-verso-hover]').length > 5 = true
+web 1 eval (()=>{const e=document.querySelectorAll('[data-verso-hover]')[5];e.dispatchEvent(new MouseEvent('mouseenter',{bubbles:true}));e.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));return 'hover'})()
+expect 10000 page 1 js document.querySelectorAll('.tippy-box').length > 0 = true
+# the Reference: a page with formulas typeset, its search, nothing fetched from elsewhere
+web 1 eval (location.href = location.href.split('/manual/')[0] + '/reference/The-Type-System/Quotients/', 'go')
+expect 20000 page 1 url ~ /reference/The-Type-System/Quotients/
+expect 20000 page 1 js document.querySelectorAll('.katex').length > 0 = true
+expect page 1 js performance.getEntriesByType('resource').filter(e => !e.name.startsWith(location.origin)).map(e => e.name).join(' ') || 'none' = none
+web 1 eval (location.href = location.href.split('/reference/')[0] + '/reference/search/?q=Char', 'go')
+expect 20000 page 1 url ~ /reference/search/
+expect 20000 page 1 js document.querySelectorAll('#search-page-results a').length > 3 = true
+shot docs_sites_reference_search.png
+# the Library's Open of the Reference (a wider window: the Library opens in the narrow group)
+resize 300 40
+wait 800
+menu Help Library
+expect tab = Library
+expect 10000 library ~ reference included [Open
+mouse press @library:reference:Open
+mouse release @library:reference:Open
+expect 20000 page 1 title = The Lean Language Reference
+expect kind = web 1
+expect webtabs ~ /reference/
+quit

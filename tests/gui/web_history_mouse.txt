@@ -1,0 +1,29 @@
+# The web toolbar's history buttons by mouse and a link to another site (scripts/gui-smoke.sh flow web_history:
+# gui-drive.sh, chrome on, IDEIL_WEB_TEST_URL=file://<work>/history-one.html, IDEIL_OPEN_URL=<work>/open.sh logging to
+# $HISTORY_OPEN_LOG instead of the system browser). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and expect
+# steps (`web 1 click` presses a link inside the page; `expect page 1 …`, `filecount`). The prompt's
+# `Open in Web View` row is at 70 3 (LeanTests/WebCommands.lean `scriptRow`).
+resize 140 40
+wait 1500
+menu View Open URL in Web View…
+expect overlay ~ pick
+mouse press @pick.row:0
+mouse release @pick.row:0
+expect 15000 page 1 title = History page one
+web 1 click #two
+expect 15000 page 1 title = History page two
+mouse click @web:back
+expect 15000 page 1 title = History page one
+mouse click @web:forward
+expect 15000 page 1 title = History page two
+shot web_history_forward.png
+mouse click @web:back
+expect 15000 page 1 title = History page one
+# a link to another site: the system browser (here IDEIL_OPEN_URL), the tab stays on its page
+web 1 click #ext
+expect 10000 filecount $HISTORY_OPEN_LOG https://github.com/leanprover/lean4 = 1
+expect webtabs ~ history-one.html
+expect page 1 title = History page one
+expect message ~ in the browser
+shot web_history_external.png
+quit

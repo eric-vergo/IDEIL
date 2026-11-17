@@ -2,7 +2,7 @@
 # `lake` through ELAN_HOME, embedded engine so the bridge mirrors the blueprint) with the built site of
 # tests/fixtures/blueprint/_out copied in. With no window server (`IDEIL_VIEWER=off`, the harness default)
 # Blueprint: Open serves the site in process (the status item gets its port), falls back to the browser
-# (the message, checked by tests/pty/test_b1.py, may be replaced by the fake engine's error here) and hands the URL to IDEIL_OPEN_URL (a fake opener writing $TMP/opened.txt): no viewer window, no
+# (the message, checked by tests/pty/test_blueprint_commands.py, may be replaced by the fake engine's error here) and hands the URL to IDEIL_OPEN_URL (a fake opener writing $TMP/opened.txt): no viewer window, no
 # server process. Stop Server takes the port away again.
 env IDEIL_ENGINE=embedded
 env ELAN_HOME=$TMP/elan

@@ -1,4 +1,4 @@
-# The kernel-replay fixture of the generated blueprint site (tests/gui/t1b.sh flow `replay`): a
+# The kernel-replay fixture of the generated blueprint site (tests/gui/app-flows.sh flow `replay`): a
 # library `Demo` and a Comparator challenge with its solution. `forged/` holds a second pair for
 # the same place: its solution proves a false theorem from a constant of type `False` that it adds
 # with the kernel switched off (`set_option debug.skipKernelTC true`, `Lean.addDecl`), so the

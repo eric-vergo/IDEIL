@@ -20,11 +20,11 @@ The lists:
   is not a contract: the shards of `scripts/qa.sh` run the units in the order of their cost) and
   its imports, generated: one per module that declares a unit's function, sorted. The rest of the
   file is the fixed frame below.
-* `tests/gui/smoke-flows.list`, `tests/gui/t1b-flows.list`: the flows `scripts/gui-smoke.sh` and
-  `tests/gui/t1b.sh` run by default (union-merged); each named flow has its arm in the script.
+* `tests/gui/smoke-flows.list`, `tests/gui/app-flows.list`: the flows `scripts/gui-smoke.sh` and
+  `tests/gui/app-flows.sh` run by default (union-merged); each named flow has its arm in the script.
 * Keyed tables, union-merged, each key at most once: `manual/coverage.tsv` (kind and id), the
-  recorded digests (`tests/b5/hit-digests.txt`, `tests/th/frame-digests.txt`,
-  `tests/th/screen-digests.txt`: the frame's name, or its fields but the digest; a key twice means two branches recorded it, and
+  recorded digests (`tests/digests/hit-digests.txt`, `tests/digests/frame-digests.txt`,
+  `tests/digests/screen-digests.txt`: the frame's name, or its fields but the digest; a key twice means two branches recorded it, and
   it is re-recorded on the merged head), the ledger table of `docs/PURITY.md` (the path),
   `scripts/brand-allow.txt` and `manual/api-allow.txt` (the line).
 * `docs/FEATURES.md` (union-merged): no table row twice.
@@ -238,7 +238,7 @@ def check_flows(root):
     """Errors of the two default flow lists."""
     errs = []
     for lst, script, arm in [("tests/gui/smoke-flows.list", "scripts/gui-smoke.sh", r"^{}\)"),
-                             ("tests/gui/t1b-flows.list", "tests/gui/t1b.sh",
+                             ("tests/gui/app-flows.list", "tests/gui/app-flows.sh",
                               r"^    (?:[a-z0-9_-]+\|)*{}(?:\|[a-z0-9_-]+)*\)")]:
         text, src = read(root, lst), read(root, script)
         if text is None or src is None:
@@ -296,10 +296,10 @@ def check_all(root):
     """Every error of every list."""
     errs = check_stub(root) + check_flows(root)
     errs += keyed(root, "manual/coverage.tsv", lambda l: tuple(l.split("\t")[:2]))
-    for rel in ["tests/b5/hit-digests.txt", "tests/th/screen-digests.txt"]:
+    for rel in ["tests/digests/hit-digests.txt", "tests/digests/screen-digests.txt"]:
         errs += keyed(root, rel, lambda l: l.split()[0])
     # a frame digest's key is its scene, view and surface: every field but the digest
-    errs += keyed(root, "tests/th/frame-digests.txt", lambda l: " ".join(l.split()[:-1]))
+    errs += keyed(root, "tests/digests/frame-digests.txt", lambda l: " ".join(l.split()[:-1]))
     errs += keyed(root, "docs/PURITY.md", lambda l: l.split("|")[1].strip(), ledger_rows)
     for rel in ["scripts/brand-allow.txt", "manual/api-allow.txt"]:
         errs += keyed(root, rel, lambda l: l.strip())
@@ -313,9 +313,9 @@ def check_all(root):
 FLOW_ARM_ANCHORS = {"A": ("*) echo \"gui-smoke: no flow $1 (--list names them)\"; exit 2 ;;", 0),
                     "B": ("case \"$1\" in", 1)}
 
-UNION_FILES = [STUB, "tests/gui/smoke-flows.list", "tests/gui/t1b-flows.list",
-               "manual/coverage.tsv", "tests/b5/hit-digests.txt", "tests/th/frame-digests.txt",
-               "tests/th/screen-digests.txt", "docs/PURITY.md", "scripts/brand-allow.txt",
+UNION_FILES = [STUB, "tests/gui/smoke-flows.list", "tests/gui/app-flows.list",
+               "manual/coverage.tsv", "tests/digests/hit-digests.txt", "tests/digests/frame-digests.txt",
+               "tests/digests/screen-digests.txt", "docs/PURITY.md", "scripts/brand-allow.txt",
                "manual/api-allow.txt", "docs/FEATURES.md"]
 
 
@@ -355,9 +355,9 @@ def append(path, line, before=None):
 def selftest():
     """Two scratch branches each append to every list; the merge is clean and the check passes;
     two different edits of one key merge cleanly and are then reported."""
-    tmp = tempfile.mkdtemp(prefix="r8-gen-registry-")
+    tmp = tempfile.mkdtemp(prefix="gen-registry-")
     try:
-        for rel in UNION_FILES + [".gitattributes", "scripts/gui-smoke.sh", "tests/gui/t1b.sh"]:
+        for rel in UNION_FILES + [".gitattributes", "scripts/gui-smoke.sh", "tests/gui/app-flows.sh"]:
             os.makedirs(os.path.join(tmp, os.path.dirname(rel)), exist_ok=True)
             shutil.copy(os.path.join(ROOT, rel), os.path.join(tmp, rel))
         shutil.copytree(os.path.join(ROOT, "LeanTests"), os.path.join(tmp, "LeanTests"),
@@ -387,7 +387,7 @@ def selftest():
             append(os.path.join(tmp, "scripts/gui-smoke.sh"), f"self_{side}) ;;",
                    before=FLOW_ARM_ANCHORS[side])
             append(os.path.join(tmp, "manual/coverage.tsv"), f"command\tselfTest{side}\tsome-tag")
-            append(os.path.join(tmp, "tests/b5/hit-digests.txt"), f"self-{side} 0123456789abcdef 1")
+            append(os.path.join(tmp, "tests/digests/hit-digests.txt"), f"self-{side} 0123456789abcdef 1")
             append(os.path.join(tmp, "docs/FEATURES.md"),
                    f"| `self{side}` | Self | `Unit: self` | none | none | none | none |")
             text = read(tmp, "docs/PURITY.md")
@@ -410,8 +410,8 @@ def selftest():
         # two different edits of one key: clean merge, then the check names the key
         for side in ["C", "D"]:
             git(tmp, "checkout", "-q", "-b", f"side{side}", "sideB")
-            path = os.path.join(tmp, "tests/b5/hit-digests.txt")
-            text = read(tmp, "tests/b5/hit-digests.txt")
+            path = os.path.join(tmp, "tests/digests/hit-digests.txt")
+            text = read(tmp, "tests/digests/hit-digests.txt")
             text = text.replace("self-A 0123456789abcdef 1", f"self-A {side * 16} 1")
             with open(path, "w") as f:
                 f.write(text)

@@ -77,7 +77,7 @@ open Lean (Json ToJson FromJson)
 open Ideil.UI (BlueprintVerdict)
 
 /-- Changes when the fingerprint's definition changes (old records then count as stale). -/
-def formatTag : String := "ideil-b9-fingerprint-1"
+def formatTag : String := "ideil-blueprint-fingerprint-1"
 
 /-! ## Lean headers -/
 

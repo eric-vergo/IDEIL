@@ -378,8 +378,8 @@ Where a figure below names no machine or no date, it was not recorded.
   split, overlays, pages, math bitmaps) it probes a grid of window points plus the corners and centre
   of every named target, and digests what the shell makes of each (the cell of a press and of a drag,
   the pixel action, the point's fraction of its cell), the named-target list, a scripted press at
-  every target, and the composed frame. The digests are compared with `tests/b5/hit-digests.txt`;
-  `IDEIL_B5_HIT_UPDATE=1` rewrites the file for an intended change.
+  every target, and the composed frame. The digests are compared with `tests/digests/hit-digests.txt`;
+  `IDEIL_HIT_DIGESTS_UPDATE=1` rewrites the file for an intended change.
 - `LeanTests/FindHelpViewModels.lean`: the two view models for fixed states, their cell and pixel
   target lists and names, `hitOf`, and the cell hit map.
 - `LeanTests/ViewConsistency.lean`: through the reducer and the shell's point events, lists that

@@ -178,7 +178,7 @@ private def tableChecks (ck : Check) : IO Unit := do
 private def fitChecks (ck : Check) : IO Unit := do
   let mut report := #[]
   let mut allExact := true
-  for (sp, m) in fitted do
+  for ((sp, m), i) in fitted.zipIdx do
     let t0 : Nat ← IO.monoMsNow
     let r := ThemeRecipe.fit sp m
     let t1 : Nat ← IO.monoMsNow
@@ -186,7 +186,8 @@ private def fitChecks (ck : Check) : IO Unit := do
     allExact := allExact && exact
     report := report.push
       s!"{sp.name} ({m.key}): {r.overrideCount m} overrides, {r.links.size} links, {t1 - t0} ms"
-    ck s!"Fit then derive reproduces {sp.name} ({m.key}) exactly" exact ""
+    let where_ := if i < ThemeSpec.presets.size then "" else ", terminal"
+    ck s!"Fit then derive reproduces {sp.name} ({m.key}{where_}) exactly" exact ""
   IO.println s!"  Fit: {"; ".intercalate report.toList}"
   let r := ThemeRecipe.fit .ideilDark .dark
   ck "Fit of IDEiL Dark is IDEiL's recipe (no override)" (r == ThemeRecipe.ideil)

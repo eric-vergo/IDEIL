@@ -215,7 +215,7 @@ def sameFileJobs (check : Check) : IO Unit := do
   let u := (u.edit (·.insertText "/-")).1
   let (u, _) := frame u
   let (u, ju) := frame (update u (.key .endKey { ctrl := true })).1
-  let u := { u with pickAccepted? := some "/tmp/fx-fe2-never-written/saved.lean" }
+  let u := { u with pickAccepted? := some "/tmp/never-written/saved.lean" }
   let (u, _) := RunDisk.saveUntitled u
   match seedOf ju with
   | some (pu, sd) =>

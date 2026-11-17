@@ -427,9 +427,9 @@ The chrome is tested; nothing here is proved.
   terminal variant, the start themes). `scripts/gen-theme-vscode.py --check --self-test` is the `theme-sync`
   stage of `scripts/qa.sh`.
 - The real window: `tests/gui/golden.sh` compares composed frames with recorded references within a tolerance;
-  `scripts/v3-shots.sh` runs `tests/gui/v3_reference_mouse.txt` for the reference states; the hit map is pinned
+  `scripts/reference-shots.sh` runs `tests/gui/reference_chrome_mouse.txt` for the reference states; the hit map is pinned
   by the digest golden described in `pixel-chrome.md`.
-- The first press: `tests/gui/a3_firstclick_check.sh` gives the key window to a second window of the same
+- The first press: `tests/gui/first_click_check.sh` gives the key window to a second window of the same
   process, then posts one in-process press on the main window and requires it to act, logging that the window
   was not key when the press was posted.
 

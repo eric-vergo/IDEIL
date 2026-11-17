@@ -37,7 +37,7 @@ Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
 
 The terminal UI's runs (a recovery folder that cannot be written, a file in its place, a name with
 a trailing blank, a text over the copy limit, the restore cases, the Explorer delete) are
-`tests/pty/test_unsaved_work.py`; the GUI's quit is `tests/gui/t1b.sh hotexit-quit`.
+`tests/pty/test_unsaved_work.py`; the GUI's quit is `tests/gui/app-flows.sh hotexit-quit`.
 -/
 
 namespace LeanTests.UnsavedWork
@@ -77,7 +77,8 @@ def quitChecks (check : Check) : IO Unit := do
   check "quit: Ctrl-Q in it quits, still not checking again"
     (c2.contains .quit && q2.quitUncopiedAsked && q2.quitKeeps) ""
   let (q3, c3) := update q (.key .esc {})
-  check "quit: Esc stays" (!c3.contains .quit && q3.dialog?.isNone) ""
+  check "unsaved work: Esc at the quit dialog stays in the editor"
+      (!c3.contains .quit && q3.dialog?.isNone) ""
   let (q4, c4) := Command.quit.run q3
   check "quit: a new quit command checks the copies again"
     (c4.contains .quit && !q4.quitUncopiedAsked) ""

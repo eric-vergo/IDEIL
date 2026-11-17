@@ -226,7 +226,7 @@ def displayList (check : Check) : IO Unit := do
     ((ChromeOp.glyph 100 200 'x' 0 50 red).bounds == some (-100, 0, 300, 400)) ""
   check "bounds: a clip, the marker and a tile have none"
     ([ChromeOp.clip 0 0 1 1, .unclip, .tiles, .tile 0 0 1 1 0 0].all (·.bounds.isNone)) ""
-  check "subWord: two's complement"
+  check "sub point: subWord wraps negative values as two's complement"
     (subWord (-1) == 0xFFFFFFFF && subWord (-150) == 0xFFFFFF6A && subWord 2050 == 2050) ""
   -- `\frac{a}{b}` at 14.52 points to the em (12 pt text × 1.21), origin at (100, 300) points:
   -- KaTeX's numerator, bar and denominator (Main-Regular is face 0 of the list, Math-Italic 1)

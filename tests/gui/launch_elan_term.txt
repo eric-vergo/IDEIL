@@ -1,0 +1,18 @@
+# IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed (tests/gui/app-flows.sh flow
+# launch-elan, its terminal run): with the trust prompt up the terminal panel is opened from the menu (which leaves
+# the folder untrusted), and its shell writes its PATH and the answer of `lean --version` to files the runner checks
+# (@OUT@ is the run's folder, filled in by the runner).
+resize 1100 700 pt
+wait 1500
+expect overlay ~ dialog Trust this folder?
+menu Terminal Toggle Terminal
+expect 10000 panel ~ terminal
+wait 2500
+type echo PATH=$PATH > @OUT@/path.txt
+key Enter
+wait 1000
+type lean --version > @OUT@/leanver.txt 2>&1
+key Enter
+wait 3000
+expect chrome ~ Restricted mode
+quit

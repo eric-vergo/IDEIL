@@ -5,13 +5,13 @@
 # scripted GUI suite on his display, the traditional way (a visible window, one flow after the other, a
 # caption saying what it is), while every other suite stays hidden and parallel. Off by default.
 #   bash scripts/watch.sh on [--suite NAME]   turn it on (NAME: gui-smoke, the default; gui-regress, golden,
-#                                             docs-shots, t1b); the user's switch: no script turns it on or off
+#                                             docs-shots, app-flows); the user's switch: no script turns it on or off
 #   bash scripts/watch.sh off                 turn it off (the history of watched runs is kept)
 #   bash scripts/watch.sh status              on or off, which suite, since when, the last watched runs
 #   bash scripts/watch.sh selftest            the toggle file, the env override, the slot claim with two
 #                                             claimants at once, status, pacing and the driver, all in scratch
 # The suites call the rest:
-#   want <runner>      print the selection to watch for this runner (gui-smoke: gui-smoke | t1b; gui-regress:
+#   want <runner>      print the selection to watch for this runner (gui-smoke: gui-smoke | app-flows; gui-regress:
 #                      gui-regress | golden; docs-shots: docs-shots), or nothing (the usual run)
 #   drive <suite> -- <par.py command…>   run the job file of a par.py command: the selected jobs watched, one
 #                      at a time, the others through par.py as usual at the same moment; the same logs,
@@ -38,7 +38,7 @@
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"
-SUITES="gui-smoke gui-regress golden docs-shots t1b"
+SUITES="gui-smoke gui-regress golden docs-shots app-flows"
 
 # statefile: print the path of the toggle file.
 statefile() {
@@ -142,7 +142,7 @@ pace() {
 want() {
   active || return 0
   local s; s="$(suite)"
-  case "$1:$s" in gui-smoke:gui-smoke|gui-smoke:t1b|gui-regress:gui-regress|gui-regress:golden|docs-shots:docs-shots) echo "$s" ;; esac
+  case "$1:$s" in gui-smoke:gui-smoke|gui-smoke:app-flows|gui-regress:gui-regress|gui-regress:golden|docs-shots:docs-shots) echo "$s" ;; esac
 }
 # drive <suite> -- <par.py command…>: the watched run of a suite's job file (see the header).
 drive() {
@@ -160,7 +160,7 @@ drive() {
   local hjf="$logs/jobs.hidden.tsv" sel=() scmd=() name c; : >"$hjf"
   while IFS=$'\t' read -r name c; do
     case "$name" in ''|'#'*) continue ;; esac
-    case "$s:$name" in t1b:t1b_*|golden:golden|gui-smoke:*|gui-regress:*|docs-shots:*) sel+=("$name"); scmd+=("$c") ;;
+    case "$s:$name" in app-flows:app_*|golden:golden|gui-smoke:*|gui-regress:*|docs-shots:*) sel+=("$name"); scmd+=("$c") ;;
       *) printf '%s\t%s\n' "$name" "$c" >>"$hjf" ;; esac
   done <"$jf"
   local hp=""; cmd[$((${#cmd[@]} - 1))]="$hjf"
@@ -225,7 +225,7 @@ selftest() {
   bash "$me" on >/dev/null; check on-default-suite gui-smoke "$(bash "$me" want gui-smoke)"
   check file-has-state "state=on suite=gui-smoke" "$(grep -E '^(state|suite)=' "$d/ideil-watch" | tr '\n' ' ' | sed 's/ $//')"
   check other-runner-not-watched "" "$(bash "$me" want gui-regress)"
-  bash "$me" on --suite t1b >/dev/null; check suite-t1b t1b "$(bash "$me" want gui-smoke)"
+  bash "$me" on --suite app-flows >/dev/null; check suite-app-flows app-flows "$(bash "$me" want gui-smoke)"
   bash "$me" on --suite golden >/dev/null; check suite-golden golden "$(bash "$me" want gui-regress)"
   bash "$me" on --suite nonsense >/dev/null 2>&1; check bad-suite-refused 2 $?
   check env-off-wins "" "$(IDEIL_WATCH=off bash "$me" want gui-regress)"
@@ -248,31 +248,31 @@ selftest() {
   o="$(IDEIL_WATCH_PACEDIR="$d/p" IDEIL_WATCH_PACE_MS=250 bash "$me" pace "$d/s.txt")"
   check paced "key a|shot x.png|wait 250|  expect tab ~ a|wait 250|wait 250|quit" "$(tr '\n' '|' <"$o" | sed 's/|$//')"
   check pace-zero "$d/s.txt" "$(IDEIL_WATCH_PACE_MS=0 bash "$me" pace "$d/s.txt")"
-  # the driver: two jobs watched (one fails), one hidden alongside (t1b selects the t1b_ jobs); merged summary
-  mkdir -p "$d/L"; printf 't1b_a\techo a; [ "$IDEIL_GUI_WATCH" = 1 ] && echo watched-env; true\nplain\techo p\nt1b_b\texit 3\n' >"$d/L/jobs.tsv"
-  o="$(IDEIL_WATCH_PACE_MS=0 bash "$me" drive t1b -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>/dev/null)"; check drive-exit 1 $?
-  check drive-summary "t1b_a ok|plain ok|t1b_b FAIL(3)" "$(cut -f1,2 "$d/L/summary.tsv" | tr '\t\n' ' |' | sed 's/|$//')"
-  check drive-watched-env "a watched-env" "$(tr '\n' ' ' <"$d/L/t1b_a.log" | sed 's/ $//')"
-  check drive-said-watched 1 "$(echo "$o" | grep -c '^watch: watched t1b on this display')"
-  check drive-recorded "FAIL (1 of 2 flows)" "$(bash "$me" status | sed -n 's/.*\tt1b\t\(FAIL[^\t]*\)\t.*/\1/p' | tail -1)"
+  # the driver: two jobs watched (one fails), one hidden alongside (app-flows selects the app_ jobs); merged summary
+  mkdir -p "$d/L"; printf 'app_a\techo a; [ "$IDEIL_GUI_WATCH" = 1 ] && echo watched-env; true\nplain\techo p\napp_b\texit 3\n' >"$d/L/jobs.tsv"
+  o="$(IDEIL_WATCH_PACE_MS=0 bash "$me" drive app-flows -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>/dev/null)"; check drive-exit 1 $?
+  check drive-summary "app_a ok|plain ok|app_b FAIL(3)" "$(cut -f1,2 "$d/L/summary.tsv" | tr '\t\n' ' |' | sed 's/|$//')"
+  check drive-watched-env "a watched-env" "$(tr '\n' ' ' <"$d/L/app_a.log" | sed 's/ $//')"
+  check drive-said-watched 1 "$(echo "$o" | grep -c '^watch: watched app-flows on this display')"
+  check drive-recorded "FAIL (1 of 2 flows)" "$(bash "$me" status | sed -n 's/.*\tapp-flows\t\(FAIL[^\t]*\)\t.*/\1/p' | tail -1)"
   # the GUI lock held by a live process: the watched jobs run hidden, and say so
   mkdir "$d/gui.lock"; printf 'pid=%s\npidstart=%s\ntoken=x\nwhy=other\n' "$$" "$(started $$)" >"$d/gui.lock/owner"
-  o="$(IDEIL_WATCH_PACE_MS=0 bash "$me" drive t1b -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>&1)"
+  o="$(IDEIL_WATCH_PACE_MS=0 bash "$me" drive app-flows -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>&1)"
   check drive-lock-busy-hidden 2 "$(echo "$o" | grep -c 'runs hidden (GUI lock held')"
-  check drive-hidden-env "a" "$(tr '\n' ' ' <"$d/L/t1b_a.log" | sed 's/ $//')"
+  check drive-hidden-env "a" "$(tr '\n' ' ' <"$d/L/app_a.log" | sed 's/ $//')"
   rm -rf "$d/gui.lock"
   # a slot held by another live runner: the suite runs hidden, all of it through par.py, "watch slot busy"
   ( sleep 5 ) & a=$!; claim gui-smoke $a
-  o="$(IDEIL_WATCH_PACE_MS=0 bash "$me" drive t1b -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>/dev/null)"
+  o="$(IDEIL_WATCH_PACE_MS=0 bash "$me" drive app-flows -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>/dev/null)"
   check slot-busy-note 1 "$(echo "$o" | grep -c '^watch: watch slot busy')"
-  check slot-busy-all-par "t1b_a ok|plain ok|t1b_b FAIL(3)" "$(cut -f1,2 "$d/L/summary.tsv" | tr '\t\n' ' |' | sed 's/|$//')"
+  check slot-busy-all-par "app_a ok|plain ok|app_b FAIL(3)" "$(cut -f1,2 "$d/L/summary.tsv" | tr '\t\n' ' |' | sed 's/|$//')"
   kill $a 2>/dev/null; wait $a 2>/dev/null
   # the user brings another app to the front after the first flow: the next flows open unraised, and it says so
-  printf 't1b_x\techo raise=$IDEIL_WATCH_NORAISE; echo Safari >%q\nt1b_y\techo raise=$IDEIL_WATCH_NORAISE\n' "$d/front" >"$d/L/jobs.tsv"
+  printf 'app_x\techo raise=$IDEIL_WATCH_NORAISE; echo Safari >%q\napp_y\techo raise=$IDEIL_WATCH_NORAISE\n' "$d/front" >"$d/L/jobs.tsv"
   echo Code >"$d/front"
-  o="$(IDEIL_WATCH_FRONT_FILE="$d/front" IDEIL_WATCH_PACE_MS=0 bash "$me" drive t1b -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>&1)"
-  check front-first-raised "raise=0" "$(cat "$d/L/t1b_x.log")"
-  check front-then-unraised "raise=1" "$(cat "$d/L/t1b_y.log")"
+  o="$(IDEIL_WATCH_FRONT_FILE="$d/front" IDEIL_WATCH_PACE_MS=0 bash "$me" drive app-flows -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>&1)"
+  check front-first-raised "raise=0" "$(cat "$d/L/app_x.log")"
+  check front-then-unraised "raise=1" "$(cat "$d/L/app_y.log")"
   check front-said 1 "$(echo "$o" | grep -c '^watch: Safari came to the front (was Code)')"
   check status-lists-runs 1 "$(bash "$me" status | grep -c 'last watched runs')"
   rm -rf "$d"; [ $bad = 0 ] && echo "watch selftest: PASS" || echo "watch selftest: FAIL"; return $bad

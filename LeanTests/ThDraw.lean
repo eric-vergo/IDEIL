@@ -8,7 +8,8 @@ import LeanTests.Dark2026Theme
 /-!
 # The slots the views started drawing
 
-Run alone with `IDEIL_TH12_ONLY=1` (`LeanTests/Gui.lean`'s `main`), and inside the `IDEIL_TH_ONLY=1`
+Run alone with `IDEIL_THEME_SLOTS_ONLY=1` (`LeanTests/Gui.lean`'s `main`), and inside the
+`IDEIL_THEME_SUITES_ONLY=1`
 run. Checks of the slots that the theme file, the designer and the VS Code mapping knew but that
 no view painted (`docs/design/theme-designer.md`, group (a)):
 
@@ -196,7 +197,8 @@ def runGroups (ck : Check) : IO Unit := do
 /-- Every check of this module, with the slot metadata's checks (`Dark2026Theme.designerChecks`: the
 undrawn list of `docs/THEMES.md`, the docstrings, the pixel painters' reads). -/
 def runAll (ck : Check) : IO Unit := do
-  Dark2026Theme.designerChecks ck (← IO.FS.readFile "docs/THEMES.md")
+  Dark2026Theme.designerChecks (fun n ok d => ck s!"theme draw: {n}" ok d)
+    (← IO.FS.readFile "docs/THEMES.md")
   runGroups ck
   runClicks ck
   runLook ck

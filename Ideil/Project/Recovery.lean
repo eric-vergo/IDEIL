@@ -13,10 +13,11 @@ import Ideil.UI.BackupText
 /-!
 # Where crash-recovery copies live
 
-A modified tab's crash-recovery copy (written by the shell's `syncRecovery` one second after the
-last edit and at most three seconds after the first one not copied yet, and by the terminal's
-signal handler) is kept in the settings directory, never beside the
-user's file: `<settings dir>/recover/<name>`, the directory created with mode 0700 and each copy
+A modified tab's crash-recovery copy is written by the shell's `syncRecovery` one second after the
+last change, and at most three seconds after the first change not copied yet while changes keep
+coming (`Ideil.UI.scheduleRecovery`), and by the terminal's signal handler. It is kept in the
+settings directory, never beside the user's file: `<settings dir>/recover/<name>`, the directory
+created with mode 0700 and each copy
 written with mode 0600 and never through a symbolic link. So a copy cannot be committed, synced
 or read by another user with the project, and `.gitignore` plays no part.
 

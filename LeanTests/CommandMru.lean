@@ -119,7 +119,8 @@ def run (check : Check) : IO Unit := do
   check "palette accept with mruOn off: recorded, nothing saved"
     (a2.commandMru == #["toggleSidebar"] && !(ac2 ++ ac2').any isSaveMru) ""
   let (m, mc) := on.menuCommand .save
-  check "menuCommand .save records" (m.commandMru == #["save"] && mc.any isSaveMru)
+  check "command history: a menu save is recorded as a recent command"
+      (m.commandMru == #["save"] && mc.any isSaveMru)
       s!"{m.commandMru}"
   let (k, kc) := evs on [.key (.ctrl 's')]
   check "a key-driven save does not record" (k.commandMru.isEmpty && !kc.any isSaveMru)
@@ -195,7 +196,7 @@ def run (check : Check) : IO Unit := do
      (Ideil.Project.Config.parseCommands
        (String.join ((Command.all.extract 0 15).toList.map (·.key ++ "\n")))).size == 10) ""
   let tmp := ((← IO.getEnv "TMPDIR").getD "/tmp")
-  let dir : System.FilePath := (tmp : System.FilePath) / s!"ideil-w3-{← IO.monoNanosNow}"
+  let dir : System.FilePath := (tmp : System.FilePath) / s!"ideil-mru-{← IO.monoNanosNow}"
   try
     let f := Ideil.Project.Config.commandsPathFor (dir / "config")
     let ok ← Ideil.Project.Config.saveCommandsTo f #["toggleSidebar", "save"]

@@ -29,7 +29,7 @@ flows, which asserted nothing, still passed. This check keeps them honest, from 
     number of IDEiL's own source (`Ideil/…/X.lean:<line>`, `IdeilGui/…`), and no flow expects a
     cursor line (`expect cursor = <line>:…`) in such a file: those lines move whenever the file
     changes, so the runner computes the line from the file it copies (`@LINE@` in the flow and the
-    page, `tests/gui/t1b.sh ownsrc`).
+    page, `tests/gui/app-flows.sh ownsrc`).
 
 The allow-lists below name the few files that must keep a position or may go without an `expect`,
 each with its reason.
@@ -328,7 +328,7 @@ def selftest():
         with open(os.path.join(t, FIXTURES, "web", "src.html"), "w") as h:
             h.write('<a href="ideil:source/Ideil/Core/Buffer.lean:23:1">x</a>\n'
                     '<a href="ideil:source/Ideil/Core/Buffer.lean:@LINE@:1">y</a>\n'
-                    '<a href="lean:source/B8/Alpha.lean:7:0">z</a>\n')
+                    '<a href="lean:source/Viewer/Alpha.lean:7:0">z</a>\n')
         with open(os.path.join(t, "tests", "gui", "run.sh"), "w") as h:
             h.write('# Ideil/Core/Buffer.lean:23 in a comment\necho "ideil:source/IdeilGui/Loop.lean:9:1"\n')
         errs, _, _ = check(t)
@@ -344,11 +344,11 @@ def selftest():
         # the flow runner refuses a flow's name where its output folder belongs (the flow would
         # not run, and the run would still pass)
         here = os.path.dirname(os.path.abspath(__file__))
-        t1b = os.path.join(os.path.dirname(here), "tests", "gui", "t1b.sh")
+        t1b = os.path.join(os.path.dirname(here), "tests", "gui", "app-flows.sh")
         for first in ("replay", "codesite", "results"):
             r = subprocess.run(["bash", t1b, first, "no-such-flow"], capture_output=True, text=True)
             if r.returncode != 2 or "output folder" not in r.stderr:
-                bad.append("t1b.sh %s as the output folder: exit %d, %r"
+                bad.append("app-flows.sh %s as the output folder: exit %d, %r"
                            % (first, r.returncode, r.stderr[-200:]))
         # docs-shots: a stand-in that lists a mouse-only flow, and the real script on the plants
         with open(os.path.join(t, "scripts", "docs-shots.sh"), "w") as h:

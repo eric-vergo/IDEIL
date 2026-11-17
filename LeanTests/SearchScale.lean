@@ -143,7 +143,7 @@ def hit (p : System.FilePath) (l c : Nat) : SearchHit :=
 
 /-- The pure checks: the count's format, the cap, `addBatch`'s order and cut. -/
 def pureChecks (check : Check) : IO Unit := do
-  check "grouped digits"
+  check "search: grouped digits use thousands separators"
     (Search.grouped 0 == "0" && Search.grouped 999 == "999" && Search.grouped 20000 == "20,000" &&
       Search.grouped 1234567 == "1,234,567") (Search.grouped 1234567)
   check "the cap is VS Code's search.maxResults (20,000)" (Search.cap == 20000) ""
@@ -250,7 +250,7 @@ def drainChecks (check : Check) : IO Unit := do
   let names := evs1.map name
   check "drainJobs: the batch before the answer" (names == #["batch", "done"]) s!"{names}"
   let (sh, evs2) ← drainJobs sh
-  check "drainJobs: nothing twice" evs2.isEmpty ""
+  check "search: drainJobs delivers nothing a second time" evs2.isEmpty ""
   -- the first batch waits until the loop has drawn the frame after it: two more drains
   let t ← IO.asTask (pushStreamedShown (.app (.searchBatch 9 #[] "/w/a" 1 2)) (maxMs := 20000))
   let t0 ← IO.monoMsNow

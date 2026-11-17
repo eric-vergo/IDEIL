@@ -281,7 +281,8 @@ def run (check : Check) : IO Unit := do
   check "script: the Color Theme pick, Light+ under its cell"
     (labelAt qc gc sc.lightRow == "Light+") s!"{labelAt qc gc sc.lightRow}"
   let (c2, _) := evs c1 (click sc.lightRow.1 sc.lightRow.2)
-  check "script: Light+ applied" (c2.themeSpec == ThemeSpec.light) c2.themeSpec.name
+  check "quick pick: the flow applies the Light+ theme"
+      (c2.themeSpec == ThemeSpec.light) c2.themeSpec.name
   let (d1, _) :=
       evs c2 [press sc.barCentre.1 sc.barCentre.2 .right, release sc.barCentre.1 sc.barCentre.2]
   let (d2, _) := evs d1 (click sc.barMenuPalette.1 sc.barMenuPalette.2)
@@ -292,7 +293,8 @@ def run (check : Check) : IO Unit := do
     (labelAt qd gd sc.darkResetRow == "Preferences: Dark 2026 Theme (Reset)")
         (labelAt qd gd sc.darkResetRow)
   let (d4, _) := evs d3 (click sc.darkResetRow.1 sc.darkResetRow.2)
-  check "script: Dark+ back" (d4.themeSpec == d4.darkPreset && d4.overlay.isNone)
+  check "quick pick: the flow switches back to Dark+"
+      (d4.themeSpec == d4.darkPreset && d4.overlay.isNone)
       d4.themeSpec.name
   -- 12. Script.parse: the `menu` step
   match Script.parse "menu View Command Palette…\nmenu Go Go to Line…" with

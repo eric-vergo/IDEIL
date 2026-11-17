@@ -31,7 +31,7 @@ for real, with the shell's trust chokepoint) on a small project on disk, with wo
    run none of the folder's code), and a `lean:scratch/` link from a bundled book's page fills the
    Scratchpad; the same links from a file's page are refused, with the reason;
 3. **the GUI flows' copy of a real site** (`tests/gui/site-copy.sh`, the `nodeview` and `stats`
-   flows of `tests/gui/t1b.sh`): a project whose `lake-manifest.json` is newer than its built
+   flows of `tests/gui/app-flows.sh`): a project whose `lake-manifest.json` is newer than its built
    site is stale to the freshness check (and the flows' fake toolchain would rebuild it, writing a
    stub over the manifest the toolbar's `Lean` reads); the flows' copy of it is fresh (adopted),
    keeps the graph's node declarations and names its trust file.
@@ -228,7 +228,7 @@ def siteCopy (check : Check) (tmp : System.FilePath) : IO Unit := do
   let dst := tmp / "copy"
   let out ← IO.Process.output
     { cmd := "bash", args := #["tests/gui/site-copy.sh", src.toString, dst.toString] }
-  check "site-copy.sh: exit 0" (out.exitCode == 0) out.stderr
+  check "web jump trust: the site copy script exits with status 0" (out.exitCode == 0) out.stderr
   let v1 ← verdictOf (dst / "proj")
   check "the flows' copy (site-copy.sh): the site fresh (adopted), so no fake rebuild"
     (v1 == .fresh true) (Ideil.Project.BlueprintCache.verdictText v1)

@@ -89,7 +89,7 @@ def run (check : Check) : IO Unit := do
       ((← Launch.splitArgs
             [(tmp / "inner" / "A.lean").toString, (tmp / "inner").toString, "x.lean"]) ==
         (some (tmp / "inner"), [(tmp / "inner" / "A.lean").toString, "x.lean"])) ""
-    check "FileTree.readOnlyUnder (= EngineBridge.readOnlyTarget)"
+    check "read-only: FileTree.readOnlyUnder agrees with EngineBridge.readOnlyTarget"
       (!FileTree.readOnlyUnder "/w" "/w/A.lean" && FileTree.readOnlyUnder "/w" "/v/A.lean" &&
        FileTree.readOnlyUnder "/w" "/w/.lake/packages/x/B.lean" &&
        !FileTree.readOnlyUnder "/w" "/w" &&
@@ -147,7 +147,8 @@ def run (check : Check) : IO Unit := do
       (s7.docs[1]!.readOnly && s7.docs[1]!.roByWorkspace) ""
     let (s8, _) := s7.setWorkspace "/a"
     check
-        "back to the first root: the workspace's read-only tabs are writable again (P7's stays)"
+        "back to the first root: the workspace's read-only tabs are writable again (a tab \
+          read-only by itself stays)"
       (!s8.docs[0]!.readOnly && !s8.docs[1]!.readOnly && s8.docs[2]!.readOnly &&
           s8.docs[3]!.readOnly &&
        !s8.docs[0]!.roByWorkspace) ""

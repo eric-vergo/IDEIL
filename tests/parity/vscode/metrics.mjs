@@ -345,7 +345,7 @@ async function waitLineFrom(s, from, timeoutMs = 20000) {
   }), { from, timeoutMs });
 }
 
-// Far jumps in the 500,001-line file (M6, FX7): C-End (Cmd-Down) and Go to Line 375000 (Ctrl-G),
+// Far jumps in the 500,001-line file (M6): C-End (Cmd-Down) and Go to Line 375000 (Ctrl-G),
 // each from the top; the time from the input to the first frame that shows the lines there. (A
 // drag of the scroll bar's slider over CDP did not move VS Code's view, so that jump has no figure.)
 async function farJumps(o, s, res) {

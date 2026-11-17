@@ -39,7 +39,7 @@ private def state : State :=
   { s with tree := FileTree.ofRoot "/w" "/" }.initTheme {}
 
 private def jumpChecks (check : Check) : IO Unit := do
-  check "parse?: ideil:source/<path>:<line>:<col>, percent-decoded"
+  check "web jump: parse? reads ideil:source/<path>:<line>:<col> and percent-decodes the path"
     (RunWebJump.parse? "ideil:source/Ideil/Core/Buffer.lean:23:1" ==
         some (.ownSource "Ideil/Core/Buffer.lean" 23 1) &&
      RunWebJump.parse? "ideil:source/c/ideil_sys.c:7:1" == some (.ownSource "c/ideil_sys.c" 7 1) &&

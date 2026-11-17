@@ -30,7 +30,7 @@ Scratchpad), run from `LeanTests/Gui.lean`'s `main`:
    book (`LeanTests/WebLinkSource.lean` has the pages it is refused from);
 5. the history file keeps a multi-line command across a write and a read.
 
-The scripted GUI flow `tests/gui/t1b.sh books` does the same on a built book in the real app.
+The scripted GUI flow `tests/gui/app-flows.sh books` does the same on a built book in the real app.
 -/
 
 namespace Books

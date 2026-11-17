@@ -255,7 +255,7 @@ private def toasts (check : Check) : IO Unit := do
     (PxDialog.toastExpired s3 (4000 + PxDialog.stackMs) && (PxDialog.toasts s4).isEmpty &&
         s4.toastStack.isEmpty) ""
   let s5 := PxDialog.noteMessage { s2 with message := "" }
-  check "toasts: the reducer clearing its message clears the stack (the old behaviour)"
+  check "toasts: the reducer clearing its message clears the whole toast stack"
       ((PxDialog.toasts s5).isEmpty) ""
 
 private def tooltips (check : Check) : IO Unit := do

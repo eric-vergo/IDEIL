@@ -211,7 +211,7 @@ inputs; `manual/tests/RoleChecks.lean` (each checked role fails as expected on a
 `scripts/api-coverage.sh` (the reference matches the code); `scripts/docs-coverage.sh`; in the app,
 `LeanTests/HelpMenuDocsServer.lean`, `LeanTests/DocsButton.lean`, `LeanTests/OwnSourceLinks.lean`,
 `LeanTests/DocCheck.lean`, `tests/gui/open_docs_mouse.txt`, `tests/gui/docs_button_mouse.txt`,
-`tests/gui/t1b_docs_sites.txt`, `tests/gui/t1b_docs_figures.txt`.
+`tests/gui/served_manual_books.txt`, `tests/gui/served_manual_figures.txt`.
 
 Proved: `proofs/IdeilProofs/Project/OwnSource.lean` `relOk_join` and `resolve_within` (an `ideil:source` link
 opens only a file inside IDEiL's own source tree), listed with the server's theorems in `site-server.md`.

@@ -212,7 +212,7 @@ jobs="${IDEIL_TEST_JOBS:-$(python3 -c 'import os; print(max(1, min(8, (os.cpu_co
 export IDEIL_TEST_JOBS="$jobs"
 stamp="$(date +%Y%m%d-%H%M%S)"; L="$root/.lake/accept/$stamp"; mkdir -p "$L"; ln -sfn "$stamp" "$root/.lake/accept/latest"
 now() { python3 -c 'import time; print("%.1f" % time.time())'; }  # now: seconds since the epoch, one decimal
-T0=$(now)
+START=$(now)
 bash scripts/crashdump-check.sh snapshot "$L/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$root"
 python3 -I scripts/home_guard.py snapshot "$L/home.before" >"$L/home-guard.log" 2>&1
 dirty=""; git diff --quiet HEAD 2>/dev/null || dirty=" + uncommitted changes"
@@ -233,8 +233,8 @@ summary() {
     gui-regress) pat='^gui-regress: (PASS|FAIL)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
-    trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;
-    codesite) pat='^t1b: (PASS|FAIL|codesite .* SKIP)' ;;
+    trust-marker|trust-fsmonitor) pat='^app-flows: (PASS|FAIL)' ;;
+    codesite) pat='^app-flows: (PASS|FAIL|codesite .* SKIP)' ;;
     parity) pat='^parity( gate)?: (PASS|FAIL)' ;;
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;
     product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|names the undocumented variable|links the)' ;;
@@ -277,18 +277,18 @@ if [ "$built" = 1 ]; then
   job gui-smoke "bash scripts/gui-smoke.sh $(printf %q "$L/gui-smoke")$ser"
   job gui-regress "bash scripts/gui-regress.sh $(printf %q "$L/gui-regress") --no-idle$ser"
   job mac-free "MAC_SMOKE_LOG=$(printf %q "$L/mac-free") bash scripts/mac-smoke.sh --part free"
-  # workspace trust on its fixtures (tests/gui/t1b.sh, hidden instances): the marker project restricted
+  # workspace trust on its fixtures (tests/gui/app-flows.sh, hidden instances): the marker project restricted
   # (nothing of it runs: no marker, no .lake, no git call, no lake, git or worker process) and trusted (both markers
   # written); the core.fsmonitor repository restricted (no git call, the monitor never runs) and trusted (git runs,
   # its monitor still does not)
-  job trust-marker "bash tests/gui/t1b.sh $(printf %q "$L/trust-marker") trust"
-  job trust-fsmonitor "bash tests/gui/t1b.sh $(printf %q "$L/trust-fsmonitor") trust-fsmonitor"
-  # the blueprint site generated from a project's build (tests/gui/t1b.sh flow codesite, hidden
+  job trust-marker "bash tests/gui/app-flows.sh $(printf %q "$L/trust-marker") trust"
+  job trust-fsmonitor "bash tests/gui/app-flows.sh $(printf %q "$L/trust-fsmonitor") trust-fsmonitor"
+  # the blueprint site generated from a project's build (tests/gui/app-flows.sh flow codesite, hidden
   # instances) on APFS clones of the shared test projects (/tmp/rok5, /tmp/noper5, /tmp/pnt7; a missing one is
   # skipped): generated, opened, the graph from its build-time layout, a node view, the ego view, the search box,
   # a hover in a source excerpt, and on Rokicki freshness after an edit and a build
   # with it the flow replay: the four states of a site's kernel replay (proved, forged, no checker, timed out)
-  job codesite "bash tests/gui/t1b.sh $(printf %q "$L/codesite") codesite replay"
+  job codesite "bash tests/gui/app-flows.sh $(printf %q "$L/codesite") codesite replay"
   if [ ${#free[@]} -gt 0 ]; then
     echo "accept: lock-free checks at once: ${free[*]}"
     # the suites are coordinators: their own jobs take the machine-wide test slots (scripts/par.py)
@@ -338,12 +338,12 @@ if [ "$built" = 1 ] && want parity && ! reused parity; then
 fi
 [ "$built" = 1 ] || skip "the build failed" parity
 # paint provenance on every preset of the matrix, the ten sample scenes and the hit-path matrix's
-# whole windows (LeanTests/ThProv.lean with IDEIL_TH_FULL=1, alone), after the lock-free checks so its timing
+# whole windows (LeanTests/ThProv.lean with IDEIL_THEME_FULL=1, alone), after the lock-free checks so its timing
 # check runs on a quiet machine; it takes the machine-wide timing lock itself, and a `not comparable` line (the
 # load stayed above 33) fails the row
 if [ "$built" = 1 ] && want th-provenance && ! reused th-provenance; then
   ta=$(now)
-  if IDEIL_TH_FULL=1 IDEIL_TH_ONLY=1 .lake/build/bin/ideil-gui-test >"$L/th-provenance.log" 2>&1 &&
+  if IDEIL_THEME_FULL=1 IDEIL_THEME_SUITES_ONLY=1 .lake/build/bin/ideil-gui-test >"$L/th-provenance.log" 2>&1 &&
       ! grep -q 'not comparable' "$L/th-provenance.log"; then thr=PASS; else thr=FAIL; fi
   row th-provenance "$thr" "$(python3 -c "print(round($(now) - $ta))")" "$(summary th-provenance "$L/th-provenance.log")" "$L/th-provenance.log" "$ta" "$(now)"
   [ "$thr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-th-provenance "$L/th-provenance.log"
@@ -474,7 +474,7 @@ for i in "${!NAMES[@]}"; do
   printf '| %-12s | %-6s | %7s | %5s | %s\n' "${NAMES[$i]}" "${RES[$i]}" "${SECS[$i]}" "$n" "${NOTE[$i]}"
   printf '| %-12s | %-6s | %7s | %5s |   %s\n' "" "" "" "" "${LOGS[$i]}"
   done
-wall="$(python3 -c "print(round($(now) - $T0))")"
+wall="$(python3 -c "print(round($(now) - $START))")"
 echo
 echo "accept: wall ${wall} s; GUI lock held ${lockheld} s, waited ${lockwait} s for it; IDEIL_TEST_JOBS=$jobs; logs $L"
 verdict

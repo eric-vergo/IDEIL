@@ -39,7 +39,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    `Trust.decide`, cannot be replaced, and is what `createEngine` asks.
 
 The same marker project in the real app, restricted and then trusted, is the `trust` flow of
-`tests/gui/t1b.sh`.
+`tests/gui/app-flows.sh`.
 -/
 
 namespace LeanTests.WorkspaceTrust
@@ -378,7 +378,8 @@ def suites (check : Check) : IO Unit := do
     LeanTests.Support.trustFixtureRoots
     let lv (p : System.FilePath) := Ideil.Project.Trust.levelOf p
     let tmp ← Ideil.Rt.IO.createTempDir
-    let got := (← lv "/tmp/tr8-fixture", ← lv tmp, ← lv ((← IO.currentDir) / "tests" / "fixtures"),
+    let got := (← lv "/tmp/trust-fixture",
+      ← lv tmp, ← lv ((← IO.currentDir) / "tests" / "fixtures"),
       ← lv "/usr/bin", ← lv "/")
     check "test mains: /tmp, the temporary folder and the checkout trusted; other folders not"
       (got == (.trusted, .trusted, .trusted, .restricted, .restricted)) s!"{repr got}"

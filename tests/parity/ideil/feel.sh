@@ -244,7 +244,7 @@ resize_script() {  # resize_script <col> <infoview 0|1>: the window, the caret, 
   [ "$2" = 1 ] && echo "menu View Toggle Infoview"
   echo "wait 300"
 }
-resize_script 5 0 > "$scratch/r5.txt"; resize_script 200 0 > "$scratch/r200.txt"; resize_script 5 1 > "$scratch/ri.txt"
+resize_script 5 0 > "$scratch/resize5.txt"; resize_script 200 0 > "$scratch/r200.txt"; resize_script 5 1 > "$scratch/ri.txt"
 resize_script 200 0 | sed 's/^resize 1500 900 pt$/resize 900 900 pt/' > "$scratch/rg.txt"
 # the caret on the last visible row of the 900-point window (row 37 of the editor's 38)
 { echo "wait 1000"; echo "resize 1500 900 pt"; echo "wait 500"; echo "key C-Home"
@@ -308,7 +308,7 @@ for s in $want; do
     taps) TIMEOUT=14 drive taps "$scratch/idle.txt" "$root/tests/fixtures/big5k.lean" taps_lines ;;
     taps-long) TIMEOUT=24 drive taps-long "$scratch/idle.txt" "$root/tests/fixtures/big5k.lean" taps_long_lines ;;
     wheel-stream) TIMEOUT=12 drive wheel-stream "$scratch/still.txt" "$root/tests/fixtures/big5k.lean" stream_lines ;;
-    resize-c5) TIMEOUT=9 drive resize-c5 "$scratch/r5.txt" "$scratch/wide.lean" shrink_lines ;;
+    resize-c5) TIMEOUT=9 drive resize-c5 "$scratch/resize5.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-c200) TIMEOUT=9 drive resize-c200 "$scratch/r200.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-info) TIMEOUT=9 drive resize-info "$scratch/ri.txt" "$scratch/wide.lean" shrink_lines ;;
     resize-grow-c200) TIMEOUT=9 drive resize-grow-c200 "$scratch/rg.txt" "$scratch/wide.lean" grow_lines ;;

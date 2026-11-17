@@ -29,4 +29,4 @@ expect pic\.png
 key Enter
 expect Not opened: pic\.png is not a readable image
 expect_not \[2/2\]
-shot f1b_binary
+shot editor_binary

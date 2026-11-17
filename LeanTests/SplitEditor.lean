@@ -160,7 +160,7 @@ def run (check : Check) : IO Unit := do
   check "problems sees the inactive group" (pd.problems.any (·.message == "boom")) ""
   -- Save All over both groups (real files)
   -- a directory of this run only (two test processes at once shared the fixed one)
-  let dir : System.FilePath := s!"/tmp/ideil-c4-saveall-{← IO.monoNanosNow}"
+  let dir : System.FilePath := s!"/tmp/ideil-saveall-{← IO.monoNanosNow}"
   try
     IO.FS.createDirAll dir
     IO.FS.writeFile (dir / "p.lean") "old\n"
@@ -180,7 +180,7 @@ def run (check : Check) : IO Unit := do
     try IO.FS.removeDirAll dir catch _ => pure ()
   -- 8. config
   let c : UIConfig := { splitWidth := 50 }
-  check "uiConfig.splitWidth round trip"
+  check "split: the split width round trips through the UI config"
     (UIConfig.ofLines c.toLines == c && !(UIConfig.toLines {}).any (·.startsWith "splitWidth") &&
      ({ s1 with prefs := { s1.prefs with splitWidth := 50 } }.uiConfig.splitWidth == 50) &&
      (s1.withConfig (some (some c))).prefs.splitWidth == 50) ""
@@ -238,7 +238,7 @@ def run (check : Check) : IO Unit := do
     { docs := #[{ buf := Buffer.ofString "# T\n", doc := { path := "/d/a.md" },
                   lang := .markdown }], cols := 120, rows := 30 }
   let mp := cmd md .mdPreviewSide
-  check "mdPreviewSide opens the preview in the other group"
+  check "split: mdPreviewSide puts the preview in the other group"
     (mp.isSplit && mp.activeGroup == 1 && mp.cur.kind.isMarkdown && (mp.other?.map (·.docs.size)) ==
       some 1) ""
   let ms := (cmd mp .mdPreview)
@@ -336,7 +336,7 @@ def run (check : Check) : IO Unit := do
     (!x8.isSplit && (x8.docs.map (·.tabName)) == #["c.lean"]) s!"{x8.docs.map (·.tabName)}"
   let script ← IO.FS.readFile "tests/gui/split_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: mouse-only steps"
+  check "script: the split editor flow parses into mouse-only steps"
     (steps.size > 5 && LeanTests.Support.Flow.mouseOnly script) ""
   check "script: presses the tabs, the menu row, the group, the sash and the × by name"
     (LeanTests.Support.Flow.presses script ["tab:2:b.lean", "menu.item:Open_to_the_Side",

@@ -33,7 +33,8 @@ Run from `LeanTests/Gui.lean`'s `main` (`run`). Checks of the recipe's pair:
    matching mode, live, also on another tab; a theme picked by hand while following becomes the
    theme for the present appearance (VS Code); with following off nothing changes.
 
-With `IDEIL_TH_ONLY=1` or `IDEIL_TH9_ONLY=1` (`runAll`, `runTiming`): the Pair view in the GUI with
+With `IDEIL_THEME_SUITES_ONLY=1` or `IDEIL_THEME_PAIR_ONLY=1` (`runAll`, `runTiming`): the Pair
+view in the GUI with
 pixel chrome (two embeds, each resolved with its own palette, the window's host cells and ops left
 as they are, the targets and presses) and its timing under the timing lock.
 -/

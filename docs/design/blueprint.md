@@ -532,7 +532,7 @@ byte-identical Rokicki site.
 
 Tested:
 
-- building, serving, cancel: `LeanTests/BlueprintBuild.lean`, `tests/pty/test_b1.py` (process trees with a
+- building, serving, cancel: `LeanTests/BlueprintBuild.lean`, `tests/pty/test_blueprint_commands.py` (process trees with a
   fake `lake` from `tests/fixtures/blueprint/`), `tests/gui/blueprint_build_mouse.txt`;
 - the resident session and its idle timeout: `LeanTests/ResidentBuilds.lean`;
 - detection and build messages: `LeanTests/BlueprintFolders.lean`, `LeanTests/NotBuiltImports.lean`;
@@ -543,11 +543,11 @@ Tested:
   `tests/fixtures/autobp-plugin`;
 - the generated site: `LeanTests/CodeSiteUi.lean` (the generation lock among it),
   `LeanTests/CodeSiteStatements.lean`,
-  `LeanTests/SiteGenerator.lean`, `tests/gui/t1b_web_codesite.txt`, `tests/gui/t1b_web_codesite_restricted.txt`,
-  `tests/gui/t1b_web_stats.txt`, `tests/gui/t1b_bundle_codesite.txt` (the app's own generator);
+  `LeanTests/SiteGenerator.lean`, `tests/gui/web_codesite.txt`, `tests/gui/web_codesite_restricted.txt`,
+  `tests/gui/web_stats.txt`, `tests/gui/bundle_codesite.txt` (the app's own generator);
 - the generator build: `tests/build/generator_build.sh` (planted trees, offline);
 - Create from Code: `LeanTests/Scaffold.lean`, `tests/build/scaffold_build.sh` (hostile text through the
-  real Verso parser), `tests/gui/t1b_web_scaffold.txt`, `tests/gui/t1b_web_scaffold_build.txt`;
+  real Verso parser), `tests/gui/web_scaffold.txt`, `tests/gui/web_scaffold_build.txt`;
 - the sorry tracker: `LeanTests/SorryTracker.lean`, `tests/gui/sorry_tracker_mouse.txt`.
 
 Proved: `proofs/IdeilProofs/Project/BlueprintAnchors.lean` `sourceRelOk_join` (an accepted `lean:source`

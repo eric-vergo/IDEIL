@@ -11,14 +11,17 @@ import LeanTests.PixelChrome
 /-!
 # The theme designer's preview composed into the window
 
-Run from `LeanTests/Gui.lean`'s `main` (a unit of the stub suite's shards; `IDEIL_TH_ONLY=1` with
-the designer's other suites, `IDEIL_TH15_ONLY=1` these alone). In the GUI with pixel chrome the
+Run from `LeanTests/Gui.lean`'s `main` (a unit of the stub suite's shards;
+`IDEIL_THEME_SUITES_ONLY=1` with
+the designer's other suites, `IDEIL_THEME_COMPOSE_ONLY=1` these alone). In the GUI with pixel
+chrome the
 designer's preview is the scene composed by the app's own pipeline at the preview's size, resolved
 with the scene's palette and embedded in the window frame (`Draw.frame`, `Draw.designerEmbed`):
 
 1. (**guard**) the frame the GUI shell draws (`IdeilGui.screenOf`) of every `PixelHitPath` scene but
-   the theme designer's is the frame recorded in `tests/th/screen-digests.txt` before the
-   designer's preview was composed into the window (`IDEIL_TH15_DIGEST_UPDATE=1` rewrites the
+   the theme designer's is the frame recorded in `tests/digests/screen-digests.txt` before the
+   designer's preview was composed into the window (`IDEIL_THEME_COMPOSE_DIGEST_UPDATE=1` rewrites
+   the
    file);
 2. for every scene, the embedded scene is the scene composed alone and translated: its cells in
    the host cell rectangle, its ops under and over the tiles moved to the preview's origin and
@@ -44,7 +47,7 @@ open ThPixel (openAt feedG)
 /-! ## The guard -/
 
 /-- The digest file of the window frames. -/
-def digestPath : System.FilePath := "tests/th/screen-digests.txt"
+def digestPath : System.FilePath := "tests/digests/screen-digests.txt"
 
 /-- A frame's digest in 16 hex digits (`Scene.frameDigest`: cells, cursor, decorations, images,
 web views, ops, tiles, the cursor's point). -/
@@ -66,9 +69,9 @@ def guardScenes : Array (String × State) :=
 
 /-- The guard: the shell's frame of every scene without the designer equals the recorded one. -/
 def runGuard (ck : Check) : IO Unit := do
-  if (← IO.getEnv "IDEIL_TH15_DIGEST_UPDATE").isSome then
+  if (← IO.getEnv "IDEIL_THEME_COMPOSE_DIGEST_UPDATE").isSome then
     let rows := PixelHitPath.scenes.map fun (n, s) => s!"{n} {hex (IdeilGui.screenOf s)}"
-    IO.FS.createDirAll "tests/th"
+    IO.FS.createDirAll "tests/digests"
     IO.FS.writeFile digestPath ("\n".intercalate rows.toList ++ "\n")
     IO.println s!"wrote {digestPath} ({rows.size} scenes)"
     return
@@ -188,7 +191,8 @@ def runProvenance (ck : Check) : IO Unit := do
         ThProv.ckList ck s!"{id.key}/{key}: value decode equals perturbation (ops included)"
           (ThProv.perturbationFailures p)
       else
-        ThProv.ckList ck s!"{id.key}/{key}: owner inclusion" (ThProv.inclusionFailures p)
+        ThProv.ckList ck s!"{id.key}/{key}: the owner inclusion has no failures"
+            (ThProv.inclusionFailures p)
   -- the reach: the diff of a fresh nudged render, containing the owner regions
   let s := showing 1440 900 .dark2026 .workbench
   let s := feedG (s.select (.slot .editor .fg)) [.focus true]
@@ -409,7 +413,7 @@ def runTiming (ck : Check) : IO Unit := do
   for l in lines do IO.println l
   ck "composed preview timing reported" true ""
 
-/-- Every check of this module (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`). -/
+/-- Every check of this module (`IDEIL_THEME_SUITES_ONLY=1`, `IDEIL_THEME_COMPOSE_ONLY=1`). -/
 def runAll (ck : Check) : IO Unit := do
   runGuard ck
   runEmbed ck

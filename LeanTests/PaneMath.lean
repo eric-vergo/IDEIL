@@ -10,7 +10,7 @@ import LeanTests.Support.Events
 /-!
 # Formulas in hovers and the infoview, and the panes' layout cache
 
-Run from `LeanTests/Gui.lean`'s `main` (`IDEIL_TX6_ONLY=1`: these checks alone;
+Run from `LeanTests/Gui.lean`'s `main` (`IDEIL_PANE_MATH_ONLY=1`: these checks alone;
 `docs/design/math-renderer.md`):
 
 1. **infoview**: a message's inline formula is drawn by LeAnTeX over its cells, a display formula is
@@ -30,7 +30,7 @@ Run from `LeanTests/Gui.lean`'s `main` (`IDEIL_TX6_ONLY=1`: these checks alone;
    block (`FormulaDraw.above`) and cut at the pane, at every offset into its rows; a formula taller
    than the view keeps the pane drawn; once all its rows are out it is not drawn.
 6. **timing** (`scrollTiming`, a timing unit): a scrolled frame's cost against the content's length;
-   with `IDEIL_TX6_TIMING=1` printed: opening a hover with ten formulas and an infoview
+   with `IDEIL_PANE_MATH_TIMING=1` printed: opening a hover with ten formulas and an infoview
    update with fifty, against the same contents without formulas.
 -/
 
@@ -504,7 +504,7 @@ def scrollTiming (check : Check) : IO Unit := do
   IO.println s!"tx6: infoview frame while scrolled: 600 numbers {small} µs, 6000 numbers {big} µs"
   check "scroll: a scrolled infoview frame costs about what it costs on a tenth of the content"
     (big ≤ 3 * small + 3000) s!"{small} {big}"
-  if (← IO.getEnv "IDEIL_TX6_TIMING").isSome then timingRun
+  if (← IO.getEnv "IDEIL_PANE_MATH_TIMING").isSome then timingRun
 
 /-- Every check of the module (the timing checks: `scrollTiming`). -/
 def run (check : Check) : IO Unit := do

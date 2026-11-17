@@ -201,7 +201,7 @@ window's points and the frame is composed into a 2× render texture under `rlSca
 transform a Retina viewport applies), a pending shot is read from that texture, and the texture is drawn
 onto the window at half size (`c/ideil_gui_scale.c`). Scissor rectangles are set in the texture's pixels
 (`ideil_gui_scissor`) and the shape shader is given its height (`ideil_gui_target_h`). On a 2× backing the
-variable changes nothing else. The scripted launchers (`scripts/gui-drive.sh`, `scripts/v3-shots.sh`,
+variable changes nothing else. The scripted launchers (`scripts/gui-drive.sh`, `scripts/reference-shots.sh`,
 `tests/gui/golden.sh`) set `IDEIL_GUI_SCALE=2` before their extra environment, so a scripted run gives a
 Retina display's image on any display and the goldens compare on either; `golden.sh` fails on a shot that
 is not 2,880 pixels wide, and a pixel probe that prints no number fails. Interactive launches set
@@ -253,7 +253,7 @@ Where a figure below names no machine or no date, it was not recorded.
   the test hook `IDEIL_GUI_TILE_SHIFT=50,50`): the editor tile equals the unshifted shot moved by exactly
   one device pixel right and down (3,646,346 of 3,646,928 pixels; the rest are overlays drawn over the
   tiles, which do not move); a 0.3-point rule at y 700.5 covers exactly device row 1401 and a 1.25-point
-  one rows 1409 to 1411. The reference differs from `v3_1_project` by 1.9 % of its pixels (20.7 % in the
+  one rows 1409 to 1411. The reference differs from `reference_1_project` by 1.9 % of its pixels (20.7 % in the
   worst 64-point tile), so the comparison catches a tile drawn on the whole point.
 - **The 2× offscreen frame**: on a 2560 × 1440 display at 1×, the goldens compared at 0 differing pixels
   with `IDEIL_GUI_SCALE=2`; the 1× shots of the same scenes differ from the goldens by 6.5 to 15.5 ‰ of
@@ -279,7 +279,7 @@ by (0, 0) gives it back). Nothing about drawing is proved.
   by digest.
 - `LeanTests/ThPixel.lean`, `tests/gui/theme_mouse.txt`: the designer's pixel chrome and its targets.
 - `tests/gui/golden.sh` with `tests/gui/golden/`, including `half_tile.png`: whole windows compared
-  pixel by pixel at 2×; `tests/gui/v6_1x.txt`: a run at 1×.
+  pixel by pixel at 2×; `tests/gui/reference_1x.txt`: a run at 1×.
 
 ## Known limits
 

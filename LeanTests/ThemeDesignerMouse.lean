@@ -88,7 +88,8 @@ def run (check : Check) : IO Unit := do
       w3.cur.themeEd.wheelTop?.isSome)
     s!"{top0} {ThemeEditor.listTop w3 rg}"
   let wup := evs w3 [wheel (lc.x + 4) (lc.y + 5) (up := true)]
-  check "wheel up" (ThemeEditor.listTop wup rg < ThemeEditor.listTop w3 rg) ""
+  check "theme designer: the wheel up scrolls the list up"
+      (ThemeEditor.listTop wup rg < ThemeEditor.listTop w3 rg) ""
   let d1 := evs w3 [.key .down]
   check "a Down key clears wheelTop?, the selection is visible"
     (d1.cur.themeEd.wheelTop?.isNone && (ThemeEditor.selRowY? d1 rg).isSome) ""
@@ -130,7 +131,8 @@ def run (check : Check) : IO Unit := do
   check "[Default] → fg default, closed"
       ((kw pd).fg == .default && (kw pd).bold == (kw p0).bold && (picker pd).isNone) ""
   let pt := evs pH (click (r.x + 35) r.y)
-  check "title ✓ applies" ((kw pt).fg == (kw pH).fg && (picker pt).isNone) ""
+  check "theme designer: the title tick applies the colour"
+      ((kw pt).fg == (kw pH).fg && (picker pt).isNone) ""
   check "clickable on nudges, buttons, title glyphs"
     ([(r.x + 1, r.y + ColorPicker.fieldRow), (r.x + 23, r.y + ColorPicker.fieldRow),
           (r.x + 2, r.y + ColorPicker.buttonRow),
@@ -170,7 +172,8 @@ def run (check : Check) : IO Unit := do
   let sb := (s0k.setSlotStyle .tokKeyword { st0 with bg := .rgb 1 2 3 }).1
   check "D = bg → default" ((kw (keys sb [.char 'D'])).bg == .default && (kw sb).bg ==
     .rgb 1 2 3) ""
-  check "i, u toggle" ((kw (keys s0k [.char 'i'])).italic != st0.italic &&
+  check "theme designer: i and u toggle italic and underline"
+      ((kw (keys s0k [.char 'i'])).italic != st0.italic &&
     (kw (keys s0k [.char 'u'])).underline != st0.underline) ""
   let sw := keys (s0.select (.slot .trailingWsBg .bg)) [.enter, .enter]
   check "a bg-only slot: its picker is on the background"
@@ -204,7 +207,8 @@ def run (check : Check) : IO Unit := do
   check "ofToken agrees with Theme.token for every Lex.Kind"
     (kinds.length == 16 && thms.all fun t => kinds.all fun k =>
         ThemeSpec.themeSlot? t (ThemeSlot.ofToken k) == some (t.token k)) ""
-  check "ofToken is injective" ((kinds.map ThemeSlot.ofToken).eraseDups.length == 16) ""
+  check "theme designer: ofToken gives each token kind its own slot"
+      ((kinds.map ThemeSlot.ofToken).eraseDups.length == 16) ""
   -- 6. the stub backend: the hand, a wheel repaint, [Cancel]
   let tr ← Stub.new 140 40
   let tb := Stub.backend tr

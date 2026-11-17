@@ -367,7 +367,7 @@ def noteStore (b : Backend) (scr : Screen) : IO Unit := do
   storeLast.set (if n == 0 && pb == 0 then (use, bytes, dropped) else (n, pb, dropped))
   if dropped > 0 then storeDropped.modify (· + dropped)
 
-/-- Draw one frame of `scr` on `b`, given the previously presented frame. `live` ends it
+/-- Draw one frame of `scr` on `b`, given the frame presented last. `live` ends it
 with `drawOnly` (a frame drawn from inside a window resize: no pace wait) instead of `endFrame`.
 `true` when a mask of the frame is not filled yet (`fillMasks`): another frame is wanted. -/
 def frame (b : Backend) (prev : Option Screen) (scr : Screen) (live : Bool := false) : IO Bool := do

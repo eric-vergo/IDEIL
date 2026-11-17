@@ -497,7 +497,7 @@ class NoSettingsRecoveryTest(unittest.TestCase):
 
     def setUp(self):
         """A project folder with one file and a private temporary folder (`T`, mode 0700)."""
-        self.tmp = tempfile.mkdtemp(prefix="ideil-tr4b-")
+        self.tmp = tempfile.mkdtemp(prefix="ideil-recover-nohome-")
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
         self.path = os.path.join(self.proj, "n.lean")
@@ -634,7 +634,7 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         a = self.open(env)
         a.send_keys("-- unsaved")
         a.wait_for(r"n\.lean\*")
-        time.sleep(3.5)  # the copy is due two seconds after the edit
+        time.sleep(3.5)  # the copy is due one second after the edit (at most three after the first)
         self.assertEqual(os.listdir(target), [], "nothing written through the link")
         a.signal(signal.SIGKILL)
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)

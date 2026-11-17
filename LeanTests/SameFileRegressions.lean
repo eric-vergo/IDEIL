@@ -47,7 +47,7 @@ private def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 
 /-- The regression checks of the module. -/
 def run (check : Check) : IO Unit := do
-  let tmpRoot : System.FilePath := s!"/tmp/ideil-f2r4-{← IO.monoNanosNow}"
+  let tmpRoot : System.FilePath := s!"/tmp/ideil-samefile-{← IO.monoNanosNow}"
   try
     IO.FS.createDirAll tmpRoot
     let real ← IO.FS.realPath tmpRoot

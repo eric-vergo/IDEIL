@@ -396,7 +396,7 @@ def far_jump_frame(items, start_pat, end_pat, nth=1):
 
 
 def far_jumps(rows, items):
-    """M6's far jumps in fresh copies of the 500,001-line file (FX7): C-End, Go to Line, the scroll bar's thumb
+    """M6's far jumps in fresh copies of the 500,001-line file : C-End, Go to Line, the scroll bar's thumb
     dragged to the end; the slowest frame's work (step start to the frame handed to the backend) against a fixed
     budget of 8.3 ms (one refresh at 120 Hz, on any display)."""
     for label, a, z, nth, vs in (
@@ -699,7 +699,7 @@ def selftest():
               # too few samples in the whole shrink
               ("resize-c200", ("resize", "track"), [{"side": 196, "content_x": 291}] * 3, "M1 text")]
     errs = []
-    with tempfile.TemporaryDirectory(prefix="fe2-parity-selftest.") as t:
+    with tempfile.TemporaryDirectory(prefix="parity-selftest.") as t:
         os.makedirs(os.path.join(t, "feel"))
 
         def put(data):

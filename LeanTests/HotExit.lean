@@ -33,7 +33,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    tab closed with Discard removes its copy.
 
 The end-to-end runs with real processes (SIGKILL, a restart, a damaged copy, twenty buffers, a
-restricted folder) are `tests/pty/test_hot_exit.py` (terminal) and `tests/gui/t1b.sh hotexit`
+restricted folder) are `tests/pty/test_hot_exit.py` (terminal) and `tests/gui/app-flows.sh hotexit`
 (GUI, hidden).
 -/
 
@@ -325,7 +325,8 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     let some sh ← step tb {} { sh with st } | check "shell: switch" false ""; return
     tr.keys.set #[.ctrl 's']
     let some sh ← step tb {} sh | check "shell: save step" false ""; return
-    let some sh ← step tb {} { sh with recoverDue := some 0 } | check "shell: d2" false ""; return
+    let some sh ← step tb {} { sh with recoverDue := some 0 }
+      | check "shell: step after a save" false ""; return
     waitRecoveryWrites
     check "shell: a save removes the file's copy"
       (((← copiesIn rdir).map (·.1)) == #["scratch", "untitled"]) s!"{← copiesIn rdir}"
@@ -333,7 +334,8 @@ def shellChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     let j := (sh.st.docs.findIdx? (·.untitled)).getD 0
     let (st, _) := sh.st.closeTabNow j
     let some sh ← step tb {} { sh with st } | check "shell: close step" false ""; return
-    let some _ ← step tb {} { sh with recoverDue := some 0 } | check "shell: d3" false ""; return
+    let some _ ← step tb {} { sh with recoverDue := some 0 }
+      | check "shell: step after a close" false ""; return
     waitRecoveryWrites
     check "shell: a tab closed without saving loses its copy"
       (((← copiesIn rdir).map (·.1)) == #["scratch"]) s!"{← copiesIn rdir}"

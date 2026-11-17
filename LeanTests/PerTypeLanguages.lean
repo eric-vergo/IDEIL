@@ -112,7 +112,7 @@ def run (check : Check) : IO Unit := do
     ("f.bash", .shell), ("g.zsh", .shell), ("h.py", .python), ("i.txt", .text), ("Makefile", .text),
     ("a.png", .text), ("untitled-1.lean", .lean)]
   let bad := table.filter fun (p, l) => Lang.ofPath p != l
-  check "Lang.ofPath table" bad.isEmpty s!"{bad.map (·.1)}"
+  check "language: ofPath maps every listed file name" bad.isEmpty s!"{bad.map (·.1)}"
   check "Lang names, ofName?, engine, abbrevs, comments"
     ((Lang.all.map (·.name)) == #["Lean 4", "Markdown", "TOML", "JSON", "YAML", "Shell", "Python",
       "Plain Text"] &&
@@ -121,7 +121,8 @@ def run (check : Check) : IO Unit := do
        #[.lean, .markdown] &&
      Lang.lean.commentPrefix == some "--" && Lang.toml.commentPrefix == some "#" &&
        Lang.json.commentPrefix == none) ""
-  check "isProjectConfig" (Lang.isProjectConfig "/r/lakefile.lean" && Lang.isProjectConfig
+  check "language: isProjectConfig recognises project files"
+      (Lang.isProjectConfig "/r/lakefile.lean" && Lang.isProjectConfig
     "lakefile.toml" &&
     Lang.isProjectConfig "/r/lake-manifest.json" && Lang.isProjectConfig "lean-toolchain" &&
     !Lang.isProjectConfig "/r/Main.lean" && !Lang.isProjectConfig "README.md") ""
@@ -133,7 +134,8 @@ def run (check : Check) : IO Unit := do
     check s!"scan {f}: well formed, back to the initial state at EOF"
       (wellFormed lines sp && st == Scan.initState lang && sp.any (!·.isEmpty)) s!"{repr st}"
     let c := Scan.Cache.build lang lines
-    check s!"Scan.Cache {f}" (c.starts.size == lines.size + 1 && c.starts.back? ==
+    check s!"Scan.Cache: {f} has one start per line and splices consistently"
+        (c.starts.size == lines.size + 1 && c.starts.back? ==
       some (Scan.initState lang) &&
       (Scan.Cache.deleteLines (Scan.Cache.insertLines c 2 3) 3 3).starts.size == c.starts.size) ""
   let md := linesOf (← IO.FS.readFile (fix / "sample.md"))
@@ -199,7 +201,7 @@ def run (check : Check) : IO Unit := do
      kindOf py pyS 11 "# a comment" == some .comment && kindOf py pyS 13 "0x1F" == some .number &&
      kindOf py pyS 18 "two'''" == some .string) ""
   -- 3. inlines (shared with the Markdown preview)
-  check "MarkdownLex.inlines"
+  check "markdown: MarkdownLex.inlines splits inline spans"
     (MarkdownLex.inlines "a **b** `c` [d](e)" ==
       #[.text "a ", .bold "b", .text " ", .code "c", .text " ", .link "d" "e"] &&
      MarkdownLex.inlines "![alt](p.png) *x* <b>y</b> snake_case_name" ==
@@ -228,7 +230,7 @@ def run (check : Check) : IO Unit := do
      (Outline.symbols .yaml ym).map (·.name) == #["name", "on", "defaults", "jobs", "env"] &&
      (Outline.symbols .json js).isEmpty) ""
   -- Lean has a syntactic outline too (details in LeanTests/LeanOutline.lean)
-  check "outline lean: syntactic"
+  check "outline: Lean outlines are read from the syntax"
     ((Outline.symbols .lean #["namespace N", "def a := 1", "end N"]).map
       (fun x => (x.name, x.kind, x.depth)) ==
       #[("N", "namespace", 0), ("a", "declaration", 1)]) ""
@@ -343,7 +345,8 @@ def run (check : Check) : IO Unit := do
   check "script: the TOML row under its cell" (labelAt g1 scriptToml.1 scriptToml.2 == "TOML")
     (labelAt g1 scriptToml.1 scriptToml.2)
   let (g2, _) := evs g1 [press scriptToml.1 scriptToml.2, release scriptToml.1 scriptToml.2]
-  check "script: TOML applied" (g2.cur.lang == .toml && g2.overlay.isNone) g2.cur.lang.name
+  check "script: the language flow applies TOML to the tab"
+      (g2.cur.lang == .toml && g2.overlay.isNone) g2.cur.lang.name
   let script ← IO.FS.readFile "tests/gui/lang_mouse.txt"
   check "script: mouse-only steps, the status item and the TOML row pressed by name"
     ((Script.parse script).toOption.any (·.size > 3) &&
