@@ -41,6 +41,8 @@ tag := "api-Ideil.UI.Chrome-defs"
 
 {apiDecl Ideil.UI.Chrome.declAt}
 
+{apiDecl Ideil.UI.Chrome.declShown}
+
 {apiDecl Ideil.UI.Chrome.declMark}
 
 {apiDecl Ideil.UI.Chrome.markStyle}

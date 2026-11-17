@@ -57,3 +57,11 @@ tag := "api-Ideil.UI.EngineReport-defs"
 {apiDecl Ideil.UI.CheckRun.qualifier?}
 
 {apiDecl Ideil.UI.DocVerdict.record}
+
+{apiDecl Ideil.UI.DocVerdict.finishedAt}
+
+{apiDecl Ideil.UI.DocVerdict.checkAccepts}
+
+{apiDecl Ideil.UI.DocVerdict.recheckAccepted}
+
+{apiDecl Ideil.UI.DocVerdict.replayPassedAt?}

@@ -777,7 +777,8 @@ file := "Build-bundle-and-gate-scripts"
   work with any build of it, installed or not. Licence: Apache-2.0. Defines `die`, `build_path`,
   `jxa`, `ev`, `ideil_pid`, `need_pid`, `window`, `geometry_file`, `targets_file`,
   `content_origin`, `target`, `cell_tiles`, `cell`, `keycode`, `lettercode`, `shiftcode`, `key`,
-  `under_lock`, `zone_point`, `edgedrag`, `edge_target`, `screens`, `on_a_screen`.
+  `under_lock`, `zone_point`, `edgedrag`, `edge_target`, `screens`, `on_a_screen`, `checkout_of`,
+  `path_rule`, `rule_selftest`.
 
 : `scripts/mac-menu-check.sh` (code)
 
@@ -849,7 +850,7 @@ file := "Build-bundle-and-gate-scripts"
   IDEiL QA gate: build, unit tests, GUI stub tests, purity ledger, style gate, feature matrix, PTY
   tests (editor, scenarios, stress). Why not Lean: Shell, not Lean: it is the suite runner around
   lake, the test binaries, pytest and the other gates. Licence: Apache-2.0. Defines `run_bounded`,
-  `stage`, `tstage`, `first_failures`.
+  `stage`, `tstage`, `first_failures`, `preflight_tools`, `tools_selftest`.
 
 : `scripts/tree-stamp.sh` (code)
 
@@ -921,13 +922,14 @@ file := "Build-bundle-and-gate-scripts"
   Cut a release: the published tree as one commit with a reproducible hash, and the product bundle
   and disk image built from that commit, checked and described; nothing is pushed or installed. Why
   not Lean: Shell, not Lean: it runs git, the export and the bundle script around a checkout that
-  has no build yet. Licence: Apache-2.0.
+  has no build yet. Licence: Apache-2.0. Defines `usage`, `fail`, `step`, `clean_git`, `size_hash`.
 
 : `scripts/release-check.sh` (code)
 
   The release check's entry point: an exported tree, or this checkout's tracked files as they would
   be published (`--tracked`). Why not Lean: Shell, not Lean: an entry point for a check that must
-  run on an exported tree without a build. Licence: Apache-2.0.
+  run on an exported tree without a build. Licence: Apache-2.0. Defines `tracked_list`,
+  `list_selftest`.
 
 : `scripts/release_check.py` (code)
 
@@ -2223,7 +2225,7 @@ file := "QA-and-review-tools"
   `tests/parity/ideil/parity.py`. Why not Lean: Shell, not Lean: it launches the built app and
   engine as black boxes from outside, around the locks. Licence: Apache-2.0. Defines
   `stop_burners`, `start_burners`, `drop_lock`, `take_lock`, `loadavg`, `meta`, `want`, `drive`,
-  `gui_pid`, `m7steps`, `part`.
+  `gui_pid`, `m7steps`, `part`, `refuse`.
 
 : `tests/parity/ideil/feel.sh` (code)
 

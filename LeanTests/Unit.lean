@@ -1747,7 +1747,8 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
                       checkLabel := "check: con-leche ✓" }
   -- (the label keeps its tick only for a document the engine finished and the re-check accepted)
   let s5 := s5.modifyDoc fun d =>
-    { d with verdict := { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) } }
+    { d with verdict := { engine := some (.ready, d.editGen),
+                          check := some (.accepted, d.editGen) } }
   let t5 := statusText s5
   check r "status: the check label fits the width"
     (t5.length ≤ 80 && (t5.splitOn "check: con-leche ✓").length == 2)

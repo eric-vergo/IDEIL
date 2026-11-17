@@ -43,4 +43,14 @@ tag := "api-Ideil.UI.State.Doc-defs"
 
 {apiDecl Ideil.UI.EditorDoc.withText}
 
+{apiDecl Ideil.UI.EditorDoc.checked}
+
+{apiDecl Ideil.UI.EditorDoc.recheckAccepted}
+
+{apiDecl Ideil.UI.EditorDoc.replayPassed?}
+
+{apiDecl Ideil.UI.EditorDoc.declCurrent}
+
+{apiDecl Ideil.UI.EditorDoc.declKernel}
+
 {apiDecl Ideil.UI.EditorDoc.isUntitled}

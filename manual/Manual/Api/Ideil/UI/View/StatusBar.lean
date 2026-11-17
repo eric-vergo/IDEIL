@@ -42,6 +42,10 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.kernelShown}
 
+{apiDecl Ideil.UI.checkTextChanged}
+
+{apiDecl Ideil.UI.checkNotConfirmed}
+
 {apiDecl Ideil.UI.checkShown}
 
 {apiDecl Ideil.UI.statusLangPart}

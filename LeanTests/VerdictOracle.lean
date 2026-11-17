@@ -788,7 +788,7 @@ def forcedFast (check : Check) : IO Unit := do
       status: no positive mark with the diagnostics of the text before, and the error is shown"
     (bad.isEmpty && (mark matches some (.errors _ _))) s!"{repr mark} {bad.toList.take 2}"
 
-/-! ## A forced order: an engine that starts again on changed inputs, finished before its statuses -/
+/-! ## A forced order: an engine started again on changed inputs, finished before its statuses -/
 
 /-- A third order that a random run meets only under load. A clean, saved, re-checked `Ualpha`
 holds the double tick on its tab and the tick beside its declaration (a `U` is an error only

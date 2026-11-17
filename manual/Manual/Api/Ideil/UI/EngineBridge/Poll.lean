@@ -104,3 +104,7 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 {apiDecl Ideil.UI.EngineBridge.supervisedStalled}
 
 {apiDecl Ideil.UI.EngineBridge.poll}
+
+{apiDecl Ideil.UI.EngineBridge.unrest?}
+
+{apiDecl Ideil.UI.EngineBridge.quiescent}

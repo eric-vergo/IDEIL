@@ -234,7 +234,7 @@ step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/ga
   bash scripts/crashdump-check.sh selftest &&
   python3 -I scripts/home_guard.py selftest && bash tests/build/qa_first_failures.sh &&
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
-  bash tests/gui/menu_check_guard.sh'
+  bash tests/gui/menu_check_guard.sh && bash tests/gui/flicker_check.sh --selftest'
 step syncs bash -c 'python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean &&
   python3 -I scripts/gen-theme-vscode.py --check --self-test && lake build ideil-art &&
   .lake/build/bin/ideil-art check --selftest && .lake/build/bin/ideil-art check &&
