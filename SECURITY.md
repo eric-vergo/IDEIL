@@ -10,9 +10,9 @@ a fix is released before the details are made public.
 
 ## What IDEiL defends against
 
-IDEiL is an editor for Lean, a language in which checking a file runs code: a project's lakefile, its
-`#eval`s and initializers, its native libraries. macOS gives that code no sandbox, so a folder someone
-else wrote is treated as hostile until the user trusts it. In restricted mode IDEiL starts nothing the
+IDEiL is an editor for Lean. Checking a Lean file runs code the project supplies (its lakefile, its
+`#eval`s and initializers, its native libraries), and IDEiL runs that code without a sandbox, so a folder
+someone else wrote is treated as hostile until the user trusts it. In restricted mode IDEiL starts nothing the
 folder chooses and loads none of its code (no Lake, no engine, no git in the folder, no blueprint build,
 no site served from it); it still shows, highlights and searches the text, and what it reads of the folder
 it reads through bounded readers that never leave it. Pages in web tabs act on the editor only after a

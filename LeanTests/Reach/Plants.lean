@@ -83,6 +83,10 @@ def plantDecider : IO Unit :=
 def plantMint : IO (Ideil.Rt.Permit .git) := open Ideil.Rt.Permit in ofInvocation .git
 /-- A permit cast out of nothing. -/
 unsafe def plantCast : Ideil.Rt.Permit .git := unsafeCast ()
+/-- A permit cast out of a proof the compiler erases. -/
+unsafe def plantLcProof : Ideil.Rt.Permit .git := cast lcProof "x"
+/-- A permit returned by a C function bound under a permit's type. -/
+@[extern "ideil_sys_close"] opaque plantExternPermit : UInt64 → IO (Ideil.Rt.Permit .git)
 /-- A read of the test build's switch. -/
 def plantHole : IO Bool := Ideil.Rt.TestHooks.holeOpen "git"
 /-- A function C can call. -/
@@ -154,6 +158,7 @@ def expected : List (String × String) := [
   ("import", "Ideil.Project.plantImport"), ("elab", "Ideil.Project.plantFrontend"),
   ("eval", "Ideil.Project.plantEval"), ("mint", "Ideil.Project.plantDecider"),
   ("mint", "Ideil.Project.plantMint"), ("mint", "Ideil.Project.plantCast"),
+  ("mint", "Ideil.Project.plantLcProof"), ("mint", "Ideil.Project.plantExternPermit"),
   ("hole", "Ideil.Project.plantHole"), ("export", "Ideil.Project.plantExport"),
   ("axiom", "Ideil.Project.plantAxiom"), ("read", "Ideil.Project.plantRead"),
   ("read", "Ideil.Project.plantHandle"), ("read", "Ideil.Project.plantReadBin"),
@@ -192,6 +197,7 @@ int planted_c(const char *p, char **argv) {
 #endif
   return syscall(59, p, argv, 0);
 }
+__attribute__((section("__TEXT,__hid"))) int planted_hidden(void) { return 1; }
 "#
 
 /-- What the report on the C plants must hold. -/
@@ -199,7 +205,7 @@ def cExpected : List String := [
   "imports _forkpty,", "imports _execvP,", "imports _wordexp,", "imports _posix_spawn,",
   "imports _dlopen,", "imports _popen,", "imports _system,", "imports _syscall,",
   "imports _syscall (start)", "imports _forkpty (start)", "the text `/bin/sh`",
-  "supervisor-call"]
+  "supervisor-call", "has the section __TEXT,__hid"]
 
 /-- The Objective-C plant: a class found by name, a message sent by a selector made at run time. -/
 def objc : String := r#"

@@ -398,14 +398,17 @@ tag := "arch-testing-gates"
   primitive of that kind is reachable along the references the compiler follows
   (`@[implemented_by]`, `@[csimp]` and the unsafe twin of a `partial def` among them), and requires
   it to be a function that takes a permit ({api}`Ideil.Rt.Permit`) or to be named with its kind
-  and reason in {file}`LeanTests/Reach/Allow.lean`. A kind is *sealed* (IDEiL's own program on its
+  and reason in {file}`LeanTests/Reach/Allow.lean`, up to the first function that takes a permit
+  or is listed as sealed (what lies behind those is not examined). A kind is *sealed* (IDEiL's
+  own program on its
   own files, the user's own action, a bounded reader such as {name}`Ideil.Rt.IO.readUser`, the one
   walk {name}`Ideil.Project.Tree.walkWith`: nothing is followed beyond it) or *open* (a primitive
   or a step towards a gate: whatever refers to it is checked in turn); a listing named as one level
   may not be recursive. Every `@[extern]` must bind a symbol IDEiL's own C defines. For C and
   Objective-C the symbols each object imports are compared with the record
   {file}`scripts/c-symbols.txt`, an import that starts, looks up, opens or lists needs a reason,
-  the objects' string constants are scanned, and no object may hold a system-call instruction.
+  the objects' string constants are scanned for a short list of names, an object's code must lie
+  in its text section alone, and that section may hold no system-call instruction.
   `selftest` compiles plants (Lean, C, Objective-C) and requires each to be reported; `plants`
   removes a trust check from each start site in turn and requires the compiler to refuse the
   module. What the gate does not establish is stated in {file}`LeanTests/Reach/Rules.lean` and

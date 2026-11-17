@@ -201,9 +201,8 @@ structure Proc where
 groups them (the starts behind a permit are read from the code: `gatedCallers`). -/
 def processes : Array Proc := #[
   { name := "kernel checker", kind := "own",
-    sites := #["Ideil/Kernel/Verify.lean:runWithTimeout"] },
-  { name := "Library git", kind := "own", sites := #["Ideil/Project/Library.lean:runGit",
-      "Ideil/Project/Library.lean:ownGit"] },
+    sites := #["Ideil/Kernel/Verify.lean:runChecker"] },
+  { name := "Library git", kind := "own", sites := #["Ideil/Project/Library.lean:fetch"] },
   { name := "site viewer", kind := "own", sites := #["Ideil/Project/Viewer.lean:launch",
       "Ideil/Project/Viewer.lean:available"] },
   { name := "lean --print-prefix", kind := "own", sites := #["Ideil/Rt/Sysroot.lean:askPrefix"] },

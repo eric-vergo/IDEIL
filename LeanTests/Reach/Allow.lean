@@ -45,12 +45,22 @@ def classes : Array Class := #[
         "IDEiL's own viewer, a served site's URL"⟩,
       ⟨`Ideil.Project.BuildVerify, `Ideil.Project.BuildVerify.verifySignature, .own,
         "/usr/bin/codesign on IDEiL's own bundle"⟩,
-      ⟨`Ideil.Project.Library, `Ideil.Project.Library.runGit, .own,
-        "git in a fresh repository of IDEiL's Library, sources from IDEiL's catalogue"⟩,
-      ⟨`Ideil.Project.Library, `Ideil.Project.Library.ownGit, .own,
-        "git in a repository of IDEiL's Library folder, never a folder the user opened"⟩,
-      ⟨`Ideil.Kernel.Verify, `Ideil.Kernel.Verify.runWithTimeout, .own,
-        "IDEiL's checker on an export IDEiL wrote, after a gated engine elaborated it"⟩,
+      ⟨`Ideil.Project.Library, `Ideil.Project.Library.runGit, .inner,
+        "git of a fetch in the folder its caller names"⟩,
+      ⟨`Ideil.Project.Library, `Ideil.Project.Library.ownGit, .inner,
+        "a short git call in the folder its caller names"⟩,
+      ⟨`Ideil.Project.Library, `Ideil.Project.Library.guardedGit, .inner,
+        "a git call of a fetch with IDEiL's guards, in the folder its caller names"⟩,
+      ⟨`Ideil.Project.Library, `Ideil.Project.Library.fetchInto, .inner,
+        "a book's fetch into a partial folder of the Library folder its caller names"⟩,
+      ⟨`Ideil.Project.Library, `Ideil.Project.Library.fetch, .own,
+        "git on a source of IDEiL's catalogue, in the Library folder of this process (never a \
+        folder the user opened)"⟩,
+      ⟨`Ideil.Kernel.Verify, `Ideil.Kernel.Verify.runWithTimeout, .inner,
+        "a program its caller names, with a time limit; its one caller is runChecker"⟩,
+      ⟨`Ideil.Kernel.Verify, `Ideil.Kernel.Verify.runChecker, .own,
+        "the checker program of IDEiL's toolchain, by full path and only when it is the one \
+        the build recorded, on an export IDEiL wrote"⟩,
       ⟨`Ideil.UI.App.Terminal, `Ideil.UI.spawnTermPty, .user,
         "the user's shell, started outside a restricted folder (termStart)"⟩,
       ⟨`Ideil.UI.App.Files, `Ideil.UI.openUrl, .user,
@@ -326,7 +336,7 @@ def classes : Array Class := #[
   { name := "mint", what := "makes or installs a permit outside the trust decision", permit := false
     direct := true
     prims := #[`Ideil.Rt.Permit.ofInvocation, `Ideil.Rt.Permit.installTrustDecision, ``unsafeCast,
-      ``sorryAx]
+      ``sorryAx, ``lcProof, ``lcAny, ``lcUnreachable, `Ideil.Project.Trust.override]
     ctorsOf := #[`Ideil.Rt.Permit]
     syms := #[]
     allow := #[
@@ -337,6 +347,12 @@ def classes : Array Class := #[
         "the one way to a permit: it asks the installed trust decision"⟩,
       ⟨`Ideil.Rt.Permit, `Ideil.Rt.Permit.installTrustDecision, .primitive, "its definition"⟩,
       ⟨`Ideil.Rt.Permit, `Ideil.Rt.Permit.ofInvocation, .primitive, "its definition"⟩,
+      ⟨`Ideil.Project.Trust, `Ideil.Project.Trust.override, .primitive,
+        "the trust mode a unit test sets for its own process; nothing in the product writes it"⟩,
+      ⟨`Ideil.Project.Trust, `Ideil.Project.Trust.mode, .noEffect,
+        "reads the override before the store"⟩,
+      ⟨`Ideil.Project.Trust, `Ideil.Project.Trust.sessionOnly, .noEffect,
+        "reads the override"⟩,
       ⟨`Ideil.Project.Trust, `Ideil.Project.Trust.initFn, .own,
         "the one installation: the module's `initialize`, which installs `Trust.decide`"⟩,
       ⟨`EngineMain, `cliPermit, .own, "a file named on ideil-engine's command line"⟩,

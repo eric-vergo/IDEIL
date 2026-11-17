@@ -12,22 +12,27 @@ side to a record: for every object built from `c/`, the symbols it imports and t
 defines (`nm`), compared with `scripts/c-symbols.txt`. An import the record does not have fails,
 whatever its name, so a start or load function nobody thought to list (`forkpty`, `execvP`,
 `wordexp`, a raw `syscall`, a class looked up by name) is seen as soon as it is linked. Since an
-Objective-C message is sent through a stub named after its selector, the record also holds
-every selector a file sends.
+Objective-C message is mostly sent through a stub named after its selector, the record also
+holds those selectors (a message sent through the plain entry, or to `super`, has its selector
+in a string constant only).
 
 On top of the record, an import that starts a process, looks a function or class up by name,
 opens a file or lists a folder (`sensitive`) needs an entry with its reason in `Allow.lean`; the
-string constants of every object are scanned for the names such a lookup would be given
-(`stringTokens`); and no object may hold a supervisor-call instruction (a system call made
-without the C library).
+string constants of every object are scanned for some names such a lookup would be given
+(`stringTokens`, a short list); the code of an object must lie in its text section alone
+(`knownSections`), and that section may hold no supervisor-call instruction (a system call made
+without the C library). The lists of sensitive names and of tokens are what was thought of:
+the record is what catches the rest, as a new line someone has to read.
 
 ## What this does not see
 
 * Which function of an object uses an import, and how often: the record is per object (every
   file of `c/` is under 100 lines).
-* A name built at run time (characters put together, a string read from a file) and handed to
-  an import the object is allowed, such as `dlsym` in the engine's launcher or a message sent
-  with a selector made at run time.
+* A name handed to an import the object is already allowed, such as `dlsym` in the engine's
+  launcher or a message sent with a selector made at run time: a name built at run time
+  (characters put together, a string read from a file) is never seen, and a literal one only
+  when it is among `stringTokens`.
+* Instruction bytes kept as data and called through a pointer.
 * Code that is not built from `c/`: the toolchain's runtime, raylib and the system frameworks
   the programs link.
 
@@ -53,7 +58,10 @@ def notBuilt : Array (String × String) := #[
 def startSymbols : Array String := #[
   "posix_spawn", "posix_spawnp", "fork", "vfork", "forkpty", "daemon", "execl", "execle",
   "execlp", "execv", "execve", "execvp", "execvP", "execvpe", "fexecve", "system", "popen",
-  "wordexp", "syscall", "__syscall", "LSOpenCFURLRef", "LSOpenFromURLSpec",
+  "wordexp", "syscall", "__syscall", "LSOpenCFURLRef", "LSOpenFromURLSpec", "LSOpenApplication",
+  "LSOpenURLsWithRole", "LSOpenItemsWithRole", "xpc_connection_create",
+  "xpc_connection_create_mach_service", "SMJobSubmit", "SMJobBless",
+  "AuthorizationExecuteWithPrivileges", "OBJC_CLASS_$_NSXPCConnection",
   "OBJC_CLASS_$_NSTask", "OBJC_CLASS_$_NSWorkspace", "OBJC_CLASS_$_NSUserScriptTask",
   "OBJC_CLASS_$_NSUserUnixTask", "OBJC_CLASS_$_NSUserAppleScriptTask",
   "OBJC_CLASS_$_NSUserAutomatorTask", "OBJC_CLASS_$_NSAppleScript",
@@ -62,6 +70,7 @@ def startSymbols : Array String := #[
 /-- The imports that find or load code by a name given at run time. -/
 def lookupSymbols : Array String := #[
   "dlopen", "dlopen_preflight", "dlsym", "NSClassFromString", "NSSelectorFromString",
+  "objc_msgSend", "objc_msgSendSuper", "objc_msgSend_stret", "mmap", "mprotect",
   "objc_getClass", "objc_lookUpClass", "objc_getRequiredClass", "objc_getMetaClass",
   "sel_registerName", "sel_getUid", "method_setImplementation",
   "method_exchangeImplementations", "class_getInstanceMethod", "class_getClassMethod",
@@ -114,9 +123,25 @@ def sensitive (sym : String) : Option String :=
 given to start a process or load code. -/
 def stringTokens : Array String := #[
   "NSTask", "NSUserScriptTask", "NSUserUnixTask", "NSAppleScript", "NSWorkspace",
-  "posix_spawn", "execve", "execvp", "forkpty", "dlopen", "dlsym", "/bin/sh", "/bin/bash",
+  "posix_spawn", "execv", "execl", "fork", "popen", "wordexp", "syscall", "dlopen", "dlsym",
+  "/bin/sh", "/bin/bash",
   "/bin/zsh", "/usr/bin/env", "osascript", "launchPath", "launchedTask", "executableURL",
   "launchAndReturnError"]
+
+/-- The sections an object of `c/` may have, as `segment,section`: its code is in `__TEXT,__text`
+alone, so that the scan for supervisor calls reads all of it. -/
+def knownSections : Array String := #[
+  "__TEXT,__text", "__TEXT,__cstring", "__TEXT,__const", "__TEXT,__literal4", "__TEXT,__literal8",
+  "__TEXT,__literal16", "__TEXT,__ustring", "__TEXT,__gcc_except_tab", "__TEXT,__objc_methname",
+  "__TEXT,__objc_methtype", "__TEXT,__objc_classname", "__LD,__compact_unwind", "__DATA,__bss",
+  "__DATA,__const", "__DATA,__data", "__DATA,__common", "__DATA,__cfstring",
+  "__DATA,__mod_init_func", "__DATA,__objc_imageinfo", "__DATA,__objc_classrefs",
+  "__DATA,__objc_data", "__DATA,__objc_const", "__DATA,__objc_classlist", "__DATA,__objc_selrefs",
+  "__DATA,__objc_protolist", "__DATA,__objc_arrayobj", "__DATA,__objc_arraydata",
+  "__DATA,__objc_ivar", "__DATA,__objc_superrefs", "__DATA,__objc_intobj",
+  "__DATA,__objc_protorefs",
+  "__DATA,__objc_catlist", "__DATA,__objc_dictobj", "__DATA,__objc_doubleobj",
+  "__DATA,__objc_floatobj"]
 
 /-- A reason for a sensitive import or a flagged string of one object. -/
 structure CEntry where
@@ -139,6 +164,8 @@ structure CObject where
   strings : Array String
   /-- The number of supervisor-call instructions in its code. -/
   svcs : Nat
+  /-- Its sections other than the ones a compiled file of `c/` has (`knownSections`). -/
+  oddSections : Array String
 
 /-- The built objects. -/
 structure Objects where
@@ -165,12 +192,23 @@ def readObject (file : System.FilePath) (name : String) : IO (Except String CObj
     | return .error s!"nm -g -U {file}"
   let .ok s ← toolOutput "/usr/bin/strings" #[file.toString] | return .error s!"strings {file}"
   let .ok t ← toolOutput "/usr/bin/otool" #["-tv", file.toString] | return .error s!"otool {file}"
+  let .ok l ← toolOutput "/usr/bin/otool" #["-l", file.toString] | return .error s!"otool {file}"
+  -- the load commands name each section: `sectname X` then `segname Y`
+  let words := fun (s : String) => (s.splitOn " ").filter (· != "")
+  let mut sections : Array String := #[]
+  let mut sect := ""
+  for line in lines l do
+    match words line with
+    | ["sectname", s] => sect := s
+    | ["segname", g] => if sect != "" then sections := sections.push s!"{g},{sect}"; sect := ""
+    | _ => pure ()
+  let oddSections := sections.filter (!knownSections.contains ·)
   let defines := (lines d).filterMap fun l => (l.splitOn " ").getLast?
   let strings := stringTokens.filter fun tok => (s.splitOn tok).length > 1
   let svcs := ((lines t).filter fun l =>
     (l.splitOn "\t").any fun w => w == "svc" || w == "syscall" || w == "sysenter").size
   return .ok { name, imports := (lines u).qsort (· < ·), defines := defines.qsort (· < ·),
-               strings, svcs }
+               strings, svcs, oddSections }
 
 /-- Reads every object built from `root/c`: a source without an object is a problem. Whether an
 object is current is Lake's to say: the gates build every target before they run this. -/
@@ -238,6 +276,9 @@ def Objects.problems (o : Objects) (lines : Array String) (sites strs : Array CE
       unless strs.any fun e => e.object == x.name && e.what == tok do
         out := out.push s!"c: {x.name} holds the text `{tok}` in a string constant and \
           LeanTests/Reach/Allow.lean gives no reason for it"
+    for s in x.oddSections do
+      out := out.push s!"c: {x.name} has the section {s}, which no file of c/ has: code outside \
+        __TEXT,__text is not read by the scan for supervisor calls"
     if x.svcs > 0 then
       out := out.push s!"c: {x.name} holds {x.svcs} supervisor-call instruction(s): a system \
         call made without the C library"

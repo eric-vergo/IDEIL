@@ -76,7 +76,9 @@ def unbuilt (files : Array String) : IO (Array String) :=
 
 /-- A declaration with a compiler attribute, as the inventory lists it. -/
 structure Attr where
-  /-- `X` an `@[extern]`, `E` an `@[export]`, `I` an `@[implemented_by]`, `A` an axiom. -/
+  /-- `X` an `@[extern]`, `E` an `@[export]`, `I` an `@[implemented_by]`, `A` an axiom, `S` a
+  declaration that returns a `Permit` and is unsafe, opaque, bound to C or replaced when
+  compiled (the value says how). -/
   tag : String
   /-- The declaring module. -/
   module : Name
@@ -97,6 +99,13 @@ def attrsOf (w : World) : Array Attr := Id.run do
     if let some s := w.implBy[n]? then
       out := out.push ⟨"I", m, u, (privateToUserName s).toString⟩
     if ci matches .axiomInfo _ then out := out.push ⟨"A", m, u, ""⟩
+    -- a permit that no Lean code builds: the result type names `Permit` and the declaration is
+    -- unsafe, opaque, bound to C or replaced by another function when compiled
+    let made := ci.type.getForallBody.getUsedConstants.contains `Ideil.Rt.Permit
+    let how := if ci.isUnsafe then "unsafe" else if (w.externOf n).isSome then "extern" else
+      if w.implBy.contains n then "implemented_by" else
+      if ci matches .opaqueInfo _ then "opaque" else ""
+    if made && how != "" then out := out.push ⟨"S", m, u, how⟩
   return out
 
 /-- What one environment gave. -/
@@ -192,6 +201,9 @@ def leanProblems (lines : Array String) (cs : Array Class) (cDefined : Std.HashS
       unless exportAllow.any (fun e => e.1.toString == d && e.2.1 == sym) do
         out := out.push s!"export: {m}: {d} is exported to C as `{sym}` and {where_} does not \
           list it"
+    | ["S", m, d, how] =>
+      out := out.push s!"mint: {m}: {d} returns a permit and is {how}: its value is not built \
+        by Lean code the gate can follow"
     | ["A", m, d, _] =>
       unless axiomAllow.any (·.1.toString == d) do
         out := out.push s!"axiom: {m}: {d} is an axiom in a module of the product and {where_} \

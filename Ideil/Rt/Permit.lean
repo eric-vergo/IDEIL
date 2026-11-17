@@ -8,17 +8,20 @@ import Ideil.Rt.IO
 /-!
 # Permits: the proof that workspace trust allowed a start
 
-macOS gives Lean no sandbox, so a folder the user did not write is hostile code: in restricted mode
+IDEiL runs a folder's code without a sandbox, so a folder the user did not write is treated as
+hostile code: in restricted mode
 IDEiL starts nothing the folder chooses and loads none of its code. That rule is held by a type.
 A process that runs a folder's code (the engine's worker, `lean --server`, Lake, git with the
 folder's configuration, the site generator, the extraction worker) and code loaded into a process
 of IDEiL (a project's precompiled library, its plugins) start only through the functions of this
 module (`Permit.spawn`, `Permit.run`, `Permit.loadDynlib`, `Permit.loadPlugin`),
-and each takes a `Permit`: a value whose constructor is private to this module and that only
-`Permit.ask` makes, by asking the one trust decision of the process
-(`Permit.installTrustDecision`, called once by `Ideil.Project.Trust`), apart from the engine
-program's own invocation (`Permit.ofInvocation`). A start site whose trust check was removed has
-no `Permit` to pass and does not compile.
+and each takes a `Permit`: a value whose constructor is private to this module and that safe
+Lean code obtains only from `Permit.ask`, which asks the one trust decision of the process
+(`Permit.installTrustDecision`, called once by `Ideil.Project.Trust`), or from
+`Permit.ofInvocation` (the engine program's own invocation). A start site that calls one of
+these functions and whose trust check was removed has no `Permit` to pass and does not compile.
+Unsafe code could make a permit out of nothing; the reach gate lists every such route it knows
+(below).
 
 ## Main definitions
 
@@ -44,10 +47,14 @@ is checked on the built program, after elaboration, by the reach gate (`lake exe
 check`, `LeanTests/Reach.lean`): every declaration of IDEiL, and of the packages linked with it,
 from which a process start, a load of native code, an import of compiled modules, an elaboration
 or an evaluation is reachable along the references the compiler follows must be a function that
-takes a `Permit` or be named, with its reason, in `LeanTests/Reach/Allow.lean`; so must every
-declaration that refers to `installTrustDecision`, `ofInvocation`, the constructor, `unsafeCast`
-or `sorryAx`. The gate reads the environment, not the text, so a spelling (an `open`, a
-namespace, a second binding of a C symbol) hides nothing from it.
+takes a `Permit` or be named, with its reason, in `LeanTests/Reach/Allow.lean`, up to the first
+function that takes a permit or is listed as safe to call from anywhere (what lies behind
+those is not examined); so must every declaration that refers to `installTrustDecision`,
+`ofInvocation`, the constructor, `unsafeCast`, `sorryAx` or the compiler's erased-proof
+constants, and every declaration that returns a permit and is unsafe, opaque or bound to C. The
+gate reads the environment, not the text, so a reference to one of the primitives it lists is
+found in any spelling (an `open`, a namespace, a second binding of a C symbol); an effect
+reached through a constant on none of its lists is not.
 
 Neither the type nor the gate establishes that a function which takes a permit uses it for the
 folder and the effect it was asked for: that is read in the function. The gate follows

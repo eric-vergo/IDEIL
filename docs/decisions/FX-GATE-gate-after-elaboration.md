@@ -47,13 +47,23 @@ after its selector, so the selectors are in the record too. An import that start
 by name, opens a file or lists a folder needs a reason; string constants are scanned for the names a
 lookup would be given; a system-call instruction in an object fails.
 
+**What a non-author re-check added.** A permit could be made in unsafe code from the compiler's
+erased-proof constant, or returned by a C function bound under a permit's type: the `mint` class now lists
+`lcProof`, `lcAny`, `lcUnreachable` and the trust mode's override, and any declaration that returns a
+permit and is unsafe, opaque, bound to C or replaced when compiled is reported. Three declarations that
+take the program or the folder from their caller were listed as sealed; they are open now, and the
+callers that fix the argument are the sealed ones. An object's code must lie in its text section alone,
+so the scan for system-call instructions reads all of it.
+
 **What it does not establish** (said where the gate is described: `Ideil/Rt/Permit.lean`,
 `LeanTests/Reach/Rules.lean`, `LeanTests/Reach/CObjects.lean`, `docs/SECURITY.md` S-33, the manual):
-that a function which takes a permit uses it for the folder and effect it was asked for; what happens to
+that a function which takes a permit uses it, and for the folder and effect it was asked for; that a
+declaration listed as sealed is safe for every argument (the reviewer's reading, recorded as its reason);
+an effect reached through a constant on none of the lists of primitives; what happens to
 a function value after it is handed on (the mention is checked, not the later call); calls the toolchain
 makes through tables (which is why elaboration's entry points are primitives by name, a list that can
 miss one); in C, which function of an object uses an import, a name built at run time and passed to an
-import the object is allowed, and code not built from `c/`.
+import the object is already allowed, instruction bytes kept as data, and code not built from `c/`.
 
 **Alternatives weighed.**
 

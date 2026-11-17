@@ -136,7 +136,10 @@ theorem mode_off_iff (env? : Option String) (dir? : Option System.FilePath)
 the value `env?` of the trust variable and the settings folder `dir?` are: its mode is the
 store of the settings folder, or the records of this run when there is no settings folder. The
 statement does not say which folders that store trusts: a variable that moves the whole settings
-folder (`IDEIL_HOME`) moves its `trust` file with it. -/
+folder (`IDEIL_HOME`) moves its `trust` file with it. It is about `TrustMode.of` with the
+product's two values (on by default, `off` not honoured): that the product passes those values,
+and the override `Ideil.Project.Trust.mode` reads first (set by unit tests only), are outside
+it. -/
 theorem mode_product_ne_off (env? : Option String) (dir? : Option System.FilePath) :
     TrustMode.of env? dir? true false ≠ .off := by
   intro h

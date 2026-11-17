@@ -16,19 +16,23 @@ is elaborated, a constant is evaluated, a file is opened, a folder is listed). F
 gate finds every declaration outside the toolchain's library from which a primitive is reachable
 along the references the compiler follows, and requires each to be one of:
 
-* a **gate**: a declaration with a parameter of type `Ideil.Rt.Permit` (only for the classes
-  that run a folder's code). Nothing is followed beyond a gate: whoever calls it must hand it a
-  permit, and a permit comes only from the trust decision or from a declaration the `mint` class
-  lists;
+* a **gate**: a declaration with a parameter of type `Ideil.Rt.Permit`, of any effect, used
+  or not (only for the classes that run a folder's code). Nothing is followed beyond a gate:
+  whoever calls it must hand it a permit, and a permit comes only from the trust decision or
+  from a declaration the `mint` class lists;
 * a **listed** declaration (`Entry`), with its kind and reason. A *sealed* kind says the
   declaration is safe to call from anywhere (it runs one of IDEiL's own tools by full path, it
-  is a bounded reader), so nothing is followed beyond it. An *open* kind (`primitive`, `inner`)
+  is a bounded reader), so nothing is followed beyond it: its callers are not examined, and
+  that it is safe whatever arguments it is given is the reviewer's reading of it, which the
+  reason records. A declaration that takes the program or the folder to run in from its caller
+  is listed as open instead. An *open* kind (`primitive`, `inner`)
   says only that the declaration itself may refer to the primitive: every declaration that
   refers to it is checked in turn.
 
-So "every start goes through a permit" means: on every chain of references from a declaration
-of IDEiL to a start primitive there is a gate or a sealed declaration, or every declaration on
-the chain is listed.
+So "every start goes through a permit" means exactly this: on every chain of references from a
+declaration of IDEiL to a start primitive there is a gate or a sealed declaration, or every
+declaration on the chain is listed. It does not mean that every declaration which can lead to
+a start is examined: what lies behind a gate or a sealed declaration is not.
 
 ## What the gate does not see
 
@@ -38,8 +42,15 @@ the chain is listed.
   tables, so the entry points of elaboration are named as primitives of their own (`elab`)
   instead of being found from the evaluator.
 * What a gate or a sealed declaration does with its permit or its arguments: that a function
-  with a `Permit .git` parameter starts git for the folder the permit was asked for is read in
-  its code, not checked here.
+  with a `Permit .git` parameter starts git, and for the folder the permit was asked for, is
+  read in its code, not checked here; a function that takes a permit and ignores it is a gate
+  all the same.
+* The primitives are lists of names and C symbols. A reference to a listed primitive is found
+  in any spelling; an effect reached through a constant that is on no list is not found. For
+  the makers of a permit the list is: the constructor, `ofInvocation`,
+  `installTrustDecision`, the trust mode's override, `unsafeCast`, `sorryAx`, `lcProof`,
+  `lcAny`, `lcUnreachable`, and any declaration that returns a permit and is unsafe, opaque,
+  bound to C or replaced when compiled.
 * Compiled C: see `CObjects.lean`.
 -/
 
@@ -54,8 +65,8 @@ inductive Kind where
   /-- A step between a primitive and the declarations that use it safely; every user is
   checked. -/
   | inner
-  /-- One of IDEiL's own programs or a system tool by full path, on IDEiL's own files, with no
-  argument a folder chooses. Sealed. -/
+  /-- One of IDEiL's own programs or a system tool, the program fixed in the declaration, on
+  IDEiL's own files or on a path that is only data to it. Sealed. -/
   | own
   /-- The user's own action on what they chose (their shell, a URL, the bin). Sealed. -/
   | user
