@@ -27,7 +27,7 @@ A **P** input is treated like a **U** one for size and time: a project's own cod
 |---|---|---|---|---|
 | `Ideil/Engine/Client.lean` `readLspBody`, `FrameReader` | the external Lean server's output | P | a header line of at most 64 KiB (`maxHeaderLineBytes`); a body of at most 256 MiB (`maxLspBodyBytes`), refused before any of it is read; a stream that ends inside a header ends the reading | `LeanTests/LocalHardening.lean` `lspCap`; fuzz target `lsp-frames` |
 | `Ideil/Rt/IO.lean` `LineReader.next` | the output of every child (worker, build, Lake) | P | a line of more than 16 MiB (`maxLineBytes`) comes back as its first 16 MiB and ` [line truncated at 16 MiB]`, the rest of it dropped; each read is appended in place and each byte searched once | `LeanTests/LocalHardening.lean` `lineCap`, `lineLinear` (also a timing unit); fuzz target `line-cut` |
-| `Ideil/Project/Ignore.lean` `globName` | a repository's `.gitignore` | U | follows the set of reachable pattern positions: at most (p + 1)(s + 1) steps for a pattern of length p and a name of length s | `LeanTests/RepoHardening.lean` `globTiming`, `globAgrees`; fuzz target `ignore-glob`; proved: `IdeilProofs.Project.Ignore.globName_eq_ref` (agrees with the plain backtracking definition `globNameRef` on every pattern and name), `globStep_length` |
+| `Ideil/Project/Ignore.lean` `globName` | a repository's `.gitignore` | U | follows the set of reachable pattern positions: at most (p + 1)(s + 1) steps for a pattern of length p and a name of length s | `LeanTests/RepoHardening.lean` `globTiming`, `globAgrees`; fuzz target `ignore-glob`; proved: `IdeilProofs.Project.Ignore.globName_eq_ref` (agrees with the plain backtracking definition `globNameRef` on every pattern and name), `globStep_length` (each step's state has p + 1 cells; the number of steps is read in the code) |
 | `Ideil/Core/Regex.lean` `compile`, `scan` | a find pattern (L) against buffer lines (U) | L / U | a compiled program of at most 50,000 instructions (`maxProg`, else "pattern too large"); 2,000,000 machine steps per line (`stepBudget`); 100,000 matches; a Pike machine, so no backtracking | fuzz targets `regex-bounds`, `regex-reference` (against a plain matcher on short inputs) |
 | `Ideil/Term/Vt.lean` `feed` | the output of any program in the terminal | U | at most 16 CSI parameters, each saturating at 65535; an OSC payload of at most 4096 bytes; 2000 lines of scrollback (`scrollbackCap`) | fuzz targets `vt-chunks` (a whole feed equals the same bytes fed in chunks), `vt-shape` (the cursor inside the grid, every row as wide as the grid) |
 | `Ideil/Term/Input.lean` decoder | terminal input (keys, paste) | L | string control sequences dropped (S-22 of `SECURITY.md`) | fuzz targets `input-chunks`, `input-answers`, `color-reply` |
@@ -47,7 +47,7 @@ A **P** input is treated like a **U** one for size and time: a project's own cod
 | formulas | TeX in opened files | U | S-25 of `SECURITY.md` | `LeanTests/MathCost.lean` |
 | `Ideil/Rt/Interp/` | the Lean IR of the user's code | U | 10,000,000 steps of fuel and a call depth of 4000 (`Ideil/Rt/Interp/Env.lean`) | — |
 
-Every whole-file read goes through `Rt.IO.readUser` (at most 256 MiB, S-29 of `SECURITY.md`), and
+Every whole-file read of a file the user opens goes through `Rt.IO.readUser` (at most 256 MiB, S-29 of `SECURITY.md`), and
 every control file read before trust through `Rt.IO.readControl` (S-18).
 
 ## 3. Random inputs: `ideil-fuzz`
