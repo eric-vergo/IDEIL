@@ -462,12 +462,12 @@ file := "Build-bundle-and-gate-scripts"
   Build the blueprint site generator IDEiL ships (the Lake package generator/: verso-blueprint's
   vbp as a library on the toolchain's shared runtime) offline: each package
   `generator/lake-manifest.json` pins is filled from a checkout already on the machine
-  (`IDEIL_GENERATOR_SOURCES`, the main checkout's, the manual's, the forks' clones, the test
-  projects') or, with --fetch only, from its URL; then Lake builds it with git limited to local
-  transports and no cache downloads. Why not Lean: Shell, not Lean: it orchestrates git and lake
-  over third-party checkouts and must run before any IDEiL binary exists; the manifest is read with
-  Python's standard library. Licence: Apache-2.0. Defines `packages`, `candidates`, `at_rev`,
-  `fill`, `slim_slides`.
+  (`IDEIL_GENERATOR_SOURCES`, the main checkout's, the manual's, this checkout's own, the clones
+  beside it of the forks and PILean, the test projects') or, with --fetch only, from its URL; then
+  Lake builds it with git limited to local transports and no cache downloads. Why not Lean: Shell,
+  not Lean: it orchestrates git and lake over third-party checkouts and must run before any IDEiL
+  binary exists; the manifest is read with Python's standard library. Licence: Apache-2.0. Defines
+  `packages`, `candidates`, `at_rev`, `fill`, `slim_slides`.
 
 : `scripts/dmg-layout.py` (code)
 
