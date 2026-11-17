@@ -260,10 +260,10 @@ def ref_exists(tree, ref, after):
     if BUILT.search(ref):
         return True
     open_ended = ref.endswith(".") or after.startswith(OPEN_ENDED)
+    name = os.path.normpath(ref)
+    if name == "." or name.startswith(".."):
+        return True  # a path that leaves the tree (a test's escape attempt) names no file of it
     if LISTED is not None:
-        name = os.path.normpath(ref)
-        if name == "." or name.startswith(".."):
-            return True
         return any(f == name or f.startswith(name + "/") or (open_ended and f.startswith(name))
                    for f in LISTED)
     full = os.path.join(tree, ref)
