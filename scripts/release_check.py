@@ -126,12 +126,20 @@ def line_hits(line):
 
 def ref_exists(tree, ref, after):
     """Whether the path `ref` named in a text is in `tree`: the file or folder itself, or, when the
-    text goes on with a pattern character or the name is cut (`after`), something it is a prefix of."""
+    text goes on with a pattern character or the name is cut (`after`), something it is a prefix of.
+    When the tree is a list of files (LISTED), the list decides, not the folder."""
+    open_ended = ref.endswith(".") or after.startswith(OPEN_ENDED)
+    if LISTED is not None:
+        name = os.path.normpath(ref)
+        if name == "." or name.startswith(".."):
+            return True
+        return any(f == name or f.startswith(name + "/") or (open_ended and f.startswith(name))
+                   for f in LISTED)
     full = os.path.join(tree, ref)
     if os.path.exists(full):
         return True
     parent, stem = os.path.split(full.rstrip("/"))
-    if ref.endswith(".") or after.startswith(OPEN_ENDED):
+    if open_ended:
         return os.path.isdir(parent) and any(n.startswith(stem) for n in os.listdir(parent))
     return False
 
