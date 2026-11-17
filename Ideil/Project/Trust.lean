@@ -23,9 +23,9 @@ trust file with it. So a process that sets the environment of a launch can hand 
 folder whose trust file trusts every folder; that process runs as the same user, which is not a
 boundary IDEiL defends (`SECURITY.md`, the threat model). Trust is on by default (`onByDefault`):
 an unset `IDEIL_TRUST` means the settings directory's `trust` file. When there is no settings
-directory (`IDEIL_HOME=off`, no `HOME` or not an absolute one) and `IDEIL_TRUST` is unset, **Trust** records in memory for this run
-(`sessionGrants`), and the editor says once that the trust is kept until it quits. The test suites
-name their own file (`scripts/home-isolate.sh`).
+directory (`IDEIL_HOME=off`, no `HOME` or not an absolute one) and `IDEIL_TRUST` is unset,
+**Trust** records in memory for this run (`sessionGrants`), and the editor says once that the
+trust is kept until it quits. The test suites name their own file (`scripts/home-isolate.sh`).
 
 **The subject of a check** is the directory whose code would run, which is not always the folder
 that is open: for the engine and `lake build` it is the Lake workspace's root (`lake setup-file`
