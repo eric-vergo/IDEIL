@@ -1,13 +1,11 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The Library's catalogue: the Lean books and games the Library page lists (Ideil.UI.LibraryState
-# reads it; docs/PLAN-7.md section 3.6 is the licence table it follows). One [id] per item, then
-# `key = value` lines. Data, not code: an author's licence answer changes a row here.
+# reads it). One [id] per item, then `key = value` lines. Data, not code.
 #
-# kind: get (IDEiL may download it on Get; only with a stated licence), included (bundled with
-# IDEiL), link (opened in the browser), waiting (a link, until its author answers about its
-# licence). The licences are what each item's own files state, not legal advice; every item is a
-# row of the release-rights audit. Nothing listed here is official Lean documentation.
+# kind: get (IDEiL downloads it on Get; its row records the licence its own files state),
+# included (bundled with IDEiL, with its licence), link (opened in the browser: its title, its
+# authors and its page, nothing else). Nothing listed here is official Lean documentation.
 
 [mil]
 title = Mathematics in Lean
@@ -19,31 +17,23 @@ licence-note = Apache License 2.0 at repository level; the prose is not licensed
 licence-url = https://github.com/leanprover-community/mathematics_in_lean/blob/HEAD/LICENSE
 source = https://github.com/leanprover-community/mathematics_in_lean.git
 page = https://leanprover-community.github.io/mathematics_in_lean/
-# the newest commit of the default branch, master (the book publishes no tags and has no revision
-# for Lean 4.35.0); Get fetches exactly this commit and checks it. Update fetches the tag for
-# IDEiL's Lean version once the book publishes one.
+# a commit of the default branch, master; Get fetches exactly this commit and checks it. Update
+# fetches the tag for IDEiL's Lean version.
 ref = cff01285931648054c4fe6817baed0ccd45c0372
 commit = cff01285931648054c4fe6817baed0ccd45c0372
 toolchain = v4.34.0 (Mathlib 5ed29652)
 update-tag = v{lean}
 size = about 70 MB
-# what Get does not download: the book's Lake dependencies (Mathlib v4.35.0 with its build takes
-# 7.3 GB here, its dependencies 0.4 GB more) and its toolchain
+# what Get does not download: the book's Lake dependencies (Mathlib with its build and its
+# dependencies) and its toolchain
 needs = Lean v4.34.0 and Mathlib v4.34.0 with its dependencies (about 8 GB on disk once built)
 
-# not bundled yet: the book has no revision for IDEiL's Lean version (4.35.0), and three of its Type
-# Classes examples do not elaborate on it; a link until such a revision exists
 [tpil]
 title = Theorem Proving in Lean 4
 authors = Jeremy Avigad, Leonardo de Moura, Soonho Kong, Sebastian Ullrich
 group = Books
 kind = link
-licence = Apache-2.0
-licence-note = Apache License 2.0 at repository level; the prose is not licensed separately
-licence-url = https://github.com/leanprover/theorem_proving_in_lean4/blob/HEAD/LICENSE
-source = https://github.com/leanprover/theorem_proving_in_lean4
 page = https://lean-lang.org/theorem_proving_in_lean4/
-note = A link for now: it will be bundled when a revision for this Lean version exists
 
 [reference]
 title = The Lean Language Reference (4.35.0)
@@ -63,21 +53,14 @@ size = 163 MB built
 title = Functional Programming in Lean
 authors = David Thrane Christiansen
 group = Books
-kind = waiting
-licence = unclear
-licence-note = the original is CC BY 4.0 (Microsoft, 2023); the later changes state no licence
-source = https://github.com/leanprover/fp-lean
+kind = link
 page = https://lean-lang.org/functional_programming_in_lean/
-note = Waiting for its author's licence answer: a link until then
 
 [metaprogramming]
 title = Metaprogramming in Lean 4
 authors = Arthur Paulino, Damiano Testa, Edward Ayers, Evgenia Karunus, Henrik Böving, Jannis Limperg, Siddhartha Gadgil, Siddharth Bhat
 group = Books
 kind = link
-licence = Apache-2.0
-licence-note = Apache License 2.0 at repository level; a link only for now
-source = https://github.com/leanprover-community/lean4-metaprogramming-book
 page = https://leanprover-community.github.io/lean4-metaprogramming-book/
 
 [mechanics-of-proof]
@@ -85,9 +68,6 @@ title = The Mechanics of Proof
 authors = Heather Macbeth
 group = Books
 kind = link
-licence = all rights reserved
-licence-note = the site says "All rights reserved"; there is no licence file
-source = https://github.com/hrmacbeth/math2001
 page = https://hrmacbeth.github.io/math2001/
 
 [hitchhikers-guide]
@@ -95,9 +75,6 @@ title = The Hitchhiker's Guide to Logical Verification (2025)
 authors = Anne Baanen, Alexander Bentkamp, Jasmin Blanchette, Johannes Hölzl, Jannis Limperg
 group = Books
 kind = link
-licence = none stated
-licence-note = the repository has no licence file
-source = https://github.com/lean-forward/logical_verification_2025
 page = https://github.com/lean-forward/logical_verification_2025
 
 [formalising-mathematics]
@@ -105,9 +82,6 @@ title = Formalising Mathematics (2026)
 authors = Bhavik Mehta
 group = Books
 kind = link
-licence = unclear
-licence-note = an MIT licence file naming an unrelated holder
-source = https://github.com/b-mehta/formalising-mathematics-notes
 page = https://github.com/b-mehta/formalising-mathematics-notes
 
 [nng]
@@ -115,9 +89,6 @@ title = Natural Number Game
 authors = Kevin Buzzard, Mohammad Pedramfar, and the Lean community
 group = Games
 kind = link
-licence = Apache-2.0 (the game); GPL-3.0 (its game server)
-licence-note = a link only: IDEiL fetches and runs no game and no game server
-source = https://github.com/leanprover-community/NNG4
 page = https://adam.math.hhu.de/#/g/leanprover-community/nng4
 
 [lean-game-server]
@@ -125,7 +96,4 @@ title = More Lean games (the Lean Game Server)
 authors = Alexander Bentkamp, Jon Eugster, and the game authors
 group = Games
 kind = link
-licence = GPL-3.0 (the server); each game its own
-licence-note = a link only: IDEiL fetches and runs no game and no game server
-source = https://github.com/leanprover-community/lean4game
 page = https://adam.math.hhu.de/

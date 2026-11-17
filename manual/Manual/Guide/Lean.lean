@@ -384,9 +384,10 @@ tag := "library"
 %%%
 
 {cmd}[Help: Library] ({menu}[Help ▸ Library]) opens the *Library* tab: Lean books and games from
-their authors ("Lean books (community)"), each with its authors, its licence as its own files
-state it, where it comes from, its size and what IDEiL has of it. Nothing is downloaded until you
-ask.
+their authors ("Lean books (community)"), each with its authors. A book IDEiL downloads or
+bundles is shown with its licence as its own files state it, where it comes from, its size and
+what IDEiL has of it; every other item is a link, shown with its address. Nothing is downloaded
+until you ask.
 
 :::annotated IdeilManual.Figures.Shots.library
 The Library page.
@@ -435,11 +436,9 @@ The Library page.
   value longer than 256 characters or with a control, bidirectional or invisible character is
   left empty.
 - *The Lean Language Reference* comes with IDEiL: *Open* shows it in
-  {menu}[Help ▸ Documentation], where it reads offline. *Theorem Proving in Lean* is a link for
-  now: it will be bundled when a revision of it for IDEiL's Lean version exists.
-- The other books, among them *Functional Programming in Lean* (waiting for its author's answer
-  about its licence), and the games are links: *Open in Browser* opens their pages. IDEiL
-  downloads and runs no game.
+  {menu}[Help ▸ Documentation], where it reads offline.
+- The other books and the games are links: the row shows the title, the authors and the address,
+  and *Open in Browser* opens the page. IDEiL downloads and runs no game.
 
 {kbd}[Up] and {kbd}[Down] choose an item, {kbd}[Left] and {kbd}[Right] one of its buttons,
 {kbd}[Enter] presses it, {kbd}[Esc] closes the tab; in the app the pointer is a hand over the

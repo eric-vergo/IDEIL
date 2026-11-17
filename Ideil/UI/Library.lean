@@ -10,8 +10,9 @@ import Ideil.UI.LibraryState
 
 **Help: Library** opens a read-only tab of kind `DocKind.library` labelled `Library`: the Lean
 books and games of the catalogue (`Ideil.UI.LibraryState`), grouped under their headings, each
-with its title, its authors, its licence and size and where it comes from, what IDEiL has of it,
-and its buttons (`actions`):
+with its title and its authors; an item IDEiL downloads or bundles with its licence and size,
+where it comes from and what IDEiL has of it, a link-only item with its link alone (`facts`,
+`status`); and its buttons (`actions`):
 
 * an item IDEiL may download (`LibraryKind.get`): **Get** while it is not in the Library, then
   **Open Folder**, **Update** and **Remove**; **Cancel** while a download runs;
@@ -76,7 +77,7 @@ def actions (v : LibraryView) (it : LibraryItem) : Array Action :=
           (if v.canFetch then #[.remove] else #[]) ++ page
       | none => (if v.canFetch then #[.get] else #[]) ++ page
   | .included => (if v.scan.books.contains it.id then #[.openBook] else #[]) ++ page
-  | .link | .waiting => page
+  | .link => page
 
 /-- One drawn row of the page. -/
 inductive Row where
@@ -125,12 +126,8 @@ def status (v : LibraryView) (it : LibraryItem) : String :=
   | .included =>
     if v.scan.books.contains it.id then "Included with IDEiL: Open shows it in Help ▸ Documentation"
     else "Included with IDEiL, but not in this build"
-  | .link => if it.note.isEmpty then s!"A link: it opens in your browser{note}" else it.note
-  | .waiting => if it.note.isEmpty then "A link, waiting for its author's licence answer" else
-    it.note
+  | .link => "A link: it opens in your browser"
 where
-  /-- The licence note of a link (`: <note>`). -/
-  note : String := if it.licenceNote.isEmpty then "" else s!" ({it.licenceNote})"
   /-- A `get` item's state when nothing runs on it. -/
   statusOf : String :=
     match v.installed? it.id with
@@ -143,8 +140,10 @@ where
       if v.canFetch then "Not downloaded" else
         s!"Not downloaded; downloads are off ({v.scan.offWhy})"
 
-/-- The second row of item `it`: licence, size and source. -/
+/-- The second row of item `it`: licence, size and source; for a link-only item its link alone,
+whatever the catalogue's other fields say. -/
 def facts (it : LibraryItem) : String :=
+  if it.kind == .link then shortUrl (if it.page.isEmpty then it.source else it.page) else
   let parts := #[if it.licence.isEmpty then "" else s!"Licence: {it.licence}", it.size,
     shortUrl (if it.source.isEmpty then it.page else it.source)]
   " · ".intercalate (parts.filter (!·.isEmpty)).toList

@@ -19,7 +19,7 @@ namespace IdeilProofs.UI.Library
 
 open Ideil.UI Ideil.UI.Library
 
-/-- An item that is not a `get` item (an included book, a link, a waiting entry) never offers
+/-- An item that is not a `get` item (an included book, a link) never offers
 **Get**, in any view. -/
 theorem actions_get_only (v : LibraryView) (it : LibraryItem) (h : it.kind ≠ .get) :
     Action.get ∉ actions v it := by

@@ -173,11 +173,10 @@ def reducer (check : Check) : IO Unit := do
   check "LB2 Library: the Reference included, Open first; its row says so"
     (Library.actions v ref == #[.openBook, .openPage] &&
       Library.status v ref == "Included with IDEiL: Open shows it in Help ▸ Documentation") ""
-  check "LB2 Library: Theorem Proving in Lean a link that will be bundled, Open in Browser only"
+  check "LB2 Library: Theorem Proving in Lean a link, Open in Browser only"
     (Library.actions v tpil == #[.openPage] &&
       Library.Action.label tpil.kind .openPage == "Open in Browser" &&
-      Library.status v tpil ==
-        "A link for now: it will be bundled when a revision for this Lean version exists")
+      Library.status v tpil == "A link: it opens in your browser")
     (Library.status v tpil)
   let v₀ : LibraryView := { v with scan := { scan with books := #[] } }
   check "LB2 Library: a build without the Reference says so and has no Open"

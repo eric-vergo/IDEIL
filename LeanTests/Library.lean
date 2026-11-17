@@ -70,27 +70,52 @@ def catalogue (check : Check) : IO Unit := do
   let kind (id : String) := (items.find? (·.id == id)).map (·.kind)
   check "LB3 catalogue: Mathematics in Lean is the one item with Get"
     ((items.filter (·.kind == .get)).map (·.id) == #["mil"]) s!"{items.map (·.id)}"
-  check "LB3 catalogue: the Reference is included, TPIL a link, FPIL waits, the games are links"
+  check "LB3 catalogue: the Reference is included, the other books and the games are links"
     (kind "tpil" == some .link && kind "reference" == some .included &&
-      kind "fpil" == some .waiting &&
+      kind "fpil" == some .link &&
       (items.filter (·.group == "Games")).all (·.kind == .link) &&
       (items.filter (·.group == "Games")).size ≥ 1) s!"{items.map fun i => (i.id, repr i.kind)}"
-  check "LB3 catalogue: every item has a title, authors, a licence and a page"
-    (items.all fun i => !i.title.isEmpty && !i.authors.isEmpty && !i.licence.isEmpty &&
-      !i.page.isEmpty) ""
+  check "LB3 catalogue: every item has a title, authors and a page; a downloaded or bundled one \
+    its licence"
+    (items.all fun i => !i.title.isEmpty && !i.authors.isEmpty && !i.page.isEmpty &&
+      (i.kind == .link || !i.licence.isEmpty)) ""
   check "LB3 catalogue: nothing says official" (items.all fun i =>
-    !(i.title ++ i.note ++ i.licenceNote).toLower.contains "official") ""
+    !(i.title ++ i.licenceNote).toLower.contains "official") ""
+  -- a link-only item: its title, its authors and its link, and nothing about a licence
+  let links := items.filter (·.kind == .link)
+  check "LB3 catalogue: a link-only item records its title, authors and page and nothing else"
+    (links.size ≥ 2 && links.all fun i =>
+      { i with title := "", authors := "", page := "", group := "Books" } ==
+        { id := i.id, kind := .link }) s!"{links.map (·.id)}"
+  let lv : LibraryView := { loaded := true, scan := { items, dir := "/lib" } }
+  let linkRows (i : LibraryItem) : Array String := (Library.rows lv).filterMap fun r =>
+    match r with
+    | .detail k t => if items[k]? == some i then some t else none
+    | _ => none
+  check "LB3 page: a link-only row shows the authors, the link and that it is a link"
+    (links.all fun i => linkRows i ==
+      #[i.authors, Library.shortUrl i.page, "A link: it opens in your browser"])
+    s!"{links.map linkRows}"
+  let loud : LibraryItem :=
+    { id := "x", title := "X", authors := "A", kind := .link, page := "https://x.org/book/",
+      licence := "MIT", licenceNote := "a remark", source := "https://x.org/x.git", size := "1 MB" }
+  check "LB3 page: a link-only row shows no licence, size or remark, whatever its row holds"
+    (Library.facts loud == "x.org/book" &&
+      Library.status lv loud == "A link: it opens in your browser") (Library.facts loud)
+  check "LB3 parse: `kind = waiting` and `note` are not settings"
+    ((Catalogue.parse "[a]\ntitle = A\nkind = waiting\nnote = n\npage = https://x.org\n").2.size
+      == 2) ""
   -- no row but a get row offers Get, in any state of the page
   let offenders := items.filter fun it =>
     it.kind != .get && (views it items).any fun v => (Library.actions v it).contains .get
-  check "LB3 catalogue: no link-only, waiting or included row offers Get, in any state"
+  check "LB3 catalogue: no link-only or included row offers Get, in any state"
     offenders.isEmpty s!"{offenders.map (·.id)}"
   -- the same for every kind, whatever its other fields say
   let full : LibraryItem :=
     { id := "x", title := "X", licence := "MIT", page := "https://x.org",
       source := "https://x.org/x.git", updateTag := "v{lean}" }
   check "LB3 actions: only a get item has Get (every kind, every state)"
-    ([LibraryKind.included, .link, .waiting].all fun k =>
+    ([LibraryKind.included, .link].all fun k =>
       (views { full with kind := k } #[{ full with kind := k }]).all fun v =>
         !(Library.actions v { full with kind := k }).contains .get) ""
   let mil := (items.find? (·.id == "mil")).getD default

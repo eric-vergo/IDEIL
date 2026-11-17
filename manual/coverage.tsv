@@ -476,7 +476,7 @@ pending	Web tab's page declarations read again	blueprint-generated-site
 command	libraryOpen	library
 command	libraryAccept	library
 mouse	20 Library (LB3)	library
-pending	The Library's catalogue follows the licence table	arch-sites-library
+pending	The Library's catalogue	arch-sites-library
 pending	Library Get	library
 pending	Library fetch hardening	arch-sites-library
 pending	Library Update and Remove	library

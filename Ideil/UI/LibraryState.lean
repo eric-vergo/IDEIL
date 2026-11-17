@@ -14,16 +14,16 @@ side (the cache folder, the fetch, Remove) is `Ideil.Project.Library`.
 
 **The catalogue** (`LibraryItem`, `Catalogue.parse`). A text file shipped with IDEiL
 (`mac/library/catalogue.txt`): one `[id]` header per item, then `key = value` lines
-(`Ideil.Core.KeyValue`), `#` comments. Each item records its title and authors, its licence as
-its files state it, its source and pinned revision, its toolchain and its size, so that a later
-answer from an author changes a row of data, not code. The kinds (`LibraryKind`):
+(`Ideil.Core.KeyValue`), `#` comments. Each item records its title and authors and its web page;
+an item IDEiL downloads or bundles also records its licence as its files state it, its source and
+pinned revision, its toolchain and its size. The catalogue is data: a change of an item is a
+change of a row, not of code. The kinds (`LibraryKind`):
 
 * `get`: IDEiL may download it into the Library's folder (**Get**, then **Update** and
   **Remove**); only an item whose licence is stated may be one (`Catalogue.parse` turns a `get`
   row without a licence into a link and reports it);
 * `included`: bundled with IDEiL (built by its own Verso pipeline), nothing to download;
-* `link`: opened in the browser only (no licence that allows more, or not chosen this time);
-* `waiting`: a link, with the note that IDEiL waits for its author's licence answer.
+* `link`: opened in the browser only; the page shows its title, its authors and the link.
 
 Every kind but `get` offers no **Get** (`Library.actions`), whatever its other fields say.
 
@@ -36,7 +36,7 @@ when last read.
 
 ## References
 
-* `docs/PLAN-7.md` §3.6 (the licence table), `docs/decisions/WP7-LB3-library.md`.
+* `docs/decisions/WP7-LB3-library.md`.
 -/
 
 namespace Ideil.UI
@@ -51,8 +51,6 @@ inductive LibraryKind where
   | included
   /-- A link only: it opens in the browser. -/
   | link
-  /-- A link only, until its author answers about its licence. -/
-  | waiting
 deriving Repr, BEq, DecidableEq, Inhabited
 
 namespace LibraryKind
@@ -62,7 +60,6 @@ def ofString? : String → Option LibraryKind
   | "get" => some .get
   | "included" => some .included
   | "link" => some .link
-  | "waiting" => some .waiting
   | _ => none
 
 end LibraryKind
@@ -104,8 +101,6 @@ structure LibraryItem where
   v4.34.0 and its dependencies, about 8 GB on disk`); empty: nothing. Shown before Get and on the
   item's row. -/
   needs : String := ""
-  /-- A status line shown under the item (a `waiting` item's reason). -/
-  note : String := ""
 deriving Repr, BEq, Inhabited
 
 /-- A downloaded item, as the Library's folder holds it. -/
@@ -264,7 +259,6 @@ def setField (it : LibraryItem) (key value : String) : Option LibraryItem :=
   | "update-tag" => some { it with updateTag := value }
   | "size" => some { it with size := value }
   | "needs" => some { it with needs := value }
-  | "note" => some { it with note := value }
   | _ => none
 
 /-- An item as the Library uses it, with what was wrong with it: a `get` item needs a stated
