@@ -52,8 +52,8 @@ it writes nothing but the self-test's scratch folder.
     release_check.py TREE [--allow FILE]   check; exit 0 when nothing is found, 1 otherwise
     release_check.py TREE --paths PATH...  the findings of those files and folders of TREE only
                                            (for work on one part of a checkout)
-    release_check.py TREE --files-from F   the tree is the files F lists (one relative path a
-                                           line), whatever else the folder holds: a checkout's
+    release_check.py TREE --files-from F   the tree is the files F lists (relative paths, each
+                                           ended by a NUL byte), whatever else the folder holds: a checkout's
                                            tracked files, as scripts/release-check.sh --tracked
                                            passes them
     release_check.py --selftest            plant one fault per rule in a scratch tree; exit 0 iff
@@ -453,7 +453,7 @@ def main(argv):
         i = args.index("--files-from")
         global LISTED
         with open(args[i + 1], encoding="utf-8") as f:
-            LISTED = {line for line in f.read().split("\n") if line}
+            LISTED = {name for name in f.read().split("\0") if name}
         del args[i:i + 2]
     paths = ()
     if "--paths" in args:
