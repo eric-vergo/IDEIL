@@ -59,6 +59,7 @@ expect line ~ def cubicPlot
 key C-1
 expect 10000 kind = web 1
 # the Theorem link opens the theorem
+expect page 1 js document.querySelector('.pilean-figure-source .pilean-source-item:last-child .pilean-source-key').textContent = Theorem
 web 1 click .pilean-figure-source .pilean-source-item:last-child a.pilean-lean-link
 expect 30000 file ~ Example/Figures.lean
 expect line ~ theorem cubicPlot_spec
