@@ -96,14 +96,19 @@ ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive
 
 # ideil_pid: print the pid to drive: $IDEIL_PID, which must be set, be a number, name a running
 # process and that process's executable must be a build `build_path` accepts (a build output or the
-# test bundle of this checkout, or a copy under /tmp in no checkout). There is no default: never "the
+# test bundle of this checkout, or a copy under /tmp in no checkout; a relative path is read against the
+# process's own folder). There is no default: never "the
 # newest IDEiL", which can be the user's own app. Dies with REFUSED otherwise.
 ideil_pid() {
   [ -n "${IDEIL_PID:-}" ] || die "REFUSED: no IDEIL_PID (name the pid of the instance under test)"
   [[ "$IDEIL_PID" =~ ^[0-9]+$ ]] || die "REFUSED: IDEIL_PID '$IDEIL_PID' is not a pid"
   local exe; exe="$(ps -o comm= -p "$IDEIL_PID" 2>/dev/null)"
   [ -n "$exe" ] || die "REFUSED: no process $IDEIL_PID"
-  case "$exe" in /*) ;; *) die "REFUSED: process $IDEIL_PID was started by a relative path ($exe)" ;; esac
+  case "$exe" in /*) ;; *)  # started by a relative path: it is relative to the process's own folder
+    local cwd; cwd="$(lsof -a -p "$IDEIL_PID" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1)"
+    [ -n "$cwd" ] || die "REFUSED: process $IDEIL_PID was started by a relative path ($exe) and its folder is not known"
+    exe="$cwd/$exe" ;;
+  esac
   build_path "$exe" >/dev/null
   echo "$IDEIL_PID"
 }
