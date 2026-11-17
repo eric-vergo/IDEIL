@@ -6,16 +6,19 @@
 # bar of docs/measurements/live-resize-flicker.md: not one affected frame (a text jump, a stretched frame, a pane
 # edge off its place, a corner patch off its corner, content lost, a near-black strip along an edge, a
 # weight shift: the frame a resize left on screen unlike the ordinary frame of that size).
-#   bash tests/gui/flicker_check.sh <binary>     IDEiL's executable: a build, the test bundle's or one under
-#                                                /tmp (`mac-drive.sh buildpath`); there is no default, and
-#                                                the user's dist/ product bundle is refused (copy it to
-#                                                /tmp first)
+#   bash tests/gui/flicker_check.sh <binary>     IDEiL's executable: a build output or the test bundle's of
+#                                                this checkout, or a copy under /tmp in no checkout
+#                                                (`mac-drive.sh buildpath`); there is no default, and a
+#                                                dist/ product bundle is refused (copy it to /tmp first)
 #   bash tests/gui/flicker_check.sh --can-run    exit 0 when a display and the Screen Recording permission
 #                                                are there; else print `flicker: SKIPPED (<why>)`, exit 3
-#   bash tests/gui/flicker_check.sh --selftest   the binary guard: no argument, the main checkout's dist/
-#                                                product, an installed app and a home-folder path refused
-#                                                before anything runs; a build and a /tmp copy accepted;
-#                                                and the window's placement on made-up displays
+#   bash tests/gui/flicker_check.sh --selftest   the binary guard, asked and never run: no path, this
+#                                                checkout's dist/ product, an installed app and a
+#                                                script refused; a build and a /tmp copy accepted; the
+#                                                rule on planted checkouts (`mac-drive.sh
+#                                                buildpath-selftest`); and the window's placement on
+#                                                made-up displays. It starts no app, records nothing and
+#                                                posts no input: it only asks the guard
 # The set: the six drag kinds (right edge, bottom edge, corner; 300 and 1500 points a second) twice with
 # one Lean file and the side bar, once with a split, the panel and the side bar; the left and top edges
 # and the other three corners once each (the window wanted at 600 400 and placed, for each drag, inside
@@ -39,18 +42,24 @@ can_run() {
   return 0
 }
 [ "${1:-}" = --can-run ] && { can_run; exit $?; }
-# selftest: the guard below, on paths that must be refused (status 2, nothing run: none, the main
-# checkout's dist/ product, installed apps, files elsewhere in the home folder) and paths it accepts.
+# selftest: the guard on paths it must refuse (no path, this checkout's and the main checkout's dist/
+# product, installed apps, a script of the checkout) and paths it accepts, then its rule on planted
+# checkouts. Every case asks `mac-drive.sh buildpath`, which only reads the path: this function never
+# runs the check itself (no app is started, nothing is recorded, no input is posted), and it exports the
+# drive tool's dry-run switch so that nothing it calls could post either.
 selftest() {
-  local t fails=0 o main; t="$(mktemp -d /tmp/ideil-flicker-guard.XXXXXX)"
+  local t fails=0 o st main
+  export IDEIL_DRIVE_DRYRUN=1
+  t="$(mktemp -d /tmp/ideil-flicker-guard.XXXXXX)"
   main="$(git -C "$root" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
-  mkdir -p "$t/IDEiL.app/Contents/MacOS" "$t/Applications/IDEiL.app/Contents/MacOS"
+  mkdir -p "$t/IDEiL.app/Contents/MacOS" "$t/Applications/IDEiL.app/Contents/MacOS" "$t/dist/IDEiL.app/Contents/MacOS"
   : >"$t/IDEiL.app/Contents/MacOS/IDEiL"; : >"$t/Applications/IDEiL.app/Contents/MacOS/IDEiL"
   chmod +x "$t/IDEiL.app/Contents/MacOS/IDEiL" "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL"
-  for p in "" "${main:-$root}/dist/IDEiL.app/Contents/MacOS/IDEiL" "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL" \
-      "/Applications/IDEiL.app/Contents/MacOS/IDEiL" "$HOME/Desktop/IDEiL" "${main:-$root}/scripts/env.sh"; do
-    o="$(bash "$0" "$p" 2>&1)"; st=$?
-    if [ $st = 2 ] && printf '%s' "$o" | grep -q REFUSED; then echo "  refused as wanted: '${p}'"
+  for p in "" "$root/dist/IDEiL.app/Contents/MacOS/IDEiL" "$root/dist" "${main:-$root}/dist/IDEiL.app/Contents/MacOS/IDEiL" \
+      "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL" "/Applications/IDEiL.app/Contents/MacOS/IDEiL" \
+      "$root/scripts/env.sh" "$root/tests/gui/flicker_check.sh"; do
+    o="$(bash scripts/mac-drive.sh buildpath "$p" 2>&1)"; st=$?
+    if [ $st != 0 ] && printf '%s' "$o" | grep -q REFUSED; then echo "  refused as wanted: '${p}'"
     else echo "FAIL: '${p}' not refused (status $st): $o"; fails=$((fails+1)); fi
   done
   for p in "$t/IDEiL.app/Contents/MacOS/IDEiL" "$root/.lake/build/bin/ideil-gui"; do
@@ -59,6 +68,8 @@ selftest() {
     else echo "FAIL: $p refused"; fails=$((fails+1)); fi
   done
   rm -rf "$t"
+  # the rule itself on planted checkouts: a worktree's name, an exported tree, a checkout under /tmp
+  bash scripts/mac-drive.sh buildpath-selftest | sed 's/^/  /'; [ "${PIPESTATUS[0]}" = 0 ] || fails=$((fails+1))
   # the window's placement inside the display's visible frame (flicker_run.sh `place`)
   bash tests/gui/flicker_run.sh --selftest-place | sed 's/^/  /'; [ "${PIPESTATUS[0]}" = 0 ] || fails=$((fails+1))
   [ $fails = 0 ] && echo "flicker guard selftest: PASS" || { echo "flicker guard selftest: FAIL ($fails)"; return 1; }

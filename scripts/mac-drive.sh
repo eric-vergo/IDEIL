@@ -62,9 +62,12 @@
 #                             the origin at the main screen's top-left corner)
 #   visible                   the main screen's frame without the menu bar and the Dock, likewise
 #   buildpath <path>          the real path of an IDEiL binary or bundle a real-display check may run:
-#                             a build (.lake/build/bin of this checkout or a worktree, a worktree's
-#                             dist/), the test bundle (dist/test/) or under /tmp; REFUSED for anything
-#                             else (the user's dist/ product bundle, /Applications, the home folder)
+#                             a build output (.lake/build/bin) or the test bundle (dist/test/) of the
+#                             checkout this script lies in, or a copy under /tmp that lies in no
+#                             checkout; REFUSED for anything else (a product bundle in any checkout's
+#                             dist/, anything of another checkout, /Applications, the home folder)
+#   buildpath-selftest        the rule of `buildpath` on planted checkouts (a worktree, an exported
+#                             tree, a checkout under /tmp); nothing is launched and nothing posted
 #   selftest                  print the events the helpers would post (nothing posted) and check the refusals
 # SAFETY (docs/QA-GUI.md "Safety"): every pointer and key
 # event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
@@ -72,7 +75,7 @@
 # System Events keystrokes; menus are IDEiL's own (never the Apple menu, never a power / session item).
 # Environment: IDEIL_PID=<pid>, required by every verb that looks at or drives the app (there is no
 # default), names the instance under test; refused when it is not a running process whose executable
-# is a worktree's or the repository's build, the test bundle or under /tmp;
+# `buildpath` accepts;
 # IDEIL_GUI_INJECT=<file> for itap.
 # Exit status: 0 on success, 1 on an error (message on stderr), 2 without a verb (this usage is
 # printed); a refused event exits 3 inside mac-drive.js and is reported as an error.
@@ -92,9 +95,9 @@ jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 
 # ideil_pid: print the pid to drive: $IDEIL_PID, which must be set, be a number, name a running
-# process and that process's executable must be a build `build_path` accepts (a build in a worktree or
-# this repository, the test bundle, or under /tmp). There is no default: never "the newest IDEiL",
-# which can be the user's own app. Dies with REFUSED otherwise.
+# process and that process's executable must be a build `build_path` accepts (a build output or the
+# test bundle of this checkout, or a copy under /tmp in no checkout). There is no default: never "the
+# newest IDEiL", which can be the user's own app. Dies with REFUSED otherwise.
 ideil_pid() {
   [ -n "${IDEIL_PID:-}" ] || die "REFUSED: no IDEIL_PID (name the pid of the instance under test)"
   [[ "$IDEIL_PID" =~ ^[0-9]+$ ]] || die "REFUSED: IDEIL_PID '$IDEIL_PID' is not a pid"
@@ -103,23 +106,89 @@ ideil_pid() {
   build_path "$exe" >/dev/null
   echo "$IDEIL_PID"
 }
-# build_path: the real path of $1 when it is an IDEiL build a real-display check may run (a build of this
-# checkout or a worktree under .lake/build/bin, a worktree's dist/, the test bundle dist/test/ of this
-# checkout, or anything under /tmp), printed; dies with REFUSED otherwise: never the user's product bundle
-# in the main checkout's dist/, an installed app, or anything else in the home folder.
+# checkout_of <real path>: print the nearest folder above the path that is an IDEiL checkout (it holds
+# `lean-toolchain` and `scripts/mac-drive.sh`: a clone, a worktree or an exported tree, wherever it
+# lies and whatever it is called); nothing when the path lies in none.
+checkout_of() {
+  local d="$1"
+  while [ -n "$d" ] && [ "$d" != / ] && [ "$d" != . ]; do
+    d="$(dirname "$d")"
+    if [ -f "$d/lean-toolchain" ] && [ -f "$d/scripts/mac-drive.sh" ]; then echo "$d"; return 0; fi
+  done
+  return 0
+}
+# path_rule <real path> <own checkout>: the rule of what a real-display check may run, decided from
+# what the guard is for: a person's own IDEiL (an installed app, the product bundle a checkout built
+# into its dist/) is never driven; only what was built to be tested is. Returns 0 for
+#   - a build output (.lake/build/bin/) or the test bundle (dist/test/) of <own checkout>, the checkout
+#     the running script lies in;
+#   - a path under /tmp that lies in no checkout (a copy made for a test);
+# and returns 1 with the reason on stdout for everything else: an installed app (any Applications
+# folder), anything else of the own checkout (its dist/ product, wherever the checkout lies and
+# whatever its folder is called), anything of another checkout, anything outside /tmp. The rule reads
+# no folder name of a checkout: a clone at any path, a worktree and an exported tree are judged alike.
+path_rule() {
+  local real="$1" repo="$2" co
+  case "$real" in /Applications/*|*/Applications/*) echo "$real is an installed app"; return 1 ;; esac
+  co="$(checkout_of "$real")"
+  if [ -n "$co" ]; then
+    if [ "$co" != "$repo" ]; then
+      echo "$real belongs to another checkout ($co): its own tools drive its builds"; return 1
+    fi
+    case "$real" in "$repo"/.lake/build/bin/*|"$repo"/dist/test/*) return 0 ;; esac
+    echo "$real is not a build output (.lake/build/bin) or the test bundle (dist/test) of its checkout (copy a product bundle to /tmp first)"
+    return 1
+  fi
+  case "$real" in /tmp/*|/private/tmp/*) return 0 ;; esac
+  echo "$real is not a build, the test bundle or a copy under /tmp (copy a product bundle to /tmp first)"
+  return 1
+}
+# build_path: the real path of $1 when it is an IDEiL build a real-display check may run (`path_rule`
+# for this script's checkout), printed; dies with REFUSED otherwise: never a product bundle in a
+# checkout's dist/, an installed app, or anything else in the home folder.
 build_path() {
-  local p="$1" real repo
+  local p="$1" real repo why
   [ -n "$p" ] || die "REFUSED: no binary or bundle named (pass a build, a test bundle or a /tmp path)"
   [ -e "$p" ] || die "REFUSED: $p does not exist"
   real="$(cd "$(dirname "$p")" 2>/dev/null && pwd -P)/$(basename "$p")"
   repo="$(cd "$here/.." && pwd -P)"
-  case "$real" in /Applications/*|*/Applications/*) die "REFUSED: $real is an installed app";; esac
-  case "$real" in
-    /tmp/*|/private/tmp/*|"$repo"/.lake/build/bin/*|"$repo"/dist/test/*) ;;
-    */IDEIL-wt-*/.lake/build/bin/*|*/IDEIL-wt-*/dist/*) ;;
-    *) die "REFUSED: $real is not a build, the test bundle or under /tmp (copy a product bundle to /tmp first)" ;;
-  esac
+  why="$(path_rule "$real" "$repo")" || die "REFUSED: $why"
   echo "$real"
+}
+# rule_selftest: `path_rule` on planted checkouts under a scratch folder in /tmp (so every planted path
+# is under /tmp, as an exported tree or a clone there is): a worktree-named checkout, an exported tree
+# inside another checkout's dist/, a loose copy, an installed app. Only the rule runs: nothing is
+# launched, nothing posted. Prints one line per case and PASS or FAIL; returns the number of failures.
+rule_selftest() {
+  local t fails=0 own exp p
+  t="$(cd "$(mktemp -d /tmp/ideil-drive-rule.XXXXXX)" && pwd -P)"
+  own="$t/a/IDEIL-wt-x"; exp="$own/dist/published"
+  for p in "$own" "$exp"; do
+    mkdir -p "$p/scripts" "$p/.lake/build/bin" "$p/dist/test/IDEiL.app/Contents/MacOS" "$p/dist/IDEiL.app/Contents/MacOS"
+    : >"$p/lean-toolchain"; : >"$p/scripts/mac-drive.sh"
+  done
+  # yes <path> <own>: the rule must accept; no <path> <own>: it must refuse
+  yes() { if path_rule "$1" "$2" >/dev/null; then echo "  accepted as wanted: ${1#"$t"/}"; else echo "FAIL: ${1#"$t"/} refused (own checkout ${2#"$t"/})"; fails=$((fails+1)); fi; }
+  no() { if path_rule "$1" "$2" >/dev/null; then echo "FAIL: ${1#"$t"/} accepted (own checkout ${2#"$t"/})"; fails=$((fails+1)); else echo "  refused as wanted: ${1#"$t"/}"; fi; }
+  echo "== a checkout under /tmp whose folder has a worktree's name: its builds, never its dist/ product"
+  yes "$own/.lake/build/bin/ideil-gui" "$own"; yes "$own/dist/test/IDEiL.app/Contents/MacOS/IDEiL" "$own"
+  no "$own/dist/IDEiL.app/Contents/MacOS/IDEiL" "$own"; no "$own/dist/IDEiL.app" "$own"
+  no "$own/dist/IDEiL.dmg" "$own"; no "$own/scripts/env.sh" "$own"
+  echo "== an exported tree inside that checkout's dist/: a checkout of its own"
+  yes "$exp/.lake/build/bin/ideil-gui" "$exp"; yes "$exp/dist/test/IDEiL.app/Contents/MacOS/IDEiL" "$exp"
+  no "$exp/dist/IDEiL.app/Contents/MacOS/IDEiL" "$exp"
+  echo "== another checkout's files, its builds included"
+  no "$exp/.lake/build/bin/ideil-gui" "$own"; no "$exp/dist/test/IDEiL.app/Contents/MacOS/IDEiL" "$own"
+  no "$own/.lake/build/bin/ideil-gui" "$exp"; no "$own/dist/IDEiL.app/Contents/MacOS/IDEiL" "$exp"
+  echo "== outside every checkout: a copy under /tmp, never an installed app or another folder"
+  yes "$t/copy/IDEiL.app/Contents/MacOS/IDEiL" "$own"
+  no "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL" "$own"
+  no "/Applications/IDEiL.app/Contents/MacOS/IDEiL" "$own"
+  no "/Volumes/elsewhere/IDEiL.app/Contents/MacOS/IDEiL" "$own"
+  no "/Volumes/elsewhere/checkout/dist/IDEiL.app/Contents/MacOS/IDEiL" "$own"
+  rm -rf "$t"
+  [ $fails = 0 ] && echo "drive path rule selftest: PASS" || echo "drive path rule selftest: FAIL ($fails)"
+  return $fails
 }
 
 # edge_target: edgedrag's target guard (it drags a real window edge): the pid every verb takes
@@ -315,8 +384,10 @@ edgedrag() {
   local z=$1 speed=$2; shift 2
   need_pid
   local id fx fy fw fh px py
-  if [ "${IDEIL_DRIVE_DRYRUN:-}" = 1 ]; then read -r fx fy fw fh <<<"${IDEIL_DRIVE_DRYFRAME:-100 100 800 600}"
+  if [ "${IDEIL_DRIVE_DRYRUN:-}" = 1 ] && [ "${IDEIL_DRIVE_DRYFRAME:-}" != window ]; then
+    read -r fx fy fw fh <<<"${IDEIL_DRIVE_DRYFRAME:-100 100 800 600}"
   else  # no on-screen window (minimised, hidden): refused before any arithmetic on its frame
+    # (IDEIL_DRIVE_DRYFRAME=window: a dry run that looks the real window up, a read-only query)
     local wl; wl="$(window 2>/dev/null)" || die "REFUSED: no on-screen window for pid $pid"
     read -r id fx fy fw fh <<<"$wl"; fi
   read -r px py < <(zone_point "$z" "${fx%.*}" "${fy%.*}" "${fw%.*}" "${fh%.*}") || die "REFUSED: zone '$z' (l r t b tl tr bl br)"
@@ -359,6 +430,7 @@ case "$cmd" in
   screens) screens ;;
   visible) jxa visible ;;
   buildpath) [ $# -eq 1 ] || die "usage: buildpath <path>"; build_path "$1" ;;
+  buildpath-selftest) rule_selftest; exit $? ;;
   activate)
     # by pid only (the bundle id is shared with a user-launched /Applications/IDEiL.app)
     need_pid
@@ -498,7 +570,8 @@ case "$cmd" in
     printf '%s\n' "$o" | grep -A9 'type=6' | grep -q 'type=2' && echo "  stopped after 3 drags: released" \
       || { echo "FAIL: an interrupted edgedrag was not released: $o"; fails=$((fails+1)); }
     # a process with no on-screen window (a minimised window): refused before anything is computed
-    o="$(IDEIL_DRIVE_DRYRUN=0 IDEIL_PID=$tpid bash "$0" edgedrag r 400 100 0 2>&1)"
+    # (still a dry run: the window is looked up for real, nothing could be posted)
+    o="$(IDEIL_DRIVE_DRYFRAME=window IDEIL_PID=$tpid bash "$0" edgedrag r 400 100 0 2>&1)"
     if printf '%s' "$o" | grep -q 'REFUSED: no on-screen window' && ! printf '%s' "$o" | grep -q 'syntax error'; then
       echo "  refused as wanted: edgedrag without an on-screen window"
     else echo "FAIL: edgedrag without an on-screen window: $o"; fails=$((fails+1)); fi

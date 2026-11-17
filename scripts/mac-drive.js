@@ -37,7 +37,7 @@
 //                                   frontmost check (the exit path of an interrupted edgedrag)
 // Coordinates are screen points. Environment: IDEIL_DRIVE_PID (the pinned pid, required for
 // events), IDEIL_DRIVE_POST=hid, IDEIL_DRIVE_DRYRUN=1 and IDEIL_DRIVE_DRYFRAME="x y w h" (see
-// below); IDEIL_DRIVE_DRYSTOP=<n> stops a dry-run edgedrag after n drags (its release path).
+// below; `window`: a dry run that reads the real windows); IDEIL_DRIVE_DRYSTOP=<n> stops a dry-run edgedrag after n drags (its release path).
 // Exit status: 0; 3 when an event is refused (nothing posted).
 //
 // SAFETY (docs/QA-GUI.md "Safety"): every event
@@ -61,6 +61,8 @@ ObjC.import('QuartzCore');
 // env(k): the value of the environment variable k as a JS string, '' when unset.
 function env(k) { var v = $.NSProcessInfo.processInfo.environment.objectForKey(k); return v.isNil() ? '' : v.js; }
 var DRY = env('IDEIL_DRIVE_DRYRUN') === '1';
+// the made-up frame of a dry run ('' when none is given, or `window`: the real windows are read)
+var DRYFRAME = env('IDEIL_DRIVE_DRYFRAME') === 'window' ? '' : env('IDEIL_DRIVE_DRYFRAME');
 var PID = Number(env('IDEIL_DRIVE_PID') || 0);
 var HID = env('IDEIL_DRIVE_POST') === 'hid';
 var OUT = [];
@@ -90,8 +92,8 @@ function allWindows() {
 // frames(): the bounds {X, Y, Width, Height} (screen points) of the pinned pid's normal-layer
 // on-screen windows; in a dry run with IDEIL_DRIVE_DRYFRAME, that one frame.
 function frames() {
-  if (DRY && env('IDEIL_DRIVE_DRYFRAME')) {
-    var f = env('IDEIL_DRIVE_DRYFRAME').split(' ').map(Number);
+  if (DRY && DRYFRAME) {
+    var f = DRYFRAME.split(' ').map(Number);
     return [{ X: f[0], Y: f[1], Width: f[2], Height: f[3] }];
   }
   return allWindows().filter(function (w) { return w.kCGWindowOwnerPID === PID && w.kCGWindowLayer === 0; })
@@ -109,7 +111,7 @@ function guardFront() {
 // by it), else a refusal
 function guardPt(x, y) {
   if (!(isFinite(x) && isFinite(y))) refuse('bad point ' + x + ' ' + y);
-  if (DRY && env('IDEIL_DRIVE_DRYFRAME')) {
+  if (DRY && DRYFRAME) {
     var f = frames()[0];
     if (x >= f.X && y >= f.Y && x < f.X + f.Width && y < f.Y + f.Height) return 1;
     refuse('point ' + x + ' ' + y + ' is outside the windows of pid ' + PID);
