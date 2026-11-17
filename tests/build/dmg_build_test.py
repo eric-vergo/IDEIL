@@ -346,8 +346,8 @@ def failure_detaches():
 
 @case
 def scratch_outside_tmp():
-    """A scratch folder outside /tmp is refused."""
-    env = dict(os.environ, IDEIL_DMG_SCRATCH=ROOT)
+    """A scratch folder outside /tmp is refused (a system folder: the checkout itself may lie under /tmp)."""
+    env = dict(os.environ, IDEIL_DMG_SCRATCH="/usr/share")
     p = run("bash", BUILD, "check", IMG, env=env)
     check(p.returncode == 1 and "must lie under /tmp" in p.stderr, f"{p.returncode}: {p.stderr}")
 
