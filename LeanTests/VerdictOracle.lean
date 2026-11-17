@@ -136,6 +136,12 @@ structure Sim where
   /-- A test holds the declaration statuses: `declStatus` waits while this is set, and answers
   with what the stand-in holds once it is cleared. -/
   holdStatus : Bool := false
+  /-- The note its next status carries, once (why the engine replaced its worker by itself). -/
+  note : Option String := none
+  /-- How many workers it has started for its document. -/
+  runs : Nat := 0
+  /-- How many re-checks it has decided. -/
+  verifies : Nat := 0
 deriving Inhabited
 
 /-- Waits while `held` is true of `sim` (a forced order of events, `forced`); the bound is a
@@ -171,7 +177,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
     let wait ← w.rand 3
     let loaded ← w.inputs.get
     sim.modify fun s => { s with held := t, version := 0, alive := true, loaded, wait,
-                                 finished := none, deadReads := 0 }
+                                 finished := none, deadReads := 0, runs := s.runs + 1 }
   update v t := do
     waitWhile sim (·.holdUpdate)
     let wait ← w.rand 3
@@ -180,7 +186,8 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
   restart := do
     let wait ← w.rand 3
     let loaded ← w.inputs.get
-    sim.modify fun s => { s with alive := true, loaded, wait, finished := none, deadReads := 0 }
+    sim.modify fun s => { s with alive := true, loaded, wait, finished := none, deadReads := 0,
+                                 runs := s.runs + 1 }
   status := do
     sim.modifyGet fun s =>
       if !s.alive then
@@ -188,11 +195,13 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
         ({ busy := false, progressLine := none, label := "sim",
            lastError := if s.deadReads > 3 then some "worker exited" else none }, s)
       else if s.wait > 0 || s.holdFinish then
-        ({ busy := true, progressLine := none, lastError := none, label := "sim" },
-          { s with wait := s.wait - 1 })
+        ({ busy := true, progressLine := none, lastError := none, label := "sim",
+           note? := s.note },
+          { s with wait := s.wait - 1, note := none })
       else
         ({ busy := false, progressLine := none, lastError := none, label := "sim",
-           finished := some s.version }, { s with finished := some (s.held, s.loaded) })
+           note? := s.note, finished := some s.version },
+          { s with finished := some (s.held, s.loaded), note := none })
   diagnostics := do
     let s ← sim.get
     if !s.alive || s.finished.isNone then return #[]
@@ -226,7 +235,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
         let ok := t.accepted && !t.error
         (some { outcome := if ok then .accepted else .rejected, accepted := 1,
                 reason := if ok then "" else "stand-in" },
-          { s with recheck := some (text, loaded, ok) })
+          { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1 })
       | _, _ => (none, s)
     waitWhile sim (·.holdAnswer)
     return answer
@@ -252,8 +261,8 @@ does not pass for that reason). -/
 initialize gutterTicks : IO.Ref Nat ← IO.mkRef 0
 
 /-- Why tab `j` of `s` shows a mark the oracle does not grant (`none`: it may). -/
-def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl : Level) :
-    IO (Option String) := do
+def violation (br : EngineBridge.Bridge) (w : World) (sims : Array (IO.Ref Sim)) (s : State)
+    (j : Nat) (lvl : Level) : IO (Option String) := do
   let some d := s.docs[j]? | return none
   let some simRef := sims[j]? | return none
   let shown := j == s.active
@@ -302,6 +311,12 @@ def violation (w : World) (sims : Array (IO.Ref Sim)) (s : State) (j : Nat) (lvl
   let t := truth text sim.loaded
   if t.error || t.warning then return fail "that check found a problem"
   if (shown || lvl == .settled) && !sim.alive then return fail "its worker is dead"
+  -- a live engine holds exactly this text for the tab's file as it is named now: the bridge keeps
+  -- one under the file's key, and it was handed this text
+  if shown || lvl == .settled then
+    let key := (← EngineBridge.docKey br d.doc.path).toString
+    if !(← br.sh.pool.get).contains key then return fail "no engine is kept for its file"
+    if sim.held != text then return fail s!"its engine holds {repr sim.held}"
   if lvl == .settled && sim.loaded != inputs then
     return fail s!"its check loaded inputs {sim.loaded}, the current ones are {inputs}"
   -- the setup is the file's own: a check made without the project's settings is no verdict
@@ -336,8 +351,9 @@ structure Run where
   hk : Hooks
   /-- The world. -/
   w : World
-  /-- The stand-ins of the Lean documents, by path. -/
-  sims : Array (System.FilePath × IO.Ref Sim)
+  /-- The stand-ins of the Lean documents, by the path their tab names now (a rename moves the
+  entry; a worker started anew for a path takes its place). -/
+  sims : IO.Ref (Array (System.FilePath × IO.Ref Sim))
   /-- The violations found. -/
   bad : IO.Ref (Array String)
   /-- Positive marks seen: weak, strong. -/
@@ -346,7 +362,7 @@ structure Run where
 /-- The stand-in of each tab of `s`, by tab index (a fresh one for a tab without one). -/
 def Run.byTab (run : Run) (s : State) : IO (Array (IO.Ref Sim)) :=
   s.docs.mapM fun d => do
-    match run.sims.find? (·.1 == d.doc.path) with
+    match (← run.sims.get).find? (·.1 == d.doc.path) with
     | some (_, x) => pure x
     | none => IO.mkRef { alive := false }
 
@@ -359,7 +375,7 @@ def Run.assert (run : Run) (sh : Shell) (lvl : Level) (what : String) : IO Bool 
     | some (.passed _) => run.seen.modify fun (a, b) => (a, b + 1)
     | some (.elaborated _) => run.seen.modify fun (a, b) => (a + 1, b)
     | _ => pure ()
-    if let some v ← violation run.w sims sh.st j lvl then
+    if let some v ← violation run.br run.w sims sh.st j lvl then
       ok := false
       if (← run.bad.get).size < 8 then
         run.bad.modify (·.push s!"after {what}{if lvl == .settled then " (at rest)" else ""}: {v}")
@@ -464,10 +480,91 @@ def load (f : System.FilePath) : IO EditorDoc := do
   let (doc, buf) ← Document.load f
   return ({ doc, buf } : EditorDoc).withLang
 
+/-- A worker started anew for the file of tab `i` (under `path?` when its tab is about to name it
+so, else as its tab names it now) when the bridge keeps none for it, as an open starts one: a fresh
+stand-in in the bridge's pool and in the run's table. -/
+def Run.ensureKept (run : Run) (s : State) (i : Nat) (path? : Option System.FilePath := none) :
+    IO Unit := do
+  let some d := s.docs[i]? | return
+  if !d.lang.hasEngine then return
+  let path := path?.getD d.doc.path
+  let key := (← EngineBridge.docKey run.br path).toString
+  if (← run.br.sh.pool.get).contains key then return
+  let sim ← IO.mkRef ({} : Sim)
+  keep run.br run.w sim path (EngineBridge.textOf d.buf d.doc.finalNewline) d.editGen
+  run.sims.modify fun t => (t.filter (·.1 != path)).push (path, sim)
+
+/-- The Explorer's rename of `src` (a file or a folder) to `dst`, as the shell does it: the entry
+renamed on disk, then the reducer told (`AppMsg.pathRenamed`), which re-points the tabs. The
+stand-ins follow their files' names in the run's table (a stand-in whose worker the bridge stops
+stays there, dead, until a worker is started for the new name); the shown tab's file gets the
+worker that its open under the new name starts. Nothing when `src` is gone or `dst` exists. -/
+def Run.rename (run : Run) (sh : Shell) (src dst : System.FilePath) : IO Shell := do
+  if !(← src.pathExists) || (← dst.pathExists) then return sh
+  IO.FS.rename src dst
+  let moved (p : System.FilePath) : System.FilePath :=
+    if p == src then dst
+    else if p.toString.startsWith (src.toString ++ "/") then
+      dst / (p.toString.drop (src.toString.length + 1)).toString
+    else p
+  run.sims.modify (·.map fun (p, x) => (moved p, x))
+  let s := sh.st
+  if moved s.doc.path != s.doc.path then run.ensureKept s s.active (some (moved s.doc.path))
+  run.step sh #[.app (.pathRenamed src dst true)]
+
+/-- Workspace: Manage Trust, Stop Trusting, as its answer reaches the reducer
+(`AppMsg.trustRevoked`, whose restart stops every engine of a folder that trust now refuses):
+from here on no folder is trusted. -/
+def Run.stopTrusting (run : Run) (sh : Shell) : IO Shell := do
+  Ideil.Project.Trust.override.set (some (.store none))
+  run.step sh #[.app (.trustRevoked #[] true)]
+
+/-- Trust, as its answer reaches the reducer (`AppMsg.trustGranted`): everything may run again,
+and the shown tab's file gets the worker its open starts. -/
+def Run.trustAgain (run : Run) (sh : Shell) : IO Shell := do
+  Ideil.Project.Trust.override.set (some .off)
+  run.ensureKept sh.st sh.st.active
+  run.step sh #[.app (.trustGranted #[] true)]
+
+/-- The engine behind `sim` replaces its worker by itself (its memory limit, a loop that did not
+stop): the new worker imports the inputs as they are now, holds the text, and finishes it `wait`
+status reads later (`0`: the whole replacement falls between two reads of the status). Its next
+status carries the engine's note. Nothing for a dead worker. -/
+def Run.replaceWorker (run : Run) (sim : IO.Ref Sim) (wait : Nat) : IO Unit := do
+  let loaded ← run.w.inputs.get
+  sim.modify fun x => if !x.alive then x else
+    { x with loaded, finished := none, wait, runs := x.runs + 1,
+             note := some "worker restarted at 900 MB (baseline 100 MB)" }
+
+/-- A letter is typed into the shown Lean tab and saved; the re-check the save asks for is decided
+by the worker and its answer left waiting in the bridge, not taken yet; then the inputs change and
+the engine replaces that worker by itself, the new one finished when its status is next read. The
+answer that waits is the worker's before: it says nothing of the new run. Nothing when the save
+leads to no re-check (a dead worker, errors with no check wanted). -/
+def Run.replaceWithAnswerWaiting (run : Run) (sh : Shell) : IO Shell := do
+  if !sh.st.cur.lang.hasEngine then return sh
+  let some (_, sim) := (← run.sims.get).find? (·.1 == sh.st.doc.path) | return sh
+  let n0 := (← sim.get).verifies
+  sim.modify ({ · with holdAnswer := true })
+  let sh ← run.step sh #[.key (.char 'a') {}]
+  let sh ← run.step sh #[.app (.command .save)]
+  let (sh, _) ← run.till sh "a save before a replaced worker" fun sh => do
+    return (← sim.get).verifies > n0 || (← EngineBridge.quiescent run.br sh.st)
+  let decided := (← sim.get).verifies > n0
+  sim.modify ({ · with holdAnswer := false })
+  if !decided then return sh
+  for _ in [0:stepCap] do
+    if (← run.br.sh.checkAnswer.get).isSome then break
+    IO.sleep 1
+  run.w.inputs.modify (· + 1)
+  run.replaceWorker sim 0
+  return sh
+
 /-- The names of the operations (`op`). -/
 def ops : Array String :=
   #["type", "backspace", "undo", "redo", "save", "switch", "reload", "replace", "restore",
-    "reopen", "restart", "death", "import", "build", "wait", "disk", "gone", "nosetup"]
+    "reopen", "restart", "death", "import", "build", "wait", "disk", "gone", "nosetup",
+    "rename", "renameFolder", "trust", "replacedBetween", "replacedWaiting"]
 
 /-- The index of a Lean tab of `s` other than the shown one, if any. -/
 def hiddenLean (s : State) : Option Nat :=
@@ -486,7 +583,10 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
   | "undo" => run.step sh #[.app (.command .undo)]
   | "redo" => run.step sh #[.app (.command .redo)]
   | "save" => run.step sh #[.app (.command .save)]
-  | "switch" => run.step sh #[.app (.command .nextTab)]
+  | "switch" =>
+    -- (a tab whose engine the bridge let go gets the worker its open starts)
+    run.ensureKept s ((s.active + 1) % s.docs.size)
+    run.step sh #[.app (.command .nextTab)]
   | "reload" =>
     -- a Lean file changes on disk (a clean tab reloads it; a modified one is told)
     let i ← run.w.rand 2
@@ -539,14 +639,15 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     (sh, _) ← run.till sh "reopen" fun _ => return !(← run.br.sh.pool.get).contains key
     let (doc, buf) ← Document.load p
     -- a new worker for the file, as its open starts one
-    if let some (_, sim) := run.sims.find? (·.1 == p) then
+    if let some (_, sim) := (← run.sims.get).find? (·.1 == p) then
       keep run.br run.w sim p (EngineBridge.textOf buf doc.finalNewline) 0
     runCmds run.hk pf sh #[.openFile p]
   | "restart" => run.step sh #[.app (.command .restartEngine)]
   | "death" =>
     -- a worker dies, the shown tab's or a hidden one's
     -- (what it had finished stays a fact; that it is dead is another)
-    if let some (_, sim) := run.sims[← run.w.rand run.sims.size]? then
+    let sims ← run.sims.get
+    if let some (_, sim) := sims[← run.w.rand sims.size]? then
       sim.modify fun x => { x with alive := false, deadReads := 0 }
     -- the bridge reads the shown tab's engine at its next poll: the mark may stand that long
     run.step sh
@@ -562,7 +663,7 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     -- stopped, named imports that are not built), as a late answer tells the bridge: what its
     -- engine finished was made without the project's settings. Then Lake answers after all.
     if !s.cur.lang.hasEngine then return sh
-    let some (_, sim) := run.sims.find? (·.1 == s.doc.path) | return sh
+    let some (_, sim) := (← run.sims.get).find? (·.1 == s.doc.path) | return sh
     let info := (← run.br.sh.project.get).getD {}
     sim.modify ({ · with noSetup := true })
     run.br.sh.project.set (some { info with warning? := some "Lake gave no answer" })
@@ -571,6 +672,39 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let info := (← run.br.sh.project.get).getD {}
     run.br.sh.project.set (some { info with warning? := none })
     return sh
+  | "rename" =>
+    -- the Explorer renames the file of a Lean tab, the shown one's or a hidden one's
+    let d := s.docs[← run.w.rand 2]!
+    if !d.lang.hasEngine then return sh
+    let name := d.doc.path.fileName.getD ""
+    let other := if name.endsWith "2.lean" then (name.dropEnd 6).toString ++ ".lean"
+      else (name.dropEnd 5).toString ++ "2.lean"
+    run.rename sh d.doc.path ((d.doc.path.parent.getD "/") / other)
+  | "renameFolder" =>
+    -- the Explorer renames the folder that holds the Lean files
+    let some dir := s.docs[0]!.doc.path.parent | return sh
+    let other := if dir.fileName == some "src" then "moved" else "src"
+    run.rename sh dir ((dir.parent.getD "/") / other)
+  | "trust" =>
+    -- Stop Trusting: once the product is at rest every Lean tab says restricted and none keeps
+    -- a positive mark (the oracle's own check at rest); then Trust again
+    let sh ← run.stopTrusting sh
+    discard <| run.assert sh .step "trust"
+    let sh ← run.settle sh "trust"
+    for j in [0:sh.st.docs.size] do
+      if sh.st.docs[j]!.lang.hasEngine && sh.st.tabCheck? j != some .restricted then
+        run.bad.modify (·.push s!"after Stop Trusting (at rest): tab {j} shows \
+          {repr (sh.st.tabCheck? j)}, not the restricted mark")
+    run.trustAgain sh
+  | "replacedBetween" =>
+    -- the inputs change and an engine, the shown tab's or a hidden one's, replaces its worker by
+    -- itself; the new worker has finished when its status is next read
+    let sims ← run.sims.get
+    let some (_, sim) := sims[← run.w.rand sims.size]? | return sh
+    run.w.inputs.modify (· + 1)
+    run.replaceWorker sim 0
+    return sh
+  | "replacedWaiting" => run.replaceWithAnswerWaiting sh
   | _ => return sh
 
 /-- The run: `n` random operations from `seed` over two Lean tabs and a Markdown tab; the loop
@@ -581,26 +715,28 @@ def explore (seed n : Nat) (diskPollMs : Nat := 0) : IO (Array String × Nat × 
     let old ← Ideil.Project.Trust.override.get
     Ideil.Project.Trust.override.set (some .off)
     try
-      let a := dir / "A.lean"
-      let b := dir / "B.lean"
+      IO.FS.createDirAll (dir / "src")
+      let a := dir / "src" / "A.lean"
+      let b := dir / "src" / "B.lean"
       let n0 := dir / "N.md"
       IO.FS.writeFile a "alpha\n"
       IO.FS.writeFile b "beta\n"
       IO.FS.writeFile n0 "notes\n"
       let s0 : State := { docs := #[← load a, ← load b, ← load n0], active := 2, cols := 100,
-                          rows := 30, tree := { root := dir } }
+                          rows := 30, tree := { root := dir, cwd := dir } }
       let br ← EngineBridge.new
         { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef seed }
-      let run0 : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w, sims := #[],
-                          bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+      let run0 : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                          sims := ← IO.mkRef #[], bad := ← IO.mkRef #[],
+                          seen := ← IO.mkRef (0, 0) }
       let simA ← IO.mkRef ({} : Sim)
       let simB ← IO.mkRef ({} : Sim)
       keep br w simA a "alpha\n" 0
       keep br w simB b "beta\n" 0
-      let run := { run0 with sims := #[(a, simA), (b, simB)] }
+      let run := { run0 with sims := ← IO.mkRef #[(a, simA), (b, simB)] }
       run.hk.onOpen s0
       let mut sh : Shell := { st := s0, diskPollMs }
       sh ← run.settle sh "the start"
@@ -655,7 +791,8 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
       let sim ← IO.mkRef ({} : Sim)
       keep br w sim a "Falpha\n" 0
       let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
-                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+                         sims := ← IO.mkRef #[(a, sim)], bad := ← IO.mkRef #[],
+                         seen := ← IO.mkRef (0, 0) }
       run.hk.onOpen s0
       let mut sh : Shell := { st := s0, diskPollMs := 0 }
       sh ← run.settle sh "the start"
@@ -754,7 +891,8 @@ def forcedFastOp : IO (Array String × Option TabCheck) :=
       let sim ← IO.mkRef ({} : Sim)
       keep br w sim a "alpha\n" 0
       let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
-                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+                         sims := ← IO.mkRef #[(a, sim)], bad := ← IO.mkRef #[],
+                         seen := ← IO.mkRef (0, 0) }
       run.hk.onOpen s0
       let mut sh : Shell := { st := s0, diskPollMs := 0 }
       sh ← run.settle sh "the start"
@@ -823,7 +961,8 @@ def forcedRestartRun : IO (Option TabCheck × Option Chrome.MarkKind × Bool × 
       let sim ← IO.mkRef ({} : Sim)
       keep br w sim a "Ualpha\n" 0
       let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
-                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+                         sims := ← IO.mkRef #[(a, sim)], bad := ← IO.mkRef #[],
+                         seen := ← IO.mkRef (0, 0) }
       run.hk.onOpen s0
       let mut sh : Shell := { st := s0, diskPollMs := 0 }
       sh ← run.step sh #[.app (.command .nextTab)]
@@ -908,7 +1047,8 @@ def noSettingsRun :
       let sim ← IO.mkRef ({} : Sim)
       keep br w sim a "alpha\n" 0
       let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
-                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+                         sims := ← IO.mkRef #[(a, sim)], bad := ← IO.mkRef #[],
+                         seen := ← IO.mkRef (0, 0) }
       run.hk.onOpen s0
       let mut sh : Shell := { st := s0, diskPollMs := 0 }
       sh ← run.settle sh "the start"
@@ -996,7 +1136,8 @@ def noEngineItemRun :
       let sim ← IO.mkRef ({} : Sim)
       keep br w sim a "alpha\n" 0
       let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
-                         sims := #[(a, sim)], bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+                         sims := ← IO.mkRef #[(a, sim)], bad := ← IO.mkRef #[],
+                         seen := ← IO.mkRef (0, 0) }
       run.hk.onOpen s0
       let mut sh : Shell := { st := s0, diskPollMs := 0 }
       sh ← run.settle sh "the start"
@@ -1004,13 +1145,13 @@ def noEngineItemRun :
       sh ← run.settle sh "switch"
       sh ← run.tillTick sh "switch"
       let before := (Chrome.declMark sh.st 0).map (·.2)
-      let beforeBad ← violation w #[sim] sh.st 0 .step
+      let beforeBad ← violation br w #[sim] sh.st 0 .step
       -- nothing reported of the document, and in truth no engine finished its text
       let hasStatuses := sh.st.docs[0]!.declStatus.isSome
       let st := { sh.st with docs := sh.st.docs.modify 0 fun d => { d with verdict := {} } }
       sim.modify fun x => { x with alive := false, finished := none, recheck := none }
       let after := (Chrome.declMark st 0).map (·.2)
-      let afterBad ← violation w #[sim] st 0 .step
+      let afterBad ← violation br w #[sim] st 0 .step
       run.hk.onQuit
       return (before, beforeBad, after, afterBad, hasStatuses)
     finally Ideil.Project.Trust.override.set old
@@ -1057,7 +1198,7 @@ def hiddenOpRun : IO (Option TabCheck × Option Chrome.MarkKind × Option TabChe
       keep br w simA a "alpha\n" 0
       keep br w simB b "beta\n" 0
       let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
-                         sims := #[(a, simA), (b, simB)], bad := ← IO.mkRef #[],
+                         sims := ← IO.mkRef #[(a, simA), (b, simB)], bad := ← IO.mkRef #[],
                          seen := ← IO.mkRef (0, 0) }
       run.hk.onOpen s0
       let mut sh : Shell := { st := s0, diskPollMs := 0 }
@@ -1095,6 +1236,193 @@ def hiddenOp (check : Check) : IO Unit := do
   check "verdict oracle: the hidden tab whose text changed shows no positive mark"
     (hidden.isSome && !(hidden matches some (.passed _) | some (.elaborated _)))
     s!"{repr hidden}"
+
+/-! ## An engine that goes away, or starts another run -/
+
+/-- A scene for the cases below: `A.lean` (text `ta`) and `B.lean` (`tb`) in the folder `src` of a
+temporary folder, and a Markdown file; each Lean tab is shown once, so that both are re-checked
+with their engines kept, and `A.lean` is shown at the end. `k` gets the run, the shell and the
+temporary folder. Workspace trust is switched off for the scene and put back after it. -/
+def withScene {α : Type} (ta tb : String) (k : Run → Shell → System.FilePath → IO α) : IO α :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      IO.FS.createDirAll (dir / "src")
+      let a := dir / "src" / "A.lean"
+      let b := dir / "src" / "B.lean"
+      let n0 := dir / "N.md"
+      IO.FS.writeFile a ta
+      IO.FS.writeFile b tb
+      IO.FS.writeFile n0 "notes\n"
+      let s0 : State := { docs := #[← load a, ← load b, ← load n0], active := 2, cols := 100,
+                          rows := 30, tree := { root := dir, cwd := dir } }
+      let br ← EngineBridge.new
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
+      let simA ← IO.mkRef ({} : Sim)
+      let simB ← IO.mkRef ({} : Sim)
+      keep br w simA a ta 0
+      keep br w simB b tb 0
+      let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                         sims := ← IO.mkRef #[(a, simA), (b, simB)], bad := ← IO.mkRef #[],
+                         seen := ← IO.mkRef (0, 0) }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0, diskPollMs := 0 }
+      sh ← run.settle sh "the start"
+      for _ in [0:4] do
+        sh ← run.step sh #[.app (.command .nextTab)]
+        sh ← run.settle sh "switch"
+        if sh.st.cur.lang.hasEngine then sh ← run.tillPassed sh "switch" sh.st.active
+      sh ← run.tillTick sh "switch"
+      try k run sh dir finally run.hk.onQuit
+    finally Ideil.Project.Trust.override.set old
+
+/-- Whether check state `c` is a positive mark (the double tick or the dash). -/
+def positive (c : Option TabCheck) : Bool := c matches some (.passed _) | some (.elaborated _)
+
+/-- Shows the next tab (a worker started for its file when the bridge keeps none) and steps until
+the product is at rest. -/
+def Run.showNext (run : Run) (sh : Shell) (what : String) : IO Shell := do
+  run.ensureKept sh.st ((sh.st.active + 1) % sh.st.docs.size)
+  let sh ← run.step sh #[.app (.command .nextTab)]
+  run.settle sh what
+
+/-- An Explorer rename with two re-checked tabs, the first shown: of the hidden tab's file
+(`what = 0`), of the folder that holds both files (`1`), of the shown tab's file (`2`). `B.lean`
+holds a `U`: an error once the inputs' version is odd. After the rename at rest, then after the
+inputs changed, then with the hidden tab shown: the marks of both tabs at each of the three
+moments, and the oracle's violations. -/
+def renamedRun (what : Nat) :
+    IO (Array (Option TabCheck × Option TabCheck) × Array String) :=
+  withScene "alpha\n" "Ubeta\n" fun run sh dir => do
+    let src := dir / "src"
+    let (from_, to) := match what with
+      | 0 => (src / "B.lean", src / "B2.lean")
+      | 1 => (src, dir / "moved")
+      | _ => (src / "A.lean", src / "A2.lean")
+    let marks (sh : Shell) := (sh.st.tabCheck? 0, sh.st.tabCheck? 1)
+    let mut sh ← run.rename sh from_ to
+    discard <| run.assert sh .step "a rename"
+    sh ← run.settle sh "a rename"
+    let m1 := marks sh
+    run.w.inputs.modify (· + 1)
+    sh ← run.settle sh "a rename, then an import"
+    sh ← run.settle sh "a rename, then an import"
+    let m2 := marks sh
+    sh ← run.showNext sh "a rename, then the hidden tab shown"
+    return (#[m1, m2, marks sh], ← run.bad.get)
+
+/-- The checks of `renamedRun`: a tab whose file was renamed keeps no positive mark of the
+engine that served the old name. -/
+def renamed (check : Check) : IO Unit := do
+  let (m, bad) ← renamedRun 0
+  check "verdict oracle: the file of a hidden, re-checked tab renamed in the Explorer: at rest its \
+      tab says its check is no longer confirmed, and the shown tab keeps its double tick"
+    ((m[0]!.2 matches some (.unconfirmed _)) && (m[0]!.1 matches some (.passed _)))
+    s!"{repr m[0]!}"
+  check "verdict oracle: a renamed hidden tab shows no positive mark after its import changed, the \
+      error once it is shown, and the oracle finds no mark to refuse"
+    (!positive m[1]!.2 && (m[2]!.2 matches some (.errors _ _)) && bad.isEmpty)
+    s!"{repr m[1]!.2} {repr m[2]!.2} {bad.toList.take 2}"
+  let (m, bad) ← renamedRun 1
+  check "verdict oracle: the folder of two re-checked tabs renamed in the Explorer: the hidden tab \
+      says its check is no longer confirmed, the shown one is checked again under its new path, \
+      and the hidden one shows its error once shown"
+    ((m[0]!.2 matches some (.unconfirmed _)) && (m[0]!.1 matches some (.passed _)) &&
+      !positive m[1]!.2 && (m[2]!.2 matches some (.errors _ _)) && bad.isEmpty)
+    s!"{repr m} {bad.toList.take 2}"
+  let (m, bad) ← renamedRun 2
+  check "verdict oracle: the file of the shown, re-checked tab renamed in the Explorer: it is \
+      checked again under its new name by a new worker, the hidden tab's engine and double tick \
+      stay until its own import changes, and the oracle finds no mark to refuse"
+    ((m[0]!.1 matches some (.passed _)) && (m[0]!.2 matches some (.passed _)) &&
+      !positive m[1]!.2 && bad.isEmpty)
+    s!"{repr m} {bad.toList.take 2}"
+
+/-- Stop Trusting with two re-checked tabs, the first shown; then Trust again; then the second
+tab shown. The marks of both tabs at rest after each, and the oracle's violations. -/
+def trustRun : IO (Array (Option TabCheck × Option TabCheck) × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let marks (sh : Shell) := (sh.st.tabCheck? 0, sh.st.tabCheck? 1)
+    let mut sh ← run.stopTrusting sh
+    discard <| run.assert sh .step "Stop Trusting"
+    sh ← run.settle sh "Stop Trusting"
+    let m1 := marks sh
+    sh ← run.trustAgain sh
+    sh ← run.settle sh "Trust"
+    sh ← run.tillPassed sh "Trust" 0
+    let m2 := marks sh
+    sh ← run.showNext sh "Trust, then the hidden tab shown"
+    sh ← run.tillPassed sh "Trust, then the hidden tab shown" 1
+    return (#[m1, m2, marks sh], ← run.bad.get)
+
+/-- The checks of `trustRun`: every tab of a folder that is no longer trusted says restricted. -/
+def trust (check : Check) : IO Unit := do
+  let (m, bad) ← trustRun
+  check "verdict oracle: after Stop Trusting both re-checked tabs, the hidden one too, show the \
+      restricted mark"
+    (m[0]! == (some .restricted, some .restricted)) s!"{repr m[0]!}"
+  check "verdict oracle: after Trust the shown tab is checked again and holds the double tick, the \
+      hidden one shows no mark until it is shown and checked, and the oracle finds no mark to refuse"
+    ((m[1]!.1 matches some (.passed _)) && m[1]!.2 == none && (m[2]!.2 matches some (.passed _)) &&
+      bad.isEmpty)
+    s!"{repr m[1]!} {repr m[2]!} {bad.toList.take 2}"
+
+/-- A worker the engine replaced by itself, with two re-checked tabs, the first (text `text`)
+shown with the double tick and the gutter's tick. `how = 0`: the inputs change and the shown tab's
+worker is replaced, the new one finished when its status is next read (the replacement falls
+between two reads); `1`: the same while a re-check's answer of the worker before waits to be taken
+(a letter typed and saved first); `2`: the hidden tab's worker is replaced after the inputs
+changed. Returns the shown tab's check state and gutter mark and the hidden tab's check state at
+rest, the last re-check of the shown tab's worker, how many steps showed a tick in the gutter
+while the worker's finished check was not of the present inputs, and the oracle's violations. -/
+def replacedRun (how : Nat) (text : String) :
+    IO (Option TabCheck × Option Chrome.MarkKind × Option TabCheck × Option (String × Nat × Bool) ×
+      Array String) :=
+  withScene text "Ubeta\n" fun run sh _ => do
+    let sims ← run.sims.get
+    let (some (_, simA), some (_, simB)) := (sims[0]?, sims[1]?)
+      | throw (IO.userError "the scene has two stand-ins")
+    let mut sh := sh
+    match how with
+    | 0 =>
+      run.w.inputs.modify (· + 1)
+      run.replaceWorker simA 0
+    | 1 => sh ← run.replaceWithAnswerWaiting sh
+    | _ =>
+      run.w.inputs.modify (· + 1)
+      run.replaceWorker simB 0
+    sh ← run.settle sh "a replaced worker"
+    sh ← run.settle sh "a replaced worker"
+    return (sh.st.tabCheck? 0, (Chrome.declMark sh.st 0).map (·.2), sh.st.tabCheck? 1,
+      (← simA.get).recheck, ← run.bad.get)
+
+/-- The checks of `replacedRun`: what a worker said before the engine replaced it is no verdict
+of the run after it, and the new run's own check and re-check are asked for and shown. -/
+def replaced (check : Check) : IO Unit := do
+  for (how, name) in [(0, "between two reads of its status"),
+                      (1, "with a re-check's answer of the worker before waiting")] do
+    let (tab, gutter, _, recheck, bad) ← replacedRun how "alpha\n"
+    check s!"verdict oracle: a worker the engine replaced by itself {name}: a clean text is \
+        checked and re-checked again by the new worker (its inputs), and the tab and the gutter \
+        show the tick of that re-check"
+      ((tab matches some (.passed _)) && gutter == some .proved &&
+        (recheck matches some (_, 1, true)) && bad.isEmpty)
+      s!"{repr tab} {repr gutter} {repr recheck} {bad.toList.take 2}"
+    let (tab, gutter, _, _, bad) ← replacedRun how "Ualpha\n"
+    check s!"verdict oracle: a worker the engine replaced by itself {name}: a text the new inputs \
+        break shows its error on the tab and beside its declaration, and no tick or dash of the \
+        worker before"
+      ((tab matches some (.errors _ _)) && gutter == some .failed && bad.isEmpty)
+      s!"{repr tab} {repr gutter} {bad.toList.take 2}"
+  let (tab, _, hidden, _, bad) ← replacedRun 2 "alpha\n"
+  check "verdict oracle: a hidden tab whose engine replaced its worker by itself on changed inputs \
+      keeps no positive mark of the worker before, and the shown tab is checked again on them"
+    ((tab matches some (.passed _)) && !positive hidden && bad.isEmpty)
+    s!"{repr tab} {repr hidden} {bad.toList.take 2}"
 
 /-! ## The loop's look at the disk -/
 
@@ -1261,6 +1589,9 @@ def run (check : Check) : IO Unit := do
   noSettings check
   noEngineItem check
   hiddenOp check
+  renamed check
+  trust check
+  replaced check
   planted check
   -- the version tag moves with the text, in the one function
   let d : EditorDoc := {}
@@ -1271,8 +1602,15 @@ def run (check : Check) : IO Unit := do
   let mut weak := 0
   let mut strong := 0
   let mut used : Array Nat := Array.replicate ops.size 0
-  for seed in [11, 2026, 77003, 5, 424242] do
-    let (b, wk, st, u) ← explore seed 220
+  -- other seeds and another length from the environment (comma-separated numbers; a number): runs
+  -- that vary them need no copy of this file; the counts of the last check are the default's
+  let fixed : List Nat := [11, 2026, 77003, 5, 424242]
+  let seeds : List Nat := match ← IO.getEnv "IDEIL_ORACLE_SEEDS" with
+    | some e => (e.splitOn ",").filterMap (·.trimAscii.toString.toNat?)
+    | none => fixed
+  let steps := ((← IO.getEnv "IDEIL_ORACLE_STEPS").bind (·.trimAscii.toString.toNat?)).getD 220
+  for seed in seeds do
+    let (b, wk, st, u) ← explore seed steps
     bad := bad ++ b.map (s!"seed {seed}: " ++ ·)
     weak := weak + wk
     strong := strong + st
@@ -1283,7 +1621,7 @@ def run (check : Check) : IO Unit := do
     bad.isEmpty s!"{bad.toList.take 4}"
   let ticks ← gutterTicks.get
   check "verdict oracle: the run showed both marks and the gutter's tick, and used every operation"
-    (weak > 20 && strong > 20 && ticks > 20 && used.all (· > 0))
+    ((seeds != fixed || steps != 220) || (weak > 20 && strong > 20 && ticks > 20 && used.all (· > 0)))
     s!"weak {weak} strong {strong} gutter ticks {ticks} ops {used}"
 
 end LeanTests.VerdictOracle
