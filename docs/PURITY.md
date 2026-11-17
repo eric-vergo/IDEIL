@@ -410,6 +410,7 @@ cells.
 | `vendor/patches/lean4lean.patch` | data | Vendored third-party | IDEiL's patch to the cloned lean4lean (toolchain v4.35.0, the primitive recognizer, no Batteries), applied by scripts/bootstrap.sh. | A diff of a third-party Lean package. | Apache-2.0 | — |
 | `vendor/patches/.keep` | config | Vendored third-party | Keeps the directory in git. | Empty. | Apache-2.0 | — |
 | `vendor/README.md` | docs | Vendored third-party | What is vendored or cloned under vendor/ and how to update it. | Documentation. | Apache-2.0 | — |
+| `README.md` | docs | Documentation | What IDEiL is and its status, what a build needs and downloads, how to build, bundle and test it, what is proved and what is not, the known limits, the related repositories and the licence; at the top of the repository, where it is looked for. | Documentation. | Apache-2.0 | — |
 | `SECURITY.md` | docs | Documentation | How to report a vulnerability privately, what IDEiL defends against, and where the security table is (docs/SECURITY.md); at the top of the repository, where it is looked for. | Documentation. | Apache-2.0 | — |
 | `manual/lake-manifest.json` | config | Manual | The manual package's pinned dependencies (verso, subverso and theirs). | Lake's lock file format. | Apache-2.0 | — |
 | `manual/lean-toolchain` | config | Manual | The manual package's Lean version. | elan's format. | Apache-2.0 | — |

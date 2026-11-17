@@ -2641,6 +2641,13 @@ tag := "non-lean-documentation"
 file := "Documentation"
 %%%
 
+: `README.md` (docs)
+
+  What IDEiL is and its status, what a build needs and downloads, how to build, bundle and test it,
+  what is proved and what is not, the known limits, the related repositories and the licence; at
+  the top of the repository, where it is looked for. Why not Lean: Documentation. Licence:
+  Apache-2.0.
+
 : `SECURITY.md` (docs)
 
   How to report a vulnerability privately, what IDEiL defends against, and where the security table

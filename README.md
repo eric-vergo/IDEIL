@@ -1,0 +1,194 @@
+# IDEiL
+
+IDEiL is an editor for [Lean 4](https://lean-lang.org), written in Lean 4. It comes as a terminal
+editor (`ideil`) and as a Mac app (`IDEiL.app`, drawn with raylib), both on one code base: goals and
+messages beside the source, go to definition, completion, a build panel, git marks, a terminal, a
+Markdown and formula preview, a theme designer, and a reader for a project's blueprint site.
+
+**Status: preview.** The source is published so that others can read, build and judge it. The app
+runs on macOS on Apple silicon only, IDEiL is tied to one Lean version, and its interfaces and file
+formats may change. There is no released binary.
+
+## What you need
+
+- A Mac with Apple silicon and macOS 26 or later, with the Xcode command line tools (`clang`).
+- [elan](https://github.com/leanprover/elan), with Lean 4.35.0 (the version `lean-toolchain` names).
+  IDEiL does not bring its own Lean: it uses the toolchains elan keeps in `~/.elan`.
+- For the app: raylib 6.2 from Homebrew (`brew install raylib`). The build checks the files it links
+  against the hashes in `lakefile.lean` (`raylibPin`) and stops on another raylib; `RAYLIB_PREFIX`
+  names a raylib somewhere else.
+- For the tests: Node 22 and Python 3 with `pexpect` and `pyte`.
+
+## Building
+
+```sh
+bash scripts/bootstrap.sh
+lake build
+lake build ideil-gui
+```
+
+`scripts/bootstrap.sh` installs elan if it is missing and the pinned Lean toolchain (elan's default
+toolchain is left as it is), the Python and Node packages of the test harness, and clones
+[lean4lean](https://github.com/digama0/lean4lean) at a pinned commit into `vendor/lean4lean` with
+the patch in `vendor/patches/`. `lake build` needs that clone. Read the script before you run it: it
+downloads.
+
+The first `lake build` clones two libraries at the revisions `lake-manifest.json` pins (LeAnTeX and
+PILean, see below) into `.lake/packages`; later builds use no network. It builds the terminal editor
+and the engine worker; `lake build ideil-gui` builds the app's program.
+
+```sh
+.lake/build/bin/ideil --version
+.lake/build/bin/ideil path/to/a/project
+.lake/build/bin/ideil-gui path/to/a/project
+```
+
+These are the test builds, which the suites drive through test hooks (environment variables). What
+a user is given honours none of them:
+
+```sh
+lake build ideil-product ideil-gui-product ideil-engine
+bash scripts/bundle-app.sh --no-docs --no-generator
+```
+
+The second line writes `dist/IDEiL.app` (signed ad hoc) and `dist/ideil` without the manual and
+without the blueprint site generator. With both:
+
+```sh
+bash scripts/docs-build.sh
+bash scripts/generator-build.sh
+bash scripts/bundle-app.sh --no-books
+```
+
+The first two build the manual (`manual/`, a Verso document) and the site generator
+(`generator/`). Each is its own Lake package with its own pinned dependencies: the manual's first
+build clones them; `generator-build.sh` takes its packages from this machine and clones them only
+when given `--fetch`. Without `--no-books` the bundle also holds the Lean Language Reference to
+read offline, which `scripts/books-build.sh` builds from a source it clones when given `--fetch`
+(the script's header says how). [`docs/MAC-APP.md`](docs/MAC-APP.md) describes the bundle, its
+signature and the disk image.
+
+## Tests
+
+```sh
+bash scripts/qa.sh --quick
+```
+
+runs the build with warnings as errors, the unit suites, the suite that drives the GUI's code
+without a window, the terminal suite (the real `ideil` in a pseudo-terminal), the engine suite, the
+fuzz targets, the proofs with their axiom check, the static checks (style, layering, the ledger of
+non-Lean files, the reach of the built programs, documentation coverage) and the manual's build. It
+prints one line per stage and one summary line. The suites run under a scratch home folder and do not read or write your
+settings.
+
+```sh
+bash scripts/proofs-check.sh
+```
+
+builds `proofs/` alone, replays it in the kernel with `leanchecker` and checks its axioms. The
+suites that drive the built app through scripted flows, as hidden windows, are described in
+[`docs/QA-GUI.md`](docs/QA-GUI.md).
+[`docs/FEATURES.md`](docs/FEATURES.md) lists the features against the tests that cover them, by
+test layer; a row is covered when at least one layer has a test, and cells without one say `none`.
+
+## What is proved, and what is not
+
+`proofs/` is a Lake package of theorems about IDEiL's own code, shown in the manual's chapter
+*Proved Properties* (`manual/Manual/ProvedProperties.lean`).
+
+- Each theorem is about named functions that the product calls: for example the text buffer's
+  edits, undo, the wheel's bookkeeping, the parsing of a `lean-toolchain` file, the buttons the
+  Library offers. It is a statement about those functions and no more.
+- `proofs/ProofsCheck.lean` fails the build unless every declaration there rests only on Lean's
+  three standard axioms, `propext`, `Classical.choice` and `Quot.sound`: no `sorry`, no axiom of
+  the package's own, no `native_decide`. The built modules are replayed through `leanchecker`
+  first.
+- **The program as a whole is not verified.** Most of IDEiL (the drawing, the engine's use of Lean,
+  the C and Objective-C layer, everything that talks to the system) has tests and no theorem.
+  [`docs/SECURITY.md`](docs/SECURITY.md) says row by row which behaviour has a test and which also
+  has a theorem, and lists what was not verified.
+
+IDEiL also shows marks about *your* Lean files. The manual's page *What IDEiL's Marks Mean and Do
+Not Mean* (`manual/Manual/Guide/Marks.lean`) defines them; in its words:
+
+- "A Lean check establishes a *Lean statement*: a term in Lean's language. Whether that statement
+  says what a paper, a docstring or a blueprint says is a judgement a person makes by reading both.
+  No tool compares them, and no mark in IDEiL depends on it."
+- The tick in the editor (`✓✓`) means that "a second checker accepted it in this version, with
+  everything it uses (the re-check after a save). It is the only tick, shown only while the engine
+  says it has finished this text". It says nothing "about what its statement means, or what it
+  defines".
+- "A site says *proved*, and draws a check mark or a green fill, only for a declaration that replay
+  covers and accepted, and under which it found no axiom outside Lean's standard three." The replay
+  is the toolchain's `leanchecker` on an export the generator writes; the page says what that
+  leaves trusted.
+
+A mark is never inferred from the absence of errors. That rule is tested
+(`LeanTests/VerdictOracle.lean`, `LeanTests/VerdictCurrency.lean`,
+`tests/pty/test_verdict_currency.py`), not proved.
+
+## Known limits
+
+- The app is for macOS on Apple silicon only. The terminal editor is meant to run wherever Lean
+  does; the suites are run on macOS.
+- IDEiL itself is built with Lean 4.35.0 and needs that toolchain installed. A project on another
+  Lean version is checked by that version's own language server; the manual's section *Toolchains
+  and Engines* says what works there.
+- IDEiL installs no toolchain and downloads nothing unless asked (the Library's *Get*, a build you
+  start in a trusted project).
+- Checking a Lean file runs code the project supplies, without a sandbox. A folder is in
+  *restricted mode* until you trust it: IDEiL then starts nothing the folder chooses and loads none
+  of its code. Restricted mode is IDEiL's own rule, not a guarantee from the operating system; it
+  does not cover what you open or type yourself (a file you open by name, a command in the terminal
+  panel, your own git commands). The manual's page *Opening Projects You Did Not Write* and
+  section 4 of [`docs/SECURITY.md`](docs/SECURITY.md) say what is and is not covered.
+- Go to Symbol in Workspace is ordered by a port of VS Code's fuzzy scorer, and the wheel and
+  split view follow ports of VS Code's logic ([`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md) names
+  the sources). Behaviour modelled on VS Code is not a claim of identical behaviour.
+- The app is signed ad hoc by the build; there is no notarised download.
+
+## Security
+
+To report a suspected vulnerability, see [`SECURITY.md`](SECURITY.md). Please do not open a public
+issue for it.
+
+## Related repositories
+
+- [LeAnTeX](https://github.com/eric-vergo/LeAnTeX): TeX math layout in Lean. IDEiL draws formulas
+  with it (in the fonts of KaTeX, `vendor/katex`).
+- [PILean](https://github.com/eric-vergo/PILean): an image library in Lean. `ideil-art` draws
+  IDEiL's icon and pictures with it, and the manual its figures.
+- Forks of [Verso](https://github.com/leanprover/verso),
+  [SubVerso](https://github.com/leanprover/subverso) and
+  [verso-blueprint](https://github.com/leanprover/verso-blueprint), under
+  `github.com/eric-vergo`: the manual and the bundled site generator are built against them at the
+  revisions the manifests in `manual/` and `generator/` pin. The forks carry changes that are meant
+  to be offered upstream; IDEiL does not depend on them staying forks.
+
+All are pinned by revision in the `lake-manifest.json` files, so a build takes exactly those
+revisions.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `Ideil/` | the editor: core data structures, the Lean lexer, the terminal layer, editing, the UI reducer and views, the runtime, the kernel routes, the engines, projects |
+| `IdeilGui/`, `c/` | the app's shell on raylib, and a thin C and Objective-C layer ([`docs/PURITY.md`](docs/PURITY.md) lists every non-Lean file and why it exists) |
+| `IdeilArt/` | the icon and pictures, drawn in Lean |
+| `LeanTests/`, `tests/` | the suites |
+| `proofs/` | theorems about the code |
+| `manual/` | the manual: user guide, architecture, API reference (in the app: *Help ▸ Documentation*) |
+| `generator/` | the blueprint site generator the app ships |
+| `scripts/` | build, bundle and check scripts |
+| `mac/`, `vendor/` | bundle resources; vendored third-party files with their licences |
+
+[`docs/STYLE.md`](docs/STYLE.md) is the code style (Mathlib's, with the project's additions) and
+[`docs/THEMES.md`](docs/THEMES.md) the theme file format.
+
+## Licence
+
+IDEiL is released under the Apache License 2.0 ([`LICENSE`](LICENSE)). Third-party code, fonts and
+data, with their licences and where each is used, are listed in
+[`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md); the licence texts are in `vendor/licenses/`.
+
+Authors: Eric Vergo (Two-Circle Solutions) and Claude (Anthropic).
