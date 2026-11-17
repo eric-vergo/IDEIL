@@ -32,16 +32,17 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   the test build's `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else the generator shipped in the app (on the
   toolchain's checked shared runtime); else the project's own
   `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site` (the fork's
-  `feat/code-site`); an older one is reported as such. The build message ends with how the graph
-  was laid out (`SiteGenerator.layoutNote`: with Graphviz's `dot` from the `PATH`, or in the
-  page).
+  `feat/code-site`); an older one is reported as such. The generator lays out and draws the
+  dependency graph itself while it writes the site; the build message ends with the outcome of
+  its kernel replay (`SiteGenerator.replayNote`).
 * **The project** (`AutoBlueprint.projectRoot`): the folder's Lake workspace root (a path
   package with its own lakefile inside a workspace is the workspace's); generation, `folder?`,
   `existing?` and `check` all answer for it and for the cache folder named after it.
 * **Generation** (`generate`): trust first (the extraction runs the project's code, so
   `AutoBlueprint.run` refuses in restricted mode), the Comparator challenge built from its
   current source (`buildChallenge`), the data, the generator under the project's root at utility
-  class, then the record (`site.json`): the module keys the data was read with and the
+  class into an empty folder that then replaces the earlier site (`nextSite`, `replaceSite`), then
+  the record (`site.json`): the module keys the data was read with and the
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
   the project's Lean installation as `LEAN_SYSROOT` (`sysrootOf?`, when it is installed). On every
   generation it loads the project's compiled modules in a worker process and has that
@@ -130,6 +131,23 @@ def folder? (root : FilePath) : IO (Option FilePath) := do
 
 /-- The generated site's pages in a project folder. -/
 def siteDir (folder : FilePath) : FilePath := folder / "site" / "html-multi"
+
+/-- The folder a generation writes its site into before it replaces the site of `folder`
+(`replaceSite`): the generator adds to what an output folder holds and removes nothing, so every
+generation starts from an empty one. -/
+def nextSite (folder : FilePath) : FilePath := folder / "site.next"
+
+/-- The generation in `nextSite folder` put in the place of `folder`'s site: the earlier site
+moved aside, the new one renamed into its place, the earlier one removed. Nothing of an earlier
+generation stays in the site (a module's page that is gone, a drawing of a graph that changed,
+a file an earlier generator wrote). -/
+def replaceSite (folder : FilePath) : IO Unit := do
+  let site := folder / "site"
+  let old := folder / "site.old"
+  if ← isDir old then removeAll old
+  if ← isDir site then rename site old
+  rename (nextSite folder) site
+  if ← isDir old then try removeAll old catch _ => pure ()
 
 /-- What a generation recorded. -/
 structure Record where
@@ -300,35 +318,31 @@ def clearCancel (root : FilePath) : IO Unit := do
 def cancelledText : String := "cancelled (Build: Cancel)"
 
 /-- Run `g`'s `code-site` for the data `data` of the project at `root` into `out`
-(`generatorArgs` with the comparison `comparison`): the build message's clauses on the graph's
-layout (`SiteGenerator.layoutNote`) and on the kernel replay (`SiteGenerator.replayNote`), or the
-error text. Each line the generator prints goes to `onLine` as it comes. The generator runs in a
+(`generatorArgs` with the comparison `comparison`): the build message's clause on the kernel
+replay (`SiteGenerator.replayNote`, empty when the generator printed none), or the error text. Each line the generator prints goes to `onLine` as it comes. The generator runs in a
 process group of its own (`SpawnArgs.ownGroup`), which also holds the kernel replay's checker
 processes: at the time limit, at Build: Cancel (`cancel`) and when IDEiL ends, the generator and
 everything it started end. A generator that does not know
-`--challenge-not-built` is run again with `--no-comparator`. `path?` replaces the `PATH` the
-generator gets (the tests; default IDEiL's own). The app's generator is told where the bundle's
+`--challenge-not-built` is run again with `--no-comparator`. The generator gets IDEiL's own
+`PATH`. The app's generator is told where the bundle's
 math fonts are (`SiteGenerator.mathFontsDir?`), so it typesets the statements' formulas while it
 builds the site. The generator starts without the dynamic loader's `DYLD_` variables
 (`Ideil.Engine.SharedRuntime.loaderEnv`). `permit`: the proof that workspace trust allows the
 generator to run in the project. -/
 partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (g : SiteGenerator.Generator) (root data out : FilePath)
-    (path? : Option String := none) (comparison : Comparison := .compare)
+    (comparison : Comparison := .compare)
     (onLine : String → IO Unit := fun _ => pure ()) :
     IO (Except String String) := do
   if ← isCancelled root then return .error cancelledText
   let exe := g.cmd
   let sysroot? ← sysrootOf? root
-  let path ← match path? with | some p => pure p | none => pure ((← IO.getEnv "PATH").getD "")
-  let dot? ← SiteGenerator.dotOnPath? path
   let fonts? ← SiteGenerator.mathFontsDir? g
   let child ← permit.spawn {
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
     args := g.pre ++ generatorArgs root data out comparison
     -- the app's generator runs under the shared-runtime launcher, which refuses DYLD_ variables
     env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
-      (path?.map fun p => #[("PATH", some p)]).getD #[] ++
       (fonts?.map fun d => #[(SiteGenerator.mathFontsVar, some d.toString)]).getD #[] ++
       (← replayEnv g (data.parent.getD out) (← timeoutMs)) ++
       (← Ideil.Engine.SharedRuntime.loaderEnv)
@@ -355,7 +369,7 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   | some 0 =>
     discard <| IO.wait o; discard <| IO.wait e
     let out ← output.get
-    return .ok (SiteGenerator.layoutNote dot? out ++ SiteGenerator.replayNote out)
+    return .ok (SiteGenerator.replayNote out)
   | some c =>
     discard <| IO.wait o; discard <| IO.wait e
     let lines := (← output.get).tail
@@ -363,7 +377,7 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
       return .error s!"{exe} has no code-site command (verso-blueprint is too old)"
     if comparison matches .notBuilt _ &&
         lines.any (·.startsWith "unknown code-site option '--challenge-not-built'") then
-      return ← runGenerator permit g root data out path? .off onLine
+      return ← runGenerator permit g root data out .off onLine
     let last := (lines.filter (!·.trimAscii.isEmpty)).back?.getD ""
     return .error s!"the generator exited with code {c}{if last.isEmpty then "" else ": " ++ last}"
   | none =>
@@ -599,11 +613,18 @@ where
         let what := s!"{m.toString (escape := false)}: {why}"
         (Comparison.notBuilt what, s!"; the headline was not compared ({what})")
       | _ => (.compare, "")
-    match ← runGenerator permit exe root data (folder / "site") (comparison := comparison)
+    let next := nextSite folder
+    if ← isDir next then removeAll next
+    match ← runGenerator permit exe root data next (comparison := comparison)
         (onLine := onLine) with
-    | .error e => return { ok := false, counts := g.counts,
-                           message := s!"Blueprint: generating the site failed: {e}" }
-    | .ok layout =>
+    | .error e =>
+      try removeAll next catch _ => pure ()
+      return { ok := false, counts := g.counts,
+               message := s!"Blueprint: generating the site failed: {e}" }
+    | .ok replay =>
+      try replaceSite folder catch e =>
+        return { ok := false, counts := g.counts,
+                 message := s!"Blueprint: the new site could not replace the earlier one: {e}" }
       let statements ← g.read.mapM fun p => return (p.toString, ← stampOf p)
       let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs,
                              statements, generator := ← generatorId exe }
@@ -612,8 +633,8 @@ where
       let note := (s.note?.map (· ++ "; ")).getD ""
       return { ok := true, dir? := some (siteDir folder), counts := g.counts,
                message := s!"{note}Blueprint generated from the code: {s.declarations} \
-                 declarations in {entries.size} modules{unbuilt}; {g.counts.line}; \
-                 {layout}{headline}" }
+                 declarations in {entries.size} modules{unbuilt}; {g.counts.line}\
+                 {replay}{headline}" }
 
 /-- Freshness of the generated site of the project `root` belongs to
 (`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not (no site yet or no record

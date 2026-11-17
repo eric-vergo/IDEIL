@@ -249,11 +249,11 @@ answers with (`inlineScriptHashes`; none for anything else). What it allows, dir
 
 * `default-src 'self'`: a page loads nothing from outside its own site (the server's origin,
   `127.0.0.1` and the site's own port), images, fonts, styles, fetches and workers included;
-* `script-src 'self' 'wasm-unsafe-eval' <hashes>`: script runs from the site's own files and from
-  the inline script elements in the head of the page as it was served (`inlineScriptHashes`),
-  nothing else: an inline script in the page's body, one inserted later and a script address
-  (`javascript:` URL) run nowhere; WebAssembly may be compiled (the dependency graph lays itself
-  out in the page with it);
+* `script-src 'self' <hashes>`: script runs from the site's own files and from the inline script
+  elements in the head of the page as it was served (`inlineScriptHashes`), nothing else: an
+  inline script in the page's body, one inserted later and a script address (`javascript:` URL)
+  run nowhere, and no WebAssembly is compiled (a blueprint site's dependency graph is drawn when
+  the site is generated, so no served page needs it);
 * `script-src-attr 'none'`: no inline event-handler attribute runs, on any element;
 * `style-src 'self' 'unsafe-inline'`: the site's style sheets and inline styles (the pages and their
   typeset formulas set styles inline; a style loads nothing from elsewhere, `default-src` applies);
@@ -265,7 +265,7 @@ answers with (`inlineScriptHashes`; none for anything else). What it allows, dir
 Each directive was chosen by measuring every kind of site in IDEiL's web view (the module
 docstring's references). -/
 def contentPolicy (scriptHashes : List String := []) : String :=
-  let scripts := " ".intercalate (["'self'", "'wasm-unsafe-eval'"] ++ scriptHashes)
+  let scripts := " ".intercalate ("'self'" :: scriptHashes)
   s!"default-src 'self'; script-src {scripts}; script-src-attr 'none'; \
     style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'; \
     frame-src 'none'; frame-ancestors 'none'"

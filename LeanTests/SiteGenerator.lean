@@ -18,22 +18,22 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
    `Frameworks/libideil_vbp.dylib`, on runtime libraries that pass the check (the installed
    toolchain's) and not on ones that do not (the message says why, and the project's own `vbp` is
    used when there is one); a `vbp` beside the program; the project's own; none.
-2. **Graphviz on the PATH** (`dotOnPath?`): a stand-in `dot` found in the second folder of the
-   path, a folder named `dot` skipped, none on a path without one.
-3. **The build message's clause** (`layoutNote`, `Output`): Graphviz, the page, the page after
-   the generator's warning; the output keeps its last 20 lines and the warning.
-4. **The run** (`CodeSite.runGenerator`, a stand-in generator script): the kernel replay's
-   environment (`replayEnv`: the record, the worker; `replayRecordEnv` for a blueprint build),
-   its lines as they come and its last one in the build message (`replayNote`); Build: Cancel ends
-   the
-   generator and a process it started (its process group); the launcher's arguments
-   come before `code-site`; the generator gets the `PATH` given, and the message's clause follows
-   it: a `PATH` with a stand-in `dot` (Graphviz), one without (the page), and one whose `dot` the
-   generator cannot run (the page, after its warning); the app's generator gets the bundle's math
-   font folder in its environment (`mathFontsDir?`), another generator none; a failing
-   generator's last line.
+2. **The output** (`Output`, `replayNote`): the last 20 lines, the last kernel replay line and its
+   clause in the build message.
+3. **The run** (`CodeSite.runGenerator`, a stand-in generator script): the arguments are
+   `code-site` and its options, none about the graph (the generator lays it out and draws it
+   itself) and none naming a layout program; the build message has no clause on the graph's layout
+   whatever `dot` is on the `PATH`; the kernel replay's environment (`replayEnv`: the record, the
+   worker; `replayRecordEnv` for a blueprint build), its lines as they come and its last one in the
+   build message (`replayNote`); Build: Cancel ends the generator and a process it started (its
+   process group); the launcher's arguments come before `code-site`; the app's generator gets the
+   bundle's math font folder in its environment (`mathFontsDir?`), another generator none; a
+   failing generator's last line.
+4. **A fresh site** (`CodeSite.replaceSite`): a generation's site replaces the earlier one whole:
+   a file only the earlier generation wrote is gone, the new pages are in place, nothing is left
+   beside them.
 5. **The message line** (the reducer): after Blueprint: Open generated the site, the build message
-   with its Graphviz clause goes with the open and is on the message line once the tab is open.
+   goes with the open and is on the message line once the tab is open.
 -/
 
 namespace LeanTests.SiteGenerator
@@ -121,41 +121,23 @@ private def lookup (check : Check) : IO Unit := withTempDir fun tmp => do
       | _ => false)
     (describe r)
 
-private def graphviz (check : Check) : IO Unit := withTempDir fun tmp => do
-  let tmp ← IO.FS.realPath tmp
-  let a := tmp / "a"
-  IO.FS.createDirAll (a / "dot")
-  put (tmp / "b" / "dot") "#!/bin/sh\n" (exec := true)
-  let found ← dotOnPath? s!"{a}::{tmp / "b"}:/usr/bin"
-  check "graphviz: a stand-in dot on the PATH (a folder named dot skipped)"
-    (found == some (tmp / "b" / "dot")) s!"{found}"
-  let none' ← dotOnPath? s!"{a}"
-  check "graphviz: no dot on the PATH" none'.isNone s!"{none'}"
+private def output (check : Check) : IO Unit := do
   let out := (List.range 25).foldl (fun o i => o.push s!"line {i}") ({} : Output)
-  let warned := out.push "Blueprint graph: no Graphviz `dot`; the page lays the graph out"
-  let replayed := (warned.push "Kernel replay: 1 of 3 modules to replay").push
+  let replayed := (out.push "Kernel replay: 1 of 3 modules to replay").push
     "Kernel replay: rejected (A.B)"
   check "replay: the last kernel replay line, and its clause in the build message"
-    (replayed.replay? == some "rejected (A.B)" && warned.replay?.isNone &&
-      replayNote replayed == "; kernel replay: rejected (A.B)" && replayNote warned == "")
+    (replayed.replay? == some "rejected (A.B)" && out.replay?.isNone &&
+      replayNote replayed == "; kernel replay: rejected (A.B)" && replayNote out == "")
     s!"{replayed.replay?}"
-  check "graphviz: the output keeps 20 lines and the generator's warning"
-    (out.tail.size == 20 && out.tail[0]! == "line 5" && !out.pageLayout && warned.pageLayout) ""
-  let d : System.FilePath := "/opt/homebrew/bin/dot"
-  check "graphviz: the build message's clause"
-    (layoutNote (some d) {} == "the graph was laid out with Graphviz (/opt/homebrew/bin/dot)" &&
-      layoutNote none {} == "the graph is laid out in the page (no Graphviz `dot` on the PATH)" &&
-      layoutNote (some d) warned ==
-        "the graph is laid out in the page (Graphviz at /opt/homebrew/bin/dot did not run)")
-    (layoutNote (some d) warned)
+  check "output: the last 20 lines are kept"
+    (out.tail.size == 20 && out.tail[0]! == "line 5" && replayed.tail.back? ==
+      some "Kernel replay: rejected (A.B)") s!"{out.tail}"
 
-/-- A stand-in generator: records its arguments and `PATH`, prints the generator's warning when
-no `dot` it can run is on the `PATH`, and writes a page. -/
+/-- A stand-in generator: records its arguments, its `PATH` and its font folder, and writes a
+page. -/
 def fakeGenerator (log : System.FilePath) : String :=
   s!"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{log}'\necho \"PATH=$PATH\" >> '{log}'\n\
   echo \"FONTS=$VERSO_BLUEPRINT_MATH_FONTS\" >> '{log}'\n\
-  command -v dot >/dev/null 2>&1 || \
-  echo 'Blueprint graph: no Graphviz `dot`; the page lays the graph out' >&2\n\
   mkdir -p \"$7/html-multi\" && echo '<html></html>' > \"$7/html-multi/index.html\"\n"
 
 private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
@@ -165,37 +147,24 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let log := tmp / "args.txt"
   let gen := tmp / "gen.sh"
   put gen (fakeGenerator log) (exec := true)
-  put (tmp / "standin" / "dot") "#!/bin/sh\nexit 0\n" (exec := true)
-  put (tmp / "noexec" / "dot") "not a program"
   let data := tmp / "data.json"
   put data "{}"
   let g : Generator := { cmd := gen, origin := .variable }
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
     g proj data (tmp / "out")
-    (path? := some s!"/usr/bin:/bin:{tmp / "standin"}")
   let lines := (← IO.FS.readFile log).splitOn "\n"
-  check "run: a PATH with a stand-in dot: Graphviz, and the generator gets that PATH"
-    (shown r == "ok: " ++ s!"the graph was laid out with Graphviz ({tmp / "standin" / "dot"})" &&
-      lines.contains s!"PATH=/usr/bin:/bin:{tmp / "standin"}" && lines[0]? == some "code-site")
-    s!"{shown r} {lines}"
-  let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
-    g proj data (tmp / "out")
-    (path? := some "/usr/bin:/bin")
-  check "run: a PATH without dot: the page lays the graph out"
-    (shown r == "ok: the graph is laid out in the page (no Graphviz `dot` on the PATH)")
-    (shown r)
-  let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
-    g proj data (tmp / "out")
-    (path? := some s!"/usr/bin:/bin:{tmp / "noexec"}")
-  check "run: a dot the generator cannot run: the page, after its warning"
-    (shown r == "ok: " ++ s!"the graph is laid out in the page (Graphviz at \
-      {tmp / "noexec" / "dot"} did \
-      not run)") (shown r)
+  let args := lines.takeWhile (!·.startsWith "PATH=")
+  check "run: code-site and its options, none about the graph or a layout program"
+    (args == ["code-site", "--data", data.toString, "--root", proj.toString, "--output",
+        (tmp / "out").toString, "--reproducible"] &&
+      !args.any fun a => a.startsWith "--graph" || a.startsWith "--no-graph" || a == "dot")
+    s!"{args}"
+  check "run: the build message has no clause on the graph's layout"
+    (shown r == "ok: ") (shown r)
   -- the launcher's two paths come before the generator's own arguments
   let launched : Generator := { cmd := "/bin/sh", pre := #[gen.toString], origin := .app }
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
     launched proj data (tmp / "out")
-    (path? := some "/usr/bin:/bin")
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: the launcher's arguments before code-site"
     (r.toOption.isSome && lines.take 3 == ["code-site", "--data", data.toString]) s!"{lines}"
@@ -211,12 +180,12 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   check "fonts: the app's generator's font folder, when the bundle has the math font"
     (none'.isNone && found == some fonts && other.isNone) s!"{none'} {found} {other}"
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
-    appGen proj data (tmp / "out") (path? := some "/usr/bin:/bin")
+    appGen proj data (tmp / "out")
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: the app's generator gets the font folder in its environment"
     (r.toOption.isSome && lines.contains s!"FONTS={fonts}") s!"{shown r} {lines}"
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
-    g proj data (tmp / "out") (path? := some "/usr/bin:/bin")
+    g proj data (tmp / "out")
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: another generator's environment has no font folder from IDEiL"
     (r.toOption.isSome && lines.contains "FONTS=") s!"{shown r} {lines}"
@@ -242,12 +211,11 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
     echo 'Kernel replay: accepted, 2 modules' >&2\necho 'written'\n" (exec := true)
   let seen ← IO.mkRef (#[] : Array String)
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
-    g proj data (tmp / "out") (path? := some "/usr/bin:/bin")
+    g proj data (tmp / "out")
     (onLine := fun l => seen.modify (·.push l))
   let seen ← seen.get
   check "run: the kernel replay's lines as they come, and its outcome in the build message"
-    (shown r == "ok: the graph is laid out in the page (no Graphviz `dot` on the PATH); \
-        kernel replay: accepted, 2 modules" &&
+    (shown r == "ok: ; kernel replay: accepted, 2 modules" &&
       seen.contains "Kernel replay: 2 of 2 modules to replay") s!"{shown r} {seen}"
   -- Build: Cancel ends the generator and what it started (a stand-in for a checker process)
   let pids := tmp / "pids.txt"
@@ -256,7 +224,7 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   Ideil.Project.CodeSite.clearCancel proj
   let start ← IO.monoMsNow
   let run ← IO.asTask (Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
-    g proj data (tmp / "out") (path? := some "/usr/bin:/bin"))
+    g proj data (tmp / "out"))
   let readPids : IO (List Nat) := do
     return ((← (try IO.FS.readFile pids catch _ => pure "")).splitOn "\n").filterMap (·.toNat?)
   for _ in [0:100] do
@@ -275,13 +243,27 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
       alive.isEmpty && elapsed < 30000) s!"{shown r} {started} alive {alive}"
   put gen "#!/bin/sh\necho 'the last line' >&2\nexit 3\n" (exec := true)
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
-    g proj data (tmp / "out") (path? := some "/usr/bin")
+    g proj data (tmp / "out")
   check "run: a failing generator: its exit code and last line"
     (shown r == "error: the generator exited with code 3: the last line") (shown r)
 
+/-- A generation's site replaces the earlier one whole (`replaceSite`). -/
+private def fresh (check : Check) : IO Unit := withTempDir fun tmp => do
+  let folder ← IO.FS.realPath tmp
+  put (folder / "site" / "html-multi" / "gone" / "index.html") "a module that is gone"
+  put (folder / "site" / "vendor" / "old.js") "an earlier generator's file"
+  put (Ideil.Project.CodeSite.nextSite folder / "html-multi" / "index.html") "<html></html>"
+  Ideil.Project.CodeSite.replaceSite folder
+  let gone ← System.FilePath.pathExists (folder / "site" / "html-multi" / "gone")
+  let old ← System.FilePath.pathExists (folder / "site" / "vendor")
+  let page ← System.FilePath.pathExists (folder / "site" / "html-multi" / "index.html")
+  let left ← (← folder.readDir).mapM fun e => pure e.fileName
+  check "fresh: the new site replaces the earlier one, nothing of it left"
+    (!gone && !old && page && left == #["site"]) s!"{gone} {old} {page} {left}"
+
 private def shown' (check : Check) : IO Unit := do
-  let msg := "Blueprint generated from the code: 3 declarations in 1 modules; the graph is laid \
-    out in the page (no Graphviz `dot` on the PATH)"
+  let msg := "Blueprint generated from the code: 3 declarations in 1 modules; \
+    kernel replay: accepted, 1 modules"
   let (s, _) := cmd LeanTests.CodeSiteUi.plain .blueprintOpen
   let (s, _) := LeanTests.CodeSiteUi.checked s none
   let (s, c) := evs s [.app (.codeSiteDone "/w/proj" true false msg
@@ -297,8 +279,9 @@ private def shown' (check : Check) : IO Unit := do
 /-- Every check of this module. -/
 def run (check : Check) : IO Unit := do
   lookup check
-  graphviz check
+  output check
   runs check
+  fresh check
   shown' check
 
 end LeanTests.SiteGenerator

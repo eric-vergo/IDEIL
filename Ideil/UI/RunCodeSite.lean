@@ -249,7 +249,7 @@ def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (me
   if v.again then s.generateCodeSite v.againForce message else
   match v.pending? with
   | some o =>
-    -- the build message (the declarations, how the graph was laid out) is shown once it is open
+    -- the build message (the declarations, the kernel replay) is shown once it is open
     (s.withCode { v with pending? := none, forced := false }).serveCodeSite dir
       { o with note? := some message }
   | none =>

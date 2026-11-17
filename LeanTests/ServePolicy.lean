@@ -58,7 +58,7 @@ def page : String :=
 
 private def policyChecks (check : Check) : IO Unit := do
   check "serve: the content policy has its directives"
-    (base == "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " ++
+    (base == "default-src 'self'; script-src 'self'; " ++
       "script-src-attr 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; " ++
       "base-uri 'self'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'") base
   check "policy: tag attributes (quoted, bare, without a value)"

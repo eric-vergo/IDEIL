@@ -5,7 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Engine.SharedRuntime
 
 /-!
-# The blueprint site generator: which one runs, and how it laid the graph out
+# The blueprint site generator: which one runs, and what it printed
 
 The generated blueprint site of a project without a Verso blueprint (`Ideil.Project.CodeSite`) is
 written by verso-blueprint's `vbp code-site`. The app ships one: the generator built by the Lake
@@ -36,19 +36,19 @@ packages; the app's has none there, so the bundle carries them
 that folder for the generator's environment (`mathFontsVar`). Without them the generator leaves
 every formula to KaTeX in the page, with a warning.
 
-## The graph's layout
+## The graph and the kernel replay
 
-The generator lays the dependency graph out while it builds the site when Graphviz's `dot` is on
-its `PATH` (the one IDEiL passes on), and otherwise leaves the layout to the page, with the
-warning `Blueprint graph: no Graphviz …` in its output. `dotOnPath?` finds `dot` as the generator
-will; `layoutNote` turns that and the generator's output into the clause the build message ends
-with, so the message says once which of the two happened.
+The generator lays out and draws every view of the dependency graph itself while it builds the
+site (verso-blueprint's layered layout from the PILean library, in Lean), so IDEiL gives it
+nothing for the graph and needs no program on the `PATH` for it. What the generator prints is read
+as it comes (`drain`, `Output`): its last lines for an error message, and its last line about the
+kernel replay, which `replayNote` turns into the build message's clause.
 
 ## Main definitions
 
 * `Generator`, `locateWith`, `locate`: the generator a generation runs.
 * `mathFontsDir?`, `mathFontsVar`: the font folder the app's generator is given.
-* `dotOnPath?`, `layoutNote`, `Output`, `drain`: the Graphviz clause of the build message.
+* `Output`, `drain`, `replayNote`: what the generator printed, and the kernel replay's clause.
 
 ## References
 
@@ -168,29 +168,15 @@ none in the product). -/
 def locate (root : FilePath) : IO (Except String Generator) := do
   locateWith (← Ideil.Rt.TestHooks.get .blueprintGenerator) root
 
-/-- Graphviz's `dot` on the search path `path` (a `PATH` value), as the generator finds it: the
-first `dot` that is a file; `none` when there is none. -/
-def dotOnPath? (path : String) : IO (Option FilePath) := do
-  for dir in path.splitOn ":" do
-    if dir.isEmpty then continue
-    let p := FilePath.mk dir / "dot"
-    if (← try some <$> stat p catch _ => pure none).any (·.kind == .file) then return some p
-  return none
-
-/-- The warning the generator prints when it leaves the layout to the page. -/
-def pageLayoutWarning : String := "Blueprint graph: no Graphviz"
-
 /-- What the generator prints before each line about its kernel replay (the replay's start, each
 module, its end). -/
 def replayPrefix : String := "Kernel replay: "
 
-/-- What the generator printed: the last lines, whether it said it left the graph's layout to the
-page (`pageLayoutWarning`), and its last line about the kernel replay (`replayPrefix`). -/
+/-- What the generator printed: the last lines and its last line about the kernel replay
+(`replayPrefix`). -/
 structure Output where
   /-- The last 20 lines. -/
   tail : Array String := #[]
-  /-- A line said the page lays the graph out. -/
-  pageLayout : Bool := false
   /-- The last line about the kernel replay, without `replayPrefix`. -/
   replay? : Option String := none
   deriving Inhabited, Repr
@@ -198,7 +184,6 @@ structure Output where
 /-- `o` after the line `l`. -/
 def Output.push (o : Output) (l : String) : Output :=
   { tail := (if o.tail.size ≥ 20 then o.tail.extract 1 o.tail.size else o.tail).push l
-    pageLayout := o.pageLayout || l.startsWith pageLayoutWarning
     replay? := if l.startsWith replayPrefix then some (l.drop replayPrefix.length).copy
       else o.replay? }
 
@@ -219,15 +204,4 @@ def replayNote (out : Output) : String :=
   match out.replay? with
   | some r => s!"; kernel replay: {r}"
   | none => ""
-
-/-- The build message's clause on the graph's layout: laid out with `dot` (`dot?`, found on the
-generator's `PATH`) while the site was built, or left to the page (no `dot`, or the generator
-said so in `out`). -/
-def layoutNote (dot? : Option FilePath) (out : Output) : String :=
-  match dot? with
-  | some d =>
-    if out.pageLayout then s!"the graph is laid out in the page (Graphviz at {d} did not run)"
-    else s!"the graph was laid out with Graphviz ({d})"
-  | none => "the graph is laid out in the page (no Graphviz `dot` on the PATH)"
-
 end Ideil.Project.SiteGenerator
