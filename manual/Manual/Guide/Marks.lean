@@ -201,7 +201,12 @@ tag := "marks-editor"
   * anything about a Lean project
 :::
 
-A re-check is about the saved file: with unsaved edits the label reads `check: - (unsaved)`.
+A re-check is about the saved file: with unsaved edits the label reads `check: - (unsaved)`. The
+label keeps its `✓` only while the tab's double tick could be shown for the same reason: after an
+Undo back to the saved text it reads `check: - (text changed)` until the next save, and while the
+engine checks the file again or has stopped, `check: - (not confirmed)`. The tick beside a
+declaration follows the same rule: it is gone while the file is checked again, while a re-check
+runs, and with unsaved edits.
 
 # On a Generated Site
 %%%

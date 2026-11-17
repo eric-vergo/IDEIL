@@ -50,10 +50,14 @@ example a `run_cmd` that replaces a constant after the forged one was added, or 
 imported module that changes what `LeanExport` writes), so that con-leche accepts and the tab shows `✓✓`?
 What would `leanchecker --fresh` say on the same module?
 
-**Q5.** Find a state in which the status bar's check item (`check: con-leche ✓ N`, a text label shown while the
-buffer is not dirty, `Ideil/UI/View/StatusBar.lean` `checkShown`) and the tab's mark (data with its
-generation) disagree. Does either then say more than is true? (One such state is known: an Undo back to the
-saved text keeps the label's `✓` while the tab shows the dash; `MARKS.md`, "Status bar items".)
+**Q5.** Find a state in which the status bar's check item (`check: con-leche ✓ N`,
+`Ideil/UI/View/StatusBar.lean` `checkShown`), the tick beside a declaration (`Ideil/UI/Chrome.lean`
+`declMark`) and the tab's mark disagree about a second checker's acceptance. All three read one function
+(`EditorDoc.recheckAccepted`; `MARKS.md`, "The rule of the tick"), and `LeanTests/VerdictCurrency.lean`
+holds them to agree over a list of states: is a state missing from that list in which one of them shows
+the acceptance and another does not? (A tab with a warning elsewhere in the file shows the warning count
+while a clean declaration keeps its tick: the acceptance is of the file, and the tab reports the warning
+first.)
 
 **Q6.** The state without a second checker says "Lean's elaborator reported no errors or warnings for this
 text; not checked by a second checker: WHY" and is drawn as a dash. Is that true in every state that produces

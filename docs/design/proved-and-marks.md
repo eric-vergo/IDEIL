@@ -10,7 +10,8 @@ are drawn on tabs, in the gutter and in the status bar.
 The code lives in:
 
 - `Ideil/UI/EngineReport.lean`: the engine, kernel and re-check items as data (`EngineRun`, `KernelRun`,
-  `CheckRun`) and the per-document record of them (`DocVerdict`).
+  `CheckRun`), the per-document record of them (`DocVerdict`) and the rule of the tick
+  (`DocVerdict.recheckAccepted`).
 - `Ideil/UI/State/TabCheck.lean`: a tab's check state (`TabCheck`) and the function that decides it
   (`State.tabCheck?`, `State.kernelOf`, `State.checkOf`).
 - `Ideil/UI/EngineBridge/Poll.lean`, `Ideil/UI/EngineBridge/Kernel.lean`: the bridge that turns engine answers
@@ -86,10 +87,44 @@ mislabelled as compiled code; it is still flagged.
 | `✓✓` on a tab (the only tick; success colour) | the engine **stated finished** this tab's current text generation; the build products it imported **confirmed** unchanged at this operation epoch; the file was elaborated with the **project's settings**; no errors and no warnings; nothing pending; the buffer **saved**; and the re-check's verdict **for this generation** is `accepted` |
 | `K+` on a tab (a ring, dim) | as `✓✓` up to the re-check, and the lean4lean replay of this generation passed |
 | `–` on a tab (a dash, dim) | as `✓✓` up to the re-check, on a route where Lean's kernel runs inline; no second checker's acceptance (unsaved, re-check off, no checker on this route, not run yet, text changed since) |
-| `✓✓` (or `✓` in a narrow column) beside a declaration | the re-check accepted the file in this operation epoch, the declaration has constants, and the engine item is `ready` for the current generation |
-| `○` beside a declaration (dim) | lean4lean replayed the command that declared it in this epoch, the re-check has not accepted the file, and the engine item is `ready` for the current generation |
+| `✓✓` (or `✓` in a narrow column) beside a declaration | the rule of the tick below holds of the document, the declaration statuses are those of the engine's present run on this generation, and the declaration has constants |
+| `○` beside a declaration (dim) | the engine item is `ready` for the current generation, the replay's verdict is of this generation, the statuses are those of the present run, lean4lean replayed the command that declared it, and the rule of the tick does not hold |
 | `–` beside a declaration (dim) | Lean's "goals accomplished" message and no second checker's acceptance |
-| `check: con-leche ✓ N` (status bar) | the re-check's last answer for this document in the current epoch is `accepted`, the buffer is not dirty, the file has no errors (else `check: - (unsaved)` or `partial`) |
+| `check: con-leche ✓ N` (status bar) | the rule of the tick below holds of the document and the file has no errors (else `check: - (unsaved)`, `check: - (text changed)`, `check: - (not confirmed)` or `partial`) |
+
+### The rule of the tick
+
+One function decides whether a second checker's acceptance may be shown for a document,
+`DocVerdict.recheckAccepted` (`EditorDoc.recheckAccepted` for a tab), and every display of the acceptance
+reads it: the tab's double tick (`State.tabCheck?` through `DocVerdict.checkAccepts`), the tick beside a
+declaration and the words of a press on it (`EditorDoc.declKernel`, `Chrome.declShown`), and the status
+bar's check item with the hovers and menus that quote it (`checkShown`). It holds exactly when all of
+these do:
+
+1. the engine item kept with the document is `ready` **for the text's current generation**: a running
+   engine stated that it finished this text, with its inputs confirmed and the project's settings;
+2. no line of a check in progress is set for the document;
+3. the buffer is saved;
+4. the re-check item kept with the document is `accepted` **for that same generation**. The item is one
+   value: a re-check that is asked for or runs makes it `pending` or `running`, so an acceptance here is
+   one that no re-check of this text is pending or in flight behind.
+
+The tick beside a declaration needs two more things, both about the declaration statuses it is drawn
+from: the statuses are those of the engine's present run on this generation (`UIDeclStatuses.gen?`,
+`EditorDoc.declCurrent`), and the declaration has constants. The bridge stamps statuses with the
+generation the engine held when it was asked, and only for an answer it took with no operation ended or
+in flight since the question; the reducer clears the stamp whenever an engine item other than a finished
+check is recorded for the document (`State.applyEngineUpdate`), which every restart, stop and edit sends
+before the next `ready`. The bridge's own merge of the re-check into the statuses
+(`UIKernelState.verified`) is not an acceptance by itself: a rejection and a run in flight are shown as
+merged, an acceptance only under the rule.
+
+Before this rule the gutter read the merged state alone, gated by the engine item. The statuses a
+document holds are replaced only when the next ones arrive, so after an engine had started again on
+changed imports and reported its finished check, the statuses of the run before were still there, with
+that run's acceptance in them, until the new ones came: a tick beside a declaration that the new run had
+found an error in. The order (the answer about the inputs before the answer about the statuses) is rare
+on an idle machine and common on a loaded one. `forcedRestart` in the oracle forces it.
 
 `State.checkOf` decides the tab's state from the diagnostics and what the kernel says (`KernelSays`), first
 match wins: errors, a kernel's rejection, warnings, a verdict still to come, "not checked by any kernel",
@@ -183,7 +218,19 @@ opens without errors; it starts on the first poll where the engine is quiet (not
 pending) and no other check runs (`checkWanted`, `startCheck`). It exports the environment the engine holds
 then, from memory, not from disk. The lean4lean replay is asked for on every finished version when the kernel
 route is `lean4lean` (`routeWanted`, `startRoute`). A check or replay lost to a replaced supervised worker is
-not a verdict: it runs again on the new worker, twice at most (`Shared.checkLost`, `routeLost`).
+not a verdict: it runs again on the new worker, twice at most (`Shared.checkLost`, `routeLost`). The
+declaration statuses of a finished text stay wanted while another request for statuses is in flight
+(`Local.declWanted`: a request of the tab shown before, a progressive one), and an answer dropped because
+an operation was in flight is asked for again, so a finished text always gets its statuses.
+
+### The bridge says when it is at rest
+
+`EngineBridge.unrest?` names what the bridge still owes the marks (an op in flight or wanted, a busy
+engine, unconfirmed inputs, a re-check, replay or status request wanted or running, an answer not taken,
+Lake's answer to come, a hidden tab's text not handed over), and `quiescent` is its absence;
+`Shared.inputsRounds` counts the rounds of the periodic question about the inputs, which goes on at rest.
+The oracle waits on these and on nothing else, so its verdict does not depend on how fast the machine
+is.
 
 ## Declaration status
 
@@ -247,8 +294,8 @@ text ("…; N open Lean files are not checked", `State.problemsEmptyText`), so a
 ### Gutter
 
 `Chrome.declGlyph` and `Chrome.declMark` decide one mark per declaration, drawn by `Ideil/UI/PxGutter.lean`; a
-press shows `RunMouse.declStatusText` ("KIND NAME: …"). A tick or a ring is shown only while the document's
-engine item is `ready` for the text's current generation, so never for a document of which no engine item was
+press shows `RunMouse.declStatusText` ("KIND NAME: …"). A tick is shown only under the rule of the tick, a ring only under the same rule for the replay
+(`EditorDoc.replayPassed?`), so never for a document of which no engine item was
 reported; for a file without its project's settings neither the tick, the ring nor the dash is shown. A declaration whose lines no longer match the lines its status was computed for has no mark
 (`Chrome.declAt`), and one reaching below the first edited line has none until the next statuses
 (`EditorDoc.declFresh`). The GUI draws `check-all` where the line-number column has room and `check` where it is
@@ -261,8 +308,10 @@ When shown, the bar's engine item says what the engine does (`supervised idle`; 
 `Poll.idleMark`), the kernel item the route and, for lean4lean, its last verdict in words (`kernel: lean4lean
 replayed N (imports as given)`, `StatusBar.replayWords`), and the check item the re-check's last answer for this
 document in the current epoch (`Verify.Verdict.label`). A label with a `✓` is replaced while the buffer has
-unsaved changes (`check: - (unsaved)`), while the file has errors (`partial`), and while the file was elaborated
-without its project's settings (`StatusBar.withoutTick`). The bar's labels and the tabs read the same facts:
+unsaved changes (`check: - (unsaved)`), while the text is not the one the re-check accepted (`check: - (text
+changed)`), while no finished check of this text is on record (`check: - (not confirmed)`), while the file has
+errors (`partial`), and while the file was elaborated without its project's settings
+(`StatusBar.withoutTick`): the label keeps its `✓` only under the rule of the tick. The bar's labels and the tabs read the same facts:
 the bridge sends each item as data with its label (`EngineUpdate.engineRun`, `kernelRun`, `checkRun`), and the
 tab state and the bar's colours read the data, never the label's text.
 
@@ -302,6 +351,15 @@ green. The rule per node, per count and after a rejection is in `site-kernel-rep
   by a hash of the import closure's contents (exact, but reads gigabytes for a Mathlib file) or by a file-system
   watcher on the build folders (events can be lost, and a build writes thousands of files). Rejected for the
   modification time and size of exactly the files Lean loaded, which is what Lake's own traces rest on.
+- **Deciding the gutter's tick in the bridge alone** (the merged `verified` state, with a rule there that
+  mirrors the tab's). Two computations of one fact drift: the bridge keys its merge on the operation epoch,
+  the tab on the generation, and the statuses arrive on their own schedule. Rejected for one function in
+  the UI core that both read.
+- **Clearing a document's declaration statuses when its engine starts again.** It would also take the
+  errors' and the `sorry` marks away while the diagnostics of the run before stay on screen. Rejected for
+  the stamp: the statuses stay, and nothing positive is drawn from them.
+- **Holding back `ready` until the statuses of the finished text arrived.** It ties the tab's mark to a
+  request that the external engine does not answer at all. Rejected for the same stamp.
 - **Carrying the generation in each item of an engine report**, so an answer is recorded at its own generation
   whatever the text is by then. Equivalent for what is shown (a generation never comes back), but it changes
   `EngineUpdate` and every producer of it; the window check on the bridge side is enough.
@@ -326,14 +384,18 @@ green. The rule per node, per count and after a rejection is in `site-kernel-rep
   disk, Replace in Files, recovery, Restart Engine, a worker that dies silently, an import that changes, a build
   that ends, Lake's answer arriving late or not at all). After every step a positive mark must imply that a
   running engine finished exactly the tab's text against current inputs with the project's settings and found
-  it clean; the double tick also that the independent check accepted that text and those inputs, and that the
-  buffer is saved. Planted runs (the disk check switched off) must be caught; forced orders of events cover the
-  answer-against-Undo and finished-between-polls cases; a static count of every place that assigns a tab's
+  it clean; the double tick, on a tab or beside a declaration, also that the independent check accepted that
+  text and those inputs, and that the buffer is saved. After every operation the loop runs until the bridge
+  reports that it is at rest and every engine was asked about its inputs again; the marks are then held to
+  the property in full, whatever the load. Planted runs (the disk check switched off) must be caught;
+  forced orders of events cover the answer-against-Undo, finished-between-polls and
+  restarted-before-its-statuses cases; a static count of every place that assigns a tab's
   buffer keeps them going through `EditorDoc.withText`.
 - `LeanTests/TabCheckStates.lean`: each tab state and its words, and the table of combinations of the engine,
   kernel and check items.
 - `LeanTests/VerdictCurrency.lean`: reports of another generation, another document, the bridge's restore on a
-  tab switch.
+  tab switch; the tab, the gutter, the words of a press and the bar's check item showing the acceptance in
+  exactly the same states.
 - `LeanTests/CheckedWords.lean`: the wording of every display that says something was checked, pinned to the
   state behind it.
 - `LeanTests/StatusBarHidden.lean`: the tab marks while the bar is hidden.
@@ -371,8 +433,8 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
 7. **The re-check covers the saved file and what it uses**, exported from the engine's process, which also runs
    the project's metaprograms; imported declarations the file does not use are not checked
    (`second-checker.md`).
-8. **The bar's check label and the tab can differ**: the label keeps its `✓` while the buffer is not dirty, also
-   when the generation moved (an Undo back to the saved text), where the tab shows the dash.
+8. **A tab with warnings and the gutter**: the re-check's acceptance is of the file, so a declaration of a
+   file with a warning elsewhere keeps its tick while the tab shows the warning count.
 9. **A declaration's sorry after an error** is shown `ok` (no mark) by `demoteDependentSorry`, a heuristic; the
    tab shows the file's errors either way.
 10. **The verdict oracle uses stand-in engines**; the real engines' production of "finished" is tested end to
