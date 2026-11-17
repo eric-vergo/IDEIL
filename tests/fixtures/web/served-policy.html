@@ -12,10 +12,12 @@ window.addEventListener('load', () => {
   document.getElementById('later').innerHTML = '<img src="missing2.png" onerror="window.h = 3">';
   const s = document.createElement('script'); s.textContent = 'window.ins = 1;'; document.body.appendChild(s);
   const b = document.createElement('base'); b.href = 'http://127.0.0.2:9/'; document.head.appendChild(b);
-  // the smallest WebAssembly module (its header): compiled only where the policy allows WebAssembly
-  try {
-    WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(() => { window.wasm = 1; }, () => {});
-  } catch (e) {}
+  // the smallest WebAssembly module (its header), instantiated at once and in steps, and an eval: each runs only
+  // where the policy allows WebAssembly or eval (WebKit compiles a module either way; instantiating it is refused)
+  const wb = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+  try { WebAssembly.instantiate(wb).then(() => { window.wasm |= 1; }, () => {}); } catch (e) {}
+  try { new WebAssembly.Instance(new WebAssembly.Module(wb)); window.wasm |= 2; } catch (e) {}
+  try { eval('1'); window.wasm |= 4; } catch (e) {}
   setTimeout(() => {
     document.title = 'policy done h=' + h + ' j=' + j + ' ext=' + ext + ' ins=' + ins + ' body=' + body +
       ' wasm=' + wasm;
@@ -27,7 +29,7 @@ window.addEventListener('load', () => {
 <body style="font:16px -apple-system,sans-serif;margin:24px">
 <h1>Content policy</h1>
 <p>Fixture of <code>tests/gui/served_policy.txt</code> (<code>tests/gui/app-flows.sh</code> flow <code>policy</code>):
-served by IDEiL's site server, this page tries what its content policy forbids (WebAssembly among it) and records
+served by IDEiL's site server, this page tries what its content policy forbids (WebAssembly and eval among it) and records
 what ran.</p>
 <img id="hi" src="missing.png" onerror="window.h = 1" alt="">
 <div id="hc" onclick="window.h = 2">an element with an inline handler</div>
