@@ -212,7 +212,7 @@ jobs="${IDEIL_TEST_JOBS:-$(python3 -c 'import os; print(max(1, min(8, (os.cpu_co
 export IDEIL_TEST_JOBS="$jobs"
 stamp="$(date +%Y%m%d-%H%M%S)"; L="$root/.lake/accept/$stamp"; mkdir -p "$L"; ln -sfn "$stamp" "$root/.lake/accept/latest"
 now() { python3 -c 'import time; print("%.1f" % time.time())'; }  # now: seconds since the epoch, one decimal
-T0=$(now)
+START=$(now)
 bash scripts/crashdump-check.sh snapshot "$L/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$root"
 python3 -I scripts/home_guard.py snapshot "$L/home.before" >"$L/home-guard.log" 2>&1
 dirty=""; git diff --quiet HEAD 2>/dev/null || dirty=" + uncommitted changes"
@@ -474,7 +474,7 @@ for i in "${!NAMES[@]}"; do
   printf '| %-12s | %-6s | %7s | %5s | %s\n' "${NAMES[$i]}" "${RES[$i]}" "${SECS[$i]}" "$n" "${NOTE[$i]}"
   printf '| %-12s | %-6s | %7s | %5s |   %s\n' "" "" "" "" "${LOGS[$i]}"
   done
-wall="$(python3 -c "print(round($(now) - $T0))")"
+wall="$(python3 -c "print(round($(now) - $START))")"
 echo
 echo "accept: wall ${wall} s; GUI lock held ${lockheld} s, waited ${lockwait} s for it; IDEIL_TEST_JOBS=$jobs; logs $L"
 verdict
