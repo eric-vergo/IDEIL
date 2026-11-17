@@ -11,13 +11,36 @@ formats may change. There is no released binary.
 
 ## What you need
 
-- A Mac with Apple silicon and macOS 26 or later, with the Xcode command line tools (`clang`).
+A Mac with Apple silicon and macOS 26 or later. Besides what macOS ships (bash, `awk`, `sed`, `shasum`,
+`hdiutil`, `plutil` and the like), these are named by the commands in this file.
+
+Required to build and run the app and the terminal editor:
+
+- The Xcode command line tools (`clang`, `git`, and what bundling uses: `codesign`, `iconutil`, `otool`,
+  `install_name_tool`, `strip`).
 - [elan](https://github.com/leanprover/elan), with Lean 4.35.0 (the version `lean-toolchain` names).
-  IDEiL does not bring its own Lean: it uses the toolchains elan keeps in `~/.elan`.
+  IDEiL does not bring its own Lean: it uses the toolchains elan keeps in `~/.elan`, and the scripts stop
+  when the pinned one is missing.
 - For the app: raylib 6.2 from Homebrew (`brew install raylib`). The build checks the files it links
   against the hashes in `lakefile.lean` (`raylibPin`) and stops on another raylib; `RAYLIB_PREFIX`
   names a raylib somewhere else.
-- For the tests: Node 22 and Python 3 with `pexpect` and `pyte`.
+- Python 3 (`python3`).
+
+Required by `bash scripts/qa.sh` (checked once before any stage runs: it names every missing tool and
+runs nothing):
+
+- GNU `timeout` (or `gtimeout`), from GNU coreutils (`brew install coreutils`): macOS has none, and
+  every stage runs under it.
+- The Python modules `pexpect` and `pyte` (`python3 -m pip install pexpect pyte`), for the terminal
+  suite (`tests/pty`); `qa.sh --no-pty` leaves that suite out and then needs neither.
+
+Optional:
+
+- Node 22: `scripts/bootstrap.sh` asks for it (it installs the npm packages of `tests/harness`,
+  Playwright with Chromium among them), and the comparison with VS Code (`tests/parity/vscode`) uses it.
+  `qa.sh`, `gate.sh`, `bundle-app.sh` and `docs-build.sh` do not.
+- `IDEIL_QA_DOCS=off` (or `qa.sh --no-docs`) leaves the manual's build out of `qa.sh`; the manual needs
+  no further tool, only its pinned packages.
 
 ## Building
 

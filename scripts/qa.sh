@@ -7,6 +7,11 @@
 #   scripts/qa.sh --serial today's order, one stage at a time, the pty suite as one unittest process
 #   scripts/qa.sh --no-pty / --no-docs   leave those stages out (scripts/accept.sh runs them itself)
 #   IDEIL_QA_DOCS=off      skips the docs gate (scripts/docs-build.sh)
+#   scripts/qa.sh --tools-selftest   the pre-flight below on stand-in PATHs (no build, nothing else runs)
+# Before any stage runs, the tools the stages need are checked once (the README's "What you need" names each):
+# `timeout` or `gtimeout` (GNU coreutils; every stage is bounded by it), git, python3, clang, and for the pty suite
+# the Python modules pexpect and pyte (not with --no-pty). One message names every missing one and the run ends
+# with status 1; no stage runs unbounded.
 # Parallel runs (docs/design/testing.md): the build stages run first, one after the other;
 # then every test stage at once (scripts/par.py, IDEIL_TEST_JOBS workers; logs as before), the pty suite
 # sharded (tests/pty/run_par.py: same verbose lines and `Ran N tests` / `OK` lines); a failed `unit`
@@ -26,6 +31,61 @@
 # Shell, not Lean: it is the suite runner around lake, the test binaries, pytest and the other
 # gates.
 set -u
+# preflight_tools [--no-pty]: every required tool is on PATH (the README's "What you need"): prints one message naming
+# each missing one and returns 1, else returns 0. It runs first, before anything is sourced or started.
+preflight_tools() {
+  local missing="" a pty=1
+  for a in "$@"; do [ "$a" = --no-pty ] && pty=0; done
+  command -v timeout >/dev/null 2>&1 || command -v gtimeout >/dev/null 2>&1 ||
+    missing="$missing
+  - timeout or gtimeout (GNU coreutils: brew install coreutils; README: What you need, required)"
+  command -v git >/dev/null 2>&1 || missing="$missing
+  - git (the Xcode command line tools; README: What you need, required)"
+  command -v clang >/dev/null 2>&1 || missing="$missing
+  - clang (the Xcode command line tools; README: What you need, required)"
+  if ! command -v python3 >/dev/null 2>&1; then
+    missing="$missing
+  - python3 (README: What you need, required)"
+  elif [ $pty = 1 ] && ! python3 -c 'import pexpect, pyte' >/dev/null 2>&1; then
+    missing="$missing
+  - the Python modules pexpect and pyte (python3 -m pip install pexpect pyte; README: What you need, required for the
+    pty suite; --no-pty leaves that suite out)"
+  fi
+  [ -z "$missing" ] && return 0
+  echo "qa: FAIL (required tools are missing; nothing ran):$missing" >&2
+  return 1
+}
+# tools_selftest: the pre-flight on a PATH of stand-ins: a tool missing is named and fails, a complete set passes.
+tools_selftest() {
+  local d bad=0 t out rc
+  d="$(mktemp -d /tmp/ideil-qa-tools.XXXXXX)" || return 1
+  mkdir "$d/none" "$d/all" "$d/nopy"
+  for t in git clang; do printf '#!/bin/sh\nexit 0\n' >"$d/all/$t"; chmod +x "$d/all/$t"; cp "$d/all/$t" "$d/none/$t"; done
+  printf '#!/bin/sh\nexit 0\n' >"$d/all/python3"; chmod +x "$d/all/python3"; cp "$d/all/python3" "$d/none/python3"
+  printf '#!/bin/sh\nexit 1\n' >"$d/nopy/python3"; chmod +x "$d/nopy/python3"; cp "$d/all/git" "$d/all/clang" "$d/nopy/"
+  cp "$d/all/git" "$d/all/timeout"; cp "$d/all/git" "$d/nopy/gtimeout"
+  # no timeout at all: named, status 1
+  out="$(PATH="$d/none" /bin/bash "$0" --tools-check 2>&1)"; rc=$?
+  { [ $rc = 1 ] && printf '%s' "$out" | grep -q 'timeout or gtimeout' && printf '%s' "$out" | grep -q 'nothing ran'; } ||
+    { echo "tools-selftest: a missing timeout is not named and refused: rc=$rc $out"; bad=1; }
+  # python3 present but without the pty modules: named; --no-pty leaves them out
+  out="$(PATH="$d/nopy" /bin/bash "$0" --tools-check 2>&1)"; rc=$?
+  { [ $rc = 1 ] && printf '%s' "$out" | grep -q 'pexpect and pyte'; } ||
+    { echo "tools-selftest: missing Python modules are not named and refused: rc=$rc $out"; bad=1; }
+  out="$(PATH="$d/nopy" /bin/bash "$0" --tools-check --no-pty 2>&1)"; rc=$?
+  [ $rc = 0 ] || { echo "tools-selftest: --no-pty still asks for the pty modules: rc=$rc $out"; bad=1; }
+  # every tool present: passes
+  out="$(PATH="$d/all" /bin/bash "$0" --tools-check --no-pty 2>&1)"; rc=$?
+  [ $rc = 0 ] || { echo "tools-selftest: a complete set is refused: rc=$rc $out"; bad=1; }
+  rm -rf "$d"
+  [ $bad = 0 ] && { echo "qa: tools selftest PASS"; return 0; }
+  echo "qa: tools selftest FAIL"; return 1
+}
+case "${1:-}" in
+  --tools-selftest) tools_selftest; exit $? ;;
+  --tools-check) shift; preflight_tools "$@"; exit $? ;;
+esac
+preflight_tools "$@" || exit 1
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
 source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -40,7 +100,7 @@ for a in "$@"; do
     --serial) SERIAL=1 ;;
     --no-pty) PTY=0 ;;
     --no-docs) DOCS=0 ;;
-    -h|--help) sed -n '4,23p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,32p' "$0"; exit 0 ;;
     *) echo "qa.sh: unknown argument $a" >&2; exit 2 ;;
   esac
 done
@@ -56,12 +116,10 @@ GUI_SHARDS="${IDEIL_GUI_SHARDS:-4}"; GUI_CLAIMS="$LOG_DIR/gui-claims"; GUI_COSTS
 declare -a RESULTS=()
 FAILED=0
 
-if command -v timeout >/dev/null 2>&1; then TIMEOUT=timeout
-elif command -v gtimeout >/dev/null 2>&1; then TIMEOUT=gtimeout
-else TIMEOUT=""; echo "warning: no timeout/gtimeout (brew install coreutils); stages run unbounded"; fi
+if command -v timeout >/dev/null 2>&1; then TIMEOUT=timeout; else TIMEOUT=gtimeout; fi  # one exists: preflight_tools
 run_bounded() {  # run_bounded <secs> <cmd...>
   local secs=$1; shift
-  if [ -n "$TIMEOUT" ]; then "$TIMEOUT" --foreground -k 10 "$secs" "$@"; else "$@"; fi
+  "$TIMEOUT" --foreground -k 10 "$secs" "$@"
 }
 
 stage() {  # stage <name> <timeout-seconds> <cmd...>
@@ -144,7 +202,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest && bash scripts/qa.sh --tools-selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries
@@ -219,7 +277,7 @@ if [ ${#T[@]} -gt 0 ]; then
   for t in "${T[@]}"; do
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")
     cmd="$(printf '%q ' "$@")"
-    if [ -n "$TIMEOUT" ]; then cmd="$TIMEOUT --foreground -k 10 $secs $cmd"; fi
+    cmd="$TIMEOUT --foreground -k 10 $secs $cmd"
     # stdout and stderr apart: a child's stderr line cannot split a test binary's PASS / FAIL line
     printf '%s\t%s >%q 2>%q\n' "$n" "$cmd" "$LOG_DIR/$n.log" "$LOG_DIR/$n.stderr.log" >>"$jobs"
     printf '%s\n' "$cmd" >"$LOG_DIR/$n.cmd"  # for a retry (bash 3.2 has no associative arrays)
