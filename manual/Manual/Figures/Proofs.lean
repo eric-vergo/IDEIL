@@ -28,8 +28,12 @@ figure to it (`proves :=`). PILean's rule for that link (`figure_proves`) wants 
 constant in the statement, after `let`s, `have`s and beta-redexes are reduced and with nothing
 unfolded, so a statement about the data alone would be refused; the equation is what names the
 figure, and a change to what the figure draws that the equation no longer describes stops the
-build. The link points to a statement about the figure; the rule checks names and axioms, not
-what the statement says, and the drawing functions themselves are not proved.
+build. The drawing functions are `@[irreducible]`, so that such a change fails the equation with a
+type mismatch instead of an unfolding of the drawing that runs out of heartbeats. A change of
+data that leaves the second conjunct true (another container size, a trackpad delta, another
+path) is still described correctly by the theorem and builds. The link points to a statement
+about the figure; the rule checks names and axioms, not what the statement says, and the drawing
+functions themselves are not proved.
 
 * `splitFigure` — a split view laid out at three sizes (`SplitView.layout`): every view within its
   limits, the sizes filling the container (`layout_contentSize`);

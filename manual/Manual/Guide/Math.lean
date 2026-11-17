@@ -117,6 +117,8 @@ example `IDEiL: formula too large to draw (1,100 em wide; at most 1,000)`. The l
 
 - a size written in a formula is cut to 100 em (KaTeX's `maxSize`);
 - at most 10,000 characters of source, and macros that expand to at most 20,000 tokens;
+- arguments nested in each other read as at most 1,000,000 tokens in all (an argument inside ten
+  others is read eleven times), and at most 1,000 levels of nesting;
 - at most 1,000 em wide and 1,000 em high, and at most 10,000 parts (glyphs, rules and paths).
 
 A display formula taller than 200 rows is cut there, in the editor's block rows, the Markdown
