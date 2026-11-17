@@ -154,9 +154,9 @@ this area have different strength:
 - **A forged proof.** A solution whose proof rests on a constant added with the kernel off has no `sorry` and no
   extra axiom, so the comparison's conditions are met. The kernel replay rejects the export, and the headline
   says "Not accepted: the kernel checker rejected this build" with the checker's message (`MATRIX.md` rows M10
-  and M12). Where no replay gives a verdict (a replay stopped at a limit or on an error: "with no verdict of a
-  kernel replay"; no checker, a module with two compiled files, a site built without a replay: "not replayed
-  by a kernel") the headline does not say "proved" (rows M11, M13).
+  and M12). Where no replay gives a verdict (a replay stopped at a limit or on an error, such as a module with two
+  compiled files: "with no verdict of a kernel replay"; no checker, a site built without a replay: "not
+  replayed by a kernel") the headline does not say "proved" (rows M11, M13).
 
 ## 7. The Lean statement says what the informal statement says
 

@@ -108,10 +108,11 @@ accepts without a proof, so it is not shown as proved".
 - **A rejected replay** gives "Not accepted: the kernel checker rejected this build" with the checker's
   message, in the error colour. One export holds what every root depends on and `leanchecker` stops at its first problem, so what
   else it would have rejected is not known: a rejection stands against every node and the headline.
-- **No verdict** (a replay started and stopped: a time or memory limit reached, an error) gives the neutral
+- **No verdict** (a replay started and stopped: a time or memory limit reached, a module with two compiled
+  files, an error) gives the neutral
   wording with the reason: "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled
   files report, with no verdict of a kernel replay", and the node mark `◇`. **Nothing replayed** (no checker
-  found, the export over its size limit, a module with two files, no worker, the replay switched off) says
+  found, the export over its size limit, no worker, the replay switched off) says
   "…, not replayed by a kernel" with the reason. The words of every state are in the fork's manual, "What each
   state says", and its test `BlueprintReplayWording` renders each combination.
   When the worker stopped before it compared anything, a site from code has no headline card but "Not
