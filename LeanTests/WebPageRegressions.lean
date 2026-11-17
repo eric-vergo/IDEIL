@@ -137,7 +137,7 @@ def nestedWorkspace (check : Check) : IO Unit := do
       (fx / "Other" / "Other.lean")
     check "computeSearchPath with missing dependencies: no Lake, the not-downloaded warning"
       (r.source == "none" && r.warning? ==
-        some "dependencies not downloaded in Other (ghost): Build fetches them")
+        some "dependencies not downloaded in Other (ghost): Build (F7) fetches them")
         s!"{repr r.warning?}"
   | _, _ => check "workspaces found" false ""
   -- a project copied somewhere under another workspace's `.lake` (a test copy, build output) is

@@ -536,7 +536,7 @@ def runTiming (ck : Check) : IO Unit := do
       | some p => ((p.frame (if i % 2 == 0 then .ideilLight else .light2026)).resolve
           (p.pal .ideilLight)).cols
       | none => 0
-    let (load, r) ← ThProv.withTimingLock (owner := "(LeanTests/ThPair.lean timing)") do
+    let (load, r) ← ThProv.withTimingLock (owner := "LeanTests/ThPair.lean timing") do
       let _ ← ThProv.timeRuns 5 (nudge two)
       let a ← ThProv.timeRuns 30 (nudge two)
       let b ← ThProv.timeRuns 30 (nudge one)

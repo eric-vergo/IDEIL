@@ -386,7 +386,7 @@ def runTiming (ck : Check) : IO Unit := do
     let bare (i : Nat) : Nat :=
       let s := at_ i
       (PxFrame.screen s (render s s.cols s.rows)).chrome.size
-    let (load, r) ← ThProv.withTimingLock (owner := "(LeanTests/ThCompose.lean timing)") do
+    let (load, r) ← ThProv.withTimingLock (owner := "LeanTests/ThCompose.lean timing") do
       let _ ← ThProv.timeRuns 5 nudge
       let a ← ThProv.timeRuns 40 nudge
       let b ← ThProv.timeRuns 30 probes

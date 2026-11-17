@@ -1,0 +1,286 @@
+# Project settings and the no-project state
+
+A Lean file of a Lake project is elaborated with what Lake says about it: the `.olean` roots of its
+imports, the native libraries and plugins they need, and the options the lakefile sets for its
+package and library (`leanOptions`, for example `autoImplicit = false`). This note covers how IDEiL
+asks Lake for that (`Ideil/Project/Setup.lean`), how the answer is reused across the files of a
+project (`Setup.ProjectRecord`, `Ideil/Project/Engines.lean`), whom a lookup that is still running
+asks whether it may go on (`Ideil.Rt.Permit.stillHeld`), what a check made without the project's
+settings may show (the `L?` state: `Ideil.UI.EngineRun.noProject`, `Ideil/UI/EngineBridge/Poll.lean`,
+`Ideil/UI/State/TabCheck.lean`, `Ideil/UI/Chrome.lean`, `Ideil/UI/View/StatusBar.lean`,
+`EngineMain.lean`), and how a file outside any Lake project is treated. The words for what each mark
+means are defined in `docs/proved/VOCABULARY.md` and placed in `docs/proved/MARKS.md`; this note uses
+them and does not redefine them.
+
+## The problem
+
+A file elaborated without its project's options can succeed where `lake build` fails: in a project
+with `autoImplicit = false`, a file that only elaborates with it on would show no error. If the
+editor then showed its ordinary marks, a reader would take the absence of errors, or a second
+checker's acceptance of what was elaborated, for the project's verdict. Lake can fail to answer for
+a file for several reasons: an import was edited and not rebuilt (`lake --no-build setup-file`
+exits 3), the lookup ran over its time limit, it failed, it was stopped because trust was taken
+back, or its output could not be read.
+
+The requirements:
+
+1. A check made without the project's settings is never a positive mark, anywhere: tab, gutter,
+   status bar, command line.
+2. What such a check found that is bad news (errors) is still shown: an error found without the
+   options is a real problem far more often than not (a missing import).
+3. The first file of a project pays Lake's lookup; later files of the same project start at once,
+   and their own lookup runs behind them. A later file that turns out to need more than its quick
+   start had is restarted once, with a message.
+4. A lookup that is running asks whether it may go on, of the authority that allowed it, and of no
+   other: the editor's trust decision for the editor's lookups, the command line for a file the user
+   named on it.
+
+## The design
+
+### The lookup
+
+`Setup.computeFull` runs two Lake processes side by side in the workspace root, with the workspace
+toolchain's `lake` (`lakeFor`) and its toolchain environment:
+
+1. `lake --no-build setup-file <file>` (`runSetupFile`): the `.olean` files of the file's imports
+   (their `lib/lean` roots become the search path), the native libraries (`dynlibs`), the plugins
+   (Lake 5 lists the shared libraries of precompiled modules under `plugins`) and the options
+   (`SetupResult.options`, kept as a JSON object and handed to the engine, as Lean's server does).
+   `--no-build` makes it exit at once (code 3) when an import is out of date, so a project that was
+   never built reports "run build" instead of starting a long build; the warning names the first
+   unbuilt module and the command that builds it (`notBuiltFor`, `Ideil.Project.DefaultTarget`).
+2. One `lake env printenv` (`lakeEnv`): Lake's `LEAN_PATH` (the project-wide roots) and
+   `LEAN_SRC_PATH` (for go-to-definition). When `setup-file` fails, `LEAN_PATH` from this run stands
+   in for its roots.
+
+`setup-file` lists only the roots of this file's imports, so the workspace's library directories
+are appended (`projectLibDirs`: the root's and every manifest package's `.lake/build/lib/lean` that
+exists). No Lake runs while dependencies are missing (`missingDeps`: `setup-file` and `lake env`
+would download them) or while the toolchain cannot be used. Every Lake run has a time limit
+(30 s) and runs through `runWithTimeout`, which says how it ended (`RunEnd.exited`, `timedOut`,
+`stopped why`); each ending has its own warning text (`lookupTimeoutMessage`,
+`lookupStoppedMessage`), never folded into one.
+
+Answers are cached per (workspace root, file) in the app's process only, with the stamps
+(modification time in seconds and nanoseconds, and size) of the watched files: `lakefile.lean`,
+`lakefile.toml`, `lake-manifest.json` and `lean-toolchain` in the root, each also when it is created
+or removed (`watchedFiles`). A changed stamp runs Lake again; a finished build forgets the
+workspace (`invalidate`). An answer with a warning is not cached.
+
+### The project record
+
+The first full lookup in a workspace also fills its `ProjectRecord`, kept per root in the app's
+process (never on disk) and valid while the watched files keep their stamps: the project-wide roots
+(Lake's `LEAN_PATH` plus `projectLibDirs`), `LEAN_SRC_PATH`, the options of the file whose lookup
+made it, and whether the project has precompiled libraries. The record is made only from a
+successful `lake env`.
+
+`Setup.startSetup` decides what an engine starts with: the file's own cached answer if there is one;
+else the record, when it serves the file (`ProjectRecord.serves`: the same root, unchanged stamps,
+the file inside the root, and not precompiled unless `servePrecompiled`) and no dependency is
+missing; else the full lookup. When the record was used, the file's own `setup-file` runs behind the
+engine on a dedicated task at utility class (`Setup.checkFile`, `ProjectInfo.check?`); its answer is
+cached for the file and merged into the record (`ProjectRecord.merge`: roots added; shared libraries
+or plugins in it mark the project as precompiled). The bridge reads the verdict once the task has
+finished (`ProjectInfo.lateVerdict?`, `Setup.judge`, paths compared after `realpath`):
+
+- `same`: no root, library or plugin the engine lacks and the same options; nothing visible happens;
+- `warn w`: Lake gave no answer (imports not built, failed, over its limit); the file goes to the
+  no-project state below, late;
+- `restart why`: the engine is replaced once with the file's own setup, its old answers dropped as on
+  a tab switch, and the message line says `project: engine restarted: this file needs N .olean
+  folders, M precompiled libraries its quick start did not have` (or that its Lake options differ).
+
+A tab switch inside one workspace keeps the running engine; the new file's own answer is judged the
+same way (`ProjectInfo.recheck`).
+
+**Precompiled projects.** The set of plugins is per file and depends on its imports, so the record
+cannot know it for a file it has not seen, and a file elaborated without the plugins it needs is a
+different elaboration (an `extern` implemented only in the library cannot run interpreted). A
+project counts as precompiled when a lakefile of the workspace (the root's or a manifest package's)
+turns `precompileModules` on or declares an `extern_lib` (`lakefilePrecompiles`, a text check with
+comments ignored), or when any file's answer listed `dynlibs` or `plugins`. Such a project starts
+from the record only for an engine that cannot load Lake's plugins (`hostsPlugins` false: a process
+that carries the Lean runtime statically, `Ideil.Engine.Embedded.Plugins`): for that engine the file
+is elaborated the same way with or without its own answer. For an engine that loads plugins, its
+files take the full lookup.
+
+### Whom a running lookup asks
+
+A Lake lookup outlives its start, so `runWithTimeout` asks its permit every `trustRecheckMs`
+(250 ms) whether it still stands (`Permit.stillHeld`), and kills the child and everything it started
+on a refusal or at the deadline (`Rt.IO.killTree`). A permit records how it was made
+(`workspace-trust.md`):
+
+- the editor's lookups hold permits of the trust decision (`Permit.ask`), so the question is the
+  decision again, about the same path and effect: **Stop Trusting** ends the lookup within a quarter
+  of a second, and the warning says the lookup "was stopped before it answered", with the refusal;
+- a file named on `ideil-engine`'s command line holds a permit of its own invocation
+  (`Permit.ofInvocation`, `cliPermit`), which stands while the process runs. The command line is the
+  user's own order for that file, as `lean FILE` is, and nothing the editor's trust store says
+  applies to it; the folder may never have been opened in the editor. The worker an editor starts
+  holds such a permit too; its supervisor holds a permit of the decision, asks it before every
+  start, and ends the worker when trust is taken back.
+
+The folder commands of `ideil-engine` (`--auto-blueprint DIR`, `--code-site DIR`,
+`--create-blueprint DIR`) keep asking the trust decision: they write into the project and generate a
+site from it.
+
+### What a check without the project's settings may show
+
+"The setup is the file's own" is carried as data beside the engine's statement that it finished a
+version of the text: `ProjectInfo.warning?` (Lake gave no answer) and `ProjectInfo.check?` (the
+file's own answer is still to come). While either holds, the bridge never reports the document as
+`ready`; what the engine has finished is reported as `EngineRun.noProject why` (Poll's step that
+builds the engine item):
+
+- with a warning, the engine item shows `idle [no project settings]` (`noProjectTag`) in the warning
+  slot, and `why` is Lake's reason;
+- with the answer still to come, the engine item keeps its busy mark with ` [awaiting Lake]`
+  (`awaitingLakeTag`), and `why` is `awaitingLakeWhy` ("Lake has not answered for this file yet; its
+  engine started with the settings of another file of the project").
+
+What each place then shows:
+
+| Place | Shown |
+|---|---|
+| Tab (`TabCheck.noProject`, `TabCheck.mark`) | `L?` in the terminal, the question-mark icon in the window, dimmed; with errors, the errors as errors (`⊗N`) instead; hover "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)" |
+| Gutter (`Chrome.declMark`) | errors, `sorry` and warnings; no dash and no tick, a second checker's acceptance included |
+| Engine item | `idle [no project settings]`, in the warning slot |
+| Kernel and re-check items (`StatusBar.withoutTick`) | `kernel: - (no project settings)`, `check: - (no project settings)` where the label would hold a tick |
+| Message line | Lake's reason, once (`project: …`) |
+| `ideil-engine` queries | the answer, two `project:` lines on standard error (`noProjectNote`), exit status 3 (`noProjectCode`) |
+| `ideil-engine --check`, `--kernel-check`, `--export` | no verdict; `--check` exits 3, the others 2 |
+
+The state of a tab follows the text's generation: a progress line or another generation than the
+engine finished shows as checking or as changed since, before the no-project state applies
+(`TabCheck` for `noProject`). The gutter's tick, independently of this state, is shown only while
+the document's engine item is `ready` for the text's current generation, so it does not survive a
+restart (which a rebuilt import causes) or a stopped or no-longer-confirmed engine.
+
+Restart Engine asks Lake again after any such answer; a build that IDEiL ran restarts the engine
+as before.
+
+`L?` is its own state, not the existing `?` ("no longer confirmed"): the words of `?` say the file is
+checked again when its tab is shown, which is false here.
+
+### A file with no project
+
+A Lean file outside any Lake workspace has no project settings to miss. Its engine gets the plain
+behaviour (`Engines.createExternal`, `createEmbedded`): the external engine runs IDEiL's own `lean`
+by full path in the file's directory, never elan's default channel; IDEiL's own engines use the
+toolchain's library only. Its `ProjectInfo` has no workspace, no warning and no pending check, so a
+finished check is `ready` and takes the ordinary marks: the dimmed dash when only Lean's elaborator
+reported no errors, and the double tick only when the re-check accepted the saved text, by the rules
+of `docs/proved/VOCABULARY.md`. Its trust subject is the file itself (`workspace-trust.md`). Build
+answers in the Build panel that the file "is not in a Lake project (no lakefile.lean/lakefile.toml
+above it)".
+
+### The external engine
+
+On a project of another toolchain the external engine runs that toolchain's Lean server, whose file
+workers make the Lake lookup themselves; IDEiL shows what that server reports. IDEiL's own
+`ProjectInfo` for it carries only IDEiL's own warnings: a toolchain that is not installed (route
+`missing`, IDEiL's own Lean checks the file outside the project), or dependencies not downloaded.
+Such a warning, like Lake's, makes a finished check `noProject`.
+
+## Alternatives considered
+
+- **No elaboration at all when Lake gives no answer** (Lean's own server reports the failure at the
+  import line and elaborates nothing). The cleaner rule and the larger change: IDEiL shows the errors
+  of a file in a project that is only partly built, and the terminal scenarios, the manual's build
+  passage and the first open of an unbuilt project rest on that. IDEiL elaborates and withholds every
+  positive mark instead.
+- **Reporting `unconfirmed` (`?`)**: its words are false here (above).
+- **Hiding the diagnostics too**: errors found without the options are real problems far more often
+  than not, and bad news is not a positive mark.
+- **Who a lookup asks.** A flag at the call site that turns the re-check off for the engine program
+  (the caller would decide what the permit means, which the type exists to prevent); making the
+  engine program read the trust store for command-line files (a command line would stop working in
+  every folder the editor was never opened in, and a script would have to write trust records to
+  check a file); removing the re-check (Stop Trusting would not end a lookup that runs).
+- **Precompiled projects start from the record too, relying on the late restart.** Cheaper for the
+  files that import no precompiled package, but wrong for those that do as soon as plugins are
+  loaded, and paid for by a full restart each time (a second import of the whole environment). A
+  finer rule (start fast only when a file's imports cannot reach a precompiled package) needs the
+  import graph, which is what `setup-file` computes.
+
+## Measurements
+
+The project record (Apple M2 Ultra, 24 cores, November 2026, shared with other builds and suites; the
+one-minute load average was 18 to 60 during the runs, and the same Lake call took from 5 s to over
+30 s from one run to the next). Probe: `ideil-engine-test --lake-reuse-probe FILE…`
+(`LeanTests/LakeReuseProbe.lean`, identical on both sides): in one process, per file, a supervised
+engine is created (the Lake lookup and the worker's spawn), the file is opened, and the probe records
+the milliseconds from the open to the engine's start and to the first diagnostic; each engine is shut
+down before the next file. The three files were small probe files, each a `#check` after one import
+line: A imports a Mathlib module, B a module of the project, C another Mathlib module. "Full lookup"
+is the build in which every file took the full lookup, "record" the build with the project record;
+the two were interleaved, one run each. Every sample is one run at the load shown.
+
+PrimeNumberTheoremAnd, seconds from the open to the engine's start / to the first diagnostic ("t/o":
+the lookup's `setup-file` hit its 30 s limit, and the engine started from `LEAN_PATH` with a warning):
+
+| Run (load) | | first file (A) | second file (B) | third file (C) |
+|---|---|---|---|---|
+| 1 (18-32) | full lookup | 4.6 / 19.5 | 10.8 / 21.3 | 15.5 / 25.1 |
+| | record | 14.4 / 20.9 | 0.026 / 6.1 | 0.024 / 11.3 |
+| 2 (32-33) | record | 25.5 / 64.7 | 0.043 / 22.0 | 0.024 / 14.0 |
+| | full lookup | 59.9 / 112.9 (t/o) | 46.1 / 74.0 (t/o) | 60.3 / 108.3 (t/o) |
+| 3 (44-60) | record | 30.2 / 35.0 (t/o) | 19.8 / 39.9 | 0.020 / 30.6 |
+| | full lookup | 18.1 / 44.4 | 11.7 / 22.9 | 5.1 / 9.9 |
+
+- A later file's engine started in 20 to 43 ms when the record existed, against 5 to 60 s when every
+  file paid the full lookup. In run 3 the first file's lookup timed out and its `lake env` did not
+  answer either, so no record was made and the second file took the full lookup (which made the
+  record; the third file started in 20 ms).
+- The time to the first diagnostic of a later file is the import of its header on a loaded machine;
+  it moved with the load more than with the lookup (6 to 31 s with the record, 10 to 108 s without).
+- The first file's only change is its second Lake run (`lake env printenv` with no argument instead
+  of `lake env printenv LEAN_SRC_PATH`). Five interleaved pairs of just those two commands in the
+  same copy (load 33-38): 6.0 / 13.2 / 13.8 / 9.8 / 11.9 s with the argument, 5.5 / 14.9 / 11.8 /
+  12.9 / 9.4 s without; medians 11.9 s and 11.8 s. The reading these support is "not slower", not a
+  measured gain.
+
+## What is tested and what is proved
+
+Tested:
+
+- the lookup and the record: `LeanTests/LakeReuse.lean` (the record's key and invalidation by each
+  watched file, the late verdict, the restart), `LeanTests/LakeServerSetup.lean`,
+  `LeanTests/NotBuiltImports.lean` (the warning names the module and the command),
+  `LeanTests/EngineStartMessages.lean` (what the status line says while the lookup runs or runs
+  over its limit);
+- the running lookup and its authority: `LeanTests/LookupPermit.lean` (a real child under a permit of
+  the decision and one of the invocation); `tests/engine/run.sh` lane `lookup` (a project whose every
+  Lake run takes over a second, in a folder no trust record covers, checked from the command line;
+  and a project whose import is not rebuilt: no verdict, exit 3), which `scripts/batch-gate.sh` runs
+  as a step of its own;
+- the marks: `LeanTests/TabCheckStates.lean` (every engine, kernel and check state of a tab against an
+  independent statement of the rules), `LeanTests/VerdictOracle.lean` (a positive mark implies a
+  running engine finished exactly the tab's text, with current inputs and the project's settings),
+  `LeanTests/VerdictCurrency.lean`, `tests/pty/test_verdict_currency.py`;
+- elaboration against Lean's own server: `scripts/elab-parity.sh --gate` fails when the engine says
+  (a `project:` line) that Lake gave it no answer for a file, instead of reporting only that the
+  diagnostics differ.
+
+Proved: nothing specific to this note. The marks' vocabulary and where each word appears are
+established by the tests above and documented in `docs/proved/VOCABULARY.md` and
+`docs/proved/MARKS.md`.
+
+## Known limits
+
+- An open tab whose import is edited later keeps its mark until its engine starts again; Lean would
+  still import the old compiled file, so the mark keeps saying what Lean would say.
+- `ideil-engine … --then FILE2` answers for FILE2 with FILE's setup.
+- A file that starts from the project record shows the busy mark with ` [awaiting Lake]`, and no
+  dash or tick, until its own answer arrives: in most projects a moment, at most the length of one
+  Lake lookup.
+- The record is made only from a successful `lake env`; when that run fails or times out, every file
+  takes the full lookup until one succeeds.
+- `lakefilePrecompiles` is a text check of the lakefiles; a lakefile that turns precompilation on in
+  a way the check does not read is found only when a file's answer lists libraries or plugins.
+- On the external engine the no-project state follows IDEiL's own warnings only (above); what the
+  server's own lookup found is what the server reports.
+- The record and the per-file answers live in the app's process; a new process pays the first
+  lookup again.

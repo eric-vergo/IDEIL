@@ -499,7 +499,7 @@ def runTiming (ck : Check) : IO Unit := do
     let t1 ← IO.monoNanosNow
     return (t1 - t0).toFloat / 1e6 + (if st.isNone then 1000 else 0)
   let measure : IO (Float × Array (String × Float × Float) × Array (Float × Float)) :=
-    ThProv.withTimingLock (owner := "(LeanTests/ThRecipeJobs.lean timing)") do
+    ThProv.withTimingLock (owner := "LeanTests/ThRecipeJobs.lean timing") do
       let load0 ← ThProv.loadAvg
       let mut rows : Array (String × Float × Float) := #[]
       let _ ← ThProv.timeRuns 3 firstReady

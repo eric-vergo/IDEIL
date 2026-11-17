@@ -1,0 +1,212 @@
+# The proofs package: theorems about IDEiL's own code
+
+IDEiL carries theorems about its own definitions: properties of the functions the app calls, stated and proved
+in Lean about those definitions as IDEiL's source defines them. They live in a separate Lake package,
+`proofs/`, which requires IDEiL by path and which IDEiL never imports, so the app is built without them. A gate
+builds them, replays them through Lean's kernel, checks every declaration's axioms against Lean's three standard
+axioms, scans the sources for what the package's rule bans, and generates the manual's chapter "Proved
+Properties" from the same modules, so the chapter and the gate cannot disagree about which theorems exist.
+
+The parts:
+
+- `proofs/lakefile.lean`: the package (`require ideil from ".."`), the library `IdeilProofs` (every module under
+  `proofs/IdeilProofs/`, found by a glob), the checker executable `ideil-proofs-check` and the planted-fault
+  library `ProofsPlanted` (`tests/fixtures/proofs/`).
+- `proofs/IdeilProofs/`: the theorems, one module per IDEiL module they are about, at the same path
+  (`proofs/IdeilProofs/Core/Undo.lean` is about `Ideil.Core.Undo`; `Gui/` for the GUI shell's `IdeilGui`
+  modules), and `proofs/IdeilProofs/Support.lean`, the lemmas several modules share.
+- `proofs/ProofsCheck.lean`: the axiom, docstring and source check, and the generator of the chapter and of
+  its index.
+- `scripts/proofs-check.sh`: the gate, the `proofs` stage of `scripts/qa.sh`.
+- `manual/Manual/ProvedProperties.lean` (generated): the chapter; `manual/proved.tsv` (generated): the index
+  from which `scripts/api-coverage.sh` adds a line to each API page naming the theorems about its module.
+- `docs/STYLE.md`, "Pure code" and "Proofs (`proofs/`)": the rules for writing code that can be proved about and
+  for writing the theorems.
+
+## The problem
+
+A theorem about an IDEiL function is worth something to a reader only if:
+
+1. it is about the function the app runs, not a copy, a simplified model of it, or a function the app does not
+   call;
+2. the kernel has checked its proof, and the proof rests on nothing beyond Lean's three standard axioms:
+   no `sorry`, no axiom of the package, no `native_decide` (which trusts compiled code), no option that skips
+   the kernel or hides a `sorry`;
+3. it says, in a docstring a reader can follow, what it proves and where the property stops;
+4. the list a reader sees is exactly the list the gate checked.
+
+## The design
+
+### What the theorems are about
+
+The package imports IDEiL's modules unchanged and states properties of their definitions. The groups cover the
+text buffer and its undo history, line diffs and text helpers, indentation, the GUI's packed key and mouse
+words, the terminal's character filter and colour queries, layout (rectangles, cells, split views, scrolling,
+the wheel), the theme recipe, rules and slots, trust and web policy, and the project layer's security-relevant
+functions (the file-tree walk, the site server's path handling, recovery, IDEiL's own source links, blueprint
+anchors, git argument guards, ignore rules, theme files, workspaces). The chapter's opening states the count
+and the groups; the generated chapter is the list.
+
+Which definitions a theorem may be about is constrained in four ways:
+
+- **What the product calls.** A theorem states a property of the definition the app's code path calls. Where
+  the app called one function and the tests another, the product is changed so that both call the same pure
+  function (for example, `Recovery.dir` makes its choice through `Recovery.dirFrom`, which the unit tests check,
+  and `dir_some` in `proofs/IdeilProofs/Project/Recovery.lean` states the property of `dir` itself).
+- **No compiled replacement.** No theorem's statement may reach, through IDEiL's definitions, a definition that
+  compiled code replaces (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never
+  computes. The checker refuses such a theorem.
+- **Code in C** is stated as a Lean model of the C expression over the same bits (the packed mouse and key
+  words of `c/ideil_gui_input.c`, `c/ideil_gui_keys.c` and their callers, in
+  `proofs/IdeilProofs/Gui/Mouse.lean` and `proofs/IdeilProofs/Gui/Keys.lean`), and the theorem proves that the
+  product's Lean decoder gives every field back. That the C computes what the model states is read off the
+  source, not proved; the docstrings say so.
+- **Code in `IO`** is stated in one of two ways. Short `IO` definitions without loops are stated directly, for
+  whatever their system calls return: the action is run from a world (`IdeilProofs.Support.runIO`, with lemmas
+  for bind, `pure`, `tryCatch` and map) and the statement says what must have happened for a given result
+  (`Tree.walkEntry_descend` in `proofs/IdeilProofs/Project/Tree.lean`, `Recovery.dir_some`). Code whose effects
+  are passed in as a record of functions is stated over a model of them: `respond_reads_inside` in
+  `proofs/IdeilProofs/Project/Serve.lean` runs the site server's `respond` over `traceFS`, a file system whose
+  link resolution, kinds and contents are arbitrary functions and whose reads are logged, and proves that every
+  logged read is inside one of the roots the site serves. The system calls are trusted, not modelled.
+
+A private product definition is reached through an equation proved by `rfl` that states what the public
+definition computes (`insertInline_eq` in `proofs/IdeilProofs/Core/Buffer.lean`), not by making it public.
+IDEiL's own modules hold no `theorem` declaration; a proof a product definition needs is written inside that
+definition.
+
+**Non-vacuity.** Beside each main statement a proved `example` (`decide`, `simp`, `rfl`) or, where the kernel
+cannot reduce the definition, a `#guard` that evaluates it shows that the hypotheses can be met and that the
+statement does not hold only because a definition is constant.
+
+### What a theorem is "about"
+
+A theorem is *about* the IDEiL modules of the definitions its statement mentions. Types, constructors and
+structure projections count only when the statement mentions no definition; otherwise every theorem about the
+undo history would be listed on the buffer's page because its statement mentions `Buffer × Pos`. That set gives
+the chapter's *About* links and the rows of `manual/proved.tsv`.
+
+### The gate
+
+`bash scripts/proofs-check.sh` runs, with the pinned toolchain's `lake` and `leanchecker` by full path (from
+`scripts/env.sh`; it fails when that toolchain is missing and never calls elan's proxies, so nothing is
+downloaded):
+
+1. **Build** the library and the checker with warnings as errors (`lake build --wfail`).
+2. **Kernel replay**: `leanchecker` on every module of `proofs/IdeilProofs/`, which checks every declaration of
+   those built modules again in Lean's kernel; the IDEiL modules they import are taken as checked (they were
+   compiled by the same toolchain).
+3. **Self-test** (not with `--update`): build `ProofsPlanted`, require the replay to pass
+   `ProofsPlanted.Clean` and to refuse `ProofsPlanted.SkipKernel` (a declaration the kernel never checked) with a
+   type mismatch, and run `ideil-proofs-check --selftest`, which must refuse each planted fault of
+   `tests/fixtures/proofs/ProofsPlanted/` with the expected reason (a `sorry`, a `sorry` hidden by
+   `warn.sorry`, an axiom, `native_decide` in a theorem and in an `example`, `bv_decide`, a missing docstring,
+   a missing module title, a theorem reaching a definition with a compiled replacement) and must pass the
+   modules that test which declarations count as the chapter's theorems (lemmas Lean generates under reserved
+   names, a theorem named like an internal form, an instance of a `Prop` class), listing exactly the expected
+   theorems.
+4. **Check** (`ideil-proofs-check --out DIR`):
+   - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
+     does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
+     `Quot.sound`); `sorryAx` is refused even if it were put on the list (`axiomAllowed`);
+   - every source file is scanned (`scanSource`, comments, docstrings, strings and character and name literals
+     skipped, interpolation holes scanned) for what the rule bans (`refusal?`): `sorry`, `native_decide` and
+     `decide +native`, `bv_decide`, `ofReduceBool` and `trustCompiler`, `warn.sorry`, any `debug.` option,
+     `addDecl` and its relatives, `run_cmd`, `run_elab`, `run_meta` and `#eval`. The scan is what sees an
+     `example`, which is elaborated and then dropped, so its axioms never reach the built environment. IDEiL's
+     own modules are scanned for `theorem` declarations (`productRefusal?`);
+   - no theorem reaches a definition with a compiled replacement;
+   - every theorem written in the source has a docstring and every module a module docstring opening with a
+     `# Title`. Which declarations are such theorems is decided by kind and origin (`isPublicTheorem`: a theorem
+     with declaration ranges of its own, which the elaborator records only for a declaration written in the
+     source; not private, not an instance, not a projection of a `Prop` field), with Lean's exact internal forms
+     (`eq_1`, `proof_2`) and reserved names (`f.induct`, `g.congr_simp`) as a second filter; their axioms are
+     still checked.
+5. **Compare** the generated `ProvedProperties.lean` and `proved.tsv` with the committed ones; a difference
+   fails the gate. `--update` writes them instead.
+
+`IdeilProofs.Support` sits inside the library's glob, so it is replayed, axiom-checked and scanned like every
+module; it is not listed in the chapter. A library outside the glob would escape the replay and the scan, and a
+theorem there could carry an unchecked declaration into a listed one.
+
+### The chapter
+
+`ideil-proofs-check` writes the chapter's Verso source: one section per module (its title, its source location,
+the rest of its module docstring), then per theorem its source location, Verso's `{docstring}` block (the
+statement as the API reference shows declarations, with hovers and links, and the docstring rendered as
+Markdown) and *About* links to the API pages of the modules it is about. The manual requires `proofs/` by path
+for that block. A hash of the statements and docstrings shown is written into the chapter's header, so a
+docstring edit changes a file under `manual/` and with it the docs build's fingerprint, which hashes
+`manual/**/*.lean` and not `proofs/`.
+
+The proofs package also ships in the app's `Contents/Resources/src` (its Lean files, lakefile, toolchain and
+manifest; `scripts/identity.sh`), so the chapter's source links resolve in the app.
+
+### Pins
+
+`proofs/` (like `manual/`) has its own `lean-toolchain` and `lake-manifest.json`, because Lake and the manual's
+build read each package's own files. `scripts/toolchain-suites-check.py` (rule H) requires them to name the
+root's toolchain and the git packages they share with the root's manifest to be at its revisions.
+
+## Alternatives considered
+
+- **A root module `IdeilProofs.lean` importing every file**, with a check that none is missing. Every new group
+  would edit the root, and two at once conflict. Rejected for the glob and a checker that walks the directory
+  as Lake does.
+- **`#print axioms` lines in a Lean file**, compared with expected output by a script. Every theorem is listed
+  twice, and a missed line is a theorem unchecked. Rejected for a Lean program over the built environment that
+  covers every declaration with nothing to list, and that also writes the chapter.
+- **Statements pretty-printed into the chapter as text.** No hovers or links, and a second rendering of
+  signatures beside the API reference's. Rejected for Verso's `{docstring}` block.
+- **The vendored lean4lean for the gate's kernel replay.** An independent checker, but slower and a second
+  implementation to keep at the toolchain's version. Rejected for the toolchain's `leanchecker`, which refuses
+  the planted declaration and passes the real modules.
+- **The axiom check alone** is blind to `example`s and to `bv_decide`; **a linter every file imports** depends on
+  an import convention a file can leave out or switch off. Rejected for the source scan beside the axiom check
+  and the replay.
+- **Checking theorems where they are, in product modules.** It needs the whole product imported into the
+  checker. Rejected: theorems live in `proofs/` and the scan refuses one in `Ideil/` or `IdeilGui/`.
+- **Restating `IO` code over a capability record** to prove it. It changes product code for a proof. Taken only
+  where the product already passes its effects in (`Serve.FS`); elsewhere the statement is about the `IO`
+  definition itself.
+- **`decide` over every packed key and mouse word.** The key word has 2¹⁶ codes times 16 modifier sets and the
+  kernel does not finish. **`bv_decide`** is refused by the package's rule (below). Rejected for proofs by hand:
+  the word as a number with disjoint bit fields, masks as `%`, shifts as `/`, one-bit masks through
+  `Nat.testBit`, and `omega`.
+- **Allowing `bv_decide`.** On Lean 4.35 its SAT certificate is checked by reflection and its proofs use the
+  standard axioms, but the rule asks for proofs by hand or by `decide`; widening it is a design decision, as
+  widening the allow-list is.
+
+## What is tested and what is proved
+
+- The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
+  `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
+  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, and `SkipKernel.lean` for the replay)
+  must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass
+  with exactly the expected theorems listed.
+- `scripts/toolchain-suites-check.py`: the nested pins (rule H), with its own planted cases.
+- `LeanTests/EditDiff.lean`: the differential editor test that drives the editor through the compiled string
+  operations and compares every step with a list-of-characters model, the check on the path the theorems cannot
+  reach (below).
+- The theorems themselves, by file: `manual/Manual/ProvedProperties.lean` lists them with their statements;
+  `docs/SECURITY.md` names, per security row, the theorems that state part of it.
+
+## Known limits
+
+1. **A theorem is about the logical value of a definition.** The app runs it compiled, and core Lean's library
+   is partly replaced in compiled code by native implementations (strings, arrays), which are trusted here.
+   That the two agree is Lean's promise, not a theorem of this package; `LeanTests/EditDiff.lean` tests the
+   editor's path through them.
+2. **C code is a model read off the source.** The theorems about the packed words prove the decoder against the
+   model, not the C.
+3. **`IO` statements trust the system calls.** They hold for whatever the calls return; a disk that changes
+   between a check and a read (a link swapped in) is not modelled, and the docstrings say so.
+4. **The kernel replay takes the imported IDEiL modules as checked.** They are compiled by the same toolchain
+   and are not replayed by the gate.
+5. **Not everything is provable as written.** Code with `while` loops or `partial` definitions is opaque or
+   costly to proofs (`Ideil.Core.Url.percentDecode` is a `while` loop; `IO` code that loops over directory
+   listings or a path's ancestors is not stated). `docs/STYLE.md` "Pure code" asks new code to avoid them; old
+   code is changed when a proof needs it.
+6. **A theorem's docstring says where the property stops**, and some stop early: the split views' path
+   independence and the resize rules are tested by property tests (`LeanTests/SplitView.lean`), not proved; the
+   colour module's gamut mapping, a statement about `Float` comparisons, is not proved.

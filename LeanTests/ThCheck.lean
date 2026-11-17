@@ -455,7 +455,7 @@ def runTiming (ck : Check) : IO Unit := do
     [("↓", [key .down]), ("f", [key (.char 'f')]), ("a", [key (.char 'a')]),
       ("q", [key (.char 'q')]), ("Enter", [key .enter])]
   let measure : IO (Float × Array (String × Float × Float)) :=
-    ThProv.withTimingLock (owner := "(LeanTests/ThCheck.lean timing)") do
+    ThProv.withTimingLock (owner := "LeanTests/ThCheck.lean timing") do
       let load0 ← ThProv.loadAvg
       let mut rows : Array (String × Float × Float) := #[]
       for (fe, s) in [("cells", cells), ("px", px)] do

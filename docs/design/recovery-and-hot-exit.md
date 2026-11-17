@@ -1,0 +1,313 @@
+# Recovery copies, hot exit and safe files
+
+IDEiL keeps a durable copy of every unsaved buffer, restores the copies automatically at the next
+start, and quits without a save question when every unsaved buffer has a copy (*hot exit*, as VS
+Code's `files.hotExit` default `onExit` does). Around that: unsaved work is never lost without a
+word, a project's open tabs and layout come back per project (the session), saving refuses to
+overwrite a file that changed on disk, and IDEiL's log files and its readers of other programs'
+output are bounded. Where it lives: `Ideil/Project/Recovery.lean` (where copies live and how they are
+named), `Ideil/UI/BackupText.lean` (the copy's format), `Ideil/UI/App/Files.lean` (the shell's writes,
+`syncRecovery`, `quitKeeping`), `Ideil/UI/RunBackup.lean` and `Ideil/UI/RunCore.lean` (restore and
+quit in the reducer), `Ideil/Rt/IO.lean` (`writeDurable`, `LineReader`), `c/ideil_flush.c`,
+`c/ideil_errlog.c`, `c/ideil_term.c` (the terminal's crash handler), `Ideil/Project/Session.lean`,
+`Ideil/UI/SessionText.lean`, `Ideil/UI/Session.lean`, `Ideil/Project/Document.lean` and
+`Ideil/Core/Document.lean`. The `docs/SECURITY.md` rows are S-8 and S-11.
+
+## The problem
+
+1. Text typed and not saved must survive a crash of IDEiL, a kill, a crash of the machine and a
+   power cut, up to a bounded delay before the event.
+2. After such an event the next start reopens every unsaved buffer, with its text, where it was:
+   files, File ▸ New File tabs never saved, and the Scratchpad's input line.
+3. A quit keeps unsaved buffers instead of asking, as VS Code does, but only when each of them is
+   in fact kept; otherwise the user is asked. Closing one tab with unsaved changes still asks.
+4. A copy is read back as untrusted input: a crash can damage it, and anything can be planted in the
+   folder. A copy is never written into the project, never through a link, and never where another
+   user can read or plant it.
+5. A save never overwrites a file that changed on disk without asking, and never writes a buffer
+   that failed to load over its file.
+
+## The design
+
+### Where copies live and how they are named
+
+Copies live in the settings folder: `<settings folder>/recover/` (the settings folder is
+`IDEIL_HOME`, else `IDEIL_CONFIG`'s folder, else `~/.config/ideil`), created with mode 0700, each
+copy written with mode 0600 and never through a symbolic link. So a copy cannot be committed, synced
+or read by another user with the project, and `.gitignore` plays no part.
+
+A copy is found again by its name alone (`Recovery.fileName`): 16 hex digits of the 64-bit FNV-1a
+hash of the file's canonical path (absolute, normalised, then its real path), `-`, and the file's own
+name with every character outside `A–Z a–z 0–9 . _ -` replaced by `_`, at most 64 of them. The hash
+keeps two files of the same name apart; the readable part is there for a person looking in the
+folder. FNV-1a is used rather than Lean's `String.hash` because its value is fixed by its
+definition, so a later IDEiL on another toolchain finds the copies of an earlier one, and the test
+harness computes the same name in Python. A File ▸ New File tab's copy is named after the workspace
+root and the tab's name, the Scratchpad's after the root. Names are never built from the text. The
+name is the index: there is no index file a crash could leave out of step.
+
+**Without a settings folder** (`IDEIL_HOME=off`, or `HOME` not set, empty or relative) the copies go to
+`<per-user temporary folder>/ideil-recover/` (`Recovery.tempDir`). The folder is `$TMPDIR` when its
+real path is a directory of this user that neither its group nor others may write, else the
+per-user folder `confstr(_CS_DARWIN_USER_TEMP_DIR)` names (`userTempDir`, in `c/ideil_errlog.c`);
+never a folder others may write. The directory itself must be private (`privateDir`: opened with
+`O_NOFOLLOW | O_DIRECTORY`, owned by this user, set to 0700 through the descriptor); when something
+else is at its name (a link, a file, another user's directory) no copy is written and none is
+offered. Such copies survive a crash, not a restart of the machine, and the restore notice says
+"in the temporary folder until a restart".
+
+### Durable writes off the main thread
+
+`Rt.IO.writeDurable` writes `<copy>.tmp` (created 0600, never through a link), flushes it to the
+disk itself (`Rt.IO.Fd.flushToDisk`, `c/ideil_flush.c`), renames it over the copy and flushes the
+folder's entry. On macOS `fsync(2)` is documented to hand the data to the drive, whose cache may
+still lose it, so the flush uses `fcntl(F_FULLFSYNC)`, falling back to `fsync` on a file system that
+does not support it. A power cut therefore leaves either the old copy or the whole new one; a crash
+between the write and the rename leaves a `.tmp` file that is never read and is overwritten by the
+next write. A link planted at a copy's name is replaced by the rename, never followed.
+
+The copies are written `recoveryMs` (1 s) after the last change of an unsaved buffer, and at most
+`recoveryMaxMs` (3 s) after the first change not copied yet while changes keep coming, so continuous
+typing is copied too; a copy is written again only when what it is written from changed
+(`WantedCopy.sig`: the tab's text version and place, or the Scratchpad's input). The main thread only
+notes which buffers changed and hands them to a task: every write is a task of one chain
+(`recoveryWrites`), each starting when the one before it ended, so copies land in order; every
+removal of a copy and the read of File ▸ Restore from Recovery Copy wait for the chain, so a write
+never lands after the removal of its copy.
+
+Every write reads its copy back and decodes it (`Recovery.writeChecked`) and records how it ended
+(`copyOutcomes`). `State.backupsOn` means "copies can be written now": it starts from a probe of the
+folder (`Recovery.probe`: created if missing, a file created and removed in it) and follows each
+write; a failed write turns it off, the next success turns it on again. The first failure says
+`Recovery copies cannot be written (why); a quit asks before discarding unsaved changes`; a tab that
+can have no copy (a name or path that cannot name one, a text over 128 MiB, a file that could not be
+read) is named once with why. Restoring does not depend on it (`State.recoveryOn`): copies in a
+folder that cannot be written now are still read.
+
+What gets a copy: a file's tab, a File ▸ New File tab with text, and the Scratchpad's input line. Not
+read-only tabs, tabs that failed to load, diffs, previews, images, web tabs, an empty new tab, or
+code a web page put into the Scratchpad (`workspace-trust.md`).
+
+**The terminal's crash handler** (`c/ideil_term.c`) writes its own copy on a fatal signal:
+`<copy>.crash.tmp` (0600, not through a link), flushed, renamed over the copy, so a crash during that
+write leaves the old copy whole; its own temporary name never meets the chain's `<copy>.tmp`.
+
+### The copy's format, read as untrusted
+
+A copy (`Ideil.UI.Backup`) is a header, a blank line, and the text exactly as a save writes it. The
+header is `key = value` lines after the fixed first line `IDEiL recovery copy 1`: `kind` (`file`,
+`untitled`, `scratch`), `path`, `root`, `time` (when written), `mtime` (the file's modification time
+when its tab last loaded or saved it), `tab` (group and index), `cursor`, `bytes` (the text's
+length). `Backup.decode` refuses, with one reason, a missing first line, a header over
+`maxHeaderBytes` or not UTF-8, an unknown kind, a key twice, a number that is not one, a path that is
+not absolute and normalised or holds a control character, a text of another length than stated,
+over `maxTextBytes` (128 MiB) or not UTF-8; unknown keys are skipped, for a later IDEiL. The contract:
+`decode (encode b) = .ok b` for every `b` that `valid` accepts and whose numbers `fits` (at most
+`maxDigits`, 20, digits each), and a copy with a longer number is refused. A copy whose header reads
+but whose text is damaged is set aside as `<name>.bad` when its own workspace opens and named once
+on the message line (`1 recovery copy could not be read and was set aside as .bad (name: reason)`),
+so the user can look at it; the tab comes from disk.
+
+At a start only each copy's header is read first (`Backup.headerRoot`); only the copies of the
+opened root are read in full.
+
+### Restore
+
+At the start (`initialState`) and on Open Folder (`AppJob.loadBackups`), the copies whose root is the
+folder's are restored (`State.applyBackups`). The session reopens file tabs as before; a copy then
+becomes its tab's text as one undoable edit (Undo shows the file on disk), the tab modified. A tab not
+reopened by the session is opened at the copy's place (group, index): the file as it is on disk, or
+an empty tab of that path when it is gone; an untitled copy opens an untitled tab of its name; the
+Scratchpad's copy fills its input line when that is empty. A tab that already shows the file with
+unsaved changes of this session keeps them.
+
+Each restored tab shows `↺` after its name while the restored change is unsaved, and the message
+line, at the start and on a switch to the tab, says `Restored unsaved changes from 14:32`
+(`restoreNotice`; `12 Nov 14:32` on another day), adding what happened to the file since: changed on
+disk (the tab keeps the copy's text and the modification time the copy was made against, so a save
+asks before overwriting the newer file), no longer on disk (a save writes it again), or no longer
+readable as text (a save asks before overwriting it). A tab that already failed to load its file is
+never given the copy, because its text would sit in a tab that cannot be saved; the copy is kept and
+the start's message names it. The restored copies are handed to the shell, which owns them from then
+on: a save, a revert, closing the tab without saving or a quit that discards removes them.
+
+A copy of a folder that is gone is restored in a window without a folder, as VS Code restores the
+backups of a missing folder in an empty window: nothing is aged out, because the copy may be the
+only place that text exists.
+
+### Quitting
+
+`State.quitAsks` (`Ideil/UI/RunCore.lean`): a quit asks first when a command runs in the terminal
+panel, or there are unsaved buffers and either copies cannot be written now (`backupsOn` off) or the
+setting `askToSaveOnQuit` is on (off by default), or the Scratchpad's input would be lost because
+copies are on but cannot be written (`scratchUnkept`). Otherwise the quit keeps the copies
+(`quitKeeps`).
+
+A quit that keeps the copies is checked where it runs, because the copy of the last keystrokes is
+written at the quit itself: the shell (`quitKeeping`, from `Cmd.quit`) writes every copy that is not
+current, waits for the chain, and compares each unsaved tab with the outcome of its copy's last
+write. Any unsaved tab whose current text is in no copy that was written durably and read back the
+same stops the quit and opens the quit dialog naming those tabs (`State.uncopiedQuit`: "No recovery
+copy could be written for a.lean.", the first tab's reason, "Your changes will be lost if you don't
+save them.", `[Save All] [Discard] [Cancel]`). Its Discard quits, keeping the other tabs' copies. The
+same path serves Cmd-Q, the menu, the terminal UI's Ctrl-Q, the window's close button and a quit
+request from the system. With copies off (`IDEIL_RECOVERY=off`, the test suites' default) or no
+recovery folder, the quit asks as it always did. So unsaved text is never lost without a word.
+
+**The close button** cannot be told from a quit request of the system (log-out, restart): both arrive
+as one close request. Since a system quit should not wait on a dialog, the close request quits at
+once with copies kept (`closeRequestQuit`), without the setting's question and even when a command
+runs in the terminal panel; the uncopied-tab check above still applies, because losing text without a
+word is the worse outcome. A dialog open at that moment closes without an answer, except the quit
+question itself (`closeRequestDialog`). A quit on a signal (SIGTERM, SIGHUP) never waits.
+
+### Sessions
+
+One file per workspace root in the settings folder's `sessions/` (`IDEIL_SESSION=<dir>` overrides,
+`off` reads and writes nothing), named by the hex of the canonical root's hash
+(`Session.fileName`; `Session.canonical` resolves links, so two spellings of one folder name one
+session). Its text
+(`Ideil/UI/SessionText.lean`) is `UIConfig`'s grammar: the open text tabs with path, cursor, scroll
+and group, the active tab, and the layout (side bar and infoview with their widths in points, the
+panel's height, visibility and tab, the groups' proportions). A file of another `version`, or without
+a `root`, reads as nothing, so the editor opens with no tabs rather than with another project's.
+
+Only text tabs with a path inside the root are saved: not untitled tabs, tabs that failed to load,
+tabs outside the root, previews, web tabs. A session is saved 2 s after a change (`sessionKick`,
+`sessionDebounceMs`), at once on quit, before a workspace switch and on Close Folder; it is loaded at
+a launch with a folder or a file (session tabs first, then the given files not among them, the first
+given file active; missing files skipped with a count) and on every workspace switch. View: Reopen
+Session Tabs re-applies the session as restored at load, only the tabs not open, without touching
+the layout. The file is read by the bounded reader (`ConfigDir.sessionCap`); one that is unreadable
+or of another version is moved aside to `<file>.bad`, so the next save does not overwrite it and the
+message comes once.
+
+### Saving and loading safely
+
+`Document.load` reads through `Rt.IO.readUser` (`workspace-trust.md`): a directory, a FIFO, a device,
+a link loop or a file over 256 MiB, and a file that is not UTF-8, load as an empty buffer with a load
+error, and `Document.save` refuses to write such a buffer. `save` also refuses a path that names no
+file (`isFilePath`: a special tab's `<…>` name, a web tab's `web:<n>`). The file's modification time
+is recorded at load and after each save; a save that finds another time returns `.changedOnDisk` and
+writes nothing, and the editor opens "File Changed on Disk" with `[Overwrite] [Revert] [Cancel]`,
+Cancel selected (Ctrl-S overwrites). A tool that rewrites the file with identical content still
+triggers the question; that is the safe direction.
+
+Line endings: the first line ending decides. If it is `\r\n`, the file is loaded with every `\r\n`
+turned into `\n` and every `\n` is written back as `\r\n`, so the file stays CRLF throughout; a file
+whose first ending is LF is kept byte for byte. An existing file without a final newline is saved
+without one (an empty file stays 0 bytes); a new file gets one.
+
+### Logs and input caps
+
+**Standard-error logs** (`c/ideil_errlog.c`): a Finder launch of the GUI and the terminal UI's raw
+screen write their standard error to a fresh `<name>-<pid>.log` (`<name>-<pid>-<k>.log` when taken)
+in the per-user temporary folder (the same rule as the copies' fallback; never a shared folder),
+created with `O_EXCL`, `O_NOFOLLOW` and mode 0600: never through a link and never an existing file.
+
+**Readers of other programs' output.** `Rt.IO.LineReader` returns a line of more than `maxLine` bytes
+(`maxLineBytes`, 16 MiB) as its first 16 MiB followed by ` [line truncated at 16 MiB]`, and drops
+the rest of that line; the next line is whole. A reader thus holds at most 16 MiB and one read, and
+what was lost is said rather than hidden or turned into an error that would stop a build. The append
+is linear (the buffer is taken out of its reference, the consumed prefix dropped only when it is at
+least half the buffer). The language-server client refuses a `Content-Length` over 256 MiB before
+reading the body, and its reader treats that as the end of the stream. The engine worker cuts each
+message's text to `msgMaxBytes` (256 KiB) and a whole push or answer to `pushMaxBytes` (2 MiB) of
+message text, with a line that says how many bytes are not shown (`Ideil/Engine/Worker.lean`), so a
+diagnostics push always reaches the editor.
+
+## Alternatives considered
+
+- **Where copies live.** Beside the file with a `.gitignore` entry (still inside the repository, and
+  a write where the user may not want one); the platform cache folder (the system may empty it, and
+  unsaved work is not a cache); the per-user temporary folder (emptied by a restart, which is when a
+  copy is needed) except as the fallback when there is no settings folder. For the fallback,
+  `$TMPDIR` as the logs once took it (a `$TMPDIR` naming a shared folder would put copies there), only
+  `confstr`'s folder (a user's private `$TMPDIR` would be ignored), or a per-user name in any
+  temporary folder (unnecessary once the base is checked to be this user's alone).
+- **Durability.** `fsync` alone (not durable on macOS); writing in place after `ftruncate` (a power cut
+  can leave the copy empty); one journal file for all copies (a single point of damage and a format of
+  its own; one file per buffer is what VS Code does).
+- **The delay.** A shorter delay would spend the drive's flushes on every pause in typing; VS Code's
+  one second after the last change, with a three-second bound while typing that VS Code does not
+  have.
+- **Deciding at the quit in the reducer** from a per-tab "has a current copy" flag: the copy of the
+  last keystrokes is written at the quit, so the flag is always one step behind and would ask on most
+  quits. Asking only when copies are off: a failure for one buffer (its name, its size) leaves the
+  folder writable.
+- **VS Code's second form** (an error dialog, OK / Quit Anyway, when the backup throws). One form,
+  the quit dialog's, serves both cases.
+- **Ageing out copies of a folder that is gone.** It deletes text that may exist nowhere else.
+- **Reading other workspaces' copies in a task after the first frame.** The opened root's copies are
+  needed before it, and the others need only their headers.
+- **On an external change:** writing a conflict copy beside the file instead of asking. Asking keeps
+  one file of truth.
+- **Long lines:** dropping a line silently, or ending the stream with an error. The first hides that
+  output was lost, the second stops a build for one long line.
+
+## Measurements
+
+**A durable write of a copy** (November 2026, with no other timed run at once, one-minute load 47 to
+50; machine not recorded): 20 to 30 ms on the writing task for 1 KB and for 7 MB alike, the flush
+dominating. So the bound on what a crash loses is the last completed copy: about one second after
+the last change (three while typing without a pause) plus that write.
+
+**The keystroke cost of moving the copies to a task** (same session; `IDEIL_LARGE_FILE_BENCH`, the
+code without and with the task chain interleaved three times, best medians for a file of 500,001
+lines): typing at the end 3557 / 3152 µs, at the start 4357 / 4165 µs, in the middle 3509 /
+3591 µs.
+
+**Reading only the headers of other workspaces' copies** (November 2026, interleaved runs, load 23 to
+25; machine not recorded): 200 copies of 1 MiB of another workspace, start to first frame 839 to
+908 ms when every copy was read in full, 298 to 401 ms when only headers are read.
+
+## What is tested and what is proved
+
+Tested:
+
+- copies, restore and hot exit: `LeanTests/HotExit.lean` (the format both ways, damaged and hostile
+  copies, durability through a stand-in that fails at each step, `TestHooks.durableStandIn`),
+  `LeanTests/UnsavedWork.lean` (the uncopied-tab quit, `backupsOn`, restoring a file that cannot be
+  read as text), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
+  `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/t1b.sh` flows
+  `hotexit`, `hotexit-quit` and `recover` (`tests/gui/tr15_hotexit_edit.txt`,
+  `tr15_hotexit_restore.txt`, `tr15_hotexit_quit.txt`, `tr15_hotexit_nocopy.txt`,
+  `tr15_hotexit_noname.txt`, `tr4_recover_edit.txt`, `tr4_recover_offer.txt`,
+  `tr4b_recover_offer.txt`), `tests/parity/vscode/hotexit.mjs` with `tests/parity/vscode/run.sh`
+  (VS Code's behaviour observed in its pinned test copy, for the comparison);
+- the fuzz targets `recovery-copy` and `settings-session` (`LeanTests/Fuzz/Project.lean`, run by
+  `LeanTests/Fuzz/Runner.lean`): structured generators
+  mixed with byte mutations; each must reach its oracle on at least 35 % of its inputs (at seed 7 and
+  2,000 inputs, 49 % and 52 %), and the self-test plants a writer bug in each round trip;
+- the folders: `LeanTests/LocalHardening.lean` (the recovery folder's modes, a shared temporary
+  folder refused),
+  `LeanTests/NoSettingsFolder.lean`, `tests/pty/test_nohome.py`;
+- sessions: `LeanTests/SessionRestore.lean`, `LeanTests/SessionFolderRegressions.lean`,
+  `tests/scenarios/84_session_restore.txt`, `tests/gui/session_mouse_1.txt` and
+  `tests/gui/session_mouse_2.txt` through `scripts/gui-session-check.sh`;
+- saving and loading: `tests/scenarios/crlf_edit_end_of_line.txt`,
+  `external_change_not_overwritten.txt`, `open_invalid_utf8_or_dir.txt`,
+  `empty_file_roundtrip.txt`, `LeanTests/UserFileOpen.lean`.
+
+Proved: `proofs/IdeilProofs/Project/Recovery.lean`: `fileName_one_component` (a copy's name is a
+single path component, never `.` or `..`), `dirFrom_eq_some_iff`, `dir_some`;
+`proofs/IdeilProofs/UI/BackupText.lean`: `decode_valid` (whatever `decode` accepts is `valid`). The
+round trip `decode (encode b) = .ok b` is checked by the fuzz target, not proved.
+
+## Known limits
+
+- A real power cut and a real log-out or restart of macOS were not staged; the write path is tested
+  with a stand-in that fails at each step, and the system's quit request is the same close request
+  the GUI tests send.
+- What a crash loses is bounded by the delay above, not zero.
+- The terminal's crash handler serializes a tab of more than 10,000 lines in a task, so for a few
+  hundred milliseconds after an edit its text may be older than the chain's last durable copy; a
+  fatal signal in that window replaces the newer copy with the older text, whole.
+- Two IDEiL instances on the same folder: the second start restores the first one's live copies too.
+- Revert on a restored tab whose file cannot be read does nothing; Overwrite and Cancel work.
+- A save writes the file in place (open, truncate, write), not through a temporary file and a rename;
+  the buffer's recovery copy is removed after the save returned (`Ideil/UI/App/Commands.lean`), so a
+  crash during the write still leaves the copy.
+- A session file is named by Lean's `String.hash` of the root, which IDEiL does not define (the
+  copies use FNV-1a for that reason); a toolchain whose `String.hash` differed would not find an
+  earlier session.

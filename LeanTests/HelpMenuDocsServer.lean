@@ -56,7 +56,7 @@ private def serve (check : Check) : IO Unit := do
     let (c2, b2) ← WebTabs.curl #[bp.url]
     check "serve: both answer at once (the manual's root, the blueprint's root)"
       (c1 == "200" && (b1.splitOn "CHAPTER ONE").length > 1 && c2 == "200" &&
-        (b2.splitOn "FIXTURE BLUEPRINT").length > 1) s!"{c1} {c2}"
+        (b2.splitOn "B8 FIXTURE BLUEPRINT").length > 1) s!"{c1} {c2}"
     let again ← start other docsKey
     check "serve: the same key and root reuse the running server" (again.port == docs.port) ""
     let bp2 ← start other "/w/project"

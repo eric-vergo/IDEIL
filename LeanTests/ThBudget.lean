@@ -126,7 +126,7 @@ def breakdown (_ck : Check) : IO Unit := do
     let deriveAll (i : Nat) : Nat :=
       (ThemeEditor.deriveAll (r0.setSeed .background .light
         ⟨bg.r - (i % 5).toUInt8 - 1, bg.g, bg.b⟩)).1.styles.size
-    let (load, r) ← ThProv.withTimingLock (owner := "(LeanTests/ThBudget.lean breakdown)") do
+    let (load, r) ← ThProv.withTimingLock (owner := "LeanTests/ThBudget.lean breakdown") do
       let _ ← ThProv.timeRuns 5 kickOnly
       let parts : Array (String × (Nat → Nat)) := #[("edit (rederive + setTheme)", edit),
         ("setTheme alone", setThemeOnly), ("keys (specHash, valueKey, ownerKey)", keys),
@@ -205,7 +205,7 @@ def checkBreakdown (_ck : Check) : IO Unit := do
     | some ps => (ThemeCheck.build (UInt64.ofNat i) ps c.scoredPairs fk.themeSpec
         (ThemeCheck.palFor fk.frontEnd fk.themeSpec)).failures.size
     | none => 0
-  let (load, r) ← ThProv.withTimingLock (owner := "(LeanTests/ThBudget.lean breakdown)") do
+  let (load, r) ← ThProv.withTimingLock (owner := "LeanTests/ThBudget.lean breakdown") do
     let parts : Array (String × (Nat → Nat)) := #[("↓ update", upd), ("  selectCheck", selOnly),
       ("  ThemePreview.kick after ↓", kickSel), ("  ThemeCheck.kick after ↓", checkKick),
       ("f update", fUpd), ("  fixFailure", fixOnly), ("  ThemePreview.kick after f", fKick),
@@ -370,7 +370,7 @@ def timing (ck : Check) : IO Unit := do
     let fWork ← answerStep k0 (key 'M') workAnswer
     let sMap ← answerStep k0 (key 's') mapAnswer
     let zMap ← answerStep afterM (key 'z') mapAnswer
-    let (load', r) ← ThProv.withTimingLock (owner := "(LeanTests/ThBudget.lean timing)") do
+    let (load', r) ← ThProv.withTimingLock (owner := "LeanTests/ThBudget.lean timing") do
       let _ ← ThProv.timeRuns 5 (nudge s0)
       let mut out : Array Row := #[]
       out := out.push ⟨"seed nudge, one preview", 4, ← ThProv.timeRuns 40 (nudge s0)⟩

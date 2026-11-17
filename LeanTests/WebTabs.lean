@@ -365,7 +365,7 @@ private def servePart (check : Check) : IO Unit := do
     let base := srv.url
     let (c1, b1) ← curl #[base]
     check "serve: GET / → 200, the index page"
-      (c1 == "200" && (b1.splitOn "FIXTURE BLUEPRINT").length > 1) c1
+      (c1 == "200" && (b1.splitOn "B8 FIXTURE BLUEPRINT").length > 1) c1
     let (c2, _) ← curl #[base ++ "nope.html"]
     check "serve: missing → 404" (c2 == "404") c2
     let (c3, _) ← curl #[base ++ "../../etc/passwd"]

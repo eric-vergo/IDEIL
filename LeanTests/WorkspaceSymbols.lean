@@ -454,7 +454,7 @@ def timing (ck : Check) : IO Unit := do
   let items : Array PickItem := (Array.range 1000).map fun i =>
     { label := s!"Complex.weierstrassFactor_lemma_{i}_of_zeta_bound",
       detail := s!"PrimeNumberTheoremAnd/Mathlib/Analysis/Complex/File{i % 37}.lean" }
-  let owner := "(WorkspaceSymbols.timing)"
+  let owner := "WorkspaceSymbols.timing"
   let (worst, load) ← LeanTests.Support.withTimingLock (owner := owner) do
     let load ← LeanTests.Support.loadAvg
     let mut worst := 0
