@@ -274,8 +274,9 @@ tag := "blueprint-stats-sections"
 
 : What this page reports, and what it does not
 
-  Six short entries: what *Lean complete* means, the kernel replay and the check mark on a
-  node, the axioms, the headline's *Lean statement proved*, the one build the page is about, and
+  Seven short entries: what *Lean complete* means, what is drawn green, the kernel replay and the
+  check mark on a node, the axioms, the headline's *Lean statement proved*, the one build the page
+  is about, and
   what no tool checks:
   that a Lean statement says what an informal statement, a docstring or a manuscript says. The
   notes elsewhere on the site link here (*What this means*), and in IDEiL the entry *More in the
@@ -306,7 +307,8 @@ blueprint's own. The verdicts:
 
   The solution has the same Lean statement; its proof uses no `sorry`, directly or through what
   it uses; it uses no axiom the challenge does not permit (`permitted_axioms`; Lean's standard
-  three when the challenge names none); and the kernel replay accepted the theorem with every
+  three for a challenge without a `comparator.json`); and the kernel replay accepted the theorem
+  with every
   constant it depends on, in the project, in its dependencies and in Lean's own library. A line
   under the verdict names the checker.
 
@@ -377,9 +379,10 @@ And neither compares the Lean statement with a paper's theorem: that is for a re
 A project gets the card when it has three things:
 
 * The two modules. Either a `comparator.json` at the project's root names them (the file
-  `lake comparator` reads: `challenge_module`, `solution_module`, and optionally
-  `theorem_names`, `definition_names` and `permitted_axioms`, which the card then checks the
-  axioms against), or the sources have `Comparator/Challenge.lean`; then the modules are
+  `lake comparator` reads: `challenge_module`, `solution_module`, `theorem_names` and
+  `permitted_axioms`, which the card checks the axioms against, and optionally
+  `definition_names`; a file without one of the four required fields is not valid), or the
+  sources have `Comparator/Challenge.lean`; then the modules are
   `Comparator.Challenge` and `Comparator.Solution`, and every theorem of the challenge is shown.
 * A library of its own for the challenge in the lakefile. Nothing imports the challenge (it
   declares the same names as the solution), so no other target builds it; `lake exe vbp build`,
@@ -686,7 +689,8 @@ tab shows its page again ("The page tried to load a data: address in the tab; on
 pages load there"). The pages IDEiL serves itself (this manual, the books, blueprint sites) run
 only their own scripts: the scripts in their files and the inline scripts of a page's head. A
 redirect of the address you opened is followed, a local file may link to
-other local files, and {menu}[Open in Browser] opens `http` and `https` pages only. With the page
+other local files, and what IDEiL opens outside itself ({menu}[Open in Browser], a link to
+another site, a mail link) is an `http`, `https` or `mailto` address only. With the page
 focused, {kbd}[Cmd-C], {kbd}[Cmd-V], {kbd}[Cmd-A] and {kbd}[Cmd-F] (find in the page) work on the
 page, while {kbd}[Cmd-W], {kbd}[Cmd-Q] and the other menu keys still reach IDEiL.
 {cmd}[View: Close Web View] (or {kbd}[Cmd-W]) closes the tab.

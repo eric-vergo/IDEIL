@@ -50,7 +50,8 @@ after the imports (`headerEnv`) and the environment after each command, with the
 engine reads it from its snapshot chain; the supervised engine runs both checks inside its worker process, so
 the environments never cross a process boundary (`Engine.kernelCheck`, `Engine.verify`). The external engine
 (`lean --server` of another toolchain) has no in-process environment and offers neither:
-`check: n/a (v4.34.1)` and `kernel: cpp (v4.34.1)` (`Ideil/Engine/External/Limits.lean`).
+`check: n/a (Lean v4.34.1)` and `kernel: cpp (Lean v4.34.1)` for a project on that toolchain, `check: n/a
+(external)` and `kernel: cpp (external)` on IDEiL's own (`Ideil/Engine/External/Limits.lean`).
 
 ### The re-check on save
 
@@ -213,6 +214,8 @@ axioms and replays the solution (with `--paranoid` through further checkers). Th
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 The size of an export, measured on the 4.35.0 toolchain in a Linux container with 4 cores, for a small test
 file: the whole import closure including `Init` was 57,921 declarations, 345 MB, checked by
 `con-leche --verified --jobs=2` in 52 s; the file's own constants with their dependency closure were 26
@@ -222,8 +225,9 @@ declarations, 40 KB, checked in 0.02 s (writing that export with the toolchain's
 
 - `tests/kernel/run.sh`: `ideil-engine --check` with con-leche on fixtures (a correct file accepted; files with
   `sorry` and with an axiom declined or rejected with their reasons), a hand-corrupted export (a theorem retyped
-  as `False`) fed to the checker directly, which must not accept it, the same with `leanchecker`, and
-  `--kernel-check` (the lean4lean replay), with the embedded and the supervised engine.
+  as `False`) fed to con-leche directly, which must not accept it; `--checker leanchecker` accepting the
+  correct file; and `--kernel-check` (the lean4lean replay) accepting it, with the embedded and the supervised
+  engine.
 - `LeanTests/Kernel.lean` (`ideil-kernel-test`): declarations built by hand against `Init`: an ill-typed theorem
   is rejected by lean4lean (and, as a check of the test, by the C++ kernel), well-typed ones are accepted, and an
   error in one command is reported at its line with the later commands still checked.

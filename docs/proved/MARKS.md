@@ -136,6 +136,14 @@ by `Ideil/UI/RunMouse.lean` `declStatusText`. The declaration's state comes from
 the re-check **of the current operation epoch only** (`Ideil/UI/EngineBridge/Kernel.lean` `kernelFacts`,
 `mergeKernel`; `Ideil/UI/DeclStatus.lean` `kernelStateOf`).
 
+**The tab and the gutter agree.** The operation epoch counts the operations on the shown document and its
+engine: an edit sent, a restart, a tab switch (`runOp` in `Ideil/UI/EngineBridge/Ops.lean`). Handing the kept
+engine of a hidden tab its changed text (`sendHidden`, after Replace in Files or a reload from disk) is no
+operation on the shown document and leaves the epoch, so the shown tab's double tick and the ticks beside its
+declarations stay together; the hidden tab's own kept verdicts are dropped with its old text and its tab says
+"Changed since its last check". The oracle holds every settled state to this agreement and has the case on
+purpose (`LeanTests/VerdictOracle.lean`, `hiddenOp`; picture `editor-04-hidden-replaced-hover.png`).
+
 | Mark | Colour | Condition (first match) | Message ("KIND NAME: …") |
 |---|---|---|---|
 | `✗` / error | error | an error inside the declaration, or a kernel rejected one of its constants | "error" / ", kernel check failed" |
@@ -150,8 +158,9 @@ the re-check **of the current operation epoch only** (`Ideil/UI/EngineBridge/Ker
 
 Further rules (`declMark`): **the tick and the ring are shown only while the document's engine item is `ready`
 for the text's current generation**: not while the engine checks again after a restart (an import built again
-restarts it), is stopped or no longer confirmed. A document for which no engine item was reported at all shows
-its statuses as they are (`declMark`'s last case; `QUESTIONS.md` Q2c). For a file whose engine item is
+restarts it), is stopped or no longer confirmed, and not for a document of which no engine item was reported
+at all (`declMark`'s last case: statuses alone are no statement that an engine finished this text; the dash,
+errors, `sorry` and warnings of such a document are shown). For a file whose engine item is
 `noProject` neither the tick,
 the ring nor the dash is shown (errors, `sorry` and warnings stay). A declaration whose lines no longer match
 the lines the statuses were computed for has no mark (`declAt`); a declaration reaching below the first edited
@@ -174,7 +183,7 @@ fixtures under both engines), `test_unsaved_forgery_gets_the_weaker_mark` (no ti
 | | `○ (…)` | the engine is still being created or its worker never answered (the reason in brackets) | `supervisedStalled`, `lookupWaitNote`, `Supervised.noAnswerNote` |
 | | `idle [no project settings]`, the item in the warning slot | the engine item is `noProject` with a warning | `Poll.lean` `noProjectTag`; `StatusBar.lean` `statusItemSlot?` |
 | | `⟳ [awaiting Lake]` | the engine finished and Lake's own answer for the file is still to come: the engine item is `noProject` with `awaitingLakeWhy` | `Poll.lean` `awaitingLakeTag` |
-| Kernel | `kernel: cpp`, `kernel: NONE`, `kernel: lean4lean ⟳`, `kernel: lean4lean replayed N (imports as given)` (the label `kernel: lean4lean ✓ N` of `ideil-engine --kernel-check`, worded without a tick), `kernel: lean4lean ✗ N`, `kernel: cpp (v4.34.1)` (external) | the route and, for lean4lean, its last verdict | `Ops.lean` `initialKernelLabel`; `StatusBar.lean` `replayWords`; `Ideil/Engine/External/Limits.lean` `kernelLabel` |
+| Kernel | `kernel: cpp`, `kernel: NONE`, `kernel: lean4lean ⟳`, `kernel: lean4lean replayed N (imports as given)` (the label `kernel: lean4lean ✓ N` of `ideil-engine --kernel-check`, worded without a tick), `kernel: lean4lean ✗ N`, `kernel: cpp (Lean v4.34.1)` (the external engine on another toolchain; `kernel: cpp (external)` on IDEiL's own) | the route and, for lean4lean, its last verdict | `Ops.lean` `initialKernelLabel`; `StatusBar.lean` `replayWords`; `Ideil/Engine/External/Limits.lean` `kernelLabel` |
 | Check | `check: -`, `check: off`, `check: pending`, `check: con-leche ✓ N (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: error`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
 | | `kernel: - (no project settings)`, `check: - (no project settings)` | shown instead of a label with a `✓` while the engine item is `noProject` | `StatusBar.lean` `withoutTick`, `kernelShown`, `checkShown` |
 | | `check: - (unsaved)`; `✓` replaced by `partial` | shown instead of a `✓` label while the buffer has unsaved changes; while the file has errors | `StatusBar.lean` `checkShown` |

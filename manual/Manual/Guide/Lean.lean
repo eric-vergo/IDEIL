@@ -53,8 +53,8 @@ check items in words ({ref "status-bar"}[The Status Bar]):
   responding yet: it is still starting (the machine is busy)".
 
 The item always describes the tab in front: after a switch it shows that tab's state from the first
-frame (`⟳` while a file's worker starts, `engine: -` for a tab without an engine), never the check
-mark of the tab you left.
+frame (`⟳` while a file's worker starts, `engine: -` for a tab without an engine), never the
+state of the tab you left.
 
 While Lake works out how to check a file (`lake setup-file`, the first time a project's file is
 opened), the status shows `(waiting for Lake's lookup)`; after 10 s the message line says "Engine:
@@ -91,7 +91,8 @@ file of the project — shows it as it was, checked, without checking it again, 
 its declarations included. A worker whose file
 is not shown runs at a lower priority, so it never slows down the one you are working in.
 
-There is no memory limit: each worker keeps its file's imports in memory (several gigabytes for a
+There is no limit on the number of workers or on their memory together: each worker keeps its
+file's imports in memory (several gigabytes for a
 file that imports Mathlib), so memory grows with the open tabs, and closing a tab frees its
 worker's. With more than one worker the engine's status item shows how many there are and their
 memory together, for example `supervised idle (pid 4711, 3 workers) rss=9312M`. Resting the
@@ -516,7 +517,7 @@ declaration of the solution may use `sorry`; and none may use an axiom beyond `p
 in the project.
 
 The verdict and one row per declaration appear in the panel's *Audit* tab, and a diff of the two
-files opens. Both files are read from disk first, so the audit never certifies stale text, and
+files opens. Both files are read from disk first, so the audit never compares stale text, and
 neither file may have errors: the verdict then says "Audit incomplete" with the reason. The answers
 of a file are reused only until another file is saved. A pass reads "✓ Printed statements match: …":
 the audit compares the types as Lean prints them, and two different terms can print alike, so it is
@@ -616,7 +617,7 @@ reported, and IDEiL neither builds nor asks Lake anything in that project until 
 
 A file outside any Lake project is checked with Lean's own library only.
 
-## Toolchains and Engines
+## Which Engine a Project Gets
 %%%
 tag := "toolchains"
 %%%

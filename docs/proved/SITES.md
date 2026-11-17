@@ -212,7 +212,8 @@ inside a challenge statement that moves no theorem name, made outside IDEiL and 
 comparison on the old compiled module while the card shows the new text (`matchesSource`'s own comment: "An
 edit that moves a theorem breaks this, one inside a statement may not: Lake decides when the module is
 rebuilt"). For a site from code IDEiL builds the challenge before generating (`CodeSite.buildChallenge`), and a
-save of the challenge in IDEiL asks for a new site (`LeanTests/CodeSiteUi.lean`). An edit made outside IDEiL
+save of the challenge in IDEiL asks for a check of the site, which then reports it out of date
+(`LeanTests/CodeSiteUi.lean`). An edit made outside IDEiL
 and not rebuilt is not tested.
 
 **Axioms and "proved".** "Lean statement proved" needs every axiom under the theorem permitted: the list in
@@ -263,6 +264,19 @@ only inside an element marked as accepted (the class `bp_replay_accepted`, or th
 `leanchecker` stops at its first problem: what else it would have rejected is not known. So a rejection stands
 against every node. Per-node grey exists only under an accepted replay, for the nodes it does not cover or
 that rest on an axiom.
+
+**Two wordings of the site that say less than, or other than, what happened.** (1) On a site whose replay ran
+and accepted the build while a node rests on an axiom outside the standard three (`MATRIX.md` row M5), the
+counts are grey for that reason, and the site still words it with the sentence of the state without a replay:
+"The counts are as the compiled files report, not replayed by a kernel: 3 nodes with Lean code rest on an axiom
+…", and each legend entry "(as the compiled files report, not replayed by a kernel)"
+(`fork:src/VersoBlueprint/Replay.lean` `SiteState.none`, `reportedNote`, `SiteState.sentence`). In that state a
+kernel did replay the build; what holds is that the counts are not presented as checked, because they include
+those nodes (`m5-axiom-progress.png`; `OPEN-CHOICES.md` 2). (2) The Blueprint Summary's card "Missing informal
+coverage N" counts the entries with Lean code that lack an informal statement **or** an informal proof block
+(`fork:src/VersoBlueprint/Commands/Summary/Sections.lean`), while Project Stats' "Informal statements: 1 of 5
+nodes has one" counts statements only; so a site can show "Missing informal coverage 5" beside "1 of 5 nodes
+has one" (`m1-proved-summary.png`): the one node with a statement has no proof block.
 
 **A code block in a file that is never compiled.** A declaration written in a code block of the blueprint's
 own text records the module the block was elaborated in (`Data.LiterateDef`). The node is covered only when

@@ -31,10 +31,10 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
 * **The generator** (`generator?`, `Ideil.Project.SiteGenerator.locate`):
   the test build's `IDEIL_BLUEPRINT_GENERATOR=<vbp>`; else the generator shipped in the app (on the
   toolchain's checked shared runtime); else the project's own
-  `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site` (the fork's
-  `feat/code-site`); an older one is reported as such. The generator lays out and draws the
-  dependency graph itself while it writes the site; the build message ends with the outcome of
-  its kernel replay (`SiteGenerator.replayNote`).
+  `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site`; an older one is
+  reported as such. The generator lays out and draws the dependency graph itself while it writes
+  the site; the build message ends with the outcome of its kernel replay
+  (`SiteGenerator.replayNote`).
 * **The project** (`AutoBlueprint.projectRoot`): the folder's Lake workspace root (a path
   package with its own lakefile inside a workspace is the workspace's); generation, `folder?`,
   `existing?` and `check` all answer for it and for the cache folder named after it.
@@ -256,8 +256,9 @@ def replaySeconds (timeoutMs : Nat) : Nat := timeoutMs / 1000 - 120
 declarations and the judged theorems with every constant they depend on, has the toolchain's
 `leanchecker`, which it finds in `LEAN_SYSROOT`, check the export from an empty environment, and
 only then calls anything proved): its record of accepted exports is kept in `folder`, beside the
-generated site, so that generating a site writes nothing into the project or the user's cache
-folder; its worker, the process that loads the compiled modules and writes the export, is the
+generated site in IDEiL's own cache folder, so that generating a site writes nothing into the
+project and nothing into the generator's own default cache folder; its worker, the process that
+loads the compiled modules and writes the export, is the
 generator `g` itself as IDEiL starts it (the launcher's two paths come first for the app's);
 its time limit fits inside the generator's (`replaySeconds`) unless the environment already
 names one. -/

@@ -299,8 +299,9 @@ structure Shared where
   opSinceMs : IO.Ref Nat
   /-- Exception thrown by the last op (e.g. the engine could not be created). -/
   opError : IO.Ref (Option String)
-  /-- Incremented after every op; part of the goals key so goals refresh after
-  each new version or restart. -/
+  /-- Incremented after every op on the active document or its engine (not after the hand-over
+  of a hidden tab's text to its kept engine); part of the goals key so goals refresh after each
+  new version or restart. -/
   opEpoch : IO.Ref Nat
   /-- A goals request is in flight. -/
   goalsBusy : IO.Ref Bool

@@ -52,6 +52,7 @@ Ideil.Core.LineDiff	IdeilProofs.Core.LineDiff	What changed between two versions 
 Ideil.Core.LineDiff	IdeilProofs.Core.LineDiff	What changed between two versions of a document's lines	sufFrom_spec
 Ideil.Core.Path	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	resolve_within
 Ideil.Core.Path	IdeilProofs.Project.Tree	Workspace walks and symbolic links	insideReal_iff
+Ideil.Core.Path	IdeilProofs.Project.Tree	Workspace walks and symbolic links	underGit_iff
 Ideil.Core.Path	IdeilProofs.UI.WebPolicy	The web tabs' gate	under?_eq_some
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfColWith_none_splits
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_eq
@@ -124,6 +125,7 @@ Ideil.Project.Serve	IdeilProofs.Project.Serve	The static site server	stripToken_
 Ideil.Project.ThemeFile	IdeilProofs.Project.ThemeFile	Theme names in theme files	cleanName_length_le
 Ideil.Project.ThemeFile	IdeilProofs.Project.ThemeFile	Theme names in theme files	cleanName_no_hostile
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	insideReal_iff
+Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	underGit_iff
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_descend
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_follow
 Ideil.Project.Tree	IdeilProofs.Project.Tree	Workspace walks and symbolic links	walkEntry_list

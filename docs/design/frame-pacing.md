@@ -43,9 +43,9 @@ state, runs the commands and polls the engine hooks every `pollMs` (100 ms, the 
 `present` draws the frame, holds it, or waits in `Backend.idle` when nothing changed. The frame's end
 (`ideil_gui_end_frame`) is the batch flush, the swap and the pace's wait, and nothing more.
 
-**Why the poll is at the step's start.** With the poll at the frame's end, an event that woke the idle
-wait was only peeked by the wait, a whole frame was drawn without it, and it was read and drawn one
-frame later; an event for a native view was dispatched by AppKit only at that poll. With one poll at
+**Why the poll is at the step's start.** A poll at the frame's end would leave an event that wakes the idle
+wait only peeked by the wait: a whole frame would be drawn without it and the event read and drawn one
+frame later, and an event for a native view would be dispatched by AppKit only at that poll. With one poll at
 the start of every step, the input that woke the wait is read in that step and drawn in that frame,
 and an event for a web view is dispatched by the first thing the step does. Two polls per step were
 rejected because raylib's per-poll state (the pointer's previous position, from which its mouse delta
@@ -292,6 +292,8 @@ still runs, so a question that comes after the first press is answered too.
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 The full tables are in `docs/measurements/smooth-scrolling.md` and `docs/measurements/vscode-parity.md`.
 All IDEiL figures are from hidden background instances (never frontmost, off screen, so the window
 server's compositor is not in them) on a 120 Hz display, through the frame trace and
@@ -334,9 +336,9 @@ Nothing in this note is proved; the pace and the scheduling are properties of th
 - `LeanTests/IdleFrames.lean`: a background frame whose screen is the one shown is not drawn; one with
   recent input or a changed screen is.
 - `LeanTests/FrameTrace.lean`: the trace's lines and fields.
-- `LeanTests/SpawnClass.lean`: a build IDEiL starts runs clamped at utility (priority 20) and a build the
-  user starts at the normal priority; a parked worker's threads at utility's priority except the main and
-  reader threads, an active worker's at 37, a worker started while parked parked from its `hello`;
+- `LeanTests/SpawnClass.lean`: a build IDEiL starts runs at utility's priority (every thread at most 22)
+  and a build the user starts at the normal priority; a parked worker's threads at utility's priority except
+  the main and reader threads, an active worker above the default class's priority (a thread at 33 or more), a worker started while parked parked from its `hello`;
   `SpawnArgs.qos`, `Qos.setSelf` and `Qos.current`.
 - `LeanTests/QuitFromDialog.lean`: the quit key from a dialog with and without recovery copies, and on the
   quit question.

@@ -266,7 +266,9 @@ def openEngineDocs (br : Bridge) (s : State) : IO (Array String × Array String)
 not the one their engine holds (a tab reloaded from the disk while hidden, after a git checkout in a
 terminal; an edit not sent before the tab was left): each gets the tab's text as an `update`, in one
 op, at the version after the one its tab's view state holds, and the view state forgets its kernel
-results (they describe the older text). A tab's `EditorDoc.editGen` is compared first, so an
+results (they describe the older text). The op leaves the op epoch as it is (`runOp` with
+`onActive := false`): nothing of the active document changed. A tab's `EditorDoc.editGen` is
+compared first, so an
 unchanged tab costs nothing. -/
 def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
   let mut sends : Array (String × Engine.Engine × Nat × String × Nat) := #[]
@@ -287,7 +289,8 @@ def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
       { st with snap := some { sn with version := v, lastVerdict? := none, lastRoute? := none,
                                        kernelDiags := #[], lastDecl? := none } })
   if sends.isEmpty then return
-  runOp br fun _ => do
+  -- not an op on the active document: its epoch, and with it its kernel verdicts, stay
+  runOp br (onActive := false) fun _ => do
     for (k, e, v, text, gen) in sends do
       e.update v text
       br.sh.pool.modify (·.modifyState k fun st => { st with text, gen := some gen })

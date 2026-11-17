@@ -67,10 +67,10 @@ A `LineMap` describes one visible line from the horizontal scroll on as segments
 drawn as text, and concealed spans drawn as some number of cells of rendered math. `LineMap.toDisplay` converts a
 buffer column to a cell offset and `LineMap.toBuffer` a cell back to a column, with the fraction of the cell a
 click fell in. Every conversion between the two goes through these functions: the caret, a click, a drag, the
-popups' anchors, scrolling the caret into view, the context menu. Three properties make the map safe in an editor
-that already worked:
+popups' anchors, scrolling the caret into view, the context menu. Three properties keep the map from changing
+anything a formula does not touch:
 
-- **The identity map is the old layout.** A line without formulas, or every line with the preview off, gets one
+- **The identity map is the plain layout.** A line without formulas, or every line with the preview off, gets one
   text segment, and every function on it reduces to the plain-text formulas, so frames are byte-identical.
 - **The scroll stays a buffer column.** The map is applied after the horizontal scroll, and a span the scroll cuts
   is shown as source.
@@ -299,15 +299,15 @@ own default (off), so those checks describe the editor without the preview unles
 ## Alternatives considered
 
 - **A web view running KaTeX as the renderer.** An offscreen web view typeset formulas in batches and returned
-  bitmaps, keyed by source, size, colour and scale. Rejected and removed for LeAnTeX: a formula was pending
-  until its bitmap arrived (a placeholder, then a re-layout of its line or the rows below), a theme change
-  asked for new bitmaps instead of recolouring, the protocol needed a request queue, a result poll and an
-  eviction answer, and the app ran web code for every formula. LeAnTeX lays out in the frame, so there is no
+  bitmaps, keyed by source, size, colour and scale. Rejected for LeAnTeX: a formula is pending
+  until its bitmap arrives (a placeholder, then a re-layout of its line or the rows below), a theme change
+  asks for new bitmaps instead of recolouring, the protocol needs a request queue, a result poll and an
+  eviction answer, and the app runs web code for every formula. LeAnTeX lays out in the frame, so there is no
   pending state.
 - **A path op in C.** C fills the same path about ninety times faster, but a path is filled once and the cost
   is well under a frame; C would add an SVG path parser and a cache to the C layer. Rejected: IDEiL prefers its
-  main language where the cost allows. A signed-area accumulation was the first fill; it counted overlapping
-  outlines twice at anti-aliased edges, so the exact non-zero fill replaced it.
+  main language where the cost allows. A signed-area accumulation counts overlapping
+  outlines twice at anti-aliased edges; rejected for the exact non-zero fill.
 - **Placing a path in its exact rectangle.** Measured against WebKit on the path fixtures, the rectangle snapped to
   device pixels gives the smaller difference in every band; rejected.
 - **An `ImageSrc` naming a layout.** `PxFrame` would have had to look formulas up in the state; rejected for
@@ -344,16 +344,16 @@ own default (off), so those checks describe the editor without the preview unles
 
 ## Measurements
 
-The machine is not recorded for these figures unless stated; each was taken under the timing lock with the load
-average noted.
+Where a figure below names no machine or no date, it was not recorded. Each was taken under the timing lock with the load average
+noted.
 
 - **The keystroke frame** (a hidden instance, 1440 × 900 points, 480 formulas on screen, 11 typed keys, load
   average 9 to 13; from the start of the step to the end of the frame's work): median 3.5 ms, p90 9.1 ms, max
   18 ms. The stub frame (update, prepareFrame, render, composition) with 852 formulas: 3.3 to 3.6 ms.
 - **One new formula** laid out and made into ops: 63 to 70 µs (stub suite, loaded); layout alone 11 to 51 µs. The
   first formula after launch: 0.5 to 1.0 ms.
-- **The path fill** (once per path and key): the exact non-zero fill costs 0.2 to 1 ms a path. The first,
-  signed-area fill, measured against the same algorithm in C at `-O2` on the same segments at 2x (load 8 to 14):
+- **The path fill** (once per path and key): the exact non-zero fill costs 0.2 to 1 ms a path. A
+  signed-area fill (not the shipped one), measured against the same algorithm in C at `-O2` on the same segments at 2x (load 8 to 14):
 
   | Path at 2x | Segments | Lean: parse and flatten | Lean: coverage | C: coverage |
   |---|---|---|---|---|

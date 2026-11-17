@@ -314,7 +314,8 @@ the kinds of oracle. The design choices:
 ### Timing checks that are load-proof
 
 - A check that bounds the time of IDEiL's own work measures the test process's CPU time
-  (`LeanTests/Support/Timing.lean`, from `ps -o cputime=`), not wall time.
+  (`LeanTests/Support/Timing.lean`, from `ps -o cputime=`), or a wall time against a reference measured in
+  the same run (the large-file units, `LeanTests/LargeFileKeys.lean`); either way it is a timing unit.
 - A unit whose function's last name component contains `timing` runs in a timing stage of its own,
   one unit after the other, under the machine-wide timing lock (`ideil-timing.lock` in the temporary folder)
   (`LeanTests/Support/Units.lean`). When one of its checks fails while the 1-minute load average is

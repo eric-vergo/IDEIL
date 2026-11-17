@@ -290,6 +290,8 @@ decided by a fingerprint of its inputs, not of the site (`Ideil/Project/Blueprin
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 Verify This Build, on a shared machine under a load average of 12 to 19, `ideil --verify-build`:
 
 | App | Files | Bytes hashed | Warm | Cold | `build-manifest.py check` |
@@ -324,8 +326,10 @@ beside the frame loop.
   `tests/gui/bundle_manual_source.txt`.
 - `manual/tests/RoleChecks.lean`: every element and role fails on a broken name with exactly the expected errors.
 - `scripts/api-coverage.sh`: the committed API pages are what the generator writes.
-- Proved: `relOk_join` and `resolve_within` in `proofs/IdeilProofs/Project/OwnSource.lean` (a link's path stays
-  inside the source tree).
+- Proved: `relOk_join` and `resolve_within` in `proofs/IdeilProofs/Project/OwnSource.lean` (on a
+  platform whose separator is `/`, an accepted link path joined to the tree has no `..` component, and a file
+  `resolve` opens had, when checked, a real path below the tree's real path; a link swapped between that check
+  and the open is not covered).
 
 ## Known limits
 

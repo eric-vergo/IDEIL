@@ -34,6 +34,9 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
 - **For "complete" as it is.** Consistent with the bar's other states ("dependencies too", "a dependency is
   not"); reads naturally for definitions, which are never "proved"; the colour and the sentence beside the count
   already withhold the positive reading.
+- **A wording that is not exact.** In this state the site's sentence and legend say "not replayed by a
+  kernel", although the replay ran and accepted the build (`SITES.md`, "Two wordings of the site"); the
+  reason after the colon is the true one.
 - **Against.** "Complete" suggests "finished, nothing more to check"; the count and the marks disagree in tone
   for those nodes (`QUESTIONS.md` Q17); "sorry-free" says exactly what is counted.
 

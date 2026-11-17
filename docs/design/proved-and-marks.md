@@ -86,8 +86,8 @@ mislabelled as compiled code; it is still flagged.
 | `✓✓` on a tab (the only tick; success colour) | the engine **stated finished** this tab's current text generation; the build products it imported **confirmed** unchanged at this operation epoch; the file was elaborated with the **project's settings**; no errors and no warnings; nothing pending; the buffer **saved**; and the re-check's verdict **for this generation** is `accepted` |
 | `K+` on a tab (a ring, dim) | as `✓✓` up to the re-check, and the lean4lean replay of this generation passed |
 | `–` on a tab (a dash, dim) | as `✓✓` up to the re-check, on a route where Lean's kernel runs inline; no second checker's acceptance (unsaved, re-check off, no checker on this route, not run yet, text changed since) |
-| `✓✓` (or `✓` in a narrow column) beside a declaration | the re-check accepted the file in this operation epoch, the declaration has constants, and the engine item is `ready` for the current generation; for a document of which no engine item was reported at all, the declaration statuses are shown as they are, this tick included (`Chrome.declMark`'s last case; `docs/proved/QUESTIONS.md` Q2c) |
-| `○` beside a declaration (dim) | lean4lean replayed the command that declared it in this epoch, the re-check has not accepted the file |
+| `✓✓` (or `✓` in a narrow column) beside a declaration | the re-check accepted the file in this operation epoch, the declaration has constants, and the engine item is `ready` for the current generation |
+| `○` beside a declaration (dim) | lean4lean replayed the command that declared it in this epoch, the re-check has not accepted the file, and the engine item is `ready` for the current generation |
 | `–` beside a declaration (dim) | Lean's "goals accomplished" message and no second checker's acceptance |
 | `check: con-leche ✓ N` (status bar) | the re-check's last answer for this document in the current epoch is `accepted`, the buffer is not dirty, the file has no errors (else `check: - (unsaved)` or `partial`) |
 
@@ -140,7 +140,10 @@ verdict) only with the generation the report names; without one it is dropped, n
 text is when the report arrives. Items that assert nothing of a version (busy, stopped, pending, off) take the
 current generation.
 
-The generation the bridge reports (`Local.sentGen`) moves when an op starts; the op epoch moves when it ends. So
+The generation the bridge reports (`Local.sentGen`) moves when an op starts; the op epoch moves when it ends.
+The epoch counts the ops on the shown document and its engine (an edit sent, a restart, a tab switch): the op
+that hands the kept engine of a hidden tab its changed text (`sendHidden`) leaves it, so the shown document's
+replay and re-check verdicts stay in its gutter as they stay on its tab. So
 an answer that asserts something of a version is accepted only when the epoch is the one it started at, no op
 is in flight, no edit waits to be sent, no tab switch is under way, and the generation is the one recorded when
 the question started (`Local.checkRunGen?`, `Local.routeRunGen?`). Otherwise the check item says `pending` when
@@ -244,9 +247,9 @@ text ("…; N open Lean files are not checked", `State.problemsEmptyText`), so a
 ### Gutter
 
 `Chrome.declGlyph` and `Chrome.declMark` decide one mark per declaration, drawn by `Ideil/UI/PxGutter.lean`; a
-press shows `RunMouse.declStatusText` ("KIND NAME: …"). A tick is shown only while the document's engine item
-is `ready` for the text's current generation; for a file without its project's settings neither the tick nor
-the dash is shown. A declaration whose lines no longer match the lines its status was computed for has no mark
+press shows `RunMouse.declStatusText` ("KIND NAME: …"). A tick or a ring is shown only while the document's
+engine item is `ready` for the text's current generation, so never for a document of which no engine item was
+reported; for a file without its project's settings neither the tick, the ring nor the dash is shown. A declaration whose lines no longer match the lines its status was computed for has no mark
 (`Chrome.declAt`), and one reaching below the first edited line has none until the next statuses
 (`EditorDoc.declFresh`). The GUI draws `check-all` where the line-number column has room and `check` where it is
 narrow; both are ticks, both mean "accepted by a second checker", both are in the success colour. The state

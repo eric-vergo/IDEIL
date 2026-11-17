@@ -28,8 +28,11 @@ trust is taken back, everything of the refused folders stops at once (`stopRefus
 
 ## Implementation notes
 
-Every op ends by incrementing `Shared.opEpoch` (also when it threw), so a background answer
-computed before an edit, a restart or a switch is recognisably stale. The hooks run on the UI
+Every op on the active document or its engine ends by incrementing `Shared.opEpoch` (also when
+it threw), so a background answer computed before an edit, a restart or a switch is recognisably
+stale. The epoch counts the active document's ops only: the op that hands the kept engine of a
+hidden tab its text (`sendHidden`) leaves it, so the active document's replay and re-check
+verdicts stay in its declaration statuses, as they stay on its tab. The hooks run on the UI
 thread and never block: `onDocChanged` only records the buffer, which `poll` sends after the
 debounce; `onDocSwitched` only resets the per-document state, and `poll` starts the switch op
 once no op is in flight.
@@ -58,8 +61,12 @@ def stateTextLater (s : State) : IO String :=
 
 /-- Run `act` in a dedicated background task as the single in-flight op: it sets `opBusy`, records
 the start and clears `opError`; the task records an exception in `opError` and, at its end,
-increments `opEpoch` and clears `opBusy`. The caller checks that no op is in flight. -/
-def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) : IO Unit := do
+increments `opEpoch` and clears `opBusy`. The caller checks that no op is in flight.
+`onActive := false` is for an op that touches neither the active document nor its engine (the
+kept engine of a hidden tab is handed its tab's text): it is serialised like every op and leaves
+`opEpoch` as it is, so what was answered of the active document stays current. -/
+def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) (onActive : Bool := true) :
+    IO Unit := do
   br.sh.opBusy.set true
   br.sh.opSinceMs.set (← IO.monoMsNow)
   br.sh.opError.set none
@@ -69,7 +76,7 @@ def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) : IO Unit := do
     catch e =>
       br.sh.opError.set (some (toString e))
     finally
-      br.sh.opEpoch.modify (· + 1)
+      if onActive then br.sh.opEpoch.modify (· + 1)
       br.sh.opBusy.set false
 
 /-- How engines of `kind` enter the document pool: the supervised engine one worker per document;

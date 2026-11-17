@@ -25,8 +25,6 @@ cell, the rest of its style as the spec has it. Setting a seed changes that seed
 * `IdeilProofs.UI.ThemeRecipe.fixOn_fixed`, `fixJointOn_fixed`: what a Fix that moved an ink did.
 * `IdeilProofs.UI.ThemeRecipe.fixOn_keeps_pins`, `fixJointOn_keeps_pins`: a Fix that moved an
   ink left every pinned slot's overrides, and the pins, as they were.
-* `IdeilProofs.UI.ThemeRecipe.get_set`, `get_set_of_ne`: a seed set reads back, the others are
-  unchanged.
 -/
 
 namespace IdeilProofs.UI.ThemeRecipe

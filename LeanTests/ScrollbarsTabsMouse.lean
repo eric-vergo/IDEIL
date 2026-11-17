@@ -324,8 +324,10 @@ private def part2 (check : Check) : IO Unit := do
   let sts : UIDeclStatuses :=
       { decls := #[dsOk, dsBad], text := (textT.splitOn "\n").toArray.pop, complete :=
           true, coveredThroughLine := 10 }
+  -- (the engine stated this text finished: the tick needs that, `Chrome.declMark`)
   let gm := ((gui #[doc "/w/t.lean" textT]).modifyDoc fun d =>
-      { d with declStatus := some sts }).setDiagnostics
+      { d with declStatus := some sts,
+               verdict := { d.verdict with engine := some (.ready, d.editGen) } }).setDiagnostics
     #[{ start := ⟨3, 15⟩, stop := ⟨3, 18⟩, severity := .error, message := "type mismatch" }]
   let lgm := layout gm
   check "gutter: the decl marks are hit on the leading cells"

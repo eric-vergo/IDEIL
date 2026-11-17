@@ -72,7 +72,7 @@ A workspace has a **Verso blueprint** when its root holds `BlueprintMain.lean` o
 its `lake-manifest.json` names `VersoBlueprint` (`versoMarker?`). A `blueprint/` folder alone is not
 one: `lake exe vbp` needs VersoBlueprint in the manifest, and leanblueprint uses the same folder name.
 A `blueprint/` folder in leanblueprint's layout (`web.tex`, `plastex.cfg` or `content.tex` in
-`blueprint/src/` or in the folder itself, else a `\lean{…}` macro in one of its first 64 TeX files of
+`blueprint/src/`, or in the folder itself when it has no `src/`, else a `\lean{…}` macro in one of its first 64 TeX files of
 at most 4 MiB each) is a **LaTeX blueprint** (`latexBlueprintAt?`). IDEiL does not build a LaTeX
 blueprint; it reads its TeX as a source of informal statements for the generated site. A project may
 have both. Detection only reads files, so it runs in a restricted folder too, and the trust prompt can
@@ -591,7 +591,9 @@ Tested:
 - the sorry tracker: `LeanTests/SorryTracker.lean`, `tests/gui/sorry_tracker_mouse.txt`.
 
 Proved: `proofs/IdeilProofs/Project/BlueprintAnchors.lean` `sourceRelOk_join` (an accepted `lean:source`
-path joined to a base stays below it); the server and link-gate theorems listed in `site-server.md`.
+path, joined to a base as text, is the base, a `/` and the path, which has no `..` component, no leading `/`
+or `~`, no backslash and no NUL; that the opened file lies inside the project once links are resolved is
+tested, not proved); the server and link-gate theorems listed in `site-server.md`.
 Nothing about the extractor, the generated data, the scaffold's escaping or the resident session is
 proved.
 

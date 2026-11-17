@@ -15,10 +15,12 @@ IDEiL is an editor for Lean. Checking a Lean file runs code the project supplies
 someone else wrote is treated as hostile until the user trusts it. In restricted mode IDEiL starts nothing the
 folder chooses and loads none of its code (no Lake, no engine, no git in the folder, no blueprint build,
 no site served from it); it still shows, highlights and searches the text, and what it reads of the folder
-it reads through bounded readers that never leave it. Pages in web tabs act on the editor only after a
-pointer press IDEiL itself saw, and the loopback server serves only files inside its root to its own
-pages. A mark of acceptance on a file says which checker accepted which text, and is never inferred from
-the absence of errors.
+on its own (walks, the symbol index, ignore files, image manifests) it reads through bounded readers that
+do not follow a link out of it; a file you open yourself is read wherever it points. Pages in web tabs act
+on the editor only after a pointer press IDEiL itself saw, and the loopback server serves only files inside
+its root, and only to requests that carry its token, name it as their host and come from no other site. A
+mark of acceptance on a file says which checker accepted which text, and is never inferred from the absence
+of errors.
 
 Not defended: the same user's other processes. A program that can set the environment of a launch or
 write the settings folder already has the user's rights; IDEiL adds defence in depth there (the shipped

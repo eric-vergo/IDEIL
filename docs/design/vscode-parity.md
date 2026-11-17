@@ -111,7 +111,9 @@ only, and with `--rok` the whole tree, like VS Code's figure.
 `tests/parity/vscode/` measures VS Code's column on the same Mac, files and window size, with a pinned
 copy separate from any VS Code the user has installed.
 
-- **Pins** (`pins.txt`): VS Code 1.145.3 (commit `dcd3ad6e368fbe19d03f37054a40dbaf40d676f4`), the
+- **Pins** (`pins.txt`): VS Code 1.145.3 (commit `dcd3ad6e368fbe19d03f37054a40dbaf40d676f4`; the release
+  every measured behaviour in this tree is compared with, while the chrome's metrics were read from 1.145.2
+  and the colours from 1.146.0, `chrome.md`), the
   darwin-arm64 archive from Microsoft's download host with its SHA-256 and size; the lean4 extension
   0.0.241 from the Open VSX registry with the SHA-256 computed at the first fetch. A pin changes only
   together with its hash.
@@ -211,11 +213,9 @@ distances and layout):
 - M10 and M11 were measured at load averages of about 80 and are not quiet-machine figures; M12: 0
   re-elaborations in 10 switches.
 
-**IDEiL** (the runner's quick set on hidden instances, November 2026, at a load average of about 5): the
-gate passed with its eight failing rows checked and 25 reported. M1 text x 0 points with the caret at
-column 5 and 200; M2 a notch 50 points, a burst 50 a notch, a precise step 12.5 points, every event
-delivered, monotone, the trackpad trace at 60 Hz 0 % off the 120 Hz one; reported: M2 rate 119.9 frames a
-second, M1 live 118.5 and 119.5 frames a second, M3 p95 6.59 ms, M9 idle inside an idle step 0.8 %.
+**IDEiL**: the figures of the recorded run, with its machine and display, are in
+`docs/measurements/vscode-parity.md`. The runner's quick set does not open the project, so of the eight
+failing rows it checks seven (`M7 goals` is not run there).
 
 ## What is tested and what is proved
 

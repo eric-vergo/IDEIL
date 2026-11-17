@@ -365,6 +365,8 @@ everything else, so they are passed in as arguments, as `menuMouse` takes `Comma
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 - Converting the find bar and the key reference to view models (production Lean, lines and code
   lines without comments and docstrings, counted over the modules each conversion touched): find bar
   +125 lines / +39 code lines; key reference +93 / +29; shared modules (`VM/Types` helpers,
@@ -392,11 +394,12 @@ everything else, so they are passed in as arguments, as `menuMouse` takes `Comma
   operations, outline, menus, and the quick pick's geometry against the drawn rows; with the GUI
   scripts `tests/gui/dialogs_mouse.txt`, `tests/gui/targets_mouse.txt`,
   `tests/gui/quickpick_mouse.txt`, `tests/gui/menus_mouse.txt`, replayed through `update`.
-- `LeanTests/SharedHelpers.lean`: for each helper with one home, the edge cases where the former
-  copies differed, pinned through the callers' public functions.
+- `LeanTests/SharedHelpers.lean`: for each helper with one home, the edge cases where separate
+  copies would differ, pinned through the callers' public functions.
 - The layering is checked by `scripts/layer-check.sh` with its self-test (above); it is a stage of
   the quick gate (`gates.md`).
-- Nothing in this note is proved in `proofs/`.
+- The rectangle containment the hit maps test is proved (`proofs/IdeilProofs/UI/Layout/Rect.lean`); nothing
+  else in this note is.
 
 ## Known limits
 

@@ -19,7 +19,8 @@ UI font, dim, and for an image PILean generated it shows the source line as a li
 
 ## References
 
-* `docs/design/chrome.md`: the image viewer's chrome.
+* `docs/design/images-and-figures.md`: the image viewer; `docs/design/chrome.md`: the toolbar
+  actions' metrics.
 -/
 
 namespace Ideil.UI.PxImage

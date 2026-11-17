@@ -75,7 +75,8 @@ The metrics are constants in `VsM`, each with its VS Code source in its docstrin
 | Status area: padding, item band, padding | 2 + 22 + 4 = 28 | `.part.statusbar` 22 with the floating paddings |
 
 The numbers were read from VS Code 1.145.2's workbench stylesheet and script and from a capture of its window
-(a 2x display, measured in pixels and halved). The colours come from VS Code 1.146.0 through a vendored snapshot
+(a 2x display, measured in pixels and halved); the side-by-side harness measures behaviour against a later
+pinned copy, 1.145.3 (`tests/parity/vscode/pins.txt`). The colours come from VS Code 1.146.0 through a vendored snapshot
 (below). The editor font is Menlo 12 on 18-point lines; the caret is 2 points wide (`editor.cursorWidth`).
 
 ### The elements
@@ -434,8 +435,8 @@ The chrome is tested; nothing here is proved.
 
 ## Known limits
 
-1. **The reference is one VS Code release.** The metrics follow VS Code 1.145.2's workbench as the module
-   docstrings name it, the colours the 1.146.0 snapshot; a later VS Code changes nothing in IDEiL until a new
+1. **The references are fixed VS Code releases.** The metrics follow VS Code 1.145.2's workbench as the module
+   docstrings name it, the colours the 1.146.0 snapshot, the measured behaviour the parity harness's 1.145.3; a later VS Code changes nothing in IDEiL until a new
    snapshot is adopted and the metrics are re-read.
 2. **Metrics are not re-measured by a test.** The tests pin IDEiL's own geometry; that it matches VS Code was
    established by reading VS Code's stylesheet and script and one window capture, not by a running comparison.

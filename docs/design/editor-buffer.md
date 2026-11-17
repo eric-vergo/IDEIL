@@ -216,9 +216,10 @@ and the tag characters; the module docstring lists them).
   One cell keeps every caret, scroll, hit-test and display-map computation unchanged, because they all
   measure through `charWidth`; VS Code's eight-cell `[U+202E]` placeholder would need a second width
   function threaded through all of them.
-- `Screen.safeChar`, which every `putStr` and terminal frame goes through, maps them (and C0 and C1
-  controls, shown as their Unicode control pictures) to their markers, so no surface sends one to the
-  terminal. In the GUI's proportionally drawn texts (tab titles, the Explorer, dialogs, search results)
+- `Screen.safeChar` maps them to their markers, a C0 control or DEL to its control picture and a C1 control
+  to U+FFFD; `putStr`, the terminal UI's editor rows and the terminal frame go through it, so no surface
+  sends one to the terminal. The GUI's editor cells use `Screen.guiCellChar`, which marks the same characters
+  and draws a C1 control other than U+0085 as the font draws it, as VS Code's editor does. In the GUI's proportionally drawn texts (tab titles, the Explorer, dialogs, search results)
   spaces other than U+0020 are shown as `␣` (`Screen.safeText`), since there a thin space is a point wide.
 - One warning per open text tab holding any is listed in Problems, at the first one, with the count and
   the first one's name (`State.invisibleMessage`); the status bar's warning count includes it. The scan
@@ -233,11 +234,11 @@ and the tag characters; the module docstring lists them).
 - **Whole-buffer snapshots per undo step.** Each snapshot shares the line strings but costs one pointer
   per line, so on a file of 500,001 lines three snapshots fill the line budget and a fourth undo is not
   possible. Raising the budget would let depth grow only with memory. A persistent vector behind `lines`
-  would change several hundred read sites. A change per step was chosen. The snapshot history is kept as
+  would change several hundred read sites. IDEiL keeps a change per step. The snapshot history is kept as
   the test reference (`LeanTests/Support/SnapshotUndo.lean`).
 - **An edit region carried in `Buffer`, or a rope.** Every function that builds a buffer would have to
-  keep the region right; a rope would rewrite every user of `Buffer.lines`. The diff computed once per
-  edit and logged was chosen.
+  keep the region right; a rope would rewrite every user of `Buffer.lines`. IDEiL computes the diff once
+  per edit and logs it.
 - **For a far jump: the nearest stored state**, which belongs to an earlier text and would colour lines
   from it; **checkpoints** every N lines, which save memory but re-lex up to N lines per read; **VS
   Code's guess** from the chain of less-indented lines, which does not see Lean's long-lived states
@@ -260,7 +261,8 @@ and the tag characters; the module docstring lists them).
   lines above it and comparing with the exact state, over the 8,624 files and 2,349,551 lines of a
   Mathlib checkout (25,276 sampled lines; `IDEIL_FAR_JUMP_BENCH=1 IDEIL_FAR_JUMP_CORPUS=<dir>
   ideil-gui-test`): wrong start states with no look-back 2,975 (11.77 %), 50 lines 78 (0.30 %), 200
-  lines 31 (0.12 %), 1,000 lines 0. A count; it depends on no machine.
+  lines 31 (0.12 %), 1,000 lines 0. A count; it depends on no machine (the Mathlib revision and the date
+  are not recorded).
 
 ## What is tested and what is proved
 
@@ -281,8 +283,11 @@ Proved (in `proofs/`):
   `insertInline_deleteRange`.
 - `proofs/IdeilProofs/Core/Text.lean`: the ASCII fast path and the column-to-byte functions agree with
   the general walk (`posOfCol_eq`, `splitAtCol_eq`, `window_eq_of_not_ascii`, …).
-- `proofs/IdeilProofs/Edit/Indent.lean`: auto-indent's Enter and Backspace keep validity and invert
-  (`insertNewline_backspace`, `insertChar_backspace`).
+- `proofs/IdeilProofs/Edit/Indent.lean`: auto-indent's Enter and Backspace keep validity
+  (`valid_insertNewline`, `valid_backspace`); Backspace undoes Enter on an unindented line whose text before
+  the cursor opens no block and that has no space after the cursor (`insertNewline_backspace`; false without
+  these hypotheses), and undoes a typed character unless it is a space typed where only spaces precede the
+  cursor (`insertChar_backspace`).
 - `proofs/IdeilProofs/Core/Invisible.lean` (`isFlagged_iff`, `markerOf_not_flagged`,
   `controlShown_safe`) and `proofs/IdeilProofs/Term/Screen.lean` (`safeChar_safe`, `safeChar_blank`):
   the markers are not themselves flagged characters, and `safeChar` never returns a flagged or control

@@ -18,7 +18,8 @@ The application's version string, and the build identity a bundled binary carrie
 ## Implementation notes
 
 The identity (the git commit, with `-dirty` for a tree with changes; a hash of the shipped
-source; the Lean toolchain; the build date) is not compiled in. `lake build` writes the same
+source; for a bundle a hash of its input manifest; the Lean toolchain; the build date) is not
+compiled in. `lake build` writes the same
 binary for the same sources whatever the commit, so builds stay reproducible and the test stamps
 keyed on the binaries (`scripts/tree-stamp.sh`) survive a commit. Instead `identitySlot` is a
 fixed-size string literal that `scripts/identity.sh stamp` overwrites, byte for byte, in the
@@ -43,7 +44,8 @@ compiled binary holds it as one run of bytes. -/
     ################################################################################"
 
 /-- The identity stamped into this binary (`0.0.1 (commit 1a2b3c4d5e6f, source 0123abcd4567,
-Lean 4.35.0, 2026-11-11)`), or `none` for an unstamped build. -/
+inputs 89ab0123cdef, Lean 4.35.0, 2026-11-11)`; `inputs` only when the stamp was given an input
+manifest, as a bundle's is), or `none` for an unstamped build. -/
 def identity? : Option String :=
   let s := ((identitySlot.drop 16).takeWhile (· != '#')).trimAscii.toString
   if s.isEmpty then none else some s

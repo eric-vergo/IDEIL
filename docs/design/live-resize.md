@@ -223,6 +223,8 @@ records; the measure reports; the pass bar (no affected frame) is applied by `fl
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 The full tables are in `docs/measurements/live-resize-flicker.md`.
 
 **The display, real drags** (a 5120 × 2880-pixel display shown as 2560 × 1440 points at 2×, 60 Hz; the

@@ -34,6 +34,8 @@ the text on screen, the named targets) instead of on pixels.
 * `cursor`, `line`, `lines`, `scroll`: `line:col` (1-based), the cursor line's text, the line count,
   the first line the focused editor shows (1-based).
 * `dirty`, `readonly`, `diags`: `true` / `false`, the diagnostics count.
+* `marks`: the gutter's declaration marks of the active document's first 200 lines
+  (`Chrome.declMark`), `line:glyph` (1-based) joined by spaces, `none` without one.
 * `progress`: `line <n>` while the engine elaborates line n of the file (1-based), `idle`
   otherwise (also before the file's worker reported anything).
 * `tabs`, `tabs2`, `group`, `docs`: the focused group's tab names (`*` = dirty) joined by ` | `,
@@ -210,6 +212,10 @@ def value (s : State) (scr : Screen) (key : String) : String :=
   | ["lines"] => toString s.cur.buf.lines.size
   | ["scroll"] => toString (s.scrollLine + 1)
   | ["dirty"] => b2s s.doc.dirty
+  | ["marks"] =>
+    let ms := (List.range (min s.cur.buf.lineCount 200)).filterMap fun l =>
+      (Chrome.declMark s l).map fun (g, _) => s!"{l + 1}:{g}"
+    if ms.isEmpty then "none" else " ".intercalate ms
   | ["readonly"] => b2s s.readOnly
   | ["diags"] => toString s.diagnostics.size
   -- the engine's progress: the line it elaborates (1-based) while busy, `idle` otherwise

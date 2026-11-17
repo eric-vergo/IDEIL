@@ -22,7 +22,7 @@ shortTitle := "Project.Tree"
 *Layer:* {ref "api-layer-project"}[Project] · *Architecture:* {ref "arch-project"}[Project Services]
 
 *Proved properties:* {ref "proved-IdeilProofs.Project.Tree"}[Workspace walks and symbolic links]:
-`insideReal_iff`, `walkEntry_descend`, `walkEntry_follow`, `walkEntry_list`
+`insideReal_iff`, `underGit_iff`, `walkEntry_descend`, `walkEntry_follow`, `walkEntry_list`
 
 {apiModule Ideil.Project.Tree}
 

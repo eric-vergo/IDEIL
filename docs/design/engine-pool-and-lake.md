@@ -20,7 +20,7 @@ Lake run is in `workspace-trust.md`.
 ## The problem
 
 1. **Switching must not re-elaborate.** With one engine per editor, every switch to another file, every
-   Go to Definition into the project and Back, elaborated the file again from its imports (tens of
+   Go to Definition into the project and Back, elaborates the file again from its imports (tens of
    seconds on a Mathlib file). VS Code keeps a Lean file worker per open document.
 2. **An engine needs Lake's answer.** IDEiL's own engines import from the header only; they must be
    given the `.olean` roots, shared libraries, plugins, options and source roots of the file's
@@ -108,31 +108,11 @@ with `lakefile.lean` or `lakefile.toml`, read `lean-toolchain` there (with `Idei
 regular file, never through a link, without blocking, bounded, because this runs before the folder is
 trusted). `engineWorkspace?` resolves a path package of an enclosing workspace to that workspace.
 
-**The lookup** (`Ideil.Project.computeFull`, `searchPath`), run in the workspace root with the
-workspace toolchain's `lake` (`lakeFor`):
-
-1. `lake --no-build setup-file <file>`. Lake 5 prints `{"importArts": {"<Mod>": [[".../Mod.olean", …]]},
-   "dynlibs": […], "plugins": […], "options": {…}, …}` (`parseSetupFile`, which also accepts the older
-   `paths.oleanPath` shape). The search path is the set of `lib/lean` roots of those `.olean` files:
-   each path minus as many trailing components as the module name has (`oleanRoot`). `--no-build` makes
-   Lake exit at once (code 3) when an import is out of date, so a project that was never built reports
-   "imports not built" (`notBuiltMessage`: the first unbuilt module and the command that builds it,
-   Build (F7) or `lake build <Module>`) instead of building for minutes inside an engine start.
-2. Beside it, one `lake env printenv` (`lakeEnv`, no argument), whose `LEAN_PATH` (every package's
-   library folder) and `LEAN_SRC_PATH` (for go to definition) are read from its output
-   (`parseEnvDump`). When `setup-file` fails, that `LEAN_PATH` stands in for its roots. The two run side
-   by side, so the lookup takes as long as the slower one.
-3. `setup-file` lists only the roots of this file's imports, so the workspace's own library folders are
-   appended (`projectLibDirs`: the root's and every manifest package's `.lake/build/lib/lean` that
-   exists); otherwise a later file that imports a module of the project would fail in that worker.
-
-No Lake runs while dependencies are missing (`missingDeps`: Lake would download them) or the toolchain
-cannot be used (`Workspace.toolchainProblem?`). Every Lake run has a deadline (30 s,
-`runWithTimeout`) and starts through the trust permit, which is asked again every `trustRecheckMs`
-(250 ms) while the child runs; when trust is taken back the child and everything it started are killed.
-The lookup's Lake runs get `LEAN_NUM_THREADS` = `lookupThreads` (4) unless the user set that variable, so
-a background lookup does not occupy every core; on the measured files four threads gave equal or
-shorter wall times than one per core.
+**The lookup** (`Ideil.Project.computeFull`): `lake --no-build setup-file <file>` and one `lake env
+printenv`, side by side in the workspace root with the workspace toolchain's `lake`, each with a deadline
+and under the trust permit; no Lake runs while dependencies are missing or the toolchain cannot be used.
+What is asked, how the answer is read, cached and reused across a project's files (the project record),
+and what a file without an answer may show are described once, in `project-settings.md`.
 
 What the answer carries goes to the engine as Lean's file worker uses it: the roots, `dynlibs`
 (`--dynlib`), `plugins` (`--plugin`, loaded only by a process that can host them, `engine-worker.md`),
@@ -140,53 +120,16 @@ and `options` (the lakefile's `leanOptions` for the file's package and library, 
 engine merges as `FileWorker.setupImports` does. When a build finishes and the file had the "not built"
 warning or an error on line 1, the bridge restarts its engine so the new `.olean` files are imported.
 
-**Caching.** Answers are cached per (workspace root, file), and project records per root, in the app's
-process only, with the stamps (modification time in seconds and nanoseconds, and size) of the
-`watchedFiles`: `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and `lean-toolchain` in the root,
-each also when it is created or removed. A changed stamp asks Lake again; a finished build forgets the
-workspace (`invalidate`); an answer with a warning is not cached. The cache is per file because
-`setup-file` answers per file.
-
 ### Reusing the lookup across a project's files
 
-The first lookup in a workspace also fills its `ProjectRecord`: the project-wide `.olean` roots
-(`LEAN_PATH` plus `projectLibDirs`), `LEAN_SRC_PATH`, whether the project is precompiled, and the first
-file's options. `startSetup` then gives a later file of the same project, in order: its own cached
-answer; else the record, when it serves the file (`ProjectRecord.serves`: same root, unchanged stamps,
-the file inside the root, and not precompiled unless `servePrecompiled`) and no dependency is missing;
-else the full lookup. A record is made only from a successful `lake env`.
-
-An engine that started from the record runs the file's own `setup-file` behind it on a dedicated task,
-spawned at utility class (`checkFile`, kept in `ProjectInfo.check?`). Its answer is cached for the file
-and merged into the record (`ProjectRecord.merge`). The bridge's `poll` (step 1b) reads
-`ProjectInfo.lateVerdict?`, which compares canonical paths (`judge`, so a folder and a symbolic link to
-it are one folder):
-
-- `same` (no root, library or option the engine lacks): nothing visible happens;
-- `warn` (imports not built, Lake failed or timed out): the warning appears, late;
-- `restart`: the engine is replaced once with the file's own setup (cached by then), and the message line
-  says why (`restartReason`: `engine restarted: this file needs N .olean folders, M precompiled
-  libraries its quick start did not have`, or `… Lake options differ from its quick start's`). The old
-  engine's answers are dropped as on a tab switch, and the check bookkeeping is reset.
-
-Until that answer arrives, the engine item does not show the file as checked: it carries
+The first lookup in a workspace fills its project record; a later file of the same project starts from
+it and its own `setup-file` runs behind the engine, which is replaced once when the late answer needs
+it (`project-settings.md`, "The project record"). Until that answer arrives the engine item carries
 ` [awaiting Lake]`, and a file Lake gave no answer for shows ` [no project settings]`
-(`EngineRun.noProject`). A tab switch that keeps the running engine (same kind, same workspace) judges
-the new file's own answer the same way (`ProjectInfo.recheck`), at once when it is cached.
-
-**Precompiled projects.** A project counts as precompiled when a lakefile of the workspace turns
-`precompileModules` on or declares an `extern_lib` (`lakefilePrecompiles`, a text check that ignores
-comments) or when any file's answer listed `dynlibs` or `plugins`. The plugin set is per file and
-depends on the file's imports, so the record cannot know it for a file it has not seen. The rule is
-`servePrecompiled := !hostsPlugins` (`createSupervised`, `createEmbedded`):
-
-- an engine that cannot load plugins (the built-in worker, the embedded engine) elaborates such a file
-  the same way with or without its own answer, so it starts from the record, and a late answer's
-  plugins do not count for it (`ProjectInfo.hostsPlugins`);
-- an engine that loads plugins (the shared-runtime worker) takes the full lookup for every file of a
-  precompiled project: a quick start would lack the plugins and, for a blueprint chapter, its library's
-  own options, would show wrong diagnostics until the late answer restarted it, and the measured restart
-  cost each chapter more than the quick start saved a math file (Measurements).
+(`EngineRun.noProject`). Whether a precompiled project's files may start from the record depends on the
+engine: `servePrecompiled := !hostsPlugins` (`createSupervised`, `createEmbedded`), so the built-in
+worker and the embedded engine do, and the shared-runtime worker, which loads plugins, takes the full
+lookup for each of them.
 
 ### Toolchains and routes
 
@@ -358,7 +301,8 @@ Lean's task manager with its default size and map, rather than read, the `.olean
 - **Linking Lake** for workspace loading and `setup-file`: see "Lake as a subprocess".
 - **Passing `setup-file`'s per-module artifact map straight to the import**: the search path is enough.
 - **Starting a precompiled project's later files from the record and relying on the restart**: measured
-  slower for blueprint chapters and briefly wrong (Measurements). A finer rule, starting from the record
+  slower for blueprint chapters and briefly wrong (`project-settings.md`, Measurements). A finer rule,
+  starting from the record
   unless the file's library is one whose files listed plugins, would give a project's math files the
   quick start without touching its chapters; not built.
 - **A lookup cache on disk**, or `lake env printenv` first with `setup-file` in the background for every
@@ -397,8 +341,9 @@ Loads are one-minute load averages on a 24-core machine; ratios are IDEiL over t
 | `IEANTN/Erdos392.lean` | 31.55 s | 27.86 s | 0.88 (0.77) | 1.26 | 1.00 | same, 0 errors |
 | `IEANTN/ZetaAppendix.lean` | 28.06 s | 21.91 s | 0.78 (0.78) | 0.82 | 1.00 | same, 16 errors |
 
-Every per-file gate check passed. The same gate with the built-in worker and with the shared-runtime
-worker (load 9.9–31.0): wall ratios (pairs) 0.87 (1.10) and 1.12 (1.40) on `Wiener.lean`, 0.95 (0.93)
+Every per-file gate check passed in that run. Two more runs of the same gate, one with the built-in
+worker and one with the shared-runtime worker (load 9.9–31.0), did not pass its wall bound of 1.10 on
+every file: wall ratios (pairs) 0.87 (1.10) and 1.12 (1.40) on `Wiener.lean`, 0.95 (0.93)
 and 1.11 (0.96) on `Erdos392.lean`, 1.36 (1.36) and 0.98 (0.97) on `ZetaAppendix.lean`; RSS ratios
 0.99–1.00 throughout; the same diagnostics. The wall ratios moved both ways with the load on both sides
 (single `lean` runs ranged from 22.9 to 54.7 s on one file in the same stretch); the same objects run on
@@ -426,42 +371,14 @@ took 1.9 s wall (1.4 s user, 2.6 s system) and `lake env printenv LEAN_SRC_PATH`
 instead of one after the other, the lookup went from 2.9 s to 1.9 s. Ten runs each of `--diags`,
 `--decl-status` and `--symbols` on four fixtures with `Elab.async` on gave one output per query.
 
-**A blueprint chapter with and without plugins** (Apple M2 Ultra, load 6.8–20.1): see `engine-worker.md`;
+**A blueprint chapter with and without plugins**: measured in `engine-worker.md`;
 the built-in worker takes 3.35× `lean`'s time with plugins, the shared-runtime worker 1.16×, with the
 same diagnostics (none). Without plugins `lean` itself took 22.7–25.9 s on that chapter against 6.7–7.9
 s with them: the packages' elaborators run interpreted.
 
-**Later files of a project** (Apple M2 Ultra, load 18–60). `ideil-engine-test --lake-reuse-probe`
-(`LeanTests/LakeReuseProbe.lean`): one process opens three probe files (each a `#check` after one import)
-as tabs, each with its own supervised engine, and records the milliseconds from the open to the engine's
-start and to the first diagnostic; a build without the project record against one with it,
-interleaved, one run each. On
-PrimeNumberTheoremAnd a later file's engine started in 20–43 ms when the record existed, against 5–60 s
-when each file paid the full lookup; the time to the first diagnostic is the import of the header and
-moved with the load (6–31 s against 10–108 s). When the first file's lookup timed out, no record was made
-and the next file took the full lookup. The first file's path differs between the two builds only in
-its second Lake run (`lake env printenv` with no argument); five interleaved pairs of the two Lake
-commands alone (load 33–38) had medians 11.9 s and 11.8 s.
-
-**The start rule for precompiled projects** (Apple M2 Ultra, November 2026). `ideil-engine-test
---lake-reuse-probe --late --serve-precompiled false|true` on a Rokicki copy with its Verso blueprint, one
-process opening a math file first (filling the record) and then a blueprint chapter, a math file and a
-second chapter, acting on each late answer as the bridge does; milliseconds from the open until the file
-is checked, three interleaved rounds:
-
-| Round (load) | rule | `PartialSums` (chapter) | `Chi4` (math) | `Introduction` (chapter) |
-|---|---|---|---|---|
-| 1 (15–33) | full lookup | 15,812 | 41,650 | 27,237 |
-| 1 | quick start + restart | 59,082 (restarted) | 30,103 | 20,612 (restarted) |
-| 2 (26–39) | full lookup | 30,609 | 14,162 | 8,564 |
-| 2 | quick start + restart | 13,419 (restarted) | 6,447 | 4,714 (restarted) |
-| 3 (22–27) | full lookup | 10,709 | 5,749 | 3,661 |
-| 3 | quick start + restart | 16,414 (restarted) | 4,779 | 5,705 (restarted) |
-
-Every chapter's quick start was restarted (its late answer lists 14 plugins and its library's own
-options), and before the restart a chapter's quick start showed 7 wrong errors (the math library's
-options). On the quietest round the restart cost a chapter 1.5–2 s over the full lookup, while a math file
-gained about 1 s.
+**Later files of a project, and the start rule for precompiled projects**: measured in
+`project-settings.md` (a later file's engine starts in 20–43 ms from the project record against 5–60 s
+with a full lookup each; a blueprint chapter's quick start is restarted and costs more than it saves).
 
 **The external engine on the Beam fixture** (Apple M2 Ultra, load 12.5–15.6).
 `scripts/elab-parity.sh --kind external --server` on a copy of `tests/fixtures/beam436` (Lean
@@ -517,7 +434,8 @@ Proved (`proofs/IdeilProofs/Project/Workspace.lean`):
 
 - `IdeilProofs.Project.Workspace.toolchainDir_one_component`: the folder under `toolchains/` that a
   `lean-toolchain` text names is not empty, not `.` or `..`, and holds no `/` and no NUL, so
-  `toolchains/<d>/bin` stays inside `toolchains/`;
+  `toolchains/<d>/bin` names a folder directly under `toolchains/` (as a path: links there are not
+  considered);
 - `IdeilProofs.Project.Workspace.parseToolchain_no_dot`: an accepted toolchain name never starts with `.`.
 
 Nothing else here is proved; the pool's decisions and `lateVerdict` are pure and tested only.

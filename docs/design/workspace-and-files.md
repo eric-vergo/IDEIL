@@ -27,7 +27,8 @@ given.
    touch what a link names; a scan must end on a link cycle and must not list, search or rewrite
    files outside the workspace as if they were inside.
 7. File names and other texts from a folder that cannot impersonate other text: no invisible or
-   direction-changing character, and no control character, reaches the screen as itself.
+   direction-changing character, and no control character, reaches the screen as itself (the one exception:
+   a C1 control in the GUI's editor cells, below).
 
 ## The design
 
@@ -70,8 +71,8 @@ in the name for a fixed pattern (`workspace-trust.md`, "Alternatives considered"
 Quick open's labels are paths relative to the root, matched fuzzily on the whole path; the open tabs
 come first (detail `open`), then the scan, then `(workspace scan truncated at 20000 files)` when the
 scan hit its cap. With an empty query the list is the recent files. The scan starts on the first
-Ctrl-P; F5 rescans. The same scan serves Find and Replace in Files, the sorry scan, `filesMentioning`
-and `findDecl`.
+Ctrl-P; F5 rescans. Find and Replace in Files, the sorry scan, `filesMentioning`
+and `findDecl` walk with the same limits, each in a walk of its own, without the ignore files' rules.
 
 **Links in the scan.** A link is followed when its target, with every link along it resolved
 (`realpath(3)` at the time of the walk), is the workspace's real path or lies below it
@@ -204,7 +205,7 @@ operation:
 | Rename and move (`rename(2)`) | the link itself |
 | Delete to the Trash | the link itself is moved |
 | Private writes (`Rt.IO.writePrivate`) | never through a link (`O_NOFOLLOW`) |
-| Settings writes (`ConfigDir.writeAtomic`) | a temporary file renamed over the target; a link at the path is replaced and its target left alone |
+| Settings writes (`ConfigDir.writeText`) | a fresh temporary file beside the target (mode 0600, never through a link), flushed and renamed over it; an existing link at the path is resolved first, so the file it names is rewritten |
 | Upward searches (`Workspace.find?`, `engineWorkspace?`, `Trust.canonical`) | followed: a real path is wanted, bounded by the path |
 | The site server (`Serve.locate`) | resolved; a real path outside the root is refused (`site-server.md`) |
 
@@ -215,7 +216,9 @@ One set of characters is marked, for names and for editor text alike (`Ideil.Cor
 soft hyphen, the combining grapheme joiner, the Hangul fillers, the Khmer inherent vowels, the
 Mongolian vowel separator and free variation selectors, the line and paragraph separators, U+206A to
 U+206F, the variation selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF) and the tag characters. Each
-takes one cell and shows as a marker (`markerOf`). `Screen.safeChar` is what every cell shows: a C0
+takes one cell and shows as a marker (`markerOf`). `Screen.safeChar` is what every cell shows (except
+the GUI's editor cells, `Screen.guiCellChar`, where a C1 control other than U+0085 is drawn as the font draws
+it, as VS Code's editor does): a C0
 control or DEL as its control picture (`␇`, `␛`, `␡`; a tab as a blank), a C1 control as U+FFFD, a
 marked character as its marker, anything else as itself. For text drawn outside the cells,
 `Screen.safeText` (`safeTextChar`) also shows a space other than U+0020 as `␣`, where a hair or thin

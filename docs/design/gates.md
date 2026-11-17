@@ -185,8 +185,8 @@ bootstrapping; it over-matches and is not the gate.
   Architecture chapter; and a ratchet keeps the listed chapters from gaining plain spans that could be
   checked roles.
 
-`docs-build.sh --selftest` (stage `docs-selftest`) proves the log and example checks on planted
-inputs. `scripts/api-coverage.sh` (stage `api`) regenerates the per-module API pages into a scratch
+`docs-build.sh --selftest` (stage `docs-selftest`) checks that the log and example checks catch
+planted inputs. `scripts/api-coverage.sh` (stage `api`) regenerates the per-module API pages into a scratch
 folder and fails on any difference from the committed ones (`--update` writes them).
 
 ### The brand gate
@@ -289,6 +289,8 @@ they would be published; `--selftest` plants one fault per rule.
   isolation blocks differ per script, and the pass/fail lines are formats other tools read.
 
 ## Measurements
+
+Where a figure below names no machine or no date, it was not recorded.
 
 - Docstring check, peak memory footprint measured with `/usr/bin/time -l`: importing all import
   groups in one process, 13 GB; the parent with one child per group, 13 MB, each child about one

@@ -247,6 +247,8 @@ diagnostics push always reaches the editor.
 
 ## Measurements
 
+Where a figure below names no machine or no date, it was not recorded.
+
 **A durable write of a copy** (November 2026, with no other timed run at once, one-minute load 47 to
 50; machine not recorded): 20 to 30 ms on the writing task for 1 KB and for 7 MB alike, the flush
 dominating. So the bound on what a crash loses is the last completed copy: about one second after

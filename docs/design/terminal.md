@@ -85,7 +85,8 @@ xterm.
     it, and the cursor stays on the last column;
   - a wide glyph that does not fit at the last column wraps whole (autowrap on) or is drawn at
     `cols - 2` (autowrap off);
-  - width-0 code points (combining marks) are dropped, as the editor's screen drops them;
+  - width-0 code points (combining marks) and the bidirectional and invisible characters of
+    `Ideil.Core.Invisible` are dropped;
   - C0 controls are executed inside CSI and ESC sequences and ignored inside OSC and the other
     strings, except BEL (ends an OSC), CAN and SUB (abort) and ESC (`ESC \` is the string
     terminator; ESC followed by anything else ends and dispatches the OSC and starts a new escape);
@@ -194,8 +195,8 @@ The shell side (`Ideil/UI/App/Terminal.lean`, shared by both front ends through 
 ## Measurements
 
 - Emulator throughput: 1 MB of lines of six SGR-coloured words, fed at 80 × 24, about 63 ms on an Apple
-  M-series Mac; the test bound is 500 ms of CPU time (a timing unit of the unit suite, run under the
-  timing lock).
+  M-series Mac (model and date not recorded); the test bound is 500 ms of CPU time (a timing unit of the
+  unit suite, run under the timing lock).
 
 ## What is tested and what is proved
 

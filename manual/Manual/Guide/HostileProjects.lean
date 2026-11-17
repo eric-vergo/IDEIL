@@ -73,14 +73,14 @@ tag := "hostile-limits"
   the command line. Trusting a folder also trusts every folder inside it. What then runs, as the
   prompt says in short:
   - Lake elaborates the lakefile whenever IDEiL looks a file up or builds. When the project's
-    dependencies were never resolved, that first lookup resolves them: Lake then runs the
-    `post_update` hooks of the project and its packages, and may fetch packages from the network.
-    IDEiL never asks Lake to update; it does not stop Lake from resolving. A lakefile's `script`s
-    run only when you run them.
+    dependencies were never downloaded, IDEiL runs no Lake lookup and says so ("dependencies not
+    downloaded …: Build (F7) fetches them"); Build then lets Lake resolve them, which runs the
+    `post_update` hooks of the project and its packages and may fetch packages from the network.
+    IDEiL never asks Lake to update. A lakefile's `script`s run only when you run them.
   - Checking a file runs its `#eval`s, `run_cmd`s, macros and elaborators, and the `initialize`
     blocks of the modules it imports (a file's own `initialize` runs where the file is imported,
     not while it is checked); the project's precompiled libraries and plugins are loaded into the
-    engine's worker, and into IDEiL itself only with the built-in engine, which refuses a project
+    engine's worker, and into IDEiL itself only with the embedded engine, which refuses a project
     that has any.
   - IDEiL's own git calls (the status, the gutter's diff) run with the repository's file monitor,
     filters and text conversion switched off, and run no hooks. A commit, stash, add or unstage
