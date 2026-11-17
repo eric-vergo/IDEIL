@@ -145,7 +145,8 @@ Used only under `bash scripts/gui-lock.sh run --why "<what>" …`, for short str
 the screen.
 
 - `scripts/mac-drive.sh` — the guarded input tool; it requires `IDEIL_PID`, checks the target is frontmost and
-  refuses a binary outside a build, worktree, test-bundle or `/tmp` path and anything under `/Applications`.
+  refuses a binary that is not a build output or the test bundle of its own checkout or a `/tmp` copy outside every
+  checkout (a product bundle in any checkout's `dist/`, another checkout's files, anything under `/Applications`).
   `edgedrag` is the one real window-edge drag (the pointer at rest first, mouse events only, bounded, the button
   released on every exit; `docs/QA-GUI.md` "Safety" item 7).
 - `tests/tools/wincap/` — the screen recorder (test-only, needs the Screen Recording permission).

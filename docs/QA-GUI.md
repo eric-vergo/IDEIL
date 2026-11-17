@@ -83,12 +83,19 @@ developer's session or act on another app:
    refusals and the release after an interrupted drag
    (`docs/design/live-resize.md`).
 8. A check that drives IDEiL on the display runs only a binary or bundle named on its command line
-   that is a build (`.lake/build/bin` of the checkout or a worktree, a worktree's `dist/`), the test
-   bundle (`dist/test/`) or a copy under `/tmp`: `mac-drive.sh buildpath` decides, and
-   `tests/gui/flicker_check.sh`, `tests/gui/flicker_run.sh`, `scripts/mac-menu-check.sh` and
-   `edgedrag`'s target guard refuse anything else, notably the user's product bundle in the main
-   checkout's `dist/` (the acceptance copies it to `/tmp` first). `flicker_check.sh --selftest`
-   (in `qa.sh`'s `gate-selftest` stage) checks the refusals.
+   that was built to be tested: a build output (`.lake/build/bin`) or the test bundle (`dist/test/`)
+   of the checkout the tool itself lies in, or a copy under `/tmp` that lies in no checkout.
+   `mac-drive.sh buildpath` decides (`path_rule`), and `tests/gui/flicker_check.sh`,
+   `tests/gui/flicker_run.sh`, `scripts/mac-menu-check.sh` and `edgedrag`'s target guard refuse
+   anything else: an installed app, the product bundle in a checkout's `dist/` (a person's own IDEiL;
+   the acceptance copies it to `/tmp` first), and anything of another checkout. The rule finds the
+   checkout a path lies in by its files (`lean-toolchain` and `scripts/mac-drive.sh`), never by a
+   folder's name or place, so a clone at any path, a worktree and an exported tree under `/tmp` are
+   judged alike.
+9. A self-test never starts an app and never posts input: `flicker_check.sh --selftest` (in
+   `qa.sh`'s `gate-selftest` stage) only asks `mac-drive.sh buildpath` about paths and runs
+   `mac-drive.sh buildpath-selftest`, the rule on planted checkouts; `mac-drive.sh selftest` runs
+   every helper as a dry run.
 
 ## Parallel suites, background instances and the GUI lock
 
@@ -348,8 +355,9 @@ bash scripts/mac-drive.sh edgedrag br 300 400 250 0 0     # a real resize drag (
 The installed `/Applications/IDEiL.app` is the user's: never launch, drive or replace it. All of this
 runs under the GUI lock. Every verb that looks at or drives the app needs `IDEIL_PID=<pid>`, the
 instance under test: there is no default (never "the newest IDEiL", which can be the user's own app),
-and a pid that is not a running process whose executable `mac-drive.sh buildpath` accepts (a build in a
-worktree or this repository, the test bundle, or under `/tmp`) is refused, as `selftest` checks.
+and a pid that is not a running process whose executable `mac-drive.sh buildpath` accepts (a build
+output or the test bundle of this checkout, or a copy under `/tmp` in no checkout) is refused, as
+`selftest` checks.
 `scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and `scripts/mac-menu-check.sh`
 launches the app and passes when an `IDEiL` menu exists.
 

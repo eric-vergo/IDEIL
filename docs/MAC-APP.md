@@ -52,6 +52,39 @@ contrast (4.5:1 at least) and glyph coverage; the build joins the pair into the 
 no font is involved. `tests/build/dmg_layout_test.py` and `tests/build/dmg_build_test.py` (the `dmg-layout` and
 `dmg-build` stages) test the writer, the reader and the build.
 
+## How a release is cut
+
+The public repository holds the published tree (`scripts/release-tree.sh`) as commits of its own, so a
+bundle built in another repository would carry a build identity and Source links (`blob/<commit>`, on
+every page of the bundled manual) that name a commit the public repository does not hold. A release is
+therefore built from the public commit itself, by `scripts/release-build.sh`:
+
+```
+bash scripts/release-build.sh <empty folder> --name NAME --email EMAIL --date DATE \
+     [--books DIR] [--generator-sources LIST] [--packages-from CHECKOUT]
+```
+
+1. It exports the tree into the folder and makes the one commit there with the given author and
+   committer name, e-mail and date, the message `IDEiL <version>` (or `--message`), and no setting of the
+   machine (no global or system git configuration, no signature, no hooks). The same export with the
+   same values gives the same commit hash on any machine: `--commit-only` prints it and stops, so the
+   hash is known before anything is built or pushed.
+2. It runs the release check on the commit's files, copies the pinned package folders from an existing
+   checkout (`--packages-from`, default the checkout it runs from; git is then limited to local
+   transports, so nothing is fetched), and runs `scripts/bundle-app.sh --dmg` in that checkout.
+3. It checks the result: the checkout still clean at the commit, the manual's Source links and the build
+   identity naming it, the signature ad hoc, `ideil --verify-build`, and `dmg-build.sh check` on the
+   image; then prints the commit hash, the identity, and the size and SHA-256 of the executable and of
+   the image.
+
+The script pushes nothing, adds no remote, installs nothing and never opens the app. Publishing is then
+two steps by hand: push that one commit (the folder's `main`) to the public repository, and attach the
+image and its `.sha256`. The bundle is signed ad hoc; a signature with a Developer ID and notarization
+are not part of this script (they need the owner's certificate, and re-signing changes the image's
+hash, so they come before the image is published). The package folders are copied as they are, their
+built files included, so the script proves that the product builds from the commit with the pinned
+packages, not that the packages build from nothing.
+
 ## What is inside
 
 | Path | What it is |

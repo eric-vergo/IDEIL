@@ -9,7 +9,7 @@
 # region around the window with only IDEiL's windows drawn, at the display's refresh rate).
 #   bash tests/gui/flicker_run.sh <binary> <out> <scenario> [<drag>...]
 #     <binary>    IDEiL's executable: a build (.lake/build/bin/ideil-gui), the test bundle's or a copy under
-#                 /tmp (`mac-drive.sh buildpath`; the user's dist/ product bundle is refused)
+#                 /tmp (`mac-drive.sh buildpath`; a dist/ product bundle is refused)
 #     <scenario>  lean (one Lean file, the side bar), split (two editor groups), panel (the panel
 #                 open), web (a web tab: Help > Documentation), full (split, panel and the side bar)
 #     <drag>      name:zone:profile:dx,dy[,dx,dy...] (zone l r t b tl tr bl br; profile as

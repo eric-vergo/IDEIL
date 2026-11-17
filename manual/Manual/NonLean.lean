@@ -916,6 +916,13 @@ file := "Build-bundle-and-gate-scripts"
   untracked file. Why not Lean: Shell, not Lean: it runs git and tar on the checkout and must work
   without a build. Licence: Apache-2.0.
 
+: `scripts/release-build.sh` (code)
+
+  Cut a release: the published tree as one commit with a reproducible hash, and the product bundle
+  and disk image built from that commit, checked and described; nothing is pushed or installed. Why
+  not Lean: Shell, not Lean: it runs git, the export and the bundle script around a checkout that
+  has no build yet. Licence: Apache-2.0.
+
 : `scripts/release-check.sh` (code)
 
   The release check's entry point: an exported tree, or this checkout's tracked files as they would
