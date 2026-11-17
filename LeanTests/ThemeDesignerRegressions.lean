@@ -108,7 +108,7 @@ def themeTests (check : Check) : IO Unit := do
   let small := keys (selectSlot (withPanel (openTE (guiState 100 24))) 3) [.enter]
   check "100×24 + panel: picker fits (compact)" (pickerFits small) (pickerDesc small)
   let sm2 := keys (selectSlot (openTE (guiState 100 24)) ThemeSlot.tokKeyword.index) [.enter]
-  check "100×24: picker fits" (pickerFits sm2) (pickerDesc sm2)
+  check "theme designer: at 100x24 the colour picker fits" (pickerFits sm2) (pickerDesc sm2)
   let fs := frame sm2
   check "100×24: the hex field shows" (has fs "#569CD6") s!"{rows fs}"
   -- Enter on a background-only slot picks the background
@@ -117,7 +117,7 @@ def themeTests (check : Check) : IO Unit := do
   let pk := keys (selectSlot t ThemeSlot.tokKeyword.index) [.enter]
   check "Enter on token.keyword → foreground" ((pk.cur.themeEd.picker.map (·.field)) ==
     some .fg) ""
-  check "bgOnly" (ThemeSlot.trailingWsBg.bgOnly && ThemeSlot.sidebar.bgOnly &&
+  check "theme designer: background-only slots are marked" (ThemeSlot.trailingWsBg.bgOnly && ThemeSlot.sidebar.bgOnly &&
     ThemeSlot.tabActiveBg.bgOnly &&
     !ThemeSlot.tokKeyword.bgOnly && !ThemeSlot.borderLine.bgOnly) ""
   -- pure red from the grid (hue 0, right column, 50 % row)
@@ -139,7 +139,7 @@ def themeTests (check : Check) : IO Unit := do
     (h1.themeSpec.get .tokKeyword).fg == kw0) (hp h1).hexErr
   check "the error shows in the box" (has (frame h1) "invalid hex") ""
   let h2 := typeStr h1 "123456"
-  check "six digits apply" ((h2.themeSpec.get .tokKeyword).fg == .rgb 0x12 0x34 0x56 &&
+  check "theme designer: six hex digits apply the colour" ((h2.themeSpec.get .tokKeyword).fg == .rgb 0x12 0x34 0x56 &&
     (hp h2).hexErr.isEmpty) ""
   let h3 := typeStr h2 "7"
   check "a seventh digit is refused" ((hp h3).hexErr.startsWith "invalid hex" &&
@@ -155,9 +155,9 @@ def themeTests (check : Check) : IO Unit := do
   check "a leading # is accepted" ((hp h6).hexInput == "12" && (hp h6).hexErr.isEmpty)
     (hp h6).hexInput
   -- an edited theme is renamed, and the pick marks it current
-  check "edited theme renamed" (h2.themeSpec.name == "Dark+ (edited)") h2.themeSpec.name
+  check "theme designer: an edited theme is renamed" (h2.themeSpec.name == "Dark+ (edited)") h2.themeSpec.name
   let h7 := typeStr h2 "654321"
-  check "renamed once" (h7.themeSpec.name == "Dark+ (edited)") h7.themeSpec.name
+  check "theme designer: a second edit keeps the edited name" (h7.themeSpec.name == "Dark+ (edited)") h7.themeSpec.name
   let pick := h2.openThemePick
   let pickOk := match pick.overlay with
     | some (.quickPick q) => (q.items[0]?.map (·.label)) == some "Dark+ (edited)" &&
@@ -170,7 +170,7 @@ def themeTests (check : Check) : IO Unit := do
     | _ => false
   check "the pick's cursor starts on the theme in use (Light+)" ltOk ""
   -- the theme tab's breadcrumb
-  check "breadcrumb `Color Theme`" ((Chrome.breadcrumbParts t).map (·.1) ==
+  check "theme designer: the breadcrumb is Color Theme" ((Chrome.breadcrumbParts t).map (·.1) ==
     #["Color Theme"])
     s!"{(Chrome.breadcrumbParts t).map (·.1)}"
 
@@ -190,10 +190,10 @@ def themeFileTests (check : Check) : IO Unit := do
     sp.get .tokString == ThemeSpec.light.get .tokString && sp.get .tokNumber == ThemeSpec.light.get
       .tokNumber &&
     sp.radiusPx == ThemeSpec.light.radiusPx) ""
-  check "idx range" (ThemeSpec.parseColor? "idx:999" == none && ThemeSpec.parseColor?
+  check "theme: idx colours above 255 are rejected" (ThemeSpec.parseColor? "idx:999" == none && ThemeSpec.parseColor?
     "idx:255" == some (.idx 255) &&
     ThemeSpec.parseColor? "std:9" == none) ""
-  check "the message" (ThemeSpec.badLinesMessage "theme.conf" bad ==
+  check "theme: the ignored lines message names the first line" (ThemeSpec.badLinesMessage "theme.conf" bad ==
     some s!"theme.conf: 5 lines ignored (first: line {n0 + 1})")
       s!"{ThemeSpec.badLinesMessage "theme.conf" bad}"
   check "a good file says nothing" ((ThemeSpec.ofTextReport base).2.isEmpty) ""
@@ -214,7 +214,7 @@ def themeFileTests (check : Check) : IO Unit := do
   check "theme save names IDEIL_THEME's path"
     (s2.message == "Theme saved to /tmp/qa10/nope/missing.conf") s2.message
   let (s3, _) := update s (.app (.themeSaved true "/x/t.conf"))
-  check "through update" (s3.message == "Theme saved to /x/t.conf") s3.message
+  check "theme: the saved answer shows the save message" (s3.message == "Theme saved to /x/t.conf") s3.message
 
 /-- The checks of the clamped UI config and the sidebar resize. -/
 def layoutTests (check : Check) : IO Unit := do
@@ -222,9 +222,9 @@ def layoutTests (check : Check) : IO Unit := do
   let raw := UIConfig.ofText
     "version = 1\nsidebarWidth = -5\ninfoWidth = 99999\npanelRows = abc\nsidebar = maybe\ninfoview \
     = on\ngarbage line\n"
-  check "clamp" (raw.clamp.infoWidth == 300 && raw.clamp.sidebarWidth == 28 &&
+  check "ui config: values are clamped to their limits" (raw.clamp.infoWidth == 300 && raw.clamp.sidebarWidth == 28 &&
     raw.clamp.panelRows == none) s!"{repr raw.clamp}"
-  check "clamp ranges"
+  check "ui config: text values are clamped to their ranges"
     ((UIConfig.ofText "sidebarWidth = 2\ninfoWidth = 1\npanelRows = 500\n").clamp ==
     { sidebarWidth := 10, infoWidth := 20, panelRows := some 100 }) ""
   let s := ({ (guiState).withConfig (some (some raw)) with nowMs := 0 } : State)
@@ -298,7 +298,7 @@ def miscTests (check : Check) : IO Unit := do
   let (s4, _) := Command.run .back s3
   check "and again to the first" (s4.active == 0) s!"{s4.active}"
   let (s5, _) := Command.run .forward s4
-  check "▶ goes forward" (s5.active == 1) s!"{s5.active}"
+  check "tabs: the forward mark goes to the next tab" (s5.active == 1) s!"{s5.active}"
   let o := { State.ofDoc a 120 40 with docs := #[a] }
   let o2 := o.recordNav.openDoc b
   let (o3, _) := Command.run .back o2

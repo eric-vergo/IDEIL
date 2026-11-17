@@ -154,7 +154,7 @@ private def reducerChecks (check : Check) : IO Unit := do
   let added := k2.texCache.toList.filter fun (k, _) => !k1.texCache.contains k
   check "keystroke: an edit in a formula lays out its new TeX only"
       (added.map (·.1) == [TexMath.key "x^23" false]) s!"{added.map (·.1)}"
-  check "counts" (s2.mathCounts == (2, 1)) s!"{s2.mathCounts}"
+  check "math rendered: the counts of rendered and failed formulas" (s2.mathCounts == (2, 1)) s!"{s2.mathCounts}"
 
 private def markdownChecks (check : Check) : IO Unit := do
   let th := Theme.gui

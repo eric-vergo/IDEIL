@@ -209,7 +209,7 @@ private def mapChecks (check : Check) : IO Unit := do
       (m2.segs.all fun | .conceal sp _ => sp.start ≥ 7 | _ => true) ""
   -- ViewRows
   let v := ViewRows.build 10 5 100
-  check "rows: identity rows"
+  check "math preview: without folding the rows map to themselves"
       (v.rows == #[(10, 0), (11, 0), (12, 0), (13, 0), (14, 0)] && v.rowOf? 12 == some 2 &&
         v.rowOf? 9 == none && v.rowOf? 15 == none) ""
   let v := ViewRows.build 0 6 4 (fun l => if l == 1 then 2 else 0)

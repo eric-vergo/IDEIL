@@ -49,7 +49,7 @@ def run (check : Check) : IO Unit := do
     let tr ← Stub.new 60 12
     let tb := Stub.backend tr
     let some sh ← step tb {} { st := st0 } | check "title step" false ""; return
-    check "title: clean" ((← Stub.take tr).contains "title a.lean — IDEiL") ""
+    check "gui: a clean document has a plain window title" ((← Stub.take tr).contains "title a.lean — IDEiL") ""
     tr.keys.set #[.char 'x']
     let some sh ← step tb {} sh | check "title dirty step" false ""; return
     let log ← Stub.take tr
@@ -73,41 +73,41 @@ def run (check : Check) : IO Unit := do
     tr.keys.set #[.char 'y']
     let some sh ← step tb {} { sh with recoveryMs := 0 } | check "recovery 2" false ""; return
     waitRecoveryWrites
-    check "recovery: written again" (← rp.pathExists) ""
+    check "gui: the recovery copy is written again after another edit" (← rp.pathExists) ""
     -- 3. close button on a dirty buffer asks when no copies are kept (with copies it quits at
     -- once: LeanTests/HotExit.lean); Ctrl-Q confirms (and removes the copy)
     tr.closeRef.set true
     let some sh ← step tb {} { sh with st := { sh.st with backupsOn := false } }
       | check "close asks" false ""; return
-    check "close: dirty asks" (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
+    check "gui: closing an unsaved document asks first" (sh.st.mode == .confirmQuit && sh.st.message == sh.st.quitPromptFor)
         sh.st.message
     tr.keys.set #[.ctrl 'q']
     let quit ← step tb {} sh
-    check "close: Ctrl-Q confirms" quit.isNone ""
+    check "gui: Ctrl-Q at the prompt confirms the quit" quit.isNone ""
     check "recovery: removed on quit" (!(← rp.pathExists)) ""
     -- 4. clipboard through the stub: Ctrl-A Ctrl-C sets it, Ctrl-V reads it
     let cr ← Stub.new 60 12
     let cb := Stub.backend cr
     cr.keys.set #[.ctrl 'a', .ctrl 'c']
     let some sh ← step cb {} { st := stateOf "hello" 60 12 } | check "clip step" false ""; return
-    check "clipboard: set"
+    check "gui: a copy sets the host clipboard"
         ((← Stub.take cr).contains "clip set \"hello\"" && (← cr.clipRef.get) == some "hello") ""
     cr.clipRef.set (some "from os")
     cr.keys.set #[.ctrl 'v']
     let some sh ← step cb {} sh | check "clip get step" false ""; return
-    check "clipboard: get" (sh.st.buf.lines == #["from os"]) s!"{sh.st.buf.lines}"
+    check "gui: a paste reads the host clipboard" (sh.st.buf.lines == #["from os"]) s!"{sh.st.buf.lines}"
     -- 5. Ctrl-symbol keys decode to their bindings (Ctrl-= is zoom in, Cmd-+ too)
     let dec := Keys.decodeEvents #[61 ||| Keys.ctrlBit, 61 ||| Keys.ctrlBit ||| Keys.shiftBit,
       45 ||| Keys.ctrlBit, 48 ||| Keys.ctrlBit, 47 ||| Keys.ctrlBit, 93 ||| Keys.ctrlBit, 32 |||
       Keys.ctrlBit,
       48, Keys.charBit ||| 61 ||| Keys.ctrlBit]
     let cmds := dec.map (KeyMap.lookup .editor ·)
-    check "keys: Ctrl-symbols"
+    check "gui: Ctrl-symbol keys decode to their commands"
         (cmds == #[some .zoomIn, some .zoomIn, some .zoomOut, some .zoomReset,
       some .toggleComment, some .gotoDefinition, some .completion]) s!"{repr dec}"
     -- Bit 27 (Cmd held) sets `Mods.cmd`; `ctrl` stays set so the key map is unchanged
     let cmdDec := Keys.decodeEvents #[67 ||| Keys.ctrlBit ||| Keys.cmdBit, 67 ||| Keys.ctrlBit]
-    check "keys: Cmd bit" (cmdDec == #[.key (.ctrl 'c') { ctrl := true, cmd := true },
+    check "gui: the Cmd modifier is kept on decoded keys" (cmdDec == #[.key (.ctrl 'c') { ctrl := true, cmd := true },
       .key (.ctrl 'c') { ctrl := true, cmd := false }]) s!"{repr cmdDec}"
     -- 6. zoom changes the font and the grid; capped at 40 px; Ctrl-0 resets
     let zr ← Stub.new 60 12
@@ -128,10 +128,10 @@ def run (check : Check) : IO Unit := do
         s!"{sh.st.cols}x{sh.st.rows}"
     -- the palette entry path: `Cmd.io (.setFontSize px)` through the shell
     let sh ← runCmds {} (platformOf zb) sh #[.io (.setFontSize 20)]
-    check "Cmd.io setFontSize" (sh.fontPx == 20 && (← zr.fontRef.get) == 20 && sh.jobs.size == 1) ""
+    check "gui: the font size command sets the font and a job" (sh.fontPx == 20 && (← zr.fontRef.get) == 20 && sh.jobs.size == 1) ""
     -- HiDPI: the stub at 200 % reports twice the cell pixels
     zr.dpiRef.set 200
-    check "hidpi metrics" (cellOf (← zb.fontMetrics) == (24, 50)) s!"{cellOf (← zb.fontMetrics)}"
+    check "gui: a HiDPI display reports doubled cell pixels" (cellOf (← zb.fontMetrics) == (24, 50)) s!"{cellOf (← zb.fontMetrics)}"
     -- 7. pointer shape: I-beam over text, resize over the infoview border
     let pr ← Stub.new 100 20
     let pb := Stub.backend pr
@@ -208,7 +208,7 @@ def run (check : Check) : IO Unit := do
     -- 11. definition targets in `.lake/` (Lake packages) or outside the root are
     -- read-only; a dirty read-only tab never gets a recovery copy
     let root : System.FilePath := "/w/proj"
-    check "read-only: <root>/.lake/packages/mathlib/X.lean"
+    check "read-only: files under the root's .lake packages are read-only"
       (EngineBridge.readOnlyTarget root "/w/proj/.lake/packages/mathlib/Mathlib/X.lean" &&
        EngineBridge.readOnlyTarget root "/w/proj/sub/.lake/build/Y.lean" &&
        EngineBridge.readOnlyTarget root "/w/other/Z.lean" &&

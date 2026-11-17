@@ -619,7 +619,7 @@ private def part5 (check : Check) : IO Unit := do
       match e with | .error e => e == m | .ok _ => false
   let isOk (e : Except String String) (v : String) : Bool :=
       match e with | .ok x => x == v | .error _ => false
-  check "tree: name checks"
+  check "tree: the name check rejects blank and invalid names"
       (isErr (State.treeNameCheck "  ") "No name given" &&
         isErr (State.treeNameCheck "a/b") "A name cannot contain `/`" &&
     isOk (State.treeNameCheck " x.lean ") "x.lean" &&
@@ -654,7 +654,7 @@ private def part5 (check : Check) : IO Unit := do
       ((pickQ gR2).map (·.query) == some "ok.lean" && (pickQ gR2).map (·.items.map (·.label)) ==
         some #["[Rename]"]) ""
   let (gR3, cR3) := keys (typed gR2 "fine.lean") [.enter]
-  check "tree: Enter renames" (cR3 == #[.io (.renamePath "/w/ok.lean" "/w/fine.lean")])
+  check "tree: Enter in the rename box renames the file" (cR3 == #[.io (.renamePath "/w/ok.lean" "/w/fine.lean")])
       s!"{repr cR3}"
   let (gR4, cR4) := evs gR3 [.app (.pathRenamed "/w/ok.lean" "/w/fine.lean" true)]
   check "tree: the open tab follows the rename (path and name); the root is listed again"
@@ -788,7 +788,7 @@ private def part6 (check : Check) : IO Unit := do
   let (_, _, items11) := x11.tabBarItems lx.tabBar.w
   let okTab := (items11.find? (·.1 == 2)).map (fun (_, dx, _) => lx.tabBar.x + dx + 2) |>.getD 0
   let (x12, _) := evs x11 (click okTab lx.tabBar.y .middle)
-  check "script: ok.lean closed" (x12.docs.size == 5 && !(x12.docs.any (·.tabName == "ok.lean")))
+  check "script: the flow closes the ok.lean tab" (x12.docs.size == 5 && !(x12.docs.any (·.tabName == "ok.lean")))
       s!"{x12.docs.map (·.tabName)}"
   -- the panel: Problems (one click jumps), Build [⟳], Terminal [+]
   let (x13, _) := cmd x12 .problems
@@ -853,7 +853,7 @@ private def part6 (check : Check) : IO Unit := do
       (cx26.isEmpty && x26.overlay.isNone && cx29 == #[.io (.deletePath "/w/new-folder" false)] &&
         x29.overlay.isNone) s!"{repr cx29}"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: parses, mouse-only steps"
+  check "script: the flow parses into mouse-only steps"
       (steps.size > 20 && LeanTests.Support.Flow.mouseOnly script)
     (match Script.parse script with | .ok st => s!"{st.size} steps" | .error e => e)
   check "script: presses the named targets, each step checked by an expect"

@@ -70,7 +70,7 @@ private def lookup (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.createDirAll noLibs
   -- the variable wins; `off` names none
   let r ← locateWith (some "/opt/gen/vbp") proj bare noLibs
-  check "generator: IDEIL_BLUEPRINT_GENERATOR first"
+  check "generator: the IDEIL_BLUEPRINT_GENERATOR variable is used first"
     (match r with | .ok g => g.origin == .variable && g.cmd == "/opt/gen/vbp" | _ => false)
     (describe r)
   let r ← locateWith (some "off") proj bare noLibs

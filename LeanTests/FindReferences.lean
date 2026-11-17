@@ -109,7 +109,7 @@ def readerTests (ck : Check) (root : System.FilePath) : IO Unit := do
     ((mods[1]?.map (·.source)) == some (root / "W" / "B.lean"))
     s!"{mods[1]?.map (·.source)}"
   let own ← Ilean.modules root (withPackages := false)
-  ck "Ilean.modules without packages" (own.size == 3) s!"{own.size}"
+  ck "ilean: modules without packages lists the project's own modules" (own.size == 3) s!"{own.size}"
   ck "Ilean.moduleFile? finds a package's module without listing them all"
     ((← Ilean.moduleFile? root `P.Lib).any (·.package == "P") &&
      (← Ilean.moduleFile? root `W.Z).isNone) ""
@@ -124,7 +124,7 @@ def readerTests (ck : Check) (root : System.FilePath) : IO Unit := do
     (Ilean.bytesContain bytes (Ilean.keyText foo).toUTF8 &&
      !Ilean.bytesContain bytes (Ilean.keyText (.const "W.A" "W.fo")).toUTF8)
     (Ilean.keyText foo)
-  ck "Ilean.bytesContain edge cases"
+  ck "ilean: bytesContain handles empty and equal needles"
     (Ilean.bytesContain "abc".toUTF8 "".toUTF8 && Ilean.bytesContain "abc".toUTF8 "abc".toUTF8 &&
      !Ilean.bytesContain "ab".toUTF8 "abc".toUTF8 && Ilean.bytesContain "xxabcabd".toUTF8
        "abd".toUTF8 && !Ilean.bytesContain "xxabcabe".toUTF8 "abd".toUTF8) ""

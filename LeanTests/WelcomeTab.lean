@@ -89,7 +89,7 @@ def run (check : Check) : IO Unit := do
       ((← Launch.splitArgs
             [(tmp / "inner" / "A.lean").toString, (tmp / "inner").toString, "x.lean"]) ==
         (some (tmp / "inner"), [(tmp / "inner" / "A.lean").toString, "x.lean"])) ""
-    check "FileTree.readOnlyUnder (= EngineBridge.readOnlyTarget)"
+    check "read-only: FileTree.readOnlyUnder agrees with EngineBridge.readOnlyTarget"
       (!FileTree.readOnlyUnder "/w" "/w/A.lean" && FileTree.readOnlyUnder "/w" "/v/A.lean" &&
        FileTree.readOnlyUnder "/w" "/w/.lake/packages/x/B.lean" &&
        !FileTree.readOnlyUnder "/w" "/w" &&

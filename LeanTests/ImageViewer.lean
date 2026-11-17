@@ -74,12 +74,12 @@ def run (check : Check) : IO Unit := do
       "640×480 PNG 12 KB") ""
   check "sizeText bytes and MB" (Image.bytesText 75 == "75 B" && Image.bytesText 1572864 ==
     "1.5 MB") ""
-  check "zoom steps" (Image.zoomIn 0 == 100 && Image.zoomIn 100 == 150 && Image.zoomIn
+  check "image viewer: zoom in steps through the zoom levels" (Image.zoomIn 0 == 100 && Image.zoomIn 100 == 150 && Image.zoomIn
     300 == 400 &&
     Image.zoomIn 400 == 400 && Image.zoomOut 0 == 75 && Image.zoomOut 150 == 100 && Image.zoomOut
       50 == 25 &&
     Image.zoomOut 25 == 25 && Image.steps == [25, 50, 75, 100, 150, 200, 300, 400]) ""
-  check "isImagePath" (Image.isImagePath "x/A.PNG" && Image.isImagePath "b.jpeg" &&
+  check "image viewer: isImagePath accepts raster image extensions" (Image.isImagePath "x/A.PNG" && Image.isImagePath "b.jpeg" &&
     Image.isImagePath "c.bmp" && !Image.isImagePath "d.svg" && !Image.isImagePath "e.lean") ""
   check "tree shows images, hides .icns" (!FileTree.hiddenFile "a.png" && !FileTree.hiddenFile
     "b.JPG" &&
@@ -119,7 +119,7 @@ def run (check : Check) : IO Unit := do
     (sz (Command.run .imageActual s).1 == 100 && sz (Command.run .imageFit (k s '1')).1 == 0 &&
      sz (Command.run .zoomIn s).1 == 100 && sz (Command.run .zoomReset (k s '1')).1 == 0 &&
      (Command.run .imageFit s0).1.message == "Not an image tab") ""
-  check "commands: titles" (Command.imageFit.title == "Image: Fit to Window" &&
+  check "image viewer: the fit and actual size commands have their titles" (Command.imageFit.title == "Image: Fit to Window" &&
     Command.imageActual.title == "Image: Actual Size" && Command.all.contains .imageFit) ""
   -- mouse: toolbar and wheel
   let l := layout s
@@ -160,7 +160,7 @@ def run (check : Check) : IO Unit := do
   let log ← Stub.take r
   let sl := layout sh.st
   let want := s!"image {img / "a.png"} {sl.text.x} {sl.text.y + 1} {sl.text.w} {sl.text.h - 2} s0"
-  check "stub: image line" (log.contains want && log.contains "image clear")
+  check "image viewer: the stub host receives the image line" (log.contains want && log.contains "image clear")
     s!"{want} {log.filter (·.startsWith "image")}"
   let some sh ← step b {} sh | check "image step 2" false ""; return
   let log2 ← Stub.take r
@@ -205,7 +205,7 @@ def run (check : Check) : IO Unit := do
     (ql.sidebar.contains scriptTree.1 scriptTree.2) s!"{repr ql.sidebar}"
   let script ← IO.FS.readFile "tests/gui/image_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: mouse-only steps" (steps.size > 5 && Flow.mouseOnly script) ""
+  check "script: the image viewer flow parses into mouse-only steps" (steps.size > 5 && Flow.mouseOnly script) ""
   check "script: presses the named targets, each checked by an expect"
     (Flow.presses script ["tree:a.png", "image.actual", "image.zoomIn", "image.fit"] &&
       Flow.hasStep script "mouse wheel @tile:editor -1" && Flow.expects script ≥ 6) ""

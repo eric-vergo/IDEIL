@@ -263,7 +263,7 @@ private def searchChecks (check : Check) : IO Unit := do
 
 private def katexChecks (check : Check) : IO Unit := do
   let t := State.mathErrorText "KaTeX parse error: Unexpected end of input in a macro argument"
-  check "KaTeX's prefix once" (t == "KaTeX: Unexpected end of input in a macro argument") t
+  check "math typing: the KaTeX prefix is added only once" (t == "KaTeX: Unexpected end of input in a macro argument") t
   check "another message keeps its text" (State.mathErrorText "Unknown" == "KaTeX: Unknown")
       ""
 

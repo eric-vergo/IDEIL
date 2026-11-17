@@ -110,7 +110,7 @@ def run (check : Check) : IO Unit := do
      Ideil.Project.Tree.isTempPath (some "/var/folders/x/T/") "/var/folders/x/T" &&
      !Ideil.Project.Tree.isTempPath none "/private/tmpx") ""
   -- a session file ignored once, kept aside
-  check "ignoreReason"
+  check "session: ignoreReason names the version mismatch"
     (Session.ignoreReason "version = 7\nroot = /x\n" == "version 7 (this IDEiL reads version 1)" &&
      Session.ignoreReason "garbage" == "unreadable (no version line)") ""
   withTempDir fun tmp => do
@@ -123,7 +123,7 @@ def run (check : Check) : IO Unit := do
       (l1.isNone && !(← f.pathExists) && (← (tmp / "abc.bad").pathExists) && why.startsWith
         "version 7" && again.isEmpty) why
     let (m1, _) := update s0 (.app (.sessionIgnored why))
-    check "the message" (m1.message == s!"session file ignored: {why}") m1.message
+    check "session: the ignored file message names the reason" (m1.message == s!"session file ignored: {why}") m1.message
     -- a restored cursor column does not scroll the GUI's first view (initialState at 0 ×
     -- 0)
     let proj := tmp / "proj"

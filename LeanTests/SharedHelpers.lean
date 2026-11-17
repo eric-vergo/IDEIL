@@ -85,7 +85,7 @@ private def hexTests (check : Check) : IO Unit := do
         ""
   check "hex: Core.Hex.hexLower pads, never cuts"
     (Hex.hexLower 0xab 4 == "00ab" && Hex.hexLower 0xabc 2 == "abc" && Hex.hexLower 0 0 == "0") ""
-  check "hex: Core.Hex.rgbHexUpper" (Hex.rgbHexUpper 1 0xab 255 == "#01ABFF") ""
+  check "hex: Core.Hex.rgbHexUpper prints an upper-case colour" (Hex.rgbHexUpper 1 0xab 255 == "#01ABFF") ""
 
 /-! ## `key = value` files and clamping -/
 
@@ -107,7 +107,7 @@ private def kvTests (check : Check) : IO Unit := do
   let ss2 := Session.ofText "\uFEFFversion = 1\nroot = /r\npanelVisible = 1\nsidebar = off\n"
   check "kv: session BOM and booleans"
       ((ss2.map (·.panelVisible)) == some true && (ss2.bind (·.sidebar)) == some false) ""
-  check "kv: on/off written"
+  check "key-value: booleans are written as on and off"
       ((UIConfig.toText { sidebar := some true, infoview := some false }).splitOn "\n" |>.any
         (· == "infoview = off")) ""
   -- clamping the panes read from the file
@@ -122,7 +122,7 @@ private def kvTests (check : Check) : IO Unit := do
      KeyValue.splitKV? "a = b" (eqInValue := false) == some ("a", "b") && KeyValue.splitKV? "ab" ==
      none &&
      KeyValue.splitKV? "=" == some ("", "")) ""
-  check "kv: render/lines"
+  check "key-value: render and lines are inverse"
       (KeyValue.render #["a", "b"] == "a\nb\n" && KeyValue.lines "a\nb\n" == #["a", "b", ""]) ""
   check "num: clampTo, also on an empty range"
       (clampTo (2, 5) 1 == 2 && clampTo (2, 5) 9 == 5 && clampTo (2, 5) 3 == 3 &&
@@ -150,7 +150,7 @@ private def textTests (check : Check) : IO Unit := do
         Text.padRight "abcde" 4 == "abcde" &&
      Text.padLeft "7" 3 == "  7" && Text.padLeft "1234" 3 == "1234" && Text.padRight "é" 2 == "é ")
      ""
-  check "text: takeWithin"
+  check "text: takeWithin takes characters up to a width"
       (Text.takeWithin (fun _ => 2) "abc".toList 5 == ['a', 'b'] &&
         Text.takeWithin (fun _ => 2) "abc".toList 1 == []) ""
   check "text: plural regular and irregular"
@@ -158,7 +158,7 @@ private def textTests (check : Check) : IO Unit := do
         Text.plural 2 "match" "matches" == "2 matches") ""
   check "text: leadingSpaces counts spaces, not tabs"
       (Text.leadingSpaces "  \tx" == 2 && Text.leadingSpaces "" == 0) ""
-  check "text: oneLine" (Text.oneLine "a\nb\n" == "a b ") ""
+  check "text: oneLine joins lines with spaces" (Text.oneLine "a\nb\n" == "a b ") ""
 
 /-! ## Identifier predicates and the word under the cursor -/
 
@@ -206,17 +206,17 @@ private def pathTests (check : Check) : IO Unit := do
   check "path: setup isUnder is inclusive and normalised"
     (Path.isUnder "/r" "/r" && Path.isUnder "/r/./x/../y" "/r/" && !Path.isUnder "/rx" "/r") ""
   -- relTo: the tree's returns `p` outside and `""` at the root (written with a slash); git's `none`
-  check "path: tree relTo"
+  check "path: relToOr makes a tree path relative to the root"
     (Path.relToOr "/w/x/y" "/w" == "x/y" && Path.relToOr "/w/x" "/w/" == "x" &&
         Path.relToOr "/v/y" "/w" == "/v/y" &&
      Path.relToOr "/w" "/w" == "/w" && Path.relToOr "/w/" "/w" == "" && Path.relToOr "/wx/a" "/w" ==
      "/wx/a") ""
-  check "path: git relTo"
+  check "path: relTo? makes a git path relative to the root"
     (Path.relTo? "/r/a" "/r" == some "a" && Path.relTo? "/r/a" "/r/" == some "a" &&
         Path.relTo? "/r" "/r" == none &&
      Path.relTo? "/r/" "/r" == none && Path.relTo? "/rx/a" "/r" == none) ""
   -- absOf: relative against cwd, then the tree's normalisation
-  check "path: tree absOf"
+  check "path: absOf makes a path absolute and normal"
       ((Path.absOf "a/../b" "/c").toString == "/c/b" && (Path.absOf "a" "").toString == "a" &&
     (Path.absOf "/x/./y" "/c").toString == "/x/y") ""
 
@@ -267,7 +267,7 @@ private def settingsTests (check : Check) : IO Unit := do
      s (Tree.projectsFileFor (some "/x/r") h) == "/x/projects" &&
      s (Tree.projectsFileFor (some "off") h) == "none" &&
      s (Tree.recentFileFor none none) == "none") ""
-  check "settings: ConfigDir.resolve"
+  check "settings: ConfigDir.resolve picks the configuration folder"
       (s (ConfigDir.resolve (some "w") h "f" (defaultWords := ["w"])) == "/h/.config/ideil/f" &&
     s (ConfigDir.resolve (some "") none "f") == "none") ""
   -- the session file names on disk must never change (existing users' sessions)
@@ -372,7 +372,7 @@ private def linkTests (check : Check) : IO Unit := do
      #[.openFile "/abs/x/y.md"]) s!"{repr (open1 "caf%C3%A9.md")}"
   check "a malformed escape is kept as written" (open1 "100%.md" == #[.openFile "/d/100%.md"])
       ""
-  check "Core.Url.percentDecode"
+  check "url: Core.Url.percentDecode decodes escapes and rejects bad ones"
       (Url.percentDecode "a%2b+c" == some "a++c" && Url.percentDecode "%C3" == none) ""
 
 /-! ## Toggle Line Comment uses the file's comment syntax -/

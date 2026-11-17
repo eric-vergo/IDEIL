@@ -57,7 +57,7 @@ private def pureChecks (check : Check) : IO Unit := do
       !admitted site { r with fetchSite? := some "cross-site" } &&
       admitted site { r with fetchSite? := some "same-origin" } &&
       admitted site { r with fetchSite? := some "none" }) ""
-  check "stripToken"
+  check "serve: stripToken removes the access token from a path"
     (stripToken "abc" "/abc/x/y.html" == some "/x/y.html" && stripToken "abc" "/abc" == some "" &&
       stripToken "abc" "/abcd/x" == none && stripToken "abc" "/x" == none &&
       stripToken "abc" "/" == none && stripToken "" "/x" == none) ""

@@ -311,7 +311,7 @@ def crumbs (check : Check) : IO Unit := do
     (ops.any (fun | .icon c _ _ 16 _ _ => c == PxCrumbs.cpSep | _ => false) &&
      ops.any (fun | .icon c _ _ 16 _ _ => c == PxIcons.cpFileCode | _ => false) &&
      ops.any (· matches .text _ _ "a.lean" 13 _ _ _)) ""
-  check "crumbs targets" ((PxTargets.find? s "crumb:0").isSome) ""
+  check "pixel chrome: the breadcrumbs are targets" ((PxTargets.find? s "crumb:0").isSome) ""
 
 /-- The panel header (element 6). -/
 def panel (check : Check) : IO Unit := do
@@ -353,7 +353,7 @@ def panel (check : Check) : IO Unit := do
      ((VM.Hit.Map.of s).cellAt? (p.panel.x + 300) (p.panel.y - 2) true).any
      (fun (c, r) =>
        r == l.panel.y && (s.panel.tabAt s.build s.problems.size (c - l.panel.x)).isNone)) ""
-  check "panel targets"
+  check "pixel chrome: the panel tabs are targets"
       ((PxTargets.find? s "panel.tab:Problems").isSome &&
         (PxTargets.find? s "panel.action:close").isSome && (PxTargets.find? s "panel.sash").isSome)
         ""
@@ -479,7 +479,7 @@ def menus (check : Check) : IO Unit := do
        ops.any (· == .rect (PxMenu.rowRect b 0).x (PxMenu.rowRect b 0).y (PxMenu.rowRect b 0).w 24
          (s.theme.get .menuSel).bg 6) &&
        ops.any (· matches .text _ _ _ 13 _ _ _)) ""
-    check "menu targets: menu.item:<title>"
+    check "pixel chrome: the menu items are targets named menu.item and title"
         ((PxTargets.targets s1).any (·.1.startsWith "menu.item:")) ""
   | _, _ => check "menu: the tab menu opens" false ""
   -- the ≡ menu: a submenu beside its parent

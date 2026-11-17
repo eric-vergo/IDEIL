@@ -194,7 +194,7 @@ private def part3 (check : Check) : IO Unit := do
   check "on `theorem`: `Nothing to rename here`, no prompt"
     (r1.message == "Nothing to rename here" && r1.overlay.isNone && r1.navReq?.isNone) r1.message
   let (r2, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨5, 1⟩))
-  check "on `def` too" (r2.message == "Nothing to rename here") r2.message
+  check "rename: a cursor on the def keyword also finds nothing to rename" (r2.message == "Nothing to rename here") r2.message
   let (r3, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨5, 30⟩))
   check "on a number (`2`)" (r3.message == "Nothing to rename here") r3.message
   let (r4, _) := Command.rename.run (r.setBuf (r.buf.setCursor ⟨0, 8⟩))

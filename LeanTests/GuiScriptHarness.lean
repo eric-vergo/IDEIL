@@ -43,7 +43,7 @@ def run (check : Check) : IO Unit := do
   check "parse: expect without an operator or a key is an error"
     ((Script.parseLine "expect tab A.lean") matches .error _ &&
         (Script.parseLine "expect ~ x") matches .error _) ""
-  check "parse: probe <key…>"
+  check "script: parse accepts a probe line with a key and a target"
     ((Script.parseLine "probe target tab:a.lean") matches .ok (some (.probe "target tab:a.lean")))
         ""
   check "parse: web <id> <verb> [arg]; unknown verb / bad id are errors"

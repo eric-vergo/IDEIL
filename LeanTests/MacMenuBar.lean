@@ -58,7 +58,7 @@ def run (check : Check) : IO Unit := do
     ("Alt-Left", "4"), ("Cmd-Shift-Enter", "3\r"), ("Cmd-K Cmd-P", ""), ("Esc b", ""),
     ("Cmd-Alt-H", "5h")]
   let wrong := ks.filter fun (l, w) => Menu.keySpec l != w
-  check "keySpec renders labels" wrong.isEmpty s!"{wrong.map fun (l, _) => (l, Menu.keySpec l)}"
+  check "mac menu: keySpec renders each menu label's key" wrong.isEmpty s!"{wrong.map fun (l, _) => (l, Menu.keySpec l)}"
   check "keySpec: keys macOS owns get none" (!System.Platform.isOSX || Menu.keySpec "Ctrl-H" == "")
       ""
   if System.Platform.isOSX then
@@ -77,7 +77,7 @@ def run (check : Check) : IO Unit := do
       { doc := { path := "/tmp/u3-a.lean", dirty := true }, buf := Buffer.ofString "x" }
   let dirty : State := { docs := #[ed], cols := 120, rows := 30 }
   let (_, c1) := update dirty (.app (.command .save))
-  check "AppMsg.command .save saves" (c1.contains .save) s!"{repr c1}"
+  check "mac menu: the save command message saves the file" (c1.contains .save) s!"{repr c1}"
   let (p, _) := update dirty (.key (.ctrl 'p') { ctrl := true, shift := true })
   let (q, _) := update p (.app (.command .toggleSidebar))
   check "a menu command closes the open palette, then runs"
