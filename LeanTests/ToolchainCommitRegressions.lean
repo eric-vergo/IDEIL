@@ -27,7 +27,7 @@ open LeanTests.Support (Check withTempDir)
 
 private def toolchainTests (check : Check) : IO Unit := do
   let ok (t : String) := match Ideil.Project.parseToolchain t with | .ok _ => true | _ => false
-  check "parseToolchain: elan's forms"
+  check "toolchain: parseToolchain accepts elan's forms"
     (ok "leanprover/lean4:v4.35.0\n" && ok "v4.35.0" && ok "stable" && ok "nightly-2026-01-01" &&
      ok "leanprover/lean4-pr-releases:pr-release-1234" && ok "my-linked" && ok "4.35.0") ""
   check "parseToolchain: empty, two lines, spaces, odd bytes are malformed"

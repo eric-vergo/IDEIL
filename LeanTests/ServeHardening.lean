@@ -57,7 +57,7 @@ private def pureChecks (check : Check) : IO Unit := do
       !admitted site { r with fetchSite? := some "cross-site" } &&
       admitted site { r with fetchSite? := some "same-origin" } &&
       admitted site { r with fetchSite? := some "none" }) ""
-  check "stripToken"
+  check "serve: stripToken removes the access token from a path"
     (stripToken "abc" "/abc/x/y.html" == some "/x/y.html" && stripToken "abc" "/abc" == some "" &&
       stripToken "abc" "/abcd/x" == none && stripToken "abc" "/x" == none &&
       stripToken "abc" "/" == none && stripToken "" "/x" == none) ""
@@ -172,26 +172,26 @@ private def serverChecks (check : Check) : IO Unit := withTempDir fun t => do
     check "serve: the index and a link inside the root → 200"
       ((← status base) == "200" && (← status (base ++ "in.html")) == "200") base
     let c1 ← status (base ++ "out.txt")
-    check "serve: a link to a file outside the root → 403 (S-2)" (c1 == "403") c1
+    check "serve: a link to a file outside the root → 403" (c1 == "403") c1
     let c2 ← status (base ++ "od/")
     let c2b ← status (base ++ "od/index.html")
     let c2c ← status (base ++ "od")
-    check "serve: a link to a directory outside the root → 403 (S-2)"
+    check "serve: a link to a directory outside the root → 403"
       (c2 == "403" && c2b == "403" && c2c == "403") s!"{c2} {c2b} {c2c}"
     let c3 ← status base #["-H", "Host: evil.example"]
     let c3b ← status base #["-H", s!"Host: evil.example:{srv.port}"]
-    check "serve: a foreign Host → 403 (S-2)" (c3 == "403" && c3b == "403") s!"{c3} {c3b}"
+    check "serve: a foreign Host → 403" (c3 == "403" && c3b == "403") s!"{c3} {c3b}"
     let c4 ← status base #["-H", s!"Host: localhost:{srv.port}"]
     check "serve: Host localhost:<port> → 200" (c4 == "200") c4
     let c5 ← status base #["-H", "Origin: http://evil.example"]
     let c5b ← status base #["-H", "Sec-Fetch-Site: cross-site"]
     let c5c ← status base #["-H", s!"Origin: http://{host}"]
-    check "serve: a foreign Origin or a cross-site fetch → 403, the own origin → 200 (S-2)"
+    check "serve: a foreign Origin or a cross-site fetch → 403, the own origin → 200"
       (c5 == "403" && c5b == "403" && c5c == "200") s!"{c5} {c5b} {c5c}"
     let c6 ← status s!"http://{host}/index.html"
     let c6b ← status s!"http://{host}/"
     let c6c ← status s!"http://{host}/0123456789abcdef0123456789abcdef/index.html"
-    check "serve: a missing or wrong path token → 403 (S-2)"
+    check "serve: a missing or wrong path token → 403"
       (c6 == "403" && c6b == "403" && c6c == "403") s!"{c6} {c6b} {c6c}"
     let enc ← ["%2e%2e/%2e%2e/etc/passwd", "..%2f..%2fetc/passwd", "a/..%2f..%2fetc/passwd",
       "%2F..%2F..%2Fetc/passwd"].mapM fun p => status (base ++ p)
@@ -241,7 +241,7 @@ private def capChecks (check : Check) : IO Unit := withTempDir fun t => do
     try
       -- the 32 connections are accepted within a moment; the request after them is the 33rd
       let c1 ← statusUntil srv.url "503" 5000
-      check "serve: with 32 idle connections open the 33rd is refused (503) (S-3)"
+      check "serve: with 32 idle connections open the 33rd is refused (503)"
         (c1 == "503") c1
     finally
       stopAll ncs
@@ -253,7 +253,7 @@ private def capChecks (check : Check) : IO Unit := withTempDir fun t => do
     let one ← idleConns srv2.port 1
     let held ← waitActive srv2 1 3000
     let freed ← waitActive srv2 0 3000
-    check "serve: a silent connection is dropped after the request deadline (S-3)"
+    check "serve: a silent connection is dropped after the request deadline"
       (held && freed) s!"{held} {freed}"
     stopAll one
     srv2.stop
@@ -341,7 +341,7 @@ private def headChecks (check : Check) : IO Unit := withTempDir fun t => do
     discard <| IO.wait trickle
     stopAll #[c]
     check "serve: a client trickling a byte every 100 ms is dropped at the 300 ms deadline of \
-      the whole head (S-3)" (held && freed && dt < 1500) s!"{held} {freed} {dt} ms"
+      the whole head" (held && freed && dt < 1500) s!"{held} {freed} {dt} ms"
     srv2.stop
   finally
     rmLinks site

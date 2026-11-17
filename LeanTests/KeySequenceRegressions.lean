@@ -111,7 +111,8 @@ def run (check : Check) : IO Unit := do
     a5.overlay.isNone) s!"{a5.message}"
   -- the bridge's conversion keeps `runAt?`
   let ec : Ideil.Engine.CodeAction := { title := "Try exact? here", runAt? := some ⟨3, 7⟩ }
-  check "uiCodeActionOf keeps runAt?" ((EngineBridge.uiCodeActionOf ec).runAt? ==
+  check "code actions: uiCodeActionOf keeps the runAt position"
+      ((EngineBridge.uiCodeActionOf ec).runAt? ==
     some ⟨3, 7⟩) ""
   -- GUI stub: Alt-Enter shows the title in the quick pick
   let g0 := { a0 with isGui := true }.initTheme {}

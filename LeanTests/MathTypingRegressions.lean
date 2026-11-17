@@ -112,7 +112,7 @@ def inMathCases : Array (String × DocLang × List String × Nat × String × Bo
 private def scannerChecks (check : Check) : IO Unit := do
   for (n, k, ls, col, typed, want) in inMathCases do
     let got := inMath k ls col typed
-    check s!"inMathAt: {n}" (got == want) s!"got {got}"
+    check s!"inMathAt: the case {n} gives its expected answer" (got == want) s!"got {got}"
 
 /-! ### typed scenarios -/
 
@@ -263,7 +263,8 @@ private def searchChecks (check : Check) : IO Unit := do
 
 private def katexChecks (check : Check) : IO Unit := do
   let t := State.mathErrorText "KaTeX parse error: Unexpected end of input in a macro argument"
-  check "KaTeX's prefix once" (t == "KaTeX: Unexpected end of input in a macro argument") t
+  check "math typing: the KaTeX prefix is added only once" (t == "KaTeX: Unexpected end of input \
+      in a macro argument") t
   check "another message keeps its text" (State.mathErrorText "Unknown" == "KaTeX: Unknown")
       ""
 
@@ -280,7 +281,7 @@ private def approxCases : Array (String × String) := #[
 private def approxChecks (check : Check) : IO Unit := do
   for (tex, want) in approxCases do
     let got := Ideil.Lang.TexUnicode.approx tex
-    check s!"approx {tex}" (got == want) got
+    check s!"math typing: {tex} approximates to its Unicode text" (got == want) got
 
 /-! ### no hover pill on a disabled ◀ / ▶ -/
 

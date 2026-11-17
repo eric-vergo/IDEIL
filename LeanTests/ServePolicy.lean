@@ -57,7 +57,7 @@ def page : String :=
   "</head><body onload=\"x()\"><a href=\"javascript:x()\">x</a></body></html>"
 
 private def policyChecks (check : Check) : IO Unit := do
-  check "policy: the directives"
+  check "serve: the content policy has its directives"
     (base == "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; " ++
       "script-src-attr 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; " ++
       "base-uri 'self'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'") base

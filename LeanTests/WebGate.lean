@@ -71,45 +71,46 @@ def behaviour (check : Check) : IO Unit := do
   let g := (update (update g (.tick 10_000)).1 (ev "done" "http://a/")).1
   -- 1. the gate
   let (_, c1) := evs g [ev "jump" "lean:decl/T.script"]
-  check "S-5 a page's lean: link without a press in the page does not jump"
+  check "web gate: a page's lean: link without a press in the page does not jump"
     (!finds c1 "T.script") s!"{repr c1}"
   let (_, c2) := evs g [pressEv, ev "jump" "lean:decl/T.clicked"]
-  check "S-5 right after a press in the page it jumps" (finds c2 "T.clicked") s!"{repr c2}"
+  check "web gate: right after a press in the page it jumps" (finds c2 "T.clicked") s!"{repr c2}"
   let (_, c3) := evs g [pressEv, .tick 13_000, ev "jump" "lean:decl/T.late"]
-  check "S-5 a press three seconds before does not count" (!finds c3 "T.late") s!"{repr c3}"
+  check "web gate: a press three seconds before does not count" (!finds c3 "T.late") s!"{repr c3}"
   let (_, c4) := evs g [pressEv, ev "jump" "lean:decl/T.first", ev "jump" "lean:decl/T.second"]
-  check "S-5 one press, one jump" (finds c4 "T.first" && !finds c4 "T.second") s!"{repr c4}"
+  check "web gate: one press, one jump" (finds c4 "T.first" && !finds c4 "T.second") s!"{repr c4}"
   let (_, c5) := evs g [ev "jump" "ideil:source/Ideil/Core/Buffer.lean:1:1"]
-  check "S-5 an ideil: link without a press does not open IDEiL's source"
+  check "web gate: an ideil: link without a press does not open IDEiL's source"
     (!hasJob c5 (· matches .findOwnSource ..)) s!"{repr c5}"
   let (_, c6) := evs g [ev "jump" "lean:decl/T.gone" 7]
-  check "S-5 a jump from a tab that is gone does nothing" (!finds c6 "T.gone") s!"{repr c6}"
+  check "web gate: a jump from a tab that is gone does nothing" (!finds c6 "T.gone") s!"{repr c6}"
   let (_, c7) := evs g [ev "blocked" "lean:decl/T.blocked", ev "jump" "lean:decl/T.blocked"]
-  check "S-5 a navigation the native side refused does not count as a press"
+  check "web gate: a navigation the native side refused does not count as a press"
     (!finds c7 "T.blocked") s!"{repr c7}"
   -- the detached window's `Lean`: a native button, the page's own address
   let (s8, _) := evs { g with site := { g.site with url? := none } } [ev "jump" "http://a/"]
-  check "S-5 the window strip's Lean (the page's own address) still acts without a press"
+  check "web gate: the window strip's Lean (the page's own address) still acts without a press"
     (s8.message == RunWebJump.noDeclMsg) s8.message
   let x := "https://example.org/x"
   let (_, o1) := evs g [ev "open" x]
-  check "S-6 a page's link to another site without a press opens no browser" (opens o1 x == 0)
+  check "web gate: a page's link to another site without a press opens no browser" (opens o1 x == 0)
     s!"{repr o1}"
   let (_, o2) := evs g [pressEv, ev "open" x]
-  check "S-6 right after a press it opens the browser" (opens o2 x == 1) s!"{repr o2}"
+  check "web gate: right after a press it opens the browser" (opens o2 x == 1) s!"{repr o2}"
   let flood := (List.range 10).map fun _ => ev "open" x
   let (_, o3) := evs g (pressEv :: flood)
-  check "S-6 a page that opens ten links after one press opens one" (opens o3 x == 1)
+  check "web gate: a page that opens ten links after one press opens one" (opens o3 x == 1)
     s!"{opens o3 x}"
   let burst := (List.range 10).foldr (fun _ acc => pressEv :: ev "open" x :: acc) []
   let (gb, o4) := evs g burst
-  check "S-6 a burst of ten pressed opens yields at most three" (opens o4 x ≤ 3) s!"{opens o4 x}"
+  check "web gate: a burst of ten pressed opens yields at most three"
+      (opens o4 x ≤ 3) s!"{opens o4 x}"
   let (_, o5) := evs gb [.tick 21_000, pressEv, ev "open" x]
-  check "S-6 the limit is per window of time: later the browser opens again" (opens o5 x == 1)
+  check "web gate: the limit is per window of time: later the browser opens again" (opens o5 x == 1)
     s!"{opens o5 x}"
   -- a scripted run's click step
   let (_, c9) := evs g [ev "press" "script", ev "jump" "lean:decl/T.scripted"]
-  check "S-5 a scripted run's click step (a press event) lets the jump act"
+  check "web gate: a scripted run's click step (a press event) lets the jump act"
     (finds c9 "T.scripted") s!"{repr c9}"
   -- 2. the location
   let px := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]

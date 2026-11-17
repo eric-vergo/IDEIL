@@ -156,7 +156,7 @@ def run (check : Check) : IO Unit := do
      !Search.mentionsWord "chi4_natCast₂ chi4_natCast'" "chi4_natCast" && !Search.mentionsWord
        "mychi4_natCast" "chi4_natCast")
     ""
-  check "mentions message completed"
+  check "references: the mentions message is complete when the search ends"
     (State.mentionsText s!"3 references in this file (Enter jumps); {State.mentionsPending}"
       "chi4" 2 ==
       "3 references in this file (Enter jumps); 2 other files mention chi4: Find in Files") ""

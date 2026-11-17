@@ -103,7 +103,8 @@ def run (check : Check) : IO Unit := do
     (t1.message == RunWeb.unsupportedMsg &&
     tc.contains (.openUrl "https://example.org/")) t1.message
   -- 6. URL normalisation, the prompt's row by mouse, menu and script
-  check "normalize" (RunWeb.normalize "example.org" == some "https://example.org" &&
+  check "web: normalize turns input into a URL"
+      (RunWeb.normalize "example.org" == some "https://example.org" &&
     RunWeb.normalize "/tmp/a.html" == some "file:///tmp/a.html" && RunWeb.normalize "https://" == none &&
     RunWeb.normalize " http://127.0.0.1:8000/ " == some "http://127.0.0.1:8000/") ""
   let (m1, mc) :=
@@ -111,7 +112,8 @@ def run (check : Check) : IO Unit := do
   check "a click on the prompt's row opens a web tab"
     (m1.overlay.isNone && mc.contains .docSwitched &&
     (m1.curWeb?.map (·.url)) == some "https://example.org/") s!"{repr (p.pickGeo?.map (·.2))}"
-  check "guiOnly, titles" (Command.openUrlInWebView.guiOnly && Command.closeWebView.guiOnly &&
+  check "web: the web view commands are GUI only and titled"
+      (Command.openUrlInWebView.guiOnly && Command.closeWebView.guiOnly &&
     Command.closeWebView.title == "View: Close Web View" && Command.all.contains .openUrlInWebView)
       ""
   check "View menu: Open URL in Web View…, Close Web View"
@@ -121,7 +123,8 @@ def run (check : Check) : IO Unit := do
     ((Script.parse "menu View Close Web View\n").toOption.any (·.size == 1)) ""
   let script ← IO.FS.readFile "tests/gui/web_view_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: mouse-only steps" (steps.size > 4 && Flow.mouseOnly script) ""
+  check "script: the web commands flow parses into mouse-only steps"
+      (steps.size > 4 && Flow.mouseOnly script) ""
   check "script: presses the prompt's row by name, each step checked"
     (Flow.presses script ["pick.row:0"] && Flow.expects script ≥ 3) s!"{scriptRow}"
 

@@ -415,7 +415,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let scr2 := (scr.putStr 1 0 "xy" { reverse := true }).putStr 1 2 "z"
       { reverse := true, bold := true }
   let got := ((plan none scr2).toList.take 6).drop 3
-  check r "style split" (got ==
+  check r "gui draw: styled runs are split by style" (got ==
     [.run 0 1 "xy" { reverse := true }, .run 2 1 "z" { reverse := true, bold := true },
      .run 3 1 "       " {}]) s!"{repr got}"
   -- 2. a rendered editor state: gutter, text, status bar, cursor
@@ -426,7 +426,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let col := State.textLeft
   check r "cursor placed at text start" (log.contains s!"cursor {col} 0") s!"{log}"
   check r "all rows painted on first frame" (runRows log == (List.range 12)) s!"{runRows log}"
-  check r "text drawn" ((runs log).any (fun l => (l.splitOn "def x := 1").length > 1))
+  check r "gui draw: the document text is drawn"
+      ((runs log).any (fun l => (l.splitOn "def x := 1").length > 1))
   check r "status bar is reverse"
       ((runs log).any fun l => l.startsWith "run 0 11 " && l.endsWith "reverse")
   -- After `prepareFrame` the keyword is its own run with the Dark+ keyword colour, bold
@@ -455,7 +456,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   -- 4. resize and lost canvas repaint everything
   let s3 := render st2 70 14
   let _ ← frame b (some s2) s3
-  check r "resize: full repaint" (runRows (← Stub.take rec_) == List.range 14)
+  check r "gui draw: a resize repaints every row" (runRows (← Stub.take rec_) == List.range 14)
   rec_.lostRef.set true
   let _ ← frame b (some s3) s3
   let log ← Stub.take rec_
@@ -465,7 +466,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let ch (c : Char) := Keys.charBit ||| c.toNat.toUInt32
   let keys := Keys.decode #[265, 264, 263, 262, 257, 259, 261, 268, 269, 266, 267, 290, 256, 258,
     ctrl ||| 83, ch 'a', ch 'é', ch '∀', ctrl ||| ch 's', 65, ctrl ||| 268, 340]
-  check r "key map"
+  check r "gui input: the host key codes map to keys"
       (keys == #[.up, .down, .left, .right, .enter, .backspace, .delete, .home, .endKey,
     .pageUp, .pageDown, .fn 1, .esc, .tab, .ctrl 's', .char 'a', .char 'é', .char '∀', .ctrlHome])
     s!"{repr keys}"
@@ -474,7 +475,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let lb := Stub.backend lr
   lr.keys.set #[.char 'h', .char 'i', .enter]
   let some sh ← step lb {} { st := stateOf "" 60 12 } | check r "loop step" false; return
-  check r "loop: typed text" (sh.st.buf.lines == #["hi", ""]) s!"{sh.st.buf.lines}"
+  check r "gui loop: typed text reaches the buffer"
+      (sh.st.buf.lines == #["hi", ""]) s!"{sh.st.buf.lines}"
   -- typing marks the buffer dirty, which retitles the window before the frame (in the GUI's own
   -- `name • — IDEiL` format)
   let log ← Stub.take lr
@@ -483,7 +485,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "loop: one frame presented" (log[0]? == some "begin" && log.back? == some "end")
   lr.sizeRef.set (80, 20)
   let some sh ← step lb {} sh | check r "loop resize" false; return
-  check r "loop: resize"
+  check r "gui loop: a resize changes the size and repaints"
       (sh.st.cols == 80 && sh.st.rows == 20 && runRows (← Stub.take lr) == List.range 20)
   lr.keys.set #[.fn 9]
   let some sh ← step lb {} sh | check r "loop goals" false; return
@@ -502,7 +504,7 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   lr.keys.set ("toggle infov".toList.map Key.char).toArray
   let some sh ← step lb {} sh | check r "palette filter step" false; return
   let log ← Stub.take lr
-  check r "loop: typing filters"
+  check r "gui loop: typing filters the palette list"
       (((runs log).any fun l => (l.splitOn "Lean: Toggle Infoview").length > 1) &&
     !((runs log).any fun l => (l.splitOn "File: Save").length > 1)) s!"{log}"
   lr.keys.set #[.enter]
@@ -539,12 +541,12 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     (runs log).any fun l => (l.splitOn "▸").length > 1) s!"{log}"
   -- 7. modifiers, mouse, resize/close events, platform calls
   let evs := Keys.decodeEvents #[263 ||| Keys.shiftBit, 262 ||| Keys.altBit, ch 'x' ||| Keys.altBit]
-  check r "key mods"
+  check r "gui input: key events carry their modifiers"
       (evs == #[.key .left { shift := true }, .key .right { alt := true }, .key (.char 'x')])
     s!"{repr evs}"
   -- press left at (25, 45) px with Shift, drag with Cmd, wheel down; a partial trailing event
   let ms := Mouse.decode 10 20 #[(32 : UInt32), 25, 45, 2 + 8 + 64, 100, 0, 4 + 24, 0, 0, 1]
-  check r "mouse decode" (ms == #[
+  check r "gui input: mouse events decode with cells and modifiers" (ms == #[
     { kind := .press, button := .left, col := 2, row := 2, mods := { shift := true } },
     { kind := .drag, button := .right, col := 10, row := 0, mods := { ctrl := true } },
     { kind := .wheelDown, button := .none, col := 0, row := 0 }]) s!"{repr ms}"
@@ -555,12 +557,12 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   mr.sizeRef.set (70, 15)
   let some sh ← step mb {} { st := typeStr (stateOf "" 60 12) "ab" }
     | check r "event step" false; return
-  check r "step: resize event"
+  check r "gui loop: one step applies a resize event"
       (sh.st.cols == 70 && sh.st.rows == 15 && runRows (← Stub.take mr) == List.range 15)
-  check r "step: click counted" (sh.lastClick.map (·.2.2.2) == some 1)
+  check r "gui loop: one step counts a single click" (sh.lastClick.map (·.2.2.2) == some 1)
   mr.mouseRef.set #[{ kind := .press, col := 7, row := 1 }]
   let some sh ← step mb {} sh | check r "double click step" false; return
-  check r "step: double click" (sh.lastClick.map (·.2.2.2) == some 2)
+  check r "gui loop: a second click counts as a double click" (sh.lastClick.map (·.2.2.2) == some 2)
   mr.closeRef.set true
   let some sh ← step mb {} sh | check r "close asks" false; return
   check r "step: close on dirty asks"
@@ -579,7 +581,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   -- the quit dialog closed
   let sh ← runCmds {} (platformOf mb)
       { sh with st := { sh.st with mode := .normal, overlay := none } } #[.requestPaste]
-  check r "requestPaste inserts clipboard" (sh.st.buf.lines == #["abpasted"] && sh.changed)
+  check r "gui loop: a paste request inserts the clipboard text"
+      (sh.st.buf.lines == #["abpasted"] && sh.changed)
     s!"{sh.st.buf.lines}"
   -- `.openFile` from the loop opens a tab; the tab bar takes row 0
   let tmp ← IO.FS.createTempDir
@@ -595,7 +598,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let log ← Stub.take or_
   check r "openFile: second tab active" (sh3.st.docs.size == 2 && sh3.st.active == 1 &&
     sh3.st.buf.lines == #["def other := 1"]) s!"{sh3.st.docs.size} {sh3.st.buf.lines}"
-  check r "openFile: title" (log.contains "title other.lean — IDEiL") s!"{log}"
+  check r "gui loop: opening a file retitles the window"
+      (log.contains "title other.lean — IDEiL") s!"{log}"
   check r "openFile: tab bar on row 0" ((runs log).any fun l =>
     (l.splitOn " ").getD 2 "" == "0" && (l.splitOn "other.lean").length > 1) s!"{log}"
   check r "openFile: text moves to row 1" ((runs log).any fun l =>
@@ -703,7 +707,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
       ⟨0, 11⟩ ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) }
   let _ ← frame b none (render cs 60 12)
   let log ← Stub.take rec_
-  check r "completion popup drawn" ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
+  check r "gui draw: the completion popup is drawn"
+      ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
     (runs log).any (fun l => (l.splitOn "pred").length > 1)) s!"{runs log}"
 
 -- one `do` block of every module's run: deeper than the default limit

@@ -122,7 +122,7 @@ def run (check : Check) : IO Unit := do
   check "quit: Ctrl-S saves all, dialog gone"
       (cs == #[.saveAll] && qs.overlay.isNone && qs.mode == .normal && qs.message == "") ""
   let (qe, ce) := keys q [.esc]
-  check "quit: Esc cancels"
+  check "quit dialog: Esc cancels the dialog"
       (ce.isEmpty && qe.overlay.isNone && qe.mode == .normal && qe.message == "") ""
   check "quit: Enter = Save All (selected)" ((keys q [.enter]).2 == #[.saveAll]) ""
   check "quit: Right Enter = Discard" ((keys q [.right, .enter]).2.contains .quit) ""
@@ -135,9 +135,10 @@ def run (check : Check) : IO Unit := do
       (cx.isEmpty && (dialogOf qx).isSome && qx.buf.lines == tuiDirty.buf.lines) ""
   let (c0, c1, c2) := (buttonCell q 0, buttonCell q 1, buttonCell q 2)
   check "quit: click [Save All]" ((evs q (click c0.1 c0.2)).2 == #[.saveAll]) s!"{c0}"
-  check "quit: click [Discard]" ((evs q (click c1.1 c1.2)).2.contains .quit) s!"{c1}"
+  check "quit dialog: clicking Discard quits" ((evs q (click c1.1 c1.2)).2.contains .quit) s!"{c1}"
   let (qc, ccm) := evs q (click c2.1 c2.2)
-  check "quit: click [Cancel]" (ccm.isEmpty && qc.overlay.isNone && qc.mode == .normal) s!"{c2}"
+  check "quit dialog: clicking Cancel closes the dialog"
+      (ccm.isEmpty && qc.overlay.isNone && qc.mode == .normal) s!"{c2}"
   let (qo, co) := evs q (click 5 5)
   check "quit: a press outside does nothing"
       (co.isEmpty && (dialogOf qo).isSome && qo.mode == .confirmQuit && qo.buf.cur == q.buf.cur) ""
@@ -172,10 +173,10 @@ def run (check : Check) : IO Unit := do
       (cws.contains .save && ws.docs.size == 2 && ws.active == 1 && ws.overlay.isNone)
       s!"{repr cws}"
   let (b0, b1, b2) := (buttonCell w 0, buttonCell w 1, buttonCell w 2)
-  check "close: click [Save]" ((evs w (click b0.1 b0.2)).2.contains .save) ""
+  check "close dialog: clicking Save saves the tab" ((evs w (click b0.1 b0.2)).2.contains .save) ""
   check "close: click [Discard] closes the tab"
       ((evs w (click b1.1 b1.2)).1.docs.size == 1 && (evs w (click b1.1 b1.2)).1.mode == .normal) ""
-  check "close: click [Cancel]"
+  check "close dialog: clicking Cancel keeps the tab"
       ((evs w (click b2.1 b2.2)).1.docs.size == 2 && (evs w (click b2.1 b2.2)).1.overlay.isNone) ""
   -- Save from the other tab: Ctrl-W asked about tab 1 while tab 0 is active? (the × on a non-active
   -- tab)
@@ -212,16 +213,16 @@ def run (check : Check) : IO Unit := do
   check "overwrite: Enter = Cancel disarms"
       ((keys ov [.enter]).2.isEmpty && !(keys ov [.enter]).1.overwriteArmed &&
         (keys ov [.enter]).1.overlay.isNone) ""
-  check "overwrite: Esc disarms"
+  check "overwrite dialog: Esc disarms the overwrite"
       (!(keys ov [.esc]).1.overwriteArmed && (keys ov [.esc]).1.overlay.isNone) ""
   let (ob0, ob1, ob2) := (buttonCell ov 0, buttonCell ov 1, buttonCell ov 2)
-  check "overwrite: click [Overwrite]"
+  check "overwrite dialog: clicking Overwrite saves"
       ((evs ov (click ob0.1 ob0.2)).2 == #[.save] && (evs ov (click ob0.1 ob0.2)).1.overwriteArmed)
       ""
   check "overwrite: click [Revert] reloads from disk"
       ((evs ov (click ob1.1 ob1.2)).2 == #[.checkDisk false true] &&
         !(evs ov (click ob1.1 ob1.2)).1.overwriteArmed) ""
-  check "overwrite: click [Cancel]"
+  check "overwrite dialog: clicking Cancel does not save"
       ((evs ov (click ob2.1 ob2.2)).2.isEmpty && !(evs ov (click ob2.1 ob2.2)).1.overwriteArmed) ""
   -- 5. Replace in Files: the confirmation is a dialog `[Replace N] [Cancel]`
   let s0 : State :=
@@ -233,7 +234,8 @@ def run (check : Check) : IO Unit := do
   let (s3, _) :=
       evs s2 [.key (.ctrl 'h') { ctrl := true, shift := true }, .key .enter {}, .key (.char 'y') {},
         .key .enter {}]
-  check "replace: the dialog" ((dialogOf s3).map (·.title) == some "Replace in Files" &&
+  check "replace dialog: it shows the title and its buttons"
+      ((dialogOf s3).map (·.title) == some "Replace in Files" &&
     (dialogOf s3).map (·.buttons.map (·.1)) == some #["Replace 4", "Cancel"] &&
     (dialogOf s3).map (·.body) == some #["Replace \"x\" → \"y\": 4 matches in 3 files?"])
     s!"{repr (dialogOf s3)}"
@@ -248,7 +250,7 @@ def run (check : Check) : IO Unit := do
   let (rb0, rb1) := (buttonCell s3 0, buttonCell s3 1)
   check "replace: click [Replace 4]"
       ((evs s3 (click rb0.1 rb0.2)).1.docs[1]!.buf.lines == #["two y"]) ""
-  check "replace: click [Cancel]"
+  check "replace dialog: clicking Cancel changes no file"
       ((evs s3 (click rb1.1 rb1.2)).1.docs[1]!.buf.lines == #["two x"] &&
         (evs s3 (click rb1.1 rb1.2)).1.overlay.isNone) ""
   -- 6. `DialogAction.run` and `deletePath`
@@ -559,7 +561,7 @@ def run (check : Check) : IO Unit := do
     s!"{repr hrP} {repr (cellOf s0 (layout s0) hpAnchor)}"
   let script ← IO.FS.readFile "tests/gui/dialogs_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: parses, mouse-only steps"
+  check "script: the dialogs flow parses into mouse-only steps"
       (steps.size > 10 && LeanTests.Support.Flow.mouseOnly script) ""
   check "script: the menu items and the named targets, each step checked by an expect"
       (["menu IDEiL Quit IDEiL", "menu File Close Tab", "menu Edit Find", "menu Help Key Reference",

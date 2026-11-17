@@ -260,7 +260,8 @@ def macKeys (check : Check) : IO Unit := do
   check "Shift variants select (Cmd-Shift-Up: to the top, the anchor kept)"
     (p sel == (0, 0) && sel.anchor == some ⟨1, 8⟩) ""
   let del := k s0 .backspace cmd
-  check "Cmd-Backspace deletes to the line's start" (del.buf.getLine 1 == " := 22")
+  check "tab strip: Cmd-Backspace deletes to the line's start after tab changes"
+      (del.buf.getLine 1 == " := 22")
     (del.buf.getLine 1)
   let t : State := at_ (State.ofDoc { doc := { path := "/w/a.lean" }, buf := Buffer.ofString txt }
     120 30) 1 8

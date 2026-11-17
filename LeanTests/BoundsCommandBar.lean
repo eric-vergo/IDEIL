@@ -88,7 +88,7 @@ def run (check : Check) : IO Unit := do
   let c : UIConfig :=
       { sidebarWidth := 33, infoWidth := 31, panelRows := some 7, sidebar := some true, infoview :=
           some false }
-  check "config: round trip" (UIConfig.ofLines c.toLines == c &&
+  check "bounds: the UI config round trips through its lines" (UIConfig.ofLines c.toLines == c &&
     UIConfig.ofText "# x\nsidebarWidth = 40\nbogus = 1\ninfoWidth = x\npanelRows = auto\n" ==
       { sidebarWidth := 40 }) s!"{c.toLines}"
   -- 6. the command bar's hit arms

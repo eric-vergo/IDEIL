@@ -119,7 +119,8 @@ def run (check : Check) : IO Unit := do
   check "palette accept with mruOn off: recorded, nothing saved"
     (a2.commandMru == #["toggleSidebar"] && !(ac2 ++ ac2').any isSaveMru) ""
   let (m, mc) := on.menuCommand .save
-  check "menuCommand .save records" (m.commandMru == #["save"] && mc.any isSaveMru)
+  check "command history: a menu save is recorded as a recent command"
+      (m.commandMru == #["save"] && mc.any isSaveMru)
       s!"{m.commandMru}"
   let (k, kc) := evs on [.key (.ctrl 's')]
   check "a key-driven save does not record" (k.commandMru.isEmpty && !kc.any isSaveMru)

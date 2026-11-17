@@ -79,7 +79,7 @@ def run (check : Check) : IO Unit := do
   check "code span in mdCode, no backticks"
     ((styleOf ls "foo").map (·.fg) == some th.mdCode.fg &&
     !(Markdown.renderPlain "`foo`" 60).any (·.contains '`')) ""
-  check "**x** bold" ((styleOf ls "bold").any (·.bold)) ""
+  check "markdown: **x** renders bold" ((styleOf ls "bold").any (·.bold)) ""
   check "*x* italic + mdEmph.fg" ((styleOf ls "em").any fun st => st.italic && st.fg ==
     th.mdEmph.fg) ""
   let para := ls.find? (·.spans.size > 0)
@@ -91,7 +91,7 @@ def run (check : Check) : IO Unit := do
     (styleOf lean "theorem" == some (th.token .keyword)) s!"{repr (styleOf lean "theorem")}"
   check "entity &amp; → &" (Markdown.renderPlain "a &amp; b" 60 == #["a & b"] &&
     Markdown.decodeEntities "&lt;&#65;&#x42;" == "<AB") ""
-  check "<br> stripped" (Markdown.renderPlain "a<br>b" 60 == #["a b"])
+  check "markdown: a <br> tag is replaced by a space" (Markdown.renderPlain "a<br>b" 60 == #["a b"])
     s!"{Markdown.renderPlain "a<br>b" 60}"
   -- 3. folding
   let doc := "# One\n\nbody one\n\n## Sub\n\nsub body\n\n# Two\n\nbody two\n"
@@ -99,7 +99,8 @@ def run (check : Check) : IO Unit := do
   let f0 := Infoview.rowStrings (Infoview.layoutLines (Markdown.render doc 60 th #[0]) 60).rows
   check "collapsed #[0] hides the H1 body, shows ▸"
     (f0 == #["▸ One", "", "▾ Two", "", "body two"]) s!"{f0} {folded}"
-  check "headingToggles" (Markdown.headingToggles (Markdown.render doc 60 th) == #[0, 2, 4])
+  check "markdown: headingToggles lists the heading rows"
+      (Markdown.headingToggles (Markdown.render doc 60 th) == #[0, 2, 4])
     s!"{Markdown.headingToggles (Markdown.render doc 60 th)}"
   check "layoutLines: toggle on the heading rows"
     ((Infoview.layoutLines (Markdown.render doc 60 th) 60).toggles[0]? ==
@@ -142,7 +143,8 @@ def run (check : Check) : IO Unit := do
   check "Enter on a heading folds it" (sF.cur.md.collapsed == #[0] && sF.buf.lines ==
     #["▸ Title"]) s!"{sF.buf.lines}"
   let sU := (updateKey sF .enter).1
-  check "Enter again unfolds" (sU.cur.md.collapsed.isEmpty && sU.buf.lines.size ==
+  check "markdown: a second Enter on a heading unfolds it"
+      (sU.cur.md.collapsed.isEmpty && sU.buf.lines.size ==
     s.buf.lines.size) ""
   -- Enter on the link row
   let linkRow := (s.buf.lines.findIdx? (·.startsWith "x and web")).getD 0
@@ -183,7 +185,7 @@ def run (check : Check) : IO Unit := do
     "Markdown: Open Preview: the active tab is not a Markdown file" &&
       (Command.run .mdPreview sLean).1.docs.size == 1) ""
   -- to the side = the other editor group (a second tab when too narrow to split)
-  check "mdPreviewSide opens the preview in the other group"
+  check "markdown: mdPreviewSide opens the preview in the other group of the split"
     ((Command.run .mdPreviewSide s0).1.isSplit &&
     (Command.run .mdPreviewSide s0).1.cur.kind.isMarkdown &&
       (Command.run .mdPreviewSide { s0 with cols := 60 }).1.docs.size == 2) ""
@@ -202,7 +204,8 @@ def run (check : Check) : IO Unit := do
     (tm.any (·.title == "Open Preview") && tm.any (·.title == "Open Preview to the Side")) ""
   let tb := ContextMenu.forTab 0 true false true (markdown := true)
   check "tab menu: Open Preview to the Side" (tb.any (·.action == .previewTab 0 true)) ""
-  check "View menu entries" ((Menu.menus.find? (·.1 == "View")).any fun (_, its) =>
+  check "markdown: the View menu lists the preview entries"
+      ((Menu.menus.find? (·.1 == "View")).any fun (_, its) =>
     (its.any fun it => it.title == "Markdown: Open Preview") && its.any fun it => it.title ==
       "Open Preview to the Side") ""
   -- 5. hover
@@ -263,7 +266,8 @@ def run (check : Check) : IO Unit := do
     s!"{side?} {repr (match gMenu.overlay with | some (.contextMenu m) => some m.rect | _ => none)}"
   let script ← IO.FS.readFile "tests/gui/markdown_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: mouse-only steps" (steps.size > 5 && Flow.mouseOnly script) ""
+  check "script: the markdown flow parses into mouse-only steps"
+      (steps.size > 5 && Flow.mouseOnly script) ""
   check "script: presses the heading, Edit source, the tab and the menu row by name"
     (Flow.presses script ["text:▾_Rokicki's_Constant", "text:[Edit_source]", "tab:basic.md",
       "menu.item:Open_Preview_to_the_Side"] && Flow.expects script ≥ 6) ""

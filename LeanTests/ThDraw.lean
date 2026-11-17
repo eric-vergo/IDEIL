@@ -196,7 +196,8 @@ def runGroups (ck : Check) : IO Unit := do
 /-- Every check of this module, with the slot metadata's checks (`Dark2026Theme.designerChecks`: the
 undrawn list of `docs/THEMES.md`, the docstrings, the pixel painters' reads). -/
 def runAll (ck : Check) : IO Unit := do
-  Dark2026Theme.designerChecks ck (← IO.FS.readFile "docs/THEMES.md")
+  Dark2026Theme.designerChecks (fun n ok d => ck s!"theme draw: {n}" ok d)
+    (← IO.FS.readFile "docs/THEMES.md")
   runGroups ck
   runClicks ck
   runLook ck

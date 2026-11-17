@@ -183,16 +183,16 @@ def part3 (check : Check) : IO Unit := do
         ThemeSpec.light.get .tokComment) ""
   -- a file saved by an editor that writes a byte-order mark: the BOM is skipped
   let (m, mb) := ThemeSpec.ofTextReport "\uFEFFname = Bom\ntoken.keyword = #FF0000\n"
-  check "theme.conf: a UTF-8 BOM is skipped, the first line is read (T5-01)"
+  check "theme.conf: a UTF-8 BOM is skipped, the first line is read"
     (m.name == "Bom" && mb.isEmpty && (ThemeSpec.ofText "\uFEFFname = Bom\n").name == "Bom")
         s!"{m.name} {mb}"
-  check "session / UI config: a UTF-8 BOM is skipped too (T5-01)"
+  check "session / UI config: a UTF-8 BOM is skipped too"
     ((Session.ofText "\uFEFFversion = 1\nroot = /w\n").isSome &&
      Session.ignoreReason "\uFEFFversion = 2\n" == "version 2 (this IDEiL reads version 1)" &&
      (UIConfig.ofText "\uFEFFsidebarWidth = 33\n").sidebarWidth == 33) ""
 
 /-- Part 4: commands with no behaviour check elsewhere. The GUI zoom from the menu (smaller,
-then back to the default, clamped at the minimum: directions, not step sizes, which V1 changes);
+then back to the default, clamped at the minimum: directions, not step sizes);
 the 16-colour theme; the sidebar and infoview width keys (and the hidden-infoview refusal); the
 split's Focus Other Editor Group and Open to the Side; Scratchpad: Clear keeps the history;
 Lean: Restart Engine; Shift-F6 cycles the focus backwards. -/

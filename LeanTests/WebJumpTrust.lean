@@ -228,7 +228,7 @@ def siteCopy (check : Check) (tmp : System.FilePath) : IO Unit := do
   let dst := tmp / "copy"
   let out ← IO.Process.output
     { cmd := "bash", args := #["tests/gui/site-copy.sh", src.toString, dst.toString] }
-  check "site-copy.sh: exit 0" (out.exitCode == 0) out.stderr
+  check "web jump trust: the site copy script exits with status 0" (out.exitCode == 0) out.stderr
   let v1 ← verdictOf (dst / "proj")
   check "the flows' copy (site-copy.sh): the site fresh (adopted), so no fake rebuild"
     (v1 == .fresh true) (Ideil.Project.BlueprintCache.verdictText v1)

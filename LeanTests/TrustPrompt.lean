@@ -169,7 +169,8 @@ def reducer (check : Check) : IO Unit := do
   check "Workspace: Manage Trust… asks again after the banner closed" (s7.dialog?.isSome) ""
   -- Esc is Stay restricted
   let (s8, cs) := keys s [.esc]
-  check "Esc: Stay restricted" (s8.dialog?.isNone && !hasJob cs (· matches .grantTrust ..)) ""
+  check "trust prompt: Esc chooses Stay restricted"
+      (s8.dialog?.isNone && !hasJob cs (· matches .grantTrust ..)) ""
   -- another surface asks for its own folder: Trust records exactly that one
   let lib : TrustSubject := { path := "/lib/book", kind := .lakeRoot, level := .restricted }
   let (s10, cs) := pressButton (s1.openTrustPromptFor #[lib]) "Trust"

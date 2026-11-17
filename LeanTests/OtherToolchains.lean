@@ -150,7 +150,7 @@ def elanPure (check : Check) : IO Unit := do
      ElanToolchain.resolveChannel "leanprover/lean4:stable" #[] == none)
     s!"{rc "stable"} {rc "beta"} {rc "nightly"}"
   let dflt : ElanToolchain.ElanSettings := { default? := some "leanprover/lean4:v4.34.1" }
-  check "elan: the default"
+  check "toolchains: with an elan default the default is picked"
     ((← pick "/w/p" dflt) == .ok ("leanprover/lean4:v4.34.1", "elan's default")) ""
   check "elan: ELAN_TOOLCHAIN comes first"
     ((← pick "/w/p" dflt (some "v4.8.0")) == .ok ("leanprover/lean4:v4.8.0", "ELAN_TOOLCHAIN")) ""
@@ -160,7 +160,7 @@ def elanPure (check : Check) : IO Unit := do
   check "elan: a lean-toolchain above comes before an override further up"
     ((← pick "/w/p/q" over (files := [("/w/p", "leanprover/lean4:v4.36.0-rc2\n")])) ==
       .ok ("leanprover/lean4:v4.36.0-rc2", "the lean-toolchain of /w/p")) ""
-  check "elan: no default"
+  check "toolchains: without an elan default the pick is an error"
     ((← pick "/w/p" {}) == .error "elan has no default toolchain") ""
   let st : ElanToolchain.ElanSettings := { default? := some "stable" }
   check "elan: a channel with nothing installed is reported"

@@ -121,7 +121,8 @@ private def findBar (check : Check) : IO Unit := do
      | some i => es[i + 1]?.bind (·.cmd) == some .findToggleWord && es[i + 2]?.bind (·.cmd) ==
                   some .findToggleRegex
      | none => false) ""
-  check "commands: titles" (Command.findToggleWord.title == "Find: Toggle Whole Word" &&
+  check "find: the toggle commands have their titles"
+      (Command.findToggleWord.title == "Find: Toggle Whole Word" &&
     Command.findToggleRegex.title == "Find: Toggle Regular Expression" &&
     Command.all.contains .searchToggleRegex) ""
   -- pixel widget
@@ -148,9 +149,9 @@ private def projectSearch (check : Check) : IO Unit := do
   let lines := #["theorem foo_bar : t1", "def foo := t22", "x.foo t333"]
   let q (t : String) (w r : Bool := false) : SearchQuery :=
       { text := t, wholeWord := w, regex := r }
-  check "Search.inLines: whole word"
+  check "search: inLines matches whole words only"
       ((Search.inLines "/p" lines (q "foo" true)).1.map (·.pos.line) == #[1, 2]) ""
-  check "Search.inLines: regex"
+  check "search: inLines matches a regular expression"
       ((Search.inLines "/p" lines (q "t\\d{2,}" false true)).1.map
         (fun h => (h.pos.line, h.pos.col, h.len)) ==
     #[(1, 11, 3), (2, 6, 4)]) ""
@@ -198,7 +199,7 @@ private def projectSearch (check : Check) : IO Unit := do
     let (dh, _) ← Ideil.Project.Search.searchFiles root rq
     check "searchFiles: regex over a tree" (dh.size == 3) s!"{dh.map (·.text)}"
     let (dw, _) ← Ideil.Project.Search.searchFiles root { text := "t", wholeWord := true }
-    check "searchFiles: whole word" (dw.isEmpty) s!"{dw.map (·.text)}"
+    check "search: searchFiles matches whole words only" (dw.isEmpty) s!"{dw.map (·.text)}"
     let (files, n) ← Ideil.Project.Search.replaceOnDisk root dh "n$1" rq
     let a ← IO.FS.readFile (root / "a.lean")
     let b ← IO.FS.readFile (root / "sub" / "b.lean")
