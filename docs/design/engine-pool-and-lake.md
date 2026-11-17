@@ -301,7 +301,8 @@ Lean's task manager with its default size and map, rather than read, the `.olean
 - **Linking Lake** for workspace loading and `setup-file`: see "Lake as a subprocess".
 - **Passing `setup-file`'s per-module artifact map straight to the import**: the search path is enough.
 - **Starting a precompiled project's later files from the record and relying on the restart**: measured
-  slower for blueprint chapters and briefly wrong (`project-settings.md`, Measurements). A finer rule, starting from the record
+  slower for blueprint chapters and briefly wrong (`project-settings.md`, Measurements). A finer rule,
+  starting from the record
   unless the file's library is one whose files listed plugins, would give a project's math files the
   quick start without touching its chapters; not built.
 - **A lookup cache on disk**, or `lake env printenv` first with `setup-file` in the background for every

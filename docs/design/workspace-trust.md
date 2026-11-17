@@ -340,7 +340,8 @@ Lake never runs under a toolchain other than the project's, whichever path start
   checks the file outside the project (in `/`) with a warning that says the toolchain is not
   installed and how to install it. IDEiL never installs a toolchain and never runs `elan` to resolve
   one; no lookup and no engine start lets Lake fetch missing packages (no Lake runs while they are
-  missing), and a build the user starts in a trusted folder fetches them (`docs/SECURITY.md` S-7). An empty, malformed or unread
+  missing), and a build the user starts in a trusted folder fetches them (`docs/SECURITY.md` S-7). An
+  empty, malformed or unread
   `lean-toolchain` is route `missing` too. No `lean-toolchain` and no usable elan default is route
   `unresolved`: nothing starts.
 
