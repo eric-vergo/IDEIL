@@ -3,7 +3,23 @@
 Worktree `/Users/eric/Github/IDEIL-wt-rel-a`, branch `wt-rel-a`, from main `049d33aa`; main `26fc2846`
 merged in (2026-11-16 21:09 EST).
 
-Gate: not run yet.
+Gate: `BATCH GATE PASS` on `82158c9f` (main `26fc2846` merged in), 2026-11-16 22:03 EST, with `--frames --manual --proofs`,
+the unit suite and the terminal suite (354 tests) as its own tests; not run (qa.sh --quick stages):
+auto-blueprint crashdump dmg-build engine-unit fuzz gui-<k> gui-timing provenance pty unit unit-timing. Two
+earlier runs: the first failed on docs-coverage (two plain `README.md` spans in the blueprint guide once the
+file existed; reworded), the second passed before the non-author re-check's fixes.
+
+Also run on the branch: `bash scripts/qa.sh --quick` once (every stage ok but `gui-2`, one check: the
+manifest compiled into `Ideil/Project/Scaffold.lean` was stale after the merged pin change, since Lake does not
+rebuild a module for a file it includes; with that module rebuilt the unit and the shard pass, 1,596 checks);
+the engine unit tests (683 passed); `proofs-check.sh` (186 theorems); `generator-build.sh`; `docs-build.sh`
+(540 pages); `bundle-app.sh --no-docs --no-generator` and `bundle-app.sh --no-books`; the README's build and
+bundle commands in a clean clone with the pinned packages and `vendor/lean4lean` placed from this machine
+(nothing fetched). A non-author re-check (Sonnet) read the change; its findings are fixed or listed in the
+hand-back.
+
+Not run: `accept.sh`, the GUI smoke flows, `scripts/bootstrap.sh` and any `--fetch` (they download), a second
+`qa.sh --quick` after the last fixes (the gate above ran instead).
 
 | Item | State |
 |---|---|
