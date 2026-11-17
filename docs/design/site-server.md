@@ -407,15 +407,19 @@ Tested:
   flow `codesite`.
 
 Proved: `proofs/IdeilProofs/Project/Serve.lean`: `respond_reads_inside` (over every model of the file
-system, a read happens only at a real path inside the served root), `respond_unadmitted` (nothing is
-read for a refused request), `stripToken_empty`, `resolvePath_no_dotdot`, `resolvePath_segments`,
+system, a read happens only at a real path inside one of the roots the site serves, its own or a mounted
+site's; a link swapped between the check and the read is not covered), `respond_unadmitted` (nothing is
+read for a request with a foreign `Host` or `Origin`, or sent cross-site), `stripToken_empty`, `resolvePath_no_dotdot`, `resolvePath_segments`,
 `resolvePath_nul`, `encodeSegment_wellEncoded`. `proofs/IdeilProofs/UI/WebPolicy.lean`:
 `admit_allow_recent`, `admit_uses_press`, `bounded_empty`, `bounded_press`, `admit_opens_bounded`
-(the per-tab limit holds), `allows_scratch_book` (only a book may fill the Scratchpad),
+(a new tab's record is within the limit, and a press and every `admit` keep it so: an invariant of each
+step, from which the per-tab limit follows for a clock that never goes back; the induction over a sequence
+of steps is not itself stated), `allows_scratch_book` (only a book may fill the Scratchpad),
 `allows_elsewhere`, `of_book`, `decodePart_safe`. `proofs/IdeilProofs/Project/BlueprintAnchors.lean`:
 `sourceRelOk_join`; `proofs/IdeilProofs/Project/OwnSource.lean`: `relOk_join`, `resolve_within`.
-`proofs/IdeilProofs/UI/RunBlueprintFresh.lean`: `jsStr_reads_back`, `jsStr_no_break` (the strings
-IDEiL puts into its page scripts). Not proved: that every jump goes through `admit` (the run loop's).
+`proofs/IdeilProofs/UI/RunBlueprintFresh.lean`: `jsStr_reads_back`, `jsStr_no_break` (the string
+literals of the freshness banner's script hold no line break and no `<`, and a model of ECMAScript's reading
+of the escapes they use, `jsLit` in the proofs, reads each back as its text). Not proved: that every jump goes through `admit` (the run loop's).
 
 ## Known limits
 

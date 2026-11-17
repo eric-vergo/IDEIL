@@ -44,7 +44,9 @@ text buffer and its undo history, line diffs and text helpers, indentation, the 
 words, the terminal's character filter and colour queries, layout (rectangles, cells, split views, scrolling,
 the wheel), the theme recipe, rules and slots, trust and web policy, and the project layer's security-relevant
 functions (the file-tree walk, the site server's path handling, recovery, IDEiL's own source links, blueprint
-anchors, git argument guards, ignore rules, theme files, workspaces). The chapter's opening states the count
+anchors, git argument guards, ignore rules, theme files, workspaces), the colour contrast solver, the
+bidirectional and invisible characters, the recovery copy reader, the Library page's actions and the page-script
+string escaper. The chapter's opening states the count
 and the groups; the generated chapter is the list.
 
 Which definitions a theorem may be about is constrained in four ways:
@@ -71,13 +73,17 @@ Which definitions a theorem may be about is constrained in four ways:
   logged read is inside one of the roots the site serves. The system calls are trusted, not modelled.
 
 A private product definition is reached through an equation proved by `rfl` that states what the public
-definition computes (`insertInline_eq` in `proofs/IdeilProofs/Core/Buffer.lean`), not by making it public.
+definition computes (`moveUp_eq` and `moveDown_eq` in `proofs/IdeilProofs/Core/Buffer.lean` unfold
+`Buffer.moveUp` and `Buffer.moveDown` past the private `setLineKeepGoal`), not by making it public. Where a
+public definition cuts a line with `Text.splitAtCol`, its equation (`insertInline_def`, `insertNewline_def`,
+`backspace_def`, `delete_def`, `deleteRange_def`) is proved from `IdeilProofs.Core.Text.splitAtCol_eq`.
 IDEiL's own modules hold no `theorem` declaration; a proof a product definition needs is written inside that
 definition.
 
-**Non-vacuity.** Beside each main statement a proved `example` (`decide`, `simp`, `rfl`) or, where the kernel
-cannot reduce the definition, a `#guard` that evaluates it shows that the hypotheses can be met and that the
-statement does not hold only because a definition is constant.
+**Non-vacuity.** Most main statements have beside them a proved `example` (`decide`, `simp`, `rfl`) or, where
+the kernel cannot reduce the definition, a `#guard` that evaluates it, showing that the hypotheses can be met
+and that the statement does not hold only because a definition is constant. The statements about `IO`
+definitions in `Project/Tree.lean` and `Project/OwnSource.lean`, and `UI/Library.lean`, have none.
 
 ### What a theorem is "about"
 
@@ -101,10 +107,10 @@ downloaded):
    type mismatch, and run `ideil-proofs-check --selftest`, which must refuse each planted fault of
    `tests/fixtures/proofs/ProofsPlanted/` with the expected reason (a `sorry`, a `sorry` hidden by
    `warn.sorry`, an axiom, `native_decide` in a theorem and in an `example`, `bv_decide`, a missing docstring,
-   a missing module title, a theorem reaching a definition with a compiled replacement) and must pass the
-   modules that test which declarations count as the chapter's theorems (lemmas Lean generates under reserved
-   names, a theorem named like an internal form, an instance of a `Prop` class), listing exactly the expected
-   theorems.
+   a missing module title, a theorem reaching a definition with a compiled replacement) and must pass
+   `Generated` (lemmas Lean generates under reserved names) and `PropInstance` (an instance of a `Prop` class)
+   and refuse `EqName` (an undocumented theorem named like an internal form), listing exactly the expected
+   theorems of all three.
 4. **Check** (`ideil-proofs-check --out DIR`):
    - every declaration of the modules, auxiliary ones included, has its axioms collected as `#print axioms`
      does (`Lean.collectAxioms`) and compared with `allowedAxioms` (`propext`, `Classical.choice`,
@@ -182,8 +188,8 @@ root's toolchain and the git packages they share with the root's manifest to be 
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
   `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, and `SkipKernel.lean` for the replay)
-  must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass
-  with exactly the expected theorems listed.
+  must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass,
+  and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the expected theorems.
 - `scripts/toolchain-suites-check.py`: the nested pins (rule H), with its own planted cases.
 - `LeanTests/EditDiff.lean`: the differential editor test that drives the editor through the compiled string
   operations and compares every step with a list-of-characters model, the check on the path the theorems cannot
@@ -208,5 +214,7 @@ root's toolchain and the git packages they share with the root's manifest to be 
    listings or a path's ancestors is not stated). `docs/STYLE.md` "Pure code" asks new code to avoid them; old
    code is changed when a proof needs it.
 6. **A theorem's docstring says where the property stops**, and some stop early: the split views' path
-   independence and the resize rules are tested by property tests (`LeanTests/SplitView.lean`), not proved; the
+   independence is proved only for a proportional split view with every proportion saved and one not 0
+   (`layout_layout_proportional`), and sash drags and the rule that a window resize changes only the High view
+   are tested by property tests (`LeanTests/SplitView.lean`), not proved; the
    colour module's gamut mapping, a statement about `Float` comparisons, is not proved.

@@ -222,7 +222,8 @@ read in 9 to 11 s per state by the scripted flow below.
 ## What is tested and what is proved
 
 - `tests/gui/t1b.sh` flow `replay`: six copies of `tests/fixtures/replay-states`, built with IDEiL's toolchain's
-  own Lake, each trusted and its site generated from code, read back in a hidden web view: an honest solution
+  own Lake, each trusted and its site generated from code, read back in a hidden web view (the flow is skipped when no
+  site generator with the replay is found): an honest solution
   (proved, the check mark), a forged solution (rejected, with the checker's message), the honest one with no
   checker (what the compiled files report), a replay that gets no time (nothing loaded, nothing compared, with
   the reason), a solution resting on a forged constant of a dependency (rejected, naming the dependency's

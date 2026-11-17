@@ -185,8 +185,8 @@ bootstrapping; it over-matches and is not the gate.
   Architecture chapter; and a ratchet keeps the listed chapters from gaining plain spans that could be
   checked roles.
 
-`docs-build.sh --selftest` (stage `docs-selftest`) proves the log and example checks on planted
-inputs. `scripts/api-coverage.sh` (stage `api`) regenerates the per-module API pages into a scratch
+`docs-build.sh --selftest` (stage `docs-selftest`) checks that the log and example checks catch
+planted inputs. `scripts/api-coverage.sh` (stage `api`) regenerates the per-module API pages into a scratch
 folder and fails on any difference from the committed ones (`--update` writes them).
 
 ### The brand gate

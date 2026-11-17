@@ -218,10 +218,10 @@ The figures and the theorems they instantiate:
 
 | Figure | What it draws | Theorem (file) |
 |---|---|---|
-| `splitFigure` | a split view laid out at three sizes | `layout_contentSize` (`proofs/IdeilProofs/UI/Layout/SplitView.lean`) |
+| `splitFigure` | a split view laid out at three sizes | `layout_contentSize`, `layout_inLimits` (`proofs/IdeilProofs/UI/Layout/SplitView.lean`) |
 | `cellsFigure` | the window's rectangles for a split editor | `place_split_text_disjoint` (`proofs/IdeilProofs/UI/Layout/Cells.lean`) |
 | `wheelFigure` | the distance of mouse-wheel events | `distance_notch` (`proofs/IdeilProofs/UI/Wheel.lean`) |
-| `backspaceFigure` | a character typed and taken back | `insertChar_backspace` (`proofs/IdeilProofs/Core/Buffer.lean`) |
+| `backspaceFigure` | a character typed and taken back with `Buffer.backspace` (the editor's Backspace agrees except after a space in the leading spaces) | `insertChar_backspace` (`proofs/IdeilProofs/Core/Buffer.lean`) |
 | `deleteRangeFigure` | an insertion and the deletion of the range it filled | `insertInline_deleteRange` (`proofs/IdeilProofs/Core/Buffer.lean`) |
 | `permitsFigure` | what each trust permits | `permits_unchecked` (`proofs/IdeilProofs/UI/TrustPolicy.lean`) |
 | `coversFigure` | which paths a trust record covers | `coversOne_iff` (`proofs/IdeilProofs/UI/TrustPolicy.lean`) |

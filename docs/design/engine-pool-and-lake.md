@@ -434,7 +434,8 @@ Proved (`proofs/IdeilProofs/Project/Workspace.lean`):
 
 - `IdeilProofs.Project.Workspace.toolchainDir_one_component`: the folder under `toolchains/` that a
   `lean-toolchain` text names is not empty, not `.` or `..`, and holds no `/` and no NUL, so
-  `toolchains/<d>/bin` stays inside `toolchains/`;
+  `toolchains/<d>/bin` names a folder directly under `toolchains/` (as a path: links there are not
+  considered);
 - `IdeilProofs.Project.Workspace.parseToolchain_no_dot`: an accepted toolchain name never starts with `.`.
 
 Nothing else here is proved; the pool's decisions and `lateVerdict` are pure and tested only.

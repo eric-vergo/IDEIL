@@ -225,8 +225,9 @@ declarations, 40 KB, checked in 0.02 s (writing that export with the toolchain's
 
 - `tests/kernel/run.sh`: `ideil-engine --check` with con-leche on fixtures (a correct file accepted; files with
   `sorry` and with an axiom declined or rejected with their reasons), a hand-corrupted export (a theorem retyped
-  as `False`) fed to the checker directly, which must not accept it, the same with `leanchecker`, and
-  `--kernel-check` (the lean4lean replay), with the embedded and the supervised engine.
+  as `False`) fed to con-leche directly, which must not accept it; `--checker leanchecker` accepting the
+  correct file; and `--kernel-check` (the lean4lean replay) accepting it, with the embedded and the supervised
+  engine.
 - `LeanTests/Kernel.lean` (`ideil-kernel-test`): declarations built by hand against `Init`: an ill-typed theorem
   is rejected by lean4lean (and, as a check of the test, by the C++ kernel), well-typed ones are accepted, and an
   error in one command is reported at its line with the later commands still checked.
