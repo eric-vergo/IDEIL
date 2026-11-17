@@ -80,6 +80,8 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.replayRecordVar}
 
+{apiDecl Ideil.Project.CodeSite.replayWorkerVar}
+
 {apiDecl Ideil.Project.CodeSite.replaySeconds}
 
 {apiDecl Ideil.Project.CodeSite.replayEnv}

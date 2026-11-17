@@ -286,19 +286,20 @@ blueprint's own. The verdicts:
 
   The solution has the same Lean statement; its proof uses no `sorry`, directly or through what
   it uses; it uses no axiom the challenge does not permit (`permitted_axioms`; Lean's standard
-  three when the challenge names none); and the kernel replay accepted the project's modules the
-  solution rests on. A line under the verdict names the checker.
+  three when the challenge names none); and the kernel replay accepted the theorem with every
+  constant it depends on, in the project, in its dependencies and in Lean's own library. A line
+  under the verdict names the checker.
 
 : Proof rejected by the kernel checker
 
-  The three conditions hold and the kernel replay rejected a module; the card shows the
-  checker's message, in the error colour.
+  The three conditions hold and the kernel replay rejected the build; the card shows the
+  checker's message, which names the declaration, in the error colour.
 
 : Same Lean statement as the challenge; no sorry; permitted axioms …
 
   In full: "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled
   files report, not replayed by a kernel". The three conditions hold and no replay gave a
-  verdict (no checker, the time limit, switched
+  verdict (no checker, a limit of time, memory or size, switched
   off, a site built without a replay); the line under the verdict says which.
 
 : Same Lean statement as the challenge; the proof uses sorry
@@ -322,27 +323,33 @@ blueprint's own. The verdicts:
 The definitions the challenge introduces are listed under the theorems, each marked as the same
 or not. When no comparison can be made, the card says why and lists the theorems without a
 verdict: the challenge has not been compiled or was compiled from another source, the site's
-environment lacks the solution, or `comparator.json` is not valid.
+environment lacks the solution, `comparator.json` is not valid, or the compiled modules were not
+loaded for the replay (a module whose compiled file is in two folders of the search path, or a
+replay stopped at a limit before it had loaded them).
 
 Under the cards the page says what the comparison is: "Compared by this site's generator from the
 compiled modules of this build, which it does not rebuild in a sandbox as lake comparator does.
-The comparison runs no kernel: a verdict says "proved" only when a kernel replay of the
-solution's modules accepted them." The band *Kernel replay* below the headline gives the
+The comparison runs no kernel: a verdict says "proved" only when a kernel replay accepted the
+theorem with everything it depends on." The band *Kernel replay* below the headline gives the
 replay's result, the checker (`leanchecker`, with its Lean version), its message when it
-rejected the build, the modules replayed, and what a replay leaves trusted: the checker and the
-kernel in it, the compiled modules outside the project (Lean's own library, Mathlib and other
-dependencies are loaded, not replayed), and Lean's elaborator for the step from the source to
-the compiled module. The replay runs while the site is generated, at a low priority and with a
-time limit; a module it accepted is not replayed again while its compiled file, its imports in
-the project and the checker stay the same. Each module is replayed by a checker process of its
-own, a few at a time, so the memory of each stays at what one module needs (a few hundred
-megabytes for a module that imports Mathlib, where one process for every module took tens of
-gigabytes); the processes run at once share a quarter of the Mac's memory, and one that goes over
-its share is stopped and the site says "the replay was stopped: … went over its memory limit",
-never "proved". While IDEiL generates a site from code, the message line says what the replay is
+rejected the build, how many constants were checked and where they come from (the project, each
+dependency, Lean's own library), the declarations checked, those left out with the reason and
+those that rest on an axiom, and what a replay leaves trusted: the checker and the kernel in it,
+the export, which the generator writes from the modules it loaded, and Lean's elaborator for the
+step from the source to the compiled module. The replay runs while the site is generated, at a
+low priority: one process loads the compiled modules and writes the declarations with
+everything they depend on to a file, then the checker checks that file from an empty
+environment. Together they have a time limit, each a memory limit (a quarter of the Mac's
+memory), and the file a size limit; a replay stopped at a limit makes the site say so, with the
+limit, never "proved". A project that uses a broad part of Mathlib has tens of thousands of
+constants to check, which takes a minute or two. An unchanged project is not checked twice: the
+file is written again, and when it is byte for byte the one a checker accepted before, the
+checker is not run and the page says so. While IDEiL generates a site from code, the message
+line says what the replay is
 doing, and Build: Cancel stops the generation with its replay. For a site IDEiL generates from
-code the record of accepted modules is kept with the generated site, not in the project.
-`lake comparator` builds the project from its sources in a sandbox and replays the imports too;
+code the record of accepted checks is kept with the generated site, and for a blueprint IDEiL
+builds in IDEiL's own cache: never in the project, which could otherwise bring a record with it.
+`lake comparator` builds the project from its sources in a sandbox;
 run it before you rely on a result.
 And neither compares the Lean statement with a paper's theorem: that is for a reader
 ({ref "marks"}[What IDEiL's Marks Mean and Do Not Mean]).
@@ -442,7 +449,7 @@ tag := "blueprint-generated-site"
 In a project without a Verso blueprint, {cmd}[Blueprint: Open] opens a blueprint site generated
 from the project's build: the declarations above, drawn by the verso-blueprint generator. The first
 open reads the build and generates the site (the message line says so, and while the generator's
-kernel replay runs it says which module the replay is at); later opens show it at once. The
+kernel replay runs it says what the replay is doing); later opens show it at once. The
 message line after generating ends with the replay's outcome, and {cmd}[Build: Cancel] stops a
 running generation together with its replay. {cmd}[Blueprint: Open Site Generated from Code]
 opens the generated site in any project, one

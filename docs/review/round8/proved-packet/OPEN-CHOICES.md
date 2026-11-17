@@ -8,16 +8,20 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
 ## 1. The verb "proved" in "Lean statement proved" (changed since the first version of this packet)
 
 - **Now.** The badge says "Lean statement proved" only when a kernel replay (the toolchain's `leanchecker`, run
-  while the site is generated) accepted the project's modules the solution rests on. Otherwise it says "Proof
+  while the site is generated) accepted the judged theorem with every constant it depends on, in the project,
+  in its dependencies and in Lean's own library, starting from an empty environment
+  (`docs/decisions/WP8-FX-SITE-replay-what-is-reached.md`). Otherwise it says "Proof
   rejected by the kernel checker", or the stricter wording "Same Lean statement as the challenge; no sorry;
-  permitted axioms: as the compiled files report, not replayed by a kernel" (`SITES.md`; `MATRIX.md` rows M1, M10,
-  M11).
-- **Still a choice.** Whether "proved" is the right verb even after a replay: the replay does not cover the
-  compiled modules outside the project (Mathlib, Lean's library), does not rebuild from source in a sandbox, and
-  shares its kernel with the elaborating `lean`. The band under the headline says so. The alternative is to
-  reserve "proved" for a result of `lake comparator` and say "Same Lean statement; kernel replay accepted".
-- **Also a choice.** Every project module is replayed by default, within a time limit (480 s in IDEiL, 900 s in
-  `vbp build`); a rejected replay takes the positive mark from every node of the site.
+  permitted axioms: as the compiled files report, not replayed by a kernel" (`SITES.md`; `MATRIX.md` rows M1, M10
+  to M13).
+- **Still a choice.** Whether "proved" is the right verb even after this replay: it does not rebuild from source
+  in a sandbox, it shares its kernel with the elaborating `lean`, and it checks an export that the generator
+  itself writes. The band under the headline says so. The alternative is to reserve "proved" for a result of
+  `lake comparator` and say "Same Lean statement; kernel replay accepted".
+- **Also a choice.** One export holds what every node and every judged theorem depends on, checked within a time
+  limit (480 s in IDEiL, 900 s in `vbp build`); a rejected replay takes the positive mark from every node of the
+  site. Lean's own library is checked with everything else. An unchanged project still pays for writing the
+  export on every build.
 
 ## 2. "Lean complete" versus "sorry-free"
 
@@ -31,8 +35,11 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
   says exactly what is counted. The colours now follow the kernel replay (`SITES.md` "Colour"): the count's
   words stay "Lean complete" and "Fully closed" in every state, with "as the compiled files report, not
   replayed by a kernel" or "this build was rejected by the kernel checker" beside them when no accepted replay
-  of every node stands behind them. Still so: under an accepted replay an axiom-resting node is counted and
-  filled green while its mark is `⚠`.
+  of every node stands behind them.
+- **Settled** (`docs/decisions/WP8-FX-SITE-replay-what-is-reached.md`): a node that rests on an axiom outside
+  the standard three is no longer filled green, and one such node keeps the site's counts, bars and legends
+  grey with the reason. It is still counted under "Lean complete". The alternative that remains: take such
+  nodes out of that count, or show them as a segment of their own.
 
 ## 3. The mark of a file no second checker has checked (changed since the first version of this packet)
 

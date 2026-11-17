@@ -44,10 +44,12 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   class, then the record (`site.json`): the module keys the data was read with and the
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
   the project's Lean installation as `LEAN_SYSROOT`: for a project with a Comparator challenge it
-  imports the solution from the project's build to compare it, as a Verso blueprint site does,
-  and it runs that installation's `leanchecker` on the project's compiled modules (the kernel
-  replay behind the site's "proved" and its check marks; `replayEnv`: the record of accepted
-  modules stays in the cache folder, the time limit inside the generator's);
+  loads the project's compiled modules in a worker process, compares the solution there as a
+  Verso blueprint site does, and has that installation's `leanchecker` check the site's
+  declarations and the judged theorems with every constant they depend on (the kernel replay
+  behind the site's "proved" and its check marks; `replayEnv`: the record of accepted exports
+  stays in the cache folder, the worker is the generator itself, the time limit is inside the
+  generator's);
   when the challenge did not build, it is told why (`--challenge-not-built`, `Comparison`), leaves
   the comparison out and the page says why.
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import), the
@@ -215,24 +217,35 @@ def timeoutMs : IO Nat := do
 /-- The generator's variable for the time limit of its kernel replay, in seconds. -/
 def replaySecondsVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS"
 
-/-- The generator's variable for the file that records the modules a kernel replay accepted. -/
-def replayRecordVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_RECORD"
+/-- The generator's variable for the file that records the exports a kernel replay accepted. -/
+def replayRecordVar : String := Ideil.Project.replayRecordVar
+
+/-- The generator's variable for the program that loads the compiled modules and writes the
+replay's export in a process of its own: the program, then each argument that comes before the
+generator's own, one per line. -/
+def replayWorkerVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_WORKER"
 
 /-- The time the generator's kernel replay gets (seconds) inside a generator limit of
 `timeoutMs`: two minutes less, so that a replay that does not finish leaves the generator time to
 write the site, which then says that the replay did not finish. -/
 def replaySeconds (timeoutMs : Nat) : Nat := timeoutMs / 1000 - 120
 
-/-- The environment of the generator's kernel replay (the generator checks the project's
-compiled modules again in Lean's kernel with the toolchain's `leanchecker`, which it finds in
-`LEAN_SYSROOT`, and only then calls anything proved): its record of accepted modules is kept in
-`folder`, beside the generated site, so that generating a site writes nothing into the project;
+/-- The environment of the generator's kernel replay (the generator exports the site's
+declarations and the judged theorems with every constant they depend on, has the toolchain's
+`leanchecker`, which it finds in `LEAN_SYSROOT`, check the export from an empty environment, and
+only then calls anything proved): its record of accepted exports is kept in `folder`, beside the
+generated site, so that generating a site writes nothing into the project or the user's cache
+folder; its worker, the process that loads the compiled modules and writes the export, is the
+generator `g` itself as IDEiL starts it (the launcher's two paths come first for the app's);
 its time limit fits inside the generator's (`replaySeconds`) unless the environment already
 names one. -/
-def replayEnv (folder : FilePath) (timeoutMs : Nat) : IO (Array (String × Option String)) := do
+def replayEnv (g : SiteGenerator.Generator) (folder : FilePath) (timeoutMs : Nat) :
+    IO (Array (String × Option String)) := do
   let limit := if (← IO.getEnv replaySecondsVar).isSome then #[] else
     #[(replaySecondsVar, some (toString (replaySeconds timeoutMs)))]
-  return #[(replayRecordVar, some (folder / "kernel-replay.json").toString)] ++ limit
+  let worker := "\n".intercalate (g.cmd.toString :: g.pre.toList)
+  return #[(replayRecordVar, some (folder / "kernel-replay.json").toString),
+    (replayWorkerVar, some worker)] ++ limit
 
 /-- The Lean installation of the project at `root` (its toolchain under elan), when installed. -/
 def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
@@ -316,7 +329,7 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
       (path?.map fun p => #[("PATH", some p)]).getD #[] ++
       (fonts?.map fun d => #[(SiteGenerator.mathFontsVar, some d.toString)]).getD #[] ++
-      (← replayEnv (data.parent.getD out) (← timeoutMs)) ++
+      (← replayEnv g (data.parent.getD out) (← timeoutMs)) ++
       (← Ideil.Engine.SharedRuntime.loaderEnv)
     qos := .utility, ownGroup := true }
   let (some stdout, some stderr) := (child.stdout?, child.stderr?)

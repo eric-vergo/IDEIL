@@ -275,6 +275,30 @@ toolchain's `leanchecker` rejects the module.
   once beside 24 CPU-bound processes) the oracle failed in 6 and 19 of 64 runs on the second gap before its
   change and in 0 of 64 after.
 
+## J8. The replay could check another file, and never checked a dependency (closed)
+
+- **What was wrong.** An independent review of the released build produced "Lean statement proved" for a false
+  theorem in two ways. (1) The per-module replay ran `leanchecker` on a search path ordered by the number of
+  files in each directory; a dependency's build folder with more files and a harmless compiled file of the
+  solution module's name was checked in place of the project's forged solution, and the acceptance was matched
+  by the module's name. (2) The replay covered the project's own modules on top of their imports, so a theorem
+  resting on a dependency's constant that no kernel saw had every constant of its own module accepted.
+- **What changed.** The replay checks what the site's declarations and the judged theorems depend on,
+  wherever that is: the compiled modules are loaded once, in a worker process; the comparison with the
+  challenge and the axioms are taken from that environment; the declarations are exported from it with every
+  constant they depend on; and `leanchecker --from-export` checks the export from an empty environment. The
+  checker resolves no module name. A module with compiled files in two directories of the search path gives
+  no verdict. A node that rests on an axiom outside the standard three is no longer green. The record of
+  accepted checks is keyed by the export's SHA-256 and kept outside the project. Fork pull requests #14 and
+  #15; decision record `docs/decisions/WP8-FX-SITE-replay-what-is-reached.md`; `SITES.md` "The kernel replay".
+- **Test.** Fork: `BlueprintKernelReplay.lean` (a forged constant in a dependency: rejected, naming it, while a
+  declaration that does not depend on it is accepted; one module name with two files, in both orders of the
+  path, with a symbolic and a hard link; an axiom; the record not reused for another export; the limits).
+  Here: the flow `replay` of `tests/gui/t1b.sh`, states `forgeddep` and `namesake`, built from
+  `tests/fixtures/replay-states`; `MATRIX.md` rows M12 and M13. Both reproductions gave "proved" before the
+  change; a non-author re-ran them and seventeen variations against the fork's branch and found no false
+  "proved".
+
 ## K. Other records found inconsistent while preparing this packet
 
 - The nine browser shots that `docs/qa/round8/passes/x5/CHECK.md` lists were never in the repository: the

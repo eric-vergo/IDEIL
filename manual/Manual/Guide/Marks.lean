@@ -51,9 +51,11 @@ tag := "marks-kinds"
     this: it replays the declarations of the open file alone and takes what they use from
     imported modules as given, so it has its own words and marks (below)
   * the exporter, which runs inside the engine, and the second checker. On a generated site the
-    second checker is the toolchain's `leanchecker`, which replays the project's compiled files
-    in Lean's kernel while the site is generated; it takes on trust the compiled files of
-    everything outside the project, which are loaded and not replayed
+    second checker is the toolchain's `leanchecker`: the generator exports the declarations of
+    the site's nodes and the judged theorems with everything they use, in the project, in its
+    dependencies and in Lean's own library, and `leanchecker` checks the export from an empty
+    environment while the site is generated; it takes on trust the export, which the generator
+    writes
 * * No `sorry`
   * `sorryAx` is not among the axioms the declaration depends on
   * the compiled files, as above
@@ -206,30 +208,39 @@ tag := "marks-site"
 
 The site of a blueprint, and the site IDEiL generates for a project without one
 ({ref "blueprint-generated-site"}[A Site for Any Project]), show a status for every node. The
-generator reads it from the compiled files of the build, and it runs a *kernel replay*: the
-toolchain's `leanchecker` checks every constant of the project's own compiled modules again in
-Lean's kernel, in a process of its own. A site says *proved*, and draws a check mark, only where
-that replay accepted the modules concerned. The Project Stats page has a band *Kernel replay*
-with its result, the checker and its Lean version, the modules replayed, and what a replay
-leaves trusted.
+generator reads it from the compiled files of the build, and it runs a *kernel replay*: it
+loads the compiled modules, exports the Lean declarations of the site's nodes and the theorems
+the headline judges together with every constant they depend on (in the project, in its
+dependencies, Mathlib included, and in Lean's own library), and the toolchain's `leanchecker`
+checks all of them again in Lean's kernel, starting from an empty environment. A site says
+*proved*, and draws a check mark or a green fill, only for a declaration that replay covers and
+accepted, and under which it found no axiom outside Lean's standard three. The Project Stats
+page has a band *Kernel replay* with its result, the checker and its Lean version, how many
+constants were checked and where they come from, the declarations checked and those left out,
+and what a replay leaves trusted: the checker and Lean's kernel in it, the export as the
+generator writes it, and Lean's elaborator for the step from the source to the compiled file.
+Constants that no node and no judged theorem depends on are not checked.
 
 : `✓` on a node
 
   The node's Lean declarations, with everything they use, contain no `sorry`, and the kernel
-  replay accepted their module. A theorem's tooltip says *Lean proof complete … checked again in
-  Lean's kernel by leanchecker*, a definition's *Lean definition complete*; a definition is never
-  called proved.
+  replay accepted them with everything they depend on. A theorem's tooltip says *Lean proof
+  complete … checked again in Lean's kernel by leanchecker, with everything it depends on*, a
+  definition's *Lean definition complete*; a definition is never called proved.
 
 : `◇` on a node
 
   No `sorry`, as the compiled files report, and no accepted replay behind it. The tooltip says
-  why: no checker was found, the replay did not finish within its time limit, it was switched
-  off, the site was built without one, or the declaration's module is outside the project.
+  why: no checker was found, the replay did not finish within its time limit or went over its
+  memory limit, it was switched off, the site was built without one, a module has compiled
+  files in two places, or the declaration is not in the compiled modules that were loaded.
 
 : `⊘` on a node
 
   The kernel checker rejected the build. No node keeps a check mark then: the checker stops at
-  its first problem, so which other modules are sound is not known.
+  its first problem, so what else it would have rejected is not known. The problem can be in a
+  dependency: a proof that rests on a declaration the kernel never saw is rejected wherever that
+  declaration is.
 
 : *Lean complete* on the Project Stats page
 
@@ -239,22 +250,26 @@ leaves trusted.
 : `⚠` on a node without a `sorry`
 
   The Lean code rests on an axiom outside the standard three, or on the result of compiled code.
-  The tooltip names it.
+  The tooltip names it. A kernel accepts an axiom without a proof, so such a node is never green:
+  its fill in the dependency graph is grey, and one such node keeps the site's counts, bars and
+  legends grey, with a sentence that says so.
 
 : *Lean statement proved* in the headline
 
   The solution states the same Lean terms as the project's Comparator challenge, without `sorry`
   and without an axiom the challenge does not permit ({ref "blueprint-stats-headline"}[The
-  Headline and the Comparator Challenge]), and the kernel replay accepted the project's modules
-  the solution rests on. `lake comparator` does more: it builds the project from its sources in
-  a sandbox, replays the imports too, and with `--paranoid` uses four more checkers. Run it, on
-  Linux, before you rely on a result.
+  Headline and the Comparator Challenge]), and the kernel replay accepted the solution's theorem
+  with every constant it depends on, in the project, in its dependencies and in Lean's own
+  library. The comparison and the axioms are taken from the same loaded modules as the export
+  that was checked. `lake comparator` does more: it builds the project from its sources in a
+  sandbox, and with `--paranoid` uses four more checkers. Run it, on Linux, before you rely on
+  a result.
 
 : *Proof rejected by the kernel checker* in the headline
 
-  The comparison's conditions are met, and the replay rejected a module: the card shows the
-  checker's message. This is what a proof that rests on a declaration the kernel never saw
-  looks like.
+  The comparison's conditions are met, and the replay rejected the build: the card shows the
+  checker's message, which names the declaration. This is what a proof that rests on a
+  declaration the kernel never saw looks like, in the project or in a dependency.
 
 : *Same Lean statement as the challenge; no sorry; permitted axioms …* in the headline
 
@@ -347,9 +362,9 @@ tag := "marks-rely"
 1. Read the Lean statement, and every definition it uses, yourself. The headline card lists the
    challenge's definitions for this.
 2. Look at the axioms.
-3. Look at the *Kernel replay* band: accepted, by which checker, for which modules. Then, on
-   Linux, run `lake comparator` in the project (or `lake check` for a project without a
-   challenge). They build from source in a sandbox and replay the imports too.
+3. Look at the *Kernel replay* band: accepted, by which checker, how many constants and from
+   where. Then, on Linux, run `lake comparator` in the project (or `lake check` for a project
+   without a challenge). They build from source in a sandbox.
 4. Compare the Lean statement with the paper's. This is the step no program does.
 
 Opening a project you did not write runs its code when it is built:

@@ -2,8 +2,12 @@
 # library `Demo` and a Comparator challenge with its solution. `forged/` holds a second pair for
 # the same place: its solution proves a false theorem from a constant of type `False` that it adds
 # with the kernel switched off (`set_option debug.skipKernelTC true`, `Lean.addDecl`), so the
-# compiled module has no `sorry` and no axiom, and only a kernel replay finds it. The flow builds a
-# copy for each state. No dependencies.
+# compiled module has no `sorry` and no axiom, and only a kernel replay finds it. `dependency/` holds
+# a solution whose own module is sound and whose proof rests on a constant of that kind in a
+# dependency (`dependency/dep`). `namesake/` holds the forged solution with an import of a
+# dependency (`namesake/dep`) and a harmless module (`Benign.lean`) that the flow compiles into that
+# dependency's build folder under the solution module's name. The flow builds a copy for each
+# state and adds the dependency to this file where a state has one.
 name = "replaystates"
 defaultTargets = ["Demo", "Comparator"]
 
