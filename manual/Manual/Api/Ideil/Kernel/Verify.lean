@@ -40,6 +40,10 @@ tag := "api-Ideil.Kernel.Verify-defs"
 
 {apiDecl Ideil.Kernel.Verify.checkerPath}
 
+{apiDecl Ideil.Kernel.Verify.pinChecks}
+
+{apiDecl Ideil.Kernel.Verify.pinProblem?}
+
 {apiDecl Ideil.Kernel.Verify.parseAccepted?}
 
 {apiDecl Ideil.Kernel.Verify.parseReason}

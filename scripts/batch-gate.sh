@@ -75,7 +75,7 @@ COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs
 LEFT_STAGES="unit unit-timing gui-<k> gui-timing engine-unit auto-blueprint fuzz pty provenance
 dmg-build crashdump"
 # the test executables doc-check reads the modules of (their build output must be current)
-DOC_TARGETS="ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-doc-check ideil-features
+DOC_TARGETS="ideil-test ideil-gui-test ideil-engine-test ideil-fuzz ideil-doc-check ideil-features ideil-reach
 ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product"
 
 # what the reach gate reads: every program of both builds (their modules' environments, every object of c/)

@@ -20,7 +20,7 @@ shortTitle := "Rt.Permit"
 %%%
 
 *Layer:* {ref "api-layer-rt"}[Rt] · *Architecture:* {ref "arch-project"}[Project Services],
-{ref "arch-rt"}[The Runtime Layer]
+{ref "arch-rt"}[The Runtime Layer], {ref "arch-testing"}[The Test System]
 
 {apiModule Ideil.Rt.Permit}
 

@@ -792,17 +792,18 @@ site (`Ideil.Project.Scaffold.create`); see the module docstring for the output 
 Workspace trust is checked first, as for the command.
 ```
 
-{apiSource "EngineMain.lean" 935}
+{apiSource "EngineMain.lean" 936}
 
 ```apiMarkdown
 **`serve`** (def)
 
 `ideil-engine --serve …`, the supervised engine's worker. Never returns: it ends
-the process (exit 0 on `shutdown`/EOF, 3 for `IDEIL_FAULT=worker-exit-on-goals`). Its threads run
+the process (exit 0 on `shutdown`/EOF, 3 for the test build's fault `worker-exit-on-goals`). Its
+threads run
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`).
 ```
 
-{apiSource "EngineMain.lean" 952}
+{apiSource "EngineMain.lean" 953}
 
 ```apiMarkdown
 **`runtimePins`** (def)
@@ -811,7 +812,7 @@ at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Q
 <sha256>` line each (`SharedRuntime.buildPins`).
 ```
 
-{apiSource "EngineMain.lean" 960}
+{apiSource "EngineMain.lean" 961}
 
 ```apiMarkdown
 **`runtimeCheck`** (def)
@@ -822,10 +823,12 @@ it (the second answered from the kept verdict): `verdict=<ok|missing|mismatch> h
 ms=<elapsed>` per check, then the reason. Exit 0 when the libraries match, 1 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 976}
+{apiSource "EngineMain.lean" 979}
 
 ```apiMarkdown
-**`main`** (def)
+**`engineMain`** (def)
 
-The entry point: `--serve` runs the worker, anything else one query (`run`).
+The engine program's entry: `--serve` runs the worker, anything else one query (`run`). The
+roots call it: `EngineProductMain.lean` (the `ideil-engine` that ships) and `EngineTestMain.lean`
+(`ideil-engine-hooks`, with the test hooks installed first).
 ```

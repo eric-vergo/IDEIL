@@ -129,9 +129,10 @@ if [ $FAILED -eq 0 ]; then
   # TR5 end
   # the reach gate (LeanTests/Reach.lean), on the environment and the C objects the build produced: nothing starts
   # a process, loads or elaborates code, opens a file or lists a folder around a permit, the bounded readers and
-  # the one tree walk, except the declarations its lists name. Every program of both builds first; then its
+  # the one tree walk, except the declarations its lists name. Every program of both builds first (built by the
+  # prebuild below when the stages run at once; the default targets by the build stage); then its
   # plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check
-  tstage reach 900 bash -c 'lake build --wfail && lake build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks &&
+  tstage reach 900 bash -c 'lake build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks &&
     lake exe ideil-reach selftest && lake exe ideil-reach plants && lake exe ideil-reach check'
   # the product honours no test hook, and every IDEIL_ variable it reads is a documented one: on the sources (a
   # new raw read fails until it is documented or made a hook) and on the three product programs just built
@@ -182,7 +183,7 @@ if [ $FAILED -eq 0 ]; then
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
   tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
-  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
+  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-reach && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # round 5 V2; round 6 X2: against vendor/vscode-theme, no installed VS Code needed
   # the pictures ideil-art draws with PILean (icon, Welcome mark, disk-image art, file icons) against
@@ -218,8 +219,8 @@ fi
 # executable the options of the IdeilGui library, which also builds its root module); were they to differ, the
 # api stage's `lake build IdeilGui` would rewrite IdeilGui/Main.olean while doc-check reads it.
 if [ ${#T[@]} -gt 0 ]; then
-  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product"
-  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
+  echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-reach"
+  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-reach >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
   jobs="$LOG_DIR/stages.tsv"; : >"$jobs"; names=()
   for t in "${T[@]}"; do
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")
