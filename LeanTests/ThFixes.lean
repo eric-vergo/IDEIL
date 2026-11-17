@@ -8,7 +8,7 @@ import LeanTests.ThBudget
 /-!
 # The theme designer's undo, filter, reach, contrast and import checks
 
-Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THFIX_ONLY=1`):
+Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THEME_FIXES_ONLY=1`):
 
 1. undo: a pin, and a link to a value of the same colour, are undo steps of their own (`z` takes
    back the pin only, `z` again the edit before it, `Z` brings both back);
@@ -385,11 +385,11 @@ def jobChecks (ck : Check) : IO Unit := do
 
 /-! ## What the slow keys cost -/
 
-/-- What each part of the slow keys' steps costs, printed (`IDEIL_THFIX_BREAKDOWN=1`, under the
+/-- What each part of the slow keys' steps costs, printed (`IDEIL_THEME_FIXES_BREAKDOWN=1`, under the
 timing lock): the whole step (`update` and `kick`) of `m` on a recipe that is not a pair yet, `z`
 after it, `o`, `C`, `M` and `s` to a scene not shown yet, and the parts of `m`. -/
 def breakdown (_ck : Check) : IO Unit := do
-  if (← IO.getEnv "IDEIL_THFIX_BREAKDOWN").isNone then return
+  if (← IO.getEnv "IDEIL_THEME_FIXES_BREAKDOWN").isNone then return
   for (w, h) in #[(1440, 900), (2560, 1440)] do
     let s0 := ThDesigner.withRecipe (ThPixel.openAt w h .ideilDark)
     let s0 := { s0 with sysLight? := some false }

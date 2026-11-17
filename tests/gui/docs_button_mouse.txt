@@ -9,7 +9,7 @@ wait 1500
 expect targets ~ activity:docs
 mouse press @activity:docs
 mouse release @activity:docs
-expect 15000 page 1 title = B8 Fixture Blueprint
+expect 15000 page 1 title = Viewer Fixture Blueprint
 expect kind = web 1
 web 1 click a[href="Chapter-One/"]
 expect 15000 webtabs ~ Chapter-One/

@@ -1,16 +1,16 @@
 #!/bin/sh
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# A fake `lake` for the blueprint tests (tests/pty/test_b1.py, tests/gui/blueprint_build_mouse.txt
+# A fake `lake` for the blueprint tests (tests/pty/test_blueprint_commands.py, tests/gui/blueprint_build_mouse.txt
 # through scripts/gui-smoke.sh). Installed by mkproj.sh as $ELAN_HOME/toolchains/<toolchain>/bin/lake, which
 # `Ideil.Project.binDir` resolves for a project whose `lean-toolchain` names that toolchain.
 #   lake exe vbp build --verbose [--serve]   progress lines, an `error: file:l:c:` line, then
 #     - a `.slow` file in the project root: it is removed and a tagged python3 grandchild sleeps 60 s (a long
-#       build to cancel; `pgrep -f $IDEIL_B1_TAG` finds a survivor);
+#       build to cancel; `pgrep -f $IDEIL_FAKE_SERVER_TAG` finds a survivor);
 #     - `--serve`: the site is written, `Preview URL: http://127.0.0.1:8123/` printed and a python3
 #       grandchild (the real preview server is a grandchild of lake too) stays alive, its command line
-#       tagged with $IDEIL_B1_TAG so `pgrep -f` finds an orphan; its process id (and the slow build's)
-#       is appended to $IDEIL_B1_PIDFILE when that is set, so a runner can stop exactly these;
+#       tagged with $IDEIL_FAKE_SERVER_TAG so `pgrep -f` finds an orphan; its process id (and the slow build's)
+#       is appended to $IDEIL_FAKE_SERVER_PIDFILE when that is set, so a runner can stop exactly these;
 #     - else: the site is written and the build exits 0.
 #   lake build                               one line, exit 0.
 #   lake --no-build setup-file <file>        Lake's answer for a file without imports of the project or options.
@@ -59,8 +59,8 @@ case "$1" in
     echo "Blueprint: finished html-multi in 12ms"
     if [ -e .slow ]; then
       rm -f .slow
-      python3 -c "import time; time.sleep(60)  # ${IDEIL_B1_TAG:-ideil-b1}-build" &
-      [ -z "${IDEIL_B1_PIDFILE:-}" ] || echo $! >>"$IDEIL_B1_PIDFILE"
+      python3 -c "import time; time.sleep(60)  # ${IDEIL_FAKE_SERVER_TAG:-ideil-b1}-build" &
+      [ -z "${IDEIL_FAKE_SERVER_PIDFILE:-}" ] || echo $! >>"$IDEIL_FAKE_SERVER_PIDFILE"
       wait $!
       exit 0
     fi
@@ -77,8 +77,8 @@ case "$1" in
     case "$*" in
       *--serve*)
         echo "Preview URL: http://127.0.0.1:8123/"
-        python3 -c "import time; time.sleep(600)  # ${IDEIL_B1_TAG:-ideil-b1}" &
-        [ -z "${IDEIL_B1_PIDFILE:-}" ] || echo $! >>"$IDEIL_B1_PIDFILE"
+        python3 -c "import time; time.sleep(600)  # ${IDEIL_FAKE_SERVER_TAG:-ideil-b1}" &
+        [ -z "${IDEIL_FAKE_SERVER_PIDFILE:-}" ] || echo $! >>"$IDEIL_FAKE_SERVER_PIDFILE"
         wait $!
         ;;
     esac

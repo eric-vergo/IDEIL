@@ -10,8 +10,8 @@ import LeanTests.PixelHitPath
 /-!
 # The theme designer on the pixel layer
 
-Run from `LeanTests/Gui.lean`'s `main` (a unit of the stub suite's shards; `IDEIL_TH_ONLY=1` with
-the designer's other suites, `IDEIL_TH6_ONLY=1` these alone): checks of the designer's pixel chrome
+Run from `LeanTests/Gui.lean`'s `main` (a unit of the stub suite's shards; `IDEIL_THEME_SUITES_ONLY=1` with
+the designer's other suites, `IDEIL_THEME_PIXEL_ONLY=1` these alone): checks of the designer's pixel chrome
 (`PxThemeEd`, `PxPicker`'s strips, `PxThemeSample`) in pixel-chrome GUI states at 1440 × 900 and
 1200 × 800 points, pointed at as the GUI shell points (`VM.Hit.Map.of`, `IdeilGui.remapMouse`):
 
@@ -315,7 +315,7 @@ def runScroll (ck : Check) : IO Unit := do
     (k == rg.list.h && want.isSome && some (ted s2).sel == want)
     s!"{k} {repr want} list {repr rg.list} box {repr lb} sub {sub} h {h} y {y}"
 
-/-- The checks that run the jobs (alone: `IDEIL_TH_ONLY=1`, or `IDEIL_TH6_ONLY=1`). -/
+/-- The checks that run the jobs (alone: `IDEIL_THEME_SUITES_ONLY=1`, or `IDEIL_THEME_PIXEL_ONLY=1`). -/
 def runAll (ck : Check) : IO Unit := do
   runPointing ck
   runElements ck

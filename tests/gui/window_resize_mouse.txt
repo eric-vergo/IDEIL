@@ -1,0 +1,24 @@
+# The layout follows the window's size (scripts/gui-smoke.sh rA4; gui-drive.sh,
+# chrome on, engine off). Mouse-only: resize / wait / shot / expect steps. A scripted `resize … pt` sets the
+# window's size from the loop (not AppKit's live-resize loop: that path is tests/gui/live_resize_check.sh);
+# after each the probe `window` (the size the frame was laid out for) and the status bar's card follow.
+resize 1440 900 pt
+wait 600
+expect 3000 window = 1440 900
+expect 3000 target card:status = 0 872 1440 28
+shot a4_resize_1440.png
+resize 900 600 pt
+wait 600
+expect 3000 window = 900 600
+expect 3000 target card:status = 0 572 900 28
+shot a4_resize_900.png
+resize 1200 760 pt
+wait 600
+expect 3000 window = 1200 760
+expect 3000 target card:status = 0 732 1200 28
+shot a4_resize_1200.png
+resize 1440 900 pt
+wait 600
+expect 3000 window = 1440 900
+shot a4_resize_back.png
+quit

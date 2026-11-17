@@ -2,8 +2,8 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The golden-image comparison of the chrome's stable states (scripts/gui-regress.sh; docs/QA-GUI.md
-# "Golden images"). Runs tests/gui/golden_mouse.txt (the reference state, scripts/v3-shots.sh's
-# steps) on a copy of tests/fixtures/v3review at a FIXED folder name (<base>/review, <base> =
+# "Golden images"). Runs tests/gui/golden_mouse.txt (the reference state, scripts/reference-shots.sh's
+# steps) on a copy of tests/fixtures/review at a FIXED folder name (<base>/review, <base> =
 # /tmp/ideil-golden.<checkout name>/ideil-golden: no random folder name in the side bar, the title or the
 # status bar; one base per checkout, so worktrees can compare at the same time) and
 # tests/gui/golden_empty_mouse.txt (the empty window, cwd <base>),
@@ -40,7 +40,7 @@ bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
 [ "${IDEIL_GUI_WATCH:-0}" = 1 ] && bg=watch  # a watched run (scripts/watch.sh): shown, one run at a time, paced
 # base <n>: a fresh, empty `<checkout>.<n>/ideil-golden` directory for run n (printed)
 base() { local b="/tmp/ideil-golden.$(basename "$root").$1/ideil-golden"; rm -rf "$b"; mkdir -p "$b"; echo "$b"; }
-# run <script> <log> <base> [args…]: the app as scripts/v3-shots.sh runs it, from <base>
+# run <script> <log> <base> [args…]: the app as scripts/reference-shots.sh runs it, from <base>
 run() {
   local name="$1" script="$root/tests/gui/$1" log="$2" base="$3"; shift 3
   [ "$bg" = watch ] && script="$(bash "$root/scripts/watch.sh" pace "$script")"
@@ -57,12 +57,12 @@ run() {
 }
 # The runs at once, each on its own base, except that the Markdown run follows the Lean math run
 # in the same folder (its tree shows the ui.conf that run leaves); in the foreground one after the other
-b1="$(base 1)"; cp -R tests/fixtures/v3review "$b1/review"; b2="$(base 2)"
+b1="$(base 1)"; cp -R tests/fixtures/review "$b1/review"; b2="$(base 2)"
 b3="$(base 3)"; cp tests/fixtures/math/Doc.lean tests/fixtures/math/Notes.md "$b3/"
-b4="$(base 4)"; cp -R tests/fixtures/v3review "$b4/review"
-b5="$(base 5)"; cp -R tests/fixtures/v3review "$b5/review"
+b4="$(base 4)"; cp -R tests/fixtures/review "$b4/review"
+b5="$(base 5)"; cp -R tests/fixtures/review "$b5/review"
 b6="$(base 6)"; cp tests/fixtures/math/Panes.lean "$b6/"
-b7="$(base 7)"; cp -R tests/fixtures/v3review "$b7/review"
+b7="$(base 7)"; cp -R tests/fixtures/review "$b7/review"
 # status: the status bar hidden (the product's default) and shown again by View > Status Bar
 status() { GOLDEN_ENV="IDEIL_STATUS_BAR=off ${GOLDEN_ENV:-}" run golden_status_mouse.txt "$out/golden_status.log" "$b7" "$b7/review" "$b7/review/Review/Basic.lean"; }
 # theme: the theme designer, its preview the composed scene embedded in the window

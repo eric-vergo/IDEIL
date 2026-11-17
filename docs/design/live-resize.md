@@ -186,12 +186,12 @@ records; the measure reports; the pass bar (no affected frame) is applied by `fl
 - `tests/gui/live_present_check.sh`, on hidden instances (no lock): every live frame of an in-process
   live resize logs `p=layer`, the window takes the drag's size, the layer is dropped after the drag, the
   control logs `p=swap`, and a zoom performed from the main run loop draws layered live frames.
-- `tests/gui/a4_live_check.sh`, in-process drags under the GUI lock: the eight zones (a press 1 to 2
+- `tests/gui/live_resize_check.sh`, in-process drags under the GUI lock: the eight zones (a press 1 to 2
   points inside each edge and corner, dragged 40 points out and back, the opposite edges fixed, inside
   AppKit's live resize, not taken as a title-row drag), the minimum size from the top-left, a title-row
   press as a window drag, the pacing of a bottom-right drag with events 4 ms apart (at least three
   quarters of the display's rate and 70 % of intervals one refresh long), and size-probe captures
-  (`IDEIL_GUI_LIVE_MARK=1`, `tests/gui/a4_probe.py`).
+  (`IDEIL_GUI_LIVE_MARK=1`, `tests/gui/resize_probe.py`).
 
 ## Alternatives considered
 
@@ -272,7 +272,7 @@ the display.
 - `tests/gui/flicker_check.sh` (with `flicker_run.sh`, `flicker_measure.py --self-test`): real drags on
   the display, zero affected frames, a control that must be affected.
 - `tests/gui/live_present_check.sh`: how each live frame is presented, on hidden instances.
-- `tests/gui/a4_live_check.sh`: the eight resize zones, the minimum size, the title-row drag, the pacing,
+- `tests/gui/live_resize_check.sh`: the eight resize zones, the minimum size, the title-row drag, the pacing,
   the size-probe captures.
 - `LeanTests/LiveResize.lean`: a live frame lays the shown state out at the new size and only draws (no
   input read, no update), successive live frames draw what a normal frame at the last size draws, the next

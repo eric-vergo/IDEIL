@@ -302,7 +302,7 @@ Tested:
 - `LeanTests/Fuzz/EditCaches.lean` (fuzz target `edit-caches`): after random edits, undos, redos and
   frames, every per-line cache equals a scan from nothing; `LeanTests/Fuzz/Extreme.lean`: very long lines.
 - `LeanTests/InvisibleChars.lean`, `tests/scenarios/113_bidi_markers.txt` and the `bidi` flow of
-  `tests/gui/t1b.sh`: the markers, the Problems row, the terminal UI and the GUI.
+  `tests/gui/app-flows.sh`: the markers, the Problems row, the terminal UI and the GUI.
 - `LeanTests/SplitEditor.lean` and `LeanTests/ViewConsistency.lean`: multi-document and split state.
 - Terminal scenarios in `tests/scenarios/` for undo and redo, undo grouping, undo back to the saved
   text, wide characters, CRLF, auto-indent, comment toggling, tabs and abbreviations.

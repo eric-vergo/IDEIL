@@ -123,7 +123,7 @@ class ChildFdsTest(unittest.TestCase):
         proj = os.path.join(self.tmp, "proj")
         env = {"IDEIL_ENGINE": "embedded", "ELAN_HOME": os.path.join(self.tmp, "elan"),
                "IDEIL_OPEN_URL": os.path.join(self.tmp, "open.sh"),
-               "IDEIL_B1_TAG": "ideil-childfds-" + os.path.basename(self.tmp)}
+               "IDEIL_FAKE_SERVER_TAG": "ideil-childfds-" + os.path.basename(self.tmp)}
         prefix = os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", "")
         if prefix:
             env["PATH"] = os.path.join(prefix, "bin") + os.pathsep + os.environ.get("PATH", "")

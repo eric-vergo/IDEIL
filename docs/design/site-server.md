@@ -230,7 +230,7 @@ The site generator IDEiL pins (its forks of verso and verso-blueprint, `generato
 writes the scripts the pages need into the site's own `-verso-data/` folder (the Markdown renderer,
 D3 and d3-graphviz with their licences), so a blueprint page asks the network for nothing; the
 content policy's `default-src 'self'` and `script-src 'self'` would refuse a script from another
-origin in any case. The GUI flow `tests/gui/t1b_web_noper.txt` checks that the graph draws and that
+origin in any case. The GUI flow `tests/gui/web_noper.txt` checks that the graph draws and that
 the flow's pages recorded no resource outside the local server.
 
 ### Site freshness
@@ -388,20 +388,20 @@ Tested:
 
 - the server: `LeanTests/ServeHardening.lean` (the checks over a model and against a real server:
   links out of the root, `Host`, `Origin`, the token, the connection cap, the head limits),
-  `LeanTests/ServePolicy.lean` (the policy and the hashes), `tests/gui/t1b_served_policy_site.txt`,
+  `LeanTests/ServePolicy.lean` (the policy and the hashes), `tests/gui/served_policy_site.txt`,
   `LeanTests/WebTabs.lean`, `LeanTests/HelpMenuDocsServer.lean`;
 - the gate and the sources: `LeanTests/WebGate.lean`, `LeanTests/WebLinkSource.lean`,
   `LeanTests/WebTabLinks.lean` (`lean:source` paths: module paths under the root, a top-level
   folder and a package; `..`; absolute paths and `~`; a link out; a package that is a link;
   non-`.lean` files, backslash, NUL, an encoded absolute path), `LeanTests/OwnSourceLinks.lean`,
   `LeanTests/WebJumpTrust.lean`, `LeanTests/WebCommands.lean`, `LeanTests/WebPageRegressions.lean`;
-  `tests/gui/t1b.sh` flows `gate`, `mailto`, `gesture`, `books`, `policy`
-  (`tests/gui/t1b_web_gate.txt`, `tests/gui/t1b_web_mailto.txt`, `tests/gui/f2_web_gesture.txt` with
-  the page `tests/fixtures/web/f2-gesture.html`, which navigates to three `lean:` addresses from its
+  `tests/gui/app-flows.sh` flows `gate`, `mailto`, `gesture`, `books`, `policy`
+  (`tests/gui/web_gate.txt`, `tests/gui/web_mailto.txt`, `tests/gui/web_link_gesture.txt` with
+  the page `tests/fixtures/web/gesture.html`, which navigates to three `lean:` addresses from its
   own script: each is blocked and no jump happens);
-- sites offline: `tests/gui/t1b.sh` flow `noper` (`tests/gui/t1b_web_noper.txt`);
+- sites offline: `tests/gui/app-flows.sh` flow `noper` (`tests/gui/web_noper.txt`);
 - freshness: `LeanTests/BlueprintFreshness.lean`, `tests/gui/blueprint_fresh_mouse.txt`,
-  `tests/gui/t1b.sh` flow `fresh`; the generated site: `LeanTests/CodeSiteUi.lean`, `tests/gui/t1b.sh`
+  `tests/gui/app-flows.sh` flow `fresh`; the generated site: `LeanTests/CodeSiteUi.lean`, `tests/gui/app-flows.sh`
   flow `codesite`.
 
 Proved: `proofs/IdeilProofs/Project/Serve.lean`: `respond_reads_inside` (over every model of the file

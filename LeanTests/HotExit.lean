@@ -33,7 +33,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    tab closed with Discard removes its copy.
 
 The end-to-end runs with real processes (SIGKILL, a restart, a damaged copy, twenty buffers, a
-restricted folder) are `tests/pty/test_hot_exit.py` (terminal) and `tests/gui/t1b.sh hotexit`
+restricted folder) are `tests/pty/test_hot_exit.py` (terminal) and `tests/gui/app-flows.sh hotexit`
 (GUI, hidden).
 -/
 

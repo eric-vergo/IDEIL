@@ -1,4 +1,4 @@
-# The golden states (tests/gui/golden.sh, scripts/gui-regress.sh): tests/gui/v3_reference_mouse.txt's steps
+# The golden states (tests/gui/golden.sh, scripts/gui-regress.sh): tests/gui/reference_chrome_mouse.txt's steps
 # (V3/V4's reference state) with, before each shot, the probes the masks need (`cursorpt`, `targetrects`) and an
 # `expect` that the state is the one the golden shows, so a golden never compares a half-drawn frame.
 resize 1440 900 pt

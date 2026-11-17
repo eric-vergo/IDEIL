@@ -1,0 +1,40 @@
+# The trust audit's control of its own detectors (tests/gui/app-flows.sh flow hostile), the gates whose evidence is a
+# file read outside the folder (the image manifest, the symbol index): the hostile project in restricted mode with
+# ONE trust gate left open by the test build's switch (IDEIL_TRUST_HOLE). Every action of hostile_restricted.txt
+# that could build, elaborate, extract, generate, serve or read, without its expectations (with a gate open some of
+# them would not hold). The reads happen in the steps themselves (a tab opened, a picker filled); the gates whose
+# evidence takes a program's time have flows of their own that wait for it (hostile_hole_engine.txt, _lake, _git).
+# The runner requires the detector of the gate to have fired: a detector that stays silent here could not have
+# failed there.
+resize 1280 800 pt
+wait 1500
+expect tab = Marker.lean
+mouse press @dialog.button:Stay_restricted
+mouse release @dialog.button:Stay_restricted
+wait 9000
+menu Edit Find in Files…
+type Secret
+key Enter
+wait 2500
+key s-S-p
+type Go to Symbol in Workspace
+key Enter
+type Symbol
+wait 3000
+key Escape
+key s-p
+type divisorGraph
+wait 800
+key Enter
+wait 2500
+mouse press @tab:README.md
+mouse release @tab:README.md
+menu View Markdown: Open Preview
+wait 3500
+mouse press @tab:Marker.lean
+mouse release @tab:Marker.lean
+menu Lean Build Project
+wait 9000
+menu Git Refresh
+wait 3500
+quit

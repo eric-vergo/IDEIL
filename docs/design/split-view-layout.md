@@ -339,7 +339,7 @@ Tested:
   (`tests/fixtures/session/old-terminal.session`, `old-gui.session`), the points-only form round-trips, a split's ratio survives a session into a window
   of another width.
 - `LeanTests/SplitEditor.lean`, `tests/scenarios/85_split_editor.txt`, `tests/gui/split_mouse.txt`,
-  `tests/gui/v7_split.txt`: the split editor in both front ends.
+  `tests/gui/split_border.txt`: the split editor in both front ends.
 - `LeanTests/BoundsCommandBar.lean`, `tests/scenarios/64_boundaries.txt`, `LeanTests/OutlineSash.lean`:
   boundary presses, wide hits, resets, pointer shapes, the OUTLINE sash.
 - `LeanTests/PxEmbed.lean`: an embed's cells, ops, tiles and edge cases; without embeds the frames are

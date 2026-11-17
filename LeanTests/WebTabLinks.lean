@@ -24,7 +24,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    top-level folders) or inside a package of `.lake/packages`, symbolic links resolved; never a
    `..` path, an absolute path or a file a link inside the project points to elsewhere. (That a
    page's script cannot follow a `lean:` link at all is the native side's:
-   `tests/gui/f2_web_gesture.txt`.)
+   `tests/gui/web_link_gesture.txt`.)
 -/
 
 namespace WebTabLinks

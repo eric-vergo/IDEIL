@@ -12,7 +12,7 @@ import LeanTests.Support.Fixtures
 /-!
 # Symbolic links in recursive file operations
 
-Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FX5_ONLY=1` runs these alone).
+Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_SYMLINK_CHECKS_ONLY=1` runs these alone).
 Every tree here is built in a fresh temporary directory (`withTempDir`, under `$TMPDIR`), and every
 destructive call is pointed only inside it.
 

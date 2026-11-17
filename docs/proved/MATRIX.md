@@ -36,7 +36,7 @@ stating `Cmp.double_even` with `sorry`, its solution); their counts are those of
 with statements from TeX, a docstring and an author's claim.
 
 The states of M1 and M10 to M13, with the honest solution and a replay that gets no time, are also a test: the
-flow `replay` of `tests/gui/t1b.sh` builds the projects from `tests/fixtures/replay-states` and reads the pages,
+flow `replay` of `tests/gui/app-flows.sh` builds the projects from `tests/fixtures/replay-states` and reads the pages,
 and their computed colours, in the app's own web view.
 
 Expected of every site (the words of E1 and E2 are in `fork:src/VersoBlueprint/Commands/Stats.lean`; E3 and

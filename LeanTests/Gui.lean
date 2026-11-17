@@ -37,21 +37,21 @@ def runRows (log : Array String) : List Nat :=
 private def stateOf (text : String) (cols rows : Nat) : State :=
   (State.ofDoc { buf := Buffer.ofString text } cols rows).ensureVisible
 
-/-- `IDEIL_TH7_ONLY=1`: the Check page's checks alone, with the exit code; `none` otherwise. -/
+/-- `IDEIL_THEME_CHECK_ONLY=1`: the Check page's checks alone, with the exit code; `none` otherwise. -/
 def th7Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_TH7_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_THEME_CHECK_ONLY").isNone then return none
   ThCheck.run ck
   ThCheck.runAll ck
-  if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
+  if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThCheck.runTiming ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- `IDEIL_FE17_ONLY=1`: the scrolling checks alone (the wheel, the point layout, the editor's and
+/-- `IDEIL_SCROLL_CHECKS_ONLY=1`: the scrolling checks alone (the wheel, the point layout, the editor's and
 the panes' pixel scrolling, the Library, the frame pace, smooth scrolling), with the exit code;
 `none` otherwise. -/
 def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_FE17_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_SCROLL_CHECKS_ONLY").isNone then return none
   WheelTests.run ck
   PointLayout.run ck
   PixelScroll.run ck
@@ -73,12 +73,12 @@ def fe17Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- `IDEIL_FE18_ONLY=1`: the checks of the OUTLINE section, the key reference and the scratchpad by
+/-- `IDEIL_OUTLINE_KEYS_SCRATCH_ONLY=1`: the checks of the OUTLINE section, the key reference and the scratchpad by
 points, with the code they touch (the wheel, the panes' and the side bar's scrolling, smooth
 scrolling, the hit path and frame digests, the mouse on those surfaces, the scratchpad's and the
 outline's suites, the shell's loop step), alone, with the exit code; `none` otherwise. -/
 def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_FE18_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_OUTLINE_KEYS_SCRATCH_ONLY").isNone then return none
   OutlineHelpScratch.run ck
   WheelTests.run ck
   PaneScroll.run ck
@@ -105,12 +105,12 @@ def fe18Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UIn
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- `IDEIL_FXFE2_ONLY=1`: the checks that a view changed under the user is drawn in its normal form
+/-- `IDEIL_VIEW_CONSISTENCY_ONLY=1`: the checks that a view changed under the user is drawn in its normal form
 and that a press lands on what is drawn, with the code they touch (the wheel, the panes' and the
 editor's pixel scrolling, smooth scrolling, far jumps, the hit path and frame digests, sessions,
 the outline), alone, with the exit code; `none` otherwise. -/
 def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_FXFE2_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_VIEW_CONSISTENCY_ONLY").isNone then return none
   ViewConsistency.run ck
   LeanTests.SubPoint.run ck
   LeanTests.InvisibleChars.run ck
@@ -128,29 +128,29 @@ def fxFe2Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UI
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- `IDEIL_FXFE2C_ONLY=1`: the checks of goals while a file is checked, the find bar and Replace All
+/-- `IDEIL_GOALS_FIND_REPLACE_ONLY=1`: the checks of goals while a file is checked, the find bar and Replace All
 in very large files and the keystrokes in a large file of declarations, with the find and
 large-file checks they touch, alone, with the exit code; `none` otherwise. -/
 def fxFe2cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_FXFE2C_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_GOALS_FIND_REPLACE_ONLY").isNone then return none
   LargeFileChrome.run ck
   FindLarge.run ck
   FindAndSearch.run ck
   LeanTests.GoalTiming.run ck
   LeanTests.GoalsWhileChecking.runAll ck
-  if (← IO.getEnv "IDEIL_FXFE2C_NO_TIMING").isNone then
+  if (← IO.getEnv "IDEIL_GOALS_FIND_REPLACE_NO_TIMING").isNone then
     LargeFileChrome.timing ck
     FindLarge.timing ck
     LargeFileKeys.timing ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
-/-- `IDEIL_FXFE2B_ONLY=1`: the checks that every scroll bar is dragged and pressed in points and
+/-- `IDEIL_SCROLLBAR_POINTS_ONLY=1`: the checks that every scroll bar is dragged and pressed in points and
 that a press acts on the row drawn, with the code they touch (the panes' and lists' scrolling, the
 outline, the key reference, the hover and completion list, the tab strip's thumb, the terminal UI's
 mouse, the hit path), alone, with the exit code; `none` otherwise. -/
 def fxFe2bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_FXFE2B_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_SCROLLBAR_POINTS_ONLY").isNone then return none
   ScrollbarPoints.run ck
   ViewConsistency.run ck
   PaneScroll.run ck
@@ -165,12 +165,12 @@ def fxFe2bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- `IDEIL_FXFE1B_ONLY=1`: the editor-behaviour fixes (smart case, the scroll kept by commands
+/-- `IDEIL_EDITOR_BEHAVIOUR_ONLY=1`: the editor-behaviour fixes (smart case, the scroll kept by commands
 that leave the caret, the workspace symbol search's timing, the wheel during a drag selection)
 with the code they touch (find and project search, the wheel, menus, dialogs, the mouse), alone,
 with the exit code; `none` otherwise. -/
 def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_FXFE1B_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_EDITOR_BEHAVIOUR_ONLY").isNone then return none
   LeanTests.SmartCase.run ck
   LeanTests.SymbolTiming.run ck
   WorkspaceSymbols.run ck
@@ -210,14 +210,14 @@ def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- `IDEIL_FXFE1C_ONLY=1`: the very long lines' checks and the zoom's part rows, with the checks of
+/-- `IDEIL_LONG_LINES_ZOOM_ONLY=1`: the very long lines' checks and the zoom's part rows, with the checks of
 the code they touch (the display map, the editor's rows and scroll clamp, the wheel, the panes'
 lists, the infoview and hovers, find, brackets, the hit map and frame digests, the scratch output,
 the engine bridge, the dialogs' and rows' text), alone, with the exit code; `none` otherwise. The
 timing units (`LongLine.timing`, `JobStart.timing`, `FarJump.timingWithKeys`) run through
 `IDEIL_TEST_UNITS`. -/
 def fxFe1cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_FXFE1C_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_LONG_LINES_ZOOM_ONLY").isNone then return none
   LongLine.run ck
   ViewConsistency.run ck
   ResizeScroll.run ck
@@ -261,10 +261,10 @@ def fxFe1cOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- `IDEIL_TX6_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
+/-- `IDEIL_PANE_MATH_ONLY=1`: the checks of formulas in hovers and the infoview, the panes' layout cache
 and the pane scrolling they touch, alone, with the exit code; `none` otherwise. -/
 def tx6Only (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_TX6_ONLY").isNone then return none
+  if (← IO.getEnv "IDEIL_PANE_MATH_ONLY").isNone then return none
   LeanTests.PaneMath.run ck
   LeanTests.PaneMath.scrollTiming ck
   PaneScroll.run ck
@@ -299,16 +299,16 @@ def mathCostOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- `IDEIL_THFIX_ONLY=1`: the theme designer's fixes (the Fix the
+/-- `IDEIL_THEME_FIXES_ONLY=1`: the theme designer's fixes (the Fix the
 designer runs, undo of a pin, the filter and the selection, the reach with followers, controls on
 themed fills, the keys that wait for the recipe job, Contrast High, the import's count) and the
-designer's suites over the code they touch; with the timing unit unless `IDEIL_TH_NO_TIMING=1`.
+designer's suites over the code they touch; with the timing unit unless `IDEIL_THEME_NO_TIMING=1`.
 The exit code, `none` when not asked for. -/
 private def thFixOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) :
     IO (Option UInt32) := do
-  if (← IO.getEnv "IDEIL_THFIX_ONLY").isNone then return none
-  -- `IDEIL_THFIX_BREAKDOWN=1`: what the slow keys cost, alone
-  if (← IO.getEnv "IDEIL_THFIX_BREAKDOWN").isSome then
+  if (← IO.getEnv "IDEIL_THEME_FIXES_ONLY").isNone then return none
+  -- `IDEIL_THEME_FIXES_BREAKDOWN=1`: what the slow keys cost, alone
+  if (← IO.getEnv "IDEIL_THEME_FIXES_BREAKDOWN").isSome then
     ThFixes.breakdown ck
     return some 0
   ThFixes.run ck
@@ -321,73 +321,73 @@ private def thFixOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) :
   ThImport.run ck
   ThHeader.run ck
   ThPair.run ck
-  if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then
+  if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then
     ThBudget.timing ck
     ThFixes.shellTiming ck
   let res ← r.get
   IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
   return some (if res.failed == 0 then 0 else 1)
 
-/-- The theme designer's suites alone (`IDEIL_TH_ONLY=1`, `IDEIL_TH15_ONLY=1`, `IDEIL_TH6_ONLY=1`):
+/-- The theme designer's suites alone (`IDEIL_THEME_SUITES_ONLY=1`, `IDEIL_THEME_COMPOSE_ONLY=1`, `IDEIL_THEME_PIXEL_ONLY=1`):
 their exit code, `none` when none is asked for. -/
 private def thSuites (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
-  -- `IDEIL_TH_ONLY=1`: the paint provenance and the designer's suites alone (the th-provenance row
+  -- `IDEIL_THEME_SUITES_ONLY=1`: the paint provenance and the designer's suites alone (the th-provenance row
   -- of scripts/accept.sh; the shards run the same lines as units)
-  -- (`IDEIL_TH15_ONLY=1`: the composed preview's checks alone)
-  let th15 := (← IO.getEnv "IDEIL_TH15_ONLY").isSome
-  if (← IO.getEnv "IDEIL_TH_ONLY").isSome || th15 then
+  -- (`IDEIL_THEME_COMPOSE_ONLY=1`: the composed preview's checks alone)
+  let th15 := (← IO.getEnv "IDEIL_THEME_COMPOSE_ONLY").isSome
+  if (← IO.getEnv "IDEIL_THEME_SUITES_ONLY").isSome || th15 then
     if th15 then
       ThCompose.runAll ck
-      if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
+      if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThCompose.runTiming ck
       let res ← r.get
       IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
       return some (if res.failed == 0 then 0 else 1)
     ThProv.runAll ck
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThProv.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThProv.runTiming ck
     ThTermColors.runAll ck  -- dark16 measured against the terminal's answered colours
     ThDesigner.runAll ck  -- the designer: pointing, reach, counts, Fix
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThDesigner.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThDesigner.runTiming ck
     ThRecipeJobs.runScenes ck  -- f on terminal.black, a on every page
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThRecipeJobs.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThRecipeJobs.runTiming ck
     ThPixel.runAll ck  -- the designer's pixel chrome: pointing, hover, outlines, mouse
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThPixel.runTiming ck
     ThCheck.runAll ck  -- the Check page: the list, Fix, Fix all, depth, the presets, the mouse
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCheck.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThCheck.runTiming ck
     ThCompose.runAll ck  -- the preview composed into the window: embed, guard, caps, palette
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThCompose.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThCompose.runTiming ck
     ThDraw.runAll ck  -- the slots the views started drawing
     ThPair.runAll ck  -- the Pair view and following the macOS appearance, on the scenes
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThPair.runTiming ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
-  -- `IDEIL_TH12_ONLY=1`: the newly drawn slots' checks alone
-  if (← IO.getEnv "IDEIL_TH12_ONLY").isSome then
+  -- `IDEIL_THEME_SLOTS_ONLY=1`: the newly drawn slots' checks alone
+  if (← IO.getEnv "IDEIL_THEME_SLOTS_ONLY").isSome then
     ThDraw.runAll ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
-  -- `IDEIL_TH9_ONLY=1`: the light and dark pair's checks alone
-  if (← IO.getEnv "IDEIL_TH9_ONLY").isSome then
+  -- `IDEIL_THEME_PAIR_ONLY=1`: the light and dark pair's checks alone
+  if (← IO.getEnv "IDEIL_THEME_PAIR_ONLY").isSome then
     ThPair.run ck
     ThPair.runAll ck
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPair.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThPair.runTiming ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
-  -- `IDEIL_TH6_ONLY=1`: the designer's pixel chrome checks alone
-  if (← IO.getEnv "IDEIL_TH6_ONLY").isSome then
+  -- `IDEIL_THEME_PIXEL_ONLY=1`: the designer's pixel chrome checks alone
+  if (← IO.getEnv "IDEIL_THEME_PIXEL_ONLY").isSome then
     ThPixel.runAll ck
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThPixel.runTiming ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThPixel.runTiming ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return some (if res.failed == 0 then 0 else 1)
   if let some code ← th7Only r ck then return some code
   if let some code ← tx6Only r ck then return some code
-  -- `IDEIL_TH18_ONLY=1`: the designer's budgets at every size, its header, Filter and Contrast
-  if (← IO.getEnv "IDEIL_TH18_ONLY").isSome then
+  -- `IDEIL_THEME_BUDGET_ONLY=1`: the designer's budgets at every size, its header, Filter and Contrast
+  if (← IO.getEnv "IDEIL_THEME_BUDGET_ONLY").isSome then
     ThHeader.run ck
-    if (← IO.getEnv "IDEIL_TH_NO_TIMING").isNone then ThBudget.timing ck
+    if (← IO.getEnv "IDEIL_THEME_NO_TIMING").isNone then ThBudget.timing ck
     ThBudget.breakdown ck
     ThBudget.checkBreakdown ck
     let res ← r.get
@@ -741,8 +741,8 @@ def main : IO UInt32 := do
   if let some code ← fxFe2bOnly r ck then return code  -- scroll bars, presses alone
   if let some code ← fxFe1cOnly r ck then return code  -- long lines and zoom alone
   if let some code ← fxFe1bOnly r ck then return code  -- the editor-behaviour fixes alone
-  -- `IDEIL_TR15_ONLY=1`: the recovery-copy and hot-exit checks alone
-  if (← IO.getEnv "IDEIL_TR15_ONLY").isSome then
+  -- `IDEIL_HOT_EXIT_ONLY=1`: the recovery-copy and hot-exit checks alone
+  if (← IO.getEnv "IDEIL_HOT_EXIT_ONLY").isSome then
     LeanTests.HotExit.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
@@ -753,21 +753,21 @@ def main : IO UInt32 := do
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- `IDEIL_FX5_ONLY=1`: the symbolic-link checks alone
-  if (← IO.getEnv "IDEIL_FX5_ONLY").isSome then
+  -- `IDEIL_SYMLINK_CHECKS_ONLY=1`: the symbolic-link checks alone
+  if (← IO.getEnv "IDEIL_SYMLINK_CHECKS_ONLY").isSome then
     LeanTests.SymlinkOperations.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- `IDEIL_FX8_ONLY=1`: the links in the workspace scan, shown names and delete dialogs alone
-  if (← IO.getEnv "IDEIL_FX8_ONLY").isSome then
+  -- `IDEIL_LINK_SCAN_DIALOGS_ONLY=1`: the links in the workspace scan, shown names and delete dialogs alone
+  if (← IO.getEnv "IDEIL_LINK_SCAN_DIALOGS_ONLY").isSome then
     LeanTests.SymlinkScanDeleteDialogs.run ck
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- `IDEIL_FXTR2C_ONLY=1`: the trust fixes found by using the app (the banner's colours, the close
+  -- `IDEIL_TRUST_FIXES_ONLY=1`: the trust fixes found by using the app (the banner's colours, the close
   -- request, the prompt after a menu, Stop Trusting, shown names) and the modules they touch
-  if (← IO.getEnv "IDEIL_FXTR2C_ONLY").isSome then
+  if (← IO.getEnv "IDEIL_TRUST_FIXES_ONLY").isSome then
     LeanTests.TrustFixes.run ck
     LeanTests.TrustPrompt.run ck
     LeanTests.WorkspaceTrust.run ck
@@ -782,9 +782,9 @@ def main : IO UInt32 := do
     let res ← r.get
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
-  -- `IDEIL_FXENA_ONLY=1`: the modules over the workspace detection and the toolchain rules (the
+  -- `IDEIL_WORKSPACE_TOOLCHAIN_ONLY=1`: the modules over the workspace detection and the toolchain rules (the
   -- toolchain name, trust's subjects, blueprint folders and builds, the welcome page's projects)
-  if (← IO.getEnv "IDEIL_FXENA_ONLY").isSome then
+  if (← IO.getEnv "IDEIL_WORKSPACE_TOOLCHAIN_ONLY").isSome then
     RepoHardening.run ck
     LeanTests.WorkspaceTrust.run ck
     LeanTests.TrustPrompt.run ck
@@ -800,9 +800,9 @@ def main : IO UInt32 := do
     IO.println s!"gui stub: {res.passed} passed, {res.failed} failed"
     return if res.failed == 0 then 0 else 1
   -- theme files and terminal input begin
-  -- `IDEIL_FXTHB_ONLY=1`: the theme files and the terminal's input (string control sequences,
+  -- `IDEIL_THEME_FILES_TERMINAL_ONLY=1`: the theme files and the terminal's input (string control sequences,
   -- the settings folder's reader and writer, export, Save Theme, the recipe digest)
-  if (← IO.getEnv "IDEIL_FXTHB_ONLY").isSome then
+  if (← IO.getEnv "IDEIL_THEME_FILES_TERMINAL_ONLY").isSome then
     LeanTests.StringSequences.run ck
     LeanTests.SettingsFiles.run ck
     ThTermColors.run ck
@@ -816,9 +816,9 @@ def main : IO UInt32 := do
     return if res.failed == 0 then 0 else 1
   -- theme files and terminal input end
   -- `IDEIL_WALKS_ONLY=1`: the tree walks' rules and the repository's `.git` behind a link alone;
-  -- `IDEIL_FXTR2B_ONLY=1`: those and the modules over the code they share (the walks, the trust
+  -- `IDEIL_TRUST_RECORDS_ONLY=1`: those and the modules over the code they share (the walks, the trust
   -- store and its hooks, the blueprint build's start, the product's hooks)
-  let fxtr2b := (← IO.getEnv "IDEIL_FXTR2B_ONLY").isSome
+  let fxtr2b := (← IO.getEnv "IDEIL_TRUST_RECORDS_ONLY").isSome
   if (← IO.getEnv "IDEIL_WALKS_ONLY").isSome || fxtr2b then
     LeanTests.TreeWalks.run ck
     if fxtr2b then

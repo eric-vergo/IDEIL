@@ -1,0 +1,50 @@
+# The theme designer's Pair view and following the macOS appearance, hidden, at 1440 x 900 points:
+#   GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_WEB_TEST_URL=file://<a copy of tests/fixtures/web>/hello.html" \
+#     bash scripts/gui-drive.sh tests/gui/theme_pair_follow.txt
+# A web tab is opened first (its page's prefers-color-scheme shows the window's appearance), then the
+# designer on IDEiL Dark: `P` shows the scene in both modes; `M` follows the macOS appearance with the
+# pair. The system's appearance is simulated inside the app (`appearance light|dark`: the app's own read
+# of it answers so; the system's setting is never touched): light applies the light mode, live, and the
+# window and the web page turn light; dark turns them back. With following off (`M` again) a change of
+# the appearance changes nothing.
+resize 1440 900 pt
+wait 1500
+menu View Open URL in Web View…
+wait 400
+key Enter
+expect 15000 page 1 title = IDEiL web view fixture
+menu View IDEiL Dark Theme
+menu View Color Theme Editor
+expect kind = themeEditor
+expect 20000 chrome !~ ✗…
+type P
+expect themepair ~ Dark Light IDEiL Light
+expect chrome ~ m shows and edits this mode
+shot theme_pair.png
+# following the appearance: the system is dark, then light
+appearance dark
+type M
+expect 5000 follow = on dark
+expect appearance = dark
+expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = true
+appearance light
+expect 5000 follow = on light
+expect theme ~ IDEiL Light
+expect appearance = light
+expect themepair ~ Light Dark
+expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = false
+shot th9_follow_light.png
+appearance dark
+expect 5000 theme ~ IDEiL Dark
+expect appearance = dark
+expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = true
+# following off: nothing changes
+type M
+expect follow ~ off
+appearance light
+wait 1500
+expect theme ~ IDEiL Dark
+expect appearance = dark
+expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = true
+shot th9_follow_off.png
+quit

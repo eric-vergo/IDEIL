@@ -242,7 +242,7 @@ The rule is held by a type and checked on the built programs:
   and reason. `lake exe ideil-reach selftest` compiles a module of ways around the rule and requires each to be
   reported. A long-running Lake lookup asks its permit again every 250 ms and ends when trust is taken back
   (`Permit.stillHeld`; `LeanTests/LookupPermit.lean`).
-- **The hostile project.** `tests/gui/t1b.sh` flows `trust` and `hostile` (`tests/gui/hostile-project.sh`): a
+- **The hostile project.** `tests/gui/app-flows.sh` flows `trust` and `hostile` (`tests/gui/hostile-project.sh`): a
   restricted folder leaves no marker, no `.lake`, no git call and no Lake, git or worker process; in the test
   build one gate at a time is left open (the `trustHole` hook) and that gate's detector must fire.
 

@@ -1,0 +1,43 @@
+# A VS Code colour theme imported into the theme designer's preview, hidden, at 1440 x 900 points:
+#   w=$(mktemp -d /tmp/ideil-th8-import.XXXXXX); cp -R tests/fixtures/theme-import/. "$w/"
+#   GUI_DRIVE_WORK="$w" GUI_DRIVE_CWD="$w" GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_THEME=$w/theme.conf" \
+#     bash scripts/gui-drive.sh tests/gui/theme_import.txt
+# then tests/gui/theme_import_restart.txt on the same folder. Without dialogs the import's file is typed
+# in the path prompt (it starts in the working directory). The imported theme is the preview's (and the
+# window's) before it is accepted; Cancel leaves the theme as it was; Accept by mouse makes it the
+# edited theme; Save writes it to the theme file.
+resize 1440 900 pt
+wait 1500
+menu View Color Theme Editor
+expect kind = themeEditor
+expect theme = Dark 2026
+expect 20000 chrome !~ ✗…
+menu View Import VS Code Color Theme…
+expect chrome ~ Import VS Code Color Theme (a click or Tab descends
+type sample-color-theme.json
+key Enter
+expect 10000 theme = Sample Night
+expect targets ~ theme.button:Accept
+expect chrome ~ Import "Sample Night" (sample-color-theme.json): 12 keys read · 4 ignored · 17 slots set
+expect chrome ~ Previewing "Sample Night"
+shot th8_import_preview.png
+# Cancel: the theme as it was
+mouse press @theme.button:Cancel
+mouse release @theme.button:Cancel
+expect theme = Dark 2026
+expect targets !~ theme.button:Accept
+expect chrome ~ cancelled: the theme is as it was
+# again, Accept by mouse, then Save
+menu View Import VS Code Color Theme…
+expect chrome ~ Import VS Code Color Theme (a click or Tab descends
+type sample-color-theme.json
+key Enter
+expect 10000 targets ~ theme.button:Accept
+mouse press @theme.button:Accept
+mouse release @theme.button:Accept
+expect theme = Sample Night
+expect targets !~ theme.button:Accept
+menu View Save Theme
+expect 10000 chrome ~ Theme saved to
+shot th8_import_accepted.png
+quit

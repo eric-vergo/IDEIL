@@ -50,7 +50,7 @@ frame, the launch's, is left out):
                   drawn (content_x = tx - sc x the cell width: what moves on screen), side bar width (side),
                   infoview width (info), scrollCol (sc) over the drag, and the window widths at which side
                   changed (the Explorer-width question).
-Python, not Lean: a test tool that reads logs from outside the app (like tests/gui/a4_probe.py), run without a
+Python, not Lean: a test tool that reads logs from outside the app (like tests/gui/resize_probe.py), run without a
 build; none of it ships.
 """
 import json

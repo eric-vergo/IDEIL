@@ -87,7 +87,7 @@ requires each to fail. Separately, each shard of the stub suite runs under a thr
 stay empty (`scripts/home-leak-check.sh`).
 
 **Background instances.** With `IDEIL_GUI_BACKGROUND=1`, which `scripts/gui-drive.sh`,
-`scripts/v3-shots.sh` and `tests/gui/golden.sh` set, `c/ideil_gui_bg.m` replaces at load time, through
+`scripts/reference-shots.sh` and `tests/gui/golden.sh` set, `c/ideil_gui_bg.m` replaces at load time, through
 the Objective-C runtime:
 
 - the activation methods of `NSApplication` and `NSRunningApplication` by no-ops;
@@ -138,7 +138,7 @@ are injected inside the process (`IDEIL_GUI_INJECT=<file>`, `c/ideil_gui_inject.
 they are posted into the app's own queue, never to the system.
 
 **No Apple Events from test instances.** The checks that start a real visible instance
-(`tests/gui/mac_tap_check.sh`, `tests/gui/mac_lights_check.sh`, `tests/gui/a3_firstclick_check.sh`)
+(`tests/gui/mac_tap_check.sh`, `tests/gui/mac_lights_check.sh`, `tests/gui/first_click_check.sh`)
 build `c/ideil_aeguard.c` into a dynamic library and start the instance with it inserted. It
 interposes `AESendMessage`: every Apple Event the process would send is logged with its class, id and
 a backtrace, and refused, so a request of a test instance to shut down, restart, log out or sleep never
@@ -389,7 +389,7 @@ engine output line) failed that suite after its retry, with every other check pa
   selftest`, `scripts/mac-drive.sh selftest`, `scripts/home_guard.py selftest`,
   `scripts/crashdump-check.sh selftest`, `tests/build/par_groups.sh` (`par-selftest`),
   `scripts/toolchain-suites-check.py` and `scripts/trust-suites-check.py` with planted cases.
-- `LeanTests/ConfigDirectory.lean` (the settings directory rule) and `tests/pty/test_f6.py` (real runs
+- `LeanTests/ConfigDirectory.lean` (the settings directory rule) and `tests/pty/test_settings_directory.py` (real runs
   with `HOME` and `IDEIL_CONFIG` in two folders: every file lands beside the configuration and `HOME`
   stays empty), `tests/pty/test_nohome.py`.
 - `LeanTests/GuiScriptHarness.lean` and `LeanTests/GuiFlowHarness.lean`: the step parser, `expect`,

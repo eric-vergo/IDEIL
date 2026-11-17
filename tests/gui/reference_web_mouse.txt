@@ -1,0 +1,13 @@
+# A web tab in the composed layout, for the reference shots (REFERENCE_SHOTS_ENV=
+# "IDEIL_WEB_TEST_URL=file://<repo>/tests/fixtures/web/hello.html" bash scripts/reference-shots.sh
+# tests/gui/reference_web_mouse.txt): View > Open URL in Web View…, its row (the test URL) by name. Mouse-only.
+resize 1440 900 pt
+wait 2000
+menu View Open URL in Web View…
+expect overlay ~ pick
+mouse press @pick.row:0
+mouse release @pick.row:0
+expect 15000 webtabs ~ hello.html
+wait 2000
+shot v3_7_web.png
+quit

@@ -29,7 +29,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    Build, About IDEiL;
    Key Reference is not in View), the macOS bar ends `Window, Help`, the Help ids run their
    commands, About IDEiL there is the native About panel; the palette lists the commands; the
-   mouse script `tests/gui/d1_help_mouse.txt` is mouse-only and uses the Help menu.
+   mouse script `tests/gui/help_mouse.txt` is mouse-only and uses the Help menu.
 -/
 
 namespace HelpMenuDocsServer
@@ -54,7 +54,7 @@ private def serve (check : Check) : IO Unit := do
     let (c2, b2) ← WebTabs.curl #[bp.url]
     check "serve: both answer at once (the manual's root, the blueprint's root)"
       (c1 == "200" && (b1.splitOn "CHAPTER ONE").length > 1 && c2 == "200" &&
-        (b2.splitOn "B8 FIXTURE BLUEPRINT").length > 1) s!"{c1} {c2}"
+        (b2.splitOn "Viewer FIXTURE BLUEPRINT").length > 1) s!"{c1} {c2}"
     let again ← start other docsKey
     check "serve: the same key and root reuse the running server" (again.port == docs.port) ""
     let bp2 ← start other "/w/project"
@@ -83,7 +83,7 @@ private def docsDir (check : Check) : IO Unit := do
       t.getLast?.map (·.toString) ==
         some "/Users/u/Applications/IDEiL.app/Contents/Resources/docs/html-multi") s!"{t}"
   check "docs: a site directory has an index.html"
-    ((← isSite WebTabs.fixture) && !(← isSite (WebTabs.fixture ++ "/B8"))) ""
+    ((← isSite WebTabs.fixture) && !(← isSite (WebTabs.fixture ++ "/Viewer"))) ""
   check "docs: the messages name the switch; not found says to install the app, not a script"
     ((Missing.off.message.splitOn "IDEIL_DOCS=off").length > 1 &&
       (Missing.notBuilt.message.splitOn "/Applications").length > 1 &&
@@ -109,7 +109,7 @@ private def reducer (check : Check) : IO Unit := do
       (g4.message.startsWith "The documentation is turned off" &&
     g4.webTabs.isEmpty && !c4.any (· matches .openUrl _ | .io (.viewerOpen _))) g4.message
   let (t1, tc) := evs tui [.app (.docsServed (some url) "")]
-  check "docsServed (terminal): the standalone viewer (else the browser, B8's fallback)"
+  check "docsServed (terminal): the standalone viewer, else the browser as the fallback"
     (tc.contains (.io (.viewerOpen url)) && t1.webTabs.isEmpty) s!"{repr tc}"
   let (a, _) := cmd g .helpAbout
   check "Help: About IDEiL → the product line and the version"
@@ -152,7 +152,7 @@ private def menus (check : Check) : IO Unit := do
       (tuiRows ==
         #["Documentation", "Library", "Key Reference", "Verify This Build", "About IDEiL"])
       s!"{tuiRows}"
-  let script ← IO.FS.readFile "tests/gui/d1_help_mouse.txt"
+  let script ← IO.FS.readFile "tests/gui/help_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
   check "script: parses, mouse-only steps, Help ▸ Documentation and Key Reference"
     (steps.size ≥ 4 && (script.splitOn "\n").all (fun ln =>

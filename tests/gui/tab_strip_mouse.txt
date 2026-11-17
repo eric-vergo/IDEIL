@@ -1,0 +1,42 @@
+# The tab strip scrolls by points: seven tabs from the tree overflow the
+# strip at 1024 x 700 points; the wheel over the strip scrolls it (the 3 point scrollbar shows on
+# hover), a press on a tab scrolled into view (`@tab:` reveals it first), the active tab revealed
+# when activated from the tree; the group actions stay at the right. Mouse-only; run by
+# scripts/reference-shots.sh (tests/fixtures/review, Dark 2026, engine off).
+resize 1024 700 pt
+wait 2500
+mouse press @tree:Algebra.lean
+mouse release @tree:Algebra.lean
+mouse press @tree:Order.lean
+mouse release @tree:Order.lean
+mouse press @tree:Topology_and_metric_spaces.lean
+mouse release @tree:Topology_and_metric_spaces.lean
+mouse press @tree:Category_theory_basics.lean
+mouse release @tree:Category_theory_basics.lean
+mouse press @tree:Measure_theory_intro.lean
+mouse release @tree:Measure_theory_intro.lean
+mouse press @tree:README.md
+mouse release @tree:README.md
+expect tab = README.md
+expect tabs ~ Measure_theory_intro.lean
+move @tabs.split
+wait 300
+shot v5_tabs_end.png
+mouse wheel @tab:README.md -20
+expect targets ~ tab:Basic.lean
+move @tab:Basic.lean
+wait 300
+shot v5_tabs_wheel.png
+mouse press @tab:Basic.lean
+mouse release @tab:Basic.lean
+expect tab = Basic.lean
+wait 300
+shot v5_tabs_first.png
+mouse press @tree:Measure_theory_intro.lean
+mouse release @tree:Measure_theory_intro.lean
+expect tab = Measure_theory_intro.lean
+expect targets ~ tab:Measure_theory_intro.lean
+move @tabs.more
+wait 200
+shot v5_tabs_reveal.png
+quit

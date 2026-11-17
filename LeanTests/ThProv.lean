@@ -19,7 +19,7 @@ Run from `LeanTests/Gui.lean`'s `main`. Checks of what paints each element of th
 sample scenes:
 
 1. guards: the GUI palette's words of every colour class (frozen), and the frames of every preset,
-   scene and front end (`tests/th/frame-digests.txt`, `IDEIL_TH_DIGEST_UPDATE=1` rewrites it);
+   scene and front end (`tests/digests/frame-digests.txt`, `IDEIL_THEME_DIGEST_UPDATE=1` rewrites it);
    the information diagnostic's recolour keeps a token colour equal to the editor text; the import
    closure of `Paint/Types` holds no `State` module; `Screen.resolve`;
 2. the codes: unique, far from every constant the painters draw, free of hover-mix aliases, and
@@ -33,8 +33,8 @@ sample scenes:
 5. the cost of the visible scene's probes and of the owner job, under the machine-wide timing lock.
 
 The stub suite runs the guards and the codes (`run`). The rest runs alone (`runAll`, with
-`IDEIL_TH_ONLY=1`): the quick run, a unit of the stub suite's shards (`runAll`), takes each test's
-quick-gate presets and the ten scenes; `IDEIL_TH_FULL=1` runs every preset of `Paint.presetMatrix`
+`IDEIL_THEME_SUITES_ONLY=1`): the quick run, a unit of the stub suite's shards (`runAll`), takes each test's
+quick-gate presets and the ten scenes; `IDEIL_THEME_FULL=1` runs every preset of `Paint.presetMatrix`
 on the ten scenes and on the pure whole-window states of `LeanTests/PixelHitPath.lean` (the
 `th-provenance` row of `scripts/accept.sh`).
 -/
@@ -93,7 +93,7 @@ def wordTable : Array (Color × UInt32) :=
     (.rgb 200 3 99, 3355665407)]
 
 /-- The digest file of the frames before the information recolour compared provenance. -/
-def digestPath : System.FilePath := "tests/th/frame-digests.txt"
+def digestPath : System.FilePath := "tests/digests/frame-digests.txt"
 
 /-- One line per preset, scene and front end: names and the frame's digest. -/
 def digestLines : Array String := Id.run do
@@ -134,8 +134,8 @@ def runGuards (ck : Check) : IO Unit := do
       IdeilGui.Palette.word short c 0x11223344 == 0x11223344) ""
   -- the frame digests
   let lines := digestLines
-  if (← IO.getEnv "IDEIL_TH_DIGEST_UPDATE").isSome then
-    IO.FS.createDirAll "tests/th"
+  if (← IO.getEnv "IDEIL_THEME_DIGEST_UPDATE").isSome then
+    IO.FS.createDirAll "tests/digests"
     IO.FS.writeFile digestPath ("\n".intercalate lines.toList ++ "\n")
     IO.println s!"wrote {digestPath} ({lines.size} frames)"
   else
@@ -933,12 +933,12 @@ def run (ck : Check) : IO Unit := do
   runGuards ck
   runCodes ck
 
-/-- Every check but the timing (a unit of the stub suite's shards; alone with `IDEIL_TH_ONLY=1`,
-which adds `runTiming`): the quick run, or with `IDEIL_TH_FULL=1` every preset on the ten scenes
+/-- Every check but the timing (a unit of the stub suite's shards; alone with `IDEIL_THEME_SUITES_ONLY=1`,
+which adds `runTiming`): the quick run, or with `IDEIL_THEME_FULL=1` every preset on the ten scenes
 and the whole-window states (the `th-provenance` row of `scripts/accept.sh`). -/
 def runAll (ck : Check) : IO Unit := do
   run ck  -- the guards and the codes
-  let full := (← IO.getEnv "IDEIL_TH_FULL").isSome
+  let full := (← IO.getEnv "IDEIL_THEME_FULL").isSome
   let keys := if full then matrix.map (·.1) else quickKeys
   let ps := sceneProbes keys
   let ws := windowProbes (if full then keys else #["dark2026", "darkPlusGui"])

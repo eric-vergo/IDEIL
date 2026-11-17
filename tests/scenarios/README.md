@@ -133,7 +133,7 @@ harness starts every app with `IDEIL_CHROME=off`; `64_boundaries` does not set
 The declaration marks are not gated: scenarios with an engine see `✓✓`/`–`/`?`/`!`/`✗`/`⟳` in column 0
 of the gutter (`^.  1  …` rather than `^   1  …`).
 
-Blueprint build / serve / cancel: `tests/pty/test_b1.py` (a Python test, not a scenario: it
+Blueprint build / serve / cancel: `tests/pty/test_blueprint_commands.py` (a Python test, not a scenario: it
 checks processes). It fakes the toolchain: `tests/fixtures/blueprint/mkproj.sh <dir>` writes a Lake project
 with `BlueprintMain.lean` whose `lean-toolchain` is `leanprover/lean4:v4.35.0` and a fake elan tree
 `<dir>/elan/toolchains/leanprover--lean4---v4.35.0/bin/{lean,lake}`; the app runs with
@@ -149,7 +149,7 @@ step before `open $TMP/proj/A.lean 160x40` (160 columns: the check label leaves 
 Blueprint viewer in the terminal: `96_blueprint_viewer_tui` (the same project, 160x40): with no
 window server (`IDEIL_VIEWER=off`, the harness default) `Blueprint: Open` serves the site in process (`|
 blueprint :<port>`), falls back to the browser (the URL reaches `IDEIL_OPEN_URL`), Stop Server takes the port
-away. The viewer itself with a fake `IDEIL_GUI_BIN` and the jump back: `tests/pty/test_b8.py`.
+away. The viewer itself with a fake `IDEIL_GUI_BIN` and the jump back: `tests/pty/test_blueprint_viewer.py`.
 
 Sorry tracker: `89_sorry_tracker` (140x40, no engine; `$TMP/proj` with three
 files and four real `sorry`, plus one in a line comment, one in a block comment and one in a string):

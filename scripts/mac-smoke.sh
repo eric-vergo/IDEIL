@@ -191,7 +191,7 @@ fi
 TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights.log" "${lock[@]}" bash tests/gui/mac_lights_check.sh tests/fixtures/ok.lean
 # AppKit's live resize from all eight zones, the title row's window drag, the
 # frame pacing during a drag and the frames shown during drags, zoom and full screen (in-process presses)
-TAIL=8 KEY='^pacing: (OK|FAIL)' step "live-resize (8 zones, pacing)" "$LOG/live-resize.log" "${lock[@]}" bash tests/gui/a4_live_check.sh 8
+TAIL=8 KEY='^pacing: (OK|FAIL)' step "live-resize (8 zones, pacing)" "$LOG/live-resize.log" "${lock[@]}" bash tests/gui/live_resize_check.sh 8
 # the supervised engine (the default) needs its worker inside the bundle
 section "bundle ships ideil-engine"
 if [ -x dist/test/IDEiL.app/Contents/MacOS/ideil-engine ] && [ "$bundled" = 1 ]; then

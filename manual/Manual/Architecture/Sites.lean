@@ -606,7 +606,7 @@ protocol: requests and their `done` lines, the `prepare` hint, a failing build, 
 restarts itself, Cancel, and a request for another workspace. The pty suite runs the
 blueprint flows end to end on a fixture project with a fake `lake`
 ({file}`tests/fixtures/blueprint/`),
-and the GUI suites open sites in real web views; the flow `stats` of {file}`tests/gui/t1b.sh`
+and the GUI suites open sites in real web views; the flow `stats` of {file}`tests/gui/app-flows.sh`
 opens each test project's Project Stats page from the site's left bar in IDEiL's web view and
 checks its numbers, the headline card or the hint, light and dark, and the link to the summary.
 The page's markup, the statistics and the Comparator comparison are tested in the fork, on

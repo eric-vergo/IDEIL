@@ -254,7 +254,7 @@ Tested:
 - the running lookup and its authority: `LeanTests/LookupPermit.lean` (a real child under a permit of
   the decision and one of the invocation); `tests/engine/run.sh` lane `lookup` (a project whose every
   Lake run takes over a second, in a folder no trust record covers, checked from the command line;
-  and a project whose import is not rebuilt: no verdict, exit 3), which `scripts/batch-gate.sh` runs
+  and a project whose import is not rebuilt: no verdict, exit 3), which `scripts/gate.sh` runs
   as a step of its own;
 - the marks: `LeanTests/TabCheckStates.lean` (every engine, kernel and check state of a tab against an
   independent statement of the rules), `LeanTests/VerdictOracle.lean` (a positive mark implies a

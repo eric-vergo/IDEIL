@@ -13,11 +13,11 @@ scripts/**      linguist-vendored
 # checked against it by scripts/purity-check.sh (`python3 -I scripts/purity-doc.py chapter`).
 LeanTests/StubUnits.lean      merge=union
 tests/gui/smoke-flows.list     merge=union
-tests/gui/t1b-flows.list       merge=union
+tests/gui/app-flows.list       merge=union
 manual/coverage.tsv           merge=union
-tests/b5/hit-digests.txt      merge=union
-tests/th/frame-digests.txt    merge=union
-tests/th/screen-digests.txt   merge=union
+tests/digests/hit-digests.txt      merge=union
+tests/digests/frame-digests.txt    merge=union
+tests/digests/screen-digests.txt   merge=union
 docs/PURITY.md                merge=union
 manual/Manual/NonLean.lean    merge=union
 scripts/brand-allow.txt       merge=union

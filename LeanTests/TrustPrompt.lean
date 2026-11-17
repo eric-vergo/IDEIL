@@ -35,7 +35,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    next open (the record is written only by **Trust**); the shell refuses to serve a restricted
    folder's site and serves a trusted one's.
 
-The same flows in the real app, answered by mouse, are the `trust` flow of `tests/gui/t1b.sh`.
+The same flows in the real app, answered by mouse, are the `trust` flow of `tests/gui/app-flows.sh`.
 -/
 
 namespace LeanTests.TrustPrompt

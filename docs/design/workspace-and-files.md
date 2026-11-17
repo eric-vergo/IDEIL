@@ -272,7 +272,7 @@ Tested:
   `LeanTests/SymlinkScanDeleteDialogs.lean` (the scan's link rules, shown names, the delete dialogs),
   `tests/scenarios/delete_link.txt`, `tests/scenarios/delete_link_trash_failed.txt`;
 - shown names: `LeanTests/InvisibleChars.lean`, `LeanTests/VisibleDefects.lean`,
-  `LeanTests/TrustFixes.lean`, `tests/scenarios/113_bidi_markers.txt`, `tests/gui/t1b.sh` flow `bidi`;
+  `LeanTests/TrustFixes.lean`, `tests/scenarios/113_bidi_markers.txt`, `tests/gui/app-flows.sh` flow `bidi`;
   the fuzz oracle for web paths in `LeanTests/Fuzz/Net.lean`.
 
 Proved: `proofs/IdeilProofs/Project/Tree.lean`: `walkEntry_descend` (a walk descends as into a real

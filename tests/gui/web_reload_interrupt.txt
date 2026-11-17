@@ -1,0 +1,53 @@
+# A reload overtaken by a navigation is not a failed load (tests/gui/app-flows.sh flow `interrupt`): the manual
+# (IDEIL_DOCS: a copy of the fixture site) in a web tab; ⟳ and, 0 to 60 ms later, a page script's navigation
+# to another page of the site (the two race; whichever wins, its page shows). The site lives under the
+# server's token (`http://127.0.0.1:<port>/<token>/`), so the script builds the page's address from the
+# current one's first path segment. After each: no tab is marked failed, the page is not the error page and
+# it is a page of the site (its theorem boxes are there; a page outside the token is the server's 404 text).
+resize 140 40
+wait 1500
+menu Help Documentation
+expect 20000 page 1 title ~ Fixture
+wait 1000
+mouse click @web:reload
+web 1 eval location.href=location.pathname.split('/').slice(0,2).join('/')+'/Chapter-One/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+expect page 1 count .node != 0
+mouse click @web:reload
+wait 10
+web 1 eval location.href=location.pathname.split('/').slice(0,2).join('/')+'/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+expect page 1 count .node != 0
+mouse click @web:reload
+wait 20
+web 1 eval location.href=location.pathname.split('/').slice(0,2).join('/')+'/Chapter-One/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+expect page 1 count .node != 0
+mouse click @web:reload
+wait 30
+web 1 eval location.href=location.pathname.split('/').slice(0,2).join('/')+'/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+expect page 1 count .node != 0
+mouse click @web:reload
+wait 45
+web 1 eval location.href=location.pathname.split('/').slice(0,2).join('/')+'/Chapter-One/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+expect page 1 count .node != 0
+mouse click @web:reload
+wait 60
+web 1 eval location.href=location.pathname.split('/').slice(0,2).join('/')+'/'
+wait 800
+expect page 1 title !~ Cannot load
+expect webtabs !~ failed
+expect page 1 count .node != 0
+quit

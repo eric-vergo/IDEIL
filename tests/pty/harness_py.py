@@ -225,7 +225,7 @@ class App:
         e.setdefault("IDEIL_LIBRARY", "off")  # nor ~/Library/Caches/ideil/library
         e.setdefault("IDEIL_BLUEPRINT_CACHE", "off")  # Nor ~/Library/Caches/ideil/blueprint
         # Nor a real viewer window (Blueprint: Open in the terminal starts `ideil-gui
-        # --viewer` when a window server is there); test_b8 turns it on with a fake viewer.
+        # --viewer` when a window server is there); test_blueprint_viewer turns it on with a fake viewer.
         e.setdefault("IDEIL_VIEWER", "off")
         # Nor git marks: the repo's own status would show in the tree / status bar;
         # scenario 68 turns them on in a temp repository.

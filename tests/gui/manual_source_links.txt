@@ -1,0 +1,30 @@
+# The manual's source links (tests/gui/app-flows.sh flow `ownsrc`): IDEIL_SOURCE is a small IDEiL source tree in a temp
+# folder, the page tests/fixtures/web/source-links.html served by IDEiL's documentation server as a stand-in manual
+# (IDEIL_DOCS: only IDEiL's own pages may open files), whose links are the API reference's form
+# (ideil:source/<path>:<line>:<col>). A followed link opens the file read-only at the line; the status bar says it
+# is IDEiL's source; a path outside the tree or of another file type opens nothing. The runner writes this flow
+# with @LINE@ replaced by the line of `structure Pos` in the copied file (no pinned line number).
+resize 140 40
+wait 1500
+menu Help Documentation
+expect 15000 page 1 title = D4 source links
+expect kind = web 1
+web 1 click #lean
+expect 15000 file ~ Ideil/Core/Buffer.lean
+expect cursor = @LINE@:1
+expect line ~ structure Pos
+expect readonly = true
+expect chrome ~ read-only: IDEiL source
+shot d4_source_lean.png
+menu Help Documentation
+expect 15000 page 1 title = D4 source links
+web 1 click #c
+expect 15000 file ~ c/ideil_sys.c
+expect readonly = true
+menu Help Documentation
+expect 15000 page 1 title = D4 source links
+web 1 click #up
+expect 15000 message ~ ../outside.lean is not a file of IDEiL's source
+web 1 click #txt
+expect 15000 message ~ MANIFEST.lean.txt is not a file of IDEiL's source
+quit

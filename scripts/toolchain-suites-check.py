@@ -72,7 +72,7 @@ EXEMPT = {
 }
 # Lake projects without a lean-toolchain, with the reason.
 EXEMPT_FIXTURES = {
-    "tests/fixtures/v3review": "the golden reference folder: a lean-toolchain would add a row to the "
+    "tests/fixtures/review": "the golden reference folder: a lean-toolchain would add a row to the "
                                "explorer every golden shows; it runs no Lake build, and the app's "
                                "`lean` in a project without one is the pinned toolchain on PATH",
 }

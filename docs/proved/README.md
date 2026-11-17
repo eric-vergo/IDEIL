@@ -79,10 +79,10 @@ python3 -m unittest discover -s tests/pty -p test_project_settings.py   # L?, th
 lake build ideil-gui-test
 IDEIL_TEST_UNITS=VerdictOracle.run,TabCheckStates.run,CheckedWords.run .lake/build/bin/ideil-gui-test
 lake exe ideil-reach check        # the reach gate (also: selftest, plants)
-bash tests/gui/t1b.sh <out-dir> trust hostile replay   # hidden GUI instances
+bash tests/gui/app-flows.sh <out-dir> trust hostile replay   # hidden GUI instances
 ```
 
-**Hidden GUI flows.** `bash tests/gui/t1b.sh <out-dir> [flow…]` runs scripted flows on background instances
+**Hidden GUI flows.** `bash tests/gui/app-flows.sh <out-dir> [flow…]` runs scripted flows on background instances
 that never take focus (`docs/QA-GUI.md`); the output folder must be a path with a slash. The flows that touch
 these documents: `trust`, `hostile` (workspace trust and the hostile project of `tests/gui/hostile-project.sh`),
 `replay` (the kernel replay's six states on sites generated in the app from `tests/fixtures/replay-states`:
@@ -143,7 +143,7 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
 5. **PILean and its Mathlib package are not built** by IDEiL's tests; `FIGURES.md` quotes their sources and
    documentation at the pinned revision.
 6. **The fork's own tests** of the replay and the colours run in the fork's repository, not here; the flow
-   `replay` of `tests/gui/t1b.sh` is the test on this side.
+   `replay` of `tests/gui/app-flows.sh` is the test on this side.
 7. **The site's kernel checker is not pinned**: it is the project toolchain's `leanchecker` (`SITES.md`,
    `OPEN-CHOICES.md` item 9), while the editor's re-check takes a verdict only from the program IDEiL's build
    recorded.

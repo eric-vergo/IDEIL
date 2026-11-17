@@ -37,7 +37,7 @@ Run from `LeanTests/Gui.lean`'s `main` (alone: `IDEIL_UNSAVED_ONLY=1`):
 
 The terminal UI's runs (a recovery folder that cannot be written, a file in its place, a name with
 a trailing blank, a text over the copy limit, the restore cases, the Explorer delete) are
-`tests/pty/test_unsaved_work.py`; the GUI's quit is `tests/gui/t1b.sh hotexit-quit`.
+`tests/pty/test_unsaved_work.py`; the GUI's quit is `tests/gui/app-flows.sh hotexit-quit`.
 -/
 
 namespace LeanTests.UnsavedWork

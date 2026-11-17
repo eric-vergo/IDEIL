@@ -277,18 +277,18 @@ if [ "$built" = 1 ]; then
   job gui-smoke "bash scripts/gui-smoke.sh $(printf %q "$L/gui-smoke")$ser"
   job gui-regress "bash scripts/gui-regress.sh $(printf %q "$L/gui-regress") --no-idle$ser"
   job mac-free "MAC_SMOKE_LOG=$(printf %q "$L/mac-free") bash scripts/mac-smoke.sh --part free"
-  # workspace trust on its fixtures (tests/gui/t1b.sh, hidden instances): the marker project restricted
+  # workspace trust on its fixtures (tests/gui/app-flows.sh, hidden instances): the marker project restricted
   # (nothing of it runs: no marker, no .lake, no git call, no lake, git or worker process) and trusted (both markers
   # written); the core.fsmonitor repository restricted (no git call, the monitor never runs) and trusted (git runs,
   # its monitor still does not)
-  job trust-marker "bash tests/gui/t1b.sh $(printf %q "$L/trust-marker") trust"
-  job trust-fsmonitor "bash tests/gui/t1b.sh $(printf %q "$L/trust-fsmonitor") trust-fsmonitor"
-  # the blueprint site generated from a project's build (tests/gui/t1b.sh flow codesite, hidden
+  job trust-marker "bash tests/gui/app-flows.sh $(printf %q "$L/trust-marker") trust"
+  job trust-fsmonitor "bash tests/gui/app-flows.sh $(printf %q "$L/trust-fsmonitor") trust-fsmonitor"
+  # the blueprint site generated from a project's build (tests/gui/app-flows.sh flow codesite, hidden
   # instances) on APFS clones of the shared test projects (/tmp/rok5, /tmp/noper5, /tmp/pnt7; a missing one is
   # skipped): generated, opened, the graph from its build-time layout, a node view, the ego view, the search box,
   # a hover in a source excerpt, and on Rokicki freshness after an edit and a build
   # with it the flow replay: the four states of a site's kernel replay (proved, forged, no checker, timed out)
-  job codesite "bash tests/gui/t1b.sh $(printf %q "$L/codesite") codesite replay"
+  job codesite "bash tests/gui/app-flows.sh $(printf %q "$L/codesite") codesite replay"
   if [ ${#free[@]} -gt 0 ]; then
     echo "accept: lock-free checks at once: ${free[*]}"
     # the suites are coordinators: their own jobs take the machine-wide test slots (scripts/par.py)
@@ -338,12 +338,12 @@ if [ "$built" = 1 ] && want parity && ! reused parity; then
 fi
 [ "$built" = 1 ] || skip "the build failed" parity
 # paint provenance on every preset of the matrix, the ten sample scenes and the hit-path matrix's
-# whole windows (LeanTests/ThProv.lean with IDEIL_TH_FULL=1, alone), after the lock-free checks so its timing
+# whole windows (LeanTests/ThProv.lean with IDEIL_THEME_FULL=1, alone), after the lock-free checks so its timing
 # check runs on a quiet machine; it takes the machine-wide timing lock itself, and a `not comparable` line (the
 # load stayed above 33) fails the row
 if [ "$built" = 1 ] && want th-provenance && ! reused th-provenance; then
   ta=$(now)
-  if IDEIL_TH_FULL=1 IDEIL_TH_ONLY=1 .lake/build/bin/ideil-gui-test >"$L/th-provenance.log" 2>&1 &&
+  if IDEIL_THEME_FULL=1 IDEIL_THEME_SUITES_ONLY=1 .lake/build/bin/ideil-gui-test >"$L/th-provenance.log" 2>&1 &&
       ! grep -q 'not comparable' "$L/th-provenance.log"; then thr=PASS; else thr=FAIL; fi
   row th-provenance "$thr" "$(python3 -c "print(round($(now) - $ta))")" "$(summary th-provenance "$L/th-provenance.log")" "$L/th-provenance.log" "$ta" "$(now)"
   [ "$thr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-th-provenance "$L/th-provenance.log"

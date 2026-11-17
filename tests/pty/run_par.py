@@ -43,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_WEIGHT = 6.0
 # Units that must stay in one shard, by test id prefixes: the Mathlib tests (one multi-GB Mathlib
 # process at a time per run; three worktrees at once would otherwise start six).
-GROUPS = [["test_mathlib.", "test_fr4.SupervisedTabSwitch.test_mathlib"]]
+GROUPS = [["test_mathlib.", "test_interface_behaviours.SupervisedTabSwitch.test_mathlib"]]
 # Run after all shards, one after the other in one process (34 s): the crash and watchdog tests (aborting
 # fixtures, signals, the stuck-worker timings), which failed in turn on loaded runs.
 POST = ["test_crash."]

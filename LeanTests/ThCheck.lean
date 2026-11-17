@@ -10,7 +10,7 @@ import LeanTests.ThPixel
 
 Run from `LeanTests/Gui.lean`'s `main`: the model's checks in the stub suite (`run`); the checks
 that probe scenes as a unit of the stub suite's shards (with the designer's other suites alone:
-`IDEIL_TH_ONLY=1`) or alone with `IDEIL_TH7_ONLY=1` (`runAll`, `runTiming`), in the terminal, the
+`IDEIL_THEME_SUITES_ONLY=1`) or alone with `IDEIL_THEME_CHECK_ONLY=1` (`runAll`, `runTiming`), in the terminal, the
 GUI drawn in cells and the pixel GUI (1440 × 900):
 
 1. the Check list equals the judged failing measured pairs, distinct and worst first, then the
@@ -420,7 +420,7 @@ def run (ck : Check) : IO Unit := do
   ck "theme rules: the declared pairs read from the table are those read through `get`"
     badP.isEmpty s!"{badP.map (·.name)}"
 
-/-- Every check that probes scenes (`IDEIL_TH_ONLY=1`, `IDEIL_TH7_ONLY=1`). -/
+/-- Every check that probes scenes (`IDEIL_THEME_SUITES_ONLY=1`, `IDEIL_THEME_CHECK_ONLY=1`). -/
 def runAll (ck : Check) : IO Unit := do
   listChecks ck
   fixAllChecks ck

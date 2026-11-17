@@ -295,7 +295,7 @@ The machine is not recorded for these figures.
 - The image viewer: `LeanTests/ImageViewer.lean` (the probes on every format, truncated and unknown headers, sizes,
   steps, the tab, keys, mouse, commands, the terminal's box, `View.images`, the stub's draw lines, pointer shapes),
   `LeanTests/ImageSource.lean` (the source record and its limits), `tests/scenarios/81_image_tab.txt`,
-  `tests/scenarios/image_source_line.txt`, `tests/gui/image_mouse.txt`, `tests/gui/v7_image.txt`,
+  `tests/scenarios/image_source_line.txt`, `tests/gui/image_mouse.txt`, `tests/gui/image_preview.txt`,
   `tests/gui/image_source.txt`; fixtures in `tests/fixtures/img/`.
 - IDEiL's pictures: `ideil-art check` and `ideil-art check --selftest` (the `art-sync` stage of `scripts/qa.sh`),
   `LeanTests/FileIconsDrawn.lean` (the mapping, the store file's parser and its limits, the drawing),

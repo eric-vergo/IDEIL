@@ -3,7 +3,7 @@
 How IDEiL keeps its repository to rules that a reader can rely on, by checks that fail rather than by
 documents that ask: the style gate, the purity ledger and its gate, the per-file header, the feature
 matrix, the docs gate, the layer gate, the quick gate (`scripts/qa.sh --quick`) that runs them with
-the test suites, the gate a change runs before it is merged (`scripts/batch-gate.sh`), and the check
+the test suites, the gate a change runs before it is merged (`scripts/gate.sh`), and the check
 of the published tree. The manual's chapter "The Test System" ("Gates",
 `manual/Manual/Architecture/Testing.lean`) lists every stage; this note gives the design behind the
 main ones. The isolation of the suites the gate runs is in `testing.md`; the layer gate in
@@ -16,7 +16,7 @@ Where it lives: `scripts/style-check.sh` → `scripts/style-check.py`, `scripts/
 (`ideil-features`), `docs/FEATURES.md`; `scripts/docs-build.sh`, `scripts/docs-coverage.sh`,
 `scripts/api-coverage.sh`, `manual/coverage.tsv`; `scripts/brand-check.sh`; `scripts/qa.sh`,
 `scripts/par.py`, `LeanTests/Support/Units.lean`, `LeanTests/TestEntryPoints.lean`;
-`scripts/batch-gate.sh`; `scripts/release-tree.sh`, `scripts/release-check.sh`,
+`scripts/gate.sh`; `scripts/release-tree.sh`, `scripts/release-check.sh`,
 `scripts/release_check.py`.
 
 ## The problem
@@ -248,7 +248,7 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
 
 ### The gate a change runs before it is merged
 
-`scripts/batch-gate.sh` runs, on a branch with the main line merged in: the build with warnings as
+`scripts/gate.sh` runs, on a branch with the main line merged in: the build with warnings as
 errors and the executables named; the change's own tests (stub units by name, always with the units
 that pin recorded values across themes; shell commands such as a scenario or a hidden GUI flow; the
 engine suite's lookup lane); every fast static and documentation stage of `qa.sh --quick` (the
@@ -257,7 +257,7 @@ checks and their self-tests, the syncs, `doc-check`, `feature-coverage`, the API
 `--frames`, the guards of the recorded digests; with `--manual`, the full manual build behind a gate
 place (at most two heavy runs at once). Every step runs; the summary names each with ok or FAIL, then
 the `qa.sh --quick` stages it did not run, and ends `BATCH GATE PASS` or `BATCH GATE FAIL`. Its
-self-test (stage `batch-gate-selftest`) checks the summary on stand-in steps and that every stage of
+self-test (stage `gate-selftest`) checks the summary on stand-in steps and that every stage of
 `qa.sh` is named in it as run or as left out.
 
 ### The check of the published tree
@@ -302,7 +302,7 @@ they would be published; `--selftest` plants one fault per rule.
 - Every gate here has a self-test run as a stage of `scripts/qa.sh`: `style-check.sh --selftest`,
   `ideil-doc-check --selftest` (in `doc-check`), `purity-doc.py selftest` (in `purity`),
   `brand-check.sh --selftest`, `docs-build.sh --selftest`, `layer-check.sh` (its self-test first),
-  `batch-gate.sh --selftest`, `tests/build/par_groups.sh`, `tests/build/qa_first_failures.sh`
+  `gate.sh --selftest`, `tests/build/par_groups.sh`, `tests/build/qa_first_failures.sh`
   (a retry names the failed checks), `release-check.sh --selftest`.
 - `LeanTests/TestEntryPoints.lean` (entry points claimed by a main), `tests/pty/test_scenarios.py`
   (unique scenario numbers).

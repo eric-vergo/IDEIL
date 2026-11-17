@@ -6,7 +6,7 @@
 
 Takes every `<out>/<cfg>/s*.png`, six per row, each labelled with its surface name, and writes a
 256-colour PNG small enough to keep in docs/ (thumbnails are `thumb-width` pixels wide, default
-360). Needs Pillow. Run by tests/gui/v7_sweep.sh for the dark and light configurations; test
+360). Needs Pillow. Run by tests/gui/consistency_sweep.sh for the dark and light configurations; test
 tooling, never shipped. Python because it is image layout with Pillow and needs no build.
 """
 import os, sys

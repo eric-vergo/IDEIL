@@ -1,0 +1,13 @@
+# Hot exit, end to end (tests/gui/app-flows.sh flows hotexit, hotexit-quit): the next start restores the saved
+# file's changes, the new file and the scratchpad's input by itself, each modified, with its notice.
+resize 140 40
+wait 500
+expect message ~ Restored 3 unsaved buffers from recovery copies
+expect tabs ~ ok.lean*
+expect tabs ~ untitled-1.lean*
+expect line ~ kept by hot exit
+expect dirty = true
+expect restored ~ Restored unsaved changes from
+expect scratch = #eval 6 * 7
+expect scratchrows ~ Restored the unsent input from
+quit

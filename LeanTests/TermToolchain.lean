@@ -30,7 +30,7 @@ project's `lean-toolchain` decides (`Ideil.UI.trustedPath`, `termEnv`, `termTrus
    how to `cd` there; with no folder, as it is.
 
 The same in the real app, with elan's shims as stubs that log their calls, is the `launch-elan` flow
-of `tests/gui/t1b.sh` (trusted at launch, trusted mid-session, after Stop Trusting).
+of `tests/gui/app-flows.sh` (trusted at launch, trusted mid-session, after Stop Trusting).
 
 -/
 

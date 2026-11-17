@@ -1,0 +1,152 @@
+# The whole-app consistency sweep. Run by tests/gui/consistency_sweep.sh (gui-drive.sh) at
+# 1440 x 900 and 1024 x 700 points, at 2x and 1x (IDEIL_GUI_SCALE=1), Dark 2026 and Light 2026 (the sh
+# rewrites the first two lines), on copies of tests/fixtures/pixel/Goals.lean, nav.lean, img/alpha.png and
+# md/basic.md (IDEIL_ENGINE=embedded, IDEIL_INFOVIEW_AUTO=off): one shot per surface (V6's 29-surface list),
+# each after an expect that the surface is up. Not part of gui-smoke (the shots are for the contact sheets).
+resize 1440 900 pt
+wait 200
+wait 6000
+mouse press @tree:Goals.lean
+mouse release @tree:Goals.lean
+expect tab = Goals.lean
+key s-S-Enter
+key Down
+key Down
+key Down
+key End
+wait 2500
+shot s01_project.png
+menu Lean Show Hover
+wait 1500
+shot s02_hover.png
+key Esc
+key End
+menu Edit Trigger Completion
+wait 1200
+shot s03_suggest.png
+key Esc
+menu Edit Find
+wait 400
+type exact
+wait 300
+shot s04_find.png
+key Esc
+menu Edit Find in Files…
+expect overlay ~ pick
+shot s05_search_prompt.png
+type exact
+key Enter
+expect 15000 panel ~ search
+expect 5000 targets ~ panel.file:Goals.lean
+move @panel.row:1
+wait 300
+shot s06_search.png
+menu Blueprint Sorry Tracker
+expect 10000 panel ~ sorries
+wait 500
+shot s07_sorries.png
+menu View Problems
+expect 3000 panel ~ problems
+shot s08_problems.png
+menu Lean Scratchpad
+expect 3000 panel ~ scratch
+shot s09_scratch.png
+menu Terminal Toggle Terminal
+expect 3000 panel ~ terminal
+wait 1500
+shot s10_terminal.png
+menu Lean Build Project
+expect 3000 panel ~ build
+wait 2500
+shot s11_build.png
+menu Help Key Reference
+wait 500
+shot s12_keyref.png
+key Esc
+menu View Command Palette…
+expect overlay ~ pick
+shot s13_palette.png
+key Esc
+menu Go Go to Symbol…
+expect overlay ~ pick
+wait 800
+shot s14_symbol.png
+key Esc
+menu File Open Recent…
+expect overlay ~ pick
+shot s15_recent.png
+key Esc
+menu View Color Theme…
+expect overlay ~ pick
+shot s16_theme_pick.png
+key Esc
+menu View Color Theme Editor
+expect kind = themeEditor
+expect 20000 chrome !~ ✗…
+shot s17_theme_editor.png
+mouse press @tab:Goals.lean
+mouse release @tab:Goals.lean
+expect tab = Goals.lean
+mouse press @tree:Goals.lean right
+mouse release @tree:Goals.lean right
+expect overlay ~ menu
+shot s18_tree_menu.png
+key Esc
+mouse press @tab:Goals.lean right
+mouse release @tab:Goals.lean right
+expect overlay ~ menu
+shot s19_tab_menu.png
+key Esc
+mouse press @side.action:newFile
+mouse release @side.action:newFile
+expect targets ~ tree.input
+shot s20_tree_input.png
+key Esc
+mouse press @tree:alpha.png
+mouse release @tree:alpha.png
+expect kind = image
+shot s21_image.png
+mouse press @tree:basic.md
+mouse release @tree:basic.md
+expect tab = basic.md
+menu View Markdown: Open Preview
+wait 1000
+shot s22_markdown.png
+mouse press @tab:Goals.lean
+mouse release @tab:Goals.lean
+expect tab = Goals.lean
+menu Lean Compare With…
+expect overlay ~ pick
+shot s23_compare_pick.png
+type nav.lean
+key Enter
+expect 3000 kind = diff
+wait 500
+shot s24_diff.png
+menu View Welcome
+expect kind = welcome
+shot s25_welcome.png
+mouse press @tab:Goals.lean
+mouse release @tab:Goals.lean
+expect tab = Goals.lean
+menu View Split Editor Right
+expect targets ~ split.sash
+wait 500
+shot s26_split.png
+menu View Join Editors
+mouse press @activity:settings
+mouse release @activity:settings
+expect overlay ~ menu
+shot s27_gear.png
+key Esc
+move @activity:scm
+wait 1900
+shot s28_tooltip.png
+type x
+menu File Close Tab
+expect overlay ~ dialog
+shot s29_close_dialog.png
+key Esc
+key C-z
+wait 300
+quit

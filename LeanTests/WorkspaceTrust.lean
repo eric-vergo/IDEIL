@@ -39,7 +39,7 @@ Run from `LeanTests/Gui.lean`'s `main`:
    `Trust.decide`, cannot be replaced, and is what `createEngine` asks.
 
 The same marker project in the real app, restricted and then trusted, is the `trust` flow of
-`tests/gui/t1b.sh`.
+`tests/gui/app-flows.sh`.
 -/
 
 namespace LeanTests.WorkspaceTrust

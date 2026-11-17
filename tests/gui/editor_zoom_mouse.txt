@@ -1,0 +1,24 @@
+# Editor zoom changes only the editor grid: the side bar, the panel keep their
+# points at zoom +3 and -2 (View > Zoom In / Out). Mouse-only; run by scripts/reference-shots.sh.
+resize 1440 900 pt
+wait 2500
+menu View Problems
+expect panel ~ problems
+expect cell = 700 1800
+wait 300
+shot v5_zoom_0.png
+menu View Zoom In
+menu View Zoom In
+menu View Zoom In
+expect cell != 700 1800
+wait 800
+shot v5_zoom_p3.png
+menu View Zoom Out
+menu View Zoom Out
+menu View Zoom Out
+menu View Zoom Out
+menu View Zoom Out
+expect cell != 700 1800
+wait 800
+shot v5_zoom_m2.png
+quit

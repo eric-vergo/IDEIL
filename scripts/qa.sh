@@ -113,7 +113,7 @@ if [ $FAILED -eq 0 ]; then
     ./.lake/build/bin/ideil-gui-test
   # the theme designer's paint provenance on its quick-gate presets and the designer's other suites run
   # as units of the shards above (LeanTests/Gui.lean: ThProv.runAll and the Th*.runAll lines; their timing checks
-  # are units of gui-timing); IDEIL_TH_ONLY=1 runs them alone, and scripts/accept.sh's th-provenance row runs every
+  # are units of gui-timing); IDEIL_THEME_SUITES_ONLY=1 runs them alone, and scripts/accept.sh's th-provenance row runs every
   # preset
   tstage purity 60 bash scripts/purity-check.sh
   tstage local-headers 60 bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh'  # the lakefile's header and embedded-file tracking
@@ -144,7 +144,7 @@ if [ $FAILED -eq 0 ]; then
   tstage gui-flows 60 bash -c 'python3 -I scripts/gui-flow-check.py --selftest && python3 -I scripts/gui-flow-check.py'
   # the shared lists (generated imports, union-merged lists): two scratch branches append and merge, then the check
   tstage registry 60 bash -c 'python3 -I scripts/gen-registry.py --selftest && python3 -I scripts/gen-registry.py --check'
-  tstage batch-gate-selftest 60 bash -c 'bash scripts/batch-gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest'
+  tstage gate-selftest 60 bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/gate-slot.py selftest && bash scripts/fresh-binary.sh --selftest && bash tests/gui/flicker_check.sh --selftest'
   # a bundle's provenance without building one (tests/build/provenance.sh): the manifests' self-test,
   # the raylib pin on fake prefixes, the identity and the manual's Source links in a scratch clone, no home path
   # in the built binaries

@@ -16,7 +16,7 @@ import Ideil.UI.Panel
 /-!
 # Symbolic links in the workspace scan, invisible characters in shown names, delete dialogs
 
-Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_FX8_ONLY=1` runs these alone).
+Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; `IDEIL_LINK_SCAN_DIALOGS_ONLY=1` runs these alone).
 Every tree is built in a fresh temporary directory (`withRtTempDir`, removed without following a
 link), and every link points inside it.
 

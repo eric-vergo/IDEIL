@@ -269,11 +269,11 @@ Tested:
   copies, durability through a stand-in that fails at each step, `TestHooks.durableStandIn`),
   `LeanTests/UnsavedWork.lean` (the uncopied-tab quit, `backupsOn`, restoring a file that cannot be
   read as text), `tests/pty/test_hot_exit.py` (twenty files and a SIGKILL among its cases),
-  `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/t1b.sh` flows
-  `hotexit`, `hotexit-quit` and `recover` (`tests/gui/tr15_hotexit_edit.txt`,
-  `tr15_hotexit_restore.txt`, `tr15_hotexit_quit.txt`, `tr15_hotexit_nocopy.txt`,
-  `tr15_hotexit_noname.txt`, `tr4_recover_edit.txt`, `tr4_recover_offer.txt`,
-  `tr4b_recover_offer.txt`), `tests/parity/vscode/hotexit.mjs` with `tests/parity/vscode/run.sh`
+  `tests/pty/test_crash.py` (the crash handler and the standard-error log), `tests/gui/app-flows.sh` flows
+  `hotexit`, `hotexit-quit` and `recover` (`tests/gui/hotexit_edit.txt`,
+  `hotexit_restore.txt`, `hotexit_quit.txt`, `hotexit_nocopy.txt`,
+  `hotexit_noname.txt`, `recover_edit.txt`, `recover_offer.txt`,
+  `recover_offer_nohome.txt`), `tests/parity/vscode/hotexit.mjs` with `tests/parity/vscode/run.sh`
   (VS Code's behaviour observed in its pinned test copy, for the comparison);
 - the fuzz targets `recovery-copy` and `settings-session` (`LeanTests/Fuzz/Project.lean`, run by
   `LeanTests/Fuzz/Runner.lean`): structured generators

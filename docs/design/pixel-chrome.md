@@ -199,7 +199,7 @@ window's points and the frame is composed into a 2× render texture under `rlSca
 transform a Retina viewport applies), a pending shot is read from that texture, and the texture is drawn
 onto the window at half size (`c/ideil_gui_scale.c`). Scissor rectangles are set in the texture's pixels
 (`ideil_gui_scissor`) and the shape shader is given its height (`ideil_gui_target_h`). On a 2× backing the
-variable changes nothing else. The scripted launchers (`scripts/gui-drive.sh`, `scripts/v3-shots.sh`,
+variable changes nothing else. The scripted launchers (`scripts/gui-drive.sh`, `scripts/reference-shots.sh`,
 `tests/gui/golden.sh`) set `IDEIL_GUI_SCALE=2` before their extra environment, so a scripted run gives a
 Retina display's image on any display and the goldens compare on either; `golden.sh` fails on a shot that
 is not 2,880 pixels wide, and a pixel probe that prints no number fails. Interactive launches set
@@ -273,7 +273,7 @@ The proofs that touch this layer are about rectangles: `IdeilProofs.UI.Layout.Re
   by digest.
 - `LeanTests/ThPixel.lean`, `tests/gui/theme_mouse.txt`: the designer's pixel chrome and its targets.
 - `tests/gui/golden.sh` with `tests/gui/golden/`, including `half_tile.png`: whole windows compared
-  pixel by pixel at 2×; `tests/gui/v6_1x.txt`: a run at 1×.
+  pixel by pixel at 2×; `tests/gui/reference_1x.txt`: a run at 1×.
 
 ## Known limits
 

@@ -50,7 +50,7 @@ list in `docs/AGENT-RULES.md` applies in full — in particular, never describe 
 vulnerability in any file: before a review report or a QA pass goes into the repository, read it for one, and
 leave a file that has one out (say so in your hand-back, nowhere else).
 
-Finish with the documentation checks green and `bash scripts/batch-gate.sh --manual` (or the gate the brief
+Finish with the documentation checks green and `bash scripts/gate.sh --manual` (or the gate the brief
 names).
 Hand back, outcome first: branch head; what was written or changed; the gate summary line; anything in the
 code you found to be undocumented, wrong in the docs, or contradicting them; the passages you are least sure of

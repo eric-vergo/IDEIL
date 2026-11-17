@@ -538,24 +538,24 @@ Tested:
   `LeanTests/StayRestricted.lean`, `LeanTests/KeptEngines.lean` (kept engines and their trust),
   `LeanTests/ToolchainSources.lean`, `LeanTests/NoSettingsFolder.lean`;
 - the prompt and banner: `LeanTests/TrustPrompt.lean`, `LeanTests/TrustFixes.lean`,
-  `tests/scenarios/112_trust_prompt.txt`, `tests/gui/tr7_trust_answer.txt`,
-  `tests/gui/tr7_trust_site.txt`, `tests/gui/tr6_trust_restricted.txt`,
-  `tests/gui/tr6_trust_trusted.txt`, `tests/pty/test_trust_restart.py`;
-- the hostile project: `tests/gui/t1b.sh` flows `trust` and `hostile` (`tests/gui/hostile-project.sh`,
+  `tests/scenarios/112_trust_prompt.txt`, `tests/gui/trust_answer.txt`,
+  `tests/gui/trust_site.txt`, `tests/gui/trust_restricted.txt`,
+  `tests/gui/trust_trusted.txt`, `tests/pty/test_trust_restart.py`;
+- the hostile project: `tests/gui/app-flows.sh` flows `trust` and `hostile` (`tests/gui/hostile-project.sh`,
   `tests/gui/tr_hostile_*.txt`): restricted leaves no marker, no `.lake`, no git call and no lake,
   git or worker process, across a restart; then one run per gate with that gate alone open through
   the test build's `trustHole` hook, whose detector must fire (flows that wait for the marker or the
   logged call for the engine, the build and git; unit checks for the TeX and blueprint gates);
   `LeanTests/HostileFolder.lean` (readers that never leave the folder);
 - the permit and the running lookup: `LeanTests/LookupPermit.lean`; `tests/engine/run.sh` lane
-  `lookup` (also a step of `scripts/batch-gate.sh`);
+  `lookup` (also a step of `scripts/gate.sh`);
 - the reach gate: `lake exe ideil-reach selftest`, `plants` and `check`, run by
-  `scripts/batch-gate.sh` (step `reach`) and `scripts/qa.sh`;
+  `scripts/gate.sh` (step `reach`) and `scripts/qa.sh`;
 - git: `LeanTests/RepoHardening.lean` (a scratch repository whose configuration names programs for
-  IDEiL's calls to run: none runs; the glob against the reference), `tests/gui/t1b.sh` flow
+  IDEiL's calls to run: none runs; the glob against the reference), `tests/gui/app-flows.sh` flow
   `trust-fsmonitor`;
 - toolchains and start-up: `LeanTests/ProjectToolchain.lean`, `LeanTests/TermToolchain.lean`,
-  `tests/engine/run.sh` lane `lakerule`, `tests/gui/t1b.sh` flow `launch-elan` (stand-in tools that
+  `tests/engine/run.sh` lane `lakerule`, `tests/gui/app-flows.sh` flow `launch-elan` (stand-in tools that
   log their working directory: none runs in the folder), `scripts/toolchain-suites-check.py`;
 - pages: `LeanTests/WebLinkSource.lean` (which links act from which page, the Scratchpad's fill),
   `LeanTests/WebJumpTrust.lean`;

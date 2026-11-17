@@ -1,0 +1,136 @@
+# A blueprint site generated from a real project's build, in IDEiL's web view (WebKit) (tests/gui/app-flows.sh flow
+# `codesite`; a template: the runner fills in @NAME@ — the project, for the shots —, @OPEN@ — how the site is opened:
+# Blueprint: Open on a project without a Verso blueprint, else the palette's Open Site Generated from Code —, the
+# probe declaration @NODE@ with its file @FILE@, short name @SHORT@ and node view layout @LAYOUT@ (`lean`: no informal
+# statement; `both`: the statement beside Lean), a declaration with an informal statement @SNODE@, and keeps the
+# `#FRESH` lines for the project whose freshness is checked (an edit of @FILE@, a Lake build). An APFS clone of the built project, the clone
+# trusted (IDEIL_TRUST), the generator named by IDEIL_BLUEPRINT_GENERATOR.
+# The site is generated, served and opened; it says what it is; the graph has the project's nodes, drawn from the
+# layout computed when the site was generated; the probe's node view shows its Lean side alone, its editor link
+# opens the declaration, and the tab is still on the view after going back; @SNODE@'s view shows its informal
+# statement beside its Lean side with its formulas typeset when the site was built (the project's TeX macros known); the view's Neighbourhood link opens the
+# probe's ego view, whose hop count can be raised; the search box finds the probe by name and opens its module's
+# page, where a constant in the probe's highlighted source excerpt shows its hover; after an edit and a build the
+# graph page gets the out-of-date banner and reloads with the new declaration, and a saved edit of the Comparator
+# challenge's statement turns the headline's verdict from proved to differs without a build. On the Rokicki copy the Project Stats
+# page says every node is proved (the Comparator challenge left out, its solution counted) and a module docstring's
+# display math is no literal `$$`.
+resize 1440 900 pt
+wait 1500
+@OPEN@
+# the generation reads the build (a worker imports the project) and runs the generator
+expect 900000 site ~ http://
+expect 120000 webtabs ~ http://127.0.0.1:
+expect 20000 page 1 count [data-verso-theme-toggle] = 1
+expect 20000 page 1 js document.body.innerText.includes('generated from the compiled Lean code') = true
+web 1 eval (localStorage.setItem('verso-theme','light'), document.documentElement.setAttribute('data-theme','light'), 'light')
+expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
+# Rokicki: the Comparator challenge is left out (its solution counted), so the Project Stats page counts every
+# node as Lean complete (no sorry), never as "fully proved"; the module docstring's display math is a formula, not `$$` before code
+#FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','Project-Stats/',false);x.send();const t=x.responseText;return t.includes('Lean complete (no sorry in a node')&&!t.includes('fully proved')&&t.includes('No Lean declaration of a node has a sorry of its own')})() = true
+#FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','RokickiConstant___Defs/',false);x.send();return x.status===200&&!x.responseText.includes('$$<code>')})() = true
+web 1 clicktext Dependency Graph
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+expect 60000 page 1 attr data-bp-graph-layout-source .bp_graph_canvas = build
+# the probe's graph node and the view that has it, found once (the graph data is large)
+web 1 eval (window.__cs=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@NODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})(), window.__cs[0])
+expect 60000 page 1 js Array.isArray(window.__cs) = true
+shot codesite_@NAME@_graph.png
+# the probe's node view, Lean alone or beside its statement (in its module's view when the graph is large)
+web 1 eval (()=>{const [k]=window.__cs;const s=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===k));if(s&&s.value!==k){s.value=k;s.dispatchEvent(new Event('change',{bubbles:true}))}return k})()
+expect 120000 page 1 js (()=>{const [,id]=window.__cs;return !!document.getElementById(id)})() = true
+web 1 eval (()=>{const [,id]=window.__cs;document.getElementById(id).dispatchEvent(new MouseEvent('click',{bubbles:true}));return id})()
+expect 60000 page 1 attr data-bp-node-view-layout .bp_graph_preview .bp_node_view = @LAYOUT@
+expect page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @NODE@
+expect page 1 js document.querySelector('.bp_graph_preview .bp_node_view').textContent.includes('@SHORT@') = true
+shot codesite_@NAME@_node.png
+# its editor link opens the declaration; back to the web tab, on the same view
+web 1 click .bp_graph_preview .bp_node_view a.bp_lean_jump
+expect 30000 file ~ @FILE@
+expect line ~ @SHORT@
+key C-End
+key C-1
+expect 10000 kind = web 1
+expect page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @NODE@
+# the probe's neighbourhood: its ego view from the node view, then with two hops
+web 1 click .bp_graph_preview .bp_node_view a.bp_node_view_ego
+expect 60000 page 1 js document.querySelector('.bp_graph_view_select').value = ego
+expect 60000 page 1 count .bp_graph_canvas svg g.node.bp_graph_ego_center = 1
+expect page 1 url ~ #ego=
+web 1 eval (()=>{const s=document.querySelector('.bp_graph_ego_hops');s.value='2';s.dispatchEvent(new Event('change',{bubbles:true}));return s.value})()
+expect 60000 page 1 url ~ k=2
+expect 60000 page 1 count .bp_graph_canvas svg g.node.bp_graph_ego_center = 1
+shot codesite_@NAME@_ego.png
+# the search box: the probe by its name; its result opens the probe on its module's page
+web 1 eval (()=>{const b=document.getElementById('cb1-input');b.focus();b.textContent='@NODE@';b.dispatchEvent(new InputEvent('input',{bubbles:true}));return b.textContent})()
+expect 20000 page 1 js [...document.querySelectorAll('#cb1-listbox [role=option]')].some(o=>o.textContent.includes('@NODE@')&&o.textContent.includes('Documentation')) = true
+web 1 click #cb1-listbox [role=option]
+expect 20000 page 1 url ~ @SHORT@
+expect 20000 page 1 js document.querySelectorAll('.bp_plain_decl_source .const.token[data-verso-hover]').length>0 = true
+# a constant in the probe's source excerpt shows its hover (signature and docstring from the build)
+web 1 eval (()=>{let n=document.getElementById(decodeURIComponent(location.hash.slice(1)));while(n&&!(n.querySelector&&n.querySelector('details.bp_plain_decl_source')))n=n.nextElementSibling;const d=n.querySelector('details.bp_plain_decl_source');for(let p=d;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;const c=d.querySelector('.const.token[data-verso-hover]');window.__csEl=c;window.__csHover=c.textContent.trim();c.scrollIntoView({block:'center'});return window.__csHover})()
+# the opened code panel binds its tooltips; the pointer then enters the constant
+expect 20000 page 1 js !!(window.__csEl&&window.__csEl._tippy) = true
+web 1 eval (()=>{const c=window.__csEl,r=c.getBoundingClientRect(),o={clientX:r.left+2,clientY:r.top+2};c.dispatchEvent(new MouseEvent('mouseover',{...o,bubbles:true}));c.dispatchEvent(new MouseEvent('mouseenter',o));return 'entered'})()
+expect 20000 page 1 js document.querySelectorAll('.tippy-box').length>0 = true
+expect page 1 js document.querySelector('.tippy-box').textContent.includes(window.__csHover) = true
+shot codesite_@NAME@_hover.png
+# back on the graph page
+web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+# a declaration with an informal statement: its node view (its view chosen and its node clicked, as for the probe)
+# has the LaTeX column beside Lean, its formulas typeset: copies of the page's templates of the formulas
+# typeset when the site was built (every reference to one replaced), by KaTeX without an error where the
+# generator left one to it
+web 1 eval (window.__ss=(()=>{const d=JSON.parse(document.querySelector('script.bp-graph-data').textContent);const n=d.nodes.find(n=>n.label==='@SNODE@');const has=v=>v.previewKeyByNodeId.some(p=>p[1]===n.previewKey);const v=d.variants.find(v=>v.key!=='full'&&v.key!=='group'&&has(v))||d.variants.find(has);return [v.key,v.previewKeyByNodeId.find(p=>p[1]===n.previewKey)[0]]})(), window.__ss[0])
+expect 60000 page 1 js Array.isArray(window.__ss) = true
+# (a large graph draws the chosen view in steps: the view is chosen and the node clicked again until its view opens)
+web 1 eval (()=>{const [k,id]=window.__ss;let n=0;const t=setInterval(()=>{const v=document.querySelector('.bp_graph_preview .bp_node_view');if((v&&v.getAttribute('data-bp-node-view')==='@SNODE@')||++n>200){clearInterval(t);return}const sel=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value===k));if(sel&&sel.value!==k){sel.value=k;sel.dispatchEvent(new Event('change',{bubbles:true}));return}const b=document.querySelector('.bp_graph_fullwidth'),st=b&&b.__bpGraphState,e=document.getElementById(id);if(e&&e.__data__&&(!st||st.renderFinalizedToken===st.renderToken))e.dispatchEvent(new MouseEvent('click',{bubbles:true}))},500);return id})()
+expect 120000 page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @SNODE@
+expect 60000 page 1 attr data-bp-node-view-layout .bp_graph_preview .bp_node_view = both
+expect 30000 page 1 js document.querySelectorAll('.bp_graph_preview .bp_sbs_informal .bp_math_static > svg, .bp_graph_preview .bp_sbs_informal .katex').length>0 = true
+expect page 1 count .bp_graph_preview .bp_sbs_informal .katex-error = 0
+expect page 1 count .bp_graph_preview .bp_sbs_informal code[data-bp-math-key] = 0
+expect page 1 js [...document.querySelectorAll('.bp_graph_preview .bp_sbs_informal .bp_math_static > svg')].every(s=>{const r=s.getBoundingClientRect();return r.width>0&&r.height>0&&[...s.querySelectorAll('use')].every(u=>document.getElementById(u.getAttribute('xlink:href').slice(1)))}) = true
+expect page 1 js (()=>{const i=[...document.querySelectorAll('[id^="bpg-"]')].map(e=>e.id);return new Set(i).size===i.length})() = true
+expect page 1 count .bp_graph_preview .bp_sbs_formal = 1
+shot codesite_@NAME@_statement.png
+web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+#FRESH # an edit and a Lake build: the site is out of date, generated again, and the page reloads with it
+#FRESH key C-2
+#FRESH expect 10000 file ~ @FILE@
+#FRESH key C-End
+#FRESH key Enter
+#FRESH type theorem codesite_fresh_probe : True := trivial
+#FRESH key Enter
+#FRESH key s-s
+#FRESH menu Lean Build Project
+#FRESH expect 600000 page 1 count #ideil-bp-banner = 1
+#FRESH expect 900000 page 1 js (document.querySelector('script.bp-graph-data')||{textContent:''}).textContent.includes('codesite_fresh_probe') = true
+#FRESH expect page 1 count #ideil-bp-banner = 0
+#FRESH shot codesite_@NAME@_fresh.png
+#FRESH # the Comparator challenge's statement edited and saved: no build of the default targets rebuilds the
+#FRESH # challenge, so its save asks for a check and the headline turns from proved to differs without a build
+#FRESH web 1 eval (location.href=new URL('Project-Stats/',document.baseURI).href,'stats')
+#FRESH expect 20000 page 1 attr data-bp-verdict .bp_stats_theorem = proved
+#FRESH key s-p
+#FRESH type Comparator/Challenge.lean
+#FRESH expect 10000 picksel ~ Challenge.lean
+#FRESH key Enter
+#FRESH expect 20000 file ~ Comparator/Challenge.lean
+#FRESH key C-g
+#FRESH type 29:1
+#FRESH key Enter
+#FRESH expect line ~ theorem rho_irrational : Irrational rho
+#FRESH key End
+#FRESH key S-Home
+#FRESH type theorem rho_irrational : Irrational (rho + 0) := by
+#FRESH key s-s
+#FRESH expect 5000 dirty = false
+#FRESH expect 600000 page 1 attr data-bp-verdict .bp_stats_theorem = differs
+#FRESH shot codesite_@NAME@_challenge.png
+quit

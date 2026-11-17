@@ -537,7 +537,7 @@ Tested:
 - Scenarios `tests/scenarios/29_highlight_colours.txt`, `30_current_line_bracket.txt`,
   `35_infoview_sections.txt`, `36_infoview_pin_scroll.txt`, `45_nav_external.txt`,
   `60_infoview_mouse.txt`, `67_goal_hover.txt`, `71_code_actions.txt`, `79_language_modes.txt`,
-  `QA3_truecolor_env.txt`; GUI scripts `tests/gui/goal_hover.txt`, `tests/gui/infoview_click.txt`
+  `truecolor_env.txt`; GUI scripts `tests/gui/goal_hover.txt`, `tests/gui/infoview_click.txt`
   (`scripts/gui-regress.sh`), `tests/gui/lang_mouse.txt`; `tests/pty/test_engine_ui.py` (goals pane).
 - The declaration lookup is tested in the SubVerso fork's own suite, not in this repository.
 

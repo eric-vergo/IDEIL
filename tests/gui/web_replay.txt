@@ -1,0 +1,71 @@
+# The kernel replay behind a generated site's "proved" (tests/gui/app-flows.sh flow `replay`; a template: the runner
+# fills in @NAME@ — the state, for the shot — @VERDICT@ — the headline card's verdict token — @WORDS@ — the
+# verdict's words — @NOTE@ — a part of the line under it — @REPLAY@ — the replay band's token — @SUMMARY@ — a part
+# of the band's first sentence — @SYMBOL@ — the mark of the Lean link in a node's header — @CULPRIT@ — the
+# constant the checker's message names — @WHY@ — why nothing was compared — and keeps the `#PROVED` lines for the accepted state, the `#NOTPROVED`
+# lines for the others, the `#REJECTED` lines for a rejected replay, the `#CARD` lines for a state whose headline
+# has a card, `#NOTPROVEDCARD` for one that has a card and is not proved, and the `#NOCARD` lines for the state
+# whose headline is not compared). The project is a copy of tests/fixtures/replay-states built by the runner,
+# trusted, engine off; the site is generated from its code.
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 240000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
+web 1 click #toc a[href*="Project-Stats"]
+expect 20000 page 1 url ~ Project-Stats
+expect 20000 page 1 count .bp_project_stats = 1
+# the headline card: its verdict follows the replay
+#CARD expect page 1 attr data-bp-verdict .bp_stats_theorem = @VERDICT@
+#CARD expect page 1 text .bp_stats_verdict = @WORDS@
+#CARD expect page 1 text .bp_stats_replay_note ~ @NOTE@
+# the compiled modules were not loaded (a module name with two compiled files, a replay without time): nothing
+# is compared, and the headline says why
+#NOCARD expect page 1 count .bp_stats_theorem = 0
+#NOCARD expect page 1 text .bp_stats_headline_unavailable ~ Not compared: The compiled modules were not loaded for the comparison.
+#NOCARD expect page 1 text .bp_stats_headline_unavailable ~ @WHY@
+# the band: the result, and what a replay leaves trusted
+expect page 1 count .bp_stats_band.bp_stats_replay = 1
+expect page 1 attr data-bp-replay .bp_stats_replay_summary = @REPLAY@
+expect page 1 text .bp_stats_replay_summary ~ @SUMMARY@
+expect page 1 text .bp_stats_replay_trusted ~ It leaves trusted: the checker and Lean's kernel in it
+#PROVED expect page 1 text .bp_stats_replay_summary ~ leanchecker (Lean
+#PROVED expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('\u2713') = true
+# without an accepted replay the word is not a verdict anywhere, and no check mark is drawn
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_stats_verdict')].some(e=>/proved/i.test(e.textContent)) = false
+#NOTPROVEDCARD expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('✓') = false
+#REJECTED expect page 1 text .bp_stats_replay_message ~ @CULPRIT@
+#REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_summary')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
+# colour is a statement too: the page says what stands behind its counts, and the bar is in the success colour
+# only under an accepted replay of every node
+expect page 1 attr data-bp-replay-state .bp_project_stats = @REPLAY@
+#PROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_bar .bp_stats_status_fully-proved') = true
+#PROVED expect page 1 count .bp_stats_replay_counts = 0
+#NOTPROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_bar .bp_stats_status_fully-proved') = false
+#NOTPROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_legend .bp_stats_status_fully-proved') = false
+#NOTPROVED expect page 1 text .bp_stats_legend ~ Lean complete, dependencies too (
+#NOTPROVED expect page 1 count .bp_stats_replay_counts = 1
+#REJECTED expect page 1 text .bp_stats_replay_counts ~ This build was rejected by the kernel checker
+#REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_counts')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_project_stats *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+expect page 1 js document.scrollingElement.scrollWidth<=document.scrollingElement.clientWidth = true
+shot replay_@NAME@_stats.png
+# a chapter page: the mark of the Lean link in a node's header
+web 1 click #toc a[href*="Comparator"]
+expect 20000 page 1 url ~ Comparator
+expect 20000 page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].map(e=>e.textContent).join('') ~ @SYMBOL@
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].some(e=>e.textContent.includes('✓')) = false
+# every node block says what stands behind its Lean code
+expect page 1 js [...document.querySelectorAll('[data-bp-replay-scope]')].length>0&&[...document.querySelectorAll('[data-bp-replay-scope]')].every(e=>e.getAttribute('data-bp-replay-scope')==='@REPLAY@') = true
+shot replay_@NAME@_chapter.png
+# the dependency graph: a node's fill is in the success colour only under an accepted replay of its module
+web 1 click #toc a[href*="Dependency-Graph"]
+expect 20000 page 1 url ~ Dependency-Graph
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+#PROVED expect 20000 page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].every(g=>g.classList.contains('bp_replay_accepted')) = true
+#PROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].every(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path')).fill.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25}) = true
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].some(g=>g.classList.contains('bp_replay_accepted')) = false
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].some(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path'));return [c.fill,c.stroke].some(v=>{const m=v.match(/\d+/g).map(Number);return m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+#NOTPROVED expect page 1 text .bp_graph_legend ~ Lean code without sorry (
+shot replay_@NAME@_graph.png
+quit

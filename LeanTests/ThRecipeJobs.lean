@@ -11,7 +11,7 @@ import LeanTests.Support.TempDir
 # The theme designer's recipe: its job, the theme file, Fix
 
 Run from `LeanTests/Gui.lean`'s `main`: the model's checks in the stub suite (`run`), the checks
-that probe scenes alone with `IDEIL_TH_ONLY=1` (`runScenes`, `runTiming`):
+that probe scenes alone with `IDEIL_THEME_SUITES_ONLY=1` (`runScenes`, `runTiming`):
 
 1. the recipe job: the designer asks for its recipe when it shows a theme without one (`preset` in
    the source column until it arrives); a stale answer is dropped; edits and a Save made before it

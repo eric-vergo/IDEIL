@@ -291,10 +291,10 @@ Tested:
 - the link writer: `LeanTests/Books.lean`;
 - the books in the documentation and the Library: `LeanTests/DocsBooks.lean`,
   `LeanTests/HelpMenuDocsServer.lean`,
-  `tests/gui/t1b_books.txt`, `tests/gui/t1b_books_refused.txt`, `tests/gui/t1b_bundle_books.txt`,
-  `tests/gui/t1b_docs_sites.txt`;
+  `tests/gui/books_scratchpad.txt`, `tests/gui/books_scratchpad_refused.txt`, `tests/gui/bundle_books.txt`,
+  `tests/gui/served_manual_books.txt`;
 - the Library (catalogue, page, Get, Update, Remove against a local `file://` repository only):
-  `LeanTests/Library.lean`, `LeanTests/LibraryPointer.lean`, `tests/gui/t1b_library.txt`,
+  `LeanTests/Library.lean`, `LeanTests/LibraryPointer.lean`, `tests/gui/library_local.txt`,
   `tests/gui/docs_library.txt`;
 - documentation lookup: `LeanTests/MathlibDocs.lean`, `tests/gui/open_docs_mouse.txt`;
 - the Scratchpad: `LeanTests/ScratchpadPanel.lean`, `LeanTests/OutlineHelpScratch.lean`,

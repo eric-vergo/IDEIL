@@ -31,7 +31,7 @@ How you work:
   chapter, the FEATURES row and its coverage line, the API pages; a batch that touched the manual builds it
   in its gate. Write a decision file (`docs/decisions/`) when
   you chose between real alternatives; add rows to `docs/qa/BUGS.md` for defects found or fixed.
-- A batch is several tasks in one worktree with **one gate at its end**: `bash scripts/batch-gate.sh` (AGENT-RULES
+- A batch is several tasks in one worktree with **one gate at its end**: `bash scripts/gate.sh` (AGENT-RULES
   "Gates") passing on your branch with `main` merged in, unless the brief names another gate; none per task.
   List the checks you did not run. When the brief makes you the batch's seat, you land it yourself under the
   merge lock as AGENT-RULES describes.

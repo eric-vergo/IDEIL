@@ -1,4 +1,4 @@
-# Mouse-only proof (scripts/gui-smoke.sh rF12): the B8 fake blueprint project at 140 x 40
+# Mouse-only proof (scripts/gui-smoke.sh rF12): the Viewer fake blueprint project at 140 x 40
 # (chrome on, sidebar on) with the infoview turned on; Blueprint ▸ Open, Move Tab to Other Group (file left, page
 # right), then a click into the left group's text (named target `tile:editor2`, the unfocused group): the Lean file is focused, the infoview shows beside the two groups and the page's group
 # stays (gui-smoke checks that the page's group in split_blueprint_g1.png, between the Lean group and the infoview, is

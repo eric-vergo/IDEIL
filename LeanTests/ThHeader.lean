@@ -10,7 +10,7 @@ import LeanTests.ThCompose
 /-!
 # The theme designer's header, filter and Contrast control
 
-Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_TH18_ONLY=1`):
+Run from `LeanTests/Gui.lean`'s `main` (and alone with `IDEIL_THEME_BUDGET_ONLY=1`):
 
 1. the toolbar keeps one row at every width, from 80 columns to 200 in the terminal and from the
    narrowest window the GUI allows (640 × 420 points) to 2560 points: every item it shows is drawn

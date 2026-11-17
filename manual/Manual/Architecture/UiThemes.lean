@@ -732,8 +732,8 @@ reads as one mode, that the Pair view's previews are one scene themed with each 
 of what one mode has leaves the other preview alone and a shared seed changes it as a whole derive
 would, that the second embed changes no host cell or tile and no embedded tile runs past its embed,
 that the loop's read applies the matching mode and reads nothing while following is off, and a hand
-pick while following (VS Code's rule); {file}`tests/scenarios/TH9_theme_pair.txt` and the hidden
-{file}`tests/gui/th9_pair_follow.txt` (a web page's `prefers-color-scheme` included) drive the same.
+pick while following (VS Code's rule); {file}`tests/scenarios/theme_pair.txt` and the hidden
+{file}`tests/gui/theme_pair_follow.txt` (a web page's `prefers-color-scheme` included) drive the same.
 For
 VS Code theme files it checks the comment and trailing-comma reader, a synthetic fixture's counts
 and colours worked out by hand (an include in a subfolder, alpha blending, token rules by prefix and
@@ -742,8 +742,8 @@ for slot and a second export is the same bytes, that hostile includes, links, bi
 nesting are refused, the export's refusals, the commands and their path picks, and the preview:
 shown before it is accepted, no recipe job meanwhile, Cancel, closing the tab and a theme picked
 elsewhere leaving everything as it was, Accept with the fitted recipe exact;
-{file}`tests/scenarios/TH8_theme_import.txt` and the hidden {file}`tests/gui/th8_import.txt` (with
-`th8_import_restart.txt`) drive the same, and the fuzz target `theme-import` checks the import on
+{file}`tests/scenarios/theme_import.txt` and the hidden {file}`tests/gui/theme_import.txt` (with
+`theme_import_restart.txt`) drive the same, and the fuzz target `theme-import` checks the import on
 hostile files (no panic, nothing asked for outside the folder, export then import the identity). The
 fuzz stage reads random and hostile `#@` lines and whole theme files. The `theme-sync` gate
 regenerates the VS Code tables, and GUI scripts check colours in real frames. For the sample scenes
@@ -761,16 +761,16 @@ measured as drawn are {name Ideil.UI.ThemeSlot.drawnIn}`ThemeSlot.drawnIn`'s (ap
 states no scene shows), that the
 terminal at 256 and 16 colours shows the quantised slot colours, that a pair's ratio from provenance
 equals a fresh render's, and that every preset's frames are unchanged by the information recolour
-({file}`tests/th/frame-digests.txt`). The stub suite runs the guards and, as units of its shards,
+({file}`tests/digests/frame-digests.txt`). The stub suite runs the guards and, as units of its shards,
 the
 provenance checks on each test's quick-gate presets (`ThProv.runAll` and the designer's suites in
-{file}`LeanTests/Gui.lean`; `IDEIL_TH_ONLY=1` runs them alone); the `th-provenance` row of
+{file}`LeanTests/Gui.lean`; `IDEIL_THEME_SUITES_ONLY=1` runs them alone); the `th-provenance` row of
 {file}`scripts/accept.sh` runs them on every preset. For the header it checks that from 80 to 200
 columns,
 and in the GUI from 640 to 2560 points, every toolbar item is drawn whole and a wider window never
 shows less; the filter and the Contrast control by keys and presses
 ({file}`LeanTests/ThHeader.lean`,
-{file}`tests/scenarios/TH18_theme_header.txt`, the hidden {file}`tests/gui/th18_header.txt`); and
+{file}`tests/scenarios/theme_designer_header.txt`, the hidden {file}`tests/gui/theme_header.txt`); and
 every budget
 at both sizes under the timing lock ({file}`LeanTests/ThBudget.lean`).
 

@@ -176,7 +176,7 @@ committed.
 A further golden pins the GUI's hit testing without pixels: for a matrix of chrome states, the stub
 suite probes a grid of window points and digests what a press, a drag and a hover at each point
 would do, along with the named targets and the composed frame, and compares the digests with
-{file}`tests/b5/hit-digests.txt`. A refactor of the hit path or the painters must leave every digest
+{file}`tests/digests/hit-digests.txt`. A refactor of the hit path or the painters must leave every digest
 unchanged; a change that is meant to change them says so and regenerates the file.
 
 Real input — clicking from another app, physical window drags — is checked by hand or with
@@ -438,19 +438,19 @@ tag := "arch-testing-gates"
   copies. Both have allow-lists with a reason per entry and a
   self-test.
 
-: `registry`, `batch-gate-selftest`
+: `registry`, `gate-selftest`
 
   The lists that many branches add to are generated or merged with git's `union` driver
   ({file}`.gitattributes`): the stub suite's units, the default GUI flows
   ({file}`tests/gui/smoke-flows.list`,
-  {file}`tests/gui/t1b-flows.list`), {file}`manual/coverage.tsv`, the recorded digests, the ledger
+  {file}`tests/gui/app-flows.list`), {file}`manual/coverage.tsv`, the recorded digests, the ledger
   of
   {file}`docs/PURITY.md`, the allow-lists and the tables of {file}`docs/FEATURES.md`.
   `scripts/gen-registry.py --check` fails on a line or a key kept twice (what a union merge of two
   edits of one line leaves), on a listed flow without its arm in the runner and on a list without
   its merge rule; its self-test makes two scratch branches that each add to every list and merges
   them. Test modules need no entry in the lakefile: one library covers every module under
-  {file}`LeanTests/`. {file}`scripts/batch-gate.sh` is the one gate a change runs before it is
+  {file}`LeanTests/`. {file}`scripts/gate.sh` is the one gate a change runs before it is
   merged (the build
   with warnings as errors, the change's own tests with the stub units that pin recorded values
   across themes, every fast static and documentation check `qa.sh --quick` runs: these checks and
@@ -524,8 +524,8 @@ that throws is one failed check (`FAIL: unit <name> ended with an error`, `guard
 {file}`LeanTests/Support/Units.lean`) and the units after it run; a name in `IDEIL_TEST_UNITS` that
 matches no unit is a failed check. The stub main installs a hook table that reads no hook, so the
 frame loop keeps frames for the probes and the `@text:` targets as the test build does. Single
-test modules have selectors of their own for a package's own runs (`IDEIL_FXFE1C_ONLY=1`,
-`IDEIL_FXENA_ONLY=1`, `IDEIL_MATH_COST_ONLY=1`, `IDEIL_TH12_ONLY=1`, …), and the long-line bench
+test modules have selectors of their own for a package's own runs (`IDEIL_LONG_LINES_ZOOM_ONLY=1`,
+`IDEIL_WORKSPACE_TOOLCHAIN_ONLY=1`, `IDEIL_MATH_COST_ONLY=1`, `IDEIL_THEME_SLOTS_ONLY=1`, …), and the long-line bench
 runs with `IDEIL_LONG_LINE_BENCH=1` (`IDEIL_LONG_LINE_PROFILE=<kind>`, `IDEIL_LONG_LINE_N`).
 Selectors are for a package's own runs only: the stub check `TestEntryPoints` names every `run` or
 timing entry point under {file}`LeanTests/` that no main's unit lines reach, so a module only a

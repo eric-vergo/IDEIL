@@ -1,6 +1,6 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Fill in tests/gui/t1b_web_nodeview.txt for one built blueprint site (tests/gui/t1b.sh flow `nodeview`).
+"""Fill in tests/gui/web_nodeview.txt for one built blueprint site (tests/gui/app-flows.sh flow `nodeview`).
 
     python3 -I tests/gui/nodeview_flow.py <site html-multi dir> <template> <out script> [name]
 

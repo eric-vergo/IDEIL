@@ -1,0 +1,12 @@
+# The reference state at 1x (IDEIL_GUI_SCALE=1: a 1x backing store on a Retina display).
+# Run by scripts/gui-smoke.sh through scripts/reference-shots.sh with REFERENCE_SHOTS_ENV=IDEIL_GUI_SCALE=1; the probes
+# (gui-smoke): the shot is 1440 points wide at one pixel per point, the editor card's border is one
+# pixel, and the tree's labels have ink.
+resize 1440 900 pt
+wait 2500
+shot reference_1x.png
+menu View Problems
+expect panel ~ problems
+wait 600
+shot v6_1x_panel.png
+quit

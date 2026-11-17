@@ -401,10 +401,10 @@ Tested (the stub suite runs from `LeanTests/Gui.lean`):
 - Project macros: `LeanTests/TexMacros.lean` (a fixture project, links out of it, a FIFO, a changed file,
   restricted mode) and the fuzz targets in `LeanTests/Fuzz/Statements.lean`.
 - The real window: `tests/gui/math_parity.sh` (refuses `--regen`, since new references need KaTeX 0.19.1 in a
-  browser outside IDEiL; refuses an output folder it did not make), the flows `tests/gui/m1_math_mouse.txt`,
-  `m2_math_mouse.txt`, `math_scrolled_mouse.txt`, `math_store_mouse.txt`, `math_masks_mouse.txt` (the real mask
+  browser outside IDEiL; refuses an output folder it did not make), the flows `tests/gui/math_preview_mouse.txt`,
+  `math_lean_mouse.txt`, `math_scrolled_mouse.txt`, `math_store_mouse.txt`, `math_masks_mouse.txt` (the real mask
   store under the stress scenarios), `tex_macros.txt`, the goldens `golden_math_mouse.txt`,
-  `golden_math_md_mouse.txt` and `golden_pane_math.txt` (`tests/gui/golden.sh`), and `t1b_web_static_math.txt`
+  `golden_math_md_mouse.txt` and `golden_pane_math.txt` (`tests/gui/golden.sh`), and `web_static_math.txt`
   for a site's build-time math.
 - The terminal: `tests/scenarios/101_math_tui.txt`, `tests/scenarios/130_math_nested_tui.txt`.
 - The mask store's model: `IdeilGui/MaskStore.lean`, read off the C source, its sizes checked against the C

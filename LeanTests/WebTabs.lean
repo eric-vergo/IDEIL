@@ -161,8 +161,8 @@ private def stubPart (check : Check) : IO Unit := do
     ((g3.curWeb?.map (·.id)) == some 1) s!"{repr (g3.curWeb?.map (·.id))}"
 
 private def jumpPart (check : Check) : IO Unit := do
-  check "parse lean:decl/<pct>" (RunWebJump.parse? "lean:decl/B8.%C2%ABbeta%20gamma%C2%BB" ==
-    some (.decl "B8.«beta gamma»")) ""
+  check "parse lean:decl/<pct>" (RunWebJump.parse? "lean:decl/Viewer.%C2%ABbeta%20gamma%C2%BB" ==
+    some (.decl "Viewer.«beta gamma»")) ""
   check "parse lean:source/<path>:<line>:<col>"
     (RunWebJump.parse? "lean:source/Cayley/X.lean:12:4" == some (.source "Cayley/X.lean" 12 4)) ""
   check "parse lean:Name and non-lean URLs" (RunWebJump.parse? "lean:Test.other" ==
@@ -174,24 +174,24 @@ private def jumpPart (check : Check) : IO Unit := do
   let served : State := { gui with site := { gui.site with url? := some "http://a/" } }
   let (g1, _) := served.openWebTab "http://a/" "A"
   let (j1, jc) := evs g1 [.app (.webEvent "focus" 1 "page"),
-      .app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
+      .app (.webEvent "jump" 1 "lean:decl/Viewer.alpha")]
   check "jump lean:decl → findDecl job, message"
-    (hasJob jc (fun | .findDecl _ n => n == "B8.alpha" | _ => false) &&
-    j1.message.startsWith "Looking for B8.alpha") j1.message
+    (hasJob jc (fun | .findDecl _ n => n == "Viewer.alpha" | _ => false) &&
+    j1.message.startsWith "Looking for Viewer.alpha") j1.message
   let (_, jc2) := evs g1 [.app (.webEvent "focus" 1 "page"),
-      .app (.webEvent "jump" 1 "lean:source/B8/Alpha.lean:3:0")]
+      .app (.webEvent "jump" 1 "lean:source/Viewer/Alpha.lean:3:0")]
   check "jump lean:source → findSource job"
-    (hasJob jc2 (· == .findSource "/w" "B8/Alpha.lean" 3)) s!"{repr jc2}"
+    (hasJob jc2 (· == .findSource "/w" "Viewer/Alpha.lean" 3)) s!"{repr jc2}"
   -- split: the jump focuses the other group first
   let (g2, _) := served.openWebTab "http://a/" "A" (side := true)
   let grp := g2.activeGroup
   let (j3, _) := evs g2 [.app (.webEvent "focus" 1 "page"),
-      .app (.webEvent "jump" 1 "lean:decl/B8.alpha")]
+      .app (.webEvent "jump" 1 "lean:decl/Viewer.alpha")]
   check "jump with a split and the web tab focused: the other group gets the focus"
     (j3.activeGroup != grp && !j3.cur.kind.isWeb) ""
-  let (j4, _) := evs g1 [.app (.declFound "B8/Alpha.lean" (some ("/w/B8/Alpha.lean", 2)))]
+  let (j4, _) := evs g1 [.app (.declFound "Viewer/Alpha.lean" (some ("/w/Viewer/Alpha.lean", 2)))]
   check "declFound after a source jump: the file at the line"
-    (j4.cur.doc.path.toString == "/w/B8/Alpha.lean" ||
+    (j4.cur.doc.path.toString == "/w/Viewer/Alpha.lean" ||
     (j4.message.length > 0)) j4.message
   -- the Lean toolbar button on a page without a lean: URL: message
   let a := RunWebTab.area (layout g1)
@@ -205,7 +205,7 @@ private def jumpPart (check : Check) : IO Unit := do
   let (_, vc) := evs t [.app (.webEvent "viewerOpened" 0 "http://h/")]
   check "viewerOpened → the next line job" (hasJob vc (· == .viewerNext)) ""
   -- the viewer sends the link with its page and the page it is going to
-  let (_, vc2) := evs t [.app (.webEvent "viewer-jump" 1 "lean:decl/B8.alpha\thttp://a/\t")]
+  let (_, vc2) := evs t [.app (.webEvent "viewer-jump" 1 "lean:decl/Viewer.alpha\thttp://a/\t")]
   check "viewer-jump → findDecl + the next line" (hasJob vc2 (· matches .findDecl _ _) &&
     hasJob vc2 (· == .viewerNext)) s!"{repr vc2}"
   let (_, vc3) := evs t [.app (.webEvent "viewerEnded" 0 "")]
@@ -220,30 +220,30 @@ private def bpPart (check : Check) : IO Unit := do
                       site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
   -- Reveal: the declaration at the cursor (outline symbols with their namespace)
   let syms : Array UISymbol :=
-    #[{ name := "B8", kind := "namespace", selection := (⟨0, 0⟩, ⟨0, 2⟩), depth := 0,
+    #[{ name := "Viewer", kind := "namespace", selection := (⟨0, 0⟩, ⟨0, 2⟩), depth := 0,
         range := (⟨0, 0⟩, ⟨9, 0⟩) },
     { name := "alpha", kind := "theorem", selection := (⟨2, 8⟩, ⟨2, 13⟩), depth := 1,
       range := (⟨2, 0⟩, ⟨3, 9⟩) }]
   let s := g.modifyDoc fun d =>
-    { d with buf := Buffer.ofString "namespace B8\n\ntheorem alpha : True := by\n  trivial\n",
+    { d with buf := Buffer.ofString "namespace Viewer\n\ntheorem alpha : True := by\n  trivial\n",
              symbols := syms }
   let s := s.setCursorAt ⟨3, 3⟩
-  check "declAtCursor: namespace + declaration" (s.declAtCursor == "B8.alpha") s.declAtCursor
+  check "declAtCursor: namespace + declaration" (s.declAtCursor == "Viewer.alpha") s.declAtCursor
   let (r1, rc) := evs s [.app (.command .blueprintReveal)]
   check "Reveal → findNode job"
-    (hasJob rc (· == .findNode "/w/_out/site/html-multi" "B8.alpha") && r1.message.startsWith
-    "Looking for B8.alpha") s!"{repr rc}"
+    (hasJob rc (· == .findNode "/w/_out/site/html-multi" "Viewer.alpha") && r1.message.startsWith
+    "Looking for Viewer.alpha") s!"{repr rc}"
   let (r2, rc2) :=
-    evs r1 [.app (.revealFound "B8.alpha" (some ("Chapter-One/index.html", "thm-alpha")))]
+    evs r1 [.app (.revealFound "Viewer.alpha" (some ("Chapter-One/index.html", "thm-alpha")))]
   check "revealFound → the blueprint tab at the node" ((r2.curWeb?.map (·.url)) == some "http://127.0.0.1:9/Chapter-One/#thm-alpha" &&
     rc2.contains .docSwitched) s!"{repr r2.curWeb?}"
   let (r3, rc3) := evs (r2.switchTab 0).1
-    [.app (.revealFound "B8.beta" (some ("Chapter-One/index.html", "lem-beta")))]
+    [.app (.revealFound "Viewer.beta" (some ("Chapter-One/index.html", "lem-beta")))]
   check "a second Reveal reuses the blueprint tab and loads the node" (r3.webTabs.size == 1 &&
     (r3.curWeb?.map fun w => (w.url, w.loadSeq)) == some ("http://127.0.0.1:9/Chapter-One/#lem-beta", 1)) s!"{repr rc3}"
-  let (r4, _) := evs r1 [.app (.revealFound "B8.nope" none)]
+  let (r4, _) := evs r1 [.app (.revealFound "Viewer.nope" none)]
   check "revealFound none → message"
-    (r4.message == "B8.nope is not in the blueprint (no node names it)") r4.message
+    (r4.message == "Viewer.nope is not in the blueprint (no node names it)") r4.message
   let (r5, _) := evs { s with blueprint := { s.blueprint with outExists := false } }
     [.app (.command .blueprintReveal)]
   check "Reveal without a built site → message" (r5.message.startsWith "No built blueprint")
@@ -285,18 +285,18 @@ private def bpPart (check : Check) : IO Unit := do
 
 open Ideil.Project.BlueprintAnchors in
 private def anchorsPart (check : Check) : IO Unit := do
-  check "splitNames: «…» keeps its spaces" (splitNames "B8.«beta gamma» B8.beta" ==
-    #["B8.«beta gamma»", "B8.beta"]) ""
+  check "splitNames: «…» keeps its spaces" (splitNames "Viewer.«beta gamma» Viewer.beta" ==
+    #["Viewer.«beta gamma»", "Viewer.beta"]) ""
   check "idInPage" (idInPage "<div class=\"n\" id=\"x1\" data-lean-decls=\"A.b C.d\">" "C.d" ==
     some "x1" &&
     idInPage "<div id=\"x1\" data-lean-decls=\"A.b\">" "A" == none) ""
   let root : System.FilePath := fixture
-  let n1 ← findNode root "B8.alpha_aux"
+  let n1 ← findNode root "Viewer.alpha_aux"
   check "findNode on the fixture site" (n1 == some ("Chapter-One/index.html", "thm-alpha"))
     s!"{n1}"
-  let n2 ← findNode root "B8.«beta gamma»"
+  let n2 ← findNode root "Viewer.«beta gamma»"
   check "findNode: a «…» name" (n2 == some ("Chapter-One/index.html", "lem-beta")) s!"{n2}"
-  let n3 ← findNode root "B8.nothing"
+  let n3 ← findNode root "Viewer.nothing"
   check "findNode: an unknown name on an anchored site → none (no manifest fallback)"
     n3.isNone ""
   let bp : System.FilePath := "tests/fixtures/blueprint"
@@ -331,12 +331,12 @@ private def anchorsPart (check : Check) : IO Unit := do
   let w0 := { w with url := "http://h/Dependency-Graph/" }
   check "Lean on a graph page without a node view: none (Lean dimmed)"
     (w0.leanTargets.isEmpty && w0.leanOff) s!"{w0.leanTargets}"
-  let src ← resolveSource root "B8/Alpha.lean"
-  check "resolveSource: under the root" (src == some (root / "B8/Alpha.lean")) s!"{src}"
-  let src2 ← resolveSource ("tests/fixtures" : System.FilePath) "B8/Alpha.lean"
+  let src ← resolveSource root "Viewer/Alpha.lean"
+  check "resolveSource: under the root" (src == some (root / "Viewer/Alpha.lean")) s!"{src}"
+  let src2 ← resolveSource ("tests/fixtures" : System.FilePath) "Viewer/Alpha.lean"
   check "resolveSource: under a top-level directory (a package beside the root)"
-    (src2 == some (("tests/fixtures" : System.FilePath) / "web-site" / "B8/Alpha.lean")) s!"{src2}"
-  check "resolveSource: .. refused" ((← resolveSource root "../web-site/B8/Alpha.lean").isNone)
+    (src2 == some (("tests/fixtures" : System.FilePath) / "web-site" / "Viewer/Alpha.lean")) s!"{src2}"
+  check "resolveSource: .. refused" ((← resolveSource root "../web-site/Viewer/Alpha.lean").isNone)
     ""
 
 open Ideil.Project.Serve in
@@ -365,7 +365,7 @@ private def servePart (check : Check) : IO Unit := do
     let base := srv.url
     let (c1, b1) ← curl #[base]
     check "serve: GET / → 200, the index page"
-      (c1 == "200" && (b1.splitOn "B8 FIXTURE BLUEPRINT").length > 1) c1
+      (c1 == "200" && (b1.splitOn "Viewer FIXTURE BLUEPRINT").length > 1) c1
     let (c2, _) ← curl #[base ++ "nope.html"]
     check "serve: missing → 404" (c2 == "404") c2
     let (c3, _) ← curl #[base ++ "../../etc/passwd"]

@@ -419,7 +419,7 @@ Tested:
 - `LeanTests/ResizeScroll.lean`, `tests/scenarios/08_resize.txt`: the kept and clamped scroll on a
   resize in both axes and both groups, and the sweep of every command that leaves the caret alone.
 - `LeanTests/ScrollbarsTabsMouse.lean`, `LeanTests/TabStripRegressions.lean`,
-  `tests/gui/v5_tabs_mouse.txt`: the tab strip by mouse.
+  `tests/gui/tab_strip_mouse.txt`: the tab strip by mouse.
 - `tests/gui/scrollbar_editor_mouse.txt`, `tests/gui/scrollbar_tree_mouse.txt`: scroll bars driven in
   the GUI.
 - `scripts/parity.sh` (metric M2, see `vscode-parity.md`): the notch, a burst of five notches in one

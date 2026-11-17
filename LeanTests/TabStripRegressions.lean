@@ -39,8 +39,8 @@ def packageDirs (check : Check) : IO Unit := do
      Ideil.Project.lakePackageDirName "proofwidgets" == "proofwidgets" &&
      Ideil.Project.lakePackageDirName "«a.b»" == "a.b" &&
      Ideil.Project.lakePackageDirName "" == "") ""
-  let rok ← IO.FS.readFile "tests/fixtures/manifests/rok5.json"
-  let noper ← IO.FS.readFile "tests/fixtures/manifests/noper5.json"
+  let rok ← IO.FS.readFile "tests/fixtures/manifests/rokicki.json"
+  let noper ← IO.FS.readFile "tests/fixtures/manifests/noperthedron.json"
   let names (m : String) := (Ideil.Project.manifestPackageDirs "/r" m).map fun d =>
     (d.toString.drop "/r/.lake/packages/".length).toString
   let rn := names rok

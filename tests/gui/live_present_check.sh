@@ -16,7 +16,7 @@
 # locked tail); this is the part that runs anywhere.
 #   bash tests/gui/live_present_check.sh [<binary>]   (default .lake/build/bin/ideil-gui)
 # Exit status: 0 when both cases hold; 1 otherwise.
-# Shell, not Lean: it launches the built app and reads its log, as tests/gui/a4_live_check.sh does.
+# Shell, not Lean: it launches the built app and reads its log, as tests/gui/live_resize_check.sh does.
 set -u
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"

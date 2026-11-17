@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# A hostile project for the trust audit (tests/gui/t1b.sh flow `hostile`): everything a downloaded folder
+# A hostile project for the trust audit (tests/gui/app-flows.sh flow `hostile`): everything a downloaded folder
 # could carry to make IDEiL run its code or read outside it, each part writing a marker or leaving a trace when it
 # acts. Usage: bash tests/gui/hostile-project.sh <dir> (an empty folder under /tmp). It writes:
 #   <dir>/proj       the project: a lakefile whose elaboration, `script` and `post_update` write markers; a Lean

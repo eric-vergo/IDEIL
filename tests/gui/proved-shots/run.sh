@@ -252,7 +252,7 @@ small() {
 }
 
 # replay_state <name> forgeddep|namesake: tests/fixtures/replay-states set up as the replay flow of
-# tests/gui/t1b.sh does, its dependency a git repository at /Volumes/Home/<name>-dep; prints its path.
+# tests/gui/app-flows.sh does, its dependency a git repository at /Volumes/Home/<name>-dep; prints its path.
 replay_state() {
   local p="$vol/$1" st="$2" dep="$vol/$1-dep" fx="$root/tests/fixtures/replay-states" sub
   sub=dependency; [ "$st" = namesake ] && sub=namesake

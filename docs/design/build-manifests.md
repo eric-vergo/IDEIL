@@ -320,8 +320,8 @@ beside the frame loop.
 - `tests/build/rebuild-compare.sh`: the second-folder rebuild.
 - `LeanTests/LocalHardening.lean`: no home path in built binaries.
 - `LeanTests/OwnSourceLinks.lean`: parsing of `ideil:source` links, the read-only open, the status bar and the
-  bounds on a temporary tree with a link pointing outside; `tests/gui/d4_source.txt` and, in a bundle,
-  `tests/gui/d4_bundle_source.txt`.
+  bounds on a temporary tree with a link pointing outside; `tests/gui/manual_source_links.txt` and, in a bundle,
+  `tests/gui/bundle_manual_source.txt`.
 - `manual/tests/RoleChecks.lean`: every element and role fails on a broken name with exactly the expected errors.
 - `scripts/api-coverage.sh`: the committed API pages are what the generator writes.
 - Proved: `relOk_join` and `resolve_within` in `proofs/IdeilProofs/Project/OwnSource.lean` (a link's path stays

@@ -30,7 +30,7 @@ Every bound compares two places of the same file measured in the same run, so a 
 both alike; a check over its bound is measured up to twice more before it fails.
 
 `IDEIL_LARGE_FILE_CHROME_BENCH=1 ideil-gui-test` prints the phase table only (`bench`;
-`IDEIL_LFC_PROFILE=<line>` types 400 keys on that line instead, for a sampler).
+`IDEIL_LARGE_FILE_CHROME_PROFILE=<line>` types 400 keys on that line instead, for a sampler).
 -/
 
 namespace LargeFileChrome
@@ -118,7 +118,7 @@ partial def withJobs (s : State) (cmds : Array Cmd) (rounds : Nat := 3) : IO Sta
 redo, far jumps), a frame each, the in-process jobs run once every 23 frames (`withJobs`), with
 the resident memory and what the tab keeps (the undo history's steps and the lines they hold, the
 redo list, the lexer's change log, its per-line states, the outline) every `every` frames:
-`IDEIL_LFC_MEM=<frames>`. -/
+`IDEIL_LARGE_FILE_CHROME_MEM=<frames>`. -/
 def memBench (frames : Nat) (every : Nat := 500) : IO Unit := do
   IO.println s!"mem: process {(← rssKb) / 1024} MB"
   let lines := declLines 500000
@@ -215,15 +215,15 @@ def keptReport (s : State) : IO String := do
   return s!"a keystroke at the end {median a / 1000} µs; with the state kept in a global \
     reference after each frame, as the test build's frame loop keeps it, {median b / 1000} µs"
 
-/-- Prints the phase table of the declarations file (`IDEIL_LFC_MEM=<frames>`: the memory over
+/-- Prints the phase table of the declarations file (`IDEIL_LARGE_FILE_CHROME_MEM=<frames>`: the memory over
 mixed edits instead, `memBench`). -/
 def bench : IO Unit := do
-  if let some n := (← IO.getEnv "IDEIL_LFC_MEM").bind String.toNat? then
+  if let some n := (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_MEM").bind String.toNat? then
     memBench n
     return
-  -- `IDEIL_LFC_PROFILE=<line>`: 400 keys typed on that line (1-based), for a sampler attached from
+  -- `IDEIL_LARGE_FILE_CHROME_PROFILE=<line>`: 400 keys typed on that line (1-based), for a sampler attached from
   -- outside
-  if let some l := (← IO.getEnv "IDEIL_LFC_PROFILE").bind String.toNat? then
+  if let some l := (← IO.getEnv "IDEIL_LARGE_FILE_CHROME_PROFILE").bind String.toNat? then
     let s := declState 500000
     IO.println (report s!"500,001 declarations, line {l}, 400 keys" (← keys s ⟨l - 1, 5⟩ 400))
     return
