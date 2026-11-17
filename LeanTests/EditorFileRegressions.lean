@@ -57,7 +57,9 @@ def run (check : Check) : IO Unit := do
   check "edit inside a documented decl clears its mark"
     ((Chrome.declAt ds b2 8).isNone && (Chrome.declAt ds b2 1).isSome) ""
   let st : State := { State.ofDoc { buf := b } 100 30 with }
-  let st := { st with docs := st.docs.modify 0 fun d => { d with declStatus := some ds } }
+  -- (the engine stated this text finished: the tick and the ring need that)
+  let st := { st with docs := st.docs.modify 0 fun d =>
+    { d with declStatus := some ds, verdict := { d.verdict with engine := some (.ready, d.editGen) } } }
   -- (a replayed command is the ring; the re-check's acceptance of the file is the tick)
   let stAcc := { st with docs := st.docs.modify 0 fun d =>
     { d with declStatus := some (ds.mergeKernel { accepted := true }) } }
