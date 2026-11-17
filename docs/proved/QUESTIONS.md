@@ -34,7 +34,9 @@ return to a kept engine whose text was sent while hidden (`sendHidden`)?
 
 **Q2c.** The gutter withholds the tick and the ring unless the document's engine item is `ready` for the current
 generation, but a document for which no engine item was reported at all shows its declaration statuses as they
-are (`Ideil/UI/Chrome.lean` `declMark`, the last case). Can a document carry declaration statuses with a
+are, the `✓✓` tick in the success colour included for a status whose kernel state is `verified`
+(`Ideil/UI/Chrome.lean` `declMark`, the last case; `docs/design/proved-and-marks.md`, "Which mark needs which
+statement"). Can a document carry declaration statuses with a
 `verified` kernel state while it has no engine item (a restore, a tab moved between editor groups, a recovery
 copy)?
 

@@ -102,7 +102,8 @@ have changed what it means, so its mark waits for the next statuses. The tick (`
 only while the document's engine item is `ready` for the text's current generation
 (`EditorDoc.verdict`): not while the engine checks again after a restart, is stopped or no longer
 confirmed, and neither tick nor dash for a file checked without the project's settings
-(`EngineRun.noProject`). -/
+(`EngineRun.noProject`). For a document of which no engine item was reported at all, the
+statuses are shown as they are, the tick included. -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let ds ← s.cur.declStatus
   let d ← declAt ds s.buf line

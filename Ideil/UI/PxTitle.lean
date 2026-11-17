@@ -9,13 +9,17 @@ import Ideil.UI.VM.Types
 /-!
 # The title bar (the command bar row) in pixels
 
-VS Code's custom title bar content (`docs/design/chrome.md`, "Title bar"), under the
-native macOS title bar IDEiL keeps: the `≡` menu and ← → (Go Back / Forward, dim when there is
-nothing that way) at the left, the command center in the middle (`commandCenter.background`, its
-border, radius 6, 22 high, at most 38 % of the window and 600: the search icon and
-`file — workspace`, 12 points), the layout toggles at the right (`layout-sidebar-left`,
-`layout-panel`, `layout-sidebar-right` for the infoview; the shown ones in the foreground colour).
-Each item stands for its cell of the bar row (`Layout.barCols`, `barBox`, `cellOf`), so the bar's
+VS Code's custom title bar content (`docs/design/chrome.md`, "Title bar") in the title row (with
+the unified title bar it starts after the traffic lights, `PxGeom.titleInset`, and a press on the
+row outside the controls drags the window, `noDrag`): the `≡` menu and ← → (Go Back / Forward,
+dim when there is nothing that way) at the left; the command center in the middle (the
+`commandBar` colour, `toolbarHoverBg` under the pointer, a `commandBarBorder` border, radius 6,
+22 high, at most 38 % of the window and 600: the search icon and `file — workspace`, 12 points);
+the layout toggles at the right when there is room beside the command center
+(`layout-sidebar-left`, `layout-panel`, `layout-sidebar-right` for the infoview): filled while
+their part is shown, the `-off` outline while it is hidden, both in the foreground colour, and
+the infoview's filled and dim while it yields to a split. Without icons (the text-only metrics)
+only the command center is drawn. Each item stands for its cell of the bar row (`Layout.barCols`, `barBox`, `cellOf`), so the bar's
 cell rules apply. The controls are semantic targets (`Target`): the bar's hit rectangles (`hits`)
 give both its named targets and its layer of the GUI hit map (`layer`). -/
 
@@ -53,7 +57,7 @@ inductive Target
   | back
   /-- Go Forward. -/
   | forward
-  /-- The layout toggles. -/
+  /-- The side bar's layout toggle. -/
   | sidebar
   /-- The panel's layout toggle. -/
   | panel
@@ -79,7 +83,9 @@ def cellOf (l : Layout) : Target → Nat × Nat
   | .infoview => (l.barCols.2.2.2.2, l.commandBar.y)
   | .centre => (l.barBox.x + 1, l.commandBar.y)
 
-/-- The bar's items: (control, icon, box, the cell it stands for). -/
+/-- The bar's items: (control, icon, box, the cell it stands for): the menu and the two arrows
+at the left, and the three layout toggles at the right when the bar has room for them beside the
+command center; empty without a title bar. -/
 def items (s : State) (l : Layout := layout s) :
     Array (Target × Nat × PxRect × (Nat × Nat)) := Id.run do
   let some p := l.px | return #[]
@@ -101,7 +107,8 @@ def items (s : State) (l : Layout := layout s) :
         item .infoview cpInfo (r - min r 34)]
   return out
 
-/-- The command center's box (centred). -/
+/-- The command center's box: centred in the window, 22 high, as wide as 38 % of the window and
+at most 600; `none` without a title bar or a command box in the bar row. -/
 def centre (s : State) (l : Layout := layout s) : Option PxRect := do
   let _ := s
   let p ← l.px
@@ -110,8 +117,9 @@ def centre (s : State) (l : Layout := layout s) : Option PxRect := do
   return ⟨(p.window.w - min p.window.w w) / 2, p.title.y + (p.title.h - min p.title.h 22) / 2, w,
     22⟩
 
-/-- The painter of the title bar in points: the `≡` menu and the back / forward arrows, the
-command center and the layout toggles; empty without a title bar. -/
+/-- The painter of the title bar in points: the command center, and with icons the `≡` menu, the
+back / forward arrows and the layout toggles (`items`), each with its hover background; empty
+without a title bar. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.title.isEmpty then return #[]

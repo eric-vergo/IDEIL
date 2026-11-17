@@ -68,7 +68,7 @@ PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
 STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites reach product-names merge-markers release-check gui-flows registry
 gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
-par-selftest docs-selftest accept-selftest style doc-check abbrev-sync theme-sync art-sync
+par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-sync theme-sync art-sync
 dmg-layout menu-check-guard feature-coverage api"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"

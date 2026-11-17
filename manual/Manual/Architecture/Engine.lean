@@ -94,7 +94,10 @@ the fly (Restart, a change of engine), and wrap it in tests. Its contract, state
 
 * *One document.* {name}`Ideil.Engine.Engine.openDoc` opens (or replaces) the document and
   {name}`Ideil.Engine.Engine.update` replaces its whole text under an increasing version. The
-  editor holds one engine, which follows the active tab: a tab switch opens that tab's text.
+  editor keeps one supervised engine, and so one worker, per open tab
+  ({ref "arch-engine-pool"}[A Worker per Open Document]): a tab switch makes that tab's engine the
+  active one without elaborating the file again. The embedded engine (one per process) and a
+  project's external server are shared, and follow the document shown.
 * *Mutations never block on elaboration.* `openDoc` and `update` hand the text over and return;
   elaboration runs in background tasks. {name}`Ideil.Engine.Engine.status` (busy, how far
   elaboration got, the last error, a label for the status bar, a one-shot note) and

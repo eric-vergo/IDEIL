@@ -9,11 +9,13 @@ import Ideil.UI.PxThemeEd
 
 VS Code's image preview has no toolbar of its own
 (its zoom is a status bar item); IDEiL keeps its row of controls, drawn as VS Code's toolbar
-actions: `screen-full` (Fit), `1:1` as a small text action (no codicon names it), `zoom-in`,
-`zoom-out`, each a 22 point action on the first row standing for its `[…]` cells (the cell rules,
-the hand pointer and the scripts' cells keep working); the scale (`fit`, `150%`) and the info row
-(`a.png 2×3 PNG 75 B`) in the UI font, dim; while the file is being read, `a.png checking…` in
-that row. The picture itself is the texture (`View.images`).
+actions on the first row: `screen-full` (Fit), `1:1` as a small text action (no codicon names
+it, as wide as its text), `zoom-in`, `zoom-out` (22 points each), each standing for its `[…]` cells
+(the cell rules, the hand pointer and the scripts' cells keep working). The scale and the file's
+facts are status bar items, as in VS Code's image preview (`Chrome.statusRightParts`). The bottom
+row covers the reducer's info row: while the file is being read it says `a.png checking…` in the
+UI font, dim, and for an image PILean generated it shows the source line as a link
+(`sourceBox?`). The picture itself is the texture (`View.images`).
 
 ## References
 
@@ -46,8 +48,10 @@ def controls (s : State) (l : Layout := layout s) :
     x := x + w + 4
   return out
 
-/-- The painter of the image tab's control row in points: its background, the hovered action's
-pill, each action's icon or text, the scale and the info row; empty for another tab kind. -/
+/-- The painter of the image tab's rows in points: the control row's background, the hovered
+action's pill and each action's icon or text; the bottom row's background with the `checking…`
+note while the file is read and the source line of a generated image (its pill under the
+pointer); empty for another tab kind. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let cs := controls s l
   if cs.isEmpty then return #[]
@@ -67,8 +71,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     if cp == 0 then
       out := out.push (.text (b.x + 5) (b.y + (b.h - min b.h (m.lineBox 12 600)) / 2) t 12 fg 600)
     else if m.icons then out := out.push (.icon cp (b.x + 3) (b.y + (b.h - min b.h 16) / 2) 16 fg)
-  -- the scale and the file's facts are status bar items now (VS Code's image preview
-  -- entries: `Chrome.statusRightParts`); the info row's cells are covered (the picture's area)
+  -- the scale and the file's facts are status bar items (VS Code's image preview entries:
+  -- `Chrome.statusRightParts`); the info row's cells are covered (the picture's area)
   let a := RunImage.area l
   if a.h ≥ 2 then
     let (_, yb) := p.cellPt p.tiles l.text.x (a.y + a.h - 1)

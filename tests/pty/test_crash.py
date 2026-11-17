@@ -634,7 +634,7 @@ class NoSettingsRecoveryTest(unittest.TestCase):
         a = self.open(env)
         a.send_keys("-- unsaved")
         a.wait_for(r"n\.lean\*")
-        time.sleep(3.5)  # the copy is due two seconds after the edit
+        time.sleep(3.5)  # the copy is due one second after the edit (at most three after the first)
         self.assertEqual(os.listdir(target), [], "nothing written through the link")
         a.signal(signal.SIGKILL)
         a.wait_until(lambda x: not x.proc.isalive(), "the app ended", 10)

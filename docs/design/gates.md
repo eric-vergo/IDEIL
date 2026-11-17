@@ -205,7 +205,7 @@ serial run (`--serial` runs them one at a time). `--quick` leaves out the stress
 stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), the stub suite's shards
 `gui-1` … `gui-4` and `gui-timing`, `engine-unit`, `auto-blueprint`, `pty`, `docs`, `api`,
 `purity`, `layer`, `style`, `doc-check`, `feature-coverage`, `brand`, the sync stages (`abbrev-sync`,
-`theme-sync`, `art-sync`), `fuzz`, `proofs`, `reach`, `product-names`, `gui-flows`, `registry`,
+`casefold-sync`, `theme-sync`, `art-sync`), `fuzz`, `proofs`, `reach`, `product-names`, `gui-flows`, `registry`,
 `merge-markers`, `trust-suites`, `toolchain-suites`, `provenance`, `local-headers`, `dmg-layout`,
 `dmg-build`, the self-tests of the gate's own tools, and `crashdump` last.
 

@@ -320,10 +320,11 @@ tag := "arch-testing-gates"
   ({file}`proofs/ProofsCheck.lean`) with a self-test on planted faults
   ({file}`tests/fixtures/proofs/`).
 
-: `abbrev-sync`, `theme-sync`, `art-sync`
+: `abbrev-sync`, `casefold-sync`, `theme-sync`, `art-sync`
 
-  The generated abbreviation table and the VS Code theme tables are regenerated from their vendored
-  sources and must match the committed ones. The pictures are Lean values drawn by `ideil-art`
+  The generated abbreviation table, the case-folding table ({file}`Ideil/Core/CaseFold.lean`, from
+  the Unicode data) and the VS Code theme tables are regenerated from their sources and must match
+  the committed ones. The pictures are Lean values drawn by `ideil-art`
   ({file}`IdeilArt/Main.lean`, with PILean): `ideil-art check` renders the app icon set, the Welcome
   page's mark, both
   disk-image backgrounds and the drawn file icons, compares the SHA-256 of each with
