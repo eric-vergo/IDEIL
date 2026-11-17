@@ -87,3 +87,6 @@ dangling scripts/purity-doc.py not-in-the-ledger
 dangling scripts/release_check.py .
 dangling scripts/toolchain-suites-check.py ^tests/
 dangling scripts/trust-suites-check.py ^(tests/gui|LeanTests)/(good|bad|Good|Bad)
+# Files of other repositories named with their repository (`pilean:`, the generator's fork).
+dangling docs/proved/FIGURES.md ^docs/(PROOFS|TRUST)\.md
+dangling docs/proved/SITES.md ^tests/VersoBlueprintTests/

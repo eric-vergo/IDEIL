@@ -1,60 +1,70 @@
-# Choices the owner has not confirmed
+# Choices open to discussion
 
-The wording and design choices made in this round that are recorded as "defaults taken, pending the owner's
-review" (`docs/decisions/WP8-R8-X5-what-proved-means.md`, `docs/decisions/WP8-FX-V-verdicts-and-permits.md`,
-`docs/status/R8-X5.md`, `docs/status/WP8-FX-V.md`, `docs/status/WP8-FX-QA8.md`). Each: what was chosen, the
-alternatives, and the argument for each side. A reviewer's opinion on any of them is welcome.
+Wording and design choices behind the marks where a careful reader could reasonably choose otherwise. Each
+gives what IDEiL does, the alternatives, and the case for each side. A reviewer's view on any of them is
+welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-kernel-replay.md` and
+`docs/design/project-settings.md` record further alternatives that were weighed.
 
-## 1. The verb "proved" in "Lean statement proved" (changed since the first version of this packet)
+## 1. The verb "proved" in "Lean statement proved"
 
-- **Now.** The badge says "Lean statement proved" only when a kernel replay (the toolchain's `leanchecker`, run
-  while the site is generated) accepted the judged theorem with every constant it depends on, in the project,
-  in its dependencies and in Lean's own library, starting from an empty environment
-  (`docs/decisions/WP8-FX-SITE-replay-what-is-reached.md`). Otherwise it says "Proof
-  rejected by the kernel checker", or the stricter wording "Same Lean statement as the challenge; no sorry;
-  permitted axioms: as the compiled files report, not replayed by a kernel" (`SITES.md`; `MATRIX.md` rows M1, M10
-  to M13).
-- **Still a choice.** Whether "proved" is the right verb even after this replay: it does not rebuild from source
-  in a sandbox, it shares its kernel with the elaborating `lean`, and it checks an export that the generator
-  itself writes. The band under the headline says so. The alternative is to reserve "proved" for a result of
-  `lake comparator` and say "Same Lean statement; kernel replay accepted".
-- **Also a choice.** One export holds what every node and every judged theorem depends on, checked within a time
-  limit (480 s in IDEiL, 900 s in `vbp build`); a rejected replay takes the positive mark from every node of the
-  site. Lean's own library is checked with everything else. An unchanged project still pays for writing the
-  export on every build.
+- **Chosen.** The badge says "Lean statement proved" only when the comparison with the challenge holds and a
+  kernel replay (the toolchain's `leanchecker`, run while the site is generated) accepted the judged theorem
+  with every constant it depends on, in the project, in its dependencies and in Lean's own library, starting
+  from an empty environment, and found no axiom under it that the challenge does not permit. Otherwise it says
+  "Proof rejected by the kernel checker", or "Same Lean statement as the challenge; no sorry; permitted axioms:
+  as the compiled files report, not replayed by a kernel" (`SITES.md`; `MATRIX.md` rows M1, M10 to M13).
+- **Alternative.** Reserve "proved" for a result of `lake comparator` and say "Same Lean statement; kernel
+  replay accepted" here.
+- **For "proved".** It is what the replay establishes for that theorem as a Lean statement: a kernel accepted
+  the theorem and everything it rests on, from nothing, and its axioms are the permitted ones. The line under the
+  badge says exactly what was checked, and the text under the cards says what the comparison does not do.
+- **Against.** The replay does not rebuild from source in a sandbox, its kernel is the same kernel the
+  elaborating `lean` runs, and it checks an export the generator itself writes; a badge is read before its
+  footnote.
 
-## 2. "Lean complete" versus "sorry-free"
+## 2. "Lean complete" counts nodes that rest on an axiom
 
-- **Chosen.** "Lean complete" for "no sorry in a node's Lean code or in what it uses", for theorems and
-  definitions alike; the bar's other states ("dependencies too", "a dependency is not") are about completeness.
-- **Alternative.** "sorry-free", or "no sorry".
-- **For "complete".** Consistent with the bar; reads naturally for definitions, which are never "proved".
-- **Against.** "Complete" suggests "finished, nothing more to check". The count includes nodes whose proof rests
-  on a project axiom or on compiled code (`fork:src/VersoBlueprint/Stats/Collect.lean` `leanProgressOf`), which
-  the node marks show with `⚠`, not `✓`: the count and the marks disagree in tone for those nodes. "sorry-free"
-  says exactly what is counted. The colours now follow the kernel replay (`SITES.md` "Colour"): the count's
-  words stay "Lean complete" and "Fully closed" in every state, with "as the compiled files report, not
-  replayed by a kernel" or "this build was rejected by the kernel checker" beside them when no accepted replay
-  of every node stands behind them.
-- **Settled** (`docs/decisions/WP8-FX-SITE-replay-what-is-reached.md`): a node that rests on an axiom outside
-  the standard three is no longer filled green, and one such node keeps the site's counts, bars and legends
-  grey with the reason. It is still counted under "Lean complete". The alternative that remains: take such
-  nodes out of that count, or show them as a segment of their own.
+- **Chosen.** "Lean complete" means "no sorry in a node's Lean code or in what it uses", for theorems and
+  definitions alike. A node whose proof rests on a project axiom or on compiled code counts as Lean complete
+  (`fork:src/VersoBlueprint/Stats/Collect.lean` `leanProgressOf`), while its mark is `⚠`, its fill is grey, and
+  one such node keeps the site's counts, bars and legends grey with the reason ("N nodes with Lean code rest on
+  an axiom outside Lean's standard three, which a kernel accepts without a proof"; `MATRIX.md` row M5).
+- **Alternatives.** Say "sorry-free" or "no sorry" instead of "Lean complete"; take such nodes out of the count;
+  show them as a segment of their own in the bar.
+- **For "complete" as it is.** Consistent with the bar's other states ("dependencies too", "a dependency is
+  not"); reads naturally for definitions, which are never "proved"; the colour and the sentence beside the count
+  already withhold the positive reading.
+- **Against.** "Complete" suggests "finished, nothing more to check"; the count and the marks disagree in tone
+  for those nodes (`QUESTIONS.md` Q17); "sorry-free" says exactly what is counted.
 
-## 3. The mark of a file no second checker has checked (changed since the first version of this packet)
+## 3. The mark of a file no second checker has checked
 
-- **Now.** One tick: `✓✓` in the success colour (saved, and an independent check accepted this text). The state
-  "Lean's elaborator reported no errors or warnings; no second checker" is a dimmed dash (`–`), on the tab and
-  in the gutter, and its words claim no kernel verdict. The engine item's idle mark is the word `idle`.
+- **Chosen.** One tick: `✓✓` in the success colour (saved, and an independent check accepted this text). The
+  state "Lean's elaborator reported no errors or warnings; no second checker" is a dimmed dash (`–`), on the
+  tab and in the gutter, and its words claim no kernel verdict. The engine item's idle mark is the word `idle`.
+- **Alternatives.** A dimmed tick; a ring; a dot; no mark at all; a single green tick for the accepted state
+  instead of the double one.
 - **For the dash.** A tick is read as "right" whatever its colour; the state establishes only that one program
-  reported nothing bad, and a forged theorem is in exactly this state until it is saved. The dash also differs
-  from the tick by shape, at every gutter width and without colour.
+  reported nothing bad, and a forged theorem is in exactly this state until it is saved. The dash differs from
+  the tick by shape, at every gutter width and without colour. The ring is the lean4lean replay's mark, the dot
+  the tab's unsaved mark, and "no mark" would not tell "finished without a report" from "not looked at yet".
 - **Against.** Most of the time a user is in this state (typing; the re-check runs on save), and some will miss
-  the tick beside a theorem Lean has just finished. A ring, a dot or no mark at all were the other candidates
-  (`docs/decisions/WP8-FX-V2-replay-and-marks.md` §2).
-- **Also a choice.** The accepted mark stays a double tick, though a single green tick would now be unambiguous.
+  the tick beside a theorem Lean has just finished. The double tick, kept for the accepted state, could be a
+  single tick, since no other state has a tick.
 
-## 4. Refusing the user's git commands in repositories with filter drivers
+## 4. A check without the project's settings is shown, with every positive mark withheld
+
+- **Chosen.** When Lake gives no answer for a file (an import not built, a lookup over its limit, a toolchain
+  not installed), IDEiL still elaborates it, shows the errors found, and withholds every positive mark: `L?`,
+  no dash and no tick in the gutter, no `✓` in the bar (`VOCABULARY.md`, "A qualifier").
+- **Alternative.** Elaborate nothing when Lake gives no answer, as Lean's own server reports the failure at the
+  import line.
+- **For showing.** Errors found without the options are real problems far more often than not, and a project
+  that is only partly built still shows its files' errors; bad news is not a positive mark.
+- **Against.** A file elaborated with the wrong options can show errors that `lake build` would not, and
+  warnings that differ; the cleaner rule has one state fewer to explain.
+
+## 5. Refusing the user's git commands in repositories with filter drivers
 
 - **Chosen.** In a trusted folder the user's commit, stash, add and reset from IDEiL run the repository's hooks,
   as `git` in a terminal does; in a repository whose own configuration defines a filter driver (as a large-file
@@ -66,7 +76,7 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
 - **Against.** Users of such repositories lose IDEiL's git commands entirely; trust already lets the folder's
   code run (Lake, `#eval`), so one more program is not a new kind of risk once the folder is trusted.
 
-## 5. The restricted folder's terminal
+## 6. The restricted folder's terminal
 
 - **Chosen.** A restricted folder's terminal starts in the user's home folder with a line that says why and gives
   the `cd` (`restrictedShellNotice`).
@@ -77,17 +87,18 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
 - **Against.** It surprises users who expect the terminal in the project; entering the folder is one `cd`
   away and then runs the same prompt anyway.
 
-## 6. No numbering on generated sites
+## 7. No numbering on generated sites
 
 - **Chosen.** A site generated from code numbers nothing, also no chapters; nodes are titled "Theorem
   FULL.NAME". A written blueprint keeps its author's numbers. A paper's number appears only from
   `informal-claims.json`.
 - **Alternative.** Keep numbers with a prefix ("node 2.28").
-- **For none.** A prefixed number is still quoted as a number; in the example the site's "Theorem 2.28" was the
-  paper's Theorem 2.2.
+- **For none.** A prefixed number is still quoted as a number: in the example port, the blueprint Create from
+  Code writes numbers the main theorem 2.28, while the paper's result is its Theorem 2.2 (`MATRIX.md` rows M6
+  and M7; on the written blueprint the link says "This site's Theorem 2.28").
 - **Against.** Long declaration names are harder to cite and to scan; chapter numbers carry no such risk.
 
-## 7. Attestations unsigned
+## 8. Attestations unsigned
 
 - **Chosen.** An attestation in `informal-claims.json` is free text (who, when, a note), shown as "Attested by
   NAME, DATE: NOTE" with "An attestation is a person's statement, not a check."; IDEiL does not verify who wrote
@@ -98,24 +109,41 @@ alternatives, and the argument for each side. A reviewer's opinion on any of the
 - **Against.** Anyone who can edit the file can attest in anyone's name; a signature would at least bind a key to
   the statement as it was.
 
-## 8. Without `comparator.json` the permitted axioms are the standard three
+## 9. The site's kernel checker is the project toolchain's program
 
-- **Chosen.** The `Comparator/Challenge.lean` layout without a configuration file judges every theorem of the
-  challenge and permits Lean's standard three (before: any axiom).
-- **For.** A project axiom is never hidden behind "proved". **Against.** `lake comparator` is configured by
-  that file (the fork reads it as `lake comparator` does and requires its `permitted_axioms` field,
-  `ChallengeConfig.parse`), so for the layout without it the rule is the site's own.
+- **Chosen.** The site's replay runs the `leanchecker` of the project's own Lean installation (IDEiL passes it
+  as `LEAN_SYSROOT`; `vbp build` gets it from Lake), and the page names the program that ran. IDEiL's checker
+  pins (`Ideil/Kernel/CheckerPins.lean`), which the editor's re-check requires, are not applied to it
+  (`SITES.md`, "The kernel replay").
+- **Alternative.** Compare the site's checker with a recorded size and SHA-256 too, as the re-check does, and
+  give no verdict from any other program.
+- **For the project's program.** The site reports on the project's build; its compiled modules were written by
+  that toolchain, and a site built with `vbp build` outside IDEiL says the same as one IDEiL builds. A project on
+  another Lean version has no pin IDEiL could know.
+- **Against.** A toolchain folder can hold any program under that name; the editor's strongest mark already
+  refuses that, and the site's strongest word could follow the same rule for IDEiL's own toolchain.
 
-## 9. Smaller ones
+## 10. Without `comparator.json` the permitted axioms are the standard three
+
+- **Chosen.** The `Comparator/Challenge.lean` layout without a configuration file judges every authored theorem
+  of the challenge and permits Lean's standard three.
+- **For.** A project axiom is never hidden behind "proved".
+- **Against.** `lake comparator` is configured by that file (the fork reads it as `lake comparator` does and
+  requires its `permitted_axioms` field, `ChallengeConfig.parse`), so for the layout without it the rule is the
+  site's own.
+
+## 11. Smaller ones
 
 | Chosen | Alternative | Note |
 |---|---|---|
-| The feature keeps the name "the verified re-check" (manual, the tab's hover lines) | "the re-check", "the second check" | "verified" names the checker's mode (`con-leche --verified`); labels that state an outcome no longer use the word |
-| The image tab says "matches its manifest" | "verified" (before) | the manifest ships with the image |
-| The Comparator audit says "Printed statements match" | "Solution matches" (before) | printed text can be equal for different terms |
-| The chapter table's last column counts nodes whose own Lean code has no `sorry` | only those whose dependencies are complete too (before) | |
-| A tab whose text changed while hidden shows `?` "Changed since its last check" | keep the old mark (VS Code keeps its decorations) | |
+| The feature keeps the name "the verified re-check" (manual, some tab hover lines) | "the re-check", "the second check" | "verified" names the checker's mode (`con-leche --verified`); labels that state an outcome do not use the word alone |
+| The image tab says "matches its manifest" | "verified" | the manifest ships with the image |
+| The Comparator audit says "Printed statements match" | "Solution matches" | printed text can be equal for different terms |
+| The chapter table's last column counts nodes whose own Lean code has no `sorry` | only those whose dependencies are complete too | |
+| A tab whose text changed while hidden shows `Δ` "Changed since its last check" | keep the old mark (VS Code keeps its decorations) | |
 | Gutter marks of declarations below an edit disappear until the next statuses | keep them | |
 | The claims file is `informal-claims.json` | fields in `comparator.json`; a blueprint option | the judge's file would make a claim read as judged |
 | The line under chapter-card statements on every card with both columns | only on cards without a claim | |
-| With Lean's own kernel switched off (`IDEIL_KERNEL=skip`) a saved file the re-check accepted gets `✓✓`; its hover names what was skipped | keep a warning mark as long as the kernel is off | the mark follows what was checked; `HISTORY.md` J2 |
+| With Lean's own kernel switched off (`IDEIL_KERNEL=skip`) a saved file the re-check accepted gets `✓✓`; its hover names what was skipped | keep a warning mark as long as the kernel is off | the mark follows what was checked |
+| A rejected site replay takes the positive mark from every node | per-node verdicts | the checker stops at its first problem, so which other declarations are sound is not known |
+| An Undo back to text the checker accepted shows the dash until the next save | reuse the earlier acceptance of identical text | reuse would be a second route to the strongest mark, needing the accepted texts and their inputs kept and confirmed |

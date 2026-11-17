@@ -2,35 +2,41 @@
 
 Each question is meant to be acted on: a sequence to find, a function to read, a site to build. Where a
 starting point is known it is given. Answers that say "no, and here is why" are as useful as counterexamples.
-Questions 22 to 24 are about this packet itself.
+Questions 25 to 27 are about these documents themselves.
 
 ## The editor's marks
 
 **Q1.** Find a sequence of user actions after which a tab shows the double tick `✓✓` for text that the second
 checker never saw. Starting points: an engine report is stamped with the generation the bridge *last handed to
-the engine* (`EngineUpdate.gen` = `Local.sentGen`); a re-check's answer is taken as a verdict only when that
-generation is the one recorded when the re-check started (`Local.checkRunGen?`), the operation epoch is
-unchanged and no operation is in flight (`Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch; `runOp`
-in `Ops.lean` moves the epoch when an operation *ends*, and one sequence that got through the epoch test alone
-is `HISTORY.md` J7). Is there another answer that is matched by the epoch alone and can lead to a positive
-mark (the inputs' answer, `takeInputs`; the declaration statuses merged with the checker's verdict,
-`mergeKernel`, whose ticks the UI keeps for the lines above the first changed one)? Try: an edit and a
-save landing between the export and the verdict; the same file open in both editor groups
-(`State.mapAllDocs` records a report for every tab whose path matches); Save As; a reload from disk with the
-same bytes; undo back to the saved text; Restart Engine while a re-check runs; a hidden tab returning to its
-kept engine (`restoreDoc`).
+the engine* (`EngineUpdate.gen` = `Local.sentGen`), which moves when an operation starts; the operation epoch
+moves when it ends (`runOp` in `Ideil/UI/EngineBridge/Ops.lean`); a re-check's answer is taken as a verdict only
+when the epoch is the one it started at, no operation is in flight, and the generation is the one recorded when
+the re-check started (`Local.checkRunGen?`; `Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch). Is
+there another answer that is matched by the epoch alone and can lead to a positive mark (the inputs' answer,
+`takeInputs`; the declaration statuses merged with the checker's verdict, `mergeKernel`, whose ticks the UI keeps
+for the lines above the first changed one)? Try: an edit and a save landing between the export and the verdict;
+the same file open in both editor groups (`State.mapAllDocs` records a report for every tab whose path matches);
+Save As; a reload from disk with the same bytes; Restart Engine while a re-check runs; a hidden tab returning to
+its kept engine (`restoreDoc`).
 
-**Q2.** Find a sequence after which a tab shows any positive mark (the double tick, or the dash that says only "no errors or warnings reported") while the engine's last
-stated finish was of a different text, or while its worker is dead. The supervised engine keeps
-`State.finished` only when the worker's push names the version this side *last gave it*
-(`Ideil/Engine/Supervised.lean` `handleMsg`): is `current` always updated before the mutation is sent, and is a
-push for version `v` that arrives after `update v+1` was queued but before `mutate` ran possible?
+**Q2.** Find a sequence after which a tab shows any positive mark (the double tick, or the dash that says only
+"no errors or warnings reported") while the engine's last stated finish was of a different text, or while its
+worker is dead. The supervised engine keeps `State.finished` only when the worker's push names the version this
+side *last gave it* (`Ideil/Engine/Supervised.lean` `handleMsg`): is `current` always updated before the
+mutation is sent, and is a push for version `v` that arrives after `update v+1` was queued but before `mutate`
+ran possible?
 
 **Q2b.** The bridge learns that a text is finished from the end of "busy", and reads the diagnostics then;
-between such moments it reads them every 500 ms. A poll that is not busy at another operation epoch than the last
-such poll counts as an end of "busy" too (`Local.idleEpoch?`, `HISTORY.md` J7). Is there another way for the engine item to say `ready` at a
-generation whose diagnostics were not read: a worker replaced by its watchdog, a restart, a return to a kept
-engine whose text was sent while hidden (`sendHidden`)?
+between such moments it reads them every 500 ms. A poll that is not busy at another operation epoch than the
+last such poll counts as an end of "busy" too (`Local.idleEpoch?`). Is there another way for the engine item to
+say `ready` at a generation whose diagnostics were not read: a worker replaced by its watchdog, a restart, a
+return to a kept engine whose text was sent while hidden (`sendHidden`)?
+
+**Q2c.** The gutter withholds the tick and the ring unless the document's engine item is `ready` for the current
+generation, but a document for which no engine item was reported at all shows its declaration statuses as they
+are (`Ideil/UI/Chrome.lean` `declMark`, the last case). Can a document carry declaration statuses with a
+`verified` kernel state while it has no engine item (a restore, a tab moved between editor groups, a recovery
+copy)?
 
 **Q3.** Does `Engine.EngineStatus.finished` have any producer other than a live worker for the current version
 (supervised), the reporter of the current generation (embedded) and the live server's answer for the current
@@ -45,17 +51,20 @@ What would `leanchecker --fresh` say on the same module?
 
 **Q5.** Find a state in which the status bar's check item (`check: con-leche ✓ N`, a text label shown while the
 buffer is not dirty, `Ideil/UI/View/StatusBar.lean` `checkShown`) and the tab's mark (data with its
-generation) disagree. Does either then say more than is true?
+generation) disagree. Does either then say more than is true? (One such state is known: an Undo back to the
+saved text keeps the label's `✓` while the tab shows the dash; `MARKS.md`, "Status bar items".)
 
-**Q6.** The state without a second checker now says "Lean's elaborator reported no errors or warnings for this
-text; not checked by a second checker: WHY" and is drawn as a dash (`HISTORY.md` J). Is that true in every state
-that produces `TabCheck.elaborated` on every engine route (`VOCABULARY.md`, the route table), including a buffer
-that uses `debug.skipKernelTC`? Does the dash read as neutral to you, or as "nothing happened"?
+**Q6.** The state without a second checker says "Lean's elaborator reported no errors or warnings for this
+text; not checked by a second checker: WHY" and is drawn as a dash. Is that true in every state that produces
+`TabCheck.elaborated` on every engine route (`VOCABULARY.md`, the route table), including a buffer that uses
+`debug.skipKernelTC`? Does the dash read as neutral to you, or as "nothing happened"?
 
-**Q7.** With `IDEIL_KERNEL=lean4lean` a passed replay of this generation also gives `✓✓` (`TabCheck.lean`
-`kernelOf`). The replay runs in the engine's process and does not cover imported constants, while the re-check
-covers the dependency closure in another process. Should the two get the same mark? Which one catches the
-forged constant of `tests/pty/test_verdict_currency.py`?
+**Q7.** With `IDEIL_KERNEL=lean4lean` and the re-check off or not yet accepting, a passed replay of this
+generation gives `K+`, a dim ring, never `✓✓` (`TabCheck.lean` `State.checkOf`, `TabCheck.replayed`). The replay
+runs in the engine's process and does not cover imported constants, while the re-check covers the dependency
+closure in another process. Is the ring distinct enough from the double tick, on the tab and in the gutter, for a
+reader who has not read this file? Is there any state in which a passed replay leads to `✓✓` without the
+re-check's acceptance of the same generation?
 
 **Q8.** Imports are identified by modification time and size (`Engine.inputs`). Rebuild an import so that its
 `.olean` changes but keeps both (same size; `touch -r`; a rebuild within the file system's time resolution).
@@ -69,82 +78,101 @@ its old mark after an import it uses was rebuilt in a terminal? Is that bound st
 How long does the tab keep its dash (`–`), and does anything on screen tell the user that imports are not watched
 on this route?
 
+**Q11.** On route `missing` (a project whose toolchain is not installed) IDEiL checks the file with its own Lean
+outside the project, and a clean result shows `L?` (`VOCABULARY.md`, the route table). Is there a project on
+that route, or on `plain` or `beam` with its dependencies missing, where the warning that makes the check
+`noProject` is absent, so that a file checked by IDEiL's own Lean outside its project shows the dash?
+
+**Q12.** The checker programs are compared with the size and SHA-256 IDEiL's build recorded
+(`Ideil/Kernel/Verify.lean` `pinProblem?`), once per path, size and modification time. Can a different program
+get a verdict counted: a file replaced between the comparison and the run, a replacement that keeps the size
+and the modification time, a `LEAN_SYSROOT` that points at another folder?
+
 ## The trust gate
 
-**Q11.** Can a trust decision obtained for folder A be used to start a process in folder B? `Permit e` carries a
+**Q13.** Can a trust decision obtained for folder A be used to start a process in folder B? `Permit e` carries a
 `subject` string, but `Permit.spawn` and `Permit.run` (`Ideil/Rt/Permit.lean`) do not compare it with the
 `SpawnArgs` they are given (`cwd`, arguments, environment). Check every `Permit.ask` call site: is the path asked
 about always the folder whose code the process will run, and is a permit ever kept and reused for a later start?
 
-**Q12.** Can code outside `Ideil.Rt.Permit` obtain a `Permit` without `Permit.ask`: through
+**Q14.** Can code outside `Ideil.Rt.Permit` obtain a `Permit` without `Permit.ask`: through
 `Permit.ofInvocation` outside the engine program's root module, `unsafeCast`, an instance that provides a
 default value, anonymous-constructor or structure-instance syntax against the private constructor, or a
-`Permit` stored and returned by a helper? For each, does `scripts/spawn-check.py` (or the compiler) refuse it?
+`Permit` stored and returned by a helper? For each, does the reach gate (`lake exe ideil-reach check`, its
+`mint` class in `LeanTests/Reach/Rules.lean`) or the compiler refuse it? `lake exe ideil-reach try F.lean`
+reports what the gate says of a file compiled against the built tree.
 
-**Q13.** Is the trust decision always installed before the first start site can run, in every executable
+**Q15.** Is the trust decision always installed before the first start site can run, in every executable
 (`ideil`, `ideil-gui`, `ideil-engine`, the test mains)? It is installed by an `initialize` in
 `Ideil/Project/Trust.lean`; what does a process that never imports that module do, and is that fail-closed
 (`Permit.notInstalled`)?
 
 ## The generated site
 
-**Q14.** Build a project whose site says "Lean statement proved" where `lake comparator` would reject it, other
-than by the kernel-off forgery of `MATRIX.md` rows M10, M12 and M13 (in the solution, in a dependency, behind
-a second file of the solution module's name), which the site's kernel replay now rejects or refuses. The
-replay loads the `.olean` files the project's build wrote, in a worker process, exports the judged theorem
-and the nodes' declarations with every constant they depend on, and has `leanchecker --from-export` check the
-export from an empty environment; an export identical, byte for byte, to one a checker accepted is not checked
-again (`SITES.md`, "The kernel replay"). Can you get "proved" past it: through the export (the generator
-writes it and nothing reads it back), through the record, through a constant the theorem does not depend on
-but its meaning does, through the worker, through a declaration in the file that generates the site? Other starting points in `fork:src/VersoBlueprint/Stats/Comparator.lean`:
-a compiled challenge older than its source with an edit inside a statement (`matchesSource` compares only name
-ranges); a challenge import compiled against another version of a module; `definition_names` holes; private
-names; `env.header.isModule` choosing `exported` over `complete`; a solution whose module is in the import
-closure under another name.
+**Q16.** Build a project whose site says "Lean statement proved" where `lake comparator` would reject it, other
+than by the kernel-off forgery of `MATRIX.md` rows M10, M12 and M13 (in the solution, in a dependency, behind a
+second file of the solution module's name), which the site's kernel replay rejects or refuses. The replay loads
+the `.olean` files the project's build wrote, in a worker process, exports the judged theorem and the nodes'
+declarations with every constant they depend on, and has `leanchecker --from-export` check the export from an
+empty environment; an export identical, byte for byte, to one a checker accepted is not checked again
+(`SITES.md`, "The kernel replay"). Can you get "proved" past it: through the export (the generator writes it
+and nothing reads it back), through the record, through a constant the theorem does not depend on but its
+meaning does, through the worker, through the checker program (`SITES.md`: the project toolchain's, not
+pinned), through a declaration in the file that generates the site? Other starting points in
+`fork:src/VersoBlueprint/Stats/Comparator.lean`: a compiled challenge older than its source with an edit inside a
+statement (`matchesSource` compares only name ranges); a challenge import compiled against another version of a
+module; `definition_names` holes; private names; `env.header.isModule` choosing `exported` over `complete`; a
+solution whose module is in the import closure under another name.
 
-**Q15.** Without `theorem_names`, the judged theorems are the challenge's *authored* theorems (`isAuthored`: has a
+**Q17.** "Lean complete" counts a node resting on a project axiom or on compiled code (`SITES.md`, counts),
+while its mark is `⚠` and the counts are grey with the reason (`MATRIX.md` row M5). Would a reader of "Lean
+complete: 32 of 32 theorems" be misled on such a project? Build one and read the Stats page as a newcomer would.
+
+**Q18.** Without `theorem_names`, the judged theorems are the challenge's *authored* theorems (`isAuthored`: has a
 declaration range, not an internal name). Can a challenge state a theorem that is not judged at all, so that the
 headline shows "Lean statement proved" for the others and says nothing about it?
 
-**Q16.** Can a node get `✓` on a site while its Lean code depends on `sorry` or an extra axiom through something
+**Q19.** Can a node get `✓` on a site while its Lean code depends on `sorry` or an extra axiom through something
 the inspection could not read (`fork:src/VersoBlueprint/SorryAnalysis.lean` `inspectSorryDependencies` is
-meant to say "needs a look" then)?
+meant to say "needs a look" then), given that the replay also walks the terms for axioms
+(`fork:src/VersoBlueprint/Stats/RunReplay.lean` `restingAxioms`)?
 
-**Q17.** "Lean complete" counts a node resting on a project axiom or on compiled code (`SITES.md`, counts),
-while its mark is `⚠`. Would a reader of "Lean complete: 32 of 32 theorems" be misled on such a project? Build
-one and read the Stats page as a newcomer would.
-
-**Q18.** Is there a display a careful mathematician could read as claiming that the Lean statement equals the
+**Q20.** Is there a display a careful mathematician could read as claiming that the Lean statement equals the
 paper's theorem? Look in particular at the headline card of a project with an author's claim ("Author's claim",
-"Theorem 2.2 … of [title]", next to "Lean statement proved"), the node view, the front page, and the site's
-title and description.
+"Theorem 2.2 … of [title]", next to "Lean statement proved"; `m6-fc-headline.png`), the node view, the front
+page, and the site's title and description.
 
-**Q19.** Can `informal-claims.json` make the page show more than text: markup, a link other than a web address,
+**Q21.** Can `informal-claims.json` make the page show more than text: markup, a link other than a web address,
 a claim shown under a different declaration than the one it names, an attestation rendered as anything but a
 person's statement? The renderer is `fork:src/VersoBlueprint/ClaimView.lean`; the fixture with a hostile
 statement is matrix row M9.
 
 ## Figures
 
-**Q20.** `figure_proves sineFigure thm` accepts any proved theorem whose type mentions `sineFigure` or a
-declaration of its module that `sineFigure` uses directly (`pilean:PILean/Trust/Attr.lean`
-`figureTheoremProblem?`). Does a trivial theorem (`sineSeries = sineSeries`) pass? If it does, is *Proved by*
-under a figure on a site an overclaim, and what would a better tie check?
+**Q22.** `figure_proves sineFigure thm` accepts any proved, axiom-clean theorem whose statement names the
+constant `sineFigure` (`pilean:PILean/Trust/Attr.lean` `figureTheoremProblem?`, `statementNamesFigure`). Its own
+docstring says a statement such as `sineFigure = sineFigure` passes. Is a theorem line under a figure on a site
+then an overclaim, and what would a better tie check?
 
-**Q21.** Is the sine figure's theorem still true to its caption ("The sine from 97 exact samples") and its
-docstring? Read `sineFigure_spec` (`FIGURES.md`): the samples are of the Taylor polynomial; the bound is on the
-exact polyline, not on the drawn pixels. Is the figure, as drawn, within what a reader of the caption would
-assume?
+**Q23.** Is the sine figure's theorem true to its title ("The sine from 97 exact samples") and its docstring?
+Read `sineFigure_spec` (`FIGURES.md`): the samples are of the Taylor polynomial; the bound is on the exact
+polyline, not on the drawn pixels. Is the figure, as drawn, within what a reader of the title would assume?
 
-## This packet
+**Q24.** The rule reduces `let`s, `have`s and beta-redexes before it looks for the figure's name, and unfolds
+nothing (`ruleStatement`). Can a statement name the figure only in a part the proof never needs (an unused
+hypothesis, a disjunct, a binder that is discarded after reduction is not applied), so that it passes while
+saying nothing about the figure?
 
-**Q22.** Which claims in this packet are read from code and were not run? (The packet marks several; find the ones
-it does not mark.) Pick three and run them.
+## These documents
 
-**Q23.** The site checks of `MATRIX.md` test for listed sentences present and a short list of forbidden ones
-absent. Find a sentence on any page of the nine sites (front page, chapter pages, graph legend, Stats) that
-says more than is true and is on no list.
+**Q25.** Which claims in these documents are read from code and were not run? (Several are marked; find the
+ones that are not.) Pick three and run them.
 
-**Q24.** The packet's editor screenshots come from the test build (the product honours no test hook, `README.md`);
-the site screenshots from sites generated for this packet. Is any mark different in the product bundle? Is
-there anything the packet's limits section leaves out that you would have wanted verified before relying on it?
+**Q26.** The rows of `MATRIX.md` list sentences present and a short list of forbidden ones absent. Find a
+sentence on any page of the generated sites (front page, chapter pages, graph legend, Blueprint Summary, Stats)
+that says more than is true and is on no list.
+
+**Q27.** The editor pictures come from the test build (the product honours no test hook; `README.md`) and the
+site pictures from sites generated by the test build's engine program with the generator library IDEiL ships.
+Is any mark different in the product bundle? Is there anything the limits in `README.md` leave out that you
+would have wanted checked before relying on these documents?

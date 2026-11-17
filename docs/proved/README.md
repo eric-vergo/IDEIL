@@ -1,9 +1,11 @@
-# What IDEiL's marks mean: a review packet
+# What IDEiL's marks mean
 
-This packet is for a reviewer who knows Lean and nothing about this project. It asks you to attack one
-property of the product: **no display says or implies "checked", "proved", "accepted" or "matches" unless that
-is exactly and currently true.** It is self-contained apart from the repository it sits in; every path below is
-relative to the repository root.
+These documents are for a reviewer who knows Lean and nothing about this project. They set out every mark,
+word and colour with which IDEiL says that something was checked, the exact condition behind each, the code
+that decides it and the test that holds it, and they ask you to attack one property: **no display says or
+implies "checked", "proved", "accepted" or "matches" unless that is exactly and currently true.** A positive
+mark needs a current positive statement from a running checker about that exact text and its inputs; the
+absence of bad news is never one. Every path below is relative to the repository root.
 
 ## What IDEiL is
 
@@ -11,86 +13,98 @@ IDEiL is an IDE for Lean 4, written in Lean 4, for macOS. It has a window (`idei
 `IDEiL.app`) and a terminal front end (`ideil`), both driving the same editor core. Lean files are checked by
 an *engine*: by default a worker process (`ideil-engine`) running Lean 4.35.0's elaborator on the file as you
 type, supervised by the editor; projects on other Lean versions are checked by that toolchain's own
-`lean --server`. After a save, a second, independent checker (con-leche, a Lean kernel reimplementation) checks
-the file's declarations and everything they use again, from an export of the engine's environment.
+`lean --server`. After a save, a second checker (by default con-leche, a Lean kernel reimplementation shipped
+with the toolchain) checks the file's declarations and everything they use again, in a separate process, from
+an export of the engine's environment; the checker program must be the one IDEiL's build recorded.
 
 IDEiL also shows a project's blueprint site, and for a project without one it generates a site from the
 compiled code: one node per declaration, a dependency graph, and a Project Stats page with a *headline* that
 compares the project's Comparator challenge (a module stating the main theorems with `sorry`) with its
-solution. The sites are built by the owner's fork of verso-blueprint.
-
-The product is meant to be examined by mathematicians at a time when proof assistants are relied on to judge
-machine-produced mathematics. Its worst possible defect is a mark that overstates. This round defined a
-vocabulary of what can be established, reworded every display, changed what some marks compute, and fixed the
-five ways to see a wrong mark that an independent review then found. The packet lets you attack the result
-again.
+solution. While a site is generated, everything its declarations depend on is exported and checked again by
+the toolchain's `leanchecker` from an empty environment; "proved", a check mark and the success colour need
+that replay's acceptance. The sites are built by the project's fork of verso-blueprint at the revision
+`generator/lake-manifest.json` pins (`9f7cabb5826719440e1caf42974af41545f36ce9`), whose changes are meant for
+upstream.
 
 ## What you are asked to do
 
 1. Read `VOCABULARY.md` (what each kind of check claims, trusts, and how it can be wrong).
 2. Pick displays from `MARKS.md` (the editor) and `SITES.md` (the generated site) and try to make one say
-   more than is true. `QUESTIONS.md` has 24 concrete starting points.
+   more than is true. `QUESTIONS.md` has 29 concrete starting points.
 3. Report what you find, with a reproduction. Also report wording you find misleading even where it is
-   technically right, and your view on the unconfirmed choices in `OPEN-CHOICES.md`.
+   technically right, and your view on the choices in `OPEN-CHOICES.md`.
 
-## How to read the packet
+## The files
 
 | File | What it holds |
 |---|---|
-| `VOCABULARY.md` | the seven kinds of check, "which build", and which exist on each engine route |
-| `MARKS.md` | every mark and wording in the editor: the exact state condition and the code that decides it; what is not detected |
-| `SITES.md` | the generated site: headline, counts, node marks, numbering, informal statements, claims and attestations; before and after; the headline against `lake comparator` |
-| `FIGURES.md` | what a PILean figure's theorem does and does not establish |
-| `HISTORY.md` | what the earlier passes found, how it was shown, what changed, how it is tested (J, J2 and J3 were found by this packet) |
-| `MATRIX.md` | the test matrix of site states and editor states, with the expected sentences and a screenshot per row |
-| `OPEN-CHOICES.md` | wording and design choices the owner has not confirmed, with the case for each side |
+| `VOCABULARY.md` | the seven kinds of check, the qualifier "checked without the project's settings", "which build", and which checks exist on each engine route |
+| `MARKS.md` | every mark and wording in the editor: the exact state condition, the code that decides it, the tests; what workspace trust guarantees before a mark is computed; what is not detected |
+| `SITES.md` | the generated site: headline, kernel replay, node marks, colour, counts, numbering, informal statements, claims and attestations; the headline against `lake comparator`; what a site does not establish |
+| `FIGURES.md` | what a PILean figure's theorem does and does not establish, and the rule that ties a theorem to its figure |
+| `MATRIX.md` | the test matrix of site states and editor states, with the sentences each shows and its pictures; how the pictures were made |
+| `OPEN-CHOICES.md` | wording and design choices open to discussion, with the case for each side |
 | `QUESTIONS.md` | questions for you |
-| `shots/` | the screenshots `MATRIX.md` refers to |
+| `shots/` | the pictures `MATRIX.md` refers to |
 
-Code references are `path` plus a function name; `fork:` paths are in the owner's verso-blueprint fork at the
-revision IDEiL pins (`9f7cabb5`, `generator/lake-manifest.json`), `pilean:` paths in PILean
-(`github.com/eric-vergo/PILean`, `main`). The design records behind the packet are in `docs/decisions/` (the
-file names carry internal ids; the content is self-contained).
+Code references are `path` plus a function name; `fork:` paths are in the fork's sources at the pinned
+revision (Lake checks them out under `generator/.lake/packages/VersoBlueprint/`), `pilean:` paths in PILean at
+the revision `lake-manifest.json` pins (under `.lake/packages/pilean/`). The design behind these documents, with
+the alternatives that were weighed and the measurements, is in `docs/design/proved-and-marks.md`,
+`docs/design/second-checker.md`, `docs/design/site-kernel-replay.md`, `docs/design/workspace-trust.md`,
+`docs/design/project-settings.md` and `docs/design/images-and-figures.md`; the reader's version of the marks is
+the manual page `manual/Manual/Guide/Marks.lean`.
 
 ## How to reproduce
 
 All commands run from the repository root on macOS with elan and the toolchain `leanprover/lean4:v4.35.0`
 installed (the file `lean-toolchain`). Nothing below downloads anything except where it says so.
 
-**The test build.** The repository builds two flavours of one tree: the product (`lake build ideil-product
-ideil-gui-product`, what `scripts/bundle-app.sh` ships) honours no test hook; the test build (`lake build ideil
-ideil-gui ideil-engine`) is what the suites run and what this packet's editor screenshots came from. A test
-bundle: `bash scripts/bundle-app.sh --flavour test`. Environment switches the packet uses (all in
-`manual/Manual/Guide/Environment.lean`): `IDEIL_ENGINE` (`supervised`, `embedded`, `external`, `off`),
-`IDEIL_KERNEL` (`cpp`, `lean4lean`, `skip`), `IDEIL_CHECKER` (`con-leche`, `leanchecker`, `off`).
+**The two builds.** The repository builds two flavours from the same `Ideil` library (`lakefile.lean`): the
+product (`lake build ideil-product ideil-gui-product ideil-engine`, what `scripts/bundle-app.sh` ships) honours
+no test hook; the test build (`lake build ideil ideil-gui ideil-engine`) is what the suites run and what the
+pictures came from. A test bundle: `bash scripts/bundle-app.sh --flavour test`. Environment switches used
+here, honoured by both builds (all in `manual/Manual/Guide/Environment.lean`): `IDEIL_ENGINE` (`supervised`,
+`embedded`, `external`, `off`), `IDEIL_KERNEL` (`cpp`, `lean4lean`, `skip`), `IDEIL_CHECKER` (`con-leche`,
+`leanchecker`, `off`).
 
 **Run under a scratch home**, so that your own settings are not touched: `source scripts/home-isolate.sh` in the
-shell first; then run the toolchain's binaries by full path, not elan's proxies.
+shell first; then run the toolchain's programs by full path, not elan's proxies.
 
 **The end-to-end tests of the marks.**
 
 ```
-python3 -m unittest tests/pty/test_verdict_currency.py     # four cases in the terminal UI, real engine
+python3 -m unittest discover -s tests/pty -p test_verdict_currency.py   # the terminal UI, real engine
+python3 -m unittest discover -s tests/pty -p test_project_settings.py   # L?, the real terminal UI
+lake build ideil-gui-test
 IDEIL_TEST_UNITS=VerdictOracle.run,TabCheckStates.run,CheckedWords.run .lake/build/bin/ideil-gui-test
-                                                           # after lake build ideil-gui-test: the stub units
-python3 -I scripts/spawn-check.py --selftest               # the trust gate's listing; --plants: the compiler's refusals
-bash tests/gui/t1b.sh /tmp/out hostile trust               # the hostile project, restricted and trusted (hidden GUI instances)
+lake exe ideil-reach check        # the reach gate (also: selftest, plants)
+bash tests/gui/t1b.sh <out-dir> trust hostile replay   # hidden GUI instances
 ```
 
-**Hidden GUI flows.** `tests/gui/t1b.sh [out-dir] [flow…]` runs scripted flows on background instances that
-never take focus (`docs/QA-GUI.md`). The flows that touch this packet: `trust`, `hostile` (workspace trust and
-the hostile project of `tests/gui/hostile-project.sh`), `codesite` (a site generated from a project's build,
-needs built test projects), `stats` and `nodeview` (the Project Stats page and the graph's node view), `policy`,
-`staticmath`, `scaffold` (Create from Code), `fileicons`, and `replay` (the kernel replay's six states on sites
-generated from `tests/fixtures/replay-states`: accepted, a forged proof rejected, no checker, no time, a forged
-constant in a dependency rejected, one module name with two compiled files not compared). Single step scripts run with `bash
-scripts/gui-drive.sh <script> [files…]`; the step language is in `IdeilGui/Script.lean` and `docs/QA-GUI.md`.
+**Hidden GUI flows.** `bash tests/gui/t1b.sh <out-dir> [flow…]` runs scripted flows on background instances
+that never take focus (`docs/QA-GUI.md`); the output folder must be a path with a slash. The flows that touch
+these documents: `trust`, `hostile` (workspace trust and the hostile project of `tests/gui/hostile-project.sh`),
+`replay` (the kernel replay's six states on sites generated in the app from `tests/fixtures/replay-states`:
+accepted, a forged proof rejected, no checker, no time, a forged constant in a dependency rejected, one module
+name with two compiled files not compared), `stats` and `nodeview` (the Project Stats page and the graph's node
+view), `policy`, `staticmath`, `scaffold` (Create from Code), and `codesite` (a site generated from a project's
+build; not in the default set, it needs built test projects). Single step scripts run with
+`bash scripts/gui-drive.sh <script> [files…]`; the step language is in `IdeilGui/Script.lean` and
+`docs/QA-GUI.md`.
+
+**The pictures.** `bash tests/gui/proved-shots/run.sh <out-dir> [editor] [sites] [example] [rokicki]` makes
+every picture of `shots/` again (`MATRIX.md`, "How the pictures were made"). It needs the test build's
+`ideil-gui`, `ideil-engine` and `ideil-engine-rt`, the generator library (`bash scripts/generator-build.sh`),
+`node` with Playwright's Chromium in `tests/harness/node_modules`, and no volume already mounted at
+`/Volumes/Home`. The groups `example` and `rokicki` need `PROVED_SHOTS_EXAMPLE` and `PROVED_SHOTS_ROKICKI`, each
+the folder of a built checkout; a group whose folder is not given is skipped with a line saying so.
 
 **The example project** (matrix rows M6, M7). It is a port of one problem of OpenAI's public release of
 model-produced mathematics, `github.com/openai/math` at commit `4eaee875` (licence Apache-2.0): the finite
 congruence lattice criterion, theorem `OAI.FiniteCongruence.graph_criterion`, accompanying the manuscript
 "Finite congruence lattices: characterization and undecidability". Its files are not in this repository. To
-rebuild the port (as `docs/qa/round8/passes/PASS-X2-EXAMPLE.md` §2 did; this downloads the files and Mathlib):
+rebuild the port (this downloads the files and Mathlib):
 
 1. Take from the release's `lean/` folder `OAI/Algebra/Universal/Congruence.lean`,
    `OAI/Algebra/Universal/GraphCriterion.lean`, `ComparatorChallenges/FiniteCongruenceGraph.lean` and its
@@ -100,46 +114,38 @@ rebuild the port (as `docs/qa/round8/passes/PASS-X2-EXAMPLE.md` §2 did; this do
    `OAI.Algebra.Universal.+` and a library `ComparatorChallenges` with globs `ComparatorChallenges.+`.
 3. Copy the challenge's `.json` to `comparator.json` at the root (the file the site's headline reads).
 4. `lake exe cache get` and `lake build` (the toolchain's `lake`), then open the folder in IDEiL, trust it, and
-   choose Blueprint ▸ Open. `ideil-engine --code-site DIR` generates the same site from the command line.
+   choose Blueprint ▸ Open. `ideil-engine --code-site DIR` generates the same site from the command line; for
+   the pictures, `PROVED_SHOTS_EXAMPLE` names this folder.
 
 The release itself is on Lean 4.34.1 with another Mathlib; the port is another build (`VOCABULARY.md`, "Which
-build"). The independent checks made on the port (`#print axioms`, `leanchecker --fresh` of the solution with
-all its imports, an independent comparison of the challenge's and the solution's terms) are in
-`PASS-X2-EXAMPLE.md` §2.
+build").
 
-**Rokicki's constant** (row M8) is a written Verso blueprint with a Comparator challenge, the owner's public
-port `github.com/eric-vergo/Rokicki-s-Constant` (branch `lean-4.35`) on Lean 4.35.0 and Mathlib `v4.35.0`,
-built with the fork at the revision `MATRIX.md` names (`lake build`, then `lake exe vbp build`).
+**Rokicki's constant** (row M8) is a written Verso blueprint with a Comparator challenge: the public
+`Rokicki-s-Constant` project's port to Lean 4.35.0 and Mathlib `v4.35.0` (branch `lean-4.35`), built with
+`lake build`, then `lake exe vbp build`, at the VersoBlueprint revision `MATRIX.md` names; for the pictures,
+`PROVED_SHOTS_ROKICKI` names a checkout whose blueprint builds offline.
 
-## Limits of this packet
+## Limits
 
 Stated as plainly as the rest. Each is also marked where it matters in the other files.
 
-1. **`lake comparator` was not run** by this packet or by any pass of this round: it needs Linux (`bwrap`). Every
-   statement here about what it does is read from its documentation and from the fork's code that mirrors it.
-2. **The product bundle was not used** for the packet's screenshots: they come from the test build and from
-   sites generated for the packet (`MATRIX.md` says which build and pins). The earlier QA pass ran the product
-   bundle (`PASS-QA-R8.md`); the marks' code is the same in both flavours, which this packet did not check
-   beyond reading.
-3. **The lean-beam route and the `missing` route** (`VOCABULARY.md`, route table) were not opened; their rows are
-   read from code.
+1. **`lake comparator` is not run** by IDEiL or by any test here: it needs Linux (`bwrap`). Every statement
+   about what it does is read from its documentation and from the fork's code that mirrors its comparison.
+2. **The product bundle was not used** for the pictures: they come from the test build, and the sites from the
+   test build's engine program with the generator library IDEiL ships (`MATRIX.md`). That the marks are the same
+   in the product is read from the build (the same `Ideil` library), not shown.
+3. **The lean-beam route and the `missing` route** (`VOCABULARY.md`, the route table) have no picture; their
+   rows are read from the code. The states `K+`, `K⟳` and `L?` have no picture either; `K+` and `L?` are held
+   by terminal tests (`MATRIX.md`, end of part 2).
 4. **The verdict oracle uses stand-in engines** (`LeanTests/VerdictOracle.lean`); the real engines' "finished"
-   is tested end to end only by the four cases of `tests/pty/test_verdict_currency.py` and the GUI flows.
-5. **PILean and its Mathlib package were not built** for this packet; `FIGURES.md` quotes their sources and
-   documentation.
-6. **The fork's browser suite** (`tests/browser` in the fork) was run offline for the change of J8 (146 passed,
-   6 failed, 146 skipped; the six fail on the fork's trunk as well); the site checks of `MATRIX.md` were made
-   in headless Chromium against built sites.
-7. **Who found what** is recorded only as far as the repository records it; the independent review's own
-   report is not in the repository (`HISTORY.md` says where its findings are).
-8. **Three defects the first version of this packet reported are fixed** and described as they are now: the dim
-   tick's hover (`HISTORY.md` J), the kernel-off wording (J2) and the headline's "Lean statement proved" for a
-   proof no kernel replayed (J3; `MATRIX.md` rows M10 and M11). Three more since: a site's success colours
-   follow the replay (J4), a code block in a file that is never compiled gets no check mark (J5), and a hidden
-   tab no longer keeps the double tick over a file changed on disk (J6). One more after that: a re-check's
-   answer about the text before an Undo could give the text after it the double tick (J7). And two ways to a
-   false "Lean statement proved" on a site, found by an independent review of the released build: the replay
-   could check another file than the one the site reports on, and it never checked a dependency (J8;
-   `MATRIX.md` rows M12 and M13).
-9. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps modification
-   time and size (Q8), two editor groups on one file (Q1).
+   is tested end to end only by the cases of `tests/pty/test_verdict_currency.py`,
+   `tests/pty/test_project_settings.py` and the GUI flows.
+5. **PILean and its Mathlib package are not built** by IDEiL's tests; `FIGURES.md` quotes their sources and
+   documentation at the pinned revision.
+6. **The fork's own tests** of the replay and the colours run in the fork's repository, not here; the flow
+   `replay` of `tests/gui/t1b.sh` is the test on this side.
+7. **The site's kernel checker is not pinned**: it is the project toolchain's `leanchecker` (`SITES.md`,
+   `OPEN-CHOICES.md` item 9), while the editor's re-check takes a verdict only from the program IDEiL's build
+   recorded.
+8. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps
+   modification time and size (Q8), two editor groups on one file (Q1).

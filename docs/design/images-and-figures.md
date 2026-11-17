@@ -207,8 +207,8 @@ The first conjunct, proved by `rfl`, says which values the figure draws; the sec
 theorem to those values. The chapter links the figure to the theorem (`proves :=`), and the link is accepted only
 under PILean's rule for it (`figure_proves`): the figure is a declared figure, the linked declaration is a theorem
 that depends on no `sorryAx` and on no axiom beyond `propext`, `Classical.choice` and `Quot.sound`, and the
-theorem's type mentions the figure itself, or a declaration of the figure's own module that the figure's
-definition uses directly. The `<figure>_spec` equation is what names the figure, so a statement about the data
+theorem's statement names the figure constant itself, once its `let`s and `have`s are replaced by their values
+(`docs/proved/FIGURES.md` gives the rule in full). The `<figure>_spec` equation is what names the figure, so a statement about the data
 alone would be refused. The drawing functions are `@[irreducible]`, so a change to what the figure draws that
 the equation no longer describes fails the build with a type mismatch rather than an unfolding that runs out of
 heartbeats. A change of data that leaves the second conjunct true (another container size, another wheel delta,
