@@ -33,10 +33,11 @@ say `ready` at a generation whose diagnostics were not read: a worker replaced b
 return to a kept engine whose text was sent while hidden (`sendHidden`)?
 
 **Q2c.** The gutter withholds the tick and the ring unless the document's engine item is `ready` for the current
-generation, but a document for which no engine item was reported at all shows its declaration statuses as they
-are (`Ideil/UI/Chrome.lean` `declMark`, the last case). Can a document carry declaration statuses with a
-`verified` kernel state while it has no engine item (a restore, a tab moved between editor groups, a recovery
-copy)?
+generation; a document for which no engine item was reported at all shows neither (`Ideil/UI/Chrome.lean`
+`declMark`, the last case; `LeanTests/VerdictCurrency.lean` `gutter`, `LeanTests/VerdictOracle.lean`
+`noEngineItem`). Its dash is still shown. Can a document carry declaration statuses with an `accomplished`
+state while it has no engine item (a restore, a tab moved between editor groups, a recovery copy), and is the
+dash then a statement about the text it stands beside?
 
 **Q3.** Does `Engine.EngineStatus.finished` have any producer other than a live worker for the current version
 (supervised), the reporter of the current generation (embedded) and the live server's answer for the current

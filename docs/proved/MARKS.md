@@ -136,6 +136,14 @@ by `Ideil/UI/RunMouse.lean` `declStatusText`. The declaration's state comes from
 the re-check **of the current operation epoch only** (`Ideil/UI/EngineBridge/Kernel.lean` `kernelFacts`,
 `mergeKernel`; `Ideil/UI/DeclStatus.lean` `kernelStateOf`).
 
+**The tab and the gutter agree.** The operation epoch counts the operations on the shown document and its
+engine: an edit sent, a restart, a tab switch (`runOp` in `Ideil/UI/EngineBridge/Ops.lean`). Handing the kept
+engine of a hidden tab its changed text (`sendHidden`, after Replace in Files or a reload from disk) is no
+operation on the shown document and leaves the epoch, so the shown tab's double tick and the ticks beside its
+declarations stay together; the hidden tab's own kept verdicts are dropped with its old text and its tab says
+"Changed since its last check". The oracle holds every settled state to this agreement and has the case on
+purpose (`LeanTests/VerdictOracle.lean`, `hiddenOp`; picture `p2-04-hidden-replaced-hover.png`).
+
 | Mark | Colour | Condition (first match) | Message ("KIND NAME: …") |
 |---|---|---|---|
 | `✗` / error | error | an error inside the declaration, or a kernel rejected one of its constants | "error" / ", kernel check failed" |
@@ -150,8 +158,9 @@ the re-check **of the current operation epoch only** (`Ideil/UI/EngineBridge/Ker
 
 Further rules (`declMark`): **the tick and the ring are shown only while the document's engine item is `ready`
 for the text's current generation**: not while the engine checks again after a restart (an import built again
-restarts it), is stopped or no longer confirmed. A document for which no engine item was reported at all shows
-its statuses as they are (`declMark`'s last case; `QUESTIONS.md` Q2c). For a file whose engine item is
+restarts it), is stopped or no longer confirmed, and not for a document of which no engine item was reported
+at all (`declMark`'s last case: statuses alone are no statement that an engine finished this text; the dash,
+errors, `sorry` and warnings of such a document are shown). For a file whose engine item is
 `noProject` neither the tick,
 the ring nor the dash is shown (errors, `sorry` and warnings stay). A declaration whose lines no longer match
 the lines the statuses were computed for has no mark (`declAt`); a declaration reaching below the first edited

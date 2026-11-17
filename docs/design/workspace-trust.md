@@ -343,8 +343,9 @@ Lake never runs under a toolchain other than the project's, whichever path start
   external engine does not start when IDEiL's toolchain is not found).
 - A `lean-toolchain` naming a toolchain that is not installed is route `missing`: IDEiL's own Lean
   checks the file outside the project (in `/`) with a warning that says the toolchain is not
-  installed and how to install it. IDEiL never installs a toolchain, never runs `elan` to resolve one
-  and never lets Lake fetch missing packages (`docs/SECURITY.md` S-7). An empty, malformed or unread
+  installed and how to install it. IDEiL never installs a toolchain and never runs `elan` to resolve
+  one; no lookup and no engine start lets Lake fetch missing packages (no Lake runs while they are
+  missing), and a build the user starts in a trusted folder fetches them (`docs/SECURITY.md` S-7). An empty, malformed or unread
   `lean-toolchain` is route `missing` too. No `lean-toolchain` and no usable elan default is route
   `unresolved`: nothing starts.
 
@@ -571,7 +572,8 @@ a command exactly when its effect runs folder code), `runsFolderCode_iff`, `perm
 `guardedArgs_textconv`, `guardedArgs_bad_filter` (the arguments; reading the driver names is not
 proved). `proofs/IdeilProofs/Project/Ignore.lean`: `globName_eq_ref`, `globStart_length`,
 `globStep_length`. `proofs/IdeilProofs/Project/Tree.lean`: `walkEntry_descend`, `walkEntry_follow`,
-`walkEntry_list`, `insideReal_iff` (one entry's decision, not the whole walk).
+`walkEntry_list`, `insideReal_iff`, `underGit_iff` (one entry's decision, the rule that a link into a
+`.git` folder is neither followed nor listed included; not the whole walk).
 `proofs/IdeilProofs/Project/Workspace.lean`: `parseToolchain_no_dot`, `toolchainDir_one_component`.
 
 Not proved: that every start asks the decision (that is the reach gate's check, a check and not a
