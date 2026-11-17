@@ -3,8 +3,8 @@
 # built site, opened by Blueprint ▸ Open and so served by the in-process server. The page tries an inline handler
 # attribute (also one set later through the DOM), a script address, an image, a script and plug-in content from
 # another origin, a frame (of its own site: no frame at all), a script element inserted later, a script element in
-# its body (only the head's inline scripts are the site's own), running WebAssembly, an eval, a base address and a form post
-# elsewhere; its own script in the head records what ran in its title and the policy's refusals
+# its body (only the head's inline scripts are the site's own), running WebAssembly, an eval, a base address and a
+# form post elsewhere; its own script in the head records what ran in its title and the policy's refusals
 # (`securitypolicyviolation`) in `window.v`. Nothing else runs or loads.
 resize 140 40
 wait 1500
