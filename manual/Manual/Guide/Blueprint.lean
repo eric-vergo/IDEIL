@@ -152,8 +152,9 @@ tag := "blueprint-navigation"
 
   A site that shows PILean's pictures (PILean's `pilean-verso` package) draws each figure in the
   page's light or dark style, which follows IDEiL's theme while the page's theme control is on
-  *Auto*. The *Source* and *Proved by* names under a figure open the declaration that made the
-  picture and the theorem about it; an image tab on one of the site's generated pictures shows the
+  *Auto*. The *Source* and *Theorem* names under a figure open the declaration that made the
+  picture and the theorem linked to it (a statement about the figure to read, not a certificate
+  of the picture); an image tab on one of the site's generated pictures shows the
   same declaration on its bottom row (see the status bar section of the window chapter).
 
 These links need the project's VersoBlueprint to write them into its pages; with a site from a

@@ -145,13 +145,19 @@ the brand's teal, navy and gold (`IdeilArt.Brand`).
   PILean's adapter for Verso's Manual genre (the package `pilean-verso-manual` in PILean's
   `verso/manual`) gives the block: at elaboration it checks that the declaration has `@[figure]`,
   that there is a text alternative and, with `proves`, that the theorem is proved on the standard
-  axioms and states something about the figure's own values; on the page it shows the light and
-  the dark picture by the page's theme (stylesheet only, no script), a numbered caption, the
-  declaration with its file and line (a link that IDEiL's web tab opens read-only, like the API
-  reference's source locations; the figure modules ship with the app's source), the fingerprint,
-  and "Proved by" when given. `:::drawn` puts a diagram on a page and `:::annotated` a screenshot
-  with its callouts and legend (`Manual.Figures.Legend`); the *Figures* page lists every figure with
-  its files.
+  axioms and that its statement names the figure itself (PILean's rule for `figure_proves`: the
+  figure's constant occurs in the statement after its `let`s and `have`s are replaced by their
+  values and its beta-redexes reduced; a statement about a definition the figure is built from is
+  refused). The manual's figure theorems therefore begin with the equation `fig = builder data`,
+  proved by `rfl`, and go on about `data`. On the page the block shows the light and the dark
+  picture by the page's theme (stylesheet only, no script), a numbered caption, the declaration
+  with its file and line (a link that IDEiL's web tab opens read-only, like the API reference's
+  source locations; the figure modules ship with the app's source), the fingerprint, and
+  "Theorem" with the linked theorem when given. The link is a pointer to a statement about the
+  figure for the reader to read, not a certificate that the picture is correct: the rule checks
+  which names the statement contains and the axioms of its proof, not what it says. `:::drawn`
+  puts a diagram on a page and `:::annotated` a screenshot with its callouts and legend
+  (`Manual.Figures.Legend`); the *Figures* page lists every figure with its files.
 
 : The generator
 
