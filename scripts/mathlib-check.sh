@@ -17,7 +17,7 @@
 # error is shown; Ctrl-B and wait for the build panel's exit line; open Check/Bad.lean, Ctrl-B,
 # Ctrl-E and check the cursor lands on the error; open Check/Heavy.lean and measure again (an
 # embedded run is stopped if RSS passes 8 GB). Plus the deterministic tier (`ideil-engine
-# --diags/--goals/--check`). Evidence: docs/qa/deps/shots/*.txt (+ *.png, git-ignored).
+# --diags/--goals/--check`). Screen dumps: .lake/mathlib-check/shots/*.txt (+ *.png).
 #
 # Exit 0 when the whole flow passes with the external engine (an embedded failure is reported
 # but not fatal). Run from anywhere; needs `lake build ideil ideil-engine` done and npm deps of
@@ -47,7 +47,7 @@ done
 ideil_bin="$HERE/.lake/build/bin/ideil"
 ENGINE="$HERE/.lake/build/bin/ideil-engine"
 H=(node "$HERE/tests/harness/cli.mjs")
-OUT="$HERE/docs/qa/deps/shots"
+OUT="$HERE/.lake/mathlib-check/shots"
 LOG="$HERE/.lake/mathlib-check"
 mkdir -p "$OUT" "$LOG"
 MATHLIB_REV=v4.35.0

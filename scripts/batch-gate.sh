@@ -211,7 +211,7 @@ step style bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style
 step brand bash -c 'bash scripts/brand-check.sh --selftest && bash scripts/brand-check.sh'
 step purity bash scripts/purity-check.sh
 step layers bash scripts/layer-check.sh
-step headers bash tests/build/local_headers.sh
+step headers bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh'
 # the reach gate on what the build produced (LeanTests/Reach.lean): every program and C object built first, then
 # its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check
 # shellcheck disable=SC2086

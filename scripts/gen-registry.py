@@ -27,7 +27,7 @@ The lists:
   `tests/th/screen-digests.txt`: the frame's name, or its fields but the digest; a key twice means two branches recorded it, and
   it is re-recorded on the merged head), the ledger table of `docs/PURITY.md` (the path),
   `scripts/brand-allow.txt` and `manual/api-allow.txt` (the line).
-* `docs/FEATURES.md`, `docs/qa/BUGS.md` (union-merged): no table row twice.
+* `docs/FEATURES.md` (union-merged): no table row twice.
 """
 import os
 import re
@@ -303,7 +303,7 @@ def check_all(root):
     errs += keyed(root, "docs/PURITY.md", lambda l: l.split("|")[1].strip(), ledger_rows)
     for rel in ["scripts/brand-allow.txt", "manual/api-allow.txt"]:
         errs += keyed(root, rel, lambda l: l.strip())
-    for rel in ["docs/FEATURES.md", "docs/qa/BUGS.md"]:
+    for rel in ["docs/FEATURES.md"]:
         errs += keyed(root, rel, lambda l: l, table_rows)
     return errs
 
@@ -316,7 +316,7 @@ FLOW_ARM_ANCHORS = {"A": ("*) echo \"gui-smoke: no flow $1 (--list names them)\"
 UNION_FILES = [STUB, "tests/gui/smoke-flows.list", "tests/gui/t1b-flows.list",
                "manual/coverage.tsv", "tests/b5/hit-digests.txt", "tests/th/frame-digests.txt",
                "tests/th/screen-digests.txt", "docs/PURITY.md", "scripts/brand-allow.txt",
-               "manual/api-allow.txt", "docs/FEATURES.md", "docs/qa/BUGS.md"]
+               "manual/api-allow.txt", "docs/FEATURES.md"]
 
 
 def check_attributes(root):
@@ -388,8 +388,6 @@ def selftest():
                    before=FLOW_ARM_ANCHORS[side])
             append(os.path.join(tmp, "manual/coverage.tsv"), f"command\tselfTest{side}\tsome-tag")
             append(os.path.join(tmp, "tests/b5/hit-digests.txt"), f"self-{side} 0123456789abcdef 1")
-            append(os.path.join(tmp, "docs/qa/BUGS.md"),
-                   f"| SELF-{side} | P3 | a row | r | e | a | ev |")
             append(os.path.join(tmp, "docs/FEATURES.md"),
                    f"| `self{side}` | Self | `Unit: self` | none | none | none | none |")
             text = read(tmp, "docs/PURITY.md")

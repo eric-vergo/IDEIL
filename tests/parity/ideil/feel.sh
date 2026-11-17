@@ -63,14 +63,15 @@
 # Each run leaves <out>/<name>.trace (the trace lines of its stderr) and <out>/<name>.json
 # (python3 -I scripts/trace-stats.py --json). The machine-wide timing lock /tmp/ideil-timing.lock is held for
 # the runs (one agent's timing run at a time). Usage:
-#   bash docs/qa/round8/feel-baseline/run.sh [out-dir] [scenario...]   (out-dir default: this folder)
+#   bash tests/parity/ideil/feel.sh <out-dir> [scenario...]
 #   FEEL_BIN=<ideil-gui>: measure that build (default .lake/build/bin/ideil-gui, built first).
 # Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines into its
 # inject file from outside.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
-root="$(cd "$here/../../../.." && pwd)"
-out="${1:-$here}"; shift 2>/dev/null
+root="$(cd "$here/../../.." && pwd)"
+[ $# -ge 1 ] || { echo "usage: feel.sh <out-dir> [scenario...]" >&2; exit 2; }
+out="$1"; shift
 mkdir -p "$out"
 want="${*:-type wheel taps resize-c5 resize-c200 resize-info}"
 scratch="$(mktemp -d /tmp/ideil-feel.XXXXXX)"

@@ -10,7 +10,7 @@ flows, which asserted nothing, still passed. This check keeps them honest, from 
   * no step aims at a window position: `mouse <kind> <col> <row>` and `move <col> <row>` are refused
     (a named target `@<name>`, a text target `@text:` / `@chrome:`, or a named target with an offset
     `@<name> by <dx> <dy>` instead), in the flow files and in the step lines the runners print
-    (shell and Python sources under scripts/, tests/gui/, tests/parity/, docs/qa/round8/);
+    (shell and Python sources under scripts/, tests/gui/, tests/parity/);
   * a flow that acts (`key`, `type`, `mouse`, `move`, `menu`, `web`) has at least one `expect`;
   * an `expect` pattern has no run of spaces (the parser joins the words of a step with one space,
     so such a pattern never matches as written);
@@ -70,7 +70,7 @@ SCRIPT_TYPES = ("javascript", "ecmascript", "jscript", "livescript")
 
 # Files that may keep a window position, with the reason.
 ALLOW_POSITIONS = {
-    "docs/qa/round8/feel-baseline/run.sh":
+    "tests/parity/ideil/feel.sh":
         "the feel runner's wheel scenarios: measured figures compared across runs; any point over the "
         "editor's text serves, and moving it would change the series",
     "tests/gui/goal_hover.txt":
@@ -94,7 +94,7 @@ FIXTURES = "tests/fixtures"
 SOURCE_LINE_RUNNERS = ("tests/gui",)
 
 # The sources whose printed step lines are scanned for positions.
-EMBED_DIRS = ("scripts", "tests/gui", "tests/parity", "docs/qa/round8")
+EMBED_DIRS = ("scripts", "tests/gui", "tests/parity")
 EMBED_EXT = (".sh", ".py", ".mjs")
 
 

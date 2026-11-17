@@ -28,8 +28,7 @@ The reducer side of the engine's code actions:
 
 ## References
 
-* `docs/plan3/engine.md` §4 "UI contract" and `docs/decisions/WP3-E3-code-actions.md`: code
-  actions.
+* `docs/decisions/WP3-E3-code-actions.md`: code actions.
 -/
 
 namespace Ideil.UI

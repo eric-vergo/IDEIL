@@ -9,10 +9,9 @@ import Ideil.Lang.AbbrevTable
 /-!
 # Unicode abbreviations: lookup and the pure input state machine
 
-`docs/plan2/editor.md` section 2. Typing `\` starts a *pending* abbreviation; the keys typed after
-it are fed to `step`, which says what to do with the buffer. Nothing here touches `State`: the
-editor calls `step` at the top of its normal-key handler while `doc.abbrev? = some p` and applies
-the outcome.
+Typing `\` starts a *pending* abbreviation; the keys typed after it are fed to `step`, which says
+what to do with the buffer. Nothing here touches `State`: the editor calls `step` at the top of
+its normal-key handler while `doc.abbrev? = some p` and applies the outcome.
 
 How the caller interprets an `Outcome` (the key `k` passed to `step` has *not* been applied yet;
 the buffer holds `\` followed by `text`, ending at the cursor):

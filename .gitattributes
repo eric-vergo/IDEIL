@@ -23,4 +23,3 @@ manual/Manual/NonLean.lean    merge=union
 scripts/brand-allow.txt       merge=union
 manual/api-allow.txt          merge=union
 docs/FEATURES.md              merge=union
-docs/qa/BUGS.md               merge=union

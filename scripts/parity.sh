@@ -131,7 +131,7 @@ loadavg start; meta
 # ---------------------------------------------------------------- M1, M2, M3, M9: the feel runner's scenarios
 if want feel; then
   part feel
-  FEEL_PKG="$owner" FEEL_BIN="$bin" bash "$root/docs/qa/round8/feel-baseline/run.sh" "$out/feel" \
+  FEEL_PKG="$owner" FEEL_BIN="$bin" bash "$root/tests/parity/ideil/feel.sh" "$out/feel" \
     resize-c5 resize-c200 wheel-notch wheel-burst wheel-precise wheel-stream wheel-trackpad wheel-trackpad-60 \
     type taps-long idle-step idle-none idle-wait \
     2>&1 | sed 's/^/  /'

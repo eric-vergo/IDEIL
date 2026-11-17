@@ -317,9 +317,18 @@ extern_lib libideil_c pkg := do
 
 /-! ## Lean libraries and executables -/
 
+/-- The generator's manifest as a build input: `Ideil/Project/Scaffold.lean` embeds its text
+(`include_str`), which Lake does not see as a dependency of the module. The `Ideil` library
+`needs` it, so its content hash is part of every module's trace and a change of a pin rebuilds
+the library (`tests/build/manifest_dep.sh` checks that). -/
+input_file generatorManifest where
+  path := "generator" / "lake-manifest.json"
+  text := true
+
 @[default_target]
 lean_lib Ideil where
   roots := #[`Ideil]
+  needs := #[generatorManifest]
   -- every public declaration documented (`linter.missingDocs` has `ideil-doc-check`'s exemptions)
   leanOptions := #[⟨`linter.missingDocs, true⟩]
 

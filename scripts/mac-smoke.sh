@@ -26,9 +26,8 @@
 # a bundle test that failed may have stopped before its worker step.
 # Usage: bash scripts/mac-smoke.sh [--part all|free|locked] | --selftest
 #   --selftest  the rows a given or reused bundle test leads to, on made-up results (runs no check)
-# Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke.<checkout name>). mathlib-check rewrites
-# docs/qa/deps/shots/*.txt with fresh timings; if that directory was clean before the run it is
-# restored with `git checkout` afterwards (MAC_SMOKE_KEEP_SHOTS=1 keeps the new files).
+# Full logs: $MAC_SMOKE_LOG (default /tmp/ideil-mac-smoke.<checkout name>). mathlib-check writes
+# its screen dumps under .lake/mathlib-check/shots.
 # Shell, not Lean: it is the suite runner that chains lake, the harness, the other scripts and the
 # built app, and it must work when a build is broken.
 set -u
@@ -206,13 +205,9 @@ fi  # locked
 # ------------------------------------------------------------------ 7. Mathlib
 if ! free; then :
 elif [ -d "$ML_DIR" ] && [ -f "$ML_DIR/lake-manifest.json" ]; then
-  clean=0; git diff --quiet -- docs/qa/deps 2>/dev/null && clean=1
   TAIL=6 KEY='MATHLIB CHECK' step "mathlib-check --reuse-preflight" "$LOG/mathlib.log" \
     env IDEIL_GUI_LOCK_DIR=/tmp/ideil-mathlib.lock bash scripts/gui-lock.sh run --why "mathlib-check ($ROOT)" \
     bash scripts/mathlib-check.sh --reuse-preflight
-  if [ "$clean" = 1 ] && [ "${MAC_SMOKE_KEEP_SHOTS:-0}" != 1 ]; then
-    git checkout -- docs/qa/deps 2>/dev/null && echo "   (restored docs/qa/deps/shots; fresh dumps are in the log)"
-  fi
 else
   section "mathlib-check --reuse-preflight"
   echo "   $ML_DIR not found (it lives in /tmp and is gone after a reboot). Create it with"

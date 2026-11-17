@@ -6,62 +6,17 @@ vendor/*/
 !vendor/katex/
 !vendor/vscode-theme/
 !vendor/licenses/
+vendor/*.log
+vendor/lean4lean
 tests/harness/node_modules/
 tests/harness/shots/
-docs/qa/**/*.png
-# the round-8 art comparison sheets and the QA pass's evidence shots are read by the owner
-!docs/qa/round8/art/*.png
-!docs/qa/round8/passes/qa-r8/*.png
-# the browser shots of the site matrix that docs/qa/round8/passes/x5/CHECK.md lists
-!docs/qa/round8/passes/x5/*.png
-# curated, downscaled blueprint review shots (WP5-S4) are committed
-!docs/qa/round6/blueprint/*.png
-!docs/qa/round6/viewer/*.png
-# V1 before/after shots of the pixel chrome foundation (WP5-V1)
-!docs/qa/round6/v1/*.png
-# V2 before/after shots of Dark 2026 (WP5-V2)
-!docs/qa/round6/v2/*.png
-# QA-1 + QA-2 key captures (round 5 QA8-1/2)
-!docs/qa/round6/qa12/*.png
-# V3 review shots of the chrome rebuild (WP5-V3)
-!docs/qa/round6/v3/*.png
-# V4 side-by-side comparisons, IDEiL left / VS Code right (WP5-V4)
-!docs/qa/round6/v4/*.png
-# V5 comparisons, before / after / VS Code (WP5-V5)
-!docs/qa/round6/v5/*.png
-# V6 comparisons, before / after (WP5-V6)
-!docs/qa/round6/v6/*.png
-# V7 comparisons, before / after, and the contact sheets (WP5-V7)
-!docs/qa/round6/v7/*.png
-!docs/qa/round6/v7/sweep-*/
-!docs/qa/round6/v7/sweep-*/*.png
-# QA-3 key captures (round 5 QA8-3)
-!docs/qa/round6/qa3/*.png
+tests/pty/shots/
 *.ndjson
 __pycache__/
-# session state stays local; the agent definitions are tracked
-.claude/*
-!.claude/agents/
-vendor/*.log
-tests/pty/shots/
 .DS_Store
 dist/
-vendor/lean4lean
-# the golden images of gui-regress (WP5-T1b): ≤ 12 files, ≤ 300 KB each
-!tests/gui/golden/*.png
-# R: final-regression shots (hover fix, real-project journey), downscaled
-!docs/qa/round6/r/*.png
-# A1 logo variants: contact sheet and 1024 px PNGs (WP6-A1)
-!docs/qa/round7/logo/*.png
-!docs/qa/round7/m2/*.png
-# S6 Manual dark theme: users' guide and Noperthedron light/dark shots (WP6-S6)
-!docs/qa/round7/s6/*.png
-# F-2: real-input key shots and the 1x live-resize captures (WP6-F2)
-!docs/qa/round7/f2/*.png
-!docs/qa/round7/f5/*.png
-# D1: the manual's build output (scripts/docs-build.sh)
+# the manual's build output (scripts/docs-build.sh)
 manual/_out/
-# BP1: before / after crops of the black box on a blueprint page (round 7)
-!docs/qa/round8/bp1/*.png
-# the real-world pass on a released formalization: downscaled shots of the generated site and editor
-!docs/qa/round8/passes/x2/*.png
+# local tool state
+.claude/*
+!.claude/agents/

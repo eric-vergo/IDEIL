@@ -228,8 +228,7 @@ private def same (p s : List Char) : Bool :=
 /-- The `.gitignore` files of this repository (read from the current directory, the repository
 root under the test runner): their patterns' components. -/
 private def repoPatterns : IO (Array String) := do
-  let files := [".gitignore", "tests/fixtures/.gitignore", "tests/harness/.gitignore",
-    "docs/research/round7/b/texspike/.gitignore"]
+  let files := [".gitignore", "tests/fixtures/.gitignore", "tests/harness/.gitignore"]
   let mut out := #[]
   for f in files do
     if ← (f : System.FilePath).pathExists then

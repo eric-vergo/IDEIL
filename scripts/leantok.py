@@ -4,9 +4,9 @@
 """Proof helper for layout-only edits of Lean files: a token reduction that two layouts of the same
 program share.
 
-    python3 -I docs/review/tools/leantok.py FILE...                 # one reduced line per file
-    python3 -I docs/review/tools/leantok.py --compare OLD NEW       # exit 0 iff the reductions agree
-    python3 -I docs/review/tools/leantok.py --compare-rev REV FILE...  # each FILE against its text at REV
+    python3 -I scripts/leantok.py FILE...                 # one reduced line per file
+    python3 -I scripts/leantok.py --compare OLD NEW       # exit 0 iff the reductions agree
+    python3 -I scripts/leantok.py --compare-rev REV FILE...  # each FILE against its text at REV
 
 The reduction drops comments (`--` and nested `/- -/`, docstrings included), collapses every run of
 whitespace in code to one space, and keeps string literals verbatim with their string gaps resolved

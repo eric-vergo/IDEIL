@@ -17,10 +17,6 @@ statuses (`kernelFacts`, `mergeKernel`, `demoteDependentSorry`), their UI mirror
 A supervised worker that is replaced while a check or replay runs gives no answer; that is not a
 verdict, so the task sets `Shared.checkLost` / `routeLost` and `poll` runs it again on the new
 worker (twice at most per document).
-
-## References
-
-* `docs/plan3/engine.md` §2.2: how the kernel results merge into the declaration statuses.
 -/
 
 namespace Ideil.UI

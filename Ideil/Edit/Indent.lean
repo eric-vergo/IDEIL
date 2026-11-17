@@ -8,7 +8,7 @@ import Ideil.Core.Text
 /-!
 # Auto-indent
 
-`docs/plan2/editor.md` section 3. Indentation counts leading spaces (Lean source uses spaces;
+Indentation counts leading spaces (Lean source uses spaces;
 a tab character is not indentation here). Enter keeps the line's indent and adds two after a
 block opener; Backspace inside the leading whitespace removes back to the previous 2-column
 stop; Tab in the leading whitespace indents to the next 2-column stop.

@@ -54,7 +54,6 @@ answer, and is read by the same loop that re-applies the priority.
 ## References
 
 * `docs/decisions/WP7-FE7-qos.md`: the choices and the measurements.
-* `docs/research/round7/SCALE-TESTING.md` section 2: the scheduling study behind the classes.
 -/
 
 namespace Ideil.Rt.Qos

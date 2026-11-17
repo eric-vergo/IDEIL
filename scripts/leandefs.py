@@ -7,10 +7,10 @@ Reads only; writes nothing but standard output. Run by hand from the repository 
 in the app. Python because it is text and regular-expression processing over the tracked `.lean`
 files with the standard library, with no build needed.
 
-    python3 -I docs/review/tools/leandefs.py dead      # production decls with no use outside their body
-    python3 -I docs/review/tools/leandefs.py dupnames  # short names defined in more than one file
-    python3 -I docs/review/tools/leandefs.py dupbodies # decls whose normalised bodies are identical
-    python3 -I docs/review/tools/leandefs.py clones [N]  # N-line windows (default 6) repeated in 2+ places
+    python3 -I scripts/leandefs.py dead      # production decls with no use outside their body
+    python3 -I scripts/leandefs.py dupnames  # short names defined in more than one file
+    python3 -I scripts/leandefs.py dupbodies # decls whose normalised bodies are identical
+    python3 -I scripts/leandefs.py clones [N]  # N-line windows (default 6) repeated in 2+ places
 
 Method (deliberately conservative: a name counts as used when its *short* name occurs as a token
 anywhere outside the declaration's own text, so a dead `foo` that shares its name with a live `foo`

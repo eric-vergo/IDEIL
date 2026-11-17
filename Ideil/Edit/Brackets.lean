@@ -8,7 +8,7 @@ import Ideil.Lang.Lex
 /-!
 # Matching bracket pair
 
-`docs/plan2/editor.md` section 1, layer 8. With the cursor on or just after a bracket of
+With the cursor on or just after a bracket of
 `()[]{}⟨⟩⦃⦄«»`, find its partner. Brackets inside comments, strings and char literals are
 skipped (on both ends), using the lexer: lines above the cursor are lexed from their cached
 start state (`startOf`, the highlight cache's valid prefix), lines below carry the state forward

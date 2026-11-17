@@ -24,7 +24,6 @@ documentation is generated from the same table that dispatches.
 
 ## References
 
-* `docs/PLAN-2.md` "Key map", `docs/plan2/editor.md` §3: the key map.
 * `docs/decisions/WP6-F2-keys.md`: the macOS keys (`Binding.mac`, `Binding.control`).
 * `docs/decisions/WP6-F5-keys.md`: the macOS app's keys aligned with VS Code for Mac's defaults
   (the full before / after table and every departure).

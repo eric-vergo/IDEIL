@@ -385,10 +385,16 @@ def matches(pattern, path):
     return fnmatch.fnmatchcase(path, pattern) if any(c in pattern for c in "*?[") else path == pattern
 
 
+# Paths the published tree leaves out (the exclude list of scripts/release-tree.sh): they have no
+# ledger row, so the ledger is the same with and without them.
+NOT_PUBLISHED = (".claude/", "docs/AGENT-RULES.md", "docs/HANDOFF.md")
+
+
 def tracked_non_lean():
-    """`git ls-files` minus the Lean sources."""
+    """`git ls-files` minus the Lean sources and the paths the published tree leaves out."""
     out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True).stdout
-    return [p for p in out.decode().split("\0") if p and not p.endswith(".lean")]
+    return [p for p in out.decode().split("\0")
+            if p and not p.endswith(".lean") and not p.startswith(NOT_PUBLISHED)]
 
 
 def code_files(rows=None):

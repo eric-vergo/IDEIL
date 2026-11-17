@@ -11,7 +11,7 @@ import Ideil.Rt.Sysroot
 Go-to-definition needs the `.lean` file of a module. Lean's own
 `documentUriFromModule?` searches `LEAN_SRC_PATH` and `IO.appDir/../src/lean`,
 which for IDEiL is its own `bin` directory, so every toolchain target would be
-lost. `resolve?` searches roots we choose instead (docs/plan2/engine.md §2.3):
+lost. `resolve?` searches roots we choose instead:
 
 1. `LEAN_SRC_PATH` from the environment;
 2. the workspace's `lake env printenv LEAN_SRC_PATH` (`SetupResult.srcPath`);

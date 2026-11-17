@@ -32,10 +32,6 @@ Pure; one `HighlightCache` lives in every `EditorDoc`.
 Semantic tokens: `SemLines` holds the engine's tokens per line together with the text of each
 line they were computed for. A line's tokens are used only while its text is unchanged
 (`SemLines.forLine`), with a line-shift fallback for lines moved by an insertion/deletion.
-
-## References
-
-* `docs/plan2/editor.md` section 1: the incremental lexing design.
 -/
 
 namespace Ideil.UI

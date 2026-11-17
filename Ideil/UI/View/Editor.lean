@@ -27,10 +27,6 @@ A text row is drawn in one pass over the line's display map (`State.lineMap`): t
 cell by cell with the decoration layers applied in order (a later layer wins), concealed math
 spans as the formula LeAnTeX laid out (a `FormulaDraw` the GUI places over blank cells) or their
 Unicode approximation. Display math takes block rows of its own below its line (`State.viewRows`).
-
-## References
-
-* `docs/plan2/editor.md` §1: the decoration layers.
 -/
 
 namespace Ideil.UI

@@ -9,7 +9,7 @@ import Ideil.Lang.Chars
 # Lean 4 lexer for syntax highlighting
 
 Pure and dependency free (no `Lean.*` import) so the view, the GUI stub tests and the reducer can
-use it. Design: `docs/plan2/engine.md` section 3.
+use it.
 
 `scanLine st line` lexes one line starting in the carried `State` and returns the spans (codepoint
 columns, half-open, sorted, non-overlapping) and the state at the end of the line. Columns not
@@ -132,7 +132,7 @@ symbol or a subscript. -/
 
 /-! ## Keywords -/
 
-/-- The static keyword list (`docs/plan2/engine.md` section 3). Tactic names are left to the
+/-- The static keyword list. Tactic names are left to the
 semantic `keyword` token. -/
 def keywords : Array String := #[
   -- commands

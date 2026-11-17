@@ -10,11 +10,11 @@ With workspace trust on by default, an app started without a trust file stops at
   * a script or test module that starts `ideil`, `ideil-gui` or the bundled app sources
     `scripts/home-isolate.sh` or imports `home_isolate` (directly, or through the pty harness
     `harness_py`), which export IDEIL_TRUST naming a file that trusts the fixture roots; or it hands
-    the launch to such a script (`gui-drive.sh`, `qa2_run.sh`, ...); or it names IDEIL_TRUST itself;
+    the launch to such a script (`gui-drive.sh`, ...); or it names IDEIL_TRUST itself;
   * a Lean test main (a `lean_exe` of the lakefile rooted in LeanTests/) calls `disableHomeFiles` or
     `trustFixtureRoots` (LeanTests/Support/Check.lean), unless EXEMPT_MAINS names it with a reason.
 
-It counts the suites (the launching files under tests/, scripts/ and docs/qa/, plus the Lean test
+It counts the suites (the launching files under tests/ and scripts/, plus the Lean test
 mains) and the ones that go through the trust set-up, and fails when the two counts differ, naming
 each suite that does not. NOT_LAUNCHERS lists files that name a binary without starting it.
 
@@ -56,7 +56,7 @@ EXEMPT_MAINS = {
     "LeanTests.DocCheck": "reads the built environment's docstrings",
     "LeanTests.Reach": "reads the built environment and the built C objects; starts no IDEiL",
 }
-SCAN = ("tests", "scripts", "docs/qa")
+SCAN = ("tests", "scripts")
 SKIP_DIRS = {"node_modules", "shots", ".lake", "__pycache__"}
 EXTS = (".sh", ".py", ".mjs", ".js")
 

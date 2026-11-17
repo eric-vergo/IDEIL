@@ -117,7 +117,7 @@ if [ $FAILED -eq 0 ]; then
   # preset
   # TH14 end
   tstage purity 60 bash scripts/purity-check.sh
-  tstage local-headers 60 bash tests/build/local_headers.sh  # the lakefile's header tracking
+  tstage local-headers 60 bash -c 'bash tests/build/local_headers.sh && bash tests/build/manifest_dep.sh'  # the lakefile's header and embedded-file tracking
   tstage layer 60 bash scripts/layer-check.sh  # round 6 B6: imports go down scripts/layers.txt; the UI core imports no Lean.*
   # TR8 begin: every suite that starts IDEiL goes through the suites' workspace trust (scripts/home-isolate.sh,
   # the Lean test mains' trustFixtureRoots): the self-test on planted launchers, then the count

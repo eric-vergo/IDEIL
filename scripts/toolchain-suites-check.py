@@ -17,7 +17,7 @@ elan. This check fails, naming the file and line, when a suite could still reach
      toolchain), and rule F keeps the checkout's own proofs gate off it;
   B. a bare `elan` other than `elan --version` (`elan toolchain list` and the like read elan's state:
      ask `ideil_toolchain_dir <name>` / `home_isolate.toolchain_dir(name)` instead);
-  C. a Lake project under tests/ or docs/qa/ (a folder with a lakefile) without a `lean-toolchain`
+  C. a Lake project under tests/ (a folder with a lakefile) without a `lean-toolchain`
      that names one toolchain; another toolchain than the checkout's is fine (its tests run it by full
      path and skip, naming it, when it is not installed);
   D. a script that writes a lakefile but never a `lean-toolchain`;
@@ -58,8 +58,8 @@ import subprocess
 import sys
 import tempfile
 
-SCAN = ("tests", "scripts", "docs/qa")
-FIXTURE_SCAN = ("tests", "docs/qa")
+SCAN = ("tests", "scripts")
+FIXTURE_SCAN = ("tests",)
 SKIP_DIRS = {"node_modules", "shots", ".lake", "__pycache__", ".git"}
 EXTS = (".sh", ".py", ".mjs", ".js")
 # The set-up itself, and this check (its texts name every pattern).

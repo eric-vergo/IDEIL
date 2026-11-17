@@ -13,7 +13,7 @@ replies the program asked for (DSR / DA, read with `takeReplies`). `render off` 
 to draw, `off` rows scrolled back. The parser is a byte state machine whose state lives in the
 screen, so chunk boundaries never matter (UTF-8 and escape sequences may be split anywhere).
 
-Semantics follow xterm (pyte where the two agree); see `docs/plan3/terminal.md` §3 and
+Semantics follow xterm (pyte where the two agree); see
 `docs/decisions/WP3-T2-vt.md`.
 -/
 

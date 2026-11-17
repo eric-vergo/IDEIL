@@ -18,10 +18,6 @@ as the UI sees them. No `Lean.*`: `Ideil.UI.EngineBridge` converts the engine's 
   index, an edited line has none).
 * `KernelFacts` + `kernelStateOf` are the pure kernel merge (`EngineBridge.mergeKernel` builds
   the facts from the last lean4lean route outcome and the last checker verdict).
-
-## References
-
-* `docs/plan3/engine.md` §2.2 and §8: declaration status and the audit.
 -/
 
 namespace Ideil.UI
