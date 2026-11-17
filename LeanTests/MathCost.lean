@@ -24,10 +24,10 @@ every place a formula is drawn and check the bounds:
    (`Render.masksShown`).
 2. **masks**: `\sqrt{\hspace{100000em}}` and `\left(\rule{1pt}{100000em}\right)` give masks within
    `TexMath.maskMaxPx` (LeAnTeX's `maxSize`); a formula wider, higher or with more items than the
-   limits is rejected with a reason, and so is one past LeAnTeX's own limits (macros expanding past
-   `maxTokens`, arguments read past `argumentTokens`, groups nested past `maxNesting`), with
-   IDEiL's reason rather than as KaTeX's error; a mask larger than `maskClipPx` is cut to what is shown
-   (`TexMath.fitShown`) with a key that a small scroll keeps.
+   limits is rejected with a reason, and so is one past LeAnTeX's own limits (macros expanding
+   past `maxTokens`, arguments read past `argumentTokens`, groups nested past `maxNesting`), with
+   IDEiL's reason rather than as KaTeX's error; a mask larger than `maskClipPx` is cut to what is
+   shown (`TexMath.fitShown`) with a key that a small scroll keeps.
 3. **places**: the editor, the Markdown preview, a hover and an infoview message with those
    formulas: masks within the caps, rows within `State.mathRowsMax`, the rejected formula's
    reason, the hover's formulas within `PxHover.opsMax` (a docstring whose formula expands to
