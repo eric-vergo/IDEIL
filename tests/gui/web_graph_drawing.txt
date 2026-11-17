@@ -23,8 +23,7 @@ shot graph_@NAME@_first.png
 # the graph page: the drawing under pan and zoom, no layout or drawing library
 web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
 expect 20000 page 1 url ~ Dependency-Graph/
-expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0 = true
-expect 60000 page 1 js !document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0&&!document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
 expect page 1 js document.querySelectorAll('script[src*="graphviz"], script[src*="d3"], script[src$=".wasm"]').length = 0
 #GROUP expect page 1 attr data-bp-active-view .bp_graph_canvas = group
 # the keys, with the drawing focused: `-` zooms out by 0.8, `+` in by 1.25, an arrow pans, `0` goes back

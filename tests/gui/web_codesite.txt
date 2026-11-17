@@ -31,7 +31,7 @@ expect page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').leng
 #FRESH expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET','RokickiConstant___Defs/',false);x.send();return x.status===200&&!x.responseText.includes('$$<code>')})() = true
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
-expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0&&!document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
 expect page 1 js (()=>{const x=new XMLHttpRequest();x.open('GET',location.href,false);x.send();return /<div class="bp_graph_first_drawing"[^>]*>\s*<svg[^>]*>[\s\S]*?<g id="[^"]+" class="node[ "]/.test(x.responseText)})() = true
 expect page 1 js document.querySelectorAll('script[src*="graphviz"], script[src*="d3"]').length = 0
 # the probe's graph node and the view that has it, found once (the graph data is large)
@@ -57,11 +57,11 @@ expect page 1 attr data-bp-node-view .bp_graph_preview .bp_node_view = @NODE@
 # the probe's neighbourhood: its ego view from the node view, then with two hops
 web 1 click .bp_graph_preview .bp_node_view a.bp_node_view_ego
 expect 60000 page 1 js document.querySelector('.bp_graph_view_select').value = ego
-expect 60000 page 1 count .bp_graph_canvas svg g.node.bp_graph_ego_center = 1
+expect 60000 page 1 count .bp_graph_canvas > svg g.node.bp_graph_ego_center = 1
 expect page 1 url ~ #ego=
 web 1 eval (()=>{const s=document.querySelector('.bp_graph_ego_hops');s.value='2';s.dispatchEvent(new Event('change',{bubbles:true}));return s.value})()
 expect 60000 page 1 url ~ k=2
-expect 60000 page 1 count .bp_graph_canvas svg g.node.bp_graph_ego_center = 1
+expect 60000 page 1 count .bp_graph_canvas > svg g.node.bp_graph_ego_center = 1
 shot codesite_@NAME@_ego.png
 # the search box: the probe by its name; its result opens the probe on its module's page
 web 1 eval (()=>{const b=document.getElementById('cb1-input');b.focus();b.textContent='@NODE@';b.dispatchEvent(new InputEvent('input',{bubbles:true}));return b.textContent})()
@@ -80,7 +80,7 @@ shot codesite_@NAME@_hover.png
 # back on the graph page
 web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
 expect 20000 page 1 url ~ Dependency-Graph
-expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0&&!document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
 # a declaration with an informal statement: its node view (its view chosen and its node clicked, as for the probe)
 # has the LaTeX column beside Lean, its formulas typeset: copies of the page's templates of the formulas
 # typeset when the site was built (every reference to one replaced), by KaTeX without an error where the
@@ -100,7 +100,7 @@ expect page 1 count .bp_graph_preview .bp_sbs_formal = 1
 shot codesite_@NAME@_statement.png
 web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
 expect 20000 page 1 url ~ Dependency-Graph
-expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0&&!document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
 #FRESH # an edit and a Lake build: the site is out of date, generated again, and the page reloads with it
 #FRESH key C-2
 #FRESH expect 10000 file ~ @FILE@

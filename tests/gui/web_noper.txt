@@ -42,7 +42,7 @@ expect 20000 page 1 url ~ Ready-to-Prove
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph
 expect 20000 page 1 count .bp_graph_fullwidth = 1
-expect 30000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0 = true
+expect 30000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0&&!document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
 expect page 1 js document.querySelectorAll('script[src*="graphviz"], script[src*="d3"]').length = 0
 expect page 1 js performance.getEntriesByType('resource').filter(e => !e.name.startsWith(location.origin)).map(e => e.name).join(' ') || 'none' = none
 quit

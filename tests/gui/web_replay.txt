@@ -61,11 +61,11 @@ shot replay_@NAME@_chapter.png
 # the dependency graph: a node's fill is in the success colour only under an accepted replay of its module
 web 1 click #toc a[href*="Dependency-Graph"]
 expect 20000 page 1 url ~ Dependency-Graph
-expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas svg g.node').length>0 = true
-#PROVED expect 20000 page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].every(g=>g.classList.contains('bp_replay_accepted')) = true
-#PROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].every(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path')).fill.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25}) = true
-#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].some(g=>g.classList.contains('bp_replay_accepted')) = false
-#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas svg g.node')].some(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path'));return [c.fill,c.stroke].some(v=>{const m=v.match(/\d+/g).map(Number);return m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0&&!document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
+#PROVED expect 20000 page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].every(g=>g.classList.contains('bp_replay_accepted')) = true
+#PROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].every(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path')).fill.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25}) = true
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].some(g=>g.classList.contains('bp_replay_accepted')) = false
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].some(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path'));return [c.fill,c.stroke].some(v=>{const m=v.match(/\d+/g).map(Number);return m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
 #NOTPROVED expect page 1 text .bp_graph_legend ~ Lean code without sorry (
 shot replay_@NAME@_graph.png
 quit
