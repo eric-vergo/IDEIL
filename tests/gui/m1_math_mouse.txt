@@ -1,4 +1,4 @@
-# Inline math preview, mouse only (round 6 M1; scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on
+# Inline math preview, mouse only (scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on
 # IDEIL_ENGINE=off IDEIL_MATH_PREVIEW=on", on a copy of tests/fixtures/math/Doc.lean). LeAnTeX draws the module
 # doc's `$\alpha + \beta$` over blank cells and the one-line `$$…$$` on a block row below its line (the source
 # of neither shows); a press on the inline formula (`@math:0`) puts the caret in the span, which shows its source.

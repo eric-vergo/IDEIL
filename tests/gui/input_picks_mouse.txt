@@ -1,10 +1,10 @@
-# Round 4 F-3 mouse-only proof (scripts/gui-smoke.sh r21, QA7-304): gui-drive.sh runs ideil-gui at 140 x 40
+# Mouse-only proof (scripts/gui-smoke.sh r21): gui-drive.sh runs ideil-gui at 140 x 40
 # (chrome on, the embedded engine) on a copy of tests/fixtures/ok.lean. The `.input` prompts have a clickable
 # accept row: Lean ▸ Rename Symbol opens the rename prompt prefilled with the word under the cursor and its
 # `[Rename]` row is pressed (the prompt closes, the engine is asked); Edit ▸ Find in Files… opens the search
 # prompt and its `[Search]` row is pressed (an empty query: `Nothing to search for`, the prompt closes).
 # Mouse-only: wait/move/mouse/menu/resize/shot/quit steps on named and text targets (`@text:` the name `t`,
-# `pick.item:[Rename]`, `pick.item:[Search]`), each checked by an `expect`. Final fix round (QA7-407): the first
+# `pick.item:[Rename]`, `pick.item:[Search]`), each checked by an `expect`. Final fix round: the first
 # press puts the cursor on `t`: Rename Symbol refuses the keyword `theorem` at Ln 1, Col 1.
 resize 140 40
 wait 2500

@@ -1,4 +1,4 @@
-# WP2-P4: F8 / Shift-F8 (Ctrl-E = F8) walk the file's diagnostics by position from the
+# F8 / Shift-F8 (Ctrl-E = F8) walk the file's diagnostics by position from the
 # cursor and wrap; the message line reads `error 2/2: …`.
 env IDEIL_ENGINE=embedded
 timeout 60

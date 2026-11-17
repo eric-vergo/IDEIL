@@ -1,4 +1,4 @@
-# WP4-W1: the Welcome tab, Open Folder (the path prompt: IDEIL_GUI_NO_DIALOGS=1), the tree's
+# The Welcome tab, Open Folder (the path prompt: IDEIL_GUI_NO_DIALOGS=1), the tree's
 # Open as Workspace, Close Folder and a recent project's ×, by mouse only. Run by
 # scripts/gui-smoke.sh with GUI_DRIVE_NOFILE=1, IDEIL_CHROME=on, in a work dir holding start/
 # (the working directory: the first root) and proj/A.lean. Mouse-only: wait move mouse menu

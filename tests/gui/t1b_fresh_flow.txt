@@ -1,4 +1,4 @@
-# WP5-T1b: blueprint freshness in the real app, asserted on the state and inside the page (tests/gui/t1b_fresh.sh).
+# Blueprint freshness in the real app, asserted on the state and inside the page (tests/gui/t1b_fresh.sh).
 # The fake blueprint project (tests/fixtures/blueprint/mkproj.sh) with the B8 fixture site built before its chapter
 # was edited (stale); the fake `lake` sleeps 5 s per `vbp build` (`.sleep`), the first build rewrites
 # Chapter-One/index.html (`.change`), the second index.html (`.change2`); IDEIL_FAKE_LAKE_LOG counts the builds.
@@ -47,7 +47,7 @@ expect page 1 count #ideil-bp-banner = 0
 # rebuild fails: the last good build stays, with the failure banner
 key C-p
 type Chapter.lean
-# round 6 F-2: Enter once the pick shows the file (a fixed 600 ms raced the pick under load: Enter on no row)
+# Enter once the pick shows the file (a fixed 600 ms raced the pick under load: Enter on no row)
 expect 10000 picksel ~ Chapter.lean
 key Enter
 expect 10000 tab = Chapter.lean

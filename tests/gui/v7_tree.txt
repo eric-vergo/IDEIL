@@ -1,4 +1,4 @@
-# Round 5 V7 (item 1): the Explorer's inline name input (VS Code's explorer edit box). Run by
+# The Explorer's inline name input (VS Code's explorer edit box). Run by
 # scripts/gui-smoke.sh (gui-drive.sh) on copies of tests/fixtures/nav.lean and tests/fixtures/ok.lean
 # (IDEIL_INFOVIEW_AUTO=off): New File… from the side bar's title shows the input in the tree under the
 # folder (tree.input), a duplicate name shows the error message and Enter keeps the input open, Esc

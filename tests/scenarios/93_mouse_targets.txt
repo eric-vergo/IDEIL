@@ -1,4 +1,4 @@
-# Round 4 M2: the mouse targets in the terminal (120x40, IDEIL_CHROME=on so the status items and the tab `×`
+# The mouse targets in the terminal (120x40, IDEIL_CHROME=on so the status items and the tab `×`
 # are drawn; `click` is a 1-based SGR press + release, `raw` sends the middle button). Geometry at 120x40,
 # 0-based (pinned by LeanTests/ScrollbarsTabsMouse.lean, section 13): the chrome bar reads `IDEiL  ⊗ 0 ⚠ 0  <path>/Main.lean …`,
 # the file item from col 16 on row 39 (the shown path, whatever its length); its menu hangs above the bar:

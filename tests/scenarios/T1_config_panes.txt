@@ -1,4 +1,4 @@
-# WP5-T1: the UI config file on the real disk (IDEIL_CONFIG pointed at a temp file): Ctrl-B shows
+# The UI config file on the real disk (IDEIL_CONFIG pointed at a temp file): Ctrl-B shows
 # the sidebar, Ctrl-Shift-Right twice and Ctrl-Shift-Left once make it 30 columns wide; the quit
 # writes `sidebar = on` and `sidebarWidth = 30`; a second start reads them back (the tree is shown,
 # its border in column 30). Shift-F6 cycles the focus backwards (editor -> sidebar).

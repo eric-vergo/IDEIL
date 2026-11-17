@@ -1,4 +1,4 @@
-# Round 4 B4: Open Documentation by mouse only (scripts/gui-smoke.sh r12, GUI_DRIVE_ENV="IDEIL_CHROME=on
+# Open Documentation by mouse only (scripts/gui-smoke.sh r12, GUI_DRIVE_ENV="IDEIL_CHROME=on
 # IDEIL_WEB_TRACE=1 IDEIL_DOCS_BASE=file://<work>/docs/", on a copy of tests/fixtures/ok.lean, the
 # embedded engine on). Mouse-only: wait move mouse menu resize shot quit, on text targets, each checked by an
 # `expect`. A right press on `Nat` in `def double (n : Nat) : Nat := 2 * n` (`@text:Nat)_:`)

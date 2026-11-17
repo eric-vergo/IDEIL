@@ -1,4 +1,4 @@
-# F1b (QA5-13): the match count shows on the find bar only, not again on the message line.
+# The match count shows on the find bar only, not again on the message line.
 env IDEIL_ENGINE=off
 write $TMP/f.lean def foo := 1\ndef bar := foo\n-- Foo FOO foo\n
 open $TMP/f.lean

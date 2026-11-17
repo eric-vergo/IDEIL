@@ -1,4 +1,4 @@
-# E4b: with no IDEIL_ENGINE (and no --engine) the editor uses the supervised engine: the
+# With no IDEIL_ENGINE (and no --engine) the editor uses the supervised engine: the
 # embedded engine in an `ideil-engine --serve` worker. The kernel badge and the on-open check
 # work as with the embedded engine (they run in the worker through Engine.kernelCheck/verify).
 unenv IDEIL_ENGINE

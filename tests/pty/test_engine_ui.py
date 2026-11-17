@@ -35,7 +35,7 @@ MSG_ROW, STATUS_ROW = ROWS - 2, ROWS - 1
 
 
 def msg_area(a):
-    """The message rows: a long message wraps upwards from MSG_ROW onto up to 3 rows (WP-08)."""
+    """The message rows: a long message wraps upwards from MSG_ROW onto up to 3 rows."""
     return "\n".join(a.row(r) for r in range(MSG_ROW - 2, MSG_ROW + 1))
 ENGINES = [e.strip() for e in os.environ.get("IDEIL_TEST_ENGINES", "embedded,supervised,external").split(",")
            if e.strip()]
@@ -141,7 +141,7 @@ class _EngineUI:
         log("%s: keystroke to cleared diagnostic %.2f s" % (self.ENGINE, time.time() - t0))
         self.idle(a)
         self.assertNotIn("Type mismatch   \"not", a.row(MSG_ROW))
-        # empty apart from the dim "F1 commands" hint (QA2-03), shown when the bar has no room
+        # empty apart from the dim "F1 commands" hint, shown when the bar has no room
         self.assertEqual(a.row(MSG_ROW).replace("F1 commands", "").strip(), "")
         self.assertNotEqual(a.cell(0, TEXT_COL + 16).fg, "red")
         self.assertEqual(self.marker(a, 2), "E")  # the other error stays
@@ -178,7 +178,7 @@ class _EngineUI:
         path = os.path.join(self.tmp, "u.lean")
         a = self.app(path)
         first = "theorem u (p q : Prop) (hp : p) (hq : q) : p ∧ q := by"
-        # WP2-P2b: Enter auto-indents (2 after `by`, then the line's indent), so no typed spaces
+        # Enter auto-indents (2 after `by`, then the line's indent), so no typed spaces
         a.send_keys(first + "<Enter>constructor<Enter>· exact hp")
         a.wait_for(r"Ln 3, Col 13")
         self.wait_marker(a, 0, "E")
@@ -247,7 +247,7 @@ class _EngineUI:
         a = self.app(self.fixture("ok.lean"), cols=120)
         self.idle(a)
         a.send_keys("<C-s>")
-        # WP-07 replaced the placeholder: the embedded engine runs con-leche
+        # The embedded engine runs con-leche
         # (pending/running flash by within a poll), the external one has no check
         if self.ENGINE == "external":
             a.wait_for(r"check: n/a \(external\)")
@@ -306,7 +306,7 @@ class ExternalEngineUI(_EngineUI, unittest.TestCase):
         log("external: kill to recovered diagnostics %.2f s" % (time.time() - t0))
         new = child_pids(a.proc.pid)
         self.assertTrue(new and kids[0] not in new)
-        # QA1-10 (WP-08): the stale engine error clears and the diagnostic shows again
+        # The stale engine error clears and the diagnostic shows again
         a.wait_until(lambda x: "engine error" not in msg_area(x) and "Type mismatch" in msg_area(x),
                      "engine error cleared after the restart", timeout=10)
         self.assertNotIn("Ctrl-R restarts", msg_area(a))

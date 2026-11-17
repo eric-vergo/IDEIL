@@ -115,7 +115,7 @@ class B1BlueprintTest(unittest.TestCase):
         self.assertNotIn("[Cancel]", a.text())
         a.wait_until(lambda x: not orphans(self.tag), "the cancelled build's grandchild gone", timeout=5)
         self.assertFalse(os.path.exists(os.path.join(self.proj, "_out")))
-        # 2. Build and Serve (round 5 B8): the build, then the site served in process; the URL lands in the
+        # 2. Build and Serve: the build, then the site served in process; the URL lands in the
         # status bar; no server process
         self.palette(a, "Blueprint: Build and Serve")
         a.wait_for(r"\| blueprint :\d+", timeout=20)

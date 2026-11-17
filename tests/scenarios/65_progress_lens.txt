@@ -1,4 +1,4 @@
-# WP3-U4: the error lens (IDEIL_ERROR_LENS=on): the first line of a line's most severe
+# The error lens (IDEIL_ERROR_LENS=on): the first line of a line's most severe
 # diagnostic, italic in the severity colour, two cells after the text; the palette's
 # "View: Toggle Error Lens" removes it. Then the progress bar: `▎` in the marker cell from the
 # elaborating line down and `embedded ⟳ L<n>` while the engine is busy, gone when idle.

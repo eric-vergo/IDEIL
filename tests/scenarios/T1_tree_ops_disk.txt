@@ -1,4 +1,4 @@
-# WP5-T1: the Explorer's file operations on the real disk, from the palette (the stub checks in
+# The Explorer's file operations on the real disk, from the palette (the stub checks in
 # LeanTests/ScrollbarsTabsMouse.lean pin the reducer side; this runs the shell's jobs): Rename… renames the
 # active file on disk and the tab follows; New Folder… at the root creates the directory and
 # selects it; New File… inside it creates and opens the file; Delete… (dialog, Cancel selected,

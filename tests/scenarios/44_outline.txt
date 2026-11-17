@@ -1,4 +1,4 @@
-# WP2-P7: outline. Ctrl-T opens quick open in `@` mode with the file's symbols; typing filters
+# Outline. Ctrl-T opens quick open in `@` mode with the file's symbols; typing filters
 # them, Enter jumps (Go Back returns). `@` typed in Ctrl-P's box shows the same list.
 env IDEIL_ENGINE=embedded
 timeout 60

@@ -1,4 +1,4 @@
-# Round 4 C2 mouse-only proof (scripts/gui-smoke.sh): gui-drive.sh runs ideil-gui at 100 x 32 on a
+# Mouse-only proof (scripts/gui-smoke.sh): gui-drive.sh runs ideil-gui at 100 x 32 on a
 # copy of tests/fixtures/md/basic.md (one tab). View > Markdown: Open Preview opens the preview tab;
 # a click on its H1 row folds the heading; [Edit source] switches back to the source tab; a right
 # press on the source tab and a click on the tab menu's `Open Preview to the Side` brings the

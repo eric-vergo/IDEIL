@@ -11,12 +11,12 @@
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Prints the rates; exit 0 iff 100 %.
 # Shell, not Lean: it launches the built app and drives it from outside as a black-box test.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 proj=$1 dir=$2 fa=$3 fb=$4 n=${5:-20}
 child="$(ls -A "$proj/$dir" | sort -f | head -1)"
 tmp="$(mktemp -d /tmp/ideil-tap.XXXXXX)"; inj="$tmp/inject"; : >"$inj"
-# the instance can send no Apple Event at all (c/ideil_aeguard.c; docs/decisions/WP5-F3-shutdown-incident.md)
+# the instance can send no Apple Event at all (c/ideil_aeguard.c; docs/design/testing.md)
 cc -Werror -dynamiclib -o "$tmp/aeguard.dylib" c/ideil_aeguard.c -framework CoreServices || exit 2
 DYLD_INSERT_LIBRARIES="$tmp/aeguard.dylib" IDEIL_AEGUARD_LOG="$tmp/ae.log" IDEIL_GUI_INJECT="$inj" IDEIL_CONFIG="$tmp/config" IDEIL_RECENT=off IDEIL_THEME=off IDEIL_SESSION=off \
   IDEIL_SCRATCH_HISTORY=off IDEIL_BLUEPRINT_CACHE="$tmp/bp" IDEIL_RECOVERY=off IDEIL_ENGINE=off \

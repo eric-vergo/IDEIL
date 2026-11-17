@@ -201,7 +201,7 @@ class EditorTest(unittest.TestCase):
         """
         path = os.path.join(self.tmp, "u.lean")
         a = self.app(path)
-        # WP2-C: consecutive typing is one undo step; a movement starts a new one
+        # Consecutive typing is one undo step; a movement starts a new one
         a.send_keys("abc<Left>d")
         a.wait_for(r"Col 4")
         self.assertEqual(self.text_rows(a, 1), ["abdc"])
@@ -222,7 +222,7 @@ class EditorTest(unittest.TestCase):
         """The palette (F1) opens, its key-reference entry shows the key list, and Esc and a second
         F1 close the overlays.
         """
-        # WP2-P1: F1 opens the palette; the key reference is its "Help: Key Reference" entry
+        # F1 opens the palette; the key reference is its "Help: Key Reference" entry
         a = self.app(os.path.join(FIXTURES, "ok.lean"))
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")

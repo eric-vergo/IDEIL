@@ -1,4 +1,4 @@
-# Round 4 M3 mouse-only proof (scripts/gui-smoke.sh r20): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# Mouse-only proof (scripts/gui-smoke.sh r20): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
 # the embedded engine) on a copy of tests/fixtures/ok.lean. The command bar's `≡` (`title.menu`) opens the menu
 # tree as a two-level menu: the Lean row (`menu.item:Lean`) opens its items beside it and Restart Engine
 # (`menu.item:Restart_Engine`) restarts the engine; the menu-bar steps Git ▸ Refresh and Terminal ▸ New Shell

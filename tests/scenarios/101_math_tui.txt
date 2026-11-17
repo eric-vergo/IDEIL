@@ -1,15 +1,15 @@
-# Inline math preview in the terminal (round 6 M1, docs/decisions/WP6-M1-display-map.md). The fixture
-# tests/fixtures/math/Doc.lean: with the setting on (the default since F-1) the approximation shows, toggled off the TeX source; Lean: Toggle
+# Inline math preview in the terminal (docs/decisions/WP6-M1-display-map.md). The fixture
+# tests/fixtures/math/Doc.lean: with the setting on (the default) the approximation shows, toggled off the TeX source; Lean: Toggle
 # Math Preview draws the Unicode approximation in place (line 4's `$\alpha + \beta$` → `α + β`) and line
 # 5's one-line `$$…$$` as a block on a row of its own below the line (the line itself keeps its other
 # text: nothing). The caret entering the span brings its source back (the block stays below), leaving
 # it conceals it again. Down keeps the display column: line 5's only text is the concealed span (zero
-# cells); round 6 M2 (docs/decisions/WP6-M2-renderer.md): landing on a formula takes the goal column of
-# its revealed source, so cell 0 is Col 1, inside the span.
+# cells); landing on a formula takes the goal column of
+# its revealed source (docs/decisions/WP6-M2-renderer.md), so cell 0 is Col 1, inside the span.
 env IDEIL_ENGINE=off
 copy $FIXTURES/math/Doc.lean $TMP/Doc.lean
 open $TMP/Doc.lean 100x30
-# F-1: the preview is on by default: the approximation first; toggled off, the source
+# The preview is on by default: the approximation first; toggled off, the source
 expect_row 3 Module doc with inline math α \+ β and a display block
 key F1
 type toggle math preview

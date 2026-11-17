@@ -1,4 +1,4 @@
-# Round 4 B3: the web window by mouse only (scripts/gui-smoke.sh r11, GUI_DRIVE_ENV="IDEIL_CHROME=on
+# The web window by mouse only (scripts/gui-smoke.sh r11, GUI_DRIVE_ENV="IDEIL_CHROME=on
 # IDEIL_WEB_TEST_URL=file://<repo>/tests/fixtures/web/hello.html", on a copy of tests/fixtures/ok.lean).
 # Mouse-only: wait move mouse menu resize shot quit. The script cannot type, so the prompt starts with
 # IDEIL_WEB_TEST_URL (test-only); its `Open in Web View` row (row 3 under the bar's centre box at

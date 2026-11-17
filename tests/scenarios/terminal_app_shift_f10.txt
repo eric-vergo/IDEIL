@@ -1,4 +1,4 @@
-# F-V (QA6-519): Terminal.app's default profile sends ESC [32~ (VT220 F20) for Shift-F10, not
+# Terminal.app's default profile sends ESC [32~ (VT220 F20) for Shift-F10, not
 # xterm's ESC [21;2~; it opens the context menu the same way (here at the cursor, line 1).
 env IDEIL_ENGINE=off
 copy $FIXTURES/ok.lean $TMP/ok.lean

@@ -1,4 +1,4 @@
-# WP5-T1b (TUI parity of tests/gui/t1b_search.txt): a single left press on a Search panel row jumps to that match
+# A single left press on a Search panel row jumps to that match
 # (the file opens at the match's line and column). Same files as 66_find_in_files.
 env IDEIL_ENGINE=off
 write $TMP/proj/a.lean def needle := 1\n-- needle here\n

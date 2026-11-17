@@ -1,5 +1,5 @@
-# P3: with IDEIL_COLORS=24 the token colours are truecolour; pyte reports them as hex. Round 5
-# V2: the truecolour default is the terminal's Dark 2026 (keywords #FF7B72, not bold; comments
+# With IDEIL_COLORS=24 the token colours are truecolour; pyte reports them as hex.
+# The truecolour default is the terminal's Dark 2026 (keywords #FF7B72, not bold; comments
 # #8B949E). Diagnostics would still be std colours (no engine here).
 env IDEIL_COLORS=24
 write $TMP/tc.lean theorem t : True := trivial -- note\n

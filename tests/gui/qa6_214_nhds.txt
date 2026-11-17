@@ -1,4 +1,4 @@
-# QA6-214 (F-3): Mathematical Script Capital N (U+1D4DD, Mathlib's nhds notation) and other
+# Mathematical Script Capital N (U+1D4DD, Mathlib's nhds notation) and other
 # math alphanumerics are drawn, not a filled box. Run by scripts/gui-regress.sh on tests/fixtures/wide.lean.
 wait 1500
 key C-End

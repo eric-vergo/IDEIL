@@ -9,7 +9,7 @@
 # Exit status: 0 on PASS, 1 on a failed case.
 # Shell, not Lean: it tests a shell script by running it with a fake `open` on PATH.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/../.." && pwd)"
 t="$(mktemp -d /tmp/ideil-menuguard.XXXXXX)"; trap 'rm -rf "$t"' EXIT
 mkdir -p "$t/bin" "$t/tree/scripts"

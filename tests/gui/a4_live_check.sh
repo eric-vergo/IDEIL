@@ -5,7 +5,7 @@
 # (docs/QA-GUI.md "Safety"): `drag` lines (c/ideil_gui_inject3.m) post a left press, drags and a release
 # into this app's own queue; AppKit takes a press in its resize margin as a resize and runs its
 # live-resize loop (logged `inLiveResize` 1), nothing leaves the process.
-#   1. zones (round 6 F-7): a press 1-2 points inside each of the eight resize zones (four edges, four
+#   1. zones: a press 1-2 points inside each of the eight resize zones (four edges, four
 #      corners) dragged 40 points outward, then back: the window must resize by the drag with the
 #      opposite edges fixed and come back, inside AppKit's live resize, and the title row must not
 #      have taken the press as a window drag (IDEIL_GUI_LIVE_LOG's `title press ... drag`); a top-left
@@ -26,12 +26,12 @@
 # A4_BIN: the binary (default .lake/build/bin/ideil-gui; an older build shows what this check finds).
 # Needs the GUI lock (/tmp/ideil-gui.lock) held by the caller. Exit 0 iff every zone resized, the title
 # row dragged, the pacing met the bound, every capture matched and the live frames ran inside AppKit's
-# live resize. Round 6 F-2: the probe's scale (capture pixels per window point) is measured from a first
+# live resize. The probe's scale (capture pixels per window point) is measured from a first
 # capture, so a 1x display and a Retina one are both checked.
 # Shell, not Lean: it launches the built app and observes it from outside with screencapture and a
 # probe.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 n=${1:-20}; live=${2:-on}; bin=${A4_BIN:-.lake/build/bin/ideil-gui}; hz=$(bash scripts/mac-drive.sh display 2>/dev/null | awk 'NR == 1 && $NF + 0 >= 24 {print $NF + 0}'); hz=${hz:-120}
 minfps=${A4_MIN_FPS:-$((hz * 3 / 4))}
@@ -148,7 +148,7 @@ echo "drag $((w - 2)) $((h - 2)) -300 -220 120 25" >>"$inj"; shots "$tmp/shrink"
 read -r _ _ _ w h < <(bash scripts/mac-drive.sh window)
 echo "drag $((w - 2)) $((h - 2)) 300 220 120 25" >>"$inj"; shots "$tmp/grow" "$n"; sleep 1.5
 (shots "$tmp/zoom" 8 &); sleep 0.1; echo zoom >>"$inj"; sleep 2; echo zoom >>"$inj"; sleep 2
-# round 6 F-2: full screen on and off (AppKit's animation), captured the same way
+# full screen on and off (AppKit's animation), captured the same way
 (shots "$tmp/fullscreen" 8 &); sleep 0.1; echo fullscreen >>"$inj"; sleep 3; echo fullscreen >>"$inj"; sleep 3
 # zoom: AppKit's large steps (--animated); full screen: AppKit's own scaled snapshot while it animates,
 # the last capture after it must match (--transition)

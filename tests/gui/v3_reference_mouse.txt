@@ -1,5 +1,5 @@
-# Round 5 V3: the reference state of the chrome (docs/decisions/WP5-V3-chrome.md, "Reference state";
-# T1 part 2's goldens): scripts/v3-shots.sh runs it on a copy of tests/fixtures/v3review at 1440 x 900
+# The reference state of the chrome (docs/decisions/WP5-V3-chrome.md, "Reference state";
+# the goldens): scripts/v3-shots.sh runs it on a copy of tests/fixtures/v3review at 1440 x 900
 # points, Dark 2026, engine off. Mouse-only (wait move mouse menu resize shot quit); every chrome item
 # by its named target (Ideil/UI/PxTargets.lean). The shots: the project with the tree and the outline,
 # tabs from the tree (one dirty), the split with an overflowing strip, the Problems panel, the palette,

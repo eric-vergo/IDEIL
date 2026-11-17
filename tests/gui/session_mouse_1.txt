@@ -1,4 +1,4 @@
-# Round 4 W2, run 1 of scripts/gui-session-check.sh: launched on the folder proj/ (A.lean,
+# Run 1 of scripts/gui-session-check.sh: launched on the folder proj/ (A.lean,
 # B.lean) with IDEIL_SESSION in the check's out dir, IDEIL_CHROME=on, IDEIL_ENGINE=off. Two tree
 # rows open two tabs, the command bar's infoview glyph shows the infoview, the sidebar border is
 # dragged 56 points wider (from 196 to 252 points: 28 to 36 cells of 7 points); the close button quits

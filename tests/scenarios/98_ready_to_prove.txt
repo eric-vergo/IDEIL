@@ -1,4 +1,4 @@
-# Round 5 B7: Blueprint: Ready to Prove (the round-4 Work Queue's entry point) in the terminal. The fake project of
+# Blueprint: Ready to Prove (the entry point of the Work Queue) in the terminal. The fake project of
 # tests/fixtures/blueprint/mkproj.sh with the built site of tests/fixtures/blueprint/_out copied in; that site has
 # a "Ready to Prove" page (`Ready-to-Prove/index.html`, the verso-blueprint fork's `{blueprint_work_queue}`
 # markup). With no window server (`IDEIL_VIEWER=off`, the harness default) the page is served in process and

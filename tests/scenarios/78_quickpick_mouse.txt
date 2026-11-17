@@ -1,4 +1,4 @@
-# WP4-P1: the quick pick by mouse in the terminal (80x24, chrome and command bar off: the box is
+# The quick pick by mouse in the terminal (80x24, chrome and command bar off: the box is
 # centred). `click <col> <row>` is a 1-based SGR press + release.
 # Row arithmetic (QuickPickState.rect / geometry): w = min 70 (80-4) = 70, x = (80-70)/2 = 5;
 # 12 item rows -> h = 12+4 = 16, y = (24-1-16)/2 = 3 (0-based). Title row y+1 = 4, input row
@@ -22,7 +22,7 @@ key F1
 expect IDEiL commands
 click 20 6
 expect IDEiL commands
-# the wheel (SGR button 65 = down) over the list: 3 rows down. Round 4 W3: the palette run above
+# the wheel (SGR button 65 = down) over the list: 3 rows down. The palette run above
 # put Toggle Line Comment first (recently used), so `Undo` (index 3) is on the first row
 expect_row 6 Toggle Line Comment
 expect_row 7 File: Save

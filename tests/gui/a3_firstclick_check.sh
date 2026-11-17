@@ -14,7 +14,7 @@
 # Shell, not Lean: it launches the built app and drives it from outside as a black-box test
 # (mac-drive.sh).
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 n=${1:-5}
 tmp="$(mktemp -d /tmp/ideil-a3-first.XXXXXX)"; inj="$tmp/inject"; : >"$inj"

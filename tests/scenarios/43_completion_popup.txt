@@ -1,4 +1,4 @@
-# WP2-P7: completion popup. Typing `Nat.suc` opens it automatically (after `.`, debounced);
+# Completion popup. Typing `Nat.suc` opens it automatically (after `.`, debounced);
 # the list follows the prefix as you type; Tab accepts (replacing the typed part). Ctrl-Space
 # asks explicitly; Esc closes. Nothing pops up inside a comment.
 env IDEIL_ENGINE=embedded

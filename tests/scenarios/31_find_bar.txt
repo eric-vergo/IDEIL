@@ -1,4 +1,4 @@
-# WP2-P4: Ctrl-F opens the find bar on the row above the message line. Typing jumps to the
+# Ctrl-F opens the find bar on the row above the message line. Typing jumps to the
 # first match at or after the cursor (smart case: all lower case matches any case), Enter
 # next, Up previous (both wrap), the count reads `1/5`; matches are highlighted. Esc keeps
 # the place after Enter, and restores the cursor when Enter was never pressed.

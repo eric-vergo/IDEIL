@@ -1,4 +1,4 @@
-/-! Round 5 V6: the infoview body's reference file (goals, hypotheses, messages). -/
+/-! The infoview body's reference file (goals, hypotheses, messages). -/
 
 theorem add_comm' (a b c : Nat) (h₁ : a ≤ b) (h₂ : b ≤ c) : a + b = b + a ∧ a ≤ c := by
   constructor

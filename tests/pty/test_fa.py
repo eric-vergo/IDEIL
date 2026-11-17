@@ -61,8 +61,8 @@ class FATest(unittest.TestCase):
         """A 2.1 MB bracketed paste (40 000 lines) lands within a few seconds and the editor stays
         responsive.
         """
-        # QA6-A10 (P2): a 2.1 MB bracketed paste (40 000 lines) froze the TUI for 30 s
-        # (quadratic decoder pending list and Buffer.insertText); target under 2 s.
+        # A 2.1 MB bracketed paste (40 000 lines) must not freeze the TUI (no quadratic decoder
+        # pending list or Buffer.insertText); target under 2 s.
         # The limit is on the app's own CPU time, not on wall time: on a loaded machine the wall
         # time is the scheduler's (the pty holds a few kB, so the writer and the app take turns
         # thousands of times; 106 s with 72 busy processes on 24 cores, for the same work). The

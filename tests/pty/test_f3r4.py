@@ -102,7 +102,7 @@ class F3R4Test(unittest.TestCase):
         c, r = self.menu_item(a, "File", "Open Folder…")
         self.click(a, c, r)
         a.wait_for(r"\[Open this folder\]")
-        # QA7-310: the prompt starts at the workspace root, not the process cwd (this repo)
+        # The prompt starts at the workspace root, not the process cwd (this repo)
         top = a.text().split("\n")[0]
         self.assertIn("> " + self.tmp + "/", top)
         self.assertNotIn("Github", top)

@@ -1,8 +1,8 @@
-# Round 5 V2: reference shots of Dark 2026, the GUI default (mouse-only steps: wait move mouse
+# Reference shots of Dark 2026, the GUI default (mouse-only steps: wait move mouse
 # menu resize shot quit). Run by scripts/gui-regress.sh with IDEIL_CHROME=on on
 # tests/fixtures/theme_sample.lean; the pixel probes there check the key roles: the editor
 # background #121314, the sidebar / status bar #191A1B, the active tab's #3994BC top line, the
-# keyword colour #FF7B72, the panel #191A1B and the palette #202122. Round 5 V3: the window
+# keyword colour #FF7B72, the panel #191A1B and the palette #202122. The window
 # 1200 x 800 points (`resize … pt`), the probes in points (the composed layout).
 resize 1200 800 pt
 wait 3000

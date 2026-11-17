@@ -1,7 +1,7 @@
-# F-3 (QA6-302): a Comparator pair in a Lake package, the supervised engine. The Challenge imports
-# nothing of the package, the Solution imports its library `Cmp`. Opening the Challenge first used
-# to give the worker only the Challenge's search path, so the Solution (opened next, by the audit)
-# failed `unknown module prefix 'Cmp'` and the audit compared nothing. Now the worker always has
+# A Comparator pair in a Lake package, the supervised engine. The Challenge imports
+# nothing of the package, the Solution imports its library `Cmp`. Opening the Challenge first must not
+# give the worker only the Challenge's search path: the Solution (opened next, by the audit)
+# would fail `unknown module prefix 'Cmp'` and the audit would compare nothing. The worker always has
 # the package's own `.lake/build/lib/lean`.
 unenv IDEIL_ENGINE
 timeout 120

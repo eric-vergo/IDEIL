@@ -1,4 +1,4 @@
-# WP2-P5: Ctrl-K Ctrl-P pins the infoview: the cursor moves on, the goals stay those of the
+# Ctrl-K Ctrl-P pins the infoview: the cursor moves on, the goals stay those of the
 # pinned position (`[pinned]` in the title). F6 focuses the pane; Down moves the selected row
 # and the body scrolls under the title once it passes the bottom. Unpinning follows the cursor.
 env IDEIL_ENGINE=embedded

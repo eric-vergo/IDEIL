@@ -51,8 +51,8 @@ class QA2Test(unittest.TestCase):
         return a
 
     def test_shrink_grow_one_tick_repaints(self):
-        """QA1-12: a shrink and a grow back to the same size inside one 100 ms tick left the
-        cut-off rows (and the status bar) blank until Ctrl-L. SIGWINCH now forces a repaint."""
+        """A shrink and a grow back to the same size inside one 100 ms tick must not leave the
+        cut-off rows (and the status bar) blank until Ctrl-L: SIGWINCH forces a repaint."""
         a = self.open()
         a.wait_until(lambda x: "IDEiL  " in x.row(29), "status bar", 5)
         a.resize(50, 10)

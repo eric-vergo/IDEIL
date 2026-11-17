@@ -1,4 +1,4 @@
-# WP2-P2b: Ctrl-/ toggles `-- ` on the cursor line, or on every line the selection touches
+# Ctrl-/ toggles `-- ` on the cursor line, or on every line the selection touches
 # (at the minimum indent; blank lines untouched); Ctrl-K Ctrl-C does the same; one undo step.
 write $TMP/c.lean def f (α' : Nat) : Nat :=\n  α' + 1\n\ntheorem t : True := trivial\n
 open $TMP/c.lean

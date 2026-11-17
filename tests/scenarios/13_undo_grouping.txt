@@ -1,4 +1,4 @@
-# WP2-C: consecutive typing is one undo step; a movement or a pause over 1 s starts a
+# Consecutive typing is one undo step; a movement or a pause over 1 s starts a
 # new one.
 env IDEIL_ENGINE=off
 open $TMP/g.lean

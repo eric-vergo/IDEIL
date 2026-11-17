@@ -1,5 +1,5 @@
-# QA1-15 (P2): F9 in a terminal narrower than 57 columns must tell the user why no
-# pane appears. Today: nothing visible happens (the toggle state flips silently).
+# F9 in a terminal narrower than 57 columns must tell the user why no
+# pane appears. Something visible must happen (the toggle state must not flip silently).
 open $FIXTURES/ok.lean 50x20
 key F9
 expect (?i)goals.*(57|wider|narrow|too small)

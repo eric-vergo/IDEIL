@@ -1,4 +1,4 @@
-# Round 4 M2 mouse-only proof (scripts/gui-smoke.sh r19): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# Mouse-only proof (scripts/gui-smoke.sh r19): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
 # the embedded engine, IDEIL_INFOVIEW_AUTO=off so the layout is fixed) on a work directory holding scroll.lean
 # (200 one-line defs, active), type_error.lean, ok.lean and three long-named files (the tab strip overflows).
 # The editor's scrollbar thumb (`scroll:editor`) is dragged and a press on its track (`scroll.track:editor`) jumps there; the

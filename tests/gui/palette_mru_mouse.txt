@@ -1,4 +1,4 @@
-# Round 4 W3: recently used commands in the palette, by mouse only (scripts/gui-smoke.sh,
+# Recently used commands in the palette, by mouse only (scripts/gui-smoke.sh,
 # GUI_DRIVE_ENV="IDEIL_CHROME=on IDEIL_CONFIG=<work>/config", on a copy of tests/fixtures/ok.lean).
 # Mouse-only: wait move mouse menu resize shot quit steps on named targets (`pick.item:<label>`, a row's
 # `×` `pick.close:<k>`, the right-press menu's `menu.item:<label>`), each checked by an `expect`. The same

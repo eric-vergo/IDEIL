@@ -1,4 +1,4 @@
-# WP3-U11: infoview mouse interactions. At 100x30 the infoview is columns 61-100 (1-based; 61 is
+# Infoview mouse interactions. At 100x30 the infoview is columns 61-100 (1-based; 61 is
 # its border), so SGR column 65 is inside its text. Row r (0-based screen) is SGR row r+1.
 # A press on `▾ Tactic state` collapses it, a second press expands it; a press on
 # `All messages` expands it and a press on a message row (`#eval` on line 8 gives an info

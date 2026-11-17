@@ -1,4 +1,4 @@
-# Rendered math in a Verso chapter, mouse only (round 6 M2; scripts/gui-smoke.sh, GUI_DRIVE_ENV=
+# Rendered math in a Verso chapter, mouse only (scripts/gui-smoke.sh, GUI_DRIVE_ENV=
 # "IDEIL_MATH_PREVIEW=on", on a copy of tests/fixtures/math/Chapter.lean): the roles $`…` and $$`…` are
 # drawn by LeAnTeX, the `tex` fence and the plain `$x$` stay text; a formula LeAnTeX rejects (tests/fixtures/math/Bad.lean
 # is not open here: see m2_error_mouse.txt). Dark, then Light 2026.

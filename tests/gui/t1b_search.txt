@@ -1,4 +1,4 @@
-# WP5-T1b: Find / Replace in Files in the real app (tests/gui/t1b.sh search): the query prompt, Enter, the Search
+# Find / Replace in Files in the real app (tests/gui/t1b.sh search): the query prompt, Enter, the Search
 # panel's rows, a single press on a row jumps to that match, Replace in Files with its confirmation rewrites the
 # files (the open one in its buffer, the other on disk: t1b.sh checks the disk). Copies of split/{a,b}.lean.
 resize 1280 800 pt

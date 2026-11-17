@@ -1,4 +1,4 @@
-# E4b: killing the worker (`ideil-engine-rt`, the built-in `ideil-engine --serve` on the fallback) is reported (`supervised ✗` and the exit on
+# Killing the worker (`ideil-engine-rt`, the built-in `ideil-engine --serve` on the fallback) is reported (`supervised ✗` and the exit on
 # the message line) and the bridge restarts it once by itself after 1 s; the editor survives
 # and the diagnostics come back.
 unenv IDEIL_ENGINE

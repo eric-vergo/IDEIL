@@ -1,4 +1,4 @@
-# Round 4 W2, run 2 of scripts/gui-session-check.sh: the same work dir and sessions, the folder
+# Run 2 of scripts/gui-session-check.sh: the same work dir and sessions, the folder
 # proj/ as the argument. The shot shows the restored session: tabs A.lean and B.lean (B active),
 # the infoview, the 36-column sidebar. A press on B's tab × closes it; View > Reopen Session Tabs
 # brings it back; quit. Mouse-only: wait move mouse menu resize shot quit steps on named targets, each

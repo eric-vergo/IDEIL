@@ -1,4 +1,4 @@
-# The editor's scroll bar dragged and pressed in points (QA10-QAFE2-02; tests/fixtures/big5k.lean, 5,001 lines,
+# The editor's scroll bar dragged and pressed in points (tests/fixtures/big5k.lean, 5,001 lines,
 # a 1440 x 900 point window, the chrome on, no engine): a press at the track's centre centres the thumb there; the
 # button held, the thumb follows the pointer point for point (3 point steps), not in whole track rows; a press 300
 # points above the centre centres the thumb on it. The stub checks every slider in 1 point steps

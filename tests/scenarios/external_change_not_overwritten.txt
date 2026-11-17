@@ -1,6 +1,6 @@
-# QA1-07 (P1): if the file changed on disk after it was opened, Ctrl-S must not silently
+# If the file changed on disk after it was opened, Ctrl-S must not silently
 # overwrite it. Expected: a warning (changed on disk / reload / overwrite?) and the
-# on-disk content kept until the user confirms. Today: "Saved" and def fromGit is lost.
+# on-disk content kept until the user confirms (no "Saved", `def fromGit` is kept).
 write $TMP/ext.lean def a := 1\n
 open $TMP/ext.lean
 write $TMP/ext.lean def a := 1\ndef fromGit := 2\n

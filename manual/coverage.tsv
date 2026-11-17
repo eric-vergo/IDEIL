@@ -442,7 +442,6 @@ behaviour	Sub-point drawing (GUI)	arch-term-layers
 behaviour	Pixel scrolling in the editor (GUI)	arch-ui-pixel-scroll
 behaviour	Pixel scrolling in the panes, the lists and the other tab kinds (GUI)	arch-ui-pane-scroll
 behaviour	The row a view cuts and the ends, as VS Code (GUI)	arch-ui-pane-scroll
-mouse	19 Point layout	window-layout
 behaviour	The last surfaces by points (GUI)	arch-ui-pane-scroll
 behaviour	Smooth scrolling (GUI	arch-ui-smooth-scroll
 behaviour	Rendered math laid out in Lean (GUI)	arch-ui-math-lean

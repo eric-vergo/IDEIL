@@ -1,4 +1,4 @@
-# WP2-P2b: Enter keeps the indent and adds two after an opener (`by`, `:=`, ...); Backspace in
+# Enter keeps the indent and adds two after an opener (`by`, `:=`, ...); Backspace in
 # the indent goes back to the previous 2-column stop; Tab there goes to the next stop; a line
 # with no opener keeps indent 0; Enter inside a line re-indents the split-off part.
 open $TMP/i.lean

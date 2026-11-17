@@ -5,7 +5,7 @@
 # "Golden images"). Runs tests/gui/golden_mouse.txt (the reference state, scripts/v3-shots.sh's
 # steps) on a copy of tests/fixtures/v3review at a FIXED folder name (<base>/review, <base> =
 # /tmp/ideil-golden.<checkout name>/ideil-golden: no random folder name in the side bar, the title or the
-# status bar; round 6 X3: one base per checkout, so worktrees can compare at the same time) and
+# status bar; one base per checkout, so worktrees can compare at the same time) and
 # tests/gui/golden_empty_mouse.txt (the empty window, cwd <base>),
 # 1440 x 900 points, Dark 2026, engine off, and tests/gui/golden_half_tile_mouse.txt (golden_mouse.txt's first state with
 # every canvas tile drawn half a point off, IDEIL_GUI_TILE_SHIFT=50,50, and IdeilGui.Render's sample of the sub-point
@@ -21,12 +21,12 @@
 #   bash tests/gui/golden.sh [out-dir]                    compare (exit 1 on a difference; diff PNGs in out-dir)
 #   bash tests/gui/golden.sh [out-dir] --update-goldens   rewrite tests/gui/golden/*.png from this run
 #   GOLDEN_ENV: extra "K=V …" settings for the app (a mutation check: GOLDEN_ENV=IDEIL_UI_TEXT=stb must fail).
-# Round 6 X3: background instances (IDEIL_GUI_BACKGROUND=1, never active, off-screen): no GUI lock needed;
+# Background instances (IDEIL_GUI_BACKGROUND=1, never active, off-screen): no GUI lock needed;
 # GUI_FOREGROUND=1 gives the visible window (hold scripts/gui-lock.sh then). Exit status: 0 on PASS, SKIP (not macOS) or after an update, 1 on a difference,
 # a failed run or a shot of the wrong size.
 # Shell, not Lean: it runs the built app from outside and compares pictures with the Python probes.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "golden: SKIP (not macOS)"; exit 0; }
@@ -37,7 +37,7 @@ mkdir -p "$out"; rm -f "$out"/*.png
 gold="$root/tests/gui/golden"
 [ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
-[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && bg=watch  # round 6 W1: a watched run (scripts/watch.sh): shown, one run at a time, paced
+[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && bg=watch  # a watched run (scripts/watch.sh): shown, one run at a time, paced
 # base <n>: a fresh, empty `<checkout>.<n>/ideil-golden` directory for run n (printed)
 base() { local b="/tmp/ideil-golden.$(basename "$root").$1/ideil-golden"; rm -rf "$b"; mkdir -p "$b"; echo "$b"; }
 # run <script> <log> <base> [args…]: the app as scripts/v3-shots.sh runs it, from <base>
@@ -55,8 +55,8 @@ run() {
   pkill -P "$dog" 2>/dev/null; kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
   [ "$code" -eq 0 ] || { grep -E "expect failed|no target|error" "$log" | head -3; echo "golden: FAIL ($name: exit $code)"; return 1; }
 }
-# round 6 X3: the runs at once, each on its own base, except that the Markdown run follows the Lean math run
-# in the same folder, as before (its tree shows the ui.conf that run leaves); in the foreground one after the other
+# The runs at once, each on its own base, except that the Markdown run follows the Lean math run
+# in the same folder (its tree shows the ui.conf that run leaves); in the foreground one after the other
 b1="$(base 1)"; cp -R tests/fixtures/v3review "$b1/review"; b2="$(base 2)"
 b3="$(base 3)"; cp tests/fixtures/math/Doc.lean tests/fixtures/math/Notes.md "$b3/"
 b4="$(base 4)"; cp -R tests/fixtures/v3review "$b4/review"
@@ -122,7 +122,7 @@ for i in "${!shots[@]}"; do cmp1 "${shots[$i]}" "$out/golden.log" "${cur1[$i]:-n
 curS=(); while IFS= read -r l; do curS+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden_status.log")
 cmp1 v3_7_status_hidden "$out/golden_status.log" "${curS[0]:-none}"  # the status bar hidden
 cmp1 v3_8_status_shown "$out/golden_status.log" "${curS[1]:-none}"  # and shown again
-for m in "m2_golden_doc golden_math" "m2_golden_preview golden_math_md" "half_tile golden_half" "theme_designer golden_theme" "pane_math golden_pane_math"; do  # round 6 M2; the sub-point golden
+for m in "m2_golden_doc golden_math" "m2_golden_preview golden_math_md" "half_tile golden_half" "theme_designer golden_theme" "pane_math golden_pane_math"; do  # the sub-point golden
   set -- $m; cmp1 "$1" "$out/$2.log" "$(sed -n 's/^probe cursorpt	//p' "$out/$2.log" | head -1)"
 done
 if [ "$update" = 1 ]; then echo "golden: goldens updated in tests/gui/golden ($(ls "$gold" | wc -l | tr -d ' ') files)"; exit 0; fi

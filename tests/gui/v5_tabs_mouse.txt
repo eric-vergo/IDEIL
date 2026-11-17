@@ -1,4 +1,4 @@
-# Round 5 V5: the tab strip scrolls by points (VIS-024/045): seven tabs from the tree overflow the
+# The tab strip scrolls by points: seven tabs from the tree overflow the
 # strip at 1024 x 700 points; the wheel over the strip scrolls it (the 3 point scrollbar shows on
 # hover), a press on a tab scrolled into view (`@tab:` reveals it first), the active tab revealed
 # when activated from the tree; the group actions stay at the right. Mouse-only; run by

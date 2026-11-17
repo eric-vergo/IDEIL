@@ -1,4 +1,4 @@
-# WP3-T3: which keys the focused terminal keeps. /bin/sh (bash 3.2 in sh mode on macOS) with
+# Which keys the focused terminal keeps. /bin/sh (bash 3.2 in sh mode on macOS) with
 # the prompt `$ ` from $ENV. Ctrl-C reaches the shell's foreground job as SIGINT (the
 # pty is its controlling terminal); Esc goes to the shell and the panel stays; F6 / Ctrl-Q are
 # the IDE's. 80x24: panel header row 14, body rows 15..21.

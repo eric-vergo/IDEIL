@@ -1,4 +1,4 @@
-# Round 4 B1 mouse-only proof (scripts/gui-smoke.sh r12): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# Mouse-only proof (scripts/gui-smoke.sh r12): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
 # IDEIL_ENGINE=embedded) on tests/fixtures/blueprint/A.lean copied into the fake project made by
 # tests/fixtures/blueprint/mkproj.sh, whose fake `lake` (ELAN_HOME) prints progress and an error, sleeps on the
 # first build (`.slow`), serves at http://127.0.0.1:8123/ with `--serve`. Blueprint ▸ Build shows the Build tab
@@ -6,7 +6,7 @@
 # puts `▤ blueprint :8123` in the status bar; Open in Browser goes to IDEIL_OPEN_URL (gui-smoke reads the URL);
 # Open in Web View opens the web window on the served URL (closed again); a click on the status item is
 # Blueprint: Open (the site exists: it opens in a web tab); Stop Server; Lean ▸ Cancel Build with nothing running.
-# Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and T1b `expect` steps (round 6 F-2: each step waits for
+# Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and `expect` steps (each step waits for
 # the state it needs — the build running, ended, the site served — instead of a fixed time that a slow rebuild
 # outran under load). The presses go to named targets: the panel header's `Cancel` button
 # (`panel.button:Cancel`) and the status bar's blueprint item (`status:blueprint`).

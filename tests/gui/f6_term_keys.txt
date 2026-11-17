@@ -1,4 +1,4 @@
-# Round 6 F-6 (F-5's observation): with the terminal panel focused, F1 (the command palette) and a
+# With the terminal panel focused, F1 (the command palette) and a
 # Cmd chord (Cmd-O, Open File…) reach the app, not the shell; a Control chord still goes to the shell.
 # Run by tests/gui/t1b.sh (flow termkeys) with IDEIL_SHELL=/bin/cat.
 resize 140 40

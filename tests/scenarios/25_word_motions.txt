@@ -1,4 +1,4 @@
-# WP2-P2b: word motions and word deletion treat `h₁` and `α'` as one word (Lean identifiers);
+# Word motions and word deletion treat `h₁` and `α'` as one word (Lean identifiers);
 # Alt-Backspace / Alt-D (ESC DEL / ESC d) delete a word, each its own undo step.
 write $TMP/w.lean have h₁ : α' := foo.bar\n
 open $TMP/w.lean

@@ -1,4 +1,4 @@
-# WP2-P1 (QA2-08): byte 0x08 (Ctrl-H, and Backspace in some terminals) is Backspace.
+# Byte 0x08 (Ctrl-H, and Backspace in some terminals) is Backspace.
 write $TMP/h.lean \n
 open $TMP/h.lean
 type ab

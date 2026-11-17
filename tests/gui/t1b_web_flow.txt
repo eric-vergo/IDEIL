@@ -1,4 +1,4 @@
-# WP5-T1b: the blueprint viewer end to end in the real app, asserted inside the page (tests/gui/t1b_web.sh,
+# The blueprint viewer end to end in the real app, asserted inside the page (tests/gui/t1b_web.sh,
 # scripts/gui-smoke.sh). The fake blueprint project of tests/fixtures/blueprint/mkproj.sh with the B8 fixture site
 # as its built site and the site's B8/Alpha.lean in the project; chrome on, engine embedded, IDEIL_WEB_TRACE=1.
 # `web <id> …` acts in web tab <id>'s page through WKWebView's JavaScript (c/ideil_gui_webtest.m); `expect` waits

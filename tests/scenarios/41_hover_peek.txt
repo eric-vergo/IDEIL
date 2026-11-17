@@ -1,4 +1,4 @@
-# WP2-P7: hover peek. F4 on a use of `double` shows its signature (bold) and its docstring in
+# Hover peek. F4 on a use of `double` shows its signature (bold) and its docstring in
 # a box below the cursor row; Esc closes it, and so does any movement. Ctrl-K Ctrl-I is F4 too.
 env IDEIL_ENGINE=embedded
 timeout 60

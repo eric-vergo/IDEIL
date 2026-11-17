@@ -1,4 +1,4 @@
-# WP4-P1: the quick pick by mouse only (scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on",
+# The quick pick by mouse only (scripts/gui-smoke.sh, GUI_DRIVE_ENV="IDEIL_CHROME=on",
 # on a copy of tests/fixtures/ok.lean). Mouse-only: wait move mouse menu resize shot quit steps on named
 # targets (the title bar's centre box `title.centre`, the pick's list `pick` and rows `pick.item:<label>`,
 # the menu's rows `menu.item:<label>`, the editor `tile:editor`), each checked by an `expect`.
@@ -31,7 +31,7 @@ shot quickpick_mouse_palette.png
 mouse press @pick.item:Preferences:_Color_Theme…
 mouse release @pick.item:Preferences:_Color_Theme…
 expect targets ~ pick.item:Light+
-# the Color Theme pick: Dark 2026, Dark Modern, Dark+, Dark (16 colours), Light+ (round 5 V2)
+# the Color Theme pick: Dark 2026, Dark Modern, Dark+, Dark (16 colours), Light+
 mouse press @pick.item:Light+
 mouse release @pick.item:Light+
 expect theme = Light+

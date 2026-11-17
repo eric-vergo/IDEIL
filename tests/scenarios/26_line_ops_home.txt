@@ -1,4 +1,4 @@
-# WP2-P2b: Ctrl-D duplicates the line, Alt-Up/Down and Ctrl-Shift-Up/Down move it (the cursor
+# Ctrl-D duplicates the line, Alt-Up/Down and Ctrl-Shift-Up/Down move it (the cursor
 # stays on the moved line; a selection moves as a block), Home toggles first non-blank / col 0.
 write $TMP/l.lean a\n  h₁\nc\n
 open $TMP/l.lean

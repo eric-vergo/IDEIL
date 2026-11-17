@@ -1,6 +1,6 @@
-# QA1-17 (P3): in a small terminal the help must still show how to close it and the
-# engine keys (scroll or compact layout). Today: rows after Ctrl-Z / Ctrl-Y are clipped.
-# WP2-P1: F1 opens the palette (title says how to close it); the key reference scrolls.
+# In a small terminal the help must still show how to close it and the
+# engine keys (scroll or compact layout). No row after Ctrl-Z / Ctrl-Y is clipped.
+# F1 opens the palette (title says how to close it); the key reference scrolls.
 open $FIXTURES/ok.lean 40x12
 key F1
 expect IDEiL commands \(type to filter

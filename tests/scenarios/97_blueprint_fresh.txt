@@ -1,4 +1,4 @@
-# Round 5 B9: blueprint freshness in the terminal. The fake project of tests/fixtures/blueprint/mkproj.sh (fake
+# Blueprint freshness in the terminal. The fake project of tests/fixtures/blueprint/mkproj.sh (fake
 # `lake` through ELAN_HOME; it appends every invocation to IDEIL_FAKE_LAKE_LOG, so "no vbp ran" is a count),
 # fingerprint records in $TMP/cache (IDEIL_BLUEPRINT_CACHE), the check / build lines in IDEIL_BLUEPRINT_TRACE.
 # With no window server the site goes to the browser (IDEIL_OPEN_URL, a fake opener writing $TMP/opened.txt).

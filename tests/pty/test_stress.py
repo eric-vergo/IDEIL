@@ -167,8 +167,8 @@ class StressTest(unittest.TestCase):
         """A random key and resize monkey for MONKEY_SECONDS leaves the app alive and its memory
         within three times its starting size.
         """
-        # A small file: undo keeps up to 1000 snapshots of the line array, so on big5k RSS
-        # plateaus near 100 MB (6x the start); see docs/decisions/WP-04-monkey-rss.md.
+        # A small file: the undo history keeps line changes within a step limit and a line budget
+        # (Ideil/Core/Undo.lean), so the memory stays within three times its start.
         path = os.path.join(self.tmp, "monkey.lean")
         shutil.copyfile(os.path.join(FIXTURES, "ok.lean"), path)
         a = self.app(path, 100, 30)

@@ -1,4 +1,4 @@
-# WP5-T1: editing and tab commands with no other terminal test. F3 / Shift-F3 after the find bar
+# Editing and tab commands with no other terminal test. F3 / Shift-F3 after the find bar
 # was closed go to the next / previous match of the last query (wrapping; the bar shows again); File: Revert File drops the
 # edits; Toggle Unicode Abbreviations off keeps `\alpha` literal; Close Other Tabs keeps only the
 # active tab; Next Tab (Ctrl-PgDn) / Previous Tab (Ctrl-PgUp) cycle.

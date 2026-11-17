@@ -1,4 +1,4 @@
-# Round 5 V3: a web tab in the composed layout, for the reference shots (V3_SHOTS_ENV=
+# A web tab in the composed layout, for the reference shots (V3_SHOTS_ENV=
 # "IDEIL_WEB_TEST_URL=file://<repo>/tests/fixtures/web/hello.html" bash scripts/v3-shots.sh
 # tests/gui/v3_web_mouse.txt): View > Open URL in Web View…, its row (the test URL) by name. Mouse-only.
 resize 1440 900 pt

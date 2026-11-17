@@ -1,4 +1,4 @@
-# WP3-U8: declaration marks in the gutter's leading cell (not gated: `IDEIL_CHROME=off` here, the
+# Declaration marks in the gutter's leading cell (not gated: `IDEIL_CHROME=off` here, the
 # terminal's default look). With the embedded engine on E1a's `status.lean`: `–` (a dim dash, not a
 # tick: no errors reported and no second checker; `✓✓` in the success colour is for a declaration
 # a second checker accepted) on the accomplished `fine` (line 1), `?` (yellow) on the sorry `holed`

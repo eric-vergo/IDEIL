@@ -1,4 +1,4 @@
-# The Explorer's scroll bar dragged in points (QA10-QAFE2-02; a folder of 200 files, no file open, a 1440 x 900
+# The Explorer's scroll bar dragged in points (a folder of 200 files, no file open, a 1440 x 900
 # point window, the chrome on): the thumb grabbed at its centre follows the pointer point for point, past the root
 # folder's taller header row too (1 point steps, then 3), never back against it; the drag's points are taken
 # from the track, which does not move. The stub checks every slider (LeanTests/ScrollbarPoints.lean).

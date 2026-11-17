@@ -1,4 +1,4 @@
-# Round 5 B8 mouse-only proof (scripts/gui-smoke.sh rB8): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# Mouse-only proof (scripts/gui-smoke.sh rB8): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
 # IDEIL_ENGINE=embedded, the fake toolchain of tests/fixtures/blueprint/mkproj.sh) on A.lean of a fake blueprint
 # project whose site is tests/fixtures/web-site (copied to _out/site/html-multi, so no build runs). Blueprint ▸ Open
 # serves it in process and opens a web tab (the shot composites the page snapshot: gui-smoke checks the page is

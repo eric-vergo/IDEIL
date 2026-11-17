@@ -1,6 +1,6 @@
-# WP5-T1b: the OUTLINE in the real app (tests/gui/t1b.sh outline, run once per engine: embedded, supervised): the
+# The OUTLINE in the real app (tests/gui/t1b.sh outline, run once per engine: embedded, supervised): the
 # symbols of nav.lean as named targets (`outline:<symbol>`), a press on a row jumps there, a declaration typed
-# appears at once, its undo removes it at once (QA8-101), rapid edits keep the outline in step.
+# appears at once, its undo removes it at once, rapid edits keep the outline in step.
 resize 1280 800 pt
 wait 1000
 expect 30000 targets ~ outline:quad_eq

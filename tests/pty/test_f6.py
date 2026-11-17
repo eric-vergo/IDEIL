@@ -1,6 +1,6 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Terminal tests of round 6 F-6: every per-user file follows the settings directory.
+"""Terminal tests: every per-user file follows the settings directory.
 
 The app runs with HOME a fresh directory of its own and IDEIL_CONFIG pointing into another one, the
 other per-file variables unset (their defaults), and writes each kind of settings file: the theme
@@ -69,7 +69,7 @@ class SettingsDirTest(unittest.TestCase):
         return a
 
     def test_every_file_follows_ideil_config(self):
-        """QA9-602: the theme editor's Save, the palette history, the config and the session all
+        """The theme editor's Save, the palette history, the config and the session all
         land in IDEIL_CONFIG's directory; HOME stays empty."""
         a = self.open()
         a.send_keys("<F1>Color Theme Editor<Enter>")
@@ -86,7 +86,7 @@ class SettingsDirTest(unittest.TestCase):
             self.assertIn(f, got, "%s beside IDEIL_CONFIG (%s)" % (f, got))
 
     def test_ideil_home_moves_every_file(self):
-        """QA9-602: IDEIL_HOME=<dir> (no IDEIL_CONFIG) takes every file with it."""
+        """IDEIL_HOME=<dir> (no IDEIL_CONFIG) takes every file with it."""
         root = os.path.join(self.tmp, "ideilhome")
         a = self.open(IDEIL_CONFIG=None, IDEIL_HOME=root)
         a.send_keys("<F1>Color Theme Editor<Enter>")
@@ -101,7 +101,7 @@ class SettingsDirTest(unittest.TestCase):
             self.assertIn(f, got, "%s under IDEIL_HOME (%s)" % (f, got))
 
     def test_theme_off_editor_save_writes_nothing(self):
-        """QA9-602: with IDEIL_THEME=off the editor's Save writes no file (it used to write
+        """With IDEIL_THEME=off the editor's Save writes no file (not
         ~/.config/ideil/theme.conf) and the status line says so."""
         a = self.open(IDEIL_THEME="off", IDEIL_SESSION="off")
         a.send_keys("<F1>Color Theme Editor<Enter>")

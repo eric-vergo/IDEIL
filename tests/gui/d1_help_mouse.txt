@@ -1,4 +1,4 @@
-# Round 6 D1 mouse-only proof (scripts/gui-smoke.sh rD1): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on) on A.lean
+# Mouse-only proof (scripts/gui-smoke.sh rD1): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on) on A.lean
 # of the fake blueprint project of tests/fixtures/blueprint/mkproj.sh, whose built site is tests/fixtures/web-site
 # (copied to _out/site/html-multi, so no build runs); IDEIL_DOCS points at a second copy standing in for the manual.
 # Blueprint ▸ Open serves the blueprint in process into a web tab; Help ▸ Documentation serves the manual under its

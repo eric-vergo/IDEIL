@@ -1,4 +1,4 @@
-# WP3-U1: pane borders are box-drawing `│` in the terminal; the sidebar's border column ends in
+# Pane borders are box-drawing `│` in the terminal; the sidebar's border column ends in
 # `┴` on the bottom panel's header row. At 120x40: sidebar border column 27, infoview border
 # column 80, the Problems panel (F10) 10 rows with its header on row 28.
 env IDEIL_ENGINE=off

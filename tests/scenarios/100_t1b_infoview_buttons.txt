@@ -1,4 +1,4 @@
-# WP5-T1b (TUI parity of tests/gui/t1b_infoview.txt): the infoview title's ⌖ (pin) and ‖ (pause) and the
+# The infoview title's ⌖ (pin) and ‖ (pause) and the
 # `[ Restart File ]` row by mouse in the terminal (chrome on: the title buttons are shown).
 env IDEIL_ENGINE=embedded
 env IDEIL_CHROME=on

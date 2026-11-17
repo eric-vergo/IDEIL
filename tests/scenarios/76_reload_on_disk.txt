@@ -1,4 +1,4 @@
-# F (QA6-502): an open, unmodified tab picks up a change on disk (tab switch / F5 / the 2 s
+# An open, unmodified tab picks up a change on disk (tab switch / F5 / the 2 s
 # poll); a modified tab gets the notice once and File: Revert File reloads it.
 timeout 15
 write $TMP/ext.lean def original := 1\n

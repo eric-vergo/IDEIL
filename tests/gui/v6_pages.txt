@@ -1,4 +1,4 @@
-# Round 5 V6: the panel lists, panel buttons, scratchpad, toasts, tooltips, image controls on the pixel
+# The panel lists, panel buttons, scratchpad, toasts, tooltips, image controls on the pixel
 # layer. Run by scripts/gui-smoke.sh (gui-drive.sh) on copies of tests/fixtures/v6/Goals.lean and
 # tests/fixtures/nav.lean (IDEIL_ENGINE=embedded, IDEIL_INFOVIEW_AUTO=off); each surface asserted by its
 # named targets and chrome texts (expect), shots for the side-by-side images.

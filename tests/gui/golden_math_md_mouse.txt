@@ -1,4 +1,4 @@
-# Round 6 M2: the Markdown preview's rendered-math golden (tests/gui/golden.sh), tests/fixtures/math/Notes.md.
+# The Markdown preview's rendered-math golden (tests/gui/golden.sh), tests/fixtures/math/Notes.md.
 resize 1440 900 pt
 wait 2000
 menu View Markdown: Open Preview

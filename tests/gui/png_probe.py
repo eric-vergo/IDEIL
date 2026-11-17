@@ -126,7 +126,7 @@ def main():
         print(column_count(rows, bpp, x, (r, g, b)))
     else:
         rgb = tuple(map(int, sys.argv[3:6]))
-        x0 = int(sys.argv[6]) if len(sys.argv) > 6 else 0  # round 5 V3: from this pixel column
+        x0 = int(sys.argv[6]) if len(sys.argv) > 6 else 0  # from this pixel column
         best = max(range(x0, w), key=lambda x: column_count(rows, bpp, x, rgb))
         print(best, column_count(rows, bpp, best, rgb))
 

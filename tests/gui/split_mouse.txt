@@ -1,4 +1,4 @@
-# Round 4 C4 mouse-only proof (scripts/gui-smoke.sh): gui-drive.sh runs ideil-gui at 140 x 36 with
+# Mouse-only proof (scripts/gui-smoke.sh): gui-drive.sh runs ideil-gui at 140 x 36 with
 # IDEIL_CHROME=on (the engine and the infoview's automatic opening off) on tests/fixtures/split/{a,b,c}.lean.
 # View > Split Editor Right opens the right group (a blank tab, G2); a right press on b.lean in the left
 # group (`tab:2:b.lean`: the other group's tabs carry `2:`) focuses it (G1) and opens the tab menu; `Open to

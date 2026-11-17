@@ -1,4 +1,4 @@
-# Round 4 B5: the project-wide sorry tracker in the terminal. $TMP/proj has no lakefile, so the tree root is
+# The project-wide sorry tracker in the terminal. $TMP/proj has no lakefile, so the tree root is
 # the file's directory; three files hold four real `sorry` (one in a line comment, one in a block comment
 # and one in a string are not counted). `Lean: Sorry Tracker` shows the panel's `[Sorries (4)]` tab with the
 # `[Refresh]` row and the rows `? <file>:<line>:<col>  <decl>`, and the plain status bar gets `| ? 4 sorries`

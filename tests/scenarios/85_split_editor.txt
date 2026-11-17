@@ -1,4 +1,4 @@
-# Round 4 C4: the split editor in the terminal (120x30, two tabs). Ctrl-\ opens a right group
+# The split editor in the terminal (120x30, two tabs). Ctrl-\ opens a right group
 # with a blank tab (the `│` border at column 60, the hint, `G2` in the status bar); Ctrl-P opens
 # c.lean there (it replaces the blank tab); Ctrl-K 1 / Ctrl-K 2 move the focus between the
 # groups; Ctrl-W on the right group's last tab closes the group (join: no border, no G marker);

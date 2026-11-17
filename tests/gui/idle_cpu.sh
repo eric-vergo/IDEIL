@@ -14,7 +14,7 @@
 # 2 when the binary is missing.
 # Shell, not Lean: it measures another process from outside with ps and sleep.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "idle-cpu: SKIP (not macOS)"; exit 0; }

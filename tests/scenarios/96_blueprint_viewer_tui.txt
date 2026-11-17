@@ -1,4 +1,4 @@
-# Round 5 B8: Blueprint: Open in the terminal. The fake project of tests/fixtures/blueprint/mkproj.sh (fake
+# Blueprint: Open in the terminal. The fake project of tests/fixtures/blueprint/mkproj.sh (fake
 # `lake` through ELAN_HOME, embedded engine so the bridge mirrors the blueprint) with the built site of
 # tests/fixtures/blueprint/_out copied in. With no window server (`IDEIL_VIEWER=off`, the harness default)
 # Blueprint: Open serves the site in process (the status item gets its port), falls back to the browser

@@ -1,4 +1,4 @@
-# Round 4 M1: the dialogs, the find bar's buttons, the key reference and the horizontal wheel by mouse in
+# The dialogs, the find bar's buttons, the key reference and the horizontal wheel by mouse in
 # the terminal (80x24; `click` is a 1-based SGR press + release, `raw` sends wheel reports). Geometry at
 # 80x24, 0-based (Dialog.rect / buttonCells, pinned by LeanTests/DialogsMouse.lean for the 140x40 GUI): the quit
 # dialog of q.lean is x 23..55, rows 9..12, buttons on row 11: [Save All] 25..34, [Discard] 36..44, [Cancel]
@@ -28,8 +28,8 @@ click 5 3
 expect \[Save All\]
 key Esc
 expect_not \[Save All\]
-# the find bar's buttons: [Aa] match case (7 → 6 matches of `p`), [↓] next, [×] closes (round 6 A3:
-# [ab] [.*] between [Aa] and [×])
+# the find bar's buttons: [Aa] match case (7 → 6 matches of `p`), [↓] next, [×] closes (the
+# toggles [ab] [.*] sit between [Aa] and [×])
 key C-f
 type p
 expect_row -3 ^ Find:    p

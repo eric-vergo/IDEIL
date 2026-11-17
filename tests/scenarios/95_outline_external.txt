@@ -1,8 +1,8 @@
-# WP5-O1: the OUTLINE of a file from a project on another toolchain (tests/fixtures/oldtc, pinned
+# The OUTLINE of a file from a project on another toolchain (tests/fixtures/oldtc, pinned
 # to 4.34.1: the default engine falls back to the external one). The syntactic outline shows at
 # once, while the server is still busy (`#eval IO.sleep 6000`), listing `even`/`odd` inside
 # `mutual`; once idle the server's `textDocument/documentSymbol` answer replaces it. Lean's server
-# lists no declarations inside `mutual`; WP5-O1b merges the scanner's into the answer, so
+# lists no declarations inside `mutual`; the scanner's declarations are merged into the answer, so
 # `ƒ even`, `ƒ odd` and `ƒ after` all stay. Never `(symbols unavailable)`. Then Outline.lean: the
 # server's outline, and Ctrl-T lists it. The terminal is wide enough for the external route's
 # one-time banner to fit on the message line: a longer message wraps upward over the panes' bottom

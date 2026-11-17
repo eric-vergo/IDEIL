@@ -1,4 +1,4 @@
-# Round 5 V3: the pixel chrome by mouse (scripts/gui-smoke.sh; gui-drive.sh on copies of
+# The pixel chrome by mouse (scripts/gui-smoke.sh; gui-drive.sh on copies of
 # tests/fixtures/split/{a,b,c}.lean, IDEIL_CHROME=on). Mouse-only: wait move mouse menu resize shot
 # quit; every chrome item by its named target (Ideil/UI/PxTargets.lean), so the presses are real
 # point events through the composed layout's point -> cell mapping. Checked by its shots' existence

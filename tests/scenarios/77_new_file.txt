@@ -1,4 +1,4 @@
-# F (QA6-507): palette "File: New File" opens untitled-1.lean (modified); Ctrl-S asks for a
+# Palette "File: New File" opens untitled-1.lean (modified); Ctrl-S asks for a
 # path (relative to the workspace root), writes the file and names the tab.
 timeout 15
 write $TMP/a.lean def a := 1\n

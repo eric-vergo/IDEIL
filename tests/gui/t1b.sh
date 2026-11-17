@@ -3,7 +3,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
-# runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances, round 6 X3).
+# runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/t1b.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats replay fresh
 #        mailto infoview chrome search outline v5 interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
@@ -19,7 +19,7 @@
 # Shell, not Lean: it is the suite runner that prepares fixture projects and runs the built app
 # from outside through gui-drive.sh.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "t1b: SKIP (not macOS)"; exit 0; }
@@ -108,10 +108,9 @@ for f in $flows; do
     web)  # open, navigation, lean:decl, Reveal, history, find bar, detach / dock / close
       w="$(bpproj)"; run t1b_web_flow "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       stop_b1 "$w" ;;
-    lean)  # round 6 F-2: the toolbar's Lean on the fixture site's pages, by mouse (QA9-202)
+    lean)  # the toolbar's Lean on the fixture site's pages, by mouse
       w="$(bpproj)"; run f2_web_lean_mouse "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       stop_b1 "$w" ;;
-    # TR3 begin
     gate)  # SECURITY S-5, S-6: a page's lean: links and links to other sites act only after a press in the page
       w="$(mktemp -d /tmp/ideil-t1b-gate.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-gate.html "$w/docs/index.html"; : >"$w/inject"
       printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
@@ -126,7 +125,6 @@ for f in $flows; do
         else echo "t1b: FAIL (gate: browser opens: $np pressed (want 1 to 3), $ns by the page's script (want 0); $w/opened.txt)"; fail=1; fi
       fi
       wait ;;
-    # TR3 end
     mailto)  # a pressed mailto: link, with or without a target, goes to the system; a page script's does not
       w="$(mktemp -d /tmp/ideil-t1b-mailto.XXXXXX)"; mkdir -p "$w/docs"; cp tests/fixtures/web/web-mailto.html "$w/docs/index.html"
       printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$w" > "$w/open.sh"; chmod +x "$w/open.sh"; : >"$w/opened.txt"
@@ -135,7 +133,6 @@ for f in $flows; do
         if [ "$(LC_ALL=C sort "$w/opened.txt")" = "$(printf 'mailto:blank@example.invalid\nmailto:pressed@example.invalid')" ]; then rm -rf "$w"
         else echo "t1b: FAIL (mailto: the opener got $(tr '\n' ' ' <"$w/opened.txt"), want the two pressed addresses; $w)"; fail=1; fi
       fi ;;
-    # FX-BP begin
     policy)  # the site server's content policy: a served page's inline handlers, script address, loads from another
       # origin, plug-in content, frames, later scripts, base address and form post neither run nor load. With
       # IDEIL_BUNDLE_APP set, a built bundle's own app serves the pages (its server sets the policy); an app bundle
@@ -195,7 +192,6 @@ PY
         w="$(mktemp -d /tmp/ideil-t1b-docs.XXXXXX)"
         run t1b_docs_sites "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$d IDEIL_BOOKS=$b" tests/fixtures/ok.lean && rm -rf "$w"
       fi ;;
-    # FX-BP end
     ownsrc)  # the manual's source links: IDEiL's own source opened read-only, its bounds
       w="$(mktemp -d /tmp/ideil-t1b-ownsrc.XXXXXX)"; mkdir -p "$w/src/Ideil/Core" "$w/src/c" "$w/proj"
       cp Ideil.lean lakefile.lean "$w/src/"; cp Ideil/Core/Buffer.lean "$w/src/Ideil/Core/"; cp c/ideil_sys.c "$w/src/c/"
@@ -209,7 +205,7 @@ PY
         sed "s/@LINE@/$ln/g" tests/gui/d4_source.txt > "$w/proj/d4_source.txt"
         run d4_source "$w/proj" "IDEIL_ENGINE=off IDEIL_SOURCE=$w/src IDEIL_DOCS=$w/docs" "$w/proj" && rm -rf "$w"
       fi ;;
-    gesture)  # round 6 F-2: lean: links act only when followed by the user; lean:source stays in the folder (QA9-204)
+    gesture)  # lean: links act only when followed by the user; lean:source stays in the folder
       w="$(mktemp -d /tmp/ideil-t1b-gesture.XXXXXX)"; mkdir -p "$w/F2"; cp tests/fixtures/web/f2-gesture.html "$w/"
       printf 'namespace F2\n\ntheorem gesture : True := trivial\n\nend F2\n' > "$w/F2/Gesture.lean"
       mkdir -p "$w/docs"; cp tests/fixtures/web/f2-gesture.html "$w/docs/index.html"
@@ -267,7 +263,6 @@ PY
       touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"
       rm -rf "$w/pilean"; mkdir -p "$w/work"
       run t1b_web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
-    # BP13 begin
     replay)  # the kernel replay behind a generated site's "proved" (WebKit): six copies of
       # tests/fixtures/replay-states, built here with IDEiL's toolchain's own Lake, each trusted, its site generated
       # from its code: an honest solution with the replay (proved, the check mark), the forged solution (rejected,
@@ -395,8 +390,6 @@ PY
         echo "t1b: stats $nm: headline ${theorem:-none}"
         run t1b_web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
       done ;;
-    # BP13 end
-    # BP4 begin
     codesite)  # the blueprint site generated from a project's build (WebKit): generated, served and opened, the graph
       # from its build-time layout, a node view with Lean alone, its editor link and back, the probe's ego view and its
       # hop count, the search box finding the probe, a hover in its source excerpt; on the Rokicki copy an edit and a
@@ -527,7 +520,6 @@ PY
         echo "t1b: FAIL (scaffold: the project's own files changed: $(diff "$w/before.txt" "$w/after.txt" | head -3 | tr '\n' ' '))"
         fail=1; ok=0; fi
       [ $ok = 1 ] && rm -rf "$w" ;;
-    # BP4 end
     fresh)  # stale → banner → rebuild → reload of the changed page only, fresh → no build, force, rebuild on save, failure
       w="$(bpproj)"; sleep 1
       printf 'import A\ndef chapter := 9\n' > "$w/proj/blueprint/Chapter.lean"; echo 5 > "$w/proj/.sleep"
@@ -559,18 +551,18 @@ PY
       run f5_web_interrupt "$w" "IDEIL_ENGINE=off IDEIL_DOCS=$w/docs" tests/fixtures/ok.lean && rm -rf "$w" ;;
     v5)  # V5's pixel pages and popups (key reference, suggest, hover)
       w="$(mktemp -d /tmp/ideil-t1b-v5.XXXXXX)"; run t1b_v5 "$w" "IDEIL_ENGINE=embedded IDEIL_INFOVIEW_AUTO=off" tests/fixtures/ok.lean && rm -rf "$w" ;;
-    badtc)  # round 6 F-6: a lean-toolchain that names no toolchain: Build says why, the app goes on (QA9-601)
+    badtc)  # a lean-toolchain that names no toolchain: Build says why, the app goes on
       w="$(bpproj)"; echo garbage > "$w/proj/lean-toolchain"
       run f6_bad_toolchain "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       stop_b1 "$w" ;;
-    guard)  # round 6 F-6: an exception in one message's handling is reported, the loop goes on (QA9-601)
+    guard)  # an exception in one message's handling is reported, the loop goes on
       w="$(bpproj)"
       run f6_loop_guard "$w/proj" "$(bpenv "$w") IDEIL_FAULT=blueprint-throws" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       stop_b1 "$w" ;;
-    termkeys)  # round 6 F-6: F1 and Cmd chords reach the app while the terminal panel has the focus
+    termkeys)  # F1 and Cmd chords reach the app while the terminal panel has the focus
       w="$(mktemp -d /tmp/ideil-t1b-term.XXXXXX)"
       run f6_term_keys "$w" "IDEIL_ENGINE=off IDEIL_SHELL=/bin/cat IDEIL_SHELL_ARGS= IDEIL_GUI_NO_DIALOGS=1" tests/fixtures/ok.lean && rm -rf "$w" ;;
-    tmpfiles)  # round 6 F-6: per-process files in $TMPDIR: none left by a quit or a failed expect; stale ones go (QA9-613)
+    tmpfiles)  # per-process files in $TMPDIR: none left by a quit or a failed expect; stale ones go
       td="${TMPDIR:-/tmp}"; td="${td%/}"; w="$(mktemp -d /tmp/ideil-t1b-tmp.XXXXXX)"
       # a day-old file of a process that is gone (pid 4000000 > macOS's pid range), and a look-alike name
       touch -t 202001010000 "$td/ideil-gui-targets-4000000.txt" "$td/ideil-gui-targets-4000000x.txt"
@@ -579,7 +571,7 @@ PY
       GUI_DRIVE_OUT="$out" GUI_DRIVE_WORK="$w/x" GUI_DRIVE_TIMEOUT=60 GUI_DRIVE_ENV="IDEIL_ENGINE=off" \
         bash scripts/gui-drive.sh tests/gui/f6_expect_fail.txt tests/fixtures/ok.lean >/dev/null 2>&1; ec=$?
       left="$(comm -13 <(echo "$before") <(ls "$td" | grep '^ideil' | sort) | grep -E '^ideil-gui-(targets|geometry|stderr)-[0-9]+\.(txt|log)$')"
-      # round 6 R: a file of a process that is still running is another instance's (a parallel suite of
+      # a file of a process that is still running is another instance's (a parallel suite of
       # another worktree shares $TMPDIR), not one this flow's runs left behind
       left="$(for f in $left; do p="${f##*-}"; p="${p%.*}"; kill -0 "$p" 2>/dev/null || echo "$f"; done)"
       if [ -e "$td/ideil-gui-targets-4000000.txt" ] || [ ! -e "$td/ideil-gui-targets-4000000x.txt" ] || [ -n "$left" ] || [ "$ec" != 3 ]; then
@@ -600,7 +592,6 @@ PY
         else echo "t1b: FAIL (holes: the toast's box ($tx $ty $tw $th) after the toast went: $hp per mille of the page's colour, want >= 950; $out/web_holes_after.png)"; fail=1; fi
       fi
       stop_b1 "$w" ;;
-    # TR4 begin
     recover)  # SECURITY S-11: edit, SIGKILL, open again: the next start restores the copy; it lived only in
       # the scratch settings folder (mode 0700 / 0600), never in the project folder, and a save removed it
       w="$(mktemp -d /tmp/ideil-t1b-recover.XXXXXX)"; mkdir -p "$w/proj"; renv="IDEIL_ENGINE=off IDEIL_RECOVERY=on IDEIL_HOME=$w/home"
@@ -621,8 +612,6 @@ PY
           echo "t1b: FAIL (recover: after the save, copies '$(ls -A "$w/home/recover")', project '$(ls -A "$w/proj")')"; fail=1
         else summary="$summary recover:ok"; rm -rf "$w"; fi
       fi ;;
-    # TR4 end
-    # LB1 begin
     books)  # Open in Scratchpad: a bundled book's code block into the Scratchpad beside a Lean file, then its Run
       # button runs it (Enter does not); on tests/fixtures/web/book-page.html, and on a page of the built Theorem
       # Proving in Lean when scripts/books-build.sh has built it (IDEIL_BOOKS_DIR, default .lake/books), each served
@@ -633,8 +622,6 @@ PY
       if [ -s "$tpil/Dependent-Type-Theory/index.html" ]; then books_page "tpil" "$tpil" "Dependent-Type-Theory/" "ok: "
       else summary="$summary books-tpil:skipped(not built)"; fi
       books_refused ;;
-    # LB1 end
-    # LB3 begin
     library)  # the Library on a local file:// source (nothing from the network): Get (licence refused, then
       # accepted), trust on Get, Update, Remove, a link-only item; the folders, the trust file, the browser log
       w="$(mktemp -d /tmp/ideil-t1b-library.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/src" "$w/work" "$w/lib"
@@ -652,8 +639,6 @@ PY
           summary="$summary library:get-trust-update-remove"; rm -rf "$w"
         else echo "t1b: FAIL (library: left in the Library '$(echo $left)', browser '$(echo $opened)', trust '$(cat "$w/trust")')"; fail=1; fi
       fi ;;
-    # LB3 end
-    # TR4b begin
     recover-off|recover-nohome)  # no settings folder (IDEIL_HOME=off; HOME unset): the same crash, the copy in the
       # per-user temporary folder (a private TMPDIR here) under ideil-recover/ (0700 / 0600), never in the project
       # folder, the home directory or /tmp itself; restored by the next start (saying where it was), and a save removed it
@@ -686,8 +671,6 @@ PY
         fi
         unset GUI_DRIVE_UNSET
       fi ;;
-    # TR4b end
-    # TR15 begin
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
       # copies are written (hotexit) or the close button at once (hotexit-quit: no dialog, the copies written before the
       # app ends); the next start restores all three with their notices, and the file on disk is untouched
@@ -708,7 +691,6 @@ PY
       elif run tr15_hotexit_restore "$w/proj" "$renv" tests/fixtures/ok.lean; then
         summary="$summary $f:ok"; rm -rf "$w"
       fi
-      # FX-TR2a begin
       # hotexit-quit also: the close button and the menu's Quit ask when a copy could not be written (a recovery
       # folder at mode 0500; a file whose name ends in a blank), and the files on disk stay as they were
       if [ "$f" = hotexit-quit ]; then
@@ -727,10 +709,7 @@ PY
           else summary="$summary $f-noname:ok"; rm -rf "$w"; fi
         fi
       fi
-      # FX-TR2a end
       ;;
-    # TR15 end
-    # TR6 begin
     trust)  # SECURITY S-1: a Lake project whose lakefile and Marker.lean write markers when elaborated, in a git
       # repository, with `git` on PATH through a logging shim. Restricted (an empty trust file): open, tree, search,
       # preview, build, blueprint, git refresh, restart leave no marker, no .lake, no git call and no lake, git or
@@ -768,7 +747,7 @@ PY
       elif [ -n "$left" ] || [ "$gitcalls" != 0 ] || [ -n "$kids" ] || grep -q no-app "$w/children-restricted.txt" 2>/dev/null; then
         echo "t1b: FAIL (trust restricted: left '$(echo $left)', git calls $gitcalls, processes '$kids')"; fail=1
       else
-        # TR7 begin: the prompt answered by mouse (Stay restricted, then the banner's Trust…, then Trust): the record is
+        # the prompt answered by mouse (Stay restricted, then the banner's Trust…, then Trust): the record is
         # the project's canonical path, and the engine starts at once
         : > "$w/trust-answer"; trust_sample "$w/children-answer.txt" & sp=$!
         if run tr7_trust_answer "$w/proj" "$tenv IDEIL_TRUST=$w/trust-answer" "$w/src/Marker.lean"; then
@@ -778,7 +757,6 @@ PY
           else echo "t1b: FAIL (trust answered: record '$(cat "$w/trust-answer")', markers '$(ls -A "$w/marks" | tr '\n' ' ')', processes '$kids')"; fail=1; fi
         else wait "$sp"; fi
         rm -rf "$w/marks"/* "$w/proj/.lake" "$w/proj/lake-manifest.json"; : > "$w/git.log"
-        # TR7 end
         trust_sample "$w/children-trusted.txt" & sp=$!
         if run tr6_trust_trusted "$w/proj" "$tenv IDEIL_TRUST=$w/trust" "$w/src/Marker.lean"; then
           wait "$sp"; kids="$(sort -u "$w/children-trusted.txt" | grep -E '^(lake|git|ideil-engine|ideil-engine-rt)$' | tr '\n' ' ')"
@@ -787,14 +765,12 @@ PY
           else echo "t1b: FAIL (trust trusted: markers '$(ls -A "$w/marks" | tr '\n' ' ')', git calls $(wc -l < "$w/git.log" 2>/dev/null), processes '$kids')"; fail=1; fi
         else wait "$sp"; fi
       fi
-      # TR7 begin: decision 68, the fake blueprint project with its built site and an empty trust file: restricted mode
+      # the fake blueprint project with its built site and an empty trust file: restricted mode
       # serves and shows no site (Blueprint: Open leads to the prompt); after Trust (by mouse) the site is served and shown
       w="$(bpproj)"; : > "$w/trust-empty"
       if run tr7_trust_site "$w/proj" "$(bpenv "$w") IDEIL_TRUST=$w/trust-empty" tests/fixtures/blueprint/A.lean; then
         summary="$summary trust:site-refused-then-served"; rm -rf "$w"; fi
-      # TR7 end
       ;;
-    # TR6 end
     hostile)  # the trust audit: the hostile project of tests/gui/hostile-project.sh (a lakefile, a Lean file, git's
       # configuration and hooks, a blueprint and a figure that reach outside, links out of the tree, files named like
       # options, a file under a folder that names another toolchain). Restricted (an empty trust file, Stay
@@ -926,7 +902,6 @@ PY
       fi
       [ "$fail" = 0 ] && rm -rf "$w"
       fi ;;
-    # TR8 begin
     trust-fsmonitor)  # workspace trust and a repository's own configuration: a repository whose core.fsmonitor names a
       # program that writes a marker (a plain `git status` there writes it: the fixture is live). Restricted (an empty
       # trust file): the prompt names the repository, git is never called, the monitor never runs. Trusted (the folder
@@ -956,13 +931,9 @@ PY
           fi
         fi
       fi ;;
-    # TR8 end
-    # TR14 begin
     bidi)  # SECURITY S-10: bidirectional and invisible characters shown as markers, one Problems row
       w="$(mktemp -d /tmp/ideil-t1b-bidi.XXXXXX)"
       run bidi_markers "$w" "IDEIL_ENGINE=off" tests/fixtures/bidi.lean && rm -rf "$w" ;;
-    # TR14 end
-    # LB2 begin
     bundle-books)  # the bundled Reference offline in a bundle's own app: the listing, a link inside, the page
       # path, no request leaving the local server, Open in Scratchpad, the tutorials link to the browser, the
       # Library's rows; the browser log holds exactly the tutorials' address
@@ -980,8 +951,6 @@ PY
         fi
         unset GUI_DRIVE_BIN
       fi ;;
-    # LB2 end
-    # FX-TR2b begin
     launch-elan)  # IDEiL.app opened on a folder whose lean-toolchain names a toolchain that is not installed: before
       # trust is chosen nothing of elan's runs, in the folder or anywhere. The app is IDEIL_BUNDLE_APP when it is set
       # (a real bundle from scripts/bundle-app.sh), else a stand-in bundle around the test build. A scratch ELAN_HOME
@@ -1010,7 +979,6 @@ PY
         printf '#!/bin/sh\necho "%s $(pwd -P) $*" >> "%s/calls.log"\nexit 1\n' "$t" "$w" > "$w/elan/bin/$t"
         chmod +x "$w/elan/bin/$t"
       done
-      # FX-TR2c begin
       # launch_case <label> <folder holding the lean-toolchain: proj|top> <script>: one launch on $w/<label>/top/proj
       launch_case() {
         local c="$w/$1"; mkdir -p "$c/top/proj" "$c/work"; : > "$w/calls.log"; : > "$c/trust-empty"
@@ -1078,10 +1046,7 @@ PY
         fi
       else ok=0; fi
       [ "$ok" = 1 ] && { summary="$summary(no elan call before trust: folder, parent, terminal; the project's toolchain once trusted: at launch, mid-session; IDEiL's own after Stop Trusting)"; rm -rf "$w"; }
-      # FX-TR2c end
       unset GUI_DRIVE_BIN ;;
-    # FX-TR2b end
-    # BP4c begin
     bundle-codesite)  # the generated blueprint site from a bundle's own generator: a built copy of the autobp
       # fixture (no VersoBlueprint), trusted, no IDEIL_BLUEPRINT_GENERATOR. Three runs: the bundle as it is (an
       # app puts the toolchain, Homebrew's and /usr/local's bin before the PATH it was given, so its `dot` is the
@@ -1148,7 +1113,6 @@ PY
         unset GUI_DRIVE_UNSET GUI_DRIVE_BIN
         [ $ok = 1 ] && rm -rf "$w"
       fi ;;
-    # BP4c end
     *) echo "t1b: unknown flow $f"; fail=1 ;;
   esac
 done

@@ -56,14 +56,14 @@ class F12EngineOffBlueprintTest(unittest.TestCase):
         a = App(os.path.join(self.proj, "A.lean"), 160, 40, env=env)
         self.apps.append(a)
         a.wait_start(r"Ln 1, Col 1")
-        a.wait_for(r"\| blueprint", timeout=15)  # QA8-106: detected without an engine
+        a.wait_for(r"\| blueprint", timeout=15)  # Detected without an engine
         a.send_keys("<F1>")
         a.wait_for(r"IDEiL commands")
         a.send_keys("Blueprint: Open")
         a.wait_for(r"Blueprint: Open")
         time.sleep(0.15)
         a.send_keys("<Enter>")
-        a.wait_for(r"Viewer disabled \(IDEIL_VIEWER=off\); opening in the browser", timeout=15)  # QA8-105
+        a.wait_for(r"Viewer disabled \(IDEIL_VIEWER=off\); opening in the browser", timeout=15)
         self.assertNotIn("No Verso blueprint", a.text())
         opened = os.path.join(self.tmp, "opened.txt")
         a.wait_until(lambda x: os.path.exists(opened), "the browser opener ran")

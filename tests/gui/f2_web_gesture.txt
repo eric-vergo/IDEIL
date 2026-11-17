@@ -1,4 +1,4 @@
-# Round 6 F-2 (QA9-204): lean: links act only when the user follows them (tests/gui/t1b.sh flow `gesture`: a work
+# Lean: links act only when the user follows them (tests/gui/t1b.sh flow `gesture`: a work
 # folder with F2/Gesture.lean and the page tests/fixtures/web/f2-gesture.html served by IDEiL's documentation
 # server as a stand-in manual, IDEIL_DOCS: only IDEiL's own pages may jump; the folder open). On load the page's script navigates to lean:decl/F2.scriptLocation, clicks a lean: link it made
 # (F2.scriptClick) and opens a lean: window (F2.scriptOpen): the native side pushes `blocked` (traced), IDEiL does

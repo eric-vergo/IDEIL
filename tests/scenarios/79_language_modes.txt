@@ -1,4 +1,4 @@
-# Round 4 C1: per-type languages. A Markdown file opens editable with no engine (`engine: -`, no
+# Per-type languages. A Markdown file opens editable with no engine (`engine: -`, no
 # worker child of this ideil), the goals pane says why, the heading is a keyword (blue + bold at 16
 # colours). In lakefile.toml `\alpha ` stays literal (abbreviations are Lean / Markdown only) and
 # the first save of a project config file says to restart the engine.

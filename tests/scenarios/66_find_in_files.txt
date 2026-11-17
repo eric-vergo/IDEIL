@@ -1,4 +1,4 @@
-# WP3-U5: Find in Files (Alt-Shift-F = ESC F) and Replace in Files (palette). `$TMP/proj` has no
+# Find in Files (Alt-Shift-F = ESC F) and Replace in Files (palette). `$TMP/proj` has no
 # lakefile, so the tree root is the directory of the opened file. a.lean is open and gets an
 # unsaved third `needle` line; c.txt has CRLF endings and a capitalised `Needle` (a lowercase
 # query matches any case); `.lake/d.lean` is never searched.

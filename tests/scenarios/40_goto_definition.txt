@@ -1,4 +1,4 @@
-# WP2-P7: go to definition. F12 on a use of `double` jumps to its name in the same file;
+# Go to definition. F12 on a use of `double` jumps to its name in the same file;
 # Alt-Left / Alt-Right / Ctrl-O go back and forward. F12 on `Nat.succ` opens the toolchain's
 # Init/Prelude.lean read-only in a new tab, at the constructor's name.
 env IDEIL_ENGINE=embedded

@@ -1,6 +1,6 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""A tab's check mark is current: the cases an independent review found, end to end in the terminal UI.
+"""A tab's check mark is current: end to end in the terminal UI.
 
 With the status bar hidden each Lean tab shows its file's check state after its name. A positive mark
 must be a statement of a running engine about the text the tab holds and the build products it imported:
@@ -16,7 +16,7 @@ must be a statement of a running engine about the text the tab holds and the bui
   restart the message line says "stopped again after its one automatic restart", the engine item and
   the tab say stopped, no worker is started again until Restart Engine.
 * **An unsaved forgery.** A theorem of `False` whose proof was put into the environment with the kernel
-  switched off is pasted into a clean, re-checked file: unsaved, the tab shows the weaker mark (`✓`,
+  switched off is pasted into a clean, re-checked file: unsaved, the tab shows the weaker mark (a dash `–`,
   elaborated only), never `✓✓`; saved, the independent check rejects it (`K✗`) and no line of the file
   keeps a tick in the gutter.
 * **The re-check switched off** (`IDEIL_CHECKER=off`): the same forgery, opened from disk, never gets
@@ -238,7 +238,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertNotIn(pids(0.3)[-1], second, "Restart Engine started no new worker")
 
     def test_unsaved_forgery_gets_the_weaker_mark(self):
-        """Unsaved: `✓` only. Saved: rejected, and no tick stays in the gutter."""
+        """Unsaved: the dash `–` only. Saved: rejected, and no tick stays in the gutter."""
         self.write("lean-toolchain", TOOLCHAIN)
         k = self.write("K.lean", "import Lean\ntheorem c : 1 = 1 := rfl\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")

@@ -1,4 +1,4 @@
-# WP2-P6: Ctrl-P lists the workspace's files (scanned in the background, `.lake` and `.git`
+# Ctrl-P lists the workspace's files (scanned in the background, `.lake` and `.git`
 # skipped); typing filters fuzzily, Enter opens the file in a new tab.
 env IDEIL_ENGINE=off
 write $TMP/proj/lakefile.lean import Lake\nopen Lake DSL\npackage proj\n

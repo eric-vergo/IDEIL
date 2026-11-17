@@ -83,7 +83,7 @@ class B6ScratchTest(unittest.TestCase):
         """Scratchpad: `#eval`, `#check`, a failing command, history recall with Up, Ctrl-L, the
         history file, Esc back to the buffer and history reuse by a second instance.
         """
-        # FV (QA7-502): `#eval` runs on the supervised engine (the embedded one refuses it)
+        # `#eval` runs on the supervised engine (the embedded one refuses it)
         a = self.open(engine="supervised")
         self.idle(a, engine="supervised")
         self.palette(a, "Lean: Scratchpad")
@@ -135,7 +135,7 @@ class B6ScratchTest(unittest.TestCase):
         b.send_keys("<Esc>")
 
     def test_runaway_eval_refused_embedded_then_restart(self):
-        """FV (QA7-502): the embedded engine runs in the app's process, where a runaway `#eval`
+        """The embedded engine runs in the app's process, where a runaway `#eval`
         cannot be stopped (V: 1.7 -> 17 GB in 3 s): the scratchpad refuses `#eval` at once, the
         app's RSS stays put, `#check` and `#reduce` still answer, Ctrl-R still restarts."""
         a = self.open()

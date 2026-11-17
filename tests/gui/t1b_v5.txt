@@ -1,4 +1,4 @@
-# WP5-T1b: V5's pixel pages and popups by their named targets, asserted on the state and the drawn text
+# V5's pixel pages and popups by their named targets, asserted on the state and the drawn text
 # (tests/gui/t1b.sh v5; ok.lean, embedded engine): the key reference page and its close button, the
 # completion widget (a press on a row inserts it), the hover box.
 resize 1440 900 pt

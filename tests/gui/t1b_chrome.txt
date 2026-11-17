@@ -1,4 +1,4 @@
-# WP5-T1b: every chrome mouse target by name, each press followed by an `expect` on its effect (tests/gui/t1b.sh
+# Every chrome mouse target by name, each press followed by an `expect` on its effect (tests/gui/t1b.sh
 # chrome; copies of tests/fixtures/split/{a,b,c}.lean and type_error.lean, chrome on, engine embedded for the
 # problems count). The presses are real point events at the named targets (Ideil/UI/PxTargets.lean) or at a cell /
 # label showing a text (`@text:` / `@chrome:`), through the composed layout's point → cell mapping.
@@ -42,7 +42,7 @@ expect overlay ~ Select Language Mode
 key Esc
 expect overlay = none
 # the problems item opens the Problems panel; with it open the pills switch tabs, the language item still
-# works, the close action hides it (T5-02 was the harness: scripted presses now hover their target first)
+# works, the close action hides it (scripted presses hover their target first)
 mouse press @tab:type_error.lean
 mouse release @tab:type_error.lean
 expect 30000 diags != 0

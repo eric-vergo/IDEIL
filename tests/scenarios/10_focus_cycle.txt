@@ -1,4 +1,4 @@
-# WP2-B: F6 moves the focus to the goals pane, where Down scrolls the pane instead of
+# F6 moves the focus to the goals pane, where Down scrolls the pane instead of
 # moving the cursor; Esc gives the focus back to the editor. (F9 opens the pane; the
 # engine is off, so the infoview shows "No goals".)
 open $FIXTURES/ok.lean

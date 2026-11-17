@@ -59,7 +59,7 @@ class F1R4Test(unittest.TestCase):
         """Opening a non-existent typed folder is refused with a message and the prompt stays open;
         an absolute path typed after the prefilled text starts again at `/` and opens that folder.
         """
-        # QA7-103 (P2): a non-existent typed folder became the workspace (and a recent project);
+        # A non-existent typed folder became the workspace (and a recent project);
         # an absolute path typed after the prefilled one gave `/private/tmp//tmp/rok`
         a = self.open(self.path)
         self.palette(a, "Open Folder")
@@ -75,7 +75,7 @@ class F1R4Test(unittest.TestCase):
         """Started in `/` with no folder, Open File on a typed path makes that file's folder the
         workspace and opens the file.
         """
-        # QA7-113 (P3): Open File with no folder open set no root; now the file's folder is the root
+        # Open File with no folder open makes the file's folder the root
         # started in `/` (as from Finder): no folder
         a = App(["-c", "cd / && exec '%s'" % BIN], 120, 30, env={"IDEIL_ENGINE": "off"}, binary="/bin/bash")
         self.apps.append(a)

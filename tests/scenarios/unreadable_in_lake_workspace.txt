@@ -1,9 +1,9 @@
-# QA2-02 (P2): inside a Lake workspace, opening a directory (or a non-UTF-8 file) started an
-# engine on it, and "project: lake setup-file failed ..." replaced the "Cannot open" message
-# of QA1-14. Unreadable paths now get no engine.
+# Inside a Lake workspace, opening a directory (or a non-UTF-8 file) started an
+# engine on it, and "project: lake setup-file failed ..." replaced the "Cannot open" message.
+# Unreadable paths get no engine.
 write $TMP/lakefile.toml name = "ws"\n
 write $TMP/d/x.lean def a := 1\n
-# WP4-W1: a directory argument is the workspace folder now (the Welcome tab), still no engine
+# A directory argument is the workspace folder (the Welcome tab), with no engine
 open $TMP/d 100x15
 assert_alive
 expect Open Folder

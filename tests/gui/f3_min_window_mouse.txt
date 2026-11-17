@@ -1,4 +1,4 @@
-# Round 5 F-3 (QA8-310): the minimum window (640 x 420 points, `SetWindowMinSize`) with the panel
+# The minimum window (640 x 420 points, `SetWindowMinSize`) with the panel
 # open and two tabs: nothing overlaps (the panel's pills and actions, the title row's arrows and
 # command centre, the tab labels and the strip's actions). Mouse-only; look at the shot.
 resize 640 420 pt

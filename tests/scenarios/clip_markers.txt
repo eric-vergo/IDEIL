@@ -1,4 +1,4 @@
-# F1b (QA4-03): a line cut at the right edge ends in `»`; scrolled right, `«` marks the
+# A line cut at the right edge ends in `»`; scrolled right, `«` marks the
 # hidden start. Short lines get no marker.
 env IDEIL_ENGINE=off
 write $TMP/w.lean -- 0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890\nshort\n

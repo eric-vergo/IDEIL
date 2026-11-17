@@ -121,7 +121,7 @@ class CrashTest(unittest.TestCase):
         self.assertFalse(self.tty_flags(a) & termios.ECHO)  # raw while running
         a.send_keys("-- unsaved")
         a.wait_for(r"s\.lean\*")
-        # the recovery text is handed over one tick after the keys; round 6 X3: instead of a 0.3 s sleep
+        # the recovery text is handed over one tick after the keys; instead of a 0.3 s sleep
         # (too short on a loaded machine), wait until a later key's effect is on screen: that tick came after
         a.send_keys("<Left>")
         a.wait_for(r"Ln 1, Col 10")
@@ -164,7 +164,7 @@ class CrashTest(unittest.TestCase):
             recovery_path(path, {"IDEIL_HOME": os.path.join(self.tmp, "home")})))
 
     def test_embedded_stack_overflow_recovers(self):
-        """QA1-01 with the guard off: the overflow still aborts the process (Lean's
+        """With the guard off: the overflow still aborts the process (Lean's
         runtime aborts on stack overflow), but the tty is restored and the edit kept."""
         path = os.path.join(self.tmp, "deep.lean")
         shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
@@ -177,7 +177,7 @@ class CrashTest(unittest.TestCase):
         self.assert_restored(a)
         raw = bytes(a.raw)
         self.assertTrue(b"IDEiL crashed (details" in raw, "no crash notice")
-        # WP-13: the notice names this process's own log
+        # The notice names this process's own log
         self.assertIn(b"ideil-stderr-%d.log" % a.pid, raw)
         # Lean's stack dump went to /tmp/ideil-crash.log, not the terminal
         self.assertLess(len(raw), 1000000)
@@ -189,7 +189,7 @@ class CrashTest(unittest.TestCase):
         """With IDEIL_EVAL_GUARD=external, a file containing `#eval` switches the embedded engine to
         the external one and says so.
         """
-        # WP2-C: `external` is no longer the default; ask for it
+        # `external` is not the default; ask for it
         path = os.path.join(self.tmp, "deep.lean")
         shutil.copyfile(os.path.join(FIXTURES, "faults", "deep_recursion.lean"), path)
         a = self.open(path, {"IDEIL_ENGINE": "embedded", "IDEIL_EVAL_GUARD": "external"})
@@ -197,7 +197,7 @@ class CrashTest(unittest.TestCase):
         a.wait_for(r"\| external ")
 
     def test_eval_guard_default_warns(self):
-        """WP2-C: the default guard (`warn`) keeps the embedded engine and says so once."""
+        """The default guard (`warn`) keeps the embedded engine and says so once."""
         path = os.path.join(self.tmp, "ev.lean")
         with open(path, "w") as f:
             f.write("def x : Nat := 1\n#eval x\n")
@@ -207,7 +207,7 @@ class CrashTest(unittest.TestCase):
         a.wait_for(r"\| embedded ")
 
     def test_runaway_eval_stopped_by_restart(self):
-        """QA1-06: with the guard, a runaway #eval runs in a lean worker process, and Ctrl-R
+        """With the guard, a runaway #eval runs in a lean worker process, and Ctrl-R
         ends it (no spinning thread left behind)."""
         path = os.path.join(self.tmp, "loop.lean")
         with open(os.path.join(FIXTURES, "faults", "infinite_loop.lean")) as f:
@@ -257,7 +257,7 @@ class CrashTest(unittest.TestCase):
         return a.engine_workers()
 
     def test_supervised_runaway_eval_stopped_by_restart(self):
-        """QA1-06 (E4b): under the default supervised engine a runaway #eval runs in the worker
+        """Under the default supervised engine a runaway #eval runs in the worker
         process. The default guard says nothing; deleting the #eval does not stop the loop
         (interpreted code never checks for cancellation), Ctrl-R kills the worker and starts a
         new one, and the CPU goes idle."""
@@ -305,7 +305,7 @@ class CrashTest(unittest.TestCase):
         self.assertTrue(a.proc.isalive())
 
     def test_supervised_deleted_runaway_eval_respawns(self):
-        """QA6-208 (F-2): deleting a runaway #eval leaves the old elaboration spinning in the
+        """Deleting a runaway #eval leaves the old elaboration spinning in the
         worker (it cannot be cancelled); the supervisor sees the worker idle but CPU-busy after
         the update and replaces it: `worker restarted (previous elaboration did not stop)`,
         `supervised idle`, the CPU goes idle without Ctrl-R."""
@@ -351,7 +351,7 @@ class CrashTest(unittest.TestCase):
         self.assertLess(self.cpu_seconds(a) - c0, 1.0, "CPU still busy after the respawn")
 
     def test_supervised_stack_overflow_survives(self):
-        """QA1-01/QA1-02 (E4b): an overflow (or an OOM kill) under the supervised engine ends
+        """An overflow (or an OOM kill) under the supervised engine ends
         the worker, not the editor: `supervised ✗`, the exit on the message line, no crash
         notice, the edit still in the buffer."""
         path = os.path.join(self.tmp, "deep.lean")
@@ -359,7 +359,7 @@ class CrashTest(unittest.TestCase):
         a = self.open(path, {"IDEIL_ENGINE": None, "IDEIL_EVAL_GUARD": None})
         a.send_keys("-- mine<Enter>")
         a.wait_for(r"deep\.lean\*")
-        a.wait_for(r"engine error: worker exited: stack overflow", timeout=60)  # F-2 (QA6-215)
+        a.wait_for(r"engine error: worker exited: stack overflow", timeout=60)  # F-2
         # the bridge restarts once by itself; the replayed document overflows again
         a.wait_for(r"\| supervised ✗", timeout=60)
         time.sleep(3)

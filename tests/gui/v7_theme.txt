@@ -1,4 +1,4 @@
-# Round 5 V7 (item 5): the theme designer's preview is the app's own drawing of a built-in scene, never
+# The theme designer's preview is the app's own drawing of a built-in scene, never
 # a copy. Run by scripts/gui-smoke.sh (gui-drive.sh) on a copy of tests/fixtures/ok.lean at 1440 x 900
 # points on Dark 2026 (the default): the preview is the scene composed by the app's own pixel pipeline, so
 # the scene's infoview (its `Tactic state` header, its goal) and its status bar are drawn by the pixel

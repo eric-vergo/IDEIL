@@ -65,15 +65,15 @@ case "$1" in
       exit 0
     fi
     if [ -e .sleep ]; then sleep "$(cat .sleep)"; fi
-    # WP5-T1b: a chapter whose text says FAIL makes the build fail (the rebuild-failed banner)
+    # a chapter whose text says FAIL makes the build fail (the rebuild-failed banner)
     if grep -q FAIL blueprint/*.lean 2>/dev/null; then echo "error: blueprint/Chapter.lean:2:1: FAIL"; exit 1; fi
-    # round 4 B2: a site copied in beforehand (tests/fixtures/blueprint/_out) is kept, so a rebuild re-reads the same pages
+    # a site copied in beforehand (tests/fixtures/blueprint/_out) is kept, so a rebuild re-reads the same pages
     mkdir -p _out/site/html-multi/-verso-data
     [ -e _out/site/html-multi/index.html ] || printf '<html><body>fake blueprint</body></html>\n' > _out/site/html-multi/index.html
-    # round 5 B9: every build rewrites the manifest (the site stamp), a `.change` page gets new bytes
+    # every build rewrites the manifest (the site stamp), a `.change` page gets new bytes
     printf '{"built": "%s"}\n' "$(date +%s)" > _out/site/html-multi/-verso-data/blueprint-manifest.json
     if [ -e .change ]; then p="_out/site/html-multi/$(cat .change)"; mkdir -p "$(dirname "$p")"; echo "<!-- rebuilt $(date +%s%N) -->" >> "$p"; rm -f .change; fi
-    [ -e .change2 ] && mv .change2 .change  # WP5-T1b: the next build's changed page
+    [ -e .change2 ] && mv .change2 .change  # the next build's changed page
     case "$*" in
       *--serve*)
         echo "Preview URL: http://127.0.0.1:8123/"

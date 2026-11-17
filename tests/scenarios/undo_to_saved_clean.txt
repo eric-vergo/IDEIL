@@ -1,4 +1,4 @@
-# F1b (QA5-07): typing then deleting back to the saved text (or undoing to it) leaves the
+# Typing then deleting back to the saved text (or undoing to it) leaves the
 # tab clean: no `*`, no recovery copy, Ctrl-Q quits at once.
 env IDEIL_ENGINE=off
 write $TMP/k.lean def k := 1\n

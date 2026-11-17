@@ -20,7 +20,7 @@ dir="${1:?usage: mkproj.sh <dir>}"
 mkdir -p "$dir/proj/blueprint" "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin"
 printf 'name = "bpproj"\ndefaultTargets = ["Bpproj"]\n\n[[lean_lib]]\nname = "Bpproj"\nroots = ["A"]\n\n[[lean_lib]]\nname = "Book"\nsrcDir = "blueprint"\n' > "$dir/proj/lakefile.toml"
 printf 'leanprover/lean4:v4.35.0\n' > "$dir/proj/lean-toolchain"
-# round 5 B9: the generator's import closure (`Book` → `Chapter` → `A`) is what the freshness fingerprint hashes
+# the generator's import closure (`Book` → `Chapter` → `A`) is what the freshness fingerprint hashes
 printf 'import Book\n-- blueprintMain (%%doc Book)\ndef main : IO Unit := pure ()\n' > "$dir/proj/BlueprintMain.lean"
 printf 'import Chapter\n#doc (Manual) "Book" =>\n' > "$dir/proj/blueprint/Book.lean"
 printf 'import A\ndef chapter := 1\n' > "$dir/proj/blueprint/Chapter.lean"
@@ -30,7 +30,7 @@ cp "$here/fake-lake.sh" "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/la
 printf '#!/bin/sh\nexit 1\n' > "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lean"
 printf '#!/bin/sh\necho "$1" >> "%s/opened.txt"\n' "$dir" > "$dir/open.sh"
 chmod +x "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake" "$dir/elan/toolchains/leanprover--lean4---v4.35.0/bin/lean" "$dir/open.sh"
-# round 6 S5: IDEIL_MKPROJ_RESIDENT=1 gives the project a VersoBlueprint whose `vbp` has `--resident`
+# IDEIL_MKPROJ_RESIDENT=1 gives the project a VersoBlueprint whose `vbp` has `--resident`
 # (the fake lake then runs a resident session) and no `.slow` first build
 if [ -n "${IDEIL_MKPROJ_RESIDENT:-}" ]; then
   mkdir -p "$dir/proj/.lake/packages/VersoBlueprint/src/VersoBlueprint"

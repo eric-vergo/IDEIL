@@ -85,7 +85,7 @@ class _Mathlib:
         log("%s: open Check/Basic.lean to idle %.2f s, app RSS %d MB"
             % (self.ENGINE, time.time() - t0, a.proc_rss() // 1024))
         self.assertIsNone(BAD.search(a.text()), a.text())
-        a.send_keys("<F9>" + "<Down>" * (GOAL_LINE - 1) + "<Home>")  # Home = first non-blank (WP2-P2b), i.e. GOAL_COL
+        a.send_keys("<F9>" + "<Down>" * (GOAL_LINE - 1) + "<Home>")  # Home = first non-blank, i.e. GOAL_COL
         a.wait_for(r"Ln %d, Col %d " % (GOAL_LINE, GOAL_COL))
         t = a.wait_for(r"⊢ a = b", timeout=30)
         self.assertIn("h₁ : a ≤ b", t)
@@ -98,7 +98,7 @@ HEAVY = os.path.join(MATHLIB_DIR, "Check", "Heavy.lean") if MATHLIB_DIR else ""
 
 @unittest.skipIf(SKIP or (not os.path.exists(HEAVY) and "no Check/Heavy.lean"), SKIP or "no Check/Heavy.lean")
 class TestMathlibWatchdog(unittest.TestCase):
-    """QA6-201 (F-2): with `IDEIL_WORKER_MAX_RSS_MB=1500`, below what a Mathlib worker needs
+    """With `IDEIL_WORKER_MAX_RSS_MB=1500`, below what a Mathlib worker needs
     after its import, the supervised worker is not respawned in a loop: the cap the baseline
     already exceeds only allows growth. The worker pid is stable for 20 s after idle, the
     kernel check runs on it (no `check: n/a (supervised)`)."""

@@ -1,5 +1,5 @@
-# QA1-18 (P3): saving an existing empty file without edits must keep it empty (0 bytes).
-# Today: it becomes "\n" and the message says "(1 lines)".
+# Saving an existing empty file without edits must keep it empty (0 bytes).
+# The save does not write a "\n", and the message does not say "(1 lines)".
 write $TMP/empty.lean
 open $TMP/empty.lean
 key C-s

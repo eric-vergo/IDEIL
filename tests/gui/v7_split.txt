@@ -1,4 +1,4 @@
-# Round 5 V7 (item 2): the split's border at a point. Run by scripts/gui-smoke.sh (gui-drive.sh) on copies of
+# The split's border at a point. Run by scripts/gui-smoke.sh (gui-drive.sh) on copies of
 # tests/fixtures/nav.lean and tests/fixtures/ok.lean (IDEIL_INFOVIEW_AUTO=off) at 1440 x 900 points: the even
 # split's sash (split.sash) stays at its point across View > Zoom In / Out (it moved by up to half a cell before),
 # a drag moves it by points and survives a zoom, a double click on it evens the groups again (VS Code's reset).

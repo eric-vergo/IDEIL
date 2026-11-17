@@ -1,4 +1,4 @@
-# Round 5 V7 (item 3): the image tab as VS Code's image preview. Run by scripts/gui-smoke.sh (gui-drive.sh) on
+# The image tab as VS Code's image preview. Run by scripts/gui-smoke.sh (gui-drive.sh) on
 # copies of tests/fixtures/ok.lean and tests/fixtures/img/alpha.png (64 x 48: an opaque left half, a striped
 # transparent right half) at 1440 x 900 points: the transparency grid behind the picture (probed by gui-smoke:
 # rgb 20 squares in the right half), the zoom / dimensions / file size as status bar items ("Whole Image",

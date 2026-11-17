@@ -1,5 +1,5 @@
 namespace Test
--- a tiny project for the blueprint tests (round 4 B1 / B2)
+-- a tiny project for the blueprint tests
 theorem thm_a (n : Nat) : n + 0 = n := rfl
 def a : Nat := 1
 

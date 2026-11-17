@@ -1,4 +1,4 @@
-# Round 4 W3: recently used commands in the palette (80x24, centred box: items from row 6).
+# Recently used commands in the palette (80x24, centred box: items from row 6).
 # IDEIL_CONFIG points at $TMP/config, so the MRU lives in $TMP/commands (its sibling).
 env IDEIL_CONFIG=$TMP/config
 copy $FIXTURES/ok.lean $TMP/ok.lean

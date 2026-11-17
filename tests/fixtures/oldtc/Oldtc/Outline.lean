@@ -1,4 +1,4 @@
-/-! WP5-O1: the outline of a file on another toolchain (external engine). -/
+/-! The outline of a file on another toolchain (external engine). -/
 namespace Oldtc
 
 /-- A pair of naturals. -/

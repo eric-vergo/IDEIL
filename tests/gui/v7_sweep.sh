@@ -4,12 +4,12 @@
 # Run tests/gui/v7_sweep.txt in six configurations (Dark 2026 / Light 2026 × 1440 x 900 at 2x,
 # 1024 x 700 at 2x, 1440 x 900 at 1x) and build one contact sheet per theme from the 1440 x 900 2x shots.
 # Usage: bash tests/gui/v7_sweep.sh <out-dir> [configs…]   (configs: d1440 d1024 d1x l1440 l1024 l1x; default all)
-# Hold the GUI lock (docs/PLAN-5.md). The sheets: <out>/contact-dark.png, <out>/contact-light.png.
+# Hold the GUI lock (docs/QA-GUI.md). The sheets: <out>/contact-dark.png, <out>/contact-light.png.
 # Environment: GUI_SWEEP_TIMEOUT (seconds per run, default 240).
 # Shell, not Lean: it drives the built app from outside through gui-drive.sh and calls the Python
 # contact-sheet tool.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="${1:?usage: v7_sweep.sh <out-dir> [configs…]}"; shift
 mkdir -p "$out"

@@ -1,4 +1,4 @@
-# WP2-P4: F10 shows the Problems tab of the bottom panel (`file:line:col severity: message`, F1b
+# F10 shows the Problems tab of the bottom panel (`file:line:col severity: message`, F1b
 # for the open documents); F6 focuses it, Down/Enter jump to a problem, Left/Right switch
 # tabs, F10 again hides the panel.
 env IDEIL_ENGINE=embedded

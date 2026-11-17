@@ -1,4 +1,4 @@
-# Round 5 V5: VS Code's tree geometry at depth 5 (item 5: indent 8 per level, the twistie's chevron
+# VS Code's tree geometry at depth 5 (item 5: indent 8 per level, the twistie's chevron
 # 3 into its 16 box, icon 16 + 6): a folder five levels deep, expanded by presses on its rows.
 # Mouse-only; run by scripts/gui-drive.sh with a folder argument.
 resize 1440 900 pt

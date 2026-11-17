@@ -1,11 +1,11 @@
-# WP2-P7: references and rename. Shift-F12 on `double` lists its definition and its four uses
+# References and rename. Shift-F12 on `double` lists its definition and its four uses
 # in the panel's References tab; Enter jumps. F2 renames it everywhere in the file (the box is
-# pre-filled with the name, selected: typing replaces it, F1b QA5-06); columns are 1-based (F1b QA5-11); one Ctrl-Z undoes the whole rename. F2 on `Nat.succ` (imported)
+# pre-filled with the name, selected: typing replaces it); columns are 1-based; one Ctrl-Z undoes the whole rename. F2 on `Nat.succ` (imported)
 # says it cannot be renamed.
 env IDEIL_ENGINE=embedded
 timeout 60
 copy $FIXTURES/nav.lean $TMP/nav.lean
-# F (QA6-503): another file uses the name; references and rename say so
+# Another file uses the name; references and rename say so
 write $TMP/other.lean -- uses double 2\n
 open $TMP/nav.lean 100x30
 expect_row -1 embedded idle

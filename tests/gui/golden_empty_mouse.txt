@@ -1,4 +1,4 @@
-# WP5-T1b: the empty window's golden (tests/gui/golden.sh): no folder, no file (the Welcome tab).
+# The empty window's golden (tests/gui/golden.sh): no folder, no file (the Welcome tab).
 resize 1440 900 pt
 wait 2000
 expect 10000 kind = welcome

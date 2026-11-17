@@ -21,7 +21,7 @@
 # and the other three corners once each (the window wanted at 600 400 and placed, for each drag, inside
 # the visible frame of the display with room for the edge that moves); Window > Zoom chosen in the menu
 # bar, out and back (AppKit's animated resize); then the control, two
-# drags with IDEIL_GUI_LIVE=swap (live frames swapped as before the fix), of which at least one must be
+# drags with IDEIL_GUI_LIVE=swap (live frames swapped), of which at least one must be
 # affected, or the instrument is not seeing what it should. Real input: it runs under the GUI lock
 # (flicker_run.sh takes it) and drags only through the guarded `mac-drive.sh edgedrag`.
 # Prints one line per recording and `flicker: PASS|FAIL (...)`; the recordings stay in the printed folder

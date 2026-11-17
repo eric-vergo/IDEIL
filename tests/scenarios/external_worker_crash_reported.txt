@@ -1,6 +1,6 @@
-# QA1-05 (P1): when the external `lean --worker` dies (stack overflow here), the UI must say
+# When the external `lean --worker` dies (stack overflow here), the UI must say
 # so on the message line (and ✗ or a restart), not show `external ⟳` forever with an empty
-# message line. Today: ⟳ forever, no message. (The fixture's own comment mentions "stack
+# message line. (The fixture's own comment mentions "stack
 # overflow", so match only the message rows.) The message of a stopped worker (Engine.External.Limits
 # `workerCrashed`) is longer than a 100-column row: it wraps onto the two rows above the status bar and
 # its first row, -3, carries the words "stopped with a fatal error".

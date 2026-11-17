@@ -1,4 +1,4 @@
-# WP2-C: `ideil a.lean b.lean` opens two tabs; the tab bar takes row 0 (it is hidden for
+# `ideil a.lean b.lean` opens two tabs; the tab bar takes row 0 (it is hidden for
 # one document), Ctrl-PgDn/PgUp and Alt-1..9 switch, `*` marks a dirty tab, Ctrl-W on a
 # dirty tab asks first and Esc cancels.
 env IDEIL_ENGINE=off

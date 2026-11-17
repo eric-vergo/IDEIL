@@ -2,12 +2,10 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """Terminal tests: a loose file elaborates without asking elan.
 
-A file outside any Lean project (no `lean-toolchain` governs it) is checked without asking elan.
-Here a stand-in `lean` and `elan` that sleep for a minute come first on PATH and ELAN_TOOLCHAIN is
-unset: each engine still reports the file's error within seconds (IDEiL's own toolchain is found
-in elan's directory). With no
-such directory either (an empty ELAN_HOME), the status line says within seconds that the
-toolchain was not found instead of a spinner.
+A loose file is checked without asking elan: with a slow stand-in `lean` and `elan` first on PATH,
+each engine still reports within seconds. (The stand-ins sleep for a minute and ELAN_TOOLCHAIN is
+unset; IDEiL's own toolchain is found in elan's directory.) With no such directory either (an empty ELAN_HOME), the status line
+says within seconds that the toolchain was not found instead of a spinner.
 
     python3 -m unittest discover -s tests/pty -p test_f6_offline.py -v
 
@@ -72,19 +70,19 @@ class LooseOfflineTest(unittest.TestCase):
         sys.stderr.write("    [%s: loose file diagnosed in %.1f s]\n" % (engine, time.time() - t0))
 
     def test_embedded_loose_file_offline(self):
-        """QA9-603: the embedded engine on a loose file, elan unreachable."""
+        """The embedded engine on a loose file, elan unreachable."""
         self.check_elaborates("embedded")
 
     def test_supervised_loose_file_offline(self):
-        """QA9-603: the supervised engine (its worker) on a loose file, elan unreachable."""
+        """The supervised engine (its worker) on a loose file, elan unreachable."""
         self.check_elaborates("supervised")
 
     def test_external_loose_file_offline(self):
-        """QA9-603: the external engine runs IDEiL's own toolchain's lean, not elan's proxy."""
+        """The external engine runs IDEiL's own toolchain's lean, not elan's proxy."""
         self.check_elaborates("external")
 
     def test_no_toolchain_says_so(self):
-        """QA9-603: no toolchain directory and a `lean` that never answers: a message names the
+        """No toolchain directory and a `lean` that never answers: a message names the
         missing toolchain within seconds (the lookup is bounded at 2 s)."""
         empty = os.path.join(self.tmp, "elan-empty")
         os.makedirs(empty)

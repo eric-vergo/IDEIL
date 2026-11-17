@@ -1,4 +1,4 @@
-# Round 6 A3: the TUI find bar's whole-word and regular-expression toggles (Alt-W, Alt-R in the
+# The TUI find bar's whole-word and regular-expression toggles (Alt-W, Alt-R in the
 # bar; the buttons [ab] [.*]), a regex replace with $1, an invalid pattern's error in the count
 # area. Whole word uses Lean identifier characters: `_` and `'` continue a name, `.` does not.
 write $TMP/w.lean foo_bar foo' x.foo foo\nt1 t22 t333\n

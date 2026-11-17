@@ -1,6 +1,6 @@
-# WP2-P5: the infoview. With the embedded engine on ok.lean, the first goals of the document
+# The infoview. With the embedded engine on ok.lean, the first goals of the document
 # show the hidden pane once (auto-show); the cursor in the proof shows the tactic state (goal
-# headers, hypotheses, `⊢` targets); after the proof it says `Goals accomplished ✓` (E2b; was `No goals`). Enter on a header in
+# headers, hypotheses, `⊢` targets); after the proof it says `Goals accomplished ✓`. Enter on a header in
 # the focused pane collapses it.
 env IDEIL_ENGINE=embedded
 env IDEIL_INFOVIEW_AUTO=on

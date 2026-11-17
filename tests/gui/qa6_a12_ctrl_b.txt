@@ -1,4 +1,4 @@
-# QA6-A12 (F-A): Ctrl-B with one tab and no infoview must not leave the sidebar edge line
+# Ctrl-B with one tab and no infoview must not leave the sidebar edge line
 # across the text. Run by scripts/gui-regress.sh on tests/fixtures/nav.lean.
 wait 2500
 expect sidebar = true

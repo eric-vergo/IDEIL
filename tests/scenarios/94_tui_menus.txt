@@ -1,4 +1,4 @@
-# Round 4 M3: the menus in the terminal by mouse (120x40 at the defaults: `unenv IDEIL_COMMAND_BAR`, so the
+# The menus in the terminal by mouse (120x40 at the defaults: `unenv IDEIL_COMMAND_BAR`, so the
 # command bar is on at 100+ columns as M3 made it; the harness otherwise keeps it off). Row 0 is the bar
 # ` ◀ ▶  ≡ … Main.lean — p …`; a click on `≡` (0-based 6,0; `click` is 1-based) opens the menu names on rows
 # 1..8 at x 6..16 (File, Edit, View, Go, Lean, Git, Blueprint, Terminal); the Lean row (8,5) opens its items

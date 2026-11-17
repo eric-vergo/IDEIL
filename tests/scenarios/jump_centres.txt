@@ -1,6 +1,6 @@
-# F1b (QA5-08): Ctrl-G to a line off screen centres it (22 text rows: 11 above it); plain
+# Ctrl-G to a line off screen centres it (22 text rows: 11 above it); plain
 # movement still scrolls one line. Files of 1000+ lines get a wider gutter with a blank
-# before 4-digit numbers (QA5-14).
+# before 4-digit numbers.
 env IDEIL_ENGINE=off
 open $FIXTURES/big5k.lean
 key C-g

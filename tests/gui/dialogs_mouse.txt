@@ -1,4 +1,4 @@
-# Round 4 M1 mouse-only proof (scripts/gui-smoke.sh r15): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# Mouse-only proof (scripts/gui-smoke.sh r15): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
 # the embedded engine) on a copy of tests/fixtures/ok.lean. A click on line 8 then Edit ▸ Toggle Line Comment
 # makes the tab dirty; IDEiL ▸ Quit IDEiL shows the quit dialog `[Save All] [Discard] [Cancel]` (a click on
 # Cancel keeps the app); File ▸ Close Tab shows the close dialog `[Save] [Discard] [Cancel]` (Cancel); a

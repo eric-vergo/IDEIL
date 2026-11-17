@@ -1,4 +1,4 @@
-# Round 4 C3: an image opens as a read-only image tab; the terminal shows a centred box with the
+# An image opens as a read-only image tab; the terminal shows a centred box with the
 # header's size and format, the toolbar and the status line; keys zoom; Esc closes the tab. An SVG
 # opens as text with a message.
 timeout 15

@@ -1,4 +1,4 @@
-# Round 5 V7 (item 8): the whole-app consistency sweep. Run by tests/gui/v7_sweep.sh (gui-drive.sh) at
+# The whole-app consistency sweep. Run by tests/gui/v7_sweep.sh (gui-drive.sh) at
 # 1440 x 900 and 1024 x 700 points, at 2x and 1x (IDEIL_GUI_SCALE=1), Dark 2026 and Light 2026 (the sh
 # rewrites the first two lines), on copies of tests/fixtures/v6/Goals.lean, nav.lean, img/alpha.png and
 # md/basic.md (IDEIL_ENGINE=embedded, IDEIL_INFOVIEW_AUTO=off): one shot per surface (V6's 29-surface list),

@@ -1,4 +1,4 @@
-# Round 6 A3: the find widget's toggles and the Search tab's by mouse only (scripts/gui-smoke.sh rA3f;
+# The find widget's toggles and the Search tab's by mouse only (scripts/gui-smoke.sh rA3f;
 # gui-drive.sh, chrome on, engine off, a copy of tests/fixtures/a3/find.lean: `bar` 5 times, 4 as a whole word:
 # `bar_two` continues an identifier, `x.bar` does not). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps
 # and T1b expects (IdeilGui.Probe `find`, `search`). A double click selects `bar`; Edit ▸ Find takes it.

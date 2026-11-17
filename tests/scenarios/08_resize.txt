@@ -11,8 +11,8 @@ expect_row 0 ^ 4964  -- line 4964
 expect_not def last : Nat := 5000
 # the status bar is cut at exactly 40 columns: proves the repaint at the new width
 resize 40 10
-# (WP-08: the path is shortened to the file name before the labels are cut)
-# (F-2, QA6-213: the labels that do not fit are dropped whole)
+# (the path is shortened to the file name before the labels are cut)
+# (the labels that do not fit are dropped whole)
 expect_row -1 ^IDEiL  …big5k\.lean  Ln 5001, Col 23 *$
 expect_row 0 ^ 4964  -- line 4964
 resize 160 50

@@ -1,4 +1,4 @@
-# WP5-T1: Git: Stash and Git: Refresh from the palette in a temp repository (IDEIL_GIT=on; commit
+# Git: Stash and Git: Refresh from the palette in a temp repository (IDEIL_GIT=on; commit
 # and the marks are 68_git_marks, the diff tab 69_diff_view). An edit saved to disk is stashed:
 # the file on disk is back at HEAD, the tab reloads it (no unsaved changes), the tree's ` M`
 # goes; Git: Refresh says so.

@@ -1,6 +1,6 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Terminal tests of round 6 F-6: recovery copies, settings on a signal, no orphaned children.
+"""Terminal tests: recovery copies, settings on a signal, no orphaned children.
 
 * A recovery copy restored with File: Restore from Recovery Copy goes when the file is saved.
 * A UI setting changed during a session is in the config file before the app is killed with
@@ -68,7 +68,7 @@ class F6SignalTest(unittest.TestCase):
             time.sleep(0.05)
 
     def test_restored_copy_removed_on_save(self):
-        """QA9-609: after Restore from Recovery Copy and Save, the copy is gone. (The copy is of
+        """After Restore from Recovery Copy and Save, the copy is gone. (The copy is of
         another workspace root, so the start does not restore it by itself and the file's open
         offers it.)"""
         env = {"IDEIL_RECOVERY": "on", "IDEIL_HOME": os.path.join(self.tmp, "home")}
@@ -100,11 +100,11 @@ class F6SignalTest(unittest.TestCase):
         self.assertEqual(a.proc.wait() if a.proc.isalive() else a.proc.exitstatus, 128 + sig)
 
     def test_settings_written_on_sigterm(self):
-        """QA9-608: SIGTERM writes the changed settings before the app ends."""
+        """SIGTERM writes the changed settings before the app ends."""
         self.check_settings_on_signal(signal.SIGTERM)
 
     def test_settings_written_on_sighup(self):
-        """QA9-608: SIGHUP writes the changed settings before the app ends."""
+        """SIGHUP writes the changed settings before the app ends."""
         self.check_settings_on_signal(signal.SIGHUP)
 
     def check_worker_ends(self, end, env=None):
@@ -121,27 +121,27 @@ class F6SignalTest(unittest.TestCase):
         self.assertEqual([p for p in kids if alive(p)], [], "children left: %s" % kids)
 
     def test_no_child_after_quit(self):
-        """QA9-604: a normal quit leaves no child."""
+        """A normal quit leaves no child."""
         self.check_worker_ends(lambda a: a.send_keys("<C-q>"))
 
     def test_no_child_after_sigterm(self):
-        """QA9-604: SIGTERM leaves no child."""
+        """SIGTERM leaves no child."""
         self.check_worker_ends(lambda a: a.signal(signal.SIGTERM))
 
     def test_no_child_after_sighup(self):
-        """QA9-604: SIGHUP leaves no child."""
+        """SIGHUP leaves no child."""
         self.check_worker_ends(lambda a: a.signal(signal.SIGHUP))
 
     def test_no_child_after_sigint(self):
-        """QA9-604: SIGINT leaves no child."""
+        """SIGINT leaves no child."""
         self.check_worker_ends(lambda a: a.signal(signal.SIGINT))
 
     def test_worker_ends_after_sigkill(self):
-        """QA9-604: after `kill -9` of the app the worker sees its input close and exits."""
+        """After `kill -9` of the app the worker sees its input close and exits."""
         self.check_worker_ends(lambda a: a.signal(signal.SIGKILL))
 
     def test_no_child_after_quit_slow_elan(self):
-        """QA9-604 (a): a loose file while elan never answers (a fake `lean` that sleeps first
+        """A loose file while elan never answers (a fake `lean` that sleeps first
         on PATH, no ELAN_TOOLCHAIN): the worker never waits on elan, and nothing outlives a quit."""
         fake = os.path.join(self.tmp, "fakebin")
         os.makedirs(fake)

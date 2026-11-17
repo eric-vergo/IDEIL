@@ -1,4 +1,4 @@
-# Round 6 A3: the web toolbar's history buttons by mouse and a link to another site (scripts/gui-smoke.sh rA3w:
+# The web toolbar's history buttons by mouse and a link to another site (scripts/gui-smoke.sh rA3w:
 # gui-drive.sh, chrome on, IDEIL_WEB_TEST_URL=file://<work>/a3-one.html, IDEIL_OPEN_URL=<work>/open.sh logging to
 # $A3_OPEN_LOG instead of the system browser). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and T1b
 # steps (`web 1 click` presses a link inside the page; `expect page 1 …`, `filecount`). The prompt's

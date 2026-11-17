@@ -1,4 +1,4 @@
-# WP5-T1b: the viewer on the real Noperthedron site (tests/gui/t1b_web.sh part 2, guarded: a copy of /tmp/noper5
+# The viewer on the real Noperthedron site (tests/gui/t1b_web.sh part 2, guarded: a copy of /tmp/noper5
 # without .lake, its built site, a fake toolchain so a stale check cannot start a real build; engine off).
 resize 160 44
 wait 1500
@@ -36,8 +36,7 @@ expect 20000 page 1 url ~ /The-Noperthedron/
 menu Blueprint Ready to Prove
 expect 20000 page 1 url ~ Ready-to-Prove
 # the dependency graph page: the graph's <svg>, drawn by the d3 and d3-graphviz copies the site ships
-# (`-verso-data/vendor/`, verso-blueprint `sbs` since round 6 F-3; before, they came from a CDN and the <svg> did not
-# come offline), and no page of the flow asked for anything outside the local server (the page's resource timing
+# (`-verso-data/vendor/`, verso-blueprint `sbs`; the <svg> is drawn offline), and no page of the flow asked for anything outside the local server (the page's resource timing
 # entries, failed requests included)
 web 1 clicktext Dependency Graph
 expect 20000 page 1 url ~ Dependency-Graph

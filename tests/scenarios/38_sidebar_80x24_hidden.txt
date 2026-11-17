@@ -1,4 +1,4 @@
-# WP2-P6: below 100 columns the sidebar stays hidden; Ctrl-B says why. Widening the window
+# Below 100 columns the sidebar stays hidden; Ctrl-B says why. Widening the window
 # shows it.
 env IDEIL_ENGINE=off
 write $TMP/small/a.lean theorem t : True := trivial\n

@@ -4,7 +4,7 @@
 
 A trusted Lake project is open and elaborated (its file's `#eval` writes a marker). While the app runs,
 the project's folder is renamed and a symbolic link to an untrusted folder takes its place, so the open
-path now leads to another project whose file's `#eval` writes another marker. Neither the file reloaded
+path leads to another project whose file's `#eval` writes another marker. Neither the file reloaded
 from disk nor Restart Engine may elaborate that project: the trust of the path, made canonical at that
 moment, is the untrusted folder's, as it would be at a fresh open, so the tab goes to restricted mode at
 the restart and the prompt names the new folder. The same with each engine that runs a project's code:

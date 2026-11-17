@@ -1,4 +1,4 @@
-# F-4 (QA6-401/402/403/411): the theme designer at the default window with the infoview and the
+# The theme designer at the default window with the infoview and the
 # panel open (run with GUI_DRIVE_ENV="IDEIL_CHROME=on" on tests/fixtures/theme_sample.lean): the
 # designer drawn whole beside the panes (its preview, list and tray), the colour picker opened from a
 # row near the top and one near the foot of the list (it stays inside the designer), a bad hex digit

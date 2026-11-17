@@ -1,4 +1,4 @@
-# F1b (QA4-02): five tabs at 60 columns, one with a 40-character name: labels are cut to 24
+# Five tabs at 60 columns, one with a 40-character name: labels are cut to 24
 # cells with `…`, the bar scrolls so the active tab is always shown, `‹` / `›` mark hidden tabs.
 env IDEIL_ENGINE=off
 write $TMP/Untitled.lean def u := 0\n

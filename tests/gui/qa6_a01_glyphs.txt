@@ -1,4 +1,4 @@
-# QA6-A01 (F-A): CJK, kana, Hangul and subscript letters are drawn, not `?` (on-demand
+# CJK, kana, Hangul and subscript letters are drawn, not `?` (on-demand
 # fallback fonts, c/ideil_gui_glyphs.c). Run by scripts/gui-regress.sh on tests/fixtures/wide.lean.
 wait 1500
 key C-End

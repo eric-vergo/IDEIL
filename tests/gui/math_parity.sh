@@ -15,7 +15,7 @@
 #        out-dir exists and is not a folder this script made (it holds .math-parity-out): the script
 #        empties only such a folder, never one it did not make (a typo cannot delete the user's files)
 #   bash tests/gui/math_parity.sh --regen     refuses (exit 2): the references were shot with KaTeX in the
-#        web view IDEiL no longer has; tests/fixtures/math/katex-ref/SOURCE.txt says how and when. New
+#        web view that IDEiL does not have; tests/fixtures/math/katex-ref/SOURCE.txt says how and when. New
 #        references need KaTeX 0.19.1 in a browser, outside IDEiL.
 # Shell, not Lean: it runs the built app from outside and compares its shots with a Python probe.
 set -u

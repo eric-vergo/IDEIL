@@ -1,6 +1,6 @@
-# F1b (QA4-01): a file that is not UTF-8 text gets no tab: quick open on it says so and the
+# A file that is not UTF-8 text gets no tab: quick open on it says so and the
 # active document stays. The tree and the quick-open scan skip build outputs and the recovery
-# copies an older IDEiL wrote beside a file (QA5-12 first half). Round 4 C3: images are listed; one with an unreadable header opens no tab.
+# copies an older IDEiL wrote beside a file. Images are listed; one with an unreadable header opens no tab.
 env IDEIL_ENGINE=off
 write $TMP/proj/a.lean def a := 1\n
 write $TMP/proj/pic.png not really a png\n

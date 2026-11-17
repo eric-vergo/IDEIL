@@ -1,4 +1,4 @@
-# Rendered math in a Markdown file and its preview, mouse only (round 6 M2; scripts/gui-smoke.sh,
+# Rendered math in a Markdown file and its preview, mouse only (scripts/gui-smoke.sh,
 # GUI_DRIVE_ENV="IDEIL_MATH_PREVIEW=on", on a copy of tests/fixtures/math/Notes.md): the file's formulas are
 # drawn by LeAnTeX (code spans and fences keep their `$`); View > Markdown: Open Preview draws the same
 # formulas in the preview's rows; then both in Light 2026.

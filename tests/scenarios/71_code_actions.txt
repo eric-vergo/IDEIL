@@ -1,4 +1,4 @@
-# WP3-E3: code actions. With the embedded engine, the cursor resting on the `exact?` line gets
+# Code actions. With the embedded engine, the cursor resting on the `exact?` line gets
 # its code actions (status `1 fix (Alt-Enter)`); Alt-Enter opens the Quick Fix pick with Lean's
 # `Try this: exact Nat.add_comm a b`, Enter applies it (one undo group), Ctrl-Z restores
 # `exact?`. On the `dropsArg` line IDEiL's own unused-variable fix gives `_m`.

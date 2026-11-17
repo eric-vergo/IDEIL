@@ -1,4 +1,4 @@
-# QA1-09 (WP-08): a message longer than the window wraps onto up to 3 rows that grow upwards
+# A message longer than the window wraps onto up to 3 rows that grow upwards
 # from the message line (row -2), instead of being cut at the terminal width.
 write $TMP/w.lean def a := 1\n
 open $TMP/w.lean 60x12

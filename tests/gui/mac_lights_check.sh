@@ -14,7 +14,7 @@
 # library cannot be built.
 # Shell, not Lean: it launches the built app and observes it from outside through System Events.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$root" || exit 2
 tmp="$(mktemp -d /tmp/ideil-lights.XXXXXX)"; inj="$tmp/inject"; : >"$inj"; cp "$1" "$tmp/L.lean"
 cc -Werror -dynamiclib -o "$tmp/aeguard.dylib" c/ideil_aeguard.c -framework CoreServices || exit 2

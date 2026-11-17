@@ -17,10 +17,10 @@ time per run).
 
 The output is unittest's verbose output in discovery order (each test's line, its stderr notes, the
 FAIL/ERROR blocks, `Ran N tests in Xs`, then `OK (...)` or `FAILED (...)`), as the serial run prints
-it, so scripts/qa.sh and agents read the same lines. A test that fails in a parallel shard is run once
+it, so scripts/qa.sh and its readers see the same lines. A test that fails in a parallel shard is run once
 more alone after all shards finished (load-sensitive timings: a paste under 4 s, a worker replaced in
 12 s, resizes in 3 s); it counts as passed only when that retry passes, and the summary names every
-retried test and its first log ("retried alone"). `--serial`: one process, no retry (today's run).
+retried test and its first log ("retried alone"). `--serial`: one process, no retry.
 `IDEIL_TEST_JOBS` sets the default N (else min(8, cores / 3)); each shard starts when one of the
 machine-wide test slots is free (scripts/par.py, IDEIL_TEST_SLOTS). `--write-durations` rewrites the
 durations file from this run (every run writes `<log-dir>/durations.tsv`). Exit status 0 when every test passed or was skipped, 1 otherwise, 2 on

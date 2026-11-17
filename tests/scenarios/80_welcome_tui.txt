@@ -1,4 +1,4 @@
-# WP4-W1: the Welcome tab in the terminal. No path: the Welcome page (Open Folder…, Open File…,
+# The Welcome tab in the terminal. No path: the Welcome page (Open Folder…, Open File…,
 # New File, the recent lists); Down Down Enter is New File, which takes the Welcome tab's place.
 env IDEIL_ENGINE=off
 write $TMP/proj/A.lean def a := 1\n

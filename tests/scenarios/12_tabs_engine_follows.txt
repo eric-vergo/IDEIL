@@ -1,4 +1,4 @@
-# WP2-C: one embedded engine follows the active tab: switching to b.lean re-points it
+# One embedded engine follows the active tab: switching to b.lean re-points it
 # (openDoc) and b's error marker appears; back on a.lean, b's diagnostics do not leak.
 env IDEIL_ENGINE=embedded
 timeout 60

@@ -1,4 +1,4 @@
-# WP5-T1b: the PLAN-3 infoview checklist in the real app (tests/gui/t1b.sh infoview), asserted on the state and the
+# The PLAN-3 infoview checklist in the real app (tests/gui/t1b.sh infoview), asserted on the state and the
 # frame's text: auto-show on the first goals, the goal rows, collapse / expand by press, the strip's pin and pause
 # buttons, Pin/Unpin from the palette, the right-press menu, Cmd-Shift-Enter, `[ Restart File ]` by press, All messages → jump. ok.lean, embedded.
 resize 140 40

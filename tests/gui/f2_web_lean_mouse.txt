@@ -1,4 +1,4 @@
-# Round 6 F-2 (QA9-202): the web toolbar's Lean on blueprint pages, by mouse (tests/gui/t1b.sh flow `lean`: the
+# The web toolbar's Lean on blueprint pages, by mouse (tests/gui/t1b.sh flow `lean`: the
 # fake blueprint project of tests/fixtures/blueprint/mkproj.sh with the B8 fixture site as its built site and the
 # site's B8/Alpha.lean). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps and T1b steps (`web 1 clicktext`
 # follows a link inside the page; `expect`).

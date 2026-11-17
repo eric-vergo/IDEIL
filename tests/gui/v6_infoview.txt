@@ -1,4 +1,4 @@
-# Round 5 V6: the infoview body on the pixel layer (VIS-055): section heads in the UI font with
+# The infoview body on the pixel layer: section heads in the UI font with
 # twisties, goal heads with twisties, the Lean 4 extension's colours (names #FFCC00, turnstile
 # #569CD6, case labels #A1DF90), message severity icons, Restart File as a primary button. Run by
 # scripts/gui-smoke.sh on tests/fixtures/v6/Goals.lean (IDEIL_ENGINE=embedded, IDEIL_INFOVIEW_AUTO=off);

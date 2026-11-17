@@ -1,6 +1,6 @@
-# QA1-04 (P1): CRLF files. End must stop before the CR, and typing at the end of a line must
-# not split the CRLF pair. Today: the CR is an ordinary character, End lands after it
-# (Col 12), and the save writes "def a := 1\r0\n" (a stray CR and mixed endings).
+# CRLF files. End must stop before the CR, and typing at the end of a line must
+# not split the CRLF pair. The CR is not an ordinary character: End lands before it
+# (not Col 12), and the save writes no stray CR and no mixed line endings.
 write $TMP/crlf.lean def a := 1\r\ndef b := 2\r\n
 open $TMP/crlf.lean
 key End

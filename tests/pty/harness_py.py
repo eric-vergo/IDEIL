@@ -26,7 +26,7 @@ import pexpect
 import pyte
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-# Round 6 X1: detach from a crash handler inherited from the terminal (VS Code's Crashpad dumps
+# Detach from a crash handler inherited from the terminal (VS Code's Crashpad dumps
 # 1-2 GiB per aborting test child, e.g. the deep-recursion fixture), also when this suite is run
 # directly with `python3 -m unittest` rather than through scripts/qa.sh.
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -74,15 +74,15 @@ def quiet_crashes():
 # The names of an engine worker process: the shared-runtime worker's launcher (the default) and the
 # built-in engine (its fallback).
 ENGINE_WORKERS = ("ideil-engine-rt", "ideil-engine")
-# Round 6 F-6: HOME (and CFFIXED_USER_HOME) is a per-run scratch directory for every app this suite
+# HOME (and CFFIXED_USER_HOME) is a per-run scratch directory for every app this suite
 # starts, so not even a product bug can write the real ~/.config/ideil (scripts/home_isolate.py).
 SCRATCH_HOME = home_isolate.isolate()
 # macOS puts tempfile under /var/folders/<two long segments>/T. At 80 columns that path
-# overflows the status bar (QA1-08) and hides the "Ln, Col" and dirty markers the tests
+# overflows the status bar and hides the "Ln, Col" and dirty markers the tests
 # wait for, so every test module's mkdtemp lands in the short /tmp instead. Linux: unchanged.
 if sys.platform == "darwin" and len(tempfile.gettempdir()) > len("/tmp/"):
     tempfile.tempdir = "/tmp"
-# Round 6 X3: a `lean` started outside any project (the external engine and the eval guard on a standalone
+# A `lean` started outside any project (the external engine and the eval guard on a standalone
 # test file) resolves elan's default channel over the network on every start (14 s on a slow link; parallel
 # lookups time out); pin it to the repository's toolchain, the one IDEiL is built with, unless the caller
 # chose one. Projects are unaffected: IDEiL runs a project's toolchain by its path (Ideil.Project.binDir).
@@ -114,7 +114,7 @@ KEYS = {
 }
 for _c in "abcdefghijklmnopqrstuvwxyz":
     KEYS["<C-%s>" % _c] = chr(ord(_c) - 96)
-# WP-04 additions; keep in sync with tests/harness/keys.mjs
+# More keys; keep in sync with tests/harness/keys.mjs
 KEYS.update({
     "<Space>": " ",
     "<S-Tab>": "\x1b[Z",
@@ -135,7 +135,7 @@ KEYS.update({
     "<F11>": "\x1b[23~",
     "<F12>": "\x1b[24~",
 })
-# WP2-C: selection and tab keys (xterm modifier parameters: 2 = Shift, 5 = Ctrl, 6 = Ctrl-Shift)
+# Selection and tab keys (xterm modifier parameters: 2 = Shift, 5 = Ctrl, 6 = Ctrl-Shift)
 KEYS.update({
     "<S-Right>": "\x1b[1;2C",
     "<S-Left>": "\x1b[1;2D",
@@ -150,7 +150,7 @@ KEYS.update({
 })
 for _d in "123456789":
     KEYS["<A-%s>" % _d] = "\x1b" + _d
-# WP2-P1: the key map's keys (xterm modifier parameters: 2 = Shift, 3 = Alt, 5 = Ctrl,
+# The key map's keys (xterm modifier parameters: 2 = Shift, 3 = Alt, 5 = Ctrl,
 # 6 = Ctrl-Shift; Alt+key without a CSI form is ESC + key)
 KEYS.update({
     "<S-F3>": "\x1b[1;2R",
@@ -167,7 +167,7 @@ KEYS.update({
     "<A-b>": "\x1bb",
     "<A-f>": "\x1bf",
     "<A-d>": "\x1bd",
-    "<A-c>": "\x1bc",  # round 6 A3: the find bar's toggles
+    "<A-c>": "\x1bc",  # The find bar's toggles
     "<A-w>": "\x1bw",
     "<A-r>": "\x1br",
     "<C-Space>": "\x00",
@@ -176,13 +176,13 @@ KEYS.update({
     "<C-S-Up>": "\x1b[1;6A",
     "<C-S-Down>": "\x1b[1;6B",
 })
-# WP3-U2: Shift-F10 opens the context menu (xterm: CSI 21;2~)
+# Shift-F10 opens the context menu (xterm: CSI 21;2~)
 KEYS["<S-F10>"] = "\x1b[21;2~"
-# F-V (QA6-519): what Terminal.app sends for Shift-F10 (VT220 F20 numbering)
+# What Terminal.app sends for Shift-F10 (VT220 F20 numbering)
 KEYS["<S-F10-VT>"] = "\x1b[32~"
-# WP4-P1: Ctrl-\ (FS)
+# Ctrl-\ (FS)
 KEYS["<C-Backslash>"] = "\x1c"
-# WP3-U5: Alt-Shift-F (find in files) is ESC F
+# Alt-Shift-F (find in files) is ESC F
 KEYS["<A-F>"] = "\x1bF"
 PASTE_START, PASTE_END = "\x1b[200~", "\x1b[201~"
 
@@ -192,7 +192,7 @@ _TOKEN = re.compile(r"<[A-Za-z0-9\]-]+>")
 class App:
     def __init__(self, path, cols=80, rows=24, env=None, binary=BIN, preexec=None,
                  quiet_crash=False):
-        """path: one path, or a list of paths (one tab each, WP2-C).
+        """path: one path, or a list of paths (one tab each).
         env: extra environment variables passed to the app (e.g. {"IDEIL_FAULT": "x"});
         a value of None removes that variable.
         preexec: a function run in the child just before the app is executed (after the pty
@@ -204,39 +204,39 @@ class App:
         e = dict(os.environ)
         e.update({"TERM": "xterm-256color", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
         # Tests kill apps with dirty buffers on repo fixtures; no recovery copies piling up in the
-        # scratch home (WP-08). tests/pty/test_crash.py turns it back on.
+        # scratch home. tests/pty/test_crash.py turns it back on.
         e.setdefault("IDEIL_RECOVERY", "off")
-        # The infoview shows itself the first time a document has goals (WP2-P5); most tests
+        # The infoview shows itself the first time a document has goals; most tests
         # assume the 80-column layout without it. Scenario 35 turns it back on.
         e.setdefault("IDEIL_INFOVIEW_AUTO", "off")
-        # Nor entries in the user's ~/.config/ideil/recent (WP2-P6); scenarios may set a path.
+        # Nor entries in the user's ~/.config/ideil/recent; scenarios may set a path.
         e.setdefault("IDEIL_RECENT", "off")
-        # Nor the user's ~/.config/ideil/theme.conf (WP3-U10a): the built-in Dark+.
+        # Nor the user's ~/.config/ideil/theme.conf: the built-in Dark+.
         e.setdefault("IDEIL_THEME", "off")
-        # Nor the error lens (WP3-U4): diagnostic text after the line would change most rows
+        # Nor the error lens: diagnostic text after the line would change most rows
         # with a diagnostic; scenario 65 turns it on.
         e.setdefault("IDEIL_ERROR_LENS", "off")
-        # Nor the user's ~/.config/ideil/config (WP3-U9): default widths, nothing saved.
+        # Nor the user's ~/.config/ideil/config: default widths, nothing saved.
         e.setdefault("IDEIL_CONFIG", "off")
-        e.setdefault("IDEIL_SESSION", "off")  # round 4 W2
-        e.setdefault("IDEIL_TRASH", "off")  # round 5 F-3: Explorer deletes never reach the user's Trash
-        e.setdefault("IDEIL_SCRATCH_HISTORY", "off")  # round 4 B6: nor ~/.config/ideil/scratch
+        e.setdefault("IDEIL_SESSION", "off")
+        e.setdefault("IDEIL_TRASH", "off")  # Explorer deletes never reach the user's Trash
+        e.setdefault("IDEIL_SCRATCH_HISTORY", "off")  # Nor ~/.config/ideil/scratch
         e.setdefault("IDEIL_AUTOBP", "off")  # nor ~/Library/Caches/ideil/autobp
         e.setdefault("IDEIL_LIBRARY", "off")  # nor ~/Library/Caches/ideil/library
-        e.setdefault("IDEIL_BLUEPRINT_CACHE", "off")  # round 5 B9: nor ~/Library/Caches/ideil/blueprint
-        # Nor a real viewer window (round 5 B8: Blueprint: Open in the terminal starts `ideil-gui
+        e.setdefault("IDEIL_BLUEPRINT_CACHE", "off")  # Nor ~/Library/Caches/ideil/blueprint
+        # Nor a real viewer window (Blueprint: Open in the terminal starts `ideil-gui
         # --viewer` when a window server is there); test_b8 turns it on with a fake viewer.
         e.setdefault("IDEIL_VIEWER", "off")
-        # Nor git marks (WP3-U6): the repo's own status would show in the tree / status bar;
+        # Nor git marks: the repo's own status would show in the tree / status bar;
         # scenario 68 turns them on in a temp repository.
         e.setdefault("IDEIL_GIT", "off")
-        # Nor the VS Code chrome (WP3-U8; off in the terminal anyway, but a user's config may
+        # Nor the VS Code chrome (off in the terminal anyway, but a user's config may
         # say `chrome = on`); scenario 73 turns it on. The declaration marks are not gated.
         e.setdefault("IDEIL_CHROME", "off")
         # The status bar stays shown (the product hides it unless the settings file says; the
         # scenarios pin its row); a test of the hidden default sets IDEIL_STATUS_BAR=off.
         e.setdefault("IDEIL_STATUS_BAR", "on")
-        # pyte reports 256/truecolour SGR as hex; the tests compare colour names (WP2-B)
+        # pyte reports 256/truecolour SGR as hex; the tests compare colour names
         e["IDEIL_COLORS"] = "16"
         removed = set()
         if env:
@@ -244,8 +244,8 @@ class App:
             for k in [k for k, v in e.items() if v is None]:
                 del e[k]
                 removed.add(k)
-        # Round 4 M3: the command bar is on by default in the terminal at 100+ columns. The harness
-        # keeps the pre-M3 rule (the bar only with IDEIL_CHROME=on), since 44 scenarios at 100+
+        # The command bar is on by default in the terminal at 100+ columns. The harness
+        # sets it only with IDEIL_CHROME=on, since 44 scenarios at 100+
         # columns pin row numbers without it; `unenv IDEIL_COMMAND_BAR` (scenario 94) sees the
         # real default. docs/decisions/WP4-M3-command-bar-default.md.
         if "IDEIL_COMMAND_BAR" not in e and "IDEIL_COMMAND_BAR" not in removed:
@@ -274,7 +274,7 @@ class App:
         self.exitstatus = None
         # A real terminal always reads: drain the pty continuously so an app that writes more
         # than the pty buffer while a test waits on something else (processes, files, sleeps)
-        # never blocks on its stdout flush (round 3: the runaway-eval restart test stalled).
+        # never blocks on its stdout flush (the runaway-eval restart test would stall).
         self._lock = threading.Lock()
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
@@ -813,7 +813,7 @@ class Scenario:
             cols, rows = map(int, parts.pop().lower().split("x"))
         if self.app is not None and self.app.proc.isalive():
             self.app.close()
-        # WP4-P1: `open - WxH`: a lone `-` launches with no file argument
+        # `open - WxH`: a lone `-` launches with no file argument
         paths = [] if parts == ["-"] else [self.subst(p) for p in parts]
         self.app = App(paths if len(paths) != 1 else paths[0], cols, rows, env=dict(self.env) or None,
                        quiet_crash=self.quiet_crash)
@@ -821,7 +821,7 @@ class Scenario:
         self.app.wait_for(r"IDEiL  |F1 commands", self.timeout)
 
     def do_type(self, arg):
-        """type <text with <Enter>-style tokens>  (WP4-W1: `$TMP` is substituted, for path prompts)"""
+        """type <text with <Enter>-style tokens>  (`$TMP` is substituted, for path prompts)"""
         self.need_app().send_keys(arg.replace("$TMP", self.tmp))
 
     def do_key(self, arg):
@@ -944,7 +944,7 @@ class Scenario:
 
     def do_run(self, arg):
         """run <shell command>  (runs in $TMP, $TMP/$ROOT/$FIXTURES substituted; waits for it and
-        fails on a non-zero exit; WP3-U6)"""
+        fails on a non-zero exit)"""
         r = subprocess.run(self.subst(arg), shell=True, cwd=self.tmp, capture_output=True,
                            text=True, timeout=max(self.timeout, 30))
         if r.returncode != 0:
