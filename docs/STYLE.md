@@ -15,9 +15,9 @@ tests read) and `vendor/`. That is `Ideil/`, `IdeilGui/`, `LeanTests/`, the root
 ## Running the gate
 
 ```
-bash scripts/style-check.sh                      # report: counts per rule and package
+bash scripts/style-check.sh                      # report: counts per rule and group
 bash scripts/style-check.sh --list Ideil/Core/   # every violation: file:line:col: rule: message
-bash scripts/style-check.sh --list --package C2c --doc   # one style-pass package, with docstrings
+bash scripts/style-check.sh --list --package NAME --doc  # one group of directories, with docstrings
 bash scripts/style-check.sh --enforce Ideil/Core/        # exit 1 on any violation there
 bash scripts/style-check.sh --fix-safe Ideil/Core/       # the mechanical fixes only
 bash scripts/style-check.sh --explain ticket     # a rule, with before/after examples
@@ -26,22 +26,23 @@ lake exe ideil-doc-check --naming                # names off the convention (rep
 ```
 
 A selector is a file, a directory ending in `/` (everything below it), a glob (`*` stays within
-one path segment, `**` crosses them) or `--package NAME` (`C2a` … `C2f`, `manual`: the style
-pass's split, `docs/review/STYLE-WORKLIST.md`). `--doc` runs `lake exe ideil-doc-check --tsv` and
-merges its rows, so it needs a build (`lake build`, and for `LeanTests/` the test executables).
+one path segment, `**` crosses them) or `--package NAME` (a fixed group of directories, `manual`
+among them; the `PACKAGES` table of `scripts/style-check.py` names them). `--doc` runs `lake exe
+ideil-doc-check --tsv` and merges its rows, so it needs a build (`lake build`, and for `LeanTests/`
+the test executables).
 
-Every violation line has the same shape, which is what an agent reads:
+Every violation line has the same shape, which is what a tool reads:
 
 ```
 Ideil/Core/Buffer.lean:1:1: header: missing header [--fix-safe]
-Ideil/UI/State.lean:201:3: ticket: ticket reference `WP2-C` in a docstring
+Ideil/UI/State.lean:201:3: ticket: ticket reference `<id>` in a docstring
 Ideil/Core/Buffer.lean:25: doc: undocumented public structure `Ideil.Core.Buffer`
 ```
 
 `[--fix-safe]` marks the ones `--fix-safe` fixes. In `scripts/qa.sh` the stages `style` and
 `doc-check` run both self-tests and the reports; they fail only for paths listed in
-`scripts/style-enforced.txt` (same selector forms, `#` comments). The style pass appends its
-package's entries when the package is clean, and from then on a violation there fails QA.
+`scripts/style-enforced.txt` (same selector forms, `#` comments). A path is added there once it is
+clean, and from then on a violation there fails QA.
 
 ## The rules at a glance
 
@@ -50,7 +51,7 @@ package's entries when the package is clean, and from then on a violation there 
 | `header` | style-check | inserts it when missing | the four-line header (licence and authors, no copyright line), exactly |
 | `module-doc` | style-check | no | `/-!` with a `# Title` first after the imports |
 | `line-length` | style-check | no | ≤ 100 codepoints (URL and import lines exempt) |
-| `ticket` | style-check | no | no WP…/QA…/F-…/round N/package ids in comments, docstrings, Verso text |
+| `ticket` | style-check | no | no work-item ids or iteration numbers in comments, docstrings, Verso text |
 | `trailing-ws` | style-check | yes, outside string literals | no space or tab at a line's end |
 | `tab` | style-check | yes, in comments | no tab characters |
 | `final-newline` | style-check | yes | exactly one newline at the end |
@@ -121,26 +122,26 @@ no tabs rather than with the wrong project's).
 ```
 
 * **Title** (required): what the module is, as a noun phrase, no ticket (`# Session file text`, not
-  `# Session file text (round 4 W2)`).
+  `# Session file text (ABC-12)`).
 * **Summary** (required): one paragraph on what the module is for and who uses it.
 * **Main definitions** (when the module has more than two or three public entry points): a
   bullet per important declaration, in backticks.
 * **Implementation notes** (when there is a design decision a reader needs): the invariants, the
-  platform quirks, the reason for an odd choice. Knowledge worth keeping from a decision file moves
-  here, without its ticket.
+  platform quirks, the reason for an odd choice. Design knowledge a reader of the code needs goes
+  here, without a ticket.
 * **Notation** (when the module declares `notation`, `syntax` or `macro`).
 * **References** (optional): documents a reader may need. Only here may a path name a document
   whose file name carries a ticket id (`docs/decisions/WP5-V1-pixel-chrome.md`); the gate allows a
   `docs/…` path in a module docstring and nowhere else.
 
 Sections inside a file are sectioning comments `/-! ### Heading -/` (level 3, as in Mathlib), not
-`/-! WP3-T1: … -/` blocks. A Verso document (`manual/`, a file with `#doc`) is exempt from this rule:
+`/-! ABC-12: … -/` blocks. A Verso document (`manual/`, a file with `#doc`) is exempt from this rule:
 its `#doc (Manual) "Title" =>` is the module's title.
 
-Before (`LeanTests/FeatureDump.lean`):
+Before (a module docstring of `LeanTests/FeatureDump.lean`, with a made-up tag):
 
 ```lean
-/-! WP5-T1: the feature registry as data, for `scripts/feature-coverage.sh` (`lake exe
+/-! ABC-12: the feature registry as data, for `scripts/feature-coverage.sh` (`lake exe
 ideil-features`). One tab-separated line per registered feature, ...
 ```
 
@@ -201,66 +202,65 @@ structure instances.
 
 A comment explains the code to a reader who knows Lean but not IDEiL's history: why the code is the
 way it is (a constraint, an invariant, a platform quirk, the case a branch handles), not who changed
-it in which package. History stays in `docs/decisions`, `docs/status` and `git log`.
+it or in which piece of work. History belongs in `git log`.
 
-The `ticket` rule flags, in `--` comments, `/- -/` comments, docstrings, module docstrings and Verso
-text (never in string literals):
-
-* work packages: `WP6-C1`, `WP-14`, `WP3-E4a`; QA bug ids: `QA8-303`, `QA-1`; `USR3`, `VIS-2`, `T5-…`;
-* fix packages: `F-3`, `F-12`, `F-A`; rounds: `round 5`, `Round 6`, `round-5`;
-* a bare package id (`A3`, `E2b`, `P6`, `U11`, …; not `F`, whose numbers are function keys) where
-  it can only be a reference: first word of a comment followed by `:` (`-- E2b: …`, `/-- P6: …`),
-  alone in parentheses (`(E2a)`), alone at the end of a comment (`-- D1`), or a hot-spot block
-  marker (`-- A3 begin`, `-- A3 end`).
+The rule: no comment, docstring, module docstring or Verso text names a work item, a bug number, a
+review finding or an iteration of the work (an issue id such as `ABC-12`, "sprint 3", "fix pass 2").
+The `ticket` rule of the gate catches the identifier forms it knows, in `--` comments, `/- -/`
+comments, docstrings, module docstrings and Verso text (never in string literals): a prefix of
+capitals with a number in the forms its `TICKET` pattern lists, "round" followed by a number, and a
+bare tag of one capital and a number where it can only be a reference (its `TICKET_BARE` pattern: the
+first word of a comment followed by `:`, alone in parentheses, alone at the end of a comment, or a
+block marker followed by `begin` or `end`; never `F` with a number, which is a function key). Other
+forms are kept out by review.
 
 What remains for the reader of the gate's output, and the checklist for every comment touched:
 
 1. Present tense, about the code: no "now", "new", "used to", "was", "fixed", "no longer".
 2. Keep the facts, drop the history: the macOS quirk, the measured number, the reason for an odd
-   order stay; the package name, the bug id and the round go.
-3. A tag-only comment (`-- round 5 B8`, `-- F-3`, `-- B4`) is deleted; it says nothing about the
-   code. About a quarter of today's ticket lines are of this kind.
-4. Hot-spot markers (`-- M2 begin` … `-- M2 end`) are deleted; a heading worth keeping becomes a
+   order stay; the work item, the bug number and the iteration go.
+3. A tag-only comment (`-- ABC-12`, `-- sprint 3`) is deleted; it says nothing about the code.
+4. Block markers (`-- ABC-12 begin` … `-- ABC-12 end`) are deleted; a heading worth keeping becomes a
    sectioning comment (`/-! ### Scrollbars and gutter -/`) or a plain `--` heading.
 5. No commented-out code.
 6. A comment that only restates the code is deleted, not rewritten.
 
-Examples from the tree:
+Examples (the code is IDEiL's; the tags are made up):
 
 ```lean
 -- before (Ideil/Engine/Supervised.lean)
-      -- F-V (QA6-522): an empty range may run `exact?` in the worker (its own bound)
+      -- ABC-12 (fix pass 2): an empty range may run `exact?` in the worker (its own bound)
 -- after
       -- An empty range may run `exact?` in the worker, which has its own time bound.
 
 -- before (Ideil/UI/PxSide.lean)
-  -- round 5 V4: the rows' heights (headers 28)
+  -- sprint 3: the rows' heights (headers 28)
 -- after
   -- Walk the rows down to `y`: a section header is `headerH` (28) pixels high, an item
   -- `VsM.rowH`.
 
 -- before (lakefile.lean)
-  | ideil_gui_webview4_o "ideil_gui_webview4.m"  -- round 5 F-12: data store, failed-load page, main window to front
+  | ideil_gui_webview4_o "ideil_gui_webview4.m"  -- ABC-12: data store, failed-load page, main window to front
 -- after
   -- the web views' data store, the failed-load page, bringing the main window to the front
   | ideil_gui_webview4_o "ideil_gui_webview4.m"
 
 -- before (Ideil/UI/EngineBridge.lean)
-  /-- F-2 (QA6-202): the supervised worker was replaced while a check / lean4lean replay ran
+  /-- fix pass 2: the supervised worker was replaced while a check / lean4lean replay ran
   (the request failed): `poll` runs it again on the new worker. -/
 -- after
   /-- Set when the supervised worker was replaced while a check or a lean4lean replay ran (the
   request failed): `poll` runs it again on the new worker. -/
 
 -- before (Ideil/UI/App.lean)
-  | .io (.findReadyPage dir) =>  -- round 5 B7: Blueprint: Ready to Prove
+  | .io (.findReadyPage dir) =>  -- sprint 3: Blueprint: Ready to Prove
 -- after
   | .io (.findReadyPage dir) =>  -- the Blueprint: Ready to Prove command
 ```
 
-Test check names keep their ids: they are string literals (`check "QA9-101 after a closed …" …`), they
-name rows of `docs/qa/BUGS.md`, and the gate does not read strings. Comments in tests follow the
-same rules as production comments.
+Test check names carry no ids either: a name says what is checked (`check "the find bar keeps its
+query after the tab is closed" …`). The gate does not read string literals, so this is kept by
+review. Comments in tests follow the same rules as production comments.
 
 ## Docstrings (`doc`, and the checklist)
 
@@ -271,8 +271,8 @@ the built environment, so it sees declarations exactly as Lean does.
 `abbrev`, `opaque`, `partial def`, `axiom`, an `initialize` / `builtin_initialize` ref, `inductive`,
 `structure`, `class`, every constructor of an `inductive`, every field of a structure or class.
 
-**Exempt** (the same set as Lean core's `linter.missingDocs`, so that switching that linter on at
-the end of the style pass reports nothing new): theorems; instances, named or not; everything
+**Exempt** (the same set as Lean core's `linter.missingDocs`, which the build also switches on, so
+the two agree): theorems; instances, named or not; everything
 `deriving` generates; recursors, `casesOn` / `recOn` / `below` / `brecOn`, `noConfusion` and other
 generated declarations (Lean records no declaration range for them); a structure's constructor `mk`;
 `extends` parent projections (`toParent`); `where` and `let rec` helpers (a declaration lying inside
@@ -341,7 +341,7 @@ An enumeration's constructors each get a short docstring; when they are many and
 
 ## Naming (`ideil-doc-check --naming`, report only)
 
-Lean 4 / Mathlib capitalisation, plus the API rules of `docs/review/ROUND6-REVIEW.md` §6:
+Lean 4 / Mathlib capitalisation, plus these API rules:
 
 * Types — `inductive`, `structure`, `class`, and a `def` / `abbrev` whose value is a type — are
   `UpperCamelCase`: `EditorDoc`, `ThemeSlot`.
@@ -353,12 +353,12 @@ Lean 4 / Mathlib capitalisation, plus the API rules of `docs/review/ROUND6-REVIE
   different functions; one concept, one name across the tree.
 * A trailing `_` to avoid a keyword (`theorem_`) is fine.
 
-The report never fails: a rename moves every call site, and the style pass renames only what the
-review lists. Today it reports one name (`Ideil.Rt.Interp.Prim.P`).
+The report never fails: a rename moves every call site, so a name is changed on purpose, never by
+the gate.
 
 ## Visibility and namespaces (checklist)
 
-From `docs/review/ROUND6-REVIEW.md` §6: helpers used in one file are `private`; a helper two files
+Helpers used in one file are `private`; a helper two files
 need moves to its home instead of being made public in place; `protected` for names that would
 shadow common ones (`get`, `set`, `end`); one namespace per file, named after it; extensions of
 another type (`_root_.…`) only in that type's own module.
@@ -396,7 +396,7 @@ reason) is the last resort. Two names keep a namespace other than their module's
 
 The same rules as production code: header, module docstring with a title, 100 columns, no ticket
 ids in comments, a docstring on every public declaration. Two notes: check names (string
-literals) keep their ids; and most test helpers are used in their own file only, so `private`
+literals) say what is checked and carry no ids; and most test helpers are used in their own file only, so `private`
 is the usual fix for an undocumented test helper. Each test module's entry point (`run`, `tests`,
 `main`) gets a docstring saying what it covers.
 
@@ -435,8 +435,8 @@ theorems is one new file and nothing else:
   property stops (what it does not cover);
 * only Lean's three standard axioms: no `sorry`, no `axiom`, no `native_decide` (it trusts
   compiled code) and no `bv_decide` (kernel-checked on 4.35, but the package's rule asks for proofs
-  by hand or by `decide`); widening the allow-list or the rule in `proofs/ProofsCheck.lean` needs a
-  decision file;
+  by hand or by `decide`); widening the allow-list or the rule in `proofs/ProofsCheck.lean` is a
+  design change, made with its reason recorded;
 * no theorem about a definition the compiler replaces (`implemented_by`, `extern`, `csimp`): the
   proof would be about code that does not run;
 * lemmas several modules share live in `IdeilProofs.Support` (built, replayed and checked like every
@@ -459,19 +459,19 @@ enforces them (`scripts/style-enforced.txt`).
 
 ## The manual (`manual/`)
 
-Verso documents follow D1's conventions (`docs/decisions/WP6-D1-manual.md` §8): the header, lines of
+Verso documents follow the manual's conventions (`docs/decisions/WP6-D1-manual.md` §8): the header, lines of
 at most 100 codepoints (never broken inside `{kbd}[…]`), no ticket ids in the text, and no module
 docstring (the `#doc` title stands for it). The manual's ordinary Lean files (`Main.lean`,
 `Manual/Meta.lean`, `lakefile.lean`) follow every rule. `ideil-doc-check` does not cover `manual/`
 (a separate Lake package, built by `scripts/docs-build.sh`, whose own build fails on a missing
 docstring of the markup it defines).
 
-## Checklist for one file of the style pass
+## Checklist for bringing one file under the gate
 
 1. `bash scripts/style-check.sh --fix-safe <file>` (header, whitespace); never on a generated file.
 2. `bash scripts/style-check.sh --list <file>` and `lake exe ideil-doc-check --list <file>`.
-3. Module docstring: title without ticket, summary, sections as above; move decision-file
-   knowledge worth keeping into "Implementation notes".
+3. Module docstring: title without ticket, summary, sections as above; design knowledge a reader
+   needs goes into "Implementation notes".
 4. Every `ticket` line: delete tags and markers, rewrite prose comments (checklist above).
 5. Every `line-length` line: rewrap per the layout above; no semantic edit mixed in.
 6. Every `doc` line: `private` when used in this file only (check with `git grep -w <name>`),
@@ -486,14 +486,14 @@ docstring of the markup it defines).
 | Mathlib | IDEiL | Why |
 |---|---|---|
 | Every file is a `module` with `public import`s | plain `import` (the manual's `Meta.lean` excepted) | Moving 230 files to the module system means a visibility annotation on every declaration that crosses a file: a refactor with semantic weight, not a style pass. |
-| Theorem docstrings expected (`docBlameThm`) | theorems exempt | IDEiL has almost no theorems; exemptions match Lean core's `linter.missingDocs`, which the build switches on at the end. |
+| Theorem docstrings expected (`docBlameThm`) | theorems exempt in IDEiL's own code (the `proofs/` package documents every theorem) | IDEiL's own modules hold no theorems; exemptions match Lean core's `linter.missingDocs`, which the build switches on. |
 | `fun x ↦` preferred | `fun x =>` (2,500 uses) and `↦` both fine | Lean core writes `=>`; converting is churn with no gain for readers. |
 | No empty lines inside declarations (linter) | allowed | IDEiL's long `do` blocks (reducers, effect runners) use blank lines to separate steps. |
 | Imports sorted within groups | order not checked | Order has no meaning to Lean; a sort over 300 files is churn. |
 | Copyright line lists the authors of each file | no copyright line; one fixed header naming licence and authors | One author; the gate checks a literal, which needs no judgement. |
 | `snake_case` theorem names drive most naming | `def`-heavy: lowerCamelCase / UpperCamelCase per Lean 4 | An application names functions and types; the theorem rule applies where there are theorems. |
-| Long-file linter (1,500 lines) | not adopted | Module size is the refactor's concern (`ROUND6-REVIEW.md` §4); `State.lean` is 1,963 lines on purpose until it is split. |
+| Long-file linter (1,500 lines) | not adopted | Module size is a design question for each module, not a style rule. |
 | Unicode allow-list linter | not adopted | IDEiL's tables are Unicode data (abbreviations, box drawing, icons, terminal glyphs). |
 | Module docstring: "Main results", "Notation", "Tags" | "Main definitions", "Implementation notes", "References" (Notation when there is any) | An application has definitions, not results; search tags serve a library's users. |
-| No ticket ids | no ticket ids in comments; test check names keep them in strings; a `docs/…` path in a module docstring's References may name a decision file | Test names are the link to `docs/qa/BUGS.md` rows; a decision file's name is its only handle. |
+| No ticket ids | no ticket ids in comments or in test check names; a `docs/…` path in a module docstring's References may name a document whose file name carries one | A document's file name is its handle. |
 | Generated files are not a Mathlib concept | checked like any file, fixed in the generator | Their sync stages (`abbrev-sync`, `theme-sync`) compare them with the generator's output. |

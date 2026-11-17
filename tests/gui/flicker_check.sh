@@ -3,7 +3,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The resize-flicker check of the acceptance's locked tail: real drags of IDEiL's window edge on the
 # display, recorded and measured (tests/gui/flicker_run.sh, tests/gui/flicker_measure.py), against the pass
-# bar of docs/qa/round8/flicker/RESULT.md: not one affected frame (a text jump, a stretched frame, a pane
+# bar of docs/measurements/live-resize-flicker.md: not one affected frame (a text jump, a stretched frame, a pane
 # edge off its place, a corner patch off its corner, content lost, a near-black strip along an edge, a
 # weight shift: the frame a resize left on screen unlike the ordinary frame of that size).
 #   bash tests/gui/flicker_check.sh <binary>     IDEiL's executable: a build, the test bundle's or one under

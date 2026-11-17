@@ -282,8 +282,9 @@ after the copy: blending leaves it below 1 at anti-aliased edges, and the window
 layer's contents as premultiplied over what lies below, which drew text and icons bolder while the
 layer was shown; the GL surface itself is opaque. Once the loop has swapped a frame
 after the resize and it is on screen, the layer and its surfaces go and the GL view shows the loop's
-frames again. `IDEIL_GUI_LIVE=swap` swaps live frames as before (the control the flicker check
-compares with). The measurements are in {file}`docs/qa/round8/flicker/RESULT.md`.
+frames again. `IDEIL_GUI_LIVE=swap` swaps each live frame at once instead (the control the
+flicker check compares with). The measurements are in
+{file}`docs/measurements/live-resize-flicker.md`.
 
 AppKit sets the next size only when the live frame returns, so the frame's cost is the resize's
 pace: to follow the pointer at the display's refresh (16.7 ms at 60 Hz, 8.3 ms at 120 Hz) a live

@@ -3,7 +3,7 @@
 // The VS Code side of the parity harness (docs/decisions/WP7-FE3-vscode-harness.md): starts the
 // pinned scratch copy of VS Code, drives it over the Chrome DevTools protocol on a loopback port with
 // the installed Playwright (connectOverCDP; no OS input, no global tap, no AppleScript), measures the
-// parity metrics M1-M12 of docs/PLAN-7.md section 3.1 and writes one JSON per session.
+// parity metrics M1-M12 of docs/measurements/vscode-parity.md and writes one JSON per session.
 //   node drive.mjs --exe <Code executable> --out <dir> --session <name> --do <m,..> [options]
 // Run it through run.sh, which takes the timing and GUI locks, isolates HOME and the environment,
 // and wraps the session in vscode_guard.py's before/after check. Contract:

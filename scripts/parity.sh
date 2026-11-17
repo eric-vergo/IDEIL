@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# IDEiL's parity runner: metrics M1-M12 of docs/PLAN-7.md section 3.1 on hidden background instances
+# IDEiL's parity runner: metrics M1-M12 of docs/measurements/vscode-parity.md on hidden background instances
 # (scripts/gui-drive.sh: never active, no real input, the harness's workspace trust), each figure beside VS Code's
-# (docs/qa/round8/parity/VSCODE.md) in one JSON and one Markdown table (tests/parity/ideil/parity.py), then the gate.
+# recorded one (the same file) in one JSON and one Markdown table (tests/parity/ideil/parity.py), then the gate.
 #   quick set (default; no test project): M1 live resize, M2 wheel (GLFW-path injection, a 120 Hz notch stream),
 #     M3 keystroke to swap (40 keys 60 ms apart, as VS Code's figure) and input to swap (40 taps woken from idle,
 #     the second rows), M9 idle CPU (inside an `idle` step, no script, a plain wait):
-#     docs/qa/round8/feel-baseline/run.sh's scenarios; M4 launch (exec to the first swap, 3 launches) and M6 the
+#     tests/parity/ideil/feel.sh's scenarios; M4 launch (exec to the first swap, 3 launches) and M6 the
 #     500,001-line file (Go to File Enter to its text, 30 keys at its end) and a file of 500,001 declarations (keys at
 #     its start, middle and end, a far jump), driven here.
 #   --rok DIR   M5 file open and elaboration, M7 goals after a cursor move, M8 memory and M9 with the file checked,

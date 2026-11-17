@@ -28,6 +28,8 @@ programs honour no test hook) but treats it as no boundary.
 
 - [`docs/SECURITY.md`](docs/SECURITY.md): the threat model and, row by row, what IDEiL does, the test
   that keeps it and the theorem where there is one.
+- [`docs/HARDENING.md`](docs/HARDENING.md): the bounds on IDEiL's parsers and readers, the random-input
+  runs that check them, and what IDEiL does when a process ends badly.
 - The manual, *Opening Projects You Did Not Write* (in the app: *Help ▸ Documentation*): what restricted
   mode does and how it is checked.
 - `Ideil/Rt/Permit.lean`: the type that holds the rule, and `LeanTests/Reach.lean`: the check of the

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""IDEiL's side of the parity metrics (docs/PLAN-7.md section 3.1, M1-M12): reads one run directory written by
-scripts/parity.sh and turns it into one JSON and one Markdown table, each figure beside VS Code's number
-(docs/qa/round8/parity/VSCODE.md, FE3) and its target; then the gate.
+"""IDEiL's side of the parity metrics (M1-M12, defined in docs/measurements/vscode-parity.md): reads one run
+directory written by scripts/parity.sh and turns it into one JSON and one Markdown table, each figure beside
+VS Code's recorded number (the same file) and its target; then the gate.
 
     python3 -I tests/parity/ideil/parity.py collect <run-dir>      writes <run-dir>/parity.json and PARITY.md
     python3 -I tests/parity/ideil/parity.py gate <run-dir>         exit 1 when a failing row fails
@@ -12,7 +12,7 @@ scripts/parity.sh and turns it into one JSON and one Markdown table, each figure
     python3 -I tests/parity/ideil/parity.py --selftest
 
 The run directory (scripts/parity.sh): feel/<scenario>.json (scripts/trace-stats.py on the frame trace of
-docs/qa/round8/feel-baseline/run.sh's scenarios) and feel/idle-*.cpu; launch/launch-<k>.log (M4); big/big.log
+tests/parity/ideil/feel.sh's scenarios) and feel/idle-*.cpu; launch/launch-<k>.log (M4); big/big.log
 (M6); rok/rok.log and rok.mem (M5, M7, M8, M9 with a Lean file); m7/m7.log (M7 alone, when rok/rok.log is not
 there); m10/goals.txt and m10/type-{idle,burn}.json
 (M10); m11/elab.txt (scripts/elab-parity.sh --server, M11); meta.json (commit, binary, load averages, and
@@ -21,9 +21,9 @@ there); m10/goals.txt and m10/type-{idle,burn}.json
 Each row has a mode: `fail` rows fail the gate when IDEiL misses the target or the probe produced nothing;
 `report` rows are shown and never fail it; `not run` rows belong to a part of the runner that did not run (not
 selected with `--only`, or without its project copy), so they neither pass nor fail (a run directory without
-`parts` in its meta.json counts every part as run). A metric becomes `fail` when the package that owns it has landed and
-it passed with margin in five consecutive runs on this machine (docs/decisions/WP7-FE2-parity.md); MODES below
-is the one place that says which.
+`parts` in its meta.json counts every part as run). A metric becomes `fail` once it has passed with margin in
+five consecutive runs on this machine (docs/decisions/WP7-FE2-parity.md); MODES below is the one place that says
+which.
 
 Latencies from scripted steps (M5, M6, M7) are read from the frame trace: a step that injects input runs at the
 start of the first frame drawn after the step's stderr marker line (an `expect ok` or a `probe` line), so the
@@ -40,7 +40,7 @@ import sys
 import tempfile
 import time
 
-# VS Code's numbers, docs/qa/round8/parity/VSCODE.md (pinned VS Code 1.145.3, lean4 0.0.241, this Mac).
+# VS Code's numbers, docs/measurements/vscode-parity.md (pinned VS Code 1.145.3, lean4 0.0.241, this Mac).
 VSCODE = {
     "m1_rate": 117.4, "m1_one": 97.8, "m1_tx": 0, "m1_side_ed": 220,
     "m2_notch": 50.0, "m2_precise": 12.8, "m2_rate": 120.0, "m2_lat": 15.8,

@@ -385,9 +385,8 @@ tag := "arch-sites-autobp"
 
 A project without a blueprint still has the data a blueprint is drawn from: its declarations, what
 they depend on and how far they are proved. {api}`Ideil.Project.AutoBlueprint` reads it from the
-project's build, without elaborating anything and without writing into the project
-({file}`docs/research/round7/AUTO-BLUEPRINT.md` §2; the choices and the data's schema are in the
-decision records).
+project's build, without elaborating anything and without writing into the project (the choices
+and the data's schema: {file}`docs/design/blueprint.md`, "The auto-blueprint extractor").
 
 *Where it runs.* Reading the declarations means importing the project's modules, which runs the
 project's `initialize` code, so it happens only for a folder the user trusts

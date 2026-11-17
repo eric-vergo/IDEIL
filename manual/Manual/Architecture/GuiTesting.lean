@@ -179,10 +179,9 @@ Enter / Exit Full Screen; the frames of full screen's own snapshot animation are
 the display's configuration is recorded with every recording; recordings from
 different displays are not compared. `tests/tools/layerdump` is a test-only probe, loaded into a
 test run with `DYLD_INSERT_LIBRARIES`, that writes the window's view and layer tree with the
-properties that decide how it resizes. The baseline and its reading are in
-{file}`docs/qa/round8/flicker/BASELINE.md`, the fix and its measurement in
-{file}`docs/qa/round8/flicker/RESULT.md`. Two checks keep it: {file}`tests/gui/flicker_check.sh`, in
-the
+properties that decide how it resizes. The figures, with the swapped control and the design
+alternatives measured, are in {file}`docs/measurements/live-resize-flicker.md`. Two checks keep
+it: {file}`tests/gui/flicker_check.sh`, in the
 acceptance's locked tail, drags the product's window edge eighteen times (one Lean file, then two
 editor groups), its left and top edges and other corners five times, and zooms the window out and
 back, and requires not one affected frame, with two drags of the old swapped present

@@ -1,10 +1,11 @@
-# Driving the IDEiL GUI as an agent
+# Testing the GUI
 
-Two ways, for two jobs:
+How the GUI suites drive IDEiL, how a flow is written, and the rules that keep a run from disturbing
+the machine it runs on. There are two ways to drive the app, for two jobs:
 
 | | Real input: `scripts/mac-drive.sh` | Scripted: `IDEIL_GUI_SCRIPT` via `scripts/gui-drive.sh` |
 |---|---|---|
-| use for | QA passes that need the operating system's own input path | deterministic repros for `docs/qa/BUGS.md`, smoke and regression flows |
+| use for | checks that need the operating system's own input path | deterministic reproductions, smoke and regression flows |
 | input | macOS events posted to the pinned IDEiL process, or posted into its own event queue | `Event`s injected into the app's loop by `IdeilGui/Script.lean` (no OS input) |
 | exercises | the whole stack: focus, raylib/GLFW key and mouse handling, menus, HiDPI | the reducer, the renderer and the C drawing; not the OS input path |
 | capture | `mac-drive.sh shot` = `screencapture -l <window id>` (window frame, title bar, real pixels) | `shot <png>` step = the frame's content area, taken at the end of a frame |
@@ -14,12 +15,12 @@ Both captures are at render resolution (Retina 2x: a 1120 x 800 point window is 
 
 ## Permissions
 
-The agents' shell runs inside VS Code, so VS Code holds the three grants: Automation (System Events),
-Accessibility and Screen Recording. Another terminal app needs the same grants and a restart of that app.
-Probe each at the start of a pass: `osascript -e 'tell application "System Events" to name of first
-process whose frontmost is true'` (Automation), `osascript -e 'tell application "System Events" to key
-code 63'` (Accessibility), `screencapture -x /tmp/<pkg>-probe.png` (Screen Recording: `could not create
-image from display` when it is missing).
+Real input needs three grants for the app the shell runs in (a terminal app, or an editor whose
+terminal runs the suites): Automation (System Events), Accessibility and Screen Recording; an app
+picks up a new grant after it is restarted. Probe each before a real-input run: `osascript -e 'tell
+application "System Events" to name of first process whose frontmost is true'` (Automation),
+`osascript -e 'tell application "System Events" to key code 63'` (Accessibility), `screencapture -x
+/tmp/ideil-probe.png` (Screen Recording: `could not create image from display` when it is missing).
 
 When a grant is missing, two reduced modes still work:
 
@@ -36,8 +37,8 @@ When a grant is missing, two reduced modes still work:
 
 ## Safety: the machine must never shut down, restart, log out or sleep
 
-The owner's hard rule, built into the tools and inherited by every agent (the incident behind it is in
-`docs/decisions/WP5-F3-shutdown-incident.md`):
+These rules hold for anyone who runs the suites, and the tools enforce them, so a run cannot end the
+developer's session or act on another app:
 
 1. Never run `shutdown`, `halt`, `reboot`, `pmset sleepnow`, `launchctl reboot`, or `osascript` telling
    System Events / Finder / loginwindow to shut down, restart, log out or sleep. Never touch the Apple
@@ -86,15 +87,14 @@ The owner's hard rule, built into the tools and inherited by every agent (the in
    bundle (`dist/test/`) or a copy under `/tmp`: `mac-drive.sh buildpath` decides, and
    `tests/gui/flicker_check.sh`, `tests/gui/flicker_run.sh`, `scripts/mac-menu-check.sh` and
    `edgedrag`'s target guard refuse anything else, notably the user's product bundle in the main
-   checkout's `dist/` (the acceptance clones it to `/tmp` first). `flicker_check.sh --selftest`
+   checkout's `dist/` (the acceptance copies it to `/tmp` first). `flicker_check.sh --selftest`
    (in `qa.sh`'s `batch-gate-selftest` stage) checks the refusals.
 
 ## Parallel suites, background instances and the GUI lock
 
 The design is in `docs/decisions/WP6-X3-parallel-tests.md`. `bash scripts/accept.sh` is the whole
 acceptance (one build, every lock-free check at once, the short locked tail, the crash-dump check, one
-table: "Reading accept.sh" below); which agent runs it, and which lighter gate a package runs, is in
-`docs/AGENT-RULES.md` and the round's plan.
+table: "Reading accept.sh" below).
 
 - **Start a gate as an ordinary command of your shell** (in the background if it is long). Never
   under `nohup` (the children inherit an ignored SIGHUP and the pty suite's SIGHUP test fails), and
@@ -108,9 +108,8 @@ table: "Reading accept.sh" below); which agent runs it, and which lighter gate a
   ordered in, the general pasteboard is a private one, App Nap is held off. The scripted steps, shots
   (the offscreen frame), probes, web tabs (WKWebView snapshots) and the in-process servers work as in a
   visible window: every golden 0 px, the same expects and probes. So scripted runs from any number of
-  worktrees go side by side, and next to another agent's real-input run, without taking its focus,
-  keys, pasteboard or window place. `GUI_FOREGROUND=1` gives a visible, frontmost window (take the lock
-  then).
+  worktrees go side by side, and next to a real-input run, without taking its focus, keys, pasteboard
+  or window place. `GUI_FOREGROUND=1` gives a visible, frontmost window (take the lock then).
 - **Suites are parallel.** `gui-smoke.sh` (its flows and each `t1b.sh` flow), `gui-regress.sh` (its
   checks, golden's runs at once), `tests/pty/run_par.py` (the pty suite in shards), `tests/engine/run.sh`
   (lanes) and `qa.sh` (test stages at once) run jobs on `IDEIL_TEST_JOBS` workers (default
@@ -132,14 +131,14 @@ table: "Reading accept.sh" below); which agent runs it, and which lighter gate a
   around anything that activates an app, posts real input or needs the visible frontmost window:
   `mac-menu-check.sh`, `tests/gui/mac_lights_check.sh`, `a3_firstclick_check.sh`, `a4_live_check.sh`,
   `mac_tap_check.sh`, `mac_qa6_a04_a08.sh`, `idle_cpu.sh`, `bundle-app.sh --test`'s two launches (it
-  takes the lock itself), `tests/gui/flicker_run.sh` (it takes the lock itself), every `mac-drive.sh` stretch and any `GUI_FOREGROUND=1` run. It keeps the
-  directory `/tmp/ideil-gui.lock` (an empty directory left by an older holder is waited for, never
-  removed), writes `owner` inside (pid, the pid's start time, worktree, start, why), removes a stale
-  lock (holder dead or its pid reused) with a message, prints the holder every minute while waiting,
-  gives up after `IDEIL_GUI_LOCK_WAIT` seconds (default 5400; exit 75), records how long it waited in
-  the `--waited` file, and is re-entrant (a `run` inside a `run` of the same holder runs at once).
-  `gui-lock.sh status` says who holds it. Never remove a lock you did not take; the input guards of
-  "Safety" hold inside it.
+  takes the lock itself), `tests/gui/flicker_run.sh` (it takes the lock itself), every `mac-drive.sh`
+  stretch and any `GUI_FOREGROUND=1` run. It keeps the directory `/tmp/ideil-gui.lock` (an empty
+  directory left by an earlier holder is waited for, never removed), writes `owner` inside (pid, the
+  pid's start time, worktree, start, why), removes a stale lock (holder dead or its pid reused) with a
+  message, prints the holder every minute while waiting, gives up after `IDEIL_GUI_LOCK_WAIT` seconds
+  (default 5400; exit 75), records how long it waited in the `--waited` file, and is re-entrant (a
+  `run` inside a `run` of the same holder runs at once). `gui-lock.sh status` says who holds it. Never
+  remove a lock you did not take; the input guards of "Safety" hold inside it.
 - **Results are reused, not repeated**: a pass of `gui-smoke`, the bundle test and each `accept.sh`
   check is stamped with the tree state (`scripts/tree-stamp.sh`: the commit's tree, the diff, untracked
   files, the built binaries); `mac-smoke.sh` and `accept.sh` report `PASS (reused …)` for a fresh stamp
@@ -148,8 +147,8 @@ table: "Reading accept.sh" below); which agent runs it, and which lighter gate a
 
 ### Watch mode: one suite on the user's display
 
-The design is in `docs/decisions/WP6-W1-watch-mode.md`. The owner's toggle; agents never turn it on or
-off, they honour it.
+The design is in `docs/decisions/WP6-W1-watch-mode.md`. Watch mode is the user's toggle: the suites
+never turn it on or off, they honour it.
 
 ```
 bash scripts/watch.sh on                  # watch gui-smoke (the default)
@@ -158,15 +157,15 @@ bash scripts/watch.sh off
 bash scripts/watch.sh status              # on/off, suite, since, the watch slot, the last 5 watched runs
 ```
 
-- **State**: `<git common dir>/ideil-watch`, one file for every worktree, kept across reboots; no file
+- **State**: `<git common dir>/ideil-watch`, one file for every worktree, kept across restarts; no file
   means off. `IDEIL_WATCH=on|off` overrides it for one run (`IDEIL_WATCH_SUITE` its suite).
-- **What the user sees**: the next suite of that name that any agent runs (`gui-smoke.sh` /
+- **What the user sees**: the next suite of that name that any runner starts (`gui-smoke.sh` /
   `gui-regress.sh`, so every `accept.sh`) shows its flows one after the other in an ordinary-size IDEiL
-  window, raised in front once per window but never active (his keystrokes stay with his app; the
-  window is click-through), with a caption below it: `watch: gui-smoke · v5_tabs · 31/61 · <worktree>`.
-  Every other suite stays hidden and parallel. When he brings another app to the front, later windows
-  open without being raised. A short idle pause after each shot and expect, and before quit
-  (`IDEIL_WATCH_PACE_MS`, default 400; 0 = none), only in watched runs.
+  window, raised in front once per window but never active (the user's keystrokes stay with their app;
+  the window is click-through), with a caption below it: `watch: gui-smoke · v5_tabs · 31/61 ·
+  <worktree>`. Every other suite stays hidden and parallel. When the user brings another app to the
+  front, later windows open without being raised. A short idle pause after each shot and expect, and
+  before quit (`IDEIL_WATCH_PACE_MS`, default 400; 0 = none), only in watched runs.
 - **One at a time, nobody waits**: the first runner to reach its watched suite takes the machine-wide
   watch slot (`/tmp/ideil-watch.slot`); any other runs that suite hidden and says `watch slot busy`.
   Each watched flow takes the GUI lock without waiting and gives it back after the flow; when the lock
@@ -198,8 +197,7 @@ passed …`, `gui-smoke: PASS …`, …) and the next line its log. A FAIL row: 
 the failed flow, test or lane and its own log inside it). The last line is `ACCEPT PASS (n checks)` only
 when every check passed; otherwise `ACCEPT FAIL (N of M checks not passed: F failed (…), S skipped
 (…))`, exit 1. `bash scripts/accept.sh --selftest` checks those rows, the last line and the bundle-test
-hand-over on made-up rows, without running a check. A status file quotes the table and the last two
-lines.
+hand-over on made-up rows, without running a check.
 
 ## Isolation: a scratch HOME for every run
 
@@ -215,8 +213,7 @@ The design is in `docs/decisions/WP6-F6-home-isolation.md`.
    home. An `open -n` launch passes `${IDEIL_OPEN_ISOLATE[@]}`. A new launching script gets the line
    too; a one-off launch by hand: `source scripts/home-isolate.sh` in that shell first, with the
    isolation variables on the command line of that launch. Never run a bare `lean`, `lake` or `elan`
-   under a scratch HOME (so nothing is downloaded): use the
-   toolchain's own `lake` by its full path.
+   under a scratch HOME (so nothing is downloaded): use the toolchain's own `lake` by its full path.
 3. **The guard**: `accept.sh` snapshots the real `~/.config/ideil` and `~/Library/*/*ideil*` (names,
    sizes, mtimes, hashes; it only reads) and its `home-guard` row fails on any change, naming the path.
    NSUserDefaults (`~/Library/Preferences`) cannot be redirected by any variable; the guard is what
@@ -268,7 +265,7 @@ No suite depends on the toolchain `elan default` names (`docs/decisions/WP7-TR5-
   `$IDEIL_SUITE_TOOLCHAIN_DIR/bin` before elan's.
 - The gate `scripts/toolchain-suites-check.py` (`qa.sh` stage `toolchain-suites`) fails on each of
   these, and probes the set-up itself under a fake elan (its rule F: a fake default, no `ELAN_HOME`, a
-  missing toolchain with a recording proxy). The proof `scripts/elan-default-check.sh` (`accept.sh` row
+  missing toolchain with a recording proxy). `scripts/elan-default-check.sh` (`accept.sh` row
   `elan-default`) runs `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is
   the 4.36 toolchain, with the network denied except the loopback names (`NO_PROXY`); `--probe` runs only
   its two quick probes.
@@ -296,10 +293,12 @@ Every hook a suite uses (`IDEIL_GUI_SCRIPT`, `IDEIL_GUI_DEMO`, `IDEIL_GUI_SHOT*`
 
 ## Disk and crash dumps
 
-A shell in a VS Code terminal inherits the task exception ports of VS Code's Crashpad handler, and so
-does every test child: each one that aborts (the deep-recursion fault fixture aborts `lean`, `ideil`
-or `ideil-engine` on purpose) would get a full dump of 1–2 GiB in
-`~/Library/Application Support/Code/Crashpad` (`docs/decisions/WP6-X1-crash-dumps.md`).
+A shell started from an app that installs its own crash reporter (an editor's terminal, for example)
+hands that reporter's task exception ports to every test child. Some fixtures abort `lean`, `ideil`
+or `ideil-engine` on purpose (the deep-recursion fault fixture), and each such abort would then be
+reported to that app, with a dump of up to a few GiB (for VS Code's terminal, in
+`~/Library/Application Support/Code/Crashpad`; `docs/decisions/WP6-X1-crash-dumps.md`). The suites
+keep those reports out:
 
 1. Every test entry script sources `scripts/crashpad-off.sh` as its first command (`qa.sh`,
    `tests/engine/run.sh`, `gui-smoke.sh`, `gui-regress.sh`, `mac-smoke.sh`, `mac-menu-check.sh`,
@@ -312,24 +311,22 @@ or `ideil-engine` on purpose) would get a full dump of 1–2 GiB in
    `App(quiet_crash=True)`, a scenario's `quiet_crash` line). The children IDEiL starts itself
    (workers, Lean's server, builds) keep that handler only in the test build with
    `IDEIL_KEEP_CRASH_PORTS=1`, which `App(quiet_crash=True)` sets (otherwise IDEiL resets their crash
-   ports under any inherited handler, as it must under a terminal's crash reporter); the processes
-   the engine starts in turn (its runtime, Lean's workers under Lake) are reset by the engine, which
-   has no test build, and still leave a report.
+   ports under any inherited handler); the processes the engine starts in turn (its runtime, Lean's
+   workers under Lake) are reset by the engine, which has no test build, and still leave a report.
    Never use an app bundle (Python is one) as a child that crashes on purpose: macOS shows a dialog.
 2. `scripts/qa.sh` ends with the `crashdump` stage: it fails when the run added a dump that names this
    checkout and prints `<size> <executable> <dump>` for each. Any other suite:
    `scripts/crashdump-check.sh run <cmd> ...`; `scripts/crashdump-check.sh status` lists the folders.
-   The check only reads the Crashpad folders.
-3. **Agents never delete anything under `~/Library/Application Support/Code/`** (dumps included): note
-   the files and hand them to the overseer, who clears them with the owner's approval.
-4. Watch `df -h /` on long runs; below 100 GiB free, stop and report.
+3. The check only reads the crash folders and the suites delete nothing in them: a dump a run names is
+   the developer's to look at and remove.
+4. Keep an eye on free disk space during long runs (`df -h /`).
 
 ## Real input: `scripts/mac-drive.sh`
 
 ```
 bash scripts/bundle-app.sh --flavour test        # the test bundle, dist/test/IDEiL.app
 source scripts/home-isolate.sh
-open -n "${IDEIL_OPEN_ISOLATE[@]}" --env IDEIL_RECOVERY=off -a dist/test/IDEiL.app /tmp/<pkg>-proj/Foo.lean
+open -n "${IDEIL_OPEN_ISOLATE[@]}" --env IDEIL_RECOVERY=off -a dist/test/IDEiL.app /tmp/ideil-qa/Foo.lean
 bash scripts/mac-drive.sh activate            # IDEiL to the front (by pid)
 bash scripts/mac-drive.sh window              # "id x y w h": window id, frame in screen points
 bash scripts/mac-drive.sh cell 5 2            # "x y": screen point of cell (col 5, row 2)
@@ -343,8 +340,8 @@ bash scripts/mac-drive.sh key s cmd           # or a key plus modifiers: cmd shi
 bash scripts/mac-drive.sh type 'theorem foo'  # text as Unicode key events to the pid
 bash scripts/mac-drive.sh menus               # menu bar item names of the IDEiL process
 bash scripts/mac-drive.sh menu File Save      # click a real menu-bar item
-bash scripts/mac-drive.sh shot /tmp/<pkg>-qa/step3.png      # the IDEiL window only
-bash scripts/mac-drive.sh fullshot /tmp/<pkg>-qa/screen.png # the whole screen
+bash scripts/mac-drive.sh shot /tmp/ideil-qa/step3.png      # the IDEiL window only
+bash scripts/mac-drive.sh fullshot /tmp/ideil-qa/screen.png # the whole screen
 bash scripts/mac-drive.sh edgedrag br 300 400 250 0 0     # a real resize drag (Safety 7): zone, points/s, offsets
 ```
 
@@ -352,21 +349,23 @@ The installed `/Applications/IDEiL.app` is the user's: never launch, drive or re
 runs under the GUI lock. Every verb that looks at or drives the app needs `IDEIL_PID=<pid>`, the
 instance under test: there is no default (never "the newest IDEiL", which can be the user's own app),
 and a pid that is not a running process whose executable `mac-drive.sh buildpath` accepts (a build in a
-worktree or this repository, the test bundle, or under `/tmp`) is refused, as `selftest` checks. `scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and
-`scripts/mac-menu-check.sh` launches the app and passes when an `IDEiL` menu exists.
+worktree or this repository, the test bundle, or under `/tmp`) is refused, as `selftest` checks.
+`scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and `scripts/mac-menu-check.sh`
+launches the app and passes when an `IDEiL` menu exists.
 
 The helpers are bash and `osascript`; mouse events, the window list and modifier chords use Quartz
 through JXA (`osascript -l JavaScript scripts/mac-drive.js`), because the system Python has no `Quartz`
-module and AppleScript cannot right-click or drag.
+module and AppleScript has no right-click or drag.
 
 ### Recording a real resize: the flicker instrument
 
 ```
-bash tests/gui/flicker_run.sh dist/IDEiL.app/Contents/MacOS/IDEiL /tmp/<pkg>-flicker lean   # takes the lock
-python3 -I tests/gui/flicker_measure.py /tmp/<pkg>-flicker/lean/br-fast --sheet
-python3 -I tests/gui/flicker_measure.py --aggregate /tmp/<pkg>-flicker/lean/*/       # rates over many drags
+bash tests/gui/flicker_run.sh .lake/build/bin/ideil-gui /tmp/ideil-flicker lean   # takes the lock
+python3 -I tests/gui/flicker_measure.py /tmp/ideil-flicker/lean/br-fast --sheet
+python3 -I tests/gui/flicker_measure.py --aggregate /tmp/ideil-flicker/lean/*/       # rates over many drags
 python3 -I tests/gui/flicker_measure.py --self-test
 FLICKER_REPEAT=10 bash tests/gui/flicker_run.sh <binary> <out> lean br-human:br:human/1/700:400,250,0,0
+bash tests/gui/flicker_check.sh <binary>       # the acceptance's check: not one affected frame
 ```
 
 `flicker_run.sh <binary> <out> <scenario> [<drag>...]` starts the binary under a scratch home with its
@@ -390,7 +389,8 @@ recording, and refuses to put recordings from different display configurations t
 `--mixed-displays`); `--aggregate` gives per drag kind the share of drags, frames and display time with
 each symptom, the longest burst, the factors the affected frames cluster with (with a permutation test),
 how far behind the app's newest live frame the content and the window's frame are, and the number of
-clean drags a fix must show. It needs numpy and Pillow.
+clean drags that would show a remaining rate. It needs numpy and Pillow. The symptoms it counts and the
+recorded figures are in `docs/measurements/live-resize-flicker.md`.
 
 ### Cell coordinates to screen points
 
@@ -482,7 +482,7 @@ quit                         press the close button; a dirty buffer asks and the
                              Ctrl-Q, again every 30 frames while the question stays, at most 10 times
 ```
 
-The cell forms `mouse <kind> <col> <row>` and `move <col> <row>` still parse, but no flow may use them:
+The cell forms `mouse <kind> <col> <row>` and `move <col> <row>` parse, but no flow may use them:
 `scripts/gui-flow-check.py` refuses a step that aims at a window position (below).
 
 Frame rules: each frame runs steps until a `wait` that has not elapsed, or a `shot`, `resize` or `quit`
@@ -500,18 +500,19 @@ a right press on the status bar opens the panel menu (Problems … Scratchpad, K
 (`tests/gui/menus_mouse.txt`).
 
 pty scenarios (`tests/pty/harness_py.py`): key `<C-Backslash>` sends `\x1c`, `open - 80x24` (a lone `-`
-path) launches `ideil` with no file argument, and `sleep <ms>` is in whole milliseconds (a fraction is refused). Scenario numbers in `tests/scenarios/` are unique: the pty stage fails on a duplicate. The stub
-tests (`LeanTests/GuiFeatures.lean`, `LeanTests/GuiFlowHarness.lean`) run the same parser and driver on
-the recording backend with a fake clock.
+path) launches `ideil` with no file argument, and `sleep <ms>` is in whole milliseconds (a fraction is
+refused). Scenario numbers in `tests/scenarios/` are unique: the pty stage fails on a duplicate. The
+stub tests (`LeanTests/GuiFeatures.lean`, `LeanTests/GuiFlowHarness.lean`) run the same parser and
+driver on the recording backend with a fake clock.
 
 ## The flow gate: `scripts/gui-flow-check.py`
 
 A stage of `qa.sh` (`gui-flows`), from the flows' text alone, with a self-test (`--selftest`):
 
 - no step aims at a window position: `mouse <kind> <col> <row>` and `move <col> <row>` are refused, in
-  the flow files and in the step lines the runners print (shell and Python sources under `scripts/`,
-  `tests/gui/`, `tests/parity/`, `docs/qa/round8/`); use a named target, a text target or a named
-  target with an offset;
+  the flow files and in the step lines the runners print (shell, Python and JavaScript sources under
+  `scripts/`, `tests/gui/`, `tests/parity/`); use a named target, a text target or a named target with
+  an offset;
 - a flow that acts (`key`, `type`, `mouse`, `move`, `menu`, `web`) has at least one `expect`;
 - an `expect` pattern has no run of spaces (the parser joins the words of a step with one space, so
   such a pattern never matches as written);
@@ -531,23 +532,22 @@ A stage of `qa.sh` (`gui-flows`), from the flows' text alone, with a self-test (
 Its allow-lists name the few files that must keep a position or may go without an `expect`, each with
 its reason.
 
-## Reading PNGs with the Read tool
+## Looking at shots
 
-`Read` on a `.png` path shows the image. Retina captures are 2240 × 1600 or larger and are shown scaled
-down (the tool says by how much: "multiply coordinates by 1.12"); small text stays legible at that size.
-For an overview, `sips -Z 900 in.png --out small.png` first; for detail, crop with `sips -c <h> <w>
---cropOffset <y> <x> in.png --out crop.png` (`-c` alone crops around the centre). Look at every shot
-after every step: a click that landed one row off looks like success in the exit code.
+Look at every shot after every step: a click that landed one row off looks like success in the exit
+code. Retina captures are 2240 × 1600 or larger; for an overview, `sips -Z 900 in.png --out
+small.png` first; for detail, crop with `sips -c <h> <w> --cropOffset <y> <x> in.png --out crop.png`
+(`-c` alone crops around the centre).
 
 ## Gotchas
 
 - **Modifier chords need held modifiers.** raylib reads Ctrl/Shift/Alt as key state at frame time
   (`IsKeyDown` in `ideil_gui_poll`), and a press and release of everything within one frame is seen as
   a bare key. `mac-drive.sh key` therefore posts Quartz events that hold the modifiers for 60 ms.
-- **Focus stealing.** Real input goes to the frontmost app. Run `activate` before input, and do not
-  touch the machine. Other agents' IDEiL windows (and `bundle-app.sh --test`, which opens two app
-  instances) can take focus: `IDEIL_PID` names the one under test. Background instances never
-  take focus and have no window on a screen.
+- **Focus.** Real input goes to the frontmost app. Run `activate` before input, and do not touch the
+  machine while it runs. Other IDEiL windows (and `bundle-app.sh --test`, which opens two app
+  instances) can take focus: `IDEIL_PID` names the one under test. Background instances never take
+  focus and have no window on a screen.
 - **Points vs pixels.** Clicks and `window` are in points; PNGs, the cell size and the render size are
   pixels (2x on Retina). The title bar (32 pt on macOS 26) is inside the window frame but not inside the
   content; `mac-drive.sh cell` accounts for both.
@@ -556,8 +556,8 @@ after every step: a click that landed one row off looks like success in the exit
 - **The unbundled program has GLFW's default menus**: `ideil-gui` run outside a bundle gets
   `Apple / ideil-gui / Window`; the bundled app has IDEiL's menu bar.
 - **Timing.** The app starts in about 1 s, the engine's first check of a small file takes about 1 s
-  more; `IDEIL_GUI_QUIT_MS` kills a session at that time, so leave it out (or large) for a manual pass.
-  `pgrep` returns nothing in the sandboxed shell: the scripts use `ps -axo pid=,comm=`.
+  more; `IDEIL_GUI_QUIT_MS` kills a session at that time, so leave it out (or large) for a session by
+  hand. The scripts find processes with `ps -axo pid=,comm=`, not `pgrep`.
 
 ## Regression scripts
 
@@ -572,8 +572,8 @@ it types 64 characters in one burst and presses F12 / Shift-F12.
 The GL framebuffer has no native views, so a scripted `shot` takes each shown web tab's page with
 `takeSnapshotWithConfiguration` after the frame and draws it into the PNG at the tab's rect
 (`IdeilGui.Raylib` `endFrame`, `ideil_gui_shot_overlay`), except at the holes the page's mask was last
-given (an overlay's box: the window shows there, as on screen). The `mouse` steps cannot click inside a
-page (they feed IDEiL's own events, not WebKit's); toolbar buttons, menus and tabs work, and the `web`
+given (an overlay's box: the window shows there, as on screen). The `mouse` steps do not click inside a
+page (they feed IDEiL's own events, not the page's); toolbar buttons, menus and tabs work, and the `web`
 steps below act in the page. `tests/gui/png_probe.py near` measures how much of a cell rect is near a
 colour. Real clicks in pages: `scripts/mac-drive.sh click` (Accessibility, under the GUI lock).
 
@@ -643,11 +643,11 @@ The web flows (`tests/gui/t1b.sh <out-dir> [flow…]`, run by `gui-smoke.sh`; th
 is a path with a slash: the runner refuses a flow's name in that place, exit 2):
 
 - `web` (`t1b_web_flow`: the viewer, links, `lean:decl` → file and line, Reveal, history, the find bar,
-  detach, dock and close), `noper` (the real Noperthedron site when `/tmp/noper5/_out/site` exists: the
-  light / dark switch across pages and a reload, `lean:decl`, Reveal, Ready to Prove, the graph),
-  `fresh` (stale → banner → rebuild → the changed page reloads at its scroll; fresh → no build; force;
-  rebuild on save with its 2 s debounce; a failed rebuild's banner), `infoview`, `chrome` (every chrome
-  target by name with its effect), `search`;
+  detach, dock and close), `noper` (a built Noperthedron blueprint site when `/tmp/noper5/_out/site`
+  exists: the light / dark switch across pages and a reload, `lean:decl`, Reveal, Ready to Prove, the
+  graph), `fresh` (stale → banner → rebuild → the changed page reloads at its scroll; fresh → no build;
+  force; rebuild on save with its 2 s debounce; a failed rebuild's banner), `infoview`, `chrome` (every
+  chrome target by name with its effect), `search`;
 - `gate` (`t1b_web_gate`: a page script's `lean:` link and links to other sites refused, pressed ones
   act, at most three browser opens, a real in-process tap recorded as a press, and the `flood` step);
 - `mailto` (`t1b_web_mailto`, fixture `tests/fixtures/web/web-mailto.html`: a pressed `mailto:` link
@@ -660,7 +660,8 @@ is a path with a slash: the runner refuses a flow's name in that place, exit 2):
   program writes a marker; restricted, no git call and no marker; trusted, git runs and the marker is
   still not written);
 - `policy` (the site server's content policy on a served page; its second part,
-  `t1b_served_policy_site`, runs on a copy of `/tmp/rok5` and is skipped without a built site);
+  `t1b_served_policy_site`, runs on a copy of a built blueprint site at `/tmp/rok5` and is skipped
+  without one);
 - `books`, `library` (`t1b_library`, with `IDEIL_TRASH=off`: Remove's button is Delete), `codesite`
   (`t1b_web_codesite`, a generated site, its Comparator challenge left out);
 - `docs` (not in the default list: the built manual and books in web tabs under the policy;
@@ -684,8 +685,8 @@ editor's scroll position), `lp=` (the scrolled pane's: the panes and lists that 
 OUTLINE section, the Key Reference and the scratchpad included; a panel list's display rows) and `gw=`
 (the editor groups' width in points, `-` without pixel chrome); `scripts/trace-stats.py` reads `gw` for
 the side bar's parity row. Limits: patterns lose repeated spaces (`2 goals` for `Tactic state  2
-goals`), which the flow gate refuses; key routing into a focused page (Cmd-F, Cmd-C) is native and stays
-real-input QA.
+goals`), which the flow gate refuses; key routing into a focused page (Cmd-F, Cmd-C) is native and is
+checked with real input.
 
 ## The manual's screenshots
 
@@ -694,8 +695,8 @@ writes their shots into the manual's image folder; `--list` prints the flows a r
 (the `docs_*_mouse.txt` flows are `gui-smoke.sh`'s, not pictures, and are left out). The workspace of a
 run is `/Volumes/Home/odd-sums`, on a small disk image the script attaches as the volume `Home` (never
 browsed, detached at the end), so a path in a picture names no scratch folder. The blueprint shots
-(`docs_blueprint`) need `DOCS_SHOTS_BLUEPRINT` (a built Verso blueprint project, a copy of `/tmp/rok5` or
-`/tmp/noper5`). When watch mode is on for `docs-shots`, the run is shown on the user's display.
+(`docs_blueprint`) need `DOCS_SHOTS_BLUEPRINT` (a copy of a built Verso blueprint project). When watch
+mode is on for `docs-shots`, the run is shown on the user's display.
 
 ## Golden images
 
@@ -712,8 +713,8 @@ darkened, differing pixels magenta, masks blue). Non-Retina displays: SKIP with 
 not 2880 wide).
 
 - Update after an intended visual change: `bash scripts/gui-regress.sh --update-goldens` (or `bash
-  tests/gui/golden.sh <out> --update-goldens`), look at every `tests/gui/golden/*.png` with the Read
-  tool, commit them in one commit with the reason. Only one package re-baselines at a time.
+  tests/gui/golden.sh <out> --update-goldens`), look at every `tests/gui/golden/*.png`, and commit them
+  in one commit that says why they changed.
 - A mask for another region: append `x,y,w,h` (points) or `@target` / `@prefix*` to the `golden_cmp.py`
   call in `golden.sh`.
 - `GOLDEN_ENV="K=V …"` passes settings to the app (`GOLDEN_ENV=IDEIL_UI_TEXT=stb` must fail: the
@@ -722,14 +723,15 @@ not 2880 wide).
 The other recorded digests are re-recorded by whoever changes what a frame draws, each file in its own
 commit with the reason: `tests/b5/hit-digests.txt` (the hit map's digests, `IDEIL_B5_HIT_UPDATE=1`),
 `tests/th/frame-digests.txt` and `tests/th/screen-digests.txt` (the theme designer's frames); the stub
-units that guard them must pass before a hand-over.
+units that guard them must pass before the change is committed.
 
 ## The VS Code copy used for parity
 
-`tests/parity/vscode/` drives a pinned VS Code copy for the parity table: `fetch.sh` checks its pinned
-URL and SHA-256 (a fetch only when a round's plan allows it), and `run.sh` launches it with its own data
-and extensions folders and a scratch `HOME`, never the installed VS Code, its profile or its folders.
-The copy's fence refuses outbound connections except to loopback; the scratch folder (`VSCODE_SCRATCH`,
-kept when set) and `--out` are refused inside the account's home, which is read from the account
-database, not from `HOME`; the harness ends only the processes its session started; crash reports of
-the copy cannot be fenced and fail the session through the guard (`vscode_guard.py`).
+`tests/parity/vscode/` drives a pinned VS Code copy for the parity table
+(`docs/measurements/vscode-parity.md`): `fetch.sh` fetches what is missing and checks it against its
+pinned URL and SHA-256 (run it only when a download is wanted), and `run.sh` launches the copy with its
+own data and extensions folders and a scratch `HOME`, never the installed VS Code, its profile or its
+folders. The copy's sandbox profile refuses outbound connections except to loopback; the scratch folder
+(`VSCODE_SCRATCH`, kept when set) and `--out` are refused inside the account's home, which is read from
+the account database, not from `HOME`; the harness ends only the processes its session started; a
+crash report of the copy fails the session through the guard (`vscode_guard.py`).

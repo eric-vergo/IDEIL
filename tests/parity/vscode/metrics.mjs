@@ -1,6 +1,6 @@
 // Released under Apache 2.0 license as described in the file LICENSE.
 // Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-// The parity metrics on the VS Code side (docs/PLAN-7.md section 3.1, M1-M12), one session per call:
+// The parity metrics on the VS Code side (M1-M12 of docs/measurements/vscode-parity.md), one session per call:
 //   node metrics.mjs <session> --exe <exe> --scratch <dir> --out <dir> [--runs 5] [--project <dir>]
 // Sessions: prepare (first start: profile template), launch (M4), feel (M1 M2 M3 on big5k / wide),
 // large (M6), lean (M5 M7 M8 M9 M10 on a Rokicki copy), load (M10 alone, same copy), pnt (M11 M12 M8

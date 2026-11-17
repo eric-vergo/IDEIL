@@ -2,8 +2,8 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 """The frame trace's reader: an IDEiL GUI stderr log with IDEIL_GUI_TRACE=1 (format v1: `ft`, `ftc`, `fwh`,
-`ft-clock` lines, docs/status/WP7-FE1.md and IdeilGui/FrameTrace.lean) turned into the parity metrics'
-figures (docs/PLAN-7.md section 3.1): M1 live-resize pacing and layout stability, M2 scrolling (distance per
+`ft-clock` lines, defined in IdeilGui/FrameTrace.lean) turned into the parity metrics'
+figures (docs/measurements/vscode-parity.md): M1 live-resize pacing and layout stability, M2 scrolling (distance per
 wheel event, frames per second while moving, monotone offsets), M3 input to swap, and the frame work.
 
     python3 -I scripts/trace-stats.py [--refresh HZ] [--json] [--from NS] [--to NS] <log>...

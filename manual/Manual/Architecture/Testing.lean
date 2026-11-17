@@ -111,7 +111,7 @@ bug: the bug's steps become a file, and the file stays.
 For interactive investigation, {file}`tests/harness/` drives the same binary from the command line —
 a
 daemon that runs the app under a pty, an `xterm.js` oracle for the text, cursor and attributes, and
-a headless browser for PNG screenshots of the terminal — so that a person or an agent can explore
+a headless browser for PNG screenshots of the terminal — so that a person or a script can explore
 the terminal editor step by step and turn what they find into a scenario.
 
 # Scripted GUI Runs
@@ -437,22 +437,21 @@ tag := "arch-testing-gates"
   ({file}`tests/gui/smoke-flows.list`,
   {file}`tests/gui/t1b-flows.list`), {file}`manual/coverage.tsv`, the recorded digests, the ledger
   of
-  {file}`docs/PURITY.md`, the allow-lists and the tables of {file}`docs/FEATURES.md` and
-  {file}`docs/qa/BUGS.md`.
+  {file}`docs/PURITY.md`, the allow-lists and the tables of {file}`docs/FEATURES.md`.
   `scripts/gen-registry.py --check` fails on a line or a key kept twice (what a union merge of two
   edits of one line leaves), on a listed flow without its arm in the runner and on a list without
   its merge rule; its self-test makes two scratch branches that each add to every list and merges
   them. Test modules need no entry in the lakefile: one library covers every module under
-  {file}`LeanTests/`. {file}`scripts/batch-gate.sh` is the one gate a batch runs before it lands
-  (the build
-  with warnings as errors, the batch's own tests with the stub units that pin recorded values
+  {file}`LeanTests/`. {file}`scripts/batch-gate.sh` is the one gate a change runs before it is
+  merged (the build
+  with warnings as errors, the change's own tests with the stub units that pin recorded values
   across themes, every fast static and documentation check `qa.sh --quick` runs: these checks and
   their self-tests, the syncs, `doc-check`, `feature-coverage`, the API pages; the proofs when the
   branch changed {file}`proofs/` or a module they import; the digests' guards and the manual build
   when
-  asked). Its summary names the `qa.sh --quick` stages it did not run, the whole suites left to the
-  sentinel; the second stage checks the summary on stand-in steps and that every stage of `qa.sh`
-  is named in the gate as run or as left out.
+  asked). Its summary names the `qa.sh --quick` stages it did not run; the whole suites run in the
+  full gate, {file}`scripts/qa.sh`. The second stage checks the summary on stand-in steps and
+  that every stage of `qa.sh` is named in the gate as run or as left out.
 
 : `par-selftest`, `fuzz`, `trust-suites`, `auto-blueprint`, `provenance`, `th-provenance`
 

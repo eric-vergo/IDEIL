@@ -112,7 +112,7 @@ async function act(kind) {
     case "undo": stats.keystrokes++; return call("POST", "/keys", { named: ["C-z"] });
     case "redo": stats.keystrokes++; return call("POST", "/keys", { named: ["C-y"] });
     case "goals": stats.keystrokes++; return call("POST", "/keys", { named: ["F9"] });
-    case "help": stats.keystrokes++; return call("POST", "/keys", { named: ["F1", "Esc"] });  // the palette (WP2-P1): open and close
+    case "help": stats.keystrokes++; return call("POST", "/keys", { named: ["F1", "Esc"] });  // the palette: open and close
     case "esc": stats.keystrokes++; return call("POST", "/keys", { named: ["Esc"] });
     case "redraw": stats.keystrokes++; return call("POST", "/keys", { named: ["C-l"] });
     case "save": stats.keystrokes++; return call("POST", "/keys", { named: ["C-s"] });
@@ -153,7 +153,7 @@ async function check(final = false) {
   return false;
 }
 
-// Bounded-RSS judgement (WP-13): first/max/last of the final third of the samples, plus
+// Bounded-RSS judgement: first/max/last of the final third of the samples, plus
 // whether that third grows monotonically (every sample >= the previous one).
 function thirdStats(rss) {
   const t = rss.slice(Math.floor((rss.length * 2) / 3));
