@@ -144,7 +144,11 @@ Looking at a formula costs a bounded amount, whatever its source holds
 {name}`Ideil.UI.TexMath.maxSizeEm` (100 em, KaTeX's `maxSize`, LeAnTeX's `Settings.maxSize`); a
 source
 longer than {name}`Ideil.UI.TexMath.maxSourceChars` (10,000 characters) or macros expanding past
-{name}`Ideil.UI.TexMath.maxTokens` (20,000 tokens, `Settings.maxTokens`) is rejected; so is a layout
+{name}`Ideil.UI.TexMath.maxTokens` (20,000 tokens, `Settings.maxTokens`), arguments nested in
+each other read past {name}`Ideil.UI.TexMath.argumentTokens` (1,000,000 tokens, LeAnTeX's argument
+budget) or groups nested past {name}`Ideil.UI.TexMath.maxNesting` (1,000 levels,
+`Settings.maxNesting`) is rejected, with IDEiL's reason rather than as KaTeX's error, since KaTeX
+has none of these limits; so is a layout
 wider or higher than {name}`Ideil.UI.TexMath.maxExtentEm` (1,000 em, the lines stacked as
 `stackExtent` stacks them) or with more than {name}`Ideil.UI.TexMath.maxItems` (10,000) items. A
 display formula taller than {name Ideil.UI.State.mathRowsMax}`State.mathRowsMax` (200) rows is cut

@@ -24,8 +24,10 @@ every place a formula is drawn and check the bounds:
    (`Render.masksShown`).
 2. **masks**: `\sqrt{\hspace{100000em}}` and `\left(\rule{1pt}{100000em}\right)` give masks within
    `TexMath.maskMaxPx` (LeAnTeX's `maxSize`); a formula wider, higher or with more items than the
-   limits is rejected with a reason; a mask larger than `maskClipPx` is cut to what is shown
-   (`TexMath.fitShown`) with a key that a small scroll keeps.
+   limits is rejected with a reason, and so is one past LeAnTeX's own limits (macros expanding
+   past `maxTokens`, arguments read past `argumentTokens`, groups nested past `maxNesting`), with
+   IDEiL's reason rather than as KaTeX's error; a mask larger than `maskClipPx` is cut to what is
+   shown (`TexMath.fitShown`) with a key that a small scroll keeps.
 3. **places**: the editor, the Markdown preview, a hover and an infoview message with those
    formulas: masks within the caps, rows within `State.mathRowsMax`, the rejected formula's
    reason, the hover's formulas within `PxHover.opsMax` (a docstring whose formula expands to
@@ -204,6 +206,18 @@ private def maskChecks (check : Check) : IO Unit := do
   check s!"masks: macros expanding to 270,000 tokens are rejected with IDEiL's reason (LeAnTeX's \
       maxTokens) in {tBomb} ms"
     (has (errOf bombTex) "its macros expand past 20,000 tokens" && tBomb < 1000) (errOf bombTex)
+  let deep := rep "{" 1001 ++ "x" ++ rep "}" 1001
+  check "masks: groups nested 1,001 deep are rejected with IDEiL's reason (LeAnTeX's maxNesting), \
+      not as KaTeX's error"
+    (errOf deep == TexMath.tooLarge "nested more than 1,000 levels deep") (errOf deep)
+  let shallow := rep "{" 999 ++ "x" ++ rep "}" 999
+  check "masks: groups nested 999 deep are laid out" (errOf shallow == "") (errOf shallow)
+  let reread := rep "\\frac{" 300 ++ rep "x" 6000 ++ rep "}{}" 300
+  check "masks: arguments nested in each other and read as more than 1,000,000 tokens are \
+      rejected with IDEiL's reason (LeAnTeX's argument budget), not as macros expanding"
+    (errOf reread ==
+      TexMath.tooLarge "its arguments nested in each other read past 1,000,000 tokens")
+    (errOf reread)
   check "masks: the hover and the block row show IDEiL's reason as it is (no `KaTeX: `)"
     (State.mathErrorText (errOf tooWide) == errOf tooWide &&
       State.mathErrorText "KaTeX parse error: x" == "KaTeX: x") ""

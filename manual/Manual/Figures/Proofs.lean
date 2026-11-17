@@ -19,10 +19,21 @@ import IdeilProofs.UI.TrustPolicy
 # Figures of the proved properties
 
 A concrete instance of a theorem of the proofs package (`proofs/`), drawn by calling the function
-the theorem is about, so the picture is that function's output. Each figure comes with a theorem of
-this module that applies the proofs package's theorem to the values the figure draws (named
-`<figure>_spec`), and the chapter links the figure to it (`proves :=`, whose check, PILean's
-`figure_proves` rule, wants a statement about the figure's own values):
+the theorem is about, so the picture is that function's output. Each figure is a drawing function
+applied to named data (`splitFigure := splitPic splitStart splitSizes`, `backspaceFigure :=
+editRow …`), and comes with a theorem of this module, named `<figure>_spec`, of the shape
+`fig = builder data ∧ P data`: the first conjunct, proved by `rfl`, says which values the figure
+draws; the second applies the proofs package's theorem to those values. The chapter links the
+figure to it (`proves :=`). PILean's rule for that link (`figure_proves`) wants the figure's own
+constant in the statement, after `let`s, `have`s and beta-redexes are reduced and with nothing
+unfolded, so a statement about the data alone would be refused; the equation is what names the
+figure, and a change to what the figure draws that the equation no longer describes stops the
+build. The drawing functions are `@[irreducible]`, so that such a change fails the equation with a
+type mismatch instead of an unfolding of the drawing that runs out of heartbeats. A change of
+data that leaves the second conjunct true (another container size, a trackpad delta, another
+path) is still described correctly by the theorem and builds. The link points to a statement
+about the figure; the rule checks names and axioms, not what the statement says, and the drawing
+functions themselves are not proved.
 
 * `splitFigure` — a split view laid out at three sizes (`SplitView.layout`): every view within its
   limits, the sizes filling the container (`layout_contentSize`);
@@ -60,26 +71,25 @@ def splitStart : SplitView :=
 /-- The container sizes the figure lays the split view out to. -/
 def splitSizes : List Nat := [520, 720, 960]
 
-/-- A split view of three views laid out to three container sizes by `SplitView.layout`: each
-row is the container, each view's size written in it; the views stay within their limits and
-fill the container. -/
-@[figure]
-def splitFigure : Pic :=
+/-- The split view `start` laid out to each container size of `ns` by `SplitView.layout`: each
+row is the container, each view's size written in it. -/
+@[irreducible]
+def splitPic (start : SplitView) (ns : List Nat) : Pic :=
   let m := sizes.margin
   let k : Float := 0.62
   let rowH : Float := 34
   let names := #["side bar", "editor", "panel"]
   { width := 2 * m + 92 + 960 * k + 64
-    height := 2 * m + 24 + splitSizes.length.toFloat * (rowH + 18)
+    height := 2 * m + 24 + ns.length.toFloat * (rowH + 18)
     alt := "A split view of a side bar, an editor and a panel laid out to three sizes: " ++
-      "; ".intercalate (splitSizes.map fun n =>
+      "; ".intercalate (ns.map fun n =>
         s!"at {n} the views get " ++ ", ".intercalate
-          ((splitStart.layout n).sizes.map toString) ++
-          s!", together {(splitStart.layout n).contentSize}") ++ "."
+          ((start.layout n).sizes.map toString) ++
+          s!", together {(start.layout n).contentSize}") ++ "."
     draw := fun pal =>
       let inks := #[pal.accent, pal.accent2, pal.gold]
-      let rows := splitSizes.toArray.zipIdx.map fun (size, r) =>
-        let sv := splitStart.layout size
+      let rows := ns.toArray.zipIdx.map fun (size, r) =>
+        let sv := start.layout size
         let y := m + 24 + r.toFloat * (rowH + 18)
         let x0 := m + 92
         let (_, segs) := sv.items.toArray.zipIdx.foldl (init := (x0, #[])) fun (x, acc) (it, i) =>
@@ -96,11 +106,20 @@ def splitFigure : Pic :=
         (m + 10) pal.muted sizes.small
       .group (#[limits] ++ rows) }
 
+/-- A split view of three views laid out to three container sizes by `SplitView.layout`: each
+row is the container, each view's size written in it; the views stay within their limits and
+fill the container. -/
+@[figure]
+def splitFigure : Pic := splitPic splitStart splitSizes
+
 open IdeilProofs.UI.Layout.SplitView in
-/-- Laid out to each size of the figure, the views of `splitStart` fill the container and stay
-within their limits (`layout_contentSize`, `layout_inLimits`). -/
-theorem splitFigure_spec : ∀ n ∈ splitSizes, (splitStart.layout n).contentSize = n ∧
-    ∀ it ∈ (splitStart.layout n).items, InLimits it := by
+/-- The figure is `splitStart` laid out to the sizes `splitSizes`, and laid out to each of them
+the views of `splitStart` fill the container and stay within their limits
+(`layout_contentSize`, `layout_inLimits`). -/
+theorem splitFigure_spec : splitFigure = splitPic splitStart splitSizes ∧
+    ∀ n ∈ splitSizes, (splitStart.layout n).contentSize = n ∧
+      ∀ it ∈ (splitStart.layout n).items, InLimits it := by
+  refine ⟨rfl, ?_⟩
   have hs : Starts splitStart := by
     refine ⟨?_, Or.inr (Or.inl rfl)⟩
     intro it hit
@@ -121,11 +140,11 @@ split with a right group of 30 columns, one row of tabs, breadcrumbs, a panel of
 gutters of 5 columns. -/
 def cells : Layout := Layout.place 120 40 22 26 (some (30, false)) 1 1 8 0 5 5
 
-/-- The rectangles `Layout.place` gives a split editor in a 120 × 40 window, each cell a small
-square: the two groups' gutters and text areas, the border column between them, the tab bars;
-no cell is in both text areas or on the border and in a text area. -/
-@[figure]
-def cellsFigure : Pic :=
+/-- The rectangles of the layout `cells` of a 120 × 40 window, each cell a small square: the
+side bar, the infoview, the panel, the two groups' gutters and text areas, the border column
+between them, the tab bars. -/
+@[irreducible]
+def cellsPic (cells : Layout) : Pic :=
   let m := sizes.margin
   let c : Float := 5.5
   { width := 2 * m + 120 * c, height := 2 * m + 40 * c + 26
@@ -159,12 +178,19 @@ def cellsFigure : Pic :=
         label s!"border: column {cells.splitBorder.x}, one column wide" m (m + 40 * c + 20)
           pal.muted sizes.small] }
 
+/-- The rectangles `Layout.place` gives a split editor in a 120 × 40 window, each cell a small
+square: the two groups' gutters and text areas, the border column between them, the tab bars;
+no cell is in both text areas or on the border and in a text area. -/
+@[figure]
+def cellsFigure : Pic := cellsPic cells
+
 open IdeilProofs.UI.Layout.Cells in
-/-- In the figure's window no cell is in both text areas, and none of a text area is on the border
-(`place_split_text_disjoint` for the figure's sizes). -/
-theorem cellsFigure_spec (col row : Nat) : cells.text.contains col row = true →
-    cells.text2.contains col row = false ∧ cells.splitBorder.contains col row = false :=
-  place_split_text_disjoint 120 40 22 26 30 1 1 8 0 5 5 false (by decide) (by decide) col row
+/-- The figure draws the layout `cells`, and in it no cell is in both text areas and none of a
+text area is on the border (`place_split_text_disjoint` for the figure's sizes). -/
+theorem cellsFigure_spec : cellsFigure = cellsPic cells ∧ ∀ col row : Nat,
+    cells.text.contains col row = true →
+      cells.text2.contains col row = false ∧ cells.splitBorder.contains col row = false :=
+  ⟨rfl, place_split_text_disjoint 120 40 22 26 30 1 1 8 0 5 5 false (by decide) (by decide)⟩
 
 /-! ### The mouse wheel -/
 
@@ -180,11 +206,11 @@ def pointsOf (es : Array (String × Ideil.Term.Mouse)) : Array (String × Float)
   es.map fun (n, e) =>
     (n, ((({} : WheelState).distance e).natAbs.toFloat / Wheel.unitsPerPt.toFloat))
 
-/-- The distance of mouse-wheel events by `WheelState.distance`, in points: a notch is 50
-points; trackpad deltas scroll by their size; with Option a notch goes further. -/
-@[figure]
-def wheelFigure : Pic :=
-  let wheelPoints := pointsOf wheelEvents
+/-- Bars of the distance of each named wheel event of `es` by `WheelState.distance`, in points,
+with the line at 50 points. -/
+@[irreducible]
+def wheelPic (es : Array (String × Ideil.Term.Mouse)) : Pic :=
+  let wheelPoints := pointsOf es
   let m := sizes.margin
   let barW : Float := 64
   let gap : Float := 18
@@ -215,10 +241,17 @@ def wheelFigure : Pic :=
           none (some { ink := pal.gold, dash := #[4, 3] }),
         label "50 pt" m (y50 + 4) pal.gold sizes.small] ++ bars) }
 
+/-- The distance of mouse-wheel events by `WheelState.distance`, in points: a notch is 50
+points; trackpad deltas scroll by their size; with Option a notch goes further. -/
+@[figure]
+def wheelFigure : Pic := wheelPic wheelEvents
+
 open IdeilProofs.UI.Wheel in
-/-- Every notch of the figure scrolls 50 points (`distance_notch`). -/
-theorem wheelFigure_spec : ∀ e ∈ wheelEvents, e.1 = "notch" →
-    (({} : WheelState).distance e.2).natAbs = 50 * Wheel.unitsPerPt := by
+/-- The figure draws the events `wheelEvents`, and every notch among them scrolls 50 points
+(`distance_notch`). -/
+theorem wheelFigure_spec : wheelFigure = wheelPic wheelEvents ∧ ∀ e ∈ wheelEvents,
+    e.1 = "notch" → (({} : WheelState).distance e.2).natAbs = 50 * Wheel.unitsPerPt := by
+  refine ⟨rfl, ?_⟩
   intro e he hn
   simp only [wheelEvents, List.mem_toArray, List.mem_cons,
     List.not_mem_nil, or_false] at he
@@ -245,6 +278,7 @@ def bufferPanel (b : Buffer) (title : String) (x y : Float) (pal : Palette) : Sh
       (some { ink := pal.gold, width := 2 })])
 
 /-- Three buffers in a row joined by the edits between them. -/
+@[irreducible]
 def editRow (bs : Array (String × Buffer)) (edits : Array String) : Pic :=
   let m := sizes.margin
   { width := 2 * m + bs.size.toFloat * 150 + (bs.size - 1).toFloat * 96, height := 2 * m + 84
@@ -267,11 +301,14 @@ def backspaceFigure : Pic :=
     ("backspace", (buf.insertChar '2').backspace)] #["type 2", "Backspace"]
 
 open IdeilProofs.Core.Buffer in
-/-- The figure's buffer after typing and Backspace has its lines and cursor back
-(`insertChar_backspace`). -/
-theorem backspaceFigure_spec : (buf.insertChar '2').backspace.lines = buf.lines ∧
-    (buf.insertChar '2').backspace.cur = buf.cur :=
-  insertChar_backspace buf '2' (by decide)
+/-- The figure draws `buf`, `buf` after typing `2` and that buffer after Backspace, and the last
+has the lines and the cursor of `buf` (`insertChar_backspace`). -/
+theorem backspaceFigure_spec : backspaceFigure =
+      editRow #[("before", buf), ("insertChar '2'", buf.insertChar '2'),
+        ("backspace", (buf.insertChar '2').backspace)] #["type 2", "Backspace"] ∧
+    (buf.insertChar '2').backspace.lines = buf.lines ∧
+      (buf.insertChar '2').backspace.cur = buf.cur :=
+  ⟨rfl, insertChar_backspace buf '2' (by decide)⟩
 
 /-- Text inserted without a line break (`Buffer.insertInline`) and the range it filled deleted
 (`Buffer.deleteRange`, from the old cursor to the new one): the lines are as before. -/
@@ -282,26 +319,33 @@ def deleteRangeFigure : Pic :=
     ("deleteRange", after.deleteRange buf.cur after.cur)] #["insert", "delete range"]
 
 open IdeilProofs.Core.Buffer in
-/-- The figure's buffer after the insertion and the deletion of its range has its lines back
+/-- The figure draws `buf`, `buf` after inserting ` + 41` and that buffer after deleting the
+range from the old cursor to the new one, and the last has the lines of `buf`
 (`insertInline_deleteRange`). -/
-theorem deleteRangeFigure_spec :
+theorem deleteRangeFigure_spec : deleteRangeFigure =
+      editRow #[("before", buf), ("insertInline \" + 41\"", buf.insertInline " + 41"),
+        ("deleteRange", (buf.insertInline " + 41").deleteRange buf.cur
+          (buf.insertInline " + 41").cur)] #["insert", "delete range"] ∧
     ((buf.insertInline " + 41").deleteRange buf.cur (buf.insertInline " + 41").cur).lines =
       buf.lines :=
-  insertInline_deleteRange buf " + 41" (by decide)
+  ⟨rfl, insertInline_deleteRange buf " + 41" (by decide)⟩
 
 /-! ### Trust -/
 
 /-- The effects, every constructor of `Effect` in the order of the type. -/
 def effects : Array (String × String × Effect) := ctor_samples% Ideil.UI.Effect
 
-/-- The effects each trust permits, by `Trust.permits`: restricted, trusted and unchecked side by
-side; unchecked permits exactly what trusted does. -/
-@[figure]
-def permitsFigure : Pic :=
+/-- The trusts the figure compares, named, in the order of its columns. -/
+def permitTrusts : Array (String × Trust) :=
+  #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)]
+
+/-- The effects of `effects` each trust of `trusts` permits, by `Trust.permits`, one column a
+trust, side by side. -/
+@[irreducible]
+def permitsPic (trusts : Array (String × Trust)) (effects : Array (String × String × Effect)) :
+    Pic :=
   let m := sizes.margin
   let colW : Float := 150
-  let trusts : Array (String × Trust) :=
-    #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)]
   { width := 2 * m + trusts.size.toFloat * (colW + 16)
     height := 2 * m + 30 + effects.size.toFloat * 24
     alt := "What each trust permits: " ++ "; ".intercalate (trusts.toList.map fun (n, t) =>
@@ -324,29 +368,38 @@ def permitsFigure : Pic :=
               label name (x + 34) (m + 46 + j.toFloat * 24) (if ok then pal.ink else pal.muted)
                 sizes.small]) }
 
+/-- The effects each trust permits, by `Trust.permits`: restricted, trusted and unchecked side by
+side; unchecked permits exactly what trusted does. -/
+@[figure]
+def permitsFigure : Pic := permitsPic permitTrusts effects
+
 open IdeilProofs.UI.TrustPolicy in
-/-- For every effect of the figure, unchecked permits it exactly when trusted does
+/-- The figure draws the effects `effects` in the columns `permitTrusts`, which are restricted,
+trusted and unchecked, and for every effect unchecked permits it exactly when trusted does
 (`permits_unchecked`). -/
-theorem permitsFigure_spec : ∀ e ∈ effects, Trust.permits .unchecked e.2.2 =
-    Trust.permits .trusted e.2.2 := fun e _ => by rw [permits_unchecked]
+theorem permitsFigure_spec : permitsFigure = permitsPic permitTrusts effects ∧
+    permitTrusts =
+      #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)] ∧
+    ∀ e ∈ effects, Trust.permits .unchecked e.2.2 = Trust.permits .trusted e.2.2 :=
+  ⟨rfl, rfl, fun e _ => by rw [permits_unchecked]⟩
 
 /-- Paths around the record `/a/b`. -/
 def coverPaths : Array String := #["/a", "/a/b", "/a/b/c", "/a/b/c/d", "/a/bc", "/a/b.txt"]
 
-/-- The paths the trust record `/a/b` covers, by `TrustStore.coversOne`: the record itself and
-the paths below it; `/a/bc` and `/a/b.txt` only start with the same letters. -/
-@[figure]
-def coversFigure : Pic :=
+/-- The paths of `paths` and whether the trust record `record` covers each, by
+`TrustStore.coversOne`, each indented by its depth. -/
+@[irreducible]
+def coversPic (record : String) (paths : Array String) : Pic :=
   let m := sizes.margin
   let rowH : Float := 30
-  { width := 2 * m + 330, height := 2 * m + 26 + coverPaths.size.toFloat * rowH
-    alt := "Paths and whether the trust record /a/b covers them: " ++ ", ".intercalate
-      (coverPaths.toList.map fun p => s!"{p} {if TrustStore.coversOne "/a/b" p then "covered"
+  { width := 2 * m + 330, height := 2 * m + 26 + paths.size.toFloat * rowH
+    alt := s!"Paths and whether the trust record {record} covers them: " ++ ", ".intercalate
+      (paths.toList.map fun p => s!"{p} {if TrustStore.coversOne record p then "covered"
         else "not covered"}") ++ "."
     draw := fun pal =>
-      .group (#[label "record /a/b" m (m + 12) pal.ink sizes.text .start 1.3] ++
-        coverPaths.zipIdx.map fun (p, i) =>
-          let ok := TrustStore.coversOne "/a/b" p
+      .group (#[label s!"record {record}" m (m + 12) pal.ink sizes.text .start 1.3] ++
+        paths.zipIdx.map fun (p, i) =>
+          let ok := TrustStore.coversOne record p
           let depth := ((p.splitOn "/").length - 2).toFloat
           let y := m + 24 + i.toFloat * rowH
           let x := m + depth * 22
@@ -357,10 +410,16 @@ def coversFigure : Pic :=
             label (if ok then "covered" else "not covered") (m + 250) (y + 17)
               (if ok then pal.good else pal.muted) sizes.small .start (if ok then 1.3 else 1)]) }
 
+/-- The paths the trust record `/a/b` covers, by `TrustStore.coversOne`: the record itself and
+the paths below it; `/a/bc` and `/a/b.txt` only start with the same letters. -/
+@[figure]
+def coversFigure : Pic := coversPic "/a/b" coverPaths
+
 open IdeilProofs.UI.TrustPolicy in
-/-- Each path of the figure is covered by `/a/b` exactly when it is `/a/b` or continues it after a
-`/` (`coversOne_iff`). -/
-theorem coversFigure_spec : ∀ p ∈ coverPaths, (TrustStore.coversOne "/a/b" p = true ↔
-    p = "/a/b" ∨ ∃ r, p = "/a/b" ++ "/" ++ r) := fun _ _ => coversOne_iff _ _
+/-- The figure draws the paths `coverPaths` against the record `/a/b`, and each of them is covered
+by `/a/b` exactly when it is `/a/b` or continues it after a `/` (`coversOne_iff`). -/
+theorem coversFigure_spec : coversFigure = coversPic "/a/b" coverPaths ∧ ∀ p ∈ coverPaths,
+    (TrustStore.coversOne "/a/b" p = true ↔ p = "/a/b" ∨ ∃ r, p = "/a/b" ++ "/" ++ r) :=
+  ⟨rfl, fun _ _ => coversOne_iff _ _⟩
 
 end IdeilManual.Figures.Proofs

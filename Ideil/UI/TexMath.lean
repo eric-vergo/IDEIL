@@ -144,8 +144,10 @@ def ofKey? (k : String) : Option (String × Bool) :=
 A formula comes from any file the user opens and from the docstrings of dependencies shown in
 hovers and the infoview, so looking at one costs a bounded amount: a source longer than
 `maxSourceChars` is not laid out, macros expand to at most `maxTokens` tokens (LeAnTeX's own
-limit: KaTeX's `maxExpand` counts expansions, not what they produce), every size it writes is cut
-to `maxSizeEm` (KaTeX's own `maxSize` setting), a formula larger than `maxExtentEm` or with more
+limit: KaTeX's `maxExpand` counts expansions, not what they produce), arguments nested in each
+other are read as at most `argumentTokens` tokens and groups, arguments and environments nest at
+most `maxNesting` deep (LeAnTeX's own limits as well), every size it writes is cut to
+`maxSizeEm` (KaTeX's own `maxSize` setting), a formula larger than `maxExtentEm` or with more
 than `maxItems` items shows its source as rejected (`tooLarge`), and a mask is cut to what is on
 screen (`fitShown`) and never filled past `maskMaxPx`. The layout of one formula then costs time
 linear in at most `maxSourceChars + maxTokens` tokens, once (`State.texCache`). -/
@@ -157,6 +159,15 @@ def maxSourceChars : Nat := 10000
 /-- The most tokens a formula's macros may expand to (LeAnTeX's `maxTokens`); past them it is
 rejected. -/
 def maxTokens : Nat := 20000
+
+/-- The most tokens that arguments nested in each other may be read as: LeAnTeX reads an argument
+to its end before parsing it, so an argument inside `k` others is read `k` times, and it allows
+50 times its `maxTokens` (`LeAnTeX.argumentReadFactor`); past them the formula is rejected. -/
+def argumentTokens : Nat := LeAnTeX.argumentReadFactor * maxTokens
+
+/-- The deepest nesting of groups, arguments and environments a formula may have (LeAnTeX's
+`maxNesting`, at its default); past it the formula is rejected. -/
+def maxNesting : Nat := LeAnTeX.defaultMaxNesting
 
 /-- The largest size a formula may write (`\rule`, `\hspace`, `\kern`, a row gap), in em: KaTeX's
 `maxSize` setting, which cuts a larger one to it. -/
@@ -239,8 +250,10 @@ def overLimits? (dl : LeAnTeX.DisplayList) : Option String :=
 trusted; every size it writes cut to `maxSizeEm`) with the user macros `macros` (name and body,
 KaTeX's `macros` setting: the project's own, `Ideil.Project.TexMacros`), a character KaTeX's faces
 do not have at its advance in `adv` (the font that draws it), as a browser lays it out. A source
-longer than `maxSourceChars`, macros expanding past `maxTokens` and a formula over the limits
-(`overLimits?`) are rejected with `tooLarge`'s message. -/
+longer than `maxSourceChars`, macros expanding past `maxTokens`, arguments read past
+`argumentTokens`, a formula nested past `maxNesting` and a formula over the limits (`overLimits?`)
+are rejected with `tooLarge`'s message, since these limits are LeAnTeX's and IDEiL's, not
+KaTeX's. -/
 def layout (tex : String) (display : Bool) (adv : Advances := {})
     (macros : Array (String × String) := #[]) : Entry :=
   if tex.length > maxSourceChars then
@@ -248,7 +261,7 @@ def layout (tex : String) (display : Bool) (adv : Advances := {})
   else
   let settings : LeAnTeX.Settings :=
     { displayMode := display, maxSize := some maxSizeEm.toFloat, maxTokens := some maxTokens,
-      macros }
+      maxNesting := some maxNesting, macros }
   match (LeAnTeX.layout tex settings).result with
   | .ok b =>
     let fallbackAdvance (face : String) (c : Char) : Option LeAnTeX.Em :=
@@ -266,9 +279,15 @@ def layout (tex : String) (display : Bool) (adv : Advances := {})
           | _ => (acc, seen)
       .ok { dl, missing }
   | .error (.katex e) =>
-    -- LeAnTeX's own limit (KaTeX has none): IDEiL's reason, not KaTeX's message
-    if (e.message.splitOn "Too many tokens").length > 1 then
+    -- LeAnTeX's own limits (KaTeX has none of them): IDEiL's reason, not KaTeX's message
+    let has (t : String) := (e.message.splitOn t).length > 1
+    if has "Too many tokens: arguments nested" then
+      .error (tooLarge s!"its arguments nested in each other read past \
+        {commas argumentTokens} tokens")
+    else if has "Too many tokens" then
       .error (tooLarge s!"its macros expand past {commas maxTokens} tokens")
+    else if has "Too deeply nested" then
+      .error (tooLarge s!"nested more than {commas maxNesting} levels deep")
     else .error e.message
   | .error (.unsupported w) => .error s!"KaTeX parse error: {w} is not supported"
 

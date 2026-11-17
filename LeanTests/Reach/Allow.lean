@@ -283,6 +283,9 @@ def classes : Array Class := #[
         "LeAnTeX: its text font read from a file; nothing in IDEiL calls it"⟩,
       ⟨`LeAnTeX.Backend.Setup, `LeAnTeX.Backend.Fonts.load, .inner,
         "LeAnTeX: the fonts of a backend read from files; nothing in IDEiL calls it"⟩,
+      ⟨`LeAnTeX.Backend.Render, `LeAnTeX.Backend.readSource, .inner,
+        "LeAnTeX: the source file of its command-line programs, refused past a size before it \
+        is read; nothing in IDEiL calls it"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.occurrencesOf, .ownRules,
         "the `.ilean` files beside the modules the extraction imported, read by Lean's own loader \
         in the extraction's process (behind the permit)"⟩,
