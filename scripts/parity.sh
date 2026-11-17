@@ -12,7 +12,7 @@
 #     its start, middle and end, a far jump), driven here.
 #   --rok DIR   M5 file open and elaboration, M7 goals after a cursor move, M8 memory and M9 with the file checked,
 #     on DIR, an APFS copy of /tmp/rok5 (RokickiConstant/PartialSums.lean, the infoview open).
-#   --pfm DIR   M10: FE7's goal-latency probe (ideil-engine --engine supervised --goals 13:4 on Check/Sched.lean,
+#   --pfm DIR   M10: the goal-latency probe (ideil-engine --engine supervised --goals 13:4 on Check/Sched.lean,
 #     written into DIR, an APFS copy of /tmp/ideil-preflight-mathlib) idle and beside 24 default-class burners,
 #     --m10-runs each (default 5); scripted keys with and without the burners.
 #   --pnt DIR   M11: scripts/elab-parity.sh --server on DIR (an APFS copy of /tmp/pnt7) for --m11-files (default

@@ -38,7 +38,7 @@ if [ "$OS" = "Darwin" ]; then
   elan toolchain install "$TOOLCHAIN" || true
   # lean-toolchain in the checkout pins the version and elan picks it up there, so the machine's
   # default stays as it was. Outside a Lake project elan's proxy uses the default: IDEiL's external
-  # engine on a loose file needs one, which the owner of the machine chooses.
+  # engine on a loose file needs one, which the user chooses.
   echo "Installed $TOOLCHAIN; elan's default toolchain was left as it was."
   echo "To make it the default too (lean outside a Lake project uses it): elan default $TOOLCHAIN"
   [ "$toolchain_only" = 0 ] || exit 0
@@ -80,7 +80,7 @@ fi
 mkdir -p "$HERE/vendor"
 if [ ! -d "$HERE/vendor/lean4lean" ]; then
   git clone --quiet https://github.com/digama0/lean4lean.git "$HERE/vendor/lean4lean"
-  # the patch is made against this commit (WP-07)
+  # the patch is made against this commit
   git -C "$HERE/vendor/lean4lean" checkout --quiet 67f63b0c818920dfaed2ad07ccff187a6a8fe1e3
   if [ -s "$HERE/vendor/patches/lean4lean.patch" ]; then
     (cd "$HERE/vendor/lean4lean" && git apply "$HERE/vendor/patches/lean4lean.patch")

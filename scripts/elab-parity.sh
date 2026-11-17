@@ -35,7 +35,7 @@
 # is kept under $ELAB_PARITY_OUT (default /tmp/elab-parity-out). Exit status: 0 done (gate passed),
 # 1 gate failed, 2 usage or setup error.
 # Shell, not Lean: it times other programs from outside with /usr/bin/time, as the probe it grew
-# from (docs/research/round7/s1/ref.sh).
+# from.
 set -u
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/crashpad-off.sh"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

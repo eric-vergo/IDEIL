@@ -6,7 +6,7 @@
   python3 -I scripts/home_guard.py compare <file>    exit 1 and name every path that changed
   python3 -I scripts/home_guard.py selftest          a planted write in a fake home must fail
 
-The watched locations (round 6 F-6, docs/decisions/WP6-F6-home-isolation.md) are, under the real
+The watched locations (docs/decisions/WP6-F6-home-isolation.md) are, under the real
 home (IDEIL_GUARD_HOME, else IDEIL_REAL_HOME, which scripts/home-isolate.sh sets, else HOME):
 ~/.config/ideil, and every entry whose name contains "ideil" (any case) in ~/Library/Caches,
 Application Support, Preferences, WebKit, HTTPStorages, Cookies, Containers and

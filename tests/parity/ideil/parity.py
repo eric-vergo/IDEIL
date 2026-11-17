@@ -202,7 +202,7 @@ M1_SAMPLES = 5  # the fewest track samples (one per 100 points of a 1500 -> 600 
 
 
 def m1(rows, d):
-    """M1: live-resize pacing and the layout during a shrink (FE1's resize scenarios)."""
+    """M1: live-resize pacing and the layout during a shrink (the resize scenarios)."""
     for sc in ("resize-c5", "resize-c200"):
         j = load(os.path.join(d, "feel", sc + ".json"))
         rate, one = get(j, "resize", "pacing", "rate"), get(j, "resize", "pacing", "one_refresh")
@@ -554,7 +554,7 @@ def m11(rows, d):
 
 
 def m12(rows, d):
-    """M12: return to an elaborated file (EN6's kept workers): four Go to File switches between two checked files
+    """M12: return to an elaborated file (the kept workers): four Go to File switches between two checked files
     of the Rokicki copy; Enter to the tab drawn, and switches after which a progress line showed within 3 s."""
     items = read_log(os.path.join(d, "rok", "rok.log"))
     marks = [i for i, x in enumerate(items or []) if x[0] == "line" and x[1].startswith("probe docs")]

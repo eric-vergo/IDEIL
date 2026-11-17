@@ -2,7 +2,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Sourced by the VS Code harness scripts (fetch.sh, run.sh) after scripts/crashpad-off.sh and
 # scripts/home-isolate.sh. It removes from the environment everything that connects a process to the
-# user's running VS Code: the agents' shell runs inside it, so it inherits VSCODE_* (its git IPC
+# user's running VS Code: a shell started from inside it inherits VSCODE_* (its git IPC
 # handle, its CLI hook when present), ELECTRON_*, GIT_ASKPASS (its askpass helper) and TERM_PROGRAM.
 # A scratch copy started with those would talk to the user's instance. It also sets the paths of the
 # scratch folder (VSCODE_SCRATCH, default /tmp/ideil-vscode: outside the home folder; a reboot

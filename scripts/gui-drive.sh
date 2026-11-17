@@ -18,10 +18,10 @@
 #   GUI_DRIVE_WORK=<dir>: copy into (and keep) this work directory instead of a fresh temp one
 #     (two runs on the same files, e.g. session restore).
 #   A directory argument is passed through unchanged (the folder argument), not copied.
-#   Round 6 X3: the app runs as a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: never
+#   The app runs as a background instance (IDEIL_GUI_BACKGROUND=1, c/ideil_gui_bg.m: never
 #     active or frontmost, its windows off-screen), so no GUI lock is needed and runs can go in parallel;
 #     GUI_FOREGROUND=1 gives the visible, frontmost window of before (hold scripts/gui-lock.sh then).
-#   Round 6 W1: IDEIL_GUI_WATCH=1 (set by scripts/watch.sh drive for a watched flow, under the GUI lock): the
+#   IDEIL_GUI_WATCH=1 (set by scripts/watch.sh drive for a watched flow, under the GUI lock): the
 #     background instance shown on the display (IDEIL_GUI_BACKGROUND=watch, c/ideil_gui_watch.m) on a paced
 #     copy of the script (scripts/watch.sh pace: idle time after shot / expect, before quit).
 #   GUI_DRIVE_PIDFILE=<file>: the app's process id is written there once it is started (a caller that samples
@@ -35,8 +35,8 @@
 # Shell, not Lean: it builds and launches the app, bounds it with a timeout and collects its shots,
 # driving it from outside as a black box.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -ge 1 ] || { echo "usage: gui-drive.sh <script> [file.lean ...]" >&2; exit 2; }
 script="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
@@ -55,7 +55,7 @@ mkdir -p "$out"
 if [ -n "${GUI_DRIVE_WORK:-}" ]; then work="$GUI_DRIVE_WORK"; mkdir -p "$work"; rm -f "$work/timeout"; else work="$(mktemp -d /tmp/ideil-gui-drive.XXXXXX)"; fi
 files=()
 for f in "$@"; do
-  if [ -d "$f" ]; then files+=("$f"); continue; fi  # WP4-P1: a folder argument as is
+  if [ -d "$f" ]; then files+=("$f"); continue; fi  # a folder argument as is
   cp "$f" "$work/$(basename "$f")" && files+=("$work/$(basename "$f")")
 done
 [ ${#files[@]} -gt 0 ] || [ "${GUI_DRIVE_NOFILE:-0}" = 1 ] || { : > "$work/scratch.lean"; files=("$work/scratch.lean"); }
@@ -67,12 +67,12 @@ while read -r kw path; do
 done < <(sed -e 's/^[[:space:]]*//' "$script")
 for s in ${shots[@]+"${shots[@]}"}; do rm -f "$s"; done
 log="$work/gui.log"
-[ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }  # WP4-W1
-# WP3-U8: the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on).
-# Round 6 T0: IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/decisions/WP6-T0-display.md).
-# Round 6 X3: a background instance unless GUI_FOREGROUND=1 (GUI_DRIVE_ENV can still override it).
+[ -n "${GUI_DRIVE_CWD:-}" ] && { cd "$GUI_DRIVE_CWD" || exit 2; }
+# the VS Code chrome off (row-based probes; GUI_DRIVE_ENV="IDEIL_CHROME=on" turns it on).
+# IDEIL_GUI_SCALE=2, 2 pixels per point on any display (docs/decisions/WP6-T0-display.md).
+# A background instance unless GUI_FOREGROUND=1 (GUI_DRIVE_ENV can still override it).
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
-[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }  # round 6 W1
+[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }
 # no settings folder: the crash-recovery copies in this run's own temporary folder, never another run's
 tmpenv=""
 case " ${GUI_DRIVE_ENV:-} ${GUI_DRIVE_UNSET:-} " in
@@ -85,7 +85,7 @@ env ${unset_args[@]+"${unset_args[@]}"} IDEIL_GUI_BACKGROUND=$bg IDEIL_TRASH=off
   IDEIL_GUI_SCALE=2 IDEIL_GUI_SHOT_DIR="$out" $tmpenv ${GUI_DRIVE_ENV:-} "$bin" ${files[@]+"${files[@]}"} >"$log" 2>&1 &
 pid=$!
 [ -n "${GUI_DRIVE_PIDFILE:-}" ] && echo "$pid" > "$GUI_DRIVE_PIDFILE"  # the instance, for a caller's sampling
-# WP5-T1b: the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
+# the watchdog's output away from ours (a caller's `$(…)` would wait for its `sleep` to end: every run
 # took GUI_DRIVE_TIMEOUT seconds), and its sleep killed with it
 ( sleep "${GUI_DRIVE_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) </dev/null >/dev/null 2>&1 &
 dog=$!

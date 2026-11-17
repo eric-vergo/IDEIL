@@ -3,7 +3,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # The feel baseline: hidden background instances (IDEIL_GUI_BACKGROUND=1 through scripts/gui-drive.sh; no
 # GUI lock, no real input) of ideil-gui with the frame trace on (IDEIL_GUI_TRACE=1, format in
-# docs/status/WP7-FE1.md), at 1 pixel per point with the pixel chrome, one scenario per run:
+# IdeilGui/FrameTrace.lean), at 1 pixel per point with the pixel chrome, one scenario per run:
 #   type     40 scripted characters 60 ms apart at the end of tests/fixtures/big5k.lean
 #   wheel    40 scripted wheel steps 30 ms apart, then 5 steps in one frame down and up (big5k)
 #   taps     12 taps posted into the app's own queue (IDEIL_GUI_INJECT, c/ideil_gui_inject.m) 600 ms apart
@@ -59,10 +59,10 @@
 #            so the script has placed the caret first); the resize runs' timeouts grow with it.
 #   FEEL_REFRESH=<hz>: pace the frames at that rate instead of the display's (IDEIL_GUI_REFRESH; a 60 Hz
 #            display on this 120 Hz Mac). FEEL_ENV="K=V ...": more settings for the app.
-#   FEEL_PKG=<id>: the package id written into the timing lock's owner file (default FE1).
+#   FEEL_PKG=<id>: the name written into the timing lock's owner file (default feel).
 # Each run leaves <out>/<name>.trace (the trace lines of its stderr) and <out>/<name>.json
 # (python3 -I scripts/trace-stats.py --json). The machine-wide timing lock /tmp/ideil-timing.lock is held for
-# the runs (one agent's timing run at a time). Usage:
+# the runs (one timing run at a time). Usage:
 #   bash tests/parity/ideil/feel.sh <out-dir> [scenario...]
 #   FEEL_BIN=<ideil-gui>: measure that build (default .lake/build/bin/ideil-gui, built first).
 # Shell, not Lean: it launches the built app as a black box through gui-drive.sh and posts lines into its
@@ -86,7 +86,7 @@ take_lock() {
     fi
     echo "feel-baseline: waiting for the timing lock ($(cat "$lock/owner" 2>/dev/null))"; sleep 10
   done
-  held=1; echo "${FEEL_PKG:-FE1} $$ feel-baseline $(date +%s)" > "$lock/owner"
+  held=1; echo "${FEEL_PKG:-feel} $$ feel-baseline $(date +%s)" > "$lock/owner"
 }
 held=0
 trap '[ "$held" = 1 ] && rm -rf "$lock"; rm -rf "$scratch"' EXIT

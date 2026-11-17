@@ -5,7 +5,7 @@
 # ending in / (everything below it), a glob (* within one path segment, ** across segments) or
 # a file, relative to the repository root; # starts a comment. Entries are only appended.
 
-# C2f-2: LeanTests G-Z and the manual's leftovers
+# LeanTests G-Z and the manual's leftovers
 LeanTests/DocCheck.lean
 LeanTests/Gui.lean
 LeanTests/GuiFeatures.lean
@@ -50,7 +50,7 @@ LeanTests/CommandMru.lean
 LeanTests/ThemeDesignerMouse.lean
 manual/lakefile.lean
 manual/Manual/Guide/GettingStarted.lean
-# C2f-1: LeanTests Unit, Engine, A-F modules and Support
+# LeanTests Unit, Engine, A-F modules and Support
 LeanTests/BlueprintBuild.lean
 LeanTests/WebCommands.lean
 LeanTests/MathlibDocs.lean
@@ -87,7 +87,7 @@ LeanTests/Support/TempDir.lean
 LeanTests/Support/Timing.lean
 LeanTests/Unit.lean
 
-# C2b: the engine and project layers and the roots (four files with string-literal lines over
+# the engine and project layers and the roots (four files with string-literal lines over
 # 100 columns are not listed: Engine/Types, Project/BlueprintCache, Project/Setup, EngineMain)
 Ideil.lean
 Ideil/Engine.lean
@@ -131,7 +131,7 @@ Main.lean
 IdeilGui.lean
 IdeilGui/
 lakefile.lean
-# C2a: the lower layers of the production code
+# the lower layers of the production code
 Ideil/Core/
 Ideil/Edit/
 Ideil/Lang/
@@ -144,7 +144,7 @@ Ideil/Project/OwnSource.lean
 LeanTests/OwnSourceLinks.lean
 manual/Manual/ApiMeta.lean
 
-# C2c: the command handlers, pixel painters, themes and view models (eleven files with string-literal
+# the command handlers, pixel painters, themes and view models (eleven files with string-literal
 # lines over 100 columns are not listed: PxImage, RunBlueprintFresh, RunBounds, RunCore, RunDiff,
 # RunNav, RunSearch, RunTreeOps, RunWebJump, RunWebTab, RunWorkspace)
 Ideil/UI/ColorPicker.lean
@@ -295,7 +295,7 @@ Ideil/UI/View/Overlays.lean
 Ideil/UI/View/Panes.lean
 Ideil/UI/View/StatusBar.lean
 
-# F-3: the four files C2b left out for their long string literals (now wrapped with string gaps)
+# the four files left out of the engine and project layers' entries above for their long string literals (now wrapped with string gaps)
 Ideil/Engine/Types.lean
 Ideil/Project/BlueprintCache.lean
 Ideil/Project/Setup.lean

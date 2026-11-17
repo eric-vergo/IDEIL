@@ -62,9 +62,9 @@ for c in c/*.c c/*.h c/*.m mac/*.c mac/*.h mac/*.m; do
   else echo "ok   $c: $lines lines"; fi
 done
 
-# F-3 (QA8-320): every C / Objective-C object of the project is built with -Werror (a warning fails the build)
+# every C / Objective-C object of the project is built with -Werror (a warning fails the build)
 echo "== C warnings are errors"
-# Round 6 B4: the objects are rows of `c_objects` tables, all compiled by the one `buildO` call in `cObj`;
+# The objects are rows of `c_objects` tables, all compiled by the one `buildO` call in `cObj`;
 # every `buildO`/`compileO` call in the lakefile must pass -Werror, and the tables must expand to `cObj`.
 nb="$(grep -cE '\b(buildO|compileO)\b .*srcJob' lakefile.lean)"
 nw="$(grep -E '\b(buildO|compileO)\b .*srcJob' lakefile.lean | grep -c -- '"-Werror"')"

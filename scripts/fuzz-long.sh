@@ -4,7 +4,7 @@
 # The long fuzz run, on request: ideil-fuzz (LeanTests/FuzzMain.lean) at fresh random seeds with
 # inputs four times as long as the qa.sh stage's, until the time is up; every seed it used is printed,
 # and each failing input is shrunk and written to tests/fixtures/fuzz/<target>/ as a regression case
-# (review it, fix the defect or name it open-<hash>.bin with its docs/qa/BUGS.md row, commit it).
+# (review it, fix the defect or name it open-<hash>.bin: a known open defect's input is named so, commit it).
 #   bash scripts/fuzz-long.sh [SECONDS] [ideil-fuzz options…]   (600 s by default)
 # Exit status: ideil-fuzz's (0 when every round passed, 1 on a failure, 2 on a bad argument).
 # Shell, not Lean: it builds the executable and starts it with crash dumps switched off.

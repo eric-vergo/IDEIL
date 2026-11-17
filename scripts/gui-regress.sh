@@ -18,11 +18,11 @@
 #   tests/gui/idle_cpu.sh         the idle GUI sleeps (a visible, frontmost window: under the GUI lock)
 #   tests/gui/golden.sh           the golden images of the chrome's stable states
 #   tests/gui/math_parity.sh      formulas of every path kind: LeAnTeX's pixels against stored shots of KaTeX in WebKit
-# Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): each check is a flow (the arms of `flow`) run by
+# Parallel runs (docs/decisions/WP6-X3-parallel-tests.md): each check is a flow (the arms of `flow`) run by
 # scripts/par.py on IDEIL_TEST_JOBS workers; the scripted ones are background instances
 # (IDEIL_GUI_BACKGROUND=1: never active, off-screen) without the GUI lock; idle_cpu takes the lock
 # itself (scripts/gui-lock.sh; re-entrant when the caller holds it); --no-idle leaves it out (a caller
-# that runs it in its own locked tail). Round 6 W1: with the user's watch toggle on for gui-regress or golden
+# that runs it in its own locked tail). With the user's watch toggle on for gui-regress or golden
 # (scripts/watch.sh), those flows run one at a time on the display (scripts/watch.sh drive); a flow that
 # fails watched runs once more hidden (`retried hidden`).
 # Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens] [--serial] [--no-idle] [--flow NAME]
@@ -36,8 +36,8 @@
 # Shell, not Lean: it drives the built app from outside through gui-drive.sh and calls the Python
 # pixel probes, as a black-box regression run.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "gui-regress: SKIP (not macOS)"; exit 0; }
@@ -57,8 +57,8 @@ out="${out:-/tmp/ideil-gui-regress.$(basename "$root")}"
 mkdir -p "$out"
 fail=0
 
-# round 6 T0: a probe that crashes or prints nothing is a FAIL (on a 1x display before T0 the infoview probe's
-# rectangle fell outside the shot and the comparison errored into a pass)
+# a probe that crashes or prints nothing is a FAIL (a rectangle outside the shot would
+# otherwise make the comparison error into a pass)
 isnum() { local v; for v in "$@"; do case "$v" in ''|*[!0-9]*) return 1;; esac; done; }
 run() {  # run <script> <fixture>   (RUN_ENV: extra "K=V" settings for the app)
   local res code
@@ -72,13 +72,13 @@ run() {  # run <script> <fixture>   (RUN_ENV: extra "K=V" settings for the app)
 # flow <name>: one check in this process; prints its lines and exits 1 when it failed.
 flow() {
 case "$1" in
-qa6_a12)  # QA6-A12: Ctrl-B leaves no sidebar edge line
-# QA6-A12: the sidebar's edge (`chrome.borderLine`: round 5 V2 Dark 2026 #2A2B2C, Dark+ #474747
+qa6_a12)  # Ctrl-B leaves no sidebar edge line
+# the sidebar's edge (`chrome.borderLine`: Dark 2026 #2A2B2C, Dark+ #474747
 # before) is the column with the most such pixels before Ctrl-B; afterwards that column must not
 # carry the line any more
 run qa6_a12_ctrl_b.txt nav.lean
 if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
-  # round 5 V3: right of the activity bar card (its own border is the same colour): from x 112 px
+  # right of the activity bar card (its own border is the same colour): from x 112 px
   read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/qa6_a12_start.png" 42 43 44 112)"
   after="$(python3 tests/gui/png_probe.py count "$out/qa6_a12_nosidebar.png" "$ex" 42 43 44)"
   echo "qa6_a12: edge column x=$ex had $en line pixels, after Ctrl-B $after"
@@ -86,26 +86,24 @@ if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
   elif [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL qa6_a12: sidebar line left after Ctrl-B"; fail=1; fi
 fi
 ;;
-# TX4 begin
 math_parity)  # formulas of every path kind, LeAnTeX against stored shots of KaTeX in WebKit, at 1x and 2x
 bash tests/gui/math_parity.sh "$out/math_parity" || fail=1
 ;;
-# TX4 end
-qa6_a01)  # QA6-A01: CJK / subscripts / Hangul drawn (shot for the eye)
+qa6_a01)  # CJK / subscripts / Hangul drawn (shot for the eye)
 run qa6_a01_glyphs.txt wide.lean
 ;;
-qa6_214)  # F-3 (QA6-214): math alphanumerics (shot for the eye)
-# F-3 (QA6-214): 𝓝 and the other math alphanumerics from STIX Two Math (shot for the eye)
+qa6_214)  # math alphanumerics (shot for the eye)
+# 𝓝 and the other math alphanumerics from STIX Two Math (shot for the eye)
 run qa6_214_nhds.txt wide.lean
 ;;
-qa7_403)  # QA7-403: modifier letters (shot for the eye)
-# final fix round (QA7-403): the modifier letters from Courier New (shot for the eye)
+qa7_403)  # modifier letters (shot for the eye)
+# final fix round: the modifier letters from Courier New (shot for the eye)
 run qa7_403_modifiers.txt wide.lean
 ;;
-infoview_click)  # U11: a click on Tactic state collapses the goals
-# U11: at 100x30 cells the goal rows are cells 61-99 x 4-12 of the infoview (WP3-U9: one row below the
+infoview_click)  # a click on Tactic state collapses the goals
+# at 100x30 cells the goal rows are cells 61-99 x 4-12 of the infoview (one row below the
 # command bar); a click on the Tactic state row (64, 2) collapses them: text there before, none after.
-# Round 5 V3: the composed layout puts the infoview's body (cells 60-99 from row 2) in its tile at
+# The composed layout puts the infoview's body (cells 60-99 from row 2) in its tile at
 # x 486, y 65 (points; the side bar 28 cells, the editor card from 252): the probe is the points
 # 490-740 x 103-281 (rows 4-13, inside the card's border)
 RUN_ENV="IDEIL_INFOVIEW_AUTO=off" run infoview_click.txt ok.lean
@@ -117,7 +115,6 @@ if [ -f "$out/infoview_click_open.png" ] && [ -f "$out/infoview_click_collapsed.
   elif [ "$before" -lt 1000 ] || [ "$after" -gt 50 ]; then echo "FAIL infoview_click: the click did not collapse Tactic state"; fail=1; fi
 fi
 ;;
-# FX13 begin
 dialog_shot)  # a dialog and the status bar in the window's shot, with the VS Code chrome off and on
 for ch in off on; do
   w="$(mktemp -d /tmp/ideil-dialog-shot.XXXXXX)"
@@ -137,16 +134,15 @@ for ch in off on; do
   rm -rf "$w"
 done
 ;;
-# FX13 end
-v2_dark2026)  # round 5 V2: Dark 2026's key roles
-# Round 5 V2: Dark 2026, the GUI default (tests/gui/v2_dark2026_mouse.txt on theme_sample.lean, chrome
-# on): per mille of the pixels near a role's colour (`nearpt`). Round 5 V3: the window is 1200 x 800
+v2_dark2026)  # Dark 2026's key roles
+# Dark 2026, the GUI default (tests/gui/v2_dark2026_mouse.txt on theme_sample.lean, chrome
+# on): per mille of the pixels near a role's colour (`nearpt`). The window is 1200 x 800
 # points and the rectangles are points of the composed layout: the editor background #121314 right
 # of the text, the side bar card #191A1B under the tree, the status area (the shell #191A1B), line 6's
 # `def` (text x 291, row 6 at y 177: keyword #FF7B72 ink, no Dark+ #569CD6), the palette's rows
 # #202122 under its selected first row #297AA0 (the widget at x 300-900, its rows from y 68), the
-# Problems tab's pill #2C2D2E (`list.inactiveSelectionBackground`) in the panel header (V3 dropped
-# V2's `panel-edge`: VS Code 1.145.2's panel has no accent edge)
+# Problems tab's pill #2C2D2E (`list.inactiveSelectionBackground`) in the panel header (no `panel-edge`
+# row: VS Code 1.145.2's panel has no accent edge)
 RUN_ENV="IDEIL_CHROME=on" run v2_dark2026_mouse.txt theme_sample.lean
 if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
   # v2near <png> <winW> <x0> <y0> <x1> <y1> <r> <g> <b> <tol>: print the share (per thousand) of the
@@ -169,10 +165,10 @@ if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
   if [ $v2fail -ne 0 ]; then echo "FAIL v2_dark2026: a Dark 2026 role has the wrong colour"; fail=1; fi
 fi
 ;;
-idle_cpu)  # F-2 (QA6-207): the idle GUI sleeps (< 3 % CPU over 10 s on ok.lean); a visible frontmost window, so under the GUI lock
+idle_cpu)  # the idle GUI sleeps (< 3 % CPU over 10 s on ok.lean); a visible frontmost window, so under the GUI lock
 if ! bash scripts/gui-lock.sh run --why "gui-regress idle_cpu ($root)" bash tests/gui/idle_cpu.sh; then echo "FAIL idle_cpu"; fail=1; fi
 ;;
-golden)  # WP5-T1b: the golden images of the chrome's stable states (tests/gui/golden.sh; `--update-goldens` rewrites them)
+golden)  # the golden images of the chrome's stable states (tests/gui/golden.sh; `--update-goldens` rewrites them)
 if ! bash tests/gui/golden.sh "$out/golden" ${GUI_REGRESS_UPDATE_GOLDENS:+--update-goldens}; then echo "FAIL golden images"; fail=1; fi
 ;;
 *) echo "gui-regress: no flow $1"; exit 2 ;;
@@ -188,7 +184,7 @@ all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click math_pari
 logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$jobs"
 for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f" "$out" "$f" "${GUI_REGRESS_UPDATE_GOLDENS:+ --update-goldens}" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)
-wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-regress)"  # round 6 W1: the user's watch toggle
+wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-regress)"  # the user's watch toggle
 if [ -n "$wsel" ]; then bash scripts/watch.sh drive "$wsel" -- "${par[@]}" "$jobs" || fail=1; else "${par[@]}" "$jobs" || fail=1; fi
 if [ $fail = 1 ] && [ "$serial" = 0 ]; then  # a flow that failed in parallel: once more, alone
   fail=0
@@ -196,7 +192,7 @@ if [ $fail = 1 ] && [ "$serial" = 0 ]; then  # a flow that failed in parallel: o
     [ "$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' "$logs/summary.tsv")" = ok ] && continue
     cp "$logs/$f.log" "$logs/$f.log.first"
     if bash scripts/gui-regress.sh "$out" --flow "$f" ${GUI_REGRESS_UPDATE_GOLDENS:+--update-goldens} >"$logs/$f.log" 2>&1; then
-      w1=alone; [ -n "$wsel" ] && grep -q "^$f	" "$logs/watch-summary.tsv" 2>/dev/null && w1=hidden  # round 6 W1
+      w1=alone; [ -n "$wsel" ] && grep -q "^$f	" "$logs/watch-summary.tsv" 2>/dev/null && w1=hidden
       how="failed in parallel"; [ "$w1" = hidden ] && how="failed while watched"
       sed -i '' "s/^$f	[^	]*	/$f	ok	/" "$logs/summary.tsv"; echo "gui-regress: retried $w1: $f ($how, log $logs/$f.log.first; passed $w1)"
     else fail=1; fi

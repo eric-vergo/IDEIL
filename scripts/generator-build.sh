@@ -14,7 +14,7 @@
 #   2. the main checkout's generator/.lake/packages (when this tree is a git worktree);
 #   3. manual/.lake/packages (verso, subverso and the dependencies they share with the manual);
 #   4. the forks' clones beside this repository (../verso, ../subverso, ../verso-blueprint);
-#   5. the shared test projects' packages (/tmp/rok5, /tmp/noper5: docs/PLAN-6.md "Test projects").
+#   5. the shared test projects' packages (/tmp/rok5, /tmp/noper5).
 # A checkout at the pinned revision with no local changes is copied as an APFS clone (its build
 # comes with it); a git repository that holds the revision is cloned locally and checked out at
 # it; a partial clone (one that fetches files on demand) is never a source, and git is told not to

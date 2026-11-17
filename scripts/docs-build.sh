@@ -45,8 +45,7 @@
 # --fingerprint prints the fingerprint and exits (bundle-app.sh uses it).
 # --selftest runs the generator-log and example-message checks on planted inputs, and the ratchet's
 # self-test, and exits
-# (scripts/qa.sh stage docs-selftest; the full mutation, a broken `{ref}` in a chapter, is in
-# docs/status/WP6-F5.md).
+# (scripts/qa.sh stage docs-selftest).
 # Not part of `lake build` of the app; scripts/qa.sh runs it as the stage `docs` (IDEIL_QA_DOCS=off
 # skips it). The first build fetches and builds verso (~1 GB under manual/.lake, a few minutes).
 # Exit status: 0 when fresh or built and every check passed, 1 on a failed build or check, 2 on a
@@ -54,7 +53,7 @@
 # Shell, not Lean: it orchestrates lake, shasum and grep over the generated site, and must run
 # without a built IDEiL.
 set -eu
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 # generator_problems EXIT LOG: prints why a run of ideil-manual failed (its exit status, the errors
 # Verso printed); prints nothing for a clean run.
 generator_problems() {

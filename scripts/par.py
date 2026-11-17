@@ -22,10 +22,10 @@ jobs that each keep several cores busy (a build, a suite of their own processes)
 first. `--late A,B,...`: jobs that start only once every other job has started and at most two others still
 run (a timing stage that wants a quieter machine). A held job is said once on stderr (`hold: ...`).
 
-Machine-wide slots (round 6 X3): before it starts a job, par.py takes one of IDEIL_TEST_SLOTS slots (default
+Machine-wide slots: before it starts a job, par.py takes one of IDEIL_TEST_SLOTS slots (default
 cores / 2; 0 = no limit), an exclusive `flock` on /tmp/ideil-test-slots/slot-<k>, held by par.py (not the job)
 until the job ends; every runner of every worktree (par.py, tests/pty/run_par.py shards) draws from the same
-slots, so three agents' suites share the machine instead of oversubscribing it, and a dead runner's slots are
+slots, so several worktrees' suites share the machine instead of oversubscribing it, and a dead runner's slots are
 free at once (the kernel drops its locks). `--no-slot A,B,...`: jobs that only coordinate other runners (whose
 own jobs take slots) start without one; `--no-slot '*'`: none takes a slot. Exit status: 0 when every job exited 0, else 1; 2 on a bad
 job file.

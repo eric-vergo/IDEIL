@@ -25,8 +25,8 @@
 # Shell, not Lean: it orchestrates lake, the engine and the Node harness around a Mathlib project
 # and times them, from outside the app.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=env.sh
 source "$HERE/scripts/env.sh"
@@ -232,7 +232,7 @@ if [ "$TUI" = 1 ]; then
         build=$(grep -Eo 'Build: exit [0-9]+ in [0-9.]+ s, [0-9]+ errors?' "$OUT/${e}_basic_build.txt" | head -1)
         echo "   $build (wall $(since "$t0") s)"
         # the panel shows the tail of the output, so the error line itself may have scrolled
-        # out (QA3-02); the header's error count is what the panel parsed
+        # out; the header's error count is what the panel parsed
         case "$build" in *", 1 error"*) ;; *) fail "$e" "build header does not report the Bad.lean error" ;; esac
       else
         dump "${e}_basic_build"; build="no exit line"; fail "$e" "build did not finish"

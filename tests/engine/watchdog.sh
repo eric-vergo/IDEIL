@@ -14,8 +14,8 @@
 # processes.
 set -u
 if [ -z "${bin:-}" ]; then
-  source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"  # round 6 X1
-  source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+  source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/crashpad-off.sh"
+  source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is a scratch directory
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; root="$(cd "$here/../.." && pwd)"
   cd "$root" || exit 1
   # shellcheck source=/dev/null
@@ -51,7 +51,7 @@ first=$(sed -n '1s/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.rss.out")
 if [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ] && [ -n "$first" ]; then wd_ok
 else wd_fail "watchdog RSS rule: $pids worker pids, $notes notes (want 2, 1)" "$out/wd.rss.out"; fi
 
-# 1b. F-V (QA6-520): growth while the worker elaborates (an `exact?` building its cache) is not
+# 1b. growth while the worker elaborates (an `exact?` building its cache) is not
 #     held against it: the first idle poll after the work re-measures; idle growth still kills
 slow="$out/wd-slow.lean"; printf '#eval IO.sleep 2500\ntheorem wd_slow : True := trivial\n' >"$slow"
 echo 500 >"$rss"
@@ -71,7 +71,7 @@ pids=$(sed -n 's/.* pid=\([0-9]*\) .*/\1/p' "$out/wd.work.out" | sort -u | wc -l
 early=$(grep -c 'note=worker restarted at 1600' "$out/wd.work.out")
 notes=$(grep -c 'note=worker restarted at 2700 MB (baseline 500 MB)' "$out/wd.work.out")
 if [ "$nb" -eq 1 ] && [ "$early" -eq 0 ] && [ "$pids" -eq 2 ] && [ "$notes" -eq 1 ]; then wd_ok
-else wd_fail "watchdog F-V work rule: $nb pid(s) after the work (want 1), $early early notes, $pids pids, $notes notes (want 2, 1)" "$out/wd.work.out"; fi
+else wd_fail "watchdog work rule: $nb pid(s) after the work (want 1), $early early notes, $pids pids, $notes notes (want 2, 1)" "$out/wd.work.out"; fi
 
 # 2. runaway #eval deleted
 loop="$out/wd-loop.lean"; fixed="$out/wd-fixed.lean"

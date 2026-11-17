@@ -193,7 +193,7 @@ class Tests:
             if fn.endswith(".lean"):
                 self.lean[fn[:-5]] = join_string_gaps(read(os.path.join(d, fn)))
         self.engine = read(os.path.join(ROOT, "tests", "engine", "run.sh"))
-        # WP5-T1b: what runs the gui scripts, and their text (for the stricter checks)
+        # what runs the gui scripts, and their text (for the stricter checks)
         self.runners = ""
         for f in ["scripts/gui-smoke.sh", "scripts/gui-regress.sh", "scripts/v3-shots.sh", "scripts/gui-session-check.sh",
                   "scripts/mac-smoke.sh", "scripts/mac-menu-check.sh"] + [os.path.join("tests", "gui", n) for n in os.listdir(os.path.join(ROOT, "tests", "gui")) if n.endswith(".sh")]:
@@ -247,7 +247,7 @@ class Tests:
         if layer == "gui script":
             for p in [("tests", "gui", ref + ".txt"), ("tests", "gui", ref + ".sh"), ("scripts", ref + ".sh")]:
                 if os.path.exists(os.path.join(ROOT, *p)):
-                    # WP5-T1b: a step script nothing runs tests nothing
+                    # a step script nothing runs tests nothing
                     if p[-1].endswith(".txt") and ref not in self.runners:
                         return f"tests/gui/{ref}.txt is run by no runner (gui-smoke, gui-regress, tests/gui/*.sh)"
                     return None
@@ -263,7 +263,7 @@ PLAIN = re.compile(r"none|n\.a\.( \(.*\))?|pending \(.*\)")
 
 
 def asserting(tests, ref):
-    """WP5-T1b: a gui step script asserts when it has `expect` steps or its runner checks something after it
+    """A gui step script asserts when it has `expect` steps or its runner checks something after it
     (a trace grep / png probe / file check naming the script's shots or the script)."""
     t = tests.guitext.get(ref)
     if t is None:
@@ -281,7 +281,7 @@ WEAK = []
 def check_cells(tests, kind, n, cells, errors, ids=()):
     """-> 'covered' | 'pending' | 'none', per-layer bools."""
     has = {}
-    # WP5-T1b: a backticked `@name` in the feature's text must be addressed by a cited gui step script
+    # a backticked `@name` in the feature's text must be addressed by a cited gui step script
     want = [w for w in re.findall(r"`@([^`\s]+)`", " ".join(ids)) if w != "name"]
     scripts = [strip_code(t) for t in split_refs(cells[3]) if t.startswith("`") and strip_code(t) in tests.guitext]
     for w in want:  # some cited step script must press / move at that target
@@ -309,7 +309,7 @@ def check_cells(tests, kind, n, cells, errors, ids=()):
                 errors.append(f"FEATURES.md:{n}: {layer}: bad cell token {tok!r} (refs go in backticks)")
         has[layer] = refs > 0
     covered = any(has[l] for l in LAYERS[:4])
-    # WP5-T1b: a row whose four test cells all say `n.a.` has a written reason (not a gap)
+    # a row whose four test cells all say `n.a.` has a written reason (not a gap)
     na = all(c.strip().startswith("n.a.") for c in cells[:4])
     return ("covered" if covered else "pending" if pending else "na" if na else "none"), has
 
@@ -580,7 +580,7 @@ def main():
     print(f"registry: {len(reg['command'])} commands, {len(reg['menu'])} menu entries, {len(reg['key'])} key bindings, "
           f"{len(reg['config'])} config keys, {len(reg['env'])} env vars")
     weak_rows = sorted(set(n for n, _ in WEAK))
-    print(f"gui refs without an assertion (shots only; WP5-T1b): {len(WEAK)} refs on {len(weak_rows)} rows"
+    print(f"gui refs without an assertion (shots only): {len(WEAK)} refs on {len(weak_rows)} rows"
           + (" (--weak lists them)" if WEAK and "--weak" not in sys.argv else ""))
     if "--weak" in sys.argv:
         for n, r in WEAK:

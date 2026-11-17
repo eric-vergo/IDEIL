@@ -1,6 +1,6 @@
 # tests/harness: drive the real `ideil` binary with keys, screenshots and text dumps
 
-This directory is the "computer use" surface for QA agents. `daemon.mjs` runs one app under
+This directory is the "computer use" surface for exploring the terminal UI by script. `daemon.mjs` runs one app under
 `node-pty` and feeds its output to two terminals:
 
 - an `@xterm/headless` terminal, the **oracle** for text, cursor and per-cell attributes
@@ -59,12 +59,12 @@ $H stop                                   # stops the daemon (and the app, if ru
 
 Named keys: `Enter Tab S-Tab Space BS Backspace Del Ins Up Down Left Right C-Up C-Down
 C-Left C-Right Home End C-Home C-End PgUp PgDn Esc F1..F12 C-a..C-z PasteStart PasteEnd`,
-the WP2-C/P1 additions (`S-*`, `C-S-*`, `C-PgUp`, `A-Left` ..., full list in
+the further keys (`S-*`, `C-S-*`, `C-PgUp`, `A-Left` ..., full list in
 `tests/scenarios/README.md`),
 plus `M-<key>` (Esc prefix) and any single character. Defined in `keys.mjs` and mirrored as
 `<Name>` in `tests/pty/harness_py.py`.
 
-IDEiL bindings (from WP-01; the full key map is docs/decisions/WP2-P1-keymap.md): Ctrl-S save, Ctrl-Q quit (twice when dirty; Esc cancels),
+IDEiL bindings (the full key map is docs/decisions/WP2-P1-keymap.md): Ctrl-S save, Ctrl-Q quit (twice when dirty; Esc cancels),
 Ctrl-Z / Ctrl-Y undo / redo, F9 goals pane (needs at least 57 columns), F1 command palette,
 Ctrl-L redraw, Ctrl-Home / Ctrl-End start/end of file. Status bar (last row):
 `IDEiL  <path>[*]  Ln L, Col C  | engine: .. | kernel: .. | check: ..`. The row above it is
@@ -104,7 +104,7 @@ Replay a failure with the same `--seed`. Timing still varies, so replays are clo
   repaint. After `resize`, `expect` text that only the new layout can produce.
 - `expect "IDEiL"` matches stale frames too. Prefer something that changed, such as
   `Ln 3, Col 7` or `\*` for dirty.
-- Key latency is up to ~200 ms (WP-01 stdin-latency). Never sleep a fixed time. Use `expect`.
+- Key latency is up to ~200 ms (stdin latency). Never sleep a fixed time. Use `expect`.
 - `shot` waits until the browser has consumed all the output so far, plus two animation
   frames. If it times out (10 s), check `status` for the browser error.
 - Only one app per daemon. For two at once, set a different `IDEIL_HARNESS_PORT` and

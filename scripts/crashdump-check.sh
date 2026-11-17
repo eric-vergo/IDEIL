@@ -11,7 +11,7 @@
 # It only reads the folders; it never deletes or moves anything in them.
 # Folders: IDEIL_CRASHPAD_DIRS (':'-separated), default every ~/Library/Application Support/*/Crashpad.
 # A new dump counts as ours when its strings name this checkout (PWD, executable); others (another
-# agent's checkout, VS Code itself) are listed as `foreign` and do not fail. IDEIL_CRASHDUMP_STRICT=1
+# checkout of the project, VS Code itself) are listed as `foreign` and do not fail. IDEIL_CRASHDUMP_STRICT=1
 # counts every new dump. Offenders print as `<size> <executable> <dump>`.
 # Other environment: IDEIL_CRASHDUMP_SETTLE (seconds `compare` waits first, default 5, so a handler
 # still writing its file is seen); IDEIL_CRASHDUMP_ROOT is exported by `run` for the dumps' strings.

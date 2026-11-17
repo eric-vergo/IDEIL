@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The one gate a batch runs before it lands (docs/AGENT-RULES.md "Gates"), on its branch with main
-# merged in:
+# The one gate a change runs before it lands, on its branch with main
+# merged in (it builds, runs the change's own tests, and runs the fast static and documentation
+# checks of `qa.sh --quick`):
 #
 #   bash scripts/batch-gate.sh --id <ID> [--targets "<exe> ..."] [--units <a,b,...>]
 #        [--test "<command>"]... [--manual] [--frames] [--proofs] [--no-build]
@@ -10,9 +11,9 @@
 #
 # 1. The build with warnings as errors: `lake build --wfail` and the executables of --targets
 #    (`ideil-gui-test ideil-test ideil-engine-test ideil-fuzz`, the product executables when the
-#    batch changed what they contain), LEAN_NUM_THREADS=8. `ideil-gui-test` is always built (the
+#    change touched what they contain), LEAN_NUM_THREADS=8. `ideil-gui-test` is always built (the
 #    pinned units below need it).
-# 2. The batch's own tests: --units runs those stub-suite units by name (IDEIL_TEST_UNITS, under a
+# 2. The change's own tests: --units runs those stub-suite units by name (IDEIL_TEST_UNITS, under a
 #    scratch home), with the units that pin recorded values across themes (PINNED_UNITS) always
 #    added; each --test is one shell command run from the checkout (a unit-suite selector, a
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
@@ -26,19 +27,19 @@
 #    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, the kernel replay
 #    and the generated manual page) run when the branch changed `proofs/` or a module the proofs
 #    import, or with --proofs.
-# 4. --frames (the batch changed what a frame draws): the stub units that guard the recorded digests
+# 4. --frames (the change alters what a frame draws): the stub units that guard the recorded digests
 #    (tests/b5/hit-digests.txt, tests/th/frame-digests.txt, tests/th/screen-digests.txt) must pass on
-#    the merged head; re-record a file whose guard fails (docs/AGENT-RULES.md "Gates", item 4).
-# 5. --manual (the batch touched the manual): the full manual build, scripts/docs-build.sh, which
+#    the merged head; re-record a file whose guard fails.
+# 5. --manual (the change touched the manual): the full manual build, scripts/docs-build.sh, which
 #    takes a gate place first (scripts/gate-slot.py, at most two heavy runs at once) and fails
 #    without building when none is free after 40 waits.
 #
 # Every step runs; the summary lists each with ok or FAIL and the log under /tmp/<ID>-gate/, then the
-# `qa.sh --quick` stages this run did not cover (`not run: ...`, for the batch's status file), and the
+# `qa.sh --quick` stages this run did not cover (`not run: ...`), and the
 # last line is `BATCH GATE PASS` (exit 0) or `BATCH GATE FAIL` (exit 1). Start it as an ordinary
 # command of your shell (in the background if it is long), never under nohup or a detached `&`.
 # --selftest checks the argument parsing, the summary, the exit status on stand-in steps, and that
-# every stage of scripts/qa.sh is named here as run or as left to the sentinel.
+# every stage of scripts/qa.sh is named here as run or as left to a full `qa.sh --quick` run.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
@@ -62,7 +63,7 @@ done
 
 # the digests' guard units (`IDEIL_TEST_UNITS` names)
 FRAME_UNITS="PixelHitPath.run,ThCompose.runAll,ThProv.runAll"
-# stub units that pin a recorded value another batch's change can move (the Normal themes' digests)
+# stub units that pin a recorded value another change can move (the Normal themes' digests)
 PINNED_UNITS="ThFixes.run"
 # the stages of `qa.sh --quick` this gate runs every time (step 3), by their qa.sh names
 STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites reach product-names merge-markers gui-flows registry
@@ -71,7 +72,7 @@ par-selftest docs-selftest accept-selftest style doc-check abbrev-sync theme-syn
 dmg-layout menu-check-guard feature-coverage api"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
-# the stages left to the sentinel's `qa.sh --quick` (whole suites, slow or machine-wide checks)
+# the stages left to a full `qa.sh --quick` run (whole suites, slow or machine-wide checks)
 LEFT_STAGES="unit unit-timing gui-<k> gui-timing engine-unit auto-blueprint fuzz pty provenance
 dmg-build crashdump"
 # the test executables doc-check reads the modules of (their build output must be current)
@@ -158,7 +159,7 @@ if [ "$selftest" = 1 ]; then
   [ "$st" = 1 ] || { echo "selftest: a gate that ran nothing must not pass"; bad=1; }
   bash "$0" --bogus >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: an unknown argument must exit 2"; bad=1; }
   bash "$0" >/dev/null 2>&1; [ $? = 2 ] || { echo "selftest: --id is required"; bad=1; }
-  # every qa.sh stage is named here, as run every time, run when needed or left to the sentinel
+  # every qa.sh stage is named here, as run every time, run when needed or left to a full `qa.sh --quick` run
   known=" $(echo $STATIC_STAGES $COND_STAGES $LEFT_STAGES) "
   for s in $(qa_stages); do
     case "$known" in *" $s "*) ;; *) echo "selftest: qa.sh stage $s is not named in batch-gate.sh"; bad=1 ;; esac
@@ -199,7 +200,7 @@ sel="${units:+$units,}$PINNED_UNITS"; [ "$frames" = 1 ] && sel="$sel,$FRAME_UNIT
 step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST_UNITS="$1" .lake/build/bin/ideil-gui-test' _ "$sel"
 # the engine program on the command line, every time: a file's Lake lookup runs to its end in a folder no
 # trust record covers and the project's options apply; a file Lake gives no answer for gets no verdict
-# (the engine suite's `lookup` lane, well under a minute: the whole engine suite is the sentinel's, and a
+# (the engine suite's `lookup` lane, well under a minute: the whole engine suite is the full run's, and a
 # change that broke every command-line lookup once landed between two of its runs)
 step engine-lookup bash -c 'lake build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null &&
   ENGINE_LANE=lookup bash tests/engine/run.sh'

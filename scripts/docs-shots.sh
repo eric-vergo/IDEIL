@@ -37,10 +37,10 @@
 # clone is made under /tmp and removed afterwards); without it that script is skipped.
 # DOCS_SHOTS_TIMEOUT: seconds before one run of the app is killed (default 90).
 #
-# Opens app windows: run it holding the GUI lock (docs/PLAN-6.md, "GUI-input lock"):
+# Opens app windows: run it holding the GUI lock:
 #   until mkdir /tmp/ideil-gui.lock 2>/dev/null; do sleep 20; done; bash scripts/docs-shots.sh; rmdir /tmp/ideil-gui.lock
 # The script refuses to run when the lock is not held.
-# Round 6 W1: with the user's watch toggle on for docs-shots (scripts/watch.sh) and the watch slot free,
+# With the user's watch toggle on for docs-shots (scripts/watch.sh) and the watch slot free,
 # every run is shown on the display (IDEIL_GUI_WATCH=1 through gui-drive.sh, a caption, paced), one after
 # the other as always; the caller's lock covers them.
 # Exit status: 0 on PASS or SKIP (not macOS), 1 when a script or shot failed, 2 when the lock is not
@@ -58,7 +58,7 @@ if [ $# -eq 0 ] || [ "$1" = --list ]; then
   [ "${1:-}" = --list ] && { printf '%s\n' "${names[@]}"; exit 0; }
 else names=("$@"); fi
 source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash-handler dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
@@ -74,7 +74,7 @@ rm -rf /tmp/ideil-docs-shots; mkdir -p /tmp/ideil-docs-shots; tmp="$(cd /tmp/ide
 hdiutil create -quiet -type SPARSE -fs HFS+ -volname Home -size 256m "$tmp/home" \
   && hdiutil attach -quiet -nobrowse -noautoopen "$tmp/home.sparseimage" && [ -d "$home" ] \
   || { echo "docs-shots: could not attach the image as $home"; rm -rf "$tmp"; exit 2; }
-watched=0; total=$(( ${#names[@]} * 2 )); k=0  # round 6 W1: the user's watch toggle
+watched=0; total=$(( ${#names[@]} * 2 )); k=0  # the user's watch toggle
 if [ -n "$(bash scripts/watch.sh want docs-shots)" ]; then
   if bash scripts/watch.sh claim docs-shots $$; then watched=1; echo "watch: watched docs-shots on this display ($(basename "$root"))"; fi
 fi

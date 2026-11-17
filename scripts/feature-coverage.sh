@@ -14,7 +14,7 @@
 # Shell, not Lean: it builds the dump with lake and hands it to scripts/feature-coverage.py, which
 # does the text processing of the Markdown matrix.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 lake="${LAKE:-${ELAN_HOME:-$HOME/.elan}/bin/lake}"

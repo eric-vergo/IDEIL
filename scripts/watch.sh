@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Watch mode (round 6 W1, docs/decisions/WP6-W1-watch-mode.md): the user's toggle that shows exactly one
+# Watch mode (docs/decisions/WP6-W1-watch-mode.md): the user's toggle that shows exactly one
 # scripted GUI suite on his display, the traditional way (a visible window, one flow after the other, a
 # caption saying what it is), while every other suite stays hidden and parallel. Off by default.
 #   bash scripts/watch.sh on [--suite NAME]   turn it on (NAME: gui-smoke, the default; gui-regress, golden,
-#                                             docs-shots, t1b); the user's switch: agents never use on / off
+#                                             docs-shots, t1b); the user's switch: no script turns it on or off
 #   bash scripts/watch.sh off                 turn it off (the history of watched runs is kept)
 #   bash scripts/watch.sh status              on or off, which suite, since when, the last watched runs
 #   bash scripts/watch.sh selftest            the toggle file, the env override, the slot claim with two
@@ -62,7 +62,7 @@ suite() { local s="${IDEIL_WATCH_SUITE:-$(get suite)}"; echo "${s:-gui-smoke}"; 
 put() {
   local f; f="$(statefile)"; mkdir -p "$(dirname "$f")" || return 1
   {
-    echo "# IDEiL watch toggle (scripts/watch.sh; the user's: agents never turn it on or off, they honour it)"
+    echo "# IDEiL watch toggle (scripts/watch.sh; the user's: no script turns it on or off, they honour it)"
     echo "state=$1"; echo "suite=$2"; echo "since=$(now_s)"
     grep '^run=' "$f" 2>/dev/null | tail -20
   } >"$f.$$" && mv "$f.$$" "$f"

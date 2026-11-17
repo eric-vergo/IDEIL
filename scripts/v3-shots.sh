@@ -10,15 +10,15 @@
 #   V3_SHOTS_ENV: extra "K=V ..." settings (e.g. IDEIL_WEB_TEST_URL=file://...).
 #   IDEIL_GUI_SCALE=2 (2x on any display; V3_SHOTS_ENV=IDEIL_GUI_SCALE=1 overrides it).
 #   V3_SHOTS_EMPTY=1: no folder and no file (the empty window: the Welcome tab).
-# Round 6 X3: a background instance (IDEIL_GUI_BACKGROUND=1: never active, off-screen; no GUI lock needed);
+# A background instance (IDEIL_GUI_BACKGROUND=1: never active, off-screen; no GUI lock needed);
 # GUI_FOREGROUND=1: the visible, frontmost window (hold scripts/gui-lock.sh then).
 # Exit status: 0 on success or SKIP (not macOS), 1 when the build fails, 2 when the repository
 # cannot be entered.
 # Shell, not Lean: it prepares a project copy and drives the built app from outside through
 # gui-drive.sh.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 script="$(cd "$(dirname "${1:-$root/tests/gui/v3_reference_mouse.txt}")" && pwd)/$(basename "${1:-$root/tests/gui/v3_reference_mouse.txt}")"
 out="${2:-/tmp/ideil-v3-shots.$(basename "$root")}"
@@ -33,13 +33,13 @@ args=("$work/review" "$work/review/Review/Basic.lean")
 [ "${V3_SHOTS_EMPTY:-0}" = 1 ] && args=()
 # shellcheck disable=SC2086
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
-[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }  # round 6 W1: watched (scripts/watch.sh)
+[ "${IDEIL_GUI_WATCH:-0}" = 1 ] && { bg=watch; script="$(bash "$root/scripts/watch.sh" pace "$script")"; }  # watched (scripts/watch.sh)
 (cd "$work" && env IDEIL_GUI_BACKGROUND=$bg IDEIL_RECOVERY=off IDEIL_RECENT=off IDEIL_CONFIG="$cfg" IDEIL_THEME=off IDEIL_GIT=off IDEIL_CHROME=on \
   IDEIL_ENGINE=off IDEIL_GUI_NO_DIALOGS=1 IDEIL_SESSION=off IDEIL_SCRATCH_HISTORY=off IDEIL_GUI_STDERR=1 \
   IDEIL_GUI_SCRIPT="$script" IDEIL_GUI_SHOT_DIR="$out" IDEIL_GUI_SCALE=2 ${V3_SHOTS_ENV:-} \
   "$root/.lake/build/bin/ideil-gui" ${args[@]+"${args[@]}"} >"$work/gui.log" 2>&1) &
 pid=$!
-# round 6 X3: the watchdog's output away from ours (as in gui-drive.sh: a caller's `$(…)` waited for its
+# the watchdog's output away from ours (as in gui-drive.sh: a caller's `$(…)` waited for its
 # `sleep` to end, so every run took V3_SHOTS_TIMEOUT seconds), and its sleep killed with it
 ( sleep "${V3_SHOTS_TIMEOUT:-120}"; kill "$pid" 2>/dev/null && touch "$work/timeout" ) </dev/null >/dev/null 2>&1 &
 dog=$!

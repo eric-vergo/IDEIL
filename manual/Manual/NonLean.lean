@@ -830,11 +830,12 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/preflight.sh` (code)
 
-  IDEiL preflight: exercise every capability the overnight build needs, in the order the agents
-  will need them, so permission prompts and environment snags show up now. Why not Lean: Shell, not
-  Lean: it probes the machine itself (elan, lake, git, pmset, screen capture, sockets) and must run
-  before anything of IDEiL is built. Licence: Apache-2.0. Defines `ok`, `warn`, `bad`, `section`,
-  `have`.
+  IDEiL preflight: checks that this machine can build, test, launch and inspect IDEiL, and makes
+  the Mathlib test project the Mathlib checks use; it exercises each capability in the order a
+  build, a test run and a manual inspection need it, so permission prompts and environment snags
+  show up now. Why not Lean: Shell, not Lean: it probes the machine itself (elan, lake, git, pmset,
+  screen capture, sockets) and must run before anything of IDEiL is built. Licence: Apache-2.0.
+  Defines `ok`, `warn`, `bad`, `section`, `have`.
 
 : `scripts/purity-check.sh` (code)
 
@@ -990,10 +991,9 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/style-check.sh` (code)
 
-  The style gate's entry point (qa.sh's `style` stage, the style-pass agents): runs
-  `scripts/style-check.py` with the same arguments. Why not Lean: Shell, not Lean: the entry point
-  qa.sh and the agents call; the checking is the Python next to it, which runs without building
-  anything. Licence: Apache-2.0.
+  The style gate's entry point (qa.sh's `style` stage): runs `scripts/style-check.py` with the same
+  arguments. Why not Lean: Shell, not Lean: the entry point qa.sh and the gates call; the checking
+  is the Python next to it, which runs without building anything. Licence: Apache-2.0.
 
 : `scripts/style-enforced.txt` (config)
 
@@ -1570,10 +1570,9 @@ file := "Test-suites-and-harness"
 
 : `tests/gui/mac_qa6_a04_a08.sh` (code)
 
-  Real-input regression for two fixed bugs: more than 16 typed characters per frame were dropped,
-  and F12 / Shift-F12 wrote raylib's screenshotNNN.png into the cwd. Why not Lean: Shell, not Lean:
-  it types into the built app from outside with real key events (mac-drive.sh). Licence:
-  Apache-2.0. Defines `D`.
+  Real-input check of two behaviours: more than 16 typed characters per frame all arrive, and F12 /
+  Shift-F12 write no screenshotNNN.png into the cwd. Why not Lean: Shell, not Lean: it types into
+  the built app from outside with real key events (mac-drive.sh). Licence: Apache-2.0. Defines `D`.
 
 : `tests/gui/mac_tap_check.sh` (code)
 
@@ -1606,10 +1605,10 @@ file := "Test-suites-and-harness"
 : `tests/gui/math_parity.sh` (code)
 
   The pixel comparison of formulas drawn by LeAnTeX with stored shots of KaTeX in WebKit (made
-  while IDEiL still had a web-view renderer; `--regen` refuses and says how) on every kind of path
-  of the display list and on characters KaTeX's fonts lack, at 1x and 2x, as hidden background
-  instances. Why not Lean: Shell, not Lean: it runs the built app from outside and compares its
-  shots with a Python probe. Licence: Apache-2.0. Defines `shot`.
+  outside IDEiL; `--regen` refuses and says how) on every kind of path of the display list and on
+  characters KaTeX's fonts lack, at 1x and 2x, as hidden background instances. Why not Lean: Shell,
+  not Lean: it runs the built app from outside and compares its shots with a Python probe. Licence:
+  Apache-2.0. Defines `shot`.
 
 : `tests/gui/site-copy.sh` (code)
 
@@ -1636,6 +1635,27 @@ file := "Test-suites-and-harness"
   site's JSON and rewrites a text template with the standard library, from the shell runner.
   Licence: Apache-2.0. Defines `first_source`, `decl_count`, `declaring_files`, `layout`,
   `linked_proof_node`, `main`.
+
+: `tests/gui/proved-shots/run.sh` (code)
+
+  Makes the screenshots in `docs/proved/shots` again: the editor's marks in hidden instances of the
+  test build (the flows beside it), the generated sites of small projects and of the large example
+  and Rokicki projects in headless Chromium, every project in a folder of a disk image attached as
+  `/Volumes/Home` so that no picture names a scratch folder. Why not Lean: Shell, not Lean: it
+  drives the built app from outside through `scripts/gui-drive.sh`, runs the toolchain's lake on
+  fixture projects, attaches the image with hdiutil and starts the headless browser. Licence:
+  Apache-2.0. Defines `cleanup`, `wanted`, `fresh`, `crop`, `drive`, `project`, `editor_rows`,
+  `rebuilt`, `site`, `small`, `replay_state`, `site_rows`, `big`, `example_rows`, `created`,
+  `rokicki_rows`.
+
+: `tests/gui/proved-shots/shots.mjs` (code)
+
+  The headless-browser half of `tests/gui/proved-shots/run.sh`: cuts the editor's pictures out of
+  the app's shots, and serves each generated site on 127.0.0.1 and takes the pictures of its row
+  (Project Stats bands, node views after a click on the graph, chapter cards, the graph, the
+  Blueprint Summary). Why not Lean: Node, not Lean: Playwright, which drives Chromium, is an npm
+  package already installed under `tests/harness/node_modules`. Licence: Apache-2.0. Defines
+  `serve`, `open`, `element`, `clickNode`, `card`, `take`, `crop`, `sites`.
 
 : `tests/gui/v7_sweep.sh` (code)
 
@@ -2162,7 +2182,7 @@ file := "QA-and-review-tools"
 
   IDEiL's parity runner: metrics M1-M12 on hidden background instances (the feel runner's
   scenarios, launches with an exec stamp, the 500,001-line file, a Rokicki copy for open, goals,
-  memory and idle CPU, FE7's goal probe beside 24 burners, elab-parity.sh --server), each stretch
+  memory and idle CPU, the goal probe beside 24 burners, elab-parity.sh --server), each stretch
   under the machine-wide timing lock, then the table and the gate of
   `tests/parity/ideil/parity.py`. Why not Lean: Shell, not Lean: it launches the built app and
   engine as black boxes from outside, around the locks. Licence: Apache-2.0. Defines
@@ -2309,9 +2329,9 @@ file := "Test-data"
 
 : `tests/b5/hit-digests.txt` (fixture)
 
-  The GUI hit path's and composed frame's digests per state, written before the view-model refactor
-  and checked by `LeanTests/PixelHitPath.lean`. Why not Lean: A table of digests read by a Lean
-  test. Licence: Apache-2.0.
+  The GUI hit path's and composed frame's digests per state, checked by
+  `LeanTests/PixelHitPath.lean`. Why not Lean: A table of digests read by a Lean test. Licence:
+  Apache-2.0.
 
 : `tests/art/hashes.txt` (fixture)
 
@@ -2323,21 +2343,34 @@ file := "Test-data"
 : `tests/th/frame-digests.txt` (fixture)
 
   The digests of every preset's frame of every sample scene in the GUI with and without pixel
-  chrome and in the terminal, written before the editor's information recolour compared provenance
-  and checked by `LeanTests/ThProv.lean`. Why not Lean: A table of digests read by a Lean test.
-  Licence: Apache-2.0.
+  chrome and in the terminal, checked by `LeanTests/ThProv.lean`. Why not Lean: A table of digests
+  read by a Lean test. Licence: Apache-2.0.
 
 : `tests/th/screen-digests.txt` (fixture)
 
   The digests of the window frame the GUI shell draws (`IdeilGui.screenOf`) for every
-  `PixelHitPath` state, written before the theme designer's preview was composed into the window
-  and checked by `LeanTests/ThCompose.lean`. Why not Lean: A table of digests read by a Lean test.
-  Licence: Apache-2.0.
+  `PixelHitPath` state, checked by `LeanTests/ThCompose.lean`. Why not Lean: A table of digests
+  read by a Lean test. Licence: Apache-2.0.
 
 : `tests/gui/docs_project/**` (fixture)
 
   A small Lean project the manual's screenshots are taken on. Why not Lean: Test input. Licence:
   Apache-2.0.
+
+: `tests/gui/proved-shots/*.txt` (fixture)
+
+  The step files of `tests/gui/proved-shots/run.sh`: the editor's marks, one state per flow. Why
+  not Lean: Test scripts in the GUI's step language. Licence: Apache-2.0.
+
+: `tests/gui/proved-shots/editor/**` (fixture)
+
+  The small Lean projects the editor's screenshots in `docs/proved/shots` are taken on. Why not
+  Lean: Test input. Licence: Apache-2.0.
+
+: `tests/gui/proved-shots/sites/**` (fixture)
+
+  The small Lean projects, informal claims and TeX blueprint whose generated sites the screenshots
+  in `docs/proved/shots` show. Why not Lean: Test input. Licence: Apache-2.0.
 
 
 # Vendored third-party

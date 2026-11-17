@@ -364,7 +364,7 @@ function main(argv) {
     if (!best) return 'none';
     return [best.id, best.b.X, best.b.Y, best.b.Width, best.b.Height].join(' ');
   }
-  if (cmd === 'webwindow') {  // round 4 B3
+  if (cmd === 'webwindow') {
     var pids2 = argv[1].split(',').map(Number);
     var ws = allWindows()
       .filter(function (w) { return pids2.indexOf(w.kCGWindowOwnerPID) >= 0 && w.kCGWindowLayer === 0; })
@@ -396,7 +396,7 @@ function main(argv) {
     }
     return 'ok';
   }
-  if (cmd === 'tap') {  // F-3 (QA8-302): down and up `ms` apart (default 8) with no motion event first
+  if (cmd === 'tap') {  // down and up `ms` apart (default 8) with no motion event first
     var hold = argv.length > 3 ? n[3] : 8;
     post($.kCGEventLeftMouseDown, n[1], n[2], $.kCGMouseButtonLeft, 1); sleepMs(hold);
     post($.kCGEventLeftMouseUp, n[1], n[2], $.kCGMouseButtonLeft, 1);
@@ -445,7 +445,7 @@ function main(argv) {
   if (cmd === 'release') { release(n[1], n[2]); return 'ok'; }
   if (cmd === 'move') { post($.kCGEventMouseMoved, n[1], n[2], $.kCGMouseButtonLeft, 0); return 'ok'; }
   if (cmd === 'wheel') {
-    // WP4-W5: n[3] line notches (positive: down), one event each; `shift` holds Shift
+    // n[3] line notches (positive: down), one event each; `shift` holds Shift
     post($.kCGEventMouseMoved, n[1], n[2], $.kCGMouseButtonLeft, 0); sleepMs(50);
     var count = Math.abs(n[3] || 1), dir = (n[3] || 1) < 0 ? 1 : -1;
     var shiftHeld = argv[4] === 'shift';

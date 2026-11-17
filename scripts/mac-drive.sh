@@ -79,7 +79,7 @@
 # Shell, not Lean: it orchestrates osascript, screencapture and ps to observe and drive the app from
 # outside, and must work with any build of it, installed or not.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 here="$(cd "$(dirname "$0")" && pwd)"
 bundle_id="io.github.eric-vergo.ideil"
 
@@ -88,7 +88,7 @@ die() { echo "mac-drive: $*" >&2; exit 1; }
 # jxa <verb> [args...]: run scripts/mac-drive.js under osascript (JXA) with no pinned pid, for the
 # read-only queries (window, webwindow, frontpid); prints the helper's output.
 jxa() { osascript -l JavaScript "$here/mac-drive.js" "$@"; }
-# F-3 SAFETY: every event-posting helper is pinned to the IDEiL pid (docs/QA-GUI.md "Safety")
+# SAFETY: every event-posting helper is pinned to the IDEiL pid (docs/QA-GUI.md "Safety")
 ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive.js" "$@"; }
 
 # ideil_pid: print the pid to drive: $IDEIL_PID, which must be set, be a number, name a running
@@ -147,10 +147,10 @@ geometry_file() {
     d="${d%/}"
     [ -f "$d/ideil-gui-geometry-$pid.txt" ] && { echo "$d/ideil-gui-geometry-$pid.txt"; return; }
   done
-  die "no geometry file ideil-gui-geometry-$pid.txt (is the app new enough? QA-0)"
+  die "no geometry file ideil-gui-geometry-$pid.txt (is the app new enough?)"
 }
 
-# Round 5 V3: the targets file (`name x y w h` in window points, `#tile col row cols rows x y`,
+# The targets file (`name x y w h` in window points, `#tile col row cols rows x y`,
 # `#cell cw ch cols rows` with the cell in hundredths of a point) next to the geometry file.
 targets_file() {
   local g; g="$(geometry_file)"; local t="${g/ideil-gui-geometry-/ideil-gui-targets-}"
@@ -182,7 +182,7 @@ cell_tiles() {
 }
 
 # cell centre: window bounds (points, title bar included) + geometry (pixels, dpi%); the content
-# area is the bottom renderH/scale points of the window. Round 5 V1: geometry field 8 is the pixel
+# area is the bottom renderH/scale points of the window. Geometry field 8 is the pixel
 # status band's height in points (0/absent: none); the last row (the status row) is its centre.
 cell() {
   need_pid
@@ -223,11 +223,11 @@ lettercode() {
     0) echo 29 ;; ']') echo 30 ;; o) echo 31 ;; u) echo 32 ;; '[') echo 33 ;; i) echo 34 ;;
     p) echo 35 ;; l) echo 37 ;; j) echo 38 ;; k) echo 40 ;; ';') echo 41 ;; ',') echo 43 ;;
     /) echo 44 ;; n) echo 45 ;; m) echo 46 ;; .) echo 47 ;; '`') echo 50 ;; ' ') echo 49 ;;
-    '\') echo 42 ;; "'") echo 39 ;;  # round 6 M2: TeX needs the backslash
+    '\') echo 42 ;; "'") echo 39 ;;  # TeX needs the backslash
     *) return 1 ;;
   esac
 }
-# Round 6 M2: the US-layout key under a shifted character (`$` is Shift-4), for `type`: the Unicode key
+# The US-layout key under a shifted character (`$` is Shift-4), for `type`: the Unicode key
 # events of `ev type` arrive in GLFW as the key code 0 they carry (an `a`).
 shiftcode() {
   [ ${#1} -eq 1 ] || return 1
@@ -265,7 +265,7 @@ key() {
   elif [ ${#mods[@]} -gt 0 ]; then
     die "no key code for '$k' with modifiers"
   else
-    bash "$0" type "$k"  # F-3: key events to the pinned pid (no System Events keystroke)
+    bash "$0" type "$k"  # key events to the pinned pid (no System Events keystroke)
   fi
 }
 
@@ -360,7 +360,7 @@ case "$cmd" in
   visible) jxa visible ;;
   buildpath) [ $# -eq 1 ] || die "usage: buildpath <path>"; build_path "$1" ;;
   activate)
-    # F-3: by pid only (the bundle id is shared with a user-launched /Applications/IDEiL.app)
+    # by pid only (the bundle id is shared with a user-launched /Applications/IDEiL.app)
     need_pid
     if [ "$(jxa frontpid)" != "$pid" ]; then
       osascript -e "tell application \"System Events\" to set frontmost of (first process whose unix id is $pid) to true" \
@@ -368,7 +368,7 @@ case "$cmd" in
     fi
     sleep 0.3 ;;
   window) window ;;
-  webwindow)  # round 4 B3
+  webwindow)
     need_pid; w="$(jxa webwindow "$pid")"
     [ "$w" != none ] && [ -n "$w" ] || die "no web window for pid $pid"; echo "$w" ;;
   webshot)
@@ -376,14 +376,14 @@ case "$cmd" in
     read -r id _ < <(jxa webwindow "$pid"); [ "$id" != none ] || die "no web window for pid $pid"
     screencapture -x -o -l "$id" "$1" || die "screencapture failed"; echo "$1" ;;
   cell) [ $# -eq 2 ] || die "usage: cell <col> <row>"; cell "$1" "$2" ;;
-  target) [ $# -eq 1 ] || die "usage: target <name>"; target "$1" ;;  # round 5 V3
+  target) [ $# -eq 1 ] || die "usage: target <name>"; target "$1" ;;
   clicktarget)
     [ $# -ge 1 ] || die "usage: clicktarget <name> [n]"
     read -r x y < <(target "$1"); ev click "$x" "$y" left "${2:-1}" >/dev/null; echo "$x $y" ;;
   targets) need_pid; grep -v '^#' "$(targets_file)" ;;
   click) [ $# -ge 2 ] || die "usage: click <x> <y> [n]"; ev click "$1" "$2" left "${3:-1}" >/dev/null ;;
-  tap) [ $# -ge 2 ] || die "usage: tap <x> <y> [ms]"; ev tap "$1" "$2" "${3:-8}" >/dev/null ;;  # F-3 (QA8-302)
-  itap)  # F-3: in-process taps (c/ideil_gui_inject.m): the instance was started with IDEIL_GUI_INJECT=<file>
+  tap) [ $# -ge 2 ] || die "usage: tap <x> <y> [ms]"; ev tap "$1" "$2" "${3:-8}" >/dev/null ;;
+  itap)  # in-process taps (c/ideil_gui_inject.m): the instance was started with IDEIL_GUI_INJECT=<file>
     [ $# -ge 2 ] || die "usage: itap <target> <ms> [n] [right]"; need_pid; [ -n "${IDEIL_GUI_INJECT:-}" ] || die "itap: set IDEIL_GUI_INJECT"
     xy="$(awk -v n="$1" '$1 == n { printf "%d %d\n", $2 + $4 / 2, $3 + $5 / 2; f = 1 } END { if (!f) exit 1 }' "$(targets_file)")" || die "no target $1"
     echo "tap $xy $2 ${3:-1} ${4:-}" >>"$IDEIL_GUI_INJECT" ;;
@@ -393,24 +393,24 @@ case "$cmd" in
     read -r x y < <(cell "$1" "$2"); ev click "$x" "$y" left "${3:-1}" >/dev/null; echo "$x $y" ;;
   drag) [ $# -eq 4 ] || die "usage: drag <x1> <y1> <x2> <y2>"; ev drag "$@" >/dev/null ;;
   move) [ $# -eq 2 ] || die "usage: move <x> <y>"; ev move "$1" "$2" >/dev/null ;;
-  wheel) [ $# -ge 3 ] || die "usage: wheel <x> <y> <notches> [shift]"; ev wheel "$@" >/dev/null ;;  # WP4-W5
+  wheel) [ $# -ge 3 ] || die "usage: wheel <x> <y> <notches> [shift]"; ev wheel "$@" >/dev/null ;;
   key) [ $# -ge 1 ] || die "usage: key <key> [cmd] [shift] [alt] [ctrl]"; key "$@" >/dev/null ;;
-  type)  # F-3: key events to the pinned pid: US-layout key codes where there is one, else Unicode
+  type)  # key events to the pinned pid: US-layout key codes where there is one, else Unicode
     t="$*"
     for ((i = 0; i < ${#t}; i++)); do
       ch="${t:i:1}"
       if code="$(lettercode "$ch")"; then
         if [[ "$ch" =~ [A-Z] ]]; then ev key "$code" shift >/dev/null; else ev key "$code" >/dev/null; fi
-      elif code="$(shiftcode "$ch")"; then ev key "$code" shift >/dev/null  # round 6 M2
+      elif code="$(shiftcode "$ch")"; then ev key "$code" shift >/dev/null
       else ev type "$ch" >/dev/null; fi
     done ;;
   menu)
     [ $# -eq 2 ] || die "usage: menu <Menu> <Item>"; need_pid
-    # F-3 SAFETY: IDEiL's own named menus only, never the Apple menu or a power / session item
+    # SAFETY: IDEiL's own named menus only, never the Apple menu or a power / session item
     case "$1" in Apple|""|*$'\xef\xa3\xbf'*) die "REFUSED: menu '$1' is not one of IDEiL's" ;; esac
     if printf '%s' "$2" | grep -qiE 'shut ?down|restart|log ?out|sleep|lock screen|force quit'; then die "REFUSED: menu item '$2'"; fi
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to click menu item \"$2\" of menu \"$1\" of menu bar item \"$1\" of menu bar 1" >/dev/null ;;
-  axsize)  # round 6 A4: the main window's size by AX (pinned pid; no event is posted)
+  axsize)  # the main window's size by AX (pinned pid; no event is posted)
     [ $# -eq 2 ] && [ "$1" -ge 640 ] && [ "$2" -ge 420 ] && [ "$1" -le 6000 ] && [ "$2" -le 4000 ] || die "usage: axsize <w> <h> (points, 640x420 .. 6000x4000)"
     need_pid
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set size of window 1 to {$1, $2}" >/dev/null ;;
@@ -421,7 +421,7 @@ case "$cmd" in
     osascript -e "tell application \"System Events\" to tell (first process whose unix id is $pid) to set position of window 1 to {$1, $2}" >/dev/null ;;
   menus)
     need_pid
-    # before U3 the bundled app (launcher exec'ing ideil-gui) had no menu bar at all
+    # the bundled app (launcher exec'ing ideil-gui) must have a menu bar
     nbars="$(osascript -e "tell application \"System Events\" to get count of menu bars of (first process whose unix id is $pid)")"
     if [ "${nbars:-0}" = 0 ]; then echo "mac-drive: pid $pid has no menu bar" >&2; exit 0; fi
     osascript -e "tell application \"System Events\" to get name of every menu bar item of menu bar 1 of (first process whose unix id is $pid)" \
@@ -435,7 +435,7 @@ case "$cmd" in
   fullshot)
     [ $# -eq 1 ] || die "usage: fullshot <png>"
     screencapture -x "$1" || die "screencapture failed"; echo "$1" ;;
-  selftest)  # F-3 SAFETY: the events the helpers WOULD post (nothing is posted), and the refusals
+  selftest)  # SAFETY: the events the helpers WOULD post (nothing is posted), and the refusals
     export IDEIL_DRIVE_DRYRUN=1 IDEIL_DRIVE_DRYFRAME="100 100 800 600"
     fails=0
     # want_ok <cmd...>: selftest check that the command is allowed (it succeeds in the dry run):

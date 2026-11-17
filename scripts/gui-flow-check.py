@@ -74,7 +74,7 @@ ALLOW_POSITIONS = {
         "the feel runner's wheel scenarios: measured figures compared across runs; any point over the "
         "editor's text serves, and moving it would change the series",
     "tests/gui/goal_hover.txt":
-        "a manual repro of round 3 (goal spans hovered inside the infoview at fixed cells); run by no "
+        "a manual repro (goal spans hovered inside the infoview at fixed cells); run by no "
         "runner",
 }
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# The whole acceptance of a package for this checkout, in the fastest valid order (round 6 X3,
-# docs/decisions/WP6-X3-parallel-tests.md); what agents run before handing a package back:
+# The whole acceptance of this checkout, in the fastest valid order (parallel tests,
+# docs/decisions/WP6-X3-parallel-tests.md); what a developer runs before landing a change:
 # Two builds of one tree (docs/decisions/WP7-TR9-product-build.md): every suite runs on the test build
 # (ideil, ideil-gui, the test bundle dist/test/IDEiL.app), which honours the test hooks; the product
 # (ideil-product, ideil-gui-product, dist/IDEiL.app) is checked statically and with one launch.
@@ -28,18 +28,18 @@
 #      Recording permission): the checks that activate an app or need its visible window;
 #   4. the crash-dump check of the whole run, and the home guard (scripts/home_guard.py): the real
 #      ~/.config/ideil and ~/Library/*/*ideil* must be exactly as before the run (names, sizes, mtimes,
-#      hashes; round 6 F-6). Every check runs with HOME a scratch directory (scripts/home-isolate.sh).
+#      hashes). Every check runs with HOME a scratch directory (scripts/home-isolate.sh).
 # Then one table: check, result, seconds, crash dumps that appeared while it ran, its summary line and log.
 # A check this run wants that cannot run (the build failed; no bundle of this tree because docs-bundle failed)
 # gets a row SKIPPED with the reason, and the last line counts it as not passed: ACCEPT PASS only when every
 # wanted check ran and passed.
-# Round 6 W1: the user's watch toggle (scripts/watch.sh, off by default) shows one GUI suite on the display;
+# The user's watch toggle (scripts/watch.sh, off by default) shows one GUI suite on the display;
 # its row then starts with `(watched)` (or `(watch slot busy: hidden)`), and a retry of a failed check here
 # runs hidden (IDEIL_WATCH=off).
 # A check that passed on exactly this tree state (scripts/tree-stamp.sh: tree, diff, untracked files,
 # binaries) is not run again: its row says `PASS (reused <time>)`; --force runs everything.
 # Usage: bash scripts/accept.sh [--force] [--serial] [--no-mac] [--no-engine] [--only CHECK,...] | --selftest
-#   --serial  every check one after the other, each suite serial (the run before X3, for debugging)
+#   --serial  every check one after the other, each suite serial (for debugging)
 #   --no-mac  leave out the bundles, the product checks, mac-menu-check, mac-smoke and idle-cpu (non-GUI
 #             packages)
 #   --no-engine  leave out tests/engine/run.sh
@@ -56,8 +56,8 @@
 # argument; --selftest: 0 when its cases pass.
 # Shell, not Lean: it is the suite runner around lake and the other test runners.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
 # shellcheck source=env.sh
@@ -214,7 +214,7 @@ stamp="$(date +%Y%m%d-%H%M%S)"; L="$root/.lake/accept/$stamp"; mkdir -p "$L"; ln
 now() { python3 -c 'import time; print("%.1f" % time.time())'; }  # now: seconds since the epoch, one decimal
 T0=$(now)
 bash scripts/crashdump-check.sh snapshot "$L/crashdump.before" >/dev/null; export IDEIL_CRASHDUMP_ROOT="$root"
-python3 -I scripts/home_guard.py snapshot "$L/home.before" >"$L/home-guard.log" 2>&1  # round 6 F-6
+python3 -I scripts/home_guard.py snapshot "$L/home.before" >"$L/home-guard.log" 2>&1
 dirty=""; git diff --quiet HEAD 2>/dev/null || dirty=" + uncommitted changes"
 echo "accept: $root at $(git rev-parse --short HEAD)$dirty; IDEIL_TEST_JOBS=$jobs; logs $L"
 
@@ -233,18 +233,18 @@ summary() {
     gui-regress) pat='^gui-regress: (PASS|FAIL)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
-    trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;  # TR8
-    codesite) pat='^t1b: (PASS|FAIL|codesite .* SKIP)' ;;  # BP4b
-    parity) pat='^parity( gate)?: (PASS|FAIL)' ;;  # FE2
-    elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;  # TR5
-    product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|names the undocumented variable|links the)' ;;  # TR9
-    provenance) pat='^   provenance: |^   build-manifest: ' ;;  # PV3
-    verify-build) pat='^This build |^verify-build: ' ;;  # PV4
-    th-provenance) pat='^(gui stub|TH14 timing): ' ;;  # TH14
+    trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;
+    codesite) pat='^t1b: (PASS|FAIL|codesite .* SKIP)' ;;
+    parity) pat='^parity( gate)?: (PASS|FAIL)' ;;
+    elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;
+    product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|names the undocumented variable|links the)' ;;
+    provenance) pat='^   provenance: |^   build-manifest: ' ;;
+    verify-build) pat='^This build |^verify-build: ' ;;
+    th-provenance) pat='^(gui stub|TH14 timing): ' ;;
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
 }
-# watchnote <log>: `(watched) ` when the suite ran watched (round 6 W1; after a retry its first log did),
+# watchnote <log>: `(watched) ` when the suite ran watched (after a retry its first log did),
 # `(watch slot busy: hidden) `, or nothing.
 watchnote() {
   grep -q '^watch: watched ' "$1" 2>/dev/null && { printf '(watched) '; return; }
@@ -277,20 +277,18 @@ if [ "$built" = 1 ]; then
   job gui-smoke "bash scripts/gui-smoke.sh $(printf %q "$L/gui-smoke")$ser"
   job gui-regress "bash scripts/gui-regress.sh $(printf %q "$L/gui-regress") --no-idle$ser"
   job mac-free "MAC_SMOKE_LOG=$(printf %q "$L/mac-free") bash scripts/mac-smoke.sh --part free"
-  # TR8 begin: workspace trust on its fixtures (tests/gui/t1b.sh, hidden instances): the marker project restricted
+  # workspace trust on its fixtures (tests/gui/t1b.sh, hidden instances): the marker project restricted
   # (nothing of it runs: no marker, no .lake, no git call, no lake, git or worker process) and trusted (both markers
   # written); the core.fsmonitor repository restricted (no git call, the monitor never runs) and trusted (git runs,
   # its monitor still does not)
   job trust-marker "bash tests/gui/t1b.sh $(printf %q "$L/trust-marker") trust"
   job trust-fsmonitor "bash tests/gui/t1b.sh $(printf %q "$L/trust-fsmonitor") trust-fsmonitor"
-  # TR8 end
-  # BP4b begin: the blueprint site generated from a project's build (tests/gui/t1b.sh flow codesite, hidden
+  # the blueprint site generated from a project's build (tests/gui/t1b.sh flow codesite, hidden
   # instances) on APFS clones of the shared test projects (/tmp/rok5, /tmp/noper5, /tmp/pnt7; a missing one is
   # skipped): generated, opened, the graph from its build-time layout, a node view, the ego view, the search box,
   # a hover in a source excerpt, and on Rokicki freshness after an edit and a build
   # with it the flow replay: the four states of a site's kernel replay (proved, forged, no checker, timed out)
   job codesite "bash tests/gui/t1b.sh $(printf %q "$L/codesite") codesite replay"
-  # BP4b end
   if [ ${#free[@]} -gt 0 ]; then
     echo "accept: lock-free checks at once: ${free[*]}"
     # the suites are coordinators: their own jobs take the machine-wide test slots (scripts/par.py)
@@ -329,7 +327,7 @@ add_rows() {
   done
 }
 [ ${#free[@]} -gt 0 ] && add_rows "$P" "${free[@]}"
-# FE2 begin: the parity gate on hidden instances (scripts/parity.sh's quick set: M1-M4, M6 and M9 against VS Code's
+# the parity gate on hidden instances (scripts/parity.sh's quick set: M1-M4, M6 and M9 against VS Code's
 # numbers; the rows tests/parity/ideil/parity.py MODES marks failing fail it, the others are reported in its table),
 # after the lock-free checks so their load is not in the figures; it takes the machine-wide timing lock itself
 if [ "$built" = 1 ] && want parity && ! reused parity; then
@@ -339,8 +337,7 @@ if [ "$built" = 1 ] && want parity && ! reused parity; then
   [ "$pr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-parity "$L/parity.log"
 fi
 [ "$built" = 1 ] || skip "the build failed" parity
-# FE2 end
-# TH14 begin: paint provenance on every preset of the matrix, the ten sample scenes and the hit-path matrix's
+# paint provenance on every preset of the matrix, the ten sample scenes and the hit-path matrix's
 # whole windows (LeanTests/ThProv.lean with IDEIL_TH_FULL=1, alone), after the lock-free checks so its timing
 # check runs on a quiet machine; it takes the machine-wide timing lock itself, and a `not comparable` line (the
 # load stayed above 33) fails the row
@@ -352,14 +349,13 @@ if [ "$built" = 1 ] && want th-provenance && ! reused th-provenance; then
   [ "$thr" = PASS ] && IDEIL_STAMP_KEY="$KEY" bash scripts/tree-stamp.sh write accept-th-provenance "$L/th-provenance.log"
 fi
 [ "$built" = 1 ] || skip "the build failed" th-provenance
-# TH14 end
 # the bundle test and mac-smoke's locked part need a bundle of this tree: assembled above, or reused
 for i in "${!NAMES[@]}"; do [ "${NAMES[$i]}" = docs-bundle ] && [ "${RES[$i]}" = FAIL ] && bundle_bad=1; done
 # the checks that need that bundle cannot run without it (each still gets its row)
 if [ "$built" != 1 ]; then skip "the build failed" "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"
 elif [ -n "${bundle_bad:-}" ]; then skip "docs-bundle failed: no bundle of this tree" "${BUNDLE_CHECKS[@]}" "${TAIL_CHECKS[@]}"; fi
 
-# TR9 begin: the product bundle holds no test hook: no hook variable's name in its binaries, no symbol of the
+# the product bundle holds no test hook: no hook variable's name in its binaries, no symbol of the
 # test build's Lean module or of the C test objects (scripts/product-check.sh static, with its self-test on the
 # test build); its launch is in the locked tail (product-launch)
 if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ] && want product-static && ! reused product-static; then
@@ -371,9 +367,8 @@ if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ] && want product-static && ! reus
     row product-static FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(summary product-static "$L/product-static.log")" "$L/product-static.log" "$ta" "$(now)"
   fi
 fi
-# TR9 end
 
-# PV3 begin: the provenance of both fresh bundles (scripts/bundle-app.sh --provenance-only): BUILD-INPUTS.json and
+# the provenance of both fresh bundles (scripts/bundle-app.sh --provenance-only): BUILD-INPUTS.json and
 # BUILD-OUTPUTS.json valid and matching the signed bundle and the build's own binaries, no /Users/ path of this
 # build in a shipped binary, the bundled manual's Source links at the build commit (main for a dirty tree) while
 # manual/_out links main; then the checks' own tests (tests/build/provenance.sh: the manifests' self-test, the
@@ -388,9 +383,8 @@ if [ "$built" = 1 ] && [ "$mac" = 1 ] && [ -z "${bundle_bad:-}" ] && want proven
     row provenance FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(summary provenance "$L/provenance.log")" "$L/provenance.log" "$ta" "$(now)"
   fi
 fi
-# PV3 end
 
-# PV4 begin: Verify This Build on both fresh bundles, as a user runs it (the terminal editor beside each app checks
+# Verify This Build on both fresh bundles, as a user runs it (the terminal editor beside each app checks
 # it: `ideil --verify-build`, the same check as Help ▸ Verify This Build), then on changed copies of a small test
 # app (tests/build/verify-build.sh: a flipped byte, a missing and an extra file, a link, damaged manifests)
 if [ "$built" = 1 ] && [ "$mac" = 1 ] && [ -z "${bundle_bad:-}" ] && want verify-build && ! reused verify-build; then
@@ -403,9 +397,8 @@ if [ "$built" = 1 ] && [ "$mac" = 1 ] && [ -z "${bundle_bad:-}" ] && want verify
     row verify-build FAIL "$(python3 -c "print(round($(now) - $ta))")" "$(summary verify-build "$L/verify-build.log")" "$L/verify-build.log" "$ta" "$(now)"
   fi
 fi
-# PV4 end
 
-# TR5 begin: the suites under a scratch ELAN_HOME whose default is another toolchain than the checkout's
+# the suites under a scratch ELAN_HOME whose default is another toolchain than the checkout's
 # (scripts/elan-default-check.sh: qa.sh --quick, which runs the pty suite, and the engine suite; the real
 # ELAN_HOME only read). After the lock-free checks and alone: it runs the same suites in this checkout (their
 # lake builds, the engine suite's output folder).
@@ -419,7 +412,6 @@ if [ "$built" = 1 ] && want elan-default && ! reused elan-default; then
   fi
 fi
 [ "$built" = 1 ] || skip "the build failed" elan-default
-# TR5 end
 
 # ------------------------------------------------------------------ 3. the locked tail
 TL="$L/tail"; mkdir -p "$TL"; TJ="$TL/jobs.tsv"; : >"$TJ"; tail=()
@@ -427,9 +419,8 @@ TL="$L/tail"; mkdir -p "$TL"; TJ="$TL/jobs.tsv"; : >"$TJ"; tail=()
 tjob() { want "$1" || return 0; reused "$1" && return 0; printf '%s\tcd %q && %s\n' "$1" "$root" "$2" >>"$TJ"; tail+=("$1"); }
 if [ "$built" = 1 ] && [ -z "${bundle_bad:-}" ]; then
   tjob bundle-test "bash scripts/bundle-app.sh --test-only"  # the test bundle, dist/test/IDEiL.app
-  # TR9 begin: the product with every test hook set in its environment: none honoured; quit by its pid
+  # the product with every test hook set in its environment: none honoured; quit by its pid
   tjob product-launch "bash scripts/product-check.sh launch dist/IDEiL.app"
-  # TR9 end
   tjob menu-check "bash scripts/mac-menu-check.sh dist/test/IDEiL.app $(printf %q "$L/menu-shots")"
   handover
   tjob mac-locked "bl=$(printf %q "$bl"); $bt ${given}MAC_SMOKE_LOG=$(printf %q "$L/mac-locked") bash scripts/mac-smoke.sh --part locked"

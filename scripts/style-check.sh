@@ -14,7 +14,7 @@
 #   undocumented declarations from `lake exe ideil-doc-check` (needs a build).
 # Exit status: 0 on PASS, 1 on a violation where one is enforced (or a failed self-test), 2 on a
 # bad argument.
-# Shell, not Lean: the entry point qa.sh and the agents call; the checking is the Python next to
+# Shell, not Lean: the entry point qa.sh and the gates call; the checking is the Python next to
 # it (scripts/style-check.py), which runs without building anything.
 set -u
 exec python3 -I "$(dirname "${BASH_SOURCE[0]}")/style-check.py" "$@"

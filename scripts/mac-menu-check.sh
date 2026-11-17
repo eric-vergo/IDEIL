@@ -19,8 +19,8 @@
 # Shell, not Lean: it launches the bundled app with open and drives its real menu bar from outside
 # (System Events through mac-drive.sh).
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 allow=0
@@ -42,7 +42,7 @@ esac
 echo "mac-menu-check: launching $app"
 work="$(mktemp -d /tmp/ideil-menu.XXXXXX)"
 cp "$root/tests/fixtures/ok.lean" "$work/ok.lean"
-# round 6 X3: the pid of the app this check opened: a new process of $app's own executable (not "the newest
+# the pid of the app this check opened: a new process of $app's own executable (not "the newest
 # ideil-gui": other worktrees' background test instances run at the same time and are newer)
 # app_pids: the pids of the app processes LaunchServices started from this bundle's executable (parent
 # launchd: the app may start further processes of the same executable), sorted.
@@ -54,8 +54,8 @@ while [ -z "$pid" ] && [ $t -lt 40 ]; do sleep 0.25; t=$((t + 1)); pid="$(comm -
 sleep 4
 if [ -z "$pid" ]; then echo "mac-menu-check: FAIL (the app did not start)"; exit 1; fi
 export IDEIL_PID="$pid"
-# round 6 T0: wait for the menu bar (up to 20 s more) instead of trusting the 4 s: on 2026-11-11 it was not
-# there after 4 s twice in a row, and the later steps passed
+# wait for the menu bar (up to 20 s more) instead of trusting the 4 s: the bar can take longer
+# than that to appear after the app starts
 t=0; while [ $t -lt 40 ] && [ -z "$(bash "$here/mac-drive.sh" menus 2>/dev/null)" ]; do sleep 0.5; t=$((t + 1)); done
 echo "mac-menu-check: menu bar after $((4 + t / 2)).$(( (t % 2) * 5 )) s"
 fail=0
@@ -67,12 +67,12 @@ menus="$(bash "$here/mac-drive.sh" menus)"
 echo "menu bar of pid $pid ($app):"
 if [ -n "$menus" ]; then echo "$menus" | sed 's/^/  /'; else echo "  (none: the process has no menu bar)"; fi
 got="$(echo "$menus" | paste -sd, - | sed 's/,/, /g')"
-want="Apple, IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help"  # round 4 B1: Blueprint; M3: Lean, Git, Terminal; round 6 D1: Help
+want="Apple, IDEiL, File, Edit, View, Go, Lean, Git, Blueprint, Terminal, Window, Help"  # the menu bar's titles in order
 if [ "$got" = "$want" ]; then step menus PASS "$got"; else step menus FAIL "want: $want"; fi
 if [ "$front" = "$pid" ]; then step frontmost PASS; else step frontmost FAIL "frontmost pid $front"; fi
 
 bash "$here/mac-drive.sh" activate
-# QA7-504: a missing or empty shot proves nothing (`cmp -s` of two missing files is non-zero, which
+# a missing or empty shot proves nothing (`cmp -s` of two missing files is non-zero, which
 # used to read as "changed"): stale shots are removed first and an absent / empty one is a SKIP that
 # names the file (Screen Recording not granted), never a PASS. A failed menu click stays a FAIL.
 rm -f "$shots/sidebar-before.png" "$shots/sidebar-after.png"

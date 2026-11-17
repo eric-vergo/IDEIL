@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# IDEiL preflight: exercise every capability the overnight build needs, in the order the
-# agents will need them, so permission prompts and environment snags show up now.
+# IDEiL preflight: checks that this machine can build, test, launch and inspect IDEiL, and makes the
+# Mathlib test project the Mathlib checks use; it exercises each capability in the order a build,
+# a test run and a manual inspection need it, so permission prompts and environment snags show up now.
 # Non-destructive except: a throwaway git worktree + branch, a git push --dry-run,
 # scratch files under /tmp, and processes it spawns and kills itself.
 #   bash scripts/preflight.sh
@@ -11,8 +12,8 @@
 # Shell, not Lean: it probes the machine itself (elan, lake, git, pmset, screen capture, sockets)
 # and must run before anything of IDEiL is built.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE"
 PASS=0; WARN=0; FAIL=0
@@ -97,13 +98,13 @@ git status --porcelain >/dev/null && ok "git works in repo" || bad "git status f
 B="$(git rev-parse --abbrev-ref HEAD)"; echo "  branch: $B"
 git push --dry-run origin "$B" >/tmp/ideil-preflight-push.log 2>&1 && ok "git push --dry-run to origin/$B" || bad "cannot push to origin (auth?): $(tail -1 /tmp/ideil-preflight-push.log)"
 WT=/tmp/ideil-preflight-wt; git worktree remove --force "$WT" >/dev/null 2>&1; git branch -D preflight-wt >/dev/null 2>&1
-if git worktree add -q -b preflight-wt "$WT" >/dev/null 2>&1; then ok "git worktree add (agents use worktree isolation)"; git worktree remove --force "$WT"; git branch -D preflight-wt -q; else bad "git worktree add failed"; fi
+if git worktree add -q -b preflight-wt "$WT" >/dev/null 2>&1; then ok "git worktree add (a second checkout of the repository)"; git worktree remove --force "$WT"; git branch -D preflight-wt -q; else bad "git worktree add failed"; fi
 curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://github.com/leanprover/lean4/releases >/tmp/ideil-c1 2>/dev/null; grep -q 200 /tmp/ideil-c1 && ok "github.com reachable" || warn "github.com: HTTP $(cat /tmp/ideil-c1)"
 curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://lean-lang.org/ >/tmp/ideil-c2 2>/dev/null; grep -q 200 /tmp/ideil-c2 && ok "lean-lang.org reachable (docs, elan)" || warn "lean-lang.org: HTTP $(cat /tmp/ideil-c2)"
 curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://registry.npmjs.org/node-pty >/tmp/ideil-c3 2>/dev/null; grep -q 200 /tmp/ideil-c3 && ok "npm registry reachable" || warn "npm registry: HTTP $(cat /tmp/ideil-c3)"
 [ -d vendor/lean4lean ] && ok "vendor/lean4lean cloned" || warn "vendor/lean4lean missing (scripts/bootstrap.sh clones it)"
 
-section "mathlib cache (needed for WP-15 on this machine)"
+section "mathlib cache (the test project the Mathlib checks use)"
 if [ "$OS" = "Darwin" ]; then
   T=/tmp/ideil-preflight-mathlib; mkdir -p "$T"; cd "$T"   # kept between runs: the cache is ~7 GB
   [ -f lake-manifest.json ] || cat > lakefile.toml <<'EOF'
@@ -117,20 +118,20 @@ rev = "v4.35.0"
 name = "PreflightMathlib"
 EOF
   echo "leanprover/lean4:v4.35.0" > lean-toolchain
-  # Mathlib.Logic.Basic no longer exists at v4.35.0; Logic/Function/Basic does.
+  # a small module of Mathlib at v4.35.0 to import.
   printf 'import Mathlib.Logic.Function.Basic\nexample (p : Prop) : p → p := id\n' > PreflightMathlib.lean
   if { [ -f lake-manifest.json ] || lake update >/tmp/ideil-preflight-ml.log 2>&1; } && lake exe cache get >>/tmp/ideil-preflight-ml.log 2>&1; then
-    ok "Mathlib v4.35.0 manifest + olean cache downloaded (kept at $T for WP-15)"
+    ok "Mathlib v4.35.0 manifest + olean cache downloaded (kept at $T)"
     lake build >>/tmp/ideil-preflight-ml.log 2>&1 && ok "a Mathlib-importing file builds" || warn "Mathlib import build failed; see /tmp/ideil-preflight-ml.log"
   else
-    warn "Mathlib cache fetch failed (tag v4.35.0 may not exist; see /tmp/ideil-preflight-ml.log); WP-15 will pick a matching Mathlib rev"
+    warn "Mathlib cache fetch failed (tag v4.35.0 may not exist; see /tmp/ideil-preflight-ml.log); the Mathlib checks need a Mathlib release that matches the toolchain"
   fi
   cd "$HERE"
 else
-  warn "skipped on Linux (cache host blocked in the cloud container)"
+  warn "skipped on Linux"
 fi
 
 section "summary"
 printf '  PASS %d  WARN %d  FAIL %d\n' "$PASS" "$WARN" "$FAIL"
-[ "$FAIL" -eq 0 ] && echo "  preflight OK: the environment can build, test, launch, drive and inspect the app" || echo "  preflight has failures: fix them before dispatching agents"
+[ "$FAIL" -eq 0 ] && echo "  preflight OK: the environment can build, test, launch, drive and inspect the app" || echo "  preflight has failures: fix them before building and testing"
 exit "$FAIL"

@@ -15,7 +15,7 @@
 #   2. vscode_guard.py snapshot of the installed VS Code, its data folders and processes;
 #   3. the GUI lock (scripts/gui-lock.sh run: the copy's window is visible), and inside it (run.sh
 #      --inner) for every measuring session (not prepare, probe) the machine-wide timing lock
-#      /tmp/ideil-timing.lock (owner file "FE3 <pid> ..."; a lock older than 30 minutes whose owner
+#      /tmp/ideil-timing.lock (owner file "vscode-parity <pid> ..."; a lock older than 30 minutes whose owner
 #      process is gone is removed), released on every exit; then the session (metrics.mjs);
 #   5. vscode_guard.py compare with the session's lsof samples; Launch Services forgets the copy
 #      (lsregister -u on its path only) and the dump is checked for it.
@@ -65,12 +65,12 @@ take_lock() {
     sleep 10; waited=$((waited + 10))
     [ "$waited" -gt 5400 ] && { echo "run: timing lock not free after $waited s" >&2; exit 75; }
   done
-  echo "FE3 $$ $(date '+%F %T') vscode-$session" > "$lock/owner"
+  echo "vscode-parity $$ $(date '+%F %T') vscode-$session" > "$lock/owner"
 }
 
 # Releases the timing lock if this run holds it.
 drop_lock() {
-  if [ "$(awk '{print $1, $2; exit}' "$lock/owner" 2>/dev/null)" = "FE3 $$" ]; then rm -rf "$lock"; fi
+  if [ "$(awk '{print $1, $2; exit}' "$lock/owner" 2>/dev/null)" = "vscode-parity $$" ]; then rm -rf "$lock"; fi
 }
 
 # Makes Launch Services forget the scratch copy and reports whether its path is still registered.
@@ -94,7 +94,7 @@ fi
 export VSCODE_GUARD_MARKERS="$commit,$scratch,VSCode-$ver.app"
 : > "$out/lsof-hits.txt"
 python3 -I "$here/vscode_guard.py" snapshot "$out/guard-before-$session.json"
-bash "$root/scripts/gui-lock.sh" run --why "FE3 VS Code harness session $session (window visible)" \
+bash "$root/scripts/gui-lock.sh" run --why "VS Code harness session $session (window visible)" \
   bash "$here/run.sh" --inner "$session" --out "$out" ${args[@]+"${args[@]}"}
 rc=$?
 echo "run: session $session exit $rc; results $out/$session.json"

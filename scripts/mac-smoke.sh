@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# IDEiL morning smoke test on the Mac (PLAN.md "Verification (end-to-end)" item 8), one command
-# for a human:
+# IDEiL smoke test on the Mac, one command for a human:
 #
 #   bash scripts/mac-smoke.sh
 #
@@ -13,7 +12,7 @@
 # `ideil-engine`), and scripts/mathlib-check.sh --reuse-preflight when /tmp/ideil-preflight-mathlib exists.
 # Ends with a PASS/FAIL/SKIP table. Exit code = number of FAILs.
 #
-# Round 6 X3 (docs/decisions/WP6-X3-parallel-tests.md): `--part free` runs the steps that need no GUI
+# Parts (docs/decisions/WP6-X3-parallel-tests.md): `--part free` runs the steps that need no GUI
 # lock (environment, build, TUI, mathlib-check), `--part locked` the others (gui-smoke, the bundle test,
 # lights-check, the live-resize check, the bundled worker); the default `all` runs both and takes the GUI
 # lock (scripts/gui-lock.sh) only around the steps that activate an app (bundle test, lights-check, live
@@ -31,8 +30,8 @@
 # Shell, not Lean: it is the suite runner that chains lake, the harness, the other scripts and the
 # built app, and it must work when a build is broken.
 set -u
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 99
 # shellcheck disable=SC1091
@@ -187,13 +186,13 @@ if [ "$rb" != 2 ]; then bundled=0; [ "$rb" = 0 ] && bundled=1; else
   TAIL=4 KEY='^bundle-app' step "bundle-app --test (IDEiL.app)" "$LOG/bundle.log" bash scripts/bundle-app.sh --test
   bundled=0; grep -q 'worker: PASS' "$LOG/bundle.log" && bundled=1
 fi
-# round 5 F-3 (QA8-309, QA8-302): the traffic lights (in-process presses + AXPress on the pinned pid) and short
+# the traffic lights (in-process presses + AXPress on the pinned pid) and short
 # presses through AppKit (in-process, nothing posted to the system: docs/QA-GUI.md "Safety")
 TAIL=2 KEY='^lights-check' step "lights-check (traffic lights, AX)" "$LOG/lights.log" "${lock[@]}" bash tests/gui/mac_lights_check.sh tests/fixtures/ok.lean
-# round 6 F-7 (QA9-801, QA9-802): AppKit's live resize from all eight zones, the title row's window drag, the
+# AppKit's live resize from all eight zones, the title row's window drag, the
 # frame pacing during a drag and the frames shown during drags, zoom and full screen (in-process presses)
 TAIL=8 KEY='^pacing: (OK|FAIL)' step "live-resize (8 zones, pacing)" "$LOG/live-resize.log" "${lock[@]}" bash tests/gui/a4_live_check.sh 8
-# E4b: the supervised engine (the default) needs its worker inside the bundle
+# the supervised engine (the default) needs its worker inside the bundle
 section "bundle ships ideil-engine"
 if [ -x dist/test/IDEiL.app/Contents/MacOS/ideil-engine ] && [ "$bundled" = 1 ]; then
   record "bundle ships ideil-engine" PASS 0 "Contents/MacOS/ideil-engine"

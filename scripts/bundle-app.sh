@@ -57,7 +57,7 @@
 #                           fresh; Help ▸ Documentation serves it, found by
 #                           Ideil.Project.Docs.locate);
 #                           books/reference (the Lean Language Reference 4.35.0, the one bundled
-#                           book, decision 86: scripts/books-build.sh builds it offline from its
+#                           book: scripts/books-build.sh builds it offline from its
 #                           pinned source into IDEIL_BOOKS_DIR, default .lake/books, and skips the
 #                           build when the site is fresh; Help ▸ Documentation serves it with the
 #                           manual, Ideil.Project.Docs.sites; its licence texts are in licenses/);
@@ -101,7 +101,7 @@
 #          shipped file read-only), and with the Reference bundled checks its site, the catalogue and
 #          the notices (books_problems) and runs tests/gui/t1b.sh bundle-books on the app (the Reference
 #          offline, a link inside it, Open in Scratchpad, the tutorials in the browser, the Library),
-#          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG; round 6 X3: the
+#          each run closing itself after IDEIL_GUI_QUIT_MS and leaving a canvas PNG; the
 #          assembly runs without the GUI lock, the two launches (they activate the app) under it
 #          (scripts/gui-lock.sh, re-entrant when the caller holds it)
 # --test-only  the --test checks on the existing test bundle in --out (no assembly; scripts/accept.sh
@@ -164,10 +164,9 @@ COPIES
   done
   grep -qF -- "Contents/Resources/licenses" "$r/Credits.html" || echo "Credits.html does not say where the licence texts are"
 }
-# LB2 begin
 # books_problems APP: prints what is wrong with the bundled Reference in bundle APP (nothing when all
 # is well): the site missing, incomplete or different from the build's (IDEIL_BOOKS_DIR), a script or
-# stylesheet from the network, a book other than the Reference (decision 86), a font licence text that
+# stylesheet from the network, a book other than the Reference, a font licence text that
 # differs from the site's own, Credits.html or the catalogue not naming what ships.
 books_problems() {
   local r="$1/Contents/Resources" b="$1/Contents/Resources/books" site n f
@@ -196,8 +195,6 @@ kind = lambda i: (re.search(r"^\[" + i + r"\]\n(?:[^\[].*\n)*?kind = (\w+)", t, 
 if kind("reference") != "included": print("the catalogue does not list the Reference as included")
 if kind("tpil") != "link": print("the catalogue does not list Theorem Proving in Lean as a link")' "$r/library/catalogue.txt" 2>/dev/null
 }
-# LB2 end
-# PV3 begin
 # provenance_check APP OUT DOCS GUI TUI: the bundle's manifests and binaries (see the header): both
 # manifests valid and matching the bundle (scripts/build-manifest.py check, the executables against
 # the build's own GUI, TUI and engine), no home path in a binary, and (DOCS=1) the manual's Source
@@ -237,8 +234,6 @@ v = json.load(open(sys.argv[1]))
 for k in sys.argv[2].split("."): v = v.get(k, "") if isinstance(v, dict) else ""
 print(v)' "$1/Contents/Resources/BUILD-INPUTS.json" "$2" 2>/dev/null || true
 }
-# PV3 end
-# BP4c begin
 # The font files the generator typesets formulas with (verso-blueprint's `Informal.StaticMath.fontFiles`).
 math_fonts="NewCMMath-Book.otf NewCMMath-Bold.otf NewCM10-Book.otf NewCM10-BookItalic.otf NewCM10-BoldItalic.otf"
 # generator_problems APP: prints what is wrong with the blueprint site generator in bundle APP (nothing
@@ -337,20 +332,19 @@ if seen == 0:
     print("no slide theme font file found in verso-slides' history: the check has nothing to compare")
 PY
 }
-# BP4c end
-source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # round 6 X1: no crash dumps from test children
-source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # round 6 F-6: HOME is a scratch directory
+source "$(dirname "${BASH_SOURCE[0]}")/crashpad-off.sh"  # no crash dumps from test children
+source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 # shellcheck disable=SC1091
 source scripts/env.sh
 out=""; test=0; dmg=0; install=0; docs=1; books=1; only=0; flavour=product; prov=0
-gen=1  # BP4c: the blueprint site generator
+gen=1  # the blueprint site generator
 while [ $# -gt 0 ]; do
   case "$1" in
     --test) test=1; flavour=test ;; --dmg) dmg=1 ;; --install) install=1 ;; --no-docs) docs=0 ;;
     --no-books) books=0 ;;
-    --no-generator) gen=0 ;;  # BP4c
+    --no-generator) gen=0 ;;
     --test-only) test=1; only=1; flavour=test ;;
     --provenance-only) prov=1; only=1 ;;
     --flavour) flavour="${2:-}"; shift ;;
@@ -368,10 +362,10 @@ if [ "$flavour" = test ] && { [ "$dmg" = 1 ] || [ "$install" = 1 ]; }; then
 fi
 [ "$(uname -s)" = Darwin ] || { echo "bundle-app: macOS only" >&2; exit 2; }
 version="$(sed -n 's/^def version : String := "\(.*\)"/\1/p' Ideil/Core/Version.lean)"
-arch=arm64  # DM3: the disk image's name and the architecture its art names (Apple Silicon only)
+arch=arm64  # the disk image's name and the architecture its art names (Apple Silicon only)
 out="$(mkdir -p "$out" && cd "$out" && pwd)"
 app="$out/IDEiL.app"; macos="$app/Contents/MacOS"; fw="$app/Contents/Frameworks"
-sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # F-1 (QA6-102): a stable identity keeps the privacy grants
+sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # a stable identity keeps the privacy grants
 
 if [ "$only" = 0 ]; then
 echo "== lake build $gui_exe $tui_exe (the $flavour build)"
@@ -406,7 +400,7 @@ iconutil -c icns "$art_tmp/IDEiL.iconset" -o "$app/Contents/Resources/IDEiL.icns
 rm -rf "$art_tmp"
 cp .lake/build/art/logo.png "$app/Contents/Resources/logo.png"
 cp .lake/build/art/file-icons.bin "$app/Contents/Resources/file-icons.bin"
-cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"  # round 5 V1
+cp vendor/codicons/codicon.ttf "$app/Contents/Resources/codicon.ttf"
 cp mac/Credits.html "$app/Contents/Resources/Credits.html"
 echo "== source, input manifest and identity (scripts/identity.sh, scripts/build-manifest.py)"
 fp=(); [ "$docs" = 1 ] && fp=(--docs "$(bash scripts/docs-build.sh --fingerprint)")
@@ -415,16 +409,16 @@ id="$(bash scripts/identity.sh source "$app/Contents/Resources/src" --inputs "$a
 echo "   $id"
 echo "   src: $(find "$app/Contents/Resources/src" -type f | wc -l | tr -d ' ') files, $(du -sh "$app/Contents/Resources/src" | cut -f1)"
 /usr/libexec/PlistBuddy -c "Add :IDEiLBuildIdentity string $id" "$app/Contents/Info.plist"
-rm -rf "$app/Contents/Resources/katex"; cp -R vendor/katex "$app/Contents/Resources/katex"  # round 6 M2
+rm -rf "$app/Contents/Resources/katex"; cp -R vendor/katex "$app/Contents/Resources/katex"
 rm -rf "$app/Contents/Resources/licenses"; cp -R vendor/licenses "$app/Contents/Resources/licenses"
-if [ "$docs" = 1 ]; then  # round 6 D1: the manual (built only when its inputs changed)
+if [ "$docs" = 1 ]; then  # the manual (built only when its inputs changed)
   echo "== docs (scripts/docs-build.sh)"
   bash scripts/docs-build.sh 2>&1 | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || { echo "bundle-app: the docs gate failed (--no-docs to bundle without the manual)" >&2; exit 1; }
   mkdir -p "$app/Contents/Resources/docs"
   cp -R manual/_out/html-multi "$app/Contents/Resources/docs/html-multi"
 fi
-# LB2 begin: the Lean Language Reference (served with the manual) and the Library's catalogue
+# the Lean Language Reference (served with the manual) and the Library's catalogue
 [ "$docs" = 1 ] || books=0
 if [ "$books" = 1 ]; then
   echo "== books (scripts/books-build.sh reference: offline, skipped when the site is fresh)"
@@ -436,7 +430,6 @@ if [ "$books" = 1 ]; then
 fi
 mkdir -p "$app/Contents/Resources/library"
 cp mac/library/catalogue.txt "$app/Contents/Resources/library/catalogue.txt"
-# LB2 end
 bash scripts/identity.sh html "$app/Contents/Resources" "$id"  # Credits.html, the manual's pages
 if [ "$docs" = 1 ]; then  # Source links at the build's commit
   echo "   the manual's Source links: $(bash scripts/identity.sh srclinks "$app/Contents/Resources/docs/html-multi")"
@@ -447,7 +440,7 @@ if otool -L "${bins[@]}" | grep -q /opt/homebrew; then
   echo "bundle-app: a Homebrew path is still referenced:" >&2; otool -L "${bins[@]}" | grep /opt/homebrew >&2; exit 1
 fi
 
-# --- E4b: the supervised engine's worker. `Engine.Supervised.findWorker` looks next to the
+# --- the supervised engine's worker. `Engine.Supervised.findWorker` looks next to the
 # running program first (Contents/MacOS); without it the editor falls back to the embedded
 # engine with a message.
 echo "== lake build ideil-engine (worker)"
@@ -458,8 +451,7 @@ if otool -L "$macos/ideil-engine" | grep -q /opt/homebrew; then
   echo "bundle-app: ideil-engine references Homebrew:" >&2; otool -L "$macos/ideil-engine" | grep /opt/homebrew >&2; exit 1
 fi
 codesign --force --sign "$sign" "$macos/ideil-engine"
-# --- end E4b
-# EN9 begin: the shared-runtime worker (the supervised engine's default): its launcher and the
+# the shared-runtime worker (the supervised engine's default): its launcher and the
 # engine library, stamped with the identity (`ideil-engine-rt <lib dir> <library> --version`)
 echo "== lake build ideil-engine-rt ideil-engine-lib (the shared-runtime worker)"
 lake build ideil-engine-rt ideil-engine-lib
@@ -473,8 +465,7 @@ for b in "$macos/ideil-engine-rt" "$fw/libideil_engine.dylib"; do
   if otool -l "$b" | grep -q LC_RPATH; then echo "bundle-app: $b has an rpath" >&2; exit 1; fi
   codesign --force --sign "$sign" "$b"
 done
-# EN9 end
-# BP4c begin: the blueprint site generator, a library the shared-runtime launcher runs
+# the blueprint site generator, a library the shared-runtime launcher runs
 if [ "$gen" = 1 ]; then
   echo "== generator (scripts/generator-build.sh: the pinned forks, offline)"
   bash scripts/generator-build.sh 2>&1 | sed 's/^/   /'
@@ -496,7 +487,6 @@ if [ "$gen" = 1 ]; then
   done
   echo "   Contents/Resources/fonts/newcomputermodern: $(du -sk "$app/Contents/Resources/fonts/newcomputermodern" | cut -f1) KiB"
 fi
-# BP4c end
 
 rm -f "$out/ideil"; cp ".lake/build/bin/$tui_exe" "$out/ideil"
 if [ "$flavour" = product ]; then  # no test hook in what ships: checked before anything is signed
@@ -527,9 +517,9 @@ if [ "$prov" = 1 ]; then  # --provenance-only
   echo "bundle-app: OK $app (provenance)"; exit 0
 fi
 [ -x "$macos/IDEiL" ] || { echo "bundle-app: no $app to test (run without --test-only first)" >&2; exit 1; }
-if [ "$test" = 1 ] && [ "$only" = 0 ]; then  # round 6 X3: the checks (launches) under the GUI lock
+if [ "$test" = 1 ] && [ "$only" = 0 ]; then  # the checks (launches) under the GUI lock
   nd=(); [ "$docs" = 0 ] && nd=(--no-docs); [ "$books" = 0 ] && nd+=(--no-books)
-  [ "$gen" = 0 ] && nd+=(--no-generator)  # BP4c
+  [ "$gen" = 0 ] && nd+=(--no-generator)
   bash scripts/gui-lock.sh run --why "bundle-app --test ($root)" bash "$0" --test-only --out "$out" ${nd[@]+"${nd[@]}"}
   test=0
 fi
@@ -545,7 +535,7 @@ if [ "$test" = 1 ]; then
     [ "$v" = "IDEiL $id" ] || { echo "   FAIL: $b --version: '$v', not 'IDEiL $id'"; exit 1; }
     ids+=("$(basename "$b")")
   done
-  # EN9: the shared-runtime worker on the installed toolchain's runtime
+  # the shared-runtime worker on the installed toolchain's runtime
   rtlib="$(lean --print-prefix)/lib/lean"
   v="$("$macos/ideil-engine-rt" "$rtlib" "$fw/libideil_engine.dylib" --version 2>/dev/null || true)"
   [ "$v" = "IDEiL $id" ] || { echo "   FAIL: ideil-engine-rt + libideil_engine.dylib --version: '$v'"; exit 1; }
@@ -573,7 +563,7 @@ if [ "$test" = 1 ]; then
   fl="$(manifest_field "$app" flavour)"
   [ "$fl" = test ] || { echo "   FAIL: BUILD-INPUTS.json says the '$fl' build, not the test build"; exit 1; }
   provenance_check "$app" "$out" "$docs" "$gui_exe" "$tui_exe" || exit 1
-  # round 5 V1: the icon font and its attribution ship in the bundle
+  # the icon font and its attribution ship in the bundle
   for f in codicon.ttf Credits.html IDEiL.icns logo.png file-icons.bin; do  # the icon, the Welcome mark, the file icons
     [ -s "$app/Contents/Resources/$f" ] || { echo "   FAIL: Contents/Resources/$f missing"; exit 1; }
   done
@@ -597,13 +587,13 @@ if [ "$test" = 1 ]; then
   lp="$(licence_problems "$app" "$docs")"
   [ -z "$lp" ] || { echo "$lp" | sed 's/^/   FAIL: /'; exit 1; }
   echo "   licences: PASS ($(ls vendor/licenses | wc -l | tr -d ' ') files in Contents/Resources/licenses$([ "$docs" = 1 ] && echo ' and the manual'), every component named in Credits.html)"
-  if [ "$docs" = 1 ]; then  # round 6 D1
+  if [ "$docs" = 1 ]; then
     for f in index.html User-Guide/index.html API-Reference/index.html -verso-data/ideil-logo.png; do
       [ -s "$app/Contents/Resources/docs/html-multi/$f" ] || { echo "   FAIL: Contents/Resources/docs/html-multi/$f missing"; exit 1; }
     done
     echo "   resources: PASS (docs/html-multi: the manual, $(du -sh "$app/Contents/Resources/docs" | cut -f1))"
   fi
-  # LB2: the Reference, the catalogue and the notices
+  # the Reference, the catalogue and the notices
   [ "$docs" = 1 ] || books=0
   if [ "$books" = 1 ]; then
     bp="$(books_problems "$app")"
@@ -613,7 +603,7 @@ if [ "$test" = 1 ]; then
     cmp -s mac/library/catalogue.txt "$app/Contents/Resources/library/catalogue.txt" || { echo "   FAIL: library/catalogue.txt missing or different"; exit 1; }
     echo "   books: none (--no-books or --no-docs); library/catalogue.txt: PASS"
   fi
-  # BP4c: the blueprint site generator, its runtime and its notices
+  # the blueprint site generator, its runtime and its notices
   if [ "$gen" = 1 ]; then
     gp="$(generator_problems "$app")"
     [ -z "$gp" ] || { echo "$gp" | sed 's/^/   FAIL: /'; exit 1; }
@@ -645,13 +635,13 @@ if [ "$test" = 1 ]; then
       echo "   source link: PASS ($(grep -c '^expect ok' "$dw/gui.log") expects; shots in $dw)"
     else echo "   source link: FAIL"; tail -15 "$dw/drive.out"; grep 'expect failed' "$dw/gui.log" | tail -3; exit 1; fi
   fi
-  if [ "$books" = 1 ]; then  # LB2: the bundled Reference offline (a background instance, scripted)
+  if [ "$books" = 1 ]; then  # the bundled Reference offline (a background instance, scripted)
     echo "== test: the bundled Reference offline (tests/gui/t1b.sh bundle-books)"
     if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=240 bash tests/gui/t1b.sh "$work/books" bundle-books >"$work/books.out" 2>&1; then
       echo "   $(tail -1 "$work/books.out") (shots in $work/books)"
     else echo "   books: FAIL"; tail -15 "$work/books.out"; exit 1; fi
   fi
-  if [ "$gen" = 1 ]; then  # BP4c: the generated site of a fixture project, with the app's generator only
+  if [ "$gen" = 1 ]; then  # the generated site of a fixture project, with the app's generator only
     echo "== test: the generated blueprint site from the app's generator (tests/gui/t1b.sh bundle-codesite)"
     if IDEIL_BUNDLE_APP="$app" GUI_SMOKE_TIMEOUT=600 bash tests/gui/t1b.sh "$work/codesite" bundle-codesite >"$work/codesite.out" 2>&1; then
       echo "   $(tail -1 "$work/codesite.out") (shots in $work/codesite)"
@@ -659,12 +649,12 @@ if [ "$test" = 1 ]; then
   fi
 fi
 
-# E4b: the bundled worker answers for the supervised engine (found next to itself, no PATH)
-[ "$test" = 1 ] && stamp="$(bash scripts/tree-stamp.sh key bundle-test)"  # round 6 X3: a pass is stamped (mac-smoke reuses it)
+# the bundled worker answers for the supervised engine (found next to itself, no PATH)
+[ "$test" = 1 ] && stamp="$(bash scripts/tree-stamp.sh key bundle-test)"  # a pass is stamped (mac-smoke reuses it)
 if [ "$test" = 1 ]; then
   echo "== test: bundled ideil-engine (supervised worker)"
   [ -x "$macos/ideil-engine" ] || { echo "   FAIL: $macos/ideil-engine missing"; exit 1; }
-  # EN9: the runtime pins compiled into the app are the toolchain files BUILD-INPUTS.json records,
+  # the runtime pins compiled into the app are the toolchain files BUILD-INPUTS.json records,
   # and the installed toolchain passes the check
   pins="$("$macos/ideil-engine" --runtime-pins)"
   [ "$(printf '%s\n' "$pins" | wc -l | tr -d ' ')" = 5 ] || { echo "   FAIL: --runtime-pins: '$pins'"; exit 1; }
@@ -684,7 +674,7 @@ print(json.load(open(sys.argv[1])).get("toolchain", {}).get("files", {}).get(sys
   else echo "   worker: FAIL"; sed 's/^/     /' "$work/worker.out"; exit 1; fi
 fi
 
-# DM3 begin: the designed disk image (scripts/dmg-build.sh), made from the finished, signed bundle
+# the designed disk image (scripts/dmg-build.sh), made from the finished, signed bundle
 if [ "$dmg" = 1 ]; then
   img="$out/IDEiL-$version-$arch.dmg"
   echo "== disk image $img (scripts/dmg-build.sh: HFS+, the Blueprint window, UDZO)"
@@ -692,7 +682,6 @@ if [ "$dmg" = 1 ]; then
     || { echo "bundle-app: the disk image failed" >&2; exit 1; }
   echo "   $(du -sh "$img" | cut -f1) $img"
 fi
-# DM3 end
 
 if [ "$install" = 1 ]; then
   dest=/Applications; [ -w "$dest" ] || { dest="$HOME/Applications"; mkdir -p "$dest"; }

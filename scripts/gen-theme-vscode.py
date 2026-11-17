@@ -750,7 +750,7 @@ SLOTS = [
     ("activityBarBorder", "activityBar.border", "", "", "activityBar.background", True),
     ("badge", "activityBarBadge.foreground", "activityBarBadge.background", "", "activityBar.background", True),
     ("tabBorder", "tab.border", "", "", TB, True),
-    ("tabBarBorder", "editorGroupHeader.tabsBorder", "editorGroupHeader.connectedTabsBackground", "", TB, True),  # V4: bg = the connected strip
+    ("tabBarBorder", "editorGroupHeader.tabsBorder", "editorGroupHeader.connectedTabsBackground", "", TB, True),  # bg = the connected strip
     ("tabHover", "tab.hoverForeground", "tab.hoverBackground", "", TB, True),
     ("tabInactiveFg", "tab.inactiveForeground", "", "", TB, True),
     ("tabUnfocusedActiveFg", "tab.unfocusedActiveForeground", "", "", TB, True),
@@ -817,7 +817,7 @@ SLOTS = [
     ("banner", "banner.foreground", "banner.background", "", "banner.background", True),
     ("bannerIcon", "banner.iconForeground", "", "", "banner.background", True),
     # Infoview (the Lean infoview is drawn with the editor's colours)
-    # round 5 V6: the names, the turnstile and the case labels in the Lean 4 extension's colours
+    # the names, the turnstile and the case labels in the Lean 4 extension's colours
     # (`lean4.infoView.*`, the infoview's `.goal-hyp` / `.goal-vdash` / `.goal-case` CSS)
     ("infoGoal", "editor.foreground", "", "", E, False),
     ("infoHyp", "lean4:lean4.infoView.hypothesisName", "", "", E, False),
@@ -981,7 +981,7 @@ def resolve(th, key, lean_colors):
             return c.css(), "editor.foreground (" + src + ")"
         return Col.hex(fg[0]).css(), "tm " + fg[1]
     if key.startswith("lean4:"):
-        # round 5 V6: a colour the Lean 4 extension contributes (`contributes.colors`, its
+        # a colour the Lean 4 extension contributes (`contributes.colors`, its
         # `dark` / `light` default; a default naming another key is that key's colour)
         d = lean_colors.get(key[6:])
         if d is None:

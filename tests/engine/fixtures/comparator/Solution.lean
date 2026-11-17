@@ -1,4 +1,4 @@
-/-! Comparator fixture (WP3-U7): the Solution. It matches the Challenge except for one `sorry`
+/-! Comparator fixture: the Solution. It matches the Challenge except for one `sorry`
 (scenario 70 replaces it with `rw [double_eq]; omega` and audits again). -/
 
 def double (n : Nat) : Nat := n + n
