@@ -670,8 +670,8 @@ file := "Build-bundle-and-gate-scripts"
   `scripts/gui-drive.sh`, with full-window shots and their checks; each flow a parallel job of
   background instances. Why not Lean: Shell, not Lean: it is the suite runner around the built app,
   driven from outside through gui-drive.sh, and also calls the other scripted GUI checks. Licence:
-  Apache-2.0. Defines `flow`, `wk_workers`, `b1_track`, `b1_alive`, `b1_stop_pids`, `b1_stop`,
-  `gui_smoke_cleanup`.
+  Apache-2.0. Defines `flow`, `wk_workers`, `fakebp_track`, `fakebp_alive`, `fakebp_stop_pids`,
+  `fakebp_stop`, `gui_smoke_cleanup`.
 
 : `scripts/home-leak-check.sh` (code)
 
@@ -1500,12 +1500,12 @@ file := "Test-suites-and-harness"
 
 : `tests/gui/hostile-project.sh` (code)
 
-  A hostile project for the trust audit (`app-flows.sh` flow `hostile`): a lakefile, a Lean file and a
-  git configuration that write markers when they run, a blueprint and a figure that reach outside
-  through inputs, links and FIFOs, links out of the tree, files named like options, and outside
-  files whose access times show a read. Why not Lean: Shell, not Lean: it lays out files, links,
-  FIFOs and a git repository for a GUI flow, before any build. Licence: Apache-2.0. Defines `fifo`,
-  `g`.
+  A hostile project for the trust audit (`app-flows.sh` flow `hostile`): a lakefile, a Lean file
+  and a git configuration that write markers when they run, a blueprint and a figure that reach
+  outside through inputs, links and FIFOs, links out of the tree, files named like options, and
+  outside files whose access times show a read. Why not Lean: Shell, not Lean: it lays out files,
+  links, FIFOs and a git repository for a GUI flow, before any build. Licence: Apache-2.0. Defines
+  `fifo`, `g`.
 
 : `tests/gui/live_resize_check.sh` (code)
 
@@ -1638,10 +1638,10 @@ file := "Test-suites-and-harness"
 
 : `tests/gui/site-copy.sh` (code)
 
-  Copy a built blueprint project for a GUI flow on a real site (`tests/gui/app-flows.sh` flows `nodeview`
-  and `stats`), so that IDEiL takes the copy's site as the one built from the copy's sources. Why
-  not Lean: Shell, not Lean: it prepares a directory tree for the shell runner app-flows.sh before the
-  app starts. Licence: Apache-2.0.
+  Copy a built blueprint project for a GUI flow on a real site (`tests/gui/app-flows.sh` flows
+  `nodeview` and `stats`), so that IDEiL takes the copy's site as the one built from the copy's
+  sources. Why not Lean: Shell, not Lean: it prepares a directory tree for the shell runner
+  app-flows.sh before the app starts. Licence: Apache-2.0.
 
 : `tests/gui/app-flows.sh` (code)
 
@@ -1685,10 +1685,10 @@ file := "Test-suites-and-harness"
 
 : `tests/gui/consistency_sweep.sh` (code)
 
-  Run `tests/gui/consistency_sweep.txt` in six configurations (Dark 2026 / Light 2026 × 1440 x 900 at 2x,
-  1024 x 700 at 2x, 1440 x 900 at 1x) and build one contact sheet per theme from the 1440 x 900 2x
-  shots. Why not Lean: Shell, not Lean: it drives the built app from outside through gui-drive.sh
-  and calls the Python contact-sheet tool. Licence: Apache-2.0.
+  Run `tests/gui/consistency_sweep.txt` in six configurations (Dark 2026 / Light 2026 × 1440 x 900
+  at 2x, 1024 x 700 at 2x, 1440 x 900 at 1x) and build one contact sheet per theme from the 1440 x
+  900 2x shots. Why not Lean: Shell, not Lean: it drives the built app from outside through
+  gui-drive.sh and calls the Python contact-sheet tool. Licence: Apache-2.0.
 
 : `tests/harness/cli.mjs` (code)
 
@@ -2149,8 +2149,8 @@ file := "Test-suites-and-harness"
   Terminal tests of settings whose effect is on the raw output stream, not on the screen. Why not
   Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
-  equivalent in this repository. Licence: Apache-2.0. Defines `RawApp`, `started`,
-  `RawOutputTest`, `RawOutputCheckerTest`.
+  equivalent in this repository. Licence: Apache-2.0. Defines `RawApp`, `started`, `RawOutputTest`,
+  `RawOutputCheckerTest`.
 
 : `tests/harness/package.json` (config)
 
@@ -2317,8 +2317,8 @@ file := "Test-data"
 
 : `tests/gui/app-flows.list` (data)
 
-  The flows `tests/gui/app-flows.sh` runs when none is named, one per line; union-merged, checked by
-  `scripts/gen-registry.py`. Why not Lean: A plain list read by a shell script. Licence:
+  The flows `tests/gui/app-flows.sh` runs when none is named, one per line; union-merged, checked
+  by `scripts/gen-registry.py`. Why not Lean: A plain list read by a shell script. Licence:
   Apache-2.0.
 
 : `tests/parity/vscode/pins.txt` (data)

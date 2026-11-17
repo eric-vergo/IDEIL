@@ -146,7 +146,7 @@ reaches
 the login window. IDEiL's own code sends no Apple Event; it only handles the open-documents event.
 
 **Watch mode, the user's toggle.** `bash scripts/watch.sh on [--suite NAME]` shows one scripted GUI
-suite (`gui-smoke` by default; `t1b`, `gui-regress`, `golden`, `docs-shots`) on the display while
+suite (`gui-smoke` by default; `app-flows`, `gui-regress`, `golden`, `docs-shots`) on the display while
 every other suite stays hidden and parallel; `off` and `status` do what they say. It is off by default
 and is the user's switch: test tooling honours it and never changes it. The state is one file,
 `<git common dir>/ideil-watch` (shared by the repository's worktrees, outside every tracked tree and

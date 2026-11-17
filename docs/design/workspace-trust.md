@@ -542,7 +542,7 @@ Tested:
   `tests/gui/trust_site.txt`, `tests/gui/trust_restricted.txt`,
   `tests/gui/trust_trusted.txt`, `tests/pty/test_trust_restart.py`;
 - the hostile project: `tests/gui/app-flows.sh` flows `trust` and `hostile` (`tests/gui/hostile-project.sh`,
-  `tests/gui/tr_hostile_*.txt`): restricted leaves no marker, no `.lake`, no git call and no lake,
+  `tests/gui/hostile_*.txt`): restricted leaves no marker, no `.lake`, no git call and no lake,
   git or worker process, across a restart; then one run per gate with that gate alone open through
   the test build's `trustHole` hook, whose detector must fire (flows that wait for the marker or the
   logged call for the engine, the build and git; unit checks for the TeX and blueprint gates);

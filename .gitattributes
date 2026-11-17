@@ -1,6 +1,6 @@
 # GitHub Linguist (the language bar on github.com). Only the IDE's own code should count:
 # Lean under Ideil/, IdeilGui/, LeanTests/ and the C shims
-# in c/ (listed in docs/PURITY.md), plus mac/launcher.m, the Finder shell of IDEiL.app.
+# in c/ (listed in docs/PURITY.md).
 # Everything below is tooling that drives or packages the app and is not part of it.
 # `linguist-vendored` is the only attribute that drops a path from the statistics while
 # keeping it searchable; it does not mean the code is third-party. docs/ and vendor/ are

@@ -11,21 +11,24 @@ reads every file and fails on:
   scratch     a session scratch folder of the tools the tree was written with;
   session     a link to, or the id of, a working session;
   branch      the name of the working branch the tree was developed on;
-  work-id     an identifier of a unit of work (a batch, a work package, a test pass, a review);
+  work-id     an identifier of a unit of work (a change set, a test pass, a review);
   round       a numbered working round;
   diary       a working log or report named as such;
   role        a word for a role of the development workflow (in a text or in a path);
   private     a word from the list of matters that are not public;
-  workflow    a word of the development workflow used as such: a numbered decision, a hand-back,
-              a dogfooding brief, a working round without its number, a unit of work and its
-              gate (WORKFLOW);
+  workflow    a word of the development workflow used as such: a numbered decision, the report
+              a worker returns, a brief for trying a build, a working round without its number,
+              a unit of work and its gate (PATTERNS["workflow"]);
   history     a comment or text that tells the history of the code instead of what it does
-              ("used to", "previously", "was changed to", "now ... instead of", "no longer"
-              with a verb of behaviour);
-  tag         a short work tag: letters and one or two digits (B5, T1b, TH18, f1r4) as a word
-              in capitals, or in lower case joined to a name (`app_web`, `qa6-x`, `v5.txt`, a
-              path part `/qa9/`, a backquoted `v5`), in any file name or text, except the
-              common technical words of TAG_WORDS;
+              (PATTERNS["history"]: a past habit, a former state, a change of a name or a
+              value, a present contrasted with what came before);
+  tag         a short work tag: one to three letters and one or two digits, maybe a letter or
+              two and digits after: in capitals a word of its own; in lower case joined to a
+              name by an underscore or a hyphen, before a file extension, a part of a path, or
+              alone in backquotes (TAG_UPPER, TAG_LOWER); in a file name any part between
+              `/`, `_`, `-` and `.` of that shape; except the common technical words of
+              TAG_WORDS. In a Lean file only its comments, docstrings and strings are read
+              (lean_prose): names in code are a proof's to pick;
   email       an e-mail address outside the reserved example domains (example.org, .invalid);
   dangling    a path under docs/, scripts/, LeanTests/, tests/, Ideil/, IdeilGui/, c/, manual/,
               proofs/ or mac/ (REF_ROOTS) that a text file names and the tree does not hold
@@ -36,8 +39,9 @@ reads every file and fails on:
 The first fourteen are searched in every text file's lines and in every path. A hit is accepted when
 a row of the allow-list covers it: `scripts/release-allow.txt` of the checked tree, one row a
 line, `<rule> <path glob> <regular expression>`; the expression is searched in the hit's line
-(for `dangling`, in the path named; for `tag`, in the tag found). A row that accepts nothing is reported and fails the check,
-so the list cannot grow stale; the list's own lines are expressions and are not searched.
+(for `dangling`, in the path named; for `tag`, in the tag found). A row that accepts nothing
+is reported and fails the check, so the list cannot grow stale; the list's own lines are
+expressions and are not searched.
 
 The search patterns are stored in ROT13 (PATTERNS): this file and its tree then pass the check
 without an exemption for the checker itself.
@@ -85,7 +89,7 @@ PATTERNS = {
     "scratch": [r"/cevingr/gzc/pynhqr", r"/gzc/pynhqr-"],
     "session": [r"pynhqr\.nv/(pbqr|pung|funer)", r"\ofrffvba_[0-9N-Mn-m]{8,}", r"Pynhqr-Frffvba"],
     "branch": [r"pynhqr/vqrvy-", r"vqrvy-erfrnepu-fpbcr"],
-    "work-id": [r"\o(E\q|SK|JC\q*|DN\q+|EI|ERY)-[N-M0-9][N-Mn-m0-9]*",
+    "work-id": [r"\o(E\q|SK|JC\q*|DN\q+|EI|ERY)-[0-9N-M][0-9N-Mn-m]*",
                 r"(?<![+\j])(GE|RA|SR|GU|OC|CI|YO|GK|QZ|PY|YT|SH|QBP)\q+[n-m]?\o(?![-+.]?\q)",
                 r"\oIVF-\q+"],
     "round": [r"\o[Ee]bhaq[ -]\q", r"\oebhaq-[n-m]+ cnpxntr", r"\oEBHAQ\q"],
@@ -113,29 +117,30 @@ PATTERNS = {
 RULES = {rule: [re.compile(rot(p)) for p in pats] for rule, pats in PATTERNS.items()}
 HOME = re.compile(r"(?:/Users|(?<![\w.~/>}$)-])/home)/([A-Za-z0-9._-]+)")
 # A work tag: one to three letters and one or two digits, maybe a letter or two and more digits
-# after (B5, T1b, TH18, f1r4); in capitals a word of its own, in lower case joined to a name by
-# `_` or `-`, before a file extension, a part of a path, or alone in backquotes.
-TAG_CORE = r"[A-Za-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?"
+# after; in capitals a word of its own, in lower case joined to a name by `_` or `-`, before a
+# file extension, a part of a path, or alone in backquotes (two or three letters, or a letter,
+# digits and a letter: a lone letter and digit there is a variable).
 TAG_UPPER = re.compile(r"(?<![A-Za-z0-9$#@&+\\.%-])[A-Z]{1,3}\d{1,2}(?:[a-z]\d?)?(?![A-Za-z0-9+]|\.\d)"
                        r"(?! (?:Ultra|Max|Pro)\b)")  # not a machine's chip (an Apple M2 Ultra)
 TAG_LOWER = re.compile(
     r"(?<![A-Za-z0-9$#@&+\\.])(?:"
-    r"[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=[_-][A-Za-z])"          # app_web, qa6-a01
-    r"|(?<=[A-Za-z0-9][_-])[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?![A-Za-z0-9+]|\.\d)"  # test_folder_prompts
-    r"|[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=\.(?:%s)\b)"           # v5.txt, app-flows.sh
-    r"|(?<=/)(?:[a-z]{2,3}\d{1,2}|[a-z]\d{1,2}[a-z]{1,2}\d{0,2})(?=/)"   # /qa9/
-    r"|(?<=`)(?:[a-z]{2,3}\d{1,2}|[a-z]\d{1,2}[a-z]{1,2}\d{0,2})(?=`)"   # `qa6`, `t1b`
+    r"[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=[_-][A-Za-z])"          # before `_name`, `-name`
+    r"|(?<=[A-Za-z0-9][_-])[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?![A-Za-z0-9+]|\.\d)"  # after
+    r"|[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=\.(?:%s)\b)"           # before `.txt`
+    r"|(?<=/)(?:[a-z]{2,3}\d{1,2}|[a-z]\d{1,2}[a-z]{1,2}\d{0,2})(?=/)"   # a path part
+    r"|(?<=`)(?:[a-z]{2,3}\d{1,2}|[a-z]\d{1,2}[a-z]{1,2}\d{0,2})(?=`)"   # in backquotes
     r")" % "|".join(("sh", "py", "txt", "list", "lean", "md", "json", "png", "log", "tsv", "html",
                      "mjs", "js", "c", "m", "toml", "svg", "pdf", "out", "expected")))
 TAG_PART = re.compile(r"[A-Za-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?")
 # Common technical words of that shape: function keys, encodings, digests, architectures,
-# control-code and character-set names, heading levels, colour spaces, integer types.
+# control-code and character-set names, heading levels, colour spaces, integer types, release
+# candidates, library and format names, percentiles, coordinates.
 TAG_WORDS = ({f"f{i}" for i in range(1, 25)} | {f"h{i}" for i in range(1, 7)}
              | {"utf8", "utf16", "utf32", "sha1", "md5", "x86", "x64", "arm64", "i18n", "l10n", "c0",
                 "c1", "g0", "g1", "x11", "p3", "py3", "mp4", "b64", "int8", "int16", "int32", "int64",
                 "u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64", "s3", "es6",
                 "rc1", "rc2", "rc3", "md4c", "gif89a", "gif87a", "rot13", "app1", "sof0", "ss3", "ps1",
-                "d3", "gpl3", "cc0", "x0", "x1", "y0", "y1", "z0", "z9"})
+                "d3", "gpl3", "cc0", "x0", "x1", "y0", "y1", "z0", "z9", "p50", "p90", "p95", "p99"})
 EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b")
 # The domains reserved for examples (RFC 2606) and the placeholder addresses of tests.
 EMAIL_OK = re.compile(r"(?:^|\.)(?:example\.(?:org|com|net)|invalid|test|example)$")
@@ -175,7 +180,7 @@ def text_of(path):
 def lean_prose(text):
     """The lines of a Lean file with its code blanked out: what is left is the text of its
     comments, docstrings and string literals (block comments nest; escapes in strings are
-    followed). Identifiers in code (`h1`, `B0`) are names a proof picks, not tags."""
+    followed). Identifiers in code are names a proof picks, not tags."""
     out, cur, depth, string, i = [], [], 0, False, 0
     n = len(text)
     while i < n:
@@ -344,6 +349,10 @@ def selftest():
         "diary": ("docs/p.md", "see the " + rot("avtug ercbeg") + "\n"),
         "role": ("docs/p.md", "the " + rot("birefrre") + " merges\n"),
         "private": ("docs/p.md", "under " + rot("rzonetb") + "\n"),
+        "workflow": ("docs/p.md", "as " + rot("qrpvfvba") + " 12 says\n"),
+        "history": ("docs/p.md", "the gate " + rot("hfrq gb") + " run twice\n"),
+        "tag": ("docs/p.md", "the " + "T" "1b flow\n"),
+        "email": ("docs/p.md", "write to someone@" + "real-mail.net\n"),
         "dangling": ("docs/p.md", "see docs/missing.md\n"),
         "size": ("docs/big.bin", "x" * (LIMIT + 1)),
         "required": (None, None),
@@ -367,9 +376,36 @@ def selftest():
         # a path that carries an id, an allowed line, and a stale row
         root = os.path.join(d, "path")
         clean(root)
-        put(root, "tests/" + rot("DN1-01") + "_x.txt", "1\n")
+        put(root, "tests/" + rot("DN" "1-01") + "_x.txt", "1\n")
         if not any(g.startswith("work-id:") for g in check(root)):
             print("selftest: an id in a path is not caught"); ok = False
+        # the other shapes of the tag rule, the other homes, the new roots of dangling paths
+        cases = [("tag", "tests/gui/" + "qa" "6_glyphs.txt", "1\n"),
+                 ("tag", "docs/q.md", "run `" + "t" "1b`\n"),
+                 ("tag", "docs/q.md", "the " + "th" "12_slots flow\n"),
+                 ("tag", "docs/q.md", "see /tmp/" + "qa" "9/x\n"),
+                 ("tag", "scripts/q.sh", "bash x/" + "v" "5.sh\n"),
+                 ("tag", "Ideil/Q.lean", "-- the " + "B" "5 digests\ndef x := 1\n"),
+                 ("home-path", "docs/q.md", "/" + "home/" + rot("wnarqbr") + "/x\n"),
+                 ("dangling", "docs/q.md", "see Ideil/Missing.lean\n"),
+                 ("history", "docs/q.md", "it is " + rot("ab ybatre penfurf") + "\n"),
+                 ("workflow", "docs/q.md", "the " + rot("ongpu tngr") + " passed\n")]
+        for rule, rel, text in cases:
+            root = os.path.join(d, "case-" + str(cases.index((rule, rel, text))))
+            clean(root)
+            put(root, rel, text)
+            got = check(root)
+            if not got or not all(g.startswith(rule + ":") for g in got):
+                print(f"selftest: {rule} in {rel} not caught as such: {got}"); ok = False
+        # what must pass: technical words of the shape, a variable in Lean code, a reserved
+        # mail domain, an Apple chip, a build folder, a version, a lone letter and digit
+        root = os.path.join(d, "fine")
+        clean(root)
+        put(root, "docs/f.md", "F12 and UTF8, SHA1, x86, an M2 Ultra, v4.35.0, `x0`, a@example.org,"
+                               " manual/_out/html-multi, the h1 heading\n")
+        put(root, "Ideil/F.lean", "def f (h1 : B" "0 = B" "0) := h1\n")
+        if check(root):
+            print("selftest: legitimate shapes fail:", check(root)); ok = False
         root = os.path.join(d, "allowed")
         clean(root)
         put(root, "docs/p.md", "the lock's " + rot("bjare") + " file\n")

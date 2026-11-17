@@ -157,52 +157,52 @@ T=0,30,1100,330; B=0,596,1100,640
 editor_rows() {
   local p r
   p="$(project clean doubling)" && drive clean "$p" "IDEIL_STATUS_BAR=off" && r="$tmp/raw/clean" && {
-    crop "$r/checked_hover.png" "$dest/p2-01-checked-hover.png" $T
-    crop "$r/checked_gutter.png" "$dest/p2-01-checked-gutter.png" $T
-    crop "$r/unsaved_hover.png" "$dest/p2-02-unsaved-edit-hover.png" $T
-    crop "$r/unsaved_gutter.png" "$dest/p2-02-unsaved-edit-gutter.png" $T; }
+    crop "$r/checked_hover.png" "$dest/editor-01-checked-hover.png" $T
+    crop "$r/checked_gutter.png" "$dest/editor-01-checked-gutter.png" $T
+    crop "$r/unsaved_hover.png" "$dest/editor-02-unsaved-edit-hover.png" $T
+    crop "$r/unsaved_gutter.png" "$dest/editor-02-unsaved-edit-gutter.png" $T; }
   p="$(project forgery forgery)" && drive forgery "$p" "IDEIL_STATUS_BAR=off" && r="$tmp/raw/forgery" && {
-    crop "$r/forgery_checked.png" "$dest/p2-03-forgery-checked-before.png" $T
-    crop "$r/forgery_unsaved_hover.png" "$dest/p2-03-forgery-unsaved-hover.png" $T
-    crop "$r/forgery_unsaved_gutter.png" "$dest/p2-03-forgery-unsaved-gutter.png" $T
-    crop "$r/forgery_saved_hover.png" "$dest/p2-03-forgery-saved-hover.png" $T
-    crop "$r/forgery_saved_gutter.png" "$dest/p2-03-forgery-saved-gutter.png" $T; }
+    crop "$r/forgery_checked.png" "$dest/editor-03-forgery-checked-before.png" $T
+    crop "$r/forgery_unsaved_hover.png" "$dest/editor-03-forgery-unsaved-hover.png" $T
+    crop "$r/forgery_unsaved_gutter.png" "$dest/editor-03-forgery-unsaved-gutter.png" $T
+    crop "$r/forgery_saved_hover.png" "$dest/editor-03-forgery-saved-hover.png" $T
+    crop "$r/forgery_saved_gutter.png" "$dest/editor-03-forgery-saved-gutter.png" $T; }
   p="$(project replace renaming)" && drive replaced "$p" "IDEIL_STATUS_BAR=off" \
-    && crop "$tmp/raw/replaced/hidden_replaced.png" "$dest/p2-04-hidden-replaced-hover.png" $T
+    && crop "$tmp/raw/replaced/hidden_replaced.png" "$dest/editor-04-hidden-replaced-hover.png" $T
   p="$(project imports imports)" && rebuilt "$p" && r="$tmp/raw/rebuilt" && {
-    crop "$r/import_rebuilt.png" "$dest/p2-04-import-rebuilt-hover.png" $T
-    crop "$r/import_after_show.png" "$dest/p2-04-import-rebuilt-after-show.png" $T; }
+    crop "$r/import_rebuilt.png" "$dest/editor-04-import-rebuilt-hover.png" $T
+    crop "$r/import_after_show.png" "$dest/editor-04-import-rebuilt-after-show.png" $T; }
   p="$(project checking slow-eval)" && drive checking "$p" "IDEIL_STATUS_BAR=off" && r="$tmp/raw/checking" && {
-    crop "$r/checking_hover.png" "$dest/p2-05-checking-hover.png" $T
-    crop "$r/checking_gutter.png" "$dest/p2-05-checking-gutter.png" $T; }
+    crop "$r/checking_hover.png" "$dest/editor-05-checking-hover.png" $T
+    crop "$r/checking_gutter.png" "$dest/editor-05-checking-gutter.png" $T; }
   p="$(project stopped worker-exit)" && drive stopped "$p" "IDEIL_STATUS_BAR=off" && r="$tmp/raw/stopped" && {
-    crop "$r/stopped_hover.png" "$dest/p2-06-stopped-hover.png" $T
-    crop "$r/stopped_gutter.png" "$dest/p2-06-stopped-gutter.png" $T; }
+    crop "$r/stopped_hover.png" "$dest/editor-06-stopped-hover.png" $T
+    crop "$r/stopped_gutter.png" "$dest/editor-06-stopped-gutter.png" $T; }
   p="$(project proj proj)" && drive restricted "$p" "IDEIL_STATUS_BAR=off IDEIL_TRUST=$tmp/trust-none" \
     && r="$tmp/raw/restricted" && {
-    crop "$r/restricted_hover.png" "$dest/p2-07-restricted-hover.png" $T
-    crop "$r/restricted_terminal.png" "$dest/p2-07-restricted-terminal.png" 0,30,1100,640
-    crop "$r/trust_prompt.png" "$dest/p2-08-trust-prompt.png" 0,0,1100,640; }
+    crop "$r/restricted_hover.png" "$dest/editor-07-restricted-hover.png" $T
+    crop "$r/restricted_terminal.png" "$dest/editor-07-restricted-terminal.png" 0,30,1100,640
+    crop "$r/trust_prompt.png" "$dest/editor-08-trust-prompt.png" 0,0,1100,640; }
   p="$(project clean doubling)" && drive barclean "$p" "IDEIL_STATUS_BAR=on" \
-    && crop "$tmp/raw/barclean/bar_clean.png" "$dest/p2-09-bar-clean.png" 0,30,1440,200 0,596,1440,640
+    && crop "$tmp/raw/barclean/bar_clean.png" "$dest/editor-09-bar-clean.png" 0,30,1440,200 0,596,1440,640
   p="$(project sorry sorry)" && drive sorry "$p" "IDEIL_STATUS_BAR=on" && r="$tmp/raw/sorry" && {
-    crop "$r/bar_sorry.png" "$dest/p2-09-bar-sorry.png" $T $B
-    crop "$r/tab_sorry.png" "$dest/p2-09-tab-sorry-hover.png" $T; }
+    crop "$r/bar_sorry.png" "$dest/editor-09-bar-sorry.png" $T $B
+    crop "$r/tab_sorry.png" "$dest/editor-09-tab-sorry-hover.png" $T; }
   p="$(project clean doubling)" && drive off-checker "$p" "IDEIL_STATUS_BAR=on IDEIL_CHECKER=off" \
     && r="$tmp/raw/off-checker" && {
-    crop "$r/bar.png" "$dest/p2-10-checker-off-bar.png" $T $B
-    crop "$r/hover.png" "$dest/p2-10-checker-off-hover.png" $T; }
+    crop "$r/bar.png" "$dest/editor-10-checker-off-bar.png" $T $B
+    crop "$r/hover.png" "$dest/editor-10-checker-off-hover.png" $T; }
   p="$(project clean doubling)" && drive off-kernel "$p" "IDEIL_STATUS_BAR=on IDEIL_KERNEL=skip" \
     && r="$tmp/raw/off-kernel" && {
-    crop "$r/bar.png" "$dest/p2-11-kernel-skip-bar.png" $T $B
-    crop "$r/hover.png" "$dest/p2-11-kernel-skip-hover.png" $T; }
+    crop "$r/bar.png" "$dest/editor-11-kernel-skip-bar.png" $T $B
+    crop "$r/hover.png" "$dest/editor-11-kernel-skip-hover.png" $T; }
   p="$(project clean doubling)" && drive off-kernelwide "$p" "IDEIL_STATUS_BAR=on IDEIL_KERNEL=skip" \
-    && crop "$tmp/raw/off-kernelwide/hover.png" "$dest/p2-11-kernel-skip-hover-wide.png" 0,30,1600,330
+    && crop "$tmp/raw/off-kernelwide/hover.png" "$dest/editor-11-kernel-skip-hover-wide.png" 0,30,1600,330
   p="$(project clean doubling)" && drive kernel-unsaved "$p" "IDEIL_STATUS_BAR=on IDEIL_KERNEL=skip" \
-    && crop "$tmp/raw/kernel-unsaved/unsaved_hover.png" "$dest/p2-11-kernel-skip-unsaved-hover.png" $T
+    && crop "$tmp/raw/kernel-unsaved/unsaved_hover.png" "$dest/editor-11-kernel-skip-unsaved-hover.png" $T
   p="$(project clean doubling)" \
     && drive off-kernelchecker "$p" "IDEIL_STATUS_BAR=on IDEIL_KERNEL=skip IDEIL_CHECKER=off" \
-    && crop "$tmp/raw/off-kernelchecker/hover.png" "$dest/p2-11-kernel-skip-checker-off-hover.png" $T
+    && crop "$tmp/raw/off-kernelchecker/hover.png" "$dest/editor-11-kernel-skip-checker-off-hover.png" $T
   return 0
 }
 

@@ -62,8 +62,8 @@ Where it lives: `scripts/style-check.sh` → `scripts/style-check.py`, `scripts/
 
 **Ticket references.** The `ticket` rule flags work-package, test-pass and fix identifiers and
 numbered working rounds in comments, docstrings, module docstrings and Verso text, never in string literals (a test's
-check name may keep an identifier that links it to a defect row). Bare short identifiers (`E2b:`,
-`(U11)`) are ambiguous in general (`F12` is a key), so they are flagged only where they can only be a
+check name may keep an identifier that links it to a defect row). Bare short identifiers (a capital and one
+or two digits, maybe a letter) are ambiguous in general (`F12` is a key), so they are flagged only where they can only be a
 reference: a comment's first word followed by `:`, alone in parentheses, alone at the end of a
 comment, or a block marker. A `docs/…` path in a module docstring may contain an identifier.
 
