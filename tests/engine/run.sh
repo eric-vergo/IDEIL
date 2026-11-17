@@ -679,7 +679,7 @@ if lane oldtc; then
 # the external engine there) copied to a path with a space and an apostrophe: symbols, diagnostics
 # and an import of the package through that toolchain's `lean --server` / `lake setup-file`
 if ideil_toolchain_dir "$(cat "$root/tests/fixtures/oldtc/lean-toolchain")" >/dev/null; then  # its own toolchain, installed
-  odir="$out/ideil o1's proj"; rm -rf "$odir"; cp -R "$root/tests/fixtures/oldtc" "$odir"
+  odir="$out/ideil one's proj"; rm -rf "$odir"; cp -R "$root/tests/fixtures/oldtc" "$odir"
   printf 'import Oldtc.Outline\n\ndef q : Oldtc.Pair := default\n#check (q.fst : Nat)\n' >"$odir/Oldtc/Imp.lean"
   "$bin" --engine external --verbose --timeout 180000 --symbols "$odir/Oldtc/Outline.lean" >"$out/oldtc.symbols" 2>"$out/oldtc.symbols.err"
   check "oldtc Outline.symbols [external, 4.34.1, path with space and apostrophe]" "$root/tests/fixtures/oldtc/Outline.symbols.expected" "$out/oldtc.symbols"

@@ -19,7 +19,7 @@
 #    terminal scenario, a hidden GUI flow, an engine-suite flag), in order, with pipefail (a command
 #    piped into `tail` still fails when the command fails).
 #    A flow of tests/gui/app-flows.sh takes its output folder first: --test "bash tests/gui/app-flows.sh
-#    /tmp/<ID>-t1b replay codesite" (the runner refuses a flow's name in that place).
+#    /tmp/<ID>-app replay codesite" (the runner refuses a flow's name in that place).
 #    Every time, also the engine suite's `lookup` lane (step engine-lookup): `ideil-engine` on the
 #    command line looks a file up to the end and applies its project's options.
 # 3. Every fast static and documentation check of `qa.sh --quick`, every time (STATIC_STAGES: the

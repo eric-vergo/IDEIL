@@ -2,7 +2,7 @@
 # of PILean's example blueprint (`verso/example`, its site built by its own generator), without .lake, its site
 # fresh (tests/gui/site-copy.sh), trusted, engine off. The runner puts one more inline script first in the head of
 # every page of the copy: it records the content policy's refusals (`securitypolicyviolation`) in
-# `window.__t1bPolicy`; the server's policy lets it run as one of the head's scripts. Checked: the figures render
+# `window.__probePolicy`; the server's policy lets it run as one of the head's scripts. Checked: the figures render
 # (every picture loaded, natural size non-zero) and the page's theme follows the app's (the light picture under
 # IDEiL Light, the dark twin under IDEiL Dark, the page left on Verso's Auto); no refusal for the page's own
 # resources; the still frame of the animation is offered for reduced motion (WebKit takes the setting from the
@@ -27,7 +27,7 @@ expect page 1 js matchMedia('(prefers-color-scheme: dark)').matches = false
 expect page 1 js document.documentElement.hasAttribute('data-theme') = false
 expect page 1 js document.documentElement.hasAttribute('data-lean-links') = true
 # the recorder ran first in the head, and the page's own scripts ran after it
-expect page 1 js Array.isArray(window.__t1bPolicy) = true
+expect page 1 js Array.isArray(window.__probePolicy) = true
 expect page 1 js typeof window.bpTexPreludeTable = object
 expect 10000 page 1 js [...document.images].every(i=>i.complete) = true
 # the light picture shown and loaded, the dark twin hidden
@@ -37,7 +37,7 @@ expect page 1 js document.querySelector('.pilean-figure-light').currentSrc.endsW
 # the source line: a lean: link for the declaration (data-lean-links), the plain name hidden
 expect page 1 js getComputedStyle(document.querySelector('.pilean-figure-source a.pilean-lean-link')).display !== 'none' = true
 expect page 1 js getComputedStyle(document.querySelector('.pilean-figure-source .pilean-lean-text')).display = none
-expect page 1 js window.__t1bPolicy.join(' | ') =
+expect page 1 js window.__probePolicy.join(' | ') =
 web 1 eval (document.querySelector('figure.pilean-figure').scrollIntoView({block:'center'}),1)
 wait 300
 shot figures_light.png
@@ -48,7 +48,7 @@ expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = true
 expect 10000 page 1 js (()=>{const i=document.querySelector('.pilean-figure-dark');return getComputedStyle(i).display!=='none'&&i.complete&&i.naturalWidth>0&&i.getBoundingClientRect().width>100})() = true
 expect page 1 js getComputedStyle(document.querySelector('.pilean-figure-light')).display = none
 expect page 1 js document.querySelector('.pilean-figure-dark').currentSrc.endsWith('Example.cubicPlot-dark.svg') = true
-expect page 1 js window.__t1bPolicy.join(' | ') =
+expect page 1 js window.__probePolicy.join(' | ') =
 web 1 eval (document.querySelector('figure.pilean-figure').scrollIntoView({block:'center'}),1)
 wait 300
 shot figures_dark.png
@@ -71,15 +71,15 @@ expect 20000 page 1 url ~ Pictures-with-proofs/Motion
 expect 10000 page 1 js (()=>{const i=document.querySelector('picture.pilean-figure-motion img');return i.complete&&i.naturalWidth>0})() = true
 expect page 1 js document.querySelector('picture.pilean-figure-motion source').media = (prefers-reduced-motion: reduce)
 expect page 1 js document.querySelector('picture.pilean-figure-motion img').currentSrc.endsWith(matchMedia('(prefers-reduced-motion: reduce)').matches?'-poster.png':'.svg') = true
-web 1 eval (()=>{window.__t1bPoster=0;const i=new Image();i.onload=()=>{window.__t1bPoster=i.naturalWidth};i.src=new URL(document.querySelector('picture.pilean-figure-motion source').srcset,document.baseURI).href;return 1})()
-expect 10000 page 1 js window.__t1bPoster>0 = true
-expect page 1 js window.__t1bPolicy.join(' | ') =
+web 1 eval (()=>{window.__probePoster=0;const i=new Image();i.onload=()=>{window.__probePoster=i.naturalWidth};i.src=new URL(document.querySelector('picture.pilean-figure-motion source').srcset,document.baseURI).href;return 1})()
+expect 10000 page 1 js window.__probePoster>0 = true
+expect page 1 js window.__probePolicy.join(' | ') =
 # the Figures page lists the four figures, each with a picture that loaded
 web 1 eval (location.href=new URL('Figures/',document.baseURI).href,1)
 expect 20000 page 1 url ~ Figures
 expect 20000 page 1 count .pilean-figure-index > li = 4
 expect 10000 page 1 js [...document.querySelectorAll('.pilean-index-thumb img')].filter(i=>i.complete&&i.naturalWidth>0&&getComputedStyle(i).display!=='none').length = 4
-expect page 1 js window.__t1bPolicy.join(' | ') =
+expect page 1 js window.__probePolicy.join(' | ') =
 shot figures_list_dark.png
 # a generated PNG in an image tab: its source row with the manifest's verdict; g goes to the declaration. The site
 # is git-ignored (`_out/`), so quick open lists it only with IDEIL_QUICKOPEN_IGNORED=show (the runner sets it)

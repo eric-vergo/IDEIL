@@ -8,7 +8,7 @@ expect target status:gotoLine = none
 wait 300
 probe cursorpt
 probe targetrects
-shot v3_7_status_hidden.png
+shot reference_7_status_hidden.png
 menu View Status Bar
 expect message ~ Status bar shown
 # the toast closed by its button, so the shot shows the bar alone
@@ -18,5 +18,5 @@ wait 600
 expect target status:gotoLine !~ none
 probe cursorpt
 probe targetrects
-shot v3_8_status_shown.png
+shot reference_8_status_shown.png
 quit

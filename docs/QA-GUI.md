@@ -152,7 +152,7 @@ never turn it on or off, they honour it.
 
 ```
 bash scripts/watch.sh on                  # watch gui-smoke (the default)
-bash scripts/watch.sh on --suite t1b      # or gui-regress, golden, docs-shots, t1b
+bash scripts/watch.sh on --suite app-flows      # or gui-regress, golden, docs-shots, t1b
 bash scripts/watch.sh off
 bash scripts/watch.sh status              # on/off, suite, since, the watch slot, the last 5 watched runs
 ```

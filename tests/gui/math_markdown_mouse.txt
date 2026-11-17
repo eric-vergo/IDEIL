@@ -6,20 +6,20 @@ resize 140 40
 wait 2000
 expect math ~ failed 0
 expect screen ~ `$not math$`
-shot m2_md_dark.png
+shot math_md_dark.png
 menu View Markdown: Open Preview
 wait 1500
 expect kind = markdown
 expect math ~ ready
 expect screen !~ e^{i\pi}
-shot m2_preview_dark.png
+shot math_mdpreview_dark.png
 menu View Light 2026 Theme
 wait 1500
 expect math ~ ready
-shot m2_preview_light.png
+shot math_mdpreview_light.png
 mouse press @text:[Edit_source]
 mouse release @text:[Edit_source]
 wait 1000
 expect math ~ ready
-shot m2_md_light.png
+shot math_md_light.png
 quit

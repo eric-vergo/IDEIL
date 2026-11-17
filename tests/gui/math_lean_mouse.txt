@@ -7,17 +7,17 @@ wait 2000
 expect math ~ ready 9 failed 0
 expect screen !~ \alpha + \beta
 expect screen !~ α + β
-shot m2_doc_dark.png
+shot math_doc_dark.png
 mouse press @math:0
 mouse release @math:0
 wait 400
 expect screen ~ inline math $\alpha + \beta$ and
-shot m2_doc_caret_in.png
+shot math_doc_caret_in.png
 mouse press @text:theorem
 mouse release @text:theorem
 menu View Light 2026 Theme
 wait 1500
 expect math ~ failed 0
 expect screen !~ \alpha + \beta
-shot m2_doc_light.png
+shot math_doc_light.png
 quit

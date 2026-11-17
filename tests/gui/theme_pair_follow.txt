@@ -33,7 +33,7 @@ expect theme ~ IDEiL Light
 expect appearance = light
 expect themepair ~ Light Dark
 expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = false
-shot th9_follow_light.png
+shot theme_follow_light.png
 appearance dark
 expect 5000 theme ~ IDEiL Dark
 expect appearance = dark
@@ -46,5 +46,5 @@ wait 1500
 expect theme ~ IDEiL Dark
 expect appearance = dark
 expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = true
-shot th9_follow_off.png
+shot theme_follow_off.png
 quit

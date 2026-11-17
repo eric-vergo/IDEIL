@@ -63,7 +63,7 @@ def started(env):
     return a
 
 
-class T1bRawOutputTest(unittest.TestCase):
+class RawOutputTest(unittest.TestCase):
     def test_alt_screen_default_and_off(self):
         """The default enters the alternate screen; IDEIL_NO_ALT_SCREEN=1 does not."""
         a = started({})
@@ -92,7 +92,7 @@ class T1bRawOutputTest(unittest.TestCase):
             b.close()
 
 
-class T1bCheckerTest(unittest.TestCase):
+class RawOutputCheckerTest(unittest.TestCase):
     def test_checker_off_in_status(self):
         """IDEIL_CHECKER=off shows `check: off` in the status bar."""
         a = App(OK, 120, 30, env={"IDEIL_ENGINE": "embedded", "IDEIL_CHECKER": "off"})

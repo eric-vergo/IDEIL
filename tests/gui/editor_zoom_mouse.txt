@@ -6,13 +6,13 @@ menu View Problems
 expect panel ~ problems
 expect cell = 700 1800
 wait 300
-shot v5_zoom_0.png
+shot editor_zoom_0.png
 menu View Zoom In
 menu View Zoom In
 menu View Zoom In
 expect cell != 700 1800
 wait 800
-shot v5_zoom_p3.png
+shot editor_zoom_plus3.png
 menu View Zoom Out
 menu View Zoom Out
 menu View Zoom Out
@@ -20,5 +20,5 @@ menu View Zoom Out
 menu View Zoom Out
 expect cell != 700 1800
 wait 800
-shot v5_zoom_m2.png
+shot editor_zoom_minus2.png
 quit

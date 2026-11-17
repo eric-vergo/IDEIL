@@ -21,9 +21,9 @@ mouse press @infoview.goal:1
 mouse release @infoview.goal:1
 expect targets ~ infoview.goal:1
 wait 400
-shot v6_infoview_toggled.png
+shot pixel_infoview_toggled.png
 move @infoview.restart
 expect hover != none
 wait 300
-shot v6_infoview_restart.png
+shot pixel_infoview_restart.png
 quit

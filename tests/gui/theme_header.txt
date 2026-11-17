@@ -22,7 +22,7 @@ type keyword
 expect chrome ~ keyword▏
 expect targets ~ theme.slot:token.keyword
 expect targets !~ theme.slot:token.string
-shot th18_filter.png
+shot theme_header_filter.png
 key Esc
 expect chrome ~ filter values
 expect targets ~ theme.slot:token.string
@@ -38,7 +38,7 @@ mouse press @theme.contrast
 mouse release @theme.contrast
 expect chrome ~ ◂ High ▸
 expect chrome ~ WCAG AAA
-shot th18_contrast.png
+shot theme_header_contrast.png
 mouse press @theme.contrast
 mouse release @theme.contrast
 expect chrome ~ ◂ Normal ▸
@@ -48,5 +48,5 @@ wait 800
 expect chrome ~ Light
 expect chrome ~ ✗
 expect targets ~ theme.mode:light
-shot th18_narrow.png
+shot theme_header_narrow.png
 quit

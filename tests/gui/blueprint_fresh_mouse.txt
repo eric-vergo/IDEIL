@@ -1,4 +1,4 @@
-# Mouse-only proof (scripts/gui-smoke.sh rB9): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
+# Mouse-only proof (scripts/gui-smoke.sh flow blueprint_fresh): gui-drive.sh runs ideil-gui at 140 x 40 (chrome on,
 # IDEIL_ENGINE=embedded, the fake toolchain of tests/fixtures/blueprint/mkproj.sh, IDEIL_FAKE_LAKE_LOG counting the
 # `lake` runs) on a fake blueprint project whose site is tests/fixtures/web-site, built before its chapter was edited:
 # Blueprint ▸ Open shows that site at once and finds it stale; a background rebuild (4 s, `.sleep`) starts, the status

@@ -12,10 +12,10 @@ mouse release @side.action:newFile
 expect overlay ~ pick
 expect targets ~ tree.input
 expect targets !~ pick.input
-shot v7_tree_new.png
+shot tree_input_new.png
 type ok.lean
 expect chrome ~ already
-shot v7_tree_dup.png
+shot tree_input_dup.png
 key Enter
 expect overlay ~ pick
 expect targets ~ tree.input
@@ -37,7 +37,7 @@ mouse release @chrome:Rename
 expect targets ~ tree.input
 expect targets !~ tree:nav.lean
 type moved.lean
-shot v7_tree_rename.png
+shot tree_input_rename.png
 mouse press @tree:ok.lean
 mouse release @tree:ok.lean
 expect overlay = none

@@ -16,7 +16,7 @@ expect 20000 targets ~ theme.preview.slot:git.treeModified.fg
 mouse press @!theme.preview.slot:git.treeModified.fg
 mouse release @!theme.preview.slot:git.treeModified.fg
 expect themeslot = git.treeModified
-shot th12_tree.png
+shot theme_slots_tree.png
 # 2. Editor, the workbench scene: the indent guide of the block under the cursor
 mouse press @theme.tab:2
 mouse release @theme.tab:2
@@ -33,7 +33,7 @@ expect 20000 targets ~ theme.preview.slot:chrome.statusError.fg
 mouse press @!theme.preview.slot:chrome.statusError.fg
 mouse release @!theme.preview.slot:chrome.statusError.fg
 expect themeslot = chrome.statusError
-shot th12_status.png
+shot theme_slots_status.png
 # 4. Terminal, the terminal scene (the seventh): the shell's text in the terminal's own colours
 type s
 expect chrome ~ Scene 7 of 10: terminal
@@ -43,7 +43,7 @@ expect 20000 targets ~ theme.preview.slot:terminal.text.bg
 mouse press @!theme.preview.slot:terminal.text.bg
 mouse release @!theme.preview.slot:terminal.text.bg
 expect themeslot = terminal.text bg
-shot th12_terminal.png
+shot theme_slots_terminal.png
 # 5. Widgets, the context menu scene (the third): the separator between the menu's groups
 type ssss
 expect chrome ~ Scene 1 of 10: workbench
@@ -55,5 +55,5 @@ expect 20000 targets ~ theme.preview.slot:chrome.menuSeparator.fg
 mouse press @!theme.preview.slot:chrome.menuSeparator.fg
 mouse release @!theme.preview.slot:chrome.menuSeparator.fg
 expect themeslot = chrome.menuSeparator
-shot th12_menu.png
+shot theme_slots_menu.png
 quit

@@ -15,7 +15,7 @@ expect cursor = @LINE@:1
 expect line ~ structure Pos
 expect readonly = true
 expect chrome ~ read-only: IDEiL source
-shot d4_source_lean.png
+shot manual_source_lean.png
 menu Help Documentation
 expect 15000 page 1 title = D4 source links
 web 1 click #c

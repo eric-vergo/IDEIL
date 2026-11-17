@@ -10,17 +10,17 @@ key s-S-Enter
 wait 500
 key s-S-m
 wait 1500
-shot f4_file_tab.png
+shot theme_default_file_tab.png
 key C-p
 type >Color Theme Editor
 key Enter
 expect kind = themeEditor
 expect targets ~ theme.tab:9
-shot f4_te_open.png
+shot theme_default_te_open.png
 # beside the panes the designer is narrow: v shows the preview at the list's place, v again the list
 key v
 expect targets ~ theme.preview:status
-shot f4_te_preview.png
+shot theme_default_te_preview.png
 key v
 expect targets ~ theme.list
 # a row near the top of the Syntax page: its card, then the picker
@@ -30,7 +30,7 @@ key Enter
 expect targets ~ theme.card
 key Enter
 expect targets ~ picker.hue
-shot f4_picker_high.png
+shot theme_default_picker_high.png
 key Esc
 key Esc
 # a row near the foot of the page
@@ -49,11 +49,11 @@ key Down
 key Enter
 key Enter
 expect targets ~ picker.hue
-shot f4_picker_low.png
+shot theme_default_picker_low.png
 # a bad hex digit is refused
 type G
 expect chrome ~ invalid
-shot f4_hex_bad.png
+shot theme_default_hex_bad.png
 key Esc
 key Esc
 # a small window: the list alone (v shows the preview); the picker fits
@@ -62,7 +62,7 @@ wait 800
 key Enter
 key Enter
 expect targets ~ picker
-shot f4_picker_small.png
+shot theme_default_picker_small.png
 key Esc
 key Esc
 resize 140 40
@@ -71,5 +71,5 @@ key C-=
 key C-=
 wait 1500
 expect kind = themeEditor
-shot f4_zoom2.png
+shot theme_default_zoom2.png
 quit

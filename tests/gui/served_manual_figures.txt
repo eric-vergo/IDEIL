@@ -23,9 +23,9 @@ expect page 1 js (()=>{const i=document.querySelector('figure.pilean-figure .pil
 expect page 1 js getComputedStyle(document.querySelector('figure.pilean-figure .pilean-figure-light')).display = none
 expect page 1 js document.querySelector('.pilean-figure-source .ideil-src-app').getAttribute('href').startsWith('ideil:source/manual/Manual/Figures/') = true
 # every picture requested again under a listener for the content policy's refusals: none
-web 1 eval (window.__t1bRefused=[], document.addEventListener('securitypolicyviolation', e=>window.__t1bRefused.push(e.blockedURI)), [...document.querySelectorAll('.pilean-figure img')].forEach(i=>{const c=new Image(); c.src=i.src+'?again'; document.body.append(c)}), 'go')
+web 1 eval (window.__probeRefused=[], document.addEventListener('securitypolicyviolation', e=>window.__probeRefused.push(e.blockedURI)), [...document.querySelectorAll('.pilean-figure img')].forEach(i=>{const c=new Image(); c.src=i.src+'?again'; document.body.append(c)}), 'go')
 expect 10000 page 1 js [...document.images].every(i=>i.complete && i.naturalWidth>0) = true
-expect page 1 js window.__t1bRefused.join(' ') || 'none' = none
+expect page 1 js window.__probeRefused.join(' ') || 'none' = none
 shot docs_figures_arch_dark.png
 # a User Guide page: the screenshot under its callouts and the legend
 web 1 eval (location.href = window.name + 'User-Guide/The-Window/', 'go')

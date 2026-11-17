@@ -249,7 +249,7 @@ contrast ratios are computed once per frame, not per pill or row.
   the test hook `IDEIL_GUI_TILE_SHIFT=50,50`): the editor tile equals the unshifted shot moved by exactly
   one device pixel right and down (3,646,346 of 3,646,928 pixels; the rest are overlays drawn over the
   tiles, which do not move); a 0.3-point rule at y 700.5 covers exactly device row 1401 and a 1.25-point
-  one rows 1409 to 1411. The reference differs from `v3_1_project` by 1.9 % of its pixels (20.7 % in the
+  one rows 1409 to 1411. The reference differs from `reference_1_project` by 1.9 % of its pixels (20.7 % in the
   worst 64-point tile), so the comparison catches a tile drawn on the whole point.
 - **The 2× offscreen frame**: on a 2560 × 1440 display at 1×, the goldens compared at 0 differing pixels
   with `IDEIL_GUI_SCALE=2`; the 1× shots of the same scenes differ from the goldens by 6.5 to 15.5 ‰ of

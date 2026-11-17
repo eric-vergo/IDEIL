@@ -17,8 +17,8 @@ expect page 1 attr aria-checked [data-verso-theme-toggle] [data-theme-choice="da
 web 1 clicktext The Noperthedron
 expect 20000 page 1 title = The Noperthedron
 expect page 1 attr data-theme html = dark
-web 1 eval (window.__t1b = 'old', location.reload(), 1)
-expect 20000 page 1 js typeof window.__t1b = undefined
+web 1 eval (window.__probe = 'old', location.reload(), 1)
+expect 20000 page 1 js typeof window.__probe = undefined
 expect 20000 page 1 count [data-verso-theme-toggle] = 1
 expect page 1 attr data-theme html = dark
 web 1 click [data-verso-theme-toggle] [data-theme-choice="light"]

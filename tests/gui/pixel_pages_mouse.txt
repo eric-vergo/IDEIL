@@ -5,10 +5,10 @@ resize 1440 900 pt
 wait 2500
 menu Help Key Reference
 wait 500
-shot v5_help.png
+shot pixel_help.png
 mouse wheel @help 3
 wait 300
-shot v5_help_scrolled.png
+shot pixel_help_scrolled.png
 mouse press @help.close
 mouse release @help.close
 wait 300
@@ -19,11 +19,11 @@ mouse press @theme.tab:3
 mouse release @theme.tab:3
 expect chrome ~ KEYWORDS
 wait 300
-shot v5_theme_editor.png
+shot pixel_theme_editor.png
 menu Edit Find in Files…
 wait 600
-shot v5_search.png
+shot pixel_search.png
 menu Blueprint Sorry Tracker
 wait 600
-shot v5_sorries.png
+shot pixel_sorries.png
 quit

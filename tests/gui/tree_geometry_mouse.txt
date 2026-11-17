@@ -20,5 +20,5 @@ mouse release @tree:epsilon
 expect targets ~ tree:Deep.lean
 move @tree:Deep.lean
 wait 300
-shot v5_tree_deep.png
+shot tree_geometry_deep.png
 quit

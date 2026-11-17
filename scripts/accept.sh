@@ -233,8 +233,8 @@ summary() {
     gui-regress) pat='^gui-regress: (PASS|FAIL)|^golden: ' ;; mac-free|mac-locked) pat='^MAC SMOKE' ;;
     bundle-test) pat='^   (document|argv|worker):' ;; menu-check) pat='^mac-menu-check: (PASS|FAIL)' ;;
     idle-cpu) pat='^idle-cpu: ' ;; flicker) pat='^flicker: (PASS|FAIL|SKIPPED)' ;; build) pat='Build completed|error' ;;
-    trust-marker|trust-fsmonitor) pat='^t1b: (PASS|FAIL)' ;;
-    codesite) pat='^t1b: (PASS|FAIL|codesite .* SKIP)' ;;
+    trust-marker|trust-fsmonitor) pat='^app-flows: (PASS|FAIL)' ;;
+    codesite) pat='^app-flows: (PASS|FAIL|codesite .* SKIP)' ;;
     parity) pat='^parity( gate)?: (PASS|FAIL)' ;;
     elan-default) pat='^elan-default: (PASS|FAIL|SKIP)' ;;
     product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|names the undocumented variable|links the)' ;;

@@ -77,10 +77,10 @@ ctrl_b_one_tab)  # Ctrl-B leaves no sidebar edge line
 # before) is the column with the most such pixels before Ctrl-B; afterwards that column must not
 # carry the line any more
 run ctrl_b_one_tab.txt nav.lean
-if [ -f "$out/qa6_a12_start.png" ] && [ -f "$out/qa6_a12_nosidebar.png" ]; then
+if [ -f "$out/ctrl_b_start.png" ] && [ -f "$out/ctrl_b_nosidebar.png" ]; then
   # right of the activity bar card (its own border is the same colour): from x 112 px
-  read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/qa6_a12_start.png" 42 43 44 112)"
-  after="$(python3 tests/gui/png_probe.py count "$out/qa6_a12_nosidebar.png" "$ex" 42 43 44)"
+  read -r ex en <<<"$(python3 tests/gui/png_probe.py maxcol "$out/ctrl_b_start.png" 42 43 44 112)"
+  after="$(python3 tests/gui/png_probe.py count "$out/ctrl_b_nosidebar.png" "$ex" 42 43 44)"
   echo "ctrl_b_one_tab: edge column x=$ex had $en line pixels, after Ctrl-B $after"
   if ! isnum "$en" "$after"; then echo "FAIL ctrl_b_one_tab: the pixel probe gave no number"; fail=1
   elif [ "$en" -lt 200 ] || [ "$after" -gt 40 ]; then echo "FAIL ctrl_b_one_tab: sidebar line left after Ctrl-B"; fail=1; fi
@@ -144,7 +144,7 @@ dark2026_reference)  # Dark 2026's key roles
 # Problems tab's pill #2C2D2E (`list.inactiveSelectionBackground`) in the panel header (no `panel-edge`
 # row: VS Code 1.145.2's panel has no accent edge)
 RUN_ENV="IDEIL_CHROME=on" run dark2026_reference_mouse.txt theme_sample.lean
-if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
+if [ -f "$out/dark2026_editor.png" ] && [ -f "$out/dark2026_palette.png" ]; then
   # v2near <png> <winW> <x0> <y0> <x1> <y1> <r> <g> <b> <tol>: print the share (per thousand) of the
   # pixels in a rectangle (window points; the window is <winW> points wide) within <tol> of the
   # colour, through tests/gui/png_probe.py nearpt.
@@ -154,14 +154,14 @@ if [ -f "$out/v2_editor.png" ] && [ -f "$out/v2_palette.png" ]; then
     echo "dark2026_reference: $1 = $2 (want $3 $4)"
     if ! isnum "$2" || ! [ "$2" "-$3" "$4" ]; then v2fail=1; fi
   }
-  v2check editor-bg "$(v2near "$out/v2_editor.png" 1200 800 420 1150 700 18 19 20 2)" ge 900
-  v2check sidebar-bg "$(v2near "$out/v2_editor.png" 1200 60 560 230 620 25 26 27 2)" ge 900
-  v2check status-band "$(v2near "$out/v2_editor.png" 1200 0 774 1200 800 25 26 27 2)" ge 700
-  v2check keyword-ink "$(v2near "$out/v2_editor.png" 1200 290 177 314 195 255 123 114 24)" ge 30
-  v2check darkplus-keyword "$(v2near "$out/v2_editor.png" 1200 290 177 314 195 86 156 214 24)" le 5
-  v2check palette-bg "$(v2near "$out/v2_palette.png" 1200 320 96 880 300 32 33 34 2)" ge 800
-  v2check palette-sel "$(v2near "$out/v2_palette.png" 1200 320 70 880 88 41 122 160 2)" ge 700
-  v2check panel-pill "$(v2near "$out/v2_panel.png" 1200 250 380 800 790 44 45 46 2)" ge 3
+  v2check editor-bg "$(v2near "$out/dark2026_editor.png" 1200 800 420 1150 700 18 19 20 2)" ge 900
+  v2check sidebar-bg "$(v2near "$out/dark2026_editor.png" 1200 60 560 230 620 25 26 27 2)" ge 900
+  v2check status-band "$(v2near "$out/dark2026_editor.png" 1200 0 774 1200 800 25 26 27 2)" ge 700
+  v2check keyword-ink "$(v2near "$out/dark2026_editor.png" 1200 290 177 314 195 255 123 114 24)" ge 30
+  v2check darkplus-keyword "$(v2near "$out/dark2026_editor.png" 1200 290 177 314 195 86 156 214 24)" le 5
+  v2check palette-bg "$(v2near "$out/dark2026_palette.png" 1200 320 96 880 300 32 33 34 2)" ge 800
+  v2check palette-sel "$(v2near "$out/dark2026_palette.png" 1200 320 70 880 88 41 122 160 2)" ge 700
+  v2check panel-pill "$(v2near "$out/dark2026_panel.png" 1200 250 380 800 790 44 45 46 2)" ge 3
   if [ $v2fail -ne 0 ]; then echo "FAIL dark2026_reference: a Dark 2026 role has the wrong colour"; fail=1; fi
 fi
 ;;

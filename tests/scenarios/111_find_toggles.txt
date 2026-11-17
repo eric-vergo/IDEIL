@@ -31,4 +31,4 @@ key Tab
 key BS BS BS BS BS BS
 type t(
 expect_row -4 Error: missing \)
-shot a3_find_toggles
+shot find_bar_toggles

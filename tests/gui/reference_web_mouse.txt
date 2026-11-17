@@ -9,5 +9,5 @@ mouse press @pick.row:0
 mouse release @pick.row:0
 expect 15000 webtabs ~ hello.html
 wait 2000
-shot v3_7_web.png
+shot reference_7_web.png
 quit

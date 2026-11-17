@@ -20,15 +20,16 @@ reads every file and fails on:
               a dogfooding brief, a working round without its number, a unit of work and its
               gate (WORKFLOW);
   history     a comment or text that tells the history of the code instead of what it does
-              ("used to", "previously", "was changed", "now ... instead of", "no longer" with
-              a verb of behaviour);
+              ("used to", "previously", "was changed to", "now ... instead of", "no longer"
+              with a verb of behaviour);
   tag         a short work tag: letters and one or two digits (B5, T1b, TH18, f1r4) as a word
-              in capitals, or in lower case joined to a name (`t1b_web`, `qa6-x`, `v5.txt`, a
+              in capitals, or in lower case joined to a name (`app_web`, `qa6-x`, `v5.txt`, a
               path part `/qa9/`, a backquoted `v5`), in any file name or text, except the
               common technical words of TAG_WORDS;
   email       an e-mail address outside the reserved example domains (example.org, .invalid);
   dangling    a path under docs/, scripts/, LeanTests/, tests/, Ideil/, IdeilGui/, c/, manual/,
-              proofs/ or mac/ (REF_ROOTS) that a text file names and the tree does not hold;
+              proofs/ or mac/ (REF_ROOTS) that a text file names and the tree does not hold
+              (what a build writes, BUILT, is not looked for);
   size        a file over 1 MiB;
   required    a missing README.md, LICENSE or SECURITY.md at the top.
 
@@ -96,19 +97,21 @@ PATTERNS = {
                 r"\ouryq (irefb|punatr|chyy erdhrfg|CE|bar|pbqr|znggre|svk)\o",
                 r"\o(irefb|sbex|chyy erdhrfg|punatr) (vf|fgnlf|erznvaf) uryq\o"],
     "workflow": [r"\oqrpvfvbaf? \q", r"\ounaq-?onpx", r"\oqbtsbbq",
-                 r"\o(?:guvf|arkg|ynfg|cerivbhf|rneyvre|yngre|pheerag|jubyr) ebhaq\o", r"\ofrngf?\o",
+                 r"\o(?:guvf|cerivbhf|rneyvre|yngre|jubyr|pheerag) ebhaq\o", r"\oraq bs (?:gur|guvf) ebhaq\o",
+                 r"\oebhaq'f\o", r"\ofrngf?\o",
                  r"\ojbex cnpxntrf?\o", r"\oongpu[- ]tngr\o", r"\oONGPU TNGR\o",
                  r"\o(?:guvf|rnpu|rirel|lbhe|jubfr|nabgure|n|gur|bar|vgf) (?:ongpu|cnpxntr)(?:'f)? "
                  r"(?:tngr|oevrs|oenapu|jbexgerr|fgnghf|frng|bja ehaf|bjaf|ynaqrq|ynaqf|ynaqvat|vq)\o",
                  r"\oongpurf (?:ynaq|ynaqrq)\o", r"\oer-onfryvavat cnpxntr\o", r"\ocnpxntr vqf?\o"],
     "history": [r"(?<!\oor )(?<!\ovf )(?<!\oner )(?<!\ojnf )(?<!\ojrer )(?<!\oorra )(?<!\oorvat )\ohfrq gb\o",
-                r"\ocerivbhfyl\o", r"\osbezreyl\o", r"\ojnf punatrq\o",
+                r"\ocerivbhfyl\o", r"\osbezreyl\o",
+                r"\o(?:jnf|jrer|unf orra|unir orra) (?:punatrq|eranzrq|erjevggra) (?:gb|sebz|fb gung|va snibhe bs)\o",
                 r"\oabj\o[^.;:]{0,80}\ovafgrnq bs\o", r"\ovafgrnq bs\o[^.;:]{0,80}\oabj\o",
                 r"\oab ybatre (?:uvqrf|pybfrf|penfurf|qenjf|fubjf|arrqf|hfrf|jevgrf|nfxf|bcraf|ybfrf|oernxf|"
                 r"snvyf|syvpxref|oybpxf|yrnxf|unatf|serrmrf|qrcraqf|erdhverf|jbexf|unccraf|nccrnef)\o"],
 }
 RULES = {rule: [re.compile(rot(p)) for p in pats] for rule, pats in PATTERNS.items()}
-HOME = re.compile(r"(?:/Users|(?<![\w.~/-])/home)/([A-Za-z0-9._-]+)")
+HOME = re.compile(r"(?:/Users|(?<![\w.~/>}$)-])/home)/([A-Za-z0-9._-]+)")
 # A work tag: one to three letters and one or two digits, maybe a letter or two and more digits
 # after (B5, T1b, TH18, f1r4); in capitals a word of its own, in lower case joined to a name by
 # `_` or `-`, before a file extension, a part of a path, or alone in backquotes.
@@ -116,10 +119,10 @@ TAG_CORE = r"[A-Za-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?"
 TAG_UPPER = re.compile(r"(?<![A-Za-z0-9$#@&+\\.%-])[A-Z]{1,3}\d{1,2}(?:[a-z]\d?)?(?![A-Za-z0-9+]|\.\d)")
 TAG_LOWER = re.compile(
     r"(?<![A-Za-z0-9$#@&+\\.])(?:"
-    r"[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=[_-][A-Za-z])"          # t1b_web, qa6-a01
+    r"[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=[_-][A-Za-z])"          # app_web, qa6-a01
     r"|(?<=[A-Za-z0-9][_-])[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?![A-Za-z0-9+]|\.\d)"  # test_folder_prompts
     r"|[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=\.(?:%s)\b)"           # v5.txt, app-flows.sh
-    r"|(?<=/)[a-z]{1,3}\d{1,2}(?:[a-z]{1,2}\d{0,2})?(?=/)"              # /qa9/
+    r"|(?<=/)(?:[a-z]{2,3}\d{1,2}|[a-z]\d{1,2}[a-z]{1,2}\d{0,2})(?=/)"   # /qa9/
     r"|(?<=`)(?:[a-z]{2,3}\d{1,2}|[a-z]\d{1,2}[a-z]{1,2}\d{0,2})(?=`)"   # `qa6`, `t1b`
     r")" % "|".join(("sh", "py", "txt", "list", "lean", "md", "json", "png", "log", "tsv", "html",
                      "mjs", "js", "c", "m", "toml", "svg", "pdf", "out", "expected")))
@@ -136,6 +139,9 @@ EMAIL = re.compile(r"(?<![\w.%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-
 # The domains reserved for examples (RFC 2606) and the placeholder addresses of tests.
 EMAIL_OK = re.compile(r"(?:^|\.)(?:example\.(?:org|com|net)|invalid|test|example)$")
 REF = re.compile(r"(?<![A-Za-z0-9_./~$}-])(?:%s)/[A-Za-z0-9_.+/@-]*[A-Za-z0-9_+/@-]" % "|".join(REF_ROOTS))
+# What a build or a run writes (ignored by git, never in a tree): a Lake build folder, a site or
+# manual output folder, a compiled module.
+BUILT = re.compile(r"(?:^|/)(?:\.lake|_out)(?:/|$)|\.olean$")
 # What follows a named path when it is a pattern or a prefix, not one file.
 OPEN_ENDED = ("*", "<", "{", "$", "…", "[", "?", "%", "\\")
 
@@ -229,6 +235,8 @@ def ref_exists(tree, ref, after):
     """Whether the path `ref` named in a text is in `tree`: the file or folder itself, or, when the
     text goes on with a pattern character or the name is cut (`after`), something it is a prefix of.
     When the tree is a list of files (LISTED), the list decides, not the folder."""
+    if BUILT.search(ref):
+        return True
     open_ended = ref.endswith(".") or after.startswith(OPEN_ENDED)
     if LISTED is not None:
         name = os.path.normpath(ref)

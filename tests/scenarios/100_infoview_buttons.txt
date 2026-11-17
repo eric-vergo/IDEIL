@@ -9,7 +9,7 @@ expect_row -1 embedded idle
 key F9
 key Down End
 expect ▾ Tactic state
-shot t1b-100-infoview
+shot infoview-100-infoview
 expect_row 1 ⌖ ‖
 # ⌖: pinned; the cursor moves to the #eval line and the goals of line 2 stay
 raw \e[<0;76;2M\e[<0;76;2m
@@ -21,7 +21,7 @@ expect ok\.lean:2:14
 # ⌖ again: unpinned, the pane follows the cursor (no tactic state at the end of the file)
 raw \e[<0;76;2M\e[<0;76;2m
 expect_not ▾ Tactic state
-shot t1b-100-unpinned
+shot infoview-100-unpinned
 # ‖: paused, again: resumed
 raw \e[<0;79;2M\e[<0;79;2m
 expect Infoview paused \(‖ resumes\)

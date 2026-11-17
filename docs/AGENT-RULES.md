@@ -146,7 +146,7 @@ steps and their logs in `/tmp/<ID>-gate/`:
    key, an id), `grep -rn` for it in `tests/`, `LeanTests/` and `manual/` and run those tests too. The gate
    itself always adds the engine suite's `lookup` lane (the engine program on the command line applies a
    project's options; a file Lake gives no answer for gets no verdict). A flow of `tests/gui/app-flows.sh` is named
-   after its output folder (`bash tests/gui/app-flows.sh /tmp/<ID>-t1b replay`): a flow's name in the folder's place
+   after its output folder (`bash tests/gui/app-flows.sh /tmp/<ID>-app replay`): a flow's name in the folder's place
    is refused.
 3. Every fast static and documentation check of `qa.sh --quick` (always): the style, brand, purity, layer,
    local-header, reach (`lake exe ideil-reach`: its plants, the trust checks the compiler must refuse, the

@@ -20,7 +20,7 @@ expect 10000 theme = Sample Night
 expect targets ~ theme.button:Accept
 expect chrome ~ Import "Sample Night" (sample-color-theme.json): 12 keys read · 4 ignored · 17 slots set
 expect chrome ~ Previewing "Sample Night"
-shot th8_import_preview.png
+shot theme_import_preview.png
 # Cancel: the theme as it was
 mouse press @theme.button:Cancel
 mouse release @theme.button:Cancel
@@ -39,5 +39,5 @@ expect theme = Sample Night
 expect targets !~ theme.button:Accept
 menu View Save Theme
 expect 10000 chrome ~ Theme saved to
-shot th8_import_accepted.png
+shot theme_import_accepted.png
 quit

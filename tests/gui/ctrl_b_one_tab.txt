@@ -2,9 +2,9 @@
 # across the text. Run by scripts/gui-regress.sh on tests/fixtures/nav.lean.
 wait 2500
 expect sidebar = true
-shot qa6_a12_start.png
+shot ctrl_b_start.png
 key C-b
 expect sidebar = false
 wait 500
-shot qa6_a12_nosidebar.png
+shot ctrl_b_nosidebar.png
 quit

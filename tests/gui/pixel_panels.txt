@@ -12,7 +12,7 @@ key Enter
 expect 15000 panel ~ search
 expect 5000 targets ~ panel.file:Goals.lean
 expect chrome ~ Goals.lean
-shot v6_search.png
+shot pixel_panels_search.png
 mouse press @panel.row:2
 mouse release @panel.row:2
 expect 3000 line ~ exact hp
@@ -20,12 +20,12 @@ menu Blueprint Sorry Tracker
 expect 10000 panel ~ sorries
 expect 5000 targets ~ panel.button:Refresh
 expect chrome ~ todo
-shot v6_sorries.png
+shot pixel_panels_sorries.png
 mouse press @panel.button:Refresh
 mouse release @panel.button:Refresh
 expect 5000 message ~ sorr
 expect targets ~ toast.close
-shot v6_toast.png
+shot pixel_panels_toast.png
 mouse press @toast.close
 mouse release @toast.close
 expect 2000 targets !~ toast.close
@@ -33,9 +33,9 @@ menu Lean Scratchpad
 expect 3000 panel ~ scratch
 expect targets ~ panel.button:History
 expect chrome ~ Type a command
-shot v6_scratch.png
+shot pixel_panels_scratch.png
 move @activity:scm
 wait 1900
 expect 3000 chrome ~ Source Control
-shot v6_tooltip.png
+shot pixel_panels_tooltip.png
 quit

@@ -150,7 +150,7 @@ menu Edit Find
 expect find ~ /5 case=smart word=false regex=false
 mouse click @find.word
 expect find ~ /4 case=smart word=true regex=false
-shot a3_find_word.png
+shot find_bar_word.png
 ```
 
 *Named targets* are what make such scripts robust: every clickable part of the pixel chrome — a

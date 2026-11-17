@@ -93,10 +93,10 @@ fi
 rm -rf "$(dirname "$b1")" "$(dirname "$b2")" "$(dirname "$b3")" "$(dirname "$b4")" "$(dirname "$b5")" "$(dirname "$b6")" "$(dirname "$b7")"
 [ "$bad" = 0 ] || exit 1
 # the cursor points, in shot order, per log
-shots=(v3_1_project v3_2_split_tabs v3_3_problems v3_4_palette v3_5_tab_menu v3_6_find)
+shots=(reference_1_project reference_2_split_tabs reference_3_problems reference_4_palette reference_5_tab_menu reference_6_find)
 cur1=(); while IFS= read -r l; do cur1+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden.log")
 cur0=(); while IFS= read -r l; do cur0+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden_empty.log")
-w="$(python3 -c "import sys; sys.path.insert(0,'tests/gui'); from png_probe import read_png; print(read_png('$out/v3_1_project.png')[0])")"
+w="$(python3 -c "import sys; sys.path.insert(0,'tests/gui'); from png_probe import read_png; print(read_png('$out/reference_1_project.png')[0])")"
 if [ "$w" != 2880 ]; then echo "golden: FAIL (the shots are $w pixels wide, not 2880: IDEIL_GUI_SCALE=2 did not take)"; exit 1; fi
 # a window whose backing store was not resized leaves part of the shot black (the chrome never draws pure black)
 blackcorner="$(python3 -I -c "
@@ -117,12 +117,12 @@ cmp1() {  # cmp1 <name> <log> <cursor "x y" or none>
   python3 tests/gui/golden_cmp.py --targets "$log" ${cm[@]+"${cm[@]}"} "$gold/$n.png" "$out/$n.png" "$out/$n.diff.png" @card:status cursor || fail=1
 }
 mkdir -p "$gold"
-cmp1 v3_0_empty "$out/golden_empty.log" "${cur0[0]:-none}"
+cmp1 reference_0_empty "$out/golden_empty.log" "${cur0[0]:-none}"
 for i in "${!shots[@]}"; do cmp1 "${shots[$i]}" "$out/golden.log" "${cur1[$i]:-none}"; done
 curS=(); while IFS= read -r l; do curS+=("$l"); done < <(sed -n 's/^probe cursorpt	//p' "$out/golden_status.log")
-cmp1 v3_7_status_hidden "$out/golden_status.log" "${curS[0]:-none}"  # the status bar hidden
-cmp1 v3_8_status_shown "$out/golden_status.log" "${curS[1]:-none}"  # and shown again
-for m in "m2_golden_doc golden_math" "m2_golden_preview golden_math_md" "half_tile golden_half" "theme_designer golden_theme" "pane_math golden_pane_math"; do  # the sub-point golden
+cmp1 reference_7_status_hidden "$out/golden_status.log" "${curS[0]:-none}"  # the status bar hidden
+cmp1 reference_8_status_shown "$out/golden_status.log" "${curS[1]:-none}"  # and shown again
+for m in "math_golden_doc golden_math" "math_golden_preview golden_math_md" "half_tile golden_half" "theme_designer golden_theme" "pane_math golden_pane_math"; do  # the sub-point golden
   set -- $m; cmp1 "$1" "$out/$2.log" "$(sed -n 's/^probe cursorpt	//p' "$out/$2.log" | head -1)"
 done
 if [ "$update" = 1 ]; then echo "golden: goldens updated in tests/gui/golden ($(ls "$gold" | wc -l | tr -d ' ') files)"; exit 0; fi

@@ -1,6 +1,6 @@
 # Formulas typeset when the site was built, in IDEiL's web view (WebKit) (tests/gui/app-flows.sh flow `staticmath`): a
 # copy of the Rokicki Verso blueprint site (tests/gui/site-copy.sh), fresh, trusted, engine off, with the content
-# policy's refusal recorder first in each page's head (`window.__t1bPolicy`). Checked on a chapter page: its
+# policy's refusal recorder first in each page's head (`window.__probePolicy`). Checked on a chapter page: its
 # formulas are inline SVG (`.bp_math_static`) with no script, every drawn one has a size and none is cut to zero,
 # their colour is the text's under IDEiL Light and a light one after IDEiL Dark with the page on Auto, and the
 # policy refused nothing.
@@ -19,10 +19,10 @@ expect page 1 js document.querySelectorAll('.bp_math_static script, .bp_math_sta
 expect page 1 js [...document.querySelectorAll('.bp_math_static > svg')].filter(s=>s.getClientRects().length>0).every(s=>{const r=s.getBoundingClientRect();return r.width>0&&r.height>0}) = true
 expect page 1 js [...document.querySelectorAll('main .bp_math_static')].slice(0,40).every(e=>getComputedStyle(e).color===getComputedStyle(e.parentElement).color) = true
 expect page 1 js matchMedia('(prefers-color-scheme: dark)').matches = false
-expect page 1 js window.__t1bPolicy.join(' | ') =
+expect page 1 js window.__probePolicy.join(' | ') =
 menu View IDEiL Dark Theme
 expect 5000 appearance = dark
 expect 10000 page 1 js matchMedia('(prefers-color-scheme: dark)').matches = true
 expect 10000 page 1 js (()=>{const e=document.querySelector('main .bp_math_static');const c=getComputedStyle(e).color.match(/[\d.]+/g).map(Number);return c[0]+c[1]+c[2]>500})() = true
-expect page 1 js window.__t1bPolicy.join(' | ') =
+expect page 1 js window.__probePolicy.join(' | ') =
 quit

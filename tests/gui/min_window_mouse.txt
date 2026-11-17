@@ -6,5 +6,5 @@ wait 2500
 menu View Problems
 wait 500
 expect targets ~ panel.tab:
-shot f3_min_window.png
+shot min_window.png
 quit

@@ -8,10 +8,10 @@ expect math ~ failed 0
 expect screen ~ inline math
 expect screen !~ inline math $\alpha
 expect screen !~ \sum_{i=0}^n i^2 = \frac
-shot m1_math_placeholder.png
+shot math_preview_placeholder.png
 mouse press @math:0
 mouse release @math:0
 wait 400
 expect screen ~ inline math $\alpha + \beta$ and
-shot m1_math_revealed.png
+shot math_preview_revealed.png
 quit

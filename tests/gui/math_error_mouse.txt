@@ -10,7 +10,7 @@ wait 300
 move @text:\frac
 wait 1500
 expect hovertext ~ KaTeX: Unexpected end
-shot m2_error_hover.png
+shot math_error_hover.png
 move @text:bad_:
 wait 300
 move @text:bad_:
@@ -21,5 +21,5 @@ wait 300
 move @math:0
 wait 1500
 expect hovertext ~ $e^{i\pi} + 1 = 0$
-shot m2_source_hover.png
+shot math_source_hover.png
 quit

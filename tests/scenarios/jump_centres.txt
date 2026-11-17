@@ -19,4 +19,4 @@ expect_row 0 ^    1  -- line 1$
 key Down Down Down Down Down Down Down Down Down Down Down Down Down Down Down Down Down Down Down Down Down Down
 expect_row -1 Ln 23, Col 1
 expect_row 0 ^    2
-shot f1b_jump
+shot editor_jump

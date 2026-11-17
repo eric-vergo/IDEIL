@@ -2150,7 +2150,7 @@ file := "Test-suites-and-harness"
   Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `RawApp`, `started`,
-  `T1bRawOutputTest`, `T1bCheckerTest`.
+  `RawOutputTest`, `RawOutputCheckerTest`.
 
 : `tests/harness/package.json` (config)
 

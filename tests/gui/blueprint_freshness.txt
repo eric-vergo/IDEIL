@@ -14,12 +14,12 @@ expect filecount $IDEIL_FAKE_LAKE_LOG exe vbp build = 1
 # go to the page the rebuild will change; mark it and scroll it while the build runs
 web 1 clicktext Chapter One
 expect page 1 title = Chapter One
-web 1 eval (window.__t1b = 'kept', 1)
+web 1 eval (window.__probe = 'kept', 1)
 web 1 scroll 400
 expect page 1 scrolly = 400
 # 2. the build ends: the changed page reloads (the marker is gone) at its scroll position, banner off, fresh
 expect 20000 freshness = fresh
-expect 10000 page 1 js typeof window.__t1b = undefined
+expect 10000 page 1 js typeof window.__probe = undefined
 expect 10000 page 1 scrolly = 400
 expect page 1 count #ideil-bp-banner = 0
 expect message ~ Blueprint rebuilt: 1 page changed, 1 tab reloaded
@@ -33,7 +33,7 @@ expect filecount $IDEIL_FAKE_LAKE_LOG exe vbp build = 1
 # so it keeps its state (no reload)
 web 1 clicktext Chapter One
 expect page 1 title = Chapter One
-web 1 eval (window.__t1b = 'kept', 1)
+web 1 eval (window.__probe = 'kept', 1)
 menu Blueprint Rebuild (force)
 expect 10000 filecount $IDEIL_FAKE_LAKE_LOG exe vbp build = 2
 expect 10000 freshness ~ building
@@ -41,7 +41,7 @@ expect 20000 freshness = fresh
 # only the changed page's tab reloads: one keep-reload in the trace (the first build's), none for this one
 wait 1500
 expect filecount $APP_FLOWS_LOG keep-reload = 1
-expect page 1 js window.__t1b = kept
+expect page 1 js window.__probe = kept
 expect page 1 count #ideil-bp-banner = 0
 # 5. rebuild on save: a save of a blueprint file schedules a check 2 s later; the source says FAIL, so the
 # rebuild fails: the last good build stays, with the failure banner

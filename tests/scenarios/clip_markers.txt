@@ -8,4 +8,4 @@ expect_row 1 ^   2  short$
 key End
 expect_row -1 Ln 1, Col 95
 expect_row 0 ^   1  «
-shot f1b_clip
+shot editor_clip

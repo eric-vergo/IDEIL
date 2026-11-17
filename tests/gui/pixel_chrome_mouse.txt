@@ -8,7 +8,7 @@ wait 1500
 move @tab:b.lean
 expect hover != none
 wait 200
-shot chrome_v3_hover_tab.png
+shot pixel_chrome_hover_tab.png
 mouse press @tab:b.lean
 mouse release @tab:b.lean
 expect tab = b.lean
@@ -16,7 +16,7 @@ mouse press @status:gotoLine
 mouse release @status:gotoLine
 expect overlay ~ pick
 wait 300
-shot chrome_v3_goto.png
+shot pixel_chrome_goto.png
 # a press on the status bar's empty middle closes the prompt (the bar's centre is on `Ln, Col` at this width)
 mouse press @card:status by -200 0
 mouse release @card:status by -200 0
@@ -33,7 +33,7 @@ mouse press @activity:explorer
 mouse release @activity:explorer
 expect sidebar = false
 wait 300
-shot chrome_v3_no_sidebar.png
+shot pixel_chrome_no_sidebar.png
 mouse press @activity:explorer
 mouse release @activity:explorer
 expect sidebar = true
@@ -41,7 +41,7 @@ mouse press @tabs.split
 mouse release @tabs.split
 expect targets ~ split.sash
 wait 300
-shot chrome_v3_split.png
+shot pixel_chrome_split.png
 mouse press @tab.close:2:c.lean
 mouse release @tab.close:2:c.lean
 expect tabs2 !~ c.lean
@@ -55,11 +55,11 @@ mouse press @find.toggle
 mouse release @find.toggle
 expect targets ~ find.replaceInput
 wait 300
-shot chrome_v3_find.png
+shot pixel_chrome_find.png
 # in the narrow group the widget keeps inside the group (VS Code's narrow find widget); its × closes it
 mouse press @find.close
 mouse release @find.close
 expect targets !~ find.toggle
 wait 300
-shot chrome_v3_end.png
+shot pixel_chrome_end.png
 quit

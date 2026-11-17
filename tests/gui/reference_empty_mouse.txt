@@ -2,5 +2,5 @@
 # (REFERENCE_SHOTS_EMPTY=1 bash scripts/reference-shots.sh tests/gui/reference_empty_mouse.txt). Mouse-only.
 resize 1440 900 pt
 wait 2000
-shot v3_0_empty.png
+shot reference_0_empty.png
 quit

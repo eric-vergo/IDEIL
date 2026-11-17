@@ -6,5 +6,5 @@ expect theme = Sample Night
 menu View Color Theme Editor
 expect kind = themeEditor
 expect theme = Sample Night
-shot th8_import_restarted.png
+shot theme_import_restarted.png
 quit

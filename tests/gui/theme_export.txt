@@ -21,7 +21,7 @@ type exported.json
 key Enter
 expect 10000 overlay ~ dialog Export Color Theme for VS Code
 expect overlay ~ Replace
-shot th8_export_ask.png
+shot theme_export_ask.png
 key Enter
 expect overlay = none
 menu View Export Color Theme for VS Code…

@@ -6,13 +6,13 @@
 # 1200 x 800 points (`resize … pt`), the probes in points (the composed layout).
 resize 1200 800 pt
 wait 3000
-shot v2_editor.png
+shot dark2026_editor.png
 menu View Problems
 expect panel ~ problems
 wait 800
-shot v2_panel.png
+shot dark2026_panel.png
 menu View Command Palette…
 expect overlay ~ pick
 wait 800
-shot v2_palette.png
+shot dark2026_palette.png
 quit

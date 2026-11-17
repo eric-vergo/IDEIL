@@ -8,12 +8,12 @@ mouse press @tabs.split
 mouse release @tabs.split
 expect targets ~ split.sash
 expect target split.sash = 840 32 4 836
-shot v7_split_even.png
+shot split_border_even.png
 menu View Zoom In
 menu View Zoom In
 wait 300
 expect target split.sash = 840 32 4 836
-shot v7_split_zoom.png
+shot split_border_zoom.png
 menu View Zoom Out
 menu View Zoom Out
 menu View Zoom Out

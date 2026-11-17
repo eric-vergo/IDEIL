@@ -1,7 +1,7 @@
-# Mouse-only proof (scripts/gui-smoke.sh rF12): the Viewer fake blueprint project at 140 x 40
+# Mouse-only proof (scripts/gui-smoke.sh flow split_blueprint): the Viewer fake blueprint project at 140 x 40
 # (chrome on, sidebar on) with the infoview turned on; Blueprint ▸ Open, Move Tab to Other Group (file left, page
 # right), then a click into the left group's text (named target `tile:editor2`, the unfocused group): the Lean file is focused, the infoview shows beside the two groups and the page's group
-# stays (gui-smoke checks that the page's group in split_blueprint_g1.png, between the Lean group and the infoview, is
+# stays (gui-smoke checks that the page's group in split_blueprint_left.png, between the Lean group and the infoview, is
 # the white page and that the page's last view event is a show, not a hide). Mouse-only: wait/move/mouse/menu/resize/shot/quit steps.
 resize 140 40
 wait 3000
@@ -15,12 +15,12 @@ menu View Move Tab to Other Group
 expect group = 1
 expect kind = web 1
 wait 1500
-shot split_blueprint_g2.png
+shot split_blueprint_right.png
 mouse press @tile:editor2
 mouse release @tile:editor2
 expect group = 0
 expect kind = text
 expect tabs2 ~ Blueprint
 wait 1500
-shot split_blueprint_g1.png
+shot split_blueprint_left.png
 quit

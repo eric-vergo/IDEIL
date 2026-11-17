@@ -8,5 +8,5 @@ shot reference_1x.png
 menu View Problems
 expect panel ~ problems
 wait 600
-shot v6_1x_panel.png
+shot reference_1x_panel.png
 quit

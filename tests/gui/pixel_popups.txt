@@ -16,7 +16,7 @@ key s-k
 key s-i
 expect 20000 hovertext != none
 wait 300
-shot v5_hover.png
+shot pixel_hover.png
 key Esc
 expect hovertext = none
 key C-End
@@ -24,12 +24,12 @@ key Enter
 type #check Nat.su
 expect 20000 targets ~ suggest.row:1
 wait 300
-shot v5_completion.png
+shot pixel_completion.png
 key Down
 key Down
 expect targets ~ suggest.row:0
 wait 300
-shot v5_completion_sel.png
+shot pixel_completion_sel.png
 key Esc
 expect targets !~ suggest.row:0
 quit
