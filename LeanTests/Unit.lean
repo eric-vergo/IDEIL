@@ -84,22 +84,26 @@ def lexTests (r : IO.Ref Result) : IO Unit := do
   let (s1, e1) := scanLine .normal "/- a /- b"
   let (s2, e2) := scanLine e1 "-/ c"
   let (s3, e3) := scanLine e2 "-/ def"
-  check r "lex: nested block comments keep their depth across lines" (e1 == .blockComment 2 false && e2 == .blockComment 1 false &&
+  check r "lex: nested block comments keep their depth across lines"
+      (e1 == .blockComment 2 false && e2 == .blockComment 1 false &&
     e3 == .normal && s1 == #[⟨0, 9, .comment⟩] && s2 == #[⟨0, 4, .comment⟩] &&
     s3 == #[⟨0, 2, .comment⟩, ⟨3, 6, .keyword⟩] && (scanLine .normal "/- a /- b -/ c -/ x").2 ==
       .normal)
-  check r "lex: doc comments are told from block comments" (lexKinds "/-- doc -/ def" == [.docComment, .keyword] &&
+  check r "lex: doc comments are told from block comments"
+      (lexKinds "/-- doc -/ def" == [.docComment, .keyword] &&
     lexKinds "/-! mod -/" == [.docComment] && (scanLine .normal "/-- open").2 == .blockComment
       1 true &&
     lexKinds "/- plain -/" == [.comment])
   -- strings: escapes, a literal newline, `\` continuation
   let (q1, qe1) := scanLine .normal "x := \"a\\\"b\\\\ \\n"
   let (q2, qe2) := scanLine qe1 "c\" ++ y"
-  check r "lex: a string continues over a line break" (qe1 == .string false 0 && q1.back? == some ⟨5, 15, .string⟩ &&
+  check r "lex: a string continues over a line break"
+      (qe1 == .string false 0 && q1.back? == some ⟨5, 15, .string⟩ &&
     qe2 == .normal && q2.toList.map (·.kind) == [.string, .symbol, .symbol, .ident] &&
     q2[0]! == ⟨0, 2, .string⟩ && (scanLine .normal "\"abc\\").2 == .string false 0 &&
     lexKinds "\"-- not a comment\" -- but this is" == [.string, .comment])
-  check r "lex: interpolated strings split into string and interp parts" (lexKinds "s!\"a{f x}b\"" ==
+  check r "lex: interpolated strings split into string and interp parts"
+      (lexKinds "s!\"a{f x}b\"" ==
       [.string, .interp, .ident, .ident, .interp, .string] &&
     (lexSpans "s!\"a{f x}b\"")[0]! == ⟨0, 4, .string⟩ &&
     lexKinds "s!\"{{x}} {g {a := 1}}\"" == [.string, .interp, .ident, .symbol, .ident, .symbol,
@@ -116,7 +120,8 @@ def lexTests (r : IO.Ref Result) : IO Unit := do
   check r "lex guillemets and dotted" (lexSpans "«a b»" == #[⟨0, 5, .ident⟩] &&
     lexSpans "Nat.«a b».succ" == #[⟨0, 3, .ident⟩, ⟨4, 9, .ident⟩, ⟨10, 14, .ident⟩] &&
     lexKinds "α₁ := β" == [.ident, .symbol, .symbol, .ident])
-  check r "lex: a #command is one hash-command span" (lexSpans "#eval 1" == #[⟨0, 5, .hashCommand⟩, ⟨6, 7, .number⟩] &&
+  check r "lex: a #command is one hash-command span"
+      (lexSpans "#eval 1" == #[⟨0, 5, .hashCommand⟩, ⟨6, 7, .number⟩] &&
     (lexSpans "  #check x")[0]! == ⟨2, 8, .hashCommand⟩ &&
     lexKinds "#[1]" == [.symbol, .symbol, .number, .symbol] &&
     !(lexKinds "def a := #eval").contains .hashCommand)
@@ -142,14 +147,16 @@ def lexTests (r : IO.Ref Result) : IO Unit := do
   let (c3, n3) := c2.rescanN closed 9
   let inner := buf.set! 3 "-/ x := 1 /- reopened"
   let (c4, n4) := c0.rescanN inner 3
-  check r "lex cache: an edit rescans only the lines it changes" (c0.starts.size == 21 && c0.starts[3]! == .blockComment 1 false &&
+  check r "lex cache: an edit rescans only the lines it changes"
+      (c0.starts.size == 21 && c0.starts[3]! == .blockComment 1 false &&
     n1 == 1 && c1 == LexCache.build edited && n2 == 15 && c2 == LexCache.build opened &&
     n3 == 11 && c3 == LexCache.build closed && n4 == 1 && c4 == LexCache.build inner)
   -- splices: insert two lines after line 3, delete them again
   let ins := (buf.extract 0 4) ++ #["\"multi", "line\""] ++ buf.extract 4 20
   let (ci, ni) := (c0.insertLines 3 2).rescanN ins 3 5
   let (cd, nd) := (ci.deleteLines 4 2).rescanN buf 4
-  check r "lex cache: inserting and deleting lines splices the cache" (ci == LexCache.build ins && cd == c0 && ni ≤ 4 && nd ≤ 2)
+  check r "lex cache: inserting and deleting lines splices the cache"
+      (ci == LexCache.build ins && cd == c0 && ni ≤ 4 && nd ≤ 2)
   -- the fixture ends in `normal`
   match ← (IO.FS.readFile "tests/fixtures/lex_sample.lean").toBaseIO with
   | .ok txt =>
@@ -248,7 +255,8 @@ def abbrevTests (r : IO.Ref Result) : IO Unit := do
   check r "abbrev backspace then b" (bb.toString == "\\b" && pb == some { p0 with len := 2 } &&
     (run (keys "\\" ++ [.backspace])).1.toString == "" &&
       (run (keys "\\" ++ [.backspace])).2 == none)
-  check r "abbrev: Tab finalises a complete abbreviation" (step { p0 with len := 3 } "to" .tab == .replace "→" none none &&
+  check r "abbrev: Tab finalises a complete abbreviation"
+      (step { p0 with len := 3 } "to" .tab == .replace "→" none none &&
     txt (keys "\\to" ++ [.tab]) == "→")
   check r "abbrev tab non-match cancels" (step { p0 with len := 4 } "foo" .tab == .cancel .tab &&
     step p0 "" .tab == .cancel .tab)
@@ -258,13 +266,16 @@ def abbrevTests (r : IO.Ref Result) : IO Unit := do
     step { p0 with len := 2 } "a" (.paste "x") == .cancel (.paste "x"))
   let sorted := (List.range (table.size - 1)).all fun i => table[i]!.1 < table[i + 1]!.1
   check r "abbrev table sorted, unique" (sorted && table.size > 1500)
-  check r "abbrev: a missing key finds no replacement" (lookup "zzznotakey" == none && lookup "" == none &&
+  check r "abbrev: a missing key finds no replacement"
+      (lookup "zzznotakey" == none && lookup "" == none &&
     !hasLongerKey "foo" && hasLongerKey "lam" && !hasLongerKey "alpha")
   let (bc, pc) := run (keys "x\\<>")
-  check r "abbrev: the $CURSOR marker places the cursor inside the replacement" (lookup "<>" == some ("⟨⟩", some 1) && bc.toString == "x⟨⟩" &&
+  check r "abbrev: the $CURSOR marker places the cursor inside the replacement"
+      (lookup "<>" == some ("⟨⟩", some 1) && bc.toString == "x⟨⟩" &&
     bc.cur == ⟨0, 2⟩ && pc == none)
   let (bv, pv) := run (keys "ab\\to")
-  check r "abbrev: a pending abbreviation stays valid in its buffer" (pv.any fun p => p.valid bv && textOf bv p == "to" &&
+  check r "abbrev: a pending abbreviation stays valid in its buffer"
+      (pv.any fun p => p.valid bv && textOf bv p == "to" &&
     p.start == ⟨0, 2⟩)
 
 open Ideil.Edit.Abbrev Ideil.Lang.Abbrev in
@@ -294,29 +305,37 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   let s0 : State := State.ofDoc { buf := Buffer.ofString "hello world" }
   -- Shift-Right x3 then typing replaces the three characters
   let (s1, _) := ev s0 [shiftKey .right, shiftKey .right, shiftKey .right]
-  check r "selection: shift-right selects the next characters" (s1.selection? == some (⟨0, 0⟩, ⟨0, 3⟩) && s1.buf.cur == ⟨0, 3⟩)
+  check r "selection: shift-right selects the next characters"
+      (s1.selection? == some (⟨0, 0⟩, ⟨0, 3⟩) && s1.buf.cur == ⟨0, 3⟩)
   let (s2, _) := ev s1 [.key (.char 'X')]
-  check r "selection: typing replaces the selected text" (s2.buf.lines == #["Xlo world"] && s2.anchor.isNone)
+  check r "selection: typing replaces the selected text"
+      (s2.buf.lines == #["Xlo world"] && s2.anchor.isNone)
   check r "replace is one undo step" ((feed s2 [.ctrl 'z']).1.buf.lines == #["hello world"])
   let (s3, _) := ev s1 [.key .backspace]
   check r "selection: backspace deletes the selected text" (s3.buf.lines == #["lo world"])
-  check r "selection: Esc and arrow keys clear the selection" ((ev s1 [.key .esc]).1.selection?.isNone &&
+  check r "selection: Esc and arrow keys clear the selection"
+      ((ev s1 [.key .esc]).1.selection?.isNone &&
     (ev s1 [.key .left]).1.selection?.isNone)
-  check r "selection: shift-end and shift-home select to the line ends" ((ev s0 [shiftKey .endKey]).1.selection? ==
+  check r "selection: shift-end and shift-home select to the line ends"
+      ((ev s0 [shiftKey .endKey]).1.selection? ==
     some (⟨0, 0⟩, ⟨0, 11⟩) &&
     (ev s0 [.key .endKey, shiftKey .home]).1.selection? == some (⟨0, 0⟩, ⟨0, 11⟩))
   -- Ctrl-A, Ctrl-X empties the buffer and emits setClipboard; Ctrl-V asks for a paste
   let (sx, cx) := feed s0 [.ctrl 'a', .ctrl 'x']
-  check r "selection: Ctrl-A then Ctrl-X cuts the whole text" (sx.buf.lines == #[""] && cx.contains (.setClipboard "hello world") &&
+  check r "selection: Ctrl-A then Ctrl-X cuts the whole text"
+      (sx.buf.lines == #[""] && cx.contains (.setClipboard "hello world") &&
     sx.clipboard == "hello world" && cx.contains .docChanged)
   let (_, cv) := feed sx [.ctrl 'v']
   check r "clipboard: Ctrl-V requests a paste from the host" (cv == #[.requestPaste])
-  check r "clipboard: Ctrl-C copies the selection and keeps the text" ((feed s1 [.ctrl 'c']).2 == #[.setClipboard "hel"] &&
+  check r "clipboard: Ctrl-C copies the selection and keeps the text"
+      ((feed s1 [.ctrl 'c']).2 == #[.setClipboard "hel"] &&
     (feed s1 [.ctrl 'c']).1.buf.lines == #["hello world"] && (feed s0 [.ctrl 'c']).2.isEmpty)
-  check r "clipboard: a paste replaces the selected text" ((feed s1 [.paste "J"]).1.buf.lines == #["Jlo world"])
+  check r "clipboard: a paste replaces the selected text"
+      ((feed s1 [.paste "J"]).1.buf.lines == #["Jlo world"])
   let sm : State := State.ofDoc { buf := Buffer.ofString "ab\ncd\nef" }
   let smSel := (ev (sm.setBuf (sm.buf.setCursor ⟨0, 1⟩)) [shiftKey .down, shiftKey .down]).1
-  check r "selection: a multi-line selection reads and cuts as one text" (smSel.buf.textRange ⟨0, 1⟩ smSel.buf.cur == "b\ncd\ne" &&
+  check r "selection: a multi-line selection reads and cuts as one text"
+      (smSel.buf.textRange ⟨0, 1⟩ smSel.buf.cur == "b\ncd\ne" &&
     (feed smSel [.ctrl 'x']).1.buf.lines == #["af"])
   -- word motions on `foo_bar  (baz)`
   let bw := Buffer.ofString "foo_bar  (baz)"
@@ -327,10 +346,12 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
     let b := acc.2.wordLeft; (acc.1 ++ [b.cur.col], b)) ([], bw.moveEnd)
   check r "motion: word-left stops at each word boundary" (lefts.1 == [13, 10, 9, 0, 0])
   let sw : State := State.ofDoc { buf := bw }
-  check r "motion: Ctrl-Right moves a word and Ctrl-Shift-Right selects it" ((ev sw [.key .right { ctrl := true }]).1.buf.cur ==
+  check r "motion: Ctrl-Right moves a word and Ctrl-Shift-Right selects it"
+      ((ev sw [.key .right { ctrl := true }]).1.buf.cur ==
     ⟨0, 7⟩ &&
     (ev sw [.key .right { ctrl := true, shift := true }]).1.selection? == some (⟨0, 0⟩, ⟨0, 7⟩))
-  check r "motion: the word under the cursor is found" (bw.wordAt ⟨0, 2⟩ == (0, 7) && bw.wordAt ⟨0, 11⟩ == (10, 13))
+  check r "motion: the word under the cursor is found"
+      (bw.wordAt ⟨0, 2⟩ == (0, 7) && bw.wordAt ⟨0, 11⟩ == (10, 13))
   -- undo grouping: typing `abc` is one step; a movement or a 1 s gap starts a new one
   let (g1, _) := feed s0 [.ctrlEnd]
   let g1 := typeStr g1 "abc"
@@ -343,7 +364,8 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   check r "gap > 1 s splits groups" (g3.buf.lines == #["hello worldabc"] &&
     u1.buf.lines == #["hello worldab"] && (feed u1 [.ctrl 'z']).1.buf.lines == #["hello world"])
   let gd := (feed (typeStr s0 "") [.endKey, .backspace, .backspace, .backspace]).1
-  check r "undo: a run of deletions is one undo step" (gd.buf.lines == #["hello wo"] && (feed gd [.ctrl 'z']).1.buf.lines ==
+  check r "undo: a run of deletions is one undo step"
+      (gd.buf.lines == #["hello wo"] && (feed gd [.ctrl 'z']).1.buf.lines ==
     #["hello world"])
   check r "typing then deleting are two steps"
     ((feed (typeStr (feed s0 [.endKey]).1 "xy") [.backspace, .ctrl 'z']).1.buf.lines ==
@@ -351,26 +373,33 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   -- tabs
   let t0 := State.ofDoc (docOf "a.lean" "aaa")
   let t1 := t0.openDoc (docOf "b.lean" "bbb")
-  check r "tabs: opening a document makes it the active tab" (t1.docs.size == 2 && t1.active == 1 && t1.buf.lines == #["bbb"] &&
+  check r "tabs: opening a document makes it the active tab"
+      (t1.docs.size == 2 && t1.active == 1 && t1.buf.lines == #["bbb"] &&
     t1.docCount == 2 && (layout t1).tabBar.h == 1)
   check r "openDoc same path focuses" ((t1.openDoc (docOf "a.lean" "zzz")).docs.size == 2 &&
     (t1.openDoc (docOf "a.lean" "zzz")).active == 0)
   let (t2, c2) := t1.nextTab
-  check r "tabs: the next tab wraps around to the first" (t2.active == 0 && c2 == #[.docSwitched] && t1.prevTab.1.active == 0)
+  check r "tabs: the next tab wraps around to the first"
+      (t2.active == 0 && c2 == #[.docSwitched] && t1.prevTab.1.active == 0)
   let (t3, c3) := ev t1 [.key .pageUp { ctrl := true }]
-  check r "tabs: Ctrl-PageUp switches to the previous tab" (t3.active == 0 && c3.contains .docSwitched &&
+  check r "tabs: Ctrl-PageUp switches to the previous tab"
+      (t3.active == 0 && c3.contains .docSwitched &&
     c3.contains (.setTitle "IDEiL - a.lean"))
-  check r "tabs: Alt-2 switches to the second tab" ((ev t3 [.key (.char '2') { alt := true }]).1.active == 1 &&
+  check r "tabs: Alt-2 switches to the second tab"
+      ((ev t3 [.key (.char '2') { alt := true }]).1.active == 1 &&
     (ev t3 [.key (.char '2') { alt := true }]).1.buf.lines == #["bbb"])
   let td := (ev t1 [.key (.char 'x')]).1
-  check r "tabs: an unsaved document marks the window title with a star" ((ev t1 [.key (.char 'x')]).2.contains (.setTitle "IDEiL - b.lean*"))
+  check r "tabs: an unsaved document marks the window title with a star"
+      ((ev t1 [.key (.char 'x')]).2.contains (.setTitle "IDEiL - b.lean*"))
   let (tc1, cc1) := feed td [.ctrl 'w']
-  check r "tabs: closing an unsaved tab asks before closing" (tc1.docs.size == 2 && tc1.mode == .confirmClose 1 && cc1.isEmpty &&
+  check r "tabs: closing an unsaved tab asks before closing"
+      (tc1.docs.size == 2 && tc1.mode == .confirmClose 1 && cc1.isEmpty &&
     tc1.message == "Unsaved changes in b.lean. Ctrl-W again closes, Esc cancels")
   check r "tabs: Esc cancels the close of an unsaved tab" ((feed tc1 [.esc]).1.mode == .normal &&
     (feed tc1 [.esc]).1.docs.size == 2)
   let (tc2, cc2) := feed tc1 [.ctrl 'w']
-  check r "tabs: a second Ctrl-W closes the unsaved tab" (tc2.docs.size == 1 && tc2.active == 0 && tc2.buf.lines ==
+  check r "tabs: a second Ctrl-W closes the unsaved tab"
+      (tc2.docs.size == 1 && tc2.active == 0 && tc2.buf.lines ==
     #["aaa"] &&
     cc2 == #[.docSwitched] && tc2.mode == .normal)
   let (tc3, _) := feed tc2 [.ctrl 'w']
@@ -380,7 +409,8 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   check r "status shows tab index" (((statusText t1).splitOn "[2/2]").length == 2 &&
     ((statusText t0).splitOn "[").length == 1)
   let rt := render td 80 24
-  check r "tabs: the tab bar and line numbers are drawn" ((rt.rowText 0).startsWith " a.lean  b.lean* " && (rt.get 0 9).style ==
+  check r "tabs: the tab bar and line numbers are drawn" ((rt.rowText 0).startsWith " a.lean  \
+      b.lean* " && (rt.get 0 9).style ==
     Theme.dark.tabActive &&
     (rt.rowText 1).startsWith "   1  xbbb")
   check r "quit asks if any tab dirty" ((feed (td.switchTab 0).1 [.ctrl 'q']).1.mode ==
@@ -389,13 +419,15 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   let tu := t1.applyEngineUpdate { path := some "a.lean", diagnostics := some #[
     { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "x" }],
                                    engineLabel := some "e" }
-  check r "engine updates: an update for a stale document is dropped" (tu.diagnostics.isEmpty && tu.engineLabel == "e" &&
+  check r "engine updates: an update for a stale document is dropped"
+      (tu.diagnostics.isEmpty && tu.engineLabel == "e" &&
     tu.docs[0]!.diagnostics.isEmpty)
   let ub : EngineUpdate := { path := some "b.lean", goalsText := some #["g"] }
   check r "update for the active doc applies" ((t1.applyEngineUpdate ub).goalsText == #["g"])
   -- read-only tabs refuse edits
   let tr := t0.openDoc { docOf "Init.lean" "x" with readOnly := true }
-  check r "read-only: typing is refused and the document stays clean" ((feed tr [.char 'y']).1.buf.lines == #["x"] &&
+  check r "read-only: typing is refused and the document stays clean"
+      ((feed tr [.char 'y']).1.buf.lines == #["x"] &&
     (feed tr [.char 'y']).1.message == State.readOnlyMessage && !(feed tr [.char 'y']).1.dirty)
   -- build entries in another tab switch to it; in an unopened file emit openFile
   let ent : BuildEntry := { label := "a.lean:1:2", line := 1, col := 2, isError := true,
@@ -412,7 +444,8 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
   let sMo : State := State.ofDoc { buf := Buffer.ofString "foo bar\nbaz" }
   let (m1, _) := ev sMo [.mouse { kind := .press, button := .left, col := 6, row := 0 },
     .mouse { kind := .drag, button := .left, col := 9, row := 0 }]
-  check r "mouse: a drag across text selects it" (m1.selection? == some (⟨0, 0⟩, ⟨0, 3⟩) && m1.drag == some .select)
+  check r "mouse: a drag across text selects it"
+      (m1.selection? == some (⟨0, 0⟩, ⟨0, 3⟩) && m1.drag == some .select)
   check r "mouse: releasing the button ends the drag"
     ((ev m1 [.mouse { kind := .release, button := .left, col := 9, row := 0 }]).1.drag.isNone)
   let (m2, _) :=
@@ -422,7 +455,8 @@ def multiDocTests (r : IO.Ref Result) : IO Unit := do
     ev sMo [.mouse { kind := .press, button := .left, col := 7, row := 0, clicks := 3 }]
   check r "triple click selects line" (m3.selection? == some (⟨0, 0⟩, ⟨1, 0⟩))
   let rs := render m1 80 24
-  check r "selection: the selected cells are painted with the selection colour" ((rs.get 0 6).style.bg == Theme.dark.selection.bg &&
+  check r "selection: the selected cells are painted with the selection colour"
+      ((rs.get 0 6).style.bg == Theme.dark.selection.bg &&
     (rs.get 0 9).style.bg == .default)
 
 /-! ### Commands, key map, quick pick. -/
@@ -467,7 +501,8 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
       b.cmd)
   let looked := (allKeyEvents.filterMap fun e => (KeyMap.lookup .editor e).map (e, ·)).size
   check r "lookup covers the table" (looked ≥ tui.size)
-  check r "keymap: the keys of go-to-line, infoview and sidebar toggles" (KeyMap.lookup .editor (.key (.ctrl 'g')) == some .gotoLine &&
+  check r "keymap: the keys of go-to-line, infoview and sidebar toggles"
+      (KeyMap.lookup .editor (.key (.ctrl 'g')) == some .gotoLine &&
     KeyMap.lookup .editor (.key (.fn 9)) == some .toggleInfoview &&
     KeyMap.lookup .editor (.key (.ctrl 'b')) == some .toggleSidebar &&
     KeyMap.lookup .editor (.key (.fn 7)) == some .build &&
@@ -476,13 +511,16 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
     KeyMap.lookup .editor (.key (.ctrl 'p') { ctrl := true, shift := true }) == some .palette)
   check r "editing keys only in the editor" (KeyMap.lookup .panel (.key (.ctrl 'd')) == none &&
     KeyMap.lookup .panel (.key (.ctrl 's')) == some .save)
-  check r "keymap: the keys listed for a command, terminal and GUI" (KeyMap.keysFor .redo == #["Ctrl-Y", "Ctrl-Shift-Z (GUI)"] &&
+  check r "keymap: the keys listed for a command, terminal and GUI"
+      (KeyMap.keysFor .redo == #["Ctrl-Y", "Ctrl-Shift-Z (GUI)"] &&
     KeyMap.tuiKeysFor .nextDiag == #["F8", "Ctrl-E"])
-  check r "keymap: the generated key reference lists a command's keys" (KeyMap.helpLines.any fun l => l.startsWith "F9 " &&
+  check r "keymap: the generated key reference lists a command's keys"
+      (KeyMap.helpLines.any fun l => l.startsWith "F9 " &&
     (l.splitOn "Toggle Infoview").length == 2)
   -- unimplemented commands say so
   let s0 : State := {}
-  check r "commands: an unimplemented command says it is not available" (Command.notAvailable .zoomIn |>.startsWith "Not available yet")
+  check r "commands: an unimplemented command says it is not available"
+      (Command.notAvailable .zoomIn |>.startsWith "Not available yet")
   -- fuzzy
   check r "fuzzy: a subsequence of the title matches" (Fuzzy.score "gtl" "Go to Line…" |>.isSome)
   check r "fuzzy: a non-subsequence does not match" (Fuzzy.score "xyz" "Go to Line…" |>.isNone)
@@ -491,7 +529,8 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   let (sp, _) := feed sp ("go to".toList.map Key.char)
   let qp : Option QuickPickState := match sp.overlay
     with | some (.quickPick q) => some q | _ => none
-  check r "palette: the filter ranks Go to Line first for "go to"" ((qp.bind (·.selected?)).map (·.label) == some "Go to Line…")
+  check r "palette: the filter ranks Go to Line first for "
+      go to"" ((qp.bind (·.selected?)).map (·.label) == some "Go to Line…")
   -- Enter runs it: the go-to-line box opens
   let (sl, _) := feed sp [.enter]
   let isLine (s : State) : Bool := match s.overlay
@@ -521,14 +560,17 @@ def p1Tests (r : IO.Ref Result) : IO Unit := do
   -- the palette is drawn with its title row
   let rp := render sp 80 24
   let rpt := "\n".intercalate ((List.range 24).map rp.rowText)
-  check r "palette: the commands palette is drawn with its title and query" ((rpt.splitOn QuickPick.commandsTitle).length == 2 &&
+  check r "palette: the commands palette is drawn with its title and query"
+      ((rpt.splitOn QuickPick.commandsTitle).length == 2 &&
     (rpt.splitOn "> go to").length == 2)
   -- Ctrl-K chord
   let (c1, _) := feed s0 [.ctrl 'k']
   check r "chord: Ctrl-K leaves a chord pending" (c1.chord? == some (.ctrl 'k'))
   let (c2, _) := feed c1 [.ctrl 'p']
-  check r "chord: Ctrl-K Ctrl-P runs the pin command" (c2.chord?.isNone && c2.message.startsWith "Infoview pinned at Ln 1, Col 1")
-  check r "chord: an unbound second key reports it and edits nothing" ((feed c1 [.char 'x']).1.message == "Ctrl-K x is not bound" &&
+  check r "chord: Ctrl-K Ctrl-P runs the pin command"
+      (c2.chord?.isNone && c2.message.startsWith "Infoview pinned at Ln 1, Col 1")
+  check r "chord: an unbound second key reports it and edits nothing"
+      ((feed c1 [.char 'x']).1.message == "Ctrl-K x is not bound" &&
     (feed c1 [.char 'x']).1.buf.lines == s0.buf.lines)
   -- Ctrl-H (0x08) is Backspace
   let (sbs, _) := feed (typeStr s0 "ab") (Input.decodeString "\x08").toList
@@ -556,12 +598,14 @@ open Ideil.Edit in
 /-- The checks of the editing operations and the abbreviation wiring. -/
 def p2bTests (r : IO.Ref Result) : IO Unit := do
   -- Indent
-  check r "indent: lines that open a block are recognised" (Indent.opensBlock "theorem t : p := by" && Indent.opensBlock
+  check r "indent: lines that open a block are recognised"
+      (Indent.opensBlock "theorem t : p := by" && Indent.opensBlock
     "  foo :=" &&
     Indent.opensBlock "fun α' =>" && Indent.opensBlock "  · " && Indent.opensBlock
       "structure S where" &&
     Indent.opensBlock "  ⟨" && Indent.opensBlock "if h₁ then" && Indent.opensBlock "do  ")
-  check r "indent: lines that do not open a block are recognised" (!Indent.opensBlock "standby" && !Indent.opensBlock
+  check r "indent: lines that do not open a block are recognised"
+      (!Indent.opensBlock "standby" && !Indent.opensBlock
     "def x := 1" &&
     !Indent.opensBlock "theorem t : 1 = 1 := rfl" && !Indent.opensBlock "" && !Indent.opensBlock
       "  exact h₁" &&
@@ -570,7 +614,8 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
   check r "enter after by indents 2" (ln e1 == #["theorem t : p := by", "  "] &&
     e1.buf.cur == ⟨1, 2⟩)
   let (e2, _) := feed (st #["  exact h₁"] ⟨0, 10⟩) [.enter]
-  check r "indent: Enter keeps the indent of the line above" (ln e2 == #["  exact h₁", "  "] && e2.buf.cur == ⟨1, 2⟩)
+  check r "indent: Enter keeps the indent of the line above"
+      (ln e2 == #["  exact h₁", "  "] && e2.buf.cur == ⟨1, 2⟩)
   let (e3, _) := feed (st #["def x := 1"] ⟨0, 10⟩) [.enter]
   check r "enter no opener indent 0" (ln e3 == #["def x := 1", ""] && e3.buf.cur == ⟨1, 0⟩)
   let (e4, _) := feed (st #["  foo := α'"] ⟨0, 9⟩) [.enter]
@@ -591,16 +636,19 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
     ln t3 == #["  "])
   -- Comment
   let (c1, _) := feed (st #["  h₁ : α'"] ⟨0, 4⟩) [.ctrl '/']
-  check r "comment: Ctrl-/ comments the cursor line" (ln c1 == #["  -- h₁ : α'"] && c1.buf.cur == ⟨0, 7⟩)
+  check r "comment: Ctrl-/ comments the cursor line"
+      (ln c1 == #["  -- h₁ : α'"] && c1.buf.cur == ⟨0, 7⟩)
   let (c2, _) := feed c1 [.ctrl '/']
-  check r "comment: Ctrl-/ uncomments the cursor line" (ln c2 == #["  h₁ : α'"] && c2.buf.cur == ⟨0, 4⟩)
+  check r "comment: Ctrl-/ uncomments the cursor line"
+      (ln c2 == #["  h₁ : α'"] && c2.buf.cur == ⟨0, 4⟩)
   let blk := (st #["def f :=", "  α'", "", "  h₁", "x"] ⟨3, 4⟩).setAnchor (some ⟨0, 0⟩)
   let (c3, _) := feed blk [.ctrl '/']
   check r "comment selection at min indent"
     (ln c3 == #["-- def f :=", "--   α'", "", "--   h₁", "x"] &&
     c3.selection? == some (⟨0, 3⟩, ⟨3, 7⟩))
   let (c4, _) := feed c3 [.ctrl '/']
-  check r "comment: Ctrl-/ uncomments a commented selection" (ln c4 == #["def f :=", "  α'", "", "  h₁", "x"])
+  check r "comment: Ctrl-/ uncomments a commented selection"
+      (ln c4 == #["def f :=", "  α'", "", "  h₁", "x"])
   let (c5, _) := feed ((st #["-- a", "b", "c"] ⟨2, 0⟩).setAnchor (some ⟨0, 0⟩)) [.ctrl '/']
   check r "mixed comments get commented, end at col 0 excluded" (ln c5 == #["-- -- a", "-- b", "c"])
   let (c6, _) := feed c5 [.ctrl 'z']
@@ -615,11 +663,13 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
   check r "word left over α'" ((update sw (.key .left { ctrl := true })).1.buf.cur == ⟨0, 10⟩)
   -- LineOps
   let (d1, _) := feed (st #["a", "h₁", "c"] ⟨1, 1⟩) [.ctrl 'd']
-  check r "lines: duplicate line copies the cursor line below" (ln d1 == #["a", "h₁", "h₁", "c"] && d1.buf.cur == ⟨2, 1⟩)
+  check r "lines: duplicate line copies the cursor line below"
+      (ln d1 == #["a", "h₁", "h₁", "c"] && d1.buf.cur == ⟨2, 1⟩)
   let s3 := st #["a", "h₁", "c"] ⟨1, 1⟩
   let (m1, _) := ev s3 [.key .down { alt := true }]
   let (m2, _) := ev s3 [.key .up { alt := true }]
-  check r "lines: Alt-Down and Alt-Up move the cursor line" (ln m1 == #["a", "c", "h₁"] && m1.buf.cur == ⟨2, 1⟩ &&
+  check r "lines: Alt-Down and Alt-Up move the cursor line"
+      (ln m1 == #["a", "c", "h₁"] && m1.buf.cur == ⟨2, 1⟩ &&
     ln m2 == #["h₁", "a", "c"] && m2.buf.cur == ⟨0, 1⟩)
   let (m3, _) := ev s3 [.key .up { alt := true }, .key .up { alt := true }]
   check r "move first line up is a no-op" (ln m3 == #["h₁", "a", "c"])
@@ -632,7 +682,8 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
   let (h1, _) := feed hm [.home]
   let (h2, _) := feed h1 [.home]
   let (h3, _) := feed h2 [.home]
-  check r "motion: Home toggles between the first non-blank column and column 0" (h1.buf.cur.col == 2 && h2.buf.cur.col == 0 && h3.buf.cur.col == 2)
+  check r "motion: Home toggles between the first non-blank column and column 0"
+      (h1.buf.cur.col == 2 && h2.buf.cur.col == 0 && h3.buf.cur.col == 2)
   -- Abbreviations through `update`
   let s0 := st #[""]
   let a1 := typeStr s0 "\\alpha"
@@ -661,7 +712,8 @@ def p2bTests (r : IO.Ref Result) : IO Unit := do
   check r "abbrev wired: command movement drops pending" (pw.pendingAbbrev?.isNone &&
     ln (typeStr (pw.setBuf (pw.buf.setCursor ⟨0, 4⟩)) "pha") == #["x\\alpha"])
   let off := (Command.toggleAbbrev.run s0).1
-  check r "abbrev: with abbreviations off the backslash text stays literal" (!off.abbrevEnabled && ln (typeStr off "\\alpha") ==
+  check r "abbrev: with abbreviations off the backslash text stays literal"
+      (!off.abbrevEnabled && ln (typeStr off "\\alpha") ==
     #["\\alpha"] &&
     (Command.toggleAbbrev.run off).1.abbrevEnabled && Command.toggleAbbrev.title ==
       "Toggle Unicode Abbreviations")
@@ -727,7 +779,8 @@ def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
   checkH r "hl insert lines splice" (s4.buf.lineCount == 1003 && cacheExact s4 &&
     s4.cur.hl.startOfLean 6 == .string false 0)
   let s5 := (feed' s4 [.ctrl 'z', .ctrl 'z', .ctrl 'z', .ctrl 'z']).prepareFrame
-  checkH r "highlight: undo resynchronises the cached line states" (s5.buf.lineCount == 1000 && cacheExact s5 && s5.cur.hl.startOfLean 6 ==
+  checkH r "highlight: undo resynchronises the cached line states"
+      (s5.buf.lineCount == 1000 && cacheExact s5 && s5.cur.hl.startOfLean 6 ==
     .normal)
   let s6 :=
     (feed' ((stOf base ⟨3, 0⟩).prepareFrame) [.char '/', .char '-', .down, .down, .down,
@@ -741,37 +794,45 @@ def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
   checkH r "highlight: the theorem keyword is drawn in the keyword colour"
     ((cellAt scr 0 0).style.fg == kw.fg && (cellAt scr 0 0).style.bold &&
     (cellAt scr 0 6).style.fg == kw.fg && (cellAt scr 0 8).style.fg == .default)
-  checkH r "highlight: a comment is drawn in the comment colour and italic" ((cellAt scr 0 30).style.fg == (Theme.dark.token .comment).fg &&
+  checkH r "highlight: a comment is drawn in the comment colour and italic"
+      ((cellAt scr 0 30).style.fg == (Theme.dark.token .comment).fg &&
     (cellAt scr 0 30).style.italic)
-  checkH r "highlight: string literals are drawn in the string colour" ((cellAt scr 1 9).style.fg == (Theme.dark.token .string).fg &&
+  checkH r "highlight: string literals are drawn in the string colour"
+      ((cellAt scr 1 9).style.fg == (Theme.dark.token .string).fg &&
     (cellAt scr 1 13).style.fg == (Theme.dark.token .string).fg && (cellAt scr 1 15).style.fg ==
       .default)
-  checkH r "highlight: a number is drawn in the number colour" ((cellAt scr 1 27).style.fg == (Theme.dark.token .number).fg)
+  checkH r "highlight: a number is drawn in the number colour"
+      ((cellAt scr 1 27).style.fg == (Theme.dark.token .number).fg)
   checkH r "no frame data: plain" ((cellAt (render sc 80 24) 0 0).style == {})
   -- a stale frame (edit after prepareFrame) draws plain, not shifted colours
   let stale := typeStr sc.prepareFrame "x"
   checkH r "stale frame data ignored" ((cellAt (render stale 80 24) 0 0).style.fg == .default)
   -- 16 colours: hand-picked
   let scr16 := frame { sc with theme := Theme.dark16 }
-  checkH r "highlight: the 16-colour palette colours keyword, comment and string" ((cellAt scr16 0 0).style.fg == .std 4 &&
+  checkH r "highlight: the 16-colour palette colours keyword, comment and string"
+      ((cellAt scr16 0 0).style.fg == .std 4 &&
     (cellAt scr16 0 30).style.fg == .std 2 && (cellAt scr16 1 10).style.fg == .std 3)
   -- 3. current line bg
   let th : Theme := { currentLineBg := .rgb 0x28 0x28 0x28 }
   let scl := frame { stOf #["def a := 1", "def b := 2"] ⟨1, 0⟩ with theme := th }
-  checkH r "highlight: the current line gets its own background" ((cellAt scl 1 0).style.bg == .rgb 0x28 0x28 0x28 &&
+  checkH r "highlight: the current line gets its own background"
+      ((cellAt scl 1 0).style.bg == .rgb 0x28 0x28 0x28 &&
     (cellAt scl 1 0).style.fg == kw.fg && (cellAt scl 0 0).style.bg == .default &&
     (cellAt scl 1 40).style.bg == .rgb 0x28 0x28 0x28)
   -- 4. bracket pair: cursor just after `)`, and on `(`; brackets in strings/comments skipped
   let sb := frame (stOf #["f (a (b) \")\" c) -- )"] ⟨0, 15⟩)
   let isB (c : Cell) := c.style.bold && c.style.bg == Theme.dark.bracketMatchBg
-  checkH r "highlight: a matching bracket pair is bold on a background" (isB (cellAt sb 0 2) && isB (cellAt sb 0 14) &&
+  checkH r "highlight: a matching bracket pair is bold on a background"
+      (isB (cellAt sb 0 2) && isB (cellAt sb 0 14) &&
     !isB (cellAt sb 0 5) &&
     !isB (cellAt sb 0 10))
   let sb2 := frame (stOf #["f (a (b) c)"] ⟨0, 5⟩)
-  checkH r "highlight: the bracket under the cursor is matched" (isB (cellAt sb2 0 5) && isB (cellAt sb2 0 7) &&
+  checkH r "highlight: the bracket under the cursor is matched"
+      (isB (cellAt sb2 0 5) && isB (cellAt sb2 0 7) &&
     !isB (cellAt sb2 0 2))
   let sb3 := frame (stOf #["theorem x : ⟨a,", "  b⟩ := ⟨⟩"] ⟨1, 4⟩)
-  checkH r "highlight: bracket matching reaches across lines" (isB (cellAt sb3 0 12) && isB (cellAt sb3 1 3))
+  checkH r "highlight: bracket matching reaches across lines"
+      (isB (cellAt sb3 0 12) && isB (cellAt sb3 1 3))
   let sb4 := frame (stOf #["(a"] ⟨0, 0⟩)
   checkH r "highlight: an unmatched bracket is not marked" (!isB (cellAt sb4 0 0))
   checkH r "brackets matchAt skips comments"
@@ -779,7 +840,8 @@ def run (res : IO.Ref (Nat × Nat)) : IO Unit := do
     some (⟨0, 0⟩, ⟨0, 9⟩))
   -- 5. trailing whitespace: bg, not on the cursor line
   let st := frame (stOf #["a  ", "b  "] ⟨1, 0⟩)
-  checkH r "highlight: trailing whitespace gets a background" ((cellAt st 0 1).style.bg == Theme.dark.trailingWsBg &&
+  checkH r "highlight: trailing whitespace gets a background"
+      ((cellAt st 0 1).style.bg == Theme.dark.trailingWsBg &&
     (cellAt st 0 0).style.bg == .default && (cellAt st 1 1).style.bg == .default)
   -- 6. diagnostics keep the std red fg over a keyword; info keeps the token colour
   let sd := (stOf #["theorem t := 1", "def x := 1"] ⟨1, 0⟩).setDiagnostics
@@ -918,16 +980,19 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   check r "find: next match wraps to the first" (f2.buf.cur == ⟨2, 3⟩ && f3.buf.cur == ⟨0, 0⟩ &&
     (findOf f3).countText == "1/4")
   let (f4, _) := feed f3 [.up]
-  check r "find: previous match wraps to the last" (f4.buf.cur == ⟨2, 3⟩ && (findOf f4).countText == "4/4")
+  check r "find: previous match wraps to the last"
+      (f4.buf.cur == ⟨2, 3⟩ && (findOf f4).countText == "4/4")
   check r "find F3 / Shift-F3" ((kev f3 [(.fn 3, {})]).1.buf.cur == ⟨1, 0⟩ &&
     (kev f3 [(.fn 3, { shift := true })]).1.buf.cur == ⟨2, 3⟩)
   check r "find esc keeps the place after Enter" ((feed f3 [.esc]).1.buf.cur == ⟨0, 0⟩ &&
     (feed f3 [.esc]).1.find?.isNone && (feed f3 [.esc]).1.findLast == "ab")
   check r "find esc restores origin without Enter" ((feed f1 [.esc]).1.buf.cur == ⟨1, 1⟩)
-  check r "find: the match and current-match hooks report the hits" (f1.findMatches?.map (·.size) == some 4 && f1.findCurrent? ==
+  check r "find: the match and current-match hooks report the hits"
+      (f1.findMatches?.map (·.size) == some 4 && f1.findCurrent? ==
     some (⟨1, 3⟩, ⟨1, 5⟩))
   let rf1 := render f1.prepareFrame 80 24
-  check r "find: the find bar is drawn with its count" ((rf1.rowText 21).startsWith " Find:    ab" &&
+  check r "find: the find bar is drawn with its count"
+      ((rf1.rowText 21).startsWith " Find:    ab" &&
     ((rf1.rowText 21).splitOn "3/4").length == 2 && rf1.cursor == some (21, 12))
   -- matches follow edits made with the bar unfocused
   let ed := f1.setFind { findOf f1 with focused := false }
@@ -936,14 +1001,17 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   check r "esc closes an unfocused bar first" ((feed ed1 [.esc]).1.find?.isNone)
   -- replace: second Ctrl-F shows the replace row; Enter replaces one and advances
   let (r1, _) := feed f1 [.ctrl 'f', .char 'Z']
-  check r "find: Ctrl-H opens the replace row" ((findOf r1).showReplace && (findOf r1).field == .replace &&
+  check r "find: Ctrl-H opens the replace row"
+      ((findOf r1).showReplace && (findOf r1).field == .replace &&
     (findOf r1).replacement == "Z" && r1.editorRows == 20)
   let (r2, _) := feed r1 [.enter]
-  check r "find: replace one changes the current match" (r2.buf.lines == #["ab x", "ab Z", "zz ab"] && (findOf r2).hits.size == 3 &&
+  check r "find: replace one changes the current match"
+      (r2.buf.lines == #["ab x", "ab Z", "zz ab"] && (findOf r2).hits.size == 3 &&
     r2.buf.cur == ⟨2, 3⟩)
   -- Alt-Enter replaces all, one undo step
   let (ra, _) := kev r1 [(.enter, { alt := true })]
-  check r "find: replace all changes every match" (ra.buf.lines == #["Z x", "Z Z", "zz Z"] && (findOf ra).hits.isEmpty &&
+  check r "find: replace all changes every match"
+      (ra.buf.lines == #["Z x", "Z Z", "zz Z"] && (findOf ra).hits.isEmpty &&
     ra.message.startsWith "Replaced 4 occurrences")
   let (ru, _) := feed ra [.esc, .ctrl 'z']
   check r "replace all is one undo step" (ru.buf.lines == s0.buf.lines)
@@ -956,24 +1024,28 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   let (d2, _) := feed d1 [.fn 8]
   let (d3, _) := feed d2 [.fn 8]
   let (d4, _) := feed d3 [.fn 8]
-  check r "diagnostics: F8 visits the diagnostics in order" (d1.buf.cur == ⟨0, 5⟩ && d2.buf.cur == ⟨1, 1⟩ && d3.buf.cur == ⟨2, 0⟩ &&
+  check r "diagnostics: F8 visits the diagnostics in order"
+      (d1.buf.cur == ⟨0, 5⟩ && d2.buf.cur == ⟨1, 1⟩ && d3.buf.cur == ⟨2, 0⟩ &&
     d4.buf.cur == ⟨0, 5⟩ && d2.message == "error 2/3: second")
   let (p1, _) := kev d1 [(.fn 8, { shift := true })]
   let (p2, _) := kev p1 [(.fn 8, { shift := true })]
-  check r "diagnostics: Shift-F8 visits them in reverse order" (p1.buf.cur == ⟨2, 0⟩ && p2.buf.cur == ⟨1, 1⟩ && p1.message ==
+  check r "diagnostics: Shift-F8 visits them in reverse order"
+      (p1.buf.cur == ⟨2, 0⟩ && p2.buf.cur == ⟨1, 1⟩ && p1.message ==
     "error 3/3: third")
   check r "diagnostics: Ctrl-E acts as F8" ((feed sd [.ctrl 'e']).1.buf.cur == ⟨0, 5⟩)
   let sdup := sd.setDiagnostics #[dg 0 1 "a", dg 0 1 "b"]
   let (u1, _) := feed sdup [.fn 8]
   let (u2, _) := feed u1 [.fn 8]
-  check r "diagnostics: F8 visits diagnostics that start together" (u1.message == "error 1/2: a" && u2.message == "error 2/2: b")
+  check r "diagnostics: F8 visits diagnostics that start together"
+      (u1.message == "error 1/2: a" && u2.message == "error 2/2: b")
   -- Problems: F10 shows the tab; the open docs' diagnostics and build entries of other files
   let ent : BuildEntry := { label := "Other.lean:3:4", line := 3, col := 4, isError := true,
                             inOpenFile := false, outLine := 0, file := "/abs/Other.lean" }
   let sp := sd.applyEngineUpdate
     { build := some { lines := #["error: Other.lean:3:4: bad thing"], entries := #[ent] } }
   let (pp, _) := feed sp [.fn 10]
-  check r "problems: F10 shows the Problems tab with every document's entries" (pp.build.visible && pp.panel.tab == .problems &&
+  check r "problems: F10 shows the Problems tab with every document's entries"
+      (pp.build.visible && pp.panel.tab == .problems &&
     pp.problems.size == 4 &&
     -- place first, 1-based
     (pp.problems[3]!).message == "bad thing" && (pp.problems[3]!).row ==
@@ -998,7 +1070,8 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
     (update pp (.mouse { kind := .press, button := .left, col := 3, row := 16, clicks := 2 })).1
   check r "double click on a row jumps" (clickRow.buf.cur == ⟨1, 1⟩)
   let refs := pp.panel.setReferences #[(("a.lean" : System.FilePath), ⟨0, 1⟩, "x")]
-  check r "panel: setting references selects the references tab" (refs.tab == .references && refs.refs.size == 1)
+  check r "panel: setting references selects the references tab"
+      (refs.tab == .references && refs.refs.size == 1)
   -- navigation stack: go to line pushes; Alt-Left / Ctrl-O back, Alt-Right forward
   let sn : State := State.ofDoc { buf := Buffer.ofLines ((Array.range 30).map toString) }
   let (n1, _) := feed sn [.ctrl 'g', .char '2', .char '0', .enter]
@@ -1007,9 +1080,11 @@ def p4Tests (r : IO.Ref Result) : IO Unit := do
   check r "nav back / forward" (n1.buf.cur.line == 19 && n2.buf.cur == ⟨0, 0⟩ &&
     n3.buf.cur.line == 19 &&
     (feed n1 [.ctrl 'o']).1.buf.cur == ⟨0, 0⟩)
-  check r "navigation: back with an empty history says so" ((feed sn [.ctrl 'o']).1.message == "No earlier location")
+  check r "navigation: back with an empty history says so"
+      ((feed sn [.ctrl 'o']).1.message == "No earlier location")
   let big := (List.range 150).foldl (fun (n : NavStack) i => n.push ⟨"a", ⟨i, 0⟩⟩) {}
-  check r "navigation: the history keeps at most 100 locations" (big.back.size == 100 && big.back[0]!.pos.line == 50)
+  check r "navigation: the history keeps at most 100 locations"
+      (big.back.size == 100 && big.back[0]!.pos.line == 50)
 
 /-! ### The infoview. -/
 
@@ -1063,7 +1138,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     tg[12]! == some (.section .messages) && tg[15]! == some (.section .allMessages) &&
     tg[3]! == none && tg[0]! == none)
   -- styles: instance dimmed, `+` green, target bold cyan
-  check r "infoview: the rows carry their styles" (rows[4]![5]!.style == Theme.dark.dim && rows[5]![3]!.style.fg ==
+  check r "infoview: the rows carry their styles"
+      (rows[4]![5]!.style == Theme.dark.dim && rows[5]![3]!.style.fg ==
     Color.green &&
     rows[8]![5]!.ch == '⊢' && rows[8]![5]!.style.bold && rows[8]![5]!.style.fg == Color.cyan &&
     rows[10]![3]!.ch == '-')
@@ -1073,9 +1149,11 @@ def run (r : IO.Ref Result) : IO Unit := do
     "   ▸ case left" &&
     (strs c)[3]! == "     ⊢ p" && (strs (c.toggle (.goal 0))) == golden)
   let a := st0.toggle (.section .allMessages)
-  check r "infoview: all messages expand to their lines" ((strs a).back? == some "   L12:C1 error: unsolved goals")
+  check r "infoview: all messages expand to their lines" ((strs a).back? == some "   L12:C1 \
+      error: unsolved goals")
   let t := st0.toggle (.section .tacticState)
-  check r "infoview: collapsing a section hides its rows" ((strs t)[1]! == " ▸ Tactic state (2 goals)" && (strs t).size == 6 &&
+  check r "infoview: collapsing a section hides its rows" ((strs t)[1]! == " ▸ Tactic state (2 \
+      goals)" && (strs t).size == 6 &&
     (t.rowToggles 40).size == (strs t).size)
   -- Enter toggles the row under `sel`; Down moves it
   let e := (st0.update .down 40 10).update .enter 40 10
@@ -1083,11 +1161,13 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "Enter on a section" ((st0.update .enter 40 10).isCollapsed (.section .tacticState))
   -- scroll bounds: body of 5 rows
   let down := (List.range 40).foldl (fun s _ => s.update .down 40 5) st0
-  check r "infoview: scrolling down stops at the last row" (down.sel == golden.size - 1 && down.scroll == st0.maxScroll 40 5 &&
+  check r "infoview: scrolling down stops at the last row"
+      (down.sel == golden.size - 1 && down.scroll == st0.maxScroll 40 5 &&
     st0.maxScroll 40 5 == golden.size - 1 - 5 && down.sel < down.scroll + 1 + 5)
   let up := (List.range 40).foldl (fun s _ => s.update .up 40 5) down
   check r "infoview: scrolling up stops at the first row" (up.sel == 1 && up.scroll == 0)
-  check r "infoview: End and Home move to the last and first rows" ((st0.update .endKey 40 5).sel == golden.size - 1 &&
+  check r "infoview: End and Home move to the last and first rows"
+      ((st0.update .endKey 40 5).sel == golden.size - 1 &&
     ((st0.update .endKey 40 5).update .home 40 5).scroll == 0)
   -- stale and pin markers in the title
   check r "infoview: a stale infoview says it is updating" ((strs { st0 with stale := true })[0]! ==
@@ -1110,13 +1190,16 @@ def run (r : IO.Ref Result) : IO Unit := do
     ((strs ({ goals := { goals := #[{ type := "hq : q\n⊢ q", goalPrefix := "" }] } } :
     InfoviewState)) ==
     #[" Infoview  Ln 1, Col 1", " ▾ Tactic state (1 goal)", "     hq : q", "     ⊢ q"])
-  check r "infoview: goals convert to plain lines" (twoGoals.toLines.contains "⊢ p" && ({} : UIGoals).toLines == #["No goals"])
-  check r "infoview: wrapLine wraps long lines with an indent" (wrapLine 10 "aaaa bbbb cccc" == #["aaaa bbbb", "    cccc"])
+  check r "infoview: goals convert to plain lines"
+      (twoGoals.toLines.contains "⊢ p" && ({} : UIGoals).toLines == #["No goals"])
+  check r "infoview: wrapLine wraps long lines with an indent"
+      (wrapLine 10 "aaaa bbbb cccc" == #["aaaa bbbb", "    cccc"])
   -- State: goals update, pin freezes pos, auto-show, Ctrl-K Ctrl-P, pane keys, width
   let s0 : State := State.ofDoc
     { buf := Buffer.ofLines #["theorem t : True := by", "  trivial", ""] } 100 30
   let sA := s0.applyEngineUpdate { goals := some (twoGoals, ⟨1, 2⟩) }
-  check r "infoview: the infoview shows itself once when goals arrive" (sA.showGoals && sA.cur.info.autoShown &&
+  check r "infoview: the infoview shows itself once when goals arrive"
+      (sA.showGoals && sA.cur.info.autoShown &&
     sA.cur.goalsText.contains "⊢ p")
   let sH := (feed sA [.fn 9]).1
   check r "auto-show does not come back" (!sH.showGoals &&
@@ -1128,11 +1211,13 @@ def run (r : IO.Ref Result) : IO Unit := do
       { path := some "other.lean", goals := some (twoGoals, ⟨1, 2⟩) }).showGoals)
   let sP := (feed (sA.setBuf (sA.buf.setCursor ⟨1, 2⟩)) [.ctrl 'k', .ctrl 'p']).1
   let sP2 := (feed sP [.up, .endKey]).1
-  check r "infoview: pinning freezes the position shown" (sP.cur.info.pinned == some ⟨1, 2⟩ && sP2.buf.cur == ⟨0, 22⟩ &&
+  check r "infoview: pinning freezes the position shown"
+      (sP.cur.info.pinned == some ⟨1, 2⟩ && sP2.buf.cur == ⟨0, 22⟩ &&
     sP2.cur.info.pos == ⟨1, 2⟩ && sP2.infoState.pinned == some ⟨1, 2⟩ &&
     (((render sP2 100 30).rowText 0).splitOn "│ Infoview  Ln 2, Col 3  [pinned]").length == 2)
   let sU := (feed sP2 [.ctrl 'k', .ctrl 'p']).1
-  check r "infoview: unpinning releases the position" (sU.cur.info.pinned.isNone && sU.message == "Infoview unpinned")
+  check r "infoview: unpinning releases the position"
+      (sU.cur.info.pinned.isNone && sU.message == "Infoview unpinned")
   let sS := sA.applyEngineUpdate { infoStale := some true }
   check r "stale from the engine" (sS.cur.info.stale &&
     !(sS.applyEngineUpdate { goals := some (twoGoals, ⟨1, 2⟩) }).cur.info.stale)
@@ -1175,7 +1260,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     p1.cur.info.isCollapsed (.section .tacticState) && c1.isEmpty &&
     (((render p1 100 30).rowText (rc.y + 1)).splitOn "▸ Tactic state").length == 2)
   let (p2, _) := press p1 (rc.y + 1)
-  check r "infoview: a second press on a collapsed section expands it" (!p2.cur.info.isCollapsed (.section .tacticState) &&
+  check r "infoview: a second press on a collapsed section expands it"
+      (!p2.cur.info.isCollapsed (.section .tacticState) &&
     (((render p2 100 30).rowText (rc.y + 1)).splitOn "▾ Tactic state").length == 2)
   -- a goal header row collapses that goal
   let (pg, _) := press sA (rc.y + 2)
@@ -1242,11 +1328,13 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sW := (feed (sA.applyEngineUpdate { goals := some ({ goals := #[plain60] }, ⟨1, 2⟩) })
     [.fn 6, .down, .down]).1
   let (sW1, _) := update sW (.mouse { kind := .wheelDown, col := rc.x + 3, row := rc.y + 5 })
-  check r "infoview: the mouse wheel scrolls without moving the selection" (sW.cur.info.sel == 3 && sW1.cur.info.sel == 3 &&
+  check r "infoview: the mouse wheel scrolls without moving the selection"
+      (sW.cur.info.sel == 3 && sW1.cur.info.sel == 3 &&
     sW1.cur.info.scroll == 3)
   -- `sel` / `scroll` clamped when rows disappear: collapse the only section, goals → "No goals"
   let cs := { st0 with sel := 1, scroll := 6 }.update .enter 40 5
-  check r "infoview: collapsing clamps the scroll offset" (cs.isCollapsed (.section .tacticState) && cs.scroll == 0 &&
+  check r "infoview: collapsing clamps the scroll offset"
+      (cs.isCollapsed (.section .tacticState) && cs.scroll == 0 &&
     cs.sel == 1)
   let (sE, _) := feed sW [.endKey]
   let sN := sE.applyEngineUpdate { goals := some ({}, ⟨1, 2⟩) }
@@ -1276,7 +1364,8 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   -- flatten: the root is row 0; unlisted dirs show collapsed
   let t0 := FileTree.ofRoot "/w" "/w"
   let (t1, ls1) := t0.request "/w"
-  check r "tree: a directory is requested only once" (ls1 == #[("/w" : System.FilePath)] && (t1.request "/w").2.isEmpty)
+  check r "tree: a directory is requested only once"
+      (ls1 == #[("/w" : System.FilePath)] && (t1.request "/w").2.isEmpty)
   let (t2, _) := t1.setChildren "/w" es
   check r "tree: the expanded tree flattens to labelled rows"
     (treeLabels t2 == ["0:w", "1:alpha", "1:Zed", "1:A.lean", "1:b.lean", "1:c.txt"] &&
@@ -1284,9 +1373,11 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   -- toggle a dir: asks for its listing, then shows the children
   let (t3, ls3) := t2.toggle 1
   let (t4, _) := t3.setChildren "/w/alpha" #[("x.lean", false), ("deep", true)]
-  check r "tree: toggling a directory lists it and shows its children" (ls3 == #[("/w/alpha" : System.FilePath)] && treeLabels t4 ==
+  check r "tree: toggling a directory lists it and shows its children"
+      (ls3 == #[("/w/alpha" : System.FilePath)] && treeLabels t4 ==
     ["0:w", "1:alpha", "2:deep", "2:x.lean", "1:Zed", "1:A.lean", "1:b.lean", "1:c.txt"])
-  check r "tree: the parent row of a row is found" (t4.parentOf 3 == some 1 && t4.parentOf 1 == some 0 && t4.parentOf
+  check r "tree: the parent row of a row is found"
+      (t4.parentOf 3 == some 1 && t4.parentOf 1 == some 0 && t4.parentOf
     0 == none &&
     t4.parentOf 4 == some 0)
   check r "tree: collapsing a directory hides its children"
@@ -1300,10 +1391,12 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   let (r1, rl1) := t2.expandPath "/w/Zed/q/file.lean" 10
   let (r2, rl2) := r1.setChildren "/w/Zed" #[("q", true)]
   let (r3, rl3) := r2.setChildren "/w/Zed/q" #[("file.lean", false), ("a.lean", false)]
-  check r "tree: revealing a path expands the directories above it" (rl1 == #[("/w/Zed" : System.FilePath)] && rl2 ==
+  check r "tree: revealing a path expands the directories above it"
+      (rl1 == #[("/w/Zed" : System.FilePath)] && rl2 ==
     #[("/w/Zed/q" : System.FilePath)] && rl3.isEmpty &&
     (r3.rows[r3.sel]?.map (·.path)) == some "/w/Zed/q/file.lean" && r3.revealing.isNone)
-  check r "tree: a letter jumps to the next entry starting with it" ((t2.nextStartingWith 'b') == some 4 &&
+  check r "tree: a letter jumps to the next entry starting with it"
+      ((t2.nextStartingWith 'b') == some 4 &&
     ({ t2 with sel := 4 }.nextStartingWith 'a') == some 1)
   -- width clamp and the 100-column rule
   let p : LayoutPrefs := { sidebar := true, sidebarWidth := 80 }
@@ -1335,7 +1428,8 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   let (s9, _) := update s3 (.key .esc)
   check r "Esc leaves the tree" (s9.focus == .editor)
   let (sF5, cF5) := update s3 (.key (.fn 5))
-  check r "sidebar: F5 lists the tree again" (cF5.contains (.io (.listDir "/w")) && sF5.message == "Sidebar refreshed")
+  check r "sidebar: F5 lists the tree again"
+      (cF5.contains (.io (.listDir "/w")) && sF5.message == "Sidebar refreshed")
   -- the tree at 80 columns: hidden, nothing listed
   let sNarrow := { s0 with cols := 80, rows := 24 }
   check r "hidden at 80 columns"
@@ -1350,13 +1444,15 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   -- drawing: glyphs, border, dirty mark
   let s2d := s2.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
   let scr := render s2d 120 40
-  check r "tree: the tree is drawn with its markers" ((scr.rowText 0).startsWith " ▾ w" && (scr.rowText 1).startsWith
+  check r "tree: the tree is drawn with its markers"
+      ((scr.rowText 0).startsWith " ▾ w" && (scr.rowText 1).startsWith
     "   ▸ alpha" &&
     (scr.rowText 4).startsWith "     b.lean ●" && (scr.get 0 27).ch == '│')
   -- box-drawing borders in the terminal, no decorations there
   let sI := (feed (State.ofDoc { buf := Buffer.ofString "def a := 1" } 100 30) [.fn 9]).1
   let scrI := render sI 100 30
-  check r "infoview: the border column is drawn between editor and infoview" ((layout { sI with cols := 100, rows := 30 }).infoview.x == 60 &&
+  check r "infoview: the border column is drawn between editor and infoview"
+      ((layout { sI with cols := 100, rows := 30 }).infoview.x == 60 &&
     (scrI.get 0 60).ch == '│' && (scrI.get 7 60).ch == '│' && scrI.decos.isEmpty)
   let sPn := { s2d with build := { s2d.build with visible := true } }
   let lPn := layout { sPn with cols := 120, rows := 40 }
@@ -1366,7 +1462,8 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
       (scrPn.get (lPn.panel.y - 1) 27).ch == '│')
   -- quick open: scan answer, fuzzy filter, Enter opens
   let (q1, qc1) := update s0 (.key (.ctrl 'p'))
-  check r "quick open: opening it scans the workspace" (qc1.contains (.io (.scanWorkspace "/w")) && q1.scanPending)
+  check r "quick open: opening it scans the workspace"
+      (qc1.contains (.io (.scanWorkspace "/w")) && q1.scanPending)
   let (q2, _) := update q1 (.app (.treeScanned #["b.lean", "src/Deep/Thing.lean", "x.txt"]))
   let q3 := typeStr q2 "thing"
   let (q4, qc4) := update q3 (.key .enter)
@@ -1379,7 +1476,8 @@ def p6Tests (r : IO.Ref Result) : IO Unit := do
   check r "quick open recent first" (match qr1.overlay with
     | some (.quickPick q) => (q.items.map (·.label)) == #["old.lean"]
     | _ => false)
-  check r "recent files: pushing moves a file to the front" (Ideil.Project.Tree.pushRecent #[("/a" : System.FilePath), "/b"] "/b" ==
+  check r "recent files: pushing moves a file to the front"
+      (Ideil.Project.Tree.pushRecent #[("/a" : System.FilePath), "/b"] "/b" ==
     #[("/b" : System.FilePath), "/a"] &&
     (Ideil.Project.Tree.pushRecent ((Array.range 25).map fun i => (s!"/{i}" : System.FilePath))
       "/x").size == 20)
@@ -1424,9 +1522,11 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   let (s4, _) := feed s3 [.char 'u', .char 'c']
   check r "typing filters the popup" ((s4.completion?.map (·.filtered)) == some #[1, 2, 4])
   let (s5, _) := feed s4 [.down]
-  check r "completion: Down selects the next item" ((s5.completion?.bind (·.selected?)).map (·.label) == some "succ_le")
+  check r "completion: Down selects the next item"
+      ((s5.completion?.bind (·.selected?)).map (·.label) == some "succ_le")
   let (s6, c6) := feed s4 [.tab]
-  check r "completion: Tab accepts the selected item" (s6.buf.lines == #["#check Nat.succ"] && s6.completion?.isNone &&
+  check r "completion: Tab accepts the selected item"
+      (s6.buf.lines == #["#check Nat.succ"] && s6.completion?.isNone &&
     c6.contains .docChanged)
   let (s7, _) := feed s4 [.esc]
   check r "Esc closes the popup" (s7.completion?.isNone && s7.buf.lines == s4.buf.lines)
@@ -1446,7 +1546,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
       some .completion)
   -- completion popup drawn below the cursor (at the word start), detail on the right
   let rc := render s3 80 24
-  check r "completion: the popup is drawn with item and detail" (((rc.rowText 1).drop (State.textLeft + 11)).startsWith " sub" &&
+  check r "completion: the popup is drawn with item and detail"
+      (((rc.rowText 1).drop (State.textLeft + 11)).startsWith " sub" &&
     ((rc.rowText 2).splitOn "Nat → Nat").length == 2)
   -- go to definition: in-file jump with a nav push, back / forward
   let sd := State.ofDoc { buf := (Buffer.ofLines #["def a := 1", "def b := a"]).setCursor ⟨1, 9⟩,
@@ -1458,7 +1559,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "definition jumps in the file" (d2.buf.cur == ⟨0, 4⟩ && d2.nav.back.size == 1 &&
     c2.contains .redraw)
   let (d3, _) := d2.keyEvent .left { alt := true }
-  check r "navigation: Alt-Left goes back to the earlier location" (d3.buf.cur == ⟨1, 9⟩ && d3.nav.fwd.size == 1)
+  check r "navigation: Alt-Left goes back to the earlier location"
+      (d3.buf.cur == ⟨1, 9⟩ && d3.nav.fwd.size == 1)
   let (d4, _) := d3.keyEvent .right { alt := true }
   check r "navigation: Alt-Right goes forward again" (d4.buf.cur == ⟨0, 4⟩)
   let (_, c5) := answer d1 { definitions := some (d1.navReqId,
@@ -1481,7 +1583,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "stale definition answer dropped" (d8.buf.cur == ⟨1, 9⟩)
   -- nav stack unit
   let n := (NavStack.push {} ⟨"a", ⟨1, 0⟩⟩).push ⟨"a", ⟨2, 0⟩⟩
-  check r "navigation: the back stack pops the most recent location" (match n.goBack ⟨"a", ⟨3, 0⟩⟩ with
+  check r "navigation: the back stack pops the most recent location"
+      (match n.goBack ⟨"a", ⟨3, 0⟩⟩ with
     | some (l, n') =>
       l.pos == ⟨2, 0⟩ && (n'.goForward ⟨"a", ⟨2, 0⟩⟩).map (·.1.pos) == some ⟨3, 0⟩
     | none => false)
@@ -1492,7 +1595,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "hover kept inside the text area" (Hover.place t 70 3 30 5 == ⟨46, 4, 30, 5⟩)
   let (lines, sig) := Hover.layoutLines
     { signature := "double (n : Nat) : Nat", doc := "Doubles a number." }
-  check r "hover: signature and doc lines are split" (lines == #["double (n : Nat) : Nat", "Doubles a number."] && sig == 1)
+  check r "hover: signature and doc lines are split"
+      (lines == #["double (n : Nat) : Nat", "Doubles a number."] && sig == 1)
   -- Markdown paragraphs
   let (lines2, _) := Hover.layoutLines
     { signature := "x", doc := "\n\n".intercalate ((List.range 20).map toString) }
@@ -1500,7 +1604,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   let (h1, _) := feed sd [.fn 4]
   let (h2, _) := answer h1
     { hover := some (h1.navReqId, some { signature := "a : Nat", doc := "" }) }
-  check r "hover: the hover text of the cursor is shown" ((h2.hover?.map (·.lines)) == some #["a : Nat"])
+  check r "hover: the hover text of the cursor is shown"
+      ((h2.hover?.map (·.lines)) == some #["a : Nat"])
   check r "hover drawn below the cursor row"
     ((((render h2 80 24).rowText 2).splitOn "a : Nat").length == 2)
   check r "a movement closes the hover" ((feed h2 [.left]).1.hover?.isNone)
@@ -1520,12 +1625,14 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "F2 opens the rename box pre-filled" (match r1.overlay with
     | some (.quickPick q) => q.query == "a" | _ => false)
   let (r2, _) := feed r1 [.backspace, .char 'z', .enter]
-  check r "rename: the request carries the new name" ((r2.navReq?.map (·.kind)) == some (.rename "z") && r2.overlay.isNone)
+  check r "rename: the request carries the new name"
+      ((r2.navReq?.map (·.kind)) == some (.rename "z") && r2.overlay.isNone)
   let edits : Array UITextEdit := #[{ start := ⟨1, 13⟩, stop := ⟨1, 14⟩, newText := "z" },
     { start := ⟨1, 9⟩, stop := ⟨1, 10⟩, newText := "z" },
       { start := ⟨0, 4⟩, stop := ⟨0, 5⟩, newText := "z" }]
   let (r3, _) := answer r2 { renameEdits := some (r2.navReqId, some edits) }
-  check r "rename: the edits are applied in this file only" (r3.buf.lines == #["def z := 1", "def b := z + z"] && r3.message ==
+  check r "rename: the edits are applied in this file only"
+      (r3.buf.lines == #["def z := 1", "def b := z + z"] && r3.message ==
     "Renamed 3 occurrences in this file only")
   let (r4, _) := feed r3 [.ctrl 'z']
   check r "rename undone in one step" (r4.buf.lines == sr.buf.lines)
@@ -1548,7 +1655,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
   check r "outline lists symbols indented" (match o2.overlay with
     | some (.quickPick q) => (q.items.map (·.label)) == #["Foo", "  bar", "a"] | _ => false)
   let (o3, _) := feed o2 [.char 'b', .enter]
-  check r "outline: choosing an entry jumps to its line" (o3.buf.cur == ⟨1, 4⟩ && o3.nav.back.size == 1 && o3.overlay.isNone)
+  check r "outline: choosing an entry jumps to its line"
+      (o3.buf.cur == ⟨1, 4⟩ && o3.nav.back.size == 1 && o3.overlay.isNone)
   -- Ctrl-click asks for the definition of what is under the mouse
   let sm := State.ofDoc { buf := Buffer.ofLines #["def a := 1", "def b := a"] } 80 24
   let (m1, _) := sm.updateCore
@@ -1567,7 +1675,8 @@ def p7Tests (r : IO.Ref Result) : IO Unit := do
 /-- The checks of UI details: ellipsis, tab counter, palette per shell, gutter
 width and more. -/
 def f1bTests (r : IO.Ref Result) : IO Unit := do
-  check r "text: ellipsize cuts a string to its width with an ellipsis" (ellipsize "abcdef" 4 == "abc…" && ellipsize "abc" 3 == "abc" &&
+  check r "text: ellipsize cuts a string to its width with an ellipsis"
+      (ellipsize "abcdef" 4 == "abc…" && ellipsize "abc" 3 == "abc" &&
     ellipsize "漢字漢字" 5 == "漢字…")
   -- a binary gets no tab; the tree and the scan skip binaries and recovery copies
   let s0 := State.ofDoc { buf := Buffer.ofLines #["abc"] } 80 24
@@ -1575,7 +1684,8 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
                                   loadError := some "not valid UTF-8 text" } }
   check r "binary opens no tab"
     (sb.docs.size == 1 && sb.message.startsWith "Not opened: pic.jpg")
-  check r "tree: recovery copies and build outputs are hidden files" (FileTree.hiddenFile "ok.lean.ideil-recover" && FileTree.hiddenFile
+  check r "tree: recovery copies and build outputs are hidden files"
+      (FileTree.hiddenFile "ok.lean.ideil-recover" && FileTree.hiddenFile
     "A.olean" &&
     FileTree.hiddenFile "IDEiL.ICNS" && FileTree.hiddenFile "x.ilean" && !FileTree.hiddenFile
       "A.lean" &&
@@ -1599,14 +1709,16 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "click hits the scrolled tab"
     (dx.any fun x => (st.tabAt 0 (x + 1)).map (·.1) == some 4)
   let st0 := { st with active := 0 }
-  check r "text: a long line ends in a right marker" (((render st0 60 24).rowText 0).trimAsciiEnd.toString.endsWith "›")
+  check r "text: a long line ends in a right marker"
+      (((render st0 60 24).rowText 0).trimAsciiEnd.toString.endsWith "›")
   -- clip markers
   let sl := State.ofDoc { buf := Buffer.ofLines #[String.ofList (List.replicate 100 'a'), "short"] }
     80 24
   let rl := render sl 80 24
   check r "» on a clipped line" ((rl.get 0 79).ch == '»' && (rl.get 1 79).ch == ' ')
   let rl2 := render (sl.setScroll 0 10) 80 24
-  check r "text: a horizontally scrolled line starts with a left marker" ((rl2.get 0 State.textLeft).ch == '«')
+  check r "text: a horizontally scrolled line starts with a left marker"
+      ((rl2.get 0 State.textLeft).ch == '«')
   -- relative names; a long row ends in …
   let sp : State :=
     { State.ofDoc { doc := { path := "/w/src/A.lean", displayName := "/w/src/A.lean" } } 80 24 with
@@ -1621,7 +1733,8 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   let (sp, _) := feed sp [.fn 10]
   let rpp := render sp 80 24
   let prow := rpp.rowText 15
-  check r "problems: a row shows the path and message, cut with an ellipsis" (prow.startsWith " src/A.lean:1:5 error: type mismatch" &&
+  check r "problems: a row shows the path and message, cut with an ellipsis"
+      (prow.startsWith " src/A.lean:1:5 error: type mismatch" &&
     prow.trimAsciiEnd.toString.endsWith "…" && !((prow.splitOn "second").length > 1))
   -- the tab counter goes before the check label
   let s5 : State := { docs := #[mk "/private/tmp/scratch-01/q/ok.lean", mk "b.lean", mk "c.lean"],
@@ -1636,8 +1749,10 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   -- a pre-filled input is selected; typing replaces it, Left keeps it
   let sr := s0.openQuickPick (.input "Rename to" fun _ => none) (query := "double")
   let qOf (s : State) : String := match s.overlay with | some (.quickPick q) => q.query | _ => "?"
-  check r "quick pick: typing replaces the preset text" (qOf (feed sr [.char 't', .char 'w']).1 == "tw")
-  check r "quick pick: Left moves the caret and keeps the text" (qOf (feed sr [.left, .char 'x']).1 == "doublex")
+  check r "quick pick: typing replaces the preset text"
+      (qOf (feed sr [.char 't', .char 'w']).1 == "tw")
+  check r "quick pick: Left moves the caret and keeps the text"
+      (qOf (feed sr [.left, .char 'x']).1 == "doublex")
   check r "quick pick: Backspace clears a preset text" (qOf (feed sr [.backspace]).1 == "")
   -- back to the saved text is clean
   let (d1, _) := feed s0 [.char 'x']
@@ -1661,7 +1776,8 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   let titles (gui : Bool) := (QuickPick.commandItems gui).map (·.label)
   check r "TUI palette hides zoom" (!(titles false).contains "View: Zoom In" &&
     (titles true).contains "View: Zoom In")
-  check r "keymap: the GUI key names of the build command" (if System.Platform.isOSX then (KeyMap.guiKeysFor .build).contains
+  check r "keymap: the GUI key names of the build command"
+      (if System.Platform.isOSX then (KeyMap.guiKeysFor .build).contains
     "Cmd-Shift-B" &&
     (KeyMap.guiKeysFor .save) == #["Cmd-S"] else (KeyMap.guiKeysFor .build).contains "Ctrl-Shift-B")
   check r "isGui reaches the palette"
@@ -1681,9 +1797,11 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   let ff : FindState := { query := "ab" }
   let (scrF, _) :=
     CellFind.cells (Screen.blank 80 1) (VM.Find.ofFind ff "Cmd-H") ⟨0, 0, 80, 1⟩ Theme.dark
-  check r "find: the GUI shows Cmd-H as the replace key" (((scrF.rowText 0).splitOn "Cmd-H replace").length == 2)
+  check r "find: the GUI shows Cmd-H as the replace key"
+      (((scrF.rowText 0).splitOn "Cmd-H replace").length == 2)
   -- gutter width by line count, 6 columns under 1000 lines
-  check r "layout: the gutter widens with the line count" (Layout.gutterColsFor 999 == 6 && Layout.gutterColsFor 1000 == 7 &&
+  check r "layout: the gutter widens with the line count"
+      (Layout.gutterColsFor 999 == 6 && Layout.gutterColsFor 1000 == 7 &&
     Layout.gutterColsFor 0 == 6 && (layout big).text.x == State.textLeft)
   let g4 := (State.ofDoc { buf := Buffer.ofLines ((Array.range 1500).map toString) } 80
     24).setScroll 1334 0
@@ -1691,10 +1809,12 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "4-digit number keeps a blank" ((rg.rowText 0).startsWith " 1335  1334")
   -- restore from recovery copy
   let (rr, rc) := s0.restoreRecovery "untitled.lean" (some "new text\nline 2\n")
-  check r "recovery: restoring puts the saved text back and marks it dirty" (rr.buf.lines == #["new text", "line 2"] && rr.dirty && rc.contains
+  check r "recovery: restoring puts the saved text back and marks it dirty"
+      (rr.buf.lines == #["new text", "line 2"] && rr.dirty && rc.contains
     .docChanged &&
     rr.message.startsWith "Restored")
-  check r "recovery: restoring without a copy says there is none" ((s0.restoreRecovery "untitled.lean" none).1.message.startsWith
+  check r "recovery: restoring without a copy says there is none"
+      ((s0.restoreRecovery "untitled.lean" none).1.message.startsWith
     "No recovery copy")
   check r "recovery command emits the job"
     (((Command.restoreRecovery.run s0).2).contains (.io (.readRecovery "untitled.lean")))
@@ -1733,7 +1853,8 @@ def e1bTests (r : IO.Ref Result) : IO Unit := do
       #[.verified, .verified, .verified, .failed, .pending])
   -- atLine: same line, shifted by an insertion above, edited line
   let at0 := ds.atLine 10 0 "a"
-  check r "declarations: atLine finds the declaration at an unchanged line" ((at0.map (·.name)) == some "a")
+  check r "declarations: atLine finds the declaration at an unchanged line"
+      ((at0.map (·.name)) == some "a")
   check r "atLine: no declaration starts here" (ds.atLine 10 1 "").isNone
   check r "atLine: line shifted by two inserted lines" (((ds.atLine 12 8 "bad").map (·.name)) ==
     some "bad")
@@ -1791,9 +1912,11 @@ def u4Tests (r : IO.Ref Result) : IO Unit := do
     ((f1b.get 1 mk).ch == 'E' && (f1b.get 2 mk).ch == '▎' &&
     (f1b.get 0 mk).ch == ' ')
   let f1c := fr (s1.applyEngineUpdate { path := some "a.lean", progressLine := some none })
-  check r "progress: an empty progress clears the markers" ((f1c.get 3 mk).ch == ' ' && (f1c.get 4 mk).ch == ' ')
+  check r "progress: an empty progress clears the markers"
+      ((f1c.get 3 mk).ch == ' ' && (f1c.get 4 mk).ch == ' ')
   check r "progress leaves the leading gutter cell" ((f1.get 3 (mk - 1)).ch == ' ')
-  check r "theme: the progress colours of the dark themes" (Theme.dark.progress.fg == .rgb 0xE0 0x90 0x30 &&
+  check r "theme: the progress colours of the dark themes"
+      (Theme.dark.progress.fg == .rgb 0xE0 0x90 0x30 &&
     Theme.dark16.progress.fg == .std 3 && (Theme.ofSpec .light {}).progress.fg != .default)
   -- lens: the most severe diagnostic's first line, at x + 2, italic in the severity colour
   let f2 := fr s0
@@ -1843,7 +1966,8 @@ def u4Tests (r : IO.Ref Result) : IO Unit := do
   let (sT, cT) := Command.run .toggleErrorLens s0
   check r "toggle flips the lens and redraws" (!sT.errorLens && cT == #[.redraw] &&
     (((fr sT).rowText 1).splitOn "unsolved").length == 1)
-  check r "error lens: the toggle command turns it back on" ((Command.run .toggleErrorLens sT).1.errorLens)
+  check r "error lens: the toggle command turns it back on"
+      ((Command.run .toggleErrorLens sT).1.errorLens)
   check r "toggle in the palette" (Command.all.contains .toggleErrorLens &&
     Command.toggleErrorLens.title == "View: Toggle Error Lens")
   -- status label
@@ -1895,18 +2019,18 @@ def fixtureTests (r : IO.Ref Result) : IO Unit := do
     let mut line := s!"vt fixture {n}:"
     for k in [1, 7, 64, 4096] do
       let ok := same (chunked base bin k) whole
-      check r s!"vt {n} chunk {k} == whole" ok
+      check r s!"vt {n}: feeding in chunks of {k} bytes equals feeding at once" ok
       line := line ++ s!" {k}:{if ok then "ok" else "FAIL"}"
     if let some ex := expect then
       let ok := texts whole == ex
-      check r s!"vt {n} rows" ok
+      check r s!"vt {n}: the screen rows match the fixture" ok
       line := line ++ s!" rows:{if ok then "ok" else "FAIL"}"
       if !ok then IO.eprintln s!"  got {repr (texts whole)}\n  want {repr ex}"
     let repP := dir / s!"{n}.reply"
     if ← repP.pathExists then
       let want ← IO.FS.readBinFile repP
       let ok := (whole.takeReplies).2 == want
-      check r s!"vt {n} replies" ok
+      check r s!"vt {n}: the replies match the fixture" ok
       line := line ++ s!" reply:{if ok then "ok" else "FAIL"}"
     IO.println line
 
@@ -1915,7 +2039,8 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   let v0 := VtScreen.new 10 3
   -- deferred wrap: the last column sets wrapPending; CR and CUP clear it; a printable wraps
   let a := vfeed v0 "0123456789"
-  check r "vt: writing in the last column sets wrap pending" (a.cur.wrapPending && a.cur.col == 9 && a.cur.row == 0)
+  check r "vt: writing in the last column sets wrap pending"
+      (a.cur.wrapPending && a.cur.col == 9 && a.cur.row == 0)
   check r "vt wrapPending cleared by CR"
     (!(vfeed a "\r").cur.wrapPending && (vfeed a "\r").cur.col == 0)
   let b := vfeed a "\x1b[2;2Hx"
@@ -1925,13 +2050,16 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
     "012345678Y")
   -- BCE
   let e := vfeed v0 "ab\x1b[44m\x1b[2J"
-  check r "vt: erase in display fills with the current background" (e.grid.all fun row => row.all fun c => c.ch == ' ' && c.style.bg == .std 4)
+  check r "vt: erase in display fills with the current background"
+      (e.grid.all fun row => row.all fun c => c.ch == ' ' && c.style.bg == .std 4)
   let e2 := vfeed v0 "abcdef\x1b[1;3H\x1b[41m\x1b[K"
-  check r "vt: erase in line fills with the current background" (e2.rowText 0 == "ab" && (cellAt e2 0 5).style.bg == .std 1 &&
+  check r "vt: erase in line fills with the current background"
+      (e2.rowText 0 == "ab" && (cellAt e2 0 5).style.bg == .std 1 &&
     (cellAt e2 0 1).style.bg == .default)
   -- 1049
   let m := vfeed v0 "hello\x1b[?1049h"
-  check r "vt: mode 1049 enters a cleared alternate screen" (m.modes.altScreen && m.rowText 0 == "" && m.mainSaved.isSome)
+  check r "vt: mode 1049 enters a cleared alternate screen"
+      (m.modes.altScreen && m.rowText 0 == "" && m.mainSaved.isSome)
   let m2 := vfeed m "junk\x1b[?1049l"
   check r "vt 1049 restore main grid" (!m2.modes.altScreen && m2.rowText 0 == "hello" &&
     m2.cur.col == 5 && m2.cur.row == 0)
@@ -1945,7 +2073,8 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
     for i in [0:5000] do s := s ++ s!"line {i}\r\n"
     return s
   let sb := vfeed (VtScreen.new 80 24) big
-  check r "vt: the scrollback is capped" (sb.scrollback.size ≤ 2000 + 256 && sb.scrollback.size ≥ 2000 &&
+  check r "vt: the scrollback is capped"
+      (sb.scrollback.size ≤ 2000 + 256 && sb.scrollback.size ≥ 2000 &&
     sb.maxScroll == sb.scrollback.size)
   check r "vt render off shows scrollback" ((sb.render 1).size == 24 &&
     (sb.render 1)[0]! == sb.scrollback.back! && (sb.render 0)[0]! == sb.grid[0]! &&
@@ -1968,9 +2097,11 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   check r "vt 17th param dropped" ((cellAt p17 0 0).style.fg == .default &&
     (cellAt p17 0 0).style.bold)
   let oscBig := vfeed v0 ("\x1b]0;" ++ String.ofList (List.replicate 5000 'a') ++ "\x07z")
-  check r "vt: an over-long OSC string is capped" (oscBig.title.length == 4094 && oscBig.rowText 0 == "z")
+  check r "vt: an over-long OSC string is capped"
+      (oscBig.title.length == 4094 && oscBig.rowText 0 == "z")
   let inter := vfeed v0 "\x1b[1 ! \"mx"
-  check r "vt: too many escape intermediates are ignored" (inter.rowText 0 == "x" && (cellAt inter 0 0).style == {})
+  check r "vt: too many escape intermediates are ignored"
+      (inter.rowText 0 == "x" && (cellAt inter 0 0).style == {})
   -- DECALN
   let al := vfeed v0 "\x1b#8"
   check r "vt DECALN fills E" (al.grid.all fun row => row.all fun c => c.ch == 'E')
@@ -2000,25 +2131,32 @@ def semanticTests (r : IO.Ref Result) : IO Unit := do
   check r "vt C0 inside CSI" ((vfeed v0 "ab\x1b[1\rCx").rowText 0 == "ax")
   let can := vfeed v0 "\x1b[31\x18m"
   check r "vt: CAN aborts an escape sequence" (can.rowText 0 == "m" && (cellAt can 0 0).style == {})
-  check r "vt: DCS and APC strings are consumed without output" ((vfeed v0 "\x1bPq#0;1\x1b\\o\x1b_x\x07y\x1b\\k").rowText 0 == "ok")
-  check r "vt: the DEC line-drawing set draws box characters" ((vfeed v0 "\x1b(0lqkx\x1b(Bq").rowText 0 == "┌─┐│q")
+  check r "vt: DCS and APC strings are consumed without output"
+      ((vfeed v0 "\x1bPq#0;1\x1b\\o\x1b_x\x07y\x1b\\k").rowText 0 == "ok")
+  check r "vt: the DEC line-drawing set draws box characters"
+      ((vfeed v0 "\x1b(0lqkx\x1b(Bq").rowText 0 == "┌─┐│q")
   -- modes
   let tm := vfeed v0 "\x1b[?1h\x1b[?2004h\x1b[?1000h\x1b[?1006h\x1b[4 q"
-  check r "vt: the terminal modes are reported to the host" (tm.termModes == { appCursor := true, bracketedPaste := true } &&
+  check r "vt: the terminal modes are reported to the host"
+      (tm.termModes == { appCursor := true, bracketedPaste := true } &&
     tm.modes.mouse == 1000 && tm.modes.mouseSgr && tm.modes.cursorShape == 4)
-  check r "vt: the cursor position is none when the cursor is hidden" ((vfeed v0 "ab").cursorPos? 0 == some (0, 2) &&
+  check r "vt: the cursor position is none when the cursor is hidden"
+      ((vfeed v0 "ab").cursorPos? 0 == some (0, 2) &&
     (vfeed v0 "\x1b[?25l").cursorPos? 0 == none && (vfeed v0 "ab").cursorPos? 1 == none)
   -- tabs, origin, region
   check r "vt HT and CBT" ((vfeed (VtScreen.new 20 2) "\tx\x1b[2Zy").rowText 0 == "y       x")
   let org := vfeed (VtScreen.new 10 5) "\x1b[2;4r\x1b[?6h\x1b[1;1Hx\x1b[9;1Hy"
-  check r "vt: origin mode places rows inside the scroll region" (org.rowText 1 == "x" && org.rowText 3 == "y")
+  check r "vt: origin mode places rows inside the scroll region"
+      (org.rowText 1 == "x" && org.rowText 3 == "y")
   check r "vt CUU stops at region top"
     ((vfeed (VtScreen.new 10 5) "\x1b[2;4r\x1b[3;1H\x1b[9Ax").rowText 1 == "x")
   check r "vt: REP repeats the last printed character" ((vfeed v0 "a\x1b[3b").rowText 0 == "aaaa")
-  check r "vt: LNM makes a line feed return to column 0" ((vfeed v0 "\x1b[20hab\ncd").rowText 1 == "cd")
+  check r "vt: LNM makes a line feed return to column 0"
+      ((vfeed v0 "\x1b[20hab\ncd").rowText 1 == "cd")
   -- replies
   let (dsr, rep) := (vfeed v0 "\x1b[5n").takeReplies
-  check r "vt: the pending replies are taken once" (rep == "\x1b[0n".toUTF8 && dsr.pendingReplies.size == 0)
+  check r "vt: the pending replies are taken once"
+      (rep == "\x1b[0n".toUTF8 && dsr.pendingReplies.size == 0)
   -- resize
   let rs := (vfeed (VtScreen.new 10 5) "abcdefgh\x1b[2;4r\x1b[5;5H").resize 5 3
   -- the cursor was on row 4 of 5, so the 2 top rows went to scrollback
@@ -2123,7 +2261,8 @@ def run (r : IO.Ref Result) : IO Unit := do
       some "Ctrl-C" &&
      ((ContextMenu.forText true true false true).find? (·.title == "Go to Definition")).map
        (·.keys) == some "F12")
-  check r "context menu: the tree entry items in order" (titles (ContextMenu.forTree "/w/a.lean" false) ==
+  check r "context menu: the tree entry items in order"
+      (titles (ContextMenu.forTree "/w/a.lean" false) ==
     ["Open", "New File…", "New Folder…", "Rename…", "Delete…", "Reveal in Sidebar", "Copy Path",
       "Refresh"] &&
     (ContextMenu.forTree "/w/a.lean" false)[6]!.action == .copyPath "/w/a.lean" &&
@@ -2137,7 +2276,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "panel and infoview items" (titles (ContextMenu.forPanel (some 3)) ==
     ["Jump", "Hide Panel"] &&
     titles (ContextMenu.forPanel none) == ["Hide Panel"] && (ContextMenu.forInfoview).size == 2)
-  check r "context menu: Shift-F10 is bound to the menu command" (KeyMap.lookup .editor (.key (.fn 10) { shift := true }) ==
+  check r "context menu: Shift-F10 is bound to the menu command"
+      (KeyMap.lookup .editor (.key (.fn 10) { shift := true }) ==
     some .contextMenu &&
     KeyMap.lookup .editor (.key (.fn 10) {}) == some .problems)
   -- a right press on an identifier moves the cursor there and offers the navigation commands
@@ -2249,13 +2389,15 @@ def run (r : IO.Ref Result) : IO Unit := do
     (t4.message.splitOn "unsaved").length == 2)
   -- Copy Path puts the path on the clipboard
   let (p1, pc) := Command.copyPath.run { sT with active := 1 }
-  check r "context menu: Copy Path puts the path on the clipboard" (p1.clipboard == "/w/b.lean" && pc.contains (.setClipboard "/w/b.lean"))
+  check r "context menu: Copy Path puts the path on the clipboard"
+      (p1.clipboard == "/w/b.lean" && pc.contains (.setClipboard "/w/b.lean"))
   -- the menu draws in the popup style with the keys on the right
   let row3 := (render o1 100 30).rowText 3
   check r "menu drawn below the clicked row" ((row3.splitOn " Paste").length == 2 &&
     (row3.splitOn "Ctrl-V").length == 2)
   -- the palette lists the new commands
-  check r "context menu: its commands are listed in the palette" (Command.all.contains .contextMenu && Command.all.contains
+  check r "context menu: its commands are listed in the palette"
+      (Command.all.contains .contextMenu && Command.all.contains
     .closeOtherTabs &&
     Command.all.contains .copyPath)
 
@@ -2286,7 +2428,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     some (k, m)
   check r s!"encode CSI keys x mods round trip {repr (bad.take 3)}" bad.isEmpty
   -- characters (plain; Alt as an ESC prefix for ASCII)
-  check r "encode: characters round trip through the terminal encoding" (['a', 'Z', '1', '~', 'é', '∀', '𝔽'].all (fun c => rt (.char c) {}) &&
+  check r "encode: characters round trip through the terminal encoding"
+      (['a', 'Z', '1', '~', 'é', '∀', '𝔽'].all (fun c => rt (.char c) {}) &&
     ['a', 'Z', '1', '~'].all (fun c => rt (.char c) { alt := true }))
   -- control keys; the decoder never sets `ctrl` on `.ctrl c` (lossy: compare without it)
   -- (Ctrl-H/I/J/M are Backspace/Tab/Enter in the decoder)
@@ -2303,7 +2446,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- lossy: Ctrl-Backspace is 0x08 (decodes as plain Backspace); Ctrl+Home/End as `.home {ctrl}`
   check r "encode: Ctrl-Backspace is byte 8" (Encode.key .backspace { ctrl := true } == ⟨#[8]⟩ &&
     dec (Encode.key .backspace { ctrl := true }) == #[.key .backspace {}])
-  check r "encode: Ctrl-Home and Ctrl-End use modified sequences" (Encode.key .ctrlHome {} == "\x1b[1;5H".toUTF8 &&
+  check r "encode: Ctrl-Home and Ctrl-End use modified sequences"
+      (Encode.key .ctrlHome {} == "\x1b[1;5H".toUTF8 &&
     ((dec (Encode.key .ctrlHome {})).map InputEvent.toKey?) == #[some .ctrlHome] &&
     ((dec (Encode.key .ctrlEnd {})).map InputEvent.toKey?) == #[some .ctrlEnd])
   check r "encode: function keys use their sequences" (Encode.key (.fn 1) {} == "\x1bOP".toUTF8 &&
@@ -2316,17 +2460,21 @@ def run (r : IO.Ref Result) : IO Unit := do
     Encode.modParam { shift := true, alt := true, ctrl := true, cmd := true } == 8)
   -- DECCKM: unmodified cursor keys are SS3 (decoded by `ss3Key`); modified ones stay CSI
   let ac : TermModes := { appCursor := true }
-  check r "encode: application cursor mode uses SS3 sequences" ([Key.up, .down, .left, .right, .home, .endKey].all (rt · {} ac) &&
+  check r "encode: application cursor mode uses SS3 sequences"
+      ([Key.up, .down, .left, .right, .home, .endKey].all (rt · {} ac) &&
     Encode.key .up {} ac == "\x1bOA".toUTF8 && Encode.key .up { shift := true } ac ==
       "\x1b[1;2A".toUTF8 &&
     Encode.key .up {} == "\x1b[A".toUTF8)
   -- paste: bracketed round trips through the decoder's end-marker search; plain `\n` → `\r`
   let bp : TermModes := { bracketedPaste := true }
-  check r "encode: bracketed paste wraps the text and strips markers" (rt (.paste "a\nb ∀") {} bp && rt (.paste "") {} bp &&
+  check r "encode: bracketed paste wraps the text and strips markers"
+      (rt (.paste "a\nb ∀") {} bp && rt (.paste "") {} bp &&
     dec (Encode.paste "x\x1b[201~y" bp) == #[.key (.paste "xy")])
-  check r "encode: a plain paste turns newlines into carriage returns" (Encode.paste "a\nb\r\nc" {} == "a\rb\rc".toUTF8 &&
+  check r "encode: a plain paste turns newlines into carriage returns"
+      (Encode.paste "a\nb\r\nc" {} == "a\rb\rc".toUTF8 &&
     Encode.key (.paste "q\n") {} == "q\r".toUTF8)
-  check r "encode: unknown keys encode to nothing" (Encode.key .unknown {} == .empty && Encode.key (.ctrl '!') {} == .empty)
+  check r "encode: unknown keys encode to nothing"
+      (Encode.key .unknown {} == .empty && Encode.key (.ctrl '!') {} == .empty)
   check r "decode insert, ctrl-\\ ctrl-^" (dec "\x1b[2~\x1c\x1e".toUTF8 ==
     #[.key .insert, .key (.ctrl '\\'), .key (.ctrl '^')])
 
@@ -2369,7 +2517,8 @@ private def withPty (prog : String) (args : Array String) (cols rows : Nat) (k :
 
 /-- The checks of `Ideil.Rt.Pty` against real programs. -/
 def run (r : IO.Ref Result) : IO Unit := do
-  check r "pty: resolveProgram finds programs on the path" ((← Pty.resolveProgram "sh") == some "/bin/sh" &&
+  check r "pty: resolveProgram finds programs on the path"
+      ((← Pty.resolveProgram "sh") == some "/bin/sh" &&
     (← Pty.resolveProgram "/bin/cat") == some "/bin/cat" &&
     (← Pty.resolveProgram "no-such-program-ideil") == none)
   -- /bin/echo: output with the tty's ONLCR, then EOF, then exit 0
@@ -2511,7 +2660,8 @@ def run : IO (Nat × Nat) := do
     countPair r name ok fun _ => failIndented name detail
   -- slots: keys unique and parseable
   let keys := ThemeSlot.all.map (·.key)
-  check "theme: the slot list has all 190 slots" (ThemeSlot.all.size == 190) s!"{ThemeSlot.all.size}"
+  check "theme: the slot list has all 190 slots"
+      (ThemeSlot.all.size == 190) s!"{ThemeSlot.all.size}"
   check "theme slot keys unique" (keys.toList.eraseDups.length == keys.size)
   check "theme slot ofKey? inverts key" (ThemeSlot.all.all fun sl => ThemeSlot.ofKey? sl.key ==
     some sl)
@@ -2520,11 +2670,14 @@ def run : IO (Nat × Nat) := do
     ThemeSlot.status.key == "chrome.status" && ThemeSlot.tokKeyword.group == "Tokens")
   -- presets: complete, round trip through the text format
   let presets := #[ThemeSpec.darkPlus, .darkPlusGui, .dark16, .light]
-  for p in presets do
-    check s!"theme {p.name} complete" (p.isComplete && p.complete == p)
-    check s!"theme {p.name} round trip" (ThemeSpec.ofLines p.toLines == p)
+  for (p, pi) in presets.zipIdx do
+    check s!"theme: the preset {p.name} (number {pi + 1}) is complete"
+        (p.isComplete && p.complete == p)
+    check s!"theme: the preset {p.name} (number {pi + 1}) round trips through its lines"
+        (ThemeSpec.ofLines p.toLines == p)
       s!"{(ThemeSpec.ofLines p.toLines).styles.size}"
-  check "theme: complete fills missing slots from Dark+" (({ name := "x" } : ThemeSpec).complete.isComplete &&
+  check "theme: complete fills missing slots from Dark+"
+      (({ name := "x" } : ThemeSpec).complete.isComplete &&
     (({ name := "x" } : ThemeSpec).complete.get .tokKeyword) == ThemeSpec.darkPlus.get .tokKeyword)
   -- ofSpec of the presets = today's themes, field for field
   let d1 := themeDiff (Theme.ofSpec .darkPlus {}) Theme.dark
@@ -2540,14 +2693,18 @@ def run : IO (Nat × Nat) := do
     (themeDiff ({} : State).theme (Theme.ofSpec ({} : State).themeSpec {})).isEmpty
   -- the text format
   let dp := ThemeSpec.darkPlus
-  check "theme: the keyword style prints as text" (ThemeSpec.styleStr (dp.get .tokKeyword) == "#569CD6 bold")
-  check "theme: the selection style prints as text" (ThemeSpec.styleStr (dp.get .selection) == "fg:default bg:#264F78")
-  check "theme: the status style prints as text" (ThemeSpec.styleStr (dp.get .status) == "reverse" &&
+  check "theme: the keyword style prints as text"
+      (ThemeSpec.styleStr (dp.get .tokKeyword) == "#569CD6 bold")
+  check "theme: the selection style prints as text"
+      (ThemeSpec.styleStr (dp.get .selection) == "fg:default bg:#264F78")
+  check "theme: the status style prints as text"
+      (ThemeSpec.styleStr (dp.get .status) == "reverse" &&
     ThemeSpec.styleStr (dp.get .editor) == "default")
   check "theme text header lines" (dp.toLines[0]! == "name = Dark+" && dp.toLines[1]! ==
     "radius = 6" &&
     dp.toLines.contains "token.keyword = #569CD6 bold")
-  check "theme: colour names parse to colours" (ThemeSpec.parseColor? "idx:236" == some (.idx 236) &&
+  check "theme: colour names parse to colours"
+      (ThemeSpec.parseColor? "idx:236" == some (.idx 236) &&
     ThemeSpec.parseColor? "std:3" == some (.std 3) && ThemeSpec.parseColor? "bright:0" ==
       some (.bright 0) &&
     ThemeSpec.parseColor? "default" == some .default && ThemeSpec.parseColor? "#abcdef" ==
@@ -2563,7 +2720,8 @@ def run : IO (Nat × Nat) := do
     parsed.get .tokComment == dp.get .tokComment && parsed.get .status == dp.get .status)
   -- light preset colours
   let lt := Theme.ofSpec .light {}
-  check "theme: the light preset has its colours" ((lt.token .keyword).fg == .rgb 0 0 255 && lt.editor.bg ==
+  check "theme: the light preset has its colours"
+      ((lt.token .keyword).fg == .rgb 0 0 255 && lt.editor.bg ==
     .rgb 255 255 255 &&
     lt.editor.fg == .rgb 0 0 0 && (lt.token .string).fg == .rgb 0xA3 0x15 0x15 &&
     (lt.token .comment).fg == .rgb 0 0x80 0 && lt.status.bg == .rgb 0 0x7A 0xCC &&
@@ -2571,12 +2729,14 @@ def run : IO (Nat × Nat) := do
   -- quantised for small terminals
   let l16 := Theme.ofSpec .light Ansi.Caps.c16
   let l256 := Theme.ofSpec .light Ansi.Caps.c256
-  check "theme: ofSpec quantises colours for 16-colour terminals" ((l16.token .keyword).fg == Ansi.quantize .c16 (.rgb 0 0 255) &&
+  check "theme: ofSpec quantises colours for 16-colour terminals"
+      ((l16.token .keyword).fg == Ansi.quantize .c16 (.rgb 0 0 255) &&
     (match (l16.token .keyword).fg with | .std _ | .bright _ => true | _ => false) &&
     (match (l256.token .keyword).fg with | .idx _ => true | _ => false))
   -- IDEIL_THEME=light: the start state renders `theorem` in #0000FF
   let (start, custom) ← Ideil.Project.ThemeFile.choose (some "light") none
-  check "theme: IDEIL_THEME=light starts with the light theme" (start == some .light && custom.isNone)
+  check "theme: IDEIL_THEME=light starts with the light theme"
+      (start == some .light && custom.isNone)
   let (startOff, customOff) ← Ideil.Project.ThemeFile.choose (some "off") (some "/nonexistent-home")
   check "theme: IDEIL_THEME=off keeps the built-in theme" (startOff.isNone && customOff.isNone)
   let sample := #["theorem t : True := trivial -- note", ""]
@@ -2610,10 +2770,12 @@ def run : IO (Nat × Nat) := do
   check "themeLight applies + full repaint" (s1.themeSpec == .light && c1 == #[.redraw] &&
     (s1.theme.token .keyword).fg == .rgb 0 0 255)
   let (s2, c2) := Command.run .resetThemeDark s1
-  check "theme: the reset-to-dark command restores the dark theme" (s2.themeSpec == .dark2026Term && c2 == #[.redraw] &&
+  check "theme: the reset-to-dark command restores the dark theme"
+      (s2.themeSpec == .dark2026Term && c2 == #[.redraw] &&
     (themeDiff s2.theme (Theme.ofSpec .dark2026Term {})).isEmpty)
   let (s2p, _) := Command.run .themeDarkPlus s1
-  check "theme: the Dark+ command switches to Dark+" (s2p.themeSpec == .darkPlus && (themeDiff s2p.theme Theme.dark).isEmpty)
+  check "theme: the Dark+ command switches to Dark+"
+      (s2p.themeSpec == .darkPlus && (themeDiff s2p.theme Theme.dark).isEmpty)
   let (s3, _) := Command.run .colorTheme s0
   check "theme: the Color Theme command opens a pick list" (match s3.overlay with
     | some (.quickPick q) => q.items.size == 9 && q.title.startsWith "Color Theme" &&
@@ -2627,13 +2789,16 @@ def run : IO (Nat × Nat) := do
   -- Enter on "Light+" in the pick
   -- from Dark+ (current, 3rd) to Light+ (5th)
   let (s5, c5) := feedKeys s3 [.down, .down, .enter]
-  check "theme: picking Light+ applies it" (s5.themeSpec == .light && c5.contains .redraw && s5.overlay.isNone)
+  check "theme: picking Light+ applies it"
+      (s5.themeSpec == .light && c5.contains .redraw && s5.overlay.isNone)
   let (s6, c6) := Command.run .saveTheme s1
   check "theme: the save command requests a save job" (c6 == #[.io (.saveTheme .light)])
   let (s7, _) := update s6 (.app (.themeSaved true))
-  check "theme: a saved answer records the custom theme" (s7.themeCustom? == some .light && s7.message.startsWith "Theme saved")
+  check "theme: a saved answer records the custom theme"
+      (s7.themeCustom? == some .light && s7.message.startsWith "Theme saved")
   -- the command reads the file again; its answer without a file says so
-  check "theme: the custom command without a file says so" ((Command.run .themeCustom s0).2 == #[.io .readThemeFile] &&
+  check "theme: the custom command without a file says so"
+      ((Command.run .themeCustom s0).2 == #[.io .readThemeFile] &&
     (update s0 (.app (.themeRead none "/x/theme.conf"))).1.message.startsWith "No theme.conf")
   check "theme commands in palette"
     ([Command.colorTheme, .saveTheme, .resetThemeDark, .themeLight].all
@@ -2674,7 +2839,8 @@ private def opened : State :=
 /-- The theme designer and colour picker checks. -/
 def run (r : IO.Ref Result) : IO Unit := do
   let s := opened
-  check r "theme editor: the command opens a read-only editor tab" (s.cur.kind == .themeEditor && s.cur.readOnly &&
+  check r "theme editor: the command opens a read-only editor tab"
+      (s.cur.kind == .themeEditor && s.cur.readOnly &&
     s.docs.size == 2 &&
     s.cur.tabName == "Color Theme" && s.cur.buf.lineCount == ThemeSlot.all.size)
   check r "every slot is on its page" (ThemeSlot.all.size == 190 &&
@@ -2691,7 +2857,8 @@ def run (r : IO.Ref Result) : IO Unit := do
       ((List.range scr.rows).any fun i => (cellOf? scr i "theorem").isSome))
   -- open twice: switches to the same tab
   let (s2, _) := Command.run .openThemeEditor { s with active := 0 }
-  check r "theme editor: opening again switches to the open tab" (s2.docs.size == 2 && s2.active == 1)
+  check r "theme editor: opening again switches to the open tab"
+      (s2.docs.size == 2 && s2.active == 1)
   -- the Syntax page, token.keyword, Enter (card), Enter (picker), ff0000, Enter
   let (s, _) := keys s [.char '3']
   check r "page 3 selects token.keyword" (s.selectedSlot == .tokKeyword)
@@ -2720,7 +2887,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (s3, _) := typeStr s3 "00ff00"
   let mid := (s3.themeSpec.get .tokKeyword).fg
   let (s3, _) := keys s3 [.esc]
-  check r "theme editor: Esc in the picker restores the colour" (mid == .rgb 0 255 0 && (s3.themeSpec.get .tokKeyword).fg ==
+  check r "theme editor: Esc in the picker restores the colour"
+      (mid == .rgb 0 255 0 && (s3.themeSpec.get .tokKeyword).fg ==
     .rgb 255 0 0 &&
     s3.cur.themeEd.picker.isNone && s3.cur.kind == .themeEditor)
   -- picker keys: Tab to R, Right +1, Shift-Right +16
@@ -2755,7 +2923,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "saveTheme on the tab saves, with the recipe"
     (c == #[.io (.saveThemeHome s.themeSpec r?)])
   let (s6, c) := Command.run .resetTheme s
-  check r "theme editor: Reset restores the Dark+ preset" (s6.themeSpec == s.darkPreset && c.contains .redraw)
+  check r "theme editor: Reset restores the Dark+ preset"
+      (s6.themeSpec == s.darkPreset && c.contains .redraw)
   -- Esc closes the card, then the tab
   let (s7, _) := keys s [.esc]
   check r "Esc closes the card" (s7.docs.size == 2 && !s7.cur.themeEd.cardOpen)
@@ -2784,10 +2953,12 @@ def run (r : IO.Ref Result) : IO Unit := do
     check r "pointing hand over the grid" (ThemeEditor.clickable s10 (rc.x + 3) (rc.y + 5))
   | none => check r "picker rect" false
   -- picker arithmetic
-  check r "colour picker: #FF0000 is hsl(0,100,50)" (ColorPicker.hslNat (ColorPicker.rgbToHsl (255, 0, 0)) ==
+  check r "colour picker: #FF0000 is hsl(0,100,50)"
+      (ColorPicker.hslNat (ColorPicker.rgbToHsl (255, 0, 0)) ==
     (0, 100, 50) &&
     ColorPicker.hslToRgb (0, 100, 50) == (255, 0, 0))
-  check r "colour picker: grey values convert both ways" (ColorPicker.hslNat (ColorPicker.rgbToHsl (128, 128, 128)) == (0, 0, 50) &&
+  check r "colour picker: grey values convert both ways"
+      (ColorPicker.hslNat (ColorPicker.rgbToHsl (128, 128, 128)) == (0, 0, 50) &&
     ColorPicker.hslToRgb (0, 0, 0) == (0, 0, 0) && ColorPicker.hslToRgb (200, 0, 100) ==
       (255, 255, 255) &&
     ColorPicker.hslToRgb (0, 0, 50) == (128, 128, 128))
@@ -2797,7 +2968,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     let (r0, g0, b0) := c
     near r0 r1 && near g0 g1 && near b0 b1
   check r "colour picker: the 16-colour palette round trips" rt
-  check r "colour picker: hex text prints and parses" (ColorPicker.hexOf (86, 156, 214) == "#569CD6" && ColorPicker.parseHex
+  check r "colour picker: hex text prints and parses"
+      (ColorPicker.hexOf (86, 156, 214) == "#569CD6" && ColorPicker.parseHex
     "#569cd6" == some (86, 156, 214) &&
     ColorPicker.parseHex "569CD" == none && ColorPicker.parseHex "zz9CD6" == none)
   -- the sample is the fixture
@@ -2856,7 +3028,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     #[input "\x1b[Z"])
   let (sE, cE) := ev s (.key .esc {})
   check r "Esc -> 0x1b, the panel stays" (inputs cE == #[input "\x1b"] && sE.termCaptures)
-  check r "terminal: Enter sends a carriage return" (inputs (ev s (.key .enter {})).2 == #[input "\r"])
+  check r "terminal: Enter sends a carriage return"
+      (inputs (ev s (.key .enter {})).2 == #[input "\r"])
   check r "Up -> CSI A" (inputs (ev s (.key .up {})).2 == #[input "\x1b[A"])
   check r "F6 leaves to the editor" ((ev s (.key (.fn 6) {})).1.focus == .editor)
   check r "terminal: Ctrl-Q quits the application" ((ev s (.key (.ctrl 'q') {})).2.contains .quit)
@@ -2897,7 +3070,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r s!"exit line {row scrX 16}|{row scrX 17}"
     ((List.range 7).any fun i => row scrX (15 + i) == Terminal.exitLine 0)
   check r "exited: keys do nothing" ((ev sX (.key (.char 'x') {})).2.isEmpty)
-  check r "terminal: Enter after exit respawns the shell" (match spawns (ev sX (.key .enter {})).2 with
+  check r "terminal: Enter after exit respawns the shell"
+      (match spawns (ev sX (.key .enter {})).2 with
     | #[.io (.spawnShell 1 _ 80 7)] => true | _ => false)
   -- wheel: scrollback by 3 rows, the [-N] marker; typing returns to the bottom
   let lines := String.join ((List.range 40).map fun i => s!"{i + 1}\r\n")
@@ -2929,7 +3103,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- toggling from the editor focuses (does not hide)
   check r "toggle from the editor focuses" ((ev sF toggle).1.termCaptures)
   -- kill
-  check r "terminal: the kill command requests killing the shell" ((Command.run .killTerminal s).2 == #[.io (.ptyKill 1)])
+  check r "terminal: the kill command requests killing the shell"
+      ((Command.run .killTerminal s).2 == #[.io (.ptyKill 1)])
   check r "context menu has Kill Shell"
     (((ev s (.mouse { kind := .press, button := .right, col := 5, row := 17 })).1.overlay.map
     fun | .contextMenu m => m.items.any (·.title == "Kill Shell") | _ => false) == some true)
@@ -3049,7 +3224,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   chk r "Left on a goal header still folds it" (sH.isCollapsed (.goal 0) && sH.spanSel == none)
   -- Goals accomplished ✓
   let acc := (({} : InfoviewState).apply { accomplished := true } ⟨0, 0⟩ #[]).render th 40
-  chk r "infoview: the goals accomplished row is shown with the success colour" ((rowStrings acc)[2]? == some "   Goals accomplished ✓" &&
+  chk r "infoview: the goals accomplished row is shown with the success colour"
+      ((rowStrings acc)[2]? == some "   Goals accomplished ✓" &&
     (rowCells acc 2)[3]!.style == th.success) s!"{rowStrings acc}"
   chk r "no goals without accomplished"
     ((rowStrings ((({} : InfoviewState).apply {} ⟨0, 0⟩ #[]).render th 40))[2]? ==
@@ -3144,7 +3320,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     m[0]!.pos == ⟨1, 2⟩ &&
     m[0]!.text == "x needle" && m[1]!.path == "/r/b.lean")
   check r "search: merging results respects the cap" ((Search.merge disk #[] "needle" 2).2)
-  check r "search: the panel label shows the count and a plus when cut" (Search.label { hits := #[default, default], truncated := true } ==
+  check r "search: the panel label shows the count and a plus when cut"
+      (Search.label { hits := #[default, default], truncated := true } ==
     "Search (2+)" &&
     Search.label { hits := #[default] } == "Search (1)" && Search.label { running := some 1 } ==
       "Search")
@@ -3152,15 +3329,18 @@ def run (r : IO.Ref Result) : IO Unit := do
     ((Search.row "/r" { path := "/r/d/a.lean", pos := ⟨2, 4⟩, len := 3, text := "    foo bar" }) ==
     ("d/a.lean:3:5  foo bar", 14, 17))
   -- keys
-  check r "keymap: Alt-Shift-F is find in files" (KeyMap.lookup .editor (.key (.char 'F') { alt := true }) ==
+  check r "keymap: Alt-Shift-F is find in files"
+      (KeyMap.lookup .editor (.key (.char 'F') { alt := true }) ==
     some .findInFiles)
   check r "keymap: Ctrl-Shift-F is find in files in the GUI"
     (KeyMap.lookup .editor (.key (.ctrl 'f') { ctrl := true, shift := true }) == some .findInFiles)
   check r "keymap: Ctrl-Shift-H is replace in files in the GUI"
     (KeyMap.lookup .editor (.key (.ctrl 'h') { ctrl := true, shift := true }) ==
     some .replaceInFiles)
-  check r "keymap: Ctrl-F stays find in the file" (KeyMap.lookup .editor (.key (.ctrl 'f') {}) == some .find)
-  check r "keymap: the chord Ctrl-K Ctrl-F is find in files" (KeyMap.lookupChord .editor (.key (.ctrl 'f') {}) ==
+  check r "keymap: Ctrl-F stays find in the file"
+      (KeyMap.lookup .editor (.key (.ctrl 'f') {}) == some .find)
+  check r "keymap: the chord Ctrl-K Ctrl-F is find in files"
+      (KeyMap.lookupChord .editor (.key (.ctrl 'f') {}) ==
     some .findInFiles)
   -- the flow: two open docs in /r (b active), a disk file c
   let s0 : State :=
@@ -3174,7 +3354,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     (searchJobs c1 == #[.io (.searchFiles 1 "/r" "x")] &&
     s.panel.tab == .search && s.build.visible && s.search.running == some 1 && s.focus == .panel)
   let scr := render s 100 30
-  check r "search: the panel says Searching while the job runs" ((List.range 30).any fun i => (scr.rowText i).contains
+  check r "search: the panel says Searching while the job runs"
+      ((List.range 30).any fun i => (scr.rowText i).contains
     "Searching…")
   -- a second search: the first answer is stale
   let (s, c2) := evs s [.key (.char 'F') { alt := true }, enter]
@@ -3203,7 +3384,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   -- replace: prompt, confirm text, then edits (open docs) + a job (c.lean)
   -- the query step first (pre-filled)
   let (s, _) := evs s [.key (.ctrl 'h') { ctrl := true, shift := true }, enter, k 'y', enter]
-  check r s!"confirm prompt {s.message}" (match s.overlay with  -- a dialog
+  check r s!"replace in files: the confirm dialog opens ({s.message})"
+      (match s.overlay with  -- a dialog
     | some (.prompt d) =>
       d.body == #["Replace \"x\" → \"y\": 5 matches in 3 files?"] &&
         d.buttons.map (·.1) == #["Replace 5", "Cancel"]
@@ -3229,7 +3411,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r s!"Ctrl-Z in a reverts a {repr s.docs[0]!.buf.lines}"
     (s.docs[0]!.buf.lines == #["x one", "x"])
   -- the context menu of a Search row: Jump, Hide Panel
-  check r "context menu: the panel menu offers Jump and Hide Panel" ((ContextMenu.forPanel (some 0)).map (·.title) == #["Jump", "Hide Panel"])
+  check r "context menu: the panel menu offers Jump and Hide Panel"
+      ((ContextMenu.forPanel (some 0)).map (·.title) == #["Jump", "Hide Panel"])
   -- disk: CRLF and the final newline survive; skip rules
   let tmp := (← IO.getEnv "TMPDIR").getD "/tmp"
   let root : System.FilePath := (tmp : System.FilePath) / s!"ideil-u5-{← Ideil.Rt.IO.monoNanos}"
@@ -3285,14 +3468,16 @@ def run (r : IO.Ref Result) : IO Unit := do
     (es == #[("a.lean", .modified), ("new.lean", .renamed),
     ("u.lean", .untracked), ("dir", .untracked), ("c.lean", .conflict), ("n.lean", .added),
       ("gone.lean", .deleted)])
-  check r "git: a status without upstream gives the branch name" ((Git.parseStatus "## master\x00").1 == some "master")
+  check r "git: a status without upstream gives the branch name"
+      ((Git.parseStatus "## master\x00").1 == some "master")
   check r "parseStatus detached -> none"
     ((Git.parseStatus "## HEAD (no branch)\x00 M a\x00").1 == none)
   check r "parseStatus no commits yet"
     ((Git.parseStatus "## No commits yet on main\x00?? a\x00") ==
     (some "main", #[("a", .untracked)]))
   check r "git: an empty status has no branch and no entries" (Git.parseStatus "" == (none, #[]))
-  check r "git: the status marks have their glyphs" ([GitMark.modified, .added, .untracked, .deleted, .renamed, .conflict].map
+  check r "git: the status marks have their glyphs"
+      ([GitMark.modified, .added, .untracked, .deleted, .renamed, .conflict].map
     (·.glyph) == ['M', 'A', '?', 'D', 'R', '!'])
   -- parseHunks
   let diff :=
@@ -3304,19 +3489,23 @@ def run (r : IO.Ref Result) : IO Unit := do
       { newStart := 9, newCount := 2, oldCount := 0 }])
   check r "git: an empty diff has no hunks" (Git.parseHunks "" == #[])
   -- gutterMark (0-based lines)
-  check r "git: a changed line gets the modified mark" (Git.gutterMark hs 1 == some .modified && Git.gutterMark hs
+  check r "git: a changed line gets the modified mark"
+      (Git.gutterMark hs 1 == some .modified && Git.gutterMark hs
     0 == none)
   check r "gutterMark deleted on the line below the gap"
     (Git.gutterMark hs 3 == some .deleted && Git.gutterMark hs 2 == none)
-  check r "git: added lines get the added mark" (Git.gutterMark hs 8 == some .added && Git.gutterMark hs 9 ==
+  check r "git: added lines get the added mark"
+      (Git.gutterMark hs 8 == some .added && Git.gutterMark hs 9 ==
     some .added &&
     Git.gutterMark hs 10 == none)
   check r "gutterMark deletion at the end -> last line"
     (Git.gutterMark #[{ newStart := 5, newCount := 0, oldCount := 2 }] 4 (lines := 5) ==
     some .deleted)
-  check r "git: paths are made relative to the root" (Path.relTo? "/r/a/b.lean" "/r" == some "a/b.lean" && Path.relTo? "/rx/a"
+  check r "git: paths are made relative to the root"
+      (Path.relTo? "/r/a/b.lean" "/r" == some "a/b.lean" && Path.relTo? "/rx/a"
     "/r" == none)
-  check r "git: the directories of changed files are listed" (Git.dirsOf "/r" #["/r/a/b/c.lean", "/r/d.lean"] ==
+  check r "git: the directories of changed files are listed"
+      (Git.dirsOf "/r" #["/r/a/b/c.lean", "/r/d.lean"] ==
     #[("/r/a" : System.FilePath), "/r/a/b"])
   -- a folder takes its most important child's mark: conflict, deleted, modified, added, untracked
   let dm := Git.dirMarksOf "/r" #[("/r/a/b.lean", .modified), ("/r/a/c.lean", .conflict),
@@ -3440,7 +3629,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sf, _) := update sa (.app (.gitDone "add" 1 "fatal: nope"))
   check r "a failed add commits nothing"
     (sf.message == "Git add failed: fatal: nope" && sf.git.commitAfterAdd.isNone)
-  check r "git: the commit command and its title are in the palette" (Command.all.contains .gitCommit && Command.gitCommit.title ==
+  check r "git: the commit command and its title are in the palette"
+      (Command.all.contains .gitCommit && Command.gitCommit.title ==
     "Git: Commit…" &&
     Command.gitStash.title == "Git: Stash" && Command.gitRefresh.title == "Git: Refresh")
   -- missing git: off for the session, quietly; IDEIL_GIT=off: no jobs at all
@@ -3504,9 +3694,11 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "diff of two empty files" ((Diff.diffLines #[] #[]).isEmpty)
   check r "empty left = all added" (kinds (Diff.diffLines #[] #["a", "b"]) == ["+", "+"])
   check r "empty right = all removed" (kinds (Diff.diffLines #["a", "b"] #[]) == ["-", "-"])
-  check r "diff: identical texts give only unchanged lines" (kinds (Diff.diffLines #["a", "b", "c"] #["a", "b", "c"]) ==
+  check r "diff: identical texts give only unchanged lines"
+      (kinds (Diff.diffLines #["a", "b", "c"] #["a", "b", "c"]) ==
     ["=", "=", "="])
-  check r "diff: texts with nothing in common give changed lines" (Diff.diffLines #["a", "b"] #["x", "y"] ==
+  check r "diff: texts with nothing in common give changed lines"
+      (Diff.diffLines #["a", "b"] #["x", "y"] ==
     #[⟨some 0, some 0, .changed⟩, ⟨some 1, some 1, .changed⟩])
   let ins := Diff.diffLines #["a", "b", "c"] #["a", "x", "b", "c", "d"]
   check r s!"insertions {kinds ins}" (kinds ins == ["=", "+", "=", "=", "+"] &&
@@ -3567,7 +3759,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     (sg2.cur.kind.isDiff && sg2.cur.tabName == "a.lean ⇄ HEAD" &&
     ((sg2.cur.kind.diff?.map (·.changedRows)).getD 0) == 1)
   let (sg3, _) := sg1.update (.app (.gitShown "/r/a.lean" none))
-  check r "diff: a file without a HEAD version says so" (sg3.message == "No HEAD version of this file" &&
+  check r "diff: a file without a HEAD version says so" (sg3.message == "No HEAD version of this \
+      file" &&
     sg3.docs.size == 1)
   let (sg4, _) := Command.gitDiffHead.run s0
   check r s!"not in git: {sg4.message}" (sg4.message.startsWith "Git is off" || sg4.message ==
@@ -3672,9 +3865,11 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "pair from the active file"
     (((State.ofDoc (docOf "/q/Solution.lean" "") 80 24).comparatorPair?.map
     fun (a, b) => (a.toString, b.toString)) == some ("/q/Challenge.lean", "/q/Solution.lean"))
-  check r "diff: the diff commands and their titles are in the palette" (Command.gitDiffHead.title == "Git: Diff with HEAD" &&
+  check r "diff: the diff commands and their titles are in the palette"
+      (Command.gitDiffHead.title == "Git: Diff with HEAD" &&
     Command.all.contains .comparatorAudit && Command.all.contains .compareWith)
-  check r "theme: the diff colours of the 16-colour theme" (Theme.dark16.diffAddedBg == Color.green &&
+  check r "theme: the diff colours of the 16-colour theme"
+      (Theme.dark16.diffAddedBg == Color.green &&
     Theme.dark16.diffRemovedBg == Color.red &&
     (Theme.ofSpec .dark16 {}).diffRemovedBg == Color.red &&
       (Theme.ofSpec .darkPlus {}).diffAddedBg == Theme.dark.diffAddedBg)
@@ -3736,7 +3931,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     ((statusText s).splitOn "| 1 fix (Alt-Enter)").length == 2)
   check r "quick fix: the status line counts two fixes"
     (((statusText (st0 #[tryThis, ca "b"])).splitOn "2 fixes (Alt-Enter)").length == 2)
-  check r "quick fix: the GUI status line shows Cmd-. for one fix" ({ s with isGui := true }.fixesStatus == "1 fix (Cmd-.)")
+  check r "quick fix: the GUI status line shows Cmd-. for one fix"
+      ({ s with isGui := true }.fixesStatus == "1 fix (Cmd-.)")
   check r "no actions, no status part" (((statusText (st0 #[])).splitOn "fix").length == 1)
   -- debounce: a fresh (line, generation) is asked once, 300 ms after the cursor rested on it
   let s1 := { (st0 #[]) with nowMs := 1000 }
@@ -3811,7 +4007,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "Ctrl-. opens the pick"
     (match (update { s with isGui := true } (.key (.char '.') { ctrl := true })).1.overlay with
     | some (.quickPick _) => true | _ => false)
-  check r "quick fix: the command and its title are in the palette" (Command.all.contains .quickFix && Command.quickFix.title ==
+  check r "quick fix: the command and its title are in the palette"
+      (Command.all.contains .quickFix && Command.quickFix.title ==
     "Quick Fix…")
   -- with the replace row open Alt-Enter still replaces all
   let (fr, _) := update s (.key (.ctrl 'h') {})
@@ -3972,12 +4169,14 @@ def run (r : IO.Ref Result) : IO Unit := do
     { sS with prefs := {} })
   let st := stAt 160
   let lnCol := ((RunChrome.findSub st "Ln ").getD 0) + 1
-  check r "status: clicking an item runs its command" (RunChrome.statusHit { sS with cols := 160 } lnCol == some .gotoLine &&
+  check r "status: clicking an item runs its command"
+      (RunChrome.statusHit { sS with cols := 160 } lnCol == some .gotoLine &&
     RunChrome.statusHit { sS with cols := 160 } 15 == some .problems && RunChrome.statusHit
       { sS with cols := 160 } 8 == some .gitRefresh)
   -- indent guides: columns 2k inside the leading blanks; blank lines take the next line's indent
   let bI := Buffer.ofString "a\n    b\n\n      c\n  d\n"
-  check r "indent guides: the guide columns of a nested fixture" ((List.range 5).map (Chrome.indentGuideCols bI ·) ==
+  check r "indent guides: the guide columns of a nested fixture"
+      ((List.range 5).map (Chrome.indentGuideCols bI ·) ==
     [#[], #[2], #[2, 4], #[2, 4], #[]])
   let sI :=
     { (State.ofDoc { buf := bI } 80 24) with prefs := { chrome := { indentGuides := true } } }
@@ -4103,7 +4302,8 @@ def run (r : IO.Ref Result) : IO Unit := do
   let lp := layout sPn
   check r "panel: ⤢ × in the header" ((frame sPn).rowText lp.panel.y |>.endsWith " ⤢ ×")
   let (sMx, _) := press sPn (lp.panel.x + lp.panel.w - 3) lp.panel.y
-  check r "panel: the maximise mark grows the panel" (sMx.prefs.panelRows == some 25 && (layout sMx).panel.h == 25)
+  check r "panel: the maximise mark grows the panel"
+      (sMx.prefs.panelRows == some 25 && (layout sMx).panel.h == 25)
   let (sMx2, _) := press sMx (lp.panel.x + lp.panel.w - 3) (layout sMx).panel.y
   check r "panel: ⤢ again restores" (sMx2.prefs.panelRows == none && layout sMx2 == lp)
   let (sH, _) := press sPn (lp.panel.x + lp.panel.w - 1) lp.panel.y
@@ -4120,13 +4320,17 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let s0 : State := {}
   -- typing, newline, backspace, delete
   let s := typeStr s0 "héllo"
-  check r "editing: inserting accented text keeps the characters" (s.buf.lines == #["héllo"] && s.buf.cur.col == 5)
+  check r "editing: inserting accented text keeps the characters"
+      (s.buf.lines == #["héllo"] && s.buf.cur.col == 5)
   let s := (feed s [.left, .left, .enter]).1
-  check r "editing: Enter splits the line at the cursor" (s.buf.lines == #["hél", "lo"] && s.buf.cur == ⟨1, 0⟩)
+  check r "editing: Enter splits the line at the cursor"
+      (s.buf.lines == #["hél", "lo"] && s.buf.cur == ⟨1, 0⟩)
   let s := (feed s [.backspace]).1
-  check r "editing: Backspace at the line start joins lines" (s.buf.lines == #["héllo"] && s.buf.cur == ⟨0, 3⟩)
+  check r "editing: Backspace at the line start joins lines"
+      (s.buf.lines == #["héllo"] && s.buf.cur == ⟨0, 3⟩)
   let s := (feed s [.delete, .endKey, .delete]).1
-  check r "editing: Delete removes the next character" (s.buf.lines == #["hélo"] && s.buf.cur.col == 4)
+  check r "editing: Delete removes the next character"
+      (s.buf.lines == #["hélo"] && s.buf.cur.col == 4)
   check r "editing: an edited document is dirty" s.dirty
   -- undo/redo
   let (s, _) := feed s [.ctrl 'z']
@@ -4135,7 +4339,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "editing: Ctrl-Y redoes the undone edit" (s.buf.lines == #["hélo"])
   -- quit confirm
   let (s1, c1) := feed s [.ctrl 'q']
-  check r "quit: with unsaved changes the first Ctrl-Q asks" (s1.mode == .confirmQuit && s1.message == s1.quitPromptFor &&
+  check r "quit: with unsaved changes the first Ctrl-Q asks"
+      (s1.mode == .confirmQuit && s1.message == s1.quitPromptFor &&
     (s1.message.splitOn "Ctrl-S saves all").length == 2 && c1.isEmpty)
   let (s2, _) := feed s1 [.esc]
   check r "quit: Esc cancels the quit prompt" (s2.mode == .normal && s2.message == "")
@@ -4153,22 +4358,27 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let big : State := State.ofDoc { buf := Buffer.ofLines ((Array.range 100).map toString) }
     (rows := 12)
   let (sb, _) := feed big [.pageDown, .pageDown]
-  check r "motion: Page Down moves a page and scrolls" (sb.buf.cur.line == 20 && sb.scrollLine == 11)
+  check r "motion: Page Down moves a page and scrolls"
+      (sb.buf.cur.line == 20 && sb.scrollLine == 11)
   let (sb, _) := feed sb [.ctrlEnd]
-  check r "motion: Ctrl-End goes to the last line and scrolls" (sb.buf.cur.line == 99 && sb.scrollLine == 90)
+  check r "motion: Ctrl-End goes to the last line and scrolls"
+      (sb.buf.cur.line == 99 && sb.scrollLine == 90)
   -- help / goals toggles (the key reference is a palette entry; F9 = infoview)
   let (sh, _) := feed s0 [.fn 1]
   check r "F1 opens the palette" (match sh.overlay with
     | some (.quickPick q) => q.mode == .commands | _ => false)
   let (sh, _) := feed sh ("key ref".toList.map Key.char ++ [.enter])
   check r "help: the help key opens the help page" (sh.mode == .help && sh.overlay.isNone)
-  check r "help: the help page swallows typed keys" ((feed sh [.char 'z']).1.buf.lines == s0.buf.lines)
-  check r "help: Esc and the help key close the help page" ((feed sh [.esc]).1.mode == .normal && (feed sh [.fn 1]).1.mode == .normal)
+  check r "help: the help page swallows typed keys"
+      ((feed sh [.char 'z']).1.buf.lines == s0.buf.lines)
+  check r "help: Esc and the help key close the help page"
+      ((feed sh [.esc]).1.mode == .normal && (feed sh [.fn 1]).1.mode == .normal)
   check r "infoview: F9 shows the goals" ((feed s0 [.fn 9]).1.showGoals)
   -- decoder
   let ks := Input.decodeString
     "a\x1b[A\x1bOB\x1b[3~\x1b[5~\x1b[6~\x1b[1~\x1b[4~\x1bOP\x1b[11~\x7f\x08\x11é\x1b[1;5F"
-  check r "input: the decoder turns byte sequences into keys" (ks == #[.char 'a', .up, .down, .delete, .pageUp, .pageDown, .home, .endKey,
+  check r "input: the decoder turns byte sequences into keys"
+      (ks == #[.char 'a', .up, .down, .delete, .pageUp, .pageDown, .home, .endKey,
     .fn 1, .fn 1, .backspace, .backspace, .ctrl 'q', .char 'é', .ctrlEnd])
   let (d, k1) := ({} : Input.Decoder).feed "\x1b".toUTF8
   check r "input: a lone Esc byte stays pending" (k1.isEmpty && d.pending == [0x1b])
@@ -4176,7 +4386,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "input: a pending Esc becomes the Esc key on timeout" (k2 == #[.esc])
   let (d, k3) := ({} : Input.Decoder).feed "\x1b[200~x\ny".toUTF8
   let (_, k4) := d.feed "\x1b[201~z".toUTF8
-  check r "input: a bracketed paste arriving in chunks is one paste" (k3.isEmpty && k4 == #[.paste "x\ny", .char 'z'])
+  check r "input: a bracketed paste arriving in chunks is one paste"
+      (k3.isEmpty && k4 == #[.paste "x\ny", .char 'z'])
   -- a read timeout inside a paste (the writer paused): the paste stays open, so its rest is pasted,
   -- not typed; it is delivered after `pasteQuietMs` of silence; outside a paste a timeout flushes
   let (pd1, pe1) := ({} : Input.Decoder).feedEvents "\x1b[200~x\ny".toUTF8
@@ -4193,8 +4404,10 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   -- events with modifiers, SGR mouse, focus, Alt; the key view is unchanged
   let evs (t : String) : Array InputEvent := (({} : Input.Decoder).feedEvents t.toUTF8).2
   check r "input: Shift-Up decodes to Up in the key view" (Input.decodeString "\x1b[1;2A" == #[.up])
-  check r "input: Shift-Up decodes to Up with the shift flag" (evs "\x1b[1;2A" == #[.key .up { shift := true }])
-  check r "input: Ctrl-End decodes with the ctrl flag" (evs "\x1b[1;5F" == #[.key .endKey { ctrl := true }])
+  check r "input: Shift-Up decodes to Up with the shift flag"
+      (evs "\x1b[1;2A" == #[.key .up { shift := true }])
+  check r "input: Ctrl-End decodes with the ctrl flag"
+      (evs "\x1b[1;5F" == #[.key .endKey { ctrl := true }])
   check r "input: an SGR mouse press decodes with zero-based cells" (evs "\x1b[<0;10;5M" ==
     #[.mouse { kind := .press, button := .left, col := 9, row := 4 }])
   check r "input: an SGR mouse drag decodes" (evs "\x1b[<32;11;5M" ==
@@ -4206,16 +4419,21 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "input: a mouse release decodes with the ctrl flag" (evs "\x1b[<16;3;3m" ==
     #[.mouse { kind := .release, button := .left, col := 2, row := 2, mods := { ctrl := true } }])
   check r "mouse key view empty" (Input.decodeString "\x1b[<0;10;5Ma" == #[.char 'a'])
-  check r "input: Shift-Tab decodes with the shift flag" (evs "\x1b[Z" == #[.key .tab { shift := true }])
-  check r "input: an Esc prefix decodes as the Alt flag" (evs "\x1bx" == #[.key (.char 'x') { alt := true }] &&
+  check r "input: Shift-Tab decodes with the shift flag"
+      (evs "\x1b[Z" == #[.key .tab { shift := true }])
+  check r "input: an Esc prefix decodes as the Alt flag"
+      (evs "\x1bx" == #[.key (.char 'x') { alt := true }] &&
     Input.decodeString "\x1bx" == #[.char 'x'])
-  check r "input: focus in and out reports decode" (evs "\x1b[I\x1b[O" == #[.focus true, .focus false])
-  check r "input: Ctrl-Delete decodes with the ctrl flag" (evs "\x1b[3;5~" == #[.key .delete { ctrl := true }])
+  check r "input: focus in and out reports decode"
+      (evs "\x1b[I\x1b[O" == #[.focus true, .focus false])
+  check r "input: Ctrl-Delete decodes with the ctrl flag"
+      (evs "\x1b[3;5~" == #[.key .delete { ctrl := true }])
   let (dm, km) := ({} : Input.Decoder).feedEvents "\x1b[<0;1".toUTF8
   let (_, km2) := dm.feedEvents ";1M".toUTF8
   check r "input: a mouse report split across chunks decodes once complete"
     (km.isEmpty && km2 == #[.mouse { kind := .press, button := .left, col := 0, row := 0 }])
-  check r "text: base64 encodes the RFC test vectors" (Base64.encode "".toUTF8 == "" && Base64.encode "f".toUTF8 == "Zg==" &&
+  check r "text: base64 encodes the RFC test vectors"
+      (Base64.encode "".toUTF8 == "" && Base64.encode "f".toUTF8 == "Zg==" &&
     Base64.encode "fo".toUTF8 == "Zm8=" && Base64.encode "foo".toUTF8 == "Zm9v" &&
     Base64.encode "foobar".toUTF8 == "Zm9vYmFy" && Base64.encode "é".toUTF8 == "w6k=")
   check r "ansi: the OSC 52 copy and OSC 2 title sequences"
@@ -4228,17 +4446,21 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "quit: a second close request quits" (cc2 == #[.quit])
   check r "close on clean quits" ((update s0 .closeRequest).2 == #[.quit])
   let (sr, cr) := update { sd0 with message := "m" } (.resize 100 30)
-  check r "update: a resize event changes the size and keeps the message" (sr.cols == 100 && sr.rows == 30 && cr == #[.redraw] && sr.message == "m")
+  check r "update: a resize event changes the size and keeps the message"
+      (sr.cols == 100 && sr.rows == 30 && cr == #[.redraw] && sr.message == "m")
   let (st1, ct1) := update { sd0 with message := "m" } (.tick 1234)
-  check r "update: a tick sets the clock and keeps the message" (st1.nowMs == 1234 && ct1.isEmpty && st1.message == "m")
+  check r "update: a tick sets the clock and keeps the message"
+      (st1.nowMs == 1234 && ct1.isEmpty && st1.message == "m")
   check r "update: Shift-Tab inserts nothing"
     ((update s0 (.key .tab { shift := true })).1.buf.lines == #[""])
   check r "update: Shift-Left moves the cursor"
     ((update (typeStr s0 "ab") (.key .left { shift := true })).1.buf.cur.col == 1)
-  check r "update: a Ctrl-End event goes to the last line" ((update big (.key .endKey { ctrl := true })).1.buf.cur.line == 99)
+  check r "update: a Ctrl-End event goes to the last line"
+      ((update big (.key .endKey { ctrl := true })).1.buf.cur.line == 99)
   let (sa, _) := update { sd0 with mode := .confirmQuit } (.key (.char 'y') { alt := true })
   check r "alt-char = esc then char" (sa.mode == .normal && sa.buf.lines == #["xy"])
-  check r "update: a mouse press without a target changes nothing" ((update sd0 (.mouse { kind := .press, col := 1, row := 1 })).2.isEmpty)
+  check r "update: a mouse press without a target changes nothing"
+      ((update sd0 (.mouse { kind := .press, col := 1, row := 1 })).2.isEmpty)
   -- view: diagnostics styles
   let diags : Array Diag := #[
     { start := ⟨0, 9⟩, stop := ⟨0, 10⟩, severity := .error, message := "unknown y" },
@@ -4247,29 +4469,35 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     { buf := Buffer.ofLines #["def x := y", "ok"], diagnostics := diags }
   let scr := render sd 80 24
   let c := scr.get 0 (State.textLeft + 9)
-  check r "view: an error cell is red and underlined" (c.ch == 'y' && c.style.fg == Color.red && c.style.underline)
+  check r "view: an error cell is red and underlined"
+      (c.ch == 'y' && c.style.fg == Color.red && c.style.underline)
   check r "view: a cell without a diagnostic is plain" ((scr.get 0 State.textLeft).style == {})
   check r "view: a warning cell is yellow" ((scr.get 1 State.textLeft).style.fg == Color.yellow)
   check r "view: the gutter shows the error marker" ((scr.get 0 State.gutterWidth).ch == 'E')
-  check r "view: the message line shows the error text" ((scr.rowText 22).startsWith "error: unknown y")
+  check r "view: the message line shows the error text"
+      ((scr.rowText 22).startsWith "error: unknown y")
   check r "view: the status bar shows the file, position and engine"
     ((scr.rowText 23).startsWith "IDEiL  untitled.lean  Ln 1, Col 1  | engine: off")
   let su := sd.applyEngineUpdate { checkLabel := some "check: ok", goalsText := some #["⊢ True"] }
-  check r "view: an engine update sets the check label and goals" (su.checkLabel == "check: ok" && su.goalsText == #["⊢ True"])
+  check r "view: an engine update sets the check label and goals"
+      (su.checkLabel == "check: ok" && su.goalsText == #["⊢ True"])
   -- stale diagnostics follow line inserts/joins and in-line edits
   let sh := (feed (sd.setBuf (sd.buf.setCursor ⟨0, 0⟩)) [.enter]).1
   check r "diagnostics: an inserted newline shifts them down"
     (sh.diagnostics[0]!.start == ⟨1, 9⟩ && sh.diagnostics[1]!.start == ⟨2, 0⟩)
   let sh := (feed sh [.backspace]).1
-  check r "diagnostics: joining lines shifts them up" (sh.diagnostics[0]!.start == ⟨0, 9⟩ && sh.diagnostics[1]!.start == ⟨1, 0⟩)
+  check r "diagnostics: joining lines shifts them up"
+      (sh.diagnostics[0]!.start == ⟨0, 9⟩ && sh.diagnostics[1]!.start == ⟨1, 0⟩)
   let sh := (feed (sd.setBuf (sd.buf.setCursor ⟨0, 4⟩)) [.char 'a', .char 'b']).1
-  check r "diagnostics: typing in a line shifts them right" (sh.diagnostics[0]!.start == ⟨0, 11⟩ && sh.diagnostics[0]!.stop ==
+  check r "diagnostics: typing in a line shifts them right"
+      (sh.diagnostics[0]!.start == ⟨0, 11⟩ && sh.diagnostics[0]!.stop ==
     ⟨0, 12⟩)
   let sh := (feed (sd.setBuf (sd.buf.setCursor ⟨0, 10⟩)) [.delete]).1
   check r "diagnostics: deleting a line break moves them up" (sh.diagnostics[1]!.start == ⟨0, 10⟩)
   check r "engine: Ctrl-R restarts the engine" ((feed sd [.ctrl 'r']).2 == #[Cmd.restartEngine])
   check r "view: an info diagnostic has the marker I" (severityMarker .info == 'I')
-  check r "view: wrapLine breaks long words with an indent" (wrapLine 10 "aaaa bbbb cccc" == #["aaaa bbbb", "    cccc"] &&
+  check r "view: wrapLine breaks long words with an indent"
+      (wrapLine 10 "aaaa bbbb cccc" == #["aaaa bbbb", "    cccc"] &&
     wrapLine 8 "abcdefghij" == #["abcdefgh", "    ij"])
   -- diff: identical frames produce nothing, one change produces one run
   check r "screen: equal screens have an empty diff" (Screen.diff scr scr).isEmpty
@@ -4277,25 +4505,33 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "screen: one changed cell is one diff entry" ((Screen.diff scr scr2).size == 1)
   -- build output parsing, setup-file JSON, build panel keys
   let pl := Ideil.Project.parseLocation 0
-  check r "build output: a Lake error line gives file, line and column" ((pl "error: Lakeproj/Bad.lean:6:8: Unknown identifier `x`").map
+  check r "build output: a Lake error line gives file, line and column"
+      ((pl "error: Lakeproj/Bad.lean:6:8: Unknown identifier `x`").map
     (fun e => (e.file, e.line, e.col, e.isError)) == some ("Lakeproj/Bad.lean", 6, 8, true))
-  check r "build output: a Lean error line gives file and line" ((pl "./A b/C.lean:12:0: error: oops").isNone &&
+  check r "build output: a Lean error line gives file and line" ((pl "./A b/C.lean:12:0: error: \
+      oops").isNone &&
     (pl "/abs/C.lean:12:0: error: oops").map (·.line) == some 12)
-  check r "build output: a warning line is not an error" ((pl "warning: X.lean:1:2: unused").map (·.isError) == some false)
-  check r "build output: progress and summary lines are not locations" ((pl "✔ [2/5] Built Lakeproj.A (168ms)").isNone &&
+  check r "build output: a warning line is not an error"
+      ((pl "warning: X.lean:1:2: unused").map (·.isError) == some false)
+  check r "build output: progress and summary lines are not locations" ((pl "✔ [2/5] Built \
+      Lakeproj.A (168ms)").isNone &&
     (pl "error: build failed").isNone)
   let sf :=
     "info: \
     x\n{\"dynlibs\":[],\"importArts\":{\"Lakeproj.A\":\
     [[\"/p/.lake/build/lib/lean/Lakeproj/A.olean\"]]},\"name\":\"Lakeproj.B\"}"
-  check r "build: the setup file JSON gives the search path" ((Ideil.Project.parseSetupFile sf).toOption.map (·.searchPath) ==
+  check r "build: the setup file JSON gives the search path"
+      ((Ideil.Project.parseSetupFile sf).toOption.map (·.searchPath) ==
     some #[("/p/.lake/build/lib/lean" : System.FilePath)])
   check r "build: F7 requests a build" ((feed s0 [.fn 7]).2 == #[Cmd.build])
   -- the blueprint's `lake exe vbp build` output
-  check r "blueprint: the build and serve arguments of the vbp command" (Ideil.Project.vbpArgs .blueprintServe ==
+  check r "blueprint: the build and serve arguments of the vbp command"
+      (Ideil.Project.vbpArgs .blueprintServe ==
     #["exe", "vbp", "build", "--verbose", "--serve"] &&
     Ideil.Project.vbpArgs .blueprint == #["exe", "vbp", "build", "--verbose"])
-  check r "blueprint: the preview URL and port are read from the output" (Ideil.Project.parsePreviewUrl? "Preview URL: http://127.0.0.1:8123/" == some "http://127.0.0.1:8123/" &&
+  check r "blueprint: the preview URL and port are read from the output"
+      (Ideil.Project.parsePreviewUrl? "Preview URL: http://127.0.0.1:8123/" ==
+        some "http://127.0.0.1:8123/" &&
     Ideil.Project.previewPort? "http://127.0.0.1:8123/" == some 8123 && Ideil.Project.parsePreviewUrl? "Blueprint: finished x in 3ms" == none)
   check r "progress / vbp error"
     (Ideil.Project.isBlueprintProgress "Blueprint: starting html-multi build" &&
@@ -4306,21 +4542,26 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let sb := ({ typeStr s0 "a" with rows := 24 } : State).applyEngineUpdate
     { build := some { lines := #["$ lake build", "error: B.lean:2:1: x"], entries := #[ent] } }
   let sb := (feed sb [.enter, .char 'b', .char 'c']).1
-  check r "panel: showing the build panel shrinks the editor rows" (sb.build.visible && sb.editorRows == 22 - 8)
+  check r "panel: showing the build panel shrinks the editor rows"
+      (sb.build.visible && sb.editorRows == 22 - 8)
   let (sj, _) := feed (sb.setBuf (sb.buf.setCursor ⟨0, 0⟩)) [.ctrl 'e']
-  check r "panel: Ctrl-E jumps to the first build entry" (sj.buf.cur == ⟨1, 1⟩ && sj.build.sel == some 0)
+  check r "panel: Ctrl-E jumps to the first build entry"
+      (sj.buf.cur == ⟨1, 1⟩ && sj.build.sel == some 0)
   let (sh, _) := feed sj [.esc]
   check r "panel: Esc hides the build panel" (!sh.build.visible && sh.editorRows == 22)
   -- CRLF, empty file, path shortening, redo cursor, narrow Ctrl-G
-  check r "document: CRLF line endings are detected" (Document.detectCrlf "a\r\nb\r\n" && !Document.detectCrlf "a\nb\r\n" &&
+  check r "document: CRLF line endings are detected"
+      (Document.detectCrlf "a\r\nb\r\n" && !Document.detectCrlf "a\nb\r\n" &&
     !Document.detectCrlf "one line")
   let crlfText := "def a := 1\r\ndef b := 2\r\n"
   let (cb, cnl) := Document.parse (Document.toLf true crlfText)
   check r "document: CRLF text parses into lines" (cb.lines == #["def a := 1", "def b := 2"] && cnl)
-  check r "document: CRLF text serialises back unchanged" (Document.fromLf true (Document.serialize cb cnl) == crlfText)
+  check r "document: CRLF text serialises back unchanged"
+      (Document.fromLf true (Document.serialize cb cnl) == crlfText)
   check r "empty file stays empty"
     (Document.serialize (Document.parse "").1 (Document.parse "").2 == "")
-  check r "text: long paths are shortened from the left" (shortenPath "MyProj/Analysis/Normed.lean" 22 ==
+  check r "text: long paths are shortened from the left"
+      (shortenPath "MyProj/Analysis/Normed.lean" 22 ==
     "…/Analysis/Normed.lean" &&
     shortenPath "short.lean" 20 == "short.lean")
   -- long check verdicts are cut to the verdict and shown in full once
@@ -4338,21 +4579,25 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let ub := (List.range 50).foldl (fun (u : Undo) _ => u.record big whole big.cur)
     { lineBudget := 100 }
   let u1 := ({ lineBudget := 5 } : Undo).record big whole big.cur
-  check r "undo: the history is bounded by a line budget" (ub.past.length == 10 && u1.past.length == 1 &&
+  check r "undo: the history is bounded by a line budget"
+      (ub.past.length == 10 && u1.past.length == 1 &&
     ((List.range 1200).foldl (fun (u : Undo) _ => u.record s0.buf whole s0.buf.cur) {}).past.length
       == 1000)
   let su := (feed (typeStr s0 "abc") [.home, .ctrl 'z', .ctrl 'y']).1
   check r "redo cursor after edit" (su.buf.lines == #["abc"] && su.buf.cur == ⟨0, 3⟩)
   let sg := (feed { s0 with cols := 50, rows := 20 } [.fn 9]).1
-  check r "infoview: a narrow window says the goals need more columns" ((sg.message.splitOn "57 columns").length == 2)
+  check r "infoview: a narrow window says the goals need more columns"
+      ((sg.message.splitOn "57 columns").length == 2)
   -- layout
   let l80 := layout s0
-  check r "layout: the regions of an 80x24 terminal" (l80.text == ⟨6, 0, 74, 22⟩ && l80.message.y == 22 && l80.status.y == 23 &&
+  check r "layout: the regions of an 80x24 terminal"
+      (l80.text == ⟨6, 0, 74, 22⟩ && l80.message.y == 22 && l80.status.y == 23 &&
     l80.tabBar.h == 0 && l80.gutter == ⟨0, 0, 6, 22⟩ && l80.infoview.w == 0 && l80.sidebar.w == 0 &&
     !l80.tooSmall && s0.editorRows == 22 && s0.textCols == 74)
   let sI := ({ cols := 100, rows := 30 } : State).setShowGoals true
   let l100 := layout sI
-  check r "layout: the regions of a 100x30 terminal with the infoview" (l100.infoview.x == 60 && l100.infoview.w == 40 &&
+  check r "layout: the regions of a 100x30 terminal with the infoview"
+      (l100.infoview.x == 60 && l100.infoview.w == 40 &&
     l100.text == ⟨6, 0, 54, 28⟩ && sI.goalsVisible && sI.editorCols == 60)
   check r "layout 50x20 collapses infoview"
     ((layout { sI with cols := 50, rows := 20 }).infoview.w == 0 &&
@@ -4372,16 +4617,19 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     vis { sAll with cols := 40, rows := 12 } == (true, false, false) &&
     (layout { sAll with cols := 40, rows := 12 }).text == ⟨6, 0, 34, 6⟩)
   let lA := layout sAll
-  check r "layout: the regions with sidebar, infoview and panel" (lA.sidebar == ⟨0, 0, 28, 28⟩ && lA.text == ⟨34, 0, 66, 28⟩ &&
+  check r "layout: the regions with sidebar, infoview and panel"
+      (lA.sidebar == ⟨0, 0, 28, 28⟩ && lA.text == ⟨34, 0, 66, 28⟩ &&
     lA.infoview == ⟨100, 0, 40, 28⟩ && lA.panel == ⟨28, 28, 112, 10⟩)
   let hit := lA.hit
-  check r "layout: the pane under a cell is found" (hit 5 5 == some .sidebar && hit 27 5 == some .sidebarBorder &&
+  check r "layout: the pane under a cell is found"
+      (hit 5 5 == some .sidebar && hit 27 5 == some .sidebarBorder &&
     hit 28 5 == some .gutter && hit 40 5 == some .text && hit 100 5 == some .infoBorder &&
     hit 110 5 == some .infoview && hit 50 28 == some .panelHeader && hit 50 30 == some .panel &&
     hit 0 38 == some .message && hit 0 39 == some .status && hit 140 0 == none &&
     (Layout.compute {} 80 24 2 {}).hit 10 0 == some .tabBar &&
     (Layout.compute {} 80 24 2 {}).text == ⟨6, 1, 74, 21⟩)
-  check r "layout: a tiny terminal is reported as too small" ((layout { s0 with cols := 7 }).tooSmall &&
+  check r "layout: a tiny terminal is reported as too small"
+      ((layout { s0 with cols := 7 }).tooSmall &&
     (layout { s0 with rows := 2 }).tooSmall)
   let (sS, _) := s0.toggleSidebar
   check r "sidebar needs 100 columns" (sS.prefs.sidebar &&
@@ -4389,21 +4637,25 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     (State.toggleSidebar { s0 with cols := 120 }).1.message == "" &&
     (layout (State.toggleSidebar { s0 with cols := 120 }).1).sidebar.w == 28)
   -- colour
-  check r "ansi: the SGR sequence of an italic RGB style" (Ansi.sgr { fg := .rgb 1 2 3, italic := true } ==
+  check r "ansi: the SGR sequence of an italic RGB style"
+      (Ansi.sgr { fg := .rgb 1 2 3, italic := true } ==
     "\x1b[0;3;38;2;1;2;3m" &&
     Ansi.sgr { fg := .idx 236, bg := .rgb 9 8 7 } == "\x1b[0;38;5;236;48;2;9;8;7m" &&
     Ansi.sgr { fg := Color.red, underline := true } == "\x1b[0;4;31m")
-  check r "ansi: colours quantise to the 256-colour palette" (Ansi.quantize Ansi.Caps.c256 (.rgb 0 0 0) == Color.idx 16 &&
+  check r "ansi: colours quantise to the 256-colour palette"
+      (Ansi.quantize Ansi.Caps.c256 (.rgb 0 0 0) == Color.idx 16 &&
     Ansi.quantize Ansi.Caps.c256 (.rgb 255 255 255) == Color.idx 231 &&
     Ansi.quantize Ansi.Caps.c256 (.rgb 128 128 128) == Color.idx 244 &&
     Ansi.quantize Ansi.Caps.c256 (.idx 100) == Color.idx 100)
   let q16 := Ansi.quantize Ansi.Caps.c16 (.rgb 255 0 0)
-  check r "ansi: colours quantise to the 16-colour palette" ((q16 == Color.std 1 || q16 == Color.bright 1) &&
+  check r "ansi: colours quantise to the 16-colour palette"
+      ((q16 == Color.std 1 || q16 == Color.bright 1) &&
     Ansi.quantize Ansi.Caps.c16 (.idx 9) == Color.bright 1 && Ansi.quantize Ansi.Caps.c16
       (.idx 16) == Color.std 0 &&
     Ansi.quantize Ansi.Caps.c16 Color.red == Color.red &&
     Ansi.sgr { fg := .rgb 255 0 0 } Ansi.Caps.c16 == "\x1b[0;91m")
-  check r "ansi: the colour capability is read from the environment" (Ansi.Caps.ofEnv (some "16") (some "truecolor") none == Ansi.Caps.c16 &&
+  check r "ansi: the colour capability is read from the environment"
+      (Ansi.Caps.ofEnv (some "16") (some "truecolor") none == Ansi.Caps.c16 &&
     Ansi.Caps.ofEnv none (some "truecolor") none == ({} : Ansi.Caps) &&
     Ansi.Caps.ofEnv none none (some "xterm-256color") == Ansi.Caps.c256 &&
     Ansi.Caps.ofEnv none none (some "xterm") == Ansi.Caps.c16 &&
@@ -4412,7 +4664,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     (((Ansi.frame none ((Screen.blank 2 1).putStr 0 0 "x" { fg := .rgb 255 0 0 })
     Ansi.Caps.c16).splitOn
       "\x1b[0;91mx").length == 2)
-  check r "theme: the dark theme's editor and diagnostic styles" (Theme.dark.editor == {} && (Theme.dark.diag .error).fg == Color.red &&
+  check r "theme: the dark theme's editor and diagnostic styles"
+      (Theme.dark.editor == {} && (Theme.dark.diag .error).fg == Color.red &&
     Theme.dark.messageFg .error == Color.bright 1 && (Theme.dark.token .comment).italic)
   -- focus and panes
   let lines10 := (Array.range 10).map fun i => s!"{i}123456789abcdef"
@@ -4420,7 +4673,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   check r "F6 alone stays in editor" ((feed sB [.fn 6]).1.focus == .editor)
   let sG := (feed sB [.fn 9]).1
   let (sG1, _) := feed sG [.fn 6]
-  check r "focus: F6 moves the focus to the infoview and back" (sG1.focus == .infoview && (feed sG1 [.fn 6]).1.focus == .editor)
+  check r "focus: F6 moves the focus to the infoview and back"
+      (sG1.focus == .infoview && (feed sG1 [.fn 6]).1.focus == .editor)
   let sGP := { sG with build := { visible := true } }
   check r "F6 cycles visible panes" ((feed sGP [.fn 6]).1.focus == .infoview &&
     (feed sGP [.fn 6, .fn 6]).1.focus == .panel && (feed sGP [.fn 6, .fn 6, .fn 6]).1.focus ==
@@ -4438,7 +4692,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     { type := "\n".intercalate ((List.range 60).map toString), goalPrefix := "" }
   let sW := sG.applyEngineUpdate { goals := some ({ goals := #[plain60] }, ⟨0, 0⟩) }
   let (sW1, cW) := update sW (.mouse { kind := .wheelDown, col := 60, row := 5 })
-  check r "mouse: the wheel over the infoview scrolls it" (sW1.cur.info.scroll == 3 && sW1.buf.cur == sW.buf.cur &&
+  check r "mouse: the wheel over the infoview scrolls it"
+      (sW1.cur.info.scroll == 3 && sW1.buf.cur == sW.buf.cur &&
     sW1.scrollLine == 0 && cW.isEmpty &&
     (update sW1 (.mouse { kind := .wheelUp, col := 60, row := 5 })).1.cur.info.scroll == 0 &&
     ((render sW1 80 24).get 1 46).ch == '2' && ((render sW1 80 24).get 1 40).ch == '│')
@@ -4447,7 +4702,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     ((update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.scrollLine == 3 &&
     (update sBig (.mouse { kind := .wheelDown, col := 10, row := 5 })).1.buf.cur == ⟨0, 0⟩)
   let (sP, _) := update sB (.mouse { kind := .press, button := .left, col := 10, row := 3 })
-  check r "mouse: a click in the text places the cursor" (sP.buf.cur == ⟨3, 4⟩ && sP.focus == .editor &&
+  check r "mouse: a click in the text places the cursor"
+      (sP.buf.cur == ⟨3, 4⟩ && sP.focus == .editor &&
     (update sB (.mouse { kind := .press, button := .left, col := 70, row := 20 })).1.buf.cur ==
       ⟨9, 16⟩)
   check r "mouse: a click focuses the pane under it"
@@ -4456,16 +4712,19 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let (sDr, _) := update sG (.mouse { kind := .press, button := .left, col := 40, row := 3 })
   let (sDr, _) := update sDr (.mouse { kind := .drag, button := .left, col := 30, row := 3 })
   let (sDr, _) := update sDr (.mouse { kind := .release, button := .left, col := 30, row := 3 })
-  check r "mouse: dragging the infoview border resizes it" (sDr.prefs.infoWidth == 50 && sDr.drag.isNone &&
+  check r "mouse: dragging the infoview border resizes it"
+      (sDr.prefs.infoWidth == 50 && sDr.drag.isNone &&
     (layout sDr).infoview.x == 30)
   let sPn :=
     { sB with build := { visible := true, data := { lines := (Array.range 30).map toString } } }
   let (sPn1, _) := update sPn (.mouse { kind := .press, button := .left, col := 70, row := 14 })
   let (sPn2, _) := update sPn1 (.mouse { kind := .drag, button := .left, col := 70, row := 10 })
-  check r "mouse: dragging the panel header resizes it" (sPn1.focus == .panel && (layout sPn2).panel.h == 12 &&
+  check r "mouse: dragging the panel header resizes it"
+      (sPn1.focus == .panel && (layout sPn2).panel.h == 12 &&
     sPn2.editorRows == 10)
   let (sPn3, _) := feed sPn1 [.pageUp]
-  check r "panel: the build panel scrolls and follows the end" (sPn.build.firstLine 7 == 23 && sPn3.build.scroll == some 17 &&
+  check r "panel: the build panel scrolls and follows the end"
+      (sPn.build.firstLine 7 == 23 && sPn3.build.scroll == some 17 &&
     (feed sPn3 [.endKey]).1.build.scroll == none)
   -- overlays (`Overlay.prompt` is the shared dialog; LeanTests/DialogsMouse.lean has the full
   -- dialog checks)
@@ -4474,7 +4733,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
       buttons := #[("A", .cancel), ("B", .cancel), ("C", .cancel)] }
   let sO := sB.openDialog dg
   let selOf (s : State) : Nat := match s.overlay with | some (.prompt d) => d.sel | _ => 99
-  check r "dialog: the arrow keys move the button selection" (selOf (feed sO [.right, .right]).1 == 2 &&
+  check r "dialog: the arrow keys move the button selection"
+      (selOf (feed sO [.right, .right]).1 == 2 &&
     selOf (feed sO [.left]).1 == 2 &&
     selOf (feed sO [.tab, .tab, .tab]).1 == 0)
   check r "dialog: Esc and Enter close the dialog"
@@ -4482,21 +4742,25 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     (feed sO [.esc]).1.buf.lines == lines10 && (feed sO [.char 'x']).1.buf.lines == lines10)
   let rP := render sO 80 24
   let rc := dg.rect 80 24
-  check r "dialog: the dialog is drawn with title and body" (((rP.rowText rc.y).splitOn " Go ").length == 2 &&
+  check r "dialog: the dialog is drawn with title and body"
+      (((rP.rowText rc.y).splitOn " Go ").length == 2 &&
     ((rP.rowText (rc.y + 1)).splitOn "Body line").length == 2 && rP.cursor == none &&
     ((rP.rowText (Dialog.buttonRow rc)).splitOn "[A] [B] [C]").length == 2 &&
     (rP.get (Dialog.buttonRow rc) ((dg.buttonCells rc)[0]!.2.1)).style == Theme.dark.popupSel)
   -- wide characters
-  check r "text: character widths of wide, narrow and combining characters" (charWidth '漢' == 2 && charWidth 'α' == 1 && charWidth '∀' == 1 &&
+  check r "text: character widths of wide, narrow and combining characters"
+      (charWidth '漢' == 2 && charWidth 'α' == 1 && charWidth '∀' == 1 &&
     charWidth (Char.ofNat 0x301) == 0 && charWidth '⊢' == 1 && charWidth 'ℕ' == 1 &&
     charWidth '⟨' == 1 && charWidth 'a' == 1 && charWidth 'テ' == 2 && charWidth '🙂' == 2 &&
     charWidth '가' == 2 && charWidth (Char.ofNat 0x20000) == 2 && charWidth
       (Char.ofNat 0x3FFFE) == 1)
-  check r "text: display widths, prefix widths and columns at a width agree" ("-- 漢字 テスト".displayWidth == 14 &&
+  check r "text: display widths, prefix widths and columns at a width agree"
+      ("-- 漢字 テスト".displayWidth == 14 &&
     prefixWidth "漢x" 1 == 2 && colAtWidth "漢x" 0 == 0 && colAtWidth "漢x" 1 == 0 &&
     colAtWidth "漢x" 2 == 1 && colAtWidth "漢x" 3 == 2 && colAtWidth "ab" 5 == 5)
   let wScr := (Screen.blank 6 1).putStr 0 0 "a漢b"
-  check r "screen: a wide character takes two cells" ((wScr.get 0 0).ch == 'a' && (wScr.get 0 1).ch == '漢' &&
+  check r "screen: a wide character takes two cells"
+      ((wScr.get 0 0).ch == 'a' && (wScr.get 0 1).ch == '漢' &&
     !(wScr.get 0 1).cont &&
     (wScr.get 0 2).cont && (wScr.get 0 3).ch == 'b' && !(wScr.get 0 3).cont && wScr.rowText 0 ==
       "a漢b  ")
@@ -4526,14 +4790,16 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
     24).ensureVisible
   let tw := sLW.textCols
   let rLW := render sLW 80 24
-  check r "scroll: ensureVisible counts display cells" (prefixWidth (String.ofList ((longW.toList.drop sLW.scrollCol)))
+  check r "scroll: ensureVisible counts display cells"
+      (prefixWidth (String.ofList ((longW.toList.drop sLW.scrollCol)))
     60 < tw &&
     rLW.cursor.isSome && ((rLW.cursor.map (·.2)).getD 0) < State.textLeft + tw)
   let sAscii :=
     (State.ofDoc
     { buf := (Buffer.ofLines #[String.ofList (List.replicate 100 'a')]).setCursor ⟨0, 100⟩ } 80
     24).ensureVisible
-  check r "scroll: ensureVisible on ASCII text scrolls by columns" (sAscii.scrollCol == 100 + 1 - sAscii.textCols)
+  check r "scroll: ensureVisible on ASCII text scrolls by columns"
+      (sAscii.scrollCol == 100 + 1 - sAscii.textCols)
   let sClick :=
     (update sWide
     (.mouse { kind := .press, button := .left, col := State.textLeft + 1, row := 0 })).1

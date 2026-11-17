@@ -90,12 +90,13 @@ def run (check : Check) : IO Unit := do
        l.status.y + 1 == s.rows)
       s!"{repr p.editor} {repr p.status} {s.cols}x{s.rows}"
     check
-        s!"compose {w}x{h}: tab strip 32 under the 32 title, breadcrumbs 22, text from the tile"
+        s!"compose {w}x{h} @{dpi}%: tab strip 32 under the 32 title, breadcrumbs 22, text from \
+            the tile"
       (p.rowBand l.tabBar.y == (33, 32) && p.rowBand l.breadcrumbs.y == (65, 22) && p.textTop ==
           87 &&
        p.cellPt p.tiles l.text.x l.text.y == (p.colX l.text.x, 87))
        s!"{p.rowBand l.tabBar.y} {p.textTop}"
-    check s!"hitPt {w}x{h}: status area → status, text point → text, gaps → none"
+    check s!"hitPt {w}x{h} @{dpi}%: status area → status, text point → text, gaps → none"
       (l.hitPt 5 (h - 3) == some .status &&
        l.hitPt (p.colX l.text.x + 20) (p.textTop + 5) == some .text &&
        (VM.Hit.Map.of s).cellAt? 2 200 true == none) ""

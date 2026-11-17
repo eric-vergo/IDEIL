@@ -109,7 +109,8 @@ def splitInfoview (check : Check) : IO Unit := do
 /-- the engine's workspace for a file of a path package is the enclosing root's. -/
 def nestedWorkspace (check : Check) : IO Unit := do
   let fx ← Ideil.Project.absolutize "tests/fixtures/nestedpkg"
-  check "path: normPathRooted and isUnder normalise and test containment" (Path.normPathRooted "/a/./b/../c" == "/a/c" &&
+  check "path: normPathRooted and isUnder normalise and test containment"
+      (Path.normPathRooted "/a/./b/../c" == "/a/c" &&
     Path.isUnder "/r/./Sub/X.lean" "/r" && !Path.isUnder "/rx/Y.lean" "/r") ""
   check "lakefilePathRequires: Lean `from \"dir\"` and TOML `path = \"dir\"`, not git"
     (Ideil.Project.lakefilePathRequires "/r" "require Noperthedron from \"./Noperthedron\"\nrequire m from git \"https://x\" @ \"v\"\n" == #[("/r/./Noperthedron" : System.FilePath)] &&

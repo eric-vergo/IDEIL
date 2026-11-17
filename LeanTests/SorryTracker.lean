@@ -138,7 +138,8 @@ def run (check : Check) : IO Unit := do
       disk[2]? ==
         some { path := tmp / "sub" / "B.lean", line := 1, col := 22,
                text := "theorem b1 : 1 = 1 := sorry", decl := "b1" }) s!"{repr disk}"
-    check "sorry tracker: sorryHits stops at its cap" ((← Search.sorryHits tmp (cap := 1)).size ≤ 2) ""
+    check "sorry tracker: sorryHits stops at its cap"
+        ((← Search.sorryHits tmp (cap := 1)).size ≤ 2) ""
   -- 4. mergeSorries
   let root : System.FilePath := "/w"
   let stale : Array SorryHit :=
@@ -177,7 +178,8 @@ def run (check : Check) : IO Unit := do
     not doubled" (mc.map (·.text) ==
     #["? C.lean:1:9  c1  (engine)", "? C.lean:4:3  c2"] && mc[0]!.pos == some ⟨0, 8⟩)
       s!"{mc.map (·.text)}"
-  check "sorry tracker: the count and the status item text" (m.size == 4 && Sorries.statusItem m true ==
+  check "sorry tracker: the count and the status item text"
+      (m.size == 4 && Sorries.statusItem m true ==
     "? 4 sorries" && Sorries.statusItem #[] false == "" &&
     Sorries.statusItem #[] true == "? 0 sorries" && Sorries.statusItem #[row "x"] false ==
       "? 1 sorry") ""
@@ -194,7 +196,8 @@ def run (check : Check) : IO Unit := do
     (Chrome.statusLeft g3 == "⊗ 0 ⚠ 0  ? 3 sorries" && Chrome.statusLeft g == "⊗ 0 ⚠ 0" &&
     Chrome.statusLeft { g with sorries := { scanned := true } } == "⊗ 0 ⚠ 0  ? 0 sorries")
       (Chrome.statusLeft g3)
-  check "sorry tracker: the status line shows the sorries item" (((statusText g3).splitOn "? 3 sorries").length > 1)
+  check "sorry tracker: the status line shows the sorries item"
+      (((statusText g3).splitOn "? 3 sorries").length > 1)
     (statusText g3)
   let t3 : State := { tui with sorries := { rows := three, scanned := true } }
   check "plain status: | ? 3 sorries" (((statusText t3).splitOn "| ? 3 sorries").length > 1 &&
@@ -205,13 +208,15 @@ def run (check : Check) : IO Unit := do
     RunChrome.statusHit g sc.1 != some .sorries) s!"{sc} {statusText g3}"
   let pt := statusText t3
   let pIdx := (RunChrome.findSubLast pt "| ? 3 sorries").getD 0
-  check "sorry tracker: clicking the item in a plain bar opens the sorries list" (RunChrome.statusHit t3 (pIdx + 4) == some .sorries &&
+  check "sorry tracker: clicking the item in a plain bar opens the sorries list"
+      (RunChrome.statusHit t3 (pIdx + 4) == some .sorries &&
     RunChrome.statusHit t3 (pIdx + 1) == none) s!"{pIdx} {pt}"
   let (k1, kc) := evs g3 (click sc.1 sc.2)
   check "a click on the status item opens the tracker (scan job, the Sorries tab focused)"
     (k1.panel.tab == .sorries && k1.focus == .panel &&
     k1.build.visible && hasJob kc (· == .scanSorries "/w")) s!"{repr kc}"
-  check "sorry tracker: the pointer is a hand over the status item" (IdeilGui.shapeAt g3 sc.1 sc.2 == .pointingHand) ""
+  check "sorry tracker: the pointer is a hand over the status item"
+      (IdeilGui.shapeAt g3 sc.1 sc.2 == .pointingHand) ""
   -- 7. the reducer: the tracker
   let (s1, c1) := cmd g .sorryTracker
   check "Lean: Sorry Tracker: the tab from the buffers at once, focused, a scan job, wanted"

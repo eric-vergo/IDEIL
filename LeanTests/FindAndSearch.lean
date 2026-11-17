@@ -121,7 +121,8 @@ private def findBar (check : Check) : IO Unit := do
      | some i => es[i + 1]?.bind (·.cmd) == some .findToggleWord && es[i + 2]?.bind (·.cmd) ==
                   some .findToggleRegex
      | none => false) ""
-  check "find: the toggle commands have their titles" (Command.findToggleWord.title == "Find: Toggle Whole Word" &&
+  check "find: the toggle commands have their titles"
+      (Command.findToggleWord.title == "Find: Toggle Whole Word" &&
     Command.findToggleRegex.title == "Find: Toggle Regular Expression" &&
     Command.all.contains .searchToggleRegex) ""
   -- pixel widget

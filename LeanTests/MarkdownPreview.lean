@@ -99,7 +99,8 @@ def run (check : Check) : IO Unit := do
   let f0 := Infoview.rowStrings (Infoview.layoutLines (Markdown.render doc 60 th #[0]) 60).rows
   check "collapsed #[0] hides the H1 body, shows ▸"
     (f0 == #["▸ One", "", "▾ Two", "", "body two"]) s!"{f0} {folded}"
-  check "markdown: headingToggles lists the heading rows" (Markdown.headingToggles (Markdown.render doc 60 th) == #[0, 2, 4])
+  check "markdown: headingToggles lists the heading rows"
+      (Markdown.headingToggles (Markdown.render doc 60 th) == #[0, 2, 4])
     s!"{Markdown.headingToggles (Markdown.render doc 60 th)}"
   check "layoutLines: toggle on the heading rows"
     ((Infoview.layoutLines (Markdown.render doc 60 th) 60).toggles[0]? ==
@@ -142,7 +143,8 @@ def run (check : Check) : IO Unit := do
   check "Enter on a heading folds it" (sF.cur.md.collapsed == #[0] && sF.buf.lines ==
     #["▸ Title"]) s!"{sF.buf.lines}"
   let sU := (updateKey sF .enter).1
-  check "markdown: a second Enter on a heading unfolds it" (sU.cur.md.collapsed.isEmpty && sU.buf.lines.size ==
+  check "markdown: a second Enter on a heading unfolds it"
+      (sU.cur.md.collapsed.isEmpty && sU.buf.lines.size ==
     s.buf.lines.size) ""
   -- Enter on the link row
   let linkRow := (s.buf.lines.findIdx? (·.startsWith "x and web")).getD 0
@@ -202,7 +204,8 @@ def run (check : Check) : IO Unit := do
     (tm.any (·.title == "Open Preview") && tm.any (·.title == "Open Preview to the Side")) ""
   let tb := ContextMenu.forTab 0 true false true (markdown := true)
   check "tab menu: Open Preview to the Side" (tb.any (·.action == .previewTab 0 true)) ""
-  check "markdown: the View menu lists the preview entries" ((Menu.menus.find? (·.1 == "View")).any fun (_, its) =>
+  check "markdown: the View menu lists the preview entries"
+      ((Menu.menus.find? (·.1 == "View")).any fun (_, its) =>
     (its.any fun it => it.title == "Markdown: Open Preview") && its.any fun it => it.title ==
       "Open Preview to the Side") ""
   -- 5. hover
@@ -263,7 +266,8 @@ def run (check : Check) : IO Unit := do
     s!"{side?} {repr (match gMenu.overlay with | some (.contextMenu m) => some m.rect | _ => none)}"
   let script ← IO.FS.readFile "tests/gui/markdown_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: the markdown flow parses into mouse-only steps" (steps.size > 5 && Flow.mouseOnly script) ""
+  check "script: the markdown flow parses into mouse-only steps"
+      (steps.size > 5 && Flow.mouseOnly script) ""
   check "script: presses the heading, Edit source, the tab and the menu row by name"
     (Flow.presses script ["text:▾_Rokicki's_Constant", "text:[Edit_source]", "tab:basic.md",
       "menu.item:Open_Preview_to_the_Side"] && Flow.expects script ≥ 6) ""

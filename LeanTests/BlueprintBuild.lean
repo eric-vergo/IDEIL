@@ -68,15 +68,19 @@ def statusCell : Nat × Nat :=
 /-- The blueprint build / serve / cancel checks. -/
 def run (check : Check) : IO Unit := do
   -- 1. Project.Build: arguments, URL, progress, a vbp error line
-  check "blueprint build: vbpArgs gives the build and serve arguments" (Ideil.Project.vbpArgs .blueprint == #["exe", "vbp", "build", "--verbose"] &&
+  check "blueprint build: vbpArgs gives the build and serve arguments"
+      (Ideil.Project.vbpArgs .blueprint == #["exe", "vbp", "build", "--verbose"] &&
     Ideil.Project.vbpArgs .blueprintServe == #["exe", "vbp", "build", "--verbose", "--serve"] &&
     Ideil.Project.vbpArgs .lake == #["build", "--no-ansi"]) ""
-  check "blueprint build: parsePreviewUrl? reads the preview URL from output" (Ideil.Project.parsePreviewUrl? "Preview URL: http://127.0.0.1:8123/" == some "http://127.0.0.1:8123/" &&
+  check "blueprint build: parsePreviewUrl? reads the preview URL from output"
+      (Ideil.Project.parsePreviewUrl? "Preview URL: http://127.0.0.1:8123/" ==
+        some "http://127.0.0.1:8123/" &&
     Ideil.Project.parsePreviewUrl? "  Preview URL: http://127.0.0.1:8000" == some "http://127.0.0.1:8000" &&
     Ideil.Project.parsePreviewUrl? "Preview URL: http://localhost:9999/ (Ctrl-C stops)" == some "http://localhost:9999/" &&
     Ideil.Project.parsePreviewUrl? "Blueprint: finished html-multi in 12ms" == none &&
     Ideil.Project.parsePreviewUrl? "Preview URL: nothing" == none) ""
-  check "blueprint build: previewPort? reads the port of the preview URL" (Ideil.Project.previewPort? "http://127.0.0.1:8123/" == some 8123 &&
+  check "blueprint build: previewPort? reads the port of the preview URL"
+      (Ideil.Project.previewPort? "http://127.0.0.1:8123/" == some 8123 &&
     Ideil.Project.previewPort? "http://127.0.0.1:8000" == some 8000 && Ideil.Project.previewPort? "http://example.org/" == none) ""
   check "blueprint build: isBlueprintProgress recognises progress lines"
     (Ideil.Project.isBlueprintProgress "Blueprint: starting html-multi build" &&
@@ -168,7 +172,8 @@ def run (check : Check) : IO Unit := do
     (Chrome.statusLeft m1 == "⊗ 0 ⚠ 0  ▤ blueprint :8123" &&
     Chrome.statusLeft g == "⊗ 0 ⚠ 0  ▤ blueprint" && Chrome.statusLeft { g with blueprint := {} } ==
       "⊗ 0 ⚠ 0") (Chrome.statusLeft m1)
-  check "blueprint status: the status line shows the running blueprint item" (((statusText m1).splitOn "▤ blueprint :8123").length > 1)
+  check "blueprint status: the status line shows the running blueprint item"
+      (((statusText m1).splitOn "▤ blueprint :8123").length > 1)
     (statusText m1)
   let plain : State :=
     { (State.ofDoc { buf := Buffer.ofString "x" } 120 30) with blueprint := m1.blueprint }
@@ -192,7 +197,8 @@ def run (check : Check) : IO Unit := do
     (o1.message == "Serving the blueprint…" && (ops oc).isEmpty &&
     hasJob oc (fun | .serveSite o => o.toString == "/w/_out/site/html-multi" | _ => false))
       o1.message
-  check "blueprint status: the pointer is a hand over the status item" (IdeilGui.shapeAt (running m1) sc.1 sc.2 ==
+  check "blueprint status: the pointer is a hand over the status item"
+      (IdeilGui.shapeAt (running m1) sc.1 sc.2 ==
     .pointingHand) ""
   let plainHit :=
     { plain with prefs :=
@@ -271,7 +277,8 @@ def run (check : Check) : IO Unit := do
   -- a dimmed progress line in the Build panel
   let cell := scr.get (l.panel.y + 3) l.panel.x
   -- Dark 2026 paints default backgrounds
-  check "blueprint build: progress lines are dimmed in the panel" ((rowAt (l.panel.y + 3)).startsWith "Blueprint: starting" &&
+  check "blueprint build: progress lines are dimmed in the panel"
+      ((rowAt (l.panel.y + 3)).startsWith "Blueprint: starting" &&
     cell.style.fg == rs.theme.dim.fg &&
     (cell.style.bg == rs.theme.dim.bg || rs.theme.dim.bg == .default))
       s!"{rowAt (l.panel.y + 3)} {repr cell.style}"
@@ -319,7 +326,8 @@ def run (check : Check) : IO Unit := do
   -- 10. the mouse-only script and its pinned cells
   let script ← IO.FS.readFile "tests/gui/blueprint_build_mouse.txt"
   let steps := (Script.parse script).toOption.getD #[]
-  check "script: the blueprint flow parses into mouse-only steps" (steps.size > 8 && Flow.mouseOnly script) ""
+  check "script: the blueprint flow parses into mouse-only steps"
+      (steps.size > 8 && Flow.mouseOnly script) ""
   check "script: presses the panel's Cancel and the status item by name"
     (Flow.presses script ["panel.button:Cancel", "status:blueprint"] && Flow.expects script ≥ 8)
     s!"cancel {cc} status {sc}"

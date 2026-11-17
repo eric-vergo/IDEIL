@@ -92,7 +92,8 @@ def run (check : Check) : IO Unit := do
       ((parseResidentDone? "vbp resident: elaborating A in-process").isNone &&
     (parseResidentDone? "Blueprint: finished emitting multi-page HTML in 390ms").isNone &&
     (parseResidentDone? "vbp resident: done mode=full").isNone) ""
-  check "resident build: a restart line is recognised" (isResidentRestart "vbp resident: restart (lakefile.toml changed)" &&
+  check "resident build: a restart line is recognised" (isResidentRestart "vbp resident: restart \
+      (lakefile.toml changed)" &&
     !isResidentRestart "vbp resident: done exit=0 mode=full ms=1 chapters=") ""
   check "resident build: the session arguments are built"
       (residentArgs #["--reproducible"] ==
@@ -100,7 +101,8 @@ def run (check : Check) : IO Unit := do
     residentArgs #[] == #["exe", "vbp", "build", "--verbose", "--resident"]) ""
   check "resident build: the request lines are build and build --full"
       (residentRequest false == "build" && residentRequest true == "build --full") ""
-  check "resident build: progress lines are dimmed" (isBlueprintProgress "vbp resident: elaborating A in-process" &&
+  check "resident build: progress lines are dimmed" (isBlueprintProgress "vbp resident: \
+      elaborating A in-process" &&
     isBlueprintProgress "vbp resident: done exit=0 mode=full ms=1 chapters=") ""
   check "progress lines are not diagnostics"
     ((parseOutputFor .blueprint #["vbp resident: A.lean:1:1: error: x in-process"]).isEmpty) ""
@@ -132,7 +134,8 @@ def run (check : Check) : IO Unit := do
     Ideil.Rt.IO.writeFile (root / "lake-manifest.json") "{\"version\": \"1.1.0\", \"packages\": []}"
     let ws : Workspace :=
         { root, lakefile := root / "lakefile.toml", name := "p", toolchain? := none }
-    check "resident build: a workspace without VersoBlueprint has no resident builder" (!(← BlueprintCache.residentAvailable ws)) ""
+    check "resident build: a workspace without VersoBlueprint has no resident builder"
+        (!(← BlueprintCache.residentAvailable ws)) ""
     vbpMain (root / ".lake" / "packages" / "VersoBlueprint") "| \"--reproducible\", args => …"
     check "detect: upstream-like checkout (one-shot)"
         (!(← BlueprintCache.residentAvailable ws) &&
@@ -181,7 +184,8 @@ def run (check : Check) : IO Unit := do
         (!(← prepareResident (root / "x") "a.lean")) ""
     let (r3, _) ← startResidentBuild (← LeanTests.Support.permit .lake) root lake args true
     let c3 ← waitRun r3
-    check "resident build: a full request runs one full build" (c3 == some 0 && (← countLines log "request build --full") == 1 &&
+    check "resident build: a full request runs one full build"
+        (c3 == some 0 && (← countLines log "request build --full") == 1 &&
       (← r3.lines.get).any (·.contains "mode=full")) s!"{c3}"
     Ideil.Rt.IO.writeFile (root / "FAIL") ""
     let (r4, _) ← startResidentBuild (← LeanTests.Support.permit .lake) root lake args false

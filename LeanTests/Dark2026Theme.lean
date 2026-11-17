@@ -208,7 +208,8 @@ def run (check : Check) : IO Unit := do
       s!"{bad.map fun r => (r.slot.key, r.fg, r.bg, r.base, r.fgOut, r.bgOut)}"
     check s!"table {n}: the V2 rows are exactly the V2 slots"
         ((rows.filter (·.new)).size == 116) ""
-  check "theme: blending translucent colours over a base gives the table values" (ThemeVsCode.blend "#276782DD" "#121314" == "#245C73" &&
+  check "theme: blending translucent colours over a base gives the table values"
+      (ThemeVsCode.blend "#276782DD" "#121314" == "#245C73" &&
     ThemeVsCode.blend "#FFFFFF22" "#191A1B" == "#383939" &&
     ThemeVsCode.blend "#3994BC55" "#121314" == "#1F3E4C" &&
     ThemeVsCode.blend "#00000000" "#191A1B" == "#191A1B" &&

@@ -165,7 +165,8 @@ def charChecks (check : Check) : IO Unit := do
     (bidi.all (fun n => Screen.safeChar (Char.ofNat n) == '⇄') &&
       invisible.all (fun n => Screen.safeChar (Char.ofNat n) == '▯') &&
       Screen.safeChar 'a' == 'a') ""
-  check "invisible characters: describe names the code point and its name" (Invisible.describe '\u202E' == "U+202E RIGHT-TO-LEFT OVERRIDE" &&
+  check "invisible characters: describe names the code point and its name"
+      (Invisible.describe '\u202E' == "U+202E RIGHT-TO-LEFT OVERRIDE" &&
     Invisible.describe '\uFEFF' == "U+FEFF ZERO WIDTH NO-BREAK SPACE")
     (Invisible.describe '\u202E')
   -- a name that differs from another only by a variation selector is marked, and counted

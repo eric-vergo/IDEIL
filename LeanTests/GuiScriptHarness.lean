@@ -232,7 +232,8 @@ def statusLang (check : Check) (w : Nat := 1440) (h : Nat := 900) (diags : Bool 
       { kind := .press, button := .left, col := 0, row := 0, target := "status:lang" },
     .mouse { kind := .release, button := .left, col := 0, row := 0, target := "status:lang" }]
   let some sh ← IdeilGui.step b {} sh | check "lang shell 2" false ""; return
-  check s!"status: a press on @status:lang opens the language picker ({w}x{h})"
+  check s!"status: a press on @status:lang opens the language picker ({w}x{h}{if diags then "
+      , with a diagnostic" else ""})"
     (match sh.st.overlay with | some (.quickPick q) =>
                                 (q.titleOverride?.getD "").startsWith
                                 "Select Language Mode" | _ => false)

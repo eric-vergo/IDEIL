@@ -119,12 +119,12 @@ private def scanAndApprox (check : Check) : IO Unit := do
   let mut ok := 0
   for (name, k, lines, want) in scanCases do
     let got := scanStr k lines
-    check s!"scan: {name}" (got == want) got
+    check s!"scan: the case {name} gives its expected spans" (got == want) got
     if got == want then ok := ok + 1
   check s!"scan: at least 40 cases ({scanCases.size})" (scanCases.size ≥ 40) ""
   for (tex, want) in approxCases do
     let got := TexUnicode.approx tex
-    check s!"approx: {tex}" (got == want) got
+    check s!"approx: {tex} converts to its Unicode text" (got == want) got
   check s!"approx: at least 30 cases ({approxCases.size})" (approxCases.size ≥ 30) ""
   -- the fixture
   let doc ← IO.FS.readFile "tests/fixtures/math/Doc.lean"

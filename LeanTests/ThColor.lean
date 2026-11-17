@@ -118,12 +118,15 @@ def run (ck : Check) : IO Unit := do
     ("white", Rgb.white, ⟨1, 0, 0⟩, ⟨1, 0, 0⟩)]
   for (n, c, lab, lch) in refs do
     let got := c.toOkLab
-    ck s!"oklab {n}" (near got.l lab.l 1e-4 && near got.a lab.a 1e-4 && near got.b lab.b 1e-4)
+    ck s!"colour: {n} converts to its reference OkLab value"
+        (near got.l lab.l 1e-4 && near got.a lab.a 1e-4 && near got.b lab.b 1e-4)
       s!"{repr got}"
     let gl := c.toOkLch
-    ck s!"oklch {n}" (near gl.l lch.l 1e-4 && near gl.c lch.c 1e-4 &&
+    ck s!"colour: {n} converts to its reference OkLch value"
+        (near gl.l lch.l 1e-4 && near gl.c lch.c 1e-4 &&
       (lch.c == 0 || near gl.h lch.h 0.01)) s!"{repr gl}"
-  ck "colour: black converts to OkLab with zero lightness" (let k := Rgb.black.toOkLab; near k.l 0 1e-9 && near k.a 0 1e-9) ""
+  ck "colour: black converts to OkLab with zero lightness"
+      (let k := Rgb.black.toOkLab; near k.l 0 1e-9 && near k.a 0 1e-9) ""
   -- 2. WCAG 2
   let r77 := contrast ⟨0x77, 0x77, 0x77⟩ Rgb.white
   ck "wcag #777777 on white = 4.48" (near r77 4.48 0.005) s!"{r77}"
@@ -200,7 +203,8 @@ def run (ck : Check) : IO Unit := do
     (match solveL 250 0.1 ⟨0x77, 0x77, 0x77⟩ 4.5 .lighter with
      | .unreachable b _ => b == Rgb.white
      | _ => false) ""
-  ck "colour: Dir.toward gives the direction to white or black" (Dir.toward Rgb.white == .darker && Dir.toward Rgb.black == .lighter &&
+  ck "colour: Dir.toward gives the direction to white or black"
+      (Dir.toward Rgb.white == .darker && Dir.toward Rgb.black == .lighter &&
     Dir.toward mid == .lighter) ""
   -- 6. colour-vision simulation
   let idOk := (rgbs 8 1000).all fun c => simulateWith Mat3.id c == c

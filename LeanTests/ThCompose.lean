@@ -188,7 +188,8 @@ def runProvenance (ck : Check) : IO Unit := do
         ThProv.ckList ck s!"{id.key}/{key}: value decode equals perturbation (ops included)"
           (ThProv.perturbationFailures p)
       else
-        ThProv.ckList ck s!"{id.key}/{key}: owner inclusion" (ThProv.inclusionFailures p)
+        ThProv.ckList ck s!"{id.key}/{key}: the owner inclusion has no failures"
+            (ThProv.inclusionFailures p)
   -- the reach: the diff of a fresh nudged render, containing the owner regions
   let s := showing 1440 900 .dark2026 .workbench
   let s := feedG (s.select (.slot .editor .fg)) [.focus true]

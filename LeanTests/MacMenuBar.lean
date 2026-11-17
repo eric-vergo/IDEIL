@@ -58,7 +58,8 @@ def run (check : Check) : IO Unit := do
     ("Alt-Left", "4"), ("Cmd-Shift-Enter", "3\r"), ("Cmd-K Cmd-P", ""), ("Esc b", ""),
     ("Cmd-Alt-H", "5h")]
   let wrong := ks.filter fun (l, w) => Menu.keySpec l != w
-  check "mac menu: keySpec renders each menu label's key" wrong.isEmpty s!"{wrong.map fun (l, _) => (l, Menu.keySpec l)}"
+  check "mac menu: keySpec renders each menu label's key"
+      wrong.isEmpty s!"{wrong.map fun (l, _) => (l, Menu.keySpec l)}"
   check "keySpec: keys macOS owns get none" (!System.Platform.isOSX || Menu.keySpec "Ctrl-H" == "")
       ""
   if System.Platform.isOSX then

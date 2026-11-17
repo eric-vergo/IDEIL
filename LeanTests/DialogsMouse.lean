@@ -137,7 +137,8 @@ def run (check : Check) : IO Unit := do
   check "quit: click [Save All]" ((evs q (click c0.1 c0.2)).2 == #[.saveAll]) s!"{c0}"
   check "quit dialog: clicking Discard quits" ((evs q (click c1.1 c1.2)).2.contains .quit) s!"{c1}"
   let (qc, ccm) := evs q (click c2.1 c2.2)
-  check "quit dialog: clicking Cancel closes the dialog" (ccm.isEmpty && qc.overlay.isNone && qc.mode == .normal) s!"{c2}"
+  check "quit dialog: clicking Cancel closes the dialog"
+      (ccm.isEmpty && qc.overlay.isNone && qc.mode == .normal) s!"{c2}"
   let (qo, co) := evs q (click 5 5)
   check "quit: a press outside does nothing"
       (co.isEmpty && (dialogOf qo).isSome && qo.mode == .confirmQuit && qo.buf.cur == q.buf.cur) ""
@@ -233,7 +234,8 @@ def run (check : Check) : IO Unit := do
   let (s3, _) :=
       evs s2 [.key (.ctrl 'h') { ctrl := true, shift := true }, .key .enter {}, .key (.char 'y') {},
         .key .enter {}]
-  check "replace dialog: it shows the title and its buttons" ((dialogOf s3).map (·.title) == some "Replace in Files" &&
+  check "replace dialog: it shows the title and its buttons"
+      ((dialogOf s3).map (·.title) == some "Replace in Files" &&
     (dialogOf s3).map (·.buttons.map (·.1)) == some #["Replace 4", "Cancel"] &&
     (dialogOf s3).map (·.body) == some #["Replace \"x\" → \"y\": 4 matches in 3 files?"])
     s!"{repr (dialogOf s3)}"

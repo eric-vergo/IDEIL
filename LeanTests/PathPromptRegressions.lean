@@ -123,7 +123,8 @@ def run (check : Check) : IO Unit := do
       (l1.isNone && !(← f.pathExists) && (← (tmp / "abc.bad").pathExists) && why.startsWith
         "version 7" && again.isEmpty) why
     let (m1, _) := update s0 (.app (.sessionIgnored why))
-    check "session: the ignored file message names the reason" (m1.message == s!"session file ignored: {why}") m1.message
+    check "session: the ignored file message names the reason" (m1.message == s!"session file \
+        ignored: {why}") m1.message
     -- a restored cursor column does not scroll the GUI's first view (initialState at 0 ×
     -- 0)
     let proj := tmp / "proj"

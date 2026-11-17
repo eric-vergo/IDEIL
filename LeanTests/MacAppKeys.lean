@@ -139,7 +139,8 @@ private def behaviourChecks (check : Check) : IO Unit := do
   check "Option-Backspace deletes the word left" (dw.buf.getLine 1 == "  def  := 22")
       (dw.buf.getLine 1)
   let dl := k s0 .backspace cmd
-  check "mac keys: Cmd-Backspace deletes to the line's start in the editor" (dl.buf.getLine 1 == " := 22")
+  check "mac keys: Cmd-Backspace deletes to the line's start in the editor"
+      (dl.buf.getLine 1 == " := 22")
       (dl.buf.getLine 1)
   -- Go Back / Forward: Control-minus from the editor and from the Explorer
   let jumped := (s0.gotoLocation { path := "/w/a.lean", selection := (⟨2, 4⟩, ⟨2, 4⟩) }).1
@@ -147,7 +148,8 @@ private def behaviourChecks (check : Check) : IO Unit := do
   check "Control-minus goes back (editor)" (p jumped == (2, 4) && p back == (1, 8))
       s!"{p jumped} {p back}"
   let fwd := k back (.char '-') { ctrl := true, shift := true }
-  check "mac keys: Control-Shift-minus goes forward in the location history" (p fwd == (2, 4)) s!"{p fwd}"
+  check "mac keys: Control-Shift-minus goes forward in the location history"
+      (p fwd == (2, 4)) s!"{p fwd}"
   let backT := k { jumped with focus := .sidebar } (.char '-') { ctrl := true }
   check "Control-minus goes back from the Explorer" (p backT == (1, 8)) s!"{p backT}"
   check "Cmd-minus stays Zoom Out (the shell's zoom keys)"
@@ -187,7 +189,8 @@ def findBarChecks (check : Check) : IO Unit := do
   let s0 := (update base (.key (.ctrl 'f') cmd)).1
   let s1 := "foo bar".foldl (fun s c => k s (.char c) {}) s0
   let fq (s : State) := s.find?.map fun f => (f.query, f.cursor)
-  check "mac keys: the find bar receives typed text with its cursor" (fq s1 == some ("foo bar", 7)) s!"{fq s1}"
+  check "mac keys: the find bar receives typed text with its cursor"
+      (fq s1 == some ("foo bar", 7)) s!"{fq s1}"
   check "find bar: Option-Left by word, Cmd-Left to the start, Cmd-Right to the end"
     (fq (k s1 .left alt) == some ("foo bar", 4) && fq (k s1 .left cmd) == some ("foo bar", 0) &&
      fq (k (k s1 .left cmd) .right cmd) == some ("foo bar", 7))

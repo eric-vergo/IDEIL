@@ -81,7 +81,8 @@ def run (check : Check) : IO Unit := do
   let t := { state false with site := { dir := "/w/_out/site/html-multi", url? := some "http://127.0.0.1:9/" } }
   let (_, tc) := evs t [.app (.readyPageFound (some "Ready-to-Prove/index.html"))]
   check "terminal: the page in the viewer" (hasJob tc (· == .viewerOpen "http://127.0.0.1:9/Ready-to-Prove/")) s!"{repr tc}"
-  check "ready to prove: the command is titled Blueprint: Ready to Prove" (Command.blueprintWorkQueue.title == "Blueprint: Ready to Prove") ""
+  check "ready to prove: the command is titled Blueprint: Ready to Prove"
+      (Command.blueprintWorkQueue.title == "Blueprint: Ready to Prove") ""
   -- the declaration at the cursor: a `section` (namespace kind in Lean's symbols) adds nothing
   let syms : Array UISymbol := #[
     { name := "RC", kind := "namespace", selection := (⟨0, 10⟩, ⟨0, 12⟩), depth := 0,
@@ -125,7 +126,8 @@ def run (check : Check) : IO Unit := do
       let n ← Ideil.Project.BlueprintAnchors.findNode noper "Cayley.Bad"
       check "real site (/tmp/noper5): Cayley.Bad through data-lean-decls" (n.isSome) s!"{n}"
   -- 3. the manifest fallback
-  check "ready to prove: splitHref splits a link into page and anchor" (splitHref "chap-a/#x" == ("chap-a/index.html", "x") && splitHref "A/B/#y" ==
+  check "ready to prove: splitHref splits a link into page and anchor"
+      (splitHref "chap-a/#x" == ("chap-a/index.html", "x") && splitHref "A/B/#y" ==
     ("A/B/index.html", "y") &&
     splitHref "#z" == ("index.html", "z") && splitHref "./p.html#a#b" == ("p.html", "a#b")) ""
   let m :=

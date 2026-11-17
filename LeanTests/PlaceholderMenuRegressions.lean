@@ -268,7 +268,8 @@ private def part3 (check : Check) : IO Unit := do
   let gitS :=
     { base with git := { base.git with enabled := true, root? := some "/w", branch := "main" } }
   let (ci, _) := Command.gitCommit.run gitS
-  check "placeholder menu: the Git commit dialog has a Commit button row" ((rowOf ci).map (·.1) == some "[Commit]")
+  check "placeholder menu: the Git commit dialog has a Commit button row"
+      ((rowOf ci).map (·.1) == some "[Commit]")
     s!"{ci.message}"
   let ci := typed ci "msg"
   let some (_, cc, cr) := rowOf ci | check "[Commit] row cell" false ""

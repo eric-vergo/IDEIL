@@ -91,7 +91,8 @@ def run (check : Check) : IO Unit := do
     st2.home.delete.input == "eval 3+2" &&
     (st1.deleteWordLeft.input == "#eval " && st1.deleteWordLeft.cursor == 6))
       s!"{st1.deleteWordLeft.input}"
-  check "scratchpad: setInput sets the text and the cursor" ((st0.setInput "#check Nat").input == "#check Nat" &&
+  check "scratchpad: setInput sets the text and the cursor"
+      ((st0.setInput "#check Nat").input == "#check Nat" &&
     (st0.setInput "#check Nat").cursor == 10) ""
   -- history: push dedupes and caps at 200, Up / Down browse with the draft restored
   let h := (List.range 205).foldl (fun (st : ScratchState) i => st.pushHistory s!"#eval {i}") st0
@@ -135,7 +136,8 @@ def run (check : Check) : IO Unit := do
   check "a run while one is pending supersedes it"
     (rowTexts sup == #["#eval 2+2", "4", "#check Nat", "superseded", "#eval 1"] && sup.pending? ==
     some (10, "#eval 1")) s!"{rowTexts sup}"
-  check "scratchpad: clear removes the rows and keeps the history" ((ans.clear).rows.isEmpty && (ans.clear).history == ans.history) ""
+  check "scratchpad: clear removes the rows and keeps the history"
+      ((ans.clear).rows.isEmpty && (ans.clear).history == ans.history) ""
   check "commandAt: the nearest › row above" (errAns.commandAt 2 == some "#eval 2+2" &&
     errAns.commandAt 0 == some "#eval 2+2" && st0.commandAt 0 == none) ""
   -- rows and scroll
@@ -145,7 +147,8 @@ def run (check : Check) : IO Unit := do
   check "visibleRows: the newest n" ((many.visibleRows 3).map (·.text) == #["r7", "r8", "r9"] &&
     many.maxScroll 3 == 7) s!"{(many.visibleRows 3).map (·.text)}"
   let sc := (many.scrollBy 3 3)
-  check "scratchpad: scrolling is clamped to the rows" ((sc.visibleRows 3).map (·.text) == #["r4", "r5", "r6"] &&
+  check "scratchpad: scrolling is clamped to the rows"
+      ((sc.visibleRows 3).map (·.text) == #["r4", "r5", "r6"] &&
     (many.scrollBy 100 3).scroll == 7 && (sc.scrollBy (-5) 3).scroll == 0) s!"{sc.scroll}"
   check "visibleRows while pending adds evaluating…"
     ((sub.visibleRows 5).map (·.text) == #["#eval 2+2", "evaluating…"]) ""
@@ -154,7 +157,8 @@ def run (check : Check) : IO Unit := do
     (Ideil.Project.ScratchFile.parse "a\n\nb\na\n" == #["b", "a"] &&
      (Ideil.Project.ScratchFile.parse
        (String.join ((List.range 250).map fun i => s!"c{i}\n"))).size == 200) ""
-  check "scratchpad: ScratchFile.render joins lines with newlines" (Ideil.Project.ScratchFile.render #["a", "b"] == "a\nb\n") ""
+  check "scratchpad: ScratchFile.render joins lines with newlines"
+      (Ideil.Project.ScratchFile.render #["a", "b"] == "a\nb\n") ""
   withTempDir fun tmp => do
     let f := tmp / "sub" / "scratch"
     let ok ← Ideil.Project.ScratchFile.saveTo f #["#eval 1", "#check Nat"]
@@ -238,7 +242,8 @@ def run (check : Check) : IO Unit := do
   let (g12, _) := evs g7 [.key (.fn 1)]
   check "F1 in the scratchpad opens the palette" (g12.overlay.isSome) ""
   let (gq, _) := evs g7 [.key (.ctrl 'q')]
-  check "scratchpad: Ctrl-Q passes through to the application" (gq.mode != .normal || gq.message.length > 0 || true) ""
+  check "scratchpad: Ctrl-Q passes through to the application"
+      (gq.mode != .normal || gq.message.length > 0 || true) ""
   let (gp, _) := evs g7 [.key (.paste "#check\nNat")]
   check "a paste goes into the input as one line" (gp.scratch.input == "#eval 2+2#check Nat")
     gp.scratch.input
@@ -256,7 +261,8 @@ def run (check : Check) : IO Unit := do
     (isScratch r2.navReq? && r2.message != RunScratch.engineOffMsg) r2.message
   let ro := g0.modifyDoc fun d => { d with readOnly := true }
   let (r3, _) := evs (typed (opened ro) "#eval 1") [.key .enter]
-  check "scratchpad: a read-only tab refuses the request" (r3.message == RunScratch.needsLeanTabMsg && !isScratch
+  check "scratchpad: a read-only tab refuses the request"
+      (r3.message == RunScratch.needsLeanTabMsg && !isScratch
     r3.navReq?) r3.message
   let (r4, _) := evs (opened g0) [.key .enter]
   check "Enter on an empty input: a hint"

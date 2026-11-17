@@ -161,14 +161,17 @@ private def stubPart (check : Check) : IO Unit := do
     ((g3.curWeb?.map (·.id)) == some 1) s!"{repr (g3.curWeb?.map (·.id))}"
 
 private def jumpPart (check : Check) : IO Unit := do
-  check "web jump: parse lean:decl/<pct> decodes a declaration name" (RunWebJump.parse? "lean:decl/Viewer.%C2%ABbeta%20gamma%C2%BB" ==
+  check "web jump: parse lean:decl/<pct> decodes a declaration name"
+      (RunWebJump.parse? "lean:decl/Viewer.%C2%ABbeta%20gamma%C2%BB" ==
     some (.decl "Viewer.«beta gamma»")) ""
   check "web jump: parse lean:source/<path>:<line>:<col> gives file, line and column"
     (RunWebJump.parse? "lean:source/Cayley/X.lean:12:4" == some (.source "Cayley/X.lean" 12 4)) ""
   check "parse lean:Name and non-lean URLs" (RunWebJump.parse? "lean:Test.other" ==
     some (.decl "Test.other") &&
     RunWebJump.parse? "http://x/#a" == none && RunWebJump.parse? "lean:" == none) ""
-  check "web jump: nodeUrl builds the page URL with the node anchor" (RunWebJump.nodeUrl "http://h:1/" "Chapter-One/index.html" "thm-alpha" == "http://h:1/Chapter-One/#thm-alpha" &&
+  check "web jump: nodeUrl builds the page URL with the node anchor"
+      (RunWebJump.nodeUrl "http://h:1/" "Chapter-One/index.html" "thm-alpha" ==
+        "http://h:1/Chapter-One/#thm-alpha" &&
     RunWebJump.nodeUrl "http://h:1" "index.html" "x" == "http://h:1/#x") ""
   -- the page is one of IDEiL's own sites (a blueprint served at `http://a/`): its links may act
   let served : State := { gui with site := { gui.site with url? := some "http://a/" } }
@@ -287,7 +290,8 @@ open Ideil.Project.BlueprintAnchors in
 private def anchorsPart (check : Check) : IO Unit := do
   check "splitNames: «…» keeps its spaces" (splitNames "Viewer.«beta gamma» Viewer.beta" ==
     #["Viewer.«beta gamma»", "Viewer.beta"]) ""
-  check "web jump: idInPage finds the element id of a declaration" (idInPage "<div class=\"n\" id=\"x1\" data-lean-decls=\"A.b C.d\">" "C.d" ==
+  check "web jump: idInPage finds the element id of a declaration" (idInPage "<div class=\"n\" \
+      id=\"x1\" data-lean-decls=\"A.b C.d\">" "C.d" ==
     some "x1" &&
     idInPage "<div id=\"x1\" data-lean-decls=\"A.b\">" "A" == none) ""
   let root : System.FilePath := fixture
@@ -336,7 +340,8 @@ private def anchorsPart (check : Check) : IO Unit := do
   let src2 ← resolveSource ("tests/fixtures" : System.FilePath) "Viewer/Alpha.lean"
   check "resolveSource: under a top-level directory (a package beside the root)"
     (src2 == some (("tests/fixtures" : System.FilePath) / "web-site" / "Viewer/Alpha.lean")) s!"{src2}"
-  check "web jump: resolveSource refuses a path with parent segments" ((← resolveSource root "../web-site/Viewer/Alpha.lean").isNone)
+  check "web jump: resolveSource refuses a path with parent segments"
+      ((← resolveSource root "../web-site/Viewer/Alpha.lean").isNone)
     ""
 
 open Ideil.Project.Serve in
@@ -351,14 +356,17 @@ private def servePart (check : Check) : IO Unit := do
   check "resolvePath: .. and encoded .. refused" (resolvePath "/../etc/passwd" == .forbidden &&
     resolvePath "/a/%2E%2E/b" == .forbidden &&
     resolvePath "/a%00b" == .forbidden && resolvePath "x" == .bad) ""
-  check "web serve: parseRange reads byte ranges" (parseRange "bytes=0-3" 10 == some (some (0, 3)) && parseRange "bytes=5-"
+  check "web serve: parseRange reads byte ranges"
+      (parseRange "bytes=0-3" 10 == some (some (0, 3)) && parseRange "bytes=5-"
     10 == some (some (5, 9)) &&
     parseRange "bytes=-4" 10 == some (some (6, 9)) && parseRange "bytes=20-30" 10 == some none &&
       parseRange "items=1-2" 10 == none) ""
-  check "web serve: parseRequest reads method, target and range" (parseRequest "GET /x HTTP/1.1\r\nHost: h\r\nRange: bytes=1-2" ==
+  check "web serve: parseRequest reads method, target and range"
+      (parseRequest "GET /x HTTP/1.1\r\nHost: h\r\nRange: bytes=1-2" ==
     some { method := "GET", target := "/x", range? := some "bytes=1-2", host? := some "h" } &&
     parseRequest "garbage" == none) ""
-  check "web serve: contentType maps file names to media types" (contentType "a.html" == "text/html; charset=utf-8" && contentType
+  check "web serve: contentType maps file names to media types"
+      (contentType "a.html" == "text/html; charset=utf-8" && contentType
     "x.woff2" == "font/woff2" && contentType "x.bin" == "application/octet-stream") ""
   let srv ← listen (← IO.FS.realPath fixture)
   try

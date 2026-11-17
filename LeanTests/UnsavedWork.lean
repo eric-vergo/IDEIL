@@ -77,7 +77,8 @@ def quitChecks (check : Check) : IO Unit := do
   check "quit: Ctrl-Q in it quits, still not checking again"
     (c2.contains .quit && q2.quitUncopiedAsked && q2.quitKeeps) ""
   let (q3, c3) := update q (.key .esc {})
-  check "unsaved work: Esc at the quit dialog stays in the editor" (!c3.contains .quit && q3.dialog?.isNone) ""
+  check "unsaved work: Esc at the quit dialog stays in the editor"
+      (!c3.contains .quit && q3.dialog?.isNone) ""
   let (q4, c4) := Command.quit.run q3
   check "quit: a new quit command checks the copies again"
     (c4.contains .quit && !q4.quitUncopiedAsked) ""

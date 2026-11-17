@@ -71,7 +71,8 @@ def auditTests (check : Check) : IO Unit := do
   check "Comparator: a Challenge with errors gives no match verdict"
     (Comparator.incomplete? (e chal (errors := 1)) (e chal) == some "Challenge.lean has errors: 1")
       ""
-  check "comparator: complete answers compare as complete" (Comparator.incomplete? (e chal) (e chal) == none) ""
+  check "comparator: complete answers compare as complete"
+      (Comparator.incomplete? (e chal) (e chal) == none) ""
   -- a save drops the kept answers of the other files (they may name what it defined)
   let kept : State := { (pairState (chalBusy := false)) with
     auditCache := #[{ e chal with path := "/w/Challenge.lean" },
@@ -89,7 +90,8 @@ def auditTests (check : Check) : IO Unit := do
   -- elaboration done: it asks; an answer without a finished elaboration is asked again
   let s3 := s2.modifyDoc fun d => { d with progressLine := none }
   let (s4, _) := s3.update (.tick 20)
-  check "comparator: the audit is asked once when the engine is idle" ((s4.navReq?.map (·.kind)) == some .audit) ""
+  check "comparator: the audit is asked once when the engine is idle"
+      ((s4.navReq?.map (·.kind)) == some .audit) ""
   let (s5, _) := (answer s4 #[] (ready := false)).update (.tick 30)
   let (s6, _) := s5.update (.tick 40)
   check "an unready answer is asked again"
@@ -233,7 +235,8 @@ def p3Tests (check : Check) : IO Unit := do
   check "`1 fix (Cmd-.)` kept in a 140-column chrome status bar"
     ((st.splitOn "1 fix (Cmd-.)").length > 1 && st.length ≤ 140) st
   -- the commit summary
-  check "git: the commit summary is shortened to hash and subject" (State.commitSummary "[main c170035] qa9 commit from IDEiL" ==
+  check "git: the commit summary is shortened to hash and subject"
+      (State.commitSummary "[main c170035] qa9 commit from IDEiL" ==
     "c170035 qa9 commit from IDEiL" &&
     State.commitSummary "[main (root-commit) 1a2b3c4] first" == "1a2b3c4 first" &&
       State.commitSummary "nothing" == "nothing") ""
@@ -275,9 +278,11 @@ def p3Tests (check : Check) : IO Unit := do
     (statusText sd)
   -- a diff tab's breadcrumbs are its title
   let crumbs := (Chrome.breadcrumbParts sd).map (·.1)
-  check "diff: the diff tab breadcrumb names the file and HEAD" (crumbs == #["a.lean ⇄ HEAD"]) s!"{crumbs}"
+  check "diff: the diff tab breadcrumb names the file and HEAD"
+      (crumbs == #["a.lean ⇄ HEAD"]) s!"{crumbs}"
   let (sc, _) := gs.compareDiff "/r/a.lean" #["z"] "B2.lean" "/private/tmp/qa9/gr/B2.lean"
-  check "compare: the compare tab breadcrumb names both files" ((Chrome.breadcrumbParts sc).map (·.1) ==
+  check "compare: the compare tab breadcrumb names both files"
+      ((Chrome.breadcrumbParts sc).map (·.1) ==
     #["a.lean ⇄ B2.lean"])
     s!"{(Chrome.breadcrumbParts sc).map (·.1)}"
   -- a capped search ends with a truncation row

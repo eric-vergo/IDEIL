@@ -85,7 +85,8 @@ private def hexTests (check : Check) : IO Unit := do
         ""
   check "hex: Core.Hex.hexLower pads, never cuts"
     (Hex.hexLower 0xab 4 == "00ab" && Hex.hexLower 0xabc 2 == "abc" && Hex.hexLower 0 0 == "0") ""
-  check "hex: Core.Hex.rgbHexUpper prints an upper-case colour" (Hex.rgbHexUpper 1 0xab 255 == "#01ABFF") ""
+  check "hex: Core.Hex.rgbHexUpper prints an upper-case colour"
+      (Hex.rgbHexUpper 1 0xab 255 == "#01ABFF") ""
 
 /-! ## `key = value` files and clamping -/
 

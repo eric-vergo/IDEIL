@@ -109,7 +109,8 @@ def readerTests (ck : Check) (root : System.FilePath) : IO Unit := do
     ((mods[1]?.map (·.source)) == some (root / "W" / "B.lean"))
     s!"{mods[1]?.map (·.source)}"
   let own ← Ilean.modules root (withPackages := false)
-  ck "ilean: modules without packages lists the project's own modules" (own.size == 3) s!"{own.size}"
+  ck "ilean: modules without packages lists the project's own modules"
+      (own.size == 3) s!"{own.size}"
   ck "Ilean.moduleFile? finds a package's module without listing them all"
     ((← Ilean.moduleFile? root `P.Lib).any (·.package == "P") &&
      (← Ilean.moduleFile? root `W.Z).isNone) ""

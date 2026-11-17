@@ -121,7 +121,8 @@ def run (check : Check) : IO Unit := do
        #[.lean, .markdown] &&
      Lang.lean.commentPrefix == some "--" && Lang.toml.commentPrefix == some "#" &&
        Lang.json.commentPrefix == none) ""
-  check "language: isProjectConfig recognises project files" (Lang.isProjectConfig "/r/lakefile.lean" && Lang.isProjectConfig
+  check "language: isProjectConfig recognises project files"
+      (Lang.isProjectConfig "/r/lakefile.lean" && Lang.isProjectConfig
     "lakefile.toml" &&
     Lang.isProjectConfig "/r/lake-manifest.json" && Lang.isProjectConfig "lean-toolchain" &&
     !Lang.isProjectConfig "/r/Main.lean" && !Lang.isProjectConfig "README.md") ""
@@ -133,7 +134,8 @@ def run (check : Check) : IO Unit := do
     check s!"scan {f}: well formed, back to the initial state at EOF"
       (wellFormed lines sp && st == Scan.initState lang && sp.any (!·.isEmpty)) s!"{repr st}"
     let c := Scan.Cache.build lang lines
-    check s!"Scan.Cache {f}" (c.starts.size == lines.size + 1 && c.starts.back? ==
+    check s!"Scan.Cache: {f} has one start per line and splices consistently"
+        (c.starts.size == lines.size + 1 && c.starts.back? ==
       some (Scan.initState lang) &&
       (Scan.Cache.deleteLines (Scan.Cache.insertLines c 2 3) 3 3).starts.size == c.starts.size) ""
   let md := linesOf (← IO.FS.readFile (fix / "sample.md"))
@@ -343,7 +345,8 @@ def run (check : Check) : IO Unit := do
   check "script: the TOML row under its cell" (labelAt g1 scriptToml.1 scriptToml.2 == "TOML")
     (labelAt g1 scriptToml.1 scriptToml.2)
   let (g2, _) := evs g1 [press scriptToml.1 scriptToml.2, release scriptToml.1 scriptToml.2]
-  check "script: the language flow applies TOML to the tab" (g2.cur.lang == .toml && g2.overlay.isNone) g2.cur.lang.name
+  check "script: the language flow applies TOML to the tab"
+      (g2.cur.lang == .toml && g2.overlay.isNone) g2.cur.lang.name
   let script ← IO.FS.readFile "tests/gui/lang_mouse.txt"
   check "script: mouse-only steps, the status item and the TOML row pressed by name"
     ((Script.parse script).toOption.any (·.size > 3) &&

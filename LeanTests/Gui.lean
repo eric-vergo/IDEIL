@@ -426,7 +426,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let col := State.textLeft
   check r "cursor placed at text start" (log.contains s!"cursor {col} 0") s!"{log}"
   check r "all rows painted on first frame" (runRows log == (List.range 12)) s!"{runRows log}"
-  check r "gui draw: the document text is drawn" ((runs log).any (fun l => (l.splitOn "def x := 1").length > 1))
+  check r "gui draw: the document text is drawn"
+      ((runs log).any (fun l => (l.splitOn "def x := 1").length > 1))
   check r "status bar is reverse"
       ((runs log).any fun l => l.startsWith "run 0 11 " && l.endsWith "reverse")
   -- After `prepareFrame` the keyword is its own run with the Dark+ keyword colour, bold
@@ -474,7 +475,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let lb := Stub.backend lr
   lr.keys.set #[.char 'h', .char 'i', .enter]
   let some sh ← step lb {} { st := stateOf "" 60 12 } | check r "loop step" false; return
-  check r "gui loop: typed text reaches the buffer" (sh.st.buf.lines == #["hi", ""]) s!"{sh.st.buf.lines}"
+  check r "gui loop: typed text reaches the buffer"
+      (sh.st.buf.lines == #["hi", ""]) s!"{sh.st.buf.lines}"
   -- typing marks the buffer dirty, which retitles the window before the frame (in the GUI's own
   -- `name • — IDEiL` format)
   let log ← Stub.take lr
@@ -579,7 +581,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   -- the quit dialog closed
   let sh ← runCmds {} (platformOf mb)
       { sh with st := { sh.st with mode := .normal, overlay := none } } #[.requestPaste]
-  check r "gui loop: a paste request inserts the clipboard text" (sh.st.buf.lines == #["abpasted"] && sh.changed)
+  check r "gui loop: a paste request inserts the clipboard text"
+      (sh.st.buf.lines == #["abpasted"] && sh.changed)
     s!"{sh.st.buf.lines}"
   -- `.openFile` from the loop opens a tab; the tab bar takes row 0
   let tmp ← IO.FS.createTempDir
@@ -595,7 +598,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
   let log ← Stub.take or_
   check r "openFile: second tab active" (sh3.st.docs.size == 2 && sh3.st.active == 1 &&
     sh3.st.buf.lines == #["def other := 1"]) s!"{sh3.st.docs.size} {sh3.st.buf.lines}"
-  check r "gui loop: opening a file retitles the window" (log.contains "title other.lean — IDEiL") s!"{log}"
+  check r "gui loop: opening a file retitles the window"
+      (log.contains "title other.lean — IDEiL") s!"{log}"
   check r "openFile: tab bar on row 0" ((runs log).any fun l =>
     (l.splitOn " ").getD 2 "" == "0" && (l.splitOn "other.lean").length > 1) s!"{log}"
   check r "openFile: text moves to row 1" ((runs log).any fun l =>
@@ -703,7 +707,8 @@ def coreChecks (r : IO.Ref Result) : IO Unit := do
       ⟨0, 11⟩ ((Buffer.ofString "#check Nat.").setCursor ⟨0, 11⟩) }
   let _ ← frame b none (render cs 60 12)
   let log ← Stub.take rec_
-  check r "gui draw: the completion popup is drawn" ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
+  check r "gui draw: the completion popup is drawn"
+      ((runs log).any (fun l => (l.splitOn "succ").length > 1) &&
     (runs log).any (fun l => (l.splitOn "pred").length > 1)) s!"{runs log}"
 
 -- one `do` block of every module's run: deeper than the default limit
