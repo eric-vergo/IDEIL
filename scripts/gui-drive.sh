@@ -2,7 +2,7 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Run ideil-gui under a step script (IDEIL_GUI_SCRIPT, IdeilGui/Script.lean, docs/QA-GUI.md)
-# and print the PNG every `shot` step wrote. Deterministic repros and CI; for real-input QA passes
+# and print the PNG every `shot` step wrote. Deterministic repros and CI; for real input
 # use scripts/mac-drive.sh.
 # Usage: bash scripts/gui-drive.sh <script> [file.lean ...]
 #   The files are copied into a temp dir first (the app edits them); none: an empty scratch.lean.

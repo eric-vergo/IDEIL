@@ -473,7 +473,7 @@ if problems:
 PY
 
 echo "api-coverage: $(cat "$scratch/stats.txt")"
-echo "api-coverage: allow-list (manual/api-allow.txt; must be empty before the round closes):"
+echo "api-coverage: allow-list (manual/api-allow.txt; meant to be empty):"
 if [ -s "$scratch/allow.txt" ]; then sed 's/^/   /' "$scratch/allow.txt"; else echo "   (empty)"; fi
 if [ "$update" = 1 ]; then
   rm -rf manual/Manual/Api manual/Manual/Api.lean
