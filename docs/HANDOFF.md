@@ -12,6 +12,11 @@ the repository; this file and the rules are not part of the published tree (`scr
   (`docs/qa/round8/accept/ACCEPT-FINAL.md`); FX-ACC8 fixed its findings and three from the two reviews made
   before the release and ran the four rows again (`docs/status/FX-ACC8.md`). **Not done: a full acceptance on
   the tree with FX-ACC8, the independent final check against the installed app, the install.**
+- FX-FINAL landed after the full acceptance (25 of 25 rows): one rule for a second checker's acceptance on the
+  tab, in the gutter, in the bar and in a press's words (`docs/proved/MARKS.md`, "The rule of the tick"), the
+  verdict oracle settling on the bridge's own rest report, the drive tool's path rule by checkout, and
+  `scripts/release-build.sh` (how a release is cut: `docs/MAC-APP.md`). **Not done: the public release itself
+  (push of the one commit, the image, a Developer ID signature and notarization), the install.**
 - Two builds of one tree: the product (`lake build ideil-product ideil-gui-product`, what `scripts/bundle-app.sh`
   ships, no test hooks) and the test build (`lake build ideil ideil-gui`) the suites run on.
 - Counts in FX-ACC8's runs: unit 1,095; GUI stub 6,614 + the timing shard; engine suite 468; terminal suite
@@ -161,4 +166,4 @@ Design notes `docs/design/`; what "proved" means `docs/proved/`; measurement rec
 security of IDEiL's own code `docs/SECURITY.md`, `docs/HARDENING.md`; features `docs/FEATURES.md`; the manual
 `manual/` (also in the app: Help ▸ Documentation), its Architecture part the code map; GUI testing
 `docs/QA-GUI.md`; non-Lean files `docs/PURITY.md`; third-party code `docs/THIRD-PARTY.md`; the published tree
-`scripts/release-tree.sh` and its check `scripts/release-check.sh`.
+`scripts/release-tree.sh`, its check `scripts/release-check.sh`, and the release build `scripts/release-build.sh`.
