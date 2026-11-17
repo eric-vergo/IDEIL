@@ -22,6 +22,8 @@ lake exe ideil-reach list        every finding with its state and one chain of r
 lake exe ideil-reach selftest    the plants: each must be reported, each control must not
 lake exe ideil-reach plants      a trust check removed from each start site in turn: each
                                  planted module must fail to compile
+lake exe ideil-reach try F.lean  what the gate reports for the declarations of the file F.lean,
+                                 compiled against the built tree as if it were part of the product
 lake exe ideil-reach c-record    rewrite scripts/c-symbols.txt from the built objects
 ```
 
@@ -324,6 +326,36 @@ def selftest : IO UInt32 := do
     {Plants.cExpected.length + Plants.objcExpected.length + Plants.imageExpected.length} C plants)"
   return if ok then 0 else 1
 
+/-- `try FILE`: compiles the Lean file as a module of its own against the built tree, treats it as
+part of the product and prints what the gate reports for its declarations: a way to see whether
+a construct would be caught. Exit 0 when nothing is reported, 1 otherwise, 2 when it does not
+compile. -/
+def tryFile (file : String) : IO UInt32 := do
+  let sysroot ← findSysroot
+  let dir ← IO.FS.createTempDir
+  try
+    IO.FS.writeFile (dir / "ReachTry.lean") (← IO.FS.readFile file)
+    let path := ":".intercalate ((← searchPathRef.get).map (·.toString))
+    let out ← IO.Process.output {
+      cmd := (sysroot / "bin" / "lean").toString
+      args := #[s!"--root={dir}", "-o", (dir / "ReachTry.olean").toString,
+        (dir / "ReachTry.lean").toString]
+      env := #[("LEAN_PATH", some path)] }
+    if out.exitCode != 0 then
+      IO.println s!"{file} does not compile:\n{out.stdout}{out.stderr}"
+      return 2
+    searchPathRef.modify (dir :: ·)
+    let w ← World.load sysroot #[`ReachTry]
+    let cDefined : Std.HashSet String :=
+      (← Objects.read ".").objs.foldl (fun s o => o.defines.foldl (·.insert ·) s) {}
+    let problems := (leanProblems (analyse w classes).lines classes cDefined).filter fun p =>
+      (p.splitOn ": ReachTry: ").length > 1
+    for p in problems do IO.println p
+    IO.println s!"ideil-reach: try: {problems.size} declaration report(s) for {file}"
+    return if problems.isEmpty then 0 else 1
+  finally
+    IO.FS.removeDirAll dir
+
 /-- Whether the Lean file `file` compiles against the built tree, and the compiler's output. -/
 def compiles (sysroot : System.FilePath) (file : System.FilePath) : IO (Bool × String) := do
   let path := ":".intercalate ((← searchPathRef.get).map (·.toString))
@@ -391,10 +423,11 @@ def run (args : List String) : IO UInt32 := do
   | ["list"] => list
   | ["selftest"] => selftest
   | ["plants"] => plants
+  | ["try", file] => tryFile file
   | ["c-record"] => cRecord
   | _ =>
-    IO.eprintln "usage: ideil-reach check | list | selftest | plants | c-record (from the \
-      repository root)"
+    IO.eprintln "usage: ideil-reach check | list | selftest | plants | try FILE.lean | c-record \
+      (from the repository root)"
     return 2
 
 end LeanTests.Reach
