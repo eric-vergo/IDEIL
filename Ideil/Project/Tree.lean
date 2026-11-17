@@ -148,7 +148,8 @@ def walkEntryWith (links : WalkLinks) (rootReal : String) (p : System.FilePath) 
 
 /-- **The one tree walk of the product**: the files under `root` as paths relative to it, by the
 rules `r`; the second component says whether the cap was hit. Every recursive walk of IDEiL's
-folders goes through it (`scripts/walk-check.py` fails on any other).
+folders goes through it (the reach gate, `lake exe ideil-reach check`, fails on a declaration
+that lists a folder and is not named in its lists).
 
 The real directories come first, depth-first in listing order (a folder's files before its
 subfolders); then the symbolic links to directories found on the way, in the order found (a

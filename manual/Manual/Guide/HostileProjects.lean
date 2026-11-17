@@ -132,12 +132,21 @@ project's libraries and plugins) start only through functions that take a *permi
 only the trust decision can make. A place whose trust check was removed has no permit to pass,
 and IDEiL does not compile ({api}`Ideil.Rt.Permit`).
 
-*A listing.* {file}`scripts/spawn-check.py` reads IDEiL's sources and names every use of what goes
-around a permit: the ungated start (for IDEiL's own tools by full path, your shell, the browser,
-the bin), Lean's own process calls, raw code loading, the two other makers of a permit, the test
-build's switches, and in the C layer every mention of a start or load function, also through a
-function pointer. A new use anywhere fails it. Its self-tests plant each kind of bypass and
-require that the listing or the compiler refuses it.
+*A check of the built program.* The type stops a start that forgot its permit; it does not stop
+code that starts a program some other way. So after every build a check
+({file}`LeanTests/Reach.lean`, `lake exe ideil-reach check`) reads what the compiler produced, not
+the source text: every declaration of IDEiL from which a process start, a load of native code, an
+import of compiled modules, an elaboration or an evaluation can be reached must be a function
+that takes a permit, or be named in a list with its reason (IDEiL's own tools by full path, your
+shell, the browser, the bin); so must whatever makes a permit, opens a file outside the bounded
+readers or lists a folder outside the one tree walk. For the C layer it compares the symbols
+every compiled file imports with a record, so a new call out of it fails until it is read and
+recorded. Its self-test plants each way around it knows (a start under another name, behind an
+`open`, through the runtime's own symbols, kept in a table; `forkpty`, a class looked up by name,
+a raw system call) and requires each to be reported. It cannot see what a function that holds a
+permit does with it, a name put together while the program runs, or code IDEiL does not build
+itself (Lean's runtime, the system's libraries); {file}`docs/SECURITY.md` (row S-33) lists these
+limits.
 
 *A hostile project.* A GUI flow opens a project whose lakefile, Lean files, git settings and
 hooks write marker files when they run, whose blueprint and figure reach outside through inputs,

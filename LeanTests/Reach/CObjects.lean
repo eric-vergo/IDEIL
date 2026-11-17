@@ -23,8 +23,8 @@ without the C library).
 
 ## What this does not see
 
-* Which function of an object uses an import, and how often (`scripts/spawn-check.py` counts the
-  names per function in the source text).
+* Which function of an object uses an import, and how often: the record is per object (every
+  file of `c/` is under 100 lines).
 * A name built at run time (characters put together, a string read from a file) and handed to
   an import the object is allowed, such as `dlsym` in the engine's launcher or a message sent
   with a selector made at run time.

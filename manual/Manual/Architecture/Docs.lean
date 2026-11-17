@@ -167,7 +167,7 @@ the brand's teal, navy and gold (`IdeilArt.Brand`).
   (`Manual.Figures.Data`): the layer graph the real imports between IDEiL's modules and the layer
   table {file}`scripts/layers.txt`; the process picture the starts behind a permit (the callers of
   {name}`Ideil.Rt.Permit.spawn` and {name}`Ideil.Rt.Permit.run`) and the table of the other
-  starts in {file}`scripts/spawn-check.py`; the trust picture and the states of a tab's mark call
+  starts in {file}`LeanTests/Reach/Allow.lean`; the trust picture and the states of a tab's mark call
   the functions and enumerate the constructors they show. Each has a check that stops the build when
   the drawing and the code disagree (a module without a layer or importing above it, a start site
   the picture does not place, a callout whose target a shot no longer has). Lake tracks only a

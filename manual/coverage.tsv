@@ -709,6 +709,10 @@ pending	The Comparator's match needs a Challenge without errors	comparator
 pending	Figures in the manual drawn by PILean	arch-docs-figures
 pending	A tab's check mark is a statement of a running engine	marks
 pending	Workspace trust is held by a type	guide-hostile-projects
+pending	The trust gate, the bounded readers and the one tree walk are checked	hostile-tests
+pending	The shipped programs read only documented variables	scripted-runs
+pending	A second checker's verdict is taken only	env-lean
+pending	`ideil-engine`: a folder command that fails	env-lean
 pending	A generated site says *proved* only after a kernel replay	marks-site
 pending	Generated blueprint site's kernel replay while it runs	blueprint-generated-site
 pending	A file is shown as checked only when it was checked with the options its project sets	marks-editor

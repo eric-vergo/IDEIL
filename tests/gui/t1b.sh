@@ -887,7 +887,8 @@ PY
           if ! hostile_setup "$h"; then echo "t1b: FAIL (hostile $gate: fixture)"; fail=1; rm -rf "$h"; continue; fi
           sfail="$fail"; ssum="$summary"
           # a gate whose evidence takes a program's time has a flow that waits for it (the marker, the logged call)
-          hflow=tr_hostile_hole; [ -f "tests/gui/tr_hostile_hole_$gate.txt" ] && hflow="tr_hostile_hole_$gate"
+          case "$gate" in engine) hflow=tr_hostile_hole_engine ;; lake) hflow=tr_hostile_hole_lake ;;
+            git) hflow=tr_hostile_hole_git ;; *) hflow=tr_hostile_hole ;; esac
           HOSTILE_EXTRA="IDEIL_TRUST_HOLE=$gate HOSTILE_DIR=$h" hostile_run "$h" "hole" "$hflow" "$h/trust-empty" "$h/src/Marker.lean" "$h/src/README.md" >/dev/null 2>&1
           fail="$sfail"; summary="$ssum"  # the flow's own result is not the point: its detector is
           hostile_stop "$h"

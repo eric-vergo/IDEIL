@@ -438,7 +438,8 @@ def readUser (p : System.FilePath) (cap : Nat := userFileMax) (truncate : Bool :
 /-- All bytes of the file at `p`, read by `readUser` (so no path stalls the caller): fails with
 the reason for anything that is not a regular file of at most `cap` bytes (a directory, a FIFO,
 a device, a socket, a symbolic link loop, a larger file) and for a missing file. Every whole-file
-read in IDEiL goes through here or `readUser` (`scripts/open-check.py`). -/
+read in IDEiL goes through here or `readUser` (the reach gate, `lake exe ideil-reach check`,
+fails on a declaration that opens a file and is not named in its lists). -/
 def readBytes (p : System.FilePath) (cap : Nat := userFileMax) : IO ByteArray := do
   match ← readUser p cap with
   | .ok b _ => return b
@@ -679,8 +680,8 @@ made, the spawn itself), every descriptor the set-up opened is closed and the pl
 
 Ungated: this primitive asks no workspace trust. A child that runs a folder's code starts through
 `Ideil.Rt.Permit.spawn`, which takes the proof that trust allowed it; this name is used directly
-only for IDEiL's own tools and the user's own programs, each use named in
-`scripts/spawn-check.py`. -/
+only for IDEiL's own tools and the user's own programs, each use named in the reach gate's lists
+(`LeanTests/Reach/Allow.lean`). -/
 def spawnUngated (a : SpawnArgs) : IO Child := do
   let opened ← IO.mkRef (#[] : Array Fd)  -- every descriptor opened here: closed on any failure
   let guard ← IO.mkRef (none : Option UInt64)
