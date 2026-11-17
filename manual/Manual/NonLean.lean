@@ -1258,7 +1258,8 @@ file := "macOS-app-shell"
   The Library's catalogue (Help ▸ Library): the Lean books and games with their authors, licences
   as their files state them, sources, pinned revisions and sizes; read by Ideil.Project.Library
   from the bundle's `Contents/Resources/library/` or the source tree. Why not Lean: Data in IDEiL's
-  `key = value` format, so an author's licence answer changes a row, not code. Licence: Apache-2.0.
+  `key = value` format, so a change of an item is a change of a row, not of code. Licence:
+  Apache-2.0.
 
 
 # Generators

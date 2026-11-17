@@ -68,8 +68,7 @@ what IDEiL uses it for.
 * [`Noto-Sans-Mono-OFL-1.1.txt`](licenses/Noto-Sans-Mono-OFL-1.1.txt): Noto Sans Mono (the
   Reference's code fallback), under the SIL Open Font License 1.1.
 * [`Verso-Blueprint-Apache-2.0.txt`](licenses/Verso-Blueprint-Apache-2.0.txt): verso-blueprint, the
-  blueprint site generator in the app: Apache 2.0, as its source files state (its repository has
-  no licence file).
+  blueprint site generator in the app: Apache 2.0, as its source files state.
 * [`SubVerso-Apache-2.0.txt`](licenses/SubVerso-Apache-2.0.txt),
   [`Verso-Slides-Apache-2.0.txt`](licenses/Verso-Slides-Apache-2.0.txt),
   [`Illuminate-Apache-2.0.txt`](licenses/Illuminate-Apache-2.0.txt): SubVerso, verso-slides and

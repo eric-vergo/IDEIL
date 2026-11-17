@@ -372,7 +372,7 @@ date and sha256 above.
   the fonts (the notice stays in each font's metadata; the text is in `Contents/Resources/licenses/`). Credits
   names "KaTeX © Khan Academy and other contributors, MIT; KaTeX fonts © Design Science, Inc. and Khan
   Academy, SIL Open Font License 1.1".
-- Conditions of the OFL when the fonts are bundled (for the release-rights audit): the fonts may be bundled
+- Conditions of the OFL when the fonts are bundled: the fonts may be bundled
   and redistributed with software, also commercial, but not sold by themselves; each copy must carry the
   copyright notice and the licence text (as a file, a header or metadata); the fonts and any modified version
   stay under the OFL; a modified version must not use a Reserved Font Name (`KaTeX_*`) without written
@@ -479,7 +479,7 @@ here.
   `54e83e8e886c960ae86deb160e52c8f234290364`, fetched shallow by `scripts/books-build.sh --fetch` and built
   offline by it with the forks' Verso (`verso` `ea2e2ab3`, `subverso` `f53c070f`, the manual's pins).
 - Licence: the repository's `LICENSE` is the Apache License 2.0, at repository level; the prose is not
-  licensed separately, so the whole book is treated as Apache-2.0 (a row of the release-rights audit). The
+  licensed separately, so the whole book is treated as Apache-2.0. The
   repository has no `NOTICE` file. Text: `vendor/licenses/Lean-Language-Reference-Apache-2.0.txt`
   (identical to the tag's `LICENSE`).
 - What else the site carries:
@@ -570,9 +570,8 @@ here.
   reveal.js 5.1.0 (Hakim El Hattab; MIT, `reveal.js-MIT.txt`), highlight.js theme styles (Ivan Sagalaev;
   BSD 3-Clause, `highlight.js-BSD-3-Clause.txt`), marked 11.1.1 (MIT, the same text as `marked-MIT.txt`),
   and one reveal.js theme font, Source Sans Pro (Adobe; SIL OFL 1.1, `Source-Sans-Pro-OFL-1.1.txt`).
-  verso-slides' other theme fonts (League Gothic, whose `LICENSE` names the SIL Open Font License without
-  its text, and Lato, Montserrat, Open Sans, News Cycle, Quicksand and Ubuntu, fetched from Google Fonts
-  without a licence text) are **not shipped**: `scripts/generator-build.sh` leaves them out of the
+  verso-slides' other theme fonts (League Gothic, Lato, Montserrat, Open Sans, News Cycle, Quicksand and
+  Ubuntu) are **not shipped** (IDEiL ships a font only together with its licence text): `scripts/generator-build.sh` leaves them out of the
   generator's copy of verso-slides (a sparse checkout; generated sites do not use them), and
   `scripts/bundle-app.sh` (`slide_font_problems`) fails a bundle in which any of their files appears.
 - Not shipped: the Lean runtime (the library binds to the user's installed toolchain, checked against the

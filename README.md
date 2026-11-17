@@ -28,7 +28,8 @@ lake build ideil-gui
 ```
 
 `scripts/bootstrap.sh` installs elan if it is missing and the pinned Lean toolchain (elan's default
-toolchain is left as it is), the Python and Node packages of the test harness, and clones
+toolchain is left as it is), the Python and Node packages of the test harness (Playwright with
+Chromium among them), and clones
 [lean4lean](https://github.com/digama0/lean4lean) at a pinned commit into `vendor/lean4lean` with
 the patch in `vendor/patches/`. `lake build` needs that clone. Read the script before you run it: it
 downloads.
@@ -78,7 +79,8 @@ runs the build with warnings as errors, the unit suites, the suite that drives t
 without a window, the terminal suite (the real `ideil` in a pseudo-terminal), the engine suite, the
 fuzz targets, the proofs with their axiom check, the static checks (style, layering, the ledger of
 non-Lean files, the reach of the built programs, documentation coverage) and the manual's build. It
-prints one line per stage and one summary line. The suites run under a scratch home folder and do not read or write your
+prints one line per stage and one summary line. The suites run under a scratch home folder and do
+not read or write your
 settings.
 
 ```sh
@@ -89,7 +91,8 @@ builds `proofs/` alone, replays it in the kernel with `leanchecker` and checks i
 suites that drive the built app through scripted flows, as hidden windows, are described in
 [`docs/QA-GUI.md`](docs/QA-GUI.md).
 [`docs/FEATURES.md`](docs/FEATURES.md) lists the features against the tests that cover them, by
-test layer; a row is covered when at least one layer has a test, and cells without one say `none`.
+test layer; a row counts as covered when one of the four test layers has a test, and cells
+without one say `none`.
 
 ## What is proved, and what is not
 
@@ -99,10 +102,10 @@ test layer; a row is covered when at least one layer has a test, and cells witho
 - Each theorem is about named functions that the product calls: for example the text buffer's
   edits, undo, the wheel's bookkeeping, the parsing of a `lean-toolchain` file, the buttons the
   Library offers. It is a statement about those functions and no more.
-- `proofs/ProofsCheck.lean` fails the build unless every declaration there rests only on Lean's
-  three standard axioms, `propext`, `Classical.choice` and `Quot.sound`: no `sorry`, no axiom of
-  the package's own, no `native_decide`. The built modules are replayed through `leanchecker`
-  first.
+- `scripts/proofs-check.sh` (with `proofs/ProofsCheck.lean`) fails unless every declaration of
+  the package rests only on Lean's three standard axioms, `propext`, `Classical.choice` and
+  `Quot.sound`: no `sorry`, no axiom of the package's own, no `native_decide`. The built modules
+  are replayed through `leanchecker` first.
 - **The program as a whole is not verified.** Most of IDEiL (the drawing, the engine's use of Lean,
   the C and Objective-C layer, everything that talks to the system) has tests and no theorem.
   [`docs/SECURITY.md`](docs/SECURITY.md) says row by row which behaviour has a test and which also

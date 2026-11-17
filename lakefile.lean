@@ -72,8 +72,6 @@ API, which Homebrew's dynamic library does not export. The macOS SDK comes from 
 * `docs/PURITY.md`: every C and Objective-C file and the function each one exports.
 * `docs/decisions/WP-14-main-thread.md`: the main-thread trampoline.
 * `docs/decisions/mac-sdk-tapi.md`: the SDK choice in `macSdkPath`.
-* `docs/status/WP6-B4.md`: the tables, the header tracking, and how a change to this file is
-  checked (the objects' traces and the executables' link files compared before and after).
 -/
 
 open Lake DSL

@@ -705,7 +705,7 @@ note says why, also for a file that stopped while its tab was hidden, when the t
 - "The Lean v4.34.1 worker for this file stopped with a fatal error (see the file's first error);
   a build or Restart Engine starts it again";
 - "The Lean v4.34.1 worker for this file crashed again after it was started again (likely a stack
-  overflow or a bug in Lean); an edit or Restart Engine starts it again".
+  overflow or a fault in the worker); an edit or Restart Engine starts it again".
 
 A stopped file is never shown as checked, and the rest of the editor keeps working. A request that
 crashes the worker twice for the same text switches its feature off for that file only, until the

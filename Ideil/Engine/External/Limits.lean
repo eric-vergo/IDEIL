@@ -92,11 +92,11 @@ def workerCrashed (toolchain label : String) : String :=
     error); a build or Restart Engine starts it again"
 
 /-- The note when the server's worker for the file crashed again right after IDEiL started it
-again for the same text (a crash every time: a stack overflow or a bug in Lean): an edit or
+again for the same text (a crash every time: a stack overflow or a fault in the worker): an edit or
 Restart Engine starts it again. -/
 def workerCrashLoop (toolchain label : String) : String :=
   s!"{(workerName toolchain label).capitalize} crashed again after it was started again (likely \
-    a stack overflow or a bug in Lean); an edit or Restart Engine starts it again"
+    a stack overflow or a fault in the worker); an edit or Restart Engine starts it again"
 
 /-- The features only IDEiL's own engine has: each needs the elaborator's environments or info trees
 in IDEiL's own process, which Lean's language server keeps to itself. -/

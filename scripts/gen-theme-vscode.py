@@ -1379,8 +1379,8 @@ RENAME = {"defCol": "Qx", "Tint": "nt", "Quad": "_i", "tFade": "Li", "tDim": "lh
 
 
 def self_test():
-    """Check the extractor on the fixture in tests/fixtures/theme-vscode (also with every minified
-    name renamed, and with shapes it must diagnose without crashing) and the snapshot round trips;
+    """Check the extractor on the fixture in tests/fixtures/theme-vscode (a stand-in written by hand;
+    also with every name renamed to a minified one, and with shapes it must diagnose without crashing) and the snapshot round trips;
     exits with the failures listed, or prints a summary.
     """
     import shutil

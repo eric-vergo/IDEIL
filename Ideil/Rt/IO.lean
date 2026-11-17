@@ -23,7 +23,7 @@ This module uses none of the toolchain's file, process or async modules (the
 
 * **Allocation and objects**: `ByteArray`, `String`, `Array` and their
   reference counting are the runtime's (mimalloc + `lean.h`). A Lean-written
-  allocator is step 3 of the plan (native backend), not this layer.
+  allocator would belong to a native backend, not to this layer.
 * **Strings**: UTF-8 validation uses `String.fromUTF8?` (the runtime's
   validator, also what the toolchain's own whole-file reader uses); our
   `firstInvalidUtf8` only locates the offending byte for the error message.

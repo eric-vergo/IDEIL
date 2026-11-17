@@ -27,10 +27,6 @@ The panel's Sorries tab lists every `sorry` of the workspace. The disk half runs
 
 Rows read `? <rel>:<line>:<col>  <decl>` (1-based like the status bar); the `?` is the gutter's
 sorry glyph. The jump goes to `AuditRow.pos`.
-
-## References
-
-* `docs/status/WP4-B5.md`: the sorry tracker.
 -/
 
 namespace Ideil.UI

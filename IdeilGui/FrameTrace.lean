@@ -63,7 +63,7 @@ frame's work.
 
 ## References
 
-* `docs/status/WP7-FE1.md`: the format with the C lines and the reader's figures.
+* `scripts/trace-stats.py`: the reader, with the C lines and the figures it computes.
 * `docs/decisions/WP7-FE1-trace.md`: why the frame's end was taken apart and which clock.
 -/
 

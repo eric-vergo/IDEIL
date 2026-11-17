@@ -12,7 +12,7 @@ Writes `tests/fixtures/vt/<name>.bin` (raw pty output), `<name>.txt` (first line
 the expected screen rows, trailing blanks stripped) and, for reply checks, `<name>.reply`.
 
 - Hand-written cases (`*_hand`): the bytes and the expected screen are authored here (the
-  semantics pyte gets wrong or does not model: regions, 1049, deferred wrap, IRM, DSR, ...).
+  semantics the pyte model does not cover: regions, 1049, deferred wrap, IRM, DSR, ...).
 - Recorded cases (`ls_G`, `git_log`, `zsh_echo`, `vim_1049`): `--record` runs each program through
   a real pty at 80x24 and overwrites its `.bin` (`git log` in a sample repository the script
   makes, `sample_repo`). Without `--record` the committed `.bin` is

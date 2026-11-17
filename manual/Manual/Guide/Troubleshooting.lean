@@ -51,9 +51,9 @@ tag := "trouble-lean"
   built (the file's first error names it). Fix the import and build the project
   ({kbd}[Cmd-Shift-B]; {kbd}[F7] in the terminal; the engine restarts when the build finishes), or
   restart the engine with {kbd}[Cmd-R]. `crashed again after it was started again`: the worker
-  crashes every time on this text (a stack overflow or a bug in Lean); an edit or {kbd}[Cmd-R]
-  starts it again. Until then the file shows no goals and requests about it answer nothing at
-  once.
+  crashes every time on this text (a stack overflow or a fault in the worker); an edit or
+  {kbd}[Cmd-R] starts it again. Until then the file shows no goals and requests about it answer
+  nothing at once.
 
 : The project's {file}`lean-toolchain` is not read: `cannot resolve the toolchain of …`.
 

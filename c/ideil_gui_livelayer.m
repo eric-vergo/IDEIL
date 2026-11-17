@@ -3,7 +3,7 @@
  * The live frame on screen in step with the window's frame. A swap of the GL view's surface reaches the
  * screen at once, while AppKit's live resize shows the window's new frame with its Core Animation
  * transaction, one to three refreshes later, and the GL view's layer scales the mismatch (the resize
- * flicker, docs/qa/round8/flicker/RESULT.md). So a live frame is not swapped: the composed frame is
+ * flicker). So a live frame is not swapped: the composed frame is
  * copied into an IOSurface that becomes the contents of a layer over the GL view's own contents (below
  * the web views' layers), set in the transaction that carries the window's new size, so both reach the
  * screen together; a mismatch would be a crop pinned to the top-left, never a scale. The window server
