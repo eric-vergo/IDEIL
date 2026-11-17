@@ -3,7 +3,14 @@
 Round 8, batch FX-SITE. Worktree `IDEIL-wt-r8-fxsite`, branch `wt-r8-fxsite`, from main `793102d0`.
 Decision record: `docs/decisions/WP8-FX-SITE-replay-what-is-reached.md`.
 
-GATE-LINE
+**BATCH GATE PASS** (19:40, 16 November 2026, on the branch with main `793102d0` merged in):
+`bash scripts/batch-gate.sh --id FX-SITE --targets "ideil ideil-gui ideil-engine ideil-engine-rt ideil-gui-test
+ideil-product ideil-gui-product" --units SiteGenerator.run --test "bash tests/gui/t1b.sh /tmp/FX-SITE-gate-t1b
+codesite stats nodeview policy staticmath replay" --manual`. A first run failed two steps (three long lines; the
+two fixture dependencies had no `lean-toolchain`), fixed before the second.
+
+Not run (`qa.sh --quick` stages): auto-blueprint crashdump dmg-build engine-unit engine-unit-build fuzz
+fuzz-build gui-<k> gui-timing proofs provenance pty unit unit-build unit-timing.
 
 ## The fork
 
@@ -48,4 +55,18 @@ In the decision record, "Measured".
 
 ## Not verified
 
-NOT-VERIFIED
+- `bundle-codesite` (no bundle was built): the app's generator under the launcher was run by hand on the
+  example port with `VERSO_BLUEPRINT_KERNEL_REPLAY_WORKER` set as IDEiL sets it (accepted), and without it
+  (no verdict), not through a bundle.
+- `vbp build --resident` with the new replay; a written blueprint built from inside IDEiL (the record's place
+  is covered by a unit check, not by a flow).
+- The fork's browser suite after `f219c04c` (three later commits: wording, the worker variable, a progress
+  line).
+- Linux and Windows.
+- The exporter's faithfulness: nothing reads the export back against the loaded modules.
+
+## Defaults taken, pending the owner's review
+
+In the decision record. One more on this side: a replay stopped while its worker runs (no time, the memory
+limit) leaves a site from code "Not compared", where the per-module replay left the comparison with the neutral
+verdict.

@@ -146,6 +146,10 @@ per-module replay took 3 s, 23 s, 66 s and 99 s on the same four, and nothing on
 6. The memory limit is a quarter of the physical memory for each of the two processes, which run one after the
    other; the export's size limit is 4 GiB.
 7. The time limits are unchanged: 900 s in the generator, 480 s when IDEiL generates a site from code.
+8. A replay stopped while its worker runs leaves a site from code "Not compared", with the limit; the
+   comparison is made in the worker.
+9. IDEiL keeps the record of a written blueprint's replay in its blueprint cache, and keeps none when that
+   cache is off.
 
 ## Not closed
 
