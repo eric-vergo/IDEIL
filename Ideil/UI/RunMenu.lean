@@ -465,7 +465,8 @@ end State
 
 namespace RunMenu
 
-/-- U2's commands; `none` for the rest. -/
+/-- The menus' commands (the context menu, Close Other Tabs, the Manage menu and the like);
+`none` for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .contextMenu =>

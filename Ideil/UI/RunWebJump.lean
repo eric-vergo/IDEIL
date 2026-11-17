@@ -141,7 +141,6 @@ def parse? (url : String) : Option Jump :=
     let n := pctDecode rest |>.trimAscii |>.toString
     if n.isEmpty then none else some (.decl n)
 
--- F2 begin
 /-- The page file of `url` on the site served at `base` (relative to the site's
 directory, `index.html` for a directory URL); `none`: not on that site, or a `..` part. -/
 def sitePage? (base url : String) : Option String :=
@@ -162,7 +161,6 @@ def noDeclMsg : String :=
 
 /-- The title of the pick of a page's declarations. -/
 def pickTitle : String := "Lean declarations on this page"
--- F2 end
 
 /-- The message of Ready to Prove on a site without the page. -/
 def noReadyMsg : String :=
@@ -254,7 +252,6 @@ def ownSourceFoundMsg (s : State) (rel root : String) (loc? : Option (System.Fil
       s.say "IDEiL's source is not available (no Contents/Resources/src, no checkout; IDEIL_SOURCE)"
     else s.say s!"{rel} is not a file of IDEiL's source ({root})"
 
--- F2 begin
 /-- Ask for the declarations of tab `w`'s page unless they are known; a page that is
 not on the served site documents none. -/
 def webDeclsAsk (s : State) (w : WebTab) : State × Array Cmd :=
@@ -313,7 +310,6 @@ def webDeclsMsg (s : State) (id : Nat) (page : String) (ds : Array (String × Ar
     let s := if s.message == "Looking for the page's Lean declarations…" then s.clearMessage else s
     if w.declsWanted then s.webLean w' else (s, #[])
   | none => (s, #[])
--- F2 end
 
 /-- Open the site at `base` (`page#anchor` when revealing): a web tab (reused when one shows
 this site), the terminal's viewer, or the browser; in the first two `o.note?` replaces the

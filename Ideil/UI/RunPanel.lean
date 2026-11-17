@@ -662,7 +662,8 @@ end State
 
 namespace RunPanel
 
-/-- P4's commands; `none` for the rest. -/
+/-- The commands of this module (find and replace, the diagnostics, the panel); `none` for the
+rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .find => some (s.findOpen false, #[])

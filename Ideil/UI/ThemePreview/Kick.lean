@@ -346,7 +346,6 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
   -- it is shown no recipe job is issued (the designer keeps the recipe of the theme it replaced)
   if let some v := te.importing? then
     if v.spec != sp then te := { te with importing? := none }
-  -- the theme designer's recipe begin
   -- the designer's recipe, prepared off the main thread when the theme in use has none (a theme
   -- set from outside the designer makes the one it holds stale); edits queued for a theme that
   -- is no longer the one in use are dropped
@@ -362,7 +361,6 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
       -- (`F` keeps the Contrast control's level it was pressed at)
       cmds := cmds.push (.io (.themeRecipe sp (s.themeCustom? == some sp && !te.fitAsked) key.spec
         (if te.fitAsked then te.fitContrast? else none)))
-  -- the theme designer's recipe end
   -- the reach of the selection: drawn now when the visible frame is the one already shown, else
   -- (another scene, a map decoded again, a colour edit) by the reach job, its outlines pending
   -- until it answers, so that one step never pays for both

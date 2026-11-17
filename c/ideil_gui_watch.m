@@ -1,6 +1,6 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * A test hook, the watched instance (round 6 W1, docs/decisions/WP6-W1-watch-mode.md): with
+ * A test hook, the watched instance (docs/decisions/WP6-W1-watch-mode.md): with
  * IDEIL_GUI_BACKGROUND=watch (the launchers set it when scripts/watch.sh shows one suite on the user's
  * display) c/ideil_gui_bg.m keeps everything of the background instance (never active, never key, no Dock
  * tile or menu bar, a private pasteboard, no App Nap) except the parking: it hands each window here instead.

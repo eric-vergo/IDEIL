@@ -157,7 +157,7 @@ def definitionTargets (pos : Pos) : RequestM (RequestTask (Array RawTarget)) := 
 
 /-- Raw targets → `Location`s (deduplicated): this file's targets get `d.path`, others the
 module's source via `SrcPath.resolve? st.srcRoots` (`""` when not found). Shared by
-`definitionAt` and E2b's `hoverGoalTerm`. -/
+`definitionAt` and `hoverGoalTerm`. -/
 def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Array Location) := do
   let mut out : Array Location := #[]
   for t in ts do

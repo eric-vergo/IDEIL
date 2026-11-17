@@ -1,15 +1,15 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
- * A test hook, the background instance (round 6 X3, docs/decisions/WP6-X3-parallel-tests.md): with
+ * A test hook, the background instance (docs/decisions/WP6-X3-parallel-tests.md): with
  * IDEIL_GUI_BACKGROUND=1 (the scripted launchers set it) the app never becomes the active or frontmost
  * application and none of its windows is ever on a screen, so scripted runs can go side by side and next
- * to another agent's real-input run without taking its focus, its keys or its window's place. At load:
+ * to another real-input run without taking its focus, its keys or its window's place. At load:
  * NSApplication's and NSRunningApplication's activation methods do nothing, the activation policy is
  * always Accessory (no Dock tile, no menu bar), every window is made transparent and click-through and
  * is parked far off-screen before it is ordered in (and again on each update; AppKit's constraint to a
  * screen is off), the general pasteboard is a private one (another run's copy, or the user's, is never
  * read or overwritten), and App Nap is held off
- * (an inactive app with no visible window would be throttled). Round 6 W1: IDEIL_GUI_BACKGROUND=watch is
+ * (an inactive app with no visible window would be throttled). IDEIL_GUI_BACKGROUND=watch is
  * the same instance shown on the user's display (scripts/watch.sh): the windows go to c/ideil_gui_watch.m
  * instead of being parked, and AppKit's constraint to a screen stays. Without the variable nothing changes.
  * Objective-C (ARC): AppKit and the Objective-C runtime's method replacement. */

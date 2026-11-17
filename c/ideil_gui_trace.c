@@ -4,7 +4,7 @@
  * flush, the swap and the wait to the display's pace (c/ideil_gui_pace.c); the event poll is not here but at
  * the start of the loop's next step (ideil_gui_poll_events). The steps are stamped: with IDEIL_GUI_TRACE=1
  * it prints `ftc` per frame, the GLFW callbacks stamp the frame's first input, each scroll callback prints
- * `fwh` (format: docs/status/WP7-FE1.md and WP7-FE6.md, reader scripts/trace-stats.py). Times are CLOCK_MONOTONIC_RAW in ns, the clock of Lean's IO.monoNanosNow.
+ * `fwh` (format: IdeilGui/FrameTrace.lean, reader scripts/trace-stats.py). Times are CLOCK_MONOTONIC_RAW in ns, the clock of Lean's IO.monoNanosNow.
  * Main thread only (callbacks run inside the poll). C: raylib's frame calls and GLFW's callbacks are C API. */
 #ifdef __APPLE__
 #include <stdio.h>

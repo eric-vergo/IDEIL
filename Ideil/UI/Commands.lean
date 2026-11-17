@@ -699,7 +699,7 @@ def ofKey? (k : String) : Option Command := all.find? (·.key == k)
 /-- Commands that never enter the recently used list: the ones that carry an
 argument (`setLanguage`: a pick's accept, not in `all`), `clearCommandMru` itself, and the
 two that would always top the list from the menu bar without being worth repeating (`palette`:
-View ▸ Command Palette…; `quit`). W1's `hidden` commands are excluded too. -/
+View ▸ Command Palette…; `quit`). The `hidden` commands are excluded too. -/
 def noMru : Command → Bool
   | setLanguage _ | clearCommandMru | palette | quit => true
   -- panel buttons, a pick's accept

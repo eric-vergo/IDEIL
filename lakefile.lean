@@ -78,7 +78,6 @@ API, which Homebrew's dynamic library does not export. The macOS SDK comes from 
 
 open Lake DSL
 
--- PV3 begin
 /-- `-ffile-prefix-map=<toolchain>=/lean` for the C that Lean generates, as `prefixMap` is for the
 shims: the toolchain folder of the running Lake (`IO.appPath` is `<toolchain>/bin/lake`), so a
 path the compiler records under it never names the builder's account (SECURITY S-13). Given as
@@ -87,15 +86,12 @@ byte and must not force every object to be compiled again. -/
 def leancPrefixMap : IO (Array String) := do
   let tc := ((← IO.appPath).parent.bind (·.parent)).getD "."
   return #[s!"-ffile-prefix-map={tc}=/lean"]
--- PV3 end
 
 package ideil where
   -- Every implicit argument is declared: an unknown identifier in a signature is an error, not a
   -- new variable.
   leanOptions := #[⟨`autoImplicit, false⟩]
-  -- PV3 begin
   weakLeancArgs := run_io leancPrefixMap
-  -- PV3 end
 
 /-- The Lean-written kernel that replays declarations for the kernel check. A path dependency on
 the clone that `scripts/bootstrap.sh` makes and patches with `vendor/patches/lean4lean.patch`. -/
@@ -120,7 +116,6 @@ def raylibPrefix : IO String := do
   if let some p ← IO.getEnv "RAYLIB_PREFIX" then return p
   return "/opt/homebrew/opt/raylib"
 
--- PV3 begin
 /-- The raylib the GUI is built with, pinned: the version that `include/raylib.h` defines as
 `RAYLIB_VERSION`, and the sha256 of each file of the prefix that the GUI compiles or links
 against (the Homebrew bottle of raylib 6.2 for macOS 26 on arm64). Another raylib fails the GUI
@@ -182,7 +177,6 @@ def raylibPrefixDrift (now configured : String) : Option String :=
 /-- Fails with `raylibPrefixDrift`'s refusal unless raylib prefix `now` is the configured one. -/
 def raylibPrefixCheck (now : String) : IO Unit := do
   if let some m := raylibPrefixDrift now configuredRaylibPrefix then throw <| IO.userError m
--- PV3 end
 
 /-- The headers that `file` includes with `#include "…"`, transitively. Each name is resolved as
 the compiler does for quotes: against the directory of the file that includes it, then against
@@ -279,35 +273,24 @@ c_objects leanInc
   | ideil_pty_o "ideil_pty.c"  -- pseudo-terminal spawn and resize, poll(2) (`Ideil.Rt.Pty`)
   | ideil_net_o "ideil_net.c"  -- loopback TCP listen / accept (`Ideil.Rt.Net`)
   | ideil_signal_o "ideil_signal.c"  -- quit signals, the children to end (`Ideil.Rt.Signal`)
-  -- TR4 begin
   -- the stderr log files of the GUI and of the terminal UI (the per-user temporary folder)
   | ideil_errlog_o "ideil_errlog.c"
-  -- TR4 end
-  -- TR15 begin
   -- a file's data, or a folder's entries, flushed to the disk itself (the recovery copies)
   | ideil_flush_o "ideil_flush.c"
-  -- TR15 end
-  -- FX-TR2b begin
   -- rm -r relative to open folder descriptors (`Ideil.Rt.IO.removeAll`)
   | ideil_rmtree_o "ideil_rmtree.c"
   -- a process's resident memory and CPU time, read in this process (`Ideil.Rt.Proc.sample`)
   | ideil_procinfo_o "ideil_procinfo.c"
-  -- FX-TR2b end
 
 c_objects leanDepr
   | ideil_sys_o "ideil_sys.c"  -- POSIX file, process and clock wrappers (`Ideil.Rt.IO`)
-  -- FE7 begin
   -- posix_spawnp with the child's class and crash ports (`Ideil.Rt.IO.spawnUngated`)
   | ideil_spawn_o "ideil_spawn.c"
-  -- FE7 end
 
--- FE7 begin
 -- the threads' scheduling classes and the worker's park signals (`Ideil.Rt.Qos`)
 c_objects leanInc
   | ideil_qos_o "ideil_qos.c"
--- FE7 end
 
--- EN9 begin
 -- the shared-runtime worker's check: a file's sha256, the image holding the Lean runtime
 c_objects leanInc
   | ideil_rtcheck_o "ideil_rtcheck.c"
@@ -315,7 +298,6 @@ c_objects leanInc
   | ideil_engine_entry_o "ideil_engine_entry.c"
   -- the shared-runtime worker's launcher (`ideil-engine-rt`, no Lean in it)
   | ideil_engine_rt_o "ideil_engine_rt.c"
--- EN9 end
 
 /-- The runtime layer's C shims as one static library; Lake links an `extern_lib` into every
 executable of the package. -/
@@ -349,13 +331,11 @@ lean_exe ideil where
   root := `Main
   supportInterpreter := true
 
--- TR9 begin
 /-- The terminal editor, the product (`scripts/bundle-app.sh` ships it as `ideil`): no test
 hooks. -/
 lean_exe «ideil-product» where
   root := `ProductMain
   supportInterpreter := true
--- TR9 end
 
 /-- The engine program's module (`EngineMain.lean`: `engineMain` and its commands), which the
 program's two roots import: `EngineProductMain.lean` and `EngineTestMain.lean`. -/
@@ -376,7 +356,6 @@ lean_exe «ideil-engine-hooks» where
   root := `EngineTestMain
   supportInterpreter := true
 
--- EN9 begin
 /-- The engine library's link arguments after Lake's own for a library against the shared runtime
 (which has every Lean symbol looked up at load time): the toolchain's runtime libraries by name,
 so that the library binds to them, and through them to the copies the launcher loaded, by their
@@ -414,7 +393,6 @@ target «ideil-engine-rt» pkg : System.FilePath := do
   let file := pkg.binDir / "ideil-engine-rt"
   buildFileAfterDep file o fun o =>
     compileExe file #[o.toString, "-mmacosx-version-min=26.0"] "cc"
--- EN9 end
 
 /-- The unit tests of the pure editor, UI, terminal and project modules. -/
 lean_exe «ideil-test» where
@@ -435,13 +413,11 @@ lean_exe «ideil-kernel-test» where
 lean_exe «ideil-rt-test» where
   root := `LeanTests.Rt
 
--- TR10 begin
 /-- Random inputs for the parsers and pure helpers, with oracles, shrinking and stored regression
 cases (`LeanTests/Fuzz/`); the `fuzz` stage of `scripts/qa.sh`. -/
 lean_exe «ideil-fuzz» where
   root := `LeanTests.FuzzMain
 
--- TR10 end
 /-- The Lean IR interpreter, tested differentially against `Environment.evalConst`. -/
 lean_exe «ideil-interp-test» where
   root := `LeanTests.Interp
@@ -477,10 +453,8 @@ c_objects leanRaylib
   -- the pixel chrome: the UI font, the chrome op store, the Codicons
   | ideil_gui_ui_o "ideil_gui_ui.c"
   | ideil_gui_px_o "ideil_gui_px.c"
-  -- FX-TX begin
   -- the chrome op store replayed into the frame
   | ideil_gui_pxplay_o "ideil_gui_pxplay.c"
-  -- FX-TX end
   | ideil_gui_icons_o "ideil_gui_icons.c"
   -- the canvas drawn tile by tile, the text cursor at a point
   | ideil_gui_tiles_o "ideil_gui_tiles.c"
@@ -496,37 +470,26 @@ c_objects leanRaylib
   | ideil_gui_monotext_o "ideil_gui_monotext.c"
   -- the frame's end (raylib's EndDrawing in its steps) and the frame trace's timestamps
   | ideil_gui_trace_o "ideil_gui_trace.c"
-  -- TR3 begin
   -- the web tabs' event queue (a page's own navigations take at most 48 of its 64 places)
   | ideil_gui_webq_o "ideil_gui_webq.c"
-  -- TR3 end
-  -- FE5 begin
   -- a test hook: wheel lines of `IDEIL_GUI_INJECT` through GLFW's scroll input
   | ideil_gui_wheelinj_o "ideil_gui_wheelinj.c"
-  -- FE5 end
-  -- FE6 begin
   -- the frame's pace at the display's refresh rate, and the loop's event poll
   | ideil_gui_pace_o "ideil_gui_pace.c"
-  -- FE6 end
-  -- TH9 begin
   -- the system's light or dark appearance, for a theme that follows it (read only)
   | ideil_gui_appear_o "ideil_gui_appear.c"
-  -- TH9 end
-  -- TR9 begin
   -- the pointer now and the window's frame changes, through GLFW (both builds)
   | ideil_gui_pointer_o "ideil_gui_pointer.c"
   -- a test hook: whether a step script drives the run (the test build only)
   | ideil_gui_testhooks_o "ideil_gui_testhooks.c"
   -- the product's inert stand-ins for the test objects of `ideil_gui_hooks_a`
   | ideil_gui_nohooks_o "ideil_gui_nohooks.c"
-  -- TR9 end
 
 -- The process entry and the main-thread job queue (Cocoa needs the main thread, and Lean's runtime
 -- runs the Lean `main` on another one), and the stderr log of a Finder launch.
 c_objects raylib
   | ideil_gui_main_o "ideil_gui_main.c"
 
--- PV3 begin
 /-- The raylib pin checked on its own (`lake build raylib_pin`), as the GUI's objects check it:
 the raylib `RAYLIB_PREFIX` names when it runs, then that it is the one Lake's configuration holds
 (`raylibPrefixDrift`). `tests/build/provenance.sh` checks both on the installed raylib and on fake
@@ -536,7 +499,6 @@ target raylib_pin : Unit := do
   raylibCheck pfx
   raylibPrefixCheck pfx
   return Job.nil
--- PV3 end
 
 -- Objective-C with ARC.
 c_objects objc
@@ -601,7 +563,6 @@ target ideil_gui_extra_a pkg : System.FilePath := do
     ← ideil_gui_appear_o.fetch, ← ideil_gui_pxplay_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_extra.a") os
 
--- TR9 begin
 /-- The GUI's C test objects, linked into the test build `ideil-gui` only (the product links
 `c/ideil_gui_nohooks.c` instead): in-process input (`tap` lines, `blur`, the resize hooks, the
 wheel lines of `IDEIL_GUI_INJECT`), the background and watched instances
@@ -611,7 +572,6 @@ target ideil_gui_hooks_a pkg : System.FilePath := do
     ← ideil_gui_inject3_o.fetch, ← ideil_gui_wheelinj_o.fetch, ← ideil_gui_bg_o.fetch,
     ← ideil_gui_watch_o.fetch, ← ideil_gui_webtest_o.fetch, ← ideil_gui_testhooks_o.fetch]
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_hooks.a") os
--- TR9 end
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
 SDK's TAPI stubs name a target Lean 4.35's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
@@ -685,7 +645,6 @@ lean_exe «ideil-gui» where
     ideil_gui_extra_a, ideil_gui_hooks_a]
   moreLinkArgs := run_io guiLinkArgs
 
--- TR9 begin
 /-- The macOS GUI, the product (`IDEiL.app`'s executable in `bundle-app.sh`): no test hooks, and
 `c/ideil_gui_nohooks.c` in place of the C test objects. -/
 lean_exe «ideil-gui-product» where
@@ -709,7 +668,6 @@ lean_exe «ideil-gui-product» where
     ideil_gui_titlebar_o,
     ideil_gui_extra_a, ideil_gui_nohooks_o]
   moreLinkArgs := run_io guiLinkArgs
--- TR9 end
 
 /-- The GUI's renderer, key map, loop and features over the stub backend (no raylib). -/
 lean_exe «ideil-gui-test» where

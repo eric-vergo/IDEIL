@@ -252,7 +252,6 @@ inductive AppJob where
   `key` (`ThemePreview.runReach`; answer: `AppMsg.themeReach`). -/
   | themeReach (scene : Scene.Id) (size : Scene.Size) (fe : ThemeSlot.FrontEnd)
       (spec nudged : ThemeSpec) (metrics : UiMetrics) (key : UInt64)
-  -- the theme designer's recipe begin
   /-- The theme designer's recipe for `spec` (digest `key`): the theme file's recipe when
   `fromFile` and the file's slot lines are `spec`'s, else `ThemeSpec.designRecipe` (a fit, about
   150 ms), off the main thread (answer: `AppMsg.themeRecipe`). -/
@@ -264,15 +263,12 @@ inductive AppJob where
   (`ThemeEditor.work`; answer: `AppMsg.themeWork`, made for `key`). -/
   | themeWork (recipe : ThemeRecipe) (edit : ThemeRecipe.Edit) (light? : Option Bool)
       (key : UInt64)
-  -- the theme designer's recipe end
-  -- the theme designer's Check page begin
   /-- The pairs of scenes `ids` built for the terminal at `size` under `spec`, as a terminal of
   colour depth `caps` draws them, the terminal's own colours from `term?` (`ThemeCheck.runDepth`;
   answer: `AppMsg.themeDepth`). -/
   | themeDepth (ids : Array Scene.Id) (size : Scene.Size) (spec : ThemeSpec)
       (caps : Ideil.Term.Ansi.Caps) (metrics : UiMetrics) (term? : Option (Array UInt32))
       (key : UInt64)
-  -- the theme designer's Check page end
   -- a VS Code colour theme imported or exported
   /-- Import the VS Code colour theme file `path` and the files it includes, read and mapped off
   the main thread (`Project.ThemeImport.load`; answer: `AppMsg.themeImported`). -/

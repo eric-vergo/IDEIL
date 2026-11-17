@@ -426,7 +426,7 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
 /-! ### Mouse (GUI) -/
 
 /-- How long the mouse has to rest on an identifier before the GUI asks for its hover.
-Policy (for P8 to tune): only motion events (`.drag` with no button) start the clock, a moved
+Policy: only motion events (`.drag` with no button) start the clock, a moved
 mouse closes a mouse-opened hover and restarts it, any press cancels it; the terminal reports
 no motion without a button, so this never fires in the TUI. -/
 def hoverRestMs : Nat := 600
@@ -695,7 +695,8 @@ end State
 
 namespace RunNav
 
-/-- P7's commands; `none` for the rest. -/
+/-- The commands of this module (definition, hover, references, completion and the like); `none`
+for the rest. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .gotoDefinition => some (s.navRequest .definition, #[])

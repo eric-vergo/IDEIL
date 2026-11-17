@@ -113,7 +113,7 @@ structure Book where
   sourceUrl : String
 deriving Repr, BEq, Inhabited
 
-/-- The books IDEiL bundles (decision 86: the Language Reference alone). -/
+/-- The books IDEiL bundles (the Language Reference alone). -/
 def books : List Book :=
   [{ id := "reference", title := "The Lean Language Reference (4.35.0)",
      authors := "The Lean developers",

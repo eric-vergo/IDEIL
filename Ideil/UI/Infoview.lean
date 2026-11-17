@@ -1041,7 +1041,7 @@ def clampSel (st : InfoviewState) (width height : Nat) : InfoviewState :=
 
 /-- Keys while the pane has the focus: Up/Down/PgUp/PgDn/Home/End move the selected row (the
 view scrolls with it), Enter toggles the section or goal on it, Left collapses it and Right
-expands it (U11; no-op when it already is, or on rows without a toggle). `height` is the body
+expands it (no-op when it already is, or on rows without a toggle). `height` is the body
 height. Enter on a message row is `RunInfoview.key`'s (it moves the editor cursor). -/
 def update (st : InfoviewState) (k : Key) (width height : Nat) : InfoviewState :=
   let n := (rowToggles st width).size

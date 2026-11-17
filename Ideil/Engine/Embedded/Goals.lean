@@ -34,7 +34,7 @@ def hypWidth (width namesLen : Nat) : Nat := max 20 (width - min width (namesLen
 /-- The width the target is printed at in a pane of `width` columns (after `     ⊢ `). -/
 def targetWidth (width : Nat) : Nat := max 20 (width - min width 7)
 
-/-- `e` printed at `width`, with its spans when `spans` (E2a; otherwise `#[]`). -/
+/-- `e` printed at `width`, with its spans when `spans` (otherwise `#[]`). -/
 def ppAt (width : Nat) (spans : Bool) (e : Expr) : MetaM (String × Array (Array Span)) := do
   if spans then ppExprSpans e width else return ((← ppExpr e).pretty width, #[])
 
