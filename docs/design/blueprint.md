@@ -383,7 +383,11 @@ option, no program on the `PATH`. The alternatives are Graphviz's `dot` run whil
 compiled to WebAssembly (a content policy that allows WebAssembly, `'wasm-unsafe-eval'`, a graph
 shown only after a script ran, and five more licences in every site, Graphviz's Eclipse Public
 License among them). Drawing at generation time needs none of these; it costs generation time and
-site size on a large project, measured on PrimeNumberTheoremAnd under "Measurements".
+site size on a large project, measured on PrimeNumberTheoremAnd under "Measurements". The page fits the
+drawing again when its canvas changes size and keeps the panels that are open: in IDEiL's web view a node
+view that makes the page taller brings a classic scroll bar, which narrows the canvas by 17 points, and a
+re-fit that closed the open node view would close it about 0.2 s after the click (the `codesite` flow on the
+Rokicki site clicks a node and follows its view's links).
 
 **Which generator runs** (`SiteGenerator.locate`): the test build's `IDEIL_BLUEPRINT_GENERATOR` (the
 product reads no test hook, `product-build.md`); else the app's own generator, when the toolchain's
