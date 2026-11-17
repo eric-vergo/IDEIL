@@ -913,10 +913,10 @@ def runTiming (ck : Check) : IO Unit := do
   let line := s!"real + value probe + decode {a.1} ms median, {a.2} ms p95; owner job {b.1} ms \
     median, {b.2} ms p95 (load {load})"
   if load > 33 then
-    IO.println s!"timing: not comparable (load {load}): {line}"
+    IO.println s!"provenance timing: not comparable (load {load}): {line}"
     ck "probe timing (not comparable above load 33)" true ""
   else
-    IO.println s!"timing: {line}"
+    IO.println s!"provenance timing: {line}"
     ck "real + value probe + decode p95 ≤ 10 ms; owner job p95 ≤ 10 ms"
       (a.2 ≤ 10 && b.2 ≤ 10)
       line

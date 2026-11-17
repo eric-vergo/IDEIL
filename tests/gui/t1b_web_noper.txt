@@ -1,4 +1,4 @@
-# The viewer on the real Noperthedron site (tests/gui/t1b_web.sh part 2, guarded: a copy of /tmp/noper5
+# The viewer on the real Noperthedron site (tests/gui/t1b.sh part 2, guarded: a copy of /tmp/noper5
 # without .lake, its built site, a fake toolchain so a stale check cannot start a real build; engine off).
 resize 160 44
 wait 1500

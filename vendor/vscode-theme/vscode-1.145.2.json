@@ -2,7 +2,7 @@
   "schema": 1,
   "vscode": "1.145.2",
   "extracted": "2026-11-10",
-  "origin": "rebuilt by --from-lean from Ideil/UI/ThemeVsCode.lean at fc609b9 (generated 2026-11-10 by the round-5 extractor from the installed VS Code 1.145.2, which auto-updated to 1.146.0 since; --from-lean then emit reproduces every row of that file byte for byte)",
+  "origin": "rebuilt by --from-lean from Ideil/UI/ThemeVsCode.lean as generated from the installed VS Code 1.145.2; --from-lean then emit reproduces every row of that file byte for byte",
   "lean4Extension": "leanprover.lean4-0.0.240",
   "presets": {
     "dark2026": {

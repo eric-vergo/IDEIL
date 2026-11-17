@@ -240,7 +240,7 @@ summary() {
     product-static|product-launch) pat='^product-check: |^  [^ ].*(honoured|names the test hook|names the undocumented variable|links the)' ;;
     provenance) pat='^   provenance: |^   build-manifest: ' ;;
     verify-build) pat='^This build |^verify-build: ' ;;
-    th-provenance) pat='^(gui stub|TH14 timing): ' ;;
+    th-provenance) pat='^(gui stub|provenance timing): ' ;;
   esac
   grep -E "$pat" "$2" 2>/dev/null | sed 's/(exit 0; window shots .*/(shots in the log)/' | tail -3 | tr '\n' ' ' | cut -c1-150
 }

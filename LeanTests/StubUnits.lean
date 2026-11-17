@@ -302,7 +302,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   GuiScriptHarness.panelPills ck
   GuiScriptHarness.panelPills ck 1440 900
   GuiScriptHarness.findClose ck
-  -- regex engine, find toggles, web targets, external links (LeanTests/R6A3*.lean)
+  -- regex engine, find toggles, web targets, external links
   RegexEngine.run ck
   RegexEngine.timing ck  -- a timing unit
   FindAndSearch.run ck

@@ -74,7 +74,7 @@ GENERATED = {
     "Ideil/UI/Codicon.lean": "scripts/gen-codicons.py",
     "manual/Manual/NonLean.lean": "scripts/purity-doc.py chapter",
 }
-# The style pass's split (docs/review/STYLE-WORKLIST.md); the first package whose entry matches
+# The groups of paths a run can be limited to; the first package whose entry matches
 # a file owns it, so C2d is "the rest of Ideil/UI".
 PACKAGES = [
     ("C2a", ["Ideil/Core/", "Ideil/Edit/", "Ideil/Lang/", "Ideil/Term/", "Ideil/Rt/",
@@ -182,8 +182,7 @@ macOS quirk, the measured number, the reason for an odd order) and drop its hist
     "naming": """naming (report: `lake exe ideil-doc-check --naming`): types (`inductive`, `structure`,
 `class`, a `def` whose value is a type) are UpperCamelCase; every other `def`, constructor and
 field is lowerCamelCase; theorems are snake_case; `?` suffix for an `Option` result; `is`/`has`
-prefixes for `Bool` predicates (docs/STYLE.md "Naming"). A rename moves every call site: the
-style pass renames only what docs/review/ROUND6-REVIEW.md lists.""",
+prefixes for `Bool` predicates (docs/STYLE.md "Naming"). A rename moves every call site.""",
 }
 EXPLAIN["all"] = "\n\n".join(EXPLAIN[k] for k in EXPLAIN)
 

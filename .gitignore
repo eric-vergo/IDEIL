@@ -18,5 +18,4 @@ dist/
 # the manual's build output (scripts/docs-build.sh)
 manual/_out/
 # local tool state
-.claude/*
-!.claude/agents/
+.claude/
