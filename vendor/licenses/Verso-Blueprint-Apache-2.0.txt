@@ -1,4 +1,4 @@
-verso-blueprint (the eric-vergo fork, revision 5c89fe5d) has no LICENSE file. Its source files carry this notice:
+verso-blueprint (the eric-vergo fork, revision 5c89fe5d): the licence text below is the Apache License 2.0 as the SubVerso repository carries it. The source files of verso-blueprint carry this notice:
 
     Copyright (c) 2025-2026 Lean FRO LLC. All rights reserved.
     Released under Apache 2.0 license as described in the file LICENSE.

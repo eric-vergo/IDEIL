@@ -3,8 +3,7 @@
 # Paths where the style gate (scripts/style-check.sh) and the docstring check
 # (lake exe ideil-doc-check) fail instead of only reporting. One entry per line: a directory
 # ending in / (everything below it), a glob (* within one path segment, ** across segments) or
-# a file, relative to the repository root; # starts a comment. The style pass adds its package's
-# entries when the package is clean (docs/review/STYLE-WORKLIST.md); entries are only appended.
+# a file, relative to the repository root; # starts a comment. Entries are only appended.
 
 # C2f-2: LeanTests G-Z and the manual's leftovers
 LeanTests/DocCheck.lean
@@ -314,17 +313,9 @@ EngineMain.lean
 lakefile.lean
 LeanTests/ConfigDirectory.lean
 LeanTests/ToolchainCommitRegressions.lean
-# TR1 begin
 LeanTests/ServeHardening.lean
-# TR1 end
-# TR11 begin
 proofs/
-# TR11 end
-# EN2 begin
 Ideil/Engine/Beam.lean
-# EN2 end
-# FX3 begin
 Ideil/UI/EngineBridge/Goals.lean
 Ideil/UI/EngineBridge/GoalsPace.lean
 LeanTests/GoalTiming.lean
-# FX3 end

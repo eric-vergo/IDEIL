@@ -232,7 +232,7 @@ and update the commit and date above.
 ## VS Code theme colours
 
 - Files: `vendor/vscode-theme/vscode-1.146.0.json` (the product's) and `vscode-1.145.2.json` (the
-  round-5 values, rebuilt from the generated Lean file), converted by `scripts/gen-theme-vscode.py` into
+  earlier values, rebuilt from the generated Lean file), converted by `scripts/gen-theme-vscode.py` into
   `Ideil/UI/ThemeVsCode.lean`; `scripts/qa.sh` stage `theme-sync` checks the two agree. Each file holds
   about 200 colour values per preset (Dark 2026, Dark Modern, Light 2026, Dark+, Light+) and where each
   came from. `docs/decisions/WP6-X2-theme-sync.md`.
@@ -255,7 +255,6 @@ To update: `python3 -I scripts/gen-theme-vscode.py --refresh` (writes `vscode-<v
 the slot changes against the product); moving the product to it is a decision (set `PRODUCT`,
 regenerate the Lean file and the goldens); update the version, commit and date here.
 
-<!-- FE5 begin -->
 ## VS Code layout and scrolling logic (ported)
 
 - Modules: `Ideil/UI/Wheel.lean` (the wheel's distance and the notch / trackpad classifier).
@@ -272,8 +271,6 @@ regenerate the Lean file and the goldens); update the version, commit and date h
   the distance here, not only the animation: `docs/decisions/WP7-FE5-wheel.md`); a remainder carried in
   whole rows until the surfaces scroll by points.
 - Ships in: `ideil` / `ideil-gui` (compiled).
-<!-- FE5 end -->
-<!-- FE8 begin -->
 - Modules: `Ideil/UI/Layout/SplitView.lean` (the split-view layout: a row or a column of panes on a
   resize, a sash drag, a show or hide; the workbench part table).
 - Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
@@ -288,8 +285,6 @@ regenerate the Lean file and the goldens); update the version, commit and date h
 - Modifications: logic ported, not text; sizes in whole units with exact rational proportions
   (rounded half up, as `Math.round`) instead of floating point; no DOM, sash enablement or Alt-drag.
 - Ships in: `ideil` / `ideil-gui` (compiled).
-<!-- FE8 end -->
-<!-- FE17 begin -->
 - Modules: `Ideil/UI/SmoothScroll.lean`, `Ideil/UI/RunSmooth.lean` (smooth scrolling: the ease of a scroll
   to its target, which inputs are eased).
 - Source: Code-OSS <https://github.com/microsoft/vscode>, commit `ba311972`:
@@ -303,8 +298,6 @@ regenerate the Lean file and the goldens); update the version, commit and date h
 - Modifications: logic ported, not text; integer positions (whole points from the start), the ease of the
   surfaces other than the editor posted as wheel events of whole points through each surface's own arm.
 - Ships in: `ideil-gui` (compiled).
-<!-- FE17 end -->
-<!-- FE16 begin -->
 - Modules: `Ideil/UI/FuzzyScore.lean` (the fuzzy score and the query preparation of Go to Symbol in
   Workspace), `Ideil/UI/QuickPick.lean` `QuickPick.wsRank` (the rows' order).
 - Source: Code-OSS <https://github.com/microsoft/vscode>: `src/vs/base/common/filters.ts` (`fuzzyScore`,
@@ -318,7 +311,6 @@ regenerate the Lean file and the goldens); update the version, commit and date h
 - Modifications: logic ported, not text; codepoint positions instead of UTF-16 code units; lower case
   for ASCII, Latin-1 and Greek; an emoji is not a separator; tables allocated per call.
 - Ships in: `ideil` / `ideil-gui` (compiled).
-<!-- FE16 end -->
 
 ## Codicons (VS Code icon font)
 
@@ -468,7 +460,6 @@ here.
   `ideil-logo.png`) are IDEiL's.
 
 
-<!-- LB2 begin -->
 ## The Lean Language Reference (bundled book)
 
 - What: The Lean Language Reference for Lean 4.35.0, bundled as `Contents/Resources/books/reference/`
@@ -496,7 +487,6 @@ here.
   plain links to <https://lean-lang.org/doc/tutorials/4.35.0/> (they open in the browser), remote
   cross-reference configuration emptied, and an "Open in Scratchpad" link added after each example
   (`ideil-book-links`, IDEiL's). The fonts are unmodified. Ships in: `Contents/Resources/books/reference/`.
-<!-- LB2 end -->
 
 ## Mathematics in Lean (downloaded on request, not bundled)
 
@@ -510,7 +500,6 @@ here.
   Lean files need beyond that (Lean, Mathlib and its dependencies) is not downloaded by Get. The catalogue row
   in `mac/library/catalogue.txt` records the licence and the pin.
 
-<!-- BP4c begin -->
 ## The blueprint site generator (verso-blueprint's `vbp`)
 
 - What: `Contents/Frameworks/libideil_vbp.dylib`, verso-blueprint's `vbp` built as a library on the
@@ -579,9 +568,7 @@ here.
 - Test fixture: `tests/fixtures/blueprint/_out/site/html-multi/` holds five small pages and data
   files in the shape of verso-blueprint's output for the fixture's own `A.lean` (generated output
   cut down for the tests that read a built site; no verso-blueprint source).
-<!-- BP4c end -->
 
-<!-- TH1 begin -->
 ## Colour-science constants
 
 - File: `Ideil/Core/Color.lean` (IDEiL's own code; the constants below are written into it).
@@ -595,4 +582,3 @@ here.
 - Not included: the colour-vision-deficiency matrices of Machado, Oliveira and Fernandes (2009).
   IDEiL carries no copy of them, and `Ideil.Core.Color.cvdMatrix?` answers `none`.
 - Ships in: the compiled `ideil` / `ideil-gui` (no file is bundled).
-<!-- TH1 end -->

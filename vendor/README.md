@@ -2,7 +2,7 @@
 
 Third-party sources cloned by `scripts/bootstrap.sh` (ignored by git). Patches we carry live in `vendor/patches/`.
 
-- `lean4lean/` (digama0/lean4lean): Lean-written kernel. Used as a Lake path dependency for the in-process kernel route (WP-07). Pinned to upstream commit `67f63b0` (toolchain v4.33.0-rc2). `patches/lean4lean.patch` bumps it to v4.35.0, adapts the primitive recognizer to 4.35's structure-based `Decidable`, and drops the Batteries requirement (only the `Lean4Lean` library and the `lean4lean` exe build; `Lean4Lean.Theory`/`Verify` still need Batteries). See `docs/decisions/WP-07-lean4lean-port.md`. After changing the clone, regenerate the patch with `git -C vendor/lean4lean add -N <new files> && git -C vendor/lean4lean diff > vendor/patches/lean4lean.patch`.
+- `lean4lean/` (digama0/lean4lean): Lean-written kernel. Used as a Lake path dependency for the in-process kernel route. Pinned to upstream commit `67f63b0` (toolchain v4.33.0-rc2). `patches/lean4lean.patch` bumps it to v4.35.0, adapts the primitive recognizer to 4.35's structure-based `Decidable`, and drops the Batteries requirement (only the `Lean4Lean` library and the `lean4lean` exe build; `Lean4Lean.Theory`/`Verify` still need Batteries). See `docs/decisions/WP-07-lean4lean-port.md`. After changing the clone, regenerate the patch with `git -C vendor/lean4lean add -N <new files> && git -C vendor/lean4lean diff > vendor/patches/lean4lean.patch`.
 
 Binaries we do not vendor because the Lean 4.35.0 toolchain bundles them in `bin/`: `con-leche`, `con-ron`, `nanoda_bin`, `lean4lean` (binary), `leanchecker`, `leanchecker-paranoid`, `leanexport`.
 
@@ -12,7 +12,7 @@ Binaries we do not vendor because the Lean 4.35.0 toolchain bundles them in `bin
   draws math in (the woff2 fonts and KaTeX's `LICENSE`, unchanged copies; the formulas are laid out by LeAnTeX,
   `Ideil/UI/TexMath.lean`). Vendored and tracked by git. Version, hashes and how to update: `docs/THIRD-PARTY.md`.
 
-- `vscode-theme/` (round 6 X2): the VS Code colours of IDEiL's theme slots, one snapshot per VS Code
+- `vscode-theme/`: the VS Code colours of IDEiL's theme slots, one snapshot per VS Code
   version (`vscode-<version>.json`: per preset, the value and source of every key the slot mapping
   uses), extracted from the installed VS Code by `python3 -I scripts/gen-theme-vscode.py --refresh`.
   `scripts/gen-theme-vscode.py` generates `Ideil/UI/ThemeVsCode.lean` from the snapshot named

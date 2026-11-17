@@ -1,35 +1,10 @@
 # scripts/brand-check.sh allow list. One entry per line, each with its reason after " # ":
 #   <glob>                   the whole file is skipped
 #   <glob> @@ <perl regex>   occurrences inside a match of the regex on a line of that file are allowed
-# Historical documents keep the name they were written with ("IDEIL", rounds 1-5); round-6 and later
-# documents and everything current use IDEiL.
 
 scripts/brand-allow.txt              # this list
 scripts/brand-check.sh               # the gate: its comments and self-test spell out the forbidden forms
 
-docs/NIGHT-LOG*.md                   # night logs: dated records, written as they happened
-docs/NIGHT-REPORT.md                 # round 1 report (historical)
-docs/NIGHT-REPORT-[1-5].md           # round 2-5 reports (historical)
-docs/PLAN.md                         # round 1 plan (historical)
-docs/PLAN-[2-5].md                   # round 2-5 plans (historical)
-docs/plan[2-4]/**                    # round 2-4 design notes (historical)
-docs/status/WP-*                     # round 1 status files (historical)
-docs/status/WP[1-5]-*                # round 2-5 status files (historical)
-docs/status/PREFLIGHT-AGENT.md       # round 1 preflight record (historical)
-docs/decisions/WP-*                  # round 1 decisions (historical)
-docs/decisions/WP[1-5]-*             # round 2-5 decisions (historical)
-docs/decisions/mac-app-bundle.md     # round 2 decision on the bundle (historical)
-docs/decisions/repo-language-stats.md  # round 3 decision (historical)
-docs/qa/round[1-6]/**                # QA passes of rounds 1-5 (round1..round6 directories; historical)
-docs/qa/deps/**                      # dependency QA notes (historical)
-docs/qa/final/**                     # round 1 final regression screens (historical)
-docs/qa/BUGS.md                      # bug rows before QA9 are historical; new rows (QA9-…) are written with IDEiL
-docs/research/**                     # dated research notes (historical)
-
-docs/PLAN-6.md @@ `[^`]*`|`[^`]*$|"[^"]*"    # round 6 plan: quotes the old name (code spans, also one left open at the line end) where it describes the rename
-docs/status/WP6-A2.md @@ `[^`]*`|"[^"]*"    # A2's own record: names the old spelling and the forbidden forms it removed, always in code spans or quotes
-docs/decisions/WP6-A1-logo.md @@ "[^"]*"|`[^`]*`    # logo decision: quotes Eric's words and the old wordmark ("IDEIL") the icon used to draw
-docs/decisions/WP6-A1b-logo-applied.md @@ `[^`]*`    # A1b's decision: names the old icon file name it renamed, in code spans
 Ideil/UI/App/Terminal.lean @@ "IDEIL"  # the terminal's IDEIL=1 variable (name kept on purpose)
 scripts/layers.txt @@ ^module Ideil\s    # the layer table: a row for the umbrella module named Ideil (a Lean module name)
 manual/Manual/Api/Ideil.lean @@ \{apiModule Ideil\}    # the API page of the umbrella module named Ideil (a Lean module name)
@@ -37,4 +12,3 @@ manual/Manual/Api/Layer/App.lean @@ Manual\.Api\.Ideil\}    # the include of tha
 scripts/api-coverage.sh @@ --wfail Ideil IdeilGui    # Lake targets: the libraries named Ideil and IdeilGui
 
 ** @@ github\.com/eric-vergo/IDEIL    # the repository's address: the repository keeps its directory name
-docs/qa/round8/time/*.csv @@ Map IDEIL blueprint    # the time analysis's tables: a label recorded as it was written
