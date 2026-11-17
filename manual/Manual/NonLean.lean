@@ -2532,10 +2532,9 @@ file := "Manual"
 
 : `manual/api-allow.txt` (data)
 
-  The API reference's allow-list: per style-pass package, the modules whose undocumented
-  declarations the generated pages show as gaps instead of failing the docs build
-  (`scripts/api-coverage.sh`); empty when the round closes. Why not Lean: A list read by a shell
-  gate. Licence: Apache-2.0.
+  The API reference's allow-list: per group of files, the modules whose undocumented declarations
+  the generated pages show as gaps instead of failing the docs build (`scripts/api-coverage.sh`);
+  empty when the round closes. Why not Lean: A list read by a shell gate. Licence: Apache-2.0.
 
 : `manual/coverage.tsv` (data)
 
