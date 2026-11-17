@@ -1,6 +1,0 @@
-probe engine	engine: - (no toolchain)
-probe message	No lean-toolchain file; elan's default is leanprover/lean4:v4.99.0, which is not installed: no engine or build for this project (elan toolchain install leanprover/lean4:v4.99.0)
-probe diags	0
-probe chrome	Basic.lean — p | Explorer | p | P | Basic.lean | gui.log | lakefile.toml |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | wrong | Basic.lean | P | Basic.lean | wrong | IDEiL |  0  |  0 | /tmp/qaen-eg-missing/p/P/Basic.lean | Ln 1, Col 1 | engine: - (no toolchain) | kernel: - | check: - | UTF-8 | LF |  Lean 4 | No lean-toolchain file; elan's default is | leanprover/lean4:v4.99.0, which is not installed: no engine or | build for this project (elan toolchain install leanprover/lean4…
-probe message	Build: exit 1 in 0.0 s: No lean-toolchain file; elan's default is leanprover/lean4:v4.99.0, which is not installed: no engine or build for this…
-probe panel	build 12

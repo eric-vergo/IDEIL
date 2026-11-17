@@ -1,6 +1,0 @@
-probe engine	supervised ✓ (pid 1729) rss=394M
-probe message	
-probe diags	1
-probe chrome	Basic.lean — p | Explorer | p | P | Basic.lean | gui.log | lakefile.toml | P.lean |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | wrong | Basic.lean | P | Basic.lean | wrong | IDEiL |  1  |  0 | /tmp/qaen-eg-ovrp/p/P/Basic.lean | Ln 1, Col 1 | supervised ✓ | kernel: cpp | check: - | Spaces: 2 | UTF-8 | LF |  Lean 4
-probe message	Build: exit 0 in 1.9 s, 0 errors
-probe panel	build 12

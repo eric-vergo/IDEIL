@@ -1,4 +1,0 @@
-gui-drive: app log (/tmp/qaen-idle.Mmxejv/proj/Oldtc48/gui.log):
-ideil-gui: background instance (IDEIL_GUI_BACKGROUND=1): never active, windows off-screen
-ideil-gui script: expect failed (step 2, 240000 ms): engine ~ external ✓; got: supervised ✓ (pid 80677) rss=396M
-gui-drive: exit 3

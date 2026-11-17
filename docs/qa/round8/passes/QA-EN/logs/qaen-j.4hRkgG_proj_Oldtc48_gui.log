@@ -1,6 +1,0 @@
-expect ok: engine ~ supervised ✓
-probe engine	supervised ✓ (pid 55560)
-probe overlay	pick input "Open file (a click or Tab descends, Enter opens, Esc cancels)" /tmp/qaen-j.4hRkgG/proj/
-probe tab	Uses.lean
-probe file	/tmp/qaen-2p/beam/Beam436/Uses.lean
-ideil-gui script: expect failed (step 72, 240000 ms): engine ~ lean-beam; got: external ✓

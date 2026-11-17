@@ -1,1 +1,0 @@
-{"ok":true,"result":{"document_progress":{"done":true,"updates":16,"range_end_line":11},"range":{"start":{"line":11,"character":33},"end":{"line":11,"character":39}},"contents":{"kind":"markdown","value":"```lean\ndouble (n : Nat) : Nat\n```\n***\nTwice a natural number.\n***\n*import Beam436.Basic*"},"workspace":{"root":"/private/tmp/en1-beam436"}}}

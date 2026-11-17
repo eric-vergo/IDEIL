@@ -1,7 +1,0 @@
-resize 1440 900 pt
-expect 60000 tab = Main.lean
-wait 3000
-menu Lean Build Project
-idle 25000
-probe message
-quit

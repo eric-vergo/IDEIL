@@ -1,3 +1,0 @@
-home-guard: snapshot of 2 paths under /tmp/f6-fakehome
-  added   /tmp/f6-fakehome/.config/ideil/theme.conf
-home-guard: FAIL (1 change under /tmp/f6-fakehome: /tmp/f6-fakehome/.config/ideil/theme.conf)

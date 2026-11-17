@@ -1,3 +1,0 @@
-beam: loading Lake workspace configuration...
-beam: serving Beam session; interrupt this process or run when finished:
-lean-beam --root '/private/tmp/en1-beam436' --session-dir '/private/tmp/en1-beam436/.beam' stop

@@ -1,5 +1,0 @@
-row 39 text differs:
-   a: IDEiL  /tmp/qath-r09/te.lean  Ln 1, Col 1  | supervised ✓ (pid 86931) | kernel: cpp | check: con-leche ✓ 3 (54 ms) | F1 commands
-   b: IDEiL  /tmp/qath-r09/te.lean  Ln 1, Col 1  | supervised ✓ (pid 87082) | kernel: cpp | check: con-leche ✓ 3 (27 ms) | F1 commands
-rows with different text: [39]
-rows with a colour/attribute change on the same character: []

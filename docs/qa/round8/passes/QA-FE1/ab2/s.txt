@@ -1,5 +1,0 @@
-resize 1500 900 pt
-wait 1000
-key C-Home
-idle 30000
-quit

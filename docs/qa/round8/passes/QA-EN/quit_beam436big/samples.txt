@@ -1,4 +1,0 @@
-t=1794636291 68517:/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean --server 68526:/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean --worker 
-t=1794636292 68517:/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean --server 68526:/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean --worker 
-t=1794636294 68517:/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean --server 68526:/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean --worker 
-t=1794636295 68517:/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean --server 68526:/Users/eric/.elan/toolchains/leanprover--lean4---v4.36.0-rc2/bin/lean --worker 

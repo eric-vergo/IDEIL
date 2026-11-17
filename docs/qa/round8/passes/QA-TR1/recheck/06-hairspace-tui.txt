@@ -1,8 +1,0 @@
-QA-TR1 re-check of QA10-QATR1-06, terminal half (pty harness, sidebar on): U+200A takes one cell (compare the column of the separator with the twin hairspx.lean)
-'     hairspx.lean          │   2  def hair : Nat := 1 -- qatr1rcneedle'
-'     hairsp\u200ax.lean         │'
-'     ideosp\u3000x.lean        │'
-'     nbsp\xa0x.lean           │'
-'     thinsp\u2009x.lean         │'
-'IDEiL  /tmp/qatr1-rc/d06/tui/hairsp\u200ax.lean  Ln 1, Col 1  | engine: off | kernel: - | check'
-'IDEiL  /tmp/qatr1-rc/d06/tui/hairsp\u200ax.lean  Ln 1, Col 1  | engine: off | kernel: - | check: - | F1 commands'

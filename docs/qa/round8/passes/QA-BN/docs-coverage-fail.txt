@@ -1,5 +1,0 @@
-docs-build at 91db8396 (manual builds; the coverage gate fails):
-   docs-coverage: modules described by the Architecture part: ... total 391/393
-     Ideil.Core.JsonDepth: no Architecture chapter names it
-     Ideil.Project.JsonCap: no Architecture chapter names it
-   docs-coverage: FAIL

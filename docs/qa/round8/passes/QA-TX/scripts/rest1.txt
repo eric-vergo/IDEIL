@@ -1,9 +1,0 @@
-resize 1100 640 pt
-wait 1500
-key Down
-key Down
-type Kept $\sqrt{\frac{a}{b}} + \binom{n}{k}$ and $\left(\int_0^1 x\,dx\right)$ end.
-expect dirty = true
-wait 3000
-shot rest1.png
-quit

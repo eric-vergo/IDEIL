@@ -1,5 +1,0 @@
-# R7-S1: open and wait for the engine to finish, then end the script (no step left: the script backend
-# stops asking for frames, IdeilGui/Script.lean frameWanted); qa2_cpu.sh samples the CPU and kills the app.
-resize 1440 900 pt
-expect 30000 tab ~ .lean
-expect 1800000 screen ~ supervised ✓

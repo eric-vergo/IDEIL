@@ -1,8 +1,0 @@
- 5:42  up 1 day, 11:36, 1 user, load averages: 7.83 13.97 15.86
-  same     bin/ideil-gui-product 6a03e3a7f5a31d37
-  same     bin/ideil-product 44ec15e9510c8e90
-  same     bin/ideil-engine 8e27fb48d87a7b0a
-  same     bin/ideil-engine-rt 2135d498326fd2b1
-  same     lib/libideil_engine.dylib c515e9df0efa5b71
-rebuild-compare: PASS (identical)
-real 100.35

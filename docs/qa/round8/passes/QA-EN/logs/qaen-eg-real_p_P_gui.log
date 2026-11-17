@@ -1,6 +1,0 @@
-probe engine	supervised ✓ (pid 99319) rss=393M
-probe message	
-probe diags	1
-probe chrome	Basic.lean — p | Explorer | p | P | Basic.lean | gui.log | lakefile.toml |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | wrong | Basic.lean | P | Basic.lean | wrong | IDEiL |  1  |  0 | /tmp/qaen-eg-real/p/P/Basic.lean | Ln 1, Col 1 | supervised ✓ | kernel: cpp | check: - | Spaces: 2 | UTF-8 | LF |  Lean 4
-probe message	Build: exit 1 in 0.2 s: error: no such file or directory (error code: 2)
-probe panel	build 12

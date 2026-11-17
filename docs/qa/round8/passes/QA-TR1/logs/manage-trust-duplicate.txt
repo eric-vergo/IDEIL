@@ -1,9 +1,0 @@
-QA-TR1, build 9dc814c1, terminal UI (pty), started as `ideil <proj> <proj>/A.lean <proj>/B.lean`, IDEIL_TRUST a file
-listing a comment, another folder and <proj>; supervised engine. F1 > Workspace: Manage Trust…:
-│ Trusted: Lean, Lake, Git and the blueprint site are on for │
-│   Lake project: /private/tmp/qatr1-work/st/proj            │
-│   Lake project: /private/tmp/qatr1-work/st/proj            │
-│ The trusted folder that covers it:                         │
-│   /private/tmp/qatr1-work/st/proj                          │
-│                                    [Stop Trusting] [Close] │
-After Stop Trusting: message "Stopped trusting proj, proj: restricted mode" (two runs: writable and 0400 trust file).

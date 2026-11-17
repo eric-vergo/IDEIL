@@ -1,9 +1,0 @@
-# defect 07 re-check, build 9e5ab6b3 test build, hidden instances (gui-drive.sh) on tests/fixtures/big5k.lean, IDEIL_GUI_SCALE=1, IDEIL_CHROME=on, IDEIL_GUI_INJECT
-# GLFW batch (A, B): 'wheel 700 400 l 30 0,-1 0,-1 0,-1 0,-1 0,-1' appended after the script's probe tab; C: the scripted 'mouse wheel 60 9 5' at the drag's own cell
-# rows: start / after press 60 8 + drag 60 9 / after the 5 notches / (B: after drag 60 9 again) / after release 60 9
-A-1  caret - sp=0 | caret 8:10 sp=0 | caret 8:10 sp=25000 | caret 8:10 sp=25000
-A-2  caret - sp=0 | caret 8:10 sp=0 | caret 8:10 sp=25000 | caret 8:10 sp=25000
-A-3  caret - sp=0 | caret 8:10 sp=0 | caret 8:10 sp=25000 | caret 8:10 sp=25000
-B-1  caret - sp=0 | caret 8:10 sp=0 | caret 8:10 sp=25000 | caret 21:11 sp=25000 | caret 21:11 sp=25000
-C-1  caret - sp=0 | caret 8:10 sp=0 | caret 8:10 sp=25000 | caret 8:10 sp=25000
-C-2  caret - sp=0 | caret 8:10 sp=0 | caret 8:10 sp=25000 | caret 8:10 sp=25000

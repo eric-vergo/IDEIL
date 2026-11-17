@@ -1,4 +1,0 @@
-tx6: infoview frame while scrolled: 600 numbers 1093 µs, 6000 numbers 1154 µs
-TeX back end: keystroke frame (update + prepareFrame + render + composition, 2560×1400 pt, 852 formulas drawn) 3326 µs; a new formula laid out and made into ops 65.600000 µs (load average in the run's report)
-gui stub: 145 passed, 0 failed
-tx6only exit 0

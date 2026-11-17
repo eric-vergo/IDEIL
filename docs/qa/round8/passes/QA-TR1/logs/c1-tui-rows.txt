@@ -1,7 +1,0 @@
-'  16  def s_zwnj : String := "a▯b" -- zwnj'
-'  17  def s_bell : String := "a␇b" -- bell'
-'  18  def s_esc : String := "a␛b" -- esc'
-'  19  def s_c1 : String := "a�b" -- c1'
-'  20  def s_del : String := "a␡b" -- del'
-''
-'IDEiL  /tmp/qatr1-work/names/proj/all.lean  Ln 1, Col 1  | engine: off | kernel: - | check: - | F1 commands'

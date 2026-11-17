@@ -1,9 +1,0 @@
-/tmp/qath-r09/gui/base.conf
-  editedOutside (0): []
-  overrides before 0, after 0: []
-/tmp/qath-r09/gui/keyword.conf
-  editedOutside (3): [token.keyword, token.hashCommand, token.interp]
-  overrides before 0, after 1: [token.keyword]
-/tmp/qath-r09/gui/accent.conf
-  editedOutside (30): [editor.selection, editor.bracketMatchBg, editor.findMatchBg, editor.findCurrentBg, editor.abbrevFg, editor.selHighlightBg, editor.wordHighlightBg, editor.inactiveSelBg, editor.linkActive, chrome.tabUnderline, chrome.borderLine, chrome.borderActive, chrome.confirm, chrome.popupSel, chrome.accent, chrome.badge, chrome.statusProminent, chrome.focusBorder, chrome.button, chrome.buttonHoverBg, chrome.buttonBorder, chrome.listFocusOutline, chrome.menuSel, chrome.suggestHighlight, chrome.peekBorder, chrome.peekMatchBg, chrome.sashHover, panel.edge, panel.progress, terminal.selectionBg]
-  overrides before 0, after 34: [editor.text, editor.selection, editor.bracketMatchBg, editor.findMatchBg, editor.findCurrentBg, editor.abbrevFg, editor.bracketBorder, editor.selHighlightBg, editor.wordHighlightBg, editor.inactiveSelBg, editor.whitespace, editor.linkActive, token.comment, chrome.tabUnderline, chrome.borderActive, chrome.dim, chrome.confirm, chrome.popupSel, chrome.accent, chrome.badge, chrome.statusProminent, chrome.focusBorder, chrome.button, chrome.buttonHoverBg, chrome.buttonBorder, chrome.listFocusOutline, chrome.menuSel, chrome.suggestHighlight, chrome.peekBorder, chrome.peekMatchBg, chrome.sashHover, panel.edge, panel.progress, terminal.selectionBg]

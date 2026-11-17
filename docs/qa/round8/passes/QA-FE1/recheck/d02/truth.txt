@@ -1,6 +1,0 @@
-plain Ω hits 11 files 3 first PrimeNumberTheoremAnd/Consequences.lean 6
-plain Δ hits 21 files 4 first PrimeNumberTheoremAnd/IEANTN/Goldbach.lean 9
-plain Γ hits 304 files 16 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 25
-plain ω hits 48 files 9 first PrimeNumberTheoremAnd/BrunTitchmarsh.lean 1
-plain δ hits 1403 files 24 first PrimeNumberTheoremAnd/Consequences.lean 31
-plain γ hits 502 files 23 first PrimeNumberTheoremAnd/Backlund/ZeroCountCrude.lean 25

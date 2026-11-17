@@ -1,6 +1,0 @@
-expect ok: engine ~ external ✓
-probe message	Nothing to rename
-probe message	Nothing to rename
-probe message	Nothing to rename
-probe line	def quad (n : Nat) : Nat := double (double n)
-probe hovertext	quad (n : Nat) : Nat ⏎ 

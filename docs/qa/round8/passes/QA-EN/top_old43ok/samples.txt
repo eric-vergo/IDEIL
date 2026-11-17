@@ -1,7 +1,0 @@
-t=1794636364 70660:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --server 70673:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --worker 70681:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lake print-paths 
-t=1794636365 70660:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --server 70673:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --worker 
-t=1794636366 70660:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --server 70673:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --worker 
-t=1794636367 70660:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --server 70673:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --worker 
-t=1794636368 70660:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --server 70673:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --worker 
-t=1794636369 70660:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --server 70673:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --worker 
-t=1794636370 70660:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --server 70673:/Users/eric/.elan/toolchains/leanprover--lean4---v4.3.0/bin/lean --worker 

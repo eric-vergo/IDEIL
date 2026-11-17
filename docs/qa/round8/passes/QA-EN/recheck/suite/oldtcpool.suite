@@ -1,7 +1,0 @@
-PASS pool: the first file is checked by the project's server
-PASS pool: the second file of the project uses the same server, one member per project
-PASS pool: the server keeps a worker per open file
-FAIL pool: Back shows the first file's diagnostics again, without elaborating it: 52 ms #[external ⟳, external ✓ [v4.34.1 · Lean server]] #[2]
-PASS pool: closing a tab closes its document on the server, which is kept
-PASS pool: the quit ends the server
-external-suite: 5 passed, 1 failed

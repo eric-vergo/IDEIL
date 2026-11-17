@@ -1,8 +1,0 @@
-23s PrimeNumberTheoremAnd.IEANTN.RosserSchoenfeld.RosserSchoenfeldPrime_tables
-26s PrimeNumberTheoremAnd.IEANTN.eSHP.eSHP
-28s PrimeNumberTheoremAnd.IEANTN.KadiriEq12Helpers
-29s PrimeNumberTheoremAnd.IEANTN.FioriKadiriSwidinsky.FioriKadiriSwidinsky_tables
-32s PrimeNumberTheoremAnd.IEANTN.BKLNW.BKLNW_tables
-48s PrimeNumberTheoremAnd.IEANTN.Ramanujan.RamanujanCalculations
-56s PrimeNumberTheoremAnd.IEANTN.BKLNW.BKLNW_app_tables
-309s PrimeNumberTheoremAnd.IEANTN.FKS2Cor24CheckedNumerics

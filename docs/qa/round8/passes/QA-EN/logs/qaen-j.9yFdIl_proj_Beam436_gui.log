@@ -1,7 +1,0 @@
-expect ok: engine ~ ✓
-probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
-probe diags	2
-probe message	Lean v4.36.0-rc2 project, on its own Lean server with lean-beam. Kernel check, Verify, declaration marks and the audit need Lean 4.35.0.
-probe chrome	Top.lean — proj | Explorer | proj | Beam436 | Basic.lean | Broken.lean | gui.log | Top.lean | Uses.lean | Beam436.lean | lake-manifest.json | lakefile.toml | lean-toolchain |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | x | y | Top.lean | Beam436 | Top.lean | IDEiL |  2  |  0 | …/proj/Beam436/Top.lean | Ln 1, Col 1 | external ✓ [v4.36.0-rc2 · lean-beam] | kernel: cpp (Lean v4.36.0-rc2) | check: n/a | Lean v4.36.0-rc2 project, on its own Lean server with | lean-beam. Kernel check, Verify, declaration marks and the | audit need Lean 4.35.0.
-probe hovertext	none
-probe message	No hover information

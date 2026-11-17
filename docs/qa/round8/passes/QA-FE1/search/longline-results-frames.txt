@@ -1,8 +1,0 @@
-n=1 ev=1 work 104.6 ms
-        326 expect ok: tab = l200.lean
-n=2 ev=8 work 21.6 ms
-n=3 ev=1 work 6.2 ms
-        535 expect ok: search !~ running
-        535 probe search	omega 2914 case=smart word=false regex=false
-n=11 ev=5 work 145.3 ms
-n=13 ev=5 work 146.5 ms

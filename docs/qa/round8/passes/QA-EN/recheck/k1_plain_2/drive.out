@@ -1,4 +1,0 @@
-shot: /tmp/ideil-qa/QA-EN/recheck/k1_plain_2/rc_k1_after.png
-shot: /tmp/ideil-qa/QA-EN/recheck/k1_plain_2/rc_k1_late.png
-gui-drive: exit 0
-drive exit 0

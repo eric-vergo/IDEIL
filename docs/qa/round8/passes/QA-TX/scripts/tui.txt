@@ -1,9 +1,0 @@
-env IDEIL_ENGINE=off
-env IDEIL_MATH_ENGINE=lean
-copy /tmp/qatx-fx/Long.lean $TMP/Long.lean
-copy /tmp/qatx-fx/Uni.lean $TMP/Uni.lean
-open $TMP/Long.lean 100x30
-expect_row 1 Norm
-sleep 1
-shot qatx_tui_long
-assert_alive

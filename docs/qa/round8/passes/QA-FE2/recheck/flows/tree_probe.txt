@@ -1,8 +1,0 @@
-resize 1440 900 pt
-wait 2500
-move @card:sidebar
-wait 200
-probe target scroll.track:tree
-probe target scroll:tree
-probe target card:sidebar
-quit

@@ -1,8 +1,0 @@
-probe message	
-probe message	Opening http://localhost:18732/other.html in the browser
-web 118028298 nav	1	mailto:x@example.invalid
-probe message	The page tried to load a mailto: address in the tab; only http and https pages load there
-probe message	This page opened too many links in a short time; the last one was ignored
-probe message	This page opened too many links in a short time; the last one was ignored
-probe message	This page opened too many links in a short time; the last one was ignored
-web 117950927 nav	1	mailto:x@example.invalid

@@ -1,5 +1,0 @@
-# Released under Apache 2.0 license as described in the file LICENSE.
-# Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# R (round 6): open the files and end the script (a running script keeps the frame loop awake), so the app idles for
-# tools/qa2_cpu.sh's samples
-resize 1440 900 pt

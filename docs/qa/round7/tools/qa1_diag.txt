@@ -1,7 +1,0 @@
-# QA-1: a diagnostic touching a formula's line (embedded engine): Diag2.lean
-resize 1440 900 pt
-wait 9000
-probe diags
-probe screen
-shot qa1_d1_diag.png
-quit

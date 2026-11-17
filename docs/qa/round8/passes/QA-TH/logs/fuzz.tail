@@ -1,8 +1,0 @@
-selftest cases replayed: ok
-color-reply: 3000 inputs, 3 ms, ok
-input-answers: 3000 inputs, 47 ms, ok
-settings-recipe: 750 inputs, 93 ms, ok
-settings-theme-file: 750 inputs, 1460 ms, ok
-theme-import: 750 inputs, 950 ms, ok
-FUZZ PASS: 0 cases replayed, 0 open, selftest ok, 5 targets, 8250 inputs, seed 11, 2604 ms
-exit 0

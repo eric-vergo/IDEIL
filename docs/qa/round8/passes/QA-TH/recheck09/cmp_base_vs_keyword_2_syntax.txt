@@ -1,9 +1,0 @@
-row  1 text differs:
-   a:  [Undo] [Redo] [Cancel] [Save]  IDEiL Dark   Mode Dark|Light   Contrast ◂ Normal ▸   12 seeds · 0 overrides · 0 ✗
-   b:  [Undo] [Redo] [Cancel] [Save]  IDEiL Dark   Mode Dark|Light   Contrast ◂ Normal ▸   12 seeds · 1 overrides · 0 ✗
-row  4 text differs:
-   a: · token.keyword       ■· Keywor… 6.05✓ │ ▾ sample                  │‹ README.md  Sample.lean        │ Infoview  Ln 2, Col 27
-   b: ● token.keyword       ■· overri… 6.05✓ │ ▾ sample                  │‹ README.md  Sample.lean        │ Infoview  Ln 2, Col 27
-row 33 cols 70-71 (2 cells, '■■'): a fg=ff7b72 bg=ff7b72 -> b fg=00ff00 bg=00ff00
-rows with different text: [1, 4]
-rows with a colour/attribute change on the same character: [33]

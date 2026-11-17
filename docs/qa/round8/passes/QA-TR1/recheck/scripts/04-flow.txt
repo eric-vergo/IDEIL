@@ -1,6 +1,0 @@
-# QA-TR1 re-check of QA10-QATR1-04: a C1 control in editor text, GUI cells and pixels
-resize 140 40
-wait 2500
-probe screen
-shot c1.png
-quit

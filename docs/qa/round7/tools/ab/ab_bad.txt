@@ -1,8 +1,0 @@
-# QA-2 A/B: Bad.lean (KaTeX errors), Chapter.lean (Verso), engine off
-resize 1440 900 pt
-wait 2500
-shot ab_bad_0.png
-menu Go Next Tab
-wait 1500
-shot ab_bad_1_chapter.png
-quit

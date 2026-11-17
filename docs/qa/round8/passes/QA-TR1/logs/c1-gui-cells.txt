@@ -1,6 +1,0 @@
-        nel�x.lean             17  def s_bell : String := "a␇b" -- bell                   
-        nl␊x.lean              18  def s_esc : String := "a␛b" -- esc                     
-  ▾ OUTLINE                    19  def s_c1 : String := "ab" -- c1                       
-    ƒ s_bell                                                                              
-    ƒ s_esc                                                                               
- x.lean | Ok.lean | Outline | s_ls | s_ps | s_shy | s_cgj | s_vs16 | s_mvs | s_hf | s_tag 

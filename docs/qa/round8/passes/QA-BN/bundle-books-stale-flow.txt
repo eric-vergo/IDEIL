@@ -1,3 +1,0 @@
-expect ok: scratch ~ #eval 'e'.toString
-expect ok: panel ~ scratch
-ideil-gui script: expect failed (step 32, 10000 ms): kind = text; got: web 1

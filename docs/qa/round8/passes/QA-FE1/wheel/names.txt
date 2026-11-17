@@ -1,3 +1,0 @@
-wheel during live resize (20 notches 20 ms apart, right edge -600 pt in 60 steps 8 ms apart)
-tab switch then wheel at once (second.lean shown)
-back on big5k: its own position kept

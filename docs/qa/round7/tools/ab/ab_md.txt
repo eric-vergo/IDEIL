@@ -1,8 +1,0 @@
-# QA-2 A/B: Notes.md, its preview to the side
-resize 1440 900 pt
-wait 2500
-shot ab_md_0.png
-menu View Open Preview to the Side
-wait 2500
-shot ab_md_1_side.png
-quit

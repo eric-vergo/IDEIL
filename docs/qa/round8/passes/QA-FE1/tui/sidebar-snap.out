@@ -1,5 +1,0 @@
-start                    row0:     1  -- line 1 | status: IDEiL  tests/fixtures/big5k.lean  Ln 1, Col 1  | supervised 
-after 10 notches         row0:    31  -- line 31 | status: IDEiL  tests/fixtures/big5k.lean  Ln 1, Col 1  | supervised 
-after Ctrl-B (sidebar)   row0:      ▸ engine              │    1  -- line 1 | status: IDEiL  tests/fixtures/big5k.lean  Ln 1, Col 1  | supervised 
-after 10 more notches    row0:      ▸ engine              │   31  -- line 31 | status: IDEiL  tests/fixtures/big5k.lean  Ln 1, Col 1  | supervised 
-after Ctrl-B again       row0:     1  -- line 1 | status: IDEiL  tests/fixtures/big5k.lean  Ln 1, Col 1  | supervised 

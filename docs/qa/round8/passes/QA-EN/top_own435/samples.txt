@@ -1,7 +1,0 @@
-t=1794636376 70964:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean 
-t=1794636377 70964:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean 
-t=1794636378 70964:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean 
-t=1794636379 70964:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean 
-t=1794636380 70964:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean 
-t=1794636381 70964:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean 
-t=1794636382 70964:/Users/eric/Github/IDEIL-wt-qa/.lake/build/bin/ideil-engine-rt /Users/eric/.elan/toolchains/leanprover--lean4---v4.35.0/lib/lean 

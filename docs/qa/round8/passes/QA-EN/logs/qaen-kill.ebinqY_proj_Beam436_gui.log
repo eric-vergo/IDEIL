@@ -1,5 +1,0 @@
-expect ok: engine ~ external ✓
-expect ok: goals ~ 0 < double n
-probe goals	n : Nat / h : 0 < n / ⊢ 0 < double n
-expect ok: goals ~ double (a + b)
-probe goals	a b : Nat / ⊢ double (a + b) = double a + double b

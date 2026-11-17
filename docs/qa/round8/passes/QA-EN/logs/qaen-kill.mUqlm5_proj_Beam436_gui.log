@@ -1,6 +1,0 @@
-expect ok: engine ~ external ✓
-expect ok: goals ~ 0 < double n
-probe goals	n : Nat / h : 0 < n / ⊢ 0 < double n
-probe message	The Lean v4.36.0-rc2 worker for this file stopped with a fatal error (see the file's first error); a build or Restart Engine starts it again
-probe engine	external ✓ [v4.36.0-rc2 · lean-beam]
-ideil-gui script: expect failed (step 15, 40000 ms): goals ~ double (a + b); got: n : Nat / h : 0 < n / ⊢ 0 < double n

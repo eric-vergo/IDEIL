@@ -1,6 +1,0 @@
-plain spans that could be roles: env 182, file 249, cfun 0, module 18, name 161 (610 in 51 chapters; 2 in the 1 gated)
-FAIL manual/Manual/Architecture/Docs.lean: 1 plain env spans, the ratchet allows 0; write them as roles:
-     manual/Manual/Architecture/Docs.lean:58: `IDEIL_LIBRARY`
-FAIL manual/Manual/Architecture/Docs.lean: 1 plain name spans, the ratchet allows 0; write them as roles:
-     manual/Manual/Architecture/Docs.lean:58: `Ideil.Project.OwnSource.resolve`
-docs-ratchet: FAIL

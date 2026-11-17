@@ -1,8 +1,0 @@
-env IDEIL_ENGINE=off
-env IDEIL_MATH_ENGINE=lean
-copy /tmp/qatx-fx/Deep.lean $TMP/Deep.lean
-open $TMP/Deep.lean 100x30
-expect_row 1 Depth
-sleep 1
-shot qatx_tui_deep
-assert_alive

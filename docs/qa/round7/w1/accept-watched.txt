@@ -1,7 +1,0 @@
-| check        | result | seconds | dumps | summary (log)
-| build        | PASS   |       2 |     0 | Build completed successfully (574 jobs). Build completed successfully (817 jobs). 
-| gui-smoke    | PASS   |     720 |     0 | (watched) gui-smoke: PASS (shots in the log) 
-| crashdump    | PASS   |       5 |     0 | crashdump-check: OK: 0 new crash dumps from this checkout (0 from elsewhere; 13 before)
-| home-guard   | FAIL   |       1 |     0 | home-guard: FAIL (2 changes under /Users/eric: /Users/eric/Library/WebKit/io.github.eric-vergo.ideil/Websi
-accept: wall 731 s; GUI lock held 0 s, waited 0 s for it; IDEIL_TEST_JOBS=8; logs /Users/eric/Github/IDEIL-wt-w1/.lake/accept/20261112-113633
-ACCEPT FAIL (1 of 4 checks failed: home-guard )

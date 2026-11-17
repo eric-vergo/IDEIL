@@ -1,8 +1,0 @@
-round,window_hours,commit_active_hours,agent_active_hours,packages,packages_per_window_hour,product_code_lines_changed,test_lines_changed,proof_lines_changed,code_tests_proofs_scripts_lines,docs_and_manual_lines_changed,generated_api_lines_changed,code_tests_proofs_scripts_lines_per_window_hour,product_lean_lines_at_end,test_checks_at_end,theorems_at_end,features_rows_at_end,manual_lines_at_end,commits,agent_hours,agents,tok_out_agents,tok_cache_read_agents,tok_out_overseer,product_lean_lines_added,test_checks_added,theorems_added,features_rows_added,manual_lines_added,agent_hours_per_package,tok_out_per_package,tok_out_per_1000_lines,agent_hours_per_1000_lines
-R1,5.55,7,,16,2.88,6894,10061,0,17827,7852,0,3212,5953,123,0,0,0,69,,,,,,5953,123,0,0,0,,,,
-R2,5.3,6,,21,3.96,12802,3749,0,16856,5093,0,3180,16732,613,0,0,0,69,,,,,,10779,490,0,0,0,,,,
-R3,23.13,24,,36,1.56,14130,7032,0,21991,8057,0,951,28996,1550,1,0,0,179,,,,,,12264,937,1,0,0,,,,
-R4,25.58,26,17,29,1.13,14413,9418,0,24168,9070,0,945,41669,2846,1,0,0,148,18.43,25,795900,438883290,161164,12673,1296,0,0,0,0.64,27445,32932,0.76
-R5,29.25,26,28,23,0.79,18481,8436,0,28886,8417,0,988,52440,3369,1,655,0,204,46.15,46,4809739,2469838385,205960,10771,523,0,655,0,2.01,209119,166508,1.6
-R6,40.58,37,38,47,1.16,48940,26341,0,83700,41256,19410,2063,67257,3806,3,731,14537,555,84.61,73,9096475,3749065308,424541,14817,437,2,76,14537,1.8,193542,108680,1.01
-R7,53.13,51,53,144,2.71,58438,57267,6668,130536,171582,11660,2457,111290,5875,302,1012,23032,1940,318.29,473,33967182,11750715735,2075595,44033,2069,299,281,8495,2.21,235883,260213,2.44

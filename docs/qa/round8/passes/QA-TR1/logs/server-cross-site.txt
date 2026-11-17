@@ -1,6 +1,0 @@
-docs http://127.0.0.1:44595/84d2ac0e81c72dafc374b4c804caf0b6/ blueprint http://127.0.0.1:42385/28a66deb13df3f1151d804e26bbfe02b/
-docs index with Origin of the blueprint site, Sec-Fetch-Site same-site: 403
-docs index with Sec-Fetch-Site same-site, no Origin (an <img> or a link): 200
-docs index with Origin of itself: 200
-docs index with Origin localhost of itself: 200
-blueprint with docs token: 403

@@ -1,7 +1,0 @@
-expect ok: engine ~ ✓
-probe engine	supervised ✓ (pid 70964)
-probe diags	2
-probe message	
-probe chrome	Top.lean — proj | Explorer | proj | Oldtc48 | Basic.lean | gui.log | Top.lean | Uses.lean | lake-manifest.json | lakefile.lean | lean-toolchain | Oldtc48.lean |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Outline | x | y | Top.lean | Oldtc48 | Top.lean | IDEiL |  2  |  0 | /tmp/qaen-j.u7YEwp/proj/Oldtc48/Top.lean | Ln 1, Col 1 | supervised ✓ | kernel: cpp | check: - | UTF-8 | LF |  Lean 4
-probe hovertext	none
-probe message	No hover information
