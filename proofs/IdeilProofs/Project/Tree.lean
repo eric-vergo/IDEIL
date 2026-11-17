@@ -13,13 +13,17 @@ Find and Replace in Files, the sorry scan) makes about one entry of a listed dir
 meets the entry: a walk descends as into a real directory only into what `lstat` (which never
 follows a link) reports as a directory; it follows a link into a directory, or lists a link, only
 when the link's real path (every link along it resolved), read right after that `lstat`, lies
-inside the workspace's real path (`insideReal`). The statements are about the `IO` definition, for
+inside the workspace's real path (`insideReal`) and not in a `.git` folder there (`underGit`). The
+statements are about the `IO` definition, for
 whatever the system calls return, each in the world the call before it left; that `lstat`, `stat`
 and `realpath(3)` do what their names say is the C side's part.
 
 These are statements about one entry, not about the whole walk (`walkWith`, which is `partial`
-and not proved here): that each real directory is walked once, which makes a link cycle end, and
-what happens below a followed link are not covered. The walk follows a link after the real tree
+and not proved here): that each real directory is walked once, which makes a link cycle end, the
+bounds on files and depth, that the walk skips an entry named `.git` before it asks `walkEntry`
+about it, and what happens below a followed link are not covered. The `.git` rule proved here is
+the one about links: no link whose real path lies in a `.git` folder of the workspace is followed
+or listed. The walk follows a link after the real tree
 and lists what is below it through the link's own path, so a link retargeted between the check
 and that later walk is not checked again.
 
@@ -31,9 +35,11 @@ anywhere in the tree is unlinked, nothing behind it is touched) is the C side's,
 * `IdeilProofs.Project.Tree.walkEntry_descend`: a walk descends as into a real directory only into
   an `lstat` directory.
 * `IdeilProofs.Project.Tree.walkEntry_follow`: a walk follows a link into a directory only when the
-  link's real path lies inside the workspace's.
+  link's real path lies inside the workspace's and not in a `.git` folder there.
 * `IdeilProofs.Project.Tree.walkEntry_list`: a listed entry is an `lstat` file, or a link whose
-  real path lies inside the workspace's.
+  real path lies inside the workspace's and not in a `.git` folder there.
+* `IdeilProofs.Project.Tree.underGit_iff`: in a `.git` folder means a component below the
+  workspace's real path is `.git`.
 * `IdeilProofs.Project.Tree.insideReal_iff`: inside means the workspace's real path itself or a
   path below it (a sibling sharing its prefix is outside).
 -/
@@ -51,7 +57,8 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
       ((st.kind = .dir ∧ r = .dir) ∨ (st.kind = .file ∧ r = .file) ∨
         (st.kind = .link ∧ ∃ real w₂,
           runIO (ConfigDir.realPath? p.toString) w₁ = .ok (some real) w₂ ∧
-          insideReal rootReal real = true ∧ (r = .file ∨ r = .linkDir real))) := by
+          insideReal rootReal real = true ∧ underGit rootReal real = false ∧
+          (r = .file ∨ r = .linkDir real))) := by
   unfold walkEntry at h
   simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
   rcases hl : runIO (Ideil.Rt.IO.lstat p) w with ⟨st, w1⟩ | ⟨e, w1⟩
@@ -71,7 +78,8 @@ private theorem walk_ok (rootReal : String) (p : System.FilePath) (w : Void IO.R
         · simp only at h
           split at h
           · rename_i hin
-            refine ⟨real, w2, rfl, (by rw [Bool.and_eq_true] at hin; exact hin.1), ?_⟩
+            rw [Bool.and_eq_true, Bool.not_eq_true'] at hin
+            refine ⟨real, w2, rfl, hin.1, hin.2, ?_⟩
             simp only [runIO_bind, runIO_tryCatch, runIO_map] at h
             split at h
             · rename_i x w3 hx
@@ -102,45 +110,46 @@ theorem walkEntry_descend (rootReal : String) (p : System.FilePath) (w w' : Void
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .dir := by
   obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w .dir w' h (by simp)
   refine ⟨st, w₁, hl, ?_⟩
-  rcases hk with ⟨hk, -⟩ | ⟨-, hr⟩ | ⟨_, _, _, _, _, hr⟩
+  rcases hk with ⟨hk, -⟩ | ⟨-, hr⟩ | ⟨_, _, _, _, _, _, hr⟩
   · exact hk
   · simp at hr
   · rcases hr with hr | hr <;> simp at hr
 
 /-- A walk follows the entry `p` into the directory `real` only when `lstat p` reports a link
 whose real path (`ConfigDir.realPath?`, every link along it resolved), read right after that
-`lstat`, is `real` and lies inside the workspace's real path (`insideReal`). -/
+`lstat`, is `real`, lies inside the workspace's real path (`insideReal`) and is not in a `.git`
+folder there (`underGit`). -/
 theorem walkEntry_follow (rootReal real : String) (p : System.FilePath)
     (w w' : Void IO.RealWorld) (h : walkEntry rootReal p w = .ok (.linkDir real) w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧ st.kind = .link ∧ ∃ w₂,
       ConfigDir.realPath? p.toString w₁ = .ok (some real) w₂ ∧
-      insideReal rootReal real = true := by
+      insideReal rootReal real = true ∧ underGit rootReal real = false := by
   obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w (.linkDir real) w' h (by simp)
   refine ⟨st, w₁, hl, ?_⟩
-  rcases hk with ⟨-, hr⟩ | ⟨-, hr⟩ | ⟨hk, real', w₂, hreal, hin, hr⟩
+  rcases hk with ⟨-, hr⟩ | ⟨-, hr⟩ | ⟨hk, real', w₂, hreal, hin, hgit, hr⟩
   · simp at hr
   · simp at hr
   · rcases hr with hr | hr
     · simp at hr
     · simp only [WalkEntry.linkDir.injEq] at hr
       subst hr
-      exact ⟨hk, w₂, hreal, hin⟩
+      exact ⟨hk, w₂, hreal, hin, hgit⟩
 
 /-- A walk lists the entry `p` only when `lstat p` reports a file, or reports a link whose real
 path (`ConfigDir.realPath?`), read right after that `lstat`, lies inside the workspace's real path
-(`insideReal`). -/
+(`insideReal`) and is not in a `.git` folder there (`underGit`). -/
 theorem walkEntry_list (rootReal : String) (p : System.FilePath) (w w' : Void IO.RealWorld)
     (h : walkEntry rootReal p w = .ok .file w') :
     ∃ st w₁, Ideil.Rt.IO.lstat p w = .ok st w₁ ∧
       (st.kind = .file ∨ (st.kind = .link ∧ ∃ real w₂,
         ConfigDir.realPath? p.toString w₁ = .ok (some real) w₂ ∧
-        insideReal rootReal real = true)) := by
+        insideReal rootReal real = true ∧ underGit rootReal real = false)) := by
   obtain ⟨st, w₁, hl, hk⟩ := walk_ok rootReal p w .file w' h (by simp)
   refine ⟨st, w₁, hl, ?_⟩
-  rcases hk with ⟨-, hr⟩ | ⟨hk, -⟩ | ⟨hk, real, w₂, hreal, hin, -⟩
+  rcases hk with ⟨-, hr⟩ | ⟨hk, -⟩ | ⟨hk, real, w₂, hreal, hin, hgit, -⟩
   · simp at hr
   · exact Or.inl hk
-  · exact Or.inr ⟨hk, real, w₂, hreal, hin⟩
+  · exact Or.inr ⟨hk, real, w₂, hreal, hin, hgit⟩
 
 /-- `insideReal` holds of the workspace's real path itself and of a path below it, and of
 nothing else: a sibling folder whose name starts with the workspace's is outside. -/
@@ -148,5 +157,13 @@ theorem insideReal_iff (rootReal real : String) :
     insideReal rootReal real = true ↔
       (real = rootReal ∨ real.startsWith (Ideil.Core.Path.withSlash rootReal) = true) := by
   simp [insideReal, Ideil.Core.Path.within]
+
+/-- `underGit` holds of a real path exactly when it is not the workspace's real path and one of
+its components after the workspace's real path and a slash is `.git`. -/
+theorem underGit_iff (rootReal real : String) :
+    underGit rootReal real = true ↔
+      (real ≠ rootReal ∧ ".git" ∈
+        (real.drop (Ideil.Core.Path.withSlash rootReal).length).toString.splitOn "/") := by
+  simp [underGit]
 
 end IdeilProofs.Project.Tree
