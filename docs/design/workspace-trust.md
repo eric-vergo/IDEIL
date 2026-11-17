@@ -331,16 +331,11 @@ Blueprint Build in restricted mode asks the trust question as the other site ent
 Lake never runs under a toolchain other than the project's, whichever path starts it
 (`Ideil/Project/Engines.lean`):
 
-- Lean's language server runs in the project root only on the project's own toolchain and only when
-  no dependency is missing (`Engines.serverCwd`); otherwise in `/`, where no lakefile is, because
-  Lean's file worker runs `lake setup-file` whenever a lakefile is in its working directory.
-- Every server, Lake lookup and build gets its toolchain's environment (`Workspace.toolchainEnv`):
-  `LEAN_SYSROOT` set to that toolchain's root, and `LEAN_WORKER_PATH`, `LAKE`, `LAKE_HOME`,
-  `LAKE_OVERRIDE_LEAN`, `LEAN`, `LEAN_GITHASH`, `LEAN_PATH`, `LEAN_SRC_PATH` unset (the server is
-  given Lake's search paths when it has them).
-- `Setup.lakeFor` refuses a toolchain that cannot be used (`Workspace.toolchainProblem?`); nothing on
-  the engine path is looked up on `PATH` (`Engines.ownLean`: IDEiL's own `lean` by full path, or the
-  external engine does not start when IDEiL's toolchain is not found).
+- How a project's toolchain is chosen and what each route runs is described once, in
+  `engine-pool-and-lake.md` ("Toolchains and routes"): the language server runs in the project root
+  only on the project's own toolchain and only when no dependency is missing, every server, Lake lookup
+  and build gets its toolchain's environment (`Workspace.toolchainEnv`), a toolchain that cannot be used
+  is refused (`Setup.lakeFor`), and nothing on the engine path is looked up on `PATH`.
 - A `lean-toolchain` naming a toolchain that is not installed is route `missing`: IDEiL's own Lean
   checks the file outside the project (in `/`) with a warning that says the toolchain is not
   installed and how to install it. IDEiL never installs a toolchain and never runs `elan` to resolve

@@ -43,15 +43,18 @@ The requirements:
 toolchain's `lake` (`lakeFor`) and its toolchain environment:
 
 1. `lake --no-build setup-file <file>` (`runSetupFile`): the `.olean` files of the file's imports
-   (their `lib/lean` roots become the search path), the native libraries (`dynlibs`), the plugins
+   (their `lib/lean` roots become the search path: each path minus as many trailing components as the
+   module name has, `oleanRoot`; Lake 5's `importArts` shape and the older `paths.oleanPath` shape are
+   both read, `parseSetupFile`), the native libraries (`dynlibs`), the plugins
    (Lake 5 lists the shared libraries of precompiled modules under `plugins`) and the options
    (`SetupResult.options`, kept as a JSON object and handed to the engine, as Lean's server does).
    `--no-build` makes it exit at once (code 3) when an import is out of date, so a project that was
    never built reports "run build" instead of starting a long build; the warning names the first
    unbuilt module and the command that builds it (`notBuiltFor`, `Ideil.Project.DefaultTarget`).
 2. One `lake env printenv` (`lakeEnv`): Lake's `LEAN_PATH` (the project-wide roots) and
-   `LEAN_SRC_PATH` (for go-to-definition). When `setup-file` fails, `LEAN_PATH` from this run stands
-   in for its roots.
+   `LEAN_SRC_PATH` (for go-to-definition), read from its output (`parseEnvDump`). When `setup-file`
+   fails, `LEAN_PATH` from this run stands in for its roots. The two run side by side, so the lookup
+   takes as long as the slower one.
 
 `setup-file` lists only the roots of this file's imports, so the workspace's library directories
 are appended (`projectLibDirs`: the root's and every manifest package's `.lake/build/lib/lean` that
@@ -59,7 +62,11 @@ exists). No Lake runs while dependencies are missing (`missingDeps`: `setup-file
 would download them) or while the toolchain cannot be used. Every Lake run has a time limit
 (30 s) and runs through `runWithTimeout`, which says how it ended (`RunEnd.exited`, `timedOut`,
 `stopped why`); each ending has its own warning text (`lookupTimeoutMessage`,
-`lookupStoppedMessage`), never folded into one.
+`lookupStoppedMessage`), never folded into one. The lookup's Lake runs get `LEAN_NUM_THREADS` =
+`lookupThreads` (4) unless the user set that variable, so a background lookup does not occupy every
+core. This section and the next are the one description of the lookup and the record; the engine
+side (why Lake is a subprocess, what an engine does with the answer, the routes by toolchain) is in
+`engine-pool-and-lake.md`.
 
 Answers are cached per (workspace root, file) in the app's process only, with the stamps
 (modification time in seconds and nanoseconds, and size) of the watched files: `lakefile.lean`,
@@ -102,8 +109,11 @@ turns `precompileModules` on or declares an `extern_lib` (`lakefilePrecompiles`,
 comments ignored), or when any file's answer listed `dynlibs` or `plugins`. Such a project starts
 from the record only for an engine that cannot load Lake's plugins (`hostsPlugins` false: a process
 that carries the Lean runtime statically, `Ideil.Engine.Embedded.Plugins`): for that engine the file
-is elaborated the same way with or without its own answer. For an engine that loads plugins, its
-files take the full lookup.
+is elaborated the same way with or without its own answer, and a late answer's plugins do not count
+for it. For an engine that loads plugins (the shared-runtime worker), its files take the full lookup:
+a quick start would lack the plugins and, for a blueprint chapter, its library's own options, and
+would show wrong diagnostics until the late answer restarted it (Measurements). The rule is
+`servePrecompiled := !hostsPlugins` (`createSupervised`, `createEmbedded`).
 
 ### Whom a running lookup asks
 
@@ -241,6 +251,26 @@ the lookup's `setup-file` hit its 30 s limit, and the engine started from `LEAN_
   same copy (load 33-38): 6.0 / 13.2 / 13.8 / 9.8 / 11.9 s with the argument, 5.5 / 14.9 / 11.8 /
   12.9 / 9.4 s without; medians 11.9 s and 11.8 s. The reading these support is "not slower", not a
   measured gain.
+
+**The start rule for precompiled projects** (Apple M2 Ultra, November 2026). `ideil-engine-test
+--lake-reuse-probe --late --serve-precompiled false|true` on a Rokicki copy with its Verso blueprint, one
+process opening a math file first (filling the record) and then a blueprint chapter, a math file and a
+second chapter, acting on each late answer as the bridge does; milliseconds from the open until the file
+is checked, three interleaved rounds:
+
+| Round (load) | rule | `PartialSums` (chapter) | `Chi4` (math) | `Introduction` (chapter) |
+|---|---|---|---|---|
+| 1 (15–33) | full lookup | 15,812 | 41,650 | 27,237 |
+| 1 | quick start + restart | 59,082 (restarted) | 30,103 | 20,612 (restarted) |
+| 2 (26–39) | full lookup | 30,609 | 14,162 | 8,564 |
+| 2 | quick start + restart | 13,419 (restarted) | 6,447 | 4,714 (restarted) |
+| 3 (22–27) | full lookup | 10,709 | 5,749 | 3,661 |
+| 3 | quick start + restart | 16,414 (restarted) | 4,779 | 5,705 (restarted) |
+
+Every chapter's quick start was restarted (its late answer lists 14 plugins and its library's own
+options), and before the restart a chapter's quick start showed 7 wrong errors (the math library's
+options). On the quietest round the restart cost a chapter 1.5–2 s over the full lookup, while a math file
+gained about 1 s.
 
 ## What is tested and what is proved
 
