@@ -123,7 +123,8 @@ def hexOk (s : String) : Bool :=
 
 /-- The bounds a manifest's text must keep before it is parsed: at most `maxManifestBytes`,
 nesting at most `maxDepth` deep, and every number a whole number of at most 20 digits (no
-fraction, no exponent: Lean's parser would otherwise build the value of `1e999999999`). -/
+fraction, no exponent: a manifest holds whole numbers only, and anything else is refused before
+parsing). -/
 def scanJson (b : ByteArray) : Except String Unit := Id.run do
   if b.size > maxManifestBytes then
     return .error s!"it is larger than {maxManifestBytes / 1048576} MiB"

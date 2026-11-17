@@ -253,8 +253,7 @@ def objcDepr : FetchM (Array String) := return (← objc) ++ #["-Wno-deprecated-
 def objcDeprLean : FetchM (Array String) := return (← objcDepr) ++ (← leanInc)
 /-- `objcDepr` and the elan directory name of the toolchain IDEiL is built with
 (`IDEIL_TOOLCHAIN_DIR`, e.g. `leanprover--lean4---v4.35.0`): the app's start-up puts that
-toolchain on `PATH` without asking elan (never in the opened document's folder, whose
-`lean-toolchain` elan's proxy would act on before any trust check). -/
+toolchain on `PATH` and starts no program in the opened document's folder. -/
 def objcDeprToolchain : FetchM (Array String) :=
   let dir := s!"leanprover--lean4---v{Lean.versionStringCore}"
   return (← objcDepr) ++ #[s!"-DIDEIL_TOOLCHAIN_DIR=\"{dir}\""]

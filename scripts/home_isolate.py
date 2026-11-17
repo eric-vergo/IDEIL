@@ -93,7 +93,7 @@ def pin_toolchain():
     asked, so neither its default nor a folder's lean-toolchain picks a suite's `lean` or `lake`.
     ELAN_HOME defaults to the real home's .elan (IDEIL_REAL_HOME, else the home). Returns the
     toolchain's folder. When it is not installed it fails closed, as env.sh does: elan's proxies are
-    taken off PATH (they would download it) and RuntimeError says so."""
+    taken off PATH (so nothing is downloaded) and RuntimeError says so."""
     env = os.environ
     if sys.platform != "darwin":
         return env.get("IDEIL_TOOLCHAIN")

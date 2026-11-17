@@ -186,9 +186,8 @@ async-signal-safe C.
 
 {api}`Ideil.Rt.Sysroot`: IDEiL's own Lean toolchain is {name}`Ideil.Rt.sysroot`: `LEAN_SYSROOT`,
 else elan's directory of the toolchain this binary was built with, else one
-`lean --print-prefix` with that toolchain pinned, bounded at two seconds. Unlike
-`Lean.findSysroot` it never asks elan's proxy in the current folder, which can mean the network,
-or an error for a malformed {file}`lean-toolchain`.
+`lean --print-prefix` with that toolchain pinned, run in `/` and bounded at two seconds: no
+program runs in the current folder, and a missing toolchain is reported, not fetched.
 
 The clock is {name}`Ideil.Rt.IO.monoMs` (monotonic milliseconds; `monoNanos` for nanoseconds),
 and {name}`Ideil.Rt.IO.environ` and `getEnv` read the process's own environment.

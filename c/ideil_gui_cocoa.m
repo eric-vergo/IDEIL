@@ -12,8 +12,8 @@
 static NSString *g_lean; static NSArray<NSString *> *g_files;  /* $ELAN_HOME/bin/lean; the document */
 
 /* PATH: IDEiL's own toolchain bin (con-leche, lean --server), ~/.elan/bin, Homebrew, then the old PATH. Nothing runs:
- * elan is never asked in the document's folder (its proxy would read that folder's lean-toolchain and may download the
- * toolchain it names before any trust check); a project's own toolchain runs by full path once the folder is trusted. */
+ * the start-up starts no program in the document's folder; a project's own toolchain runs by full path once the folder
+ * is trusted. */
 static void setupPath(void) {
   NSMutableArray *p = [NSMutableArray array];
   NSString *own = [g_lean.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"toolchains/" IDEIL_TOOLCHAIN_DIR];

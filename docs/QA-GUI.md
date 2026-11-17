@@ -215,7 +215,7 @@ The design is in `docs/decisions/WP6-F6-home-isolation.md`.
    home. An `open -n` launch passes `${IDEIL_OPEN_ISOLATE[@]}`. A new launching script gets the line
    too; a one-off launch by hand: `source scripts/home-isolate.sh` in that shell first, with the
    isolation variables on the command line of that launch. Never run a bare `lean`, `lake` or `elan`
-   under a scratch HOME (elan's proxies would look for, and may fetch, a toolchain there): use the
+   under a scratch HOME (so nothing is downloaded): use the
    toolchain's own `lake` by its full path.
 3. **The guard**: `accept.sh` snapshots the real `~/.config/ideil` and `~/Library/*/*ideil*` (names,
    sizes, mtimes, hashes; it only reads) and its `home-guard` row fails on any change, naming the path.

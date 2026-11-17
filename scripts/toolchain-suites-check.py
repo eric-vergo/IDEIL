@@ -425,7 +425,7 @@ def fail_closed_findings(root, d, own, own_dir):
 def gate_findings(root, d):
     """Rule F for the checkout's gates: `scripts/proofs-check.sh` run under an ELAN_HOME whose bin
     holds recording proxies and no toolchain must exit non-zero without calling them (they stand
-    for elan, which would install the missing toolchain), and `scripts/qa.sh` must stop when
+    for elan: nothing may be downloaded), and `scripts/qa.sh` must stop when
     sourcing env.sh fails (read, not run: a run that went on would be a whole gate)."""
     bad = []
     gate = os.path.join(root, "scripts", "proofs-check.sh")

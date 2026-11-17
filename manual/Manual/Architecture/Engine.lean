@@ -153,12 +153,10 @@ the same toolchain code the language server uses; `status` and `diagnostics` onl
 reporter has filled in. Elaboration is asynchronous (`Elab.async`), as in the language server and
 `lean`: proofs and kernel checks run as tasks on all cores, so the snapshot tree gains children
 whose messages arrive out of source order, and the engine sorts the diagnostics by position
-before anyone reads them; `IDEIL_ELAB_ASYNC=0` gives the single-threaded order back. Lean 4.35's
-incremental processor drops a reused header's messages on every edit below the header (a reused
-leaf has no info tree), so a deprecated import's warning would vanish at the first edit;
-{name Ideil.Engine.Embedded.headerAgain}`Embedded.headerAgain` adds the header's messages back to
-the report of each version that reuses
-it.
+before anyone reads them; `IDEIL_ELAB_ASYNC=0` gives the single-threaded order back. A version
+that reuses the header reports the header's messages again
+({name Ideil.Engine.Embedded.headerAgain}`Embedded.headerAgain`), so a deprecated import's warning
+stays after an edit below the header.
 {file}`scripts/elab-parity.sh` measures a file's elaboration against `lean` run as the language
 server
 runs it, which is what VS Code does: `lake env lean` with the server's options

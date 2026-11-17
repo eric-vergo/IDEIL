@@ -1,12 +1,11 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Terminal tests of round 6 F-6: a loose file elaborates without asking elan.
+"""Terminal tests: a loose file elaborates without asking elan.
 
-A file outside any Lean project (no `lean-toolchain` governs it) used to wait for ever when elan's
-`lean --print-prefix` was slow or offline: every engine looked up IDEiL's own toolchain through
-elan's proxy on PATH (default channel: the network). Here a fake `lean` and `elan` that sleep for
-a minute come first on PATH and ELAN_TOOLCHAIN is unset, as offline: each engine still reports
-the file's error within seconds (IDEiL's own toolchain is found in elan's directory). With no
+A file outside any Lean project (no `lean-toolchain` governs it) is checked without asking elan.
+Here a stand-in `lean` and `elan` that sleep for a minute come first on PATH and ELAN_TOOLCHAIN is
+unset: each engine still reports the file's error within seconds (IDEiL's own toolchain is found
+in elan's directory). With no
 such directory either (an empty ELAN_HOME), the status line says within seconds that the
 toolchain was not found instead of a spinner.
 

@@ -11,7 +11,7 @@ pass over its bytes before any parser runs. Every JSON file IDEiL reads from a p
 products (the `.ilean` files of the reference and symbol indexes, the Verso blueprint's manifest
 and HTML cache, the code-site cache, `lake-manifest.json`) goes through it beside the size caps its
 reader has, so a file nested deeper than any real one is refused at once with one message
-(`refusal`) instead of being handed to a recursive parser.
+(`refusal`) before any parser runs.
 
 ## Main definitions
 

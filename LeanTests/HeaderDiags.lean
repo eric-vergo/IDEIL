@@ -9,12 +9,11 @@ import LeanTests.Support.Permits
 /-!
 # The header's diagnostics across edits
 
-Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`; `--header-diags` alone). Lean's
-incremental processor gives a version whose header is unchanged the old header snapshots without
-their messages, so a warning the header produced (an import of a deprecated module) would vanish
-at the first edit below the header. The embedded engine (also the supervised worker's) adds the
-header's messages back: the warning stays after an edit, goes when the header no longer imports
-the module, and comes back with the import.
+Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`; `--header-diags` alone). The
+embedded engine (also the supervised worker's) reports the header's messages with every version
+that reuses the header: a warning the header produced (an import of a deprecated module) stays
+after an edit below the header, goes when the header no longer imports the module, and comes back
+with the import.
 -/
 
 namespace LeanTests.HeaderDiags

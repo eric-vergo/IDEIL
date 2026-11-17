@@ -21,7 +21,7 @@ import LeanTests.Support.TempDir
 Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; alone with
 `IDEIL_TEST_UNITS=JsonNesting.run`). Every JSON file IDEiL reads from a project or its build
 products is judged by `Ideil.Core.JsonDepth` before a parser runs. Each reader gets a text nested
-eight million levels deep (16 MB: Lean's parser overflows its stack on it and ends the process)
+eight million levels deep (16 MB, far past the cap)
 and answers at once, as for a malformed file, with nothing parsed; a text nested as deep as the cap
 is still read, and the real files' depth (at most ten) is far below it.
 -/
@@ -39,8 +39,7 @@ def nested (n : Nat) : String :=
 inside the nest's object. -/
 def nestedIn (key : String) (n : Nat) : String := s!"\{\"{key}\": {nested n}}"
 
-/-- The depth of every test text: far past the cap, and deep enough that Lean's JSON parser,
-given it, overflows its stack and ends the process. -/
+/-- The depth of every test text: far past the cap. -/
 def deep : Nat := 8000000
 
 /-- The longest a refused file may take to be answered (ms): the scan stops at the first level past

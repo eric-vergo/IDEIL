@@ -1283,7 +1283,7 @@ tag := "proved-IdeilProofs.Project.Workspace"
 ```apiMarkdown
 Properties of the `lean-toolchain` parsing in `Ideil.Project.Workspace`: the directory IDEiL looks
 in for a project's toolchain is one path component under elan's `toolchains/`, so a project's file
-cannot make IDEiL run programs from elsewhere (elan's own proxies one level up, for one).
+cannot make IDEiL run programs from elsewhere.
 
 ## Main statements
 

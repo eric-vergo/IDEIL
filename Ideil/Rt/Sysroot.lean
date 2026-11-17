@@ -9,11 +9,8 @@ import Ideil.Rt.IO
 
 The root of the toolchain this binary was built with (`Lean.versionStringCore`, 4.35.0): the
 embedded engine loads its `.olean` files, a loose file (no `lean-toolchain` governs it) runs its
-`lean`, the kernel checkers sit in its `bin/`. `Lean.findSysroot` asks `lean --print-prefix` on
-`PATH` from the current directory at every call, without a time bound: with elan's proxy first
-on `PATH` that resolves the folder's `lean-toolchain` or elan's default channel, which can mean the
-network (tens of seconds on a slow link, for ever offline), and it throws when elan fails (a
-malformed `lean-toolchain` in the working directory). `sysroot` replaces it everywhere:
+`lean`, the kernel checkers sit in its `bin/`. `sysroot` finds it without running a program in the
+current folder and within two seconds, and is the one lookup IDEiL uses:
 
 1. `LEAN_SYSROOT`, when set;
 2. elan's directory for this exact toolchain, `$ELAN_HOME/toolchains/leanprover--lean4---v<ver>`

@@ -11,7 +11,7 @@
 # decides which `lean` and `lake` a suite runs, and the real bin also holds the checkers elan does
 # not proxy (con-leche, leanchecker, leanexport, ...). When that toolchain is not installed it fails
 # closed: an error, status 1, and no elan proxy left on PATH (every folder holding an `elan` and
-# $ELAN_HOME/bin are taken off), so nothing can make elan download a toolchain. A suite that
+# $ELAN_HOME/bin are taken off), so nothing is downloaded. A suite that
 # runs a fixture on another toolchain calls that toolchain by full path:
 # `ideil_toolchain_dir <name>` prints its folder, or fails when it is not installed (skip, naming it).
 # Linux (no elan): IDEIL_TOOLCHAIN (default /opt/lean/lean-4.35.0-linux) is put on PATH and exported
@@ -58,7 +58,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
     case "$PATH:" in "$IDEIL_SUITE_TOOLCHAIN_DIR/bin:"*) ;;
       *) export PATH="$IDEIL_SUITE_TOOLCHAIN_DIR/bin:$PATH" ;; esac
   else
-    # fail closed: elan's proxies would install the missing toolchain on first use
+    # fail closed: with elan's proxies off PATH nothing is downloaded
     unset IDEIL_SUITE_TOOLCHAIN_DIR
     PATH="$(ideil_drop_elan_bins)"; export PATH
     echo "env.sh: ERROR: $IDEIL_SUITE_TOOLCHAIN is not installed in $ELAN_HOME/toolchains;" \
