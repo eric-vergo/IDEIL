@@ -14,7 +14,7 @@ below names the code that decides it.
 
 Paths are relative to the repository root unless they start with `fork:` (the project's fork of
 verso-blueprint, the site generator, at the revision `generator/lake-manifest.json` pins,
-`9f7cabb5826719440e1caf42974af41545f36ce9`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
+`7fa5b31a4c843fa39647efed196864a87ab6bc61`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
 the fork's changes are meant for upstream) or `pilean:` (the PILean image library, see `FIGURES.md`).
 
 ## 1. Elaborated without errors

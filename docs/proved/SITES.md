@@ -3,7 +3,7 @@
 IDEiL can show a project's blueprint site: either the project's own Verso blueprint, or a site IDEiL
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). Both are
 built by the project's fork of verso-blueprint (`fork:` below): IDEiL's generator at the revision
-`generator/lake-manifest.json` pins (`9f7cabb5826719440e1caf42974af41545f36ce9`), a project with its own
+`generator/lake-manifest.json` pins (`7fa5b31a4c843fa39647efed196864a87ab6bc61`), a project with its own
 blueprint with the VersoBlueprint revision that project pins (`MATRIX.md` names it per row). The fork's
 changes are meant for upstream. The site reads everything from the compiled modules of one build, and
 **while it is generated the generator runs a kernel replay of what the site's declarations depend on**: the

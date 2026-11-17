@@ -47,9 +47,9 @@ reset or move the owner's checkouts.
 |---|---|---|
 | Lean | `lean-toolchain` | `v4.35.0` |
 | LeAnTeX | root, `manual/`, `proofs/`, `generator/` manifests | `1a4a3d93` |
-| PILean (`pilean`) | root, `manual/`, `proofs/` manifests | `3b6ae17c` |
-| `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `3b6ae17c` |
-| VersoBlueprint | `generator/` manifest and the test sites | `9f7cabb5` (trunk `v4.35.0` with pull requests #5 to #16: a kernel replay behind every "proved" of a site, which checks what a site's declarations depend on, in dependencies too, from an export in a worker process; one divider per side-by-side node) |
+| PILean (`pilean`) | root, `manual/`, `proofs/`, `generator/` manifests and the test sites | `03a97d84` (lays out and draws the blueprint graph inside the generator) |
+| `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `03a97d84` |
+| VersoBlueprint | `generator/` manifest and the test sites | `7fa5b31a` (trunk `v4.35.0` with pull requests #5 to #18: the graph laid out and drawn at generation time with PILean, no Graphviz, d3 or WebAssembly; a kernel replay behind every "proved" of a site, which checks what a site's declarations depend on, in dependencies too, from an export in a worker process; one divider per side-by-side node) |
 | verso | `manual/`, `generator/` | `ea2e2ab3` (`sbs`) |
 | subverso | `manual/`, `generator/` | `f53c070f` (`release/verso-v4.35.0`) |
 | Mathlib in the test projects | | `v4.35.0` (`56a00585`) |
@@ -79,7 +79,8 @@ the repository and not guaranteed to last).
 1. **`/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`**: the recipe in `docs/PLAN-6.md` "Test
    projects" (check each fork clone out at its pin before `lake update` and set its remote URL to the
    lakefile's, or Lake clones it again). After the pins of round 8, rebuild their sites offline at
-   VersoBlueprint `9f7cabb5` and LeAnTeX `9badbe4c`, or the `codesite` and `staticmath` flows fail on them.
+   VersoBlueprint `7fa5b31a` (with the `pilean` package at `03a97d84` cloned locally and its manifest entry) and
+   LeAnTeX `9badbe4c`, into empty `_out` folders, or the `codesite` and `staticmath` flows fail on them.
 2. **`/tmp/pnt7`** (PrimeNumberTheoremAnd at `938912b`): `docs/research/round7/SCALE-PNT.md` §1; its three small
    package fetches (about 10 MB) need the owner's word first.
 3. **`/tmp/r8-x2/FiniteCongruence`** (the example from OpenAI's release): an APFS copy of `<session>/keep/r8/x2-example/`,
