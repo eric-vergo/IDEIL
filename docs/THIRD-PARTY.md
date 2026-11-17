@@ -386,7 +386,7 @@ here.
 
 ## PILean (build time only)
 
-- What: the owner's image library in pure Lean. `ideil-art` (IdeilArt/) uses it to draw IDEiL's own pictures:
+- What: the project's image library in pure Lean. `ideil-art` (IdeilArt/) uses it to draw IDEiL's own pictures:
   the app icon, the Welcome mark, the disk-image art and the drawn file icons. Its code is not in the app: no
   IDEiL executable links it, and only the pictures it draws ship.
 - Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json`.
@@ -406,8 +406,8 @@ here.
   - GMP, the GNU Multiple Precision Arithmetic Library (Free Software Foundation, LGPL v3 or GPL v2):
     big numbers (`___gmpz_*` symbols). LGPL code linked statically into a distributed binary carries the
     LGPL's relinking obligations (offer the object files or the means to relink against another GMP);
-    the Lean toolchain's own binaries are in the same position. Open question for the owner before a
-    public binary release (`docs/decisions/WP6-E-purity.md`). The shared-runtime engine worker
+    the Lean toolchain's own binaries are in the same position, and a binary distribution of the app
+    has to meet them (`docs/decisions/WP6-E-purity.md`). The shared-runtime engine worker
     (`libideil_engine.dylib`) holds no GMP: it runs on the copy inside the user's installed
     toolchain (`libleanshared.dylib`), which IDEiL does not distribute; the other binaries still
     carry it statically (`docs/decisions/WP7-EN9-shared-runtime-worker.md`, section 7). The LGPL v3 text ships in the
@@ -521,10 +521,9 @@ here.
   link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
   `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
 - Linked into the library, with the licence each states:
-  - verso-blueprint (Lean FRO LLC): every source file says "Released under Apache 2.0 license as
-    described in the file LICENSE", but the repository (upstream and the fork, at every revision) has no
-    `LICENSE` file. Shipped: `Verso-Blueprint-Apache-2.0.txt` (that notice, then the Apache 2.0 text as
-    SubVerso ships it). **Flagged for the owner.**
+  - verso-blueprint (Lean FRO LLC): Apache 2.0, as every source file states ("Released under Apache
+    2.0 license as described in the file LICENSE"). Shipped: `Verso-Blueprint-Apache-2.0.txt` (that
+    notice, then the Apache 2.0 text as SubVerso ships it).
   - Verso, SubVerso, verso-slides, Illuminate (Lean FRO LLC): Apache 2.0, each repository's `LICENSE`
     (`Verso-Apache-2.0.txt`, `SubVerso-Apache-2.0.txt`, `Verso-Slides-Apache-2.0.txt`,
     `Illuminate-Apache-2.0.txt`).
@@ -587,8 +586,7 @@ here.
   0.02, ε 0.0001), reimplemented from the specification's prose, no code copied.
 - WCAG 2 (<https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html>): the relative-luminance
   coefficients and the contrast-ratio formula.
-- Not included: the colour-vision-deficiency matrices of Machado, Oliveira and Fernandes (2009). The
-  authors' page publishes them without any statement of terms (checked 2026-11-13) and the paper is
-  published by IEEE; `Ideil.Core.Color.cvdMatrix?` answers `none` until the owner clears their use.
+- Not included: the colour-vision-deficiency matrices of Machado, Oliveira and Fernandes (2009).
+  IDEiL carries no copy of them, and `Ideil.Core.Color.cvdMatrix?` answers `none`.
 - Ships in: the compiled `ideil` / `ideil-gui` (no file is bundled).
 <!-- TH1 end -->

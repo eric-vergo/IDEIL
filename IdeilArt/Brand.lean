@@ -7,7 +7,7 @@ import PILean.Raster.Draw
 /-!
 # The brand's values
 
-The colours and gradients of IDEiL's mark, as the owner tuned them
+The colours and gradients of IDEiL's mark, as tuned by hand
 (`docs/decisions/WP7-LG1-logo.md`), shared by the app icon (`IdeilArt.Icon`), the disk-image
 background (`IdeilArt.Dmg`) and the manual's brand colours (`manual/Manual/Style.lean` states the
 same values).

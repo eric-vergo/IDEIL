@@ -1,6 +1,6 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""VS Code guard: prove that a harness session left the owner's VS Code and its data alone.
+"""VS Code guard: prove that a harness session left the user's VS Code and its data alone.
 
   python3 -I vscode_guard.py snapshot <file>          record the watched paths and processes
   python3 -I vscode_guard.py compare <file> [lsof]    exit 1 on a change the scratch copy made
@@ -22,7 +22,7 @@ Watched, under the real home (the account database's; VSCODE_GUARD_HOME in the s
 - every `com.microsoft.VSCode*` entry of ~/Library/Preferences, Caches, HTTPStorages, WebKit and
   Saved Application State;
 - the installed app's processes (pid and start time).
-Only metadata is read (stat, ps, lsof): never a file's contents. The owner's own VS Code keeps
+Only metadata is read (stat, ps, lsof): never a file's contents. The user's own VS Code keeps
 running beside the harness and writes its folders all the time, so a changed mtime under them is
 listed but is not by itself a failure. A failure is evidence that the scratch copy did it:
 (1) any change to the installed app bundle; (2) a new or changed path that names the scratch copy's
@@ -185,7 +185,7 @@ def lsof_paths(pids, home):
 
 
 def compare(old, new, lsof_file=None):
-    """(failures, notes): what the scratch copy did, and the owner's own churn."""
+    """(failures, notes): what the scratch copy did, and the user's own churn."""
     fails, notes = [], []
     for p in sorted(set(old["appfiles"]) | set(new["appfiles"])):
         if old["appfiles"].get(p) != new["appfiles"].get(p):
@@ -212,7 +212,7 @@ def compare(old, new, lsof_file=None):
             if ppid != "1":
                 fails.append(f"new installed-app process with a foreign parent: {pid} {comm}")
             else:
-                notes.append(f"new installed-app main process (owner): {pid} {comm}")
+                notes.append(f"new installed-app main process (the user's): {pid} {comm}")
     for p in sorted(set(old.get("library", {})) | set(new.get("library", {}))):
         a, b = old.get("library", {}).get(p), new.get("library", {}).get(p)
         if a == b or p in old["data"] or p in new["data"]:
@@ -254,11 +254,11 @@ def report(fails, notes):
     for n in notes[:40]:
         print(f"  note: {n}")
     if len(notes) > 40:
-        print(f"  note: … {len(notes) - 40} more owner-side changes")
+        print(f"  note: … {len(notes) - 40} more user-side changes")
     for f in fails:
         print(f"  FAIL: {f}")
     print(f"vscode-guard: {'FAIL' if fails else 'clean'} ({len(fails)} failures, "
-          f"{len(notes)} owner-side changes listed)")
+          f"{len(notes)} user-side changes listed)")
     return 1 if fails else 0
 
 

@@ -17,7 +17,7 @@
 //   interface, so it cannot fetch or update even when a setting is wrong;
 // - only processes this script started are signalled: the copy's process group and the processes seen
 //   in its tree during the session that still run a program of the copy; every few seconds the open
-//   files of that tree are checked against the owner's VS Code folders (vscode_guard.py);
+//   files of that tree are checked against the user's VS Code folders (vscode_guard.py);
 // - not fenced, because the system writes them outside the copy's processes: a crash report of the
 //   copy (ReportCrash writes ~/Library/Logs/DiagnosticReports and the shared CrashReporter plists) and
 //   recent-items changes (sharedfilelistd); vscode_guard.py's comparison after the session finds them
@@ -135,7 +135,7 @@ function checkPaths(o) {
   }
 }
 
-// Refuses to run outside a scratch HOME, so nothing below can write the owner's home.
+// Refuses to run outside a scratch HOME, so nothing below can write the user's home.
 function checkHome() {
   const h = process.env.HOME || '';
   if (!/^\/(private\/)?tmp\/ideil-home\./.test(h) || h === process.env.IDEIL_REAL_HOME) {
@@ -169,7 +169,7 @@ function settings(o, leanLog) {
 // allowed except (1) any preferences write (cfprefsd writes the real ~/Library/Preferences whatever
 // HOME and CFFIXED_USER_HOME say, so a defaults write is refused at its source), (2) any file write
 // under the real ~/Library, ~/.vscode, ~/.vscode-shared and /Applications, (3) any read of the
-// owner's VS Code data and app and (4) any outbound IP connection except to the loopback interface
+// user's VS Code data and app and (4) any outbound IP connection except to the loopback interface
 // (the DevTools port, the lean server's pipes are not IP). The scratch HOME, the scratch folder and
 // /tmp stay writable. The real home is the account database's (realHome).
 // macOS refuses a second seatbelt profile inside this one, so Chromium's own per-process sandbox is
@@ -265,7 +265,7 @@ async function endTree(s, appDir) {
   for (const p of strays(s.seen, psTable(), appDir)) { try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ } }
 }
 
-// Records open files of the session's process tree under the owner's VS Code folders.
+// Records open files of the session's process tree under the user's VS Code folders.
 function sampleOpenFiles(o, s) {
   try {
     noteTree(s);

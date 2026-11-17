@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Elaboration parity with `lean` run as the language server runs it (owner decision 55: what VS Code
+# Elaboration parity with `lean` run as the language server runs it (what VS Code
 # does): for each file, N rounds (default 5) of three runs, interleaved, each under /usr/bin/time -l, the
 # load average read before every run:
 #   leansrv  `lake env lean` with the language server's options (-Dinternal.cmdlineSnapshots=false

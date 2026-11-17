@@ -9,7 +9,7 @@
 # quitdialog (as hotexit: a quit while a modal dialog is open),
 # scrollobs and smoothobs (observations of scrolling; no timing lock).
 # Order of what it does:
-#   1. crashpad-off, a scratch HOME (scripts/home-isolate.sh), the owner's VS Code environment removed
+#   1. crashpad-off, a scratch HOME (scripts/home-isolate.sh), the user's VS Code environment removed
 #      (isolate.sh); refuses when the pinned copy is missing (run fetch.sh), HOME is the real one, or the
 #      scratch folder or --out is inside the account's home;
 #   2. vscode_guard.py snapshot of the installed VS Code, its data folders and processes;

@@ -8,7 +8,7 @@ import IdeilArt.FileIcons
 import PILean.Image.Ops
 
 /-!
-# Sheets for the owner
+# Review sheets
 
 Pictures for reviewing the art, drawn by PILean: an old picture beside the new one with the
 difference between them (`compare`), the app icon at every size with the small sizes magnified

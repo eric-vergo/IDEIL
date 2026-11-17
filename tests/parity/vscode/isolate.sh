@@ -2,16 +2,16 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Sourced by the VS Code harness scripts (fetch.sh, run.sh) after scripts/crashpad-off.sh and
 # scripts/home-isolate.sh. It removes from the environment everything that connects a process to the
-# owner's running VS Code: the agents' shell runs inside it, so it inherits VSCODE_* (its git IPC
+# user's running VS Code: the agents' shell runs inside it, so it inherits VSCODE_* (its git IPC
 # handle, its CLI hook when present), ELECTRON_*, GIT_ASKPASS (its askpass helper) and TERM_PROGRAM.
-# A scratch copy started with those would talk to the owner's instance. It also sets the paths of the
+# A scratch copy started with those would talk to the user's instance. It also sets the paths of the
 # scratch folder (VSCODE_SCRATCH, default /tmp/ideil-vscode: outside the home folder; a reboot
 # empties /tmp and fetch.sh re-creates it from the pinned URLs and SHA-256s), and refuses one inside
 # the account's home (vscode_outside_home: the home read from the account database, not from HOME).
 # Exit status: 1 when the scratch folder is inside the home (the sourcing scripts then stop), else 0.
 # Shell, not Lean: it changes the calling shell's environment before the copy is started.
 
-# Unsets every variable that points at the owner's VS Code.
+# Unsets every variable that points at the user's VS Code.
 vscode_isolate_env() {
   local v
   for v in $(env | sed -n -E 's/^((VSCODE|ELECTRON)_[A-Za-z0-9_]*)=.*/\1/p'); do unset "$v"; done

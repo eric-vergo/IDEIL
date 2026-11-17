@@ -8,7 +8,7 @@ import Lake
 # Build of the blueprint site generator
 
 The Lake package that builds the generator of blueprint sites that IDEiL ships in the app
-(`docs/decisions/WP7-BP4c-bundled-generator.md`): verso-blueprint's `vbp`, from the owner's fork
+(`docs/decisions/WP7-BP4c-bundled-generator.md`): verso-blueprint's `vbp`, from the project's fork
 at the revisions `lake-manifest.json` pins (the verso and subverso forks too, which replace the
 upstream revisions verso-blueprint's own manifest names). Nothing in IDEiL imports it, so IDEiL's
 own build gains no dependency on Verso. `scripts/generator-build.sh` fills `.lake/packages` from

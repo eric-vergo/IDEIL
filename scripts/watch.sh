@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Watch mode (round 6 W1, docs/decisions/WP6-W1-watch-mode.md): the owner's toggle that shows exactly one
+# Watch mode (round 6 W1, docs/decisions/WP6-W1-watch-mode.md): the user's toggle that shows exactly one
 # scripted GUI suite on his display, the traditional way (a visible window, one flow after the other, a
 # caption saying what it is), while every other suite stays hidden and parallel. Off by default.
 #   bash scripts/watch.sh on [--suite NAME]   turn it on (NAME: gui-smoke, the default; gui-regress, golden,
-#                                             docs-shots, t1b); the owner's switch: agents never use on / off
+#                                             docs-shots, t1b); the user's switch: agents never use on / off
 #   bash scripts/watch.sh off                 turn it off (the history of watched runs is kept)
 #   bash scripts/watch.sh status              on or off, which suite, since when, the last watched runs
 #   bash scripts/watch.sh selftest            the toggle file, the env override, the slot claim with two
@@ -20,7 +20,7 @@
 #   claim <suite> <pid> / release <pid> / record <suite> <result> <secs>: the slot and the history, for a
 #                      runner without par.py (docs-shots.sh)
 # State: one file, <git common dir>/ideil-watch (shared by every worktree of the repository, kept across
-# reboots, outside every tracked tree and the owner's home settings): `state=on|off`, `suite=`, `since=`
+# reboots, outside every tracked tree and the user's home settings): `state=on|off`, `suite=`, `since=`
 # and the last 20 `run=` lines (time, worktree, suite, result, seconds). No file: off. IDEIL_WATCH=on|off
 # overrides the file for one run (IDEIL_WATCH_SUITE its suite). The watch slot, one watched run at a time
 # machine-wide (a non-blocking claim: a runner that finds it taken runs hidden and says "watch slot busy"):
@@ -62,7 +62,7 @@ suite() { local s="${IDEIL_WATCH_SUITE:-$(get suite)}"; echo "${s:-gui-smoke}"; 
 put() {
   local f; f="$(statefile)"; mkdir -p "$(dirname "$f")" || return 1
   {
-    echo "# IDEiL watch toggle (scripts/watch.sh; the owner's: agents never turn it on or off, they honour it)"
+    echo "# IDEiL watch toggle (scripts/watch.sh; the user's: agents never turn it on or off, they honour it)"
     echo "state=$1"; echo "suite=$2"; echo "since=$(now_s)"
     grep '^run=' "$f" 2>/dev/null | tail -20
   } >"$f.$$" && mv "$f.$$" "$f"
@@ -122,7 +122,7 @@ lock_busy() {
   done
 }
 # front: the display name of the frontmost application (empty when unknown); an IDEiL test instance in front
-# (another runner's locked real-input check) counts as unknown, so it is never taken for the owner's choice.
+# (another runner's locked real-input check) counts as unknown, so it is never taken for the user's choice.
 front() {
   [ -n "${IDEIL_WATCH_FRONT_FILE:-}" ] && { cat "$IDEIL_WATCH_FRONT_FILE"; return; }  # selftest only
   local n; n="$(lsappinfo info -only name "$(lsappinfo front 2>/dev/null)" 2>/dev/null | sed -n 's/.*"LSDisplayName"="\(.*\)"/\1/p')"
@@ -267,7 +267,7 @@ selftest() {
   check slot-busy-note 1 "$(echo "$o" | grep -c '^watch: watch slot busy')"
   check slot-busy-all-par "t1b_a ok|plain ok|t1b_b FAIL(3)" "$(cut -f1,2 "$d/L/summary.tsv" | tr '\t\n' ' |' | sed 's/|$//')"
   kill $a 2>/dev/null; wait $a 2>/dev/null
-  # the owner brings another app to the front after the first flow: the next flows open unraised, and it says so
+  # the user brings another app to the front after the first flow: the next flows open unraised, and it says so
   printf 't1b_x\techo raise=$IDEIL_WATCH_NORAISE; echo Safari >%q\nt1b_y\techo raise=$IDEIL_WATCH_NORAISE\n' "$d/front" >"$d/L/jobs.tsv"
   echo Code >"$d/front"
   o="$(IDEIL_WATCH_FRONT_FILE="$d/front" IDEIL_WATCH_PACE_MS=0 bash "$me" drive t1b -- python3 -I "$here/par.py" --no-slot '*' --logs "$d/L" --title t "$d/L/jobs.tsv" 2>&1)"

@@ -246,7 +246,7 @@ def m2(rows, d):
     rows[-1]["pass"] = None if tps is None else abs(tps - 50) <= 1
     tps = get(prec, "wheel", "travel_per_step")
     row(rows, "M2", "precise: points per GLFW step (0.1 a point; 12.5 = 1.25 a point)", tps, VSCODE["m2_precise"],
-        None, None, "pt", "owner decision 48: trackpad factor 1.25")
+        None, None, "pt", "trackpad factor 1.25")
     rows[-1]["pass"] = None if tps is None else abs(tps - 12.5) <= 0.1
     kept = None
     if all(x is not None for x in (notch, burst, prec)):

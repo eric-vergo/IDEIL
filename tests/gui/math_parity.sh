@@ -13,7 +13,7 @@
 # for characters drawn in another font than WebKit's, below).
 #   bash tests/gui/math_parity.sh [out-dir]   exit 0 on PASS, 1 on a difference or a failed run, 2 when
 #        out-dir exists and is not a folder this script made (it holds .math-parity-out): the script
-#        empties only such a folder, never one it did not make (a typo cannot delete the owner's files)
+#        empties only such a folder, never one it did not make (a typo cannot delete the user's files)
 #   bash tests/gui/math_parity.sh --regen     refuses (exit 2): the references were shot with KaTeX in the
 #        web view IDEiL no longer has; tests/fixtures/math/katex-ref/SOURCE.txt says how and when. New
 #        references need KaTeX 0.19.1 in a browser, outside IDEiL.

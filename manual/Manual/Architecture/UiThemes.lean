@@ -568,8 +568,8 @@ draws ({name Ideil.Term.Ansi.quantize}`Ansi.quantize`; the first sixteen entries
 element whose colour is not the quantised value of the slot the map names is the 16-colour border
 swap, labelled "16-colour fallback". The preview shows the visible scene's rendition at that depth
 (drawn on the step, one render), captioned "as a 256-colour terminal shows it". No GUI frame is
-measured at reduced depth: the GUI never quantises. There is no colour-blindness view (the owner's
-decision); `c` says so.
+measured at reduced depth: the GUI never quantises. There is no colour-blindness view;
+`c` says so.
 
 # Sample Scenes
 %%%

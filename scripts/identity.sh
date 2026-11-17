@@ -44,7 +44,7 @@
 # (the identity, padded with `#`), so the binary must be signed afterwards. `lake build` never
 # writes a stamp: the built binaries stay the same for the same sources (scripts/tree-stamp.sh).
 # `html`: the text between `<!--ideil-identity-->` and `<!--/ideil-identity-->` becomes ID.
-# `srclinks` (the owner's decision 60): the manual is generated with its Source links at
+# `srclinks`: the manual is generated with its Source links at
 # `<repository>/blob/main` (manual/Main.lean, `<meta name="ideil-source-url">` and the table of
 # contents' "Source Code"); in the bundle's copy they become `<repository>/blob/<commit>` (all 40
 # digits), the commit the app was built from. A dirty tree has no commit that holds its source, so

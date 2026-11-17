@@ -8,7 +8,7 @@
 # weight shift: the frame a resize left on screen unlike the ordinary frame of that size).
 #   bash tests/gui/flicker_check.sh <binary>     IDEiL's executable: a build, the test bundle's or one under
 #                                                /tmp (`mac-drive.sh buildpath`); there is no default, and
-#                                                the owner's dist/ product bundle is refused (copy it to
+#                                                the user's dist/ product bundle is refused (copy it to
 #                                                /tmp first)
 #   bash tests/gui/flicker_check.sh --can-run    exit 0 when a display and the Screen Recording permission
 #                                                are there; else print `flicker: SKIPPED (<why>)`, exit 3

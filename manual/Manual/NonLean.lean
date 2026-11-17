@@ -1023,7 +1023,7 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/watch.sh` (code)
 
-  Watch mode, the owner's toggle (off by default; state in the git common directory's ideil-watch
+  Watch mode, the user's toggle (off by default; state in the git common directory's ideil-watch
   file): exactly one scripted GUI suite shown on the display one flow at a time with a caption,
   under the GUI lock per flow and a machine-wide watch slot, while every other suite stays hidden
   and parallel; on / off / status, the suites' want / drive / pace, the slot claim, the history,
@@ -1311,8 +1311,8 @@ file := "Generators"
   Writer of the VT emulator fixtures `tests/fixtures/vt`/ for `Ideil/Term/Vt.lean`'s tests. Why not
   Lean: Python because the recorded cases need a real pty (os.openpty, subprocess) and the expected
   screens come from the pyte terminal model, neither of which exists in Lean here. Licence:
-  Apache-2.0. Defines `write`, `write_txt`, `pyte_rows`, `psp`, `hand`, `record`, `do_record`,
-  `recorded_txt`, `main`.
+  Apache-2.0. Defines `write`, `write_txt`, `pyte_rows`, `psp`, `hand`, `record`, `sample_repo`,
+  `do_record`, `recorded_txt`, `main`.
 
 
 # Test suites and harness
@@ -1703,7 +1703,7 @@ file := "Test-suites-and-harness"
 
 : `tests/parity/vscode/run.sh` (code)
 
-  One guarded session of the VS Code harness: crashpad-off, scratch HOME, the owner's VS Code
+  One guarded session of the VS Code harness: crashpad-off, scratch HOME, the user's VS Code
   environment removed, the guard snapshot, the GUI lock and inside it the machine-wide timing lock,
   the session, the guard compare, Launch Services told to forget the copy. Why not Lean: Shell, not
   Lean: it sequences locks, the environment and the guards around the Node driver. Licence:
@@ -1720,7 +1720,7 @@ file := "Test-suites-and-harness"
 : `tests/parity/vscode/isolate.sh` (code)
 
   Sourced by the VS Code harness: removes `VSCODE_*`, `ELECTRON_*`, `GIT_ASKPASS` and
-  `TERM_PROGRAM` (the links to the owner's running VS Code) and sets the scratch folder path,
+  `TERM_PROGRAM` (the links to the user's running VS Code) and sets the scratch folder path,
   refused inside the account's home. Why not Lean: Shell, not Lean: it changes the calling shell's
   environment before the copy starts. Licence: Apache-2.0. Defines `vscode_isolate_env`,
   `vscode_outside_home`.
@@ -1729,7 +1729,7 @@ file := "Test-suites-and-harness"
 
   VS Code guard: snapshots the installed VS Code (bundle, processes), its data folders and one
   level of the real \~`/Library` folders (metadata only) before a harness session and fails on any
-  change the scratch copy made (its names, its crash reports, its open files under the owner's
+  change the scratch copy made (its names, its crash reports, its open files under the user's
   folders); self-test with planted changes. Why not Lean: Python, not Lean: it runs around the
   harness from outside both apps and must work without a build. Licence: Apache-2.0. Defines
   `guard_home`, `roots`, `stat_entry`, `walk`, `app_entries`, `app_processes`, `scan`, `markers`,
@@ -2659,11 +2659,6 @@ file := "Documentation"
   documentation, research, review, forks); their standing brief is `docs/AGENT-RULES.md`. Why not
   Lean: Documentation. Licence: Apache-2.0.
 
-: `docs/style_guide.png` (docs)
-
-  A style reference image from an early design stage of the interface. Why not Lean: An image.
-  Licence: Apache-2.0.
-
 : `LICENSE` (docs)
 
   The Apache License 2.0 that IDEiL is released under. Why not Lean: Licence text. Licence:
@@ -2751,9 +2746,9 @@ file := "Configuration"
 
 : `generator/lake-manifest.json` (config)
 
-  The generator package's pinned dependencies: verso-blueprint, verso and subverso from the owner's
-  forks and theirs (recorded in BUILD-INPUTS.json). Why not Lean: Lake's lock file format. Licence:
-  Apache-2.0.
+  The generator package's pinned dependencies: verso-blueprint, verso and subverso from the
+  project's forks and theirs (recorded in BUILD-INPUTS.json). Why not Lean: Lake's lock file
+  format. Licence: Apache-2.0.
 
 : `generator/lean-toolchain` (config)
 

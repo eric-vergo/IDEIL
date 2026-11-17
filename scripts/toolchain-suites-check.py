@@ -283,7 +283,7 @@ def default_findings(root):
             rx = SH_DEFAULT if shell and words is not None else PY_DEFAULT
             if rx.search(code if words is None else words):
                 bad.append(f"{rel}:{n}: runs `elan default` (the machine's default toolchain is "
-                           "the owner's; print the command instead)")
+                           "the user's; print the command instead)")
     boot = os.path.join(root, "scripts", "bootstrap.sh")
     if sys.platform != "darwin" or not os.path.exists(boot):
         return bad

@@ -33,7 +33,7 @@
 # A check this run wants that cannot run (the build failed; no bundle of this tree because docs-bundle failed)
 # gets a row SKIPPED with the reason, and the last line counts it as not passed: ACCEPT PASS only when every
 # wanted check ran and passed.
-# Round 6 W1: the owner's watch toggle (scripts/watch.sh, off by default) shows one GUI suite on the display;
+# Round 6 W1: the user's watch toggle (scripts/watch.sh, off by default) shows one GUI suite on the display;
 # its row then starts with `(watched)` (or `(watch slot busy: hidden)`), and a retry of a failed check here
 # runs hidden (IDEIL_WATCH=off).
 # A check that passed on exactly this tree state (scripts/tree-stamp.sh: tree, diff, untracked files,

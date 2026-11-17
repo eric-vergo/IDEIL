@@ -36,5 +36,5 @@ manual/Manual/Api/Ideil.lean @@ \{apiModule Ideil\}    # the API page of the umb
 manual/Manual/Api/Layer/App.lean @@ Manual\.Api\.Ideil\}    # the include of that page (a Lean module name)
 scripts/api-coverage.sh @@ --wfail Ideil IdeilGui    # Lake targets: the libraries named Ideil and IdeilGui
 
-** @@ github\.com/eric-vergo/IDEIL    # the private repository's address: the repository keeps its directory name
-docs/qa/round8/time/*.csv @@ Map IDEIL blueprint    # the time analysis's tables: an agent label of round 5, recorded as it was written
+** @@ github\.com/eric-vergo/IDEIL    # the repository's address: the repository keeps its directory name
+docs/qa/round8/time/*.csv @@ Map IDEIL blueprint    # the time analysis's tables: a label recorded as it was written

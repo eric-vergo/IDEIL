@@ -299,7 +299,7 @@ def consumers (check : Check) : IO Unit := do
   check "wheel consumer web tab: the reducer leaves the page to the web view"
     (wt'.scrollLine == wt.scrollLine && wt'.scrollCol == wt.scrollCol) ""
 
-/-- Part 5: the owner's choices on the wheel — the group without the focus scrolls without
+/-- Part 5: the wheel's chosen behaviour — the group without the focus scrolls without
 taking it, Option is five times faster in the terminal too, a trackpad point is 1.25 points. -/
 def choices (check : Check) : IO Unit := do
   -- two groups; the focused one (right) has a selection, the other (left) is scrolled by the wheel

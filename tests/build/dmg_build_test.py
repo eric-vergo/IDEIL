@@ -19,7 +19,7 @@ Every attach is under a scratch folder in /tmp with `-nobrowse -noautoopen`; not
 Finder and nothing is scripted. While the build runs, a watcher lists `/Volumes` and `hdiutil info`
 every 50 ms: no new entry may appear under `/Volumes` (before, during and after the build), and the
 build's own images may be attached only under its scratch folder; the volumes already there (the
-owner's among them) are only listed, never touched. Needs macOS with hdiutil, tiffutil, iconutil
+user's among them) are only listed, never touched. Needs macOS with hdiutil, tiffutil, iconutil
 and a built `ideil-art` (`lake build ideil-art`, the art and the stand-in's icon).
 
 Python like the layout writer's test (`tests/build/dmg_layout_test.py`); a test tool, nothing of it

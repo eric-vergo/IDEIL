@@ -22,7 +22,7 @@
 # scripts/par.py on IDEIL_TEST_JOBS workers; the scripted ones are background instances
 # (IDEIL_GUI_BACKGROUND=1: never active, off-screen) without the GUI lock; idle_cpu takes the lock
 # itself (scripts/gui-lock.sh; re-entrant when the caller holds it); --no-idle leaves it out (a caller
-# that runs it in its own locked tail). Round 6 W1: with the owner's watch toggle on for gui-regress or golden
+# that runs it in its own locked tail). Round 6 W1: with the user's watch toggle on for gui-regress or golden
 # (scripts/watch.sh), those flows run one at a time on the display (scripts/watch.sh drive); a flow that
 # fails watched runs once more hidden (`retried hidden`).
 # Usage: bash scripts/gui-regress.sh [out-dir] [--update-goldens] [--serial] [--no-idle] [--flow NAME]
@@ -188,7 +188,7 @@ all="golden v2_dark2026 qa6_a12 qa6_a01 qa6_214 qa7_403 infoview_click math_pari
 logs="$out/logs"; rm -rf "$logs"; mkdir -p "$logs"; jobs="$logs/jobs.tsv"; : >"$jobs"
 for f in $all; do printf '%s\tbash scripts/gui-regress.sh %q --flow %s%s\n' "$f" "$out" "$f" "${GUI_REGRESS_UPDATE_GOLDENS:+ --update-goldens}" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-regress --print-logs); [ "$serial" = 1 ] && par+=(--serial)
-wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-regress)"  # round 6 W1: the owner's watch toggle
+wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-regress)"  # round 6 W1: the user's watch toggle
 if [ -n "$wsel" ]; then bash scripts/watch.sh drive "$wsel" -- "${par[@]}" "$jobs" || fail=1; else "${par[@]}" "$jobs" || fail=1; fi
 if [ $fail = 1 ] && [ "$serial" = 0 ]; then  # a flow that failed in parallel: once more, alone
   fail=0

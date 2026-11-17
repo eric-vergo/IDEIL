@@ -393,7 +393,7 @@ def timing (check : Check) : IO Unit := do
   let (bs, ms, wall) ← LeanTests.Support.timedPure fun _ => Outline.symbols .lean big
   IO.println s!"O1 syntactic Lean outline: 50k lines, {bs.size} symbols in {ms} ms CPU ({wall} ms \
     wall)"
-  -- 150 ms: the M2 Ultra convention for a full pass over 50k lines
+  -- 150 ms: the bound for a full pass over 50k lines, measured on an Apple M2 Ultra
   -- (docs/decisions/mac-m2-ultra-timing.md)
   check "O1 scanner: 50k lines < 150 ms" (ms < 150 && bs.size == (big.size + 1) / 2)
       s!"{ms} ms CPU, {bs.size} symbols"

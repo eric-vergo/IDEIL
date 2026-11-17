@@ -1,12 +1,12 @@
 /* Released under Apache 2.0 license as described in the file LICENSE.
  * Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
  * A test hook, the watched instance (round 6 W1, docs/decisions/WP6-W1-watch-mode.md): with
- * IDEIL_GUI_BACKGROUND=watch (the launchers set it when scripts/watch.sh shows one suite on the owner's
+ * IDEIL_GUI_BACKGROUND=watch (the launchers set it when scripts/watch.sh shows one suite on the user's
  * display) c/ideil_gui_bg.m keeps everything of the background instance (never active, never key, no Dock
  * tile or menu bar, a private pasteboard, no App Nap) except the parking: it hands each window here instead.
- * A window is shown where AppKit puts it, click-through (the owner's pointer never reaches the test), and
+ * A window is shown where AppKit puts it, click-through (the user's pointer never reaches the test), and
  * raised once above the other apps' windows without taking the focus (not with IDEIL_WATCH_NORAISE=1: the
- * owner brought another app to the front). The editor window gets the one-line IDEIL_WATCH_CAPTION in a
+ * user brought another app to the front). The editor window gets the one-line IDEIL_WATCH_CAPTION in a
  * small click-through panel attached below it (over its status bar when the screen has no room below).
  * Without the variable nothing here runs. Objective-C (ARC): AppKit windows and panels. */
 #ifdef __APPLE__

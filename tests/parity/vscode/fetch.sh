@@ -9,11 +9,11 @@
 # - Downloads only the two URLs of pins.txt (Microsoft's VS Code host, the Open VSX registry), into
 #   the scratch folder VSCODE_SCRATCH (isolate.sh; default /tmp/ideil-vscode: outside the home
 #   folder, every checkout and /Applications; after a reboot this script re-creates it); an
-#   interrupted download resumes; each file's SHA-256 must equal its pin. The environment that links a shell to the owner's running
+#   interrupted download resumes; each file's SHA-256 must equal its pin. The environment that links a shell to the user's running
 #   VS Code is removed first (isolate.sh).
 # - The official archive's signature is checked (codesign --verify --deep --strict) before the copy is
 #   changed. Then the copy (never the installed app) gets its own identity so that it cannot be taken
-#   for the owner's VS Code: bundle id local.parityharness.code, no URL schemes and no document types
+#   for the user's VS Code: bundle id local.parityharness.code, no URL schemes and no document types
 #   (Launch Services never offers it as a handler), re-signed ad hoc. Its name stays "Code": Electron
 #   finds its helper apps by that name.
 # - The extension is unpacked into the scratch extensions folder only (no Marketplace access).

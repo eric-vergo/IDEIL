@@ -1,16 +1,16 @@
 80 24
-c484afd (HEAD -> worktree-agent-a83fe2e6d82b3bec6, origin/claude/ideil-research-
-scope-az6yia, origin/HEAD, claude/ideil-research-scope-az6yia) Night log 3: U11
-merged, T2 dispatched
-292ef68 Merge U11: infoview mouse interactions (click toggles, message-row jump,
- Left/Right, pointing hand)
-631fbe2 U11: GUI click script + pixel check in gui-regress, decision and status
-files
-57f979d U11: infoview mouse: press toggles and jumps, Left/Right, pointer shape,
- unit/GUI/pty tests
-6d25ce3 (worktree-agent-a520af4e70da816fc) Night log 3: F-A merged, U3 and U11 d
-ispatched
-
+b02ed02 (HEAD -> work/terminal-scrolling-regions-review, origin/feature/terminal
+-scrolling-regions, origin/HEAD, main, feature/terminal-scrolling-regions) Merge
+ the scrolling work: regions, reverse index at the top row, insert and delete li
+nes
+9112344 Colours: the 256-colour and direct forms of SGR 38 and 48, colon and sem
+icolon
+7379c23 Scrolling: a region keeps the rows outside it, with unit tests and two r
+ecorded cases
+bde5ae9 Screen: a write in the last column defers the wrap until the next printa
+ble cell
+7013e8c (feature/an-older-branch-with-a-long-name) Parser: accept a trailing com
+ma in every bracketed list
 
 
 

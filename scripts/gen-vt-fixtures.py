@@ -14,7 +14,8 @@ the expected screen rows, trailing blanks stripped) and, for reply checks, `<nam
 - Hand-written cases (`*_hand`): the bytes and the expected screen are authored here (the
   semantics pyte gets wrong or does not model: regions, 1049, deferred wrap, IRM, DSR, ...).
 - Recorded cases (`ls_G`, `git_log`, `zsh_echo`, `vim_1049`): `--record` runs each program through
-  a real pty at 80x24 and overwrites its `.bin`. Without `--record` the committed `.bin` is
+  a real pty at 80x24 and overwrites its `.bin` (`git log` in a sample repository the script
+  makes, `sample_repo`). Without `--record` the committed `.bin` is
   reused, so the fixtures are deterministic (dates, hashes and the shell's timing never leak into
   a regeneration). Their `.txt` comes from pyte (`pyte.Screen` + `ByteStream`) for the pyte-safe
   ones; `vim_1049` uses a hand expectation because pyte 0.8 ignores the alternate screen.
@@ -177,6 +178,42 @@ def record(argv, env, cwd, cols=80, rows=24, script=(), timeout=10.0):
     return out
 
 
+def sample_repo(tmp, env):
+    """A small git repository in `tmp`/repo for the `git_log` recording, the same on every machine
+    (fixed names, identity and dates, so fixed hashes): five commits with subjects longer than a
+    screen row, two local branches and a remote's refs. Returns its path.
+    """
+    d = os.path.join(tmp, "repo")
+    os.makedirs(d)
+    who = dict(env, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+               GIT_AUTHOR_NAME="A. Author", GIT_AUTHOR_EMAIL="author@example.org",
+               GIT_COMMITTER_NAME="A. Author", GIT_COMMITTER_EMAIL="author@example.org")
+
+    def git(*args, day=1):
+        """Run git in the repository with the fixed identity, dated on `day` of January 2000."""
+        when = f"2000-01-{day:02d}T12:00:00+0000"
+        subprocess.run(["/usr/bin/git", *args], cwd=d, check=True, stdout=subprocess.DEVNULL,
+                       env=dict(who, GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when))
+
+    git("init", "-q", "-b", "main")
+    subjects = [
+        "Parser: accept a trailing comma in every bracketed list",
+        "Screen: a write in the last column defers the wrap until the next printable cell",
+        "Scrolling: a region keeps the rows outside it, with unit tests and two recorded cases",
+        "Colours: the 256-colour and direct forms of SGR 38 and 48, colon and semicolon",
+        "Merge the scrolling work: regions, reverse index at the top row, insert and delete lines",
+    ]
+    for i, s in enumerate(subjects):
+        git("commit", "-q", "--allow-empty", "-m", s, day=i + 1)
+        if i == 0:
+            git("branch", "feature/an-older-branch-with-a-long-name")
+    git("update-ref", "refs/remotes/origin/feature/terminal-scrolling-regions", "HEAD")
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feature/terminal-scrolling-regions")
+    git("branch", "feature/terminal-scrolling-regions")
+    git("checkout", "-q", "-b", "work/terminal-scrolling-regions-review")
+    return d
+
+
 def do_record():
     """Record the four real programs (ls, git log, zsh, vim) through a pty into their .bin files and
     print their sizes.
@@ -194,7 +231,8 @@ def do_record():
         bins = {
             "ls_G": record(["/bin/ls", "-G"], dict(base, CLICOLOR_FORCE="1"), d),
             "git_log": record(["/usr/bin/git", "--no-pager", "log", "--color=always", "-5", "--oneline"],
-                              dict(base, HOME=tmp, GIT_PAGER="cat"), ROOT),
+                              dict(base, HOME=tmp, GIT_PAGER="cat", GIT_CONFIG_GLOBAL="/dev/null",
+                                   GIT_CONFIG_NOSYSTEM="1"), sample_repo(tmp, base)),
             "zsh_echo": record(["/bin/zsh", "-f", "-i"], dict(base, HOME=tmp, ZDOTDIR=tmp, PS1="$ "),
                                tmp, script=[(b"$ ", b"echo hi\r"), (b"hi", b"exit\r")]),
             "vim_1049": record(["/bin/sh", "-c", "echo before; /usr/bin/vim -u NONE -c q; echo after"],

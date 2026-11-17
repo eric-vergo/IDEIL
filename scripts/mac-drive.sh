@@ -64,7 +64,7 @@
 #   buildpath <path>          the real path of an IDEiL binary or bundle a real-display check may run:
 #                             a build (.lake/build/bin of this checkout or a worktree, a worktree's
 #                             dist/), the test bundle (dist/test/) or under /tmp; REFUSED for anything
-#                             else (the owner's dist/ product bundle, /Applications, the home folder)
+#                             else (the user's dist/ product bundle, /Applications, the home folder)
 #   selftest                  print the events the helpers would post (nothing posted) and check the refusals
 # SAFETY (docs/QA-GUI.md "Safety"): every pointer and key
 # event goes to the pinned pid only (CGEventPostToPid), only when it is frontmost, pointer events only inside
@@ -94,7 +94,7 @@ ev() { need_pid; IDEIL_DRIVE_PID="$pid" osascript -l JavaScript "$here/mac-drive
 # ideil_pid: print the pid to drive: $IDEIL_PID, which must be set, be a number, name a running
 # process and that process's executable must be a build `build_path` accepts (a build in a worktree or
 # this repository, the test bundle, or under /tmp). There is no default: never "the newest IDEiL",
-# which can be the owner's own app. Dies with REFUSED otherwise.
+# which can be the user's own app. Dies with REFUSED otherwise.
 ideil_pid() {
   [ -n "${IDEIL_PID:-}" ] || die "REFUSED: no IDEIL_PID (name the pid of the instance under test)"
   [[ "$IDEIL_PID" =~ ^[0-9]+$ ]] || die "REFUSED: IDEIL_PID '$IDEIL_PID' is not a pid"
@@ -105,7 +105,7 @@ ideil_pid() {
 }
 # build_path: the real path of $1 when it is an IDEiL build a real-display check may run (a build of this
 # checkout or a worktree under .lake/build/bin, a worktree's dist/, the test bundle dist/test/ of this
-# checkout, or anything under /tmp), printed; dies with REFUSED otherwise: never the owner's product bundle
+# checkout, or anything under /tmp), printed; dies with REFUSED otherwise: never the user's product bundle
 # in the main checkout's dist/, an installed app, or anything else in the home folder.
 build_path() {
   local p="$1" real repo
@@ -327,7 +327,7 @@ edgedrag() {
     [[ "$1" =~ ^-?[0-9]+$ && "$2" =~ ^-?[0-9]+$ ]] || die "REFUSED: waypoint '$1 $2' is not whole points"
     pts+=($((px + $1)) $((py + $2))); shift 2
   done
-  # the pointer is the owner's too: refuse while someone used the mouse or keyboard in the last 2 s
+  # the pointer is the user's too: refuse while someone used the mouse or keyboard in the last 2 s
   local idle
   if [ "${IDEIL_DRIVE_DRYRUN:-}" != 1 ]; then
     idle="$(ioreg -c IOHIDSystem -d 4 | awk '/HIDIdleTime/ { print int($NF / 1000000); exit }')"

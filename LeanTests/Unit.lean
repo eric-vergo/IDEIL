@@ -841,7 +841,7 @@ def timing (res : IO.Ref Result) : IO Unit := do
   let sBig := stOf big ⟨big.size - 1, 0⟩
   -- the bounds are on this process's CPU time (`LeanTests.Support.cpuMs`; the wall time when `ps`
   -- cannot be run), so other processes loading the machine do not fail them (wall 155 ms, CPU
-  -- 140 ms with 40 busy loops on the M2 Ultra; alone both 118–126 ms)
+  -- 140 ms with 40 busy loops on an Apple M2 Ultra; alone both 118–126 ms)
   let cpu (a b : Option Nat) (wall : Nat) : Nat :=
     match a, b with | some x, some y => y - x | _, _ => wall
   -- once more when over the bound (a burst of load on the shared caches): a slow frame fails both
@@ -870,8 +870,8 @@ def timing (res : IO.Ref Result) : IO Unit := do
     {sBig.cur.hl.lastLexed}, frame after a keystroke {f2} ms CPU ({t3 - t2} ms wall)"
   -- the first frame lexes at most the frame's budget past the exact states (`FarLex.budget`, 1,000
   -- lines; the rest in a task) and the 24 rows it shows: 0–20 ms CPU (`cpuMs` counts in steps of
-  -- 10 ms) where lexing all 50k lines took 118–126 ms on the M2 Ultra, so 50 ms guards the budget
-  -- with room for the load
+  -- 10 ms) where lexing all 50k lines took 118–126 ms on an Apple M2 Ultra, so 50 ms guards the
+  -- budget with room for the load
   let budget := ({} : Ideil.UI.FarLex).budget
   checkH "50k first frame lexes within the frame's budget, < 50 ms"
     (f1 < 50 && sBig.cur.hl.lastLexed ≤ budget + 24 && (scrBig.get 0 0).ch != '\x00')
@@ -1624,7 +1624,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   check r "QA5-03 problems row" (prow.startsWith " src/A.lean:1:5 error: type mismatch" &&
     prow.trimAsciiEnd.toString.endsWith "…" && !((prow.splitOn "second").length > 1))
   -- the tab counter goes before the check label
-  let s5 : State := { docs := #[mk "/private/tmp/claude-501/q/ok.lean", mk "b.lean", mk "c.lean"],
+  let s5 : State := { docs := #[mk "/private/tmp/scratch-01/q/ok.lean", mk "b.lean", mk "c.lean"],
                       cols := 80,
                       engineLabel := "embedded idle", kernelLabel := "kernel: cpp",
                       checkLabel := "check: con-leche ✓" }

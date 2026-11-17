@@ -166,7 +166,7 @@ private def events (b : ByteArray) : Array Ev := Id.run do
     i := i + 2
   return out
 
-/-- The gate over a sequence of events: the owner's rules hold at every step. -/
+/-- The gate over a sequence of events: the gate's rules hold at every step. -/
 private def webGate : Target := .pure "web-gate"
   "WebGate: an action only after an unused press of the last 2 s, one per press, ≤ 3 opens in 10 s"
   (Gen.bytesOver allBytes 60) fun b => Id.run do

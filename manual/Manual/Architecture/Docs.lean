@@ -133,7 +133,7 @@ tag := "arch-docs-figures"
 %%%
 
 Every picture of the manual other than the screenshots themselves is a Lean value drawn by PILean
-(the owner's image library, pinned like LeAnTeX) when the manual is generated: the architecture
+(the project's image library, pinned like LeAnTeX) when the manual is generated: the architecture
 diagrams, the figures of the proved properties, and the callouts over the user guide's
 screenshots. Each is a declaration with the attribute `@[figure]` in
 {file}`manual/Manual/Figures/`; its look (colours for each theme, the manual's type faces, sizes) is

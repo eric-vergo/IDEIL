@@ -10,7 +10,7 @@
  * screen is off), the general pasteboard is a private one (another run's copy, or the user's, is never
  * read or overwritten), and App Nap is held off
  * (an inactive app with no visible window would be throttled). Round 6 W1: IDEIL_GUI_BACKGROUND=watch is
- * the same instance shown on the owner's display (scripts/watch.sh): the windows go to c/ideil_gui_watch.m
+ * the same instance shown on the user's display (scripts/watch.sh): the windows go to c/ideil_gui_watch.m
  * instead of being parked, and AppKit's constraint to a screen stays. Without the variable nothing changes.
  * Objective-C (ARC): AppKit and the Objective-C runtime's method replacement. */
 #ifdef __APPLE__

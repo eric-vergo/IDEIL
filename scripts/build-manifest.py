@@ -12,7 +12,7 @@ docs/research/round7/DOCS-CODE-PROVENANCE-BUILDS.md):
     with the hashes of its key files (among them the runtime libraries the shared-runtime worker
     loads, `RUNTIME_LIBS`), the Lake packages pinned by git (their revisions: LeAnTeX), the
     packages the bundled blueprint site generator is built from (`generator`: the revisions of
-    generator/lake-manifest.json, the owner's verso-blueprint, verso and subverso forks among them,
+    generator/lake-manifest.json, the project's verso-blueprint, verso and subverso forks among them,
     and that file's hash; scripts/generator-build.sh), the vendored dependencies, raylib (version and hashes, as
     pinned in lakefile.lean `raylibPin`), the C compiler, the linkers and the SDK, the build
     settings, and the host (for information). The build identity names its hash

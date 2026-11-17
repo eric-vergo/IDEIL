@@ -6,7 +6,7 @@
 #   bash scripts/generator-build.sh [--fetch] [--pins]
 #
 # generator/lake-manifest.json pins every package the generator is built from: verso-blueprint,
-# verso and subverso from the owner's forks (the revisions the shared test projects use) and their
+# verso and subverso from the project's forks (the revisions the shared test projects use) and their
 # dependencies. Each must be in generator/.lake/packages/<dir> at its pinned revision; a missing
 # one is filled from a checkout already on this machine, in this order:
 #   1. the folders in IDEIL_GENERATOR_SOURCES (colon-separated): each holds package checkouts by

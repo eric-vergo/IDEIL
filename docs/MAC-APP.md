@@ -7,7 +7,7 @@
 - the **product** (the default, `dist/IDEiL.app`): what a user gets. It honours no test hook
   (`Ideil.Rt.TestHooks`) and links none of the C test objects, which `scripts/product-check.sh static`
   checks before the bundle is signed. Only the product goes into a disk image or `/Applications`, and
-  `--install` copies it there only when the owner asks.
+  `--install` copies it there only when the user asks.
 - the **test build** (`--flavour test`, `dist/test/IDEiL.app`): the same app with the hooks, for the
   suites and the bundle's own checks. `--test` builds it and opens it twice on a copy of
   `tests/fixtures/ok.lean` (as a document and with arguments) under the GUI lock and checks that each
@@ -41,7 +41,7 @@ image, not the image. The layout file and the picture are the same for the same 
 whole is not byte-reproducible: HFS+ records the build's clock in the volume header and in every file's
 dates, and the compressed chunks follow from those bytes. Finder's own rendering of the window (the
 picture's fit, the label colours in Light and Dark appearance, whether the window's content is the full
-640 x 400 points) is checked by eye by the owner, since no tool or test opens a Finder window.
+640 x 400 points) is checked by eye by the user, since no tool or test opens a Finder window.
 
 The background is drawn by `ideil-art dmg DIR --version V --arch A` (IdeilArt/Dmg.lean, with PILean) at
 640 x 400 points, once at 1 and once at 2 pixels per point, in the app icon's colours; nothing of it is
@@ -60,7 +60,7 @@ no font is involved. `tests/build/dmg_layout_test.py` and `tests/build/dmg_build
 | `Contents/MacOS/ideil-engine` | the built-in engine worker (`ideil-engine --serve`), statically linked: the supervised engine's fallback |
 | `Contents/MacOS/ideil-engine-rt` | the shared-runtime worker's launcher (`c/ideil_engine_rt.c`, plain C, system libraries only, no rpath) |
 | `Contents/Frameworks/libideil_engine.dylib` | the engine library the launcher runs on the installed toolchain's shared runtime, after the supervisor checked that runtime against the hashes compiled into the app (`docs/decisions/WP7-EN9-shared-runtime-worker.md`) |
-| `Contents/Frameworks/libideil_vbp.dylib` | the blueprint site generator (verso-blueprint's `vbp` from the owner's forks at the revisions `generator/lake-manifest.json` pins), built offline by `scripts/generator-build.sh` and run by `ideil-engine-rt` after the same runtime check |
+| `Contents/Frameworks/libideil_vbp.dylib` | the blueprint site generator (verso-blueprint's `vbp` from the project's forks at the revisions `generator/lake-manifest.json` pins), built offline by `scripts/generator-build.sh` and run by `ideil-engine-rt` after the same runtime check |
 | `Contents/Resources/IDEiL.icns`, `logo.png`, `file-icons.bin` | drawn by `ideil-art` from Lean values (IdeilArt/, with PILean; a turnstile in a gold gradient on a teal-to-navy tile): the icon set (`ideil-art iconset`, joined by `iconutil`; `CFBundleIconFile`), the Welcome page's mark and the manual's logo (`.lake/build/art/logo.png`) and the drawn file icons the Explorer, tabs and breadcrumbs show (`.lake/build/art/file-icons.bin`); `art-sync` fails when a picture is not what `tests/art/hashes.txt` records |
 | `Contents/Resources/codicon.ttf` | `vendor/codicons/codicon.ttf` (CC BY 4.0), the pixel chrome's icons |
 | `Contents/Resources/katex/` | KaTeX 0.19.1's fonts (OFL 1.1) and KaTeX's MIT licence, which also covers the KaTeX-derived layout LeAnTeX compiles into the app; the formulas are laid out in Lean by LeAnTeX, so no KaTeX page, script or style sheet is shipped |

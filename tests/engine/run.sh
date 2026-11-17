@@ -823,8 +823,8 @@ if lane oldtclsp && [ -d "$out/oldtclsp-nav" ]; then
 fi
 # FE16 end
 # EN4 begin
-# A Lake project without `lean-toolchain` takes the toolchain elan picks for its folder (the owner's
-# decision 88), read from three scratch elan homes whose toolchains are links to the installed ones
+# A Lake project without `lean-toolchain` takes the toolchain elan picks for its folder,
+# read from three scratch elan homes whose toolchains are links to the installed ones
 # (read only; the real ELAN_HOME is never written), on a project in /tmp: the default is IDEiL's version (`stable`, the
 # newest release installed), another installed version (4.34.1: the plain server, its diagnostics,
 # its lake for the builds), or none (no engine, no build, one message). Then a file whose imports

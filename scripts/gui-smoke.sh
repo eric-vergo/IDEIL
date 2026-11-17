@@ -16,7 +16,7 @@
 # PASS: every flow exited 0, every shot was written, no WebKit data under ~/Library (QA8-109); the
 # last line lists the shot paths in flow order, as the serial run printed them. A flow that fails in
 # parallel runs once more alone; it passes only when that run passes, and a `retried alone` line names it.
-# Round 6 W1: with the owner's watch toggle on for gui-smoke or t1b (scripts/watch.sh), those flows run one at
+# Round 6 W1: with the user's watch toggle on for gui-smoke or t1b (scripts/watch.sh), those flows run one at
 # a time on the display (scripts/watch.sh drive; the others in parallel as usual); a flow that fails watched
 # runs once more hidden (`retried hidden`).
 # Usage: bash scripts/gui-smoke.sh [out-dir] [--serial] [--foreground] [--flow NAME] [--list]
@@ -606,7 +606,7 @@ jobs="$logs/jobs.tsv"; : >"$jobs"
 for f in $all; do printf '%s\tbash scripts/gui-smoke.sh %q --flow %s\n' "$f" "$out" "$f" >>"$jobs"; done
 par=(python3 -I scripts/par.py --logs "$logs" --title gui-smoke --first "$(echo $FIRST | tr ' ' ',')")
 [ "$serial" = 1 ] && par+=(--serial)
-wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-smoke)"  # round 6 W1: the owner's watch toggle
+wsel=""; [ "$serial" = 0 ] && wsel="$(bash scripts/watch.sh want gui-smoke)"  # round 6 W1: the user's watch toggle
 if [ -n "$wsel" ]; then bash scripts/watch.sh drive "$wsel" -- "${par[@]}" "$jobs"; pr=$?; else "${par[@]}" "$jobs"; pr=$?; fi
 res=""; t1b=""; failed=""; retried=""
 for f in $all; do

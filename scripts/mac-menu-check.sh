@@ -36,7 +36,7 @@ app="$(cd "$app" && pwd -P)"  # `open -a` needs an absolute path; symlinks resol
 case "$app" in
   /Applications/*|"$HOME"/Applications/*)
     if [ $allow = 0 ]; then echo "mac-menu-check: FAIL (refusing the installed app $app; pass --allow-installed)"; exit 2; fi ;;
-  # anything else must be a build, the test bundle or a /tmp copy, never the owner's dist/ product
+  # anything else must be a build, the test bundle or a /tmp copy, never the user's dist/ product
   *) g="$(bash "$here/mac-drive.sh" buildpath "$app" 2>&1)" || { echo "mac-menu-check: FAIL ($g)"; exit 2; } ;;
 esac
 echo "mac-menu-check: launching $app"

@@ -2,14 +2,14 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Recorded real resize drags of IDEiL's window, for the resize-flicker measurement
-# (tests/gui/flicker_measure.py). Real input on the owner's display: it runs under the GUI lock (it
+# (tests/gui/flicker_measure.py). Real input on the user's display: it runs under the GUI lock (it
 # takes it itself when not inside `scripts/gui-lock.sh run`), drags with `mac-drive.sh edgedrag` (the
 # guarded real drag: lock, frontmost pid, topmost window at the press, 2 s of rest first, bounded,
 # released on every exit path) and records with tests/tools/wincap (ScreenCaptureKit, the display's
 # region around the window with only IDEiL's windows drawn, at the display's refresh rate).
 #   bash tests/gui/flicker_run.sh <binary> <out> <scenario> [<drag>...]
 #     <binary>    IDEiL's executable: a build (.lake/build/bin/ideil-gui), the test bundle's or a copy under
-#                 /tmp (`mac-drive.sh buildpath`; the owner's dist/ product bundle is refused)
+#                 /tmp (`mac-drive.sh buildpath`; the user's dist/ product bundle is refused)
 #     <scenario>  lean (one Lean file, the side bar), split (two editor groups), panel (the panel
 #                 open), web (a web tab: Help > Documentation), full (split, panel and the side bar)
 #     <drag>      name:zone:profile:dx,dy[,dx,dy...] (zone l r t b tl tr bl br; profile as
@@ -22,7 +22,7 @@
 #                 Enter / Exit Full Screen chosen in IDEiL's menu bar (`mac-drive.sh menu`, after the
 #                 same 2 s of rest edgedrag waits for): `in` from the placed window, `out` back to it
 #                 (the first, unrecorded, choice takes the window there). Each attempt
-#                 records afresh: a drag refused (the owner's hand, another app in front) is retried
+#                 records afresh: a drag refused (the user's hand, another app in front) is retried
 #                 after 3 s with a new recording, up to six times.
 # Per drag <out>/<scenario>/<name>/: wincap's frames and frames.json, drag.txt (the drag and the
 # driver's answer), pointer.txt (each posted event's time and commanded point) and trace.txt (what
@@ -94,7 +94,7 @@ if [ "${1:-}" = --selftest-place ]; then
 fi
 [ $# -ge 3 ] || { sed -n '4,43p' "$0"; exit 2; }
 # the binary must be a build, the test bundle's or a /tmp copy (`mac-drive.sh buildpath`), never the
-# owner's dist/ product bundle
+# user's dist/ product bundle
 bin="$(bash "$root/scripts/mac-drive.sh" buildpath "$1" 2>&1)" || { echo "flicker-run: $bin" >&2; exit 2; }
 out="$2"; scen="$3"; shift 3
 case "$scen" in lean|split|panel|web|full) ;; *) echo "flicker-run: unknown scenario $scen" >&2; exit 2 ;; esac
@@ -142,7 +142,7 @@ cleanup() { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; rm -rf "$tmp"; }
 trap cleanup EXIT
 export IDEIL_PID=$pid
 drive() { bash scripts/mac-drive.sh "$@"; }  # the guarded driver, pinned to this instance
-# rested: succeed after 2 s without mouse or keyboard use (the owner's hands), as edgedrag requires
+# rested: succeed after 2 s without mouse or keyboard use (the user's hands), as edgedrag requires
 rested() { [ "$(ioreg -c IOHIDSystem -d 4 | awk '/HIDIdleTime/ { print int($NF / 1000000); exit }')" -ge 2000 ]; }
 # menu_item <kind> <in|out>: the menu and item that zoom or toggle full screen, as `Menu<TAB>Item`
 menu_item() {
@@ -228,7 +228,7 @@ for d in "${drags[@]}"; do
   dur=$(python3 -I -c "import sys; print(round(int(sys.argv[1]) / 1000 + 1.4, 2))" "$plan")
   l0=$(wc -l <"$dir/app.log")
   ok=0; crc=0; tries=0
-  for _ in 1 2 3 4 5 6; do  # the owner's input or another app in front: wait and retry, never fight
+  for _ in 1 2 3 4 5 6; do  # the user's input or another app in front: wait and retry, never fight
     tries=$((tries + 1)); rm -f "$rec"/f*.png "$rec/frames.json" "$rec/pointer.txt"
     "$cap" --pid "$pid" --out "$rec" --duration "$dur" --mode "${FLICKER_MODE:-display}" \
       --margin "$((ml + 40)),$((mt + 40)),$((mr + 40)),$((mb + 40))" --ready "$tmp/ready" >"$rec/wincap.txt" 2>&1 &

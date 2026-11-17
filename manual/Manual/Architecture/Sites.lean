@@ -498,7 +498,7 @@ generator shipped in the app; else the project's own VersoBlueprint build.
 The app's generator is built by the Lake package {file}`generator/` (beside {file}`manual/` and
 {file}`proofs/`, so
 IDEiL's own library depends on no Verso): it requires verso-blueprint, verso and subverso from the
-owner's forks at the revisions its manifest pins, and links `vbp`'s objects, as Lake would link a
+project's forks at the revisions its manifest pins, and links `vbp`'s objects, as Lake would link a
 plugin, into `libideil_vbp.dylib` against the toolchain's shared runtime.
 {file}`scripts/generator-build.sh` fills its packages from checkouts already on the machine,
 offline,

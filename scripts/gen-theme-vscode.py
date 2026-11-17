@@ -66,7 +66,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "Ideil/UI/ThemeVsCode.lean")
 SNAPDIR = os.path.join(ROOT, "vendor/vscode-theme")
-# The snapshot the product is generated from. Changing it is an owner decision (docs/status/WP6-X2.md).
+# The snapshot the product is generated from. Changing it changes the product's colours.
 PRODUCT = os.path.join(SNAPDIR, "vscode-1.146.0.json")
 FIXTURE = os.path.join(ROOT, "tests/fixtures/theme-vscode")
 SCHEMA = 1

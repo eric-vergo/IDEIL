@@ -73,7 +73,7 @@ The owner's hard rule, built into the tools and inherited by every agent (the in
    (`tests/gui/flicker_run.sh`). A press posted to the pid on the window's edge does not start AppKit's
    resize (nothing happens), so this one verb posts through the HID event stream and moves the real
    pointer. Its guards: it refuses outside `gui-lock.sh run` (the lock's token), after mouse or keyboard
-   use in the last 2 s (the owner's hand), when the pinned pid is not frontmost (checked before every
+   use in the last 2 s (the user's hand), when the pinned pid is not frontmost (checked before every
    event) or when the topmost window of any layer at the press is not the pid's (a banner, a menu or
    another app's window); the path is at most 10 s and 1500 points from the press, mouse events only
    (never a key), the release is posted on every exit path (a `finally` in the helper, and the
@@ -85,7 +85,7 @@ The owner's hard rule, built into the tools and inherited by every agent (the in
    that is a build (`.lake/build/bin` of the checkout or a worktree, a worktree's `dist/`), the test
    bundle (`dist/test/`) or a copy under `/tmp`: `mac-drive.sh buildpath` decides, and
    `tests/gui/flicker_check.sh`, `tests/gui/flicker_run.sh`, `scripts/mac-menu-check.sh` and
-   `edgedrag`'s target guard refuse anything else, notably the owner's product bundle in the main
+   `edgedrag`'s target guard refuse anything else, notably the user's product bundle in the main
    checkout's `dist/` (the acceptance clones it to `/tmp` first). `flicker_check.sh --selftest`
    (in `qa.sh`'s `batch-gate-selftest` stage) checks the refusals.
 
@@ -146,7 +146,7 @@ table: "Reading accept.sh" below); which agent runs it, and which lighter gate a
   instead of running the check again (`MAC_SMOKE_FORCE=1`, `accept.sh --force`).
   `scripts/mac-smoke.sh --selftest` checks the runner without a window.
 
-### Watch mode: one suite on the owner's display
+### Watch mode: one suite on the user's display
 
 The design is in `docs/decisions/WP6-W1-watch-mode.md`. The owner's toggle; agents never turn it on or
 off, they honour it.
@@ -160,7 +160,7 @@ bash scripts/watch.sh status              # on/off, suite, since, the watch slot
 
 - **State**: `<git common dir>/ideil-watch`, one file for every worktree, kept across reboots; no file
   means off. `IDEIL_WATCH=on|off` overrides it for one run (`IDEIL_WATCH_SUITE` its suite).
-- **What the owner sees**: the next suite of that name that any agent runs (`gui-smoke.sh` /
+- **What the user sees**: the next suite of that name that any agent runs (`gui-smoke.sh` /
   `gui-regress.sh`, so every `accept.sh`) shows its flows one after the other in an ordinary-size IDEiL
   window, raised in front once per window but never active (his keystrokes stay with his app; the
   window is click-through), with a caption below it: `watch: gui-smoke · v5_tabs · 31/61 · <worktree>`.
@@ -348,9 +348,9 @@ bash scripts/mac-drive.sh fullshot /tmp/<pkg>-qa/screen.png # the whole screen
 bash scripts/mac-drive.sh edgedrag br 300 400 250 0 0     # a real resize drag (Safety 7): zone, points/s, offsets
 ```
 
-The installed `/Applications/IDEiL.app` is the owner's: never launch, drive or replace it. All of this
+The installed `/Applications/IDEiL.app` is the user's: never launch, drive or replace it. All of this
 runs under the GUI lock. Every verb that looks at or drives the app needs `IDEIL_PID=<pid>`, the
-instance under test: there is no default (never "the newest IDEiL", which can be the owner's own app),
+instance under test: there is no default (never "the newest IDEiL", which can be the user's own app),
 and a pid that is not a running process whose executable `mac-drive.sh buildpath` accepts (a build in a
 worktree or this repository, the test bundle, or under `/tmp`) is refused, as `selftest` checks. `scripts/mac-window-shot.sh <png>` is `shot` with a permission hint, and
 `scripts/mac-menu-check.sh` launches the app and passes when an `IDEiL` menu exists.
@@ -378,7 +378,7 @@ drags, then keeps the frames, `frames.json` (with the display's configuration), 
 the drag (`trace.txt`: its frame trace and live-frame log on the same clock as the frames), the commanded
 pointer (`pointer.txt`) and the drag's line. A drag's speed is a motion profile: `N` points a second,
 `ramp/A/B`, `step/A/B`, `stopgo/V/MS`, `sine/M/A/HZ`, `human/SEED/M` (a seeded random walk of the
-speed: the same seed, the same path). A refused drag (the owner's hand, another app in front) is retried
+speed: the same seed, the same path). A refused drag (the user's hand, another app in front) is retried
 with a new recording; a display change stops the run (the button released).
 `FLICKER_LAYERDUMP=1` loads `tests/tools/layerdump` into the instance (`layers.txt`: the view and layer
 tree at the start, after the set-up and inside the first live resize); `FLICKER_MODE=window` records the
@@ -693,7 +693,7 @@ real-input QA.
 writes their shots into the manual's image folder; `--list` prints the flows a run without names takes
 (the `docs_*_mouse.txt` flows are `gui-smoke.sh`'s, not pictures, and are left out). The blueprint shots
 (`docs_blueprint`) need `DOCS_SHOTS_BLUEPRINT` (a built Verso blueprint project, a copy of `/tmp/rok5` or
-`/tmp/noper5`). When watch mode is on for `docs-shots`, the run is shown on the owner's display.
+`/tmp/noper5`). When watch mode is on for `docs-shots`, the run is shown on the user's display.
 
 ## Golden images
 

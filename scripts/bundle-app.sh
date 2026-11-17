@@ -29,7 +29,7 @@
 #                           docs/decisions/WP7-EN9-shared-runtime-worker.md); libraylib too when
 #                           ideil-gui links the dylib (everything else is a system framework)
 # Contents/Frameworks/libideil_vbp.dylib  the blueprint site generator (verso-blueprint's `vbp`, from
-#                           the owner's forks at the revisions generator/lake-manifest.json pins),
+#                           the project's forks at the revisions generator/lake-manifest.json pins),
 #                           built by scripts/generator-build.sh offline as a library on the toolchain's
 #                           shared runtime and run by ideil-engine-rt after the same runtime check
 #                           (Ideil.Project.SiteGenerator; docs/decisions/WP7-BP4c-bundled-generator.md);
@@ -438,7 +438,7 @@ mkdir -p "$app/Contents/Resources/library"
 cp mac/library/catalogue.txt "$app/Contents/Resources/library/catalogue.txt"
 # LB2 end
 bash scripts/identity.sh html "$app/Contents/Resources" "$id"  # Credits.html, the manual's pages
-if [ "$docs" = 1 ]; then  # the owner's decision 60: Source links at the build's commit
+if [ "$docs" = 1 ]; then  # Source links at the build's commit
   echo "   the manual's Source links: $(bash scripts/identity.sh srclinks "$app/Contents/Resources/docs/html-multi")"
 fi
 bash scripts/identity.sh stamp "$macos/IDEiL" "$id"
