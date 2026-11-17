@@ -78,7 +78,7 @@ dangling scripts/docs-ratchet.py ^docs/x\.md
 dangling scripts/gen-registry.py ^LeanTests/Self
 dangling scripts/gui-flow-check.py ^(tests/gui/run|scripts/runner)\.sh
 dangling scripts/purity-doc.py not-in-the-ledger
-dangling scripts/release_check.py ^(docs/(a|f|p|q|big|missing)\.(md|bin)|scripts/[bq]\.sh|tests/x/(one\.txt)?|(Ideil|LeanTests)/[FQ]\.lean|Ideil/Missing\.lean)$
+dangling scripts/release_check.py ^(docs/(a|f|p|q|big|missing)\.(md|bin)|scripts/[bq]\.sh|tests/x/(one\.txt)?|Ideil/[FQ]\.lean|LeanTests/Q\.lean|Ideil/Missing\.lean)$
 dangling scripts/toolchain-suites-check.py ^tests/
 dangling scripts/trust-suites-check.py ^(tests/gui|LeanTests)/(good|bad|Good|Bad)
 # Files of other repositories named with their repository (`pilean:`, the generator's fork).
