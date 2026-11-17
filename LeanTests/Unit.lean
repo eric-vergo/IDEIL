@@ -4033,8 +4033,13 @@ def run (r : IO.Ref Result) : IO Unit := do
     ((Buffer.ofString (text.replace "  decide" "  decide!")).setCursor ⟨3, 2⟩)
   check r "decl marks: an edit in the body clears the mark until the next status"
     (((frame sE).get 2 gx).ch == ' ' && ((frame sE).get 5 gx).ch == '?')
-  let sV := (st0 false).modifyDoc fun d => { d with declStatus := d.declStatus.map fun ds =>
+  let sV0 := (st0 false).modifyDoc fun d => { d with declStatus := d.declStatus.map fun ds =>
     { ds with decls := ds.decls.modify 0 fun x => { x with kernel := .verified } } }
+  check r "decl marks: no tick for a verified declaration while no engine item was reported"
+    (((frame sV0).get 2 gx).ch == ' ')
+  -- the engine stated this text finished
+  let sV := sV0.modifyDoc fun d =>
+    { d with verdict := { d.verdict with engine := some (.ready, d.editGen) } }
   check r "decl marks: ✓✓ when verified and two cells are free"
     (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓' &&
       ((frame sV).get 2 gx).style.fg == sV.theme.success.fg)
