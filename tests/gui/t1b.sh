@@ -779,11 +779,13 @@ PY
       # pid), and the terminal's shell outside the folder with nothing of the folder on its PATH. Trusted
       # (tr_hostile_trusted): what the prompt named runs (the lakefile, the file), nothing else (git's monitor,
       # filters, text converter and hooks; the lakefile's script; the file's `initialize`). Then the detectors
-      # themselves (tr_hostile_hole): the restricted project once per trust gate with that gate alone left open
+      # themselves (tr_hostile_hole*): the restricted project once per trust gate with that gate alone left open
       # (IDEIL_TRUST_HOLE, a test-build switch), and the gate's detector must fire: the engine (Lake's lookup and
-      # the worker), the build, git, the image manifest, the symbol index. (The TeX files' bounds are opened the
-      # same way by a unit check, LeanTests/HostileFolder.lean: the reducer asks for no macros in a restricted
-      # folder, so the flow cannot reach them. The generator and the extraction have nothing to read here.)
+      # the worker), the build and git (each in a flow that waits for the marker or the logged call, so load
+      # cannot end the run first), the image manifest, the symbol index. (The TeX files' bounds and the blueprint
+      # gate are opened the same way by unit checks, LeanTests/HostileFolder.lean: the reducer asks for no macros
+      # in a restricted folder and the hostile project has no build for the generator or the extraction to read,
+      # so the flow cannot reach them.)
       w="$(mktemp -d /tmp/ideil-t1b-hostile.XXXXXX)"; w="$(cd "$w" && pwd -P)"
       # hostile_setup <dir>: the fixture, the PATH shims, the terminal's stand-in shell and the trust files in <dir>
       hostile_setup() {
@@ -884,7 +886,9 @@ PY
           h="$(mktemp -d "/tmp/ideil-t1b-hostile-$gate.XXXXXX")"; h="$(cd "$h" && pwd -P)"
           if ! hostile_setup "$h"; then echo "t1b: FAIL (hostile $gate: fixture)"; fail=1; rm -rf "$h"; continue; fi
           sfail="$fail"; ssum="$summary"
-          HOSTILE_EXTRA="IDEIL_TRUST_HOLE=$gate" hostile_run "$h" "hole" tr_hostile_hole "$h/trust-empty" "$h/src/Marker.lean" "$h/src/README.md" >/dev/null 2>&1
+          # a gate whose evidence takes a program's time has a flow that waits for it (the marker, the logged call)
+          hflow=tr_hostile_hole; [ -f "tests/gui/tr_hostile_hole_$gate.txt" ] && hflow="tr_hostile_hole_$gate"
+          HOSTILE_EXTRA="IDEIL_TRUST_HOLE=$gate HOSTILE_DIR=$h" hostile_run "$h" "hole" "$hflow" "$h/trust-empty" "$h/src/Marker.lean" "$h/src/README.md" >/dev/null 2>&1
           fail="$sfail"; summary="$ssum"  # the flow's own result is not the point: its detector is
           hostile_stop "$h"
           if saw="$(hostile_fired "$h" "$gate")" && [ -n "$saw" ]; then fired="$fired $gate"; echo "t1b: hostile detector $gate fired ($saw)"; rm -rf "$h"

@@ -148,7 +148,9 @@ starts (by the path it started) names no git, Lake, Lean, elan or engine worker,
 shell is outside the folder; trusted, the lakefile and the file run and nothing else does. The
 flow then checks its own detectors: it opens the project restricted again with one gate left open
 by a switch that exists in the test build only (the engine and Lake's lookup, the build, git, the
-TeX macros, the image manifest, the symbol index), and requires the detector of that gate to
-fire. The gates of the site generator and the extraction are held by the compiler and by unit
-tests; the flow does not open them, because the hostile project has no build for them to read
-({ref "arch-testing"}[Testing]).
+image manifest, the symbol index), and requires the detector of that gate to fire; for the three
+gates that let a program run, the flow waits for the marker that program writes, so a slow
+machine cannot end the run first. The two remaining gates are opened the same way by unit
+checks, because the flow cannot reach them: the TeX macros (nothing asks for them in a restricted
+folder) and the site generator with the extraction (the hostile project has no build for them to
+read), which the compiler holds as well ({ref "arch-testing"}[Testing]).

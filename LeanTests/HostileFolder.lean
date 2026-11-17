@@ -102,5 +102,19 @@ def run (check : Check) : IO Unit := withRtTempDir fun tmp => do
   let opened ← try CodeSiteStatements.texFilesRead b finally Ideil.Rt.TestHooks.table.set old
   check "hostile folder: with the tex gate open the same check sees the outside file read"
     (outside opened) s!"{opened.map (·.1)}"
+  -- the blueprint gate (the site generator, the extraction, blueprint builds): refused for a
+  -- restricted folder; with that gate open (the test build's switch) the same question is allowed
+  let closedBp ← Ideil.Project.Trust.lets .restricted .blueprint
+  check "hostile folder: a restricted folder's blueprint builds are refused" (!closedBp) ""
+  let readBp (h : Ideil.Rt.TestHooks.Hook) : IO (Option String) :=
+    if h == .trustHole then pure (some "blueprint") else
+      match old with
+      | some t => t.read h
+      | none => pure none
+  Ideil.Rt.TestHooks.table.set (some { read := readBp, names := (old.map (·.names)).getD #[] })
+  let openedBp ← try Ideil.Project.Trust.lets .restricted .blueprint
+    finally Ideil.Rt.TestHooks.table.set old
+  check "hostile folder: with the blueprint gate open the same check sees the build allowed"
+    openedBp ""
 
 end LeanTests.HostileFolder

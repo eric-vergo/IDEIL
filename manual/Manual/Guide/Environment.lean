@@ -447,9 +447,11 @@ window's state matches, else fail), `probe`, `web <tab> <action>` and `quit`. Th
     written and no dialog shows.
 * * {env}`IDEIL_TRUST_HOLE`
   * Test build only: the name of one workspace-trust gate to leave open (`engine`, `lake`, `git`,
-    `blueprint`, `tex`, `image`, `symbols`). The trust suites open a deliberately hostile project
-    once per gate with that gate alone open and require their detectors to fire, so a detector
-    that could never fire is found. The app as shipped has no such switch.
+    `blueprint`, `tex`, `image`, `symbols`). The trust suites run their checks of a deliberately
+    hostile project once per gate with that gate alone open and require the check's detector to
+    fire, so a detector that could never fire is found: a GUI flow for the gates it can reach
+    (`engine`, `lake`, `git`, `image`, `symbols`), unit checks for `tex` and `blueprint`. The app
+    as shipped has no such switch.
 * * {env}`IDEIL_SPAWN_LOG`
   * Test build only: a file that gets one line per program IDEiL starts (the program as started,
     a tab, its working folder), whatever `PATH` holds: the trust suites' record of every start.
