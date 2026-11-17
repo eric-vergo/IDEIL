@@ -627,3 +627,4 @@ behaviour	`ideil-engine`: a folder command that fails	env-lean
 behaviour	A generated site says *proved* only after a kernel replay	marks-site
 behaviour	Generated blueprint site's kernel replay while it runs	blueprint-generated-site
 behaviour	A file is shown as checked only when it was checked with the options its project sets	marks-editor
+behaviour	One rule decides where a second checker's acceptance is shown	marks
