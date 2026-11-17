@@ -188,9 +188,16 @@ structure Local where
   /-- The text generation the engine held (`sentGen`) when the statuses in `lastDecl?` were asked
   for (`UIDeclStatuses.gen?`). -/
   lastDeclGen? : Option Nat := none
+  /-- How many times the engine replaced its worker by itself (its `worker restarted` note): with
+  the op epoch it numbers the engine's runs (`EngineUpdate.run`). -/
+  respawns : Nat := 0
   /-- The text generation the engine held (`sentGen`) when the declaration statuses were last
   asked for. -/
   declRunGen? : Option Nat := none
+  /-- The engine run (`EngineUpdate.run`) the declaration statuses were last asked in. -/
+  declRunRun? : Option Nat := none
+  /-- The engine run the statuses in `lastDecl?` were asked in (`UIDeclStatuses.run?`). -/
+  lastDeclRun? : Option Nat := none
   /-- The declaration statuses of the text the engine finished are still to be asked for: set at
   the end of a busy stretch and kept while another request is in flight, so the statuses of a
   finished text are always fetched. -/

@@ -55,7 +55,11 @@ selftest() {
   mkdir -p "$t/IDEiL.app/Contents/MacOS" "$t/Applications/IDEiL.app/Contents/MacOS" "$t/dist/IDEiL.app/Contents/MacOS"
   : >"$t/IDEiL.app/Contents/MacOS/IDEiL"; : >"$t/Applications/IDEiL.app/Contents/MacOS/IDEiL"
   chmod +x "$t/IDEiL.app/Contents/MacOS/IDEiL" "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL"
-  for p in "" "$root/dist/IDEiL.app/Contents/MacOS/IDEiL" "$root/dist" "${main:-$root}/dist/IDEiL.app/Contents/MacOS/IDEiL" \
+  # links under /tmp to what must be refused: judged as what they name
+  ln -s "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL" "$t/linked-binary"
+  ln -s "$t/Applications/IDEiL.app" "$t/Linked.app"; ln -s "$root/scripts/env.sh" "$t/linked-script"
+  for p in "$t/linked-binary" "$t/Linked.app" "$t/Linked.app/Contents/MacOS/IDEiL" "$t/linked-script" \
+      "" "$root/dist/IDEiL.app/Contents/MacOS/IDEiL" "$root/dist" "${main:-$root}/dist/IDEiL.app/Contents/MacOS/IDEiL" \
       "$t/Applications/IDEiL.app/Contents/MacOS/IDEiL" "/Applications/IDEiL.app/Contents/MacOS/IDEiL" \
       "$root/scripts/env.sh" "$root/tests/gui/flicker_check.sh"; do
     o="$(bash scripts/mac-drive.sh buildpath "$p" 2>&1)"; st=$?

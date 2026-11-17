@@ -345,8 +345,11 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
     return (if e > 0 then .errors e w else .noProject why)
   | .busy => return .checking (d.progressLine.map (· + 1))
   | .ready =>
-    if d.progressLine.isSome then return .checking (d.progressLine.map (· + 1))
-    if eg != gen then return (if active then .checking none else .outdated)
+    -- the engine's half of the rule of the tick (`EditorDoc.checked`); `kernelOf` has the
+    -- re-check's half (`DocVerdict.checkAccepts`)
+    if !d.checked then
+      if d.progressLine.isSome then return .checking (d.progressLine.map (· + 1))
+      return (if active then .checking none else .outdated)
     checkOf d.diagnostics (kernelOf gen d.doc.dirty v.kernel v.check d.declStatus)
 
 /-- How many open Lean files (both editor groups) have no report of a finished check of their

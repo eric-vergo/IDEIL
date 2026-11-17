@@ -56,7 +56,11 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
   that it cannot say, or no engine is kept for it any more (`unconfirmedWhy`, `takeInputs`).
 - For the shown tab a changed import restarts its engine at once with the message "Checking again: P.A was
   rebuilt since this file was checked" (`inputsChangedMessage`). Every restart forgets the kernel and re-check
-  verdicts of the run before.
+  verdicts of the run before, and so does a worker the engine replaced by itself (its memory limit, a loop
+  that did not stop): the new worker imported again.
+- Every report carries the number of the engine run it is of (`EngineUpdate.run`: the operation epoch plus
+  the workers the engine replaced by itself); the document keeps the one its engine item came with
+  (`DocVerdict.run`).
 - A re-check's or a replay's answer is a verdict only at the epoch and the generation its question started at,
   with no operation in flight (`checkAnswer`, `Local.checkRunGen?`, `Local.routeRunGen?`): an answer about the
   text before an Undo is never recorded for the text after it.
@@ -76,14 +80,17 @@ tab, `Ideil/UI/State/Doc.lean`):
    value, and reads `pending` or `running` while a re-check is asked for or runs, so no re-check of this
    text is pending or in flight behind an acceptance.
 
-Every display of the acceptance reads this function and no other: the tab's double tick (T13), the tick
+Every display of the acceptance is decided by this rule and by no other computation: the tab's double tick
+(T13; `State.tabCheck?` calls its two halves, `EditorDoc.checked` and `DocVerdict.checkAccepts`), the tick
 beside a declaration and the words of a press on it, the status bar's `check: … ✓` label, and the hovers
-and menus that quote that label. The tab adds its own conditions (no errors, no warnings, no rejection);
-the gutter adds that the declaration statuses are those of the engine's present run on this generation
-and that the declaration has constants (below). `LeanTests/VerdictCurrency.lean` ("one rule") holds the
+and menus that quote that label (all through `EditorDoc.recheckAccepted`). The tab adds its own conditions (no errors, no warnings, no rejection);
+the gutter adds that the declaration statuses are those of the engine run the finished check was
+reported in (`UIDeclStatuses.run?` equal to `DocVerdict.run`: the bridge numbers the runs, and a restart,
+an edit handed over, a tab switch and a replaced worker each begin another) and of this generation, and
+that the declaration has constants (below). `LeanTests/VerdictCurrency.lean` ("one rule") holds the
 four displays to show the acceptance in exactly the same states; `LeanTests/VerdictOracle.lean`
-(`forcedRestart`) forces the order of events in which the gutter once kept the tick of a run before a
-restart.
+(`forcedRestart`) forces the order of events in which statuses of a run before a restart are still on
+hand when the engine reports its finished check.
 
 ## Tab marks
 
@@ -183,7 +190,7 @@ purpose (`LeanTests/VerdictOracle.lean`, `hiddenOp`; picture `editor-04-hidden-r
 | `!` / warning | warning | a warning inside it | "warning" |
 | `⟳` / sync | dim | not elaborated yet | "elaborating" |
 | (none) | | the re-check rejected the file without naming one of this declaration's constants: no positive mark on any declaration of that file | "…, not accepted: the re-check rejected this file" |
-| `✓✓` / check-all, or check where the column is narrow | success | the rule of the tick holds of the document, the statuses are those of the engine's present run on this generation (`UIDeclStatuses.gen?`), and the declaration has constants (`EditorDoc.declKernel`): a theorem with Lean's silent "goals accomplished" message, or a definition without any message | "no errors reported by Lean's elaborator, accepted by a second checker" / "no errors reported, accepted by a second checker" |
+| `✓✓` / check-all, or check where the column is narrow | success | the rule of the tick holds of the document, the statuses are those of the run the finished check was reported in and of this generation (`EditorDoc.declCurrent`), and the declaration has constants (`EditorDoc.declKernel`): a theorem with Lean's silent "goals accomplished" message, or a definition without any message | "no errors reported by Lean's elaborator, accepted by a second checker" / "no errors reported, accepted by a second checker" |
 | `○` / circle-large | **dim** | the engine item is `ready` for this generation, the replay's verdict is of this generation (`EditorDoc.replayPassed?`), the statuses are those of the present run, lean4lean replayed its command and accepted it (`UIKernelState.replayed`), and the rule of the tick does not hold: imported constants taken as given | "…, replayed by lean4lean (constants from imported modules taken as given)" |
 | `–` / dash | **dim** | "goals accomplished", no second checker's acceptance | "no errors reported by Lean's elaborator; not checked by a second checker" |
 | (none) | | no message and no second checker | |
@@ -218,7 +225,7 @@ fixtures under both engines), `test_unsaved_forgery_gets_the_weaker_mark` (no ti
 | | `○ (…)` | the engine is still being created or its worker never answered (the reason in brackets) | `supervisedStalled`, `lookupWaitNote`, `Supervised.noAnswerNote` |
 | | `idle [no project settings]`, the item in the warning slot | the engine item is `noProject` with a warning | `Poll.lean` `noProjectTag`; `StatusBar.lean` `statusItemSlot?` |
 | | `⟳ [awaiting Lake]` | the engine finished and Lake's own answer for the file is still to come: the engine item is `noProject` with `awaitingLakeWhy` | `Poll.lean` `awaitingLakeTag` |
-| Kernel | `kernel: cpp`, `kernel: NONE`, `kernel: lean4lean ⟳`, `kernel: lean4lean replayed N (imports as given)` (the label `kernel: lean4lean ✓ N` of `ideil-engine --kernel-check`, worded without a tick), `kernel: lean4lean ✗ N`, `kernel: cpp (Lean v4.34.1)` (the external engine on another toolchain; `kernel: cpp (external)` on IDEiL's own) | the route and, for lean4lean, its last verdict | `Ops.lean` `initialKernelLabel`; `StatusBar.lean` `replayWords`; `Ideil/Engine/External/Limits.lean` `kernelLabel` |
+| Kernel | `kernel: cpp`, `kernel: NONE`, `kernel: lean4lean ⟳`, `kernel: lean4lean replayed N (imports as given)` (the label `kernel: lean4lean ✓ N` of `ideil-engine --kernel-check`, worded without a tick), `kernel: lean4lean ✗ N`, `kernel: cpp (Lean v4.34.1)` (the external engine on another toolchain; `kernel: cpp (external)` on IDEiL's own) | the route and, for lean4lean, its last verdict; a passed replay is said only while the replay's verdict is of this generation and the engine item is `ready` for it (`EditorDoc.replayPassed?`), else `kernel: lean4lean - (not confirmed)` | `Ops.lean` `initialKernelLabel`; `StatusBar.lean` `kernelShown`, `replayWords`, `kernelNotConfirmed`; `Ideil/Engine/External/Limits.lean` `kernelLabel` |
 | Check | `check: -`, `check: off`, `check: pending`, `check: con-leche ✓ N (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: error`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
 | | `kernel: - (no project settings)`, `check: - (no project settings)` | shown instead of a label with a `✓` while the engine item is `noProject` | `StatusBar.lean` `withoutTick`, `kernelShown`, `checkShown` |
 | | `check: - (unsaved)`; `check: - (text changed)`; `check: - (not confirmed)`; `✓` replaced by `partial` | shown instead of a `✓` label while the buffer has unsaved changes; while the re-check's acceptance is of another generation (an Undo back to the saved text); while no finished check of this text is on record (the engine checks again, stopped); while the file has errors | `StatusBar.lean` `checkShown`, `checkTextChanged`, `checkNotConfirmed` |

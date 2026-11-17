@@ -144,6 +144,10 @@ structure DocVerdict where
   kernel : Option (KernelRun × Nat) := none
   /-- The re-check item (`CheckRun`) and the text generation it was reported at. -/
   check : Option (CheckRun × Nat) := none
+  /-- The engine run the engine item was reported in (`EngineUpdate.run`: a number the bridge
+  moves with every operation on the document's engine and every replaced worker). Declaration
+  statuses count as current only when they name this same run (`UIDeclStatuses.run?`). -/
+  run : Option Nat := none
 deriving Repr, BEq, Inhabited
 
 namespace DocVerdict
@@ -153,9 +157,10 @@ one kept, at the text generation the report names (`gen?`, the generation of the
 holds). An item that asserts something of one version of the text (`EngineRun.ready`, a replay's
 or re-check's verdict) is recorded only with the generation the report names: without one it is
 dropped, never stamped with whatever the document's text is by now (`fallback`, used for the
-items that assert nothing of a version: busy, stopped, pending, switched off). -/
+items that assert nothing of a version: busy, stopped, pending, switched off). With an engine item
+the run it was reported in is recorded too (`run?`). -/
 def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option EngineRun)
-    (k? : Option KernelRun) (c? : Option CheckRun) : DocVerdict :=
+    (k? : Option KernelRun) (c? : Option CheckRun) (run? : Option Nat := none) : DocVerdict :=
   let at_ {α : Type} (versioned : α → Bool) (x? : Option α) (old : Option (α × Nat)) :
       Option (α × Nat) :=
     match x?, gen? with
@@ -164,7 +169,9 @@ def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option En
     | none, _ => old
   { engine := at_ (· == .ready) e? v.engine
     kernel := at_ KernelRun.isVerdict k? v.kernel
-    check := at_ CheckRun.isVerdict c? v.check }
+    check := at_ CheckRun.isVerdict c? v.check
+    -- the run of the engine item: an item reported without one is of no known run
+    run := if e?.isSome then run? else v.run }
 
 /-- Whether the engine item says that a running engine finished the text at generation `gen`,
 against inputs it confirmed and with its project's settings (`EngineRun.ready`, reported for that

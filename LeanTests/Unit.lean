@@ -4253,8 +4253,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     (((frame sV1).get 2 gx).ch == '–')
   -- and the re-check accepted this text, the statuses those of this run
   let sV := sV1.modifyDoc fun d =>
-    { d with verdict := { d.verdict with check := some (.accepted, d.editGen) }
-             declStatus := d.declStatus.map ({ · with gen? := some d.editGen }) }
+    { d with verdict := { d.verdict with check := some (.accepted, d.editGen), run := some 4 }
+             declStatus := d.declStatus.map ({ · with gen? := some d.editGen, run? := some 4 }) }
   check r "decl marks: ✓✓ when verified and two cells are free"
     (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓' &&
       ((frame sV).get 2 gx).style.fg == sV.theme.success.fg)
@@ -4264,6 +4264,10 @@ def run (r : IO.Ref Result) : IO Unit := do
       another version, an engine that checks again, or unsaved changes"
     (noTick (sV.modifyDoc fun d =>
         { d with declStatus := d.declStatus.map ({ · with gen? := none }) }) &&
+      noTick (sV.modifyDoc fun d =>
+        { d with declStatus := d.declStatus.map ({ · with run? := some 3 }) }) &&
+      noTick (sV.modifyDoc fun d => { d with verdict := { d.verdict with run := some 5 } }) &&
+      noTick (sV.modifyDoc fun d => { d with verdict := { d.verdict with run := none } }) &&
       noTick (sV.modifyDoc fun d =>
         { d with verdict := { d.verdict with check := some (.pending, d.editGen) } }) &&
       noTick (sV.modifyDoc fun d =>

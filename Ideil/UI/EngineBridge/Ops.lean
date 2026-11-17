@@ -397,7 +397,8 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     -- (`initialKernelLabel`, `check: -`) by the next `poll`, then the new tab's check runs
     restartAt := none, kernelLabelSent := false,
     projectShown := false, toolchainTag := "", toolchain := "", projectWarning := false,
-    lastDecl? := none, lastDeclGen? := none, declWanted := false, lastRoute? := none,
+    lastDecl? := none, lastDeclGen? := none, lastDeclRun? := none, declWanted := false,
+    lastRoute? := none,
     lastVerdict? := none, lastProgress := none,
     -- the labels and the stale mark are the previous document's (`restoreDoc` brings a kept
     -- document's back)

@@ -68,13 +68,22 @@ def replayWords (l : String) : String :=
   | [a, b] => s!"{a}lean4lean replayed{b} (imports as given)"
   | _ => l
 
-/-- The kernel label as shown: a passed replay in words (`replayWords`), and without its tick for a
+/-- What the kernel item reads in place of a passed replay's label while the replay's verdict is
+not of the tab's text as the engine finished it (`EditorDoc.replayPassed?`). -/
+def kernelNotConfirmed : String := "kernel: lean4lean - (not confirmed)"
+
+/-- The kernel label as shown: a passed replay in words (`replayWords`) only under the rule of the
+ring, else `kernelNotConfirmed`, and without its tick for a
 file checked without the project's settings (`EngineRun.noProject`): an acceptance of what was
 elaborated that way is not one of the project's file. -/
 def kernelShown (s : State) : String :=
   match s.engineRun with
   | .noProject _ => withoutTick s.kernelLabel
-  | _ => replayWords s.kernelLabel
+  | _ =>
+    -- a passed replay is said only under the rule of the ring (`EditorDoc.replayPassed?`)
+    if (s.kernelLabel.splitOn "lean4lean ✓").length > 1 && s.cur.replayPassed?.isNone then
+      kernelNotConfirmed
+    else replayWords s.kernelLabel
 
 /-- What the check item reads in place of a `✓` label when the tab's text is no longer the text
 the re-check accepted (an edit and its Undo, a reload): the acceptance was of another version. -/

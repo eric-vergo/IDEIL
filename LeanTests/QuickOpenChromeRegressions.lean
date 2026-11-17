@@ -148,6 +148,10 @@ def run (check : Check) : IO Unit := do
       { st0 with engineLabel := "supervised idle (pid 76275) rss=2168M",
                  kernelLabel := "kernel: cpp" }
     let st := { st with checkLabel := "check: con-leche ✓ 26 (56 ms)" }
+    -- (the label keeps its tick for a document the engine finished and the re-check accepted)
+    let st := st.modifyDoc fun d =>
+      { d with verdict := { engine := some (.ready, d.editGen),
+                            check := some (.accepted, d.editGen) } }
     let st := st.withChrome (if chrome then none else some "off")
     let t := statusText st
     let items := ["supervised idle", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)",

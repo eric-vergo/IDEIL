@@ -496,7 +496,7 @@ def forgetCheck (loc : Local) : Local :=
              kernelLabelSent := false, lastKernelLabel := none, lastCheckLabel := none,
              lastKernelRun := none, lastCheckRun := none, lastVerdict? := none,
              lastRoute? := none, kernelDiags := #[], lastDecl? := none, lastDeclGen? := none,
-             declWanted := false, kernelRetries := 0 }
+             lastDeclRun? := none, declWanted := false, kernelRetries := 0 }
 
 /-- How long (ms) a supervised engine may take to start before the status says it
 is not responding. -/
@@ -704,8 +704,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- a one-shot engine note (`worker restarted at N MB`)
   if let some n := st?.bind (·.note?) then
     if out.message.isNone then out := { out with message := some n }
-    -- the watchdog replaced the worker (memory, a loop that did not stop): the same stale rule
-    if n.startsWith "worker restarted" then loc := { loc with staleUntilIdle := true }
+    -- the watchdog replaced the worker (memory, a loop that did not stop): the same stale rule,
+    -- and another run of the engine: the new worker imported again, so no kernel or re-check
+    -- verdict and no declaration statuses of the worker before stay (`forgetCheck`)
+    if n.startsWith "worker restarted" then
+      loc := { forgetCheck loc with staleUntilIdle := true, respawns := loc.respawns + 1 }
   let err := (st?.bind (·.lastError)) <|> (← br.sh.opError.get)
   -- the engine's own statement that it finished the version it holds (`EngineStatus.finished`):
   -- the only thing that ends `busy`. An engine that is merely silent (its worker ended and the
@@ -887,8 +890,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     if finished then loc := { loc with declWanted := true }
     let declDue := loc.declWanted || (busy && now - loc.lastDeclMs ≥ every)
     if declDue && err.isNone && !opBusy && loc.kind != .external && !(← br.sh.declBusy.get) then
-      loc := { loc with lastDeclMs := now, declWanted := false, declRunGen? := loc.sentGen }
-      startDeclStatus br eng (← br.sh.opEpoch.get) loc.sentLines
+      let ep ← br.sh.opEpoch.get
+      loc := { loc with lastDeclMs := now, declWanted := false, declRunGen? := loc.sentGen,
+                        declRunRun? := some (ep + loc.respawns) }
+      startDeclStatus br eng ep loc.sentLines
     -- 4b. kernel checks: embedded and supervised (through `kernelCheck` / `verify`)
     if finished && err.isNone && loc.kind != .external then
       if !loc.openCheckDone then
@@ -955,15 +960,18 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let curEpoch ← br.sh.opEpoch.get
   if let some (epoch, lines, ds?) ← br.sh.declAnswer.swap none then
     -- the statuses are the present run's, of the text the engine holds, only when no op has ended
-    -- since they were asked for (the epoch) and none is in flight (an op in flight has not moved
-    -- the epoch yet: a restart on its way would let the statuses of the run before it through)
-    let current := epoch == curEpoch && !switching
+    -- since they were asked for (the epoch), the engine has not replaced its worker since, and no
+    -- op is in flight (an op in flight has not moved the epoch yet: a restart on its way would
+    -- let the statuses of the run before it through)
+    let current := epoch == curEpoch && !switching &&
+      loc.declRunRun? == some (curEpoch + loc.respawns)
     match ds? with
     | some ds =>
       if current && !opBusy then
         loc := { loc with lastDecl? := some (epoch, lines, ds),
                           lastDeclGen? := if loc.declRunGen? == loc.sentGen then loc.sentGen
-                            else none }
+                            else none,
+                          lastDeclRun? := loc.declRunRun? }
         declChanged := true
       -- dropped for an op in flight that may leave the epoch (a hidden tab's hand-over): the
       -- statuses are asked for again once it has ended
@@ -981,7 +989,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         out :=
           { out with declStatus :=
                        some (uiDeclStatusesOf (demoteDependentSorry merged loc.lastDiags) lines
-                         loc.lastDeclGen?) }
+                         loc.lastDeclGen? loc.lastDeclRun?) }
   -- progress line, sent when it changes (`none` while idle)
   if !switching && loc.lastProgress != some progress? then
     loc := { loc with lastProgress := some progress? }
@@ -1106,7 +1114,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     out.blueprint.isNone
   -- the document these answers are for: the reducer drops doc-level fields for another tab
   -- with the generation of the text the engine holds: what its items are about
-  return (if empty then #[] else #[{ out with path := some loc.path, gen := loc.sentGen }]) ++
+  -- and the engine run they are of: the op epoch (every op on the document's engine ends by
+  -- moving it) and the workers the engine replaced by itself
+  let run := (← br.sh.opEpoch.get) + loc.respawns
+  return (if empty then #[]
+    else #[{ out with path := some loc.path, gen := loc.sentGen, run := some run }]) ++
     inputUps ++ navOut
 
 /-- What keeps the bridge from being at rest for state `s`, as of its last `poll` (`none`: it is

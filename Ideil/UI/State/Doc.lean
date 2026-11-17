@@ -107,6 +107,9 @@ structure EngineUpdate where
   symbols : Option (Nat × Array UISymbol) := none
   /-- Per-declaration status with the kernel merged in, and the line texts it describes. -/
   declStatus : Option UIDeclStatuses := none
+  /-- The engine run this report is of: a number the bridge moves with every operation on the
+  document's engine and every replaced worker. Recorded with the engine item (`DocVerdict.run`). -/
+  run : Option Nat := none
   /-- The engine's progress line changed: `some none` when it is idle or does not know. -/
   progressLine : Option (Option Nat) := none
   /-- Answer to `NavKind.audit`: request id and the file's constants. -/
@@ -286,10 +289,13 @@ def EditorDoc.recheckAccepted (d : EditorDoc) : Bool :=
 def EditorDoc.replayPassed? (d : EditorDoc) : Option Nat :=
   if d.progressLine.isSome then none else d.verdict.replayPassedAt? d.editGen
 
-/-- Whether the tab's declaration statuses are those of the engine's present run on the text as
-it is now (`UIDeclStatuses.gen?`). -/
+/-- Whether the tab's declaration statuses are those of the engine run its engine item was
+reported in (`UIDeclStatuses.run?` against `DocVerdict.run`, both known) and of the text as it is
+now (`UIDeclStatuses.gen?`). -/
 def EditorDoc.declCurrent (d : EditorDoc) : Bool :=
-  d.declStatus.any (·.gen? == some d.editGen)
+  match d.declStatus, d.verdict.run with
+  | some ds, some r => ds.gen? == some d.editGen && ds.run? == some r
+  | _, _ => false
 
 /-- What a second checker says of declaration `x` of this tab, as the gutter and a press on its
 mark show it. A rejection, and a run still in flight, are shown as the bridge merged them

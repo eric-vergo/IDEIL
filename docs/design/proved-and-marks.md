@@ -110,21 +110,25 @@ these do:
    one that no re-check of this text is pending or in flight behind.
 
 The tick beside a declaration needs two more things, both about the declaration statuses it is drawn
-from: the statuses are those of the engine's present run on this generation (`UIDeclStatuses.gen?`,
-`EditorDoc.declCurrent`), and the declaration has constants. The bridge stamps statuses with the
-generation the engine held when it was asked, and only for an answer it took with no operation ended or
-in flight since the question; the reducer clears the stamp whenever an engine item other than a finished
-check is recorded for the document (`State.applyEngineUpdate`), which every restart, stop and edit sends
-before the next `ready`. The bridge's own merge of the re-check into the statuses
-(`UIKernelState.verified`) is not an acceptance by itself: a rejection and a run in flight are shown as
-merged, an acceptance only under the rule.
+from: they are those of the engine run the finished check was reported in and of this generation
+(`EditorDoc.declCurrent`), and the declaration has constants. The bridge numbers the engine's runs
+(`EngineUpdate.run`: the operation epoch plus the workers the engine replaced by itself; a restart, an edit
+handed over, a tab switch and a replaced worker each begin another run). Every report carries the number;
+the document keeps the one its engine item came with (`DocVerdict.run`), and statuses carry the run they
+were asked in (`UIDeclStatuses.run?`) with the generation the engine then held, stamped only for an
+answer the bridge took with no operation ended or in flight since the question. Statuses of a run before
+stay on screen (errors, `sorry`, the dash), and nothing positive is drawn from them. The bridge's own
+merge of the re-check into the statuses (`UIKernelState.verified`) is not an acceptance by itself: a
+rejection and a run in flight are shown as merged, an acceptance only under the rule. A worker the
+engine replaces by itself imports again, so the bridge forgets the kernel and re-check verdicts of the
+worker before, as after a restart.
 
-Before this rule the gutter read the merged state alone, gated by the engine item. The statuses a
-document holds are replaced only when the next ones arrive, so after an engine had started again on
-changed imports and reported its finished check, the statuses of the run before were still there, with
-that run's acceptance in them, until the new ones came: a tick beside a declaration that the new run had
-found an error in. The order (the answer about the inputs before the answer about the statuses) is rare
-on an idle machine and common on a loaded one. `forcedRestart` in the oracle forces it.
+Why the statuses need a run of their own: a document's statuses are replaced only when the next ones
+arrive, and they arrive on their own schedule. An engine that starts again on changed imports can report
+its finished check before its statuses; a gutter that read the merged state behind the engine item alone
+would then show the acceptance of the run before beside a declaration the new run found an error in. The
+order (the answer about the inputs before the answer about the statuses) is rare on an idle machine and
+common on a loaded one. `forcedRestart` in the oracle forces it.
 
 `State.checkOf` decides the tab's state from the diagnostics and what the kernel says (`KernelSays`), first
 match wins: errors, a kernel's rejection, warnings, a verdict still to come, "not checked by any kernel",
@@ -295,7 +299,8 @@ text ("…; N open Lean files are not checked", `State.problemsEmptyText`), so a
 
 `Chrome.declGlyph` and `Chrome.declMark` decide one mark per declaration, drawn by `Ideil/UI/PxGutter.lean`; a
 press shows `RunMouse.declStatusText` ("KIND NAME: …"). A tick is shown only under the rule of the tick, a ring only under the same rule for the replay
-(`EditorDoc.replayPassed?`), so never for a document of which no engine item was
+(`EditorDoc.replayPassed?`, which the bar's kernel item follows too: `kernel: lean4lean - (not
+confirmed)` otherwise), so never for a document of which no engine item was
 reported; for a file without its project's settings neither the tick, the ring nor the dash is shown. A declaration whose lines no longer match the lines its status was computed for has no mark
 (`Chrome.declAt`), and one reaching below the first edited line has none until the next statuses
 (`EditorDoc.declFresh`). The GUI draws `check-all` where the line-number column has room and `check` where it is
@@ -358,6 +363,10 @@ green. The rule per node, per count and after a rejection is in `site-kernel-rep
 - **Clearing a document's declaration statuses when its engine starts again.** It would also take the
   errors' and the `sorry` marks away while the diagnostics of the run before stay on screen. Rejected for
   the stamp: the statuses stay, and nothing positive is drawn from them.
+- **Marking the statuses stale in the reducer whenever a busy engine item arrives.** It rests on the order
+  of two reports: statuses sent again in the same report as the busy item, or a restart of an engine
+  that was already busy (no new item), would keep them current. Rejected for the run number, which the
+  bridge alone moves.
 - **Holding back `ready` until the statuses of the finished text arrived.** It ties the tab's mark to a
   request that the external engine does not answer at all. Rejected for the same stamp.
 - **Carrying the generation in each item of an engine report**, so an answer is recorded at its own generation

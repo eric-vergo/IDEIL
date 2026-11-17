@@ -138,10 +138,10 @@ structure Sim where
   holdStatus : Bool := false
 deriving Inhabited
 
-/-- Waits while `held` is true of `sim`, five seconds at most (a forced order of events,
-`forced`). -/
+/-- Waits while `held` is true of `sim` (a forced order of events, `forced`); the bound is a
+guard against a test that never lets go, two minutes of sleeps, far above any forced order. -/
 def waitWhile (sim : IO.Ref Sim) (held : Sim → Bool) : IO Unit := do
-  for _ in [0:5000] do
+  for _ in [0:120000] do
     if !held (← sim.get) then return
     IO.sleep 1
 
@@ -428,21 +428,24 @@ def Run.settle (run : Run) (sh : Shell) (what : String) : IO Shell := do
 made, no edit waiting, no op in flight), whatever the engine then does with it: the wait of a
 forced order whose stand-in is held, where the bridge is not at rest on purpose. -/
 def Run.handed (run : Run) (sh : Shell) (what : String) : IO Shell := do
-  let (sh, _) ← run.till sh what fun sh => do
+  let (sh, ok) ← run.till sh what fun sh => do
     let loc ← run.br.loc.get
     return !loc.switchWanted && !loc.pending && !(← run.br.sh.opBusy.get) &&
       (← run.br.sh.opEpoch.get) ≥ loc.switchEpoch && loc.sentGen == some sh.st.cur.editGen
+  if !ok then run.bad.modify (·.push s!"after {what}: the text was never handed to the engine")
   return sh
 
 /-- Steps the loop until tab `i` shows the double tick. -/
 def Run.tillPassed (run : Run) (sh : Shell) (what : String) (i : Nat := 0) : IO Shell := do
-  let (sh, _) ← run.till sh what fun sh => return sh.st.tabCheck? i matches some (.passed _)
+  let (sh, ok) ← run.till sh what fun sh => return sh.st.tabCheck? i matches some (.passed _)
+  if !ok then run.bad.modify (·.push s!"after {what}: tab {i} never showed the double tick")
   return sh
 
 /-- Steps the loop until the gutter shows the tick beside the shown tab's first line. -/
 def Run.tillTick (run : Run) (sh : Shell) (what : String) : IO Shell := do
-  let (sh, _) ← run.till sh what fun sh =>
+  let (sh, ok) ← run.till sh what fun sh =>
     return (Chrome.declMark sh.st 0).map (·.2) == some .proved
+  if !ok then run.bad.modify (·.push s!"after {what}: the gutter never showed the tick")
   return sh
 
 /-- Puts the stand-in `sim` into the bridge's pool as the kept engine of `path`, holding `text`

@@ -88,7 +88,8 @@ version="$(sed -n 's/^def version : String := "\(.*\)"$/\1/p' "$root/Ideil/Core/
 [ -n "$message" ] || message="IDEiL ${version:-release}"
 
 step "1. the published tree"
-bash "$here/release-tree.sh" "$dest" || fail "the export"
+# (no setting of the machine in the export either: its git configuration, its umask)
+(umask 022; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 bash "$here/release-tree.sh" "$dest") || fail "the export"
 dest="$(cd "$dest" && pwd -P)"
 
 step "2. the one commit"

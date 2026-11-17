@@ -389,10 +389,10 @@ def texts (check : Check) : IO Unit := do
   let g0 : State := { State.ofDoc { buf := b } 100 30 with }
   -- (the statuses those of the engine's run on this text, the re-check's acceptance of this text)
   let g0 := { g0 with docs := g0.docs.modify 0 fun d =>
-    { d with declStatus := some { dsts with gen? := some d.editGen } } }
+    { d with declStatus := some { dsts with gen? := some d.editGen, run? := some 1 } } }
   let withEngine (e : EngineRun) : State :=
     { g0 with docs := g0.docs.modify 0 fun d =>
-        { d with verdict := { d.verdict with engine := some (e, d.editGen),
+        { d with verdict := { d.verdict with engine := some (e, d.editGen), run := some 1,
                                              check := some (.accepted, d.editGen) } } }
   let glyphs (st : State) := [0, 2].map fun l => (Chrome.declMark st l).map (·.1)
   check "tab states: the gutter of a file checked without the project's settings shows no tick \

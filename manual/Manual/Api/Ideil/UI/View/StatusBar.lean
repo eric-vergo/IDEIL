@@ -40,6 +40,8 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.replayWords}
 
+{apiDecl Ideil.UI.kernelNotConfirmed}
+
 {apiDecl Ideil.UI.kernelShown}
 
 {apiDecl Ideil.UI.checkTextChanged}

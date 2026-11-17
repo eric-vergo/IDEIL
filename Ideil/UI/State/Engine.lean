@@ -157,19 +157,11 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- generation (`EditorDoc.verdict`): a tab shows its own last verdict, never another tab's
   let about := u.path.getD s.doc.path
   -- (a tab of either group; the generation is the one the report names, `EngineUpdate.gen`)
-  -- an engine item other than a finished check (busy again, stopped, no longer confirmed) ends
-  -- the run the document's declaration statuses were computed in: they stay on screen, and no
-  -- tick or ring is drawn from them until statuses of the next run arrive (`UIDeclStatuses.gen?`)
-  let runEnded := match u.engineRun with
-    | none | some .ready | some (.noProject _) => false
-    | some _ => true
   let s := if u.engineRun.isNone && u.kernelRun.isNone && u.checkRun.isNone then s else
     s.mapAllDocs fun d =>
       if d.doc.path == about && d.kind == .text then
         { d with verdict :=
-                   d.verdict.record u.gen d.editGen u.engineRun u.kernelRun u.checkRun
-                 declStatus := if runEnded then d.declStatus.map ({ · with gen? := none })
-                   else d.declStatus }
+            d.verdict.record u.gen d.editGen u.engineRun u.kernelRun u.checkRun u.run }
       else d
   let s := if forActive then
       (s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,

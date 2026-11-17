@@ -95,11 +95,13 @@ structure UIDeclStatuses where
   /-- The whole version is elaborated. -/
   complete : Bool := false
   /-- The text generation (`EditorDoc.editGen`) the engine held when it was asked for these
-  statuses, while they are those of the engine's present run: set by the bridge for an answer it
-  took with no operation ended or in flight since the question, and cleared when the engine is
-  reported as anything but finished (a restart, a stop, another text on its way). `none`: the
-  statuses may be of a run or a text before, so no tick and no ring is drawn from them. -/
+  statuses: set by the bridge for an answer it took with no operation ended or in flight since
+  the question. `none`: not known, so no tick and no ring is drawn from them. -/
   gen? : Option Nat := none
+  /-- The engine run the statuses were asked in (`EngineUpdate.run`, as `DocVerdict.run`): a
+  restart, an edit handed over, a tab switch and a replaced worker each begin another run, so
+  statuses of a run before never name the run of a later finished check. -/
+  run? : Option Nat := none
 deriving Repr, BEq, Inhabited
 
 /-- The declaration starting on current buffer line `line` (text `cur`, `n` lines in the

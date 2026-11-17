@@ -103,6 +103,7 @@ ideil_pid() {
   [[ "$IDEIL_PID" =~ ^[0-9]+$ ]] || die "REFUSED: IDEIL_PID '$IDEIL_PID' is not a pid"
   local exe; exe="$(ps -o comm= -p "$IDEIL_PID" 2>/dev/null)"
   [ -n "$exe" ] || die "REFUSED: no process $IDEIL_PID"
+  case "$exe" in /*) ;; *) die "REFUSED: process $IDEIL_PID was started by a relative path ($exe)" ;; esac
   build_path "$exe" >/dev/null
   echo "$IDEIL_PID"
 }
@@ -150,7 +151,10 @@ build_path() {
   local p="$1" real repo why
   [ -n "$p" ] || die "REFUSED: no binary or bundle named (pass a build, a test bundle or a /tmp path)"
   [ -e "$p" ] || die "REFUSED: $p does not exist"
-  real="$(cd "$(dirname "$p")" 2>/dev/null && pwd -P)/$(basename "$p")"
+  # every link resolved, the last component's too: a link under /tmp to an installed app is judged
+  # as the app it names
+  real="$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$p" 2>/dev/null)"
+  [ -n "$real" ] || die "REFUSED: $p cannot be resolved"
   repo="$(cd "$here/.." && pwd -P)"
   why="$(path_rule "$real" "$repo")" || die "REFUSED: $why"
   echo "$real"

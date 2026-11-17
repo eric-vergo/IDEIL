@@ -50,7 +50,7 @@ def report (path : System.FilePath) (gen? : Option Nat := none) (e? : Option Eng
     (k? : Option KernelRun := none) (c? : Option CheckRun := none)
     (ds? : Option (Array Diag) := none) : EngineUpdate :=
   { path := some path, gen := gen?, engineRun := e?, kernelRun := k?, checkRun := c?,
-    diagnostics := ds? }
+    diagnostics := ds?, run := some 0 }
 
 /-- Whether `c` is the state of an independent acceptance. -/
 def isPassed : Option TabCheck → Bool
@@ -348,7 +348,7 @@ def gutter (check : Check) : IO Unit := do
       status := .accomplished, kernel := .verified, constants := #[n] }
   let ds : UIDeclStatuses :=
     { decls := #[decl "a" 0, decl "b" 2], text := lines, complete := true,
-      gen? := some base.docs[0]!.editGen }
+      gen? := some base.docs[0]!.editGen, run? := some 0 }
   let s := { base with docs := base.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
   let s := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some ds }
   -- statuses alone are no statement that the engine finished this text: no engine item was
@@ -411,6 +411,21 @@ def gutter (check : Check) : IO Unit := do
     (off.isEmpty && s.docs[0]!.recheckAccepted &&
       (variants.drop 1).all fun (_, t) => !t.docs[0]!.recheckAccepted)
     s!"{off.map (·.1)}"
+  -- the statuses are of one run of the engine: a finished check reported in a later run draws no
+  -- tick from them, also when a report carried them together with a busy item
+  let later := s.applyEngineUpdate { report path (some gen) (some .ready) with run := some 1 }
+  let both := (s.applyEngineUpdate { report path none (some .busy) with declStatus := some ds }
+    ).applyEngineUpdate { report path (some gen) (some .ready) with run := some 1 }
+  let fresh := later.applyEngineUpdate
+    { path := some path, gen := some gen, run := some 1,
+      declStatus := some { ds with run? := some 1 } }
+  check "verdicts: one rule: statuses of a run before draw no tick beside the finished check of a \
+      later run, in whatever order their reports came; the later run's statuses do"
+    ((Chrome.declMark later 0).map (·.2) == some .elaborated &&
+      (Chrome.declMark both 0).map (·.2) == some .elaborated &&
+      (Chrome.declMark fresh 0).map (·.2) == some .proved)
+    s!"{(Chrome.declMark later 0).map (·.1)} {(Chrome.declMark both 0).map (·.1)} \
+      {(Chrome.declMark fresh 0).map (·.1)}"
   -- an edit on the blank line between them (the dash: a tick is of the text before any edit)
   let (e, _) := (sDash.modifyDoc fun d => { d with buf := d.buf.setCursor ⟨1, 0⟩ }).edit
     (fun b => b.insertText "-- x")

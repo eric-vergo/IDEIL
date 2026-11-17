@@ -137,6 +137,14 @@ def run (check : Check) : IO Unit := do
   check "read-only tab: infoview title at the cursor" (ro.infoState.pos == ⟨2, 1⟩) ""
   -- no check mark beside unsaved edits or errors
   let ck : State := { clean with checkLabel := "check: con-leche ✓ 26 (70 ms)" }
+  -- (the engine finished this text and the re-check accepted it: the label's tick needs both)
+  let ck : State := ck.modifyDoc fun d =>
+    { d with verdict := { engine := some (.ready, d.editGen),
+                          check := some (.accepted, d.editGen) } }
+  let ckB : State := ck.modifyDoc fun d =>
+    { d with verdict := { d.verdict with engine := some (.busy, d.editGen) } }
+  let ckG : State := ck.modifyDoc fun d =>
+    { d with verdict := { d.verdict with check := some (.accepted, d.editGen + 1) } }
   let ckD : State := ck.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
   let dg : Diag :=
     { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "unexpected identifier" }
@@ -145,6 +153,9 @@ def run (check : Check) : IO Unit := do
     (checkShown ck == ck.checkLabel && checkShown ckD == "check: - (unsaved)" &&
      checkShown ckE == "check: con-leche partial 26 (70 ms)")
        s!"{checkShown ckD} / {checkShown ckE}"
+  check "check badge: no ✓ while the engine checks again or for another version of the text"
+    (checkShown ckB == checkNotConfirmed && checkShown ckG == checkTextChanged)
+    s!"{checkShown ckB} / {checkShown ckG}"
   -- a wrapped goal continues under its text, right of `⊢ `
   let g : UIGoal :=
     { hyps := #[], type := "(if Nat.nth Nat.Prime (k + 1) % 4 = 3 then 1 else 0) = 1 ↔ Nat.nth",

@@ -58,12 +58,14 @@ def run (check : Check) : IO Unit := do
     ((Chrome.declAt ds b2 8).isNone && (Chrome.declAt ds b2 1).isSome) ""
   let st : State := { State.ofDoc { buf := b } 100 30 with }
   -- (the engine stated this text finished: the tick and the ring need that)
+  -- (statuses of that run and text, and the replay's verdict of it: the ring needs them)
   let st := { st with docs := st.docs.modify 0 fun d =>
-    { d with declStatus := some ds,
-             verdict := { d.verdict with engine := some (.ready, d.editGen) } } }
+    { d with declStatus := some { ds with gen? := some d.editGen, run? := some 0 },
+             verdict := { d.verdict with engine := some (.ready, d.editGen), run := some 0,
+                                         kernel := some (.replayPassed 4, d.editGen) } } }
   -- (a replayed command is the ring; the re-check's acceptance of the file is the tick)
   let stAcc := { st with docs := st.docs.modify 0 fun d =>
-    { d with declStatus := some (ds.mergeKernel { accepted := true }) } }
+    { d with verdict := { d.verdict with check := some (.accepted, d.editGen) } } }
   check "declMark ✓✓ on a1"
     ((Chrome.declMark stAcc 1).map (·.1) == some "✓✓" &&
       (Chrome.declMark st 1).map (·.1) == some "○")

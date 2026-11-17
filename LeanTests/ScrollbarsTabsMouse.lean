@@ -316,7 +316,7 @@ private def part2 (check : Check) : IO Unit := do
   -- the declaration mark: its status; ✗ opens the Problems tab on its row
   let dsOk : UIDeclStatus :=
       { name := "t", kind := "theorem", start := ⟨0, 0⟩, stop := ⟨1, 9⟩, sel := ⟨0, 8⟩, status :=
-          .accomplished, kernel := .verified }
+          .accomplished, kernel := .verified, constants := #["t"] }
   let textT := "theorem t : True := by\n  trivial\n\ndef y : Nat := \"s\"\n"
   let dsBad : UIDeclStatus :=
       { name := "y", kind := "def", start := ⟨3, 0⟩, stop := ⟨3, 18⟩, sel := ⟨3, 4⟩, status :=
@@ -326,8 +326,9 @@ private def part2 (check : Check) : IO Unit := do
           true, coveredThroughLine := 10 }
   -- (the engine stated this text finished: the tick needs that, `Chrome.declMark`)
   let gm := ((gui #[doc "/w/t.lean" textT]).modifyDoc fun d =>
-      { d with declStatus := some sts,
-               verdict := { d.verdict with engine := some (.ready, d.editGen) } }).setDiagnostics
+      { d with declStatus := some { sts with gen? := some d.editGen, run? := some 0 },
+               verdict := { d.verdict with engine := some (.ready, d.editGen), run := some 0,
+                                           check := some (.accepted, d.editGen) } }).setDiagnostics
     #[{ start := ⟨3, 15⟩, stop := ⟨3, 18⟩, severity := .error, message := "type mismatch" }]
   let lgm := layout gm
   check "gutter: the decl marks are hit on the leading cells"
