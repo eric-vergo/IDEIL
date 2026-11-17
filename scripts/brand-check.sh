@@ -102,7 +102,7 @@ EOF
   cat > "$t/ok.md" <<'EOF'
 IDEiL is the product; the binaries are ideil, ideil-gui and ideil-engine.
 Settings: `IDEIL_CONFIG=off`, the terminal sets IDEIL=1.
-cd /Users/me/Github/IDEIL && git worktree add ../IDEIL-copy
+cd /Users/me/Github/IDEIL && git worktree add ../IDEIL-wt-copy
 scratch: /private/tmp/scratch/-Users-me-Github-IDEIL/abc
 The module `Ideil.UI.State` lives in Ideil/UI/State.lean; `Ideil` is the namespace.
 The icon is mac/IDEiL.icns, drawn through IDEiL.iconset.
