@@ -616,13 +616,17 @@ def Run.trustAgain (run : Run) (sh : Shell) : IO Shell := do
 
 /-- The engine behind `sim` replaces its worker by itself (its memory limit, a loop that did not
 stop): the new worker imports the inputs as they are now, holds the text, and finishes it `wait`
-status reads later (`0`: the whole replacement falls between two reads of the status). Its next
-status carries the engine's note. Nothing for a dead worker. -/
-def Run.replaceWorker (run : Run) (sim : IO.Ref Sim) (wait : Nat) : IO Unit := do
+status reads later (`0`: the whole replacement falls between two reads of the status). With `done`
+the new worker has finished the text before anyone reads it: it states the same version finished
+and answers that its inputs are the ones on disk, so only the number of its run says that another
+process made the statement. Its next status carries the engine's note. Nothing for a dead
+worker. -/
+def Run.replaceWorker (run : Run) (sim : IO.Ref Sim) (wait : Nat) (done : Bool := false) :
+    IO Unit := do
   let loaded ← run.w.inputs.get
   sim.modify fun x => if !x.alive then x else
-    { x with loaded, finished := none, wait, runs := x.runs + 1,
-             note := some "worker restarted at 900 MB (baseline 100 MB)" }
+    { x with loaded, finished := if done then some (x.held, loaded) else none, wait,
+             runs := x.runs + 1, note := some "worker restarted at 900 MB (baseline 100 MB)" }
 
 /-- A letter is typed into the shown Lean tab and saved; the re-check the save asks for is decided
 by the worker and its answer left waiting in the bridge, not taken yet; then the inputs change and
@@ -1556,8 +1560,9 @@ shown with the double tick and the gutter's tick. `how = 0`: the inputs change a
 worker is replaced, the new one finished when its status is next read (the replacement falls
 between two reads); `1`: the same while a re-check's answer of the worker before waits to be taken
 (a letter typed and saved first); `2`: the hidden tab's worker is replaced after the inputs
-changed. Returns the shown tab's check state and gutter mark and the hidden tab's check state at
-rest, the last re-check of the shown tab's worker, how many steps showed a tick in the gutter
+changed; `3`: the same, and the new worker has finished the text before anything reads it.
+Returns the shown tab's check state and gutter mark and the hidden tab's check state at rest,
+the last re-check of the shown tab's worker, how many steps showed a tick in the gutter
 while the worker's finished check was not of the present inputs, and the oracle's violations. -/
 def replacedRun (how : Nat) (text : String) :
     IO (Option TabCheck × Option Chrome.MarkKind × Option TabCheck × Option (String × Nat × Bool) ×
@@ -1573,9 +1578,13 @@ def replacedRun (how : Nat) (text : String) :
       run.replaceWorker simA 0
       sh ← run.step sh
     | 1 => sh ← run.replaceWithAnswerWaiting sh
-    | _ =>
+    | 2 =>
       run.w.inputs.modify (· + 1)
       run.replaceWorker simB 0
+      sh ← run.step sh
+    | _ =>
+      run.w.inputs.modify (· + 1)
+      run.replaceWorker simB 0 (done := true)
       sh ← run.step sh
     sh ← run.settle sh "a replaced worker"
     sh ← run.settle sh "a replaced worker"
@@ -1615,6 +1624,12 @@ def replaced (check : Check) : IO Unit := do
   let (tab, _, hidden, _, bad) ← replacedRun 2 "alpha\n"
   check "verdict oracle: a hidden tab whose engine replaced its worker by itself on changed inputs \
       keeps no positive mark of the worker before, and the shown tab is checked again on them"
+    ((tab matches some (.passed _)) && !positive hidden && bad.isEmpty)
+    s!"{repr tab} {repr hidden} {bad.toList.take 2}"
+  let (tab, _, hidden, _, bad) ← replacedRun 3 "alpha\n"
+  check "verdict oracle: a hidden tab whose engine replaced its worker by itself, the new worker \
+      finished before anything read it (the same version stated finished, its inputs the ones on \
+      disk): the tab keeps no positive mark of the worker before, by the number of the run alone"
     ((tab matches some (.passed _)) && !positive hidden && bad.isEmpty)
     s!"{repr tab} {repr hidden} {bad.toList.take 2}"
 
@@ -1768,8 +1783,8 @@ def ground (check : Check) : IO Unit := do
       finds no mark to refuse"
     ((a matches some (.passed _)) && !positive b && bad.isEmpty)
     s!"{repr a} {repr b} {bad.toList.take 2}"
-  let rest := ": at rest no hidden tab says it is being checked, the shown Lean tab holds the \
-    double tick, and the oracle finds no mark to refuse"
+  let rest := ": at rest no hidden tab says it is being checked, the tabs passed over hold the \
+    double tick they had, the shown Lean tab holds it, and the oracle finds no mark to refuse"
   for (n, polls, name) in
       [(2, true, "verdict oracle: 2 quick presses of Next Tab (a poll after each)"),
        (3, true, "verdict oracle: 3 quick presses of Next Tab (a poll after each)"),
@@ -1779,8 +1794,12 @@ def ground (check : Check) : IO Unit := do
     let (m, shown, bad) ← rapidRun n polls
     let hiddenChecking := (List.range m.size).any fun j =>
       j != shown && (m[j]! matches some (.checking _))
+    -- (`B.lean` and the tab behind the link were shown before with the double tick and are only
+    -- passed over, or shown, here: they hold it at rest)
+    let kept := (m[1]! matches some (.passed _)) && (m[4]! matches some (.passed _))
     check (name ++ rest)
-      (!hiddenChecking && (shown == 2 || (m[shown]! matches some (.passed _))) && bad.isEmpty)
+      (!hiddenChecking && kept && (shown == 2 || (m[shown]! matches some (.passed _))) &&
+        bad.isEmpty)
       s!"shown {shown}: {repr m} {bad.toList.take 2}"
   let (owed, b, bad) ← owedRun
   check "verdict oracle: a tab left with its re-check owed and then passed over by a second switch \

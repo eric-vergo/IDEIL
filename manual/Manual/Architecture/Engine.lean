@@ -595,13 +595,15 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   in the Explorer, trust taken back, a worker that ended or was replaced under a hidden tab, and
   a second tab of the same file each leave the tab without a mark, with no code of their own.
   `lake exe ideil-reach check` (the class `verdict`) lists the declarations that may call
-  `Guard.wrap`, `Guard.say`, `Guard.qualify` and
+  {name Ideil.UI.EngineBridge.Guard.wrap}`Guard.wrap`,
+  {name Ideil.UI.EngineBridge.Guard.say}`Guard.say`,
+  {name Ideil.UI.EngineBridge.Guard.qualify}`Guard.qualify` and
   {name Ideil.UI.Board.ofRows}`Board.ofRows`.
 * An engine is shut down by `release` and `releaseAll`, lets a document go by `releaseDoc`, and
   leaves the front by `detach`.
 * The project's settings are inputs: every round of questions about the inputs compares, for
   every engine, {name Ideil.UI.EngineBridge.settingsToken}`settingsToken` of its project (the
-  text of `lean-toolchain`, the modification time and size of the lakefiles and the manifest)
+  text of {file}`lean-toolchain`, the modification time and size of the lakefiles and the manifest)
   with the one it was created for. A difference opens the followed document anew with its
   project looked up again ({name Ideil.UI.EngineBridge.Local.reopen?}`Local.reopen?`) and takes
   back what the project's other engines said; such an engine is replaced when its tab is shown.

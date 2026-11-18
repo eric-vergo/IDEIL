@@ -304,7 +304,9 @@ another file than its engine opened, the tab is opened anew and its project look
 editor focuses the tab it has (`Ideil/UI/App.lean`, `sameOpenFile`); the first spelling names the tab. VS
 Code's behaviour for two spellings of one file is in none of the records this repository pins, so the safe
 default was taken. Two tabs that come to name one file after both are open do not share a buffer: the
-engine's statement names the tab whose text it holds, and the other tab says so.
+engine's statement names the tab whose text it holds, and the other tab says so; while one of them is the
+followed tab the other never reads the file's record at all, so the moment in which a switch between
+them is still handing the engine the other text shows no mark of the text before.
 
 **Hidden tabs.** A statement `busy` is published only while the engine says it is busy; a tab shown and left
 before its finished check was confirmed again keeps the statement it had (the status step writes into the

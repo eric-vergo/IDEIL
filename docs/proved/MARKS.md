@@ -55,7 +55,9 @@ No tab keeps a verdict. A mark is derived, each time it is drawn, from what an e
    link resolved), and the statement is held against the engine itself at that moment (`liveVerdict`): the
    tab's lines are the statement's lines (the same object, or equal); the engine is in the run the statement
    was made in, reports no error, and (an engine that holds one document) states that same version finished
-   and is not busy; no re-check or replay is pending behind it. The rows of the other tabs are read again
+   and is not busy; no re-check or replay is pending behind it. A tab that names the same file as the
+   followed tab never reads that file's record (the engine holds the followed tab's text, or an operation
+   still in flight is handing it over). The rows of the other tabs are read again
    whenever any record changed (a version counter that every record moves, `Shared.rev`), when trust may have
    changed, and every 250 ms whatever happened (`Config.holdMs`). The reducer replaces its board with the
    published one as a whole (`State.applyEngineUpdate`); a `Board` can only be made by `Board.ofRows`.
