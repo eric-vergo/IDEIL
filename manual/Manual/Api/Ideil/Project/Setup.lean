@@ -32,6 +32,8 @@ tag := "api-Ideil.Project.Setup-types"
 
 {apiDecl Ideil.Project.RunEnd}
 
+{apiDecl Ideil.Project.SettingsFile}
+
 {apiDecl Ideil.Project.ProjectRecord}
 
 {apiDecl Ideil.Project.LateVerdict}
@@ -122,6 +124,14 @@ tag := "api-Ideil.Project.Setup-defs"
 {apiDecl Ideil.Project.watchedFiles}
 
 {apiDecl Ideil.Project.fileStamp}
+
+{apiDecl Ideil.Project.settingsPackageCap}
+
+{apiDecl Ideil.Project.settingsTextCap}
+
+{apiDecl Ideil.Project.settingsBytesCap}
+
+{apiDecl Ideil.Project.settingsScan}
 
 {apiDecl Ideil.Project.stampOf}
 

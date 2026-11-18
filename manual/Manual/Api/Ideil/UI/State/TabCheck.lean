@@ -46,6 +46,8 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 
 {apiDecl Ideil.UI.TabCheck.isError}
 
+{apiDecl Ideil.UI.TabCheck.seenText}
+
 {apiDecl Ideil.UI.TabCheck.describe}
 
 {apiDecl Ideil.UI.TabCheck.style?}

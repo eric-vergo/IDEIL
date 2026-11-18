@@ -24,6 +24,13 @@ shortTitle := "UI.EngineBridge.Poll"
 
 {apiModule Ideil.UI.EngineBridge.Poll}
 
+# Types
+%%%
+tag := "api-Ideil.UI.EngineBridge.Poll-types"
+%%%
+
+{apiDecl Ideil.UI.EngineBridge.InputsAsk}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineBridge.Poll-defs"
@@ -54,6 +61,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 {apiDecl Ideil.UI.EngineBridge.noProjectTag}
 
 {apiDecl Ideil.UI.EngineBridge.awaitingLakeTag}
+
+{apiDecl Ideil.UI.EngineBridge.notAnsweringNote}
 
 {apiDecl Ideil.UI.EngineBridge.awaitingLakeWhy}
 
@@ -87,11 +96,17 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.noEngineWhy}
 
+{apiDecl Ideil.UI.EngineBridge.builtWhy}
+
 {apiDecl Ideil.UI.EngineBridge.unconfirmedWhy}
 
 {apiDecl Ideil.UI.EngineBridge.startInputs}
 
 {apiDecl Ideil.UI.EngineBridge.shownKey}
+
+{apiDecl Ideil.UI.EngineBridge.rebuiltWhy}
+
+{apiDecl Ideil.UI.EngineBridge.frontKey}
 
 {apiDecl Ideil.UI.EngineBridge.takeInputs}
 
@@ -114,6 +129,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 {apiDecl Ideil.UI.EngineBridge.otherTabWhy}
 
 {apiDecl Ideil.UI.EngineBridge.liveVerdict}
+
+{apiDecl Ideil.UI.EngineBridge.hiddenHoldMs}
 
 {apiDecl Ideil.UI.EngineBridge.publish}
 

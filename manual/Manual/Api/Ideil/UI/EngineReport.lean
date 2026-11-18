@@ -74,6 +74,8 @@ tag := "api-Ideil.UI.EngineReport-defs"
 
 {apiDecl Ideil.UI.DocVerdict.replayPassedAt?}
 
+{apiDecl Ideil.UI.DocVerdict.notFollowed}
+
 {apiDecl Ideil.UI.Board.empty}
 
 {apiDecl Ideil.UI.Board.ofRows}
