@@ -693,8 +693,8 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let d := s.docs[← run.w.rand 2]!
     if !d.lang.hasEngine then return sh
     let name := d.doc.path.fileName.getD ""
-    let other := if name.endsWith "2.lean" then (name.dropEnd 6).toString ++ ".lean"
-      else (name.dropEnd 5).toString ++ "2.lean"
+    let other := if name.endsWith "Moved.lean" then (name.dropEnd 10).toString ++ ".lean"
+      else (name.dropEnd 5).toString ++ "Moved.lean"
     run.rename sh d.doc.path ((d.doc.path.parent.getD "/") / other)
   | "renameFolder" =>
     -- the Explorer renames the folder that holds the Lean files
@@ -1326,9 +1326,9 @@ def renamedRun (what : Nat) :
   withScene "alpha\n" "Ubeta\n" fun run sh dir => do
     let src := dir / "src"
     let (from_, to) := match what with
-      | 0 => (src / "B.lean", src / "B2.lean")
+      | 0 => (src / "B.lean", src / "Beta.lean")
       | 1 => (src, dir / "moved")
-      | _ => (src / "A.lean", src / "A2.lean")
+      | _ => (src / "A.lean", src / "Alpha.lean")
     let marks (sh : Shell) := (sh.st.tabCheck? 0, sh.st.tabCheck? 1)
     let mut sh ← run.rename sh from_ to
     discard <| run.assert sh .step "a rename"
@@ -1431,21 +1431,33 @@ def replacedRun (how : Nat) (text : String) :
 /-- The checks of `replacedRun`: what a worker said before the engine replaced it is no verdict
 of the run after it, and the new run's own check and re-check are asked for and shown. -/
 def replaced (check : Check) : IO Unit := do
-  for (how, name) in [(0, "between two reads of its status"),
-                      (1, "with a re-check's answer of the worker before waiting")] do
+  -- a clean text: checked and re-checked again by the new worker, on the inputs it loaded
+  let clean (how : Nat) : IO (Bool × String) := do
     let (tab, gutter, _, recheck, bad) ← replacedRun how "alpha\n"
-    check s!"verdict oracle: a worker the engine replaced by itself {name}: a clean text is \
-        checked and re-checked again by the new worker (its inputs), and the tab and the gutter \
-        show the tick of that re-check"
-      ((tab matches some (.passed _)) && gutter == some .proved &&
-        (recheck matches some (_, 1, true)) && bad.isEmpty)
-      s!"{repr tab} {repr gutter} {repr recheck} {bad.toList.take 2}"
+    return ((tab matches some (.passed _)) && gutter == some .proved &&
+        (recheck matches some (_, 1, true)) && bad.isEmpty,
+      s!"{repr tab} {repr gutter} {repr recheck} {bad.toList.take 2}")
+  -- a text the new inputs break: its error, and no tick or dash of the worker before
+  let broken (how : Nat) : IO (Bool × String) := do
     let (tab, gutter, _, _, bad) ← replacedRun how "Ualpha\n"
-    check s!"verdict oracle: a worker the engine replaced by itself {name}: a text the new inputs \
-        break shows its error on the tab and beside its declaration, and no tick or dash of the \
-        worker before"
-      ((tab matches some (.errors _ _)) && gutter == some .failed && bad.isEmpty)
-      s!"{repr tab} {repr gutter} {bad.toList.take 2}"
+    return ((tab matches some (.errors _ _)) && gutter == some .failed && bad.isEmpty,
+      s!"{repr tab} {repr gutter} {bad.toList.take 2}")
+  let (ok, got) ← clean 0
+  check "verdict oracle: a worker the engine replaced by itself between two reads of its status: a \
+      clean text is checked and re-checked again by the new worker, and the tab and the gutter show \
+      the tick of that re-check" ok got
+  let (ok, got) ← broken 0
+  check "verdict oracle: a worker the engine replaced by itself between two reads of its status: a \
+      text the new inputs break shows its error on the tab and beside its declaration, and no tick \
+      or dash of the worker before" ok got
+  let (ok, got) ← clean 1
+  check "verdict oracle: a worker the engine replaced by itself while a re-check's answer of the \
+      worker before waits: a clean text is checked and re-checked again by the new worker, and the \
+      tab and the gutter show the tick of that re-check" ok got
+  let (ok, got) ← broken 1
+  check "verdict oracle: a worker the engine replaced by itself while a re-check's answer of the \
+      worker before waits: a text the new inputs break shows its error on the tab and beside its \
+      declaration, and no tick or dash of the worker before" ok got
   let (tab, _, hidden, _, bad) ← replacedRun 2 "alpha\n"
   check "verdict oracle: a hidden tab whose engine replaced its worker by itself on changed inputs \
       keeps no positive mark of the worker before, and the shown tab is checked again on them"

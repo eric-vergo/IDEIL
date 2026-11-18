@@ -66,6 +66,8 @@ tag := "api-Ideil.UI.EngineBridge.Config-defs"
 
 {apiDecl Ideil.UI.EngineBridge.createEngine}
 
+{apiDecl Ideil.UI.EngineBridge.embeddedDiffers}
+
 {apiDecl Ideil.UI.EngineBridge.supervisedFallbackMessage}
 
 {apiDecl Ideil.UI.EngineBridge.realOr}

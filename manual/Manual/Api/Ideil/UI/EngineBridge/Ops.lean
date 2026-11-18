@@ -49,6 +49,12 @@ tag := "api-Ideil.UI.EngineBridge.Ops-defs"
 
 {apiDecl Ideil.UI.EngineBridge.detach}
 
+{apiDecl Ideil.UI.EngineBridge.release}
+
+{apiDecl Ideil.UI.EngineBridge.releaseDoc}
+
+{apiDecl Ideil.UI.EngineBridge.releaseAll}
+
 {apiDecl Ideil.UI.EngineBridge.closeMember}
 
 {apiDecl Ideil.UI.EngineBridge.closeOtherKinds}

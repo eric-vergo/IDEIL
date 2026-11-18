@@ -554,23 +554,23 @@ class VerdictCurrencyTest(unittest.TestCase):
         lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
         app, a, b = self.two_checked_tabs()
         before = app.engine_workers()
-        self.explorer_rename(app, "B.lean", "B2.lean")
-        self.assertTrue(os.path.exists(os.path.join(self.proj, "B2.lean")))
+        self.explorer_rename(app, "B.lean", "Beta.lean")
+        self.assertTrue(os.path.exists(os.path.join(self.proj, "Beta.lean")))
         self.assertFalse(os.path.exists(b))
         app.wait_until(lambda x: len(x.engine_workers()) < len(before), "the renamed file's worker to end",
                        timeout=30)
-        marks = watch_marks(app, "B2.lean", 3)
+        marks = watch_marks(app, "Beta.lean", 3)
         self.assertEqual(marks[-1], "?", "the renamed hidden tab does not say it is no longer "
                          "confirmed: %r" % marks)
         # the import is rebuilt outside: `t : n = 1` is now false
         self.write("A.lean", "def n : Nat := 2\n")
         r = subprocess.run([lake, "build", "+A"], cwd=self.proj, capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        marks = watch_marks(app, "B2.lean", 8)
+        marks = watch_marks(app, "Beta.lean", 8)
         self.assertNotIn("✓✓", marks, "the renamed hidden tab shows the double tick with no worker: "
                          "%r" % marks)
         app.send_keys(NEXT_TAB)
-        app.wait_for(r"B2\.lean ⊗\d", timeout=60)
+        app.wait_for(r"Beta\.lean ⊗\d", timeout=60)
 
     def test_renamed_folder_of_a_hidden_tab(self):
         """The folder of two re-checked tabs renamed in the Explorer: the hidden tab stops saying

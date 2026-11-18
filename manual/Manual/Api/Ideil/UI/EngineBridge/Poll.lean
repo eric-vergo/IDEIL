@@ -93,6 +93,16 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.forgetCheck}
 
+{apiDecl Ideil.UI.EngineBridge.forgotStatuses}
+
+{apiDecl Ideil.UI.EngineBridge.notKeptWhy}
+
+{apiDecl Ideil.UI.EngineBridge.newRunWhy}
+
+{apiDecl Ideil.UI.EngineBridge.tabsToTell}
+
+{apiDecl Ideil.UI.EngineBridge.holdTabs}
+
 {apiDecl Ideil.UI.EngineBridge.stallMs}
 
 {apiDecl Ideil.UI.EngineBridge.lookupWaitNote}

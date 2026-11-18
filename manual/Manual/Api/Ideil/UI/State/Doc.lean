@@ -43,6 +43,10 @@ tag := "api-Ideil.UI.State.Doc-defs"
 
 {apiDecl Ideil.UI.EditorDoc.withText}
 
+{apiDecl Ideil.UI.renamedWhy}
+
+{apiDecl Ideil.UI.EditorDoc.withPath}
+
 {apiDecl Ideil.UI.EditorDoc.checked}
 
 {apiDecl Ideil.UI.EditorDoc.recheckAccepted}

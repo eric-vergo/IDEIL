@@ -8,6 +8,7 @@ import Ideil.Project.Scaffold
 import Ideil.UI.RunWebJump
 import Ideil.UI.Diff
 import Ideil.UI.RunMouse
+import Ideil.UI.EngineBridge
 
 /-!
 # What a mark says was checked
@@ -27,6 +28,9 @@ The wording of the displays that say something was checked, pinned to the state 
 4. **The Comparator audit and the declaration marks.** The audit's verdict says what it compared
    (printed statements), and a declaration's status says "accepted by a second checker", not
    "verified".
+5. **The note of an editor without an engine worker.** When the supervised engine cannot start
+   (no `ideil-engine` beside the program) the message says why, that the embedded engine is used
+   in its place, and what differs.
 -/
 
 namespace LeanTests.CheckedWords
@@ -166,11 +170,29 @@ def auditChecks (check : Check) : IO Unit := do
       text .failed == "theorem t: no errors reported by Lean's elaborator, kernel check failed")
     (text .verified)
 
+/-- The note of an editor that cannot start the supervised engine (the terminal editor that the
+bundle script writes beside the app has no worker beside it): it names the engine used in its
+place and what differs. -/
+def fallbackChecks (check : Check) : IO Unit := do
+  let m := EngineBridge.supervisedFallbackMessage
+    "ideil-engine (the engine worker) not found beside this program\nsecond line"
+  let has (t : String) := (m.splitOn t).length == 2
+  check "engine note: without a worker beside the program the note says why, that the embedded \
+      engine is used, and what differs (one file at a time, no #eval in the Scratchpad, a crash \
+      ends the editor)"
+    (m.startsWith "Supervised engine unavailable (ideil-engine (the engine worker) not found \
+        beside this program): using the embedded engine. " &&
+      has "inside the editor's own process" && has "one file is checked at a time" &&
+      has "a hidden tab is checked again when shown" && has "the Scratchpad runs no #eval" &&
+      has "a crash in a file's code ends the editor" && !has "second line")
+    m
+
 /-- The checks (see the module docstring). -/
 def run (check : Check) : IO Unit := do
   labelChecks check
   scaffoldChecks check
   helpChecks check
   auditChecks check
+  fallbackChecks check
 
 end LeanTests.CheckedWords
