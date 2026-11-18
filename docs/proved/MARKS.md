@@ -331,13 +331,20 @@ the file, and found it clean; the double tick, on the tab or beside a declaratio
 independent check accepted exactly that text and those inputs, that the buffer is saved, and (once the loop
 had its two seconds to look) that the file on disk holds exactly that text; and every positive mark implies
 that the bridge keeps an engine for the tab's file as it is named now, which was handed exactly the tab's
-text (for the shown tab at once, for every tab at rest). The oracle runs the real application loop and the real bridge, with
+text, **that the tab is the shown one** (a positive mark on any other tab is a failure, on every step),
+and that its engine is answering: at rest no tab whose stand-in gives no answer has a positive mark or a
+dash beside a declaration, and none comes back on it on any later step while the stand-in stays silent. The oracle runs the real application loop and the real bridge, with
 **stand-in engines** that keep the ground truth, over random operations (typing, Undo, Redo, Save, tab
 switches, files changed or deleted on disk with nothing telling the editor, Replace in Files, recovery, Restart
 Engine, a worker that dies silently, an import that changes, a build that ends, Lake's answer arriving late or
 not at all, the Explorer's rename of a shown or hidden tab's file and of the folder that holds the files,
 Stop Trusting followed by Trust, an engine that replaces its worker by itself between two reads of its status,
-and one that does so while a re-check's answer of the worker before waits to be taken). After every operation the oracle steps the loop until the bridge itself reports that it is at
+one that does so while a re-check's answer of the worker before waits to be taken, a worker that stops
+answering (its status frozen, its questions unanswered) and goes on later, answers about the inputs held
+back past the bridge's wait and delivered late with what was true when they were asked, and the lakefile of
+a package the project requires by path rewritten). Directed cases (`noAnswer`) hold the silent, the late and
+the restart-crossing answer one at a time. `python3 -I scripts/verdict-plants.py run <scratch>` puts each
+of 21 old behaviours into a scratch copy and requires a stub check to fail on each. After every operation the oracle steps the loop until the bridge itself reports that it is at
 rest (`EngineBridge.quiescent`: nothing pending, nothing in flight, no answer waiting) and every engine was
 asked about its inputs again (`Shared.inputsRounds`), then holds every mark to the property in full. No
 count of polls and no clock decides what a mark must be or when the product is at rest; one bound exists, a

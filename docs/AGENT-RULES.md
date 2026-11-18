@@ -284,10 +284,16 @@ checks its own rows).
   `State.verdictOf`; `docs/proved/MARKS.md`, "The construction"). Never add a stored copy of a verdict to a
   tab or to the state, and never a second writer of an engine's record or of the board: `lake exe ideil-reach
   check` (class `verdict`) lists the callers of `Guard.wrap`, `Guard.say`, `Guard.qualify` and `Board.ofRows`.
+  **Only the followed tab shows a positive mark** (the active tab of the focused editor group:
+  `State.follows`; every other tab reads `ready` as `seen` and shows `·`), and **a record never says more
+  than the bridge knows** (whatever the bridge learns of an engine that is not a confirmation takes its
+  statement back at once). Never add a positive mark for a tab whose engine is not read on every poll.
   The checks: `LeanTests/VerdictOracle.lean` (the real loop against stand-in engines the bridge itself
   creates, with planted old behaviours), `LeanTests/VerdictCurrency.lean`,
   `tests/pty/test_verdict_currency.py`, `tests/pty/test_verdict_ground.py`, and the vocabulary in
-  `docs/proved/VOCABULARY.md`; a new mark, or a new route to an existing one, gets a case in them. The
+  `docs/proved/VOCABULARY.md`; a new mark, or a new route to an existing one, gets a case in them, and a
+  plant in `scripts/verdict-plants.py` (`check` holds the plants to the source; `run <scratch>` builds each
+  into a scratch copy and requires a stub check to fail). The
   terminal tests with a held checker need `ideil-engine-hooks` built (it is no default target: name it in the
   gate's `--targets`).
 - **A figure presented as proved is tied to its theorem**: the theorem mentions the figure's own data
