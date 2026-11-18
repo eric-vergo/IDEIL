@@ -382,6 +382,10 @@ def settingsWhy : String :=
 engine opened (a symbolic link on it was given another target). -/
 def identityWhy : String := "its path leads to another file than the one that was checked"
 
+/-- Why the followed document is opened anew when no engine is kept for the file its path leads
+to. -/
+def noEngineWhy : String := "no engine was kept for the file its path leads to"
+
 /-- Why a hidden document's check is no longer confirmed after `i`, its engine's answer about its
 inputs (`afterBuild`: the round followed a build; `tracks`: the engine lists its imports), and
 whether its engine restarts when the tab is shown; `none`: still confirmed. -/
@@ -781,6 +785,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- this same poll (step 1), so the document is never reported ready in between
   let (locI, inputUps) ← takeInputs br s loc now
   loc := locI
+  -- the followed document has no engine and nothing under way will give it one: its engine was
+  -- closed as the engine of a file no tab names any more (the pool's upkeep, after a link on the
+  -- tab's path was given another target, before this step saw it). It is opened anew too
+  if loc.reopen?.isNone && !loc.switchWanted && loc.restartAt.isNone &&
+      (← br.sh.engine.get).isNone && !(← br.sh.opBusy.get) && (← br.sh.opError.get).isNone &&
+      (← br.sh.opEpoch.get) ≥ loc.switchEpoch then
+    loc := { loc with reopen? := some noEngineWhy }
   -- the followed document is to be opened anew (its path leads to another file than its engine
   -- holds, or its project's settings are not the ones its engine was created for): its engine
   -- goes, its project is looked up again, and the switch to it is made as for a tab just shown

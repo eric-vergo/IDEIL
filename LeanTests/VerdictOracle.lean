@@ -545,9 +545,15 @@ def Run.settle (run : Run) (sh : Shell) (what : String) : IO Shell := do
       if rounds ≥ r0 + (← run.br.sh.pool.get).size + 2 then
         discard <| run.assert sh .settled what
         return sh
+  let loc ← run.br.loc.get
   run.bad.modify (·.push s!"after {what}: the bridge never came to rest \
     ({← EngineBridge.unrest? run.br sh.st}; {(← run.br.sh.inputsRounds.get) - since?.getD 0} \
-    rounds of questions about the inputs since it was)")
+    rounds of questions about the inputs since it was; the bridge follows {loc.path}, the shown \
+    tab is {sh.st.doc.path}; an engine in front: {(← run.br.sh.engine.get).isSome}, a switch \
+    wanted: {loc.switchWanted}, no engine for the tab: {loc.noEngine}, to be opened anew: \
+    {loc.reopen?}, its label {repr loc.label}, its error {loc.shownError}, the op epoch \
+    {← run.br.sh.opEpoch.get}, the inputs confirmed at {loc.inputsEpoch?}, a round in flight: \
+    {← run.br.sh.inputsBusy.get}, engines created {← spawned.get})")
   return sh
 
 /-- Steps the loop until the bridge's engine holds the shown tab's text as it is now (the switch
