@@ -45,7 +45,8 @@ from harness_py import App, load_bound  # noqa: E402
 TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
 OTHER_TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 NEXT_TAB = "<F1>Next Tab<Enter>"
-TWO_LIBS = 'name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n'
+TWO_LIBS = ('name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n'
+            '[[lean_lib]]\nname = "C"\n')
 MARK = r"(✓✓|–|✗|\?|⟳|K\+|K-|K⟳|K✗|Δ|⊘|L\?|RO|⊗\d+|⚠\d+)"
 
 
@@ -125,6 +126,8 @@ class VerdictGroundTest(unittest.TestCase):
         self.write("lakefile.toml", TWO_LIBS)
         self.write("A.lean", "def n : Nat := 1\n")
         b = self.write("B.lean", "import A\ntheorem t : n = 1 := rfl\n")
+        # (a second file, so that the tab row is shown with one tab of B)
+        self.other = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
         self.assertEqual(self.build(), 0)
         return b
 
@@ -149,15 +152,23 @@ class VerdictGroundTest(unittest.TestCase):
     def one_tab_for_two_spellings(self, first, second, name):
         """`first` and `second` name one file: the app shows one tab for it, checked; a rebuilt
         import that breaks it leaves no double tick on any tab."""
-        app = self.start([first, second])
+        app = self.start([first, second, self.other])
         app.wait_for(re.escape(name) + r" ✓✓", timeout=180)
         time.sleep(1.0)
         self.assertEqual(tabs_named(app, name), 1, "one file, one tab: " + app.row(0).rstrip())
-        # asking for the other spelling again (Next Tab has nowhere to go) changes nothing
+        # the other file shown and checked, then the first again: still one tab of it
         app.send_keys(NEXT_TAB)
-        time.sleep(1.0)
+        app.wait_for(r"C\.lean ✓✓", timeout=120)
+        self.assertEqual(marks(app, [name]), ("✓✓",), app.row(0).rstrip())
         self.assertEqual(tabs_named(app, name), 1, app.row(0).rstrip())
-        self.no_tick_after_the_import_broke(name)
+        # with the file's tab hidden, then shown: no tick once its import broke
+        self.break_import()
+        t0 = time.time()
+        while time.time() - t0 < 30 and marks(app, [name]) == ("✓✓",):
+            time.sleep(0.05)
+        self.assertNotEqual(marks(app, [name]), ("✓✓",), "the hidden tab keeps the double tick")
+        app.send_keys(NEXT_TAB)
+        app.wait_for(re.escape(name) + r" ⊗\d", timeout=60)
 
     def test_one_file_through_a_symlinked_folder(self):
         """The file named by its real path and through a symbolic link to its folder."""
@@ -179,7 +190,7 @@ class VerdictGroundTest(unittest.TestCase):
         other = os.path.join(self.proj, "b.lean")
         if not os.path.exists(other):
             self.skipTest("the volume distinguishes letter case")
-        app = self.start([b, other])
+        app = self.start([b, other, self.other])
         app.wait_for(r"B\.lean ✓✓", timeout=180)
         time.sleep(1.0)
         self.assertEqual(tabs_named(app, "B.lean") + tabs_named(app, "b.lean"), 1, app.row(0).rstrip())
