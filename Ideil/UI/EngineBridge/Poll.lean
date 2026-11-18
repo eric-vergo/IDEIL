@@ -750,6 +750,16 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let cfg := br.cfg
   let mut loc ← br.loc.get
   if loc.noEngine then
+    -- what the tasks of the document followed before still answer is of a tab that is no longer
+    -- followed: nothing of it is shown here, and its re-check stays owed to it (`onDocSwitched`),
+    -- so the answers are dropped as they come and none waits for a tab with an engine
+    discard <| br.sh.declAnswer.swap none
+    discard <| br.sh.semAnswer.swap none
+    discard <| br.sh.checkAnswer.swap none
+    discard <| br.sh.verdictAnswer.swap none
+    discard <| br.sh.routeAnswer.swap none
+    discard <| br.sh.checkLost.swap false
+    discard <| br.sh.routeLost.swap false
     -- the hidden tabs' engines are still asked about their inputs
     let (locI, inputUps) ← takeInputs br s loc now
     br.loc.set (← poolUpkeep br s locI now)
