@@ -278,7 +278,7 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
   let (c, cur) : CheckRun × Bool := match c? with
     | some (c, g) => (c, g == gen || !c.isVerdict)
     | none => (.none, true)
-  let earlier := if cur then "" else s!" (of an earlier version; {CheckRun.recheckWhen})"
+  let earlier := if cur then "" else s!" (of an earlier version; {CheckRun.recheckAgain})"
   let rejected? :=
     match k, c with
     | .replayRejected n, _ =>
@@ -288,9 +288,8 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
       if failed > 0 then some s!"{failed} declaration{if failed == 1 then "" else "s"} failed"
       else none
   let weak :=
-    if dirty then
-      s!"it has unsaved changes (the re-check is of the saved file; {CheckRun.recheckWhen})"
-    else if c == .accepted then s!"the text changed since the re-check ({CheckRun.recheckWhen})"
+    if dirty then "it has unsaved changes (the re-check is of the saved file: it runs after a save)"
+    else if c == .accepted then s!"the text changed since the re-check ({CheckRun.recheckAgain})"
     else c.notRun?.getD "not re-checked yet"
   -- what was skipped (Lean's kernel inside the elaborating process) and what did not run either
   -- (the rule of the tick, `DocVerdict.checkAccepts`: the caller has the engine's half of it)

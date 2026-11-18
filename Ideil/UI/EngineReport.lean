@@ -135,8 +135,11 @@ def isVerdict : CheckRun → Bool
 after the file is opened or its engine starts again when it has no errors; each time with its tab
 shown and its engine at rest. -/
 def recheckWhen : String :=
-  "the re-check runs after a save, and after an open or a restart of its engine when the file \
-    has no errors, while its tab is shown"
+  "the re-check runs after a save, and after an open or an engine restart when the file has no \
+    errors, with its tab shown"
+
+/-- When the verified re-check runs again for a text it has a verdict of another version of. -/
+def recheckAgain : String := "it runs again after a save or an engine restart"
 
 /-- Why the re-check gave no acceptance although nothing went wrong (none asked for yet, switched
 off, no checker on this route), if so: the file is then elaborated but not re-checked. -/
