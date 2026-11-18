@@ -493,8 +493,9 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.wait_for("kernel: NONE", timeout=120)
         app.send_keys(HIDE_BAR)
         app.wait_for(r"K\.lean ✓✓ ", timeout=60)
-        app.pump()
-        self.assertRegex(app.text(), r"(?m)^✓✓ +1  theorem k1", "the gutter has no double tick")
+        # (the declaration statuses are asked for once the engine's inputs are confirmed, so the
+        # gutter's tick follows the tab's by one answer)
+        app.wait_for(r"(?m)^✓✓ +1  theorem k1", timeout=10)
         app.paste("\n")
         marks = watch_marks(app, "K.lean", 8)
         self.assertEqual(marks[-1], "K-", "an unsaved text with the kernel off should end K-: %r" % marks)

@@ -354,7 +354,9 @@ in words and a shape that claim nothing about now. With that, the kept engines a
 their imports in turn (only when a build IDEiL ran ends, which marks them for a restart when shown), and
 their status is read once a second, which serves `?` and `⟳` only. When a tab is shown its row starts from
 `seen`, and `ready` comes only from the status step's own reading with the inputs confirmed at the epoch of
-that visit, so the tick of an earlier visit is never drawn on the way; when nothing changed the kept engine
+that visit, so the tick of an earlier visit is never drawn on the way (the declaration statuses of the
+earlier visit are emptied at the switch and asked for again once the inputs are confirmed, so the gutter
+shows no dash of it either); when nothing changed the kept engine
 still holds the elaborated file and only that one question is asked (0.2 s in the terminal test), so the
 tick is back without a new check. Weighed and not taken: keeping the hidden tick with tighter polling (the
 design that failed three times); showing the hidden tab's last mark dimmed (a dimmed tick is still read as

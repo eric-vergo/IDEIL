@@ -419,7 +419,11 @@ the lines the statuses were computed for has no mark (`declAt`); a declaration r
 line has no mark until the next statuses (`EditorDoc.declFresh`), and while no count of the lines the
 statuses still describe is kept (after a reload from disk, a rename, a change of the language mode) no
 declaration has a mark. When the engine starts another run (a restart, a replaced worker) the tab's
-statuses are emptied at once, so no mark of the run before stays until the new run's arrive. On the external engine there are no gutter
+statuses are emptied at once, so no mark of the run before stays until the new run's arrive. The same is done
+when a tab is shown: the statuses it kept from its last visit are emptied by the poll that starts the switch,
+and an engine that is not busy is asked for them again only once its inputs are confirmed at this epoch
+(`poll`, `confirmedNow`), so between the press and the engine's confirmation no dash and no tick of the last
+visit stands beside a declaration, also while Lake's lookup of the file hangs. On the external engine there are no gutter
 marks (the manual's engine table, `manual/Manual/Guide/Lean.lean` "Engines and Toolchains").
 
 **Shapes in the GUI gutter.** A tick, single (`check`) where the line-number column is narrow and double
