@@ -2,3 +2,4 @@
 # this file; scripts/purity-doc.py follows it). One path a line.
 docs/AGENT-RULES.md
 docs/HANDOFF.md
+codex
