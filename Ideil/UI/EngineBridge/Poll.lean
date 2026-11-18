@@ -365,9 +365,9 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
 A document is shown as checked only while its engine confirms that the build products its check
 imported are the ones on disk (`Engine.inputs`), and while the project's settings are the ones
 the engine was created for (`settingsToken`). The bridge asks the active engine once per op epoch
-before it reports `EngineRun.ready`, then every `Config.inputsPollMs`; the kept engines of the
-other tabs in turn, as many a round as `Config.inputsBudget` allows; and every engine at once when
-a build ends. Every round also compares the settings of every engine's project. An answer of
+before it reports `EngineRun.ready`, then every `Config.inputsPollMs`; and every engine at once
+when a build ends. The kept engines of the other tabs are asked at no other time: such a tab
+shows no positive mark, and its engine is asked when its tab is shown. Every round also compares the settings of every engine's project. An answer of
 `changed` restarts the active document's engine and takes back what a hidden document's engine
 said (`Guard.qualify`), with a restart for when its tab is shown; changed settings open the
 active document anew with its project looked up again, and take back what the other engines of
@@ -431,8 +431,8 @@ structure InputsAsk where
   epoch : Nat
   /-- The engine. -/
   engine : Engine.Engine
-  /-- Its record. -/
-  guard : IO.Ref Guard
+  /-- Its record, when it has one. -/
+  guard? : Option (IO.Ref Guard)
 
 /-- Asks engines about their inputs on one background task (single-flight): the engines of `asks`
 (the engine in front with the op epoch, and kept engines). The answers are left in
@@ -477,7 +477,7 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
         IO.sleep 5
       for (a, t) in waiting do
         let answer (i : Option Engine.InputsState) : InputsAnswer :=
-          { key := a.key, front := a.front, epoch := a.epoch, afterBuild, guard := a.guard,
+          { key := a.key, front := a.front, epoch := a.epoch, afterBuild, guard? := a.guard?,
             answer := i }
         if ← IO.hasFinished t then
           let i := match t.get with
@@ -558,7 +558,7 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
     let front := a.front && a.epoch == epoch && !loc.noEngine
     -- no answer: nothing the engine said is confirmed, wherever the engine is now
     let some i := a.answer
-      | Guard.qualify a.guard noAnswerWhy
+      | if let some g := a.guard? then Guard.qualify g noAnswerWhy
         if front then loc := { loc with inputsEpoch? := none }
         continue
     if a.front then
@@ -566,27 +566,25 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
         -- an answer about another epoch confirms nothing; that an import was rebuilt is true of
         -- the engine whatever happened since
         if let .changed what := i then
-          Guard.qualify a.guard (rebuiltWhy what)
+          if let some g := a.guard? then Guard.qualify g (rebuiltWhy what)
           restartWhenShown a.key
         continue
       match i with
       | .changed what =>
-        Guard.qualify a.guard (rebuiltWhy what)
+        if let some g := a.guard? then Guard.qualify g (rebuiltWhy what)
         if loc.restartAt.isNone then
           loc := { loc with restartAt := some now, inputsEpoch? := none }
           ups := ups.push { path := some loc.path, message := some (inputsChangedMessage what) }
       | .untracked =>
         -- an engine that lists no imports: its documents are checked again after a build
         if a.afterBuild && loc.kind == .external && loc.restartAt.isNone then
-          Guard.qualify a.guard builtWhy
+          if let some g := a.guard? then Guard.qualify g builtWhy
           loc := { loc with restartAt := some now, inputsEpoch? := none }
         else loc := { loc with inputsEpoch? := some a.epoch }
       | .unchanged _ => loc := { loc with inputsEpoch? := some a.epoch }
     else
       if activeKey == some a.key then continue
       let some m := (← br.sh.pool.get).find? a.key | continue
-      if let .unchanged n := i then
-        br.sh.pool.modify (·.modifyState a.key fun st => { st with tracked := n })
       let some (why, restart) := unconfirmedWhy i a.afterBuild (m.state.kind != .external)
         | continue
       -- what the engine said of its documents is taken back, in its own record
@@ -596,12 +594,12 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
 
 /-- Starts the next round of questions about the engines' inputs when one is due and none is in
 flight: the active engine (`active?`, given only while it states its check finished) at once
-while its epoch is not confirmed, else every `Config.inputsPollMs`; with it the kept engines of
-the other tabs that claim a finished check (`Guard.claims`), in turn, as many as
-`Config.inputsBudget` tracked files allow and at least one, or every one after a build
-(`Local.inputsSweep`); the external engine's members are asked only after a build. Every periodic
-round also compares the settings of every kept engine's project, and of the followed document's
-(`startInputs`). -/
+while its epoch is not confirmed, else every `Config.inputsPollMs`; and, after a build
+(`Local.inputsSweep`), every kept engine of another tab that claims a finished check
+(`Guard.claims`). A kept engine is asked at no other time: its tab shows no positive mark
+(`State.verdictOf`), and the engine is asked before anything is said of it once its tab is the
+followed one. Every periodic round also compares the settings of every kept engine's project,
+and of the followed document's (`startInputs`). -/
 def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.Engine) :
     IO Local := do
   if ← br.sh.inputsBusy.get then return loc
@@ -614,26 +612,20 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   -- kept under its own key, so one that left the front silent holds up nothing of the next)
   let silent ← br.sh.inputsSilent.get
   let fk ← frontKey br
-  let front? : Option InputsAsk := match active?, ← br.sh.guard.get with
-    | some e, some g =>
+  let guard? ← br.sh.guard.get
+  let front? : Option InputsAsk := match active? with
+    | some e =>
       if silent.contains fk then none
-      else some { key := fk, front := true, epoch, engine := e, guard := g }
-    | _, _ => none
+      else some { key := fk, front := true, epoch, engine := e, guard? }
+    | none => none
   let others := (← br.sh.pool.get).members.filter fun m =>
     some m.key != activeKey && !silent.contains m.key
-  let hidden ← (others.filter fun m => loc.inputsSweep || m.state.kind != .external).filterM
-    fun m => Guard.claims m.state.guard
+  let hidden ← others.filterM fun m => Guard.claims m.state.guard
   -- an unconfirmed epoch asks the active engine alone, so its answer is not kept waiting
   let periodic := loc.inputsSweep || now ≥ loc.lastInputsMs + br.cfg.inputsPollMs
-  let mut picked : Array (Engine.Pool.Member DocMember) := #[]
-  if loc.inputsSweep then picked := hidden
-  else if periodic then
-    let mut sum := 0
-    for i in [0:hidden.size] do
-      let some m := hidden[(loc.inputsCursor + i) % hidden.size]? | continue
-      if !picked.isEmpty && sum + m.state.tracked > br.cfg.inputsBudget then break
-      picked := picked.push m
-      sum := sum + max m.state.tracked 1
+  -- the kept engines of the other tabs are asked only when a build ends: such a tab shows no
+  -- positive mark, and its engine is asked before anything is said of it once it is shown
+  let picked : Array (Engine.Pool.Member DocMember) := if loc.inputsSweep then hidden else #[]
   -- the settings of every project an engine was created for
   let mut tokens : Array (String × System.FilePath × UInt64) := #[]
   if periodic then
@@ -648,14 +640,13 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
     br.sh.inputsRounds.modify (· + 1)
     return { loc with inputsSweep := false, lastInputsMs := if periodic then now else
       loc.lastInputsMs }
-  let (afterBuild, lastInputsMs, inputsCursor) :=
-    (loc.inputsSweep, if periodic then now else loc.lastInputsMs,
-      if periodic then loc.inputsCursor + max picked.size 1 else loc.inputsCursor)
+  let (afterBuild, lastInputsMs) :=
+    (loc.inputsSweep, if periodic then now else loc.lastInputsMs)
   let asks := front?.toArray ++ picked.map fun m =>
-    ({ key := m.key, front := false, epoch := 0, engine := m.engine, guard := m.state.guard } :
-      InputsAsk)
+    ({ key := m.key, front := false, epoch := 0, engine := m.engine,
+       guard? := some m.state.guard } : InputsAsk)
   startInputs br asks afterBuild tokens
-  return { loc with inputsSweep := false, lastInputsMs, inputsCursor }
+  return { loc with inputsSweep := false, lastInputsMs }
 
 /-- A build of a workspace ended: nothing counts as confirmed until the engines were asked again
 (`askInputs`, every engine at once). -/
@@ -739,11 +730,18 @@ def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) (lines : Array S
     | _ => (v, none)
   return (v', st.note?, back?)
 
+/-- How often (ms) the rows of the tabs that are not the followed one are read again from their
+engines whatever happened: four times `Config.holdMs` (one second). Such a tab shows no positive
+mark, so this reading only moves it between the states that are none (`·`, `?`, `⟳`, `Δ`). -/
+def hiddenHoldMs (cfg : Config) : Nat := 4 * cfg.holdMs
+
 /-- **The one place where what the tabs show is made** (`EngineUpdate.board`): the rows of the
 board from the engines' records, and nothing else. `active?` is the followed tab's row, this
 poll's reading of its engine (or what a tab without an engine says). The rows of the other tabs
 that would use an engine are read again when a record changed (`Shared.rev`), when trust may have
-changed (`Shared.trustDue`), and every `Config.holdMs` whatever happened:
+changed (`Shared.trustDue`), and every `hiddenHoldMs` whatever happened. None of them is published
+as `ready` (`DocVerdict.notFollowed`): only the followed tab's row, read from its engine on this
+poll, can be:
 
 * the identity of every open tab's file is read from the disk (`rekey`);
 * with trust due, workspace trust is asked for every such tab (kept in `Local.refused`); a tab of
@@ -767,7 +765,7 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
   let mut loc := loc
   let rev ← br.sh.rev.get
   let trust ← br.sh.trustDue.swap false
-  if trust || loc.boardRev != some rev || now ≥ loc.lastHoldMs + br.cfg.holdMs then
+  if trust || loc.boardRev != some rev || now ≥ loc.lastHoldMs + hiddenHoldMs br.cfg then
     -- every tab's file, as its path leads to it now
     let mut keys : Std.HashMap String System.FilePath := {}
     for d in s.allDocs do
@@ -827,7 +825,9 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
       -- what the engine no longer stands behind is taken back in its record, not only in this
       -- reading of it: the record never says more than the bridge knows
       if let some why := back? then Guard.qualify m.state.guard why (some key)
-      rows := rows.push { path, uid := sd.uid, verdict := v }
+      -- not the followed tab: a finished check its engine still stands behind is published as
+      -- seen when the tab was last followed, never as `ready`, which is the followed tab's alone
+      rows := rows.push { path, uid := sd.uid, verdict := v.notFollowed }
     loc := { loc with hiddenRows := rows, boardRev := some rev, lastHoldMs := now }
   let rows := loc.hiddenRows ++ active?.toArray
   if loc.boardSent == some rows then return (loc, none)
@@ -1586,15 +1586,16 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if claimsText && sameText && !samePtr loc.sentLines s.buf.lines then
     loc := { loc with sentLines := s.buf.lines }
   let item := if !sameText || (loc.sentGen.isNone && item == .ready) then EngineRun.busy else item
-  -- and of the file the tab's path leads to now: read from the disk again on every round the
-  -- other tabs are (`Config.holdMs`). An engine pointed at another file (a link on the path was
+  -- and of the file the tab's path leads to now: read from the disk again every
+  -- `Config.holdMs`. An engine pointed at another file (a link on the path was
   -- given another target) says nothing of this one, and the document is opened anew
   let settledNow := !switching && !(← br.sh.opBusy.get) && !opBusy
   let mut item := item
   if settledNow && loc.reopen?.isNone then
     if let some g := guard? then
-      let key ← if now ≥ loc.lastHoldMs + br.cfg.holdMs then rekey br loc.path
-        else docKey br loc.path
+      let due := now ≥ loc.lastKeyMs + br.cfg.holdMs
+      let key ← if due then rekey br loc.path else docKey br loc.path
+      if due then loc := { loc with lastKeyMs := now }
       if !(← Guard.pointsAt g key.toString) then
         -- (what the engine said is of the file it holds, not of the one the path leads to now)
         Guard.qualify g identityWhy

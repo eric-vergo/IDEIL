@@ -110,6 +110,11 @@ inductive TabCheck where
   /-- Elaborated without the project's settings (`why`: Lake gave no answer for the file), with no
   error found that way: not the project's verdict, and never a positive state. -/
   | noProject (why : String)
+  /-- A tab that is not the followed one, whose engine finished this text without errors or
+  warnings while the tab was last the followed one (`EngineRun.seen`). Nothing confirms it now:
+  not a positive state, never a tick and never the success colour, whatever a second checker
+  said then. -/
+  | seen
 deriving Repr, BEq, Inhabited
 
 namespace TabCheck
@@ -123,7 +128,8 @@ project's settings (Lake gave no answer for the file), `⊗N` errors, `K✗` rej
 kernel, `⚠N` warnings, `K⟳` the kernel's verdict pending, `K-` not checked by any kernel, `–`
 no errors or warnings reported and no second checker (a dash: not a tick), `K+` its own
 declarations replayed by lean4lean, imported constants taken as given (not a tick), `✓✓`
-re-checked and accepted (the only tick), `RO` read-only. -/
+re-checked and accepted (the only tick, and only on the followed tab), `·` a tab that is not in
+front and had no errors or warnings when it last was, `RO` read-only. -/
 def mark : TabCheck → String
   | .readOnly _ => "RO"
   | .restricted => "⊘"
@@ -140,6 +146,7 @@ def mark : TabCheck → String
   | .passed _ => "✓✓"
   | .unconfirmed _ => "?"
   | .noProject _ => "L?"
+  | .seen => "·"
 
 /-- Whether the state reports problems (errors, warnings or a kernel's rejection): the label
 takes its colour. -/
@@ -152,6 +159,12 @@ colour. -/
 def isError : TabCheck → Bool
   | .errors .. | .kernelRejected _ | .stopped => true
   | _ => false
+
+/-- What a tab that is not in front says where it had no errors or warnings when it was last in
+front (`TabCheck.seen`). -/
+def seenText : String :=
+  "No errors or warnings when this tab was last in front. A tab that is not in front is not \
+    confirmed: it is checked again when it is shown"
 
 /-- What the tab's hover and the toast of a press say about it. -/
 def describe : TabCheck → String
@@ -183,6 +196,7 @@ def describe : TabCheck → String
     s!"Not confirmed: {why} (it is checked again when its tab is shown)"
   | .noProject why =>
     s!"Not checked with the project's settings: {why} (Lean: Restart Engine asks Lake again)"
+  | .seen => seenText
 
 /-- The terminal's style of a tab's check mark (`TabCheck.mark`): errors, a kernel's rejection and
 a stopped worker in the error colour; warnings, restricted mode and no kernel verdict in the
@@ -194,7 +208,7 @@ def style? (th : Theme) : TabCheck → Option Style
   | .warnings _ | .restricted | .kernelNone _ => some { fg := (th.diag .warning).fg }
   | .passed _ => some th.success
   | .checking _ | .readOnly _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _
-  | .noProject _ | .replayed .. => none
+  | .noProject _ | .replayed .. | .seen => none
 
 end TabCheck
 
@@ -361,6 +375,14 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
     let (e, w) := diagCounts d.diagnostics
     return (if e > 0 then .errors e w else .noProject why)
   | .busy => return .checking line?
+  | .seen =>
+    -- not the followed tab: the problems its diagnostics name are shown (they err on the safe
+    -- side); anything else its engine found when it was last in front is one neutral state
+    if d.progressLine.isSome then return .checking none
+    if eg != gen then return .outdated
+    match checkOf d.diagnostics (kernelOf gen d.doc.dirty v.kernel v.check d.declStatus) with
+    | some c => return (if c.isProblem then c else .seen)
+    | none => return .seen
   | .ready =>
     -- the engine's half of the rule of the tick (`EditorDoc.checked`); `kernelOf` has the
     -- re-check's half (`DocVerdict.checkAccepts`)
@@ -379,6 +401,8 @@ def uncheckedOpen (s : State) : Nat :=
     if d.kind != .text || d.readOnly || !d.lang.hasEngine then n
     else match (s.verdictOf d).engine with
       | some (.ready, g) => if g == d.editGen && d.progressLine.isNone then n else n + 1
+      -- (finished when its tab was last in front: not counted as never checked)
+      | some (.seen, g) => if g == d.editGen then n else n + 1
       | _ => n + 1
 
 /-- What the Problems tab says while it has no row: none were found, and, when some open Lean

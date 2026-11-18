@@ -33,11 +33,13 @@ def window (tabs lines : Nat) : State :=
   (List.range tabs).foldl (init := s) fun s i =>
     LeanTests.TabCheckStates.withVerdict s i .ready .inline .accepted
 
-/-- How many of the window's tabs show the double tick. -/
+/-- How many of the window's tabs show the mark of a checked file: the double tick on the
+followed tab, the neutral mark of a tab checked when it was last in front on the others. -/
 def passed (s : State) : Nat :=
   (List.range s.docs.size).foldl (init := 0) fun n i =>
     match s.tabCheckShown? i with
-    | some (.passed _) => n + 1
+    | some (.passed _) => if i == s.active then n + 1 else n
+    | some .seen => if i == s.active then n else n + 1
     | _ => n
 
 /-- How often one measurement derives the window's marks. -/

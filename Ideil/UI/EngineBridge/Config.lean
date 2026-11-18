@@ -163,25 +163,19 @@ structure Config where
   progressiveAfterMs : Nat := 1000
   /-- Diagnostics poll interval while the engine is idle (every tick while busy). -/
   idlePollMs : Nat := 500
-  /-- How often (ms) the engines are asked whether the build products their checks imported are
-  still the ones on disk (`Engine.inputs`); the active engine is also asked once before its
-  document is reported checked, and every engine when a build ends. -/
+  /-- How often (ms) the engine of the followed tab is asked whether the build products its check
+  imported are still the ones on disk (`Engine.inputs`); it is also asked once before its
+  document is reported checked, and every kept engine is asked when a build ends. -/
   inputsPollMs : Nat := 2000
   /-- How long (ms) a round of questions about the inputs waits for an engine's answer. An engine
   that has not answered by then (its worker is stopped, or hangs) counts as unable to say: what
   it said is not confirmed, and the other engines' answers are not held up by it. -/
   inputsAnswerMs : Nat := 1500
-  /-- How often (ms) the statements of the engines of the tabs that are not the followed one are
-  read again from the engines themselves and the tabs' paths resolved again (`publish`), whatever
-  happened: how long such a tab may keep its mark after its engine's process ended or began
-  another run by itself, or after a link on its path was given another target. A change the
-  bridge makes itself is published at the next poll. -/
+  /-- How often (ms) the followed tab's path is resolved again, whatever happened: how long it may
+  keep its mark after a link on its path was given another target. The statements of the engines
+  of the other tabs are read again from the engines every four of these (`hiddenHoldMs`); such a
+  tab shows no positive mark. A change the bridge makes itself is published at the next poll. -/
   holdMs : Nat := 250
-  /-- How many tracked build products (`Engine.InputsState.unchanged`'s count) the engines of the
-  tabs that are not the followed one may be asked to look at in one round of questions about the
-  inputs: the engines are asked in turn until their counts reach this, at least one a round, so
-  with no more tracked files than this in all of them each is asked every round. -/
-  inputsBudget : Nat := 20000
   /-- On-save verified re-check. -/
   checker : Kernel.Verify.Checker := .conLeche
   /-- The verified re-check's time bound, in ms. -/

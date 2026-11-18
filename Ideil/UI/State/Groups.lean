@@ -86,11 +86,22 @@ def withUids (s : State) : State := Id.run do
     other? := some { g with docs := odocs }
   return { s with docs, other?, nextUid := next }
 
+/-- Whether `d` is the followed tab: the active tab of the focused editor group, the one document
+the engine bridge reads its engine for on every poll. The active tab of the other group is not
+(while that group is drawn as its own, `drawingOther`, no tab is). -/
+def follows (s : State) (d : EditorDoc) : Bool :=
+  !s.drawingOther && d.uid != 0 && d.uid == s.cur.uid
+
 /-- What the engines say of tab `d` now: the verdict of the board's row for the path `d` names
 its file by, when that row is of this very tab (`Board.find?`); nothing (the empty verdict)
-otherwise. Every mark is derived from this at the moment it is drawn; no tab keeps a verdict. -/
+otherwise. **Only the followed tab reads `ready`** (`follows`): for every other tab, hidden or
+shown in the other editor group, a row that says `ready` reads `seen`
+(`DocVerdict.notFollowed`), so the rule of the tick, which starts from `ready`, grants no
+positive mark to a tab whose engine is not being read now. Every mark is derived from this at
+the moment it is drawn; no tab keeps a verdict. -/
 def verdictOf (s : State) (d : EditorDoc) : DocVerdict :=
-  (s.board.find? d.doc.path.toString d.uid).getD {}
+  let v := (s.board.find? d.doc.path.toString d.uid).getD {}
+  if s.follows d then v else v.notFollowed
 
 /-- When no tab of the focused group satisfies `p` and one of the other group does, focus that
 group with that tab active (the same file is never open in both groups). -/

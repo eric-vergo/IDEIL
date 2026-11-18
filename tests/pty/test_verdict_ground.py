@@ -29,7 +29,10 @@ change what a tick rests on in ways the editor is not told about, with the real 
 * **The lakefile of a package required by path.** An option changed there changes a file's
   result: the hidden tab leaves the double tick, the shown one is checked again by itself.
 * **A hidden tab's worker that is killed.** With six hidden tabs, the tab whose worker was killed
-  leaves the double tick within a bound that does not grow with the number of tabs.
+  leaves its mark within a bound that does not grow with the number of tabs.
+* **Only the tab in front shows a tick.** A checked tab that is hidden shows the neutral mark `·`;
+  shown again it holds the double tick only once its engine has confirmed it, at once when
+  nothing changed and never when its import was rebuilt into a state that breaks it.
 
 Each test starts the real `ideil` under the pty harness. Python because the tests drive the app from
 outside as a black box through a pseudo-terminal (harness_py.py) and run the toolchain's `lake`
@@ -54,7 +57,10 @@ OTHER_TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 NEXT_TAB = "<F1>Next Tab<Enter>"
 TWO_LIBS = ('name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n'
             '[[lean_lib]]\nname = "C"\n')
-MARK = r"(✓✓|–|✗|\?|⟳|K\+|K-|K⟳|K✗|Δ|⊘|L\?|RO|⊗\d+|⚠\d+)"
+MARK = r"(✓✓|–|·|✗|\?|⟳|K\+|K-|K⟳|K✗|Δ|⊘|L\?|RO|⊗\d+|⚠\d+)"
+# the mark of a tab that is not in front and had no errors or warnings when it last was: only the
+# tab in front shows a tick
+SEEN = "·"
 
 
 def marks(app, names):
@@ -166,6 +172,23 @@ class VerdictGroundTest(unittest.TestCase):
             app.pump()
             time.sleep(0.05)
 
+    def no_tick_until_the_error(self, name):
+        """The hidden tab `name`, whose import broke, shows no double tick for three seconds; then
+        it is shown, and from the press to its error count no reading of the tab row (every 20 ms)
+        has the double tick on it."""
+        app = self.app
+        for _, st in watch(app, [name], 3.0):
+            self.assertNotEqual(st, ("✓✓",), "a tab that is not in front shows the double tick")
+        app.send_keys(NEXT_TAB)
+        t0 = time.time()
+        while time.time() - t0 < 60:
+            mark = marks(app, [name])[0]
+            self.assertNotEqual(mark, "✓✓", "the tab shown flashes the tick of its last visit")
+            if re.match(r"⊗\d", mark or ""):
+                return
+            time.sleep(0.02)
+        self.fail("the tab shown never showed its errors: " + app.row(0).rstrip())
+
     def one_tab_for_two_spellings(self, first, second, name):
         """`first` and `second` name one file: the app shows one tab for it, checked; a rebuilt
         import that breaks it leaves no double tick on any tab."""
@@ -176,16 +199,11 @@ class VerdictGroundTest(unittest.TestCase):
         # the other file shown and checked, then the first again: still one tab of it
         app.send_keys(NEXT_TAB)
         app.wait_for(r"C\.lean ✓✓", timeout=120)
-        self.assertEqual(marks(app, [name]), ("✓✓",), app.row(0).rstrip())
+        self.assertEqual(marks(app, [name]), (SEEN,), app.row(0).rstrip())
         self.assertEqual(tabs_named(app, name), 1, app.row(0).rstrip())
-        # with the file's tab hidden, then shown: no tick once its import broke
+        # with the file's tab hidden, then shown: no tick once its import broke, at any moment
         self.break_import()
-        t0 = time.time()
-        while time.time() - t0 < 30 and marks(app, [name]) == ("✓✓",):
-            time.sleep(0.05)
-        self.assertNotEqual(marks(app, [name]), ("✓✓",), "the hidden tab keeps the double tick")
-        app.send_keys(NEXT_TAB)
-        app.wait_for(re.escape(name) + r" ⊗\d", timeout=60)
+        self.no_tick_until_the_error(name)
 
     def test_one_file_through_a_symlinked_folder(self):
         """The file named by its real path and through a symbolic link to its folder."""
@@ -251,20 +269,29 @@ class VerdictGroundTest(unittest.TestCase):
             workers.append([p for p in now if p not in sum(workers, [])])
             app.send_keys(NEXT_TAB)
             time.sleep(0.4)
-        want = ("✓✓",) * 6 + ("⊗2",)
+        want = self.marks_with_shown(0)
         app.wait_until(lambda x: marks(x, names) == want, "every tab to show its mark", timeout=60)
         return app, names, workers
 
+    def marks_with_shown(self, shown):
+        """The marks of the seven tabs at rest with tab `shown` in front: the double tick on that
+        tab when it is one of the six true files, the neutral mark on the other true files, and
+        the error count on the false one wherever it is."""
+        return tuple("✓✓" if i == shown else SEEN for i in range(6)) + ("⊗2",)
+
     def test_quick_tab_switches_leave_no_tab_checking(self):
-        """Bursts of Next Tab with less time between the presses than a switch takes: at rest every
-        tab shows the mark it had, and none says "checking" with nothing checking it."""
+        """Bursts of Next Tab with less time between the presses than a switch takes: at rest the
+        tab in front holds its double tick, every other true file's tab the neutral mark, and none
+        says "checking" with nothing checking it."""
         app, names, _ = self.seven_checked_tabs()
-        want = ("✓✓",) * 6 + ("⊗2",)
+        shown = 0
         for burst, gap in ((2, 0.0), (3, 0.0), (7, 0.035), (7, 0.1), (14, 0.035)):
             for _ in range(burst):
                 app.send_keys("<C-PgDn>")
                 if gap:
                     time.sleep(gap)
+            shown = (shown + burst) % 7
+            want = self.marks_with_shown(shown)
             deadline = time.time() + 25
             while time.time() < deadline and marks(app, names) != want:
                 time.sleep(0.1)
@@ -272,21 +299,22 @@ class VerdictGroundTest(unittest.TestCase):
                              "%d presses %d ms apart" % (burst, int(gap * 1000)))
 
     def test_killed_worker_of_a_hidden_tab_among_many(self):
-        """Six hidden tabs; the worker of one is killed: its tab leaves the double tick within
-        1.5 s, whatever the number of hidden tabs, and no other tab changes."""
+        """Six hidden tabs; the worker of one is killed: its tab leaves the neutral mark (it says
+        that no engine stands behind it) within 2.5 s, whatever the number of hidden tabs, and no
+        other tab changes."""
         app, names, workers = self.seven_checked_tabs()
         for victim in (3, 5):
             self.assertEqual(len(workers[victim]), 1, workers)
             os.kill(workers[victim][0], signal.SIGKILL)
             t0 = time.time()
-            while time.time() - t0 < 30 and marks(app, [names[victim]])[0] == "✓✓":
+            while time.time() - t0 < 30 and marks(app, [names[victim]])[0] == SEEN:
                 time.sleep(0.02)
             took = time.time() - t0
-            self.assertNotEqual(marks(app, [names[victim]])[0], "✓✓", "the tick never left")
-            load_bound(self, took <= 1.5,
-                       "the hidden tab %s kept its tick %.1f s after its worker was killed" % (names[victim], took))
+            self.assertEqual(marks(app, [names[victim]])[0], "?", app.row(0).rstrip())
+            load_bound(self, took <= 2.5,
+                       "the hidden tab %s kept its mark %.1f s after its worker was killed" % (names[victim], took))
         others = [n for i, n in enumerate(names) if i not in (3, 5)]
-        self.assertEqual(marks(app, others), ("✓✓",) * 4 + ("⊗2",))
+        self.assertEqual(marks(app, others), ("✓✓",) + (SEEN,) * 3 + ("⊗2",))
 
     def two_checked_tabs(self, a_text="def n : Nat := 1\ntheorem ta : n = 1 := rfl\n",
                          b_text="import A\ntheorem t : n = 1 := rfl\n", lakefile=TWO_LIBS):
@@ -300,7 +328,7 @@ class VerdictGroundTest(unittest.TestCase):
         app.wait_for(r"B\.lean ✓✓ ", timeout=180)
         app.send_keys(NEXT_TAB)
         app.wait_for(r"A\.lean ✓✓", timeout=120)
-        self.assertEqual(marks(app, ["B.lean"]), ("✓✓",))
+        self.assertEqual(marks(app, ["B.lean"]), (SEEN,))
         return app, a, b
 
     def test_toolchain_changed_under_a_shown_and_a_hidden_tab(self):
@@ -372,7 +400,7 @@ class VerdictGroundTest(unittest.TestCase):
             workers.append([p for p in now if p not in sum(workers, [])])
             if name != "B.lean":
                 app.send_keys(NEXT_TAB)
-        self.assertEqual(marks(app, names), ("✓✓",) * 3)
+        self.assertEqual(marks(app, names), (SEEN, SEEN, "✓✓"))
         stopped = [workers[1][0], workers[2][0]]          # C (hidden) and B (shown); D runs
         try:
             for pid in stopped:
@@ -409,7 +437,7 @@ class VerdictGroundTest(unittest.TestCase):
         app.wait_for(r"B\.lean ✓✓", timeout=120)
         pid = [p for p in app.engine_workers() if p not in before][0]
         names = ["B.lean", "C.lean"]
-        self.assertEqual(marks(app, names), ("✓✓", "✓✓"))
+        self.assertEqual(marks(app, names), ("✓✓", SEEN))
         os.kill(pid, signal.SIGSTOP)
         try:
             t0 = time.time()
@@ -460,21 +488,59 @@ class VerdictGroundTest(unittest.TestCase):
         app.wait_for(r"S\.lean ✓✓", timeout=180)
         app.send_keys(NEXT_TAB)
         app.wait_for(r"A\.lean ✓✓", timeout=120)
-        self.assertEqual(marks(app, ["S.lean"]), ("✓✓",))
+        self.assertEqual(marks(app, ["S.lean"]), (SEEN,))
         self.write("sub/lakefile.toml", sub % "false")
         t0 = time.time()
-        while time.time() - t0 < 40 and marks(app, ["S.lean"]) == ("✓✓",):
+        while time.time() - t0 < 40 and marks(app, ["S.lean"]) == (SEEN,):
             time.sleep(0.05)
         took = time.time() - t0
-        self.assertNotEqual(marks(app, ["S.lean"]), ("✓✓",),
-                            "a hidden tab keeps the tick of a dependency's old lakefile")
-        load_bound(self, took <= 6.0, "the tick stood %.1f s over a dependency's old lakefile" % took)
+        self.assertEqual(marks(app, ["S.lean"]), ("?",),
+                         "a hidden tab does not say that its project's settings changed")
+        load_bound(self, took <= 6.0, "a dependency's changed lakefile went unnoticed %.1f s" % took)
         app.send_keys(NEXT_TAB)
+        t0 = time.time()
+        while time.time() - t0 < 90:
+            mark = marks(app, ["S.lean"])[0]
+            self.assertNotEqual(mark, "✓✓", "the tab shown flashes the tick of the old lakefile")
+            if re.match(r"⊗\d", mark or ""):
+                break
+            time.sleep(0.02)
         app.wait_for(r"S\.lean ⊗\d", timeout=90)
         self.write("sub/lakefile.toml", sub % "true")
         app.wait_for(r"S\.lean ✓✓", timeout=90)
         self.write("sub/lakefile.toml", sub % "false")
         app.wait_for(r"S\.lean ⊗\d", timeout=90)
+
+    def test_hidden_tab_shows_no_tick_and_none_before_its_engine_confirms(self):
+        """Only the tab in front shows a tick. A checked tab that is hidden shows the neutral mark.
+        Shown again with nothing changed, it holds the double tick again without a new check of
+        the file (the time from the press is printed and bounded). Hidden again and shown after
+        its import was rebuilt into a state that breaks it: no reading of the tab row between
+        the press and its error count has the double tick."""
+        b = self.importing_project()
+        app = self.start([b, self.other])
+        app.wait_for(r"B\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"C\.lean ✓✓", timeout=120)
+        names = ["B.lean", "C.lean"]
+        for _, st in watch(app, names, 3.0):
+            self.assertEqual(st, (SEEN, "✓✓"), "a tab that is not in front shows a tick")
+        workers = app.engine_workers()
+        app.send_keys(NEXT_TAB)
+        seen = watch(app, names, 4.0)
+        back = [t for t, st in seen if st[0] == "✓✓"]
+        self.assertTrue(back, "the tab shown again never held its double tick: %r" % seen)
+        self.assertEqual(seen[-1][1], ("✓✓", SEEN), repr(seen))
+        self.assertEqual(app.engine_workers(), workers, "a worker was started for an unchanged file")
+        self.assertFalse([st for _, st in seen if st[0] and st[0].startswith("⟳ L")],
+                         "an unchanged file was elaborated again: %r" % seen)
+        sys.stderr.write("an unchanged tab shown again held its double tick after %.2f s\n" % back[0])
+        load_bound(self, back[0] <= 1.5, "an unchanged tab shown again waited %.1f s for its "
+                   "double tick: %r" % (back[0], seen))
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"C\.lean ✓✓", timeout=60)
+        self.break_import()
+        self.no_tick_until_the_error("B.lean")
 
     def test_symlink_given_another_target(self):
         """A tab opened through a link to one checkout; the link is moved to another checkout

@@ -139,7 +139,7 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
     | none => none
     | some (.noProject _, _) => if kind == .elaborated then none
     | some (.stopped, _) | some (.unconfirmed _, _) | some (.restricted, _) | some (.none, _)
-    | some (.unread, _) => none
+    | some (.unread, _) | some (.seen, _) => none
     | _ => pure ()
   return (g, kind)
 

@@ -72,7 +72,7 @@ def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
 /-- The seven engine reports. -/
 def engines : List EngineRun :=
-  [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u", .unread, .noProject "p"]
+  [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u", .unread, .noProject "p", .seen]
 
 /-- Whether `s` is the positive state of an independent acceptance. -/
 def isPassed : Option TabCheck → Bool
@@ -129,6 +129,12 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
   | .none => "none"
   | .stopped => "stopped"
   | .busy => "checking none"
+  -- finished when its tab was last the followed one: its problems, else one neutral state,
+  -- whatever a second checker said
+  | .seen =>
+    if errs > 0 then s!"errors {errs} {warns}"
+    else if rejected then "kernelRejected"
+    else if warns > 0 then s!"warnings {warns}" else "seen"
   | .ready =>
     if errs > 0 then s!"errors {errs} {warns}"
     else if rejected then "kernelRejected"
@@ -170,6 +176,7 @@ def tagOf : Option TabCheck → String
   | some (.replayed ..) => "replayed"
   | some (.readOnly o) => s!"readOnly {o}"
   | some .outdated => "outdated"
+  | some .seen => "seen"
 
 /-- Every combination of the table: engine, kernel, re-check, diagnostics, declarations, with the
 state computed and the expected tag. -/
@@ -218,7 +225,7 @@ def active (check : Check) : IO Unit := do
     s!"{repr e} {repr k} {repr c} diags={ds.size} decls={repr (d.map declKernels)} " ++
       s!"got {repr a} expected {x}"
   check "tab states: every combination of the active tab"
-    (bad.isEmpty && table.length == 5184) s!"{table.length} cases, {bad.length} differ: {shown}"
+    (bad.isEmpty && table.length == 5832) s!"{table.length} cases, {bad.length} differ: {shown}"
   -- the principle
   let independent (k : KernelRun) (c : CheckRun) : Bool :=
     (match k with | .replayPassed _ => true | _ => false) ||
@@ -273,17 +280,37 @@ def others (check : Check) : IO Unit := do
   check "tab states: another tab with a failed declaration is rejected by the kernel"
     (tag failed == "kernelRejected") s!"{repr failed}"
   let pend := other s0 #[] (some (declsOf [.pending]))
-  check "tab states: another tab with a pending declaration waits for the kernel"
-    (pend == some .kernelPending) s!"{repr pend}"
+  -- a tab that is not the followed one has no positive mark, and none that waits for one: where
+  -- it has no problem it says only that it was checked when last in front
+  check "tab states: another tab with a pending declaration says it was checked when last in \
+      front, not that a kernel's verdict is to come"
+    (pend == some .seen) s!"{repr pend}"
   let ok := other s0 #[] (some (declsOf [.verified]))
-  check "tab states: another tab with every declaration verified by Lean's kernel is elaborated"
-    (tag ok == "elaborated") s!"{repr ok}"
+  check "tab states: another tab with every declaration verified by Lean's kernel shows no dash: \
+      it was checked when last in front"
+    (ok == some .seen) s!"{repr ok}"
   let acc1 := other (withVerdict s0 1 .ready .inline .accepted) #[] (some (declsOf [.verified]))
-  check "tab states: another tab whose text the re-check accepted passed" (isPassed acc1)
+  check "tab states: another tab whose text the re-check accepted shows no tick: it was checked \
+      when last in front, in the dim colour, with a hover that says it is not confirmed"
+    (acc1 == some .seen && TabCheck.mark .seen == "·" && (TabCheck.style? base.theme .seen).isNone &&
+      has (TabCheck.describe .seen) "not confirmed")
     s!"{repr acc1}"
   let off := other (withVerdict s0 1 .ready .skipped .none) #[] (some (declsOf [.verified]))
-  check "tab states: another tab with the kernel check switched off is not kernel-checked"
-    (tag off == "kernelNone") s!"{repr off}"
+  check "tab states: another tab with the kernel check switched off says it was checked when last \
+      in front"
+    (off == some .seen) s!"{repr off}"
+  -- the tab shown in the other editor group is not the followed one either
+  let split := { s0 with docs := s0.docs.extract 0 1, active := 0,
+                         other? := some { docs := s0.docs.extract 1 2, active := 0 } }
+  let split := withVerdict (withVerdict split 0 .ready .inline .accepted) 0 .ready .inline .accepted
+  check "tab states: the followed tab reads its engine's finished check, and the same row read \
+      for the other editor group's shown tab (drawn as its own) is not positive"
+    (split.follows split.cur && (split.verdictOf split.cur).engine.any (·.1 == .ready) &&
+      !(split.inactiveLook.follows split.inactiveLook.cur) &&
+      (List.range split.inactiveLook.docs.size).all fun i =>
+        !(split.inactiveLook.tabCheck? i matches some (.passed _) | some (.elaborated _)
+          | some (.replayed ..)))
+    s!"{repr (split.tabCheck? 0)} {repr (split.inactiveLook.tabCheck? 0)}"
   let line := { s0 with docs := s0.docs.modify 1 fun d => { d with progressLine := some 4 } }
   check "tab states: another tab with a progress line is checking, without a line (the line is \
       the shown document's)"

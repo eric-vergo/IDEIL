@@ -429,6 +429,11 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
     | a, b => (true, a == some true || b == some true)
   let sim ← simRef.get
   if gutter.isSome then gutterTicks.modify (· + 1)
+  -- **only the followed tab**: a positive mark on any other tab, hidden or shown in the other
+  -- group, has no engine that is being read behind it, at any moment
+  if positive && !shown then
+    return some s!"tab {j} is not the shown tab and shows a positive mark \
+      ({repr (s.tabCheck? j)}; engine item {repr (s.verdictOf d).engine})"
   -- **and is answering now**: a mark of an engine that gives no answer may stand until the
   -- product had its time to ask it; at rest it has none, nor a dash or the mark of a declaration
   -- being elaborated beside a declaration; and from then on none comes back on that tab, on
@@ -1635,9 +1640,9 @@ def renamed (check : Check) : IO Unit := do
     s!"{repr m} {bad.toList.take 2}"
   let (m, bad) ← renamedRun 2
   check "verdict oracle: the file of the shown, re-checked tab renamed in the Explorer: it is \
-      checked again under its new name by a new worker, the hidden tab's engine and double tick \
-      stay until its own import changes, and the oracle finds no mark to refuse"
-    ((m[0]!.1 matches some (.passed _)) && (m[0]!.2 matches some (.passed _)) &&
+      checked again under its new name by a new worker, the hidden tab's engine stays and its \
+      tab keeps the neutral mark, and the oracle finds no mark to refuse"
+    ((m[0]!.1 matches some (.passed _)) && m[0]!.2 == some .seen &&
       !positive m[1]!.2 && bad.isEmpty)
     s!"{repr m} {bad.toList.take 2}"
 
@@ -1836,18 +1841,15 @@ def silentRun (hidden : Bool) :
       return (#[m1, m3, sh'.st.tabCheck? 1], g1, seen || s' || positive m3, ← run.bad.get)
 
 /-- An answer about the inputs that arrives after the bridge stopped waiting for it, saying what
-was true when it was asked. `B.lean` (a `U`) is shown (`hidden = false`) or hidden with the double
-tick; its worker's answers are held; the bridge comes to rest without one (1); then its import
-changes and the held answer ("unchanged") is let go. Whether its tab showed a positive mark from
-then until it shows the error (shown; for the hidden case until the bridge is at rest again, its
-tab then shown), the marks at (1) and at the end, and the oracle's violations. -/
-def lateRun (hidden : Bool) : IO (Option TabCheck × Option TabCheck × Bool × Array String) :=
+was true when it was asked. `B.lean` (a `U`) is shown with the double tick; its worker's answers
+are held; the bridge comes to rest without one (1); then its import changes and the held answer
+("unchanged") is let go. Whether its tab showed a positive mark from then until it shows the
+error, the marks at (1) and at the end, and the oracle's violations. -/
+def lateRun : IO (Option TabCheck × Option TabCheck × Bool × Array String) :=
   withScene (answerMs := 60) "alpha\n" "Ubeta\n" fun run sh _ => do
     let (_, simB) ← sceneSims
-    let mut sh := sh
-    if !hidden then
-      sh ← run.showNext sh "B shown"
-      sh ← run.tillPassed sh "B shown" 1
+    let mut sh ← run.showNext sh "B shown"
+    sh ← run.tillPassed sh "B shown" 1
     let n0 := (← simB.get).asked
     simB.modify ({ · with holdInputs := true })
     -- (a question is out and held, and the bridge has stopped waiting for it)
@@ -1856,18 +1858,29 @@ def lateRun (hidden : Bool) : IO (Option TabCheck × Option TabCheck × Bool × 
     let m1 := sh.st.tabCheck? 1
     run.w.inputs.modify (· + 1)
     simB.modify ({ · with holdInputs := false })
-    if hidden then
-      let (sh', seen, _) ← run.watch sh "a late answer" 1 run.calm
-      sh ← run.settle sh' "a late answer"
-      let seen := seen || positive (sh.st.tabCheck? 1)
-      sh ← run.showNext sh "the hidden tab shown"
-      let (sh', _, _) ← run.watch sh "the hidden tab shown" 1 fun sh =>
-        return sh.st.tabCheck? 1 matches some (.errors _ _)
-      return (m1, sh'.st.tabCheck? 1, seen, ← run.bad.get)
-    else
-      let (sh', seen, _) ← run.watch sh "a late answer" 1 fun sh =>
-        return sh.st.tabCheck? 1 matches some (.errors _ _)
-      return (m1, sh'.st.tabCheck? 1, seen, ← run.bad.get)
+    let (sh', seen, _) ← run.watch sh "a late answer" 1 fun sh =>
+      return sh.st.tabCheck? 1 matches some (.errors _ _)
+    return (m1, sh'.st.tabCheck? 1, seen, ← run.bad.get)
+
+/-- A hidden tab's engine is asked nothing: `A.lean` is shown and `B.lean` (a `U`) hidden, both
+checked; `B.lean`'s import changes and the bridge comes to rest twice. How many questions about
+its inputs `B.lean`'s worker was asked meanwhile, its tab's mark then; then its tab is shown: its
+mark once it shows the error and whether it showed a positive mark on any step on the way; and
+the oracle's violations. -/
+def hiddenUnaskedRun :
+    IO (Nat × Option TabCheck × (Option TabCheck × Bool) × Array String) :=
+  withScene "alpha\n" "Ubeta\n" fun run sh _ => do
+    let (_, simB) ← sceneSims
+    let n0 := (← simB.get).asked
+    run.w.inputs.modify (· + 1)
+    let mut sh ← run.settle sh "a hidden tab's import changed"
+    sh ← run.settle sh "a hidden tab's import changed"
+    let asked := (← simB.get).asked - n0
+    let m1 := sh.st.tabCheck? 1
+    sh ← run.step sh #[.app (.command .nextTab)]
+    let (sh', seen, _) ← run.watch sh "the hidden tab shown" 1 fun sh =>
+      return sh.st.tabCheck? 1 matches some (.errors _ _)
+    return (asked, m1, (sh'.st.tabCheck? 1, seen), ← run.bad.get)
 
 /-- An answer that crosses a restart: `B.lean` (a `U`) is shown with the double tick, a question
 about its inputs is out and held, Restart Engine starts another worker, the import changes, and
@@ -1952,20 +1965,24 @@ def noAnswer (check : Check) : IO Unit := do
     (!seen && !positive m[1]! && (m[2]! matches some (.errors _ _)) && bad.isEmpty)
     s!"seen {seen} {repr m[1]!} {repr m[2]!} {bad.toList.take 2}"
   let (m, _, seen, bad) ← silentRun true
-  check "verdict oracle: a hidden tab's worker stops answering: its tab says its engine does not \
-      answer, keeps no positive mark when the worker goes on, shows its error once shown, and \
-      the oracle finds no mark to refuse"
-    (unanswered m[0]! && !seen && !positive m[1]! && (m[2]! matches some (.errors _ _)) &&
+  check "verdict oracle: a hidden tab's worker stops answering: its tab shows no positive mark \
+      (a tab that is not shown has none, and its engine is asked nothing), none when the worker \
+      goes on, its error once shown, and the oracle finds no mark to refuse"
+    (m[0]! == some .seen && !seen && !positive m[1]! && (m[2]! matches some (.errors _ _)) &&
       bad.isEmpty)
     s!"seen {seen} {repr m} {bad.toList.take 2}"
-  for hidden in [false, true] do
-    let (m1, m2, seen, bad) ← lateRun hidden
-    let which := if hidden then "a hidden" else "the shown"
-    check s!"verdict oracle: an answer about the inputs of {which} tab that arrives after the \
-        bridge stopped waiting, of the inputs before a change: no positive mark comes back, the \
-        tab shows its error once checked again, and the oracle finds no mark to refuse"
-      (unanswered m1 && !seen && (m2 matches some (.errors _ _)) && bad.isEmpty)
-      s!"{repr m1} {repr m2} seen {seen} {bad.toList.take 2}"
+  let (m1, m2, seen, bad) ← lateRun
+  check "verdict oracle: an answer about the inputs of the shown tab that arrives after the \
+      bridge stopped waiting, of the inputs before a change: no positive mark comes back, the \
+      tab shows its error once checked again, and the oracle finds no mark to refuse"
+    (unanswered m1 && !seen && (m2 matches some (.errors _ _)) && bad.isEmpty)
+    s!"{repr m1} {repr m2} seen {seen} {bad.toList.take 2}"
+  let (asked, m1, m2, bad) ← hiddenUnaskedRun
+  check "verdict oracle: a hidden tab whose import changed: its engine is asked nothing while it \
+      is hidden, its tab says it was checked when last in front (never a positive mark), and \
+      once shown its engine is asked before anything is said: the error, never the double tick"
+    (asked == 0 && m1 == some .seen && (m2.1 matches some (.errors _ _)) && !m2.2 && bad.isEmpty)
+    s!"asked {asked} {repr m1} {repr m2} {bad.toList.take 2}"
   let (m, seen, bad) ← crossingRun
   check "verdict oracle: an answer about the inputs that crosses a restart (asked of the worker \
       before, arriving after the new one started): no positive mark of it, the tab shows its \
@@ -1979,9 +1996,9 @@ def noAnswer (check : Check) : IO Unit := do
     s!"question out {out} passed meanwhile {passed} {bad.toList.take 2}"
   let (b, bad) ← passedOverRun
   check "verdict oracle: a tab shown and left again while the question about its inputs was out \
-      keeps the double tick it had (a poll that finds its engine finished and not yet confirmed \
-      on this visit writes nothing over what the engine said)"
-    ((b matches some (.passed _)) && bad.isEmpty) s!"{repr b} {bad.toList.take 2}"
+      still says it was checked when last in front (a poll that finds its engine finished and not \
+      yet confirmed on this visit writes nothing over what the engine said)"
+    (b == some .seen && bad.isEmpty) s!"{repr b} {bad.toList.take 2}"
 
 /-! ## One file under two names, a link's new target, the project's settings, quick switches -/
 
@@ -2147,10 +2164,10 @@ def ground (check : Check) : IO Unit := do
     s!"{repr a} {repr a2} {bad.toList.take 2}"
   let (a, a2, bad) ← aliasedHiddenRun
   check "verdict oracle: one file open under two names, neither tab shown: the tab that handed the \
-      engine its text holds the double tick, the tab of the other name says its file is open in \
+      engine its text says it was checked when last in front, the tab of the other name says its file is open in \
       another tab (a statement is of the tab it was made of), and the oracle finds no mark to \
       refuse"
-    ((a matches some (.passed _)) && a2 == some (.unconfirmed EngineBridge.otherTabWhy) &&
+    (a == some .seen && a2 == some (.unconfirmed EngineBridge.otherTabWhy) &&
       bad.isEmpty)
     s!"{repr a} {repr a2} {bad.toList.take 2}"
   let (before, forgot, made, a, bad) ← restartAsksRun
@@ -2182,8 +2199,9 @@ def ground (check : Check) : IO Unit := do
       no positive mark, and the oracle finds no mark to refuse"
     ((a matches some (.passed _)) && !positive b && bad.isEmpty)
     s!"{repr a} {repr b} {bad.toList.take 2}"
-  let rest := ": at rest no hidden tab says it is being checked, the tabs passed over hold the \
-    double tick they had, the shown Lean tab holds it, and the oracle finds no mark to refuse"
+  let rest := ": at rest no hidden tab says it is being checked, the tabs passed over say they \
+    were checked when last in front, the shown Lean tab holds the double tick, and the oracle \
+    finds no mark to refuse"
   for (n, polls, name) in
       [(2, true, "verdict oracle: 2 quick presses of Next Tab (a poll after each)"),
        (3, true, "verdict oracle: 3 quick presses of Next Tab (a poll after each)"),
@@ -2194,8 +2212,10 @@ def ground (check : Check) : IO Unit := do
     let hiddenChecking := (List.range m.size).any fun j =>
       j != shown && (m[j]! matches some (.checking _))
     -- (`B.lean` and the tab behind the link were shown before with the double tick and are only
-    -- passed over, or shown, here: they hold it at rest)
-    let kept := (m[1]! matches some (.passed _)) && (m[4]! matches some (.passed _))
+    -- passed over, or shown, here: at rest each says it was checked when last in front, or
+    -- holds the double tick when it is the shown one)
+    let was (j : Nat) := if j == shown then m[j]! matches some (.passed _) else m[j]! == some .seen
+    let kept := was 1 && was 4
     check (name ++ rest)
       (!hiddenChecking && kept && (shown == 2 || (m[shown]! matches some (.passed _))) &&
         bad.isEmpty)
@@ -2235,8 +2255,12 @@ def diskUnits (check : Check) : IO Unit :=
           tree := { root := dir }, prefs := { statusBar := false } }
       let r ← Stub.new 100 30
       let pf := platformOf (Stub.backend r)
-      check "verdict oracle: three saved, re-checked tabs show the double tick"
-        ((List.range 3).all fun i => s0.tabCheck? i matches some (.passed _)) ""
+      check "verdict oracle: of three saved, re-checked tabs the shown one shows the double tick, \
+          and the two that are not shown the neutral mark of a tab checked when it was last in \
+          front"
+        ((s0.tabCheck? 1 matches some (.passed _)) && s0.tabCheck? 0 == some .seen &&
+          s0.tabCheck? 2 == some .seen && TabCheck.mark .seen == "·")
+        s!"{repr ((List.range 3).map s0.tabCheck?)}"
       let now ← IO.monoMsNow
       -- a loop that has just looked: nothing is due
       let quiet : Shell := { st := s0, diskCheckAt := now, diskCheckFor := (1, b.toString) }
@@ -2259,7 +2283,7 @@ def diskUnits (check : Check) : IO Unit :=
       check "verdict oracle: a tab whose file is gone keeps its text as unsaved changes and has \
           no double tick"
         (st.docs[2]!.buf.lines == #["alpha"] && st.docs[2]!.doc.dirty &&
-          (st.tabCheck? 2 matches some (.elaborated _)) &&
+          st.tabCheck? 2 == some .seen &&
           (st.message.splitOn "C.lean: file deleted on disk").length == 2)
         s!"{repr (st.tabCheck? 2)} {st.message}"
       -- unsaved edits over a file that changes: the text stays, and the mark is not the tick

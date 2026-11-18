@@ -49,6 +49,12 @@ inductive EngineRun where
   the text was handed to it while its tab was not the shown one (a reload from the disk, Replace
   in Files). Not checked in this version until its tab is shown. Never the shown document's. -/
   | unread
+  /-- The engine finished this text, against inputs it confirmed, while its tab was the followed
+  one, and its tab is not the followed one now: nothing confirms it at this moment. Said of every
+  tab but the followed one whose engine still holds that statement (`EngineBridge.publish`), and
+  what `State.verdictOf` makes of a `ready` read for any tab but the followed one. Never a positive
+  state: the rule of the tick starts from `ready`, which only the followed tab can have. -/
+  | seen
   /-- The engine finished the text version the report names, but Lake gave no answer for the file
   (`why`: its lookup took too long, was stopped, failed, or reported imports that are not built),
   so the file was elaborated without the options the project sets for it, and possibly against
@@ -200,7 +206,8 @@ def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option En
 
 /-- Whether the engine item says that a running engine finished the text at generation `gen`,
 against inputs it confirmed and with its project's settings (`EngineRun.ready`, reported for that
-generation). Every positive statement about a document starts from this. -/
+generation). Every positive statement about a document starts from this, and `ready` is read
+only of the followed tab (`State.verdictOf`), so no other tab has a positive mark. -/
 def finishedAt (v : DocVerdict) (gen : Nat) : Bool := v.engine == some (.ready, gen)
 
 /-- Whether the re-check item `c?` is an acceptance of the text at generation `gen`, of a saved
@@ -227,6 +234,14 @@ def replayPassedAt? (v : DocVerdict) (gen : Nat) : Option Nat :=
   match v.kernel with
   | some (.replayPassed n, g) => if g == gen then some n else none
   | _ => none
+
+/-- `v` as it reads for a tab that is not the followed one: an engine item `ready` is `seen`
+(checked when its tab was last the followed one; not confirmed now). Everything else as it
+is. -/
+def notFollowed (v : DocVerdict) : DocVerdict :=
+  match v.engine with
+  | some (.ready, n) => { v with engine := some (.seen, n) }
+  | _ => v
 
 end DocVerdict
 

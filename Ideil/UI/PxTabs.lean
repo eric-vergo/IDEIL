@@ -211,7 +211,7 @@ def checkColor? (s : State) : TabCheck → Option Color
   | .warnings _ | .restricted | .kernelNone _ => some (s.theme.diag .warning).fg
   | .passed _ => some s.theme.success.fg
   | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ | .noProject _
-  | .replayed .. => some s.theme.dim.fg
+  | .replayed .. | .seen => some s.theme.dim.fg
 
 /-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
 item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by a
@@ -233,6 +233,7 @@ def checkIcon? : TabCheck → Option Nat
   | .unconfirmed _ | .noProject _ => some (Codicon.cp "question")
   | .elaborated _ => some (Codicon.cp "dash")
   | .replayed .. => some (Codicon.cp "circle-large")
+  | .seen => some (Codicon.cp "circle-small-filled")
   | .passed _ => some (Codicon.cp "check-all")
   | _ => none
 

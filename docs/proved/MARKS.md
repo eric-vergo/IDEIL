@@ -74,9 +74,21 @@ No tab keeps a verdict. A mark is derived, each time it is drawn, from what an e
    names its file by, when that row is of this very tab; then the rule of the tick compares the row's
    generations with the tab's own, the saved flag and the diagnostics. One hash of the path per tab drawn; no
    text is read.
+4. **Only the followed tab can be positive.** The followed tab is the active tab of the focused editor
+   group: the one document whose engine the bridge reads on every poll (`State.follows`). Every positive mark
+   starts from the engine item `ready` (`DocVerdict.finishedAt`), and `ready` exists for that tab alone:
+   `publish` writes the row of every other tab with `seen` in its place (`DocVerdict.notFollowed`: "its
+   engine finished this text while the tab was last the followed one"), and `State.verdictOf` reads `ready`
+   as `seen` for every tab but the followed one, whatever the board holds (the board of the moment between a
+   tab switch and the next poll still has the left tab's row). So a hidden tab, and the tab shown in the
+   other editor group, show no tick, no ring and no dash, on the tab or beside a declaration: where they
+   were clean when last followed they show one neutral dim mark, `·` (T16). A tab that is shown starts from
+   `seen` and becomes `ready` only by the status step's own reading of its engine, which needs the engine's
+   answer about its inputs at the epoch of that visit: no mark of an earlier visit is shown on the way.
 
-So a tick is on screen only while a record of an engine that runs, and that answered when it was last
-asked, holds a statement of this tab, of these lines, in that engine's present run. The followed tab's row is
+So a tick is on screen only on the followed tab, and only while a record of an engine that runs, and that
+answered when it was last asked, holds a statement of this tab, of these lines, in that engine's present
+run. The followed tab's row is
 this poll's reading of its engine, and while that engine states a finished check that is not confirmed, the
 row says what the record says: `?` with the reason once what the engine said was taken back. What two reviews found one case at a time follows from the rule and has
 no code of its own: a renamed file or folder (another path: no row), a tab closed and opened again (another
@@ -97,16 +109,23 @@ the mark from before can stand for at most:
 | What changes | Bound |
 |---|---|
 | the tab's text, by the editor | none: the generation is compared when the mark is drawn |
-| the tab's lines without its generation moving (a defect in the editor) | the next poll for the followed tab; for the others the first poll 250 ms after the last reading (the lines are compared) |
+| which tab is the followed one | none: decided when the mark is drawn (`State.follows`); a tab that is not followed has no positive mark |
+| the followed tab's lines without its generation moving (a defect in the editor) | the next poll (the lines are compared) |
 | the followed tab's engine ends, stops or begins another run | the next poll |
-| another tab's engine ends or begins another run | the first poll 250 ms after the last reading of the engines (`Config.holdMs`), plus the time the engine needs to see its worker's output end |
-| a link on a tab's path is given another target | the first poll 250 ms after the last reading: the tab then has no statement, and the followed tab is opened anew with its project looked up again ("Checking again: its path leads to another file than the one that was checked") |
-| the project's settings: the `lean-toolchain`, `lakefile.lean`, `lakefile.toml` or `lake-manifest.json` of the workspace's own folder or of a package it has on local disk (a path dependency, a clone under `.lake/packages`) | 2 s (`Config.inputsPollMs`), for every tab, shown or not: every round compares the settings of every project an engine was created for (`settingsToken` over `Project.settingsScan`: each file's name, a 64-bit hash of its text, its modification time and size, and the workspace root) |
-| an engine's worker stops answering without ending (it is stopped, or hangs) while it states a finished check | the engine's next question about its inputs plus 1.5 s (`Config.inputsAnswerMs`): an own engine that does not answer in that time has what it said taken back in its record. Its tab says `?` ("its engine does not answer"), shown or not; for the followed tab that is 3.5 s, and its status item reads `supervised ○ (not answering)`; for another tab, its turn (the row "an import rebuilt outside IDEiL") plus 1.5 s. The engine is asked again when its question returns (after 12 s at most for a stopped worker), and an answer that comes after the 1.5 s is read by nobody |
+| a link on the followed tab's path is given another target | the first poll 250 ms after the path was last resolved (`Config.holdMs`): the tab is opened anew with its project looked up again ("Checking again: its path leads to another file than the one that was checked") |
+| the project's settings: the `lean-toolchain`, `lakefile.lean`, `lakefile.toml` or `lake-manifest.json` of the workspace's own folder or of a package it has on local disk (a path dependency, a clone under `.lake/packages`) | 2 s (`Config.inputsPollMs`): every round compares the settings of every project an engine was created for (`settingsToken` over `Project.settingsScan`: each file's name, a 64-bit hash of its text, its modification time and size, and the workspace root) |
+| the followed tab's worker stops answering without ending (it is stopped, or hangs) while it states a finished check | its next question about its inputs plus 1.5 s (`Config.inputsAnswerMs`), 3.5 s in all: an own engine that does not answer in that time has what it said taken back in its record. The tab says `?` ("its engine does not answer") and its status item reads `supervised ○ (not answering)`. The engine is asked again when its question returns (after 12 s at most for a stopped worker), and an answer that comes after the 1.5 s is read by nobody |
 | an import rebuilt by a build IDEiL ran | at once, every engine |
-| an import rebuilt outside IDEiL | 2 s for the followed tab; for the others 2 s × ⌈T ÷ 20000⌉, where T is the number of build products all the other tabs' engines track (`Config.inputsBudget`: they are asked in turn, as many a round as fit; with no more than 20000 tracked files in all, every one every round). Measured with five hidden tabs that import Mathlib: up to 5.3 s against the formula's 6 s |
+| an import rebuilt outside IDEiL | 2 s for the followed tab. The engines of the other tabs are not asked: those tabs show no positive mark, and each is asked when its tab is shown, before anything is said of it |
 | the file on disk | 2 s (the loop's look at the disk, "The file behind a tab") |
 | trust taken back by **Stop Trusting** | at once (every engine of the folder is stopped) |
+
+**The tabs that are not followed** show no positive mark, so nothing above is a bound on a tick of theirs.
+Their rows are read again from their engines when a record changed, when trust may have changed, and at the
+first poll one second after the last such reading (`hiddenHoldMs`, four times `Config.holdMs`): that is how
+long such a tab can go on saying `·` after its worker ended or began another run (it then says `?`), or
+after a link on its path was given another target. A worker of such a tab that stops answering is found
+when the tab is shown.
 
 **How often a poll comes, and when a changed mark is on screen.** In the terminal the loop polls the bridge on
 every tick, and a tick waits at most 50 ms for input. In the GUI the bridge is polled every 100 ms while
@@ -119,7 +138,9 @@ constants, not measured.
 **One silent engine and the others.** Each engine is asked about its inputs on a task of its own, and an
 engine that gave no answer is kept by its own key (`Shared.inputsSilent`), in front or not: its silence
 holds up no other engine's answer about its inputs, beyond the round that was in flight (1.5 s at most). The
-tab shown after a tab whose worker is stopped is asked at once. The bridge's other requests are one at a
+tab shown after a tab whose worker is stopped is asked at once; shown with nothing changed, a tab that was
+checked holds its double tick again without a new check of the file (measured in the terminal: 0.1 s after
+the press, `test_hidden_tab_shows_no_tick_and_none_before_its_engine_confirms`). The bridge's other requests are one at a
 time for the editor (the declaration statuses, the re-check, the replay): one that is out with a worker that
 stopped is waited for until its own limit (12 s for the statuses; for the re-check its 30 s and the ten
 minutes its export may take) before the same request is made for another tab. That delays a dash or a
@@ -167,6 +188,11 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
   (`hiddenBusyWhy`); the engine of its file holds another tab's text (`otherTabWhy`); or an engine has
   reported on the tab and none is kept for its file under the name it has now (`State.notKeptWhy`: the
   engine followed another tab, was closed, or the file was renamed).
+- `seen` ⇔ the tab is not the followed one and the record of its file's engine holds a `ready` statement of
+  it that the engine still stands behind (`liveVerdict`). It is what `publish` writes in the place of `ready`
+  for every tab but the followed one, and what `State.verdictOf` reads in the place of `ready` for every tab
+  but the followed one. It is never positive: `DocVerdict.finishedAt` is false of it, so the rule of the
+  tick, the ring and the dash all fail.
 - `unread` ⇔ an engine is kept for the file and has made no statement of the text it holds: the text was
   handed to it while the tab was hidden (a reload from the disk, Replace in Files). The tab shows `Δ`.
 - **A hidden tab says "checking" only while its engine says so.** A statement `busy` is published as `busy`
@@ -261,10 +287,11 @@ hover text (`TabCheck.describe`).
 | T10 | `⚠N` / the count | warning | `ready`, no errors, no rejection, N > 0 warnings (a `sorry` is a warning) | "No errors, N warnings" |
 | T11 | `K⟳` / clock | dim | `ready`, clean, and a replay or re-check of this text is still to come (a replay verdict of another generation counts as still to come) | "No errors or warnings; the second check is still running" |
 | T12 | `K-` / unverified | warning | `ready`, clean, and either Lean's own kernel is switched off (`IDEIL_KERNEL=skip`) **and the re-check has not accepted this saved text**, or the re-check declined or ended without a verdict | "No errors or warnings from Lean's elaborator, but not checked by any kernel: Lean's own kernel is switched off (kernel: NONE), and no second checker has checked this text: WHY" / "… the verified re-check declined: REASON" / "… ended without a verdict: REASON" |
-| T13 | `✓✓` / check-all (**the only tick**) | **success** | the rule of the tick (`ready` for this generation, the buffer **saved**, the re-check's verdict for **this generation** `accepted`), and no errors, no warnings, nothing pending or declined (`kernelOf`: `accepted?`). Also with Lean's own kernel switched off: the mark follows what was checked | "No errors or warnings; this saved version was re-checked by a second checker (the verified re-check of the saved file), which accepted it"; with the kernel off it goes on "; Lean's own kernel was switched off while it was elaborated (kernel: NONE)" |
-| T13b | `K+` / circle-large (**a ring, not a tick**) | **dim, never the success colour** | as T13 without the re-check's acceptance, and the lean4lean replay of this generation passed (saved or not: the replay is of the engine's text). The replay covers the declarations of the open file; a constant taken from an imported module is taken as given, so a theorem proved from a forged constant of an import is replayed without complaint | "No errors or warnings; lean4lean replayed this file's own declarations and accepted them (N). Constants taken from imported modules were not replayed: they are taken as given. Not re-checked with everything it uses: WHY" |
-| T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | as T13 but without that acceptance, on a route where Lean's own kernel runs inline (`cpp`, also the external engine's): unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check is of the saved file: it runs after a save)", "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, or why the checker program was refused, `pinProblem?`), "not re-checked yet (the re-check runs after a save, and after an open or an engine restart when the file has no errors, with its tab shown)" (`CheckRun.recheckWhen`), "the text changed since the re-check (it runs again after a save or an engine restart)". No word of it says kernel, accepted, verified or proved |
+| T13 | `✓✓` / check-all (**the only tick**) | **success** | **the followed tab only** (the active tab of the focused editor group): the rule of the tick (`ready` for this generation, the buffer **saved**, the re-check's verdict for **this generation** `accepted`), and no errors, no warnings, nothing pending or declined (`kernelOf`: `accepted?`). Also with Lean's own kernel switched off: the mark follows what was checked | "No errors or warnings; this saved version was re-checked by a second checker (the verified re-check of the saved file), which accepted it"; with the kernel off it goes on "; Lean's own kernel was switched off while it was elaborated (kernel: NONE)" |
+| T13b | `K+` / circle-large (**a ring, not a tick**) | **dim, never the success colour** | the followed tab only: as T13 without the re-check's acceptance, and the lean4lean replay of this generation passed (saved or not: the replay is of the engine's text). The replay covers the declarations of the open file; a constant taken from an imported module is taken as given, so a theorem proved from a forged constant of an import is replayed without complaint | "No errors or warnings; lean4lean replayed this file's own declarations and accepted them (N). Constants taken from imported modules were not replayed: they are taken as given. Not re-checked with everything it uses: WHY" |
+| T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | the followed tab only: as T13 but without that acceptance, on a route where Lean's own kernel runs inline (`cpp`, also the external engine's): unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check is of the saved file: it runs after a save)", "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, or why the checker program was refused, `pinProblem?`), "not re-checked yet (the re-check runs after a save, and after an open or an engine restart when the file has no errors, with its tab shown)" (`CheckRun.recheckWhen`), "the text changed since the re-check (it runs again after a save or an engine restart)". No word of it says kernel, accepted, verified or proved |
 | T15 | (none) | | `ready`, clean, but the kernel item was never reported (`KernelRun.unknown`): nothing is known, so nothing is shown | |
+| T16 | `·` / circle-small-filled (**a dot: not a tick, not a dash**) | **dim, never the success colour** | **a tab that is not the followed one** (hidden, or shown in the other editor group): the engine item is `seen` for this generation (its engine finished this text, against inputs it confirmed, while the tab was last the followed one, and still holds that statement: the same lines, the same run, no error, the same finished version), no progress line, and the diagnostics name no error, no warning and no kernel rejection (with those: T8, T9, T10, which err on the safe side). Whatever the tab showed when it was last followed (`✓✓`, `K+`, `–`, `K⟳`, `K-`) is this one mark: nothing confirms it now | "No errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it is checked again when it is shown" |
 
 The hover also lists the engine, kernel and check items and the engine's workers with their memory
 (`manual/Manual/Guide/Window.lean`, the status bar section). A press on the tab's mark shows the same

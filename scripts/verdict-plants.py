@@ -80,8 +80,8 @@ PLANTS = {
          "      else if false && st.run != sd.run then (un newRunWhy, some newRunWhy)")]),
     "alias": ("of two tabs of one file, the statement of one is read as the other's", [
         (POLL, "      if sd.uid != d.uid then\n", "      if false && sd.uid != d.uid then\n"),
-        (POLL, "      rows := rows.push { path, uid := sd.uid, verdict := v }",
-         "      rows := rows.push { path, uid := d.uid, verdict := v }")]),
+        (POLL, "      rows := rows.push { path, uid := sd.uid, verdict := v.notFollowed }",
+         "      rows := rows.push { path, uid := d.uid, verdict := v.notFollowed }")]),
     "busy": ("the status step writes \"busy\" over the engine's own statement while the engine is "
              "finished and not yet confirmed on this visit", [
                  (POLL, "      if claims || st.busy || !stated then", "      if true then")]),
@@ -113,20 +113,26 @@ PLANTS = {
     "launch": ("the launch opens one tab per spelling of a file", [
         (APP, "    return (← real a) == (← real b)", "    return false && (← real a) == (← real b)")]),
     "no-answer": ("an engine that gives no answer about its inputs changes nothing", [
-        (POLL, "      | Guard.qualify a.guard noAnswerWhy\n        if front then loc := { loc with "
-         "inputsEpoch? := none }\n        continue\n", "      | continue\n")]),
+        (POLL, "      | if let some g := a.guard? then Guard.qualify g noAnswerWhy\n        if front then "
+         "loc := { loc with inputsEpoch? := none }\n        continue\n", "      | continue\n")]),
     "front-no-answer": ("the engine in front that gives no answer keeps what it said in its record "
                         "(only a kept engine's statement is taken back)", [
-                            (POLL, "      | Guard.qualify a.guard noAnswerWhy\n        if front then",
-                             "      | if !a.front then Guard.qualify a.guard noAnswerWhy\n        "
-                             "if front then")]),
+                            (POLL, "      | if let some g := a.guard? then Guard.qualify g noAnswerWhy\n",
+                             "      | if let some g := a.guard? then if !a.front then Guard.qualify g "
+                             "noAnswerWhy\n")]),
     "front-key": ("the silence of the engine in front is kept by place, not by engine: the engine "
                   "shown next waits for the silent one's question", [
-                      (POLL, "  let fk ← frontKey br\n  let front? : Option InputsAsk",
-                       "  let fk := \"\"\n  let front? : Option InputsAsk")]),
+                      (POLL, "  let fk ← frontKey br\n  let guard? ← br.sh.guard.get",
+                       "  let fk := \"\"\n  let guard? ← br.sh.guard.get")]),
     "taken-back-row": ("the followed tab says it is being checked while what its engine said was "
                        "taken back", [
                            (POLL, "    else if let some why := takenBack? then .unconfirmed why\n", "")]),
+    "not-followed": ("a tab that is not the followed one is published and read as `ready`: a hidden "
+                     "tab shows the tick it had", [
+                         (POLL, "      rows := rows.push { path, uid := sd.uid, verdict := v.notFollowed }",
+                          "      rows := rows.push { path, uid := sd.uid, verdict := v }"),
+                         ("Ideil/UI/State/Groups.lean", "  if s.follows d then v else v.notFollowed",
+                          "  if s.follows d || true then v else v.notFollowed")]),
     "hashed": ("the settings are told apart by time and size alone, not by their text", [
         (CONFIG, "    h := mixHash h f.text", "    h := mixHash h 5")]),
     "dependencies": ("only the four files of the workspace's own folder are a project's settings", [

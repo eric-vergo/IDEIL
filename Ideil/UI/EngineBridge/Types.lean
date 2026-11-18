@@ -266,6 +266,9 @@ structure Local where
   /-- When the statements of the tabs that are not the followed one were last read from their
   engines and the tabs' paths last resolved (ms; `publish`). -/
   lastHoldMs : Nat := 0
+  /-- When the followed tab's path was last resolved again (ms; the status step of `poll`, every
+  `Config.holdMs`). -/
+  lastKeyMs : Nat := 0
   /-- The bridge's version counter (`Shared.rev`) when those statements were last read (`none`:
   never): another value means a record changed since. -/
   boardRev : Option Nat := none
@@ -301,9 +304,6 @@ structure Local where
   /-- A build ended: every kept engine is asked about its inputs at once, and the documents of an
   engine that does not track them count as changed. -/
   inputsSweep : Bool := false
-  /-- Which kept engine of a tab that is not the followed one is asked first in the next round
-  (`Config.inputsBudget`). -/
-  inputsCursor : Nat := 0
 
 /-- What the bridge keeps beside each engine of its document pool (`Shared.pool`): the kind and
 workspace it was created for, its project, the text it holds, and the document's view state
@@ -338,9 +338,6 @@ structure DocMember where
   /-- The project's settings are no longer the ones the engine was created for
   (`settingsToken`): a new engine takes its place when its tab is shown. -/
   stale : Bool := false
-  /-- How many build products the engine tracked at its last answer about its inputs
-  (`Config.inputsBudget`). -/
-  tracked : Nat := 0
   /-- A note of the engine's status read while its tab was not the followed one
   (`Engine.EngineStatus.note?` is given once): shown when the tab is. -/
   note? : Option String := none
@@ -361,9 +358,10 @@ structure InputsAnswer where
   epoch : Nat
   /-- The round followed a build. -/
   afterBuild : Bool
-  /-- The record of the engine asked: an engine that gave no answer has what it said taken back
-  there, wherever the engine is by the time the round is read. -/
-  guard : IO.Ref Guard
+  /-- The record of the engine asked (`none`: an engine used without one, which says nothing of
+  any document): an engine that gave no answer has what it said taken back there, wherever the
+  engine is by the time the round is read. -/
+  guard? : Option (IO.Ref Guard)
   /-- The answer (`none`: it gave none in time, or threw). -/
   answer : Option Engine.InputsState
 
