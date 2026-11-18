@@ -27,10 +27,12 @@ key Down
 expect Ln 33,
 type i
 expect ● token\.attribute
+# (the switch of mode is prepared by a job: each press is waited for by the theme's name in the
+# header, which the header's Mode control `Dark|Light` and the first theme's name do not show)
 type m
-expect Light
+expect IDEiL Light ● edited
 type m
-expect Dark
+expect IDEiL Dark ● edited
 # the editor's tab, then the command
 click 3 1
 expect_row -1 te\.lean

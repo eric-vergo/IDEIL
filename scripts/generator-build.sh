@@ -8,8 +8,10 @@
 # generator/lake-manifest.json pins every package the generator is built from: verso-blueprint,
 # verso and subverso from the project's forks (the revisions the shared test projects use) and their
 # dependencies, among them PILean (which lays out and draws the dependency graph) and LeAnTeX.
-# Each must be in generator/.lake/packages/<dir> at its pinned revision; a missing one is filled
-# from a checkout already on this machine, in this order:
+# Each must be in generator/.lake/packages/<dir> at its pinned revision; a missing one, and one that
+# is there at another revision or with local changes, is filled from a checkout already on this
+# machine (a folder at another revision is replaced only when such a checkout is found; otherwise
+# the run fails and names the revision the folder is at), in this order:
 #   1. the folders in IDEIL_GENERATOR_SOURCES (colon-separated): each holds package checkouts by
 #      their Lake folder names (a .lake/packages), or is itself a git clone of one package;
 #   2. the main checkout's generator/.lake/packages (when this tree is a git worktree);
@@ -41,7 +43,7 @@ for a in "$@"; do
   case "$a" in
     --fetch) fetch=1 ;;
     --pins) pins=1 ;;
-    -h|--help) sed -n '4,31p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,33p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--fetch] [--pins]" >&2; exit 2 ;;
   esac
 done
@@ -81,33 +83,49 @@ at_rev() {
     [ -z "$(git -C "$1" status --porcelain --untracked-files=no 2>/dev/null)" ]
 }
 # fill NAME DIR REV URL: generator/.lake/packages/DIR at REV, from a local source (or --fetch).
+# A folder that is there at another revision (or with local changes) is replaced once a source
+# with REV is found, and said so; when none is found it is left as it is and the failure names the
+# revision it is at, so a stale folder is never built from and never silently kept.
 fill() {
-  local name="$1" d="$2" rev="$3" url="$4" dest="$gen/.lake/packages/$2" c
+  local name="$1" d="$2" rev="$3" url="$4" dest="$gen/.lake/packages/$2" c had="" was=""
   if at_rev "$dest" "$rev"; then return 0; fi
-  rm -rf "$dest"; mkdir -p "$gen/.lake/packages"
+  if [ -e "$dest" ]; then
+    had="$(git -C "$dest" rev-parse HEAD 2>/dev/null || echo "no git revision")"
+    [ "$had" = "$rev" ] && had="$rev with local changes"
+    was=" (the folder was at $had)"
+  fi
+  mkdir -p "$gen/.lake/packages"
   while IFS= read -r c; do
     [ -d "$c" ] || continue
+    [ "$c" = "$dest" ] && continue
     if at_rev "$c" "$rev" && [ "$(basename "$c")" = "$d" ]; then
       # the copy's remote becomes the manifest's URL, which Lake compares (another spelling, such
       # as a trailing .git, would make it clone the package again)
+      rm -rf "$dest"
       cp -c -R "$c" "$dest" && git -C "$dest" remote set-url origin "$url" &&
-        { echo "   $name $rev: copied from $c"; return 0; }
+        { echo "   $name $rev: copied from $c$was"; return 0; }
       rm -rf "$dest"
     fi
     # a partial clone may lack the files of a revision and would fetch them: not a source
     if [ "$(git -C "$c" config --get remote.origin.promisor 2>/dev/null)" = true ]; then continue; fi
     if git -C "$c" rev-parse --git-dir >/dev/null 2>&1 &&
         GIT_NO_LAZY_FETCH=1 git -C "$c" cat-file -e "$rev^{commit}" 2>/dev/null; then
+      rm -rf "$dest"
       GIT_NO_LAZY_FETCH=1 git clone -q --no-checkout "$c" "$dest" &&
         GIT_NO_LAZY_FETCH=1 git -C "$dest" checkout -q --detach "$rev" &&
-        git -C "$dest" remote set-url origin "$url" && { echo "   $name $rev: cloned from $c"; return 0; }
+        git -C "$dest" remote set-url origin "$url" &&
+        { echo "   $name $rev: cloned from $c$was"; return 0; }
       rm -rf "$dest"
     fi
   done < <(candidates "$d")
   if [ "$fetch" = 1 ]; then
-    git clone -q --no-checkout "$url" "$dest" && git -C "$dest" checkout -q --detach "$rev" &&
-      { echo "   $name $rev: fetched from $url"; return 0; }
     rm -rf "$dest"
+    git clone -q --no-checkout "$url" "$dest" && git -C "$dest" checkout -q --detach "$rev" &&
+      { echo "   $name $rev: fetched from $url$was"; return 0; }
+    rm -rf "$dest"
+  fi
+  if [ -n "$had" ] && [ -e "$dest" ]; then
+    echo "generator-build: $name: generator/.lake/packages/$d is at $had, generator/lake-manifest.json pins $rev, and no checkout on this machine holds that revision: the folder is left as it is and nothing is built from it" >&2
   fi
   echo "generator-build: $name at $rev is not on this machine (IDEIL_GENERATOR_SOURCES names folders of checkouts; --fetch clones it from $url; scripts/bundle-app.sh --no-generator builds the app without the generator)" >&2
   return 1
