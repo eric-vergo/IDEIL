@@ -607,6 +607,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.wait_until(lambda x: not x.engine_workers(), "the workers to end", timeout=30)
 
         def marks(x):
+            """The marks of `B.lean` and `A.lean` on the rows below the banner."""
             x.pump()
             both = []
             for name in ("B.lean", "A.lean"):
