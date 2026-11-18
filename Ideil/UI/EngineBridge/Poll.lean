@@ -461,36 +461,37 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
       -- `Config.inputsAnswerMs`: an engine that has not answered by then (its worker is stopped
       -- or hangs) counts as one that cannot say (`untracked`), is not asked again while that
       -- question is still out (`Shared.inputsSilent`), and holds up no other engine's answer
-      let mut waiting :
-          Array (InputsAsk × Task (Except IO.Error (Option Engine.InputsState))) := #[]
+      -- (each question with a cell its task fills when the engine has answered, before the task
+      -- takes the engine off the list of silent ones: the round reads the cell, so an engine
+      -- that the round puts on that list is always taken off it by its own task afterwards)
+      let mut waiting : Array (InputsAsk × IO.Ref (Option (Option Engine.InputsState))) := #[]
       for a in asks do
         let k := a.key
         let e := a.engine
-        let t ← IO.asTask (prio := .dedicated) do
+        let cell ← IO.mkRef (none : Option (Option Engine.InputsState))
+        let _ ← IO.asTask (prio := .dedicated) do
           -- (an engine that throws gave no answer)
           let i ← try some <$> e.inputs catch _ => pure none
+          cell.set (some i)
           br.sh.inputsSilent.modify (·.filter (· != k))
-          return i
-        waiting := waiting.push (a, t)
+        waiting := waiting.push (a, cell)
       let deadline := (← IO.monoMsNow) + br.cfg.inputsAnswerMs
-      while !(← waiting.allM fun (_, t) => IO.hasFinished t) &&
+      while !(← waiting.allM fun (_, c) => return (← c.get).isSome) &&
           (← IO.monoMsNow) < deadline do
         IO.sleep 5
-      for (a, t) in waiting do
+      for (a, cell) in waiting do
         let answer (i : Option Engine.InputsState) : InputsAnswer :=
           { key := a.key, front := a.front, epoch := a.epoch, afterBuild, guard? := a.guard?,
             answer := i }
-        if ← IO.hasFinished t then
-          let i := match t.get with
-            | .ok i => i
-            | .error _ => none
-          br.sh.inputsAnswers.modify (·.push (answer i))
-        else
+        match ← cell.get with
+        | some i => br.sh.inputsAnswers.modify (·.push (answer i))
+        | none =>
           -- an answer that comes after this is read by nobody: the engine is asked again once
           -- its question has returned
           br.sh.inputsSilent.modify fun ks => if ks.contains a.key then ks else ks.push a.key
-          -- (answered meanwhile: the mark set a moment ago goes again)
-          if ← IO.hasFinished t then br.sh.inputsSilent.modify (·.filter (· != a.key))
+          -- (answered meanwhile: its task may have taken it off the list before it was put
+          -- there, so it is taken off here; a task that answers after this takes it off itself)
+          if (← cell.get).isSome then br.sh.inputsSilent.modify (·.filter (· != a.key))
           br.sh.inputsAnswers.modify (·.push (answer none))
       br.sh.inputsRounds.modify (· + 1)
     finally

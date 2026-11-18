@@ -555,7 +555,21 @@ def Run.assert (run : Run) (sh : Shell) (lvl : Level) (what : String) : IO Bool 
     if let some v ← violation run.w sims sh.st j lvl then
       ok := false
       if (← run.bad.get).size < 8 then
-        run.bad.modify (·.push s!"after {what}{if lvl == .settled then " (at rest)" else ""}: {v}")
+        -- (what the bridge holds, for whoever reads a violation)
+        let loc ← run.br.loc.get
+        let simNote ← match sims[j]? with
+          | some (some x) => do
+            let x ← x.get
+            pure s!"stand-in: silent {x.silent}, answers held {x.holdInputs}, asked {x.asked}, \
+              incarnation {x.incarnation}, runs {x.runs}, finished {x.finished.isSome}"
+          | _ => pure "no stand-in"
+        let note := s!" [bridge: follows {loc.path}, no engine {loc.noEngine}, label \
+          {repr loc.label}, op epoch {← run.br.sh.opEpoch.get}, inputs confirmed at \
+          {loc.inputsEpoch?}, silent keys {← run.br.sh.inputsSilent.get}, front key \
+          {repr (← EngineBridge.frontKey run.br)}, a round in flight \
+          {← run.br.sh.inputsBusy.get}, rounds {← run.br.sh.inputsRounds.get}; {simNote}]"
+        run.bad.modify (·.push
+          s!"after {what}{if lvl == .settled then " (at rest)" else ""}: {v}{note}")
   return ok
 
 /-- The most steps any wait of this module takes: a guard against a run that hangs, far above
@@ -2080,6 +2094,19 @@ def aliasedHiddenRun : IO (Option TabCheck × Option TabCheck × Array String) :
     let sh ← run.showNextN sh 2 "the notes shown, one file hidden under two names"
     return (sh.st.tabCheck? 0, sh.st.tabCheck? 3, ← run.bad.get)
 
+/-- The launch on `src/A.lean`, its second spelling `link/A.lean` and `src/B.lean` of the wide
+scene's files (`initialState`, what both programs start with): the tabs' paths below the scene's
+folder, and how many tabs there are. -/
+def launchRun : IO (Array String × Nat) :=
+  withTempDir fun dir => do
+    let files ← wideFiles dir "alpha\n" "beta\n"
+    let st ← initialState #[files[0]!, files[3]!, files[1]!] "" 100 30
+    let root := (← realOf dir).toString
+    let rel (p : System.FilePath) : IO String := do
+      let r := (← realOf p).toString
+      return if r.startsWith root then (r.drop (root.length + 1)).toString else r
+    return (← st.docs.mapM fun d => rel d.doc.path, st.docs.size)
+
 /-- Restart Engine on the shown, re-checked `src/A.lean` while an answer of Lake is kept for its
 workspace. Whether that kept answer was there before and is forgotten after, how many engines
 the bridge created for the restart, the tab's mark at rest, and the oracle's violations. -/
@@ -2193,6 +2220,10 @@ def ground (check : Check) : IO Unit := do
     (before && forgot && made ≥ 1 && (a matches some (.passed _)) && bad.isEmpty)
     s!"kept before {before}, forgotten {forgot}, engines created {made}, {repr a} \
       {bad.toList.take 2}"
+  let (names, n) ← launchRun
+  check "verdict oracle: a file named twice at launch, by its path and through a link to its \
+      folder, gets one tab under the first spelling, beside the tab of another file"
+    (n == 2 && names == #["src/A.lean", "src/B.lean"]) s!"{n} tabs: {names}"
   let (c, own, bad) ← retargetedRun
   check "verdict oracle: a link on the shown tab's path given another target: the tab is checked \
       again by a worker started for the file it now names, and the oracle finds no mark to refuse"
