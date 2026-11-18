@@ -60,6 +60,8 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 
 {apiDecl Ideil.UI.State.kernelOf}
 
+{apiDecl Ideil.UI.State.notKeptWhy}
+
 {apiDecl Ideil.UI.State.tabCheck?}
 
 {apiDecl Ideil.UI.State.uncheckedOpen}

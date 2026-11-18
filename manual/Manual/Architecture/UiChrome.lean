@@ -120,7 +120,8 @@ every tab's is derived, each time it is drawn, from what the engine of its file 
 last handed to the engine), its diagnostics and its declarations' kernel verdicts. No tab keeps a
 verdict: the engine bridge keeps one record beside each engine and publishes them as the board
 ({name Ideil.UI.EngineUpdate.board}`EngineUpdate.board`, replaced as a whole;
-{ref "arch-engine"}[The Lean Engine]). A positive state is a statement of a running engine about that text
+{ref "arch-engine"}[The Lean Engine]). A positive state is a statement of a running engine about
+that text
 and its inputs: the bridge reports {name Ideil.UI.EngineRun.ready}`EngineRun.ready` only when the
 engine stated the version finished and confirmed that the build products it imported are the ones
 on disk (asked once before, then every two seconds for the shown document, the kept engines of

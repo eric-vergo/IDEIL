@@ -37,6 +37,10 @@ tag := "api-Ideil.UI.EngineReport-types"
 
 {apiDecl Ideil.UI.DocVerdict}
 
+{apiDecl Ideil.UI.Board}
+
+{apiDecl Ideil.UI.Board.Row}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.EngineReport-defs"
@@ -52,6 +56,8 @@ tag := "api-Ideil.UI.EngineReport-defs"
 
 {apiDecl Ideil.UI.CheckRun.isVerdict}
 
+{apiDecl Ideil.UI.CheckRun.recheckWhen}
+
 {apiDecl Ideil.UI.CheckRun.notRun?}
 
 {apiDecl Ideil.UI.CheckRun.qualifier?}
@@ -65,3 +71,11 @@ tag := "api-Ideil.UI.EngineReport-defs"
 {apiDecl Ideil.UI.DocVerdict.recheckAccepted}
 
 {apiDecl Ideil.UI.DocVerdict.replayPassedAt?}
+
+{apiDecl Ideil.UI.Board.empty}
+
+{apiDecl Ideil.UI.Board.ofRows}
+
+{apiDecl Ideil.UI.Board.find?}
+
+{apiDecl Ideil.UI.Board.toRows}

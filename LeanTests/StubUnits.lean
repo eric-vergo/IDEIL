@@ -140,6 +140,7 @@ import LeanTests.SymbolTiming
 import LeanTests.SymlinkOperations
 import LeanTests.SymlinkScanDeleteDialogs
 import LeanTests.TabCheckStates
+import LeanTests.TabMarkCost
 import LeanTests.TabStripRegressions
 import LeanTests.TargetsFile
 import LeanTests.TermToolchain
@@ -246,6 +247,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   WebTabs.run ck  -- web tabs, jumps, Reveal, the site server (LeanTests/WebTabs.lean)
   PixelChromeBase.run ck  -- pixel chrome foundation (LeanTests/PixelChromeBase.lean)
   PixelChromeBase.timing ck
+  TabMarkCost.timing ck  -- a timing unit: the marks of a 20-tab window read no text
   PixelChrome.run ck  -- the chrome rebuild (LeanTests/PixelChrome.lean)
   VisualPolish.run ck
   PixelChrome.tabs ck

@@ -122,7 +122,8 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
   -- opens no second tab; the first spelling names the tab
   let sameFile (a b : System.FilePath) : IO Bool := do
     if Path.absOf a cwd == Path.absOf b cwd then return true
-    return (← Ideil.Project.ConfigDir.canonicalPath a) == (← Ideil.Project.ConfigDir.canonicalPath b)
+    let real := Ideil.Project.ConfigDir.canonicalPath
+    return (← real a) == (← real b)
   for p in paths do
     -- an image tab that waits for its probe, a task the loop starts (`syncImageProbes`): an
     -- unreadable header closes it and says why

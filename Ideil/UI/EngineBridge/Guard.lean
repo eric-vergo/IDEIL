@@ -14,9 +14,9 @@ import Ideil.UI.EngineReport
 The engine-side record of every verdict: a `Guard` travels with each engine the bridge uses and
 holds, per document the engine has open, the one statement the bridge last made of it (`Said`: for
 which tab, which generation of its text and which lines, in which run of the engine, of which
-finished version). Nothing else in the editor keeps a verdict: the tabs' marks are derived from these
-records each time the bridge publishes them (`EngineBridge.publish`), and a record that is gone is
-a mark that is gone.
+finished version). Nothing else in the editor keeps a verdict: the tabs' marks are derived from
+these records each time the bridge publishes them (`EngineBridge.publish`), and a record that is
+gone is a mark that is gone.
 
 **The record cannot outlive what it is about.** The bridge never holds an engine without its
 guard: `Guard.wrap` returns the engine with every operation that changes what it holds going

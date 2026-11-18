@@ -288,7 +288,8 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
       if failed > 0 then some s!"{failed} declaration{if failed == 1 then "" else "s"} failed"
       else none
   let weak :=
-    if dirty then s!"it has unsaved changes (the re-check is of the saved file; {CheckRun.recheckWhen})"
+    if dirty then
+      s!"it has unsaved changes (the re-check is of the saved file; {CheckRun.recheckWhen})"
     else if c == .accepted then s!"the text changed since the re-check ({CheckRun.recheckWhen})"
     else c.notRun?.getD "not re-checked yet"
   -- what was skipped (Lean's kernel inside the elaborating process) and what did not run either

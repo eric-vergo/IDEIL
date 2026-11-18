@@ -34,6 +34,8 @@ tag := "api-Ideil.UI.Scene.Build-defs"
 
 {apiDecl Ideil.UI.Scene.Build.doc}
 
+{apiDecl Ideil.UI.Scene.Build.said}
+
 {apiDecl Ideil.UI.Scene.Build.start}
 
 {apiDecl Ideil.UI.Scene.Build.regrid}

@@ -165,7 +165,7 @@ structure Sim where
   /-- Which engine the bridge created for the file this is the ground truth of (`spawn` counts
   them): an engine created before it, which the bridge still holds for a moment and then shuts
   down, changes nothing here. -/
-  owner : Nat := 0
+  incarnation : Nat := 0
 deriving Inhabited
 
 /-- Waits while `held` is true of `sim` (a forced order of events, `forced`); the bound is a
@@ -199,31 +199,31 @@ def diag (sev : Ideil.Engine.Severity) : Diagnostic :=
 /-- The stand-in engine over `sim`: it finishes a text a few status reads after it was given it,
 answers a re-check from `truth`, says whether the inputs it loaded are the current ones, and,
 once dead, reports "not busy, no error" three times before it reports the exit. `me`: its number
-among the engines created for the file (`Sim.owner`); what is handed to an engine that another
+among the engines created for the file (`Sim.incarnation`); what is handed to an engine that another
 has replaced, and its shutdown, change nothing. -/
 def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   openDoc _ t := do
     let wait ← w.rand 3
     let loaded ← w.inputs.get
-    sim.modify fun s => if s.owner != me then s else
+    sim.modify fun s => if s.incarnation != me then s else
       { s with held := t, version := 0, alive := true, loaded, wait,
                finished := none, deadReads := 0, runs := s.runs + 1 }
   update v t := do
     waitWhile sim (·.holdUpdate)
     let wait ← w.rand 3
     -- a dead worker takes nothing, but its supervisor keeps the text for the worker that follows
-    sim.modify fun s => if s.owner != me then s else
+    sim.modify fun s => if s.incarnation != me then s else
       { s with held := t, version := v, wait, finished := none }
   restart := do
     let wait ← w.rand 3
     let loaded ← w.inputs.get
-    sim.modify fun s => if s.owner != me then s else
+    sim.modify fun s => if s.incarnation != me then s else
       { s with alive := true, loaded, wait, finished := none, deadReads := 0,
                runs := s.runs + 1 }
   status := do
     sim.modifyGet fun s =>
       -- (an engine another one took the place of answers as one that ended)
-      if s.owner != me then
+      if s.incarnation != me then
         ({ busy := false, progressLine := none, label := "sim", run := 0,
            lastError := some "replaced" }, s)
       else if !s.alive then
@@ -241,7 +241,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   runs := return (← sim.get).runs
   diagnostics := do
     let s ← sim.get
-    if s.owner != me || !s.alive || s.finished.isNone then return #[]
+    if s.incarnation != me || !s.alive || s.finished.isNone then return #[]
     let t := truth s.held s.loaded
     return (if t.error then #[diag .error] else #[]) ++
       (if t.warning then #[diag .warning] else #[])
@@ -250,7 +250,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     -- the text's first line is its one declaration: a theorem whose proof is complete, unless
     -- the text is worth an error or a warning
     let s ← sim.get
-    if s.owner != me || !s.alive || s.finished.isNone then return none
+    if s.incarnation != me || !s.alive || s.finished.isNone then return none
     let t := truth s.held s.loaded
     let line := ((s.held.splitOn "\n").headD "").length
     let range : Ideil.Engine.Range := ⟨⟨0, 0⟩, ⟨0, line⟩⟩
@@ -262,11 +262,11 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
         version := s.version, coveredThroughLine := 1, complete := true }
   goalsAt _ := pure none
   waitIdle _ := pure true
-  shutdown := sim.modify fun s => if s.owner != me then s else { s with alive := false }
+  shutdown := sim.modify fun s => if s.incarnation != me then s else { s with alive := false }
   verify _ _ := do
     IO.sleep 2
     let answer ← sim.modifyGet fun s =>
-      match s.alive && s.owner == me, s.finished with
+      match s.alive && s.incarnation == me, s.finished with
       | true, some (text, loaded) =>
         let t := truth text loaded
         let ok := t.accepted && !t.error
@@ -279,7 +279,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   inputs := do
     let now ← w.inputs.get
     let s ← sim.get
-    if s.owner != me || !s.alive || s.finished.isNone then return .untracked
+    if s.incarnation != me || !s.alive || s.finished.isNone then return .untracked
     return if s.loaded == now then .unchanged 1 else .changed "Dep"
 
 /-! ## The oracle -/
@@ -342,10 +342,10 @@ def spawn (_kind : EngineKind) (path : System.FilePath) :
       pure x
   let (loaded, settings) := (← w.inputs.get, ← w.settings.get)
   let me ← sim.modifyGet fun o =>
-    (o.owner + 1,
+    (o.incarnation + 1,
       { loaded, settings, runs := o.runs, verifies := o.verifies, holdFinish := o.holdFinish,
         holdAnswer := o.holdAnswer, holdUpdate := o.holdUpdate, holdStatus := o.holdStatus,
-        noSetup := o.noSetup, owner := o.owner + 1 })
+        noSetup := o.noSetup, incarnation := o.incarnation + 1 })
   return (simEngine w sim me, {})
 
 /-- A bridge for a scene of stand-ins: `cfg` with `spawn` as what creates its engines, and the
@@ -418,7 +418,7 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
   if t.error || t.warning then return fail "that check found a problem"
   if (shown || lvl == .settled) && !sim.alive then return fail "its worker is dead"
   -- a live engine holds exactly this text for the file the tab names now (the stand-in is the one
-  -- of that file by the oracle's own reading of the disk, `Run.byTab`)
+  -- of that file by the oracle's own reading of the disk, `byTab`)
   if shown || lvl == .settled then
     if sim.held != text then return fail s!"its engine holds {repr sim.held}"
   if lvl == .settled && sim.loaded != inputs then
@@ -467,12 +467,12 @@ structure Run where
 
 /-- The stand-in of the file each tab of `s` names now, by tab index (`none`: no worker was started
 for that file). -/
-def Run.byTab (run : Run) (s : State) : IO (Array (Option (IO.Ref Sim))) :=
+def byTab (s : State) : IO (Array (Option (IO.Ref Sim))) :=
   s.docs.mapM fun d => do simFor (← registry.get) d.doc.path
 
 /-- Checks every tab of `sh` at `lvl`, recording a violation with `what` (the operation). -/
 def Run.assert (run : Run) (sh : Shell) (lvl : Level) (what : String) : IO Bool := do
-  let sims ← run.byTab sh.st
+  let sims ← byTab sh.st
   let mut ok := true
   -- the engines are the stand-ins and no others (`spawn` makes every one); a fallback to another
   -- kind of engine would be a real one
@@ -1744,9 +1744,9 @@ def owedRun : IO (Bool × Option TabCheck × Array String) :=
 /-- The checks of the runs above. -/
 def ground (check : Check) : IO Unit := do
   let (a, a2, bad) ← aliasedRun
-  check "verdict oracle: one file open under two names, its import changed: the shown tab shows the \
-      error, the hidden tab of the other name keeps no positive mark, and the oracle finds no mark \
-      to refuse"
+  check "verdict oracle: one file open under two names, its import changed: the shown tab shows \
+      the error, the hidden tab of the other name keeps no positive mark, and the oracle finds no \
+      mark to refuse"
     ((a matches some (.errors _ _)) && !positive a2 && bad.isEmpty)
     s!"{repr a} {repr a2} {bad.toList.take 2}"
   let (c, own, bad) ← retargetedRun
@@ -1755,8 +1755,8 @@ def ground (check : Check) : IO Unit := do
     ((c matches some (.passed _)) && own && bad.isEmpty) s!"{repr c} {own} {bad.toList.take 2}"
   let (a, b, bad) ← settingsRun 0
   check "verdict oracle: the project's lean-toolchain rewritten: the shown tab is checked again by \
-      an engine created for the new settings, the hidden one keeps no positive mark, and the oracle \
-      finds no mark to refuse"
+      an engine created for the new settings, the hidden one keeps no positive mark, and the \
+      oracle finds no mark to refuse"
     ((a matches some (.passed _)) && !positive b && bad.isEmpty)
     s!"{repr a} {repr b} {bad.toList.take 2}"
   let (a, b, bad) ← settingsRun 1

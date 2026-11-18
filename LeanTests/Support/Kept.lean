@@ -7,8 +7,8 @@ import Ideil.UI.EngineBridge
 /-!
 # An engine of a test's own in the bridge's pool
 
-`keptEngine` puts an engine a test made into the engine bridge's document pool the way the bridge keeps
-its own: wrapped with its record (`EngineBridge.Guard.wrap`), so what is handed to it and its
+`keptEngine` puts an engine a test made into the engine bridge's document pool the way the bridge
+keeps its own: wrapped with its record (`EngineBridge.Guard.wrap`), so what is handed to it and its
 shutdown go through the record as for every engine of the product.
 -/
 

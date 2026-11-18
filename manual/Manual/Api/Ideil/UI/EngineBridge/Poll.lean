@@ -79,6 +79,10 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.inputsChangedMessage}
 
+{apiDecl Ideil.UI.EngineBridge.settingsWhy}
+
+{apiDecl Ideil.UI.EngineBridge.identityWhy}
+
 {apiDecl Ideil.UI.EngineBridge.unconfirmedWhy}
 
 {apiDecl Ideil.UI.EngineBridge.startInputs}
@@ -95,13 +99,19 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.forgotStatuses}
 
-{apiDecl Ideil.UI.EngineBridge.notKeptWhy}
-
 {apiDecl Ideil.UI.EngineBridge.newRunWhy}
 
-{apiDecl Ideil.UI.EngineBridge.tabsToTell}
+{apiDecl Ideil.UI.EngineBridge.notStatedWhy}
 
-{apiDecl Ideil.UI.EngineBridge.holdTabs}
+{apiDecl Ideil.UI.EngineBridge.pendingWhy}
+
+{apiDecl Ideil.UI.EngineBridge.hiddenBusyWhy}
+
+{apiDecl Ideil.UI.EngineBridge.otherTabWhy}
+
+{apiDecl Ideil.UI.EngineBridge.liveVerdict}
+
+{apiDecl Ideil.UI.EngineBridge.publish}
 
 {apiDecl Ideil.UI.EngineBridge.stallMs}
 

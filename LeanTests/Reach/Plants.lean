@@ -133,7 +133,8 @@ end Ideil.Project
 namespace Ideil.Project
 /-- A board made outside the engine bridge: a tab would read it as what an engine says. -/
 def plantBoard : Ideil.UI.Board :=
-  Ideil.UI.Board.ofRows #[{ path := "/w/A.lean", uid := 1, verdict := { engine := some (.ready, 0) } }]
+  Ideil.UI.Board.ofRows
+    #[{ path := "/w/A.lean", uid := 1, verdict := { engine := some (.ready, 0) } }]
 /-- A statement written into an engine's record outside the bridge's status step. -/
 def plantSay (g : IO.Ref Ideil.UI.EngineBridge.Guard) : IO Bool :=
   Ideil.UI.EngineBridge.Guard.say g "/w/A.lean" 0 default

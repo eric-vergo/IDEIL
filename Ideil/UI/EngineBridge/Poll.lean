@@ -665,7 +665,8 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
       let path := d.doc.path.toString
       if rows.any (·.path == path) then continue
       if loc.refused.contains path then
-        rows := rows.push { path, uid := d.uid, verdict := { engine := some (.restricted, d.editGen) } }
+        rows := rows.push
+          { path, uid := d.uid, verdict := { engine := some (.restricted, d.editGen) } }
         continue
       let key := (← docKey br d.doc.path).toString
       let some m := pool.members.find? fun m => m.key == key || m.state.docs.contains key
@@ -680,7 +681,8 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
               { path, uid := d.uid,
                 verdict := { engine := some (.unconfirmed otherTabWhy, d.editGen) } }
           else
-            rows := rows.push { path, uid := d.uid, verdict := { engine := some (.unread, d.editGen) } }
+            rows := rows.push
+              { path, uid := d.uid, verdict := { engine := some (.unread, d.editGen) } }
           continue
       if sd.uid != d.uid then
         rows := rows.push
@@ -753,7 +755,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       { engine := some (if loc3.restricted then .restricted else .none, gen),
         kernel := some (.unknown, gen), check := some (.none, gen) }
     let row? : Option Board.Row :=
-      if s.cur.kind == .text then some { path := loc3.path.toString, uid := s.cur.uid, verdict := v }
+      if s.cur.kind == .text then
+        some { path := loc3.path.toString, uid := s.cur.uid, verdict := v }
       else none
     let (loc4, board?) ← publish br s { loc3 with said := v } now row?
     br.loc.set loc4

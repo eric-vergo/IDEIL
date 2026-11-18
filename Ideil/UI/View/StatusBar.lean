@@ -81,7 +81,8 @@ def kernelShown (s : State) : String :=
   | .noProject _ => withoutTick s.kernelLabel
   | _ =>
     -- a passed replay is said only under the rule of the ring (`EditorDoc.replayPassed?`)
-    if (s.kernelLabel.splitOn "lean4lean ✓").length > 1 && (s.cur.replayPassed? (s.verdictOf s.cur)).isNone then
+    if (s.kernelLabel.splitOn "lean4lean ✓").length > 1 &&
+        (s.cur.replayPassed? (s.verdictOf s.cur)).isNone then
       kernelNotConfirmed
     else replayWords s.kernelLabel
 

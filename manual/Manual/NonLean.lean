@@ -1967,6 +1967,19 @@ file := "Test-suites-and-harness"
   beside it), and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this
   repository. Licence: Apache-2.0. Defines `tab_mark`, `watch_marks`, `VerdictCurrencyTest`.
 
+: `tests/pty/test_verdict_ground.py` (code)
+
+  Terminal tests of what a tab's double tick rests on besides its text and its imports: one file
+  named under two spellings (a linked folder, `/tmp` and `/private/tmp`, two letter cases) or by a
+  session saved under another spelling gets one tab and no tick once its import broke; quick tab
+  switches leave every mark as it was; a rewritten `lean-toolchain`, a lakefile option that turns
+  an accepted file into an error and a link given another target take the tick away without any
+  action; a hidden tab among six loses its tick within 1.5 s of its worker being killed. Why not
+  Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
+  outside the process under test (and run the toolchain's `lake` beside it), and Python's
+  `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
+  Defines `marks`, `tabs_named`, `watch`, `VerdictGroundTest`.
+
 : `tests/pty/test_spawn_attrs.py` (code)
 
   Under a terminal's crash reporter (a stand-in: a Mach port set as this process's `EXC_CRASH`
