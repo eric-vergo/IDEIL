@@ -17,6 +17,17 @@ the repository; this file and the rules are not part of the published tree (`scr
   verdict oracle settling on the bridge's own rest report, the drive tool's path rule by checkout, and
   `scripts/release-build.sh` (how a release is cut: `docs/MAC-APP.md`). **Not done: the public release itself
   (push of the one commit, the image, a Developer ID signature and notarization), the install.**
+- FX-FINAL2 landed after an independent final check judged `01c0e1e7` not fit (a hidden tab renamed in the
+  Explorer, or of a folder whose trust was taken back, kept `✓✓`; an answer of a worker the engine had
+  replaced counted for the new run). The fix is structural (`docs/design/proved-and-marks.md`, "An engine that
+  is gone says nothing"): every engine leaves the bridge through `release`, the tabs are held against the
+  kept engines (`holdTabs`), a run of an engine is numbered by the op epoch, which the engine's own run
+  number moves, and a tab is given another path only by `EditorDoc.withPath`. The verdict oracle renames,
+  stops trusting and replaces workers, and takes its seeds from `IDEIL_ORACLE_SEEDS`. `scripts/bootstrap.sh`
+  no longer stops without Node. **Not done: the public release itself, the install, a full `accept.sh` on
+  this head.** After a change of `Ideil/Engine/Types.lean` run a bare `lake build` before any terminal test:
+  the worker's library (`libideil_engine.dylib`) is a default target and no test executable's dependency, and
+  a stale one's status is not understood by the editor (every file then stays "checking").
 - Two builds of one tree: the product (`lake build ideil-product ideil-gui-product`, what `scripts/bundle-app.sh`
   ships, no test hooks) and the test build (`lake build ideil ideil-gui`) the suites run on.
 - Counts in FX-ACC8's runs: unit 1,095; GUI stub 6,614 + the timing shard; engine suite 468; terminal suite
