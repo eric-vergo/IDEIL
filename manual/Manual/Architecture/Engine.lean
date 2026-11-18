@@ -591,8 +591,13 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   ({name Ideil.UI.EngineBridge.liveVerdict}`liveVerdict`: the tab's lines are the statement's, the
   same run, no error, the same finished version). It does so whenever a record changed
   ({name Ideil.UI.EngineBridge.Shared.rev}`Shared.rev`), when trust may have changed, and at the
-  first poll {name Ideil.UI.EngineBridge.Config.holdMs}`Config.holdMs` (250 ms) after the last
-  such reading. What an engine no longer stands behind is taken back in its record there
+  first poll {name Ideil.UI.EngineBridge.hiddenHoldMs}`hiddenHoldMs` (one second) after the last
+  such reading. No row but the followed tab's is written as
+  {name Ideil.UI.EngineRun.ready}`ready`: the others say
+  {name Ideil.UI.EngineRun.seen}`seen` in its place
+  ({name Ideil.UI.DocVerdict.notFollowed}`DocVerdict.notFollowed`), and
+  {name Ideil.UI.State.verdictOf}`State.verdictOf` reads `ready` only for the followed tab
+  ({name Ideil.UI.State.follows}`State.follows`), so no other tab has a positive mark. What an engine no longer stands behind is taken back in its record there
   ({name Ideil.UI.EngineBridge.Guard.qualify}`Guard.qualify`). So a file or folder renamed
   in the Explorer, trust taken back, a worker that ended or was replaced under a hidden tab, and
   a second tab of the same file each leave the tab without a mark, with no code of their own.
@@ -625,9 +630,8 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   tab's row is read from that record while its engine is not confirmed, so the tab says `?` and
   its gutter shows no dash. A record holds a statement that claims a finished check only while
   the last thing the bridge learned of its engine was a confirmation.
-* The engines of the tabs that are not the followed one are asked about their inputs in turn,
-  as many a round as track {name Ideil.UI.EngineBridge.Config.inputsBudget}`Config.inputsBudget`
-  build products between them.
+* The engines of the tabs that are not the followed one are asked about their inputs only when a
+  build ends; each is asked when its tab is shown, before its row can say `ready`.
 * A second switch before the first was carried out leaves what was kept of the tab passed over
   (`onDocSwitched` keeps a view state only of a tab whose switch was carried out), and a re-check
   asked for or running when a tab is left stays owed.

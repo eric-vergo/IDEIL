@@ -124,7 +124,9 @@ whole, which the tab says is being checked. For a file checked without the proje
 settings (`EngineRun.noProject`) the dash is not shown either; and neither the dash nor the mark
 of a declaration still being elaborated is shown while the document's engine item says stopped,
 not confirmed, restricted or none, or nothing is said of the tab at all: no engine stands behind
-them then. -/
+them then. Nor is any of them shown for a document that is not the followed one (the other
+editor group's shown tab, whose engine item reads `EngineRun.seen`): its engine is not being
+read. -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let d ← declShown s line
   let (g, kind) ← declGlyph d

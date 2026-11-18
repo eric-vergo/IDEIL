@@ -88,6 +88,13 @@ Two routes run inside IDEiL and have different marks; a third, stronger kind of 
 - **Words of the re-check.** `check: con-leche ✓ N (T ms)`; on a tab the double tick `✓✓` in the success
   colour; in a declaration's message "accepted by a second checker" (`Ideil/UI/RunMouse.lean`
   `declStatusText`). These belong to the re-check alone.
+- **Only the followed tab.** The tick, the ring and the dash are shown only for the followed tab: the
+  active tab of the focused editor group, whose engine is read on every poll (`State.follows`,
+  `State.verdictOf`). Every other tab, hidden or shown in the other group, reads its engine's finished check
+  as `seen` (`EngineRun.seen`, `TabCheck.seen`): a dim dot `·`, never the success colour, with the words "No
+  errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it is
+  checked again when it is shown". Those words claim a past state and nothing about now. Errors, warnings
+  and a kernel's rejection are shown on any tab.
 - **Words of the lean4lean replay.** It does not cover imported constants, so a passed replay never shares
   the re-check's words: `kernel: lean4lean replayed N (imports as given)` (`Ideil/UI/View/StatusBar.lean`
   `replayWords`), `K+` or a ring on the tab (`TabCheck.replayed`), a ring beside the declaration

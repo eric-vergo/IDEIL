@@ -68,7 +68,8 @@ No tab keeps a verdict. A mark is derived, each time it is drawn, from what an e
    followed tab never reads that file's record (the engine holds the followed tab's text, or an operation
    still in flight is handing it over). The rows of the other tabs are read again
    whenever any record changed (a version counter that every record moves, `Shared.rev`), when trust may have
-   changed, and whatever happened at the first poll 250 ms after the last such reading (`Config.holdMs`). The reducer replaces its board with the
+   changed, and whatever happened at the first poll one second after the last such reading
+   (`hiddenHoldMs`). None of them is written as `ready` (point 4). The reducer replaces its board with the
    published one as a whole (`State.applyEngineUpdate`); a `Board` can only be made by `Board.ofRows`.
 3. **The tab** (`State.verdictOf`, `State.tabCheck?`). Its verdict is the board's row for the path the tab
    names its file by, when that row is of this very tab; then the rule of the tick compares the row's
@@ -199,7 +200,8 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
   only while the engine's own status says busy in that same run. Showing a tab and leaving it again before
   its engine's finished check was confirmed changes nothing in the engine's record (the status step writes
   a statement only when the engine itself stands behind it: it states a finished check the bridge
-  confirmed, it stopped, or it is busy), so a tab passed over by quick tab switches shows what it showed.
+  confirmed, it stopped, or it is busy), so a tab passed over by quick tab switches says what it said:
+  that it was checked when last in front (T16).
 - **The view state of a tab that is left is kept once.** `onDocSwitched` keeps the followed document's view
   state beside its engine only when the switch to it was carried out; a second switch that comes before
   the first was carried out leaves what was kept at its last visit (its versions, labels, a restart that is
@@ -213,7 +215,7 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
   (`Engine.EngineStatus.run`, the workers it has started, against `Local.runSeen`): the new worker imported
   again. A hidden tab's kept view state is forgotten when its tab is shown again (the first read of its
   engine's status then names another run); until then its row says `unconfirmed`, from the first reading of
-  its engine after the worker was replaced (one is made at the first poll 250 ms after the last).
+  its engine after the worker was replaced (one is made at the first poll one second after the last).
 - The supervised engine states a finished check only from the worker that runs now: the statement is kept
   with the number of the worker that made it, and one left by a worker since replaced is not reported
   (`Ideil/Engine/Supervised.lean` `handleMsg`, `status`).
@@ -280,8 +282,8 @@ hover text (`TabCheck.describe`).
 | T4 | `✗` / circle-slash | error | the engine item is `stopped` | "Not checked: its engine stopped (Lean: Restart Engine)" |
 | T5 | `?` / question | dim | the engine item is `unconfirmed why`, or the board says nothing of a tab an engine has reported on. A tab of either editor group; the followed tab shows T6 while its engine's finished check is being confirmed, and T5 once what its engine said was taken back (its engine does not answer) | "Not confirmed: WHY (it is checked again when its tab is shown)"; WHY is one of "P.A was rebuilt since this file was checked", "the project was built since this file was checked", "its engine has not reported a finished check", "its project's toolchain or lakefile changed since this file was checked", "its engine started again since this file was checked", "its engine does not state a finished check", "its engine does not answer", "its second check had not ended when its tab was hidden", "it was being checked when its tab was hidden; the result is read when the tab is shown", "its file is open in another tab, whose text its engine holds", "no engine is kept for it under its present name" |
 | T5b | `L?` / question | dim | the engine item is `noProject why` for this generation, no progress line, and the diagnostics name no error (with errors: T8; with another generation or a progress line: T6, T7) | "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)"; WHY is Lake's message ("imports not built: P.A; run build (F7)", "Lake's lookup of this file (lake setup-file) took longer than its 30 s limit", "… was stopped before it answered: REFUSAL", "lake setup-file failed (N): …"), IDEiL's own warning (a toolchain that is not installed, dependencies not downloaded), or, while Lake's own answer is still to come, "Lake has not answered for this file yet; its engine started with the settings of another file of the project" |
-| T6 | `⟳` / sync | dim | **the followed tab**: the engine item is `busy` (its engine is elaborating, an edit or a switch is on its way, or its finished check is not confirmed yet: its inputs are being asked about, Lake's answer is to come); or `ready` with a progress line still set; or `ready` for another generation. **Any other tab**: its statement is `busy` and its engine, read when the board is made (the first poll 250 ms after the last reading), says it is busy in that same run; never otherwise | "Checking… (line N)" on the followed tab while a line is known, else "Checking…" |
-| T7 | `Δ` / diff-modified | dim | on a tab that is **not** the followed one: `ready` for another generation (its text changed while hidden: Replace in Files, a reload), or for other lines than the tab holds; or the engine item `unread` (the changed text was handed to its engine, which has said nothing of it) | "Changed since its last check: not checked yet (it is checked when its tab is shown)" |
+| T6 | `⟳` / sync | dim | **the followed tab**: the engine item is `busy` (its engine is elaborating, an edit or a switch is on its way, or its finished check is not confirmed yet: its inputs are being asked about, Lake's answer is to come); or `ready` with a progress line still set; or `ready` for another generation. **Any other tab**: its statement is `busy` and its engine, read when the board is made (the first poll one second after the last reading), says it is busy in that same run; never otherwise | "Checking… (line N)" on the followed tab while a line is known, else "Checking…" |
+| T7 | `Δ` / diff-modified | dim | on a tab that is **not** the followed one: `seen` for another generation (its text changed while hidden: Replace in Files, a reload), or for other lines than the tab holds; or the engine item `unread` (the changed text was handed to its engine, which has said nothing of it) | "Changed since its last check: not checked yet (it is checked when its tab is shown)" |
 | T8 | `⊗N` / the count, name in the error colour | error | `ready` (or `noProject`) for this generation and N > 0 errors | "N errors, M warnings" |
 | T9 | `K✗` / error | error | `ready` for this generation, no errors, and a kernel rejected it: the lean4lean replay rejected declarations of this generation, or the re-check rejected the file (also one of an earlier generation, said so), or a declaration's kernel verdict is `failed` | "Rejected by the kernel: lean4lean rejected N declarations" / "… the verified re-check: REASON" (+ " (of an earlier version; it runs again after a save or an engine restart)") / "… N declarations failed" |
 | T10 | `⚠N` / the count | warning | `ready`, no errors, no rejection, N > 0 warnings (a `sorry` is a warning) | "No errors, N warnings" |
@@ -527,10 +529,9 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
    or Restart Engine) asks Lake, gets no answer ("imports not built") and shows `L?`: no dash and no tick.
 3. **Imports are identified by modification time and size** of the `.olean` files Lean loaded, not by
    contents. A rebuilt import whose file keeps both is not noticed. The followed tab's engine is asked every
-   2 s (`Config.inputsPollMs`); the other tabs' engines in turn, as many a round as track 20000 build products
-   between them (`Config.inputsBudget`; all of them every round when they track no more than that), and every
-   engine at once when a build IDEiL ran ends; until the next answer the mark is the one from before (the
-   bounds are in "The construction"). A file written while or after the import ran counts as changed.
+   2 s (`Config.inputsPollMs`), and every engine at once when a build IDEiL ran ends; until the next answer
+   the followed tab's mark is the one from before (the bounds are in "The construction"). The other tabs
+   show no positive mark and their engines are asked when they are shown. A file written while or after the import ran counts as changed.
 4. **The toolchain's own library** (Lean's `.olean` files; Mathlib is *not* part of it) is assumed not to
    change under a running IDEiL; it is not listed.
 5. **Builds outside IDEiL on the external route.** A project on another toolchain (plain `lean --server`,
@@ -558,18 +559,20 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
 13. **A declaration's `sorry` after an error elsewhere in the file** is shown without a mark
     (`demoteDependentSorry`, a heuristic: an error elaborates to `sorryAx`); the tab shows the file's errors
     either way.
-14. **A worker that dies or is replaced under a tab that is not the followed one** is noticed when the board
-    is next made from the engines themselves: at the first poll 250 ms after the last such reading
-    (`Config.holdMs`), for every such tab whatever their number, plus the time the engine needs to see its
-    worker's output end. Until then the tab shows the mark from before. The followed tab's engine is read at
-    every poll. **On the external routes** (plain `lean --server`, lean-beam) one server serves every file of
-    the project, and that reading sees the server: its end, or an error it reports. It does not see the end
-    of one file's worker inside the server, nor a server that is stopped without ending: the server is asked
-    nothing about a file whose tab is hidden, so such a tab keeps its dash (the strongest mark of that route)
-    until it is shown, when its file is opened on the server again. A worker of IDEiL's own engine that
-    stops answering without ending is found by the questions about the inputs (the bounds above); one that
-    stops while it is busy with a text it was handed reads as busy for as long as it stays so.
-15. **A project's settings that change** are noticed within 2 s under every tab, shown or hidden: the
+14. **A tab that is not the followed one shows no positive mark, and little is asked about it.** Its
+    engine is read (not asked) at the first poll one second after the last such reading, for every such tab
+    whatever their number: a worker that died or was replaced turns `·` into `?` then, plus the time the
+    engine needs to see its worker's output end. Its engine is asked about its imports only when a build
+    IDEiL ran ends; an import rebuilt outside, or a worker that stops answering, is found when the tab is
+    shown, before anything positive is said of it. **On the external routes** (plain `lean --server`,
+    lean-beam) one server serves every file of the project, and that reading sees the server: its end, or an
+    error it reports. It does not see the end of one file's worker inside the server, nor a server that is
+    stopped without ending; such a hidden tab keeps saying `·`, which claims only what was true when it was
+    last in front, until it is shown and its file is opened on the server again. A worker of IDEiL's own
+    engine under the followed tab that stops answering without ending is found by the questions about the
+    inputs (the bounds above); one that stops while it is busy with a text it was handed reads as busy for
+    as long as it stays so.
+15. **A project's settings that change** are noticed within 2 s under every tab, followed or not: the
     followed tab is opened anew with its project looked up again (another engine kind when the toolchain
     asks for one) and says "Checking again: its project's toolchain or lakefile changed since this file was
     checked"; every other tab of the project says `?` and gets a new engine when it is shown, also when the

@@ -96,6 +96,10 @@ HIDE_BAR = "<F1>View: Toggle Status Bar Visibility<Enter>"
 NEXT_TAB = "<F1>Next Tab<Enter>"
 
 
+# the mark of a tab that is not in front and had no errors or warnings when it last was
+SEEN = "·"
+
+
 def tab_mark(app, name):
     """The text after tab `name` on the tab row, up to the next tab (its check mark, if any)."""
     app.pump()
@@ -372,7 +376,8 @@ class VerdictCurrencyTest(unittest.TestCase):
 
     def checked_tabs(self, names, texts=None):
         """The app on one file per name of `names` (each a true theorem, or its text of `texts`),
-        every tab shown once so that each is re-checked (`✓✓`), the last one left shown."""
+        every tab shown once so that each is re-checked (`✓✓` while shown, `·` once another tab is),
+        the last one left shown."""
         self.write("lean-toolchain", TOOLCHAIN)
         paths = [self.write(n, (texts or {}).get(n, "theorem t%d : 1 = 1 := rfl\n" % i))
                  for i, n in enumerate(names)]
@@ -384,8 +389,10 @@ class VerdictCurrencyTest(unittest.TestCase):
             app.wait_for(re.escape(n) + r" ✓✓ ", timeout=60)
             if i + 1 < len(names):
                 app.send_keys(NEXT_TAB)
+        # only the tab in front shows the tick; the others say they were checked when last shown
         for n in names:
-            self.assertEqual(tab_mark(app, n), "✓✓", "tab %s is not re-checked: %r" % (n, app.row(0)))
+            self.assertEqual(tab_mark(app, n), "✓✓" if n == names[-1] else SEEN,
+                             "tab %s is not re-checked: %r" % (n, app.row(0)))
         return app, paths
 
     def test_file_changed_on_disk_while_hidden(self):
@@ -427,13 +434,14 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertIn("2 = 2", app.text())
 
     def test_file_deleted_or_replaced_while_hidden(self):
-        """A hidden tab whose file is deleted keeps its text as unsaved changes (a dash, never the
-        double tick); one whose file is replaced by a rename over it is `Δ`."""
+        """A hidden tab whose file is deleted keeps its text as unsaved changes (the neutral mark
+        of a tab that is not in front, never the double tick); one whose file is replaced by a
+        rename over it is `Δ`."""
         app, (a, b, _c) = self.checked_tabs(["A.lean", "B.lean", "C.lean"])
         os.remove(a)
         other = self.write("B.new", "theorem t1 : 5 = 5 := rfl\n")
         os.replace(other, b)
-        app.wait_for(r"A\.lean\* – ", timeout=10)
+        app.wait_for(r"A\.lean\* · ", timeout=10)
         app.wait_for(r"B\.lean Δ ", timeout=10)
         self.assertIn("file deleted on disk", app.text())
         for name in ("A.lean", "B.lean"):
@@ -494,7 +502,7 @@ class VerdictCurrencyTest(unittest.TestCase):
 
     def two_checked_tabs(self, env=None, sub=""):
         """A built project `p` with `A.lean` and `B.lean` (`B` imports `A`; both under `sub` when
-        given, then without the import), both tabs re-checked (`✓✓`), `A` shown and `B` hidden, the
+        given, then without the import), both tabs re-checked (`A` shown with `✓✓`, `B` hidden with `·`), the
         status bar hidden. The app, and the two paths."""
         lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
         self.write("lean-toolchain", TOOLCHAIN)
@@ -516,7 +524,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.wait_for(r"B\.lean ✓✓ ", timeout=180)
         app.send_keys(NEXT_TAB)
         app.wait_for(r"A\.lean ✓✓ ", timeout=120)
-        self.assertEqual(tab_mark(app, "B.lean"), "✓✓")
+        self.assertEqual(tab_mark(app, "B.lean"), SEEN)
         return app, a, b
 
     def explorer_rename(self, app, old, new):

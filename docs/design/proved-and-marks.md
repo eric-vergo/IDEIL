@@ -198,8 +198,9 @@ between two reads of the status is never reported as checked with the diagnostic
 The engine lists the `.olean` files its header imported, outside the toolchain's own library, with
 modification time and size as they were when imported (`Engine.inputs`, one `stat` per file in the engine's
 process; `Engine.InputsState`). The bridge asks before it reports `ready`, then every `Config.inputsPollMs`
-(2000 ms) for the shown document, the kept engines of the other tabs in turn (as many a round as track
-`Config.inputsBudget` = 20000 files between them), and every engine when a build IDEiL started ends
+(2000 ms) for the followed document, and every engine when a build IDEiL started ends. The kept engines of
+the other tabs are asked at no other time: such a tab shows no positive mark ("The verdict lives with the
+engine", point 4), and its engine is asked when the tab is shown
 (`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the message "Checking
 again: P.A was rebuilt since this file was checked" (`inputsChangedMessage`) and takes back what a hidden
 one's engine said (`Guard.qualify`: `unconfirmed`, `?`). The project's settings are inputs too: every round
@@ -305,10 +306,19 @@ So nothing is stored with a tab. The design has three parts:
    from the disk (`docIdentity`), the engine kept under that identity is asked for its statement of it, and
    the statement stands only if the tab's lines are the statement's lines and the engine itself, read then,
    is in the same run, without error, and states the same version finished. Made again when any record
-   changed (`Shared.rev`), and every `Config.holdMs` (250 ms) for what the world changes without telling
-   anyone: a worker that died, a link given another target.
+   changed (`Shared.rev`), and at the first poll one second after the last such reading (`hiddenHoldMs`)
+   for what the world changes without telling anyone: a worker that died, a link given another target.
 3. **The tab derives** (`State.verdictOf`): the board's row under its own path, if it is of this very tab
    (`EditorDoc.uid`); then the rule of the tick.
+4. **Only the followed tab can be positive.** The bridge reads one engine on every poll: that of the
+   followed tab, the active tab of the focused editor group. The engine item `ready`, from which the tick,
+   the ring and the dash all start, exists for that tab alone: `publish` writes every other tab's row with
+   `seen` in its place, and `State.verdictOf` reads `ready` as `seen` for every tab but the followed one
+   (`State.follows`). A tab that is not followed shows its error and warning counts, the states that are not
+   positive (`?`, `⊘`, `Δ`, `✗`, `L?`, `⟳`), and where it was clean when last followed one dim dot, `·`:
+   "No errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it
+   is checked again when it is shown". The tab shown in the other editor group is not followed, so it shows
+   the dot and no positive mark beside its declarations.
 
 **One number for a run** (`Shared.opEpoch`) is as before. The engine states which run it is in
 (`Engine.EngineStatus.run`, `Engine.runs`: for the supervised engine the workers it has started; a finished
@@ -333,6 +343,26 @@ engine's statement names the tab whose text it holds, and the other tab says so;
 followed tab the other never reads the file's record at all, so the moment in which a switch between
 them is still handing the engine the other text shows no mark of the text before.
 
+**Why no tab but the followed one shows a tick.** Three independent reviews in a row found a double tick on
+a hidden tab that had gone stale (a renamed file, a second spelling of a path, a stopped worker), each
+through another gap, while the followed tab's tick held every time: it is the one mark whose engine is read
+on every poll and asked before anything is said. A hidden tab's tick was kept true by a second mechanism
+(the kept engines asked in turn, their records held against their status four times a second), and every
+defect was in that mechanism or in its seams with the first. So the claim was withdrawn where it could not
+be made at the same strength: a tab that is not followed says only what was true when it was last followed,
+in words and a shape that claim nothing about now. With that, the kept engines are no longer asked about
+their imports in turn (only when a build IDEiL ran ends, which marks them for a restart when shown), and
+their status is read once a second, which serves `?` and `⟳` only. When a tab is shown its row starts from
+`seen`, and `ready` comes only from the status step's own reading with the inputs confirmed at the epoch of
+that visit, so the tick of an earlier visit is never drawn on the way; when nothing changed the kept engine
+still holds the elaborated file and only that one question is asked (0.2 s in the terminal test), so the
+tick is back without a new check. Weighed and not taken: keeping the hidden tick with tighter polling (the
+design that failed three times); showing the hidden tab's last mark dimmed (a dimmed tick is still read as
+a tick); showing nothing at all on a hidden tab (its error counts are worth seeing, and a clean file and a
+never-checked file would look alike); following the shown tab of both editor groups (two engines read and
+asked on every poll, and a second set of answers to keep apart: a larger change than this rule, and the
+tab of the group without the focus is said to be unconfirmed instead).
+
 **Hidden tabs.** A statement `busy` is published only while the engine says it is busy; a tab shown and left
 before its finished check was confirmed again keeps the statement it had (the status step writes into the
 record only what the engine itself stands behind), so quick tab switches change no mark. A second switch
@@ -352,17 +382,18 @@ Alternatives weighed and not taken:
   under the old path is no row of the renamed tab without anyone doing anything.
 - **Compare generations only.** A generation is a tab's own counter: two tabs of one file, or a tab opened
   again, reach the same number with other text. The statement names the tab and carries the lines.
-- **Ask every hidden engine about its inputs every round.** One `stat` per tracked build product per engine:
-  with twenty tabs that import Mathlib about 150,000 a round. Whether the engine runs and states its finished
-  check is read from the bridge's own process for all of them at the first poll 250 ms after the last
-  reading; the inputs are asked in turn under a budget of tracked files, and the settings of every project
-  every round: four `stat`s and up to four small reads for each package folder of the project, eleven
-  folders for a project that requires Mathlib.
+- **Ask the hidden engines about their inputs** (every round, or in turn under a budget of tracked files,
+  as an earlier design did). One `stat` per tracked build product per engine: with twenty tabs that import
+  Mathlib about 150,000 a round, and in turn a hidden tick stood for several seconds. A tab that is not
+  followed shows no positive mark, so its engine is asked when the tab is shown. Whether the engine runs is
+  read from the bridge's own process once a second, and the settings of every project are compared every
+  round: four `stat`s and up to four small reads for each package folder of the project, eleven folders for
+  a project that requires Mathlib.
 - **Let a later reader notice that an engine went silent** (leave the record as it is and hold it against
   the engine when the board is made). The engine's status is what its supervisor last heard, so a stopped
-  worker still "states" its finished check: the followed tab's own row said it was being checked, and the
-  record behind it kept the statement, which a tab switch then published for the two seconds until the
-  hidden engine's own turn came. A record that the bridge corrects the moment it learns something has no
+  worker still "states" its finished check: the followed tab's own row would say that it is being checked
+  while the record behind it kept the statement, for whoever reads the record next. A record that the
+  bridge corrects the moment it learns something has no
   such window: no answer, a changed import, changed settings, another run and a path that leads elsewhere
   each take the statement back where they are found, and the followed tab's row is read from that same
   record while its engine is not confirmed.
@@ -432,9 +463,10 @@ colour:
 
 | State | Terminal | GUI codicon | Colour |
 |---|---|---|---|
-| accepted by a second checker | `✓✓` | `check-all` | success |
-| own declarations replayed | `K+` | `circle-large` (a ring) | dim |
-| elaborated, no second checker | `–` | `dash` | dim |
+| accepted by a second checker (the followed tab only) | `✓✓` | `check-all` | success |
+| own declarations replayed (the followed tab only) | `K+` | `circle-large` (a ring) | dim |
+| elaborated, no second checker (the followed tab only) | `–` | `dash` | dim |
+| not the followed tab; no errors or warnings when it last was | `·` | `circle-small-filled` (a dot) | dim |
 | not checked by any kernel | `K-` | `unverified` | warning |
 | second check pending | `K⟳` | `clock` | dim |
 | rejected by a kernel | `K✗` | `error` | error |
@@ -594,9 +626,8 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
 2. **An imported source edited but not rebuilt** changes no mark of a tab already checked: Lean itself would
    still import the old `.olean`. A file whose engine starts in that state gets no answer from Lake and is `L?`.
 3. **Imports are identified by modification time and size** of the `.olean` files loaded, not by contents. A
-   rebuilt import that keeps both is not noticed; until the next answer (up to two seconds for the shown tab;
-   for the others two seconds times the rounds a turn through them takes under `Config.inputsBudget`, one
-   round while they track no more than 20000 files between them) the mark is the one from before.
+   rebuilt import that keeps both is not noticed; until the next answer (up to two seconds) the followed
+   tab's mark is the one from before. The other tabs show no positive mark.
 4. **The toolchain's own library** is assumed not to change under a running IDEiL; it is not listed.
 5. **On the external engine** the imports are not listed: a build made outside IDEiL is not noticed, and the
    strongest mark is the dash.
@@ -613,15 +644,13 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
 10. **The verdict oracle uses stand-in engines**; the real engines' production of "finished" is tested end to
     end only by the pty cases and the scripted GUI flows.
 11. **What the world changes without telling the editor is found by asking**, so a mark can stand for a
-    bounded time after it: a worker of a hidden tab that died or was replaced (the first poll 250 ms after
-    the last reading of the engines), a link on a tab's path given another target (the same), a settings
-    file of the project or of a package it has on disk changed (2 s), a worker that stops answering without
-    ending while it states a finished check (its next question plus 1.5 s: 3.5 s for the shown tab, its
-    turn plus 1.5 s for another). A worker that stops answering while it is busy with a text reads as busy.
-    Hidden tabs are asked in turn: with five hidden tabs that import Mathlib a tick stood up to 5.3 s after
-    an import was rebuilt outside (the formula gives 6 s). Any change of a settings file turns every hidden
-    tab of the project to `?` until it is shown, also a change that would not alter the file's result. On
-    the external routes a hidden tab's dash is held against the server's own end only.
+    bounded time after it, on the followed tab, the only one with a positive mark: a link on its path given
+    another target (the first poll 250 ms after the path was last resolved), a settings file of the project
+    or of a package it has on disk changed (2 s), an import rebuilt outside (2 s), its worker stopping to
+    answer without ending while it states a finished check (its next question plus 1.5 s: 3.5 s). A worker
+    that stops answering while it is busy with a text reads as busy. A tab that is not followed says `·`
+    for up to a second after its worker died. Any change of a settings file turns every other tab of the
+    project to `?` until it is shown, also a change that would not alter the file's result.
     `docs/proved/MARKS.md`, "The construction", has the table, with how often a poll comes in the terminal
     and in the GUI.
 12. **Two tabs that come to name one file after both are open** do not share a buffer; one of them can show

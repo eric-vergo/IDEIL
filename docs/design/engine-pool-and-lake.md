@@ -79,8 +79,8 @@ the documents a per-project member holds, and the document's view state (`Local`
   (`sendHidden`).
 - Every engine is shut down by `release` (`releaseDoc` lets one document of a per-project member go,
   `releaseAll` runs at quit). Nothing has to be told to the tabs: a tab's marks are derived from the
-  record of the engine that holds its file (`publish`, every `Config.holdMs` = 250 ms and whenever a
-  record changed), and an engine that is gone has no record (`docs/design/proved-and-marks.md`, "The
+  record of the engine that holds its file (`publish`: whenever a record changed, and for the tabs that
+  are not the followed one at the first poll one second after the last reading), and an engine that is gone has no record (`docs/design/proved-and-marks.md`, "The
   verdict lives with the engine").
 - `poolMemory` reads the pool every `memoryPollMs` (2000) and sends `EngineUpdate.workers` when it
   changed. With several workers the engine label's tail is ` (pid N, K workers) rss=TM` (`poolDetail`);

@@ -17,7 +17,9 @@ restricted) as one codicon in the same place.
 
 A tab never shows a positive mark for something the status bar would have qualified, nor for a
 version of its text or a set of imports the engine has not reported on. There is one positive
-state, and one state that only reports the absence of bad news; they are different shapes:
+state, and one state that only reports the absence of bad news; they are different shapes, and
+**only the followed tab** (the active tab of the focused editor group, `State.follows`) can have
+either, or the ring: its engine is the one the bridge reads on every poll.
 
 * `passed route` (the double tick): the engine that runs stated that it finished this document's
   current text (its `EditorDoc.editGen`) without errors or warnings, against build products it
@@ -34,6 +36,10 @@ state, and one state that only reports the absence of bad news; they are differe
   `set_option debug.skipKernelTC` in the file keeps a declaration from the kernel and IDEiL does
   not know, per declaration, whether the kernel saw it. Its words never say kernel, accepted,
   verified or proved.
+
+* `seen` (a dim dot, never a tick): a tab that is not the followed one, whose engine finished its
+  text without errors or warnings while it was last followed. It claims nothing of the present:
+  such a tab is checked again when it is shown.
 
 `State.tabCheck?` derives every tab's state, each time it is drawn, from what the engines say
 now: the board's row for the tab's path and identity (`State.verdictOf`: the engine, kernel and
@@ -53,8 +59,8 @@ text for it, `State.tabChecksShown` whether tabs show it.
 ## What is and is not detected
 
 A changed import is noticed by its build product: the engine lists the `.olean` files its header
-imported (outside the toolchain's own library) and the bridge asks it every few seconds, and at
-once when a build IDEiL started ends, whether they are still the same files
+imported (outside the toolchain's own library) and the bridge asks the followed tab's engine
+every few seconds, and every engine at once when a build IDEiL started ends, whether they are still the same files
 (`Engine.InputsState`). An imported source file that was edited but not rebuilt changes nothing:
 Lean itself would still import the old `.olean`, so the mark keeps saying what Lean would say; it
 changes when the import is built. The external engine (a project on another toolchain) does not
@@ -343,7 +349,10 @@ the kernel says (`kernelOf`). The engine's `ready` counts only for the text gene
 a changed text is `checking` on the active tab, whose engine has it, and `outdated` on another. A
 tab of which the board says nothing shows the problems its diagnostics name, and `unconfirmed`
 (`notKeptWhy`) in place of nothing once an engine has reported on it (`EditorDoc.heard`). A tab
-that is not the active one says `checking` without a line: the line is the active document's. -/
+that is not the active one says `checking` without a line: the line is the active document's.
+A tab that is not the followed one reads `seen` where its engine says `ready` (`verdictOf`): it
+shows the problems its diagnostics and the kernels name, and `TabCheck.seen` otherwise, never a
+positive state. -/
 def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   let d ← s.docs[i]?
   if d.kind != .text then none

@@ -159,7 +159,8 @@ Not Mean* (`manual/Manual/Guide/Marks.lean`) defines them; in its words:
   everything it uses (the re-check, which runs after each save, and when a file's check ends without
   errors after it was opened or its engine started again). It is the only tick, shown only while the
   engine says it has finished this text". It says nothing "about what its statement means, or what
-  it defines".
+  it defines". Only the tab you are working in shows a tick: a tab that is not in front shows a dim
+  dot where it had no errors or warnings when it last was, and is checked again when shown.
 - "A site says *proved*, and draws a check mark or a green fill, only for a declaration that replay
   covers and accepted, and under which it found no axiom outside Lean's standard three." The replay
   is the toolchain's `leanchecker` on an export the generator writes; the page says what that
@@ -197,9 +198,9 @@ wants to make a mark say more than is true.
 - A check mark on a tab says what the file's engine said when IDEiL last asked it, and some
   changes are found only by asking ([`docs/proved/MARKS.md`](docs/proved/MARKS.md) has every
   bound):
-  - An import built again outside IDEiL is noticed within two seconds for the file you are
-    looking at. The engines of hidden tabs are asked in turn: in a project that imports Mathlib,
-    five hidden tabs lost their tick up to 5.3 seconds after the build (the rule gives 6).
+  - Only the tab you are working in shows a tick. An import built again outside IDEiL is noticed
+    within two seconds for that file; the files of the other tabs are asked about when they are
+    shown, before any tick is drawn.
   - An imported source that is edited and not built changes no mark: Lean itself would still use
     the built file.
   - Any change of the project's settings (`lean-toolchain`, a lakefile or manifest, of the
@@ -208,8 +209,7 @@ wants to make a mark say more than is true.
   - A worker that stops answering without ending is found after about three and a half seconds
     when it had finished the file; one that stops while it is still checking reads as checking.
   - A project on another Lean version is checked by that version's own language server. A build
-    made outside IDEiL is not noticed there, and a hidden tab keeps its dash when the server's
-    worker for its file ends or the server stops answering, until the tab is shown.
+    made outside IDEiL is not noticed there.
 - Go to Symbol in Workspace is ordered by a port of VS Code's fuzzy scorer, and the wheel and
   split view follow ports of VS Code's logic ([`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md) names
   the sources). Behaviour modelled on VS Code is not a claim of identical behaviour.

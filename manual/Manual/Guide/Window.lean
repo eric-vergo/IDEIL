@@ -225,7 +225,10 @@ While the bar is hidden, nothing it showed is lost:
   checked again when you show it), the same question mark
   (`L?` in the terminal UI) when the file was checked without the project's settings because Lake
   gave no answer for it (its hover says why), and a lock on a
-  read-only file. The double tick is the only tick. Each tab says what
+  read-only file. The double tick is the only tick, and only the tab you are working in shows
+  it (or the ring, or the dash): a tab that is not in front, and the tab shown in the editor
+  group without the focus, show a dim dot (`·`) where they had no errors or warnings when they
+  were last in front, and their error and warning counts otherwise. Each tab says what
   its file's engine said of it and of its text as it is now when IDEiL last read the engines
   (several times a second; {ref "marks-editor"}[What the Marks Mean] has the bounds):
   `✓✓` only for a check of its

@@ -124,9 +124,9 @@ verdict: the engine bridge keeps one record beside each engine and publishes the
 that text
 and its inputs: the bridge reports {name Ideil.UI.EngineRun.ready}`EngineRun.ready` only when the
 engine stated the version finished and confirmed that the build products it imported are the ones
-on disk (asked once before, then every two seconds for the shown document, the kept engines of
-the other tabs in turn, every engine when a build ends; a changed import restarts the shown
-document's engine and makes a hidden one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`), and
+on disk (asked once before, then every two seconds for the followed document, and every engine
+when a build ends; a changed import restarts the followed document's engine and makes a hidden
+one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`), and
 that the project's {file}`lean-toolchain` and lakefiles are the ones the engine was created for
 (compared every two seconds for every project). The
 setup counts like the inputs: while the file's own answer from Lake is still to come for an engine
