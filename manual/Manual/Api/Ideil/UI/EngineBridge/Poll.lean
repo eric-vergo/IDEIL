@@ -83,6 +83,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.identityWhy}
 
+{apiDecl Ideil.UI.EngineBridge.noEngineWhy}
+
 {apiDecl Ideil.UI.EngineBridge.unconfirmedWhy}
 
 {apiDecl Ideil.UI.EngineBridge.startInputs}

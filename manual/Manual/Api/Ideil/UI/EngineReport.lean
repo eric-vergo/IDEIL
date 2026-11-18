@@ -58,6 +58,8 @@ tag := "api-Ideil.UI.EngineReport-defs"
 
 {apiDecl Ideil.UI.CheckRun.recheckWhen}
 
+{apiDecl Ideil.UI.CheckRun.recheckAgain}
+
 {apiDecl Ideil.UI.CheckRun.notRun?}
 
 {apiDecl Ideil.UI.CheckRun.qualifier?}
