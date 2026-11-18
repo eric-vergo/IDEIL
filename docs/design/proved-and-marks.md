@@ -203,9 +203,11 @@ process; `Engine.InputsState`). The bridge asks before it reports `ready`, then 
 (`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the message "Checking
 again: P.A was rebuilt since this file was checked" (`inputsChangedMessage`) and takes back what a hidden
 one's engine said (`Guard.qualify`: `unconfirmed`, `?`). The project's settings are inputs too: every round
-compares, for every project an engine was created for, the text of `lean-toolchain` and the modification
-time and size of the lakefiles and the manifest with what they were when the engine was created
-(`settingsToken`); a difference opens the shown document anew with its project looked up again and takes
+compares, for every project an engine was created for, the text, modification time and size of
+`lean-toolchain`, the lakefiles and the manifest with what they were when the engine was created
+(`settingsToken`). Each engine is asked on a task of its own and a round waits 1.5 s for the answers
+(`Config.inputsAnswerMs`): an own engine that stays silent (a stopped or hanging worker, which still
+"states" the finished check it stated before) is not confirmed, and delays no other engine; a difference opens the shown document anew with its project looked up again and takes
 back what the project's other engines said. A file written while or after the import ran counts as changed. Every restart
 of the shown document's engine forgets the kernel and re-check verdicts and the declaration statuses of the
 run before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its tab is
@@ -575,8 +577,8 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
     end only by the pty cases and the scripted GUI flows.
 11. **What the world changes without telling the editor is found by asking**, so a mark can stand for a
     bounded time after it: a worker of a hidden tab that died or was replaced (250 ms), a link on a tab's
-    path given another target (250 ms), a project's `lean-toolchain` or lakefile changed (2 s; the lakefiles
-    by modification time and size). `docs/proved/MARKS.md`, "The construction", has the table.
+    path given another target (250 ms), a project's `lean-toolchain` or lakefile changed (2 s), a worker that
+    stops answering without ending (its next question plus 1.5 s). `docs/proved/MARKS.md`, "The construction", has the table.
 12. **Two tabs that come to name one file after both are open** do not share a buffer; one of them can show
     marks, the other says why not.
 13. **The manual and some tab hovers call the feature "the verified re-check"** ("Rejected by the kernel: the

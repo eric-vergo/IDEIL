@@ -444,6 +444,10 @@ structure Shared where
   /-- The answers of the last round: the pool key of the engine asked (`""`: the active engine),
   the op epoch it was asked at, whether the round followed a build, and its answer. -/
   inputsAnswers : IO.Ref (Array (String × Nat × Bool × Engine.InputsState))
+  /-- The engines (pool keys; `""`: the engine in front) whose question about their inputs was not
+  answered within `Config.inputsAnswerMs` and is still out: counted as unable to say, and not
+  asked again until that question returns. -/
+  inputsSilent : IO.Ref (Array String)
   /-- How many rounds of questions about the engines' inputs have been answered in full
   (`startInputs`): the periodic question goes on while the bridge is at rest (`quiescent`), and a
   reader that waits for every engine to have been asked counts the rounds. -/

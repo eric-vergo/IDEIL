@@ -362,6 +362,7 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     activeKey := ← IO.mkRef none, keys := ← IO.mkRef {},
     bannerShown := ← IO.mkRef #[]
     inputsBusy := ← IO.mkRef false, inputsAnswers := ← IO.mkRef #[],
+    inputsSilent := ← IO.mkRef #[],
     inputsRounds := ← IO.mkRef 0, guard := ← IO.mkRef none, rev := ← IO.mkRef 0,
     trustDue := ← IO.mkRef true, settingsChanged := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }

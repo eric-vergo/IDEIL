@@ -167,6 +167,10 @@ structure Config where
   still the ones on disk (`Engine.inputs`); the active engine is also asked once before its
   document is reported checked, and every engine when a build ends. -/
   inputsPollMs : Nat := 2000
+  /-- How long (ms) a round of questions about the inputs waits for an engine's answer. An engine
+  that has not answered by then (its worker is stopped, or hangs) counts as unable to say: what
+  it said is not confirmed, and the other engines' answers are not held up by it. -/
+  inputsAnswerMs : Nat := 1500
   /-- How often (ms) the statements of the engines of the tabs that are not the followed one are
   read again from the engines themselves and the tabs' paths resolved again (`publish`), whatever
   happened: how long such a tab may keep its mark after its engine's process ended or began
@@ -303,8 +307,9 @@ def supervisedFallbackMessage (e : String) : String :=
 /-- The settings of the project of `path` that an engine reads once, when it is created, as one
 number: the Lake workspace root of the file's package (none for a loose file), the text of its
 `lean-toolchain` (which decides the toolchain, and with it the engine's kind and route), and the
-modification time and size of its `lakefile.lean`, `lakefile.toml` and `lake-manifest.json`
-(which decide the options, the search path and the libraries Lake gives the file). The bridge
+text of its `lakefile.lean`, `lakefile.toml` and `lake-manifest.json` (which decide the options,
+the search path and the libraries Lake gives the file), each with its modification time and
+size (a file over 1 MiB is told apart by those alone). The bridge
 takes it before an engine is created and compares it with the present one on every round of
 questions about the inputs: a statement of an engine created for other settings is not a verdict
 of the project as it is. `0` for a loose file. -/
@@ -312,8 +317,10 @@ def settingsToken (path : System.FilePath) : IO UInt64 := do
   let ws? ← try Project.engineWorkspace? path (toolchain := false) catch _ => pure none
   let some ws := ws? | return 0
   let mut h : UInt64 := mixHash 7 (hash ws.root.toString)
-  h := mixHash h (hash (← Ideil.Rt.IO.readControlText (ws.root / "lean-toolchain")))
-  for f in ["lakefile.lean", "lakefile.toml", "lake-manifest.json"] do
+  for f in ["lean-toolchain", "lakefile.lean", "lakefile.toml", "lake-manifest.json"] do
+    -- (the text, not the file's time: a rewrite that keeps size and time is another text)
+    h := mixHash h (hash (← Ideil.Rt.IO.readControlText (ws.root / f) (cap := 1048576)))
+    -- (and its time and size, which still tell a file apart that is larger than the reader takes)
     let stamp ← try
         let m ← (ws.root / f).metadata
         pure (mixHash (hash m.modified.sec.toNat)

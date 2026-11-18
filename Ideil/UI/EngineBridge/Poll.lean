@@ -421,12 +421,35 @@ def startInputs (br : Bridge) (active? : Option (Engine.Engine × Nat))
             seen := seen.push (p.parent, n)
             pure n
         if now != t then br.sh.settingsChanged.modify (·.push (k, t))
-      if let some (e, epoch) := active? then
-        let i ← try e.inputs catch _ => pure .untracked
-        br.sh.inputsAnswers.modify (·.push ("", epoch, afterBuild, i))
-      for (k, e) in members do
-        let i ← try e.inputs catch _ => pure .untracked
-        br.sh.inputsAnswers.modify (·.push (k, 0, afterBuild, i))
+      -- every engine is asked on a task of its own, and the round waits for the answers only
+      -- `Config.inputsAnswerMs`: an engine that has not answered by then (its worker is stopped
+      -- or hangs) counts as one that cannot say (`untracked`), is not asked again while that
+      -- question is still out (`Shared.inputsSilent`), and holds up no other engine's answer
+      let asks : Array (String × Nat × Engine.Engine) :=
+        (active?.map fun (e, epoch) => ("", epoch, e)).toArray ++
+          members.map fun (k, e) => (k, 0, e)
+      let mut waiting : Array (String × Nat × Task (Except IO.Error Engine.InputsState)) := #[]
+      for (k, ep, e) in asks do
+        let t ← IO.asTask (prio := .dedicated) do
+          let i ← try e.inputs catch _ => pure .untracked
+          br.sh.inputsSilent.modify (·.filter (· != k))
+          return i
+        waiting := waiting.push (k, ep, t)
+      let deadline := (← IO.monoMsNow) + br.cfg.inputsAnswerMs
+      while !(← waiting.allM fun (_, _, t) => IO.hasFinished t) &&
+          (← IO.monoMsNow) < deadline do
+        IO.sleep 5
+      for (k, ep, t) in waiting do
+        if ← IO.hasFinished t then
+          let i := match t.get with
+            | .ok i => i
+            | .error _ => .untracked
+          br.sh.inputsAnswers.modify (·.push (k, ep, afterBuild, i))
+        else
+          br.sh.inputsSilent.modify fun ks => if ks.contains k then ks else ks.push k
+          -- (answered meanwhile: the mark set a moment ago goes again)
+          if ← IO.hasFinished t then br.sh.inputsSilent.modify (·.filter (· != k))
+          br.sh.inputsAnswers.modify (·.push (k, ep, afterBuild, .untracked))
       br.sh.inputsRounds.modify (· + 1)
     finally
       br.sh.inputsBusy.set false
@@ -481,7 +504,11 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
         -- an engine that lists no imports: its documents are checked again after a build
         if afterBuild && loc.kind == .external && loc.restartAt.isNone then
           loc := { loc with restartAt := some now, inputsEpoch? := none }
-        else loc := { loc with inputsEpoch? := some ep }
+        else if loc.kind == .external then loc := { loc with inputsEpoch? := some ep }
+        -- one of IDEiL's own engines that states a finished check and cannot say what it
+        -- imported gave no answer (its worker is stopped, or hangs): nothing is confirmed, and
+        -- it is asked again
+        else loc := { loc with inputsEpoch? := none }
       | .unchanged _ => loc := { loc with inputsEpoch? := some ep }
     else
       if activeKey == some key then continue
@@ -513,7 +540,11 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   if !unconfirmed && !loc.inputsSweep && now < loc.lastInputsMs + br.cfg.inputsPollMs then
     return loc
   let activeKey ← shownKey br loc
-  let others := (← br.sh.pool.get).members.filter fun m => some m.key != activeKey
+  -- (an engine whose last question is still out is not asked another)
+  let silent ← br.sh.inputsSilent.get
+  let active? := if silent.contains "" then none else active?
+  let others := (← br.sh.pool.get).members.filter fun m =>
+    some m.key != activeKey && !silent.contains m.key
   let hidden ← (others.filter fun m => loc.inputsSweep || m.state.kind != .external).filterM
     fun m => Guard.claims m.state.guard
   -- an unconfirmed epoch asks the active engine alone, so its answer is not kept waiting

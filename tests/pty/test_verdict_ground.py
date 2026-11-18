@@ -21,6 +21,8 @@ change what a tick rests on in ways the editor is not told about, with the real 
 * **A symbolic link that is given another target.** A tab opened through a link to one checkout;
   the link is moved to another checkout whose copy of the file has the same text and time but an
   import that breaks it: the tab leaves the double tick by itself and shows the errors.
+* **A lakefile rewritten with its size and time kept**, and **workers that are stopped, not
+  killed**: the tick does not stand on the file's time, nor on an engine that no longer answers.
 * **A hidden tab's worker that is killed.** With six hidden tabs, the tab whose worker was killed
   leaves the double tick within a bound that does not grow with the number of tabs.
 
@@ -315,6 +317,65 @@ class VerdictGroundTest(unittest.TestCase):
         app.wait_for(r"A\.lean ⊗\d", timeout=60)
         self.assertNotEqual(marks(app, ["B.lean"]), ("✓✓",), app.row(0).rstrip())
         app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ⊗\d", timeout=60)
+
+    def test_lakefile_rewritten_with_its_size_and_time_kept(self):
+        """The lakefile rewritten to a text of the same size, its modification time put back (as
+        a copy that keeps times does): the option now makes the file an error, and the shown tab
+        is checked again by itself."""
+        lakefile = ('name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n'
+                    'leanOptions = { autoImplicit = %s }\n[[lean_lib]]\nname = "B"\n'
+                    'leanOptions = { autoImplicit = %s }\n')
+        text = "theorem t%s (x : α) : x = x := rfl\n"
+        app, a, b = self.two_checked_tabs(a_text=text % "a", b_text=text % "b",
+                                          lakefile=lakefile % ("true ", "true "))
+        path = os.path.join(self.proj, "lakefile.toml")
+        st = os.stat(path)
+        self.write("lakefile.toml", lakefile % ("false", "false"))
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual(os.stat(path).st_size, st.st_size)
+        app.wait_for(r"A\.lean ⊗\d", timeout=60)
+        self.assertNotEqual(marks(app, ["B.lean"]), ("✓✓",), app.row(0).rstrip())
+
+    def test_stopped_worker_keeps_no_tick(self):
+        """The shown tab's worker and a hidden tab's worker are stopped (not killed: they stay,
+        and answer nothing); the import is rebuilt so that the shown file is false. Neither tab
+        keeps the double tick past the round of questions and its wait for an answer, and a third
+        tab's own check of the rebuilt import is not held up by them."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", TWO_LIBS + '[[lean_lib]]\nname = "D"\n')
+        self.write("A.lean", "def n : Nat := 1\n")
+        b = self.write("B.lean", "import A\ntheorem t : n = 1 := rfl\n")
+        c = self.write("C.lean", "import A\ntheorem c : n = 1 := rfl\n")
+        d = self.write("D.lean", "import A\ntheorem d : n = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        app = self.start([d, c, b])
+        workers, names = [], ["D.lean", "C.lean", "B.lean"]
+        for name in names:
+            app.wait_for(re.escape(name) + r" ✓✓", timeout=180)
+            now = app.engine_workers()
+            workers.append([p for p in now if p not in sum(workers, [])])
+            if name != "B.lean":
+                app.send_keys(NEXT_TAB)
+        self.assertEqual(marks(app, names), ("✓✓",) * 3)
+        stopped = [workers[1][0], workers[2][0]]          # C (hidden) and B (shown); D runs
+        try:
+            for pid in stopped:
+                os.kill(pid, signal.SIGSTOP)
+            time.sleep(1.0)
+            self.break_import()
+            t0 = time.time()
+            while time.time() - t0 < 40 and "✓✓" in marks(app, names):
+                time.sleep(0.05)
+            took = time.time() - t0
+            self.assertNotIn("✓✓", marks(app, names), "a tick stands over a stopped worker")
+            load_bound(self, took <= 8.0, "the ticks stood %.1f s over stopped workers" % took)
+        finally:
+            for pid in stopped:
+                try:
+                    os.kill(pid, signal.SIGCONT)
+                except OSError:
+                    pass
         app.wait_for(r"B\.lean ⊗\d", timeout=60)
 
     def test_symlink_given_another_target(self):

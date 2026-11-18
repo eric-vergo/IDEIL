@@ -90,7 +90,8 @@ the mark from before can stand for at most:
 | the followed tab's engine ends, stops or begins another run | the next poll (every 100 ms in the GUI, every tick in the terminal) |
 | another tab's engine ends or begins another run | 250 ms (`Config.holdMs`), plus the time the engine needs to see its worker's output end |
 | a link on a tab's path is given another target | 250 ms: the tab then has no statement, and the followed tab is opened anew with its project looked up again ("Checking again: its path leads to another file than the one that was checked") |
-| the project's `lean-toolchain` or a lakefile (`lakefile.lean`, `lakefile.toml`, `lake-manifest.json`) | 2 s (`Config.inputsPollMs`), for every tab, shown or not: every round compares the settings of every project an engine was created for (`settingsToken`: the text of `lean-toolchain`, the modification time and size of the three others, the workspace root) |
+| the project's `lean-toolchain` or a lakefile (`lakefile.lean`, `lakefile.toml`, `lake-manifest.json`) | 2 s (`Config.inputsPollMs`), for every tab, shown or not: every round compares the settings of every project an engine was created for (`settingsToken`: the text of the four files, with their modification time and size, and the workspace root) |
+| an engine's worker stops answering without ending (it is stopped, or hangs) | the tab's next question about its inputs plus 1.5 s (`Config.inputsAnswerMs`): an own engine that does not answer in that time counts as unable to say, its tab says `⟳` (followed) or `?`, and its silence holds up no other engine's answer. For the followed tab that is 3.5 s |
 | an import rebuilt by a build IDEiL ran | at once, every engine |
 | an import rebuilt outside IDEiL | 2 s for the followed tab; for the others 2 s × ⌈T ÷ 20000⌉, where T is the number of build products all the other tabs' engines track (`Config.inputsBudget`: they are asked in turn, as many a round as fit; with no more than 20000 tracked files in all, every one every round) |
 | the file on disk | 2 s (the loop's look at the disk, "The file behind a tab") |
@@ -504,10 +505,9 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
     `lake-manifest.json`) is noticed within 2 s under every tab, shown or hidden: the followed tab is opened
     anew with its project looked up again (another engine kind when the toolchain asks for one) and says
     "Checking again: its project's toolchain or lakefile changed since this file was checked"; every other
-    tab of the project says `?` and gets a new engine when it is shown. The lakefiles are compared by
-    modification time and size, `lean-toolchain` by its text: a lakefile rewritten with the same size inside
-    the same nanosecond is not noticed, and a lakefile touched without a change is checked again for
-    nothing. A lakefile `import`ed by the project's lakefile, a toolchain elan picks for a project without a
+    tab of the project says `?` and gets a new engine when it is shown. The four files are compared by
+    their text and by modification time and size (a file over 1 MiB by the latter alone), so a file
+    touched without a change is checked again for nothing. A lakefile `import`ed by the project's lakefile, a toolchain elan picks for a project without a
     `lean-toolchain`, and the files of a `require`d package's own configuration are not compared.
 16. **Two tabs of one file.** A file named twice at launch (through a linked folder, as `/tmp/…` and
     `/private/tmp/…`, in two letter cases on a volume that ignores case), by a session saved under another

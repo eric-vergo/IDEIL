@@ -603,10 +603,15 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   leaves the front by `detach`.
 * The project's settings are inputs: every round of questions about the inputs compares, for
   every engine, {name Ideil.UI.EngineBridge.settingsToken}`settingsToken` of its project (the
-  text of {file}`lean-toolchain`, the modification time and size of the lakefiles and the manifest)
+  text, modification time and size of {file}`lean-toolchain`, the lakefiles and the manifest)
   with the one it was created for. A difference opens the followed document anew with its
   project looked up again ({name Ideil.UI.EngineBridge.Local.reopen?}`Local.reopen?`) and takes
   back what the project's other engines said; such an engine is replaced when its tab is shown.
+* Each engine is asked about its inputs on a task of its own, and a round waits
+  {name Ideil.UI.EngineBridge.Config.inputsAnswerMs}`Config.inputsAnswerMs` (1.5 s) for the
+  answers: an own engine that stays silent (its worker is stopped or hangs) is not confirmed and
+  is not asked again while that question is out
+  ({name Ideil.UI.EngineBridge.Shared.inputsSilent}`Shared.inputsSilent`).
 * The engines of the tabs that are not the followed one are asked about their inputs in turn,
   as many a round as track {name Ideil.UI.EngineBridge.Config.inputsBudget}`Config.inputsBudget`
   build products between them.
