@@ -652,7 +652,8 @@ class VerdictCurrencyTest(unittest.TestCase):
         while time.time() < end:
             app.pump()
             text = app.text()
-            m = re.search(r"T\.lean\*?((?: \S+)?)  ", app.row(0) + "  ")
+            # (the tab's mark and the theorem's line from one reading of the screen)
+            m = re.search(r"T\.lean\*?((?: \S+)?)  ", text.splitlines()[0] + "  ")
             state = (m.group(1).strip() if m else None, bool(re.search(tick, text)),
                      "worker restarted" in text or "was restarted" in text)
             if not seen or seen[-1] != state:
