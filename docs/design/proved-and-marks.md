@@ -357,7 +357,7 @@ their status is read once a second, which serves `?` and `⟳` only. When a tab 
 that visit, so the tick of an earlier visit is never drawn on the way (the declaration statuses of the
 earlier visit are emptied at the switch and asked for again once the inputs are confirmed, so the gutter
 shows no dash of it either); when nothing changed the kept engine
-still holds the elaborated file and only that one question is asked (0.2 s in the terminal test), so the
+still holds the elaborated file and only that one question is asked (about a quarter of a second in the terminal test), so the
 tick is back without a new check. Weighed and not taken: keeping the hidden tick with tighter polling (the
 design that failed three times); showing the hidden tab's last mark dimmed (a dimmed tick is still read as
 a tick); showing nothing at all on a hidden tab (its error counts are worth seeing, and a clean file and a

@@ -140,8 +140,8 @@ constants, not measured.
 engine that gave no answer is kept by its own key (`Shared.inputsSilent`), in front or not: its silence
 holds up no other engine's answer about its inputs, beyond the round that was in flight (1.5 s at most). The
 tab shown after a tab whose worker is stopped is asked at once; shown with nothing changed, a tab that was
-checked holds its double tick again without a new check of the file (measured in the terminal: 0.1 s after
-the press, `test_hidden_tab_shows_no_tick_and_none_before_its_engine_confirms`). The bridge's other requests are one at a
+checked holds its double tick again without a new check of the file (measured in the terminal: 0.23 to 0.26 s
+after the press over 24 presses, `test_hidden_tab_shows_no_tick_and_none_before_its_engine_confirms`). The bridge's other requests are one at a
 time for the editor (the declaration statuses, the re-check, the replay): one that is out with a worker that
 stopped is waited for until its own limit (12 s for the statuses; for the re-check its 30 s and the ten
 minutes its export may take) before the same request is made for another tab. That delays a dash or a
