@@ -597,7 +597,8 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   {name Ideil.UI.EngineRun.seen}`seen` in its place
   ({name Ideil.UI.DocVerdict.notFollowed}`DocVerdict.notFollowed`), and
   {name Ideil.UI.State.verdictOf}`State.verdictOf` reads `ready` only for the followed tab
-  ({name Ideil.UI.State.follows}`State.follows`), so no other tab has a positive mark. What an engine no longer stands behind is taken back in its record there
+  ({name Ideil.UI.State.follows}`State.follows`), so no other tab has a positive mark. What an
+  engine no longer stands behind is taken back in its record there
   ({name Ideil.UI.EngineBridge.Guard.qualify}`Guard.qualify`). So a file or folder renamed
   in the Explorer, trust taken back, a worker that ended or was replaced under a hidden tab, and
   a second tab of the same file each leave the tab without a mark, with no code of their own.
@@ -617,7 +618,8 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   {file}`.lake/packages`; at most 64 folders, nothing fetched, Lake not run). Lake's cached
   answers are kept under the stamps of that same list
   ({name Ideil.Project.stampOf}`Project.stampOf`), and Restart Engine forgets them and creates
-  a new engine ({name Ideil.UI.EngineBridge.Local.relookup}`Local.relookup`). A difference opens the followed document anew with its
+  a new engine ({name Ideil.UI.EngineBridge.Local.relookup}`Local.relookup`). A difference opens the
+  followed document anew with its
   project looked up again ({name Ideil.UI.EngineBridge.Local.reopen?}`Local.reopen?`) and takes
   back what the project's other engines said; such an engine is replaced when its tab is shown.
 * Each engine is asked about its inputs on a task of its own, and a round waits

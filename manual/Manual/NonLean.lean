@@ -979,6 +979,18 @@ file := "Build-bundle-and-gate-scripts"
   `lake exe ideil-reach c-record`. Why not Lean: Data, not Lean: one line per symbol, so two
   branches' additions merge. Licence: Apache-2.0.
 
+: `scripts/verdict-plants.py` (code)
+
+  Planted faults for the checks of the marks: puts one old behaviour at a time (a board merged and
+  never replaced, an engine that gives no answer and keeps its statement, settings told apart by
+  time alone, a project's settings read from its own folder only, …) into a scratch copy of the
+  checkout, builds it and runs the verdict oracle, the currency units, the settings units and (on
+  request) the terminal ground tests; every plant must be caught by a stub check, and `check` holds
+  every plant's text to the source. Why not Lean: Python, not Lean: it edits Lean sources as text
+  and builds the copy with Lake, which a Lean program of that same tree cannot do to itself.
+  Licence: Apache-2.0. Defines `fail`, `tracked`, `make_copy`, `plant`, `check`, `run_plant`,
+  `main`.
+
 : `scripts/toolchain-suites-check.py` (code)
 
   Toolchain gate: no suite can pick up the toolchain `elan default` names: bare `lean` / `lake`
@@ -1974,11 +1986,14 @@ file := "Test-suites-and-harness"
   session saved under another spelling gets one tab and no tick once its import broke; quick tab
   switches leave every mark as it was; a rewritten `lean-toolchain`, a lakefile option that turns
   an accepted file into an error and a link given another target take the tick away without any
-  action; a hidden tab among six loses its tick within 1.5 s of its worker being killed. Why not
-  Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
-  outside the process under test (and run the toolchain's `lake` beside it), and Python's
-  `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
-  Defines `marks`, `tabs_named`, `watch`, `VerdictGroundTest`.
+  action; a hidden tab among six loses its tick within 1.5 s of its worker being killed; the shown
+  tab's worker stopped and another tab shown (no tick comes back, no mark stays beside the
+  declaration, the next tab is not held up); the lakefile of a package required by path changed
+  under a hidden and a shown tab. Why not Lean: Python because the tests drive the real `ideil`
+  binary through a pseudo-terminal from outside the process under test (and run the toolchain's
+  `lake` beside it), and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this
+  repository. Licence: Apache-2.0. Defines `marks`, `tabs_named`, `watch`, `gutter`,
+  `VerdictGroundTest`.
 
 : `tests/pty/test_spawn_attrs.py` (code)
 

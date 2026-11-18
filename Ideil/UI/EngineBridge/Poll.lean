@@ -367,7 +367,8 @@ imported are the ones on disk (`Engine.inputs`), and while the project's setting
 the engine was created for (`settingsToken`). The bridge asks the active engine once per op epoch
 before it reports `EngineRun.ready`, then every `Config.inputsPollMs`; and every engine at once
 when a build ends. The kept engines of the other tabs are asked at no other time: such a tab
-shows no positive mark, and its engine is asked when its tab is shown. Every round also compares the settings of every engine's project. An answer of
+shows no positive mark, and its engine is asked when its tab is shown. Every round also compares the
+settings of every engine's project. An answer of
 `changed` restarts the active document's engine and takes back what a hidden document's engine
 said (`Guard.qualify`), with a restart for when its tab is shown; changed settings open the
 active document anew with its project looked up again, and take back what the other engines of
@@ -436,9 +437,9 @@ structure InputsAsk where
 
 /-- Asks engines about their inputs on one background task (single-flight): the engines of `asks`
 (the engine in front with the op epoch, and kept engines). The answers are left in
-`Shared.inputsAnswers`; an engine that throws, or that has not answered when the round's wait
-ends, gave none. On the same task the settings of each project in `tokens` (pool key, `""` for
-the engine in front; a path of its project; the number the engine was created for) are read
+`Shared.inputsAnswers`; an engine that throws, or that has not answered when the wait for the
+answers ends, gave none. On the same task the settings of each project in `tokens` (pool key,
+`""` for the engine in front; a path of its project; the number the engine was created for) are read
 again (`settingsToken`), and the keys whose number is another now are left in
 `Shared.settingsChanged` with the number compared. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)

@@ -292,8 +292,8 @@ def others (check : Check) : IO Unit := do
   let acc1 := other (withVerdict s0 1 .ready .inline .accepted) #[] (some (declsOf [.verified]))
   check "tab states: another tab whose text the re-check accepted shows no tick: it was checked \
       when last in front, in the dim colour, with a hover that says it is not confirmed"
-    (acc1 == some .seen && TabCheck.mark .seen == "·" && (TabCheck.style? base.theme .seen).isNone &&
-      has (TabCheck.describe .seen) "not confirmed")
+    (acc1 == some .seen && TabCheck.mark .seen == "·" &&
+      (TabCheck.style? base.theme .seen).isNone && has (TabCheck.describe .seen) "not confirmed")
     s!"{repr acc1}"
   let off := other (withVerdict s0 1 .ready .skipped .none) #[] (some (declsOf [.verified]))
   check "tab states: another tab with the kernel check switched off says it was checked when last \

@@ -181,14 +181,18 @@ def make_copy(scratch):
 
 
 def plant(scratch, name):
-    """Put back this checkout's text of every file a plant touches, then apply plant `name`; a text
-    that is not in the source exactly once ends the run (the plant no longer fits the code)."""
-    files = sorted({sub[0] for _, subs in PLANTS.values() for sub in subs})
-    for rel in files:
-        src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
-        dst = os.path.join(scratch, rel)
-        if open(dst, encoding="utf-8").read() != src:
-            open(dst, "w", encoding="utf-8").write(src)
+    """Bring the copy up to this checkout (every tracked file whose bytes differ is copied again, so
+    the plant before is undone and a test added since the copy was made is there), then apply
+    plant `name`; a text that is not in the source exactly once ends the run (the plant no longer
+    fits the code)."""
+    for rel in tracked():
+        src, dst = os.path.join(ROOT, rel), os.path.join(scratch, rel)
+        if not os.path.isfile(src) or os.path.islink(src):
+            continue
+        data = open(src, "rb").read()
+        if not os.path.isfile(dst) or open(dst, "rb").read() != data:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            open(dst, "wb").write(data)
     for rel, old, new in PLANTS[name][1]:
         path = os.path.join(scratch, rel)
         text = open(path, encoding="utf-8").read()
@@ -228,7 +232,7 @@ def run_plant(scratch, name, lake, pty, env):
         r = subprocess.run([os.path.join(scratch, ".lake", "build", "bin", "ideil-gui-test")],
                            cwd=scratch, capture_output=True, text=True, env=e, timeout=3000)
         out.write(r.stdout + r.stderr)
-        stub = len(re.findall(r"^FAIL", r.stdout, re.M))
+        stub = len(re.findall(r"^FAIL", r.stdout + "\n" + r.stderr, re.M))
         tests = []
         if pty:
             t = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests/pty", "-p",

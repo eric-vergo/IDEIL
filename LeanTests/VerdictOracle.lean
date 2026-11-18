@@ -757,7 +757,8 @@ def retarget (root : System.FilePath) : IO Unit := do
 
 /-- The files of the wide scene, made under `dir`: a project (a lakefile and a `lean-toolchain`
 that names IDEiL's own) with `src/A.lean` (text `ta`) and `src/B.lean` (`tb`), a Markdown file, the
-package `dep` it requires by path (a lakefile of its own), the link `link` to `src` (so `link/A.lean` is a second spelling of `src/A.lean`), and the link `cur` to
+package `dep` it requires by path (a lakefile of its own), the link `link` to `src` (so
+`link/A.lean` is a second spelling of `src/A.lean`), and the link `cur` to
 the checkout `v1`, which like `v2` holds `C.lean`. The paths of the five tabs: `src/A.lean`,
 `src/B.lean`, the Markdown file, `link/A.lean`, `cur/C.lean`. -/
 def wideFiles (dir : System.FilePath) (ta tb : String) : IO (Array System.FilePath) := do
@@ -1744,14 +1745,17 @@ def replaced (check : Check) : IO Unit := do
       declaration, and no tick or dash of the worker before" ok got
   let (tab, _, hidden, _, bad) ← replacedRun 2 "alpha\n"
   check "verdict oracle: a hidden tab whose engine replaced its worker by itself on changed inputs \
-      keeps no positive mark of the worker before, and the shown tab is checked again on them"
-    ((tab matches some (.passed _)) && !positive hidden && bad.isEmpty)
+      says that its engine started again (not that it was checked when last in front), and the \
+      shown tab is checked again on them"
+    ((tab matches some (.passed _)) && hidden == some (.unconfirmed EngineBridge.newRunWhy) &&
+      bad.isEmpty)
     s!"{repr tab} {repr hidden} {bad.toList.take 2}"
   let (tab, _, hidden, _, bad) ← replacedRun 3 "alpha\n"
   check "verdict oracle: a hidden tab whose engine replaced its worker by itself, the new worker \
       finished before anything read it (the same version stated finished, its inputs the ones on \
-      disk): the tab keeps no positive mark of the worker before, by the number of the run alone"
-    ((tab matches some (.passed _)) && !positive hidden && bad.isEmpty)
+      disk): the tab says that its engine started again, by the number of the run alone"
+    ((tab matches some (.passed _)) && hidden == some (.unconfirmed EngineBridge.newRunWhy) &&
+      bad.isEmpty)
     s!"{repr tab} {repr hidden} {bad.toList.take 2}"
 
 /-! ## An engine that gives no answer -/
@@ -2100,7 +2104,8 @@ def retargetedRun : IO (Option TabCheck × Bool × Array String) :=
     return (sh.st.tabCheck? 4, own, ← run.bad.get)
 
 /-- The project's settings change (`lean-toolchain` rewritten for `what = 0`, the lakefile for
-`1`, the lakefile of the package it requires by path for `2`) with `src/A.lean` shown and `src/B.lean` hidden, both with the double tick. The marks of the
+`1`, the lakefile of the package it requires by path for `2`) with `src/A.lean` shown and
+`src/B.lean` hidden, both with the double tick. The marks of the
 two tabs at rest, and the oracle's violations. -/
 def settingsRun (what : Nat) : IO (Option TabCheck × Option TabCheck × Array String) :=
   withWide "alpha\n" "beta\n" fun run sh dir => do
@@ -2164,8 +2169,9 @@ def ground (check : Check) : IO Unit := do
     s!"{repr a} {repr a2} {bad.toList.take 2}"
   let (a, a2, bad) ← aliasedHiddenRun
   check "verdict oracle: one file open under two names, neither tab shown: the tab that handed the \
-      engine its text says it was checked when last in front, the tab of the other name says its file is open in \
-      another tab (a statement is of the tab it was made of), and the oracle finds no mark to \
+      engine its text says it was checked when last in front, the tab of the other name says \
+      its file is open in another tab (a statement is of the tab it was made of), and the \
+      oracle finds no mark to \
       refuse"
     (a == some .seen && a2 == some (.unconfirmed EngineBridge.otherTabWhy) &&
       bad.isEmpty)

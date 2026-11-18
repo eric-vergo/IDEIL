@@ -480,8 +480,43 @@ def problemsText (check : Check) : IO Unit := do
   check "verdicts: with every open Lean file checked it says no problems, plainly"
     (s.problemsEmptyText == "No problems in the open files or the last build") s.problemsEmptyText
 
+/-- The rules the board itself holds, without a bridge: a row is read only by the tab it is of, a
+published board replaces the one held, and a finished check reads as one only for the followed
+tab. -/
+def boardRules (check : Check) : IO Unit := do
+  let v : DocVerdict :=
+    { engine := some (.ready, 0), kernel := some (.inline, 0), check := some (.accepted, 0) }
+  let b := Board.ofRows #[{ path := "/w/a.lean", uid := 5, verdict := v }]
+  check "verdicts: the board's row of a path is read only by the tab it is of: the same path with \
+      another tab's identity, with no identity, and another path with that identity read nothing"
+    (b.find? "/w/a.lean" 5 == some v && (b.find? "/w/a.lean" 6).isNone &&
+      (b.find? "/w/a.lean" 0).isNone && (b.find? "/w/b.lean" 5).isNone) ""
+  let s : State := { base with board := b }
+  let s1 := s.applyEngineUpdate
+    { board := some (Board.ofRows #[{ path := "/w/c.lean", uid := 7, verdict := v }]) }
+  check "verdicts: a published board replaces the one held as a whole: a row the new board does \
+      not have is gone"
+    ((s1.board.find? "/w/a.lean" 5).isNone && s1.board.find? "/w/c.lean" 7 == some v &&
+      s1.board.toRows.size == 1) s!"{s1.board.toRows.size} rows"
+  check "verdicts: a finished check read for a tab that is not the followed one is no finished \
+      check: the engine item reads seen, and the rule of the tick and of the ring fail"
+    (v.notFollowed.engine == some (.seen, 0) && v.finishedAt 0 && v.recheckAccepted 0 false &&
+      !v.notFollowed.finishedAt 0 && !v.notFollowed.recheckAccepted 0 false &&
+      (v.notFollowed.replayPassedAt? 0).isNone)
+    s!"{repr v.notFollowed.engine}"
+  -- two tabs at two paths, each with a row that says `ready`: only the followed one reads it
+  let two := LeanTests.Support.saidAt (LeanTests.Support.saidAt base 0 fun _ _ => v) 1 fun _ _ => v
+  let two := { two with active := 0 }
+  check "verdicts: of two tabs whose rows both say ready, only the followed tab reads ready; the \
+      other reads seen, whatever the board holds"
+    (two.docs.size ≥ 2 && (two.verdictOf two.docs[0]!).engine == some (.ready, 0) &&
+      (two.verdictOf two.docs[1]!).engine == some (.seen, 0) &&
+      (({ two with active := 1 }).verdictOf two.docs[0]!).engine == some (.seen, 0))
+    s!"{repr (two.verdictOf two.docs[0]!).engine} {repr (two.verdictOf two.docs[1]!).engine}"
+
 /-- All checks of the unit. -/
 def run (check : Check) : IO Unit := do
+  boardRules check
   qaCase check
   staleCases check
   property check

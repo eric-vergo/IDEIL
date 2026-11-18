@@ -60,7 +60,8 @@ text for it, `State.tabChecksShown` whether tabs show it.
 
 A changed import is noticed by its build product: the engine lists the `.olean` files its header
 imported (outside the toolchain's own library) and the bridge asks the followed tab's engine
-every few seconds, and every engine at once when a build IDEiL started ends, whether they are still the same files
+every few seconds, and every engine at once when a build IDEiL started ends, whether they are still
+the same files
 (`Engine.InputsState`). An imported source file that was edited but not rebuilt changes nothing:
 Lean itself would still import the old `.olean`, so the mark keeps saying what Lean would say; it
 changes when the import is built. The external engine (a project on another toolchain) does not

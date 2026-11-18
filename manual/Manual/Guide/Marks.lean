@@ -236,7 +236,8 @@ tab and of the very lines the engine was given, and a positive mark (the tick, t
 dash) is drawn only for the tab you are working in, whose engine IDEiL reads all the time; in a
 split window that is the tab in front of the group that has the focus, and the tab shown in the
 other group shows `·` and no marks of that kind beside its declarations. When that engine goes
-away or holds something else, the mark is gone with it: a tab whose file or folder you rename in the Explorer says `?`
+away or holds something else, the mark is gone with it: a tab whose file or folder you rename in the
+Explorer says `?`
 until it is shown and checked under its new name; after {cmd}[Workspace: Manage Trust…] and
 *Stop Trusting* every Lean tab of the folder shows `⊘`, the hidden ones too; and when IDEiL
 replaces a file's worker (it grew too large, or did not stop) nothing the worker before said
