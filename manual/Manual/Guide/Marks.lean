@@ -263,7 +263,7 @@ asked, a mark is the one from before.
   answering while it is still checking the file reads as checking.
 * *The project's settings*: `lean-toolchain`, the lakefile and `lake-manifest.json`, of the
   project and of every package it has on disk (one required by path, one cloned under
-  {file}`.lake/packages`). A change is noticed within two seconds: the file you are looking at
+  `.lake/packages`). A change is noticed within two seconds: the file you are looking at
   is checked again by itself, with the project's settings read again, and every other tab of
   the project says `?` until you show it, also when the change would not alter that file's
   result.

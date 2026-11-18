@@ -615,7 +615,7 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   every file {name Ideil.Project.settingsScan}`Project.settingsScan` lists, which are
   {file}`lean-toolchain`, the lakefiles and the manifest of the workspace's folder and of every
   package Lake has on local disk for it (a path dependency, a clone under
-  {file}`.lake/packages`; at most 64 folders, nothing fetched, Lake not run). Lake's cached
+  `.lake/packages`; at most 64 folders, nothing fetched, Lake not run). Lake's cached
   answers are kept under the stamps of that same list
   ({name Ideil.Project.stampOf}`Project.stampOf`), and Restart Engine forgets them and creates
   a new engine ({name Ideil.UI.EngineBridge.Local.relookup}`Local.relookup`). A difference opens the
