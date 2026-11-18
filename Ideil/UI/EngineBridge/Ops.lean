@@ -458,7 +458,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     routeWanted := false,
     -- the kernel and check badges belong to the previous document: re-sent
     -- (`initialKernelLabel`, `check: -`) by the next `poll`, then the new tab's check runs
-    restartAt := none, kernelLabelSent := false,
+    restartAt := none, relookup := false, kernelLabelSent := false,
     projectShown := false, toolchainTag := "", toolchain := "", projectWarning := false,
     lastDecl? := none, lastDeclGen? := none, lastDeclRun? := none, declWanted := false,
     semWanted := false, lastRoute? := none,
@@ -535,11 +535,12 @@ def stopRefused (br : Bridge) : IO Unit := do
       unless ← engineAllowed r.root do try r.cancel catch _ => pure ()
 
 /-- `Hooks.onRestart` (Ctrl-R, and the end of **Stop Trusting**): schedule a restart now (`poll`
-runs it once no op is in flight) and allow an automatic restart again. What workspace trust now
-refuses stops at once (`stopRefused`), whatever tab is shown. -/
+runs it once no op is in flight) that asks Lake about the file again (`Local.relookup`: never a
+cached answer), and allow an automatic restart again. What workspace trust now refuses stops at
+once (`stopRefused`), whatever tab is shown. -/
 def onRestart (br : Bridge) (s : State) : IO Unit := do
   let now ← IO.monoMsNow
-  br.loc.modify fun l => { l with armed := true, restartAt := some now }
+  br.loc.modify fun l => { l with armed := true, restartAt := some now, relookup := true }
   stopRefused br
   -- every tab of a folder that trust now refuses says so, shown or not (`publish`)
   br.sh.trustDue.set true

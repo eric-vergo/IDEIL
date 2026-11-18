@@ -1003,7 +1003,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       runOp br fun eng? => do
         if let some e := eng? then release br e (background := false)
         detach br
-      loc := { loc with restartAt := none, pending := false, noEngine := true,
+      loc := { loc with restartAt := none, relookup := false, pending := false, noEngine := true,
                         noEngineShown := false, restricted := true }
     else if now ≥ t && !(← br.sh.opBusy.get) && !switching then
       -- unsent edits ride along with the restart
@@ -1020,15 +1020,25 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       -- a restart imports again: no kernel or re-check verdict of the run before it stays
       let fresh := forgetCheck loc
       out := { out with declStatus := some forgotStatuses }
+      -- Restart Engine asks Lake again, whatever was cached for the file: the answers kept for
+      -- its workspace are forgotten first. (Not for the external engine: its server asks Lake
+      -- itself when it starts again.)
+      let asked := loc.relookup && loc.kind != .external
+      if asked then
+        if let some ws ← (try Project.engineWorkspace? loc.path (toolchain := false)
+            catch _ => pure none) then
+          Project.invalidate ws.root
+          Project.invalidate (← realOr ws.root)
       loc := { fresh with
-                        restartAt := none, pending := false, version := v, sentLines := s.buf.lines,
+                        restartAt := none, relookup := false, pending := false, version := v,
+                        sentLines := s.buf.lines,
                         sentGen := gen, staleUntilIdle := loc.staleUntilIdle || died }
       -- the text made in the op's task (`stateTextLater`)
       let later := stateTextLater s
-      -- after a lookup Lake gave no answer to (too long, stopped, failed, imports not built), a
-      -- restart looks the file up again: a new engine (a pooled one replaces the document's
-      -- member, which is shut down)
-      let relookup := (← br.sh.project.get).any (·.warning?.isSome)
+      -- after a lookup Lake gave no answer to (too long, stopped, failed, imports not built), and
+      -- whenever the user asked for the restart, the file is looked up again: a new engine (a
+      -- pooled one replaces the document's member, which is shut down)
+      let relookup := asked || (← br.sh.project.get).any (·.warning?.isSome)
       if relookup then loc := { loc with projectShown := false, projectWarning := false }
       runOp br fun eng? => do
         let text ← later

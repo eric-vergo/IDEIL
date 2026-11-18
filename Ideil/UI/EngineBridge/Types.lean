@@ -285,6 +285,10 @@ structure Local where
   message line): its path leads to another file than its engine holds, or the project's settings
   are not the ones its engine was created for. Done by the next poll with no op in flight. -/
   reopen? : Option String := none
+  /-- The restart that is scheduled was asked for by the user (Restart Engine): Lake is asked
+  about the file again, whatever answer is cached for it, and a new engine is created with what
+  it says. -/
+  relookup : Bool := false
   /-- The `EditorDoc.editGen` of the text last handed to the engine (`openDoc`, `update`, a
   restart, a return): the generation the engine's statements are about (`EngineUpdate.gen`). -/
   sentGen : Option Nat := none

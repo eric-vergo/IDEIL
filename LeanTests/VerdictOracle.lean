@@ -2040,6 +2040,33 @@ def aliasedRun : IO (Option TabCheck × Option TabCheck × Array String) :=
     let sh ← run.settle sh "an import under two names of one file"
     return (sh.st.tabCheck? 0, sh.st.tabCheck? 3, ← run.bad.get)
 
+/-- One file under two names, neither shown: `link/A.lean` and then `src/A.lean` were shown with
+the double tick, so the file's engine was last handed the text of the `src/A.lean` tab; then the
+notes are shown. The marks of the two tabs at rest (`src/A.lean`'s, `link/A.lean`'s), and the
+oracle's violations. -/
+def aliasedHiddenRun : IO (Option TabCheck × Option TabCheck × Array String) :=
+  withWide "alpha\n" "beta\n" fun run sh _ => do
+    let sh ← run.showNextN sh 2 "the notes shown, one file hidden under two names"
+    return (sh.st.tabCheck? 0, sh.st.tabCheck? 3, ← run.bad.get)
+
+/-- Restart Engine on the shown, re-checked `src/A.lean` while an answer of Lake is kept for its
+workspace. Whether that kept answer was there before and is forgotten after, how many engines
+the bridge created for the restart, the tab's mark at rest, and the oracle's violations. -/
+def restartAsksRun : IO (Bool × Bool × Nat × Option TabCheck × Array String) :=
+  withWide "alpha\n" "beta\n" fun run sh dir => do
+    let some ws ← Ideil.Project.engineWorkspace? (dir / "src" / "A.lean") (toolchain := false)
+      | throw (IO.userError "the wide scene is a project")
+    Ideil.Project.putRecord
+      { root := ws.root, stamp := ← Ideil.Project.stampOf ws.root, leanPath := #[], srcPath := #[],
+        precompiled := false }
+    let before := (← Ideil.Project.record? ws).isSome
+    let n0 ← spawned.get
+    let sh ← run.step sh #[.app (.command .restartEngine)]
+    let sh ← run.settle sh "Restart Engine"
+    let sh ← run.tillPassed sh "Restart Engine" 0
+    return (before, (← Ideil.Project.record? ws).isNone, (← spawned.get) - n0, sh.st.tabCheck? 0,
+      ← run.bad.get)
+
 /-- The tab behind the link `cur` is shown with the double tick, and the link is given the other
 checkout, whose file has the same text. The tab's mark at rest, whether the file it now names has
 a worker of its own that finished the tab's text, and the oracle's violations. -/
@@ -2118,6 +2145,21 @@ def ground (check : Check) : IO Unit := do
       mark to refuse"
     ((a matches some (.errors _ _)) && !positive a2 && bad.isEmpty)
     s!"{repr a} {repr a2} {bad.toList.take 2}"
+  let (a, a2, bad) ← aliasedHiddenRun
+  check "verdict oracle: one file open under two names, neither tab shown: the tab that handed the \
+      engine its text holds the double tick, the tab of the other name says its file is open in \
+      another tab (a statement is of the tab it was made of), and the oracle finds no mark to \
+      refuse"
+    ((a matches some (.passed _)) && a2 == some (.unconfirmed EngineBridge.otherTabWhy) &&
+      bad.isEmpty)
+    s!"{repr a} {repr a2} {bad.toList.take 2}"
+  let (before, forgot, made, a, bad) ← restartAsksRun
+  check "verdict oracle: Restart Engine forgets the answers of Lake kept for the file's workspace \
+      and creates a new engine for the file (Lake is asked again, never a kept answer used), and \
+      the tab is checked again and holds the double tick"
+    (before && forgot && made ≥ 1 && (a matches some (.passed _)) && bad.isEmpty)
+    s!"kept before {before}, forgotten {forgot}, engines created {made}, {repr a} \
+      {bad.toList.take 2}"
   let (c, own, bad) ← retargetedRun
   check "verdict oracle: a link on the shown tab's path given another target: the tab is checked \
       again by a worker started for the file it now names, and the oracle finds no mark to refuse"

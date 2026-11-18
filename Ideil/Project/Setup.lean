@@ -538,7 +538,7 @@ def workspacePrecompiles (ws : Workspace) : IO Bool := do
 for a missing file, so creating or removing one is a change too. -/
 abbrev FileStamp := Option (Nat × Nat × Nat)
 
-/-- The files whose change makes Lake's answers for a workspace stale, all in its root:
+/-- The files of the package in folder `root` whose change makes Lake's answers stale:
 `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and `lean-toolchain`. -/
 def watchedFiles (root : System.FilePath) : Array System.FilePath :=
   #[root / "lakefile.lean", root / "lakefile.toml", root / "lake-manifest.json",
@@ -551,13 +551,79 @@ def fileStamp (p : System.FilePath) : IO FileStamp := do
     return some (s.mtimeSec, s.mtimeNsec, s.size)
   catch _ => return none
 
-/-- The stamps of the `watchedFiles` of `root`, in their order. -/
+/-- At most this many package folders are looked at for a workspace's settings
+(`settingsScan`): the workspace's own and the first 63 its manifest and lakefiles place on local
+disk. A project with more is told apart by those alone. -/
+def settingsPackageCap : Nat := 64
+
+/-- At most this many bytes of one settings file are read (`settingsScan`); a larger file is told
+apart by its modification time and size alone. -/
+def settingsTextCap : Nat := 1024 * 1024
+
+/-- At most this many bytes of settings files are read for one workspace in one look
+(`settingsScan`); the files after that are told apart by their modification time and size
+alone. -/
+def settingsBytesCap : Nat := 8 * 1024 * 1024
+
+/-- One file of a workspace's settings as `settingsScan` found it. -/
+structure SettingsFile where
+  /-- The file. -/
+  path : System.FilePath
+  /-- Its modification time and size (`none`: it does not exist). -/
+  stamp : FileStamp
+  /-- A 64-bit hash of its text (not a cryptographic one); `0` for a file that does not exist
+  or was not read (`settingsTextCap`, `settingsBytesCap`, not a regular file). -/
+  text : UInt64
+  deriving Repr, Inhabited, BEq
+
+/-- **The settings of the workspace at `root`**: the files that decide what Lake gives a file of
+the project. They are the `watchedFiles` of the workspace's own folder and of the folder of
+every package Lake has on local disk for it: each package of the root's `lake-manifest.json` (a
+path package's `dir`; a Git package's clone under the packages directory, `.lake/packages`), and
+each folder a lakefile requires by path (`lakefilePathRequires`), followed through those
+packages' own lakefiles, so a dependency of a dependency counts with or without a manifest. Each
+file is looked at once: its stamp, and a hash of its text. Bounded: `settingsPackageCap`
+folders, `settingsTextCap` bytes of a file, `settingsBytesCap` bytes in all; every file is read
+with the bounded control-file reader (`Ideil.Rt.IO.readControlText`: never a FIFO or a link).
+Lake is not run and nothing is fetched: a package that is not on disk has four missing files. -/
+def settingsScan (root : System.FilePath) : IO (Array SettingsFile) := do
+  let norm (p : System.FilePath) : String := (Ideil.Core.Path.normPathRooted p).toString
+  let mut dirs : Array System.FilePath := #[root]
+  let mut seen : Array String := #[norm root]
+  let mut out : Array SettingsFile := #[]
+  let mut budget := settingsBytesCap
+  for i in [0:settingsPackageCap] do
+    let some d := dirs[i]? | break
+    let mut found : Array System.FilePath := #[]
+    for p in watchedFiles d do
+      let stamp ← fileStamp p
+      let size := match stamp with
+        | some (_, _, n) => n
+        | none => 0
+      let read := stamp.isSome && size ≤ settingsTextCap && size ≤ budget
+      let text ← if read then Ideil.Rt.IO.readControlText p settingsTextCap else pure ""
+      if read then budget := budget - size
+      out := out.push { path := p, stamp, text := if read then hash text else 0 }
+      match p.fileName with
+      -- the root's manifest names every package Lake resolved, with its folder
+      | some "lake-manifest.json" => if i == 0 then found := found ++ manifestPackageDirs d text
+      | some "lean-toolchain" => pure ()
+      | _ => found := found ++ lakefilePathRequires d text
+    for f in found do
+      let k := norm f
+      if !seen.contains k && dirs.size < settingsPackageCap then
+        seen := seen.push k
+        dirs := dirs.push f
+  return out
+
+/-- The stamps of the settings of the workspace at `root` (`settingsScan`), in its order: what
+Lake's cached answers for the workspace are kept under. -/
 def stampOf (root : System.FilePath) : IO (Array FileStamp) :=
-  (watchedFiles root).mapM fileStamp
+  return (← settingsScan root).map (·.stamp)
 
 /-- What a later file of a project needs to start its engine without asking Lake: kept per
-workspace root in the app's process (never on disk) and valid while the `watchedFiles` keep
-their stamps. -/
+workspace root in the app's process (never on disk) and valid while the workspace's settings
+(`settingsScan`) keep their stamps. -/
 structure ProjectRecord where
   /-- The workspace root (the key). -/
   root : System.FilePath
@@ -583,7 +649,7 @@ shared libraries. -/
 def setup (r : ProjectRecord) : SetupResult :=
   { searchPath := r.leanPath, srcPath := r.srcPath, options := r.options, source := "project" }
 
-/-- Whether `r` may serve `file` of the workspace at `root` whose watched files stamp as `stamp`:
+/-- Whether `r` may serve `file` of the workspace at `root` whose settings stamp as `stamp`:
 the same root, unchanged files, `file` inside the root, and no precompiled libraries unless
 `servePrecompiled` (an engine that cannot load Lake's plugins elaborates such a file the same way
 with or without its own answer). -/
@@ -612,7 +678,7 @@ private builtin_initialize cache : IO.Ref (Array CacheEntry) ← IO.mkRef #[]
 
 private builtin_initialize records : IO.Ref (Array ProjectRecord) ← IO.mkRef #[]
 
-/-- The record for `ws` while its watched files keep their stamps (`none` otherwise). -/
+/-- The record for `ws` while its settings keep their stamps (`none` otherwise). -/
 def record? (ws : Workspace) : IO (Option ProjectRecord) := do
   let stamp ← stampOf ws.root
   return (← records.get).find? fun r => r.root == ws.root && r.stamp == stamp
@@ -676,7 +742,8 @@ def computeSearchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
   (·.1) <$> computeFull p ws file timeoutMs
 
 /-- The search path of `file` in `ws` from its own lookup (`computeFull`): cached per (workspace
-root, file) while the `watchedFiles` keep their stamps; the lookup also fills the project record.
+root, file) while the workspace's settings (`settingsScan`) keep their stamps; the lookup also
+fills the project record.
 A result with a warning (e.g. not built yet) is not cached. Runs Lake: call it from a background
 task, never the UI thread. -/
 def searchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)

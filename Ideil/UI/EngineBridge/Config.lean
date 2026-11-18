@@ -305,28 +305,29 @@ def supervisedFallbackMessage (e : String) : String :=
     {embeddedDiffers}"
 
 /-- The settings of the project of `path` that an engine reads once, when it is created, as one
-number: the Lake workspace root of the file's package (none for a loose file), the text of its
-`lean-toolchain` (which decides the toolchain, and with it the engine's kind and route), and the
-text of its `lakefile.lean`, `lakefile.toml` and `lake-manifest.json` (which decide the options,
-the search path and the libraries Lake gives the file), each with its modification time and
-size (a file over 1 MiB is told apart by those alone). The bridge
-takes it before an engine is created and compares it with the present one on every round of
+number: the Lake workspace root of the file's package (none for a loose file) and every file of
+the workspace's settings (`Project.settingsScan`: the `lean-toolchain`, `lakefile.lean`,
+`lakefile.toml` and `lake-manifest.json` of the workspace's own folder and of every package Lake
+has on local disk for it, a path dependency or a clone under `.lake/packages`), each with its
+name, a hash of its text, its modification time and its size (a file the scan does not read is
+told apart by those two alone). The texts are compared by a 64-bit hash that is not a
+cryptographic one: two texts that differ give the same number with a chance of about one in
+2⁶⁴, and nobody is defended against who makes such a pair on purpose. The bridge takes the
+number before an engine is created and compares it with the present one on every round of
 questions about the inputs: a statement of an engine created for other settings is not a verdict
 of the project as it is. `0` for a loose file. -/
 def settingsToken (path : System.FilePath) : IO UInt64 := do
   let ws? ← try Project.engineWorkspace? path (toolchain := false) catch _ => pure none
   let some ws := ws? | return 0
   let mut h : UInt64 := mixHash 7 (hash ws.root.toString)
-  for f in ["lean-toolchain", "lakefile.lean", "lakefile.toml", "lake-manifest.json"] do
-    -- (the text, not the file's time: a rewrite that keeps size and time is another text)
-    h := mixHash h (hash (← Ideil.Rt.IO.readControlText (ws.root / f) (cap := 1048576)))
-    -- (and its time and size, which still tell a file apart that is larger than the reader takes)
-    let stamp ← try
-        let m ← (ws.root / f).metadata
-        pure (mixHash (hash m.modified.sec.toNat)
-          (mixHash (hash m.modified.nsec.toNat) (hash m.byteSize.toNat)))
-      catch _ => pure 1
-    h := mixHash h stamp
+  for f in ← Project.settingsScan ws.root do
+    h := mixHash h (hash f.path.toString)
+    -- (the text, not the file's time alone: a rewrite that keeps size and time is another text)
+    h := mixHash h f.text
+    -- (and its time and size, which still tell a file apart that the scan does not read)
+    h := mixHash h (match f.stamp with
+      | some (sec, nsec, size) => mixHash (hash sec) (mixHash (hash nsec) (hash size))
+      | none => 1)
   -- never the loose file's number
   return if h == 0 then 1 else h
 

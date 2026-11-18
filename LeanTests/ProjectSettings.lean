@@ -1,0 +1,152 @@
+/-
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
+-/
+import Ideil.Project.Setup
+import Ideil.UI.EngineBridge
+import LeanTests.Support.Check
+import LeanTests.Support.TempDir
+
+/-!
+# The settings of a project reach into the packages it has on disk
+
+What Lake gives a file depends on more than the four files in the workspace's own folder: a
+package required by path, or cloned under `.lake/packages`, has a lakefile, a manifest and a
+toolchain file of its own. `Project.settingsScan` lists them all, and the number an engine is
+created for (`EngineBridge.settingsToken`) and the key Lake's cached answers are kept under
+(`Project.stampOf`) both read that list. This module checks, on a project made in a temporary
+folder:
+
+1. the list: the workspace's folder, a package the lakefile requires by path, a package that
+   package requires by path (a dependency of a dependency, with no manifest that names it), a
+   path package and a cloned package the root's manifest names;
+2. the number moves when any one of those files changes: a dependency's lakefile, a dependency of
+   a dependency's `lean-toolchain`, a cloned package's lakefile, a manifest created in a
+   dependency, the root's manifest edited; and so does the stamp Lake's answers are kept under;
+3. a file rewritten to another text of the same size with its modification time put back moves
+   the number (the texts are compared, by a hash, not the times alone);
+4. the bounds: no more folders than `Project.settingsPackageCap`, and a file over
+   `Project.settingsTextCap` is told apart by its time and size.
+-/
+
+namespace LeanTests.ProjectSettings
+
+open LeanTests.Support (Check withTempDir)
+open Ideil.Project Ideil.UI
+
+/-- `text` written to `p`, its folder made first. -/
+def put (p : System.FilePath) (text : String) : IO Unit := do
+  if let some d := p.parent then IO.FS.createDirAll d
+  IO.FS.writeFile p text
+
+/-- The root's manifest: a path package in `vendored` and a cloned package `g`, and `extra`. -/
+def manifest (extra : String := "") : String :=
+  "{\"version\": \"1.1.0\", \"packagesDir\": \".lake/packages\", \"packages\": [" ++
+    "{\"type\": \"path\", \"name\": \"vendored\", \"dir\": \"vendored\"}, " ++
+    "{\"type\": \"git\", \"name\": \"g\", \"url\": \"https://example.org/g\", \"rev\": \"0\"}" ++
+    extra ++ "]}\n"
+
+/-- The project of the checks under `root`: its lakefile requires `sub` by path; `sub`'s Lean
+lakefile requires `deep` by path; the manifest names `vendored` and the clone of `g`. The Lean
+file the number is asked for. -/
+def project (root : System.FilePath) : IO System.FilePath := do
+  put (root / "lean-toolchain") (ideilToolchain ++ "\n")
+  put (root / "lakefile.toml") "name = \"p\"\n\n[[require]]\nname = \"sub\"\npath = \"sub\"\n"
+  put (root / "lake-manifest.json") manifest
+  put (root / "sub" / "lakefile.lean")
+    "import Lake\nopen Lake DSL\npackage sub\nrequire deep from \"../deep\"\n"
+  put (root / "deep" / "lakefile.toml") "name = \"deep\"\n"
+  put (root / "deep" / "lean-toolchain") (ideilToolchain ++ "\n")
+  put (root / "vendored" / "lakefile.toml") "name = \"vendored\"\n"
+  put (root / ".lake" / "packages" / "g" / "lakefile.lean") "import Lake\npackage g\n"
+  put (root / "A.lean") "theorem a : 1 = 1 := rfl\n"
+  return root / "A.lean"
+
+/-- `p` rewritten to `text` with the modification time it had. Whether the time and size are
+the ones it had (the rewrite is then invisible to a look at the file's metadata). -/
+def rewriteKeepingTime (p : System.FilePath) (text : String) : IO Bool := do
+  let before ← fileStamp p
+  let ref : System.FilePath := p.toString ++ ".ref"
+  discard <| IO.Process.run { cmd := "/bin/cp", args := #["-p", p.toString, ref.toString] }
+  IO.FS.writeFile p text
+  discard <| IO.Process.run { cmd := "/usr/bin/touch", args := #["-r", ref.toString, p.toString] }
+  IO.FS.removeFile ref
+  return (← fileStamp p) == before
+
+/-- Runs the checks of this module, reporting each through `check`. -/
+def run (check : Check) : IO Unit :=
+  withTempDir fun tmp => do
+    let root ← IO.FS.realPath tmp
+    let a ← project root
+    let files ← settingsScan root
+    let norm (p : System.FilePath) := (Ideil.Core.Path.normPathRooted p).toString
+    let folders : Array System.FilePath :=
+      #[root, root / "sub", root / "deep", root / "vendored", root / ".lake" / "packages" / "g"]
+    let want := folders.flatMap fun d => (watchedFiles d).map norm
+    check "settings: the files of the workspace's folder, of a package required by path, of the \
+        package that one requires by path, and of the path package and the clone its manifest \
+        names: four files of each folder"
+      (files.size == 20 && want.all fun w => files.any fun f => norm f.path == w)
+      s!"{files.map (·.path)}"
+    check "settings: a file that exists is listed with its time and size and a hash of its text, \
+        one that does not with neither"
+      (files.all (fun f => f.stamp.isSome == (f.text != 0)) &&
+        (files.filter (·.stamp.isSome)).size == 8)
+      s!"{(files.filter (·.stamp.isSome)).map (·.path)}"
+    -- the number an engine is created for, and the key of Lake's cached answers
+    let mut token ← EngineBridge.settingsToken a
+    let mut stamp ← stampOf root
+    check "settings: the number of a file of the project is not a loose file's, and is the same \
+        when nothing changed"
+      (token != 0 && token == (← EngineBridge.settingsToken a)) s!"{token}"
+    let changes : Array (String × IO Unit) := #[
+      ("the lakefile of a package required by path",
+        put (root / "sub" / "lakefile.lean")
+          "import Lake\nopen Lake DSL\npackage sub where\nrequire deep from \"../deep\"\n"),
+      ("the lean-toolchain of a dependency of a dependency",
+        put (root / "deep" / "lean-toolchain") "leanprover/lean4:v4.34.0\n"),
+      ("the lakefile of a package cloned under .lake/packages",
+        put (root / ".lake" / "packages" / "g" / "lakefile.lean") "import Lake\npackage g where\n"),
+      ("a manifest created in a dependency",
+        put (root / "sub" / "lake-manifest.json") "{\"packages\": []}\n"),
+      ("a toolchain file created in a path package the manifest names",
+        put (root / "vendored" / "lean-toolchain") (ideilToolchain ++ "\n")),
+      ("the root's manifest edited",
+        put (root / "lake-manifest.json")
+          (manifest ", {\"type\": \"path\", \"name\": \"late\", \"dir\": \"late\"}"))]
+    for (what, change) in changes do
+      change
+      let t ← EngineBridge.settingsToken a
+      let s ← stampOf root
+      check s!"settings: {what}: the number an engine is created for moves, and so does the stamp \
+          Lake's answers are kept under"
+        (t != token && s != stamp) s!"{token} {t}"
+      token := t
+      stamp := s
+    check "settings: a package the edited manifest names is looked at from then on"
+      ((← settingsScan root).any (·.path == root / "late" / "lakefile.toml")) ""
+    -- a rewrite that a look at the times and sizes cannot see
+    put (root / "sub" / "lakefile.toml") "name = \"sub\"\n# option = true \n"
+    token ← EngineBridge.settingsToken a
+    let kept ← rewriteKeepingTime (root / "sub" / "lakefile.toml")
+      "name = \"sub\"\n# option = false\n"
+    check "settings: a dependency's lakefile rewritten to another text of the same size, its \
+        modification time put back: the time and size are the ones it had, and the number moves"
+      (kept && (← EngineBridge.settingsToken a) != token) s!"time and size kept: {kept}"
+    -- the bounds
+    let many := (List.range 80).foldl (init := "name = \"p\"\n") fun acc i =>
+      acc ++ s!"\n[[require]]\nname = \"m{i}\"\npath = \"many/m{i}\"\n"
+    put (root / "lakefile.toml") many
+    IO.FS.removeFile (root / "lake-manifest.json")
+    let n := (← settingsScan root).size
+    check "settings: a lakefile that requires eighty folders by path: no more folders are looked \
+        at than the cap, four files of each"
+      (n == 4 * settingsPackageCap) s!"{n}"
+    let big := String.ofList (List.replicate (settingsTextCap + 1) 'x')
+    put (root / "lakefile.toml") ("name = \"p\"\n# " ++ big ++ "\n")
+    let f? := (← settingsScan root).find? (·.path == root / "lakefile.toml")
+    check "settings: a settings file larger than the reader takes is not read: it is told apart \
+        by its time and size"
+      (f?.any fun f => f.stamp.isSome && f.text == 0) s!"{repr (f?.map (·.text))}"
+
+end LeanTests.ProjectSettings

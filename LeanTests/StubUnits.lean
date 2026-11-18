@@ -102,6 +102,7 @@ import LeanTests.PlaceholderMenuRegressions
 import LeanTests.PointLayout
 import LeanTests.ProcSample
 import LeanTests.ProductBuild
+import LeanTests.ProjectSettings
 import LeanTests.PxEmbed
 import LeanTests.QuickOpenChromeRegressions
 import LeanTests.QuickPickMouse
@@ -465,6 +466,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.TabCheckStates.run ck  -- every engine, kernel and check state of a tab
   LeanTests.FileIconsDrawn.run ck  -- drawn file icons: the mapping, the op, the setting, the store
   LeanTests.VerdictCurrency.run ck  -- a positive mark only for a current verdict
+  LeanTests.ProjectSettings.run ck  -- a project's settings reach into the packages it has on disk
   LeanTests.VerdictOracle.run ck  -- a positive mark against ground truth, through the real loop
   LeanTests.HostileFolder.run ck  -- links in a hostile folder never lead its readers out
 
