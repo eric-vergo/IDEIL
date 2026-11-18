@@ -23,6 +23,11 @@ change what a tick rests on in ways the editor is not told about, with the real 
   import that breaks it: the tab leaves the double tick by itself and shows the errors.
 * **A lakefile rewritten with its size and time kept**, and **workers that are stopped, not
   killed**: the tick does not stand on the file's time, nor on an engine that no longer answers.
+* **The shown tab's worker stopped, then another tab shown.** The tab of the stopped worker
+  never shows the double tick again, hidden or shown, no mark stays beside its declaration, and
+  the tab shown next is not held up.
+* **The lakefile of a package required by path.** An option changed there changes a file's
+  result: the hidden tab leaves the double tick, the shown one is checked again by itself.
 * **A hidden tab's worker that is killed.** With six hidden tabs, the tab whose worker was killed
   leaves the double tick within a bound that does not grow with the number of tabs.
 
@@ -81,6 +86,16 @@ def watch(app, names, secs):
             seen.append((round(time.time() - t0, 2), st))
         time.sleep(0.02)
     return seen
+
+
+def gutter(app, needle):
+    """The cells between the editor's left edge and `needle` on the first row below the tab row
+    that shows it (the declaration mark and the line number); `""` when no row does."""
+    app.pump()
+    for line in app.text().splitlines()[1:]:
+        if needle in line:
+            return line[:line.index(needle)].split("│")[-1].strip()
+    return ""
 
 
 class VerdictGroundTest(unittest.TestCase):
@@ -377,6 +392,89 @@ class VerdictGroundTest(unittest.TestCase):
                 except OSError:
                     pass
         app.wait_for(r"B\.lean ⊗\d", timeout=60)
+
+    def test_followed_worker_stopped_then_another_tab_shown(self):
+        """The shown tab's worker is stopped (it stays, and answers nothing): its tab leaves the
+        double tick and says that no engine stands behind it, and no dash or tick stays beside its
+        declaration. Its import is rebuilt so that the file is false. Then another tab is shown:
+        the tab now hidden never shows the double tick again (the tab row is read every 20 ms for
+        five seconds), and the tab now shown holds its own double tick without waiting for the
+        stopped worker. Shown again, the tab has no tick; its worker continued, it shows the
+        error."""
+        b = self.importing_project()
+        app = self.start([self.other, b])
+        app.wait_for(r"C\.lean ✓✓", timeout=180)
+        before = app.engine_workers()
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓", timeout=120)
+        pid = [p for p in app.engine_workers() if p not in before][0]
+        names = ["B.lean", "C.lean"]
+        self.assertEqual(marks(app, names), ("✓✓", "✓✓"))
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            t0 = time.time()
+            while time.time() - t0 < 40 and marks(app, ["B.lean"]) == ("✓✓",):
+                time.sleep(0.05)
+            took = time.time() - t0
+            self.assertEqual(marks(app, ["B.lean"]), ("?",), app.row(0).rstrip())
+            load_bound(self, took <= 6.0, "the tick stood %.1f s over a stopped worker" % took)
+            self.assertNotRegex(gutter(app, "theorem t"), "[–✓▎]", "a mark of a worker that does "
+                                "not answer stays beside the declaration")
+            self.break_import()
+            time.sleep(3.0)
+            self.assertEqual(marks(app, ["B.lean"]), ("?",), app.row(0).rstrip())
+            app.send_keys(NEXT_TAB)
+            seen = watch(app, names, 5.0)
+            self.assertFalse([r for r in seen if r[1][0] == "✓✓"],
+                             "the hidden tab of a stopped worker shows the double tick again: %r" % seen)
+            shown = [t for t, st in seen if st[1] == "✓✓"]
+            self.assertTrue(shown, "the tab shown next never held its double tick: %r" % seen)
+            load_bound(self, shown[0] <= 2.5, "the tab shown after a tab with a stopped worker "
+                       "waited %.1f s for its double tick: %r" % (shown[0], seen))
+            app.send_keys(NEXT_TAB)
+            seen = watch(app, names, 3.0)
+            self.assertFalse([r for r in seen if r[1][0] == "✓✓"],
+                             "shown again, the tab of a stopped worker shows the double tick: %r" % seen)
+        finally:
+            try:
+                os.kill(pid, signal.SIGCONT)
+            except OSError:
+                pass
+        app.wait_for(r"B\.lean ⊗\d", timeout=60)
+
+    def test_lakefile_of_a_package_required_by_path(self):
+        """The project requires the package in `sub` by path, and `sub/S.lean` is accepted only
+        with the option `sub/lakefile.toml` sets. That lakefile is rewritten while the tab is
+        hidden: the tab leaves the double tick, and shows the error once shown. Rewritten back
+        and again while the tab is shown: the tab is checked again by itself each time."""
+        sub = ('name = "sub"\n[[lean_lib]]\nname = "S"\nleanOptions = {autoImplicit = %s}\n')
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["A"]\n[[require]]\n'
+                   'name = "sub"\npath = "sub"\n[[lean_lib]]\nname = "A"\n')
+        a = self.write("A.lean", "theorem ta : 1 = 1 := rfl\n")
+        self.write("sub/lakefile.toml", sub % "true")
+        self.write("sub/lean-toolchain", TOOLCHAIN)
+        s = self.write("sub/S.lean", "theorem ts (_h : x = x) : True := trivial\n")
+        self.assertEqual(self.build("+A", "S"), 0)
+        app = self.start([s, a])
+        app.wait_for(r"S\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"A\.lean ✓✓", timeout=120)
+        self.assertEqual(marks(app, ["S.lean"]), ("✓✓",))
+        self.write("sub/lakefile.toml", sub % "false")
+        t0 = time.time()
+        while time.time() - t0 < 40 and marks(app, ["S.lean"]) == ("✓✓",):
+            time.sleep(0.05)
+        took = time.time() - t0
+        self.assertNotEqual(marks(app, ["S.lean"]), ("✓✓",),
+                            "a hidden tab keeps the tick of a dependency's old lakefile")
+        load_bound(self, took <= 6.0, "the tick stood %.1f s over a dependency's old lakefile" % took)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"S\.lean ⊗\d", timeout=90)
+        self.write("sub/lakefile.toml", sub % "true")
+        app.wait_for(r"S\.lean ✓✓", timeout=90)
+        self.write("sub/lakefile.toml", sub % "false")
+        app.wait_for(r"S\.lean ⊗\d", timeout=90)
 
     def test_symlink_given_another_target(self):
         """A tab opened through a link to one checkout; the link is moved to another checkout
