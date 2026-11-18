@@ -245,8 +245,8 @@ then fail to compile, since no permit is left to pass (`ideil-reach plants`). -/
 def compile : List (String × String × String × String) := [
   ("the engine's trust check removed before it is created",
    "Ideil/UI/EngineBridge/Config.lean",
-   "  let permit ← engineGate path\n  let (eng, info) ← createUngated permit cfg kind path",
-   "  let (eng, info) ← createUngated permit cfg kind path"),
+   "  let permit ← engineGate path\n  let (eng, info) ← match cfg.spawn? with",
+   "  let (eng, info) ← match cfg.spawn? with"),
   ("the worker's gate removed from its start, a local named gate left",
    "Ideil/Engine/Supervised.lean",
    "  kill st\n  let permit ← st.gate\n", "  kill st\n  let gate := st.gate\n"),
