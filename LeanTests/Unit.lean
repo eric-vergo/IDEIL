@@ -4081,6 +4081,8 @@ def st0 (chrome := true) (cols := 120) (rows := 30) : State :=
   -- (the statuses describe every line of the text, as when they arrive: `applyEngineUpdate`)
   let d := { d with declStatus := some ds, declFresh := some ds.text.size, symbols := syms }
   let s : State := { docs := #[d], cols, rows, tree := { root := "/w", cwd := "/w" } }
+  -- (an engine holds the file and is checking it: a mark beside a declaration has one behind it)
+  let s := LeanTests.Support.saidActive s fun d _ => { engine := some (.busy, d.editGen) }
   { s with prefs := { s.prefs with chrome := ChromePrefs.all chrome } }
 
 private def press (s : State) (col row : Nat) : State × Array Cmd :=
@@ -4244,8 +4246,10 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sV0 := (st0 false).modifyDoc fun d => { d with declStatus := d.declStatus.map fun ds =>
     { ds with decls := ds.decls.modify 0 fun x =>
         { x with kernel := .verified, constants := #["Foo.fine"] } } }
-  check r "decl marks: no tick for a verified declaration while no engine item was reported"
-    (((frame sV0).get 2 gx).ch == '–')
+  check r "decl marks: no tick for a verified declaration while the engine checks, and no mark \
+      at all while no engine says anything of the document"
+    (((frame sV0).get 2 gx).ch == '–' &&
+      ((frame (LeanTests.Support.saidActive sV0 fun _ _ => {})).get 2 gx).ch == ' ')
   -- the engine stated this text finished: still no tick from the merged state alone
   let sV1 := LeanTests.Support.saidActive sV0 fun d v =>
     { v with engine := some (.ready, d.editGen) }

@@ -52,6 +52,20 @@ def doc (name : String) (text : String) : EditorDoc :=
   ({ doc := { path := root / name, displayName := name }, buf := Buffer.ofString text } :
       EditorDoc).withLang
 
+/-- `s` with every tab given its identity and its sample board saying `v` of the tab that names
+its file `path` (in place of what it said of that path): what an engine's statement would be, for
+a scene's sample tabs (the Color Theme tab's previews and the recorded frames), which no engine
+ever checks. Never called for an open document: the engine bridge alone makes the editor's
+board. -/
+def said (s : State) (path : System.FilePath) (v : DocVerdict) : State :=
+  let s := s.withUids
+  match s.allDocs.find? (·.doc.path == path) with
+  | none => s
+  | some d =>
+    let rows := s.board.toRows.filter (·.path != path.toString)
+    let row : Board.Row := { path := path.toString, uid := d.uid, verdict := v }
+    { s with board := Board.ofRows (rows.push row) }
+
 /-- The scenes' start: the record defaults with `docs`, the front end, the file tree at `root`,
 the side bar, Dark 2026 (the GUI's or the terminal's: a scene is re-themed with `themed`), the
 command bar and the chrome as the shell's defaults set them. -/

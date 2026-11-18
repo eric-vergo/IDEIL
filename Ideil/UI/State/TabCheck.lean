@@ -352,6 +352,7 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   | .none => none
   | .stopped => return .stopped
   | .unconfirmed why => return .unconfirmed why
+  | .unread => return .outdated
   | .noProject why =>
     -- what was found without the project's settings: its errors are shown as errors; anything
     -- else (warnings only, nothing at all, a second checker's acceptance) is no verdict

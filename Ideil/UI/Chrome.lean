@@ -138,8 +138,8 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
     -- the mark of a declaration being elaborated have nothing behind them
     | none => none
     | some (.noProject _, _) => if kind == .elaborated then none
-    | some (.stopped, _) | some (.unconfirmed _, _) | some (.restricted, _) | some (.none, _) =>
-      none
+    | some (.stopped, _) | some (.unconfirmed _, _) | some (.restricted, _) | some (.none, _)
+    | some (.unread, _) => none
     | _ => pure ()
   return (g, kind)
 

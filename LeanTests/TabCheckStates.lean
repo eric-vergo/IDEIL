@@ -72,7 +72,7 @@ def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
 /-- The seven engine reports. -/
 def engines : List EngineRun :=
-  [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u", .noProject "p"]
+  [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u", .unread, .noProject "p"]
 
 /-- Whether `s` is the positive state of an independent acceptance. -/
 def isPassed : Option TabCheck → Bool
@@ -121,6 +121,7 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
   let replayed := match k with | .replayPassed _ => true | _ => false
   match eng with
   | .unconfirmed _ => "unconfirmed"
+  | .unread => "outdated"
   -- finished without the project's settings: its errors, else no verdict, whatever a second
   -- checker said
   | .noProject _ => if errs > 0 then s!"errors {errs} {warns}" else "noProject"
@@ -202,8 +203,8 @@ def active (check : Check) : IO Unit := do
   check "tab states: kernel off and the re-check accepted is passed, and says what was skipped"
     (isPassed (off .accepted) &&
       offDescribe .accepted == "No errors or warnings; this saved version was re-checked by a \
-        second checker (the re-check on save), which accepted it; Lean's own kernel was switched \
-        off while it was elaborated (kernel: NONE)") (offDescribe .accepted)
+        second checker (the verified re-check of the saved file), which accepted it; Lean's own \
+        kernel was switched off while it was elaborated (kernel: NONE)") (offDescribe .accepted)
   check "tab states: kernel off without an accepted re-check is not checked by any kernel"
     ((match off .none, off .off with
         | some (.kernelNone _), some (.kernelNone _) => true | _, _ => false) &&
@@ -217,7 +218,7 @@ def active (check : Check) : IO Unit := do
     s!"{repr e} {repr k} {repr c} diags={ds.size} decls={repr (d.map declKernels)} " ++
       s!"got {repr a} expected {x}"
   check "tab states: every combination of the active tab"
-    (bad.isEmpty && table.length == 4536) s!"{table.length} cases, {bad.length} differ: {shown}"
+    (bad.isEmpty && table.length == 5184) s!"{table.length} cases, {bad.length} differ: {shown}"
   -- the principle
   let independent (k : KernelRun) (c : CheckRun) : Bool :=
     (match k with | .replayPassed _ => true | _ => false) ||
@@ -284,8 +285,9 @@ def others (check : Check) : IO Unit := do
   check "tab states: another tab with the kernel check switched off is not kernel-checked"
     (tag off == "kernelNone") s!"{repr off}"
   let line := { s0 with docs := s0.docs.modify 1 fun d => { d with progressLine := some 4 } }
-  check "tab states: another tab with a progress line is checking"
-    (line.tabCheck? 1 == some (.checking (some 5))) s!"{repr (line.tabCheck? 1)}"
+  check "tab states: another tab with a progress line is checking, without a line (the line is \
+      the shown document's)"
+    (line.tabCheck? 1 == some (.checking none)) s!"{repr (line.tabCheck? 1)}"
   let errs := other s0 #[errDiag, warnDiag] (some (declsOf [.failed]))
   check "tab states: another tab with errors says errors before the kernel"
     (errs == some (.errors 1 1)) s!"{repr errs}"
@@ -317,8 +319,9 @@ def texts (check : Check) : IO Unit := do
       (TabCheck.elaborated "w").describe == "Lean's elaborator reported no errors or warnings \
         for this text; not checked by a second checker: w") s!"{ds}"
   check "tab states: the hover text of passed names the independent check of this saved version"
-    (has (TabCheck.passed "a second checker (the re-check on save), which accepted it").describe
-      "re-checked by a second checker (the re-check on save)") ""
+    (has (TabCheck.passed "a second checker (the verified re-check of the saved file), which \
+        accepted it").describe
+      "re-checked by a second checker (the verified re-check of the saved file)") ""
   -- lean4lean's replay: its own state, never the tick, and its words say what was not replayed
   let rp : TabCheck := .replayed 3 "the re-check is switched off"
   let rpTab := (withVerdict base 0 .ready (.replayPassed 3) .off).tabCheck? 0

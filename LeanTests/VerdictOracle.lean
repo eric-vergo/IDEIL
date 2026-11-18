@@ -90,12 +90,13 @@ did not stop), between two reads of its status, with a re-check's answer of the 
 still waiting to be taken, or under a hidden tab. In none may a mark of the engine that is gone,
 or of the run before, stay; the random runs make the same operations (`ops`).
 
-`sites` is the static half of the text rule: every place in the UI that assigns a tab's buffer is
-counted per file against a recorded table, so a new one must be classified, and the places that
-change the text go through `EditorDoc.withText`, which moves the version tag. The same for a
-tab's path (`EditorDoc.withPath` alone gives a tab another one) and for the end of an engine (the
-bridge's `release`, `releaseDoc` and `releaseAll` alone shut one down or make it let a document
-go).
+`ground` holds the cases of what a tick rests on besides the text and the imports: one file open
+under two names, a link on a tab's path given another target, the project's `lean-toolchain` or
+lakefile rewritten, quick tab switches (with a poll after each press, or all before the next
+poll), and a tab passed over with its re-check owed. `silentText` replaces a tab's lines without
+moving its version tag: a statement is of the lines the engine was handed, so no positive mark
+stays. That only the bridge's own steps write an engine's record or make the board the tabs read
+is checked on the built programs (`lake exe ideil-reach check`, the class `verdict`).
 -/
 
 namespace LeanTests.VerdictOracle
@@ -161,6 +162,10 @@ structure Sim where
   /-- The version of the project's settings its engine was created for (`World.settings`): a new
   worker of the same engine runs with them still. -/
   settings : Nat := 0
+  /-- Which engine the bridge created for the file this is the ground truth of (`spawn` counts
+  them): an engine created before it, which the bridge still holds for a moment and then shuts
+  down, changes nothing here. -/
+  owner : Nat := 0
 deriving Inhabited
 
 /-- Waits while `held` is true of `sim` (a forced order of events, `forced`); the bound is a
@@ -193,23 +198,28 @@ def diag (sev : Ideil.Engine.Severity) : Diagnostic :=
 
 /-- The stand-in engine over `sim`: it finishes a text a few status reads after it was given it,
 answers a re-check from `truth`, says whether the inputs it loaded are the current ones, and,
-once dead, reports "not busy, no error" three times before it reports the exit. -/
-def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
+once dead, reports "not busy, no error" three times before it reports the exit. `me`: its number
+among the engines created for the file (`Sim.owner`); what is handed to an engine that another
+has replaced, and its shutdown, change nothing. -/
+def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   openDoc _ t := do
     let wait ← w.rand 3
     let loaded ← w.inputs.get
-    sim.modify fun s => { s with held := t, version := 0, alive := true, loaded, wait,
-                                 finished := none, deadReads := 0, runs := s.runs + 1 }
+    sim.modify fun s => if s.owner != me then s else
+      { s with held := t, version := 0, alive := true, loaded, wait,
+               finished := none, deadReads := 0, runs := s.runs + 1 }
   update v t := do
     waitWhile sim (·.holdUpdate)
     let wait ← w.rand 3
     -- a dead worker takes nothing, but its supervisor keeps the text for the worker that follows
-    sim.modify fun s => { s with held := t, version := v, wait, finished := none }
+    sim.modify fun s => if s.owner != me then s else
+      { s with held := t, version := v, wait, finished := none }
   restart := do
     let wait ← w.rand 3
     let loaded ← w.inputs.get
-    sim.modify fun s => { s with alive := true, loaded, wait, finished := none, deadReads := 0,
-                                 runs := s.runs + 1 }
+    sim.modify fun s => if s.owner != me then s else
+      { s with alive := true, loaded, wait, finished := none, deadReads := 0,
+               runs := s.runs + 1 }
   status := do
     sim.modifyGet fun s =>
       if !s.alive then
@@ -248,7 +258,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
         version := s.version, coveredThroughLine := 1, complete := true }
   goalsAt _ := pure none
   waitIdle _ := pure true
-  shutdown := sim.modify fun s => { s with alive := false }
+  shutdown := sim.modify fun s => if s.owner != me then s else { s with alive := false }
   verify _ _ := do
     IO.sleep 2
     let answer ← sim.modifyGet fun s =>
@@ -327,11 +337,12 @@ def spawn (_kind : EngineKind) (path : System.FilePath) :
       registry.modify (·.push (r, x))
       pure x
   let (loaded, settings) := (← w.inputs.get, ← w.settings.get)
-  sim.modify fun o =>
-    { loaded, settings, runs := o.runs, verifies := o.verifies, holdFinish := o.holdFinish,
-      holdAnswer := o.holdAnswer, holdUpdate := o.holdUpdate, holdStatus := o.holdStatus,
-      noSetup := o.noSetup }
-  return (simEngine w sim, {})
+  let me ← sim.modifyGet fun o =>
+    (o.owner + 1,
+      { loaded, settings, runs := o.runs, verifies := o.verifies, holdFinish := o.holdFinish,
+        holdAnswer := o.holdAnswer, holdUpdate := o.holdUpdate, holdStatus := o.holdStatus,
+        noSetup := o.noSetup, owner := o.owner + 1 })
+  return (simEngine w sim me, {})
 
 /-- A bridge for a scene of stand-ins: `cfg` with `spawn` as what creates its engines, and the
 table of stand-ins empty. -/
@@ -1533,10 +1544,10 @@ def trust (check : Check) : IO Unit := do
       restricted mark"
     (m[0]! == (some .restricted, some .restricted)) s!"{repr m[0]!}"
   check "verdict oracle: after Trust the shown tab is checked again and holds the double tick, the \
-      hidden one shows no mark until it is shown and checked, and the oracle finds no mark to \
-      refuse"
-    ((m[1]!.1 matches some (.passed _)) && m[1]!.2 == none && (m[2]!.2 matches some (.passed _)) &&
-      bad.isEmpty)
+      hidden one shows no positive mark until it is shown and checked, and the oracle finds no \
+      mark to refuse"
+    ((m[1]!.1 matches some (.passed _)) && !positive m[1]!.2 &&
+      (m[2]!.2 matches some (.passed _)) && bad.isEmpty)
     s!"{repr m[1]!} {repr m[2]!} {bad.toList.take 2}"
 
 /-- A worker the engine replaced by itself, with two re-checked tabs, the first (text `text`)
@@ -1854,120 +1865,37 @@ def planted (check : Check) : IO Unit := do
       double tick over a file that holds other text"
     found s!"{seen.toList.take 3}"
 
-/-! ## The buffer assignments -/
+/-! ## A text changed behind its version tag -/
 
-/-- How many times each UI file assigns a tab's buffer directly (`buf := `, `setBuf`), each one
-classified: only the cursor moves, or a new tab or a generated view is made. A place that changes
-an open tab's text is none of these: it goes through `EditorDoc.withText` (`textSites`). -/
-def bufSites : List (String × Nat × String) :=
-  [("Ideil/UI/App.lean", 1, "the cursor of a tab being opened"),
-   ("Ideil/UI/App/Commands.lean", 1, "cursor"),
-   ("Ideil/UI/Library.lean", 2, "the Library tab's own lines when made; cursor"),
-   ("Ideil/UI/Reduce.lean", 10, "cursor and selection moves; an edit that changed nothing"),
-   ("Ideil/UI/RunDiff.lean", 1, "a new diff tab"),
-   ("Ideil/UI/RunImage.lean", 1, "a new image tab"),
-   ("Ideil/UI/RunLibrary.lean", 1, "cursor"),
-   ("Ideil/UI/RunMarkdown.lean", 5, "the preview tab's generated rows; cursor"),
-   ("Ideil/UI/RunPanel.lean", 1, "cursor"),
-   ("Ideil/UI/RunWorkspace.lean", 1, "cursor"),
-   ("Ideil/UI/Scene/Build.lean", 2, "a scene's sample tabs"),
-   ("Ideil/UI/Scene/Completion.lean", 1, "a scene's cursor"),
-   ("Ideil/UI/Scene/Dialog.lean", 1, "a scene's cursor"),
-   ("Ideil/UI/Scene/Hover.lean", 1, "a scene's cursor"),
-   ("Ideil/UI/Scene/Menu.lean", 1, "a scene's cursor"),
-   ("Ideil/UI/Scene/Terminal.lean", 1, "a scene's cursor"),
-   ("Ideil/UI/Scene/Workbench.lean", 1, "a scene's cursor"),
-   ("Ideil/UI/State/Access.lean", 1, "`setBuf` itself (cursor moves)"),
-   ("Ideil/UI/State/Doc.lean", 1, "`EditorDoc.withText` itself"),
-   ("Ideil/UI/ThemeEditor/Keys.lean", 2, "the theme editor tab's own lines when made; cursor"),
-   ("Ideil/UI/Update.lean", 3, "cursor"),
-   ("Ideil/UI/Welcome.lean", 2, "the Welcome tab's own lines when made; cursor")]
+/-- A tab's lines replaced without its version tag moving (what a new place in the editor that
+assigned a tab's buffer directly would do): of the shown tab (`hidden = false`) or of a hidden
+one, both holding the double tick. Nothing tells the bridge. The mark of that tab at rest. -/
+def silentTextRun (hidden : Bool) : IO (Option TabCheck × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let i := if hidden then 1 else 0
+    let st := { sh.st with docs := sh.st.docs.modify i fun d =>
+      { d with buf := Buffer.ofString "Ealpha\n" } }
+    let mut sh : Shell := { sh with st }
+    -- (the oracle's settled check is not asked for: the stand-in was never handed this text, and
+    -- that the tab says nothing positive of it is the whole point)
+    for _ in [0:200] do
+      IO.sleep 1
+      sh ← run.step sh
+    return (sh.st.tabCheck? i, ← run.bad.get)
 
-/-- The files that change an open tab's text, with how often they call `EditorDoc.withText`: an
-edit, Undo and Redo (`Reduce`), a reload from the disk (`RunDisk`), and its definition. Replace
-in Files, a restored recovery copy and every other edit go through `State.edit`. -/
-def textSites : List (String × Nat) :=
-  [("Ideil/UI/Reduce.lean", 3), ("Ideil/UI/RunDisk.lean", 1), ("Ideil/UI/State/Doc.lean", 1)]
-
-/-- The files that give an open tab another path, with how often they call
-`EditorDoc.withPath`: the Explorer's rename of a file or folder (`RunTreeOps`), the first save of
-an untitled tab (`RunDisk`), and its definition. -/
-def pathSites : List (String × Nat) :=
-  [("Ideil/UI/RunDisk.lean", 1), ("Ideil/UI/RunTreeOps.lean", 1), ("Ideil/UI/State/Doc.lean", 1)]
-
-/-- The files of the engine bridge that end an engine (`Engine.shutdown`, `Engine.shutdownAll`) or
-make one let a document go (`Engine.closeDoc`), with how often, each one classified. -/
-def endSites : List (String × Nat × String) :=
-  [("Ideil/UI/EngineBridge/Config.lean", 1,
-    "an embedded engine refused when it was created, before it served a document"),
-   ("Ideil/UI/EngineBridge/Ops.lean", 4,
-    "`release` (on a task, and at once), `releaseDoc`, `releaseAll`")]
-
-/-- How often `needle` occurs in `hay`. -/
-def count (hay needle : String) : Nat := (hay.splitOn needle).length - 1
-
-/-- The `.lean` files under `dir`, relative paths as given. -/
-partial def leanFiles (dir : System.FilePath) : IO (Array System.FilePath) := do
-  let mut out := #[]
-  for e in ← dir.readDir do
-    if ← e.path.isDir then out := out ++ (← leanFiles e.path)
-    else if e.path.extension == some "lean" then out := out.push e.path
-  return out
-
-/-- The static half: the buffer assignments of the UI's sources against `bufSites` and
-`textSites`. -/
-def sites (check : Check) : IO Unit := do
-  let mut found : Array (String × Nat) := #[]
-  let mut texts : Array (String × Nat) := #[]
-  for top in ["Ideil/UI", "IdeilGui"] do
-    for f in ← leanFiles top do
-      let src ← IO.FS.readFile f
-      let n := count src "buf := " + count src ".setBuf " + count src ".setBuf)"
-      if n > 0 then found := found.push (f.toString, n)
-      let t := count src "withText "
-      if t > 0 then texts := texts.push (f.toString, t)
-  let want := bufSites.map fun (f, n, _) => (f, n)
-  let extra := found.filter (!want.contains ·)
-  let gone := want.filter (!found.contains ·)
-  check "verdict oracle: every direct assignment of a tab's buffer is a classified one (a new one \
-      is a cursor move, a new tab, or must go through EditorDoc.withText)"
-    (extra.isEmpty && gone.isEmpty) s!"not in the table: {extra}; in the table only: {gone}"
-  let extraT := texts.filter (!textSites.contains ·)
-  check "verdict oracle: the text of an open tab changes only through EditorDoc.withText, at the \
-      recorded places"
-    (extraT.isEmpty && textSites.all (texts.contains ·)) s!"{texts}"
-  -- a tab's path: given another one in `EditorDoc.withPath` alone, called at the recorded places
-  let mut paths : Array (String × Nat) := #[]
-  let mut direct : Array String := #[]
-  for top in ["Ideil/UI", "IdeilGui"] do
-    for f in ← leanFiles top do
-      let src ← IO.FS.readFile f
-      let n := count src "withPath "
-      if n > 0 then paths := paths.push (f.toString, n)
-      if count src "doc with path" > (if f.toString == "Ideil/UI/State/Doc.lean" then 1 else 0) then
-        direct := direct.push f.toString
-  check "verdict oracle: an open tab is given another path only through EditorDoc.withPath (which \
-      drops what an engine said of the old name), at the recorded places"
-    (direct.isEmpty && paths.all (pathSites.contains ·) && pathSites.all (paths.contains ·))
-    s!"direct: {direct}; calls: {paths}"
-  -- an engine's end: every shutdown, and every document a shared engine lets go, in the bridge's
-  -- `release`, `releaseDoc` and `releaseAll` alone
-  let mut ends : Array (String × Nat) := #[]
-  for f in (← leanFiles "Ideil/UI/EngineBridge").push "Ideil/UI/EngineBridge.lean" do
-    let src ← IO.FS.readFile f
-    -- (calls: `x.shutdown`, `x.closeDoc d`, `Engine.shutdownAll es`; not the names in a docstring)
-    let n := count src ".shutdown" - count src ".shutdownAll" - count src "`Engine.shutdown`" +
-      count src ".closeDoc " + count src "shutdownAll "
-    if n > 0 then ends := ends.push (f.toString, n)
-  let wantEnds := endSites.map fun (f, n, _) => (f, n)
-  check "verdict oracle: the bridge ends an engine, or lets one of its documents go, only in \
-      release, releaseDoc and releaseAll (which ask for the audit of the tabs), at the recorded \
-      places"
-    (ends.all (wantEnds.contains ·) && wantEnds.all (ends.contains ·)) s!"{ends}"
+/-- The checks of `silentTextRun`: a statement is of the lines the engine was handed, so a tab
+whose lines are others has no positive mark, whatever its version tag says. -/
+def silentText (check : Check) : IO Unit := do
+  for hidden in [false, true] do
+    let (m, _) ← silentTextRun hidden
+    check s!"verdict oracle: the lines of {if hidden then "a hidden" else "the shown"} re-checked \
+        tab replaced without its version tag moving: the tab keeps no positive mark (a statement \
+        is of the lines the engine was handed)"
+      (!positive m) s!"{repr m}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
-  sites check
+  silentText check
   diskUnits check
   forced check
   forcedFast check

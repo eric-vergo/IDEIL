@@ -45,6 +45,10 @@ inductive EngineRun where
   engine is kept for it, the engine holds another tab's text of the same file): the file is
   checked again when its tab is shown. -/
   | unconfirmed (why : String)
+  /-- An engine is kept for the file and holds a text of it that it has made no statement of:
+  the text was handed to it while its tab was not the shown one (a reload from the disk, Replace
+  in Files). Not checked in this version until its tab is shown. Never the shown document's. -/
+  | unread
   /-- The engine finished the text version the report names, but Lake gave no answer for the file
   (`why`: its lookup took too long, was stopped, failed, or reported imports that are not built),
   so the file was elaborated without the options the project sets for it, and possibly against

@@ -20,7 +20,7 @@ move @tab.check:1
 expect 120000 chrome ~ re-checked by a second checker
 probe SYNC1
 move @tab.check:0
-expect 90000 chrome ~ Not confirmed any more
+expect 90000 chrome ~ Not confirmed:
 wait 2800
 probe chrome
 shot import_rebuilt.png

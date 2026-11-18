@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.LineDiff
 import Ideil.Engine.Types
 import Ideil.Project.ConfigDir
 import Ideil.Project.Workspace
@@ -12,8 +13,8 @@ import Ideil.UI.EngineReport
 
 The engine-side record of every verdict: a `Guard` travels with each engine the bridge uses and
 holds, per document the engine has open, the one statement the bridge last made of it (`Said`: for
-which tab and which generation of its text, in which run of the engine, of which finished
-version). Nothing else in the editor keeps a verdict: the tabs' marks are derived from these
+which tab, which generation of its text and which lines, in which run of the engine, of which
+finished version). Nothing else in the editor keeps a verdict: the tabs' marks are derived from these
 records each time the bridge publishes them (`EngineBridge.publish`), and a record that is gone is
 a mark that is gone.
 
@@ -64,7 +65,18 @@ structure Said where
   /-- The version the engine stated as finished when this was said
   (`Engine.EngineStatus.finished`; `none` for a statement that claims no finished check). -/
   version : Option Nat
-deriving Repr, BEq, Inhabited
+  /-- The lines of the text the engine was handed (the tab's own array at the hand-over,
+  `Local.sentLines`): the statement is of exactly this text, and of a tab only while its lines
+  are these (`Ideil.Core.sameLines`: the same object, or equal). -/
+  lines : Array String
+deriving Inhabited
+
+/-- Whether two statements say the same of the same text: the lines compared as objects first
+(`Ideil.Core.sameLines`), so the statement made again on every poll costs one pointer
+comparison. -/
+def Said.same (a b : Said) : Bool :=
+  a.uid == b.uid && a.verdict == b.verdict && a.run == b.run && a.version == b.version &&
+    Ideil.Core.sameLines a.lines b.lines
 
 /-- The record that travels with one engine (`Guard.wrap`). -/
 structure Guard where
@@ -141,7 +153,7 @@ something since `serial` was read. Whether it is on record afterwards. -/
 def say (g : IO.Ref Guard) (key : String) (serial : Nat) (sd : Said) : IO Bool := do
   let (ok, changed, rev) ← g.modifyGet fun x =>
     if x.gone || x.serial != serial || x.current != some key then ((false, false, x.rev), x)
-    else if x.said.any (· == (key, sd)) then ((true, false, x.rev), x)
+    else if x.said.any (fun (k, o) => k == key && o.same sd) then ((true, false, x.rev), x)
     else ((true, true, x.rev), { x with said := (x.said.filter (·.1 != key)).push (key, sd) })
   if changed then rev.modify (· + 1)
   return ok

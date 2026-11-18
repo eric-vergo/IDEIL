@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import LeanTests.PixelChrome
 import LeanTests.PixelHitPath
 import Ideil.UI.Panel
+import LeanTests.Support.Said
 
 /-!
 # The status bar hidden by default
@@ -34,8 +35,8 @@ def gui (paths : Array String) (bar : Bool) : State :=
 def tui (bar : Bool) (engine : String := "supervised idle") : State :=
   let d : EditorDoc := { doc := { path := "/w/A.lean" }, buf := Buffer.ofString "def a := 1\n" }
   let s : State := { docs := #[d], cols := 80, rows := 24 }
-  -- the engine's report as the bridge sends it, kept with the document by the reducer
-  let s := s.applyEngineUpdate
+  -- the engine's report as the bridge sends it and records it
+  let s := s.reported
     { engineLabel := some engine, engineRun := some .ready, kernelRun := some .inline,
       gen := some d.editGen }
   let s := { s with prefs := { s.prefs with statusBar := bar } }
@@ -95,8 +96,8 @@ def tabStates (check : Check) : IO Unit := do
     else if (l.splitOn "✗").length > 1 then .stopped
     else if (l.splitOn "⟳").length > 1 then .busy else .ready
   let withLabel (l : String) (ds : Array Diag := #[]) : State :=
-    -- through the reducer, which keeps the items with the active document (`EditorDoc.verdict`)
-    ((base.applyEngineUpdate
+    -- a report as the bridge records it (`LeanTests.Support.report`)
+    ((base.reported
       { engineLabel := some l, engineRun := some (runOf l), kernelRun := some .inline,
         gen := some base.docs[0]!.editGen }
       ).setDiagnostics ds)
@@ -116,7 +117,7 @@ def tabStates (check : Check) : IO Unit := do
       st (withLabel "supervised idle" #[warn]) == some (.warnings 1) &&
       isElaborated (st (withLabel "supervised idle")) &&
       st (withLabel "engine: off") == none) ""
-  let accepted := (withLabel "supervised idle").applyEngineUpdate
+  let accepted := (withLabel "supervised idle").reported
     { checkRun := some .accepted, gen := some base.docs[0]!.editGen }
   check "tab check: a saved text the re-check accepted is passed, not merely elaborated"
     (isPassed (st accepted) && !isElaborated (st accepted)) s!"{repr (st accepted)}"

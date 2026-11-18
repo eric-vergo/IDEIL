@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.UI.Scene.Build
 import Ideil.UI.State.Engine
 
 /-!
@@ -18,15 +19,10 @@ namespace LeanTests.Support
 open Ideil.UI
 
 /-- `s` with every tab given its identity and the board saying `v` of the tab that names its file
-`path` (in place of what it said of that path). -/
+`path` (in place of what it said of that path): `Scene.Build.said`, the product's own way to
+state a sample tab's verdict. -/
 def said (s : State) (path : System.FilePath) (v : DocVerdict) : State :=
-  let s := s.withUids
-  match s.allDocs.find? (·.doc.path == path) with
-  | none => s
-  | some d =>
-    let rows := s.board.toRows.filter (·.path != path.toString)
-    let row : Board.Row := { path := path.toString, uid := d.uid, verdict := v }
-    { s with board := Board.ofRows (rows.push row) }
+  Ideil.UI.Scene.Build.said s path v
 
 /-- `s` with the board saying `f d v` of tab `i` of the focused group, where `d` is that tab and
 `v` what the board said of it. -/

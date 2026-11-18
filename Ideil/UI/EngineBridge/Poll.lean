@@ -589,13 +589,15 @@ def otherTabWhy : String := "its file is open in another tab, whose text its eng
 
 /-- **What a statement is worth now, by the engine's own word.** `sd` is what the record of
 engine `e` holds of a document that is not the followed one; `e`'s status is read here (not
-blocking). A statement that claims a finished check stands only while the engine is in the run
-the statement was made in, has no error and is not stopped, and (for an engine that holds one
+blocking), and `lines` is the text its tab holds now. A statement that claims a finished check
+stands only while the tab's text is the text it was made of (`Said.lines`: the same lines, by
+object or by content, whatever the version tags say), the engine is in the run the statement was
+made in, has no error and is not stopped, and (for an engine that holds one
 document, `single`) states that same version finished and is not busy; and only without a
 re-check or replay still pending behind it. A statement that the document is being checked
 stands only while the engine says it is busy, in that run. Anything else is `unconfirmed`, with
 why. Also the note of the status read, which is given once. -/
-def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) :
+def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) (lines : Array String) :
     IO (DocVerdict × Option String) := do
   let st ← e.status
   let v := sd.verdict
@@ -603,8 +605,11 @@ def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) :
     { v with engine := v.engine.map fun (_, n) => (EngineRun.unconfirmed why, n) }
   let halted := st.lastError.isSome || st.stopped
   let v' := match v.engine with
-    | some (.ready, _) | some (.noProject _, _) =>
-      if st.run != sd.run then un newRunWhy
+    | some (.ready, n) | some (.noProject _, n) =>
+      -- the tab's text is the text the statement is of: the same lines, whatever its version
+      -- tag says (a text changed since is changed since its last check)
+      if !sameLines sd.lines lines then { v with engine := some (EngineRun.unread, n) }
+      else if st.run != sd.run then un newRunWhy
       else if halted then un notStatedWhy
       else if single && (st.busy || st.finished.isNone || st.finished != sd.version) then
         un notStatedWhy
@@ -627,7 +632,9 @@ changed (`Shared.trustDue`), and every `Config.holdMs` whatever happened:
 * a tab's statement is the one the record of the engine kept for its file's identity holds
   (`Guard.saidOf`), as far as the engine itself stands behind it now (`liveVerdict`); when it is
   of another tab (two tabs of one file), the tab says so (`otherTabWhy`);
-* a tab for whose file no engine is kept, or whose engine says nothing of it, has no row.
+* a tab whose file's engine says nothing of it (its text was handed over while it was hidden)
+  is `EngineRun.unread`: changed since its last check;
+* a tab for whose file no engine is kept has no row.
 
 `settled`: no switch is under way and no op in flight; then the followed document's engine must
 be pointed at the file its path leads to now, else the document is to be opened anew
@@ -664,13 +671,24 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
       let key := (← docKey br d.doc.path).toString
       let some m := pool.members.find? fun m => m.key == key || m.state.docs.contains key
         | continue
-      let some sd ← Guard.saidOf m.state.guard key | continue
+      let single := poolSharing m.state.kind != some Engine.Sharing.perProject
+      let some sd ← Guard.saidOf m.state.guard key
+        | -- an engine is kept for the file and says nothing of it: it was handed the tab's text
+          -- while the tab was hidden (a reload from the disk, Replace in Files), or was left
+          -- before anything was said: not checked in this version until the tab is shown
+          if m.state.uid != 0 && m.state.uid != d.uid then
+            rows := rows.push
+              { path, uid := d.uid,
+                verdict := { engine := some (.unconfirmed otherTabWhy, d.editGen) } }
+          else
+            rows := rows.push { path, uid := d.uid, verdict := { engine := some (.unread, d.editGen) } }
+          continue
       if sd.uid != d.uid then
         rows := rows.push
           { path, uid := d.uid,
             verdict := { engine := some (.unconfirmed otherTabWhy, d.editGen) } }
         continue
-      let (v, note?) ← liveVerdict m.engine sd (poolSharing m.state.kind != some Engine.Sharing.perProject)
+      let (v, note?) ← liveVerdict m.engine sd single d.buf.lines
       if note?.isSome then
         br.sh.pool.modify (·.modifyState m.key fun st => { st with note? })
       rows := rows.push { path, uid := sd.uid, verdict := v }
@@ -772,10 +790,13 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       br.loc.set { loc with reopen? := none, switchWanted := true }
       onDocSwitched br s
       loc ← br.loc.get
+      -- (no mark of the engine that went stays beside a declaration)
       if loc.noEngine then
         -- (no engine may start for it as things are now: the next poll says so)
-        return inputUps.push { path := some loc.path, message := some s!"Checking again: {why}" }
-      out := { out with message := some s!"Checking again: {why}" }
+        return inputUps.push { path := some loc.path, message := some s!"Checking again: {why}",
+                               declStatus := some forgotStatuses }
+      out := { out with message := some s!"Checking again: {why}",
+                        declStatus := some forgotStatuses }
   -- too many imports in this process; move this tab to the external engine
   if loc.kind == .embedded && !loc.switchWanted then
     let maxI ← maxImports
@@ -1374,7 +1395,17 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- and re-check items as they were reported on this visit, each with the generation of the text
   -- the engine holds (`DocVerdict.record`; a finished check of no known generation is none)
   let epochNow ← br.sh.opEpoch.get
-  let item := if loc.sentGen.isNone && item == .ready then EngineRun.busy else item
+  -- a finished check is of the text the engine was handed: the tab's lines must be those lines
+  -- (`sameLines`: the same object, or equal), whatever its version tag says; a tab whose text
+  -- is another is still being checked. (An equal copy takes the handed lines' place, so the
+  -- next poll compares one pointer.)
+  let claimsText := match item with
+    | .ready | .noProject _ => true
+    | _ => false
+  let sameText := !claimsText || sameLines loc.sentLines s.buf.lines
+  if claimsText && sameText && !samePtr loc.sentLines s.buf.lines then
+    loc := { loc with sentLines := s.buf.lines }
+  let item := if !sameText || (loc.sentGen.isNone && item == .ready) then EngineRun.busy else item
   let v := loc.said.record loc.sentGen s.cur.editGen (some item) out.kernelRun out.checkRun
     (some epochNow)
   loc := { loc with said := v }
@@ -1392,7 +1423,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if claims || st.busy || !stated then
         let key := (← docKey br loc.path).toString
         discard <| Guard.say g key serial
-          { uid := s.cur.uid, verdict := v, run := st.run, version := st.finished }
+          { uid := s.cur.uid, verdict := v, run := st.run, version := st.finished,
+            lines := loc.sentLines }
         -- the tab whose text the engine holds (of several that name the file)
         if let some k ← br.sh.activeKey.get then
           if ((← br.sh.pool.get).find? k).any (·.state.uid != s.cur.uid) then

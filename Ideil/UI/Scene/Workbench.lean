@@ -75,6 +75,11 @@ def build (m : UiMetrics) (sz : Size) : State :=
       engineLabel := some "engine: embedded idle", kernelLabel := some "kernel: lean4lean ✓",
       checkLabel := some "check: ✓", engineRun := some .ready, kernelRun := some (.replayPassed 3),
       checkRun := some .accepted }
+  -- (what the sample's engine would say of it: finished, replayed, re-checked)
+  let g := sample.editGen
+  let s := Build.said s sample.doc.path
+    { engine := some (.ready, g), kernel := some (.replayPassed 3, g),
+      check := some (.accepted, g) }
   let s := s.setShowGoals true
   Build.run (Build.settle s) .problems
 
