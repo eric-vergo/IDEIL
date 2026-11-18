@@ -154,10 +154,7 @@ def restoreDoc (cur snap : Local) : Local :=
     toolchain := snap.toolchain,
     projectWarning := snap.projectWarning, lastKernelLabel := snap.lastKernelLabel,
     lastCheckLabel := snap.lastCheckLabel, lastKernelRun := snap.lastKernelRun,
-    lastCheckRun := snap.lastCheckRun, restartAt := snap.restartAt,
-    -- the run its engine was in when the tab was left: another one by now is found at the first
-    -- read of its status
-    runSeen := snap.runSeen }
+    lastCheckRun := snap.lastCheckRun, restartAt := snap.restartAt }
 
 /-- `cur` with the kernel results of `snap` (the same document's `Local` when its tab was left:
 the checker's verdict, the lean4lean replay and its errors, each kept only when it described the
@@ -534,8 +531,8 @@ than the one the bridge follows (its engine item is the status step's, or `pollN
   the tab names it now (`docKey`), the pool keeps none is `unconfirmed` (`notKeptWhy`), or
   `restricted` when trust refuses its folder: its file or folder was renamed, its engine was
   stopped or closed, or an engine outside the pool went on to another tab;
-* a tab whose kept engine has begun another run than the one its view state was left in
-  (`Engine.runs` against `Local.runSeen`) is `unconfirmed` (`newRunWhy`), once. -/
+* a tab whose kept engine has begun another run than the one it was last read in while its tab
+  was shown (`Engine.runs` against `DocMember.run`) is `unconfirmed` (`newRunWhy`), once. -/
 def tabsToTell (br : Bridge) (s : State) (loc : Local) (trust : Bool) :
     IO (Array EngineUpdate × Array String) := do
   let pool ← br.sh.pool.get
@@ -573,7 +570,7 @@ def tabsToTell (br : Bridge) (s : State) (loc : Local) (trust : Bool) :
       ups := ups.push (tell (if a then .unconfirmed notKeptWhy else .restricted))
     | some m =>
       if m.state.unconfirmed || marked.contains m.key then continue
-      if let some r := m.state.snap.bind (·.runSeen) then
+      if let some r := m.state.run then
         if (← m.engine.runs) != r then
           ups := ups.push (tell (.unconfirmed newRunWhy))
           marked := marked.push m.key
@@ -689,6 +686,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       loc :=
         { loc with switchWanted := false, pending := false, version := 0, switchEpoch := epoch + 1,
                         sentLines := s.buf.lines, sentGen := gen }
+    -- the run its kept engine was in when the document was last the shown one: another one by
+    -- now is found at the first read of its status after the switch
+    loc := { loc with runSeen := kept?.bind (·.state.run) }
     if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
     -- shown again: its engine is asked about its inputs afresh
     if let some m := kept? then
@@ -825,7 +825,11 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
         br.sh.opEpoch.modify (· + 1)
         loc := { forgetCheck loc with checkWanted := loc.checkWanted }
         out := { out with declStatus := some forgotStatuses }
-      loc := { loc with runSeen := some st.run }
+      if loc.runSeen != some st.run then
+        loc := { loc with runSeen := some st.run }
+        -- kept beside the document's engine, for the audit of the tabs while it is hidden
+        if let some k ← br.sh.activeKey.get then
+          br.sh.pool.modify (·.modifyState k fun m => { m with run := some st.run })
   let err := (st?.bind (·.lastError)) <|> (← br.sh.opError.get)
   -- the engine's own statement that it finished the version it holds (`EngineStatus.finished`):
   -- the only thing that ends `busy`. An engine that is merely silent (its worker ended and the

@@ -276,6 +276,11 @@ deriving BEq
 does not pass for that reason). -/
 initialize gutterTicks : IO.Ref Nat ← IO.mkRef 0
 
+/-- The pool keys under which this module put a stand-in (`keep`): the bridge must never hold an
+engine of its own making here (a real worker, or the built-in engine in this process), which it
+would create for a shown tab the harness kept none for. -/
+initialize keptKeys : IO.Ref (Array String) ← IO.mkRef #[]
+
 /-- Why tab `j` of `s` shows a mark the oracle does not grant (`none`: it may). -/
 def violation (br : EngineBridge.Bridge) (w : World) (sims : Array (IO.Ref Sim)) (s : State)
     (j : Nat) (lvl : Level) : IO (Option String) := do
@@ -386,6 +391,17 @@ def Run.byTab (run : Run) (s : State) : IO (Array (IO.Ref Sim)) :=
 def Run.assert (run : Run) (sh : Shell) (lvl : Level) (what : String) : IO Bool := do
   let sims ← run.byTab sh.st
   let mut ok := true
+  -- the engines are the stand-ins and no others: one the bridge made itself (for a shown tab
+  -- without a stand-in) would be a real worker, and the run would say nothing of the marks
+  let kept ← keptKeys.get
+  let own := ((← run.br.sh.pool.get).members.filter (!kept.contains ·.key)).map (·.key)
+  let outside := (← run.br.sh.activeKey.get).isNone && (← run.br.sh.engine.get).isSome
+  if !own.isEmpty || outside || (← run.br.sh.supervisedFailed.get).isSome then
+    ok := false
+    if (← run.bad.get).size < 8 then
+      run.bad.modify (·.push s!"after {what}: the bridge holds an engine that is no stand-in \
+        ({own}{if outside then ", one outside the pool" else ""}): the harness kept none for a \
+        tab that was shown")
   for j in [0:sh.st.docs.size] do
     match sh.st.tabCheck? j with
     | some (.passed _) => run.seen.modify fun (a, b) => (a, b + 1)
@@ -486,6 +502,7 @@ def keep (br : EngineBridge.Bridge) (w : World) (sim : IO.Ref Sim) (path : Syste
     (text : String) (gen : Nat) : IO Unit := do
   sim.set { held := text, loaded := ← w.inputs.get }
   let key := (← EngineBridge.docKey br path).toString
+  keptKeys.modify fun ks => if ks.contains key then ks else ks.push key
   let st : EngineBridge.DocMember :=
     { kind := .supervised, root := none, text, gen := some gen, shown := path.toString,
       docs := #[key] }
@@ -639,6 +656,8 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let i ← run.w.rand 2
     let d := s.docs[i]!
     if !d.lang.hasEngine then return sh
+    -- (should the restore show the tab: the worker its open starts)
+    run.ensureKept s i
     let it : RestoreItem :=
       { backup := { kind := .file, path := (s.absPath d.doc.path).toString,
                     text := s!"kept{#["a", "b", "E", "F"][← run.w.rand 4]!}{← run.w.rand 1000}\n" },
@@ -648,6 +667,9 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     -- the shown Lean tab, when saved, is closed and its file opened again
     if !s.cur.lang.hasEngine || s.doc.dirty || s.docs.size < 3 then return sh
     let p := s.doc.path
+    -- (the close shows another tab: the worker its open starts, when the bridge keeps none)
+    for j in [0:s.docs.size] do
+      if j != s.active then run.ensureKept s j
     let mut sh ← run.step sh #[.app (.command .closeTab)]
     if sh.st.docs.any (·.doc.path == p) then return sh
     -- the pool lets the closed tab's engine go (its upkeep)

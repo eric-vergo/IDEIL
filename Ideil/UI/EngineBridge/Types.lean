@@ -195,8 +195,9 @@ structure Local where
   /-- The run number of the document's engine at the last read of its status
   (`Engine.EngineStatus.run`; `none`: not read yet for this document). A status that names another
   run was made by another process than everything kept here: the engine replaced its worker by
-  itself, also while the tab was hidden (the number is kept with the document's view state). `poll`
-  then forgets what the run before said and moves the op epoch, as an op on the engine does. -/
+  itself, also while the tab was hidden (the number is kept beside the document's kept engine,
+  `DocMember.run`, and brought back when its tab is shown). `poll` then forgets what the run
+  before said and moves the op epoch, as an op on the engine does. -/
   runSeen : Option Nat := none
   /-- The text generation the engine held (`sentGen`) when the declaration statuses were last
   asked for. -/
@@ -305,6 +306,11 @@ structure DocMember where
   /-- The member's hidden documents were reported as no longer confirmed (`inputsAnswers`); said
   once, until its tab is shown again. -/
   unconfirmed : Bool := false
+  /-- The engine's run number (`Engine.runs`) at the last read of its status while its document
+  was the shown one (`none`: never read): what the member's tab shows was said in that run. Kept
+  here and not only with the view state (`Local.runSeen` of `snap`), which a second switch made
+  before the first was carried out replaces. -/
+  run : Option Nat := none
 
 /-- Refs written by background tasks (and read by the UI thread). -/
 structure Shared where

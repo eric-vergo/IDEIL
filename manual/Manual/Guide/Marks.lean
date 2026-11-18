@@ -210,6 +210,16 @@ engine checks the file again or has stopped, `check: - (not confirmed)`. The tic
 declaration follows the same rule: it is gone while the file is checked again, while a re-check
 runs, and with unsaved edits.
 
+A mark is the word of an engine that still serves the tab. When that engine goes away, the tab
+says so and keeps no mark of it: a tab whose file or folder you rename in the Explorer says `?`
+until it is shown and checked under its new name; after {cmd}[Workspace: Manage Trust…] and
+*Stop Trusting* every Lean tab of the folder shows `⊘`, the hidden ones too; and when IDEiL
+replaces a file's worker (it grew too large, or did not stop) nothing the worker before said
+counts for the new one: the tab reads `⟳` and the ticks are gone until the new worker has checked
+the file and the second checker has accepted it again. The dim dash beside a declaration is shown
+only while an engine checks or has checked the file: not while the file's engine is stopped, the
+tab says `?`, or the folder is restricted.
+
 # On a Generated Site
 %%%
 tag := "marks-site"

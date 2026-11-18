@@ -543,7 +543,11 @@ IDEiL has three ways to run Lean, the *engines*:
 : Embedded
 
   Lean's elaborator inside the editor itself: the quickest start, but its memory is the editor's,
-  so after a few import changes IDEiL switches the file to the external engine.
+  so after a few import changes IDEiL switches the file to the external engine. It checks one file
+  at a time (a tab that is not shown says `?` and is checked again when shown), its Scratchpad runs
+  no `#eval`, and a crash in a file's code ends the editor. IDEiL uses it by itself, and says so
+  with these differences on the message line, when it cannot start a worker: the terminal editor
+  that `bundle-app.sh` writes beside the app has none beside it.
 
 : External
 

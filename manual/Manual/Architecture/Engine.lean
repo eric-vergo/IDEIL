@@ -542,9 +542,9 @@ When a document's worker dies, its supervised engine is restarted for that docum
 document keeps the diagnostics it showed, the engine label says `stale`, and the message line says
 the worker was restarted, until the new worker has checked the file; then its diagnostics replace
 them. The same holds when the watchdog replaces a worker. The engine numbers its runs
-(`Engine.runs`, `EngineStatus.run`: for the supervised engine the workers it has started, and a
+({name Ideil.Engine.Engine.runs}`Engine.runs`, {name Ideil.Engine.EngineStatus.run}`EngineStatus.run`: for the supervised engine the workers it has started, and a
 finished check is stated only by the worker of that number). `poll` keeps the number it last read
-for the shown document (`Local.runSeen`); when the next status names another, the engine started a
+for the shown document ({name Ideil.UI.EngineBridge.Local.runSeen}`Local.runSeen`); when the next status names another, the engine started a
 process by itself, and the bridge does what the end of an op on the engine does: it moves the op
 epoch, so every answer of the process before is out of date, and forgets the kernel and re-check
 verdicts and the declaration statuses of the run before (`forgetCheck`).
@@ -568,10 +568,10 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   every member of the folder, hidden tabs' included, whatever tab is shown. A shut-down supervised
   engine refuses `respawn` and reports {name}`Ideil.Engine.Supervised.stoppedError`.
 * An engine leaves the bridge through one function: `release` is the only caller of
-  `Engine.shutdown`, `releaseDoc` of `Engine.closeDoc`, `releaseAll` of `Engine.shutdownAll`, and
+  {name Ideil.Engine.Engine.shutdown}`Engine.shutdown`, `releaseDoc` of {name Ideil.Engine.Engine.closeDoc}`Engine.closeDoc`, `releaseAll` of {name Ideil.Engine.shutdownAll}`Engine.shutdownAll`, and
   `detach` alone clears the active engine's refs. Each asks for an audit of the open tabs
-  (`Shared.audit`), which the next `poll` makes (`holdTabs`) and which is made again every
-  `Config.holdMs` (250 ms) without being asked: a tab, other than the one the bridge follows, whose
+  ({name Ideil.UI.EngineBridge.Shared.audit}`Shared.audit`), which the next `poll` makes (`holdTabs`) and which is made again every
+  {name Ideil.UI.EngineBridge.Config.holdMs}`Config.holdMs` (250 ms) without being asked: a tab, other than the one the bridge follows, whose
   engine item still claims an engine and for whose file, as the tab names it now, the pool keeps
   none is reported `unconfirmed`, or `restricted` when trust refuses its folder; a tab whose kept
   engine is in another run than the one the tab was left in is reported `unconfirmed`; with the

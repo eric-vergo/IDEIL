@@ -628,3 +628,7 @@ behaviour	A generated site says *proved* only after a kernel replay	marks-site
 behaviour	Generated blueprint site's kernel replay while it runs	blueprint-generated-site
 behaviour	A file is shown as checked only when it was checked with the options its project sets	marks-editor
 behaviour	One rule decides where a second checker's acceptance is shown	marks
+behaviour	A tab keeps no mark of an engine that no longer serves it	marks-editor
+behaviour	A worker the engine replaced by itself	marks-editor
+behaviour	The gutter's dash and its mark of a declaration still being elaborated	marks-editor
+behaviour	An editor that cannot start the supervised engine	engines

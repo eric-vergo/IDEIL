@@ -81,7 +81,7 @@ the documents a per-project member holds, and the document's view state (`Local`
   the next poll, and every `Config.holdMs` (250 ms) without being asked: a tab whose engine item claims an
   engine and for whose file, as the tab names it now, no member is kept is reported `unconfirmed` (or
   `restricted` when trust refuses its folder), and a tab whose member began another run by itself
-  (`Engine.runs` against the `Local.runSeen` of its view state) is reported `unconfirmed`
+  (`Engine.runs` against `DocMember.run`, the number last read while its tab was shown) is reported `unconfirmed`
   (`docs/design/proved-and-marks.md`, "An engine that is gone says nothing").
 - `poolMemory` reads the pool every `memoryPollMs` (2000) and sends `EngineUpdate.workers` when it
   changed. With several workers the engine label's tail is ` (pid N, K workers) rss=TM` (`poolDetail`);

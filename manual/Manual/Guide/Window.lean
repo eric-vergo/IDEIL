@@ -218,8 +218,9 @@ While the bar is hidden, nothing it showed is lost:
   when its engine stopped, a shield in restricted mode, a changed mark (`Δ` in the terminal UI)
   when its text changed after its last check while it was not shown (Replace in Files, a reload
   from disk; it is checked when you show it), a question mark (`?`) when its last check is no
-  longer confirmed (an import was built again, its engine does not answer, or no engine is kept
-  for it while its tab is hidden; it is checked again when you show it), the same question mark
+  longer confirmed (an import was built again, its engine does not answer or started again by
+  itself, no engine is kept for it while its tab is hidden, or its file was renamed; it is
+  checked again when you show it), the same question mark
   (`L?` in the terminal UI) when the file was checked without the project's settings because Lake
   gave no answer for it (its hover says why), and a lock on a
   read-only file. The double tick is the only tick. Each tab says what

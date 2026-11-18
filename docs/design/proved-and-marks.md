@@ -273,13 +273,13 @@ The design has three parts, each one place:
    every open tab that would use an engine, other than the one the bridge follows, is held against the pool
    by the key of its file as the tab names it now. A tab whose engine item claims an engine (`ready`, `busy`,
    `noProject`) and that has none becomes `unconfirmed`, or `restricted` when trust refuses its folder; a tab
-   whose kept engine is in another run than the one its view state was left in (`Engine.runs` against
-   `Local.runSeen`) becomes `unconfirmed`; with the audit asked for, every tab of a refused folder becomes
+   whose kept engine is in another run than the one last read while the tab was shown (`Engine.runs`
+   against `DocMember.run`) becomes `unconfirmed`; with the audit asked for, every tab of a refused folder becomes
    `restricted`. So a way for an engine to disappear that nobody listed still ends in the same place.
 3. **One number for a run** (`Shared.opEpoch`). The engine states which run it is in
    (`Engine.EngineStatus.run`, `Engine.runs`: for the supervised engine the workers it has started; a
    finished check is stated only by the worker of that number). The bridge keeps the number it last read
-   for the shown document (`Local.runSeen`, kept with a hidden tab's view state); another number at the next
+   for the shown document (`Local.runSeen`, kept beside a hidden tab's engine as `DocMember.run`); another number at the next
    read means the engine started a process by itself, and the bridge then does what the end of an op on the
    engine does: it moves the op epoch and forgets the verdicts and statuses of the run before. Every answer
    of a background task was already taken only at the epoch it was asked at, so every answer of the old
