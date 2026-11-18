@@ -73,8 +73,11 @@ Two routes run inside IDEiL and have different marks; a third, stronger kind of 
   `sorryAx`; a decline is "not re-checked", never a pass and never a failure (`Ideil/UI/EngineReport.lean`
   `CheckRun.declined`, `CheckRun.qualifier?`). A kernel accepts an `axiom` without a proof, so an acceptance
   says nothing about axioms (items 4 and 5).
-- **The re-check is asked for by a save.** It runs after a save from IDEiL and once after a file opens without
-  errors (`manual/Manual/Guide/Lean.lean`, "Declaration Marks"), when the engine is next quiet, on the
+- **The re-check is asked for by a save, and by a new run of the engine.** It runs after a save from IDEiL,
+  and whenever a file's check ends without errors for the first time after the file was opened or after its
+  engine started again (Restart Engine, an import built again, a worker the engine replaced; with the
+  embedded engine, which follows the shown tab, also each time the tab is shown again)
+  (`manual/Manual/Guide/Lean.lean`, "Declaration Marks"; `Local.openCheckDone`), when the engine is next quiet, on the
   environment the engine holds then (exported from memory, not read from disk). Its answer is a verdict only
   at the operation epoch and the text generation its question started at, with no operation in flight
   (`Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch; `Local.checkRunGen?`). An unsaved buffer is

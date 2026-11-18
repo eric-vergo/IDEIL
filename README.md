@@ -36,9 +36,11 @@ runs nothing):
 
 Optional:
 
-- Node 22: `scripts/bootstrap.sh` asks for it (it installs the npm packages of `tests/harness`,
-  Playwright with Chromium among them), and the comparison with VS Code (`tests/parity/vscode`) uses it.
-  `qa.sh`, `gate.sh`, `bundle-app.sh` and `docs-build.sh` do not.
+- Node 22 (`node` and `npm`): with it on `PATH`, `scripts/bootstrap.sh` also installs the npm packages
+  of `tests/harness` and Playwright with Chromium; without it the script leaves those two steps out,
+  says so, and does everything else. The browser harness (`tests/harness`) and the comparison with
+  VS Code (`tests/parity/vscode`) use them; `lake build`, `qa.sh`, `gate.sh`, `bundle-app.sh` and
+  `docs-build.sh` do not.
 - `IDEIL_QA_DOCS=off` (or `qa.sh --no-docs`) leaves the manual's build out of `qa.sh`; the manual needs
   no further tool, only its pinned packages.
 
@@ -51,8 +53,9 @@ lake build ideil-gui
 ```
 
 `scripts/bootstrap.sh` installs elan if it is missing and the pinned Lean toolchain (elan's default
-toolchain is left as it is), the Python and Node packages of the test harness (Playwright with
-Chromium among them), and clones
+toolchain is left as it is), the Python packages of the terminal suite (`pexpect`, `pyte`), the Node
+packages of the browser harness when Node is installed (Playwright with Chromium among them), and
+clones
 [lean4lean](https://github.com/digama0/lean4lean) at a pinned commit into `vendor/lean4lean` with
 the patch in `vendor/patches/`. `lake build` needs that clone. Read the script before you run it: it
 downloads.
@@ -76,7 +79,10 @@ bash scripts/bundle-app.sh --no-docs --no-generator
 ```
 
 The second line writes `dist/IDEiL.app` (signed ad hoc) and `dist/ideil` without the manual and
-without the blueprint site generator. With both:
+without the blueprint site generator. `dist/ideil` is the terminal editor's product build; the
+engine worker is inside the app and not beside it, so this copy checks files with the embedded
+engine (Lean inside the editor's own process) and says so, with what differs, when it starts. With
+the manual and the generator:
 
 ```sh
 bash scripts/docs-build.sh
@@ -141,15 +147,18 @@ Not Mean* (`manual/Manual/Guide/Marks.lean`) defines them; in its words:
   says what a paper, a docstring or a blueprint says is a judgement a person makes by reading both.
   No tool compares them, and no mark in IDEiL depends on it."
 - The tick in the editor (`✓✓`) means that "a second checker accepted it in this version, with
-  everything it uses (the re-check after a save). It is the only tick, shown only while the engine
-  says it has finished this text". It says nothing "about what its statement means, or what it
-  defines".
+  everything it uses (the re-check, which runs after each save, and when a file's check ends without
+  errors after it was opened or its engine started again). It is the only tick, shown only while the
+  engine says it has finished this text". It says nothing "about what its statement means, or what
+  it defines".
 - "A site says *proved*, and draws a check mark or a green fill, only for a declaration that replay
   covers and accepted, and under which it found no axiom outside Lean's standard three." The replay
   is the toolchain's `leanchecker` on an export the generator writes; the page says what that
   leaves trusted.
 
-A mark is never inferred from the absence of errors. That rule is tested
+A mark of acceptance (the tick, *proved*) is never inferred from the absence of errors; the dim dash
+(`–`) is the one mark that says exactly that, "Lean's elaborator reported no errors", and it is not a
+tick. That rule is tested
 (`LeanTests/VerdictOracle.lean`, `LeanTests/VerdictCurrency.lean`,
 `tests/pty/test_verdict_currency.py`), not proved.
 

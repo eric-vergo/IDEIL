@@ -6,15 +6,18 @@
 #   bash scripts/bootstrap.sh --toolchain-only  only elan and the pinned toolchain
 # macOS: installs elan when missing, then the toolchain the checkout's lean-toolchain pins; elan's
 # default toolchain is left as it was (the checkout picks its own from lean-toolchain), and the
-# command that makes it the default is printed for those who want it. Needs Node 22; installs the
+# command that makes it the default is printed for those who want it. Installs the
 # Python test dependencies (pexpect, pyte). Linux x86_64 containers where lean-lang.org is blocked:
-# downloads the Lean tarball from GitHub into /opt/lean. Both: npm packages of tests/harness (and
-# the exec bit of node-pty's spawn-helper), Playwright with Chromium on macOS when missing, and
-# vendor/lean4lean cloned at a pinned commit with vendor/patches/lean4lean.patch applied.
+# downloads the Lean tarball from GitHub into /opt/lean. Both: vendor/lean4lean cloned at a pinned
+# commit with vendor/patches/lean4lean.patch applied (the build needs it); and, when Node (`node` and
+# `npm`, version 22) is on PATH, the npm packages of tests/harness (with the exec bit of node-pty's
+# spawn-helper) and Playwright with Chromium on macOS when missing. Without Node those two steps are
+# left out and said so: only the browser harness (tests/harness) and the comparison with VS Code
+# (tests/parity/vscode) use them; the build, the suites of qa.sh and the bundle do not.
 # scripts/toolchain-suites-check.py (rule G) checks that no script runs `elan default` and runs
 # the toolchain step under a scratch ELAN_HOME.
-# Exit status: 0 when every step succeeded; 1 when Node is missing; 2 on a bad option; otherwise
-# the status of the first failing step (set -e).
+# Exit status: 0 when every step succeeded (the Node steps left out without Node); 2 on a bad
+# option; otherwise the status of the first failing step (set -e).
 # Shell, not Lean: it runs before anything of IDEiL can be built and only orchestrates installers
 # (elan, pip, npm, curl, git).
 set -euo pipefail
@@ -42,7 +45,6 @@ if [ "$OS" = "Darwin" ]; then
   echo "Installed $TOOLCHAIN; elan's default toolchain was left as it was."
   echo "To make it the default too (lean outside a Lake project uses it): elan default $TOOLCHAIN"
   [ "$toolchain_only" = 0 ] || exit 0
-  command -v node >/dev/null 2>&1 || { echo "install Node 22 (brew install node@22)"; exit 1; }
   # system Python accepts --user; Homebrew's Python (PEP 668) needs --break-system-packages too
   python3 -m pip install -q --user pexpect pyte \
     || python3 -m pip install -q --user --break-system-packages pexpect pyte \
@@ -67,14 +69,20 @@ PY
   pip3 install -q pexpect pyte
 fi
 
-if [ -f "$HERE/tests/harness/package.json" ]; then
-  (cd "$HERE/tests/harness" && npm install --silent)
-  # node-pty's prebuilt spawn-helper must be executable for pty.spawn (macOS): set its exec bit.
-  chmod +x "$HERE"/tests/harness/node_modules/node-pty/prebuilds/*/spawn-helper 2>/dev/null || true
-fi
-# Playwright + Chromium for screenshots (the Linux container has them preinstalled at /opt/pw-browsers).
-if [ "$OS" = "Darwin" ] && ! NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null; then
-  npm install -g playwright && npx playwright install chromium
+# The Node steps: only with Node on PATH (the build and the suites of qa.sh need neither).
+if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+  if [ -f "$HERE/tests/harness/package.json" ]; then
+    (cd "$HERE/tests/harness" && npm install --silent)
+    # node-pty's prebuilt spawn-helper must be executable for pty.spawn (macOS): set its exec bit.
+    chmod +x "$HERE"/tests/harness/node_modules/node-pty/prebuilds/*/spawn-helper 2>/dev/null || true
+  fi
+  # Playwright + Chromium for screenshots (the Linux container has them preinstalled at /opt/pw-browsers).
+  if [ "$OS" = "Darwin" ] && ! NODE_PATH="$(npm root -g 2>/dev/null)" node -e "require('playwright')" 2>/dev/null; then
+    npm install -g playwright && npx playwright install chromium
+  fi
+else
+  echo "Node (node, npm) is not on PATH: left out the npm packages of tests/harness and Playwright."
+  echo "Only the browser harness and the comparison with VS Code use them (brew install node@22, then run this again)."
 fi
 
 mkdir -p "$HERE/vendor"

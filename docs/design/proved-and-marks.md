@@ -120,8 +120,8 @@ answer the bridge took with no operation ended or in flight since the question. 
 stay on screen (errors, `sorry`, the dash), and nothing positive is drawn from them. The bridge's own
 merge of the re-check into the statuses (`UIKernelState.verified`) is not an acceptance by itself: a
 rejection and a run in flight are shown as merged, an acceptance only under the rule. A worker the
-engine replaces by itself imports again, so the bridge forgets the kernel and re-check verdicts of the
-worker before, as after a restart.
+engine replaces by itself imports again, so the bridge forgets the kernel and re-check verdicts and the
+statuses of the worker before, as after a restart ("An engine that is gone says nothing", below).
 
 Why the statuses need a run of their own: a document's statuses are replaced only when the next ones
 arrive, and they arrive on their own schedule. An engine that starts again on changed imports can report
@@ -146,8 +146,8 @@ second checker accepted it; its errors are still shown (`TabCheck.noProject`).
 
 ## How a verdict stays current
 
-A positive mark is a statement about one version of the text and one set of inputs. Five mechanisms tie it to
-them.
+A positive mark is a statement about one version of the text and one set of inputs, made by an engine that
+still serves the tab. Six mechanisms tie it to them.
 
 ### The engine says "finished"
 
@@ -179,7 +179,8 @@ verdict) only with the generation the report names; without one it is dropped, n
 text is when the report arrives. Items that assert nothing of a version (busy, stopped, pending, off) take the
 current generation.
 
-The generation the bridge reports (`Local.sentGen`) moves when an op starts; the op epoch moves when it ends.
+The generation the bridge reports (`Local.sentGen`) moves when an op starts; the op epoch moves when it ends,
+and when the engine is found in another run of its own (below).
 The epoch counts the ops on the shown document and its engine (an edit sent, a restart, a tab switch): the op
 that hands the kept engine of a hidden tab its changed text (`sendHidden`) leaves it, so the shown document's
 replay and re-check verdicts stay in its gutter as they stay on its tab. So
@@ -200,7 +201,9 @@ process; `Engine.InputsState`). The bridge asks before it reports `ready`, then 
 IDEiL started ends (`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the
 message "Checking again: P.A was rebuilt since this file was checked" (`inputsChangedMessage`) and marks a
 hidden one `unconfirmed` (`?`). A file written while or after the import ran counts as changed. Every restart
-forgets the kernel and re-check verdicts of the run before.
+of the shown document's engine forgets the kernel and re-check verdicts and the declaration statuses of the
+run before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its tab is
+shown and its engine restarts.
 
 The external engine (a project on another toolchain) does not list its inputs (`InputsState.untracked`): its
 documents are checked again when a build IDEiL started ends.
@@ -217,8 +220,10 @@ ends at the dash until it is saved here.
 
 ### The re-check and the replay are asked for
 
-The re-check (`check`, `Config.checker`, default `con-leche`) is asked for by Ctrl-S and once after a file
-opens without errors; it starts on the first poll where the engine is quiet (not busy, no error, nothing
+The re-check (`check`, `Config.checker`, default `con-leche`) is asked for by Ctrl-S, once after a file
+opens without errors, and again after every new run of its engine that ends without errors (a restart, an
+import built again, a replaced worker: `Local.openCheckDone` is cleared with the verdicts of the run before);
+it starts on the first poll where the engine is quiet (not busy, no error, nothing
 pending) and no other check runs (`checkWanted`, `startCheck`). It exports the environment the engine holds
 then, from memory, not from disk. The lean4lean replay is asked for on every finished version when the kernel
 route is `lean4lean` (`routeWanted`, `startRoute`). A check or replay lost to a replaced supervised worker is
@@ -232,9 +237,82 @@ an operation was in flight is asked for again, so a finished text always gets it
 `EngineBridge.unrest?` names what the bridge still owes the marks (an op in flight or wanted, a busy
 engine, unconfirmed inputs, a re-check, replay or status request wanted or running, an answer not taken,
 Lake's answer to come, a hidden tab's text not handed over), and `quiescent` is its absence;
+the tabs to be held against the kept engines (`Shared.audit`, `tabsToTell`);
 `Shared.inputsRounds` counts the rounds of the periodic question about the inputs, which goes on at rest.
-The oracle waits on these and on nothing else, so its verdict does not depend on how fast the machine
-is.
+The oracle waits on these and on nothing else: no clock and no count of polls decides what a mark must be
+or when the product is at rest. One bound exists, a cap of 20,000 loop steps per wait; a wait that reaches it
+is reported as a failure of its own ("the bridge never came to rest", with what was still owed) and never
+passes. What is still wanted of an engine that is stopped or failed (a re-check, the statuses) is not owed
+until it restarts, since nothing is asked of such an engine: counting it kept a loaded run from ever coming
+to rest. The oracle was run beside other load with varied seeds to check this
+(`IDEIL_ORACLE_SEEDS`, `IDEIL_ORACLE_STEPS`).
+
+### An engine that is gone says nothing
+
+The mechanisms above tie a mark to a text and to inputs. They do not by themselves tie it to an engine that
+still exists: a tab keeps what was last reported of it (`EditorDoc.verdict`), and an engine can go away, or
+begin another run, without any report. The cases to cover: a hidden tab whose file or folder is renamed in
+the Explorer (the engine of the old name is closed as held by no tab), a hidden tab of a folder whose trust
+is taken back, and a worker the engine replaces by itself (its memory limit, a loop that did not stop) while
+answers of the worker before are on their way.
+
+The design has three parts, each one place:
+
+1. **One door out of the bridge** (`Ideil/UI/EngineBridge/Ops.lean`). `release` is the only caller of
+   `Engine.shutdown`, `releaseDoc` of `Engine.closeDoc`, `releaseAll` of `Engine.shutdownAll`; `detach`
+   alone clears the active engine's refs. Each sets `Shared.audit`. The callers: a tab closed or its file
+   deleted (`poolUpkeep`: a kept engine no tab holds), a renamed file or folder (the same: no tab names the
+   old path), an engine of another kind, toolchain or route taking a document over (`closeOtherKinds`,
+   `switchOp`), a member replaced by a new engine of its key (`openOp`), trust taken back (`stopRefused`, the
+   restart that finds the folder restricted, a tab shown in a folder now restricted), a restart that looks
+   the file up again or finds its engine out of the pool, the file's own Lake answer arriving late with
+   other settings, no Lean tab left for an engine outside the pool (`pollNoEngine`), and quit.
+2. **One audit of the tabs** (`holdTabs`, `tabsToTell`, `Ideil/UI/EngineBridge/Poll.lean`), made at the next
+   poll after `Shared.audit` was set, after every change of the shown document and of trust (`onDocSwitched`,
+   `onRestart`), and every `Config.holdMs` (250 ms) whatever happened. It reads the state, not the event:
+   every open tab that would use an engine, other than the one the bridge follows, is held against the pool
+   by the key of its file as the tab names it now. A tab whose engine item claims an engine (`ready`, `busy`,
+   `noProject`) and that has none becomes `unconfirmed`, or `restricted` when trust refuses its folder; a tab
+   whose kept engine is in another run than the one its view state was left in (`Engine.runs` against
+   `Local.runSeen`) becomes `unconfirmed`; with the audit asked for, every tab of a refused folder becomes
+   `restricted`. So a way for an engine to disappear that nobody listed still ends in the same place.
+3. **One number for a run** (`Shared.opEpoch`). The engine states which run it is in
+   (`Engine.EngineStatus.run`, `Engine.runs`: for the supervised engine the workers it has started; a
+   finished check is stated only by the worker of that number). The bridge keeps the number it last read
+   for the shown document (`Local.runSeen`, kept with a hidden tab's view state); another number at the next
+   read means the engine started a process by itself, and the bridge then does what the end of an op on the
+   engine does: it moves the op epoch and forgets the verdicts and statuses of the run before. Every answer
+   of a background task was already taken only at the epoch it was asked at, so every answer of the old
+   process is out of date by the same comparison, and the next poll that finds the engine not busy ends a
+   busy stretch (`Local.idleEpoch?`), which asks for the statuses and the re-check of the new run.
+
+In the reducer the counterpart of the first part is `EditorDoc.withPath`, the one function that gives an open
+tab another path: it turns the engine item into `unconfirmed` ("its file was renamed since it was checked")
+and drops the statuses, as `EditorDoc.withText` moves the generation.
+
+Alternatives weighed and not taken:
+
+- **Report from each place that closes an engine.** Each new way of closing an engine is then a new place
+  to forget, and a rename closes one without any place of its own (the pool lets go what no tab holds). The
+  audit covers them all, the document an engine outside the pool leaves behind included.
+- **Key a report by the engine's pool key instead of the tab's path.** A renamed tab would then still be
+  reached, but the reducer would need the bridge's key for every tab; the audit reads the tabs' paths as
+  they are now, which is what a rename changes.
+- **A second counter for replaced workers beside the op epoch** (the run as their sum, compared in each
+  answer's branch). Every branch that takes an answer must then compare both, and one that compares the
+  epoch alone takes the old worker's answer. With one number no branch can compare the wrong one.
+- **Read the run from the engine's one-shot note** ("worker restarted …"). The note is taken by whoever
+  reads the status first (a poll during a tab switch reads the engine of the tab left) and is not given
+  for a hidden engine at all. The run number is read without taking anything.
+- **Keep a hidden tab's mark until its engine is asked about its inputs.** A replaced worker has loaded the
+  inputs as they are now and answers "unchanged", so the question that finds a changed import would confirm
+  a check that no longer exists.
+
+Tests: `LeanTests/VerdictOracle.lean` (`renamed`, `trust`, `replaced`, the operations of the random runs, the
+invariant that a positive mark has a kept engine holding its text, the counts of the places in `sites`),
+`LeanTests/VerdictCurrency.lean` (the path rule, the states of "one rule"), and the terminal cases with the
+real engine in `tests/pty/test_verdict_currency.py` (renamed file, renamed folder, Stop Trusting, a replaced
+worker).
 
 ## Declaration status
 

@@ -73,7 +73,9 @@
 #                           the hash of every file that came out of it
 # <out>/ideil               the terminal editor (lake build ideil-product; test build: ideil), stamped
 #                           with the same identity (not part of the app; the terminal editor of this
-#                           build)
+#                           build). No engine worker is written beside it (the worker is inside the
+#                           app), so this copy checks files with the embedded engine and says so
+#                           when it starts (`supervisedFallbackMessage`)
 # The build identity (scripts/identity.sh): `<version> (commit …, source …, Lean …, <date>)`,
 # computed from the shipped source and the input manifest (`inputs …`: the hash of
 # BUILD-INPUTS.json); stamped into Contents/MacOS/IDEiL, ideil-engine and <out>/ideil

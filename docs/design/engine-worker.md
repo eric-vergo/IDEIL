@@ -209,7 +209,11 @@ whenever the worker would import again:
 
 **Status.** The label is `supervised (pid N) rss=NM` (`rss=` once sampled). `lastError` is the
 supervisor's own error, else the worker's. `note?` is one-shot: `status` returns it once and clears
-it, which is why only the bridge's `poll` reads `status`. A worker that has not said `hello` within
+it, which is why only the bridge's `poll` reads `status`. `run` is the number of the worker the status is
+of (the workers started so far, `Client.genCounter`; `Engine.runs` reads the same number and takes
+nothing): `finished` is reported only when the worker of that number stated it (the statement is kept with
+the generation of the connection that received it), and the bridge reads a change of the number as another
+run of the engine, whatever the note says and also for an engine whose tab is hidden. A worker that has not said `hello` within
 `IDEIL_WORKER_HELLO_MS` (10,000 ms) is labelled `[no answer]` and noted once; the note names a waiting
 cause (on macOS, a permission prompt) only when the worker has used almost no CPU since it started
 (`idleSince`: at most 250 ms, or under 5 % of the elapsed time), else it says the worker is still
@@ -407,7 +411,8 @@ shows belong to the text it holds (`Ideil/UI/EngineBridge/Ops.lean`, `Poll.lean`
   compares the full text.
 - **Revocation.** `onRestart` (Ctrl-R and the end of Stop Trusting) runs `stopRefused`: every kept engine
   whose document trust now refuses stops, whatever tab is shown, and a build or served site of a refused
-  folder is cancelled.
+  folder is cancelled. The audit of the tabs that follows (`holdTabs`) reports every tab of the refused
+  folder `restricted`, the hidden ones too.
 - **A change of engine kind** closes the document's member of the other kind (`closeOtherKinds`).
 - **A Restart** on an active pooled engine that is no longer in the pool creates a new pooled engine
   rather than restarting one no rule of the pool reaches.

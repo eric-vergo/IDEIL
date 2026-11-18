@@ -125,9 +125,10 @@ tag := "marks-editor"
   * that any kernel or second checker has accepted it: a file can keep a declaration from the
     kernel. The dash is not a tick
 * * `✓✓` beside a theorem or a definition
-  * a second checker accepted it in this version, with everything it uses (the re-check after a
-    save). It is the only tick, shown only while the engine says it has finished this text; where
-    the gutter is narrow it is drawn as a single tick. A definition without problems that no second
+  * a second checker accepted it in this version, with everything it uses (the re-check, which
+    runs after each save, and when a file's check ends without errors after it was opened or its
+    engine started again). It is the only tick, shown only while the engine says it has finished
+    this text; where the gutter is narrow it is drawn as a single tick. A definition without problems that no second
     checker has seen has no mark
   * anything about what its statement means, or what it defines
 * * `○` (a dim ring) beside a declaration, `K+` on a tab (a ring in the window),
@@ -136,7 +137,7 @@ tag := "marks-editor"
     (12 of them) and accepted each
   * that what they use from imported modules was checked: those constants are taken as given, so
     a false statement proved from a forged constant of an import is replayed without complaint.
-    It is not a tick; the re-check after a save covers the imports' constants too
+    It is not a tick; the re-check covers the imports' constants too
 * * `?` beside a declaration
   * it uses `sorry`, itself or through something it uses
   * that it is wrong
@@ -148,7 +149,7 @@ tag := "marks-editor"
   * that the proofs without `sorry` in the file are wrong
 * * `kernel: NONE`
   * Lean's own kernel, inside the process that elaborates the file, is switched off
-    (`--kernel skip`). The re-check after a save still runs: a saved file it accepted has `✓✓`
+    (`--kernel skip`). The re-check still runs: a saved file it accepted has `✓✓`
     on its tab and beside its declarations, and the tab's hover says both. Until then the tab
     says *not checked by any kernel*
   * that nothing checked a file with `✓✓`: the second checker did
@@ -163,7 +164,7 @@ tag := "marks-editor"
     with the re-check switched off, never get more than this. It is not a tick
 * * `✓✓` on a tab
   * no errors or warnings, the file is saved, and a second checker accepted this same version
-    (the re-check after a save)
+    (the re-check)
   * anything about another tab, an earlier text, or imports that were edited but not built again
     (Lean itself would still use the built ones)
 * * `Δ` on a tab
@@ -172,7 +173,8 @@ tag := "marks-editor"
   * that it has a problem
 * * `?` on a tab
   * its last check is no longer confirmed (an import was built again; its engine does not
-    answer; no engine is kept for it); it is checked again when the tab is shown
+    answer, or started again by itself; no engine is kept for it; its file was renamed); it is
+    checked again when the tab is shown
   * that it has a problem
 * * `[no project settings]` after the engine's name, `L?` on a tab (a question mark in the
     window)

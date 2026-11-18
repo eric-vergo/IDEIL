@@ -183,8 +183,15 @@ it on a folder, a file, or both:
 
 This `ideil` is the test build, which the test suites drive through test hooks (environment
 variables, {ref "scripted-runs"}[Testing and Scripted Runs]); the terminal editor that
-`bundle-app.sh` writes beside the app (`dist/ideil`, from `lake build ideil-product`) is the same
-program without them. It has the same commands, menus and panes as the app, with {kbd}[Ctrl] for
+`bundle-app.sh` writes beside the app (`dist/ideil`, from `lake build ideil-product`) is the
+product build, which honours none of them. That copy has no engine worker beside it (the worker,
+`ideil-engine`, is inside `IDEiL.app`), so it does not run the supervised engine: it checks files
+with the embedded engine, inside its own process, and says so on the message line when it
+starts (`Supervised engine unavailable (ideil-engine (the engine worker) not found beside this
+program): using the embedded engine.`, followed by what differs: one file is checked at a time, so
+a hidden tab is checked again when it is shown; the Scratchpad runs no `#eval`; a crash in a file's
+code ends the editor). The `ideil` in `.lake/build/bin` has the worker beside it and runs the
+supervised engine. Either has the same commands, menus and panes as the app, with {kbd}[Ctrl] for
 {kbd}[Cmd]. The `≡`
 button at the top left opens the menus; the mouse works in terminals that report it. Web pages —
 a blueprint, this manual — open in a small viewer window when you are at the Mac, and in your

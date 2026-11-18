@@ -19,8 +19,9 @@ on its own (walks, the symbol index, ignore files, image manifests) it reads thr
 do not follow a link out of it; a file you open yourself is read wherever it points. Pages in web tabs act
 on the editor only after a pointer press IDEiL itself saw, and the loopback server serves only files inside
 its root, and only to requests that carry its token, name it as their host and come from no other site. A
-mark of acceptance on a file says which checker accepted which text, and is never inferred from the absence
-of errors.
+mark of acceptance on a file is the recorded answer of a second checker about exactly the text shown (the
+status bar's check item names the checker and how many declarations it accepted; the tab's hover says that
+a second checker accepted this saved version), and is never inferred from the absence of errors.
 
 Not defended: the same user's other processes. A program that can set the environment of a launch or
 write the settings folder already has the user's rights; IDEiL adds defence in depth there (the shipped

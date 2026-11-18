@@ -269,9 +269,22 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     update := fun v t => do discard <| engineGate path; eng.update v t
     restart := do discard <| engineGate path; eng.restart }, info)
 
-/-- The message when the supervised engine cannot be started. -/
+/-- What differs while the embedded engine stands in for the supervised one, in the words of the
+message below: Lean runs inside the editor's own process, which follows the shown tab (no engine
+is kept for a hidden one), refuses `#eval` in the Scratchpad (`Engine.guardEmbeddedScratch`) and
+ends with a crash of the file's code. -/
+def embeddedDiffers : String :=
+  "Lean runs inside the editor's own process: one file is checked at a time (a hidden tab is \
+    checked again when shown), the Scratchpad runs no #eval, and a crash in a file's code ends the \
+    editor"
+
+/-- The message, said once, when the supervised engine cannot be started (`e`: why; for a terminal
+editor with no worker beside it, as the one `scripts/bundle-app.sh` writes beside the app, that
+`ideil-engine` was not found beside this program): which engine is used in its place and what
+differs (`embeddedDiffers`). -/
 def supervisedFallbackMessage (e : String) : String :=
-  s!"Supervised engine unavailable ({(e.splitOn "\n").headD e}): using the embedded engine"
+  s!"Supervised engine unavailable ({(e.splitOn "\n").headD e}): using the embedded engine. \
+    {embeddedDiffers}"
 
 /-- `realPath`, or the path itself when that fails. -/
 def realOr (p : System.FilePath) : IO System.FilePath :=

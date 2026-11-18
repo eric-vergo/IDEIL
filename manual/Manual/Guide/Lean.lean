@@ -317,8 +317,10 @@ checked it again.
 The status bar's *kernel* and *check* labels say who checks the finished declarations; with the
 bar hidden they are in the hover of the file's tab, and the tab's mark says the verdict. The kernel
 is Lean's own (`kernel: cpp`), or the Lean-written kernel lean4lean, which replays the file's
-declarations in the background (`IDEIL_KERNEL=lean4lean`). After each save, and once after a
-file opens without errors, a second checker (con-leche by default) checks the file's declarations
+declarations in the background (`IDEIL_KERNEL=lean4lean`). After each save, and whenever a
+file's check ends without errors after the file was opened or its engine started again
+({cmd}[Lean: Restart Engine], an import that was built again, a worker IDEiL replaced), a second
+checker (con-leche by default) checks the file's declarations
 and everything they use again in the background; its verdict is the *check* label
 (`check: pending`, then `check: con-leche ✓` with the number of declarations it accepted; for a
 file with a `sorry`, `check: skipped: the file uses sorry`). See
@@ -584,7 +586,7 @@ What each engine provides:
   * no
 * * The scratchpad
   * yes
-  * yes
+  * yes, without `#eval` (it would run inside the editor)
   * with lean-beam (each command on its own)
 * * The Comparator audit
   * yes

@@ -210,7 +210,7 @@ While the bar is hidden, nothing it showed is lost:
   tick) when Lean's elaborator reported no errors or warnings and no second checker has checked
   this text (unsaved changes, the re-check not run yet or switched off),
   `⟳` while it is checked,
-  a clock while the second check (a lean4lean replay, the verified re-check after a save) is
+  a clock while the second check (a lean4lean replay, the verified re-check) is
   still running, an error mark (and the name in the error colour) when a kernel or the re-check
   rejected it, an unverified mark in the warning colour when no kernel checked it (Lean's own
   kernel switched off and no accepted re-check, or the re-check declined or ended without a

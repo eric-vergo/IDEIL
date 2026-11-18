@@ -121,6 +121,17 @@ and it finds project toolchains the same way, by full path in elan's toolchain f
 build recorded; the external engine runs a project's own `lean --server`; the check badge runs its
 `con-leche`. If elan or Lean 4.35.0 is missing the app says so in a dialog and exits.
 
+The terminal editor. `bundle-app.sh` writes it beside the app (`dist/ideil`, the product build of the
+terminal editor, stamped with the same identity), not into it. No engine worker is written beside that
+copy (the worker, `ideil-engine`, and the shared-runtime launcher are inside the bundle, where the app
+finds them beside its own executable), so `dist/ideil` does not run the supervised engine: it checks files
+with the embedded engine, in its own process, and says so once on the message line when it starts
+("Supervised engine unavailable (ideil-engine (the engine worker) not found beside this program): using the
+embedded engine. Lean runs inside the editor's own process: one file is checked at a time (a hidden tab is
+checked again when shown), the Scratchpad runs no #eval, and a crash in a file's code ends the editor";
+`Ideil/UI/EngineBridge/Config.lean` `supervisedFallbackMessage`). The terminal editor of a checkout
+(`.lake/build/bin/ideil`) has the worker beside it and runs the supervised engine.
+
 ## How a launch works
 
 Finder starts an application with no arguments and delivers the file to open as an Apple Event, which

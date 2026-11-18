@@ -142,7 +142,8 @@ verdict still to come, no kernel verdict, a check no longer confirmed and a text
 report (`outdated`, or `checking` on the active tab) are their own states, so a tab never shows a
 positive mark for another document, an earlier version, other imports, or something the bar would
 have qualified. The generation moves inside the one function that changes a tab's lines
-({name}`Ideil.UI.EditorDoc.withText`). {file}`LeanTests/VerdictOracle.lean` checks the rule
+({name}`Ideil.UI.EditorDoc.withText`), and a tab given another path
+({name}`Ideil.UI.EditorDoc.withPath`) keeps nothing an engine said of the old one. {file}`LeanTests/VerdictOracle.lean` checks the rule
 against stand-in engines that keep the ground truth, through the real loop and bridge. The bridge
 drops a
 re-check answer of an older op epoch, of another text generation than the one its question started

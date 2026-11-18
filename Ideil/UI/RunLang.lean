@@ -38,8 +38,9 @@ def openPick (s : State) : State :=
   { s with overlay := some (.quickPick q) }
 
 /-- Set the active tab's language: the highlighting, the semantic tokens, the outline and the
-diagnostics start over, and the engine bridge attaches or detaches (`.docSwitched`). Refused on a
-tab that is not a text tab. -/
+diagnostics start over, what an engine said of the tab is dropped (its engine is let go once the
+tab is no Lean tab, and a tab made a Lean tab again is checked afresh), and the engine bridge
+attaches or detaches (`.docSwitched`). Refused on a tab that is not a text tab. -/
 def setLang (s : State) (l : Lang) : State × Array Cmd :=
   if !(s.cur.kind matches .text) then s.say "Not a text tab" else
   if s.cur.lang == l then s.say s!"Language: {l.name}" else
@@ -47,7 +48,7 @@ def setLang (s : State) (l : Lang) : State × Array Cmd :=
     { d with lang := l, hl := d.hl.reset l, semTokens := none, abbrev? := none,
              symbols := #[], symbolsAsk := none, symbolsGot := none, diagnostics := #[],
              symbolsSyn := false, symbolsSynAt := none, symbolsSynJob := none,
-             declStatus := none, progressLine := none }
+             declStatus := none, declFresh := none, progressLine := none, verdict := {} }
   (s.withMessage s!"Language: {l.name}", #[.docSwitched])
 
 /-- Change Language Mode and the pick's `setLanguage` rows; `none` for the other commands. -/

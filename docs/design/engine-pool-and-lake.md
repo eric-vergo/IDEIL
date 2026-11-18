@@ -76,6 +76,13 @@ the documents a per-project member holds, and the document's view state (`Local`
   longer needs, sends each member its level, active while its document is the active tab of an editor
   group and parked otherwise (`Engine.setParked`), and sends hidden tabs their changed text
   (`sendHidden`).
+- Every engine leaves through `release` (`releaseDoc` for one document of a per-project member,
+  `releaseAll` at quit), which asks for an audit of the open tabs (`Shared.audit`). `holdTabs` makes it at
+  the next poll, and every `Config.holdMs` (250 ms) without being asked: a tab whose engine item claims an
+  engine and for whose file, as the tab names it now, no member is kept is reported `unconfirmed` (or
+  `restricted` when trust refuses its folder), and a tab whose member began another run by itself
+  (`Engine.runs` against the `Local.runSeen` of its view state) is reported `unconfirmed`
+  (`docs/design/proved-and-marks.md`, "An engine that is gone says nothing").
 - `poolMemory` reads the pool every `memoryPollMs` (2000) and sends `EngineUpdate.workers` when it
   changed. With several workers the engine label's tail is ` (pid N, K workers) rss=TM` (`poolDetail`);
   with one it stays ` (pid N) rss=NM`, so the status bar's fitting rules, which drop that tail first,

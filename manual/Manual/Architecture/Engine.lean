@@ -541,7 +541,13 @@ the project's last tab ({name}`Ideil.Engine.Pool.covers`).
 When a document's worker dies, its supervised engine is restarted for that document only. The
 document keeps the diagnostics it showed, the engine label says `stale`, and the message line says
 the worker was restarted, until the new worker has checked the file; then its diagnostics replace
-them. The same holds when the watchdog replaces a worker.
+them. The same holds when the watchdog replaces a worker. The engine numbers its runs (`Engine.runs`,
+`EngineStatus.run`: for the supervised engine the workers it has started, and a finished check is
+stated only by the worker of that number). `poll` keeps the number it last read for the shown
+document (`Local.runSeen`); when the next status names another, the engine started a process by
+itself, and the bridge does what the end of an op on the engine does: it moves the op epoch, so every
+answer of the process before is out of date, and forgets the kernel and re-check verdicts and the
+declaration statuses of the run before (`forgetCheck`).
 
 A kept tab always shows its own text's results, which the pool keeps by these rules:
 
@@ -561,6 +567,19 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
 * A restart stops the members trust now refuses (`stopRefused` in `onRestart`); Stop Trusting stops
   every member of the folder, hidden tabs' included, whatever tab is shown. A shut-down supervised
   engine refuses `respawn` and reports {name}`Ideil.Engine.Supervised.stoppedError`.
+* An engine leaves the bridge through one function: `release` is the only caller of
+  `Engine.shutdown`, `releaseDoc` of `Engine.closeDoc`, `releaseAll` of `Engine.shutdownAll`, and
+  `detach` alone clears the active engine's refs. Each asks for an audit of the open tabs
+  (`Shared.audit`), which the next `poll` makes (`holdTabs`) and which is made again every
+  `Config.holdMs` (250 ms) without being asked: a tab, other than the one the bridge follows, whose
+  engine item still claims an engine and for whose file, as the tab names it now, the pool keeps none
+  is reported `unconfirmed`, or `restricted` when trust refuses its folder; a tab whose kept engine is
+  in another run than the one the tab was left in is reported `unconfirmed`; with the audit asked for,
+  every tab of a refused folder is reported `restricted`. So a file or folder renamed in the Explorer
+  (the member of the old path is closed as held by no tab), trust taken back and a worker replaced
+  under a hidden tab each leave the tab without the mark of an engine that no longer serves it. In
+  the reducer {name}`Ideil.UI.EditorDoc.withPath` is the one function that gives an open tab another
+  path, and turns its engine item into `unconfirmed`.
 * A changed project toolchain stops a tab's old member the next time the tab is shown.
 * A late answer of Lake's lookup that restarts an engine also resets the check's bookkeeping;
   `startNav` takes the text's lines and `busy` from `poll`.
