@@ -166,13 +166,36 @@ structure Sim where
   them): an engine created before it, which the bridge still holds for a moment and then shuts
   down, changes nothing here. -/
   incarnation : Nat := 0
+  /-- Its worker does not answer (it is stopped, or hangs): its status stays what it was, and
+  every question (its inputs, its declaration statuses, a re-check) waits for as long as this is
+  set. A worker started in its place answers. -/
+  silent : Bool := false
+  /-- A test holds its answers about its inputs: each is decided when it is asked, and returned
+  only once this is cleared, so it arrives late and says what was true then. -/
+  holdInputs : Bool := false
+  /-- How many questions about its inputs it was asked. -/
+  asked : Nat := 0
+  /-- The tabs (`EditorDoc.uid`) the oracle saw without a positive mark at rest while it gave no
+  answer (`silent`, `holdInputs`): none may come back on them before it answers again. -/
+  seenOff : Array Nat := #[]
 deriving Inhabited
+
+/-- Whether the stand-in gives no answer about its inputs now. -/
+def Sim.mute (s : Sim) : Bool := s.silent || s.holdInputs
 
 /-- Waits while `held` is true of `sim` (a forced order of events, `forced`); the bound is a
 guard against a test that never lets go, two minutes of sleeps, far above any forced order. -/
 def waitWhile (sim : IO.Ref Sim) (held : Sim → Bool) : IO Unit := do
   for _ in [0:120000] do
     if !held (← sim.get) then return
+    IO.sleep 1
+
+/-- Waits while incarnation `me` of `sim` gives no answer (`Sim.silent`), at most as long as a
+request to a real worker waits for its answer before it gives up (far shorter here). -/
+def waitSilent (sim : IO.Ref Sim) (me : Nat) : IO Unit := do
+  for _ in [0:300] do
+    let s ← sim.get
+    if !(s.silent && s.incarnation == me) then return
     IO.sleep 1
 
 /-- The world outside the editor: the inputs' version, and a random stream. -/
@@ -207,7 +230,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     let loaded ← w.inputs.get
     sim.modify fun s => if s.incarnation != me then s else
       { s with held := t, version := 0, alive := true, loaded, wait,
-               finished := none, deadReads := 0, runs := s.runs + 1 }
+               finished := none, deadReads := 0, runs := s.runs + 1, silent := false }
   update v t := do
     waitWhile sim (·.holdUpdate)
     let wait ← w.rand 3
@@ -219,7 +242,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     let loaded ← w.inputs.get
     sim.modify fun s => if s.incarnation != me then s else
       { s with alive := true, loaded, wait, finished := none, deadReads := 0,
-               runs := s.runs + 1 }
+               runs := s.runs + 1, silent := false }
   status := do
     sim.modifyGet fun s =>
       -- (an engine another one took the place of answers as one that ended)
@@ -230,6 +253,15 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
         let s := { s with deadReads := s.deadReads + 1 }
         ({ busy := false, progressLine := none, label := "sim", run := s.runs,
            lastError := if s.deadReads > 3 then some "worker exited" else none }, s)
+      else if s.silent then
+        -- (the supervisor's last knowledge: finished what it had finished, busy with a text it
+        -- was handed since; nothing moves)
+        if s.finished.isSome then
+          ({ busy := false, progressLine := none, lastError := none, label := "sim",
+             finished := some s.version, run := s.runs }, s)
+        else
+          ({ busy := true, progressLine := none, lastError := none, label := "sim",
+             run := s.runs }, s)
       else if s.wait > 0 || s.holdFinish then
         ({ busy := true, progressLine := none, lastError := none, label := "sim",
            note? := s.note, run := s.runs },
@@ -247,6 +279,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
       (if t.warning then #[diag .warning] else #[])
   declStatus := do
     waitWhile sim (·.holdStatus)
+    waitSilent sim me
     -- the text's first line is its one declaration: a theorem whose proof is complete, unless
     -- the text is worth an error or a warning
     let s ← sim.get
@@ -265,6 +298,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   shutdown := sim.modify fun s => if s.incarnation != me then s else { s with alive := false }
   verify _ _ := do
     IO.sleep 2
+    waitSilent sim me
     let answer ← sim.modifyGet fun s =>
       match s.alive && s.incarnation == me, s.finished with
       | true, some (text, loaded) =>
@@ -277,10 +311,20 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     waitWhile sim (·.holdAnswer)
     return answer
   inputs := do
-    let now ← w.inputs.get
-    let s ← sim.get
-    if s.incarnation != me || !s.alive || s.finished.isNone then return .untracked
-    return if s.loaded == now then .unchanged 1 else .changed "Dep"
+    let answer : IO InputsState := do
+      let now ← w.inputs.get
+      let s ← sim.get
+      if s.incarnation != me || !s.alive || s.finished.isNone then return .untracked
+      return if s.loaded == now then .unchanged 1 else .changed "Dep"
+    let s ← sim.modifyGet fun s => (s, if s.incarnation != me then s else
+      { s with asked := s.asked + 1 })
+    if s.incarnation != me then return ← answer
+    -- a held answer is the one decided when it was asked; a worker that did not answer for a
+    -- while answers as things are when it goes on
+    let early ← answer
+    waitWhile sim fun x => x.incarnation == me && x.mute
+    if s.holdInputs then return early
+    answer
 
 /-! ## The oracle -/
 
@@ -385,6 +429,24 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
     | a, b => (true, a == some true || b == some true)
   let sim ← simRef.get
   if gutter.isSome then gutterTicks.modify (· + 1)
+  -- **and is answering now**: a mark of an engine that gives no answer may stand until the
+  -- product had its time to ask it; at rest it has none, nor a dash or the mark of a declaration
+  -- being elaborated beside a declaration; and from then on none comes back on that tab, on
+  -- any step, while the engine stays without an answer
+  if sim.alive && sim.mute then
+    if positive && sim.seenOff.contains d.uid then
+      return some s!"tab {j} shows a positive mark again, and its engine has given no answer \
+        since the mark went (engine item {repr (s.verdictOf d).engine})"
+    if lvl == .settled && !positive && !sim.seenOff.contains d.uid then
+      simRef.modify fun x => { x with seenOff := x.seenOff.push d.uid }
+    if lvl == .settled && positive then
+      return some s!"tab {j} shows a positive mark at rest, and its engine gives no answer \
+        (engine item {repr (s.verdictOf d).engine})"
+    if lvl == .settled && sim.finished.isSome &&
+        (gutterMark == some .elaborated || gutterMark == some .pending) then
+      return some s!"tab {j}: its gutter shows {(Chrome.declMark s 0).map (·.1)} beside its \
+        declaration, and its engine gives no answer"
+  else if !sim.seenOff.isEmpty then simRef.modify ({ · with seenOff := #[] })
   if lvl == .settled && sim.noSetup && gutterMark == some .elaborated then
     return some s!"tab {j}: its gutter shows a dash but its engine ran without the project's \
       settings"
@@ -534,6 +596,11 @@ def Run.settle (run : Run) (sh : Shell) (what : String) : IO Shell := do
     IO.sleep 1
     sh ← run.step sh
     discard <| run.assert sh .step what
+    -- a worker that does not answer and was handed a text since would be busy for good: the
+    -- world lets it go on (a rest is asked for only of what can come to one)
+    for (_, x) in ← registry.get do
+      x.modify fun o => if o.silent && o.alive && o.finished.isNone then { o with silent := false }
+        else o
     if !(← EngineBridge.quiescent run.br sh.st) then
       since? := none
       continue
@@ -658,8 +725,13 @@ def Run.replaceWithAnswerWaiting (run : Run) (sh : Shell) : IO Shell := do
   run.replaceWorker sim 0
   run.step sh
 
-/-- The lakefile of the wide scene's project at settings version `n`. -/
-def lakefileText (n : Nat) : String := s!"name = \"o\"\n# settings {n}\n"
+/-- The lakefile of the wide scene's project at settings version `n`: it requires the package in
+its folder `dep` by path. -/
+def lakefileText (n : Nat) : String :=
+  s!"name = \"o\"\n# settings {n}\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n"
+
+/-- The lakefile of the package the wide scene's project requires, at settings version `n`. -/
+def depLakefileText (n : Nat) : String := s!"name = \"dep\"\n# settings {n}\n"
 
 /-- A symbolic link `at_` to `target`, put in place in one step (over a link that is there). -/
 def linkTo (target at_ : System.FilePath) : IO Unit := do
@@ -680,11 +752,12 @@ def retarget (root : System.FilePath) : IO Unit := do
 
 /-- The files of the wide scene, made under `dir`: a project (a lakefile and a `lean-toolchain`
 that names IDEiL's own) with `src/A.lean` (text `ta`) and `src/B.lean` (`tb`), a Markdown file, the
-link `link` to `src` (so `link/A.lean` is a second spelling of `src/A.lean`), and the link `cur` to
+package `dep` it requires by path (a lakefile of its own), the link `link` to `src` (so `link/A.lean` is a second spelling of `src/A.lean`), and the link `cur` to
 the checkout `v1`, which like `v2` holds `C.lean`. The paths of the five tabs: `src/A.lean`,
 `src/B.lean`, the Markdown file, `link/A.lean`, `cur/C.lean`. -/
 def wideFiles (dir : System.FilePath) (ta tb : String) : IO (Array System.FilePath) := do
-  for d in ["src", "v1", "v2"] do IO.FS.createDirAll (dir / d)
+  for d in ["src", "v1", "v2", "dep"] do IO.FS.createDirAll (dir / d)
+  IO.FS.writeFile (dir / "dep" / "lakefile.toml") (depLakefileText 0)
   IO.FS.writeFile (dir / "lean-toolchain") (Ideil.Project.ideilToolchain ++ "\n")
   IO.FS.writeFile (dir / "lakefile.toml") (lakefileText 0)
   IO.FS.writeFile (dir / "src" / "A.lean") ta
@@ -702,7 +775,7 @@ def ops : Array String :=
   #["type", "backspace", "undo", "redo", "save", "switch", "reload", "replace", "restore",
     "reopen", "restart", "death", "import", "build", "wait", "disk", "gone", "nosetup",
     "rename", "renameFolder", "trust", "replacedBetween", "replacedWaiting", "retarget",
-    "toolchain", "lakefile", "rapid"]
+    "toolchain", "lakefile", "rapid", "silence", "answer", "late", "depfile"]
 
 /-- The index of a Lean tab of `s` other than the shown one, if any. -/
 def hiddenLean (s : State) : Option Nat :=
@@ -869,6 +942,37 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let n ← run.w.settings.modifyGet fun n => (n + 1, n + 1)
     IO.FS.writeFile f (lakefileText n)
     return sh
+  | "silence" =>
+    -- a worker, the shown tab's or a hidden one's, stops answering (it is stopped, or hangs);
+    -- nothing tells the editor
+    let sims ← registry.get
+    if let some (_, sim) := sims[← run.w.rand sims.size]? then
+      sim.modify fun x => if x.alive then { x with silent := true } else x
+    return sh
+  | "answer" =>
+    -- every worker that did not answer goes on
+    for (_, sim) in ← registry.get do sim.modify ({ · with silent := false })
+    return sh
+  | "late" =>
+    -- a worker's answers about its inputs are held back past the time the product waits for
+    -- them (sometimes the inputs change meanwhile), the product comes to rest without them, and
+    -- then they arrive, saying what was true when they were asked
+    let sims ← registry.get
+    let some (_, sim) := sims[← run.w.rand sims.size]? | return sh
+    sim.modify ({ · with holdInputs := true })
+    let mut sh ← run.step sh
+    if (← run.w.rand 2) == 0 then run.w.inputs.modify (· + 1)
+    if (← run.w.rand 3) == 0 then sh ← run.step sh #[.app (.command .nextTab)]
+    sh ← run.settle sh "late"
+    sim.modify ({ · with holdInputs := false })
+    return sh
+  | "depfile" =>
+    -- the lakefile of a package the project requires by path is rewritten
+    let f := s.tree.root / "dep" / "lakefile.toml"
+    if !(← f.pathExists) then return sh
+    let n ← run.w.settings.modifyGet fun n => (n + 1, n + 1)
+    IO.FS.writeFile f (depLakefileText n)
+    return sh
   | "rapid" =>
     -- several presses of Next Tab with no rest between them: all before the next poll, or with
     -- one poll after each (a switch asked for before the one before it was carried out)
@@ -895,9 +999,12 @@ def explore (seed n : Nat) (diskPollMs : Nat := 0) : IO (Array String × Nat × 
       let (a, b, c) := (files[0]!, files[1]!, files[4]!)
       let s0 : State := { docs := ← files.mapM load, active := 2, cols := 100,
                           rows := 30, tree := { root := dir, cwd := dir } }
+      -- (the wait for an engine's answer about its inputs is the product's own, and short here: a
+      -- run meets several workers that give none; an answer that a loaded machine delays past it
+      -- costs a mark, never grants one)
       let br ← newBridge
         { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
-          holdMs := 0 }
+          holdMs := 0, inputsAnswerMs := 300 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef seed,
@@ -1430,8 +1537,11 @@ def hiddenOp (check : Check) : IO Unit := do
 /-- A scene for the cases below: `A.lean` (text `ta`) and `B.lean` (`tb`) in the folder `src` of a
 temporary folder, and a Markdown file; each Lean tab is shown once, so that both are re-checked
 with their engines kept, and `A.lean` is shown at the end. `k` gets the run, the shell and the
-temporary folder. Workspace trust is switched off for the scene and put back after it. -/
-def withScene {α : Type} (ta tb : String) (k : Run → Shell → System.FilePath → IO α) : IO α :=
+temporary folder. Workspace trust is switched off for the scene and put back after it.
+`answerMs`: how long the bridge waits for an engine's answer about its inputs
+(`Config.inputsAnswerMs`). -/
+def withScene {α : Type} (ta tb : String) (k : Run → Shell → System.FilePath → IO α)
+    (answerMs : Nat := 1500) : IO α :=
   withTempDir fun dir => do
     let old ← Ideil.Project.Trust.override.get
     Ideil.Project.Trust.override.set (some .off)
@@ -1447,7 +1557,7 @@ def withScene {α : Type} (ta tb : String) (k : Run → Shell → System.FilePat
                           rows := 30, tree := { root := dir, cwd := dir } }
       let br ← newBridge
         { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
-          holdMs := 0 }
+          holdMs := 0, inputsAnswerMs := answerMs }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7,
@@ -1639,6 +1749,240 @@ def replaced (check : Check) : IO Unit := do
     ((tab matches some (.passed _)) && !positive hidden && bad.isEmpty)
     s!"{repr tab} {repr hidden} {bad.toList.take 2}"
 
+/-! ## An engine that gives no answer -/
+
+/-- The stand-ins of the scene's two Lean files (`withScene`): `A.lean`'s and `B.lean`'s. -/
+def sceneSims : IO (IO.Ref Sim × IO.Ref Sim) := do
+  let sims ← registry.get
+  match sims[0]?, sims[1]? with
+  | some (_, a), some (_, b) => return (a, b)
+  | _, _ => throw (IO.userError "the scene has two stand-ins")
+
+/-- Steps the loop until `done` holds of the shell, noting whether tab `i` showed a positive mark
+on any step on the way (`stepCap` steps at most). The shell, whether such a mark was seen, and
+whether `done` came to hold. -/
+def Run.watch (run : Run) (sh : Shell) (what : String) (i : Nat) (done : Shell → IO Bool) :
+    IO (Shell × Bool × Bool) := do
+  let mut sh := sh
+  let mut seen := false
+  for _ in [0:stepCap] do
+    if positive (sh.st.tabCheck? i) then seen := true
+    if ← done sh then return (sh, seen, true)
+    IO.sleep 1
+    sh ← run.step sh
+    discard <| run.assert sh .step what
+  return (sh, seen, false)
+
+/-- Whether the bridge is at rest with no round of questions in flight and no question out. -/
+def Run.calm (run : Run) (sh : Shell) : IO Bool := do
+  return (← EngineBridge.quiescent run.br sh.st) && !(← run.br.sh.inputsBusy.get) &&
+    (← run.br.sh.inputsSilent.get).isEmpty
+
+/-- A worker that stops answering, as a stopped process does: its status stays "finished", and
+its questions get no answer. `B.lean` holds a `U` (an error once the inputs' version is odd).
+
+* `hidden = false`: `B.lean` is shown with the double tick when its worker falls silent. At rest
+  its mark and the mark beside its declaration (1). Then its import changes, another tab is shown
+  and a third: whether `B.lean`'s tab showed a positive mark on any step after it was hidden (2).
+  Then it is shown again, still without an answer (3), and its worker goes on (4).
+* `hidden = true`: `A.lean` is shown and the worker of the hidden `B.lean` falls silent (1); its
+  import changes (2); the worker goes on while the tab is still hidden (3); the tab is shown (4).
+
+The marks of `B.lean`'s tab at (1), (3) and (4), the gutter's mark at (1) for the shown case,
+whether a positive mark was seen from (2) on, and the oracle's violations. -/
+def silentRun (hidden : Bool) :
+    IO (Array (Option TabCheck) × Option Chrome.MarkKind × Bool × Array String) :=
+  withScene (answerMs := 250) "alpha\n" "Ubeta\n" fun run sh _ => do
+    let (_, simB) ← sceneSims
+    let mut sh := sh
+    if !hidden then
+      sh ← run.showNext sh "B shown"
+      sh ← run.tillPassed sh "B shown" 1
+    simB.modify ({ · with silent := true })
+    sh ← run.settle sh "a worker that gives no answer"
+    let m1 := sh.st.tabCheck? 1
+    let g1 := if hidden then none else (Chrome.declMark sh.st 0).map (·.2)
+    run.w.inputs.modify (· + 1)
+    let mut seen := false
+    if !hidden then
+      -- another tab shown, then a third: every step is looked at
+      for _ in [0:2] do
+        sh ← run.step sh #[.app (.command .nextTab)]
+        let (sh', s', _) ← run.watch sh "a silent worker's tab hidden" 1 fun sh =>
+          EngineBridge.quiescent run.br sh.st
+        sh := sh'
+        seen := seen || s'
+      sh ← run.settle sh "a silent worker's tab hidden"
+      seen := seen || positive (sh.st.tabCheck? 1)
+      -- shown again, still without an answer
+      sh ← run.showNext sh "a silent worker's tab shown again"
+      let m3 := sh.st.tabCheck? 1
+      simB.modify ({ · with silent := false })
+      let (sh', s', _) ← run.watch sh "the worker goes on" 1 fun sh =>
+        return sh.st.tabCheck? 1 matches some (.errors _ _)
+      sh ← run.settle sh' "the worker goes on"
+      return (#[m1, m3, sh.st.tabCheck? 1], g1, seen || s', ← run.bad.get)
+    else
+      sh ← run.settle sh "a silent hidden worker's import changed"
+      seen := positive (sh.st.tabCheck? 1)
+      simB.modify ({ · with silent := false })
+      -- (its late answers arrive: nothing they say is read)
+      let (sh', s', _) ← run.watch sh "a hidden worker goes on" 1 run.calm
+      sh ← run.settle sh' "a hidden worker goes on"
+      let m3 := sh.st.tabCheck? 1
+      sh ← run.showNext sh "the hidden tab shown"
+      let (sh', _, _) ← run.watch sh "the hidden tab shown" 1 fun sh =>
+        return sh.st.tabCheck? 1 matches some (.errors _ _)
+      return (#[m1, m3, sh'.st.tabCheck? 1], g1, seen || s' || positive m3, ← run.bad.get)
+
+/-- An answer about the inputs that arrives after the bridge stopped waiting for it, saying what
+was true when it was asked. `B.lean` (a `U`) is shown (`hidden = false`) or hidden with the double
+tick; its worker's answers are held; the bridge comes to rest without one (1); then its import
+changes and the held answer ("unchanged") is let go. Whether its tab showed a positive mark from
+then until it shows the error (shown; for the hidden case until the bridge is at rest again, its
+tab then shown), the marks at (1) and at the end, and the oracle's violations. -/
+def lateRun (hidden : Bool) : IO (Option TabCheck × Option TabCheck × Bool × Array String) :=
+  withScene (answerMs := 60) "alpha\n" "Ubeta\n" fun run sh _ => do
+    let (_, simB) ← sceneSims
+    let mut sh := sh
+    if !hidden then
+      sh ← run.showNext sh "B shown"
+      sh ← run.tillPassed sh "B shown" 1
+    let n0 := (← simB.get).asked
+    simB.modify ({ · with holdInputs := true })
+    -- (a question is out and held, and the bridge has stopped waiting for it)
+    let (sh', _) ← run.till sh "a held answer" fun _ => return (← simB.get).asked > n0
+    sh ← run.settle sh' "a held answer"
+    let m1 := sh.st.tabCheck? 1
+    run.w.inputs.modify (· + 1)
+    simB.modify ({ · with holdInputs := false })
+    if hidden then
+      let (sh', seen, _) ← run.watch sh "a late answer" 1 run.calm
+      sh ← run.settle sh' "a late answer"
+      let seen := seen || positive (sh.st.tabCheck? 1)
+      sh ← run.showNext sh "the hidden tab shown"
+      let (sh', _, _) ← run.watch sh "the hidden tab shown" 1 fun sh =>
+        return sh.st.tabCheck? 1 matches some (.errors _ _)
+      return (m1, sh'.st.tabCheck? 1, seen, ← run.bad.get)
+    else
+      let (sh', seen, _) ← run.watch sh "a late answer" 1 fun sh =>
+        return sh.st.tabCheck? 1 matches some (.errors _ _)
+      return (m1, sh'.st.tabCheck? 1, seen, ← run.bad.get)
+
+/-- An answer that crosses a restart: `B.lean` (a `U`) is shown with the double tick, a question
+about its inputs is out and held, Restart Engine starts another worker, the import changes, and
+the held answer ("unchanged", of the worker before) is let go while the bridge still waits for
+it. Whether the tab showed a positive mark from the restart until it shows the error, its mark at
+the end, and the oracle's violations. -/
+def crossingRun : IO (Option TabCheck × Bool × Array String) :=
+  withScene (answerMs := 600000) "alpha\n" "Ubeta\n" fun run sh _ => do
+    let (_, simB) ← sceneSims
+    let mut sh ← run.showNext sh "B shown"
+    sh ← run.tillPassed sh "B shown" 1
+    let n0 := (← simB.get).asked
+    simB.modify ({ · with holdInputs := true })
+    let (sh', _) ← run.till sh "a held answer" fun _ => return (← simB.get).asked > n0
+    let runs0 := (← simB.get).runs
+    sh ← run.step sh' #[.app (.command .restartEngine)]
+    let (sh', _) ← run.till sh "a restart with an answer held" fun _ =>
+      return (← simB.get).runs > runs0
+    sh := sh'
+    run.w.inputs.modify (· + 1)
+    simB.modify ({ · with holdInputs := false })
+    let (sh', seen, _) ← run.watch sh "an answer that crossed a restart" 1 fun sh =>
+      return sh.st.tabCheck? 1 matches some (.errors _ _)
+    return (sh'.st.tabCheck? 1, seen, ← run.bad.get)
+
+/-- A worker in front that gives no answer delays no other: `A.lean` is shown with the double
+tick, its worker falls silent and the bridge stops waiting for its answer; then `B.lean` is
+shown. Whether a question of `A.lean`'s worker was out when the tab was left, whether `B.lean`'s
+tab came to hold the double tick while that question was still out and the worker still silent,
+and the oracle's violations. -/
+def silentFrontRun : IO (Bool × Bool × Array String) :=
+  withScene (answerMs := 60) "alpha\n" "beta\n" fun run sh _ => do
+    let (simA, _) ← sceneSims
+    simA.modify ({ · with silent := true })
+    let sh ← run.settle sh "the shown tab's worker gives no answer"
+    let out := !(← run.br.sh.inputsSilent.get).isEmpty
+    let sh ← run.step sh #[.app (.command .nextTab)]
+    -- (not `tillPassed`: a product that waits for the silent worker would be waited for here)
+    let mut sh := sh
+    let mut passed := false
+    for _ in [0:3000] do
+      if sh.st.tabCheck? 1 matches some (.passed _) then
+        passed := true
+        break
+      IO.sleep 1
+      sh ← run.step sh
+    let still := (← simA.get).silent && !(← run.br.sh.inputsSilent.get).isEmpty
+    simA.modify ({ · with silent := false })
+    return (out, passed && still, ← run.bad.get)
+
+/-- A tab passed over while the question about its inputs is out: `B.lean`, hidden with the
+double tick, is shown; its worker's answer is held, so a poll finds its engine finished and not
+yet confirmed on this visit; the next tab is shown and the answer let go. Its mark at rest, and
+the oracle's violations. -/
+def passedOverRun : IO (Option TabCheck × Array String) :=
+  withScene (answerMs := 600000) "alpha\n" "beta\n" fun run sh _ => do
+    let (_, simB) ← sceneSims
+    let n0 := (← simB.get).asked
+    simB.modify ({ · with holdInputs := true })
+    let sh ← run.step sh #[.app (.command .nextTab)]
+    let (sh, _) ← run.till sh "a tab shown with its answer held" fun _ =>
+      return (← simB.get).asked > n0
+    -- (one more poll with the question out)
+    let sh ← run.step sh
+    let sh ← run.step sh #[.app (.command .nextTab)]
+    simB.modify ({ · with holdInputs := false })
+    let sh ← run.settle sh "a tab passed over with its answer held"
+    return (sh.st.tabCheck? 1, ← run.bad.get)
+
+/-- The checks of the runs above: nothing an engine said stands once it gives no answer, and
+nothing it says late brings a statement back. -/
+def noAnswer (check : Check) : IO Unit := do
+  let unanswered (c : Option TabCheck) : Bool :=
+    c == some (.unconfirmed EngineBridge.noAnswerWhy)
+  let (m, g, seen, bad) ← silentRun false
+  check "verdict oracle: the shown tab's worker stops answering: at rest its tab says its engine \
+      does not answer, and no dash or tick stays beside its declaration"
+    (unanswered m[0]! && g.isNone) s!"{repr m[0]!} {repr g}"
+  check "verdict oracle: a tab whose worker stopped answering while it was shown, hidden after its \
+      import changed: no positive mark on any step, none when it is shown again, the error once \
+      its worker goes on, and the oracle finds no mark to refuse"
+    (!seen && !positive m[1]! && (m[2]! matches some (.errors _ _)) && bad.isEmpty)
+    s!"seen {seen} {repr m[1]!} {repr m[2]!} {bad.toList.take 2}"
+  let (m, _, seen, bad) ← silentRun true
+  check "verdict oracle: a hidden tab's worker stops answering: its tab says its engine does not \
+      answer, keeps no positive mark when the worker goes on, shows its error once shown, and \
+      the oracle finds no mark to refuse"
+    (unanswered m[0]! && !seen && !positive m[1]! && (m[2]! matches some (.errors _ _)) &&
+      bad.isEmpty)
+    s!"seen {seen} {repr m} {bad.toList.take 2}"
+  for hidden in [false, true] do
+    let (m1, m2, seen, bad) ← lateRun hidden
+    let which := if hidden then "a hidden" else "the shown"
+    check s!"verdict oracle: an answer about the inputs of {which} tab that arrives after the \
+        bridge stopped waiting, of the inputs before a change: no positive mark comes back, the \
+        tab shows its error once checked again, and the oracle finds no mark to refuse"
+      (unanswered m1 && !seen && (m2 matches some (.errors _ _)) && bad.isEmpty)
+      s!"{repr m1} {repr m2} seen {seen} {bad.toList.take 2}"
+  let (m, seen, bad) ← crossingRun
+  check "verdict oracle: an answer about the inputs that crosses a restart (asked of the worker \
+      before, arriving after the new one started): no positive mark of it, the tab shows its \
+      error, and the oracle finds no mark to refuse"
+    (!seen && (m matches some (.errors _ _)) && bad.isEmpty)
+    s!"{repr m} seen {seen} {bad.toList.take 2}"
+  let (out, passed, bad) ← silentFrontRun
+  check "verdict oracle: the worker of the tab in front gives no answer and another tab is shown: \
+      that tab holds the double tick while the silent worker's question is still out"
+    (out && passed && bad.isEmpty)
+    s!"question out {out} passed meanwhile {passed} {bad.toList.take 2}"
+  let (b, bad) ← passedOverRun
+  check "verdict oracle: a tab shown and left again while the question about its inputs was out \
+      keeps the double tick it had (a poll that finds its engine finished and not yet confirmed \
+      on this visit writes nothing over what the engine said)"
+    ((b matches some (.passed _)) && bad.isEmpty) s!"{repr b} {bad.toList.take 2}"
+
 /-! ## One file under two names, a link's new target, the project's settings, quick switches -/
 
 /-- The wide scene (`wideFiles`) for the cases below: every Lean tab is shown until it holds the
@@ -1712,14 +2056,15 @@ def retargetedRun : IO (Option TabCheck × Bool × Array String) :=
     return (sh.st.tabCheck? 4, own, ← run.bad.get)
 
 /-- The project's settings change (`lean-toolchain` rewritten for `what = 0`, the lakefile for
-`1`) with `src/A.lean` shown and `src/B.lean` hidden, both with the double tick. The marks of the
+`1`, the lakefile of the package it requires by path for `2`) with `src/A.lean` shown and `src/B.lean` hidden, both with the double tick. The marks of the
 two tabs at rest, and the oracle's violations. -/
 def settingsRun (what : Nat) : IO (Option TabCheck × Option TabCheck × Array String) :=
   withWide "alpha\n" "beta\n" fun run sh dir => do
     let n ← run.w.settings.modifyGet fun n => (n + 1, n + 1)
     if what == 0 then
       IO.FS.writeFile (dir / "lean-toolchain") (Ideil.Project.ideilToolchain ++ "\n\n")
-    else IO.FS.writeFile (dir / "lakefile.toml") (lakefileText n)
+    else if what == 1 then IO.FS.writeFile (dir / "lakefile.toml") (lakefileText n)
+    else IO.FS.writeFile (dir / "dep" / "lakefile.toml") (depLakefileText n)
     let sh ← run.settle sh "the project's settings changed"
     let sh ← run.settle sh "the project's settings changed"
     return (sh.st.tabCheck? 0, sh.st.tabCheck? 1, ← run.bad.get)
@@ -1787,6 +2132,12 @@ def ground (check : Check) : IO Unit := do
   check "verdict oracle: the project's lakefile rewritten: the shown tab is checked again by an \
       engine created for the new settings, the hidden one keeps no positive mark, and the oracle \
       finds no mark to refuse"
+    ((a matches some (.passed _)) && !positive b && bad.isEmpty)
+    s!"{repr a} {repr b} {bad.toList.take 2}"
+  let (a, b, bad) ← settingsRun 2
+  check "verdict oracle: the lakefile of a package the project requires by path rewritten: the \
+      shown tab is checked again by an engine created for the new settings, the hidden one keeps \
+      no positive mark, and the oracle finds no mark to refuse"
     ((a matches some (.passed _)) && !positive b && bad.isEmpty)
     s!"{repr a} {repr b} {bad.toList.take 2}"
   let rest := ": at rest no hidden tab says it is being checked, the tabs passed over hold the \
@@ -1943,6 +2294,7 @@ def run (check : Check) : IO Unit := do
   renamed check
   trust check
   replaced check
+  noAnswer check
   ground check
   planted check
   -- the version tag moves with the text, in the one function

@@ -345,6 +345,24 @@ structure DocMember where
   (`Local.runSeen` of `snap`), so the first read after a return finds a run begun meanwhile. -/
   run : Option Nat := none
 
+/-- One engine's answer to a round of questions about the inputs (`startInputs`). -/
+structure InputsAnswer where
+  /-- The engine asked: its pool key (`""` for an engine outside the pool, which follows the shown
+  tab). -/
+  key : String
+  /-- It was asked as the engine in front, at op epoch `epoch`: its answer confirms the followed
+  document only while that is still the epoch. -/
+  front : Bool
+  /-- The op epoch at the question (`0` for an engine that was not in front). -/
+  epoch : Nat
+  /-- The round followed a build. -/
+  afterBuild : Bool
+  /-- The record of the engine asked: an engine that gave no answer has what it said taken back
+  there, wherever the engine is by the time the round is read. -/
+  guard : IO.Ref Guard
+  /-- The answer (`none`: it gave none in time, or threw). -/
+  answer : Option Engine.InputsState
+
 /-- Refs written by background tasks (and read by the UI thread). -/
 structure Shared where
   /-- The engine (`none` before the first op created it, and after it was shut down). -/
@@ -441,13 +459,13 @@ structure Shared where
   bannerShown : IO.Ref (Array String)
   /-- A round of questions about the engines' inputs is in flight (`startInputs`). -/
   inputsBusy : IO.Ref Bool
-  /-- The answers of the last round: the pool key of the engine asked (`""`: the active engine),
-  the op epoch it was asked at, whether the round followed a build, and its answer (`none`: it
-  gave none in time). -/
-  inputsAnswers : IO.Ref (Array (String × Nat × Bool × Option Engine.InputsState))
-  /-- The engines (pool keys; `""`: the engine in front) whose question about their inputs was not
-  answered within `Config.inputsAnswerMs` and is still out: counted as unable to say, and not
-  asked again until that question returns. -/
+  /-- The answers of the last round (`InputsAnswer`). -/
+  inputsAnswers : IO.Ref (Array InputsAnswer)
+  /-- The engines (`InputsAnswer.key`) whose question about their inputs was not answered within
+  `Config.inputsAnswerMs` and is still out: counted as unable to say, and not asked again until
+  that question returns. Kept by engine, never by place: the engine in front is under its own pool
+  key, so a silent engine that leaves the front holds up nothing of the one that takes its
+  place. -/
   inputsSilent : IO.Ref (Array String)
   /-- How many rounds of questions about the engines' inputs have been answered in full
   (`startInputs`): the periodic question goes on while the bridge is at rest (`quiescent`), and a
