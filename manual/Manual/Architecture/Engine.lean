@@ -574,7 +574,7 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
 * A restart stops the members trust now refuses (`stopRefused` in `onRestart`); Stop Trusting stops
   every member of the folder, hidden tabs' included, whatever tab is shown. A shut-down supervised
   engine refuses `respawn` and reports {name}`Ideil.Engine.Supervised.stoppedError`.
-* **No engine without its record.** Every engine the bridge keeps or uses is the one
+* *No engine without its record.* Every engine the bridge keeps or uses is the one
   {name Ideil.UI.EngineBridge.Guard.wrap}`Guard.wrap` returned, in `openOp`, the one place an
   engine is created. Its `openDoc`, `update`, `restart`, `closeDoc` and `shutdown` first drop what
   its record ({name}`Ideil.UI.EngineBridge.Guard`) says of the documents they touch, so a
@@ -585,7 +585,7 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   refused when anything was handed to the engine since its status was read);
   `takeInputs` takes one back when the inputs or the project's settings changed
   ({name Ideil.UI.EngineBridge.Guard.qualify}`Guard.qualify`).
-* **The board is made in one place.** {name Ideil.UI.EngineBridge.publish}`EngineBridge.publish`
+* *The board is made in one place.* {name Ideil.UI.EngineBridge.publish}`EngineBridge.publish`
   builds what the tabs read from the records: the followed tab's row from this poll, and for
   every other tab the statement of its file's engine, held against that engine as it is read then
   ({name Ideil.UI.EngineBridge.liveVerdict}`liveVerdict`: the tab's lines are the statement's, the
