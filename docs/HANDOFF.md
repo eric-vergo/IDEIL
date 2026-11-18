@@ -38,6 +38,21 @@ the repository; this file and the rules are not part of the published tree (`scr
   again every 250 ms; a project's `lean-toolchain` and lakefiles are inputs compared every 2 s; one file has
   one tab at launch and from a session. The oracle's engines are created by the bridge through
   `Config.spawn?`. **Not done: the public release itself, the install, a full `accept.sh` on this head.**
+- FX-FINAL4 landed after a third independent final check found one more `✓✓` without ground (the followed
+  tab's worker stopped, its record still said `ready`, and a tab switch published it for two seconds) and a
+  project's settings that stopped at the workspace's own four files. Three things changed in kind:
+  **only the followed tab shows a positive mark** (the active tab of the focused editor group; every other
+  tab reads `ready` as `seen` and shows a dim dot `·`: `State.follows`, `State.verdictOf`,
+  `EngineRun.seen`, `TabCheck.seen`); **a record never says more than the bridge knows** (no answer, a
+  changed import, changed settings, another run, a path that leads elsewhere each take the statement back
+  where they are found; `docs/proved/MARKS.md`, "The construction"); and **a project's settings are the
+  files of every package it has on disk** (`Project.settingsScan`; Restart Engine always asks Lake again).
+  The kept engines of hidden tabs are no longer asked about their imports in turn. The oracle's stand-ins
+  fall silent, answer late and answer across a restart; `scripts/verdict-plants.py` plants 22 old behaviours
+  and requires a stub check to fail on each. **Not done: the one targeted re-check by a non-author on the
+  landed head, the install, the public release, a full `accept.sh`.** Not regenerated: the manual's
+  pictures (`scripts/docs-shots.sh` ran its project in restricted mode on this machine, also on the commit
+  before this batch; the pictures show one tab each and are not changed by the rule).
 - Two builds of one tree: the product (`lake build ideil-product ideil-gui-product`, what `scripts/bundle-app.sh`
   ships, no test hooks) and the test build (`lake build ideil ideil-gui`) the suites run on.
 - Counts in FX-ACC8's runs: unit 1,095; GUI stub 6,614 + the timing shard; engine suite 468; terminal suite
