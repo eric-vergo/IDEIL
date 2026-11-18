@@ -629,9 +629,12 @@ changed (`Shared.trustDue`), and every `Config.holdMs` whatever happened:
 * the identity of every open tab's file is read from the disk (`rekey`);
 * with trust due, workspace trust is asked for every such tab (kept in `Local.refused`); a tab of
   a refused folder says `restricted`;
+* a tab that names the file the followed tab names (two tabs of one file) says so
+  (`otherTabWhy`): the file's engine holds the followed tab's text, or is being handed it by an
+  op that is still in flight;
 * a tab's statement is the one the record of the engine kept for its file's identity holds
   (`Guard.saidOf`), as far as the engine itself stands behind it now (`liveVerdict`); when it is
-  of another tab (two tabs of one file), the tab says so (`otherTabWhy`);
+  of another tab, the tab says so too;
 * a tab whose file's engine says nothing of it (its text was handed over while it was hidden)
   is `EngineRun.unread`: changed since its last check;
 * a tab for whose file no engine is kept has no row.
@@ -659,6 +662,8 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
           refused := refused.push d.doc.path.toString
       loc := { loc with refused }
     let pool ← br.sh.pool.get
+    let followed ← if loc.noEngine then pure none
+      else pure (some (← docKey br loc.path).toString)
     let mut rows : Array Board.Row := #[]
     for d in s.allDocs do
       if !needsEngine d || d.doc.path == loc.path then continue
@@ -669,6 +674,13 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
           { path, uid := d.uid, verdict := { engine := some (.restricted, d.editGen) } }
         continue
       let key := (← docKey br d.doc.path).toString
+      -- a second tab of the file the followed tab names: the file's engine holds, or is being
+      -- handed, the followed tab's text, whatever its record still says of this one
+      if followed == some key then
+        rows := rows.push
+          { path, uid := d.uid,
+            verdict := { engine := some (.unconfirmed otherTabWhy, d.editGen) } }
+        continue
       let some m := pool.members.find? fun m => m.key == key || m.state.docs.contains key
         | continue
       let single := poolSharing m.state.kind != some Engine.Sharing.perProject

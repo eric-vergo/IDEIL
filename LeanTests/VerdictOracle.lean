@@ -666,7 +666,7 @@ def retarget (root : System.FilePath) : IO Unit := do
   let now ← realOf cur
   let to := if now.fileName == some "v1" then "v2" else "v1"
   try IO.FS.writeFile (root / to / "C.lean") (← IO.FS.readFile (cur / "C.lean")) catch _ => pure ()
-  linkTo (root / to) cur
+  try linkTo (root / to) cur catch _ => pure ()
 
 /-- The files of the wide scene, made under `dir`: a project (a lakefile and a `lean-toolchain`
 that names IDEiL's own) with `src/A.lean` (text `ta`) and `src/B.lean` (`tb`), a Markdown file, the
@@ -719,7 +719,10 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let p := s.docs[i]!.doc.path
     if !s.docs[i]!.lang.hasEngine then return sh
     let c := #["a", "b", "c", "E", "U", "W"][← run.w.rand 6]!
-    IO.FS.writeFile p s!"disk{c}{← run.w.rand 1000}\n"
+    -- (nothing when the path leads nowhere: a link to a folder that was renamed away)
+    let wrote ← try IO.FS.writeFile p s!"disk{c}{← run.w.rand 1000}\n"; pure true
+      catch _ => pure false
+    if !wrote then return sh
     runCmds run.hk pf sh #[.checkDisk true false]
   | "disk" =>
     -- another program rewrites a Lean file, of the shown tab or of a hidden one, and nothing
@@ -727,7 +730,7 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let i ← run.w.rand 2
     if !s.docs[i]!.lang.hasEngine then return sh
     let c := #["a", "b", "c", "E", "W", "F"][← run.w.rand 6]!
-    IO.FS.writeFile s.docs[i]!.doc.path s!"other{c}{← run.w.rand 1000}\n"
+    try IO.FS.writeFile s.docs[i]!.doc.path s!"other{c}{← run.w.rand 1000}\n" catch _ => pure ()
     return sh
   | "gone" =>
     -- another program deletes a Lean file
