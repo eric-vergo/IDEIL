@@ -373,7 +373,47 @@ def classes : Array Class := #[
       ⟨`Ideil.Project.CodeSiteStatements, `Ideil.Project.CodeSiteStatements.texFilesRead, .test,
         "tex: TeX files inside the blueprint"⟩,
       ⟨`Ideil.UI.App.Files, `Ideil.UI.imageVerdict, .test,
-        "image: the manifest, a regular file in the folder"⟩] }]
+        "image: the manifest, a regular file in the folder"⟩] },
+  { name := "verdict"
+    what := "writes what an engine says of a document, or makes the board the tabs' marks are \
+      derived from"
+    permit := false
+    direct := true
+    prims := #[`Ideil.UI.Board.ofRows, `Ideil.UI.EngineBridge.Guard.wrap,
+      `Ideil.UI.EngineBridge.Guard.say, `Ideil.UI.EngineBridge.Guard.qualify]
+    ctorsOf := #[`Ideil.UI.Board, `Ideil.UI.EngineBridge.Guard]
+    syms := #[]
+    -- (taking a record or a board apart is reading it)
+    cuts := #[`Ideil.UI.Board.rec, `Ideil.UI.EngineBridge.Guard.rec]
+    allow := #[
+      ⟨`Ideil.UI.EngineReport, `Ideil.UI.Board.ofRows, .primitive, "its definition"⟩,
+      ⟨`Ideil.UI.EngineReport, `Ideil.UI.Board, .inner,
+        "the structure's own auxiliary constructor"⟩,
+      ⟨`Ideil.UI.EngineBridge.Guard, `Ideil.UI.EngineBridge.Guard, .inner,
+        "the structure's own auxiliary constructor"⟩,
+      ⟨`Ideil.UI.EngineReport, `Ideil.UI.Board.empty, .noEffect,
+        "the board with no row: nothing is said of any document"⟩,
+      ⟨`Ideil.UI.EngineBridge.Guard, `Ideil.UI.EngineBridge.Guard.touch, .inner,
+        "a change of a record inside its own module: the serial and the counter move with it"⟩,
+      ⟨`Ideil.UI.EngineBridge.Guard, `Ideil.UI.EngineBridge.Guard.wrap, .primitive,
+        "its definition"⟩,
+      ⟨`Ideil.UI.EngineBridge.Guard, `Ideil.UI.EngineBridge.Guard.say, .primitive,
+        "its definition"⟩,
+      ⟨`Ideil.UI.EngineBridge.Guard, `Ideil.UI.EngineBridge.Guard.qualify, .primitive,
+        "its definition"⟩,
+      ⟨`Ideil.UI.EngineBridge.Poll, `Ideil.UI.EngineBridge.publish, .verdict,
+        "the one place the editor's board is made: from the engines' records, each held against \
+          its engine"⟩,
+      ⟨`Ideil.UI.EngineBridge.Poll, `Ideil.UI.EngineBridge.poll, .verdict,
+        "the status step: what the followed document's engine says, recorded only while \
+          nothing was handed to it since its status was read"⟩,
+      ⟨`Ideil.UI.EngineBridge.Poll, `Ideil.UI.EngineBridge.takeInputs, .verdict,
+        "takes a statement back: the inputs or the project's settings behind it changed"⟩,
+      ⟨`Ideil.UI.EngineBridge.Ops, `Ideil.UI.EngineBridge.openOp, .verdict,
+        "the one place an engine is created: wrapped with its record before it is kept or used"⟩,
+      ⟨`Ideil.UI.Scene.Build, `Ideil.UI.Scene.Build.said, .verdict,
+        "a scene's sample board (the Color Theme tab's previews, the recorded frames): a state \
+          of its own that no engine checks and no open document is in"⟩] }]
 
 /-- The `@[extern]` bindings of symbols no object of `c/` defines: declaration, symbol, why. -/
 def externAllow : Array (Name × String × String) := #[]

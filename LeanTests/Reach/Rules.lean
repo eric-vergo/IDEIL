@@ -91,6 +91,9 @@ inductive Kind where
   /-- Refers to the primitive without its effect on a folder's content, as the reason says.
   Sealed. -/
   | noEffect
+  /-- One of the engine bridge's own steps that write an engine's record or make the board the
+  tabs read, or the sample board of a scene no engine checks, as the reason says. Sealed. -/
+  | verdict
 deriving BEq, Repr, Inhabited
 
 /-- Whether nothing is followed beyond a declaration of this kind. -/

@@ -30,6 +30,7 @@ def lean : String := r#"
 import Lean
 import Ideil.Rt.Permit
 import Ideil.Rt.TestHooks
+import Ideil.UI.EngineBridge.Guard
 
 namespace Ideil.Project
 /-- A second binding of the C start under another name. -/
@@ -129,6 +130,18 @@ def okRead (p : System.FilePath) : IO String := Ideil.Rt.IO.readFile p
 def okFlat (d : System.FilePath) : IO Nat := return (← Ideil.Rt.IO.listDir d).size
 end Ideil.Project
 
+namespace Ideil.Project
+/-- A board made outside the engine bridge: a tab would read it as what an engine says. -/
+def plantBoard : Ideil.UI.Board :=
+  Ideil.UI.Board.ofRows #[{ path := "/w/A.lean", uid := 1, verdict := { engine := some (.ready, 0) } }]
+/-- A statement written into an engine's record outside the bridge's status step. -/
+def plantSay (g : IO.Ref Ideil.UI.EngineBridge.Guard) : IO Bool :=
+  Ideil.UI.EngineBridge.Guard.say g "/w/A.lean" 0 default
+/-- An engine wrapped with a record of the caller's own. -/
+def plantWrap (rev : IO.Ref Nat) (e : Ideil.Engine.Engine) : IO Ideil.Engine.Engine :=
+  return (← Ideil.UI.EngineBridge.Guard.wrap true rev 0 e).1
+end Ideil.Project
+
 namespace IO.Process
 /-- A bare name inside the primitive's namespace. -/
 def plantNamespace (root : System.FilePath) : IO Unit := do
@@ -166,7 +179,8 @@ def expected : List (String × String) := [
   ("list", "Ideil.Project.plantWalk"), ("list", "Ideil.Project.plantReadDir"),
   ("list", "Ideil.Project.plantListWalk"), ("list", "Ideil.Project.plantFlat"),
   ("start", "IO.Process.plantNamespace"), ("start", "plantOpenLine"),
-  ("start", "Ideil.Rt.Proc.psSample.extra")]
+  ("start", "Ideil.Rt.Proc.psSample.extra"), ("verdict", "Ideil.Project.plantBoard"),
+  ("verdict", "Ideil.Project.plantSay"), ("verdict", "Ideil.Project.plantWrap")]
 
 /-- The controls that must not be reported. -/
 def controls : List String := [
