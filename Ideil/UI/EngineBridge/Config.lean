@@ -167,10 +167,17 @@ structure Config where
   still the ones on disk (`Engine.inputs`); the active engine is also asked once before its
   document is reported checked, and every engine when a build ends. -/
   inputsPollMs : Nat := 2000
-  /-- How often (ms) the open tabs are held against the kept engines without an audit being asked
-  for (`holdTabs`): how long a hidden tab may keep its mark after its kept engine began another
-  run by itself. An engine that leaves the bridge asks for the audit at once. -/
+  /-- How often (ms) the statements of the engines of the tabs that are not the followed one are
+  read again from the engines themselves and the tabs' paths resolved again (`publish`), whatever
+  happened: how long such a tab may keep its mark after its engine's process ended or began
+  another run by itself, or after a link on its path was given another target. A change the
+  bridge makes itself is published at the next poll. -/
   holdMs : Nat := 250
+  /-- How many tracked build products (`Engine.InputsState.unchanged`'s count) the engines of the
+  tabs that are not the followed one may be asked to look at in one round of questions about the
+  inputs: the engines are asked in turn until their counts reach this, at least one a round, so
+  with no more tracked files than this in all of them each is asked every round. -/
+  inputsBudget : Nat := 20000
   /-- On-save verified re-check. -/
   checker : Kernel.Verify.Checker := .conLeche
   /-- The verified re-check's time bound, in ms. -/
@@ -179,6 +186,11 @@ structure Config where
   kernel : Kernel.Route.Mode := .cpp
   /-- The GUI shell (its key names in the bridge's messages, `KeyMap.keyName`). -/
   gui : Bool := false
+  /-- What makes an engine of a kind for a path in place of `createEngine`'s own starts (`none`:
+  the product's engines). The gates around it are `createEngine`'s either way. For a caller that
+  drives the bridge over engines of its own. -/
+  spawn? : Option (EngineKind → System.FilePath → IO (Engine.Engine × Project.ProjectInfo)) :=
+    none
 
 /-- The engine for a tab on `path`: `cfg.kind` after `guardEngine`, plus its message; `lines?`
 is the tab's text (`guardEngine`). -/
@@ -256,7 +268,9 @@ it runs in the editor's own process. -/
 def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
   let permit ← engineGate path
-  let (eng, info) ← createUngated permit cfg kind path
+  let (eng, info) ← match cfg.spawn? with
+    | some f => f kind path
+    | none => createUngated permit cfg kind path
   -- a text given to an engine is elaborated (in IDEiL's own process for the built-in engine): a
   -- file reloaded after its folder was replaced by a link to an untrusted one is refused too
   return ({ eng with
@@ -285,6 +299,29 @@ differs (`embeddedDiffers`). -/
 def supervisedFallbackMessage (e : String) : String :=
   s!"Supervised engine unavailable ({(e.splitOn "\n").headD e}): using the embedded engine. \
     {embeddedDiffers}"
+
+/-- The settings of the project of `path` that an engine reads once, when it is created, as one
+number: the Lake workspace root of the file's package (none for a loose file), the text of its
+`lean-toolchain` (which decides the toolchain, and with it the engine's kind and route), and the
+modification time and size of its `lakefile.lean`, `lakefile.toml` and `lake-manifest.json`
+(which decide the options, the search path and the libraries Lake gives the file). The bridge
+takes it before an engine is created and compares it with the present one on every round of
+questions about the inputs: a statement of an engine created for other settings is not a verdict
+of the project as it is. `0` for a loose file. -/
+def settingsToken (path : System.FilePath) : IO UInt64 := do
+  let ws? ← try Project.engineWorkspace? path (toolchain := false) catch _ => pure none
+  let some ws := ws? | return 0
+  let mut h : UInt64 := mixHash 7 (hash ws.root.toString)
+  h := mixHash h (hash (← Ideil.Rt.IO.readControlText (ws.root / "lean-toolchain")))
+  for f in ["lakefile.lean", "lakefile.toml", "lake-manifest.json"] do
+    let stamp ← try
+        let m ← (ws.root / f).metadata
+        pure (mixHash (hash m.modified.sec.toNat)
+          (mixHash (hash m.modified.nsec.toNat) (hash m.byteSize.toNat)))
+      catch _ => pure 1
+    h := mixHash h stamp
+  -- never the loose file's number
+  return if h == 0 then 1 else h
 
 /-- `realPath`, or the path itself when that fails. -/
 def realOr (p : System.FilePath) : IO System.FilePath :=

@@ -13,6 +13,7 @@ import LeanTests.Support.Fixtures
 import LeanTests.Support.Flow
 import LeanTests.Support.Mouse
 import Ideil.UI.Panel
+import LeanTests.Support.Said
 
 /-!
 # Scrollbars, gutter, tabs and panels by mouse
@@ -325,11 +326,11 @@ private def part2 (check : Check) : IO Unit := do
       { decls := #[dsOk, dsBad], text := (textT.splitOn "\n").toArray.pop, complete :=
           true, coveredThroughLine := 10 }
   -- (the engine stated this text finished: the tick needs that, `Chrome.declMark`)
-  let gm := ((gui #[doc "/w/t.lean" textT]).modifyDoc fun d =>
+  let gm := (LeanTests.Support.saidActive ((gui #[doc "/w/t.lean" textT]).modifyDoc fun d =>
       { d with declStatus := some { sts with gen? := some d.editGen, run? := some 0 },
-               declFresh := some d.buf.lines.size,
-               verdict := { d.verdict with engine := some (.ready, d.editGen), run := some 0,
-                                           check := some (.accepted, d.editGen) } }).setDiagnostics
+               declFresh := some d.buf.lines.size }) fun d v =>
+      { v with engine := some (.ready, d.editGen), run := some 0,
+               check := some (.accepted, d.editGen) }).setDiagnostics
     #[{ start := ⟨3, 15⟩, stop := ⟨3, 18⟩, severity := .error, message := "type mismatch" }]
   let lgm := layout gm
   check "gutter: the decl marks are hit on the leading cells"

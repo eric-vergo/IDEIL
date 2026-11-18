@@ -51,6 +51,47 @@ def focusGroup (s : State) (g : Nat) : State × Array Cmd :=
 def mapAllDocs (s : State) (f : EditorDoc → EditorDoc) : State :=
   { s with docs := s.docs.map f, other? := s.other?.map fun g => { g with docs := g.docs.map f } }
 
+/-- `s` with an identity for every open tab that has none (`EditorDoc.uid`), and a new one for a
+tab that has the identity of a tab before it (a copy): so no two open tabs share one, and what an
+engine says of one tab (`Board.Row.uid`) is never read by another. `s` itself when nothing is to
+be given. The loops call it before every poll of the engine (`afterTick`). -/
+def withUids (s : State) : State := Id.run do
+  let all := s.allDocs
+  let mut seen : Array Nat := #[]
+  let mut clash := false
+  for d in all do
+    if d.uid == 0 || seen.contains d.uid then clash := true
+    seen := seen.push d.uid
+  if !clash then return s
+  let mut next := s.nextUid
+  let mut used : Array Nat := #[]
+  let mut docs := s.docs
+  for i in [0:docs.size] do
+    let d := docs[i]!
+    if d.uid == 0 || used.contains d.uid then
+      docs := docs.set! i { d with uid := next }
+      used := used.push next
+      next := next + 1
+    else used := used.push d.uid
+  let mut other? := s.other?
+  if let some g := s.other? then
+    let mut odocs := g.docs
+    for i in [0:odocs.size] do
+      let d := odocs[i]!
+      if d.uid == 0 || used.contains d.uid then
+        odocs := odocs.set! i { d with uid := next }
+        used := used.push next
+        next := next + 1
+      else used := used.push d.uid
+    other? := some { g with docs := odocs }
+  return { s with docs, other?, nextUid := next }
+
+/-- What the engines say of tab `d` now: the verdict of the board's row for the path `d` names
+its file by, when that row is of this very tab (`Board.find?`); nothing (the empty verdict)
+otherwise. Every mark is derived from this at the moment it is drawn; no tab keeps a verdict. -/
+def verdictOf (s : State) (d : EditorDoc) : DocVerdict :=
+  (s.board.find? d.doc.path.toString d.uid).getD {}
+
 /-- When no tab of the focused group satisfies `p` and one of the other group does, focus that
 group with that tab active (the same file is never open in both groups). -/
 def toGroupWith (s : State) (p : EditorDoc → Bool) : State × Array Cmd :=

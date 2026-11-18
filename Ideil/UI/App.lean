@@ -117,6 +117,12 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       (try Ideil.Project.Session.loadPruned root catch _ => pure (none, 0)) else pure (none, 0)
   let mut docs : Array EditorDoc := #[]
   let mut message := ""
+  -- one file, one tab: a path that leads to a file an earlier one opened (through a linked
+  -- folder, as `/tmp/…` and `/private/tmp/…`, in another letter case on a volume that ignores it)
+  -- opens no second tab; the first spelling names the tab
+  let sameFile (a b : System.FilePath) : IO Bool := do
+    if Path.absOf a cwd == Path.absOf b cwd then return true
+    return (← Ideil.Project.ConfigDir.canonicalPath a) == (← Ideil.Project.ConfigDir.canonicalPath b)
   for p in paths do
     -- an image tab that waits for its probe, a task the loop starts (`syncImageProbes`): an
     -- unreadable header closes it and says why
@@ -130,7 +136,7 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
     if docs.isEmpty && p.toString.toLower.endsWith ".svg" && doc.loadError.isNone then
       message := if message.isEmpty then "SVG preview is not supported" else
         s!"{message}; SVG preview is not supported"
-    unless docs.any (·.doc.path == doc.path) do
+    unless ← docs.anyM (sameFile ·.doc.path doc.path) do
       docs :=
         docs.push ({ buf, doc } : EditorDoc).withLang
   -- the session's tabs first (cursor, scroll), then the given files not among them;
@@ -144,18 +150,29 @@ def initialState (paths : Array System.FilePath) (startMsg : String) (cols rows 
       let t := sess.tabs[i]!
       let (doc, buf) ← Document.load t.path
       if doc.loadError.isSome || State.isBinaryLoad doc then continue
+      -- (a session's tab of a file an earlier tab of it has)
+      if ← restored.anyM (sameFile ·.doc.path doc.path) then continue
       if i ≤ sess.active then restoredActive := restored.size
       let buf := buf.setCursor ⟨t.line, t.col⟩
       restored :=
         restored.push
           ({ buf, doc, scrollLine := min t.scrollLine (buf.lines.size - 1) } : EditorDoc).withLang
       if t.group == 1 then rightPaths := rightPaths.push doc.path
-    let absOf (d : EditorDoc) := Path.absOf d.doc.path cwd
+    -- (a given file the session has a tab of, under whatever spelling, is that tab)
     let given := docs
-    docs := restored ++ given.filter fun g => !restored.any (absOf · == absOf g)
-    active := match given[0]? with
-      | some g => (docs.findIdx? (absOf · == absOf g)).getD 0
-      | none => min restoredActive (docs.size - min docs.size 1)
+    let mut fresh : Array EditorDoc := #[]
+    for g in given do
+      unless ← restored.anyM (sameFile ·.doc.path g.doc.path) do fresh := fresh.push g
+    docs := restored ++ fresh
+    active ← match given[0]? with
+      | some g => do
+        let mut at_ := 0
+        for i in [0:docs.size] do
+          if ← sameFile docs[i]!.doc.path g.doc.path then
+            at_ := i
+            break
+        pure at_
+      | none => pure (min restoredActive (docs.size - min docs.size 1))
     if paths.isEmpty then
       if let some d := docs[active]? then message ← openMessage d.doc startMsg restoring
     let m := State.missingMessage missing

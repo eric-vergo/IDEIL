@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.PixelChrome
 import LeanTests.PixelHitPath
+import LeanTests.Support.Said
 
 /-!
 # Every engine, kernel and check state of a tab
@@ -137,12 +138,11 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     else if replayed then "replayed"
     else if kernelOk then "elaborated" else "none"
 
-/-- `s` with document `i`'s kept engine report: the engine `e`, kernel `k` and re-check `c` items
-reported at its current text. -/
+/-- `s` with what an engine says of document `i`: the engine `e`, kernel `k` and re-check `c`
+items, said of its current text. -/
 def withVerdict (s : State) (i : Nat) (e : EngineRun) (k : KernelRun) (c : CheckRun) : State :=
-  { s with docs := s.docs.modify i fun d =>
-      { d with verdict := { engine := some (e, d.editGen), kernel := some (k, d.editGen),
-                            check := some (c, d.editGen) } } }
+  LeanTests.Support.saidAt s i fun d _ =>
+    { engine := some (e, d.editGen), kernel := some (k, d.editGen), check := some (c, d.editGen) }
 
 /-- The active tab's state in the table's combination, as a tag. -/
 def actual (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
@@ -256,9 +256,9 @@ def active (check : Check) : IO Unit := do
     (isPassed clean && tag ((withVerdict base 0 .ready .inline .none).tabCheck? 0) == "elaborated")
     s!"{repr clean}"
   -- an acceptance of another generation is no acceptance
-  let stale := { base with docs := base.docs.modify 0 fun d =>
-    { d with verdict := { engine := some (.ready, d.editGen), kernel := some (.inline, d.editGen),
-                          check := some (.accepted, d.editGen + 1) } } }
+  let stale := LeanTests.Support.saidAt base 0 fun d _ =>
+    { engine := some (.ready, d.editGen), kernel := some (.inline, d.editGen),
+      check := some (.accepted, d.editGen + 1) }
   check "tab states: a re-check accepted at another generation is not an acceptance of this one"
     (tag (stale.tabCheck? 0) != "passed") s!"{repr (stale.tabCheck? 0)}"
 
@@ -393,9 +393,9 @@ def texts (check : Check) : IO Unit := do
     { d with declStatus := some { dsts with gen? := some d.editGen, run? := some 1 },
              declFresh := some d.buf.lines.size } }
   let withEngine (e : EngineRun) : State :=
-    { g0 with docs := g0.docs.modify 0 fun d =>
-        { d with verdict := { d.verdict with engine := some (e, d.editGen), run := some 1,
-                                             check := some (.accepted, d.editGen) } } }
+    LeanTests.Support.saidAt g0 0 fun d v =>
+      { v with engine := some (e, d.editGen), run := some 1,
+               check := some (.accepted, d.editGen) }
   let glyphs (st : State) := [0, 2].map fun l => (Chrome.declMark st l).map (·.1)
   check "tab states: the gutter of a file checked without the project's settings shows no tick \
       and no dash; what was found (a sorry) stays"

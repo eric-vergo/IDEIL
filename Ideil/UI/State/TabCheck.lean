@@ -35,16 +35,20 @@ state, and one state that only reports the absence of bad news; they are differe
   not know, per declaration, whether the kernel saw it. Its words never say kernel, accepted,
   verified or proved.
 
-`State.tabCheck?` reads every tab's state from what the engine reported of that document, kept
-with it (`EditorDoc.verdict`: the engine, kernel and re-check items as data, never the labels'
-text, each with the text generation the report named), its diagnostics, its progress line and its
-declarations' kernel verdicts (`UIDeclStatus.kernel`). A tab whose text changed since the engine's
-report is `checking` while it is the active one (its engine has the new text) and `outdated`
-otherwise; one whose check is no longer confirmed (a build product it imported changed, its worker
-does not answer, no engine is kept for it) is `unconfirmed`; a tab nothing was reported for shows
-only the errors or warnings its diagnostics name, else nothing. The engine-wide items
-(`State.engineRun`, `kernelRun`, `checkRun`) are the status bar's, never a tab's. `TabCheck.mark`
-is the terminal's text for it, `State.tabChecksShown` whether tabs show it.
+`State.tabCheck?` derives every tab's state, each time it is drawn, from what the engines say
+now: the board's row for the tab's path and identity (`State.verdictOf`: the engine, kernel and
+re-check items as data, never the labels' text, each with the text generation it was said of),
+compared with the tab's own text generation and saved state, and its diagnostics, its progress
+line and its declarations' kernel verdicts (`UIDeclStatus.kernel`). No tab keeps a verdict: a
+tab given another path, a tab opened again, and a second tab of one file have no row of their
+own and so no positive state. A tab whose text changed since the engine's statement is `checking`
+while it is the active one (its engine has the new text) and `outdated` otherwise; one behind
+which no running engine's statement stands (a build product it imported changed, its project's
+toolchain or lakefile changed, its engine is gone or began another run, its second check had not
+ended when it was hidden) is `unconfirmed`; a tab no engine ever reported on shows only the errors
+or warnings its diagnostics name, else nothing. The engine-wide items (`State.engineRun`,
+`kernelRun`, `checkRun`) are the status bar's, never a tab's. `TabCheck.mark` is the terminal's
+text for it, `State.tabChecksShown` whether tabs show it.
 
 ## What is and is not detected
 
@@ -100,7 +104,8 @@ inductive TabCheck where
   given, so this is not the acceptance `passed` states, and not a tick (`weak`: why there is no
   re-check of the saved file). -/
   | replayed (checked : Nat) (weak : String)
-  /-- No longer confirmed (`why`): its last check is checked again when the tab is shown. -/
+  /-- Not confirmed (`why`): no running engine's statement stands behind what the tab showed;
+  the file is checked again when its tab is shown. -/
   | unconfirmed (why : String)
   /-- Elaborated without the project's settings (`why`: Lake gave no answer for the file), with no
   error found that way: not the project's verdict, and never a positive state. -/
@@ -175,7 +180,7 @@ def describe : TabCheck → String
   | .passed route =>
     s!"No errors or warnings; this saved version was re-checked by {route}"
   | .unconfirmed why =>
-    s!"Not confirmed any more: {why} (it is checked again when its tab is shown)"
+    s!"Not confirmed: {why} (it is checked again when its tab is shown)"
   | .noProject why =>
     s!"Not checked with the project's settings: {why} (Lean: Restart Engine asks Lake again)"
 
@@ -273,7 +278,7 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
   let (c, cur) : CheckRun × Bool := match c? with
     | some (c, g) => (c, g == gen || !c.isVerdict)
     | none => (.none, true)
-  let earlier := if cur then "" else " (of an earlier version; it runs again on save)"
+  let earlier := if cur then "" else s!" (of an earlier version; {CheckRun.recheckWhen})"
   let rejected? :=
     match k, c with
     | .replayRejected n, _ =>
@@ -283,8 +288,8 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
       if failed > 0 then some s!"{failed} declaration{if failed == 1 then "" else "s"} failed"
       else none
   let weak :=
-    if dirty then "it has unsaved changes (the re-check runs on save)"
-    else if c == .accepted then "the text changed since the re-check (it runs again on save)"
+    if dirty then s!"it has unsaved changes (the re-check is of the saved file; {CheckRun.recheckWhen})"
+    else if c == .accepted then s!"the text changed since the re-check ({CheckRun.recheckWhen})"
     else c.notRun?.getD "not re-checked yet"
   -- what was skipped (Lean's kernel inside the elaborating process) and what did not run either
   -- (the rule of the tick, `DocVerdict.checkAccepts`: the caller has the engine's half of it)
@@ -297,7 +302,8 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
       "; Lean's own kernel was switched off while it was elaborated (kernel: NONE)" else ""
   let accepted? :=
     if recheckAccepted then
-      some s!"a second checker (the re-check on save), which accepted it{kernelOff}"
+      some s!"a second checker (the verified re-check of the saved file), which accepted \
+        it{kernelOff}"
     else none
   -- lean4lean's replay covers the declarations of this file alone: it is said as that
   let replayed? := match k with
@@ -309,14 +315,21 @@ def kernelOf (gen : Nat) (dirty : Bool) (k? : Option (KernelRun × Nat))
       | .inline | .replayPassed _ => true
       | _ => false }
 
+/-- Why a tab an engine reported on says nothing is confirmed when the board has no statement
+for it: no engine is kept for its file under the name the tab has now (the engine followed
+another tab, was stopped or closed, or the file was renamed or its path leads elsewhere). -/
+def notKeptWhy : String := "no engine is kept for it under its present name"
+
 /-- The check state of the tab of document `i` (`none`: not a Lean file the engine checks, or
 nothing known yet, when its diagnostics name no problem; a read-only text file of any language is
-`readOnly`), from what the engine
-reported of that document (`EditorDoc.verdict`): its engine item (none, restricted, stopped, busy,
-ready, no longer confirmed, finished without the project's settings), its progress
-line, its diagnostics and what the kernel says (`kernelOf`). The engine's `ready` counts only for
-the text generation its report named: a changed text is `checking` on the active tab, whose
-engine has it, and `outdated` on another. -/
+`readOnly`), derived now from what the engines say of that tab (`State.verdictOf`: the board's
+row for its path and identity): its engine item (none, restricted, stopped, busy, ready, not
+confirmed, finished without the project's settings), its progress line, its diagnostics and what
+the kernel says (`kernelOf`). The engine's `ready` counts only for the text generation it names:
+a changed text is `checking` on the active tab, whose engine has it, and `outdated` on another. A
+tab of which the board says nothing shows the problems its diagnostics name, and `unconfirmed`
+(`notKeptWhy`) in place of nothing once an engine has reported on it (`EditorDoc.heard`). A tab
+that is not the active one says `checking` without a line: the line is the active document's. -/
 def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   let d ← s.docs[i]?
   if d.kind != .text then none
@@ -326,11 +339,14 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   -- the other group's tab drawn as its own (`inactiveLook`) is not the engine's active document
   let active := i == s.active && !s.drawingOther
   let gen := d.editGen
-  let v := d.verdict
-  -- nothing reported of it: only the problems its diagnostics name (never a positive state)
+  let v := s.verdictOf d
+  let line? := if active then d.progressLine.map (· + 1) else none
+  -- nothing said of it: only the problems its diagnostics name (never a positive state), and
+  -- that no engine stands behind what it showed
   let some (eng, eg) := v.engine |
     let (e, w) := diagCounts d.diagnostics
-    if e > 0 then some (.errors e w) else if w > 0 then some (.warnings w) else none
+    if e > 0 then some (.errors e w) else if w > 0 then some (.warnings w)
+    else if d.heard then some (.unconfirmed notKeptWhy) else none
   match eng with
   | .restricted => return .restricted
   | .none => none
@@ -339,27 +355,28 @@ def tabCheck? (s : State) (i : Nat) : Option TabCheck := do
   | .noProject why =>
     -- what was found without the project's settings: its errors are shown as errors; anything
     -- else (warnings only, nothing at all, a second checker's acceptance) is no verdict
-    if d.progressLine.isSome then return .checking (d.progressLine.map (· + 1))
+    if d.progressLine.isSome then return .checking line?
     if eg != gen then return (if active then .checking none else .outdated)
     let (e, w) := diagCounts d.diagnostics
     return (if e > 0 then .errors e w else .noProject why)
-  | .busy => return .checking (d.progressLine.map (· + 1))
+  | .busy => return .checking line?
   | .ready =>
     -- the engine's half of the rule of the tick (`EditorDoc.checked`); `kernelOf` has the
     -- re-check's half (`DocVerdict.checkAccepts`)
-    if !d.checked then
-      if d.progressLine.isSome then return .checking (d.progressLine.map (· + 1))
+    if !d.checked v then
+      if d.progressLine.isSome then return .checking line?
       return (if active then .checking none else .outdated)
     checkOf d.diagnostics (kernelOf gen d.doc.dirty v.kernel v.check d.declStatus)
 
-/-- How many open Lean files (both editor groups) have no report of a finished check of their
-current text: their kept engine item is not `ready` at their `EditorDoc.editGen` (restricted,
+/-- How many open Lean files (both editor groups) have no statement of a finished check of their
+current text: the engine item of their verdict (`verdictOf`) is not `ready` at their
+`EditorDoc.editGen` (restricted,
 stopped, checking, the engine off, changed since, or never reported), or they are still being
 checked. Linear in the number of tabs. -/
 def uncheckedOpen (s : State) : Nat :=
   s.allDocs.foldl (init := 0) fun n d =>
     if d.kind != .text || d.readOnly || !d.lang.hasEngine then n
-    else match d.verdict.engine with
+    else match (s.verdictOf d).engine with
       | some (.ready, g) => if g == d.editGen && d.progressLine.isNone then n else n + 1
       | _ => n + 1
 

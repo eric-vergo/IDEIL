@@ -48,7 +48,7 @@ def setLang (s : State) (l : Lang) : State × Array Cmd :=
     { d with lang := l, hl := d.hl.reset l, semTokens := none, abbrev? := none,
              symbols := #[], symbolsAsk := none, symbolsGot := none, diagnostics := #[],
              symbolsSyn := false, symbolsSynAt := none, symbolsSynJob := none,
-             declStatus := none, declFresh := none, progressLine := none, verdict := {} }
+             declStatus := none, declFresh := none, progressLine := none, heard := false }
   (s.withMessage s!"Language: {l.name}", #[.docSwitched])
 
 /-- Change Language Mode and the pick's `setLanguage` rows; `none` for the other commands. -/

@@ -6,6 +6,7 @@ import Ideil.Project.BlueprintCache
 import Ideil.Project.Build
 import Ideil.UI.EngineBridge.Config
 import Ideil.UI.EngineBridge.GoalsPace
+import Ideil.UI.EngineBridge.Guard
 import Ideil.UI.State.Doc
 import Std.Data.HashMap
 import Ideil.Engine.Pool
@@ -262,8 +263,28 @@ structure Local where
   workersSent : Array Engine.Pool.Usage := #[]
   /-- When the pool's members were last checked against the open tabs (ms). -/
   lastUpkeepMs : Nat := 0
-  /-- When the open tabs were last held against the kept engines (ms; `holdTabs`). -/
+  /-- When the statements of the tabs that are not the followed one were last read from their
+  engines and the tabs' paths last resolved (ms; `publish`). -/
   lastHoldMs : Nat := 0
+  /-- The bridge's version counter (`Shared.rev`) when those statements were last read (`none`:
+  never): another value means a record changed since. -/
+  boardRev : Option Nat := none
+  /-- The rows of the tabs that are not the followed one, as last read (`publish`). -/
+  hiddenRows : Array Board.Row := #[]
+  /-- The rows last sent to the reducer (`EngineUpdate.board`). -/
+  boardSent : Option (Array Board.Row) := none
+  /-- The paths of the open tabs whose folder workspace trust refuses, as last asked
+  (`Shared.trustDue`). -/
+  refused : Array String := #[]
+  /-- The followed document's engine, kernel and re-check items as the bridge recorded them on
+  this visit, each with the generation of the text it was said of (`DocVerdict.record`, as every
+  report is made): what its row says, and what is written into its engine's record (`Guard.say`)
+  when the engine itself stands behind it. -/
+  said : DocVerdict := {}
+  /-- The followed document is to be opened anew, with its project looked up again (why, for the
+  message line): its path leads to another file than its engine holds, or the project's settings
+  are not the ones its engine was created for. Done by the next poll with no op in flight. -/
+  reopen? : Option String := none
   /-- The `EditorDoc.editGen` of the text last handed to the engine (`openDoc`, `update`, a
   restart, a return): the generation the engine's statements are about (`EngineUpdate.gen`). -/
   sentGen : Option Nat := none
@@ -276,7 +297,8 @@ structure Local where
   /-- A build ended: every kept engine is asked about its inputs at once, and the documents of an
   engine that does not track them count as changed. -/
   inputsSweep : Bool := false
-  /-- Which kept engine of a hidden tab is asked next (one per round). -/
+  /-- Which kept engine of a tab that is not the followed one is asked first in the next round
+  (`Config.inputsBudget`). -/
   inputsCursor : Nat := 0
 
 /-- What the bridge keeps beside each engine of its document pool (`Shared.pool`): the kind and
@@ -303,13 +325,24 @@ structure DocMember where
   /-- The documents a per-project engine holds open (canonical paths, `docKey`): each is closed
   on the engine (`Engine.closeDoc`) once no tab holds it (`poolUpkeep`). -/
   docs : Array String := #[]
-  /-- The member's hidden documents were reported as no longer confirmed (`inputsAnswers`); said
-  once, until its tab is shown again. -/
-  unconfirmed : Bool := false
+  /-- The engine's record (`Guard.wrap`, which made `Pool.Member.engine`): what it says of its
+  documents. It leaves the bridge with the member. -/
+  guard : IO.Ref Guard
+  /-- The tab whose text `text` is (`EditorDoc.uid`; `0`: not known): of several tabs that name
+  the member's file only this one is handed over while hidden (`sendHidden`). -/
+  uid : Nat := 0
+  /-- The project's settings are no longer the ones the engine was created for
+  (`settingsToken`): a new engine takes its place when its tab is shown. -/
+  stale : Bool := false
+  /-- How many build products the engine tracked at its last answer about its inputs
+  (`Config.inputsBudget`). -/
+  tracked : Nat := 0
+  /-- A note of the engine's status read while its tab was not the followed one
+  (`Engine.EngineStatus.note?` is given once): shown when the tab is. -/
+  note? : Option String := none
   /-- The engine's run number (`Engine.runs`) at the last read of its status while its document
-  was the shown one (`none`: never read): what the member's tab shows was said in that run. Kept
-  here and not only with the view state (`Local.runSeen` of `snap`), which a second switch made
-  before the first was carried out replaces. -/
+  was the shown one (`none`: never read). Kept here and not only with the view state
+  (`Local.runSeen` of `snap`), so the first read after a return finds a run begun meanwhile. -/
   run : Option Nat := none
 
 /-- Refs written by background tasks (and read by the UI thread). -/
@@ -415,12 +448,22 @@ structure Shared where
   (`startInputs`): the periodic question goes on while the bridge is at rest (`quiescent`), and a
   reader that waits for every engine to have been asked counts the rounds. -/
   inputsRounds : IO.Ref Nat
-  /-- The open tabs are to be held against the engines again, workspace trust included
-  (`holdTabs`): set whenever an engine leaves the bridge or lets a document go (`release`,
-  `releaseDoc`, `releaseAll`, `detach`), the shown document changes (`onDocSwitched`, which every
-  re-pointing of a tab to another path ends in) or trust may have changed (`onRestart`, the end of
-  **Stop Trusting**; `onDocSwitched`, the end of **Trust**). -/
-  audit : IO.Ref Bool
+  /-- The record of the engine in `engine` (`Guard.wrap`): set and cleared with it. -/
+  guard : IO.Ref (Option (IO.Ref Guard))
+  /-- The version counter of the bridge's records: every guard moves it with every change of what
+  its engine holds or says (`Guard.wrap`), and the bridge when the engine in front changes
+  (`detach`). `publish` reads the engines' statements again whenever it is not the value it last
+  read them at. -/
+  rev : IO.Ref Nat
+  /-- Workspace trust is to be asked again for every open tab (`publish`): set when trust may have
+  changed (`onRestart`, the end of **Stop Trusting**; `onDocSwitched`, the end of **Trust**, and
+  the end of every re-pointing of a tab to another path). -/
+  trustDue : IO.Ref Bool
+  /-- The kept engines (pool keys; `""`: the engine in front) whose project settings were found to
+  be other than the ones they were created for, by the last round of questions (`startInputs`),
+  each with the number it was created for (`Guard.tokenOf`, so an answer about an engine that was
+  replaced meanwhile is told apart). -/
+  settingsChanged : IO.Ref (Array (String × UInt64))
 
 /-- The engine bridge: its configuration, the refs it shares with its tasks and its UI-thread
 state. `EngineBridge.hooks` turns it into the editor's `Hooks`. -/

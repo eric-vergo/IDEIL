@@ -10,6 +10,7 @@ import IdeilGui.Render
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import Ideil.UI.Panel
+import LeanTests.Support.Said
 
 /-!
 # Regression checks: terminal selection, quick open paths, chrome
@@ -149,9 +150,8 @@ def run (check : Check) : IO Unit := do
                  kernelLabel := "kernel: cpp" }
     let st := { st with checkLabel := "check: con-leche ✓ 26 (56 ms)" }
     -- (the label keeps its tick for a document the engine finished and the re-check accepted)
-    let st := st.modifyDoc fun d =>
-      { d with verdict := { engine := some (.ready, d.editGen),
-                            check := some (.accepted, d.editGen) } }
+    let st := LeanTests.Support.saidActive st fun d _ =>
+      { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
     let st := st.withChrome (if chrome then none else some "off")
     let t := statusText st
     let items := ["supervised idle", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)",

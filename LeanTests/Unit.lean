@@ -27,6 +27,7 @@ import Ideil.Project.BlueprintCache
 import Ideil.Project.Search
 import Ideil.Project.Git
 import Ideil.UI.Panel
+import LeanTests.Support.Said
 
 /-!
 # Unit tests
@@ -1746,9 +1747,8 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
                       engineLabel := "embedded idle", kernelLabel := "kernel: cpp",
                       checkLabel := "check: con-leche ✓" }
   -- (the label keeps its tick only for a document the engine finished and the re-check accepted)
-  let s5 := s5.modifyDoc fun d =>
-    { d with verdict := { engine := some (.ready, d.editGen),
-                          check := some (.accepted, d.editGen) } }
+  let s5 := LeanTests.Support.saidActive s5 fun d _ =>
+    { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
   let t5 := statusText s5
   check r "status: the check label fits the width"
     (t5.length ≤ 80 && (t5.splitOn "check: con-leche ✓").length == 2)
@@ -4247,15 +4247,15 @@ def run (r : IO.Ref Result) : IO Unit := do
   check r "decl marks: no tick for a verified declaration while no engine item was reported"
     (((frame sV0).get 2 gx).ch == '–')
   -- the engine stated this text finished: still no tick from the merged state alone
-  let sV1 := sV0.modifyDoc fun d =>
-    { d with verdict := { d.verdict with engine := some (.ready, d.editGen) } }
+  let sV1 := LeanTests.Support.saidActive sV0 fun d v =>
+    { v with engine := some (.ready, d.editGen) }
   check r "decl marks: no tick from the statuses' own verified state while the document's \
       re-check item is not an acceptance of this text"
     (((frame sV1).get 2 gx).ch == '–')
   -- and the re-check accepted this text, the statuses those of this run
-  let sV := sV1.modifyDoc fun d =>
-    { d with verdict := { d.verdict with check := some (.accepted, d.editGen), run := some 4 }
-             declStatus := d.declStatus.map ({ · with gen? := some d.editGen, run? := some 4 }) }
+  let sV := LeanTests.Support.saidActive (sV1.modifyDoc fun d =>
+    { d with declStatus := d.declStatus.map ({ · with gen? := some d.editGen, run? := some 4 }) })
+    fun d v => { v with check := some (.accepted, d.editGen), run := some 4 }
   check r "decl marks: ✓✓ when verified and two cells are free"
     (((frame sV).get 2 gx).ch == '✓' && ((frame sV).get 2 (gx + 1)).ch == '✓' &&
       ((frame sV).get 2 gx).style.fg == sV.theme.success.fg)
@@ -4267,18 +4267,22 @@ def run (r : IO.Ref Result) : IO Unit := do
         { d with declStatus := d.declStatus.map ({ · with gen? := none }) }) &&
       noTick (sV.modifyDoc fun d =>
         { d with declStatus := d.declStatus.map ({ · with run? := some 3 }) }) &&
-      noTick (sV.modifyDoc fun d => { d with verdict := { d.verdict with run := some 5 } }) &&
-      noTick (sV.modifyDoc fun d => { d with verdict := { d.verdict with run := none } }) &&
-      noTick (sV.modifyDoc fun d =>
-        { d with verdict := { d.verdict with check := some (.pending, d.editGen) } }) &&
-      noTick (sV.modifyDoc fun d =>
-        { d with verdict := { d.verdict with check := some (.running, d.editGen) } }) &&
-      noTick (sV.modifyDoc fun d =>
-        { d with verdict := { d.verdict with check := some (.accepted, d.editGen + 1) } }) &&
-      noTick (sV.modifyDoc fun d =>
-        { d with verdict := { d.verdict with engine := some (.busy, d.editGen) } }) &&
+      noTick (LeanTests.Support.saidActive sV fun _ v => { v with run := some 5 }) &&
+      noTick (LeanTests.Support.saidActive sV fun _ v => { v with run := none }) &&
+      noTick (LeanTests.Support.saidActive sV fun d v =>
+        { v with check := some (.pending, d.editGen) }) &&
+      noTick (LeanTests.Support.saidActive sV fun d v =>
+        { v with check := some (.running, d.editGen) }) &&
+      noTick (LeanTests.Support.saidActive sV fun d v =>
+        { v with check := some (.accepted, d.editGen + 1) }) &&
+      noTick (LeanTests.Support.saidActive sV fun d v =>
+        { v with engine := some (.busy, d.editGen) }) &&
       noTick (sV.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }) &&
-      noTick (sV.applyEngineUpdate { engineRun := some .busy }))
+      -- a tab closed and opened again is another tab: what was said of the one before is not
+      -- said of it, nor of the same tab under another path
+      noTick (sV.modifyDoc fun d => { d with uid := d.uid + 100 }) &&
+      noTick (sV.modifyDoc fun d => d.withPath "/elsewhere/x.lean" "x.lean") &&
+      noTick (LeanTests.Support.report sV { engineRun := some .busy }))
   -- outline: rows, the current one, a press jumps (Go Back returns), the header folds
   let sO := { s with prefs := { s.prefs with sidebar := true } }
   let lO := layout sO

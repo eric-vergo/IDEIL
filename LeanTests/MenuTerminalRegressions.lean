@@ -10,6 +10,7 @@ import IdeilGui.Render
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import Ideil.UI.Panel
+import LeanTests.Support.Said
 
 /-!
 # Regression checks: quit and close prompts, chords, terminal selection
@@ -138,13 +139,12 @@ def run (check : Check) : IO Unit := do
   -- no check mark beside unsaved edits or errors
   let ck : State := { clean with checkLabel := "check: con-leche ✓ 26 (70 ms)" }
   -- (the engine finished this text and the re-check accepted it: the label's tick needs both)
-  let ck : State := ck.modifyDoc fun d =>
-    { d with verdict := { engine := some (.ready, d.editGen),
-                          check := some (.accepted, d.editGen) } }
-  let ckB : State := ck.modifyDoc fun d =>
-    { d with verdict := { d.verdict with engine := some (.busy, d.editGen) } }
-  let ckG : State := ck.modifyDoc fun d =>
-    { d with verdict := { d.verdict with check := some (.accepted, d.editGen + 1) } }
+  let ck : State := LeanTests.Support.saidActive ck fun d _ =>
+    { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
+  let ckB : State := LeanTests.Support.saidActive ck fun d v =>
+    { v with engine := some (.busy, d.editGen) }
+  let ckG : State := LeanTests.Support.saidActive ck fun d v =>
+    { v with check := some (.accepted, d.editGen + 1) }
   let ckD : State := ck.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }
   let dg : Diag :=
     { start := ⟨0, 0⟩, stop := ⟨0, 1⟩, severity := .error, message := "unexpected identifier" }

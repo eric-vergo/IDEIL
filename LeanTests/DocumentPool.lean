@@ -11,6 +11,7 @@ import LeanTests.SpawnClass
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import Ideil.UI.Panel
+import LeanTests.Support.Kept
 
 /-!
 # The document pool: a worker per open tab
@@ -343,10 +344,9 @@ def buildMarks (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.createDirAll other
   let br ← EngineBridge.new { kind := .supervised, checker := .off } (tmp / "A.lean")
   let add (name : String) (root : System.FilePath) (diags : Array Diagnostic) : IO Unit :=
-    let st : EngineBridge.DocMember :=
-      { kind := .supervised, root := some root, snap := some (keptSnap (root / name) diags) }
-    br.sh.pool.modify fun p =>
-      (p.insert { key := (root / name).toString, engine := nullEngine, state := st }).1
+    LeanTests.Support.keptEngine br (root / name).toString nullEngine none fun guard =>
+      { kind := .supervised, root := some root, snap := some (keptSnap (root / name) diags),
+        guard }
   add "Broken.lean" tmp #[importError]
   add "Shown.lean" tmp #[importError]
   add "Fine.lean" tmp #[]
@@ -382,11 +382,10 @@ def kernelReturn (check : Check) : IO Unit := withTempDir fun tmp => do
   let br ← EngineBridge.new { kind := .supervised, checker := .off } b
   let hk := EngineBridge.hooks br
   -- A's kept engine, holding the text of its tab, with the view state of when it was left
-  let st : EngineBridge.DocMember :=
-    { kind := .supervised, root := none, text := EngineBridge.stateText sA,
-      snap := some (keptSnap a #[]) }
   let eng : Engine := { nullEngine with declStatus := pure (some ds) }
-  br.sh.pool.modify fun p => (p.insert { key := a.toString, engine := eng, state := st }).1
+  LeanTests.Support.keptEngine br a.toString eng (some a) fun guard =>
+    { kind := .supervised, root := none, text := EngineBridge.stateText sA,
+      snap := some (keptSnap a #[]), guard }
   try
     hk.onOpen sB
     discard <| hk.poll sB

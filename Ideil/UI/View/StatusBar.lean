@@ -81,7 +81,7 @@ def kernelShown (s : State) : String :=
   | .noProject _ => withoutTick s.kernelLabel
   | _ =>
     -- a passed replay is said only under the rule of the ring (`EditorDoc.replayPassed?`)
-    if (s.kernelLabel.splitOn "lean4lean ✓").length > 1 && s.cur.replayPassed?.isNone then
+    if (s.kernelLabel.splitOn "lean4lean ✓").length > 1 && (s.cur.replayPassed? (s.verdictOf s.cur)).isNone then
       kernelNotConfirmed
     else replayWords s.kernelLabel
 
@@ -106,8 +106,8 @@ def checkShown (s : State) : String :=
     | _ => s.checkLabel
   if (l.splitOn "✓").length ≤ 1 then l
   else if s.dirty then "check: - (unsaved)"
-  else if !s.cur.recheckAccepted then
-    match s.cur.verdict.check with
+  else if !s.cur.recheckAccepted (s.verdictOf s.cur) then
+    match (s.verdictOf s.cur).check with
     | some (.accepted, g) => if g != s.cur.editGen then checkTextChanged else checkNotConfirmed
     | _ => checkNotConfirmed
   else if s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"

@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.App
 import Ideil.UI.EngineBridge.Config
 import Ideil.UI.EngineBridge.Convert
+import Ideil.UI.EngineBridge.Guard
 import Ideil.UI.EngineBridge.Types
 import Ideil.UI.EngineBridge.Ops
 import Ideil.UI.EngineBridge.Kernel
@@ -73,6 +74,8 @@ stays in the namespace `Ideil.UI.EngineBridge`. Bottom first:
 
 * `EngineBridge/Config.lean`: `EngineKind`, `Config`, the guards, `createEngine`.
 * `EngineBridge/Convert.lean`: engine data to UI data (diagnostics, goals, tokens, positions).
+* `EngineBridge/Guard.lean`: the record that travels with each engine (what it says of its
+  documents), and the engine wrapped with it.
 * `EngineBridge/Types.lean`: `Shared`, `Local`, `Bridge`.
 * `EngineBridge/Ops.lean`: the serialised ops and the document hooks.
 * `EngineBridge/Kernel.lean`: kernel checks and declaration status.

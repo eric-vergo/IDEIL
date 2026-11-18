@@ -11,6 +11,7 @@ import Ideil.UI.RunDisk
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import Ideil.UI.Panel
+import LeanTests.Support.Kept
 
 /-!
 # Kept engines: what a kept tab shows, its key, its kind and its trust
@@ -127,10 +128,9 @@ def start (dir : System.FilePath) : IO (State × EngineBridge.Bridge × Hooks ×
   let log ← IO.mkRef #[]
   let held ← IO.mkRef (EngineBridge.stateText sA)
   let key := (← EngineBridge.docKey br a).toString
-  let st : EngineBridge.DocMember :=
+  LeanTests.Support.keptEngine br key (heldEngine log held) (some a) fun guard =>
     { kind := .supervised, root := none, text := EngineBridge.stateText sA,
-      gen := some sA.cur.editGen, shown := a.toString, docs := #[key] }
-  br.sh.pool.modify fun p => (p.insert { key, engine := heldEngine log held, state := st }).1
+      gen := some sA.cur.editGen, shown := a.toString, docs := #[key], guard }
   let seen ← IO.mkRef {}
   hk.onOpen sB
   pollN hk br sB 3 seen
@@ -351,11 +351,9 @@ def kindChange (check : Check) : IO Unit := withTempDir fun tmp => do
   let held ← IO.mkRef ""
   let dk ← EngineBridge.docKey br a
   let root ← EngineBridge.poolRoot a
-  let st : EngineBridge.DocMember :=
+  LeanTests.Support.keptEngine br dk.toString (heldEngine log held "sup ") (some a) fun guard =>
     { kind := .supervised, root, text := EngineBridge.stateText sA, shown := a.toString,
-      docs := #[dk.toString] }
-  br.sh.pool.modify fun p =>
-    (p.insert { key := dk.toString, engine := heldEngine log held "sup ", state := st }).1
+      docs := #[dk.toString], guard }
   let seen ← IO.mkRef {}
   try
     hk.onOpen sB
@@ -369,9 +367,8 @@ def kindChange (check : Check) : IO Unit := withTempDir fun tmp => do
     IO.FS.writeFile (dir / "lean-toolchain") "leanprover/lean4:v4.34.1\n"
     Ideil.Project.invalidate dir
     let extKey := (EngineBridge.poolKey .external dk root).getD "?"
-    let ext : EngineBridge.DocMember := { kind := .external, root, shown := a.toString }
-    br.sh.pool.modify fun p =>
-      (p.insert { key := extKey, engine := heldEngine log held "ext ", state := ext }).1
+    LeanTests.Support.keptEngine br extKey (heldEngine log held "ext ") (some a) fun guard =>
+      { kind := .external, root, shown := a.toString, guard }
     log.set #[]
     hk.onDocSwitched sA
     pollN hk br sA 10 seen
@@ -408,11 +405,10 @@ def revoke (check : Check) : IO Unit := withTempDir fun tmp => do
     for (f, tag) in [(dir / "p" / "A.lean", "p"), (dir / "q" / "A.lean", "q"),
                      (dir / "Loose.lean", "loose")] do
       let key := (← EngineBridge.docKey br f).toString
-      let st : EngineBridge.DocMember :=
-        { kind := .supervised, root := ← EngineBridge.poolRoot f, text := good ++ "\n",
-          shown := f.toString, docs := #[key] }
-      br.sh.pool.modify fun p =>
-        (p.insert { key, engine := textEngine log held s!"{tag} ", state := st }).1
+      let root ← EngineBridge.poolRoot f
+      LeanTests.Support.keptEngine br key (textEngine log held s!"{tag} ") (some f) fun guard =>
+        { kind := .supervised, root, text := good ++ "\n", shown := f.toString, docs := #[key],
+          guard }
     -- a running build of one of the workspaces
     let child ← Ideil.Rt.IO.spawnUngated { cmd := "/bin/sleep", args := #["30"], stdin := .null }
     let waiter ← IO.asTask (prio := .dedicated) child.wait

@@ -11,6 +11,7 @@ import Ideil.Project.Search
 import LeanTests.Support.Check
 import LeanTests.Support.TempDir
 import LeanTests.Support.Events
+import LeanTests.Support.Said
 
 /-!
 # Regression checks: declaration marks, disk reload, New File, audit rows
@@ -61,12 +62,13 @@ def run (check : Check) : IO Unit := do
   -- (statuses of that run and text, and the replay's verdict of it: the ring needs them)
   let st := { st with docs := st.docs.modify 0 fun d =>
     { d with declStatus := some { ds with gen? := some d.editGen, run? := some 0 },
-             declFresh := some d.buf.lines.size,
-             verdict := { d.verdict with engine := some (.ready, d.editGen), run := some 0,
-                                         kernel := some (.replayPassed 4, d.editGen) } } }
+             declFresh := some d.buf.lines.size } }
+  let st := LeanTests.Support.saidAt st 0 fun d v =>
+    { v with engine := some (.ready, d.editGen), run := some 0,
+             kernel := some (.replayPassed 4, d.editGen) }
   -- (a replayed command is the ring; the re-check's acceptance of the file is the tick)
-  let stAcc := { st with docs := st.docs.modify 0 fun d =>
-    { d with verdict := { d.verdict with check := some (.accepted, d.editGen) } } }
+  let stAcc := LeanTests.Support.saidAt st 0 fun d v =>
+    { v with check := some (.accepted, d.editGen) }
   check "declMark ✓✓ on a1"
     ((Chrome.declMark stAcc 1).map (·.1) == some "✓✓" &&
       (Chrome.declMark st 1).map (·.1) == some "○")

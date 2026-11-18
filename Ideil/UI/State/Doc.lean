@@ -72,9 +72,13 @@ structure EngineUpdate where
   checkRun : Option CheckRun := none
   /-- The `EditorDoc.editGen` of the text the engine holds, which `engineRun`, `kernelRun` and
   `checkRun` describe (`none`: not known, so no item that asserts something of a version is
-  recorded: `DocVerdict.record`). The bridge names the generation it last handed to the engine;
-  the reducer never substitutes the document's generation at the time the report arrives. -/
+  recorded: `DocVerdict.record`). The bridge names the generation it last handed to the engine
+  and records the items with it in the engine's own record (`board` publishes them). -/
   gen : Option Nat := none
+  /-- What the engines say of the open documents now (`Board`), when that changed: the reducer
+  replaces the board it holds with this one as a whole. The tabs' marks, the gutter's and the
+  status bar's check item are derived from it when they are drawn. -/
+  board : Option Board := none
   /-- The document's diagnostics (doc-level). -/
   diagnostics : Option (Array Diag) := none
   /-- The goals pane's lines (doc-level). -/
@@ -174,9 +178,14 @@ structure EditorDoc where
   /-- 0-based line elaboration is at while the engine is busy; the gutter draws the lines from
   it on as still in progress. -/
   progressLine : Option Nat := none
-  /-- What the engine last reported of this document's check (engine, kernel and re-check items),
-  each with the `editGen` of the text it was for (`State.tabCheck?` reads it for every tab). -/
-  verdict : DocVerdict := {}
+  /-- The tab's identity for the engine's statements (`Board.Row.uid`): a number no other open tab
+  has, given by `State.withUids` once the tab is open (`0`: not yet, and nothing an engine said
+  is read as said of this tab). A tab closed and opened again is another tab. -/
+  uid : Nat := 0
+  /-- An engine has reported on this tab since it was opened or its language set: a tab of which
+  the board says nothing then says that no engine stands behind what it shows (`State.tabCheck?`),
+  where a tab never checked says nothing. -/
+  heard : Bool := false
   /-- The number of leading lines of the text that are as the declaration statuses (`declStatus`)
   describe them (their common prefix when they arrived, lowered by every edit, undo and redo, and
   `none` after a reload): a declaration that ends inside them keeps its mark; one below them waits
@@ -202,8 +211,8 @@ structure EditorDoc where
   codeActions : Option (Nat × Nat × Array UICodeAction) := none
   /-- The version tag of the text: moved by every change of the tab's lines, inside the
   function that changes them (`EditorDoc.withText`: an edit, undo, redo, a reload from the disk, a
-  restored recovery copy, Replace in Files), for the active tab and every other. What the engine
-  reported is kept with the tag it was for (`verdict`). -/
+  restored recovery copy, Replace in Files), for the active tab and every other. What an engine
+  says is said of one tag (`DocVerdict`), and counts for the tab only while that is its tag. -/
   editGen : Nat := 0
   /-- The automatic code-action requests' bookkeeping (debounce, in flight). -/
   caTrack : CodeActionTrack := {}
@@ -272,67 +281,62 @@ the cursor alone assigns `buf` directly. -/
 def EditorDoc.withText (d : EditorDoc) (b : Buffer) : EditorDoc :=
   { d with buf := b, editGen := d.editGen + 1 }
 
-/-- Why a tab's check is no longer confirmed once its file has another name. -/
-def renamedWhy : String := "its file was renamed since it was checked"
-
 /-- `d` re-pointed at the file `path` (shown as `displayName`): the one way an open tab comes to
 name another file (the Explorer's rename of its file or of a folder above it, the first save of an
-untitled tab). What an engine said of the file under its old name is not said of this one: an
-engine item that states anything of a check (finished, checking, stopped, checked without the
-project's settings) becomes `unconfirmed` (`renamedWhy`) until an engine reports on the file under
-its new name, and the declaration statuses go, so no mark, tick or dash of the old name's engine
-stays. The text and its version tag are as they were. -/
+untitled tab). What an engine said of the file under its old name is not said of this one: the
+board's row is under the old path, so the tab has no verdict (`State.verdictOf`) until an engine
+reports on the file under its new name; the declaration statuses go too, so no mark, tick or dash
+of the old name's engine stays. The text and its version tag are as they were. -/
 def EditorDoc.withPath (d : EditorDoc) (path : System.FilePath) (displayName : String) :
     EditorDoc :=
-  let engine := match d.verdict.engine with
-    | some (.ready, g) | some (.busy, g) | some (.stopped, g) | some (.noProject _, g)
-    | some (.unconfirmed _, g) => some (EngineRun.unconfirmed renamedWhy, g)
-    | e => e
-  { d with doc := { d.doc with path, displayName }, verdict := { d.verdict with engine },
+  { d with doc := { d.doc with path, displayName },
            declStatus := none, declFresh := none, progressLine := none }
 
-/-- Whether a running engine's statement that it finished this tab's text as it is now is on
-record (`DocVerdict.finishedAt` for `editGen`), with no line of a check in progress. -/
-def EditorDoc.checked (d : EditorDoc) : Bool :=
-  d.progressLine.isNone && d.verdict.finishedAt d.editGen
+/-- Whether verdict `v` (what the board says of this tab, `State.verdictOf`) holds a running
+engine's statement that it finished this tab's text as it is now (`DocVerdict.finishedAt` for
+`editGen`), with no line of a check in progress. -/
+def EditorDoc.checked (d : EditorDoc) (v : DocVerdict) : Bool :=
+  d.progressLine.isNone && v.finishedAt d.editGen
 
-/-- Whether a second checker's acceptance may be shown for this tab: the rule of the tick
-(`DocVerdict.recheckAccepted`) for the text as it is now, with no line of a check in progress.
-The one predicate behind the tab's double tick (`State.tabCheck?`), the tick beside a declaration
-(`EditorDoc.declKernel`), the status bar's check item (`checkShown`) and their hovers. -/
-def EditorDoc.recheckAccepted (d : EditorDoc) : Bool :=
-  d.progressLine.isNone && d.verdict.recheckAccepted d.editGen d.doc.dirty
+/-- Whether a second checker's acceptance may be shown for this tab under verdict `v`: the rule
+of the tick (`DocVerdict.recheckAccepted`) for the text as it is now, with no line of a check in
+progress. The one predicate behind the tab's double tick (`State.tabCheck?`), the tick beside a
+declaration (`EditorDoc.declKernel`), the status bar's check item (`checkShown`) and their
+hovers. -/
+def EditorDoc.recheckAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
+  d.progressLine.isNone && v.recheckAccepted d.editGen d.doc.dirty
 
 /-- How many of the file's own declarations lean4lean's replay of the text as it is now accepted
-(`DocVerdict.replayPassedAt?`), with no line of a check in progress: the rule of the ring. -/
-def EditorDoc.replayPassed? (d : EditorDoc) : Option Nat :=
-  if d.progressLine.isSome then none else d.verdict.replayPassedAt? d.editGen
+under verdict `v` (`DocVerdict.replayPassedAt?`), with no line of a check in progress: the rule
+of the ring. -/
+def EditorDoc.replayPassed? (d : EditorDoc) (v : DocVerdict) : Option Nat :=
+  if d.progressLine.isSome then none else v.replayPassedAt? d.editGen
 
-/-- Whether the tab's declaration statuses are those of the engine run its engine item was
-reported in (`UIDeclStatuses.run?` against `DocVerdict.run`, both known) and of the text as it is
-now (`UIDeclStatuses.gen?`). -/
-def EditorDoc.declCurrent (d : EditorDoc) : Bool :=
-  match d.declStatus, d.verdict.run with
+/-- Whether the tab's declaration statuses are those of the engine run verdict `v` names
+(`UIDeclStatuses.run?` against `DocVerdict.run`, both known) and of the text as it is now
+(`UIDeclStatuses.gen?`). -/
+def EditorDoc.declCurrent (d : EditorDoc) (v : DocVerdict) : Bool :=
+  match d.declStatus, v.run with
   | some ds, some r => ds.gen? == some d.editGen && ds.run? == some r
   | _, _ => false
 
-/-- What a second checker says of declaration `x` of this tab, as the gutter and a press on its
-mark show it. A rejection, and a run still in flight, are shown as the bridge merged them
-(`UIDeclStatus.kernel`). An acceptance is decided here, by the document's own rule and never by
-the merged state alone: `verified` exactly when the statuses are current (`declCurrent`), the
-declaration has constants and the document's re-check is accepted (`recheckAccepted`); `replayed`
-when the statuses are current, the bridge recorded its command as replayed and the replay's verdict
-is of this text (`replayPassed?`); else `notRun`. So the tab and the gutter cannot disagree about
-an acceptance. -/
-def EditorDoc.declKernel (d : EditorDoc) (x : UIDeclStatus) : UIKernelState :=
+/-- What a second checker says of declaration `x` of this tab under verdict `v`, as the gutter
+and a press on its mark show it. A rejection, and a run still in flight, are shown as the bridge
+merged them (`UIDeclStatus.kernel`). An acceptance is decided here, by the document's own rule and
+never by the merged state alone: `verified` exactly when the statuses are current (`declCurrent`),
+the declaration has constants and the document's re-check is accepted (`recheckAccepted`);
+`replayed` when the statuses are current, the bridge recorded its command as replayed and the
+replay's verdict is of this text (`replayPassed?`); else `notRun`. So the tab and the gutter
+cannot disagree about an acceptance. -/
+def EditorDoc.declKernel (d : EditorDoc) (v : DocVerdict) (x : UIDeclStatus) : UIKernelState :=
   match x.kernel with
   | .failed => .failed
   | .fileRejected => .fileRejected
   | .pending => .pending
   | k =>
-    if !d.declCurrent then .notRun
-    else if !x.constants.isEmpty && d.recheckAccepted then .verified
-    else if k == .replayed && d.replayPassed?.isSome then .replayed
+    if !d.declCurrent v then .notRun
+    else if !x.constants.isEmpty && d.recheckAccepted v then .verified
+    else if k == .replayed && (d.replayPassed? v).isSome then .replayed
     else .notRun
 
 /-- A tab with no file behind it: File > New File's `untitled-N.lean`

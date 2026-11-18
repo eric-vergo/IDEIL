@@ -230,7 +230,8 @@ def afterTick (hooks : Hooks) (pf : Platform) (sh : Shell) (pollMs : Nat := 0) :
   else if sh.diskCheckFor != (sh.st.active, sh.st.doc.path.toString) then
     sh ← checkDisk hooks sh false false
   if pollMs == 0 || now ≥ sh.lastPoll + pollMs then
-    sh := { sh with lastPoll := now }
+    -- every open tab has its identity before the engine is asked about it (`State.withUids`)
+    sh := { sh with lastPoll := now, st := sh.st.withUids }
     for u in ← hooks.poll sh.st do
       noteCause s!"engine:{u.tag}"
       sh := { sh with st := sh.st.applyEngineUpdate u, needFrame := true }

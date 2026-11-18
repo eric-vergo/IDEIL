@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.TabCheckStates
+import LeanTests.Support.Said
 import Ideil.UI.EngineBridge
 import Ideil.Engine.Pool
 
@@ -18,7 +19,7 @@ re-check that rejected, declined or failed; Lean's own kernel inline alone is th
 `TabCheck.elaborated`. This module checks that rule:
 
 1. The reproduction: a file the verified re-check rejected, then another tab shown,
-   through the reducer (`State.applyEngineUpdate`) as the engine bridge sends the items; the left
+   through the reducer (`State.reported`) as the engine bridge sends the items; the left
    tab keeps its own rejection, in its mark and its hover.
 2. A tab whose text changed after its report (Replace in Files, a reload from disk, an edit) shows
    that it is out of date (`checking` on the active tab, `outdated` on another), never `passed`;
@@ -72,23 +73,23 @@ def qaCase (check : Check) : IO Unit := do
   -- `a.lean` active: checked, Lean's kernel inline, then the re-check rejects it
   let ga := base.docs[0]!.editGen
   let gb := base.docs[1]!.editGen
-  let s := base.applyEngineUpdate
+  let s := base.reported
     (report a (some ga) (some .ready) (some .inline) (some .none) (some #[]))
-  let s := s.applyEngineUpdate
+  let s := s.reported
     (report a (some ga) (c? := some (.rejected "sneaky: not type correct")))
   -- its declarations elaborated, each one merged as verified (the re-check's failing constant,
   -- added by a command, is no declaration's), as in the reproduction's file
-  let s := s.applyEngineUpdate { path := some a, declStatus := some (declsOf [.verified]) }
+  let s := s.reported { path := some a, declStatus := some (declsOf [.verified]) }
   check "verdicts: the active rejected file shows the rejection"
     (TabCheckStates.tag (s.tabCheck? 0) == "kernelRejected") s!"{repr (s.tabCheck? 0)}"
   -- `b.lean` shown: the bridge reports it (busy, then ready, its kernel and an accepted check)
   let s := showTab s 1
-  let s := s.applyEngineUpdate (report b none (some .busy) (some .inline) (some .none))
-  let s := s.applyEngineUpdate (report b (some gb) (some .ready) (ds? := some #[]))
+  let s := s.reported (report b none (some .busy) (some .inline) (some .none))
+  let s := s.reported (report b (some gb) (some .ready) (ds? := some #[]))
   -- Lean's inline kernel alone: the weaker state
   check "verdicts: the shown tab with only Lean's own kernel is elaborated, not passed"
     (isElaborated (s.tabCheck? 1)) s!"{repr (s.tabCheck? 1)}"
-  let s := s.applyEngineUpdate (report b (some gb) (c? := some .accepted))
+  let s := s.reported (report b (some gb) (c? := some .accepted))
   let r := s.tabCheck? 0
   check "verdicts: the rejected file keeps its rejection once another tab is active"
     (TabCheckStates.tag r == "kernelRejected" && !isPassed r) s!"{repr r}"
@@ -110,19 +111,19 @@ def qaCase (check : Check) : IO Unit := do
 def staleCases (check : Check) : IO Unit := do
   let a := base.docs[0]!.doc.path
   let g := base.docs[0]!.editGen
-  let s := base.applyEngineUpdate
+  let s := base.reported
     (report a (some g) (some .ready) (some .inline) (some .accepted) (some #[]))
   check "verdicts: a clean, saved file the re-check accepted passes" (isPassed (s.tabCheck? 0)) ""
-  let w := base.applyEngineUpdate
+  let w := base.reported
     (report a (some g) (some .ready) (some .inline) (some .none) (some #[]))
   check "verdicts: a clean file with Lean's own kernel only is elaborated, not passed"
     (isElaborated (w.tabCheck? 0)) s!"{repr (w.tabCheck? 0)}"
   -- an update that does not name the generation records no `ready` and no verdict
-  let u := base.applyEngineUpdate
+  let u := base.reported
     (report a none (some .ready) (some (.replayPassed 3)) (some .accepted) (some #[]))
   check "verdicts: a report that names no generation records no ready and no verdict"
-    (u.docs[0]!.verdict.engine.isNone && u.docs[0]!.verdict.kernel.isNone &&
-      u.docs[0]!.verdict.check.isNone) s!"{repr u.docs[0]!.verdict.engine}"
+    ((u.verdictOf u.docs[0]!).engine.isNone && (u.verdictOf u.docs[0]!).kernel.isNone &&
+      (u.verdictOf u.docs[0]!).check.isNone) s!"{repr (u.verdictOf u.docs[0]!).engine}"
   -- an unsaved buffer is never passed, whatever was accepted of its text
   let dirty := { s with docs := s.docs.modify 0 fun d =>
     { d with doc := { d.doc with dirty := true } } }
@@ -158,17 +159,17 @@ def staleCases (check : Check) : IO Unit := do
   check "verdicts: a tab reloaded from disk is outdated"
     (rl.tabCheck? 0 == some .outdated) s!"{repr (rl.tabCheck? 0)}"
   -- a replay pass of an earlier text is pending; the replay of this one is to come
-  let k := s.applyEngineUpdate (report a (some g) (k? := some (.replayPassed 3)))
-  let k := { k with docs := k.docs.modify 0 fun d =>
-    { d with editGen := d.editGen + 1,
-             verdict := { d.verdict with engine := some (.ready, d.editGen + 1) } } }
+  let k := s.reported (report a (some g) (k? := some (.replayPassed 3)))
+  let k := LeanTests.Support.saidAt
+    { k with docs := k.docs.modify 0 fun d => { d with editGen := d.editGen + 1 } } 0
+    fun d v => { v with engine := some (.ready, d.editGen) }
   check "verdicts: a replay's pass of an earlier text is pending, not passed"
     (k.tabCheck? 0 == some .kernelPending) s!"{repr (k.tabCheck? 0)}"
   -- a re-check rejection of an earlier text says so
-  let c := s.applyEngineUpdate (report a (some g) (c? := some (.rejected "x")))
-  let c := { c with docs := c.docs.modify 0 fun d =>
-    { d with editGen := d.editGen + 1,
-             verdict := { d.verdict with engine := some (.ready, d.editGen + 1) } } }
+  let c := s.reported (report a (some g) (c? := some (.rejected "x")))
+  let c := LeanTests.Support.saidAt
+    { c with docs := c.docs.modify 0 fun d => { d with editGen := d.editGen + 1 } } 0
+    fun d v => { v with engine := some (.ready, d.editGen) }
   let cr := c.tabCheck? 0
   check "verdicts: a re-check's rejection of an earlier text is shown as of an earlier version"
     (match cr with
@@ -290,7 +291,7 @@ def property (check : Check) : IO Unit := do
           else if seed % 4 == 1 then some #[] else none
         -- the bridge reports the active document; a report about another is what a late poll of
         -- a tab just left carries
-        s := s.applyEngineUpdate (report path g? e? k? c? ds?)
+        s := s.reported (report path g? e? k? c? ds?)
         model := model.set! i (model[i]!.record gen g? e? k? c?)
         -- diagnostics land only for the active document
         if i == s.active then
@@ -350,32 +351,30 @@ def gutter (check : Check) : IO Unit := do
     { decls := #[decl "a" 0, decl "b" 2], text := lines, complete := true,
       gen? := some base.docs[0]!.editGen, run? := some 0 }
   let s := { base with docs := base.docs.modify 0 fun d => { d with buf := Buffer.ofString text } }
-  let s := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some ds }
+  let s := s.reported { path := some s.docs[0]!.doc.path, declStatus := some ds }
   -- statuses alone are no statement that the engine finished this text: no engine item was
   -- reported of the document, so neither the tick nor the ring is shown
   let ring := { ds with decls := ds.decls.map fun d => { d with kernel := .replayed } }
-  let sRing := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some ring }
+  let sRing := s.reported { path := some s.docs[0]!.doc.path, declStatus := some ring }
   let dash := { ds with decls := ds.decls.map fun d => { d with kernel := .notRun } }
-  let sDash := s.applyEngineUpdate { path := some s.docs[0]!.doc.path, declStatus := some dash }
-  check "verdicts: gutter: without any engine item a verified or replayed declaration shows no \
-      tick and no ring, only the dash of an elaborated one"
-    (s.docs[0]!.verdict.engine.isNone && (Chrome.declMark s 0).map (·.2) == some .elaborated &&
-      (Chrome.declMark s 2).map (·.2) == some .elaborated &&
-      (Chrome.declMark sRing 0).map (·.2) == some .elaborated &&
-      (Chrome.declMark sDash 0).map (·.2) == some .elaborated)
+  let sDash := s.reported { path := some s.docs[0]!.doc.path, declStatus := some dash }
+  check "verdicts: gutter: while no engine says anything of the document a verified, replayed or \
+      elaborated declaration shows no tick, no ring and no dash"
+    ((s.verdictOf s.docs[0]!).engine.isNone && (Chrome.declMark s 0).isNone &&
+      (Chrome.declMark s 2).isNone && (Chrome.declMark sRing 0).isNone &&
+      (Chrome.declMark sDash 0).isNone)
     s!"{(Chrome.declMark s 0).map (·.1)} {(Chrome.declMark sRing 0).map (·.1)} \
       {(Chrome.declMark sDash 0).map (·.1)}"
   -- a `ready` that names no generation is dropped by the reducer: still no tick
-  let sDrop := s.applyEngineUpdate (report s.docs[0]!.doc.path none (some .ready))
+  let sDrop := s.reported (report s.docs[0]!.doc.path none (some .ready))
   check "verdicts: gutter: a ready report that names no generation brings no tick"
-    (sDrop.docs[0]!.verdict.engine.isNone &&
-      (Chrome.declMark sDrop 0).map (·.2) == some .elaborated) ""
-  let s := s.applyEngineUpdate
+    ((sDrop.verdictOf sDrop.docs[0]!).engine.isNone && (Chrome.declMark sDrop 0).isNone) ""
+  let s := s.reported
     (report s.docs[0]!.doc.path (some s.docs[0]!.editGen) (some .ready))
   check "verdicts: gutter: the engine's finished check alone brings no tick: the statuses' own \
       verified state is not the document's acceptance"
     ((Chrome.declMark s 0).map (·.2) == some .elaborated) ""
-  let s := s.applyEngineUpdate
+  let s := s.reported
     (report s.docs[0]!.doc.path (some s.docs[0]!.editGen) none none (some .accepted))
   check "verdicts: gutter: both declarations are marked once the engine stated this text finished \
       and the re-check accepted it"
@@ -389,48 +388,49 @@ def gutter (check : Check) : IO Unit := do
     let words := ((Chrome.declShown t 0).map State.declStatusText).any
       (·.endsWith ", accepted by a second checker")
     let bar := ((checkShown { t with checkLabel := "check: con-leche ✓ 2" }).splitOn "✓").length > 1
-    tab == d.recheckAccepted && tick == d.recheckAccepted && words == d.recheckAccepted &&
-      bar == d.recheckAccepted
+    let acc := d.recheckAccepted (t.verdictOf d)
+    tab == acc && tick == acc && words == acc && bar == acc
   let path := s.docs[0]!.doc.path
   let gen := s.docs[0]!.editGen
-  let s := s.applyEngineUpdate (report path (some gen) none (some .inline))
+  let s := s.reported (report path (some gen) none (some .inline))
   let variants : List (String × State) :=
     [("accepted", s),
-     ("a re-check asked for", s.applyEngineUpdate (report path none none none (some .pending))),
-     ("a re-check running", s.applyEngineUpdate (report path none none none (some .running))),
-     ("the engine checking again", s.applyEngineUpdate (report path none (some .busy))),
-     ("the engine stopped", s.applyEngineUpdate (report path none (some .stopped))),
-     ("no longer confirmed", s.applyEngineUpdate (report path none (some (.unconfirmed "w")))),
-     ("restricted", s.applyEngineUpdate (report path none (some .restricted))),
+     ("a re-check asked for", s.reported (report path none none none (some .pending))),
+     ("a re-check running", s.reported (report path none none none (some .running))),
+     ("the engine checking again", s.reported (report path none (some .busy))),
+     ("the engine stopped", s.reported (report path none (some .stopped))),
+     ("no longer confirmed", s.reported (report path none (some (.unconfirmed "w")))),
+     ("restricted", s.reported (report path none (some .restricted))),
      ("its file renamed", s.modifyDoc fun d => d.withPath "/w/renamed.lean" "renamed.lean"),
-     ("no project settings", s.applyEngineUpdate (report path (some gen) (some (.noProject "p")))),
+     ("its tab closed and opened again", s.modifyDoc fun d => { d with uid := d.uid + 100 }),
+     ("no project settings", s.reported (report path (some gen) (some (.noProject "p")))),
      ("an acceptance of another version",
-       s.applyEngineUpdate (report path (some (gen + 1)) none none (some .accepted))),
+       s.reported (report path (some (gen + 1)) none none (some .accepted))),
      ("unsaved changes", s.modifyDoc fun d => { d with doc := { d.doc with dirty := true } }),
      ("a check in progress", s.modifyDoc fun d => { d with progressLine := some 0 })]
   let off := variants.filter fun (_, t) => !agree t
   check "verdicts: one rule: the tab's double tick, the gutter's tick, the words of a press on it \
       and the bar's check item show the acceptance in exactly the same states"
-    (off.isEmpty && s.docs[0]!.recheckAccepted &&
-      (variants.drop 1).all fun (_, t) => !t.docs[0]!.recheckAccepted)
+    (off.isEmpty && s.docs[0]!.recheckAccepted (s.verdictOf s.docs[0]!) &&
+      (variants.drop 1).all fun (_, t) => !t.docs[0]!.recheckAccepted (t.verdictOf t.docs[0]!))
     s!"{off.map (·.1)}"
-  -- a tab re-pointed at another file keeps nothing an engine said of the old name: its engine
-  -- item says so, and no declaration keeps a mark
+  -- a tab re-pointed at another file has nothing an engine said of the old name: nothing is said
+  -- of it, its tab says no engine is kept for it, and no declaration keeps a mark
   let moved := s.modifyDoc fun d => d.withPath "/w/renamed.lean" "renamed.lean"
-  check "verdicts: a tab given another path says its check is no longer confirmed, keeps its text \
-      and its version tag, and shows no mark beside a declaration"
-    (moved.docs[0]!.verdict.engine == some (.unconfirmed renamedWhy, gen) &&
-      moved.tabCheck? 0 == some (.unconfirmed renamedWhy) && moved.docs[0]!.editGen == gen &&
+  check "verdicts: a tab given another path has no verdict (its tab says it is not confirmed), \
+      keeps its text and its version tag, and shows no mark beside a declaration"
+    ((moved.verdictOf moved.docs[0]!).engine.isNone &&
+      moved.tabCheck? 0 == some (.unconfirmed State.notKeptWhy) && moved.docs[0]!.editGen == gen &&
       moved.docs[0]!.buf.lines == s.docs[0]!.buf.lines && (Chrome.declMark moved 0).isNone &&
       (Chrome.declMark moved 2).isNone)
     s!"{repr (moved.tabCheck? 0)}"
   -- the dash is the word of an engine that runs: none beside a declaration of a document whose
   -- engine is stopped, gone, no longer confirmed or refused; what was found wrong stays
   let dashOf (e : EngineRun) :=
-    (Chrome.declMark (sDash.applyEngineUpdate (report path none (some e))) 0).map (·.2)
+    (Chrome.declMark (sDash.reported (report path none (some e))) 0).map (·.2)
   let bad := { ds with
     decls := ds.decls.map fun d => { d with status := .error, kernel := .notRun } }
-  let sBad := (s.applyEngineUpdate { path := some path, declStatus := some bad }).applyEngineUpdate
+  let sBad := (s.reported { path := some path, declStatus := some bad }).reported
     (report path none (some .stopped))
   check "verdicts: gutter: no dash beside a declaration while the document's engine is stopped, no \
       longer confirmed, restricted or none; a busy engine's dash and a stopped engine's error stay"
@@ -439,15 +439,16 @@ def gutter (check : Check) : IO Unit := do
       (Chrome.declMark sBad 0).map (·.2) == some .failed)
     s!"{repr (dashOf .stopped)} {repr (dashOf .busy)} {repr ((Chrome.declMark sBad 0).map (·.2))}"
   -- statuses whose count of leading current lines is not known (after a reload) mark nothing
+  let sDash := sDash.reported (report path (some gen) (some .ready))
   let stale := sDash.modifyDoc fun d => { d with declFresh := none }
   check "verdicts: gutter: statuses with no count of the lines they still describe mark nothing"
     ((Chrome.declMark sDash 0).isSome && (Chrome.declMark stale 0).isNone) ""
   -- the statuses are of one run of the engine: a finished check reported in a later run draws no
   -- tick from them, also when a report carried them together with a busy item
-  let later := s.applyEngineUpdate { report path (some gen) (some .ready) with run := some 1 }
-  let both := (s.applyEngineUpdate { report path none (some .busy) with declStatus := some ds }
-    ).applyEngineUpdate { report path (some gen) (some .ready) with run := some 1 }
-  let fresh := later.applyEngineUpdate
+  let later := s.reported { report path (some gen) (some .ready) with run := some 1 }
+  let both := (s.reported { report path none (some .busy) with declStatus := some ds }
+    ).reported { report path (some gen) (some .ready) with run := some 1 }
+  let fresh := later.reported
     { path := some path, gen := some gen, run := some 1,
       declStatus := some { ds with run? := some 1 } }
   check "verdicts: one rule: statuses of a run before draw no tick beside the finished check of a \
@@ -472,9 +473,9 @@ def problemsText (check : Check) : IO Unit := do
     (b.problemsEmptyText ==
       "No problems found in the open files or the last build; 2 open Lean files are not checked")
     b.problemsEmptyText
-  let s := b.applyEngineUpdate
+  let s := b.reported
     (report base.docs[0]!.doc.path (some base.docs[0]!.editGen) (some .ready) (some .inline))
-  let s := s.applyEngineUpdate
+  let s := s.reported
     (report base.docs[1]!.doc.path (some base.docs[1]!.editGen) (some .ready) (some .inline))
   check "verdicts: with every open Lean file checked it says no problems, plainly"
     (s.problemsEmptyText == "No problems in the open files or the last build") s.problemsEmptyText

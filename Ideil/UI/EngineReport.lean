@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Std.Data.HashMap
 
 /-!
 # What the engine reports about the active document
@@ -12,6 +13,13 @@ facts as data: `EngineRun` (is the document's worker checking, idle, stopped, or
 verified re-check after a save). The engine bridge sends each with its label
 (`EngineUpdate.engineRun`, `kernelRun`, `checkRun`), so the tabs' check state (`TabCheck`) and the
 status bar's item colours read the data and never the label's text: one source for both.
+
+`DocVerdict` is the three items of one document, each with the generation of the text it was said
+of. It is never kept with a tab: `Board` is what the engines of the open documents say now, as the
+engine bridge last published it, one row per tab under the path the tab names its file by and for
+the tab that handed its engine the text (`Board.Row.uid`). A tab's marks are derived from its row
+at the moment they are drawn (`Board.find?`, `State.verdictOf`); a tab that has another path, is
+another tab, or holds another text than the row names has no verdict.
 -/
 
 namespace Ideil.UI
@@ -31,9 +39,11 @@ inductive EngineRun where
   | ready
   /-- The worker stopped or failed: the file is not checked until the engine restarts. -/
   | stopped
-  /-- The last check is no longer confirmed (`why`: a build product it imported changed, its
-  worker does not answer, no engine is kept for it while its tab is hidden): the file is checked
-  again when its tab is shown. -/
+  /-- No statement of a running engine stands behind the document now (`why`: a build product it
+  imported changed, its project's toolchain or lakefile changed, its engine does not state a
+  finished check or began another run, its second check had not ended when its tab was hidden, no
+  engine is kept for it, the engine holds another tab's text of the same file): the file is
+  checked again when its tab is shown. -/
   | unconfirmed (why : String)
   /-- The engine finished the text version the report names, but Lake gave no answer for the file
   (`why`: its lookup took too long, was stopped, failed, or reported imports that are not built),
@@ -117,10 +127,17 @@ def isVerdict : CheckRun → Bool
   | .accepted | .declined _ | .rejected _ | .failed _ => true
   | _ => false
 
+/-- When the verified re-check runs, for the reasons a mark gives: after every save, and once
+after the file is opened or its engine starts again when it has no errors; each time with its tab
+shown and its engine at rest. -/
+def recheckWhen : String :=
+  "the re-check runs after a save, and after an open or a restart of its engine when the file \
+    has no errors, while its tab is shown"
+
 /-- Why the re-check gave no acceptance although nothing went wrong (none asked for yet, switched
 off, no checker on this route), if so: the file is then elaborated but not re-checked. -/
 def notRun? : CheckRun → Option String
-  | .none => some "not re-checked yet (the re-check runs on save)"
+  | .none => some s!"not re-checked yet ({recheckWhen})"
   | .off => some "the re-check is switched off"
   | .unavailable why => some s!"no second checker on this route ({why})"
   | _ => Option.none
@@ -133,10 +150,11 @@ def qualifier? : CheckRun → Option String
 
 end CheckRun
 
-/-- What the engine last reported of one document's check, kept with the document
-(`EditorDoc.verdict`) as its diagnostics are, so that a tab that is not shown says exactly its own
-last verdict. Each item carries the `EditorDoc.editGen` of the text it was reported for: an item
-whose generation is not the document's current one describes an older version of its text. -/
+/-- What an engine says of one document's check: its engine, kernel and re-check items. Each item
+carries the `EditorDoc.editGen` of the text it was said of: an item whose generation is not the
+tab's present one describes another version of its text. The engine bridge keeps one beside each
+engine for each document the engine holds and publishes them as the `Board`; a tab has the
+verdict of its row and keeps none of its own. -/
 structure DocVerdict where
   /-- The engine item (`EngineRun`) and the text generation it was reported at. -/
   engine : Option (EngineRun × Nat) := none
@@ -204,5 +222,51 @@ def replayPassedAt? (v : DocVerdict) (gen : Nat) : Option Nat :=
   | _ => none
 
 end DocVerdict
+
+/-- What the engines say of the open documents, as the engine bridge last published it: the
+bridge builds it from the records it keeps beside each engine, never from what a tab showed
+before, and the reducer replaces the board it holds as a whole (`EngineUpdate.board`). The only
+values of this type are the empty board and what `Board.ofRows` makes of the bridge's rows. -/
+structure Board where
+  private mk ::
+  /-- The rows, by the path a tab names its file by (`Document.path` as a string). -/
+  private rows : Std.HashMap String (Nat × DocVerdict) := {}
+deriving Inhabited
+
+namespace Board
+
+/-- One row of a board: what an engine says of the file a tab names by `path`. -/
+structure Row where
+  /-- The path the tab names its file by. -/
+  path : String
+  /-- The tab the statement is of (`EditorDoc.uid`): the one whose text the engine was handed.
+  Another tab of the same path (closed and opened again) or of the same file under another name
+  is not it. -/
+  uid : Nat
+  /-- What the engine says: its items, each with the generation of that tab's text it is of. -/
+  verdict : DocVerdict
+deriving Repr, BEq, Inhabited
+
+/-- The board with no row: nothing is said of any document. -/
+def empty : Board := ⟨{}⟩
+
+/-- The board of `rows` (a later row of a path replaces an earlier one). The engine bridge's
+publishing step is its one caller in the product (`LeanTests/Reach` holds the list). -/
+def ofRows (rows : Array Row) : Board :=
+  ⟨rows.foldl (init := {}) fun m r => m.insert r.path (r.uid, r.verdict)⟩
+
+/-- What the board says of the tab `uid` whose file is named `path`: its row's verdict when the
+row is of that same tab; `none` when the path has no row, the row is of another tab, or the tab
+has no identity yet (`uid = 0`). One hash of the path. -/
+def find? (b : Board) (path : String) (uid : Nat) : Option DocVerdict :=
+  match b.rows[path]? with
+  | some (u, v) => if u == uid && uid != 0 then some v else none
+  | none => none
+
+/-- The rows of the board, in no order. -/
+def toRows (b : Board) : Array Row :=
+  b.rows.fold (init := #[]) fun acc path (uid, verdict) => acc.push { path, uid, verdict }
+
+end Board
 
 end Ideil.UI

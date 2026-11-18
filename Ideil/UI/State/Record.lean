@@ -275,6 +275,13 @@ structure State where
   kernelRun : KernelRun := .unknown
   /-- What the check item says, as data (`EngineUpdate.checkRun`). -/
   checkRun : CheckRun := .none
+  /-- What the engines say of the open documents, as the engine bridge last published it
+  (`EngineUpdate.board`, replaced as a whole by `State.applyEngineUpdate` and written nowhere
+  else): every mark of a tab, of the gutter and of the status bar's check item is derived from
+  it when drawn (`State.verdictOf`). -/
+  board : Board := Board.empty
+  /-- The next tab identity to give (`EditorDoc.uid`, `State.withUids`). -/
+  nextUid : Nat := 1
   /-- Bottom build pane: the `lake build` output, the panel's visibility and height. -/
   build : BuildPanel := {}
   /-- Internal clipboard: the fallback for Ctrl-V when the platform has none (TUI). -/

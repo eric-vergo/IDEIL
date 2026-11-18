@@ -133,7 +133,8 @@ def engineRefusal? (s : State) (feature : String) : Option String :=
   (s.engineRefusals.find? (·.1 == feature)).map (·.2)
 
 /-- Merge an engine update into the state: the labels, the message, the build output and the
-blueprint mirror always; the doc-level fields only when the update is for the active document
+blueprint mirror always; the board of the engines' statements as a whole when the update carries
+one (`EngineUpdate.board`); the doc-level fields only when the update is for the active document
 (`EngineUpdate.path`), with the infoview update and the navigation answers queued. -/
 def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- a new negative verdict after a save replaces "Saved …" with its full text: the status
@@ -153,16 +154,16 @@ def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- doc-level fields only for the document they were computed for: a late answer for a tab
   -- that is no longer active is dropped
   let forActive := match u.path with | some p => p == s.doc.path | none => true
-  -- the engine, kernel and re-check items are kept with the document they are for, at its text's
-  -- generation (`EditorDoc.verdict`): a tab shows its own last verdict, never another tab's
-  let about := u.path.getD s.doc.path
-  -- (a tab of either group; the generation is the one the report names, `EngineUpdate.gen`)
-  let s := if u.engineRun.isNone && u.kernelRun.isNone && u.checkRun.isNone then s else
-    s.mapAllDocs fun d =>
-      if d.doc.path == about && d.kind == .text then
-        { d with verdict :=
-            d.verdict.record u.gen d.editGen u.engineRun u.kernelRun u.checkRun u.run }
-      else d
+  -- what the engines say of the open documents: the bridge's board replaces the one held, as
+  -- a whole (the one place `State.board` is written); no tab keeps a verdict of its own
+  let s := match u.board with
+    | some b => { s with board := b }
+    | none => s
+  -- an engine has reported on the active tab (`EditorDoc.heard`)
+  let hears := forActive && (match u.engineRun with
+    | some .ready | some .busy | some .stopped | some (.noProject _) => true
+    | _ => false)
+  let s := if hears && !s.cur.heard then s.modifyDoc fun d => { d with heard := true } else s
   let s := if forActive then
       (s.modifyDoc fun d => { d with diagnostics := u.diagnostics.getD d.diagnostics,
                                      goalsText := u.goalsText.getD d.goalsText,

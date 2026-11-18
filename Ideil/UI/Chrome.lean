@@ -109,7 +109,7 @@ def declShown (s : State) (line : Nat) : Option UIDeclStatus := do
   -- (no count of leading lines the statuses still describe: none of them is current)
   let n ← s.cur.declFresh
   if d.stop.line - d.sel.line + line ≥ n then none
-  return { d with kernel := s.cur.declKernel d }
+  return { d with kernel := s.cur.declKernel (s.verdictOf s.cur) d }
 
 /-- The mark of buffer line `line` of the active document (`declShown`, `declGlyph`). The tick
 (`proved`) and the ring (`replayed`) are shown only under the document's rule
@@ -117,10 +117,14 @@ def declShown (s : State) (line : Nat) : Option UIDeclStatus := do
 present generation, the statuses those of that run, the re-check's or replay's verdict of that
 same generation, and for the tick a saved buffer; so not while the engine checks again after a
 restart, is stopped or no longer confirmed, not while a re-check is asked for or runs, and not for
-a document of which no engine item was reported. For a file checked without the project's
+a document of which no engine says anything now. While the document is checked again after an
+edit, a declaration that ends above the edit keeps its dash (`EditorDoc.declFresh`): the engine
+elaborated it in this run and the text up to it is the same; it says nothing of the file as a
+whole, which the tab says is being checked. For a file checked without the project's
 settings (`EngineRun.noProject`) the dash is not shown either; and neither the dash nor the mark
 of a declaration still being elaborated is shown while the document's engine item says stopped,
-no longer confirmed, restricted or none: no engine stands behind them then. -/
+not confirmed, restricted or none, or nothing is said of the tab at all: no engine stands behind
+them then. -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let d ← declShown s line
   let (g, kind) ← declGlyph d
@@ -129,7 +133,10 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   -- whose engine is stopped, gone, no longer confirmed or refused by trust: no engine stands
   -- behind either (what it found wrong stays shown)
   if kind == .elaborated || kind == .pending then
-    match s.cur.verdict.engine with
+    match (s.verdictOf s.cur).engine with
+    -- nothing is said of the tab now (no engine holds it under its present name): the dash and
+    -- the mark of a declaration being elaborated have nothing behind them
+    | none => none
     | some (.noProject _, _) => if kind == .elaborated then none
     | some (.stopped, _) | some (.unconfirmed _, _) | some (.restricted, _) | some (.none, _) =>
       none
