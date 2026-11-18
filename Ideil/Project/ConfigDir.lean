@@ -140,8 +140,10 @@ existing ancestor's real path followed by the rest, so a folder's spelling is a 
 files' whichever spelling named them. The one such spelling for the trust records
 (`Ideil.Project.Trust.canonical`). -/
 def canonicalPath (p : System.FilePath) : IO String := do
-  let cwd ← IO.currentDir
-  let abs := if p.isAbsolute then p else cwd / p
+  -- (the current directory is asked for only by a relative path, and a path that leads somewhere
+  -- is resolved in one call: this runs for every open tab several times a second)
+  let abs ← if p.isAbsolute then pure p else pure ((← IO.currentDir) / p)
+  if let some r ← realPath? abs.toString then return r
   let mut d := abs
   let mut rest : List String := []
   for _ in [0:64] do

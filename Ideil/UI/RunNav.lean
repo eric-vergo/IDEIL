@@ -600,7 +600,8 @@ def navMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 def navTick (s : State) : State × Array Cmd := Id.run do
   let inbox := s.navInbox
   let s0 := s
-  let mut s := { s with navInbox := #[] }
+  -- (no answer queued: the state is left as it is, not copied, on the ticks of an idle editor)
+  let mut s := if inbox.isEmpty then s else { s with navInbox := #[] }
   let mut cmds : Array Cmd := #[]
   for a in inbox do
     s := { s with navAnswered := max s.navAnswered a.id }  -- the slot is free again

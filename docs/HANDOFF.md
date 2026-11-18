@@ -140,6 +140,15 @@ the repository and not guaranteed to last).
    `verso-slides` at the generator's pins) are in `<session>/keep/generator-sources/`; point
    `IDEIL_GENERATOR_SOURCES` (colon-separated checkout folders) at a copy for `scripts/generator-build.sh` and
    `bundle-app.sh`; without them the bundle needs `--no-generator`.
+   **A stale `generator/.lake/packages`** (a folder at another revision than `generator/lake-manifest.json`
+   pins, or a pinned package missing: the main checkout's had VersoBlueprint at `9f7cabb5` for the pinned
+   `08a5079d` and no `pilean`) is refreshed from local sources by `bash scripts/generator-build.sh` in that
+   checkout, with `IDEIL_GENERATOR_SOURCES` set as above: each folder that is not at its pin is replaced by an
+   APFS copy or a local clone of a checkout that holds the revision (the sources in the script's header:
+   the folders named, `manual/.lake/packages`, the checkout's own `.lake/packages` for `pilean` and
+   `leantex`, the clones beside the repository, the test projects), and the script says which folder was at
+   which revision. When no local checkout holds the pinned revision it fails, names the package and the
+   revision the folder is at, and leaves the folder; nothing is fetched without `--fetch`.
 7. **The figures flow** (`tests/gui/app-flows.sh figures`) skips unless `APP_FLOWS_PILEAN` names a PILean checkout whose
    example generator is built (`verso/example`); use a local clone of `/Users/eric/Github/PILean` at the pin.
 

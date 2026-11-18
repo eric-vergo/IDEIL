@@ -119,8 +119,9 @@ tag := "marks-editor"
   * It means
   * It does not mean
 * * `idle` after the engine's name
-  * the running engine says it has finished the file as it is now, with the imports as they are
-    built now
+  * the running engine says it has finished the file as it is now, with the imports as they were
+    built when IDEiL last asked it (the list after this table says how long a change outside
+    IDEiL can go unnoticed)
   * that the file has no errors
 * * `–` (a dim dash) beside a theorem
   * Lean's elaborator finished its proof without errors or `sorry`
@@ -159,8 +160,8 @@ tag := "marks-editor"
   * no goals remain at this point of the proof, as Lean's elaborator sees it
   * that the theorem's declaration is finished
 * * `–` (a dim dash) on a tab
-  * Lean's elaborator reported no errors or warnings for the tab's file, as it is now and with
-    its imports as they are built now
+  * Lean's elaborator reported no errors or warnings for the tab's text as it is now, with its
+    imports as they were built when IDEiL last asked the file's engine
     ({ref "files"}[Files, Tabs and Editor Groups] lists the tab's states)
   * that a kernel or a second checker accepted this version: an unsaved file, and a file checked
     with the re-check switched off, never get more than this. It is not a tick
@@ -232,15 +233,36 @@ the file and the second checker has accepted it again. The dim dash beside a dec
 only while an engine checks or has checked the file: not while the file's engine is stopped, the
 tab says `?`, or the folder is restricted.
 
-Some things change without anyone telling IDEiL, and it finds them by asking. A hidden tab whose
-worker ended keeps its mark for at most a quarter of a second. A project whose `lean-toolchain`
-or lakefile changed is noticed within two seconds under every tab: the file you are looking at
-is checked again by itself, with the project's settings read again, and the project's other
-tabs say `?`. An import built again outside IDEiL is noticed within two seconds for the file you
-are looking at and, for the other tabs, as their engines are asked in turn (every two seconds
-each unless they track more than 20000 built files between them). A symbolic link on a tab's
-path that is given another target is noticed within a quarter of a second, and the file the tab
-now names is checked.
+Some things change without anyone telling IDEiL, and it finds them by asking; until it has
+asked, a mark is the one from before.
+
+* *A worker that ended* under a hidden tab: IDEiL reads the hidden tabs' engines about four
+  times a second, so in the terminal UI the mark goes within about a third of a second after
+  the engine has seen its worker's output end. The window redraws a mark that changed with
+  nothing typed or moved at most twice a second, so there it can take up to about a second.
+* *A worker that stops answering without ending* (it is stopped, or hangs) after it finished
+  the file: found when IDEiL next asks about the imports and gets no answer for a second and a
+  half, which is within about three and a half seconds for the file you are looking at. Its tab
+  says `?`, "its engine does not answer", the engine item reads `○ (not answering)`, and the
+  dashes beside its declarations go. The file shown next is not held up by it. A worker that
+  stops answering while it is still checking the file reads as checking.
+* *The project's settings*: `lean-toolchain`, the lakefile and `lake-manifest.json`, of the
+  project and of every package it has on disk (one required by path, one cloned under
+  {file}`.lake/packages`). A change is noticed within two seconds under every tab: the file you
+  are looking at is checked again by itself, with the project's settings read again, and every
+  other tab of the project says `?` until you show it, also when the change would not alter
+  that file's result.
+* *An import built again outside IDEiL*: within two seconds for the file you are looking at.
+  The other tabs' engines are asked in turn, every two seconds each unless they track more than
+  20000 built files between them; five hidden tabs that import Mathlib lost their tick up to
+  5.3 seconds after the build. An imported source that is edited and not built changes no
+  mark: Lean itself would still use the built file.
+* *A symbolic link on a tab's path given another target*: within about a third of a second, and
+  the file the tab now names is checked.
+* *A project on another Lean version* is checked by that version's own language server, which
+  is asked nothing about a file whose tab is hidden: when the server's worker for such a file
+  ends, or the server is stopped without ending, the hidden tab keeps its dash until you show
+  it. A build made outside IDEiL is not noticed there either.
 
 One file has one tab. Opening a file that is already open under another spelling of its path
 (through a linked folder, as `/tmp/…` and `/private/tmp/…`, in another letter case on a volume

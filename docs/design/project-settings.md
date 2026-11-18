@@ -69,15 +69,22 @@ side (why Lake is a subprocess, what an engine does with the answer, the routes 
 `engine-pool-and-lake.md`.
 
 Answers are cached per (workspace root, file) in the app's process only, with the stamps
-(modification time in seconds and nanoseconds, and size) of the watched files: `lakefile.lean`,
-`lakefile.toml`, `lake-manifest.json` and `lean-toolchain` in the root, each also when it is created
-or removed (`watchedFiles`). A changed stamp runs Lake again; a finished build forgets the
-workspace (`invalidate`). An answer with a warning is not cached.
+(modification time in seconds and nanoseconds, and size) of the workspace's settings
+(`settingsScan`): `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and `lean-toolchain`
+(`watchedFiles`) in the root and in the folder of every package Lake has on local disk for the
+workspace (each package of the root's manifest: a path package, a clone under `.lake/packages`; and
+each folder a lakefile requires by path, followed through those packages' lakefiles), each also when
+it is created or removed. The scan is bounded (64 folders, 1 MiB of a file, 8 MiB in all), reads
+with the bounded control-file reader and runs no Lake. A changed stamp runs Lake again; a finished
+build forgets the workspace (`invalidate`), and so does **Restart Engine**, which therefore always
+asks Lake again. An answer with a warning is not cached. The number an engine is created for
+(`settingsToken`, `proved-and-marks.md`) reads the same list and compares a hash of each text as
+well, so a file rewritten with its size and time kept is found there.
 
 ### The project record
 
 The first full lookup in a workspace also fills its `ProjectRecord`, kept per root in the app's
-process (never on disk) and valid while the watched files keep their stamps: the project-wide roots
+process (never on disk) and valid while the workspace's settings keep their stamps: the project-wide roots
 (Lake's `LEAN_PATH` plus `projectLibDirs`), `LEAN_SRC_PATH`, the options of the file whose lookup
 made it, and whether the project has precompiled libraries. The record is made only from a
 successful `lake env`.

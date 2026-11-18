@@ -403,12 +403,14 @@ def classes : Array Class := #[
         "its definition"⟩,
       ⟨`Ideil.UI.EngineBridge.Poll, `Ideil.UI.EngineBridge.publish, .verdict,
         "the one place the editor's board is made: from the engines' records, each held against \
-          its engine"⟩,
+          its engine; a statement its engine no longer stands behind is taken back in the record"⟩,
       ⟨`Ideil.UI.EngineBridge.Poll, `Ideil.UI.EngineBridge.poll, .verdict,
         "the status step: what the followed document's engine says, recorded only while \
-          nothing was handed to it since its status was read"⟩,
+          nothing was handed to it since its status was read; another run of the engine, or a \
+          path that leads to another file, takes back what it said"⟩,
       ⟨`Ideil.UI.EngineBridge.Poll, `Ideil.UI.EngineBridge.takeInputs, .verdict,
-        "takes a statement back: the inputs or the project's settings behind it changed"⟩,
+        "takes a statement back: the engine gave no answer, or the inputs or the project's \
+          settings behind it changed"⟩,
       ⟨`Ideil.UI.EngineBridge.Ops, `Ideil.UI.EngineBridge.openOp, .verdict,
         "the one place an engine is created: wrapped with its record before it is kept or used"⟩,
       ⟨`Ideil.UI.Scene.Build, `Ideil.UI.Scene.Build.said, .verdict,

@@ -590,8 +590,10 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   every other tab the statement of its file's engine, held against that engine as it is read then
   ({name Ideil.UI.EngineBridge.liveVerdict}`liveVerdict`: the tab's lines are the statement's, the
   same run, no error, the same finished version). It does so whenever a record changed
-  ({name Ideil.UI.EngineBridge.Shared.rev}`Shared.rev`), when trust may have changed, and every
-  {name Ideil.UI.EngineBridge.Config.holdMs}`Config.holdMs` (250 ms). So a file or folder renamed
+  ({name Ideil.UI.EngineBridge.Shared.rev}`Shared.rev`), when trust may have changed, and at the
+  first poll {name Ideil.UI.EngineBridge.Config.holdMs}`Config.holdMs` (250 ms) after the last
+  such reading. What an engine no longer stands behind is taken back in its record there
+  ({name Ideil.UI.EngineBridge.Guard.qualify}`Guard.qualify`). So a file or folder renamed
   in the Explorer, trust taken back, a worker that ended or was replaced under a hidden tab, and
   a second tab of the same file each leave the tab without a mark, with no code of their own.
   `lake exe ideil-reach check` (the class `verdict`) lists the declarations that may call
@@ -602,16 +604,27 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
 * An engine is shut down by `release` and `releaseAll`, lets a document go by `releaseDoc`, and
   leaves the front by `detach`.
 * The project's settings are inputs: every round of questions about the inputs compares, for
-  every engine, {name Ideil.UI.EngineBridge.settingsToken}`settingsToken` of its project (the
-  text, modification time and size of {file}`lean-toolchain`, the lakefiles and the manifest)
-  with the one it was created for. A difference opens the followed document anew with its
+  every engine, {name Ideil.UI.EngineBridge.settingsToken}`settingsToken` of its project with
+  the one it was created for: a 64-bit hash of the text, the modification time and the size of
+  every file {name Ideil.Project.settingsScan}`Project.settingsScan` lists, which are
+  {file}`lean-toolchain`, the lakefiles and the manifest of the workspace's folder and of every
+  package Lake has on local disk for it (a path dependency, a clone under
+  {file}`.lake/packages`; at most 64 folders, nothing fetched, Lake not run). Lake's cached
+  answers are kept under the stamps of that same list
+  ({name Ideil.Project.stampOf}`Project.stampOf`), and Restart Engine forgets them and creates
+  a new engine ({name Ideil.UI.EngineBridge.Local.relookup}`Local.relookup`). A difference opens the followed document anew with its
   project looked up again ({name Ideil.UI.EngineBridge.Local.reopen?}`Local.reopen?`) and takes
   back what the project's other engines said; such an engine is replaced when its tab is shown.
 * Each engine is asked about its inputs on a task of its own, and a round waits
   {name Ideil.UI.EngineBridge.Config.inputsAnswerMs}`Config.inputsAnswerMs` (1.5 s) for the
-  answers: an own engine that stays silent (its worker is stopped or hangs) is not confirmed and
-  is not asked again while that question is out
-  ({name Ideil.UI.EngineBridge.Shared.inputsSilent}`Shared.inputsSilent`).
+  answers: an own engine that stays silent (its worker is stopped or hangs) has what it said
+  taken back in its record, in front or kept
+  ({name Ideil.UI.EngineBridge.noAnswerWhy}`noAnswerWhy`), and is not asked again while that
+  question is out ({name Ideil.UI.EngineBridge.Shared.inputsSilent}`Shared.inputsSilent`, by
+  the engine's own key, so the engine of the tab shown next is asked at once). The followed
+  tab's row is read from that record while its engine is not confirmed, so the tab says `?` and
+  its gutter shows no dash. A record holds a statement that claims a finished check only while
+  the last thing the bridge learned of its engine was a confirmation.
 * The engines of the tabs that are not the followed one are asked about their inputs in turn,
   as many a round as track {name Ideil.UI.EngineBridge.Config.inputsBudget}`Config.inputsBudget`
   build products between them.

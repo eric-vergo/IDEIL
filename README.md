@@ -105,12 +105,21 @@ bash scripts/qa.sh --quick
 ```
 
 runs the build with warnings as errors, the unit suites, the suite that drives the GUI's code
-without a window, the terminal suite (the real `ideil` in a pseudo-terminal), the engine suite, the
+without a window, the terminal suite (the real `ideil` in a pseudo-terminal), the engine's unit
+program (`ideil-engine-test`), the
 fuzz targets, the proofs with their axiom check, the static checks (style, layering, the ledger of
 non-Lean files, the reach of the built programs, documentation coverage) and the manual's build. It
 prints one line per stage and one summary line. The suites run under a scratch home folder and do
 not read or write your
 settings.
+
+```sh
+bash tests/engine/run.sh
+```
+
+runs the engine suite, which the quick gate leaves out: the engine program in its three modes
+against fixtures, and against the language servers of other Lean versions where those toolchains
+are installed.
 
 ```sh
 bash scripts/proofs-check.sh
@@ -185,6 +194,22 @@ wants to make a mark say more than is true.
   does not cover what you open or type yourself (a file you open by name, a command in the terminal
   panel, your own git commands). The manual's page *Opening Projects You Did Not Write* and
   section 4 of [`docs/SECURITY.md`](docs/SECURITY.md) say what is and is not covered.
+- A check mark on a tab says what the file's engine said when IDEiL last asked it, and some
+  changes are found only by asking ([`docs/proved/MARKS.md`](docs/proved/MARKS.md) has every
+  bound):
+  - An import built again outside IDEiL is noticed within two seconds for the file you are
+    looking at. The engines of hidden tabs are asked in turn: in a project that imports Mathlib,
+    five hidden tabs lost their tick up to 5.3 seconds after the build (the rule gives 6).
+  - An imported source that is edited and not built changes no mark: Lean itself would still use
+    the built file.
+  - Any change of the project's settings (`lean-toolchain`, a lakefile or manifest, of the
+    project or of a package it has on disk) turns every hidden tab of the project to `?` until
+    it is shown, also when the change would not alter the file's result.
+  - A worker that stops answering without ending is found after about three and a half seconds
+    when it had finished the file; one that stops while it is still checking reads as checking.
+  - A project on another Lean version is checked by that version's own language server. A build
+    made outside IDEiL is not noticed there, and a hidden tab keeps its dash when the server's
+    worker for its file ends or the server stops answering, until the tab is shown.
 - Go to Symbol in Workspace is ordered by a port of VS Code's fuzzy scorer, and the wheel and
   split view follow ports of VS Code's logic ([`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md) names
   the sources). Behaviour modelled on VS Code is not a claim of identical behaviour.

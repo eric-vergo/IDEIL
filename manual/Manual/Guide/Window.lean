@@ -226,7 +226,8 @@ While the bar is hidden, nothing it showed is lost:
   (`L?` in the terminal UI) when the file was checked without the project's settings because Lake
   gave no answer for it (its hover says why), and a lock on a
   read-only file. The double tick is the only tick. Each tab says what
-  its file's engine says of it and of its text as it is now, asked again as the tab is drawn:
+  its file's engine said of it and of its text as it is now when IDEiL last read the engines
+  (several times a second; {ref "marks-editor"}[What the Marks Mean] has the bounds):
   `✓✓` only for a check of its
   current text, never for another file's or an earlier version's, and never for something the bar
   would have qualified. Resting the pointer on the tab shows the

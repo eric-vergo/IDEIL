@@ -203,18 +203,41 @@ process; `Engine.InputsState`). The bridge asks before it reports `ready`, then 
 (`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the message "Checking
 again: P.A was rebuilt since this file was checked" (`inputsChangedMessage`) and takes back what a hidden
 one's engine said (`Guard.qualify`: `unconfirmed`, `?`). The project's settings are inputs too: every round
-compares, for every project an engine was created for, the text, modification time and size of
-`lean-toolchain`, the lakefiles and the manifest with what they were when the engine was created
-(`settingsToken`). Each engine is asked on a task of its own and a round waits 1.5 s for the answers
+compares, for every project an engine was created for, a hash of the text, the modification time and the
+size of each settings file with what they were when the engine was created (`settingsToken`). The settings
+are the `lean-toolchain`, the lakefiles and the manifest of the workspace's own folder and of every package
+Lake has on local disk for it (`Project.settingsScan`, "The settings reach into the packages" below); a
+difference opens the shown document anew with its project looked up again and takes back what the project's
+other engines said. Each engine is asked on a task of its own and a round waits 1.5 s for the answers
 (`Config.inputsAnswerMs`): an own engine that stays silent (a stopped or hanging worker, which still
-"states" the finished check it stated before) is not confirmed, and delays no other engine; a difference opens the shown document anew with its project looked up again and takes
-back what the project's other engines said. A file written while or after the import ran counts as changed. Every restart
+"states" the finished check it stated before) has what it said taken back in its record, in front or not,
+and its tab says `?`, "its engine does not answer". The engine is kept as silent under its own key, so the
+engine of the tab shown next is asked at once; an answer that comes after the wait is read by nobody, and
+the engine is asked again when its question has returned. A file written while or after the import ran counts as changed. Every restart
 of the shown document's engine forgets the kernel and re-check verdicts and the declaration statuses of the
 run before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its tab is
 shown and its engine restarts.
 
 The external engine (a project on another toolchain) does not list its inputs (`InputsState.untracked`): its
-documents are checked again when a build IDEiL started ends.
+documents are checked again when a build IDEiL started ends. Its server is asked nothing about a file whose
+tab is hidden, so the end of one file's worker inside the server, or a server stopped without ending, is
+found when the tab is shown (`docs/proved/MARKS.md`, "What is not detected", item 14).
+
+**The settings reach into the packages.** What Lake gives a file depends on the lakefile, manifest and
+toolchain file of every package of the workspace, not only on the four files in its root: a package
+required by path sets its own libraries' options. `Project.settingsScan` lists the four files of the root
+and of each package the root's manifest places on disk (a path package's `dir`, a clone under
+`.lake/packages`) and of each folder a lakefile requires by path, followed through those packages'
+lakefiles, so a dependency of a dependency counts without a manifest. It is bounded (64 folders, 1 MiB of a
+file, 8 MiB in all), reads through the bounded control-file reader, runs no Lake and fetches nothing. Both
+the number an engine is created for (`settingsToken`) and the key Lake's cached answers are kept under
+(`Project.stampOf`) are made from that one list. **Restart Engine** forgets the kept answers of the file's
+workspace and creates a new engine, so it always asks Lake again. Weighed and not taken: asking Lake for the
+package list (`lake` would run on every round, and may fetch); watching only the root's manifest (a path
+dependency's lakefile changes without the manifest changing, which is the case that was missed); comparing
+the texts themselves or a SHA-256 of them in place of the 64-bit hash (the comparison is against an earlier
+state of the user's own files, where a chance collision is about one in 2⁶⁴ and nobody gains by forging
+one; the hash is said to be one wherever the comparison is described).
 
 ### The file behind the tab
 
@@ -331,8 +354,18 @@ Alternatives weighed and not taken:
   again, reach the same number with other text. The statement names the tab and carries the lines.
 - **Ask every hidden engine about its inputs every round.** One `stat` per tracked build product per engine:
   with twenty tabs that import Mathlib about 150,000 a round. Whether the engine runs and states its finished
-  check is read from the bridge's own process for all of them every 250 ms; the inputs are asked in turn
-  under a budget of tracked files, and the settings of every project every round (a handful of `stat`s).
+  check is read from the bridge's own process for all of them at the first poll 250 ms after the last
+  reading; the inputs are asked in turn under a budget of tracked files, and the settings of every project
+  every round: four `stat`s and up to four small reads for each package folder of the project, eleven
+  folders for a project that requires Mathlib.
+- **Let a later reader notice that an engine went silent** (leave the record as it is and hold it against
+  the engine when the board is made). The engine's status is what its supervisor last heard, so a stopped
+  worker still "states" its finished check: the followed tab's own row said it was being checked, and the
+  record behind it kept the statement, which a tab switch then published for the two seconds until the
+  hidden engine's own turn came. A record that the bridge corrects the moment it learns something has no
+  such window: no answer, a changed import, changed settings, another run and a path that leads elsewhere
+  each take the statement back where they are found, and the followed tab's row is read from that same
+  record while its engine is not confirmed.
 - **A second counter for replaced workers beside the op epoch** (the run as their sum, compared in each
   answer's branch). Every branch that takes an answer must then compare both, and one that compares the
   epoch alone takes the old worker's answer. With one number no branch can compare the wrong one.
@@ -347,7 +380,11 @@ path and identity rules, the states of "one rule"), the reach gate's class `verd
 or make a board), and the terminal cases with the real engine in `tests/pty/test_verdict_currency.py`
 (renamed file, renamed folder, Stop Trusting, a replaced worker) and `tests/pty/test_verdict_ground.py` (one
 file under two spellings, a session under another spelling, quick switches, a changed toolchain, a changed
-lakefile, a link given another target, a killed hidden worker).
+lakefile, a link given another target, a killed hidden worker, the shown tab's worker stopped and another
+tab shown, the lakefile of a package required by path); the oracle's stand-ins can fall silent, answer
+late and answer across a restart (`noAnswer`), and `LeanTests/ProjectSettings.lean` checks the list of
+settings files and its bounds. `scripts/verdict-plants.py` plants the old behaviours one at a time into a
+scratch copy and runs these checks on it.
 
 ## Declaration status
 
@@ -576,9 +613,17 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
 10. **The verdict oracle uses stand-in engines**; the real engines' production of "finished" is tested end to
     end only by the pty cases and the scripted GUI flows.
 11. **What the world changes without telling the editor is found by asking**, so a mark can stand for a
-    bounded time after it: a worker of a hidden tab that died or was replaced (250 ms), a link on a tab's
-    path given another target (250 ms), a project's `lean-toolchain` or lakefile changed (2 s), a worker that
-    stops answering without ending (its next question plus 1.5 s). `docs/proved/MARKS.md`, "The construction", has the table.
+    bounded time after it: a worker of a hidden tab that died or was replaced (the first poll 250 ms after
+    the last reading of the engines), a link on a tab's path given another target (the same), a settings
+    file of the project or of a package it has on disk changed (2 s), a worker that stops answering without
+    ending while it states a finished check (its next question plus 1.5 s: 3.5 s for the shown tab, its
+    turn plus 1.5 s for another). A worker that stops answering while it is busy with a text reads as busy.
+    Hidden tabs are asked in turn: with five hidden tabs that import Mathlib a tick stood up to 5.3 s after
+    an import was rebuilt outside (the formula gives 6 s). Any change of a settings file turns every hidden
+    tab of the project to `?` until it is shown, also a change that would not alter the file's result. On
+    the external routes a hidden tab's dash is held against the server's own end only.
+    `docs/proved/MARKS.md`, "The construction", has the table, with how often a poll comes in the terminal
+    and in the GUI.
 12. **Two tabs that come to name one file after both are open** do not share a buffer; one of them can show
     marks, the other says why not.
 13. **The manual and some tab hovers call the feature "the verified re-check"** ("Rejected by the kernel: the

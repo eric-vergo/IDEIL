@@ -630,6 +630,7 @@ behaviour	A file is shown as checked only when it was checked with the options i
 behaviour	One rule decides where a second checker's acceptance is shown	marks
 behaviour	A tab keeps no mark of an engine that no longer serves it	marks-editor
 behaviour	What a tick rests on besides the text and the imports	marks-editor
+behaviour	An engine's record never says more than is known of the engine	marks-editor
 behaviour	A worker the engine replaced by itself	marks-editor
 behaviour	The gutter's dash and its mark of a declaration still being elaborated	marks-editor
 behaviour	An editor that cannot start the supervised engine	engines
