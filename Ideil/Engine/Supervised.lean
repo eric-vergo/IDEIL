@@ -842,7 +842,8 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     inputs := do
       match ← call st .inputs q with
       | some (.inputs i) => return i
-      | _ => return .untracked
+      -- no answer is no statement about the inputs: the caller is told so, not "not tracked"
+      | _ => throw (IO.userError "the worker gave no answer about its inputs")
     diagnostics := st.diags.get
     goalsAt := fun pos => do
       match ← call st (.goalsAt pos) q with

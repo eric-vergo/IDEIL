@@ -151,10 +151,12 @@ def startChecks (check : Check) : IO Unit := do
   let pr : Progress := { busy := ← IO.mkRef false, line := ← IO.mkRef none }
   let br ← EngineBridge.new { kind := .supervised } path
   br.loc.modify fun l => { l with noEngine := false, autoShow? := some false }
-  -- a poll while the engine is being created (no engine yet)
+  -- a poll while the engine is being created (no engine yet: the op that creates it is in flight)
+  br.sh.opBusy.set true
   discard <| poll br (stateOn 5)
-  -- the engine is there now; ticks before the next poll ask nothing
+  -- the engine is there now (the op ended); ticks before the next poll ask nothing
   br.sh.engine.set (some (progressEngine st pr))
+  br.sh.opBusy.set false
   IO.sleep (goalsRestMs + 20).toUInt32
   discard <| pollGoals br (stateOn 5)
   settle br

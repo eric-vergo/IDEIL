@@ -442,8 +442,9 @@ structure Shared where
   /-- A round of questions about the engines' inputs is in flight (`startInputs`). -/
   inputsBusy : IO.Ref Bool
   /-- The answers of the last round: the pool key of the engine asked (`""`: the active engine),
-  the op epoch it was asked at, whether the round followed a build, and its answer. -/
-  inputsAnswers : IO.Ref (Array (String × Nat × Bool × Engine.InputsState))
+  the op epoch it was asked at, whether the round followed a build, and its answer (`none`: it
+  gave none in time). -/
+  inputsAnswers : IO.Ref (Array (String × Nat × Bool × Option Engine.InputsState))
   /-- The engines (pool keys; `""`: the engine in front) whose question about their inputs was not
   answered within `Config.inputsAnswerMs` and is still out: counted as unable to say, and not
   asked again until that question returns. -/

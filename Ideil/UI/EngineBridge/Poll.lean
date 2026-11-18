@@ -382,6 +382,9 @@ def settingsWhy : String :=
 engine opened (a symbolic link on it was given another target). -/
 def identityWhy : String := "its path leads to another file than the one that was checked"
 
+/-- Why a document's check is not confirmed when its engine gave no answer about its inputs. -/
+def noAnswerWhy : String := "its engine does not answer"
+
 /-- Why the followed document is opened anew when no engine is kept for the file its path leads
 to. -/
 def noEngineWhy : String := "no engine was kept for the file its path leads to"
@@ -428,10 +431,12 @@ def startInputs (br : Bridge) (active? : Option (Engine.Engine × Nat))
       let asks : Array (String × Nat × Engine.Engine) :=
         (active?.map fun (e, epoch) => ("", epoch, e)).toArray ++
           members.map fun (k, e) => (k, 0, e)
-      let mut waiting : Array (String × Nat × Task (Except IO.Error Engine.InputsState)) := #[]
+      let mut waiting :
+          Array (String × Nat × Task (Except IO.Error (Option Engine.InputsState))) := #[]
       for (k, ep, e) in asks do
         let t ← IO.asTask (prio := .dedicated) do
-          let i ← try e.inputs catch _ => pure .untracked
+          -- (an engine that throws gave no answer)
+          let i ← try some <$> e.inputs catch _ => pure none
           br.sh.inputsSilent.modify (·.filter (· != k))
           return i
         waiting := waiting.push (k, ep, t)
@@ -443,13 +448,13 @@ def startInputs (br : Bridge) (active? : Option (Engine.Engine × Nat))
         if ← IO.hasFinished t then
           let i := match t.get with
             | .ok i => i
-            | .error _ => .untracked
+            | .error _ => none
           br.sh.inputsAnswers.modify (·.push (k, ep, afterBuild, i))
         else
           br.sh.inputsSilent.modify fun ks => if ks.contains k then ks else ks.push k
           -- (answered meanwhile: the mark set a moment ago goes again)
           if ← IO.hasFinished t then br.sh.inputsSilent.modify (·.filter (· != k))
-          br.sh.inputsAnswers.modify (·.push (k, ep, afterBuild, .untracked))
+          br.sh.inputsAnswers.modify (·.push (k, ep, afterBuild, none))
       br.sh.inputsRounds.modify (· + 1)
     finally
       br.sh.inputsBusy.set false
@@ -492,7 +497,16 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
   let answers ← br.sh.inputsAnswers.swap #[]
   if answers.isEmpty then return (loc, ups)
   let epoch ← br.sh.opEpoch.get
-  for (key, ep, afterBuild, i) in answers do
+  for (key, ep, afterBuild, i?) in answers do
+    -- no answer (the engine threw, or stayed silent past `Config.inputsAnswerMs`: its worker
+    -- ended, is stopped or hangs): nothing it said is confirmed
+    let some i := i?
+      | if key.isEmpty then
+          if ep == epoch && !loc.noEngine then loc := { loc with inputsEpoch? := none }
+        else if activeKey != some key then
+          if let some m := (← br.sh.pool.get).find? key then
+            Guard.qualify m.state.guard noAnswerWhy
+        continue
     if key.isEmpty then
       if ep != epoch || loc.noEngine then continue
       match i with
@@ -504,11 +518,7 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
         -- an engine that lists no imports: its documents are checked again after a build
         if afterBuild && loc.kind == .external && loc.restartAt.isNone then
           loc := { loc with restartAt := some now, inputsEpoch? := none }
-        else if loc.kind == .external then loc := { loc with inputsEpoch? := some ep }
-        -- one of IDEiL's own engines that states a finished check and cannot say what it
-        -- imported gave no answer (its worker is stopped, or hangs): nothing is confirmed, and
-        -- it is asked again
-        else loc := { loc with inputsEpoch? := none }
+        else loc := { loc with inputsEpoch? := some ep }
       | .unchanged _ => loc := { loc with inputsEpoch? := some ep }
     else
       if activeKey == some key then continue

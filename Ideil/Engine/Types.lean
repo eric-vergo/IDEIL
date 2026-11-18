@@ -713,7 +713,8 @@ structure Engine where
   /-- Embedded and supervised. Whether the build products the current check imported are still
   the ones on disk (`InputsState`): one `stat` per imported module outside the toolchain, in the
   engine's process (the worker when supervised), never on the caller's frame. `untracked` for the
-  external engine, without a finished header, and when a supervised worker gives no answer. -/
+  external engine and without a finished header; throws when a supervised worker gives no
+  answer (it ended, is stopped, or hangs). -/
   inputs : IO InputsState := pure .untracked
   /-- How many processes this engine has started for its document so far: the number of its
   present run (`EngineStatus.run` is this number as of that status). The supervised engine counts
