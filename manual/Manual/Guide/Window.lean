@@ -209,7 +209,8 @@ While the bar is hidden, nothing it showed is lost:
   they use from imports is taken as given), a dim dash (`–`, not a
   tick) when Lean's elaborator reported no errors or warnings and no second checker has checked
   this text (unsaved changes, the re-check not run yet or switched off),
-  `⟳` while it is checked,
+  `⟳` while it is checked (on the tab you are looking at also while IDEiL confirms what an
+  ended check rests on; on another tab only while its engine itself says it is checking),
   a clock while the second check (a lean4lean replay, the verified re-check) is
   still running, an error mark (and the name in the error colour) when a kernel or the re-check
   rejected it, an unverified mark in the warning colour when no kernel checked it (Lean's own
@@ -217,14 +218,15 @@ While the bar is hidden, nothing it showed is lost:
   verdict), a slashed circle
   when its engine stopped, a shield in restricted mode, a changed mark (`Δ` in the terminal UI)
   when its text changed after its last check while it was not shown (Replace in Files, a reload
-  from disk; it is checked when you show it), a question mark (`?`) when its last check is no
-  longer confirmed (an import was built again, its engine does not answer or started again by
-  itself, no engine is kept for it while its tab is hidden, or its file was renamed; it is
+  from disk; it is checked when you show it), a question mark (`?`) when no running engine stands
+  behind what it showed (an import was built again, the project's toolchain or lakefile changed,
+  its engine ended, does not answer or started again by itself, its second check had not ended
+  when you left it, no engine is kept for it, or the same file is open in another tab; it is
   checked again when you show it), the same question mark
   (`L?` in the terminal UI) when the file was checked without the project's settings because Lake
   gave no answer for it (its hover says why), and a lock on a
   read-only file. The double tick is the only tick. Each tab says what
-  the engine reported of that file and of its text as it is now: `✓✓` only for a check of its
+  its file's engine says of it and of its text as it is now, asked again as the tab is drawn: `✓✓` only for a check of its
   current text, never for another file's or an earlier version's, and never for something the bar
   would have qualified. Resting the pointer on the tab shows the
   state in words with the engine, kernel and checker items and the engine's workers and their

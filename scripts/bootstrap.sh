@@ -17,7 +17,8 @@
 # scripts/toolchain-suites-check.py (rule G) checks that no script runs `elan default` and runs
 # the toolchain step under a scratch ELAN_HOME.
 # Exit status: 0 when every step succeeded (the Node steps left out without Node); 2 on a bad
-# option; otherwise the status of the first failing step (set -e).
+# option; 1 when elan could not install the toolchain (said on stderr, and "Installed" is not
+# printed); otherwise the status of the first failing step (set -e).
 # Shell, not Lean: it runs before anything of IDEiL can be built and only orchestrates installers
 # (elan, pip, npm, curl, git).
 set -euo pipefail
@@ -38,7 +39,11 @@ if [ "$OS" = "Darwin" ]; then
     curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
     export PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"
   fi
-  elan toolchain install "$TOOLCHAIN" || true
+  # (elan's own status decides what is said: an install that failed is not reported as done)
+  if ! elan toolchain install "$TOOLCHAIN"; then
+    echo "bootstrap: elan could not install $TOOLCHAIN (its message is above); the toolchain is not installed" >&2
+    exit 1
+  fi
   # lean-toolchain in the checkout pins the version and elan picks it up there, so the machine's
   # default stays as it was. Outside a Lake project elan's proxy uses the default: IDEiL's external
   # engine on a loose file needs one, which the user chooses.

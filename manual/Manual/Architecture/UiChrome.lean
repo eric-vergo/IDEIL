@@ -110,19 +110,24 @@ build's {env}`IDEIL_STATUS_BAR` hook does
 ({name Ideil.UI.State.withStatusBar}`State.withStatusBar`).
 
 While it is hidden each Lean tab carries its file's check state ({api}`Ideil.UI.State.TabCheck`):
-every tab's from what the engine reported of that document, kept with it
-({name}`Ideil.UI.EditorDoc.verdict`, a {name}`Ideil.UI.DocVerdict`: the items of
+every tab's is derived, each time it is drawn, from what the engine of its file says then
+({name Ideil.UI.State.verdictOf}`State.verdictOf`: the row of
+{name Ideil.UI.State.board}`State.board` for the tab's path, when the row is of that very tab,
+{name Ideil.UI.EditorDoc.uid}`EditorDoc.uid`; a {name}`Ideil.UI.DocVerdict`: the items of
 {api}`Ideil.UI.EngineReport`, {name}`Ideil.UI.EngineRun`, {name}`Ideil.UI.KernelRun`,
-{name}`Ideil.UI.CheckRun`, which the engine bridge sends with each label for the document it names,
-never parsed from the label's text, each with the {name Ideil.UI.EditorDoc.editGen}`editGen` of the
-text the report named, {name Ideil.UI.EngineUpdate.gen}`EngineUpdate.gen`: the generation the bridge
-last handed to the engine, never the document's when the report arrives), its diagnostics and its
-declarations' kernel verdicts. A positive state is a statement of a running engine about that text
+{name}`Ideil.UI.CheckRun`, never parsed from a label's text, each with the
+{name Ideil.UI.EditorDoc.editGen}`editGen` of the text it was said of: the generation the bridge
+last handed to the engine), its diagnostics and its declarations' kernel verdicts. No tab keeps a
+verdict: the engine bridge keeps one record beside each engine and publishes them as the board
+({name Ideil.UI.EngineUpdate.board}`EngineUpdate.board`, replaced as a whole;
+{ref "arch-engine"}[The Lean Engine]). A positive state is a statement of a running engine about that text
 and its inputs: the bridge reports {name Ideil.UI.EngineRun.ready}`EngineRun.ready` only when the
 engine stated the version finished and confirmed that the build products it imported are the ones
-on disk (asked once before, then every two seconds for the shown document, one kept engine of a
-hidden tab per round, every engine when a build ends; a changed import restarts the shown
-document's engine and makes a hidden one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`). The
+on disk (asked once before, then every two seconds for the shown document, the kept engines of
+the other tabs in turn, every engine when a build ends; a changed import restarts the shown
+document's engine and makes a hidden one {name Ideil.UI.EngineRun.unconfirmed}`unconfirmed`), and
+that the project's `lean-toolchain` and lakefiles are the ones the engine was created for
+(compared every two seconds for every project). The
 setup counts like the inputs: while the file's own answer from Lake is still to come for an engine
 started from the project record ({name}`Ideil.Project.ProjectInfo.check?`), and when Lake gave
 no answer for it

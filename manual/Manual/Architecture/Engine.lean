@@ -555,13 +555,16 @@ verdicts and the declaration statuses of the run before (`forgetCheck`).
 
 A kept tab always shows its own text's results, which the pool keeps by these rules:
 
-* A member's key is computed once per tab path
-  ({name Ideil.UI.EngineBridge.docKey}`EngineBridge.docKey`, kept in
-  {name Ideil.UI.EngineBridge.Shared.keys}`Shared.keys`; a
-  file that no longer exists keys by
-  {name Ideil.Project.ConfigDir.canonicalPath}`ConfigDir.canonicalPath`), so a file deleted, moved
-  or
-  renamed outside IDEiL keeps its worker while its tab is open; the active member is found by
+* A member's key is its document's identity, the real path
+  ({name Ideil.UI.EngineBridge.docIdentity}`EngineBridge.docIdentity`, over
+  {name Ideil.Project.ConfigDir.canonicalPath}`ConfigDir.canonicalPath`; a file that no longer
+  exists keys by its nearest existing folder). It is read from the disk again for every open tab
+  on each round the board is made from the engines, at every hand-over of a text, and at a save,
+  a restart and a tab switch ({name Ideil.UI.EngineBridge.rekey}`EngineBridge.rekey`); between
+  those {name Ideil.UI.EngineBridge.docKey}`EngineBridge.docKey` answers from
+  {name Ideil.UI.EngineBridge.Shared.keys}`Shared.keys`. A file deleted outside IDEiL keeps its
+  worker while its tab is open; a tab whose path leads to another file (a link given another
+  target) has no engine for it, and the followed one is opened anew. The active member is found by
   {name Ideil.UI.EngineBridge.Shared.activeKey}`Shared.activeKey`.
 * Each hand-over records the text and generation the member was given
   ({name Ideil.UI.EngineBridge.DocMember.text}`DocMember.text`, `gen`,
@@ -571,27 +574,43 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
 * A restart stops the members trust now refuses (`stopRefused` in `onRestart`); Stop Trusting stops
   every member of the folder, hidden tabs' included, whatever tab is shown. A shut-down supervised
   engine refuses `respawn` and reports {name}`Ideil.Engine.Supervised.stoppedError`.
-* An engine leaves the bridge through one function: `release` is the only caller of
-  {name Ideil.Engine.Engine.shutdown}`Engine.shutdown`,
-  `releaseDoc` of
-  {name Ideil.Engine.Engine.closeDoc}`Engine.closeDoc`,
-  `releaseAll` of
-  {name Ideil.Engine.shutdownAll}`Engine.shutdownAll`,
-  and
-  `detach` alone clears the active engine's refs. Each asks for an audit of the open tabs
-  ({name Ideil.UI.EngineBridge.Shared.audit}`Shared.audit`),
-  which the next `poll` makes (`holdTabs`) and which is made again every
-  {name Ideil.UI.EngineBridge.Config.holdMs}`Config.holdMs`
-  (250 ms) without being asked: a tab, other than the one the bridge follows, whose
-  engine item still claims an engine and for whose file, as the tab names it now, the pool keeps
-  none is reported `unconfirmed`, or `restricted` when trust refuses its folder; a tab whose kept
-  engine is in another run than the one the tab was left in is reported `unconfirmed`; with the
-  audit asked for, every tab of a refused folder is reported `restricted`. So a file or folder
-  renamed in the Explorer (the member of the old path is closed as held by no tab), trust taken
-  back and a worker replaced under a hidden tab each leave the tab without the mark of an engine
-  that no longer serves it. In the reducer {name}`Ideil.UI.EditorDoc.withPath` is the one function
-  that gives an open tab another path, and turns its engine item into `unconfirmed`.
-* A changed project toolchain stops a tab's old member the next time the tab is shown.
+* **No engine without its record.** Every engine the bridge keeps or uses is the one
+  {name Ideil.UI.EngineBridge.Guard.wrap}`Guard.wrap` returned, in `openOp`, the one place an
+  engine is created. Its `openDoc`, `update`, `restart`, `closeDoc` and `shutdown` first drop what
+  its record ({name}`Ideil.UI.EngineBridge.Guard`) says of the documents they touch, so a
+  statement on record is of the text the engine holds and of an engine that was not shut down.
+  A statement ({name}`Ideil.UI.EngineBridge.Said`) names the tab, the generation and the lines of
+  the text handed over, the engine's run and the version it stated finished. The status step of
+  `poll` writes the followed document's ({name Ideil.UI.EngineBridge.Guard.say}`Guard.say`,
+  refused when anything was handed to the engine since its status was read);
+  `takeInputs` takes one back when the inputs or the project's settings changed
+  ({name Ideil.UI.EngineBridge.Guard.qualify}`Guard.qualify`).
+* **The board is made in one place.** {name Ideil.UI.EngineBridge.publish}`EngineBridge.publish`
+  builds what the tabs read from the records: the followed tab's row from this poll, and for
+  every other tab the statement of its file's engine, held against that engine as it is read then
+  ({name Ideil.UI.EngineBridge.liveVerdict}`liveVerdict`: the tab's lines are the statement's, the
+  same run, no error, the same finished version). It does so whenever a record changed
+  ({name Ideil.UI.EngineBridge.Shared.rev}`Shared.rev`), when trust may have changed, and every
+  {name Ideil.UI.EngineBridge.Config.holdMs}`Config.holdMs` (250 ms). So a file or folder renamed
+  in the Explorer, trust taken back, a worker that ended or was replaced under a hidden tab, and
+  a second tab of the same file each leave the tab without a mark, with no code of their own.
+  `lake exe ideil-reach check` (the class `verdict`) lists the declarations that may call
+  `Guard.wrap`, `Guard.say`, `Guard.qualify` and
+  {name Ideil.UI.Board.ofRows}`Board.ofRows`.
+* An engine is shut down by `release` and `releaseAll`, lets a document go by `releaseDoc`, and
+  leaves the front by `detach`.
+* The project's settings are inputs: every round of questions about the inputs compares, for
+  every engine, {name Ideil.UI.EngineBridge.settingsToken}`settingsToken` of its project (the
+  text of `lean-toolchain`, the modification time and size of the lakefiles and the manifest)
+  with the one it was created for. A difference opens the followed document anew with its
+  project looked up again ({name Ideil.UI.EngineBridge.Local.reopen?}`Local.reopen?`) and takes
+  back what the project's other engines said; such an engine is replaced when its tab is shown.
+* The engines of the tabs that are not the followed one are asked about their inputs in turn,
+  as many a round as track {name Ideil.UI.EngineBridge.Config.inputsBudget}`Config.inputsBudget`
+  build products between them.
+* A second switch before the first was carried out leaves what was kept of the tab passed over
+  (`onDocSwitched` keeps a view state only of a tab whose switch was carried out), and a re-check
+  asked for or running when a tab is left stays owed.
 * A late answer of Lake's lookup that restarts an engine also resets the check's bookkeeping;
   `startNav` takes the text's lines and `busy` from `poll`.
 * A document is held by the external member of the innermost project that covers it

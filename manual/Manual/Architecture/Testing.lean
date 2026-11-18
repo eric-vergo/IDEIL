@@ -404,7 +404,9 @@ tag := "arch-testing-gates"
   Checks of the code's shape. The reach gate ({file}`LeanTests/Reach.lean`, `lake exe ideil-reach`)
   reads the environment and the C objects the build produced. For each kind of effect (a process
   start, a load of native code, an import of compiled modules, an elaboration, an evaluation, a
-  file open, a folder listing, the making of a permit) it finds every declaration from which a
+  file open, a folder listing, the making of a permit, and the writing of what an engine says of
+  a document or the making of the board the tabs' marks are derived from) it finds every
+  declaration from which a
   primitive of that kind is reachable along the references the compiler follows
   (`@[implemented_by]`, `@[csimp]` and the unsafe twin of a `partial def` among them), and requires
   it to be a function that takes a permit ({api}`Ideil.Rt.Permit`) or to be named with its kind

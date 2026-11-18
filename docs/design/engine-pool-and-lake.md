@@ -61,10 +61,11 @@ project (`ProjectInfo`), the text it holds and the tab's `editGen` at that text,
 the documents a per-project member holds, and the document's view state (`Local`) when the tab was left.
 
 - `openOp` creates an engine through the single start path `createEngine` (trust and the Lake lookup
-  apply) and adds it under its document's key (`docKey`: absolute, symbolic links resolved, computed
-  once per tab path; `engine-worker.md` gives the rules that keep a key for the life of its tab). A tab
-  opened through a symbolic link and one reached by Go to Definition through the resolved path share one
-  worker.
+  apply), wraps it with its record (`Guard.wrap`: what it says of its documents, emptied by every
+  hand-over and shutdown) and adds it under its document's key (`docKey`: the file's real path, read from
+  the disk again at every hand-over and on every round the tabs are held against the engines;
+  `engine-worker.md` gives the rules). A tab opened through a symbolic link and one reached by Go to
+  Definition through the resolved path are one tab and one worker.
 - `switchOp` leaves the active pooled engine in the pool with its project and makes the new document's
   own member active. Nothing is elaborated: only a text that changed since the tab was left is sent.
 - `onDocSwitched` stores the left document's `Local` in its member; the next poll restores it
@@ -76,13 +77,11 @@ the documents a per-project member holds, and the document's view state (`Local`
   longer needs, sends each member its level, active while its document is the active tab of an editor
   group and parked otherwise (`Engine.setParked`), and sends hidden tabs their changed text
   (`sendHidden`).
-- Every engine leaves through `release` (`releaseDoc` for one document of a per-project member,
-  `releaseAll` at quit), which asks for an audit of the open tabs (`Shared.audit`). `holdTabs` makes it at
-  the next poll, and every `Config.holdMs` (250 ms) without being asked: a tab whose engine item claims an
-  engine and for whose file, as the tab names it now, no member is kept is reported `unconfirmed` (or
-  `restricted` when trust refuses its folder), and a tab whose member began another run by itself
-  (`Engine.runs` against `DocMember.run`, the number last read while its tab was shown) is reported `unconfirmed`
-  (`docs/design/proved-and-marks.md`, "An engine that is gone says nothing").
+- Every engine is shut down by `release` (`releaseDoc` lets one document of a per-project member go,
+  `releaseAll` runs at quit). Nothing has to be told to the tabs: a tab's marks are derived from the
+  record of the engine that holds its file (`publish`, every `Config.holdMs` = 250 ms and whenever a
+  record changed), and an engine that is gone has no record (`docs/design/proved-and-marks.md`, "The
+  verdict lives with the engine").
 - `poolMemory` reads the pool every `memoryPollMs` (2000) and sends `EngineUpdate.workers` when it
   changed. With several workers the engine label's tail is ` (pid N, K workers) rss=TM` (`poolDetail`);
   with one it stays ` (pid N) rss=NM`, so the status bar's fitting rules, which drop that tail first,

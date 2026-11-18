@@ -47,7 +47,9 @@ tag := "marks-kinds"
     the kernel, and the compiled files of every import, which are loaded and not checked again
 * * Accepted by a second checker
   * the file's declarations, with everything they use, exported and checked by another program
-    after a save (`check: con-leche ✓`). lean4lean's replay (`IDEIL_KERNEL=lean4lean`) is not
+    (`check: con-leche ✓`). This re-check runs after every save, and once after a file is opened
+    or its engine starts again when the file has no errors, each time while its tab is shown and
+    its engine is at rest. lean4lean's replay (`IDEIL_KERNEL=lean4lean`) is not
     this: it replays the declarations of the open file alone and takes what they use from
     imported modules as given, so it has its own words and marks (below)
   * the exporter, which runs inside the engine, and the second checker. On a generated site the
@@ -167,14 +169,22 @@ tag := "marks-editor"
     (the re-check)
   * anything about another tab, an earlier text, or imports that were edited but not built again
     (Lean itself would still use the built ones)
+* * `⟳` on a tab
+  * on the tab you are looking at: its file is being checked, or its check has ended and IDEiL
+    is still confirming what it rests on (its imports, Lake's answer). On any other tab: its
+    engine itself says it is checking, asked a moment ago
+  * that anything is wrong, or that a hidden file is checked while you wait: a hidden tab whose
+    check ended unread says `?` or `Δ`, never `⟳`
 * * `Δ` on a tab
   * its text changed since its last check, while it was not shown; it is checked when the tab is
     shown
   * that it has a problem
 * * `?` on a tab
-  * its last check is no longer confirmed (an import was built again; its engine does not
-    answer, or started again by itself; no engine is kept for it; its file was renamed); it is
-    checked again when the tab is shown
+  * no running engine stands behind what the tab showed (an import was built again; the
+    project's `lean-toolchain` or lakefile changed; its engine ended, does not answer, or
+    started again by itself; its second check had not ended when you left the tab; no engine is
+    kept for it, as after a rename; the same file is open in another tab); it is checked again
+    when the tab is shown
   * that it has a problem
 * * `[no project settings]` after the engine's name, `L?` on a tab (a question mark in the
     window)
@@ -210,8 +220,10 @@ engine checks the file again or has stopped, `check: - (not confirmed)`. The tic
 declaration follows the same rule: it is gone while the file is checked again, while a re-check
 runs, and with unsaved edits.
 
-A mark is the word of an engine that still serves the tab. When that engine goes away, the tab
-says so and keeps no mark of it: a tab whose file or folder you rename in the Explorer says `?`
+A mark is the word of an engine that still serves the tab, and no tab keeps one of its own:
+each time a mark is drawn it is taken from what the engine of the tab's file says then, of that
+tab and of the very lines the engine was given. When that engine goes away or holds something
+else, the mark is gone with it: a tab whose file or folder you rename in the Explorer says `?`
 until it is shown and checked under its new name; after {cmd}[Workspace: Manage Trust…] and
 *Stop Trusting* every Lean tab of the folder shows `⊘`, the hidden ones too; and when IDEiL
 replaces a file's worker (it grew too large, or did not stop) nothing the worker before said
@@ -219,6 +231,20 @@ counts for the new one: the tab reads `⟳` and the ticks are gone until the new
 the file and the second checker has accepted it again. The dim dash beside a declaration is shown
 only while an engine checks or has checked the file: not while the file's engine is stopped, the
 tab says `?`, or the folder is restricted.
+
+Some things change without anyone telling IDEiL, and it finds them by asking. A hidden tab whose
+worker ended keeps its mark for at most a quarter of a second. A project whose `lean-toolchain`
+or lakefile changed is noticed within two seconds under every tab: the file you are looking at
+is checked again by itself, with the project's settings read again, and the project's other
+tabs say `?`. An import built again outside IDEiL is noticed within two seconds for the file you
+are looking at and, for the other tabs, as their engines are asked in turn (every two seconds
+each unless they track more than 20000 built files between them). A symbolic link on a tab's
+path that is given another target is noticed within a quarter of a second, and the file the tab
+now names is checked.
+
+One file has one tab. Opening a file that is already open under another spelling of its path
+(through a linked folder, as `/tmp/…` and `/private/tmp/…`, in another letter case on a volume
+that ignores case), also from the command line or a saved session, shows the tab it has.
 
 # On a Generated Site
 %%%

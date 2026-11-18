@@ -394,7 +394,8 @@ audit.
   and Lean checks the file again. The undo history of the old text is dropped. A tab that is not
   shown is reloaded too; its mark then says `Δ`, changed since its last check, and Lean checks it
   when you show it. A reloaded file gets the double tick again once you save it from IDEiL (the
-  re-check runs on a save) or its engine starts again ({cmd}[Lean: Restart Engine]).
+  re-check runs after a save, and after an open or a restart of the engine) or its engine starts
+  again ({cmd}[Lean: Restart Engine]).
 * A tab whose file was deleted keeps its text, now as unsaved changes, and IDEiL says `file
   deleted on disk (Save writes it again)` once.
 * A tab with unsaved changes keeps them, and IDEiL says `file changed on disk (Revert File to

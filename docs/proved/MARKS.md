@@ -11,10 +11,12 @@ Words used below:
 
 - **generation**: a counter on each open tab's text (`EditorDoc.editGen`), moved by every change of its lines
   in the one function that changes them (`Ideil/UI/State/Doc.lean` `EditorDoc.withText`: an edit, Undo, Redo, a
-  reload from disk, a restored recovery copy, Replace in Files). Every report from the engine is kept with the
-  generation of the text it was about (`Ideil/UI/EngineReport.lean` `DocVerdict`, `DocVerdict.record`) and
-  counts only while the tab's text is still at that generation. A report that asserts something of a version
-  and names no generation is dropped, never stamped with the current one.
+  reload from disk, a restored recovery copy, Replace in Files). Everything an engine says of a document is
+  recorded with the generation of the text it was about (`Ideil/UI/EngineReport.lean` `DocVerdict`,
+  `DocVerdict.record`) and counts only while the tab's text is still at that generation. A statement that
+  asserts something of a version and names no generation is dropped, never stamped with the current one. A
+  statement also carries the lines the engine was handed (`Said.lines`), and counts only for a tab whose
+  lines are those (next section).
 - **stated finished**: the engine's own statement that it finished the version it holds
   (`Ideil/Engine/Types.lean` `EngineStatus.finished`). Producers: the supervised engine keeps what its *live*
   worker pushed for the version it was last given and clears it on every edit sent, start, kill and end of
@@ -28,6 +30,73 @@ Words used below:
   when they were loaded, and said yes (`Engine.inputs`; the bridge: `Ideil/UI/EngineBridge/Poll.lean`
   `askInputs`, `takeInputs`, `Config.inputsPollMs` = 2000 ms). The external engine does not list its inputs
   (`untracked`) and counts as confirmed except right after a build IDEiL ran.
+
+## The construction: where a verdict lives and what a tab compares
+
+No tab keeps a verdict. A mark is derived, each time it is drawn, from what an engine says at that moment.
+
+1. **The engine's record** (`Ideil/UI/EngineBridge/Guard.lean`). Every engine the bridge uses is wrapped
+   with a record when it is created (`Guard.wrap`, called in `openOp`, the one place an engine is created).
+   The record holds, per document the engine has open, one statement (`Said`): the tab it is of
+   (`EditorDoc.uid`: a tab closed and opened again is another tab), the engine, kernel and re-check items with
+   the generation each was said of, **the lines of the text the engine was handed**, the engine's own run
+   number, and the version it stated finished. The wrapped engine's `openDoc`, `update`, `restart`,
+   `closeDoc` and `shutdown` drop the statements of the documents they touch *before* the engine sees the
+   call, so whoever hands an engine a text or ends it, what it said before is gone. Two functions write a
+   statement: `Guard.say`, called by the status step of `poll` for the followed document only, which records
+   nothing unless the engine is pointed at that document's file as its path leads to it now and nothing was
+   handed to the engine since its status was read (a serial number); and `Guard.qualify`, which turns a
+   statement into `unconfirmed why` when the engine answers that an import changed or the project's settings
+   are not the ones it was created for. The record's fields are private to that module.
+2. **The board** (`Board`, `Ideil/UI/EngineReport.lean`; `State.board`). One function makes it, `publish`
+   (`Ideil/UI/EngineBridge/Poll.lean`): the followed tab's row from this poll's reading of its engine, and for
+   every other tab the statement that the record of its file's engine holds. The engine is found through the
+   file's identity, which is **read from the disk again on that round** (`docIdentity`: the real path, every
+   link resolved), and the statement is held against the engine itself at that moment (`liveVerdict`): the
+   tab's lines are the statement's lines (the same object, or equal); the engine is in the run the statement
+   was made in, reports no error, and (an engine that holds one document) states that same version finished
+   and is not busy; no re-check or replay is pending behind it. The rows of the other tabs are read again
+   whenever any record changed (a version counter that every record moves, `Shared.rev`), when trust may have
+   changed, and every 250 ms whatever happened (`Config.holdMs`). The reducer replaces its board with the
+   published one as a whole (`State.applyEngineUpdate`); a `Board` can only be made by `Board.ofRows`.
+3. **The tab** (`State.verdictOf`, `State.tabCheck?`). Its verdict is the board's row for the path the tab
+   names its file by, when that row is of this very tab; then the rule of the tick compares the row's
+   generations with the tab's own, the saved flag and the diagnostics. One hash of the path per tab drawn; no
+   text is read.
+
+So a tick is on screen only while a record of an engine that runs holds a statement of this tab, of these
+lines, in that engine's present run. What two reviews found one case at a time follows from the rule and has
+no code of its own: a renamed file or folder (another path: no row), a tab closed and opened again (another
+tab), a second tab of the same file (the statement is of the first; the second says `?`, "its file is open in
+another tab, whose text its engine holds"), an engine closed, stopped by trust, replaced by one of another
+kind, or restarted (the record is emptied or gone), a worker the engine replaced by itself (another run), a
+text handed over while its tab was hidden (the statement is dropped: `Δ`).
+
+**Who can write.** `lake exe ideil-reach check` (the class `verdict`, `LeanTests/Reach/Allow.lean`) holds
+the built programs to this list: `Guard.wrap` is called by `openOp`, `Guard.say` by `poll`, `Guard.qualify`
+by `takeInputs`, `Board.ofRows` by `publish` and by `Scene.Build.said` (the sample board of the Color Theme
+tab's preview scenes, a state of their own). A new caller is a gate failure until it is listed with its
+reason; the gate's self-test plants three.
+
+**What is bounded in time and not impossible.** Each is a change of the world that nothing tells the editor;
+the mark from before can stand for at most:
+
+| What changes | Bound |
+|---|---|
+| the tab's text, by the editor | none: the generation is compared when the mark is drawn |
+| the tab's lines without its generation moving (a defect in the editor) | the next poll for the followed tab, 250 ms for the others (the lines are compared) |
+| the followed tab's engine ends, stops or begins another run | the next poll (every 100 ms in the GUI, every tick in the terminal) |
+| another tab's engine ends or begins another run | 250 ms (`Config.holdMs`), plus the time the engine needs to see its worker's output end |
+| a link on a tab's path is given another target | 250 ms: the tab then has no statement, and the followed tab is opened anew with its project looked up again ("Checking again: its path leads to another file than the one that was checked") |
+| the project's `lean-toolchain` or a lakefile (`lakefile.lean`, `lakefile.toml`, `lake-manifest.json`) | 2 s (`Config.inputsPollMs`), for every tab, shown or not: every round compares the settings of every project an engine was created for (`settingsToken`: the text of `lean-toolchain`, the modification time and size of the three others, the workspace root) |
+| an import rebuilt by a build IDEiL ran | at once, every engine |
+| an import rebuilt outside IDEiL | 2 s for the followed tab; for the others 2 s × ⌈T ÷ 20000⌉, where T is the number of build products all the other tabs' engines track (`Config.inputsBudget`: they are asked in turn, as many a round as fit; with no more than 20000 tracked files in all, every one every round) |
+| the file on disk | 2 s (the loop's look at the disk, "The file behind a tab") |
+| trust taken back by **Stop Trusting** | at once (every engine of the folder is stopped) |
+
+**What is still held by a list and not by the construction**: that a statement is *made* only on the grounds
+the next section lists (the status step of `poll` is one function, and its conditions are read there); and
+the questions the engine itself answers (`EngineStatus.finished`, `Engine.inputs`).
 
 ## The engine's verdict for a document
 
@@ -52,43 +121,46 @@ handed the engine (`EngineUpdate.gen`). `Ideil/UI/EngineBridge/Poll.lean` (the s
   (`ProjectInfo.check?`, `awaitingLakeWhy`). It is read before the report in the same poll, so no poll states
   `ready` first. `VOCABULARY.md`, "A qualifier: checked without the project's settings", lists the causes,
   among them a project whose toolchain is not installed (route `missing`).
-- `unconfirmed why` (a hidden tab only) ⇔ its kept engine answered that an import changed, or (after a build)
-  that it cannot say, or that it has no finished check (`unconfirmedWhy`, `takeInputs`); or no engine is kept
-  for its file any more, or its kept engine began another run by itself (`holdTabs`, below); or its file was
-  given another name (`EditorDoc.withPath`).
-- **A tab says only what an engine that still serves it said.** Every engine leaves the bridge through one
-  function (`release`, with `releaseDoc` for one document of a shared engine and `releaseAll` at quit;
-  `Ideil/UI/EngineBridge/Ops.lean`): a closed tab, a renamed file or folder, an engine of another kind or
-  toolchain taking its place, trust taken back, a restart that looks the file up again. Each asks for an audit
-  of the open tabs, which the next poll makes and which is made again every 250 ms without being asked
-  (`holdTabs`, `Config.holdMs`; `Ideil/UI/EngineBridge/Poll.lean`): a tab, other than the one the engine
-  follows, whose engine item still claims an engine (`ready`, `busy`, `noProject`) and for whose file, as the
-  tab names it now, the bridge keeps none becomes `unconfirmed` ("no engine is kept for it while its tab is
-  hidden"), or `restricted` when trust refuses its folder; a tab whose kept engine has begun another run than
-  the one the tab was left in becomes `unconfirmed` ("its engine started again since this file was checked").
-  When the audit was asked for, workspace trust is asked for every Lean tab that would be checked: refused,
-  the tab is `restricted` whatever it showed. In the reducer, the one function that gives an open tab another
-  path (`EditorDoc.withPath`: the Explorer's rename of its file or of a folder above it, the first save of an
-  untitled tab) turns its engine item into `unconfirmed` ("its file was renamed since it was checked") and
-  drops its declaration statuses; Change Language Mode drops everything an engine said of the tab.
-  `LeanTests/VerdictOracle.lean` (`sites`) counts the places that end an engine and the places that give a tab
-  a path, so a new one must be one of these.
+- `unconfirmed why` ⇔ no running engine's statement stands behind the tab now. It is never the followed
+  tab's state while its engine is read (that tab says `busy` until its engine's finished check is confirmed
+  again); any other tab, shown in the other editor group or hidden, has it when: its engine answered that an
+  import changed, or (after a build) that it cannot say, or that it has no finished check (`unconfirmedWhy`,
+  `takeInputs`); its project's `lean-toolchain` or lakefile is not the one its engine was created for
+  (`settingsWhy`); its engine, read when the board is made, is in another run, reports an error, or does not
+  state the same finished version (`liveVerdict`: `newRunWhy`, `notStatedWhy`); its re-check or replay had
+  not ended when another tab was shown (`pendingWhy`: the answer is not taken then, and the check runs when
+  the tab is shown again); it was being checked when it was hidden and its engine is no longer busy
+  (`hiddenBusyWhy`); the engine of its file holds another tab's text (`otherTabWhy`); or an engine has
+  reported on the tab and none is kept for its file under the name it has now (`State.notKeptWhy`: the
+  engine followed another tab, was closed, or the file was renamed).
+- `unread` ⇔ an engine is kept for the file and has made no statement of the text it holds: the text was
+  handed to it while the tab was hidden (a reload from the disk, Replace in Files). The tab shows `Δ`.
+- **A hidden tab says "checking" only while its engine says so.** A statement `busy` is published as `busy`
+  only while the engine's own status says busy in that same run. Showing a tab and leaving it again before
+  its engine's finished check was confirmed changes nothing in the engine's record (the status step writes
+  a statement only when the engine itself stands behind it: it states a finished check the bridge
+  confirmed, it stopped, or it is busy), so a tab passed over by quick tab switches shows what it showed.
+- **The view state of a tab that is left is kept once.** `onDocSwitched` keeps the followed document's view
+  state beside its engine only when the switch to it was carried out; a second switch that comes before
+  the first was carried out leaves what was kept at its last visit (its versions, labels, a restart that is
+  marked, a re-check that is owed). A re-check that was asked for or runs when a tab is left stays owed and
+  runs when the tab is shown again.
 - For the shown tab a changed import restarts its engine at once with the message "Checking again: P.A was
   rebuilt since this file was checked" (`inputsChangedMessage`). Every restart of the shown tab's engine
   forgets the kernel and re-check verdicts and the declaration statuses of the run before (`forgetCheck`; the
   tab is sent empty statuses), and so does a worker its engine replaced by itself (its memory limit, a loop
   that did not stop), found at the next read of the engine's status by the engine's own run number
   (`Engine.EngineStatus.run`, the workers it has started, against `Local.runSeen`): the new worker imported
-  again. A hidden tab's kept verdicts are forgotten when its tab is shown again (the first read of its
-  engine's status then names another run); until then the audit above has made the tab `unconfirmed`, at
-  the first audit after the worker was replaced (one is made every 250 ms).
+  again. A hidden tab's kept view state is forgotten when its tab is shown again (the first read of its
+  engine's status then names another run); until then its row says `unconfirmed`, from the first reading of
+  its engine after the worker was replaced (one is made every 250 ms).
 - The supervised engine states a finished check only from the worker that runs now: the statement is kept
   with the number of the worker that made it, and one left by a worker since replaced is not reported
   (`Ideil/Engine/Supervised.lean` `handleMsg`, `status`).
 - **A run of an engine is numbered by the operation epoch** (`Shared.opEpoch`). It moves at the end of every
   operation on the shown document's engine (an edit sent, a restart, a tab switch) and when the engine is
-  found in another run of its own (a replaced worker). Every report carries it (`EngineUpdate.run`), and the
-  document keeps the one its engine item came with (`DocVerdict.run`).
+  found in another run of its own (a replaced worker). Every statement carries it (`DocVerdict.run`), beside
+  the engine's own run number (`Said.run`).
 - **Every answer of a background task is taken only at the epoch it was asked at**: the re-check's label and
   verdict, the replay's outcome, the declaration statuses, the semantic tokens, the goals, the engine's answer
   about its inputs and the edits of a rename. So an answer of the worker before a replacement, still on its
@@ -103,12 +175,12 @@ A second checker's acceptance is shown for a document exactly when **all** of th
 function, `DocVerdict.recheckAccepted` (`Ideil/UI/EngineReport.lean`; `EditorDoc.recheckAccepted` for a
 tab, `Ideil/UI/State/Doc.lean`):
 
-1. the engine item kept with the document is `ready` for the text's **current generation** (a running
-   engine stated it finished this text, its inputs confirmed, with the project's settings: the section
-   above);
+1. the engine item of the tab's verdict (its row of the board, the section before the last) is `ready` for
+   the text's **current generation** (a running engine stated it finished this text, its inputs confirmed,
+   with the project's settings: the section above);
 2. no line of a check in progress is set for the document;
 3. the buffer is **saved**;
-4. the re-check item kept with the document is `accepted` for **that same generation**; the item is one
+4. the re-check item of that verdict is `accepted` for **that same generation**; the item is one
    value, and reads `pending` or `running` while a re-check is asked for or runs, so no re-check of this
    text is pending or in flight behind an acceptance.
 
@@ -122,9 +194,10 @@ an edit handed over, a tab switch and a replaced worker each begin another) and 
 that the declaration has constants (below). `LeanTests/VerdictCurrency.lean` ("one rule") takes one clean,
 saved, accepted file whose statuses are of the present run and holds the four displays (the tab's double
 tick, the tick beside its first declaration, the words of a press on it, the `✓` of the bar's check item) to
-show the acceptance in that state and in none of these eleven: a re-check asked for; a re-check running; the
-engine checking again; stopped; no longer confirmed; restricted; the file renamed; checked without the
-project's settings; an acceptance of another version; unsaved changes; a check in progress. Outside those
+show the acceptance in that state and in none of these twelve: a re-check asked for; a re-check running; the
+engine checking again; stopped; not confirmed; restricted; the file renamed; the tab closed and opened again;
+checked without the project's settings; an acceptance of another version; unsaved changes; a check in
+progress. Outside those
 states the four are not the same display: with errors or warnings the tab shows the count and no tick while
 the bar's item reads `partial` in place of its `✓`; and between a run's finished check and the arrival of
 that run's statuses the tab and the bar show the acceptance and the gutter shows no tick yet.
@@ -142,21 +215,21 @@ hover text (`TabCheck.describe`).
 | # | Mark (terminal / GUI) | Colour | Exact condition | Hover |
 |---|---|---|---|---|
 | T1 | `RO` / lock | dim | the file is read-only (a toolchain or package source, IDEiL's own source) | "Read-only" or "Read-only: IDEiL source" |
-| T2 | (count only) / (count only) | error / warning | **nothing has been reported for this document yet**: its diagnostics name errors (`⊗N`) or warnings (`⚠N`); otherwise no mark at all | as T8, T10 |
-| T3 | `⊘` / shield | warning | the engine item is `restricted`: the folder is not trusted. Reported for the shown tab when it is opened, shown or restarted, and for every other Lean tab that would be checked (a saved file, not read-only) by the audit of the tabs (`holdTabs`), which **Stop Trusting**, a tab switch and the start ask for | "Restricted mode: not checked until the folder is trusted" |
+| T2 | (count only) / (count only) | error / warning | **the board says nothing of this tab** and no engine has reported on it yet: its diagnostics name errors (`⊗N`) or warnings (`⚠N`); otherwise no mark at all. A tab an engine has reported on (`EditorDoc.heard`) of which the board says nothing shows its problems, else T5 | as T8, T10 |
+| T3 | `⊘` / shield | warning | the engine item is `restricted`: the folder is not trusted. Said of the followed tab when it is opened, shown or restarted, and of every other Lean tab that would be checked (a saved file, not read-only) when the board is made after trust may have changed (`publish`: **Stop Trusting**, a tab switch and the start ask for it) | "Restricted mode: not checked until the folder is trusted" |
 | T4 | `✗` / circle-slash | error | the engine item is `stopped` | "Not checked: its engine stopped (Lean: Restart Engine)" |
-| T5 | `?` / question | dim | the engine item is `unconfirmed why` | "Not confirmed any more: WHY (it is checked again when its tab is shown)"; WHY is one of "P.A was rebuilt since this file was checked", "the project was built since this file was checked", "its engine has not reported a finished check", "no engine is kept for it while its tab is hidden", "its engine started again since this file was checked", "its file was renamed since it was checked" |
+| T5 | `?` / question | dim | the engine item is `unconfirmed why`, or the board says nothing of a tab an engine has reported on. A tab of either editor group that is not the followed one; the followed tab shows T6 while its engine is read | "Not confirmed: WHY (it is checked again when its tab is shown)"; WHY is one of "P.A was rebuilt since this file was checked", "the project was built since this file was checked", "its engine has not reported a finished check", "its project's toolchain or lakefile changed since this file was checked", "its engine started again since this file was checked", "its engine does not state a finished check", "its second check had not ended when its tab was hidden", "it was being checked when its tab was hidden; the result is read when the tab is shown", "its file is open in another tab, whose text its engine holds", "no engine is kept for it under its present name" |
 | T5b | `L?` / question | dim | the engine item is `noProject why` for this generation, no progress line, and the diagnostics name no error (with errors: T8; with another generation or a progress line: T6, T7) | "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)"; WHY is Lake's message ("imports not built: P.A; run build (F7)", "Lake's lookup of this file (lake setup-file) took longer than its 30 s limit", "… was stopped before it answered: REFUSAL", "lake setup-file failed (N): …"), IDEiL's own warning (a toolchain that is not installed, dependencies not downloaded), or, while Lake's own answer is still to come, "Lake has not answered for this file yet; its engine started with the settings of another file of the project" |
-| T6 | `⟳` / sync | dim | the engine item is `busy`; or `ready` with a progress line still set; or `ready` for another generation **on the active tab** | "Checking… (line N)" or "Checking…" |
-| T7 | `Δ` / diff-modified | dim | `ready` for another generation on a tab that is **not** active (its text changed while hidden: Replace in Files, a reload) | "Changed since its last check: not checked yet (it is checked when its tab is shown)" |
+| T6 | `⟳` / sync | dim | **the followed tab**: the engine item is `busy` (its engine is elaborating, an edit or a switch is on its way, or its finished check is not confirmed yet: its inputs are being asked about, Lake's answer is to come); or `ready` with a progress line still set; or `ready` for another generation. **Any other tab**: its statement is `busy` and its engine, read when the board is made (every 250 ms), says it is busy in that same run; never otherwise | "Checking… (line N)" on the followed tab while a line is known, else "Checking…" |
+| T7 | `Δ` / diff-modified | dim | on a tab that is **not** the followed one: `ready` for another generation (its text changed while hidden: Replace in Files, a reload), or for other lines than the tab holds; or the engine item `unread` (the changed text was handed to its engine, which has said nothing of it) | "Changed since its last check: not checked yet (it is checked when its tab is shown)" |
 | T8 | `⊗N` / the count, name in the error colour | error | `ready` (or `noProject`) for this generation and N > 0 errors | "N errors, M warnings" |
 | T9 | `K✗` / error | error | `ready` for this generation, no errors, and a kernel rejected it: the lean4lean replay rejected declarations of this generation, or the re-check rejected the file (also one of an earlier generation, said so), or a declaration's kernel verdict is `failed` | "Rejected by the kernel: lean4lean rejected N declarations" / "… the verified re-check: REASON" (+ " (of an earlier version; it runs again on save)") / "… N declarations failed" |
 | T10 | `⚠N` / the count | warning | `ready`, no errors, no rejection, N > 0 warnings (a `sorry` is a warning) | "No errors, N warnings" |
 | T11 | `K⟳` / clock | dim | `ready`, clean, and a replay or re-check of this text is still to come (a replay verdict of another generation counts as still to come) | "No errors or warnings; the second check is still running" |
 | T12 | `K-` / unverified | warning | `ready`, clean, and either Lean's own kernel is switched off (`IDEIL_KERNEL=skip`) **and the re-check has not accepted this saved text**, or the re-check declined or ended without a verdict | "No errors or warnings from Lean's elaborator, but not checked by any kernel: Lean's own kernel is switched off (kernel: NONE), and no second checker has checked this text: WHY" / "… the verified re-check declined: REASON" / "… ended without a verdict: REASON" |
-| T13 | `✓✓` / check-all (**the only tick**) | **success** | the rule of the tick (`ready` for this generation, the buffer **saved**, the re-check's verdict for **this generation** `accepted`), and no errors, no warnings, nothing pending or declined (`kernelOf`: `accepted?`). Also with Lean's own kernel switched off: the mark follows what was checked | "No errors or warnings; this saved version was re-checked by a second checker (the re-check on save), which accepted it"; with the kernel off it goes on "; Lean's own kernel was switched off while it was elaborated (kernel: NONE)" |
+| T13 | `✓✓` / check-all (**the only tick**) | **success** | the rule of the tick (`ready` for this generation, the buffer **saved**, the re-check's verdict for **this generation** `accepted`), and no errors, no warnings, nothing pending or declined (`kernelOf`: `accepted?`). Also with Lean's own kernel switched off: the mark follows what was checked | "No errors or warnings; this saved version was re-checked by a second checker (the verified re-check of the saved file), which accepted it"; with the kernel off it goes on "; Lean's own kernel was switched off while it was elaborated (kernel: NONE)" |
 | T13b | `K+` / circle-large (**a ring, not a tick**) | **dim, never the success colour** | as T13 without the re-check's acceptance, and the lean4lean replay of this generation passed (saved or not: the replay is of the engine's text). The replay covers the declarations of the open file; a constant taken from an imported module is taken as given, so a theorem proved from a forged constant of an import is replayed without complaint | "No errors or warnings; lean4lean replayed this file's own declarations and accepted them (N). Constants taken from imported modules were not replayed: they are taken as given. Not re-checked with everything it uses: WHY" |
-| T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | as T13 but without that acceptance, on a route where Lean's own kernel runs inline (`cpp`, also the external engine's): unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check runs on save)", "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, or why the checker program was refused, `pinProblem?`), "not re-checked yet (the re-check runs on save)", "the text changed since the re-check (it runs again on save)". No word of it says kernel, accepted, verified or proved |
+| T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | as T13 but without that acceptance, on a route where Lean's own kernel runs inline (`cpp`, also the external engine's): unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check is of the saved file; WHEN)", "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, or why the checker program was refused, `pinProblem?`), "not re-checked yet (WHEN)", "the text changed since the re-check (WHEN)"; WHEN is "the re-check runs after a save, and after an open or a restart of its engine when the file has no errors, while its tab is shown" (`CheckRun.recheckWhen`). No word of it says kernel, accepted, verified or proved |
 | T15 | (none) | | `ready`, clean, but the kernel item was never reported (`KernelRun.unknown`): nothing is known, so nothing is shown | |
 
 The hover also lists the engine, kernel and check items and the engine's workers with their memory
@@ -213,9 +286,14 @@ A planted run with the loop's look at the disk switched off must be caught (`pla
 of events that random runs meet only under load are forced (`forced`, `forcedFast`, and `forcedRestart`: an
 engine that starts again on changed imports and reports its finished check before its declaration
 statuses arrive); the cases of an engine that goes away or begins another run are made on purpose too
-(`renamed`, `trust`, `replaced`); a static count of every
-place that assigns a tab's buffer keeps them going through `EditorDoc.withText`, and the same for a tab's
-path (`EditorDoc.withPath`) and for the places of the bridge that end an engine (`release`). The oracle does not exercise
+(`renamed`, `trust`, `replaced`), and so are the cases of what a tick rests on besides the text and the
+imports (`ground`: one file open under two names, a link given another target, the project's
+`lean-toolchain` or lakefile rewritten, quick tab switches, a tab passed over with its re-check owed) and a
+tab's lines replaced without its generation moving (`silentText`). The oracle's engines are created by the
+bridge itself, through the one seam it has for it (`Config.spawn?`), for the file the bridge names, and the
+oracle finds a tab's engine by its own reading of the disk (the file's real path), not through anything the
+bridge keeps. That only the bridge's own steps write an engine's record or make the board is checked on the
+built programs (`ideil-reach`, the class `verdict`). The oracle does not exercise
 the real engines' production of "finished"; the end-to-end tests above do, for the supervised engine.
 
 ## Gutter marks (one per declaration)
@@ -321,7 +399,7 @@ front, the active tab changes, on Refresh and before a diff or an audit.
 
 | The file | The tab | Its mark |
 |---|---|---|
-| changed, the tab has no unsaved changes, **hidden** | reloaded (a new generation) | `Δ` until it is shown, then checked (T7) |
+| changed, the tab has no unsaved changes, **hidden** | reloaded (a new generation); the new text is handed to its kept engine, whose record then says nothing of it | `Δ` until it is shown, then checked (T7) |
 | changed, no unsaved changes, **shown** | reloaded, sent to the engine | `⟳`, then what the check finds; the dash `–` when clean (the re-check runs on a save from IDEiL and after a new run of the engine, not on a reload) |
 | changed, the tab has unsaved changes | keeps its text; notice "NAME: file changed on disk (Revert File to reload)" once | whatever an unsaved text has: never `✓✓` |
 | deleted or moved away | keeps its text **as unsaved changes** (`RunDisk.goneDoc`); notice "NAME: file deleted on disk (Save writes it again)" | the dash (or its problems): never `✓✓` |
@@ -384,10 +462,11 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
    is built (the module docstring of `TabCheck.lean`). A file whose engine starts in that state (opened then,
    or Restart Engine) asks Lake, gets no answer ("imports not built") and shows `L?`: no dash and no tick.
 3. **Imports are identified by modification time and size** of the `.olean` files Lean loaded, not by
-   contents. A rebuilt import whose file keeps both is not noticed. The shown tab's engine is asked every
-   2 s (`Config.inputsPollMs`), one hidden tab's kept engine per round in turn, every engine when a build IDEiL
-   ran ends; until the next answer the mark is the one from before. A file written while or after the
-   import ran counts as changed.
+   contents. A rebuilt import whose file keeps both is not noticed. The followed tab's engine is asked every
+   2 s (`Config.inputsPollMs`); the other tabs' engines in turn, as many a round as track 20000 build products
+   between them (`Config.inputsBudget`; all of them every round when they track no more than that), and every
+   engine at once when a build IDEiL ran ends; until the next answer the mark is the one from before (the
+   bounds are in "The construction"). A file written while or after the import ran counts as changed.
 4. **The toolchain's own library** (Lean's `.olean` files; Mathlib is *not* part of it) is assumed not to
    change under a running IDEiL; it is not listed.
 5. **Builds outside IDEiL on the external route.** A project on another toolchain (plain `lean --server`,
@@ -406,18 +485,36 @@ Stated as plainly as the positives. Each is either a design choice or a limit.
 10. **A file is identified by its modification time** (seconds and nanoseconds). One replaced by another file
     that carries the same time to the nanosecond is not noticed; for up to two seconds after a change on disk
     a tab shows the mark from before.
-11. **A reloaded file is not re-checked by the second checker**: the re-check runs on a save from IDEiL and
-    after a new run of the engine, so a file changed outside and reloaded ends at the dash until it is saved
-    here or its engine starts again.
+11. **A reloaded file is not re-checked by the second checker**: the re-check runs after a save from IDEiL,
+    and after an open or a new run of the engine when the file has no errors, each time with its tab shown;
+    so a file changed outside and reloaded ends at the dash until it is saved here or its engine starts
+    again.
 12. **An earlier acceptance of identical text is not reused.** After an Undo back to text the checker accepted,
     the tab shows the dash until the next save: a generation is a version in time, not a content.
 13. **A declaration's `sorry` after an error elsewhere in the file** is shown without a mark
     (`demoteDependentSorry`, a heuristic: an error elaborates to `sorryAx`); the tab shows the file's errors
     either way.
-14. **A hidden tab's worker that dies** is noticed when its engine is next asked about its inputs (item 3:
-    one hidden tab's engine per two-second round), and a hidden tab's worker that its engine replaced by
-    itself at the next audit of the tabs (every 250 ms). Until then the tab shows the mark from before. The shown
-    tab's engine is read at every poll.
-15. **A project's toolchain or engine kind that changes while a tab is hidden** (its `lean-toolchain` edited)
-    is acted on when the tab is shown: until then the tab shows what its kept engine, started for the
-    toolchain of that time, found.
+14. **A worker that dies or is replaced under a tab that is not the followed one** is noticed when the board
+    is next made from the engines themselves: every 250 ms (`Config.holdMs`), for every such tab whatever
+    their number, plus the time the engine needs to see its worker's output end. Until then the tab shows the
+    mark from before. The followed tab's engine is read at every poll.
+15. **A project's toolchain or lakefile that changes** (`lean-toolchain`, `lakefile.lean`, `lakefile.toml`,
+    `lake-manifest.json`) is noticed within 2 s under every tab, shown or hidden: the followed tab is opened
+    anew with its project looked up again (another engine kind when the toolchain asks for one) and says
+    "Checking again: its project's toolchain or lakefile changed since this file was checked"; every other
+    tab of the project says `?` and gets a new engine when it is shown. The lakefiles are compared by
+    modification time and size, `lean-toolchain` by its text: a lakefile rewritten with the same size inside
+    the same nanosecond is not noticed, and a lakefile touched without a change is checked again for
+    nothing. A lakefile `import`ed by the project's lakefile, a toolchain elan picks for a project without a
+    `lean-toolchain`, and the files of a `require`d package's own configuration are not compared.
+16. **Two tabs of one file.** A file named twice at launch (through a linked folder, as `/tmp/…` and
+    `/private/tmp/…`, in two letter cases on a volume that ignores case), by a session saved under another
+    spelling, or opened again from the editor gets one tab, under the first spelling. Two tabs can still come
+    to name one file after both are open (a link created or given another target, Save As onto another
+    spelling). They do not share a buffer: the engine holds the text of the one last shown, and only that tab
+    can show a mark; the other says `?` ("its file is open in another tab, whose text its engine holds").
+17. **The dash beside a declaration while its file is checked again.** After an edit the tab says `⟳` and a
+    declaration that ends above the edit keeps its dash (`EditorDoc.declFresh`): the engine elaborated it in
+    this run and the text up to it is the same. It is a statement about that declaration, not about the
+    file. No dash is shown for a tab of which no engine says anything, nor after **Restart Engine** until the
+    new run's statuses arrive.

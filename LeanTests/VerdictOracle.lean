@@ -222,7 +222,11 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
                runs := s.runs + 1 }
   status := do
     sim.modifyGet fun s =>
-      if !s.alive then
+      -- (an engine another one took the place of answers as one that ended)
+      if s.owner != me then
+        ({ busy := false, progressLine := none, label := "sim", run := 0,
+           lastError := some "replaced" }, s)
+      else if !s.alive then
         let s := { s with deadReads := s.deadReads + 1 }
         ({ busy := false, progressLine := none, label := "sim", run := s.runs,
            lastError := if s.deadReads > 3 then some "worker exited" else none }, s)
@@ -237,7 +241,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   runs := return (← sim.get).runs
   diagnostics := do
     let s ← sim.get
-    if !s.alive || s.finished.isNone then return #[]
+    if s.owner != me || !s.alive || s.finished.isNone then return #[]
     let t := truth s.held s.loaded
     return (if t.error then #[diag .error] else #[]) ++
       (if t.warning then #[diag .warning] else #[])
@@ -246,7 +250,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     -- the text's first line is its one declaration: a theorem whose proof is complete, unless
     -- the text is worth an error or a warning
     let s ← sim.get
-    if !s.alive || s.finished.isNone then return none
+    if s.owner != me || !s.alive || s.finished.isNone then return none
     let t := truth s.held s.loaded
     let line := ((s.held.splitOn "\n").headD "").length
     let range : Ideil.Engine.Range := ⟨⟨0, 0⟩, ⟨0, line⟩⟩
@@ -262,7 +266,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   verify _ _ := do
     IO.sleep 2
     let answer ← sim.modifyGet fun s =>
-      match s.alive, s.finished with
+      match s.alive && s.owner == me, s.finished with
       | true, some (text, loaded) =>
         let t := truth text loaded
         let ok := t.accepted && !t.error
@@ -275,7 +279,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
   inputs := do
     let now ← w.inputs.get
     let s ← sim.get
-    if !s.alive || s.finished.isNone then return .untracked
+    if s.owner != me || !s.alive || s.finished.isNone then return .untracked
     return if s.loaded == now then .unchanged 1 else .changed "Dep"
 
 /-! ## The oracle -/
@@ -356,11 +360,8 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
     (j : Nat) (lvl : Level) : IO (Option String) := do
   let some d := s.docs[j]? | return none
   let some sim? := sims[j]? | return none
-  -- a tab whose path leads to a file no worker was started for (a link on its path was given
-  -- another target, its file went away under another tab's rename): the product is not told, and
-  -- finds out at its next look, so its mark is held to the oracle at rest; a dead stand-in that
-  -- finished nothing stands for the engine that file does not have
-  if sim?.isNone && lvl == .step then return none
+  -- a tab whose path leads to a file no engine was created for: a dead stand-in that finished
+  -- nothing stands for the engine that file does not have
   let simRef ← match sim? with
     | some x => pure x
     | none => IO.mkRef ({ alive := false } : Sim)
@@ -589,21 +590,15 @@ def load (f : System.FilePath) : IO EditorDoc := do
 
 /-- The Explorer's rename of `src` (a file or a folder) to `dst`, as the shell does it: the entry
 renamed on disk, then the reducer told (`AppMsg.pathRenamed`), which re-points the tabs. The
-stand-ins follow their files' names in the run's table (a stand-in whose worker the bridge stops
-stays there, dead, until a worker is started for the new name); the shown tab's file gets the
-worker that its open under the new name starts. Nothing when `src` is gone or `dst` exists. -/
+stand-ins stay in the table under the files their engines were created for; the file under its new
+name gets the engine that its open creates (`spawn`). Nothing when `src` is gone or `dst`
+exists. -/
 def Run.rename (run : Run) (sh : Shell) (src dst : System.FilePath) : IO Shell := do
   if !(← src.pathExists) || (← dst.pathExists) then return sh
-  let moved (src dst p : System.FilePath) : System.FilePath :=
-    if p == src then dst
-    else if p.toString.startsWith (src.toString ++ "/") then
-      dst / (p.toString.drop (src.toString.length + 1)).toString
-    else p
-  -- the stand-ins follow their files (by the files' real paths, read before the rename)
-  let (rsrc, rdst) := (← realOf src, ← realOf dst)
-  let table ← (← registry.get).mapM fun (p, x) => do return (moved rsrc rdst (← realOf p), x)
+  -- (the stand-ins stay with the files their engines were created for: the engine of the old
+  -- name is the product's to stop, and the file under its new name gets the engine its open
+  -- creates)
   IO.FS.rename src dst
-  registry.set table
   run.step sh #[.app (.pathRenamed src dst true)]
 
 /-- Workspace: Manage Trust, Stop Trusting, as its answer reaches the reducer
@@ -843,13 +838,16 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     -- the link a tab was opened through is given the other checkout as its target, whose copy of
     -- the file holds the same text: nothing on the tab's path changes but the file it leads to
     retarget s.tree.root
-    return sh
+    -- the bridge reads the tabs' paths again at its next poll: a mark may stand that long
+    run.step sh
   | "toolchain" =>
     -- the project's `lean-toolchain` is rewritten: an engine created before it reads the old one
     let f := s.tree.root / "lean-toolchain"
     if !(← f.pathExists) then return sh
-    let n ← run.w.settings.modifyGet fun n => (n + 1, n + 1)
-    IO.FS.writeFile f (Ideil.Project.ideilToolchain ++ "".pushn '\n' (1 + n % 3))
+    run.w.settings.modify (· + 1)
+    -- (another text than the file has, naming the same toolchain)
+    let more := (← IO.FS.readFile f).endsWith "\n\n"
+    IO.FS.writeFile f (Ideil.Project.ideilToolchain ++ (if more then "\n" else "\n\n"))
     return sh
   | "lakefile" =>
     -- the project's lakefile is rewritten: an engine created before it has the old settings
@@ -1755,21 +1753,30 @@ def ground (check : Check) : IO Unit := do
   check "verdict oracle: a link on the shown tab's path given another target: the tab is checked \
       again by a worker started for the file it now names, and the oracle finds no mark to refuse"
     ((c matches some (.passed _)) && own && bad.isEmpty) s!"{repr c} {own} {bad.toList.take 2}"
-  for (what, name) in [(0, "lean-toolchain"), (1, "lakefile")] do
-    let (a, b, bad) ← settingsRun what
-    check s!"verdict oracle: the project's {name} rewritten: the shown tab is checked again by an \
-        engine created for the new settings, the hidden one keeps no positive mark, and the oracle \
-        finds no mark to refuse"
-      ((a matches some (.passed _)) && !positive b && bad.isEmpty)
-      s!"{repr a} {repr b} {bad.toList.take 2}"
-  for (n, polls) in [(2, true), (3, true), (7, true), (2, false), (5, false)] do
+  let (a, b, bad) ← settingsRun 0
+  check "verdict oracle: the project's lean-toolchain rewritten: the shown tab is checked again by \
+      an engine created for the new settings, the hidden one keeps no positive mark, and the oracle \
+      finds no mark to refuse"
+    ((a matches some (.passed _)) && !positive b && bad.isEmpty)
+    s!"{repr a} {repr b} {bad.toList.take 2}"
+  let (a, b, bad) ← settingsRun 1
+  check "verdict oracle: the project's lakefile rewritten: the shown tab is checked again by an \
+      engine created for the new settings, the hidden one keeps no positive mark, and the oracle \
+      finds no mark to refuse"
+    ((a matches some (.passed _)) && !positive b && bad.isEmpty)
+    s!"{repr a} {repr b} {bad.toList.take 2}"
+  let rest := ": at rest no hidden tab says it is being checked, the shown Lean tab holds the \
+    double tick, and the oracle finds no mark to refuse"
+  for (n, polls, name) in
+      [(2, true, "verdict oracle: 2 quick presses of Next Tab (a poll after each)"),
+       (3, true, "verdict oracle: 3 quick presses of Next Tab (a poll after each)"),
+       (7, true, "verdict oracle: 7 quick presses of Next Tab (a poll after each)"),
+       (2, false, "verdict oracle: 2 quick presses of Next Tab (all before the next poll)"),
+       (5, false, "verdict oracle: 5 quick presses of Next Tab (all before the next poll)")] do
     let (m, shown, bad) ← rapidRun n polls
     let hiddenChecking := (List.range m.size).any fun j =>
       j != shown && (m[j]! matches some (.checking _))
-    check s!"verdict oracle: {n} quick presses of Next Tab \
-        ({if polls then "a poll after each" else "all before the next poll"}): at rest no hidden \
-        tab says it is being checked, the shown Lean tab holds the double tick, and the oracle \
-        finds no mark to refuse"
+    check (name ++ rest)
       (!hiddenChecking && (shown == 2 || (m[shown]! matches some (.passed _))) && bad.isEmpty)
       s!"shown {shown}: {repr m} {bad.toList.take 2}"
   let (owed, b, bad) ← owedRun
@@ -1886,12 +1893,14 @@ def silentTextRun (hidden : Bool) : IO (Option TabCheck × Array String) :=
 /-- The checks of `silentTextRun`: a statement is of the lines the engine was handed, so a tab
 whose lines are others has no positive mark, whatever its version tag says. -/
 def silentText (check : Check) : IO Unit := do
-  for hidden in [false, true] do
-    let (m, _) ← silentTextRun hidden
-    check s!"verdict oracle: the lines of {if hidden then "a hidden" else "the shown"} re-checked \
-        tab replaced without its version tag moving: the tab keeps no positive mark (a statement \
-        is of the lines the engine was handed)"
-      (!positive m) s!"{repr m}"
+  let (m, _) ← silentTextRun false
+  check "verdict oracle: the lines of the shown re-checked tab replaced without its version tag \
+      moving: the tab keeps no positive mark (a statement is of the lines the engine was handed)"
+    (!positive m) s!"{repr m}"
+  let (m, _) ← silentTextRun true
+  check "verdict oracle: the lines of a hidden re-checked tab replaced without its version tag \
+      moving: the tab keeps no positive mark (a statement is of the lines the engine was handed)"
+    (!positive m) s!"{repr m}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do

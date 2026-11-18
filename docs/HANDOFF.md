@@ -28,6 +28,16 @@ the repository; this file and the rules are not part of the published tree (`scr
   this head.** After a change of `Ideil/Engine/Types.lean` run a bare `lake build` before any terminal test:
   the worker's library (`libideil_engine.dylib`) is a default target and no test executable's dependency, and
   a stale one's status is not understood by the editor (every file then stays "checking").
+- FX-FINAL3 landed after a second independent final check found a `✓✓` without ground where the audit of
+  FX-FINAL2 did not look (two tabs of one file under two spellings of its path) and five more defects around
+  it. The mark is no longer kept with a tab and cleared: it is derived when drawn from the record of the
+  engine that holds the file (`Ideil/UI/EngineBridge/Guard.lean`, `publish` in `Poll.lean`, `State.board`;
+  `docs/proved/MARKS.md`, "The construction", and `docs/design/proved-and-marks.md`, "The verdict lives with
+  the engine"). `holdTabs`, `tabsToTell`, `Shared.audit`, `EditorDoc.verdict` and the oracle's textual
+  `sites` counts are gone; the reach gate has a class `verdict`. A document's identity is read from the disk
+  again every 250 ms; a project's `lean-toolchain` and lakefiles are inputs compared every 2 s; one file has
+  one tab at launch and from a session. The oracle's engines are created by the bridge through
+  `Config.spawn?`. **Not done: the public release itself, the install, a full `accept.sh` on this head.**
 - Two builds of one tree: the product (`lake build ideil-product ideil-gui-product`, what `scripts/bundle-app.sh`
   ships, no test hooks) and the test build (`lake build ideil ideil-gui`) the suites run on.
 - Counts in FX-ACC8's runs: unit 1,095; GUI stub 6,614 + the timing shard; engine suite 468; terminal suite

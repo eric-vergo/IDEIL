@@ -36,7 +36,8 @@ elan. This check fails, naming the file and line, when a suite could still reach
      machine's default toolchain. On macOS `scripts/bootstrap.sh --toolchain-only` also runs under a
      scratch ELAN_HOME whose `elan` only records its arguments: it must install the checkout's
      toolchain, never run `elan default`, and print the `elan default <toolchain>` command for those
-     who want it.
+     who want it; and once more with an `elan` whose install fails: it must exit non-zero and not
+     say that the toolchain was installed.
   H. the checkout's nested Lake packages (a folder with a lakefile whose manifest requires the
      checkout by the path `..`: proofs/, manual/) pin what the checkout pins: their lean-toolchain
      equals the checkout's, and every git package their manifest shares with the checkout's
@@ -310,6 +311,16 @@ def default_findings(root):
         if f"elan default {own}" not in p.stdout:
             bad.append(f"scripts/bootstrap.sh: does not print `elan default {own}` for those who "
                        "want it as the default")
+        # an elan whose install fails: the script says so, exits non-zero, and reports nothing as
+        # installed
+        write(os.path.join(elan, "bin", "elan"),
+              '#!/bin/sh\ncase "$1 $2" in "toolchain install") echo "error: no network" >&2; exit 1;; '
+              'esac\n', 0o755)
+        p = subprocess.run(["bash", boot, "--toolchain-only"], cwd=d, env=env,
+                           capture_output=True, text=True, timeout=60)
+        if p.returncode == 0 or "Installed" in p.stdout:
+            bad.append("scripts/bootstrap.sh --toolchain-only: reports the toolchain installed "
+                       f"when elan's install failed (exit {p.returncode}, {p.stdout.strip()[:80]!r})")
     return bad
 
 

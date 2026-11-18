@@ -158,9 +158,12 @@ Not Mean* (`manual/Manual/Guide/Marks.lean`) defines them; in its words:
 
 A mark of acceptance (the tick, *proved*) is never inferred from the absence of errors; the dim dash
 (`–`) is the one mark that says exactly that, "Lean's elaborator reported no errors", and it is not a
-tick. That rule is tested
+tick. No tab keeps a mark: each one is derived, when it is drawn, from what the engine that holds
+the file says then of that tab and of the lines it was given (`docs/proved/MARKS.md`, "The
+construction", with how long a mark can stand after a change nothing tells the editor about). That
+rule is tested
 (`LeanTests/VerdictOracle.lean`, `LeanTests/VerdictCurrency.lean`,
-`tests/pty/test_verdict_currency.py`), not proved.
+`tests/pty/test_verdict_currency.py`, `tests/pty/test_verdict_ground.py`), not proved.
 
 [`docs/proved/VOCABULARY.md`](docs/proved/VOCABULARY.md) defines each kind of check and what it
 trusts; the rest of [`docs/proved/`](docs/proved/README.md) lists every mark with the condition

@@ -636,12 +636,11 @@ changed (`Shared.trustDue`), and every `Config.holdMs` whatever happened:
   is `EngineRun.unread`: changed since its last check;
 * a tab for whose file no engine is kept has no row.
 
-`settled`: no switch is under way and no op in flight; then the followed document's engine must
-be pointed at the file its path leads to now, else the document is to be opened anew
-(`Local.reopen?`, `identityWhy`). The board is returned only when its rows are not the ones last
-sent. -/
-def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Option Board.Row)
-    (settled : Bool) : IO (Local × Option Board) := do
+The board is returned only when its rows are not the ones last sent. (That the followed
+document's engine is pointed at the file its path leads to now is the status step's to check,
+before it makes that tab's row: `Local.reopen?`, `identityWhy`.) -/
+def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Option Board.Row) :
+    IO (Local × Option Board) := do
   let mut loc := loc
   let rev ← br.sh.rev.get
   let trust ← br.sh.trustDue.swap false
@@ -693,11 +692,6 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
         br.sh.pool.modify (·.modifyState m.key fun st => { st with note? })
       rows := rows.push { path, uid := sd.uid, verdict := v }
     loc := { loc with hiddenRows := rows, boardRev := some rev, lastHoldMs := now }
-    -- the followed document's engine holds the file its path leads to now
-    if settled && !loc.noEngine && loc.reopen?.isNone then
-      if let some g ← br.sh.guard.get then
-        if !(← Guard.pointsAt g (← docKey br loc.path).toString) then
-          loc := { loc with reopen? := some identityWhy }
   let rows := loc.hiddenRows ++ active?.toArray
   if loc.boardSent == some rows then return (loc, none)
   return ({ loc with boardSent := some rows }, some (Board.ofRows rows))
@@ -761,7 +755,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     let row? : Option Board.Row :=
       if s.cur.kind == .text then some { path := loc3.path.toString, uid := s.cur.uid, verdict := v }
       else none
-    let (loc4, board?) ← publish br s { loc3 with said := v } now row? false
+    let (loc4, board?) ← publish br s { loc3 with said := v } now row?
     br.loc.set loc4
     let msg? := if firstDone then d?.map fun d => s!"Build: {d.summary}" else none
     return base ++ inputUps ++
@@ -1406,6 +1400,18 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   if claimsText && sameText && !samePtr loc.sentLines s.buf.lines then
     loc := { loc with sentLines := s.buf.lines }
   let item := if !sameText || (loc.sentGen.isNone && item == .ready) then EngineRun.busy else item
+  -- and of the file the tab's path leads to now: read from the disk again on every round the
+  -- other tabs are (`Config.holdMs`). An engine pointed at another file (a link on the path was
+  -- given another target) says nothing of this one, and the document is opened anew
+  let settledNow := !switching && !(← br.sh.opBusy.get) && !opBusy
+  let mut item := item
+  if settledNow && loc.reopen?.isNone then
+    if let some g := guard? then
+      let key ← if now ≥ loc.lastHoldMs + br.cfg.holdMs then rekey br loc.path
+        else docKey br loc.path
+      if !(← Guard.pointsAt g key.toString) then
+        loc := { loc with reopen? := some identityWhy }
+        item := .busy
   let v := loc.said.record loc.sentGen s.cur.editGen (some item) out.kernelRun out.checkRun
     (some epochNow)
   loc := { loc with said := v }
@@ -1414,7 +1420,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- or it is busy); a finished engine the bridge has not confirmed yet on this visit leaves the
   -- record as it was. Never while a switch runs or an op is in flight (the engine read may be
   -- another document's, or about to be handed another text)
-  let settled := !switching && !(← br.sh.opBusy.get) && !opBusy
+  let settled := settledNow
   if settled then
     if let (some g, some serial, some st) := (guard?, serial?, st?) then
       let claims := match item with
@@ -1432,7 +1438,7 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   -- what the tabs show: the followed tab's row from this poll, the others from their engines'
   -- records
   let (locB, board?) ← publish br s loc now
-    (some { path := loc.path.toString, uid := s.cur.uid, verdict := v }) settled
+    (some { path := loc.path.toString, uid := s.cur.uid, verdict := v })
   loc := locB
   if board?.isSome then out := { out with board := board? }
   br.loc.set loc

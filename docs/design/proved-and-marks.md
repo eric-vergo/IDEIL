@@ -147,7 +147,8 @@ second checker accepted it; its errors are still shown (`TabCheck.noProject`).
 ## How a verdict stays current
 
 A positive mark is a statement about one version of the text and one set of inputs, made by an engine that
-still serves the tab. Six mechanisms tie it to them.
+still serves the tab. It is derived from that engine's own record each time it is drawn ("The verdict lives
+with the engine"); the other mechanisms decide when a statement is made and when it is taken back.
 
 ### The engine says "finished"
 
@@ -197,10 +198,15 @@ between two reads of the status is never reported as checked with the diagnostic
 The engine lists the `.olean` files its header imported, outside the toolchain's own library, with
 modification time and size as they were when imported (`Engine.inputs`, one `stat` per file in the engine's
 process; `Engine.InputsState`). The bridge asks before it reports `ready`, then every `Config.inputsPollMs`
-(2000 ms) for the shown document, one kept engine of a hidden tab per round, and every engine when a build
-IDEiL started ends (`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the
-message "Checking again: P.A was rebuilt since this file was checked" (`inputsChangedMessage`) and marks a
-hidden one `unconfirmed` (`?`). A file written while or after the import ran counts as changed. Every restart
+(2000 ms) for the shown document, the kept engines of the other tabs in turn (as many a round as track
+`Config.inputsBudget` = 20000 files between them), and every engine when a build IDEiL started ends
+(`askInputs`, `takeInputs`). A changed file restarts the shown document's engine with the message "Checking
+again: P.A was rebuilt since this file was checked" (`inputsChangedMessage`) and takes back what a hidden
+one's engine said (`Guard.qualify`: `unconfirmed`, `?`). The project's settings are inputs too: every round
+compares, for every project an engine was created for, the text of `lean-toolchain` and the modification
+time and size of the lakefiles and the manifest with what they were when the engine was created
+(`settingsToken`); a difference opens the shown document anew with its project looked up again and takes
+back what the project's other engines said. A file written while or after the import ran counts as changed. Every restart
 of the shown document's engine forgets the kernel and re-check verdicts and the declaration statuses of the
 run before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its tab is
 shown and its engine restarts.
@@ -215,8 +221,9 @@ Every open tab, shown or not, is compared with its file every two seconds (`Idei
 changes, on Refresh and before a diff or an audit. An unmodified tab whose file changed is reloaded (a new
 generation: `Δ` while hidden, checked when shown); a modified one keeps its text and is told once; a tab whose
 file is gone keeps its text as unsaved changes ("NAME: file deleted on disk (Save writes it again)"), so
-nothing says of it that a saved version was checked. The re-check runs on a save from IDEiL, so a reloaded file
-ends at the dash until it is saved here.
+nothing says of it that a saved version was checked. The re-check runs after a save from IDEiL and after an
+open or a new run of the engine, so a reloaded file ends at the dash until it is saved here or its engine
+starts again.
 
 ### The re-check and the replay are asked for
 
@@ -236,8 +243,8 @@ an operation was in flight is asked for again, so a finished text always gets it
 
 `EngineBridge.unrest?` names what the bridge still owes the marks (an op in flight or wanted, a busy
 engine, unconfirmed inputs, a re-check, replay or status request wanted or running, an answer not taken,
-Lake's answer to come, a hidden tab's text not handed over), and `quiescent` is its absence;
-the tabs to be held against the kept engines (`Shared.audit`, `tabsToTell`);
+Lake's answer to come, a hidden tab's text not handed over, a document to be opened anew, a record that
+changed since the board was last made), and `quiescent` is its absence;
 `Shared.inputsRounds` counts the rounds of the periodic question about the inputs, which goes on at rest.
 The oracle waits on these and on nothing else: no clock and no count of polls decides what a mark must be
 or when the product is at rest. One bound exists, a cap of 20,000 loop steps per wait; a wait that reaches it
@@ -247,72 +254,96 @@ until it restarts, since nothing is asked of such an engine: counting it kept a 
 to rest. The oracle was run beside other load with varied seeds to check this
 (`IDEIL_ORACLE_SEEDS`, `IDEIL_ORACLE_STEPS`).
 
-### An engine that is gone says nothing
+### The verdict lives with the engine
 
-The mechanisms above tie a mark to a text and to inputs. They do not by themselves tie it to an engine that
-still exists: a tab keeps what was last reported of it (`EditorDoc.verdict`), and an engine can go away, or
-begin another run, without any report. The cases to cover: a hidden tab whose file or folder is renamed in
-the Explorer (the engine of the old name is closed as held by no tab), a hidden tab of a folder whose trust
-is taken back, and a worker the engine replaces by itself (its memory limit, a loop that did not stop) while
-answers of the worker before are on their way.
+The mechanisms above decide when an engine's statement is made and when it is taken back. They do not by
+themselves tie a mark on a tab to an engine that still exists and still holds that tab's text. An earlier
+design kept the last statement with each tab and removed it when its engine went away: first at each place
+that closed an engine, then through one function every engine left by and a periodic audit of the tabs
+against the kept engines. Each round of independent review found another way for a tab to keep a statement
+without its engine: a rename in the Explorer, trust taken back, a worker the engine replaced by itself, and
+then a second tab of the same file under another spelling of its path, which the audit skipped because the
+file's engine was the followed one. A stored copy has to be cleared by whoever knows it went stale, and the
+list of those who must know was never complete.
 
-The design has three parts, each one place:
+So nothing is stored with a tab. The design has three parts:
 
-1. **One door out of the bridge** (`Ideil/UI/EngineBridge/Ops.lean`). `release` is the only caller of
-   `Engine.shutdown`, `releaseDoc` of `Engine.closeDoc`, `releaseAll` of `Engine.shutdownAll`; `detach`
-   alone clears the active engine's refs. Each sets `Shared.audit`. The callers: a tab closed or its file
-   deleted (`poolUpkeep`: a kept engine no tab holds), a renamed file or folder (the same: no tab names the
-   old path), an engine of another kind, toolchain or route taking a document over (`closeOtherKinds`,
-   `switchOp`), a member replaced by a new engine of its key (`openOp`), trust taken back (`stopRefused`, the
-   restart that finds the folder restricted, a tab shown in a folder now restricted), a restart that looks
-   the file up again or finds its engine out of the pool, the file's own Lake answer arriving late with
-   other settings, no Lean tab left for an engine outside the pool (`pollNoEngine`), and quit.
-2. **One audit of the tabs** (`holdTabs`, `tabsToTell`, `Ideil/UI/EngineBridge/Poll.lean`), made at the next
-   poll after `Shared.audit` was set, after every change of the shown document and of trust (`onDocSwitched`,
-   `onRestart`), and every `Config.holdMs` (250 ms) whatever happened. It reads the state, not the event:
-   every open tab that would use an engine, other than the one the bridge follows, is held against the pool
-   by the key of its file as the tab names it now. A tab whose engine item claims an engine (`ready`, `busy`,
-   `noProject`) and that has none becomes `unconfirmed`, or `restricted` when trust refuses its folder; a tab
-   whose kept engine is in another run than the one last read while the tab was shown (`Engine.runs`
-   against `DocMember.run`) becomes `unconfirmed`; with the audit asked for, every tab of a refused folder becomes
-   `restricted`. So a way for an engine to disappear that nobody listed still ends in the same place.
-3. **One number for a run** (`Shared.opEpoch`). The engine states which run it is in
-   (`Engine.EngineStatus.run`, `Engine.runs`: for the supervised engine the workers it has started; a
-   finished check is stated only by the worker of that number). The bridge keeps the number it last read
-   for the shown document (`Local.runSeen`, kept beside a hidden tab's engine as `DocMember.run`); another number at the next
-   read means the engine started a process by itself, and the bridge then does what the end of an op on the
-   engine does: it moves the op epoch and forgets the verdicts and statuses of the run before. Every answer
-   of a background task was already taken only at the epoch it was asked at, so every answer of the old
-   process is out of date by the same comparison, and the next poll that finds the engine not busy ends a
-   busy stretch (`Local.idleEpoch?`), which asks for the statuses and the re-check of the new run.
+1. **The record travels with the engine** (`Ideil/UI/EngineBridge/Guard.lean`). `Guard.wrap` returns an
+   engine whose `openDoc`, `update`, `restart`, `closeDoc` and `shutdown` first drop what the record says of
+   the documents they touch; the bridge keeps and uses only that engine (`openOp` is the one place an engine
+   is created, and the reach gate lists `Guard.wrap`'s callers). A statement (`Said`) names the tab it is
+   of, the generation and **the lines** of the text the engine was handed, the engine's run number and the
+   version it stated finished. `Guard.say` refuses a statement when anything was handed to the engine since
+   its status was read, or when the engine is pointed at another file than the tab's path leads to now.
+2. **The board is made from the records, and from the engines** (`publish`, `liveVerdict`,
+   `Ideil/UI/EngineBridge/Poll.lean`). For every tab but the followed one: the identity of its file is read
+   from the disk (`docIdentity`), the engine kept under that identity is asked for its statement of it, and
+   the statement stands only if the tab's lines are the statement's lines and the engine itself, read then,
+   is in the same run, without error, and states the same version finished. Made again when any record
+   changed (`Shared.rev`), and every `Config.holdMs` (250 ms) for what the world changes without telling
+   anyone: a worker that died, a link given another target.
+3. **The tab derives** (`State.verdictOf`): the board's row under its own path, if it is of this very tab
+   (`EditorDoc.uid`); then the rule of the tick.
 
-In the reducer the counterpart of the first part is `EditorDoc.withPath`, the one function that gives an open
-tab another path: it turns the engine item into `unconfirmed` ("its file was renamed since it was checked")
-and drops the statuses, as `EditorDoc.withText` moves the generation.
+**One number for a run** (`Shared.opEpoch`) is as before. The engine states which run it is in
+(`Engine.EngineStatus.run`, `Engine.runs`: for the supervised engine the workers it has started; a finished
+check is stated only by the worker of that number). The bridge keeps the number it last read for the shown
+document (`Local.runSeen`, kept beside a hidden tab's engine as `DocMember.run`); another number at the next
+read means the engine started a process by itself, and the bridge then does what the end of an op on the
+engine does: it moves the op epoch and forgets the verdicts and statuses of the run before. Every answer of a
+background task was already taken only at the epoch it was asked at, so every answer of the old process is
+out of date by the same comparison.
+
+**Identity is read, not remembered.** A document's identity is its real path (`docIdentity`). It is read
+again for every open tab on each round the board is made from the engines, at every hand-over of a text, and
+at a save, a restart and a tab switch; an earlier design computed it once per tab path and kept it for the
+life of the tab, which made a link given another target invisible. When the followed tab's path leads to
+another file than its engine opened, the tab is opened anew and its project looked up again.
+
+**One file, one tab.** A file named under a second spelling at launch, by a session, or by an open from the
+editor focuses the tab it has (`Ideil/UI/App.lean`, `sameOpenFile`); the first spelling names the tab. VS
+Code's behaviour for two spellings of one file is in none of the records this repository pins, so the safe
+default was taken. Two tabs that come to name one file after both are open do not share a buffer: the
+engine's statement names the tab whose text it holds, and the other tab says so.
+
+**Hidden tabs.** A statement `busy` is published only while the engine says it is busy; a tab shown and left
+before its finished check was confirmed again keeps the statement it had (the status step writes into the
+record only what the engine itself stands behind), so quick tab switches change no mark. A second switch
+before the first was carried out does not replace what the bridge kept of the tab passed over
+(`onDocSwitched`), and a re-check that was asked for or running when a tab was left stays owed.
 
 Alternatives weighed and not taken:
 
-- **Report from each place that closes an engine.** Each new way of closing an engine is then a new place
-  to forget, and a rename closes one without any place of its own (the pool lets go what no tab holds). The
-  audit covers them all, the document an engine outside the pool leaves behind included.
-- **Key a report by the engine's pool key instead of the tab's path.** A renamed tab would then still be
-  reached, but the reducer would need the bridge's key for every tab; the audit reads the tabs' paths as
-  they are now, which is what a rename changes.
+- **Keep the statement with the tab and audit the tabs** (the design before). Two reviews in a row found a
+  tab the audit did not reach.
+- **Keep a cached copy with the tab, invalidated by a version counter of the record.** The counter says
+  that a record changed, not that the tab is still the tab or the path still the path; the comparison with
+  the tab's own identity, path and lines is needed anyway, and with it the copy adds nothing. The board is
+  that cache, held once for all tabs and replaced as a whole.
+- **Key the board by the engine's identity of the file instead of the tab's path.** The reducer would need
+  the real path of every tab, which only the disk gives. A tab's path is what a rename changes, so a row
+  under the old path is no row of the renamed tab without anyone doing anything.
+- **Compare generations only.** A generation is a tab's own counter: two tabs of one file, or a tab opened
+  again, reach the same number with other text. The statement names the tab and carries the lines.
+- **Ask every hidden engine about its inputs every round.** One `stat` per tracked build product per engine:
+  with twenty tabs that import Mathlib about 150,000 a round. Whether the engine runs and states its finished
+  check is read from the bridge's own process for all of them every 250 ms; the inputs are asked in turn
+  under a budget of tracked files, and the settings of every project every round (a handful of `stat`s).
 - **A second counter for replaced workers beside the op epoch** (the run as their sum, compared in each
   answer's branch). Every branch that takes an answer must then compare both, and one that compares the
   epoch alone takes the old worker's answer. With one number no branch can compare the wrong one.
-- **Read the run from the engine's one-shot note** ("worker restarted …"). The note is taken by whoever
-  reads the status first (a poll during a tab switch reads the engine of the tab left) and is not given
-  for a hidden engine at all. The run number is read without taking anything.
-- **Keep a hidden tab's mark until its engine is asked about its inputs.** A replaced worker has loaded the
-  inputs as they are now and answers "unchanged", so the question that finds a changed import would confirm
-  a check that no longer exists.
+- **Hide every dash while the tab says "checking".** After each edit the gutter would go blank until the
+  file was elaborated again. A declaration that ends above the edit keeps its dash: the engine elaborated it
+  in this run and the text up to it is the same.
 
-Tests: `LeanTests/VerdictOracle.lean` (`renamed`, `trust`, `replaced`, the operations of the random runs, the
-invariant that a positive mark has a kept engine holding its text, the counts of the places in `sites`),
-`LeanTests/VerdictCurrency.lean` (the path rule, the states of "one rule"), and the terminal cases with the
-real engine in `tests/pty/test_verdict_currency.py` (renamed file, renamed folder, Stop Trusting, a replaced
-worker).
+Tests: `LeanTests/VerdictOracle.lean` (`renamed`, `trust`, `replaced`, `ground`, `silentText`, the operations
+of the random runs; its engines are created by the bridge through `Config.spawn?`, and its invariant finds a
+tab's engine by the file's real path as the oracle itself reads it), `LeanTests/VerdictCurrency.lean` (the
+path and identity rules, the states of "one rule"), the reach gate's class `verdict` (who may write a record
+or make a board), and the terminal cases with the real engine in `tests/pty/test_verdict_currency.py`
+(renamed file, renamed folder, Stop Trusting, a replaced worker) and `tests/pty/test_verdict_ground.py` (one
+file under two spellings, a session under another spelling, quick switches, a changed toolchain, a changed
+lakefile, a link given another target, a killed hidden worker).
 
 ## Declaration status
 
@@ -474,10 +505,23 @@ green. The rule per node, per count and after a rejection is in `site-kernel-rep
   it clean; the double tick, on a tab or beside a declaration, also that the independent check accepted that
   text and those inputs, and that the buffer is saved. After every operation the loop runs until the bridge
   reports that it is at rest and every engine was asked about its inputs again; the marks are then held to
-  the property in full, whatever the load. Planted runs (the disk check switched off) must be caught;
-  forced orders of events cover the answer-against-Undo, finished-between-polls and
-  restarted-before-its-statuses cases; a static count of every place that assigns a tab's
-  buffer keeps them going through `EditorDoc.withText`.
+  the property in full, whatever the load; at rest a tab that is not shown may say "checking" only while
+  its stand-in is busy. The stand-ins are created by the bridge itself (`Config.spawn?`), and the oracle
+  finds a tab's stand-in by the real path of the tab's file as it reads it from the disk, so two tabs of one
+  file, a link given another target and a renamed file are judged without anything the bridge keeps. Its
+  operations include the project's `lean-toolchain` and lakefile rewritten, a link given the other of two
+  checkouts, and several tab switches with no rest between them. Planted runs (the disk check switched off)
+  must be caught; forced orders of events cover the answer-against-Undo, finished-between-polls and
+  restarted-before-its-statuses cases; a tab's lines replaced without its generation moving must lose its
+  mark (`silentText`).
+- `lake exe ideil-reach check`, the class `verdict`: on the built programs, `Guard.wrap`, `Guard.say`,
+  `Guard.qualify` and `Board.ofRows` are referred to by the listed declarations only.
+- `tests/pty/test_verdict_ground.py`: with the real engine, one file under two spellings (a linked folder,
+  `/tmp` and `/private/tmp`, two letter cases) and a session saved under another spelling get one tab and
+  no tick once the import broke; quick tab switches leave every mark as it was; a rewritten
+  `lean-toolchain`, a lakefile option that turns an accepted file into an error, and a link given another
+  target take the tick away without any action; a hidden tab among six loses its tick within 1.5 s of its
+  worker being killed.
 - `LeanTests/TabCheckStates.lean`: each tab state and its words, and the table of combinations of the engine,
   kernel and check items.
 - `LeanTests/VerdictCurrency.lean`: reports of another generation, another document, the bridge's restore on a
@@ -509,8 +553,9 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
 2. **An imported source edited but not rebuilt** changes no mark of a tab already checked: Lean itself would
    still import the old `.olean`. A file whose engine starts in that state gets no answer from Lake and is `L?`.
 3. **Imports are identified by modification time and size** of the `.olean` files loaded, not by contents. A
-   rebuilt import that keeps both is not noticed; until the next answer (up to two seconds for the shown tab,
-   longer for hidden tabs taken in turn) the mark is the one from before.
+   rebuilt import that keeps both is not noticed; until the next answer (up to two seconds for the shown tab;
+   for the others two seconds times the rounds a turn through them takes under `Config.inputsBudget`, one
+   round while they track no more than 20000 files between them) the mark is the one from before.
 4. **The toolchain's own library** is assumed not to change under a running IDEiL; it is not listed.
 5. **On the external engine** the imports are not listed: a build made outside IDEiL is not noticed, and the
    strongest mark is the dash.
@@ -526,5 +571,11 @@ No theorem of `proofs/` covers the marks; the property is tested, not proved.
    tab shows the file's errors either way.
 10. **The verdict oracle uses stand-in engines**; the real engines' production of "finished" is tested end to
     end only by the pty cases and the scripted GUI flows.
-11. **The manual and some tab hovers call the feature "the verified re-check"** ("Rejected by the kernel: the
+11. **What the world changes without telling the editor is found by asking**, so a mark can stand for a
+    bounded time after it: a worker of a hidden tab that died or was replaced (250 ms), a link on a tab's
+    path given another target (250 ms), a project's `lean-toolchain` or lakefile changed (2 s; the lakefiles
+    by modification time and size). `docs/proved/MARKS.md`, "The construction", has the table.
+12. **Two tabs that come to name one file after both are open** do not share a buffer; one of them can show
+    marks, the other says why not.
+13. **The manual and some tab hovers call the feature "the verified re-check"** ("Rejected by the kernel: the
     verified re-check: …"); elsewhere "verified" alone is not used, since the word does not say by what.

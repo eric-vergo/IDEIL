@@ -397,12 +397,16 @@ programs (`Value.lean` documents the representation):
 The bridge keeps an engine per open tab (`engine-pool-and-lake.md`). These rules make what a kept tab
 shows belong to the text it holds (`Ideil/UI/EngineBridge/Ops.lean`, `Poll.lean`):
 
-- **A key for the life of the tab.** `EngineBridge.docKey` computes a document's key once per tab path
-  with `ConfigDir.canonicalPath` (symbolic links resolved; a path that does not exist keys as its nearest
-  existing folder's real path plus the rest) and keeps it in `Shared.keys` while a tab holds the path, so
-  a file deleted, moved or renamed outside IDEiL keeps its worker. The active member is known by the key
-  stored when it became active (`Shared.activeKey`), never recomputed. Storing the key in the tab's
-  `EditorDoc` was rejected: it would be a UI-core field written from the bridge, which only reads tabs.
+- **A key read from the disk.** A document's key is its real path (`EngineBridge.docIdentity`, over
+  `ConfigDir.canonicalPath`: symbolic links resolved; a path that does not exist keys as its nearest existing
+  folder's real path plus the rest, so a file deleted outside IDEiL keeps its worker). `Shared.keys` holds
+  what was last read; it is read again for every open tab every `Config.holdMs`, at every hand-over of a
+  text, and at a save, a restart and a tab switch (`rekey`). Keeping a key for the life of its tab was the
+  design before: a link on the tab's path given another target then went unnoticed, and the tab kept the
+  marks of a file it no longer named. The active member is known by the key stored when it became active
+  (`Shared.activeKey`); when the followed tab's path leads to another file than that engine opened, the tab
+  is opened anew. Storing the key in the tab's `EditorDoc` was rejected: it would be a UI-core field
+  written from the bridge, which only reads tabs.
 - **Every hand-over recorded.** Every text handed to an engine (open, debounced edit, the edit that rides
   with a restart, the text sent on a return) is recorded beside it with the tab's `editGen`
   (`noteActive`, `DocMember.text`, `gen`). A hidden tab whose `editGen` moved (a reload from the disk, an
@@ -411,8 +415,8 @@ shows belong to the text it holds (`Ideil/UI/EngineBridge/Ops.lean`, `Poll.lean`
   compares the full text.
 - **Revocation.** `onRestart` (Ctrl-R and the end of Stop Trusting) runs `stopRefused`: every kept engine
   whose document trust now refuses stops, whatever tab is shown, and a build or served site of a refused
-  folder is cancelled. The audit of the tabs that follows (`holdTabs`) reports every tab of the refused
-  folder `restricted`, the hidden ones too.
+  folder is cancelled. The board made after it (`publish`, with trust asked for every tab) says
+  `restricted` of every tab of the refused folder, the hidden ones too.
 - **A change of engine kind** closes the document's member of the other kind (`closeOtherKinds`).
 - **A Restart** on an active pooled engine that is no longer in the pool creates a new pooled engine
   rather than restarting one no rule of the pool reaches.
