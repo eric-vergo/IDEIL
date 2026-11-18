@@ -191,7 +191,9 @@ if [ $FAILED -eq 0 ]; then
     lake exe ideil-reach selftest && lake exe ideil-reach plants && lake exe ideil-reach check'
   # the product honours no test hook, and every IDEIL_ variable it reads is a documented one: on the sources (a
   # new raw read fails until it is documented or made a hook) and on the three product programs just built
-  tstage product-names 120 bash -c 'bash scripts/product-check.sh names --selftest && bash scripts/product-check.sh names &&
+  # (its limit guards against a hang: the work is about a quarter of a minute of one core, and a loaded
+  # run must not fail it)
+  tstage product-names 900 bash -c 'bash scripts/product-check.sh names --selftest && bash scripts/product-check.sh names &&
     bash scripts/product-check.sh static --selftest &&
     bash scripts/product-check.sh static .lake/build/bin/ideil-product .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-engine'
   tstage merge-markers 60 bash -c 'python3 -I scripts/merge-marker-check.py --selftest && python3 -I scripts/merge-marker-check.py'

@@ -130,14 +130,17 @@ hook_symbols() {
     <( { [ -f "$n" ] && nm -g -U "$n" 2>/dev/null | awk 'NF == 3 { print $3 }'; } | LC_ALL=C sort -u)
 }
 
-# check_binary BIN: print one line per problem found in BIN (nothing when it is clean).
+# check_binary BIN: print one line per problem found in BIN (nothing when it is clean). The work is
+# kept small, so that the stage's limit is a guard against a hang and never a measure of the machine's
+# load: the names are read from the file's bytes in one pass (no `strings`), and of the symbol table
+# only the symbols the rules ask about are kept (IDEiL's own C symbols and the module's) before sorting.
 check_binary() {
   local b="$1" t
   [ -f "$b" ] || { echo "$b: missing"; return; }
   t="$(mktemp -d /tmp/product-check.XXXXXX)"
   hook_names >"$t/hooks"; hook_symbols >"$t/hooksyms"; documented_names >"$t/doc"
-  strings -a "$b" | grep -oE 'IDEIL_[A-Z0-9_]+' | LC_ALL=C sort -u >"$t/names"
-  nm "$b" 2>/dev/null | awk '{ print $NF }' | LC_ALL=C sort -u >"$t/syms"
+  LC_ALL=C grep -aoE 'IDEIL_[A-Z0-9_]+' "$b" | LC_ALL=C sort -u >"$t/names"
+  nm "$b" 2>/dev/null | LC_ALL=C grep -E ' _ideil_|Ideil_Rt_TestBuild' | awk '{ print $NF }' | LC_ALL=C sort -u >"$t/syms"
   grep -Fxf "$t/hooks" "$t/names" | sed "s|^|$b: names the test hook |"
   grep -Fxvf "$t/doc" "$t/names" | sed "s|^|$b: names the undocumented variable |"
   grep -c 'Ideil_Rt_TestBuild' "$t/syms" | grep -qv '^0$' && echo "$b: links the Lean module Ideil.Rt.TestBuild"

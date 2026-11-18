@@ -400,6 +400,9 @@ def gutter (check : Check) : IO Unit := do
      ("a re-check running", s.applyEngineUpdate (report path none none none (some .running))),
      ("the engine checking again", s.applyEngineUpdate (report path none (some .busy))),
      ("the engine stopped", s.applyEngineUpdate (report path none (some .stopped))),
+     ("no longer confirmed", s.applyEngineUpdate (report path none (some (.unconfirmed "w")))),
+     ("restricted", s.applyEngineUpdate (report path none (some .restricted))),
+     ("its file renamed", s.modifyDoc fun d => d.withPath "/w/renamed.lean" "renamed.lean"),
      ("no project settings", s.applyEngineUpdate (report path (some gen) (some (.noProject "p")))),
      ("an acceptance of another version",
        s.applyEngineUpdate (report path (some (gen + 1)) none none (some .accepted))),
@@ -411,6 +414,33 @@ def gutter (check : Check) : IO Unit := do
     (off.isEmpty && s.docs[0]!.recheckAccepted &&
       (variants.drop 1).all fun (_, t) => !t.docs[0]!.recheckAccepted)
     s!"{off.map (·.1)}"
+  -- a tab re-pointed at another file keeps nothing an engine said of the old name: its engine
+  -- item says so, and no declaration keeps a mark
+  let moved := s.modifyDoc fun d => d.withPath "/w/renamed.lean" "renamed.lean"
+  check "verdicts: a tab given another path says its check is no longer confirmed, keeps its text \
+      and its version tag, and shows no mark beside a declaration"
+    (moved.docs[0]!.verdict.engine == some (.unconfirmed renamedWhy, gen) &&
+      moved.tabCheck? 0 == some (.unconfirmed renamedWhy) && moved.docs[0]!.editGen == gen &&
+      moved.docs[0]!.buf.lines == s.docs[0]!.buf.lines && (Chrome.declMark moved 0).isNone &&
+      (Chrome.declMark moved 2).isNone)
+    s!"{repr (moved.tabCheck? 0)}"
+  -- the dash is the word of an engine that runs: none beside a declaration of a document whose
+  -- engine is stopped, gone, no longer confirmed or refused; what was found wrong stays
+  let dashOf (e : EngineRun) := (Chrome.declMark (sDash.applyEngineUpdate (report path none (some e))) 0
+    ).map (·.2)
+  let bad := { ds with decls := ds.decls.map fun d => { d with status := .error, kernel := .notRun } }
+  let sBad := (s.applyEngineUpdate { path := some path, declStatus := some bad }).applyEngineUpdate
+    (report path none (some .stopped))
+  check "verdicts: gutter: no dash beside a declaration while the document's engine is stopped, no \
+      longer confirmed, restricted or none; a busy engine's dash and a stopped engine's error stay"
+    (dashOf .stopped == none && dashOf (.unconfirmed "w") == none && dashOf .restricted == none &&
+      dashOf .none == none && dashOf .busy == some .elaborated &&
+      (Chrome.declMark sBad 0).map (·.2) == some .failed)
+    s!"{repr (dashOf .stopped)} {repr (dashOf .busy)} {repr ((Chrome.declMark sBad 0).map (·.2))}"
+  -- statuses whose count of leading current lines is not known (after a reload) mark nothing
+  let stale := sDash.modifyDoc fun d => { d with declFresh := none }
+  check "verdicts: gutter: statuses with no count of the lines they still describe mark nothing"
+    ((Chrome.declMark sDash 0).isSome && (Chrome.declMark stale 0).isNone) ""
   -- the statuses are of one run of the engine: a finished check reported in a later run draws no
   -- tick from them, also when a report carried them together with a busy item
   let later := s.applyEngineUpdate { report path (some gen) (some .ready) with run := some 1 }

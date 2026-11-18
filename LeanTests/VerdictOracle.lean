@@ -38,8 +38,10 @@ shown or hidden (nothing tells the editor: the loop's own look at the disk must 
 deleted, Replace in Files on a hidden tab, a recovery copy restored into a tab, a tab closed and
 opened again, Restart Engine, a worker that dies (silently at first: its status is "not busy, no
 error" until the exit is reported, as a real worker's is), an import that changes, a build that
-ends, Lake's answer for the shown file turning out to be none and arriving later, and plain
-waiting (late answers).
+ends, Lake's answer for the shown file turning out to be none and arriving later, the Explorer's
+rename of a Lean file or of the folder that holds them, Stop Trusting followed by Trust, an
+engine that replaces its worker by itself (seen at the next read of its status, or with a
+re-check's answer of the worker before still waiting), and plain waiting (late answers).
 
 After every step of the loop the marks are compared with the oracle at the level that must hold
 at once: the exact text, and for the shown tab a live engine. After every operation the loop runs
@@ -47,7 +49,9 @@ until the product is at rest, which the bridge itself reports (`EngineBridge.qui
 pending, nothing in flight, no answer waiting) and which must hold while every kept engine is
 asked about its inputs again (`Shared.inputsRounds`); the marks are then held to the oracle in
 full (current inputs, a live engine for hidden tabs too, and for the stronger mark the file on
-disk holding exactly the tab's text). No wait of this module counts time or polls (`Run.settle`,
+disk holding exactly the tab's text). A positive mark also needs an engine that the bridge keeps
+for the tab's file as it is named now and that was handed exactly the tab's text: for the shown
+tab at once, for every tab at rest. No wait of this module counts time or polls (`Run.settle`,
 `Run.till`), so a loaded machine changes how long a run takes and never what it finds.
 
 `planted` runs the same exploration with the loop's look at the disk switched off, the behaviour
@@ -77,9 +81,20 @@ alone, a second checker's acceptance in them, give no tick and no ring.
 changed text is no operation on the shown document, whose double tick and gutter tick both stay.
 The oracle holds every settled state to the same agreement (`violation`).
 
+`renamed`, `trust` and `replaced` are the cases of an engine that goes away or begins another
+run under a tab that showed its word: the Explorer's rename of a hidden or shown tab's file or of
+their folder (the old name's engine is stopped), Stop Trusting and Trust again (every engine of
+the folder is stopped), and a worker the engine replaced by itself (its memory limit, a loop that
+did not stop), between two reads of its status, with a re-check's answer of the worker before
+still waiting to be taken, or under a hidden tab. In none may a mark of the engine that is gone,
+or of the run before, stay; the random runs make the same operations (`ops`).
+
 `sites` is the static half of the text rule: every place in the UI that assigns a tab's buffer is
 counted per file against a recorded table, so a new one must be classified, and the places that
-change the text go through `EditorDoc.withText`, which moves the version tag.
+change the text go through `EditorDoc.withText`, which moves the version tag. The same for a
+tab's path (`EditorDoc.withPath` alone gives a tab another one) and for the end of an engine (the
+bridge's `release`, `releaseDoc` and `releaseAll` alone shut one down or make it let a document
+go).
 -/
 
 namespace LeanTests.VerdictOracle
@@ -1558,6 +1573,20 @@ in Files, a restored recovery copy and every other edit go through `State.edit`.
 def textSites : List (String × Nat) :=
   [("Ideil/UI/Reduce.lean", 3), ("Ideil/UI/RunDisk.lean", 1), ("Ideil/UI/State/Doc.lean", 1)]
 
+/-- The files that give an open tab another path, with how often they call
+`EditorDoc.withPath`: the Explorer's rename of a file or folder (`RunTreeOps`), the first save of
+an untitled tab (`RunDisk`), and its definition. -/
+def pathSites : List (String × Nat) :=
+  [("Ideil/UI/RunDisk.lean", 1), ("Ideil/UI/RunTreeOps.lean", 1), ("Ideil/UI/State/Doc.lean", 1)]
+
+/-- The files of the engine bridge that end an engine (`Engine.shutdown`, `Engine.shutdownAll`) or
+make one let a document go (`Engine.closeDoc`), with how often, each one classified. -/
+def endSites : List (String × Nat × String) :=
+  [("Ideil/UI/EngineBridge/Config.lean", 1,
+    "an embedded engine refused when it was created, before it served a document"),
+   ("Ideil/UI/EngineBridge/Ops.lean", 4,
+    "`release` (on a task, and at once), `releaseDoc`, `releaseAll`")]
+
 /-- How often `needle` occurs in `hay`. -/
 def count (hay needle : String) : Nat := (hay.splitOn needle).length - 1
 
@@ -1591,6 +1620,34 @@ def sites (check : Check) : IO Unit := do
   check "verdict oracle: the text of an open tab changes only through EditorDoc.withText, at the \
       recorded places"
     (extraT.isEmpty && textSites.all (texts.contains ·)) s!"{texts}"
+  -- a tab's path: given another one in `EditorDoc.withPath` alone, called at the recorded places
+  let mut paths : Array (String × Nat) := #[]
+  let mut direct : Array String := #[]
+  for top in ["Ideil/UI", "IdeilGui"] do
+    for f in ← leanFiles top do
+      let src ← IO.FS.readFile f
+      let n := count src "withPath "
+      if n > 0 then paths := paths.push (f.toString, n)
+      if count src "doc with path" > (if f.toString == "Ideil/UI/State/Doc.lean" then 1 else 0) then
+        direct := direct.push f.toString
+  check "verdict oracle: an open tab is given another path only through EditorDoc.withPath (which \
+      drops what an engine said of the old name), at the recorded places"
+    (direct.isEmpty && paths.all (pathSites.contains ·) && pathSites.all (paths.contains ·))
+    s!"direct: {direct}; calls: {paths}"
+  -- an engine's end: every shutdown, and every document a shared engine lets go, in the bridge's
+  -- `release`, `releaseDoc` and `releaseAll` alone
+  let mut ends : Array (String × Nat) := #[]
+  for f in (← leanFiles "Ideil/UI/EngineBridge").push "Ideil/UI/EngineBridge.lean" do
+    let src ← IO.FS.readFile f
+    -- (calls: `x.shutdown`, `x.closeDoc d`, `Engine.shutdownAll es`; not the names in a docstring)
+    let n := count src ".shutdown" - count src ".shutdownAll" - count src "`Engine.shutdown`" +
+      count src ".closeDoc " + count src "shutdownAll "
+    if n > 0 then ends := ends.push (f.toString, n)
+  let wantEnds := endSites.map fun (f, n, _) => (f, n)
+  check "verdict oracle: the bridge ends an engine, or lets one of its documents go, only in \
+      release, releaseDoc and releaseAll (which ask for the audit of the tabs), at the recorded \
+      places"
+    (ends.all (wantEnds.contains ·) && wantEnds.all (ends.contains ·)) s!"{ends}"
 
 /-- Runs the checks of this module, reporting each through `check`. -/
 def run (check : Check) : IO Unit := do
