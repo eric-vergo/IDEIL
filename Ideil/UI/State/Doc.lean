@@ -272,6 +272,25 @@ the cursor alone assigns `buf` directly. -/
 def EditorDoc.withText (d : EditorDoc) (b : Buffer) : EditorDoc :=
   { d with buf := b, editGen := d.editGen + 1 }
 
+/-- Why a tab's check is no longer confirmed once its file has another name. -/
+def renamedWhy : String := "its file was renamed since it was checked"
+
+/-- `d` re-pointed at the file `path` (shown as `displayName`): the one way an open tab comes to
+name another file (the Explorer's rename of its file or of a folder above it, the first save of an
+untitled tab). What an engine said of the file under its old name is not said of this one: an
+engine item that states anything of a check (finished, checking, stopped, checked without the
+project's settings) becomes `unconfirmed` (`renamedWhy`) until an engine reports on the file under
+its new name, and the declaration statuses go, so no mark, tick or dash of the old name's engine
+stays. The text and its version tag are as they were. -/
+def EditorDoc.withPath (d : EditorDoc) (path : System.FilePath) (displayName : String) :
+    EditorDoc :=
+  let engine := match d.verdict.engine with
+    | some (.ready, g) | some (.busy, g) | some (.stopped, g) | some (.noProject _, g)
+    | some (.unconfirmed _, g) => some (EngineRun.unconfirmed renamedWhy, g)
+    | e => e
+  { d with doc := { d.doc with path, displayName }, verdict := { d.verdict with engine },
+           declStatus := none, declFresh := none, progressLine := none }
+
 /-- Whether a running engine's statement that it finished this tab's text as it is now is on
 record (`DocVerdict.finishedAt` for `editGen`), with no line of a check in progress. -/
 def EditorDoc.checked (d : EditorDoc) : Bool :=

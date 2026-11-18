@@ -192,16 +192,17 @@ def simEngine (w : World) (sim : IO.Ref Sim) : Engine where
     sim.modifyGet fun s =>
       if !s.alive then
         let s := { s with deadReads := s.deadReads + 1 }
-        ({ busy := false, progressLine := none, label := "sim",
+        ({ busy := false, progressLine := none, label := "sim", run := s.runs,
            lastError := if s.deadReads > 3 then some "worker exited" else none }, s)
       else if s.wait > 0 || s.holdFinish then
         ({ busy := true, progressLine := none, lastError := none, label := "sim",
-           note? := s.note },
+           note? := s.note, run := s.runs },
           { s with wait := s.wait - 1, note := none })
       else
         ({ busy := false, progressLine := none, lastError := none, label := "sim",
-           note? := s.note, finished := some s.version },
+           note? := s.note, finished := some s.version, run := s.runs },
           { s with finished := some (s.held, s.loaded), note := none })
+  runs := return (← sim.get).runs
   diagnostics := do
     let s ← sim.get
     if !s.alive || s.finished.isNone then return #[]
@@ -558,7 +559,7 @@ def Run.replaceWithAnswerWaiting (run : Run) (sh : Shell) : IO Shell := do
     IO.sleep 1
   run.w.inputs.modify (· + 1)
   run.replaceWorker sim 0
-  return sh
+  run.step sh
 
 /-- The names of the operations (`op`). -/
 def ops : Array String :=
@@ -703,7 +704,9 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
     let some (_, sim) := sims[← run.w.rand sims.size]? | return sh
     run.w.inputs.modify (· + 1)
     run.replaceWorker sim 0
-    return sh
+    -- the bridge reads the shown tab's engine, and holds the hidden tabs against theirs, at its
+    -- next poll: a mark may stand that long
+    run.step sh
   | "replacedWaiting" => run.replaceWithAnswerWaiting sh
   | _ => return sh
 
@@ -725,7 +728,8 @@ def explore (seed n : Nat) (diskPollMs : Nat := 0) : IO (Array String × Nat × 
       let s0 : State := { docs := #[← load a, ← load b, ← load n0], active := 2, cols := 100,
                           rows := 30, tree := { root := dir, cwd := dir } }
       let br ← EngineBridge.new
-        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef seed }
@@ -784,7 +788,8 @@ def forcedOrder (order : Nat) : IO (Array String × Option TabCheck × Bool) :=
       let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
                           tree := { root := dir } }
       let br ← EngineBridge.new
-        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
@@ -884,7 +889,8 @@ def forcedFastOp : IO (Array String × Option TabCheck) :=
       let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
                           tree := { root := dir } }
       let br ← EngineBridge.new
-        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
@@ -954,7 +960,8 @@ def forcedRestartRun : IO (Option TabCheck × Option Chrome.MarkKind × Bool × 
       let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
                           tree := { root := dir } }
       let br ← EngineBridge.new
-        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
@@ -1040,7 +1047,8 @@ def noSettingsRun :
       let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
                           tree := { root := dir } }
       let br ← EngineBridge.new
-        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
@@ -1129,7 +1137,8 @@ def noEngineItemRun :
       let s0 : State := { docs := #[← load a, ← load n0], active := 1, cols := 100, rows := 30,
                           tree := { root := dir } }
       let br ← EngineBridge.new
-        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
@@ -1189,7 +1198,8 @@ def hiddenOpRun : IO (Option TabCheck × Option Chrome.MarkKind × Option TabChe
       let s0 : State := { docs := #[← load a, ← load b, ← load n0], active := 2, cols := 100,
                           rows := 30, tree := { root := dir } }
       let br ← EngineBridge.new
-        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
@@ -1258,7 +1268,8 @@ def withScene {α : Type} (ta tb : String) (k : Run → Shell → System.FilePat
       let s0 : State := { docs := #[← load a, ← load b, ← load n0], active := 2, cols := 100,
                           rows := 30, tree := { root := dir, cwd := dir } }
       let br ← EngineBridge.new
-        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0 }
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
         s0.doc.path
       let r ← Stub.new 100 30
       let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7 }
@@ -1391,10 +1402,12 @@ def replacedRun (how : Nat) (text : String) :
     | 0 =>
       run.w.inputs.modify (· + 1)
       run.replaceWorker simA 0
+      sh ← run.step sh
     | 1 => sh ← run.replaceWithAnswerWaiting sh
     | _ =>
       run.w.inputs.modify (· + 1)
       run.replaceWorker simB 0
+      sh ← run.step sh
     sh ← run.settle sh "a replaced worker"
     sh ← run.settle sh "a replaced worker"
     return (sh.st.tabCheck? 0, (Chrome.declMark sh.st 0).map (·.2), sh.st.tabCheck? 1,

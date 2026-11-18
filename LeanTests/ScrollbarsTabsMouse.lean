@@ -327,6 +327,7 @@ private def part2 (check : Check) : IO Unit := do
   -- (the engine stated this text finished: the tick needs that, `Chrome.declMark`)
   let gm := ((gui #[doc "/w/t.lean" textT]).modifyDoc fun d =>
       { d with declStatus := some { sts with gen? := some d.editGen, run? := some 0 },
+               declFresh := some d.buf.lines.size,
                verdict := { d.verdict with engine := some (.ready, d.editGen), run := some 0,
                                            check := some (.accepted, d.editGen) } }).setDiagnostics
     #[{ start := ⟨3, 15⟩, stop := ⟨3, 18⟩, severity := .error, message := "type mismatch" }]

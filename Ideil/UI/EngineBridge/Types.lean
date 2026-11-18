@@ -172,6 +172,10 @@ structure Local where
   sentLines : Array String := #[]
   /-- When the last semantic-tokens request went out (ms). -/
   lastSemMs : Nat := 0
+  /-- The semantic tokens of the text the engine finished are still to be asked for: set at the end
+  of a busy stretch and kept while another request is in flight or an answer was dropped as out of
+  date, so the tokens of a finished text are always fetched (as `declWanted` for the statuses). -/
+  semWanted : Bool := false
   /-- The last `State.navReq?` id started (or answered without the engine). -/
   navSeen : Nat := 0
   /-- When the bridge first saw the pending request (id, ms): completion waits 150 ms. -/
@@ -188,13 +192,17 @@ structure Local where
   /-- The text generation the engine held (`sentGen`) when the statuses in `lastDecl?` were asked
   for (`UIDeclStatuses.gen?`). -/
   lastDeclGen? : Option Nat := none
-  /-- How many times the engine replaced its worker by itself (its `worker restarted` note): with
-  the op epoch it numbers the engine's runs (`EngineUpdate.run`). -/
-  respawns : Nat := 0
+  /-- The run number of the document's engine at the last read of its status
+  (`Engine.EngineStatus.run`; `none`: not read yet for this document). A status that names another
+  run was made by another process than everything kept here: the engine replaced its worker by
+  itself, also while the tab was hidden (the number is kept with the document's view state). `poll`
+  then forgets what the run before said and moves the op epoch, as an op on the engine does. -/
+  runSeen : Option Nat := none
   /-- The text generation the engine held (`sentGen`) when the declaration statuses were last
   asked for. -/
   declRunGen? : Option Nat := none
-  /-- The engine run (`EngineUpdate.run`) the declaration statuses were last asked in. -/
+  /-- The engine run (`EngineUpdate.run`: the op epoch) the declaration statuses were last asked
+  in. -/
   declRunRun? : Option Nat := none
   /-- The engine run the statuses in `lastDecl?` were asked in (`UIDeclStatuses.run?`). -/
   lastDeclRun? : Option Nat := none
@@ -253,6 +261,8 @@ structure Local where
   workersSent : Array Engine.Pool.Usage := #[]
   /-- When the pool's members were last checked against the open tabs (ms). -/
   lastUpkeepMs : Nat := 0
+  /-- When the open tabs were last held against the kept engines (ms; `holdTabs`). -/
+  lastHoldMs : Nat := 0
   /-- The `EditorDoc.editGen` of the text last handed to the engine (`openDoc`, `update`, a
   restart, a return): the generation the engine's statements are about (`EngineUpdate.gen`). -/
   sentGen : Option Nat := none
@@ -267,9 +277,6 @@ structure Local where
   inputsSweep : Bool := false
   /-- Which kept engine of a hidden tab is asked next (one per round). -/
   inputsCursor : Nat := 0
-  /-- The document just left whose engine is not kept for it (an engine outside the pool follows
-  the active tab): the next poll reports its check as no longer confirmed. -/
-  leftUnkept : Option System.FilePath := none
 
 /-- What the bridge keeps beside each engine of its document pool (`Shared.pool`): the kind and
 workspace it was created for, its project, the text it holds, and the document's view state
@@ -402,6 +409,12 @@ structure Shared where
   (`startInputs`): the periodic question goes on while the bridge is at rest (`quiescent`), and a
   reader that waits for every engine to have been asked counts the rounds. -/
   inputsRounds : IO.Ref Nat
+  /-- The open tabs are to be held against the engines again, workspace trust included
+  (`holdTabs`): set whenever an engine leaves the bridge or lets a document go (`release`,
+  `releaseDoc`, `releaseAll`, `detach`), the shown document changes (`onDocSwitched`, which every
+  re-pointing of a tab to another path ends in) or trust may have changed (`onRestart`, the end of
+  **Stop Trusting**; `onDocSwitched`, the end of **Trust**). -/
+  audit : IO.Ref Bool
 
 /-- The engine bridge: its configuration, the refs it shares with its tasks and its UI-thread
 state. `EngineBridge.hooks` turns it into the editor's `Hooks`. -/

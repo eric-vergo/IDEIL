@@ -158,6 +158,11 @@ structure EngineStatus where
   ended, was replaced and has not answered yet, or the engine was shut down). A document is
   shown as checked only on this. -/
   finished : Option Nat := none
+  /-- The number of the engine run this status is of (`Engine.runs`): `finished` is the statement
+  of that run's process and of no other. A reader that kept the number of an earlier status and
+  finds another one knows that everything the engine said before was said by a process that is
+  gone (its imports loaded anew since). -/
+  run : Nat := 0
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- Whether the build products an engine's current check was computed against are still the ones
@@ -710,6 +715,14 @@ structure Engine where
   engine's process (the worker when supervised), never on the caller's frame. `untracked` for the
   external engine, without a finished header, and when a supervised worker gives no answer. -/
   inputs : IO InputsState := pure .untracked
+  /-- How many processes this engine has started for its document so far: the number of its
+  present run (`EngineStatus.run` is this number as of that status). The supervised engine counts
+  its workers: a restart, an open that starts a new worker, an edit of the header, and a worker it
+  replaced by itself (its memory limit, a loop that did not stop) each begin another run, whose
+  process imports the header's modules anew. `0` for the engines that never start a process
+  again without being told to (`restart`, `openDoc`). Non-blocking, reads state only, and takes
+  nothing from the engine (unlike `status`, whose note is given once). -/
+  runs : IO Nat := pure 0
 
 /-! ### Scratchpad answers -/
 

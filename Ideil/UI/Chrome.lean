@@ -100,13 +100,15 @@ def declAt (ds : UIDeclStatuses) (b : Buffer) (line : Nat) : Option UIDeclStatus
 checker's word on it decided by the document's rule (`EditorDoc.declKernel`): none for a line no
 declaration starts on (`declAt`), and none for a declaration that reaches below the leading lines
 the statuses still describe (`EditorDoc.declFresh`): an edit above it may have changed what it
-means, so its mark waits for the next statuses. The mark (`declMark`) and the words of a press on
+means, so its mark waits for the next statuses; with no such count (after a reload from disk, a
+rename, before any statuses) no declaration has a mark. The mark (`declMark`) and the words of a press on
 it (`RunMouse.declStatusText`) both read this. -/
 def declShown (s : State) (line : Nat) : Option UIDeclStatus := do
   let ds ← s.cur.declStatus
   let d ← declAt ds s.buf line
-  if let some n := s.cur.declFresh then
-    if d.stop.line - d.sel.line + line ≥ n then none
+  -- (no count of leading lines the statuses still describe: none of them is current)
+  let n ← s.cur.declFresh
+  if d.stop.line - d.sel.line + line ≥ n then none
   return { d with kernel := s.cur.declKernel d }
 
 /-- The mark of buffer line `line` of the active document (`declShown`, `declGlyph`). The tick
@@ -116,13 +118,22 @@ present generation, the statuses those of that run, the re-check's or replay's v
 same generation, and for the tick a saved buffer; so not while the engine checks again after a
 restart, is stopped or no longer confirmed, not while a re-check is asked for or runs, and not for
 a document of which no engine item was reported. For a file checked without the project's
-settings (`EngineRun.noProject`) the dash is not shown either. -/
+settings (`EngineRun.noProject`) the dash is not shown either; and neither the dash nor the mark
+of a declaration still being elaborated is shown while the document's engine item says stopped,
+no longer confirmed, restricted or none: no engine stands behind them then. -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let d ← declShown s line
   let (g, kind) ← declGlyph d
-  -- elaborated without the project's settings: what was found is shown, and nothing positive
-  if kind == .elaborated then
-    if let some (.noProject _, _) := s.cur.verdict.engine then none
+  -- elaborated without the project's settings: what was found is shown, and nothing positive;
+  -- nor is the dash, or the mark of a declaration still being elaborated, shown for a document
+  -- whose engine is stopped, gone, no longer confirmed or refused by trust: no engine stands
+  -- behind either (what it found wrong stays shown)
+  if kind == .elaborated || kind == .pending then
+    match s.cur.verdict.engine with
+    | some (.noProject _, _) => if kind == .elaborated then none
+    | some (.stopped, _) | some (.unconfirmed _, _) | some (.restricted, _) | some (.none, _) =>
+      none
+    | _ => pure ()
   return (g, kind)
 
 /-- The style of a mark: proved in the success colour, sorry and warning in the warning

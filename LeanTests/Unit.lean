@@ -4078,7 +4078,8 @@ def st0 (chrome := true) (cols := 120) (rows := 30) : State :=
     { buf := (Buffer.ofString text).setCursor ⟨3, 2⟩, doc := { path := "/w/Ideil/UI/Ex.lean" } }
   let decls := #[decl "fine" 2 3 .accomplished, decl "plain" 5 6 .«sorry»]
   let ds : UIDeclStatuses := { decls, text := (Buffer.ofString text).lines, complete := true }
-  let d := { d with declStatus := some ds, symbols := syms }
+  -- (the statuses describe every line of the text, as when they arrive: `applyEngineUpdate`)
+  let d := { d with declStatus := some ds, declFresh := some ds.text.size, symbols := syms }
   let s : State := { docs := #[d], cols, rows, tree := { root := "/w", cwd := "/w" } }
   { s with prefs := { s.prefs with chrome := ChromePrefs.all chrome } }
 

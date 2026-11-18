@@ -145,9 +145,10 @@ structure State where
   /-- The worker's `busy`, from its latest current push; set at once by a mutation. -/
   busy : IO.Ref Bool
   /-- The version the current worker stated as finished (`EngineStatus.finished` of its latest
-  current push), when it is the version it was last given; cleared by every mutation, start, kill
-  and end of a worker. `status` reports a finished check only from this. -/
-  finished : IO.Ref (Option Nat)
+  current push), when it is the version it was last given, with the generation of the worker that
+  stated it (`Conn.gen`); cleared by every mutation, start, kill and end of a worker. `status`
+  reports a finished check only from this, and only of the present worker's generation. -/
+  finished : IO.Ref (Option (Nat × Nat))
   /-- The worker's `progressLine`, from its latest current push. -/
   progressLine : IO.Ref (Option Nat)
   /-- The worker's own `lastError` (from `Notify.status`). -/
@@ -277,7 +278,10 @@ def handleMsg (st : State) (c : Conn) : Msg → IO Unit
     st.workerError.set s.lastError
     -- the worker's statement, kept only for the version this side last gave it
     let version? := (← st.current.get).map (·.2.1)
-    st.finished.set (if s.finished.isSome && s.finished == version? then s.finished else none)
+    -- (with the worker that made it: a statement of a worker since replaced is never read as
+    -- the present one's, `status`)
+    st.finished.set
+      (if s.finished.isSome && s.finished == version? then s.finished.map (·, c.gen) else none)
   | .notify (.diagnostics seq ds) => do
     if seq < (← c.seq.get) then return
     st.diags.set ds
@@ -650,7 +654,8 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
     unless ← isCurrent st c do continue
     st.rssMb.set (some mb)
     let now ← IO.monoMsNow
-    let idle := (← c.hasDoc.get) && !(← st.busy.get) && (← st.finished.get).isSome
+    let idle := (← c.hasDoc.get) && !(← st.busy.get) &&
+      (← st.finished.get).any (·.2 == c.gen)
     let inFlight ← st.client.inFlight
     -- wall and CPU time since the last poll (same worker only)
     let (wallMs, cpuMs) := match prev? with
@@ -822,12 +827,18 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       -- a worker whose output ended is not idle: until its exit is reported (`lastError`, after
       -- the reader waited for its exit code) the engine is busy finding out, never finished
       let ending := !alive && lastError.isNone && (← st.conn.get).isSome
+      -- the run: the workers started so far; a finished check is the statement of that run's
+      -- worker only (one a worker since replaced left behind is not the present run's)
+      let run ← st.client.genCounter.get
       -- finished: the live worker's own statement for the version it was last given
-      let finished ← if alive && lastError.isNone then st.finished.get else pure none
+      let finished ← if alive && lastError.isNone then
+          pure (((← st.finished.get).filter (·.2 == run)).map (·.1))
+        else pure none
       return { busy := (alive && (← st.busy.get)) || ending,
                progressLine := ← st.progressLine.get,
                lastError, label := s!"supervised{pid}{rss}{if noAnswer then noAnswerTag else ""}",
-               note?, finished }
+               note?, finished, run }
+    runs := st.client.genCounter.get
     inputs := do
       match ← call st .inputs q with
       | some (.inputs i) => return i

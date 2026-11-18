@@ -336,7 +336,8 @@ def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.File
   (s, c ++ c2)
 
 /-- The shell's answers: a created entry (listed, revealed, a file opened), a renamed one (tabs
-re-pointed), a deleted one (its tabs closed). -/
+re-pointed with `EditorDoc.withPath`, so none keeps what an engine said of the old name), a
+deleted one (its tabs closed). -/
 def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .pathCreated p isDir ok err =>
@@ -354,7 +355,7 @@ def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
       if !pathUnder src a then d else
       let np : System.FilePath := if a == src then
         dst else dst / ((a.toString.drop (src.toString.length + 1)).toString)
-      { d with doc := { d.doc with path := np, displayName := Document.relativeName cwd np } }
+      d.withPath np (Document.relativeName cwd np)
     let (s, c) := s.treeRelist (src.parent.getD src) none
     let (s, c2) := if dst.parent == src.parent then
       (s, #[]) else s.treeRelist (dst.parent.getD dst) none

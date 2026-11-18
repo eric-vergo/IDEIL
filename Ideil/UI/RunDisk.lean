@@ -143,10 +143,8 @@ def saveUntitled (s : State) : State × Array Cmd :=
       s.say s!"{p} is open in another tab"
     else
       let s := s.modifyDoc fun d =>
-        { d with untitled := false,
-                 doc :=
-                   { d.doc with path := p, displayName := p.toString, existed := false,
-                                mtime := none } }
+        let d := d.withPath p p.toString
+        { d with untitled := false, doc := { d.doc with existed := false, mtime := none } }
       -- Save As picks the language of the new name
       let s := s.modifyDoc fun d => let d' := d.withLang;
         { d' with hl := d'.hl.reset d'.lang }

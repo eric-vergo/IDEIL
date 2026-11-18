@@ -51,7 +51,8 @@ def declsOf (ks : List UIKernelState) : UIDeclStatuses :=
 
 /-- `s` with document `i` having diagnostics `ds` and declaration statuses `d?`. -/
 def withDoc (s : State) (i : Nat) (ds : Array Diag) (d? : Option UIDeclStatuses) : State :=
-  { s with docs := s.docs.modify i fun d => { d with diagnostics := ds, declStatus := d? } }
+  { s with docs := s.docs.modify i fun d =>
+      { d with diagnostics := ds, declStatus := d?, declFresh := some d.buf.lines.size } }
 
 /-- A check state's constructor as a word, without its text. -/
 def tag : Option TabCheck → String
@@ -389,7 +390,8 @@ def texts (check : Check) : IO Unit := do
   let g0 : State := { State.ofDoc { buf := b } 100 30 with }
   -- (the statuses those of the engine's run on this text, the re-check's acceptance of this text)
   let g0 := { g0 with docs := g0.docs.modify 0 fun d =>
-    { d with declStatus := some { dsts with gen? := some d.editGen, run? := some 1 } } }
+    { d with declStatus := some { dsts with gen? := some d.editGen, run? := some 1 },
+             declFresh := some d.buf.lines.size } }
   let withEngine (e : EngineRun) : State :=
     { g0 with docs := g0.docs.modify 0 fun d =>
         { d with verdict := { d.verdict with engine := some (e, d.editGen), run := some 1,

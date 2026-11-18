@@ -61,6 +61,7 @@ def run (check : Check) : IO Unit := do
   -- (statuses of that run and text, and the replay's verdict of it: the ring needs them)
   let st := { st with docs := st.docs.modify 0 fun d =>
     { d with declStatus := some { ds with gen? := some d.editGen, run? := some 0 },
+             declFresh := some d.buf.lines.size,
              verdict := { d.verdict with engine := some (.ready, d.editGen), run := some 0,
                                          kernel := some (.replayPassed 4, d.editGen) } } }
   -- (a replayed command is the ring; the re-check's acceptance of the file is the tick)

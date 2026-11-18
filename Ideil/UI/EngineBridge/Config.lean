@@ -167,6 +167,10 @@ structure Config where
   still the ones on disk (`Engine.inputs`); the active engine is also asked once before its
   document is reported checked, and every engine when a build ends. -/
   inputsPollMs : Nat := 2000
+  /-- How often (ms) the open tabs are held against the kept engines without an audit being asked
+  for (`holdTabs`): how long a hidden tab may keep its mark after its kept engine began another
+  run by itself. An engine that leaves the bridge asks for the audit at once. -/
+  holdMs : Nat := 250
   /-- On-save verified re-check. -/
   checker : Kernel.Verify.Checker := .conLeche
   /-- The verified re-check's time bound, in ms. -/
