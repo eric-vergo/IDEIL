@@ -101,8 +101,8 @@ checker's word on it decided by the document's rule (`EditorDoc.declKernel`): no
 declaration starts on (`declAt`), and none for a declaration that reaches below the leading lines
 the statuses still describe (`EditorDoc.declFresh`): an edit above it may have changed what it
 means, so its mark waits for the next statuses; with no such count (after a reload from disk, a
-rename, before any statuses) no declaration has a mark. The mark (`declMark`) and the words of a press on
-it (`RunMouse.declStatusText`) both read this. -/
+rename, before any statuses) no declaration has a mark. The mark (`declMark`) and the words of a
+press on it (`RunMouse.declStatusText`) both read this. -/
 def declShown (s : State) (line : Nat) : Option UIDeclStatus := do
   let ds ← s.cur.declStatus
   let d ← declAt ds s.buf line

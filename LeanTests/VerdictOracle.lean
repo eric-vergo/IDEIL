@@ -1392,7 +1392,8 @@ def trust (check : Check) : IO Unit := do
       restricted mark"
     (m[0]! == (some .restricted, some .restricted)) s!"{repr m[0]!}"
   check "verdict oracle: after Trust the shown tab is checked again and holds the double tick, the \
-      hidden one shows no mark until it is shown and checked, and the oracle finds no mark to refuse"
+      hidden one shows no mark until it is shown and checked, and the oracle finds no mark to \
+      refuse"
     ((m[1]!.1 matches some (.passed _)) && m[1]!.2 == none && (m[2]!.2 matches some (.passed _)) &&
       bad.isEmpty)
     s!"{repr m[1]!} {repr m[2]!} {bad.toList.take 2}"
@@ -1444,8 +1445,8 @@ def replaced (check : Check) : IO Unit := do
       s!"{repr tab} {repr gutter} {bad.toList.take 2}")
   let (ok, got) ← clean 0
   check "verdict oracle: a worker the engine replaced by itself between two reads of its status: a \
-      clean text is checked and re-checked again by the new worker, and the tab and the gutter show \
-      the tick of that re-check" ok got
+      clean text is checked and re-checked again by the new worker, and the tab and the gutter \
+      show the tick of that re-check" ok got
   let (ok, got) ← broken 0
   check "verdict oracle: a worker the engine replaced by itself between two reads of its status: a \
       text the new inputs break shows its error on the tab and beside its declaration, and no tick \
@@ -1703,7 +1704,8 @@ def run (check : Check) : IO Unit := do
     bad.isEmpty s!"{bad.toList.take 4}"
   let ticks ← gutterTicks.get
   check "verdict oracle: the run showed both marks and the gutter's tick, and used every operation"
-    ((seeds != fixed || steps != 220) || (weak > 20 && strong > 20 && ticks > 20 && used.all (· > 0)))
+    ((seeds != fixed || steps != 220) ||
+      (weak > 20 && strong > 20 && ticks > 20 && used.all (· > 0)))
     s!"weak {weak} strong {strong} gutter ticks {ticks} ops {used}"
 
 end LeanTests.VerdictOracle

@@ -128,8 +128,8 @@ tag := "marks-editor"
   * a second checker accepted it in this version, with everything it uses (the re-check, which
     runs after each save, and when a file's check ends without errors after it was opened or its
     engine started again). It is the only tick, shown only while the engine says it has finished
-    this text; where the gutter is narrow it is drawn as a single tick. A definition without problems that no second
-    checker has seen has no mark
+    this text; where the gutter is narrow it is drawn as a single tick. A definition without
+    problems that no second checker has seen has no mark
   * anything about what its statement means, or what it defines
 * * `○` (a dim ring) beside a declaration, `K+` on a tab (a ring in the window),
     `kernel: lean4lean replayed 12 (imports as given)`

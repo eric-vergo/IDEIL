@@ -1248,7 +1248,8 @@ told that no engine serves it (`holdTabs`); the shown document's engine was busy
 poll, or its inputs are not confirmed at the present op epoch (unless it is stopped); a
 re-check, replay or declaration-status request is running, or wanted of an engine that is not
 stopped (a stopped one is asked nothing until its restart), or one of their answers waits to be
-taken; Lake's own answer for the file is still to come. The periodic question about the inputs goes on at rest
+taken; Lake's own answer for the file is still to come. The periodic question about the inputs goes
+on at rest
 and is no part of this: `Shared.inputsRounds` counts its rounds. Nor are the requests that feed no
 mark (goals, tokens, navigation). What the world changed without telling the bridge (a file, an
 import, a worker's death) is found by a later poll or round, so a reader lets those pass before it

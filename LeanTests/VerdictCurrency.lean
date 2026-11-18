@@ -426,9 +426,10 @@ def gutter (check : Check) : IO Unit := do
     s!"{repr (moved.tabCheck? 0)}"
   -- the dash is the word of an engine that runs: none beside a declaration of a document whose
   -- engine is stopped, gone, no longer confirmed or refused; what was found wrong stays
-  let dashOf (e : EngineRun) := (Chrome.declMark (sDash.applyEngineUpdate (report path none (some e))) 0
-    ).map (·.2)
-  let bad := { ds with decls := ds.decls.map fun d => { d with status := .error, kernel := .notRun } }
+  let dashOf (e : EngineRun) :=
+    (Chrome.declMark (sDash.applyEngineUpdate (report path none (some e))) 0).map (·.2)
+  let bad := { ds with
+    decls := ds.decls.map fun d => { d with status := .error, kernel := .notRun } }
   let sBad := (s.applyEngineUpdate { path := some path, declStatus := some bad }).applyEngineUpdate
     (report path none (some .stopped))
   check "verdicts: gutter: no dash beside a declaration while the document's engine is stopped, no \
