@@ -279,10 +279,17 @@ checks its own rows).
 
 - **A positive mark is never inferred from the absence of bad news.** A tick, "checked", "proved", "verified",
   a success colour or a full count needs a current positive statement from a live checker about that exact text
-  and its inputs; "not busy and no error" is not one. The checks: `LeanTests/VerdictOracle.lean` (the real loop
-  against stand-in engines, with planted old behaviours), `LeanTests/VerdictCurrency.lean`,
-  `tests/pty/test_verdict_currency.py`, and the vocabulary in `docs/proved/VOCABULARY.md`; a
-  new mark, or a new route to an existing one, gets a case in them.
+  and its inputs; "not busy and no error" is not one. **No tab keeps a mark**: it is derived when drawn from
+  the record of the engine that holds the file (`Ideil/UI/EngineBridge/Guard.lean`, `publish`,
+  `State.verdictOf`; `docs/proved/MARKS.md`, "The construction"). Never add a stored copy of a verdict to a
+  tab or to the state, and never a second writer of an engine's record or of the board: `lake exe ideil-reach
+  check` (class `verdict`) lists the callers of `Guard.wrap`, `Guard.say`, `Guard.qualify` and `Board.ofRows`.
+  The checks: `LeanTests/VerdictOracle.lean` (the real loop against stand-in engines the bridge itself
+  creates, with planted old behaviours), `LeanTests/VerdictCurrency.lean`,
+  `tests/pty/test_verdict_currency.py`, `tests/pty/test_verdict_ground.py`, and the vocabulary in
+  `docs/proved/VOCABULARY.md`; a new mark, or a new route to an existing one, gets a case in them. The
+  terminal tests with a held checker need `ideil-engine-hooks` built (it is no default target: name it in the
+  gate's `--targets`).
 - **A figure presented as proved is tied to its theorem**: the theorem mentions the figure's own data
   (`figure_proves`), so a change to the figure breaks the build; an independent re-check tries such a mutation.
 - **A review packet is written for a cold reader** (another model, a mathematician): self-contained, each claim
