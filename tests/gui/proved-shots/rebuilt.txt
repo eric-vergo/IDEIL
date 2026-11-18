@@ -1,4 +1,4 @@
-# An import rebuilt outside the editor while the file that imports it is hidden: not confirmed any more, then checked again once shown.
+# An import rebuilt outside the editor while the file that imports it is hidden: the hidden tab shows no tick before or after (only the tab in front does), and is checked again once shown.
 # The runner rewrites A.lean and builds it with the toolchain's lake after the probe SYNC1.
 resize 1100 640 pt
 wait 1500
@@ -18,9 +18,12 @@ expect 30000 tab = A.lean
 expect 60000 targets ~ tab.check:1
 move @tab.check:1
 expect 120000 chrome ~ re-checked by a second checker
-probe SYNC1
 move @tab.check:0
-expect 90000 chrome ~ Not confirmed:
+expect 30000 chrome ~ when this tab was last in front
+probe SYNC1
+wait 6000
+move @tab.check:0
+expect 30000 chrome ~ when this tab was last in front
 wait 2800
 probe chrome
 shot import_rebuilt.png

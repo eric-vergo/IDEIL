@@ -987,6 +987,10 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- now is found at the first read of its status after the switch
     loc := { loc with runSeen := kept?.bind (·.state.run) }
     if !loc.switchMsg.isEmpty then out := { out with message := some loc.switchMsg }
+    -- the statuses the tab kept are of an earlier visit: no dash or mark of them stays beside a
+    -- declaration while this visit's engine has confirmed nothing (they are asked for again once
+    -- it has, below)
+    out := { out with declStatus := some forgotStatuses }
     runOp br (switchOp br loc.kind loc.path text (version := loc.version) (gen := gen)
       (uid := uid))
   loc ← poolUpkeep br s loc now
@@ -1356,7 +1360,12 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     -- (the statuses of a finished text stay wanted while another request is in flight: a
     -- request of the tab shown before, a progressive one)
     if finished then loc := { loc with declWanted := true }
-    let declDue := loc.declWanted || (busy && now - loc.lastDeclMs ≥ every)
+    -- (of an engine that is not busy only once its inputs are confirmed at this epoch: what it
+    -- finished against other inputs, or says while it gives no answer about them, puts no mark
+    -- beside a declaration)
+    let confirmedNow := loc.inputsEpoch? == some (← br.sh.opEpoch.get)
+    let declDue := (loc.declWanted && (busy || confirmedNow)) ||
+      (busy && now - loc.lastDeclMs ≥ every)
     if declDue && err.isNone && !opBusy && loc.kind != .external && !(← br.sh.declBusy.get) then
       let ep ← br.sh.opEpoch.get
       loc := { loc with lastDeclMs := now, declWanted := false, declRunGen? := loc.sentGen,

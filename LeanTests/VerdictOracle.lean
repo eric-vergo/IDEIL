@@ -1869,8 +1869,8 @@ def lateRun : IO (Option TabCheck × Option TabCheck × Bool × Array String) :=
 /-- A hidden tab's engine is asked nothing: `A.lean` is shown and `B.lean` (a `U`) hidden, both
 checked; `B.lean`'s import changes and the bridge comes to rest twice. How many questions about
 its inputs `B.lean`'s worker was asked meanwhile, its tab's mark then; then its tab is shown: its
-mark once it shows the error and whether it showed a positive mark on any step on the way; and
-the oracle's violations. -/
+mark once it shows the error and whether, on any step on the way, it showed a positive mark or
+its gutter a dash, a tick or a ring beside its declaration; and the oracle's violations. -/
 def hiddenUnaskedRun :
     IO (Nat × Option TabCheck × (Option TabCheck × Bool) × Array String) :=
   withScene "alpha\n" "Ubeta\n" fun run sh _ => do
@@ -1882,9 +1882,18 @@ def hiddenUnaskedRun :
     let asked := (← simB.get).asked - n0
     let m1 := sh.st.tabCheck? 1
     sh ← run.step sh #[.app (.command .nextTab)]
-    let (sh', seen, _) ← run.watch sh "the hidden tab shown" 1 fun sh =>
-      return sh.st.tabCheck? 1 matches some (.errors _ _)
-    return (asked, m1, (sh'.st.tabCheck? 1, seen), ← run.bad.get)
+    -- from the press to the error: no positive mark on the tab, and no dash, tick or mark of a
+    -- declaration being elaborated beside its declaration (the statuses of its last visit)
+    let mut seen := false
+    for _ in [0:stepCap] do
+      let g := (Chrome.declMark sh.st 0).map (·.2)
+      if positive (sh.st.tabCheck? 1) || g == some .elaborated || g == some .proved ||
+          g == some .replayed then seen := true
+      if sh.st.tabCheck? 1 matches some (.errors _ _) then break
+      IO.sleep 1
+      sh ← run.step sh
+      discard <| run.assert sh .step "the hidden tab shown"
+    return (asked, m1, (sh.st.tabCheck? 1, seen), ← run.bad.get)
 
 /-- An answer that crosses a restart: `B.lean` (a `U`) is shown with the double tick, a question
 about its inputs is out and held, Restart Engine starts another worker, the import changes, and
@@ -1984,7 +1993,8 @@ def noAnswer (check : Check) : IO Unit := do
   let (asked, m1, m2, bad) ← hiddenUnaskedRun
   check "verdict oracle: a hidden tab whose import changed: its engine is asked nothing while it \
       is hidden, its tab says it was checked when last in front (never a positive mark), and \
-      once shown its engine is asked before anything is said: the error, never the double tick"
+      once shown its engine is asked before anything is said: the error, never the double tick, \
+      and no dash or tick of its last visit beside its declaration on the way"
     (asked == 0 && m1 == some .seen && (m2.1 matches some (.errors _ _)) && !m2.2 && bad.isEmpty)
     s!"asked {asked} {repr m1} {repr m2} {bad.toList.take 2}"
   let (m, seen, bad) ← crossingRun
