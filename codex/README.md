@@ -30,7 +30,7 @@ repository and is left out of the published tree (`.claude/unpublished.txt`, rea
 | LeAnTeX | `outbound/BRIEF-LeAnTeX.md` | `dd07b4d98b328872b31f770cb4d3bd2a7c7b1452` (`main`) | not yet | not yet | not yet |
 | PILean | `outbound/BRIEF-PILean.md` | `e776bb20fbaaaf4a2a430a5dddfa8a88f0b2f44e` (`main`) | not yet | not yet | not yet |
 | verso-blueprint (fork) | `outbound/BRIEF-verso-blueprint.md` | `08a5079dfc7967b6a01fa5f54b8809e203557185` (branch `v4.35.0`) | not yet | not yet | not yet |
-| IDEiL | `outbound/BRIEF-IDEiL.md` | to be set when the release candidate is settled (exported tree only) | not yet | not yet | not yet |
+| IDEiL | `outbound/BRIEF-IDEiL.md` | exported tree only: git tree `0aac22ac6131028bd40769349766f1fe2c12ee45`, from source commit `59011b9bd099e49a084483c6dc84fdd000c1a3dd`; the export's commit id is filled in at sending time (`outbound/CHECKLIST.md`, step 4) | not yet | not yet | not yet |
 
 ## Rules
 
