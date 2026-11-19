@@ -452,14 +452,64 @@ def fileStamp (p : System.FilePath) : IO (Option (Nat × Nat)) := do
 tracked by `inputs`. -/
 def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake, `LeanSearchClient]
 
+/-- The `.olean` files named by the messages of a header whose imports could not be loaded
+("object file 'F' of module M does not exist"), as (module, file). -/
+def missingObjects (msgs : List String) : Array (String × System.FilePath) := Id.run do
+  let mut out := #[]
+  for m in msgs do
+    for part in (m.splitOn "object file '").drop 1 do
+      match part.splitOn "' of module " with
+      | file :: rest :: _ =>
+        let mod := ((rest.splitOn " does not exist").headD "").trimAscii.toString
+        out := out.push (mod, (file : System.FilePath))
+      | _ => pure ()
+  return out
+
+/-- What a header whose imports could not be loaded looked for, outside the toolchain's library
+(`sysLib`): for each module the header names, its `.olean` as the search path finds it now (with
+its time and size when it exists, else as an absent file), or, when no entry of the search path
+holds its package, the file it would be in each entry; and the files the header's messages name
+as missing (`missingObjects`). Each absent file counts as changed once it appears, so a build that
+finishes after the failed import is noticed by the next question about the inputs. -/
+def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importAt : Nat) :
+    IO InputsBase := do
+  let sp ← Lean.searchPathRef.get
+  let mut files : Array InputFile := #[]
+  let mut tainted? : Option String := none
+  let absent (m : String) (path : System.FilePath) : InputFile :=
+    { module := m, path, mtimeNs := 0, size := 0, absent := true }
+  let named := (Lean.Elab.HeaderSyntax.imports ⟨d.snap.stx⟩ (includeInit := false)).map (·.module)
+  for m in named do
+    if toolchainRoots.contains m.getRoot then continue
+    match ← sp.findWithExt "olean" m with
+    | some path =>
+      if path.toString.startsWith sysLib then continue
+      match ← fileStamp path with
+      | some (mtimeNs, size) =>
+        if mtimeNs ≥ importAt && tainted?.isNone then tainted? := some (toString m)
+        files := files.push { module := toString m, path, mtimeNs, size }
+      | none => files := files.push (absent (toString m) path)
+    | none =>
+      for e in sp do
+        if !e.toString.startsWith sysLib then
+          files := files.push (absent (toString m) (Lean.modToFilePath e m "olean"))
+  for (m, path) in missingObjects msgs do
+    if !path.toString.startsWith sysLib && (← fileStamp path).isNone then
+      files := files.push (absent m path)
+  return { importAt, files, tainted? }
+
 /-- The build products the finished header of `d` imported, outside the toolchain's library: each
 module's `.olean` as the search path finds it now, with its modification time and size. A file
 modified at or after `importAt` (the import's start) taints the list: the import may have read
-either version. -/
+either version. A header whose imports could not be loaded lists what it looked for
+(`listLookedFor`). -/
 def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
   let some parsed := d.snap.result? | return { importAt }
-  let some hps := parsed.processedSnap.get.result? | return { importAt }
   let sysLib := ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
+  let processed := parsed.processedSnap.get
+  let some hps := processed.result? | do
+    let msgs ← processed.diagnostics.msgLog.toList.mapM (·.data.toString)
+    listLookedFor d msgs sysLib importAt
   let mut files : Array InputFile := #[]
   let mut tainted? : Option String := none
   for m in hps.cmdState.env.header.moduleNames do
@@ -475,7 +525,9 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
 
 /-- `Engine.inputs`: whether the `.olean` files the current, finished check imported are still
 the ones on disk (`InputsState`). The list is made once per import (`listInputs`); every later call
-is one `stat` per listed file. `untracked` while elaborating or without a document. -/
+is one `stat` per listed file. A file the import looked for and did not find (a header whose
+imports could not be loaded) is listed as absent, and its appearance is a change. `untracked`
+while elaborating or without a document. -/
 def inputs (st : State) : IO InputsState := do
   let some d ← st.doc.get | return .untracked
   let r ← st.report.get
@@ -487,8 +539,12 @@ def inputs (st : State) : IO InputsState := do
   st.inputsBase.set (some base)
   if let some m := base.tainted? then return .changed m
   for f in base.files do
-    if (← fileStamp f.path) != some (f.mtimeNs, f.size) then return .changed f.module
-  return .unchanged base.files.size
+    let now ← fileStamp f.path
+    -- (a file the import looked for and did not find counts as changed once it is there)
+    if f.absent then
+      if now.isSome then return .changed f.module
+    else if now != some (f.mtimeNs, f.size) then return .changed f.module
+  return .unchanged (base.files.filter (!·.absent)).size
 
 /-- Cancel all outstanding elaboration of `d` (in the background: `cancelRec`
 walks the tree). Cancellation is cooperative: it stops elaboration at its next
