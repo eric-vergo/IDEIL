@@ -128,7 +128,10 @@ MiB. `<session>` is the overseer's session folder,
 `~/.claude/projects/-Users-eric-Github-IDEIL/1b450261-e415-4fa5-af49-8e03106044a4` (read and copy only; outside
 the repository and not guaranteed to last).
 
-1. **`/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`**: the recipe in `docs/PLAN-6.md` "Test
+1. **`/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`** (on 2026-11-19 the system's `/tmp` cleanup had
+   removed files of `/tmp/rok5` and `/tmp/noper5`: rok5's packages were replaced by copies at the same revisions and
+   it was rebuilt at the new pins; noper5 was not repaired, its Mathlib build, `checkdecls`, `tryAtEachStep` and
+   `.git` are incomplete and its site is from the old pins): the recipe in `docs/PLAN-6.md` "Test
    projects" (check each fork clone out at its pin before `lake update` and set its remote URL to the
    lakefile's, or Lake clones it again). After the pins of round 8, rebuild their sites offline at
    verso `9aa40617`, VersoBlueprint `9fa92b2b` (with the `pilean` package at `03a97d84` cloned locally and its manifest entry) and
@@ -141,7 +144,13 @@ the repository and not guaranteed to last).
    toolchain's `lake build`. Nothing is fetched.
 4. **`/tmp/r8-lb4-mil`** (the Mathematics in Lean mirror at `cff01285` for the Library flows): it came from the one
    approved fetch (7.1 MB); recreating it is a fetch again and needs the owner's word.
-5. **The built Language Reference**: an APFS copy of the kept build,
+5. **The built Language Reference**: **current copy `/tmp/verso-patch-books`** (source, build tree and site,
+   rebuilt offline at verso `9aa40617` with upstream's v4.35.0 patch release, fingerprint `abee6b4d`; use
+   `IDEIL_BOOKS_DIR=/tmp/verso-patch-books`). Every copy described below was built before that release and is
+   stale: its `find/` and `-verso-search/` scripts are the old ones; rebuild from its `src/` offline
+   (`books-build.sh reference`, no `--fetch`). macOS removes files under `/tmp` that were not opened for three
+   days (it damaged `/tmp/rok5` and `/tmp/noper5` on 2026-11-19), so a copy left unused goes bad. The older
+   recipe: an APFS copy of the kept build,
    `mkdir -p /tmp/lb2-books/site && cp -c -R <session>/keep/lb2-books/site/reference /tmp/lb2-books/site/`, then
    `IDEIL_BOOKS_DIR=/tmp/lb2-books` for `bundle-app.sh` (its default is `.lake/books`). The kept copy was rebuilt
    at verso `ea2e2ab3`, subverso `f53c070f`, VersoBlueprint `10e889c1`, LeAnTeX `9badbe4c`, the Reference at
