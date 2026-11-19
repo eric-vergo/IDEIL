@@ -117,7 +117,7 @@ the mark from before can stand for at most:
 | the project's settings: the `lean-toolchain`, `lakefile.lean`, `lakefile.toml` or `lake-manifest.json` of the workspace's own folder or of a package it has on local disk (a path dependency, a clone under `.lake/packages`) | 2 s (`Config.inputsPollMs`): every round compares the settings of every project an engine was created for (`settingsToken` over `Project.settingsScan`: each file's name, a 64-bit hash of its text, its modification time and size, and the workspace root) |
 | the followed tab's worker stops answering without ending (it is stopped, or hangs) while it states a finished check | its next question about its inputs plus 1.5 s (`Config.inputsAnswerMs`), 3.5 s in all: an own engine that does not answer in that time has what it said taken back in its record. The tab says `?` ("its engine does not answer") and its status item reads `supervised ○ (not answering)`. The engine is asked again when its question returns (after 12 s at most for a stopped worker), and an answer that comes after the 1.5 s is read by nobody |
 | an import rebuilt by a build IDEiL ran | at once, every engine |
-| an import rebuilt outside IDEiL | 2 s for the followed tab. The engines of the other tabs are not asked: those tabs show no positive mark, and each is asked when its tab is shown, before anything is said of it |
+| an import rebuilt outside IDEiL | 2 s for the followed tab, also when its check ran while the build was writing the import and could not load it: the files the import looked for are then its inputs, each listed as absent, and their appearance is a change (`Embedded.listLookedFor`; `test_import_missing_then_built_supervised`, `…_embedded`: 1.1 to 1.2 s from the file's return to the double tick). The engines of the other tabs are not asked: those tabs show no positive mark, and each is asked when its tab is shown, before anything is said of it |
 | the file on disk | 2 s (the loop's look at the disk, "The file behind a tab") |
 | trust taken back by **Stop Trusting** | at once (every engine of the folder is stopped) |
 
@@ -145,7 +145,13 @@ after the press over 24 presses, `test_hidden_tab_shows_no_tick_and_none_before_
 time for the editor (the declaration statuses, the re-check, the replay): one that is out with a worker that
 stopped is waited for until its own limit (12 s for the statuses; for the re-check its 30 s and the ten
 minutes its export may take) before the same request is made for another tab. That delays a dash or a
-tick of the tab shown next; it grants none.
+tick of the tab shown next; it grants none. The re-check has one exception: when another tab asks for one
+and the re-check in flight is of an engine that gave no answer about its inputs (its key is silent, or its
+record says `noAnswerWhy`), that re-check is given up (`dropSilentCheck`; its answer, if it ever comes, is
+taken by nobody, `Shared.checkOwner`) and the new one starts; the tab left owes its re-check and runs it
+when shown (`test_recheck_of_a_stopped_worker_does_not_hold_up_another_tab`). A worker stopped while its tab
+was hidden is not asked, so its re-check is not found silent: the next re-check waits for its limit. Restart
+Engine on that tab, or closing it, ends the wait.
 
 **What is still held by a list and not by the construction**: that a statement is *made* only on the grounds
 the next section lists (the status step of `poll` is one function, and its conditions are read there); and
@@ -344,7 +350,7 @@ answering (its status frozen, its questions unanswered) and goes on later, answe
 back past the bridge's wait and delivered late with what was true when they were asked, and the lakefile of
 a package the project requires by path rewritten). Directed cases (`noAnswer`) hold the silent, the late and
 the restart-crossing answer one at a time. `python3 -I scripts/verdict-plants.py run <scratch>` puts each
-of 21 old behaviours into a scratch copy and requires a stub check to fail on each. After every operation the oracle steps the loop until the bridge itself reports that it is at
+of 24 old behaviours into a scratch copy and requires a stub check to fail on each. After every operation the oracle steps the loop until the bridge itself reports that it is at
 rest (`EngineBridge.quiescent`: nothing pending, nothing in flight, no answer waiting) and every engine was
 asked about its inputs again (`Shared.inputsRounds`), then holds every mark to the property in full. No
 count of polls and no clock decides what a mark must be or when the product is at rest; one bound exists, a
@@ -422,8 +428,23 @@ declaration has a mark. When the engine starts another run (a restart, a replace
 statuses are emptied at once, so no mark of the run before stays until the new run's arrive. The same is done
 when a tab is shown: the statuses it kept from its last visit are emptied by the poll that starts the switch,
 and an engine that is not busy is asked for them again only once its inputs are confirmed at this epoch
-(`poll`, `confirmedNow`), so between the press and the engine's confirmation no dash and no tick of the last
-visit stands beside a declaration, also while Lake's lookup of the file hangs. On the external engine there are no gutter
+(`poll`, `confirmedNow`). **The gutter's positive marks belong to the visit that confirmed.** The tab's
+verdict carries the run in which its engine first stated a finished check that the bridge confirmed since
+the tab was shown (`DocVerdict.confirmed`: set by the first `ready`, kept while the engine is `busy`,
+cleared by every other engine item, by a switch, a restart, a new run, Stop Trusting and a path that leads
+elsewhere, and never set for a tab that is not followed, `notFollowed`); `declMark` draws a tick, a ring or
+a dash only from statuses asked for in that run or a later one (`DocVerdict.confirmsStatuses`), decided when
+the mark is drawn. So between the press and the engine's confirmation no dash, tick or ring of the last
+visit stands beside a declaration, whatever holds the switch up (Lake's lookup that is slow or hangs after a
+change of the project's settings, an op of another tab in flight); after Stop Trusting none stands while
+the tab reads `⟳` before `⊘`; and over a worker whose word was taken back none comes back while an op of
+another tab makes the tab read `⟳`. Errors, `sorry`, warnings and the mark of a declaration being elaborated
+are shown as found. While an edited file is checked again the dash above the edit stays (item 17 of "What
+is not detected"): the visit was confirmed and the statuses are of it. Tests:
+`tests/pty/test_gutter_confirmation.py` (the tab row and the gutter read every 4 ms: a lookup held after a
+settings change, five seconds or until released; a stopped worker and an import rebuilt; Stop Trusting),
+`LeanTests/VerdictOracle.lean` (`heldVisit`: a tab shown while an op is held), `LeanTests/VerdictCurrency.lean`
+(a busy engine's dash only after it confirmed the visit); plants `visit` and `visit-kept`. On the external engine there are no gutter
 marks (the manual's engine table, `manual/Manual/Guide/Lean.lean` "Engines and Toolchains").
 
 **Shapes in the GUI gutter.** A tick, single (`check`) where the line-number column is narrow and double
@@ -493,7 +514,8 @@ that would be checked (a file on disk, not read-only) shows `⊘` (T3), shown or
 its lock, an untitled one nothing. So no mark of a restricted folder comes from a program of that folder.
 When trust is taken back (**Stop Trusting**) every engine of the folder is stopped at once and every such
 tab goes to `⊘`, whatever it showed: the hidden ones at the next poll, the shown one a poll later (it reads
-checking, `⟳`, while its engine is stopped).
+checking, `⟳`, while its engine is stopped, with no dash, tick or ring beside a declaration: the restart
+that stops it clears the confirmation of the visit, and from then on the gutter's rule refuses them).
 
 The rule is held by a type and checked on the built programs:
 

@@ -209,7 +209,14 @@ wants to make a mark say more than is true.
   - A worker that stops answering without ending is found after about three and a half seconds
     when it had finished the file; one that stops while it is still checking reads as checking.
   - A project on another Lean version is checked by that version's own language server. A build
-    made outside IDEiL is not noticed there.
+    made outside IDEiL is not noticed there, its strongest mark is the dash `–`, and it has no
+    marks beside declarations.
+  - A project whose theorems the second checker declines (for example a Mathlib project in
+    `module` form, where it reports a non-standard axiom) settles its files at `K-` and never
+    shows `✓✓`.
+  - Re-checks run one at a time for the whole editor. A re-check out with a worker that stopped
+    while its tab was hidden holds the next one up to its limit; Restart Engine on that tab, or
+    closing it, ends the wait.
 - Go to Symbol in Workspace is ordered by a port of VS Code's fuzzy scorer, and the wheel and
   split view follow ports of VS Code's logic ([`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md) names
   the sources). Behaviour modelled on VS Code is not a claim of identical behaviour.
