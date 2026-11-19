@@ -108,6 +108,8 @@ tag := "api-Ideil.UI.EngineBridge.Poll-defs"
 
 {apiDecl Ideil.UI.EngineBridge.frontKey}
 
+{apiDecl Ideil.UI.EngineBridge.dropSilentCheck}
+
 {apiDecl Ideil.UI.EngineBridge.takeInputs}
 
 {apiDecl Ideil.UI.EngineBridge.askInputs}

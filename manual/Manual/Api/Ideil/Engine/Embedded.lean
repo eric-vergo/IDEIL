@@ -74,6 +74,10 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.toolchainRoots}
 
+{apiDecl Ideil.Engine.Embedded.missingObjects}
+
+{apiDecl Ideil.Engine.Embedded.listLookedFor}
+
 {apiDecl Ideil.Engine.Embedded.listInputs}
 
 {apiDecl Ideil.Engine.Embedded.inputs}

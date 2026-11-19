@@ -68,6 +68,8 @@ tag := "api-Ideil.UI.PxTabs-defs"
 
 {apiDecl Ideil.UI.PxTabs.checkColor?}
 
+{apiDecl Ideil.UI.PxTabs.seenIcon}
+
 {apiDecl Ideil.UI.PxTabs.checkIcon?}
 
 {apiDecl Ideil.UI.PxTabs.checkOps}
