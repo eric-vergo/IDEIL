@@ -3,9 +3,12 @@
 IDEiL's rule for every display is: **a mark says what was looked at, by what, and nothing more**. A positive
 mark needs a current positive statement from a running checker about that exact text and its inputs; the
 absence of bad news is never one. In the editor no tab keeps such a statement: a tab's mark is derived, when
-it is drawn, from the record of the engine that holds its file, read from that engine again at least every
-250 ms, and a statement is of the lines the engine was handed (`MARKS.md`, "The construction", which also
-lists how long a mark can stand after a change that nothing tells the editor). Seven different things can be established about a Lean declaration or a
+it is drawn, from the record of the engine that holds its file. The followed tab's engine is read on every
+poll (at most 50 ms apart in the terminal, 200 ms in the window) and the file's identity is read from the
+disk again every 250 ms (`Config.holdMs`); the engines of the tabs that are not followed are read again when
+any record changed and at the first poll one second after the last such reading (`hiddenHoldMs`). A
+statement is of the lines the engine was handed (`MARKS.md`, "The construction", which also lists how long a
+mark can stand after a change that nothing tells the editor). Seven different things can be established about a Lean declaration or a
 project, plus one fact that qualifies all of them (which build). Each has one word in the product, and no
 display uses the word of a stronger one. This file defines them; `MARKS.md` and `SITES.md` say where each word
 appears.

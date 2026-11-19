@@ -25,8 +25,9 @@ and those inputs, and that the buffer is saved.**
 The real application loop (`IdeilGui.step`) runs over a stub window with the real engine bridge
 (`EngineBridge.hooks`), so every operation goes the way a user's does: keys through the reducer,
 commands through the shell (a save writes the file, the disk check reloads it), the bridge's polls
-and background tasks. Only the engines are stand-ins (`Sim`), put into the bridge's document pool
-as kept workers are. A stand-in keeps the ground truth the product is not told: which text it
+and background tasks. Only the engines are stand-ins (`Sim`): the bridge itself creates each one
+through its engine seam (`EngineBridge.Config.spawn?`), when and for the file it would create an
+engine, and keeps it as it keeps any engine. A stand-in keeps the ground truth the product is not told: which text it
 holds, which version of the inputs it loaded when it started, whether it is alive, which text and
 inputs its finished check and its last re-check were of. What a text is worth is decided by the
 text alone (`truth`): an `E` is an error, a `W` a warning, an `F` a forgery that elaborates but
@@ -47,12 +48,16 @@ re-check's answer of the worker before still waiting), and plain waiting (late a
 After every step of the loop the marks are compared with the oracle at the level that must hold
 at once: the exact text, and for the shown tab a live engine. After every operation the loop runs
 until the product is at rest, which the bridge itself reports (`EngineBridge.quiescent`: nothing
-pending, nothing in flight, no answer waiting) and which must hold while every kept engine is
-asked about its inputs again (`Shared.inputsRounds`); the marks are then held to the oracle in
+pending, nothing in flight, no answer waiting) and which must hold over several of the bridge's
+periodic rounds of questions about the inputs (`Shared.inputsRounds`: each asks the followed
+tab's engine and compares the settings of every engine's project; the kept engines of the other
+tabs are asked only when a build ends); the marks are then held to the oracle in
 full (current inputs, a live engine for hidden tabs too, and for the stronger mark the file on
 disk holding exactly the tab's text). A positive mark also needs an engine that the bridge keeps
 for the tab's file as it is named now and that was handed exactly the tab's text: for the shown
-tab at once, for every tab at rest. No wait of this module counts time or polls (`Run.settle`,
+tab at once, for every tab at rest. The oracle examines the tabs of the focused editor group
+(`s.docs`) only: that a tab shown in the other group shows no positive mark is held by a stub
+check in `LeanTests/TabCheckStates.lean`, not here. No wait of this module counts time or polls (`Run.settle`,
 `Run.till`), so a loaded machine changes how long a run takes and never what it finds.
 
 `planted` runs the same exploration with the loop's look at the disk switched off, the behaviour
@@ -603,8 +608,9 @@ def Run.till (run : Run) (sh : Shell) (what : String) (done : Shell → IO Bool)
 /-- Steps the loop after operation `what` until the product is at rest, the step-level property
 after each step, then holds the marks to the property in full. At rest is the bridge's own report
 (`EngineBridge.quiescent`: nothing pending, nothing in flight, no answer waiting), seen on every
-step while each kept engine was asked about its inputs again (`Shared.inputsRounds`: the periodic
-question is how the product learns what the world changed without telling it). Nothing here
+step over several of the bridge's periodic rounds of questions about the inputs
+(`Shared.inputsRounds`: the periodic question is how the product learns what the world changed
+without telling it). Nothing here
 counts time or polls, so a loaded machine changes how long a run takes and not what it finds: a
 mark that disagrees with the oracle at rest is the product's, whatever the load. -/
 def Run.settle (run : Run) (sh : Shell) (what : String) : IO Shell := do

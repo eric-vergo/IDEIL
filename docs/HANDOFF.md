@@ -48,7 +48,7 @@ the repository; this file and the rules are not part of the published tree (`scr
   where they are found; `docs/proved/MARKS.md`, "The construction"); and **a project's settings are the
   files of every package it has on disk** (`Project.settingsScan`; Restart Engine always asks Lake again).
   The kept engines of hidden tabs are no longer asked about their imports in turn. The oracle's stand-ins
-  fall silent, answer late and answer across a restart; `scripts/verdict-plants.py` plants 22 old behaviours
+  fall silent, answer late and answer across a restart; `scripts/verdict-plants.py` plants 24 old behaviours
   and requires a stub check to fail on each. **Not done: the one targeted re-check by a non-author on the
   landed head, the install, the public release, a full `accept.sh`.** Not regenerated: the manual's
   pictures (`scripts/docs-shots.sh` ran its project in restricted mode on this machine, also on the commit

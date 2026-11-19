@@ -7,10 +7,12 @@ repository and is left out of the published tree (`.claude/unpublished.txt`, rea
 
 ## How a round works
 
-1. The owner picks a brief from `outbound/` and sends it, with the repository at the commit the brief
-   names, as the first message of a fresh Codex session. `outbound/CHECKLIST.md` is the sender's
-   checklist: which heads to confirm, how the exported IDEiL tree is made, what to verify before
-   sending.
+1. The owner picks a brief from `outbound/` and sends it as the first message of a fresh Codex
+   session, with the repository at the commit the brief names. For IDEiL the repository is the
+   exported tree only: the brief names the tree's git hash, which the reviewer checks
+   (`git rev-parse 'HEAD^{tree}'` in the folder), and the commit id of the export is filled in at
+   sending time and given in the message. `outbound/CHECKLIST.md` is the sender's checklist: which
+   heads to confirm, how the exported IDEiL tree is made, what to verify before sending.
 2. The owner pastes Codex's answer into `inbound/`, one file per reply, as given.
 3. A written response goes into `responses/`: every finding is marked **confirmed**, **not reproduced**
    or **declined**, with the reason and, for a fix, the commit that holds it.

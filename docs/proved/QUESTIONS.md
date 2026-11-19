@@ -11,33 +11,42 @@ checker never saw. Starting points: an engine report is stamped with the generat
 the engine* (`EngineUpdate.gen` = `Local.sentGen`), which moves when an operation starts; the operation epoch
 moves when it ends (`runOp` in `Ideil/UI/EngineBridge/Ops.lean`); a re-check's answer is taken as a verdict only
 when the epoch is the one it started at, no operation is in flight, and the generation is the one recorded when
-the re-check started (`Local.checkRunGen?`; `Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch). Is
-there another answer that is matched by the epoch alone and can lead to a positive mark (the inputs' answer,
-`takeInputs`; the declaration statuses merged with the checker's verdict, `mergeKernel`, whose ticks the UI keeps
-for the lines above the first changed one)? Try: an edit and a save landing between the export and the verdict;
-the same file open in both editor groups (`State.mapAllDocs` records a report for every tab whose path matches);
-Save As; a reload from disk with the same bytes; Restart Engine while a re-check runs; a hidden tab returning to
-its kept engine (`restoreDoc`).
+the re-check started (`Local.checkRunGen?`; `Ideil/UI/EngineBridge/Poll.lean`, the `checkAnswer` branch). No tab
+keeps a verdict: the tab compares the row the board holds for its path and identity with its own generation
+(`State.verdictOf`), and the board is made from the engines' records (`Guard.lean`, `publish`). Is there
+another answer that is matched by the epoch alone and can lead to a positive mark (the inputs' answer,
+`takeInputs`; the declaration statuses merged with the checker's verdict, `mergeKernel`, whose dashes the UI
+keeps for the declarations above the first changed line, never its tick or ring)? Try: an edit and a save
+landing between the export and the verdict; two tabs of one file, in one editor group or in both (the engine
+holds the text of one of them; `State.mapAllDocs` only maps tabs, and the second tab should say `?`); Save As;
+a reload from disk with the same bytes; Restart Engine while a re-check runs; a hidden tab returning to its
+kept engine (`restoreDoc`).
 
 **Q2.** Find a sequence after which a tab shows any positive mark (the double tick, or the dash that says only
 "no errors or warnings reported") while the engine's last stated finish was of a different text, or while its
-worker is dead. The supervised engine keeps `State.finished` only when the worker's push names the version this
-side *last gave it* (`Ideil/Engine/Supervised.lean` `handleMsg`): is `current` always updated before the
-mutation is sent, and is a push for version `v` that arrives after `update v+1` was queued but before `mutate`
-ran possible?
+worker is dead. The supervised engine keeps its own `finished` field (`Ideil/Engine/Supervised.lean`, the supervisor's
+`State.finished`) only when the worker's push names the version this side *last gave it* (`handleMsg`): is
+`current` always updated before the mutation is sent, and is a push for version `v` that arrives after
+`update v+1` was queued but before `mutate` ran possible? (Only the followed tab can show a positive mark at
+all, `State.follows`; the question is about that tab.)
 
 **Q2b.** The bridge learns that a text is finished from the end of "busy", and reads the diagnostics then;
-between such moments it reads them every 500 ms. A poll that is not busy at another operation epoch than the
-last such poll counts as an end of "busy" too (`Local.idleEpoch?`). Is there another way for the engine item to
-say `ready` at a generation whose diagnostics were not read: a worker replaced by its watchdog, a restart, a
-return to a kept engine whose text was sent while hidden (`sendHidden`)?
+between such moments it reads them every 500 ms (`Config.idlePollMs`). A poll that is not busy at another
+operation epoch than the last such poll counts as an end of "busy" too (`Local.idleEpoch?`). Is there another
+way for the engine item to say `ready` at a generation whose diagnostics were not read: a worker replaced by
+its watchdog (`staleUntilIdle`, the engine's run number), a restart, a return to a kept engine whose text was
+handed to it while the tab was hidden (`sendHidden`; its record is emptied and the tab shows `Δ`, `unread`,
+until the engine says something of the text)?
 
-**Q2c.** The gutter withholds the tick and the ring unless the document's engine item is `ready` for the current
-generation; a document for which no engine item was reported at all shows neither (`Ideil/UI/Chrome.lean`
-`declMark`, the last case; `LeanTests/VerdictCurrency.lean` `gutter`, `LeanTests/VerdictOracle.lean`
-`noEngineItem`). Its dash is still shown. Can a document carry declaration statuses with an `accomplished`
-state while it has no engine item (a restore, a tab moved between editor groups, a recovery copy), and is the
-dash then a statement about the text it stands beside?
+**Q2c.** The gutter withholds the tick, the ring and the dash unless the shown tab is the followed one and its
+engine item is `ready` for the current generation, and unless the engine confirmed the tab's present visit
+(`DocVerdict.confirmsStatuses`); a document for which no engine item was reported at all shows none of them
+(`Ideil/UI/Chrome.lean` `declMark`, the `none` case of the engine item; `LeanTests/VerdictCurrency.lean`
+`gutter`, `LeanTests/VerdictOracle.lean` `noEngineItem`). Can a document carry declaration statuses with an
+`accomplished` state while it has no engine item (a restore, a tab moved between editor groups, a recovery
+copy), and does any mark then stand beside its text? Is there a state in which the dash that a declaration above
+an edit keeps (`EditorDoc.declFresh`) says more than "the engine elaborated this declaration in this run and the
+text up to it is the same"?
 
 **Q3.** Does `Engine.EngineStatus.finished` have any producer other than a live worker for the current version
 (supervised), the reporter of the current generation (embedded) and the live server's answer for the current
@@ -54,10 +63,10 @@ What would `leanchecker --fresh` say on the same module?
 `Ideil/UI/View/StatusBar.lean` `checkShown`), the tick beside a declaration (`Ideil/UI/Chrome.lean`
 `declMark`) and the tab's mark disagree about a second checker's acceptance. All three read one function
 (`EditorDoc.recheckAccepted`; `MARKS.md`, "The rule of the tick"), and `LeanTests/VerdictCurrency.lean`
-holds them to agree over a list of states: is a state missing from that list in which one of them shows
-the acceptance and another does not? (A tab with a warning elsewhere in the file shows the warning count
-while a clean declaration keeps its tick: the acceptance is of the file, and the tab reports the warning
-first.)
+holds them to agree over a list of states (the status bar and the gutter are of the followed tab; every
+other tab shows `·`): is a state missing from that list in which one of them shows the acceptance and
+another does not? (A tab with a warning elsewhere in the file shows the warning count while a clean
+declaration keeps its tick: the acceptance is of the file, and the tab reports the warning first.)
 
 **Q6.** The state without a second checker says "Lean's elaborator reported no errors or warnings for this
 text; not checked by a second checker: WHY" and is drawn as a dash. Is that true in every state that produces
@@ -76,8 +85,12 @@ re-check's acceptance of the same generation?
 Does any tab keep `✓✓`? Is the rule "a file written while or after the import ran counts as changed" correct
 at the clock's resolution?
 
-**Q9.** With N hidden tabs, one kept engine is asked per 2 s round (`askInputs`). How long can a hidden tab keep
-its old mark after an import it uses was rebuilt in a terminal? Is that bound stated or tested anywhere?
+**Q9.** A hidden tab shows no positive mark, only the dim dot `·` (`State.verdictOf`). Its kept engine is asked
+about its imports only after a build IDEiL ran (`askInputs`), never in the periodic 2 s round, and its record is
+read again at the first poll one second after the last such reading (`hiddenHoldMs`). After an import it uses
+was rebuilt in a terminal, how long can a hidden tab keep saying `·`, and can anything be drawn for it, or for
+the tab at the moment it is shown, before its engine has answered about its imports at that visit? Is the bound
+stated (`MARKS.md`, the bounds table) or tested anywhere?
 
 **Q10.** On the external engine (a project on 4.34.1, plain `lean --server`), rebuild an import in a terminal.
 How long does the tab keep its dash (`–`), and does anything on screen tell the user that imports are not watched

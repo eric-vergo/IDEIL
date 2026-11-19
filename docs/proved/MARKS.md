@@ -113,7 +113,7 @@ the mark from before can stand for at most:
 | which tab is the followed one | none: decided when the mark is drawn (`State.follows`); a tab that is not followed has no positive mark |
 | the followed tab's lines without its generation moving (a defect in the editor) | the next poll (the lines are compared) |
 | the followed tab's engine ends, stops or begins another run | the next poll |
-| a link on the followed tab's path is given another target | the first poll 250 ms after the path was last resolved (`Config.holdMs`): the tab is opened anew with its project looked up again ("Checking again: its path leads to another file than the one that was checked") |
+| a link on the followed tab's path is given another target | the first poll 250 ms after the path was last resolved (`Config.holdMs`), so at most 300 ms in the terminal and 450 ms in the GUI (250 ms plus the longest gap between polls, below), then up to 500 ms more before the GUI draws the changed mark: the tab is opened anew with its project looked up again ("Checking again: its path leads to another file than the one that was checked") |
 | the project's settings: the `lean-toolchain`, `lakefile.lean`, `lakefile.toml` or `lake-manifest.json` of the workspace's own folder or of a package it has on local disk (a path dependency, a clone under `.lake/packages`) | 2 s (`Config.inputsPollMs`): every round compares the settings of every project an engine was created for (`settingsToken` over `Project.settingsScan`: each file's name, a 64-bit hash of its text, its modification time and size, and the workspace root) |
 | the followed tab's worker stops answering without ending (it is stopped, or hangs) while it states a finished check | its next question about its inputs plus 1.5 s (`Config.inputsAnswerMs`), 3.5 s in all: an own engine that does not answer in that time has what it said taken back in its record. The tab says `?` ("its engine does not answer") and its status item reads `supervised ○ (not answering)`. The engine is asked again when its question returns (after 12 s at most for a stopped worker), and an answer that comes after the 1.5 s is read by nobody |
 | an import rebuilt by a build IDEiL ran | at once, every engine |
@@ -309,7 +309,7 @@ Tests: `LeanTests/TabCheckStates.lean` (each state and its words; the table of e
 engine, kernel and check items against an independent statement of the rules; the four words "kernel",
 "accepted", "verified", "proved" absent from the dash's text; the only mark with a tick is the accepted
 state's), `LeanTests/VerdictCurrency.lean` (reports of another generation, another document, the bridge's
-restore on a tab switch), `LeanTests/VerdictOracle.lean` (the property below, against ground truth),
+restore on a tab switch), `LeanTests/VerdictOracle.lean` (the property below, against ground truth, for the tabs of the focused editor group only: that the tab shown in the other group shows no positive mark is held by a stub check in `LeanTests/TabCheckStates.lean`),
 `LeanTests/StatusBarHidden.lean`, `LeanTests/CheckedWords.lean`, `tests/pty/test_project_settings.py` (`L?`),
 `tests/engine/run.sh` lane `lookup`, and `tests/pty/test_verdict_currency.py`, the end-to-end cases in the
 terminal UI with the real supervised engine and checker:

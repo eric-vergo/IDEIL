@@ -290,8 +290,13 @@ asked, a mark is the one from before.
   it the file is checked again by itself, with no Restart Engine.
   An imported source that is edited and not built changes no mark: Lean itself would still use
   the built file.
-* *A symbolic link on the path of the tab you are looking at, given another target*: within
-  about a third of a second, and the file the tab now names is checked.
+* *A symbolic link on the path of the tab you are looking at, given another target*: the path is
+  looked at again every 250 ms, and the file the tab now names is then checked. In the terminal
+  UI that is within about a third of a second (250 ms plus a poll at most 50 ms later). In the
+  window the bridge is polled every 100 ms while input or frames are recent and every 200 ms
+  otherwise, so the change is noticed within about 450 ms, and a mark that changed with nothing
+  typed or moved is drawn at most half a second after that. These figures are derived from the
+  loops' constants, not measured.
 * *A project on another Lean version* is checked by that version's own language server. A
   build made outside IDEiL is not noticed there, also for the file you are looking at.
 
@@ -311,11 +316,42 @@ What the marks above leave out, and stays so:
   `✓✓`; the reason is in the tab's hover.
 * A project on another Lean version runs on that version's own language server: its strongest
   mark is the dash `–`, it has no gutter marks, and a build made outside IDEiL is not noticed
-  there.
+  there. One server serves every file of the project, so a hidden tab keeps its `·` when only its
+  file's worker inside the server ended, until the tab is shown.
 * Any change of a project's settings (`lean-toolchain`, a lakefile, `lake-manifest.json`, also a
   package's) makes every tab of the project be confirmed again when it is shown, also when the
   change would not alter that file's result.
 * An imported source that is edited but not built changes no mark.
+* Imports are identified by their modification time and size, not by their contents: a rebuilt
+  import that keeps both is not noticed. A file written while or after the import was loaded
+  counts as changed. The toolchain's own library (Lean's files, not Mathlib) is assumed not to
+  change while IDEiL runs, and is not watched.
+* A file on disk is identified by its modification time. One replaced by another file with the
+  same time, to the nanosecond, is not noticed, and for up to two seconds after a change on disk
+  a tab still shows the mark from before.
+* The scan of a project's settings follows at most 64 package folders, reads at most 1 MiB of a
+  file and 8 MiB in all, and compares a 64-bit hash of each file's text (not a cryptographic one:
+  a pair of texts made to collide is not defended against) together with its time and size. A
+  file that a Lean lakefile imports, a toolchain that elan picks for a project without a
+  `lean-toolchain`, and a package required by a path the lakefile computes are not compared.
+* A file reloaded from disk is not checked again by the second checker: after a change made
+  outside it stays at the dash until you save it here or its engine starts again. In a tab that
+  is not in front, the new text is confirmed only when the tab is shown (it says `Δ` until then).
+* An earlier acceptance of identical text is not reused. After an Undo back to text the second
+  checker accepted, the tab shows the dash until the next save.
+* The second checker checks the saved file and the imported declarations it uses, in the
+  engine's own process, which runs the project's macros and `run_cmd`s; imported declarations the
+  file does not use are not checked. A declaration forged with the kernel switched off is
+  therefore caught only when the file is saved with the re-check on: unsaved, with the re-check
+  off, or on another Lean version, the dash claims only that Lean's elaborator reported no
+  errors, which is true of that text. `kernel: cpp` is a route, not a verdict on a declaration.
+* A declaration whose `sorry` follows an error elsewhere in the file shows no mark (a heuristic:
+  the error makes the elaborator use `sorryAx`); the tab shows the file's errors either way.
+* Two tabs of one file can come to exist after both are open (a link created or given another
+  target, Save As onto another spelling). They do not share a buffer: the engine holds the text
+  of the one shown last, only that tab can show a mark, and the other says `?`.
+* The Sorry Tracker is a text search, and the Comparator audit compares printed types, not
+  definition bodies.
 * Re-checks run one at a time for the whole editor. A re-check out with a worker that stopped
   while its tab was hidden is not found before that tab is shown, and holds the next one up to
   its limit; Restart Engine on that tab, or closing it, ends the wait.

@@ -214,6 +214,26 @@ wants to make a mark say more than is true.
   - A project whose theorems the second checker declines (for example a Mathlib project in
     `module` form, where it reports a non-standard axiom) settles its files at `K-` and never
     shows `✓✓`.
+  - Imports are identified by their modification time and size, not by their contents: a rebuilt
+    import that keeps both is not noticed. The toolchain's own library is assumed not to change
+    while IDEiL runs.
+  - A file is identified by its modification time too: one replaced by another file with the
+    same time, to the nanosecond, is not noticed, and for up to two seconds after a change on
+    disk a tab still shows the mark from before.
+  - The scan of a project's settings follows at most 64 package folders and compares a 64-bit
+    hash of the files' text (not a cryptographic one) with their time and size. A file a lakefile
+    imports and a toolchain elan picks without a `lean-toolchain` are not compared.
+  - A file reloaded from disk is not checked again by the second checker; it stays at the dash
+    until you save it here or its engine starts again, and in a tab that is not in front the new
+    text is confirmed only when the tab is shown. An earlier acceptance of identical text is not
+    reused: after an Undo back to accepted text the tab shows the dash until the next save.
+  - The second checker checks the saved file and the imported declarations it uses, in the
+    engine's own process, which runs the project's metaprograms. A declaration forged with the
+    kernel switched off is caught only when the file is saved with the re-check on; before that
+    the dash claims only that Lean's elaborator reported no errors.
+  - A declaration whose `sorry` follows an error elsewhere in the file shows no mark. Two tabs of
+    one file that come to exist after both are open do not share a buffer: only one can show a
+    mark and the other says `?`. The Sorry Tracker is a text search.
   - Re-checks run one at a time for the whole editor. A re-check out with a worker that stopped
     while its tab was hidden holds the next one up to its limit; Restart Engine on that tab, or
     closing it, ends the wait.
