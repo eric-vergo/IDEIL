@@ -4077,12 +4077,15 @@ def st0 (chrome := true) (cols := 120) (rows := 30) : State :=
   let d : EditorDoc :=
     { buf := (Buffer.ofString text).setCursor ⟨3, 2⟩, doc := { path := "/w/Ideil/UI/Ex.lean" } }
   let decls := #[decl "fine" 2 3 .accomplished, decl "plain" 5 6 .«sorry»]
-  let ds : UIDeclStatuses := { decls, text := (Buffer.ofString text).lines, complete := true }
+  let ds : UIDeclStatuses :=
+    { decls, text := (Buffer.ofString text).lines, complete := true, run? := some 0 }
   -- (the statuses describe every line of the text, as when they arrive: `applyEngineUpdate`)
   let d := { d with declStatus := some ds, declFresh := some ds.text.size, symbols := syms }
   let s : State := { docs := #[d], cols, rows, tree := { root := "/w", cwd := "/w" } }
-  -- (an engine holds the file and is checking it: a mark beside a declaration has one behind it)
-  let s := LeanTests.Support.saidActive s fun d _ => { engine := some (.busy, d.editGen) }
+  -- (an engine holds the file, confirmed this visit in the statuses' run and is checking it
+  -- again: a mark beside a declaration has one behind it)
+  let s := LeanTests.Support.saidActive s fun d _ =>
+    { engine := some (.busy, d.editGen), confirmed := some 0 }
   { s with prefs := { s.prefs with chrome := ChromePrefs.all chrome } }
 
 private def press (s : State) (col row : Nat) : State × Array Cmd :=
