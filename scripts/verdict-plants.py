@@ -134,12 +134,14 @@ PLANTS = {
                           "      rows := rows.push { path, uid := sd.uid, verdict := v }"),
                          ("Ideil/UI/State/Groups.lean", "  if s.follows d then v else v.notFollowed",
                           "  if s.follows d || true then v else v.notFollowed")]),
-    "old-statuses": ("a tab that is shown keeps the declaration statuses of its last visit, and they "
-                     "are asked for again before its engine's inputs are confirmed: a dash beside a "
-                     "declaration with nothing behind it", [
+    "old-statuses": ("a tab that is shown keeps the declaration statuses of its last visit, they are "
+                     "asked for again before its engine's inputs are confirmed, and the gutter draws "
+                     "them whatever run they are of: a dash beside a declaration with nothing behind it", [
                          (POLL, "    out := { out with declStatus := some forgotStatuses }\n    runOp br "
                           "(switchOp", "    runOp br (switchOp"),
-                         (POLL, "(loc.declWanted && (busy || confirmedNow))", "loc.declWanted")]),
+                         (POLL, "(loc.declWanted && (busy || confirmedNow))", "loc.declWanted"),
+                         (CHROME, "    if !(s.verdictOf s.cur).confirmsStatuses (s.cur.declStatus.bind (·.run?)) "
+                          "then none\n", "    pure ()\n")]),
     "hashed": ("the settings are told apart by time and size alone, not by their text", [
         (CONFIG, "    h := mixHash h f.text", "    h := mixHash h 5")]),
     "dependencies": ("only the four files of the workspace's own folder are a project's settings", [
