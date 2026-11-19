@@ -197,9 +197,9 @@ or re-check's verdict) is recorded only with the generation the report names: wi
 dropped, never stamped with whatever the document's text is by now (`fallback`, used for the
 items that assert nothing of a version: busy, stopped, pending, switched off). With an engine item
 the run it was reported in is recorded too (`run?`). The first `ready` of a known generation sets
-the run of the confirmation (`confirmed`); `busy` keeps it (the engine checks an edit, or nothing was
-reported); every other engine item clears it (the engine stopped, is not confirmed, is refused by
-trust, is missing, or finished without the project's settings). -/
+the run of the confirmation (`confirmed`); `busy` keeps it (the engine checks an edit, or nothing
+was reported); every other engine item clears it (the engine stopped, is not confirmed, is refused
+by trust, is missing, or finished without the project's settings). -/
 def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option EngineRun)
     (k? : Option KernelRun) (c? : Option CheckRun) (run? : Option Nat := none) : DocVerdict :=
   let at_ {α : Type} (versioned : α → Bool) (x? : Option α) (old : Option (α × Nat)) :

@@ -590,9 +590,12 @@ def run (check : Check) : IO Unit := do
             ⟨0, 8⟩, status := .accomplished }
     let u8s := u8s0.applyEngineUpdate
         { path := some "/w/Ex.lean", declStatus :=
-            some { decls := #[fine], text := (Buffer.ofString ctext).lines, complete := true } }
-    -- (an engine holds the file and checks it: the dash has one behind it)
-    let u8s := LeanTests.Support.saidActive u8s fun d _ => { engine := some (.busy, d.editGen) }
+            some { decls := #[fine], text := (Buffer.ofString ctext).lines, complete := true,
+                   run? := some 0 } }
+    -- (an engine holds the file, confirmed this visit in the statuses' run and checks it again:
+    -- the dash has one behind it)
+    let u8s := LeanTests.Support.saidActive u8s fun d _ =>
+      { engine := some (.busy, d.editGen), confirmed := some 0 }
     let ul := layout u8s
     let ufr := render u8s.prepareFrame 140 40
     check "breadcrumbs row in the GUI frame"

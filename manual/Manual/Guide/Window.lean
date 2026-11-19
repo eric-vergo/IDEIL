@@ -199,7 +199,7 @@ without that line, such as one an earlier version wrote, keeps the bar hidden. V
 status bar by default; IDEiL keeps the window quieter. The terminal UI follows the same setting and
 gives the freed row to the editor.
 
-:::shot "tabs" "Two Lean tabs: Lemmas.lean not in front, with the dim dot of a file that had no errors or warnings when it was last shown; Basic.lean in front, with its error count"
+:::shot "tabs" "Two Lean tabs: Lemmas.lean not in front, with its dim dot; Basic.lean in front"
 :::
 
 While the bar is hidden, nothing it showed is lost:

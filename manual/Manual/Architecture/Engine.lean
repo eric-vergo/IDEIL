@@ -639,7 +639,8 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   {name Ideil.UI.EngineBridge.Shared.checkOwner}`Shared.checkOwner`).
 * A mark beside a declaration needs the run in which the followed tab's engine confirmed the
   present visit ({name Ideil.UI.DocVerdict.confirmed}`DocVerdict.confirmed`): statuses of an
-  earlier run draw no tick, ring or dash ({name Ideil.UI.DocVerdict.confirmsStatuses}`DocVerdict.confirmsStatuses`).
+  earlier run draw no tick, ring or dash
+  ({name Ideil.UI.DocVerdict.confirmsStatuses}`DocVerdict.confirmsStatuses`).
 * The engines of the tabs that are not the followed one are asked about their inputs only when a
   build ends; each is asked when its tab is shown, before its row can say `ready`.
 * A second switch before the first was carried out leaves what was kept of the tab passed over
