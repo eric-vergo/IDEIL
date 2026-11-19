@@ -53,6 +53,17 @@ the repository; this file and the rules are not part of the published tree (`scr
   landed head, the install, the public release, a full `accept.sh`.** Not regenerated: the manual's
   pictures (`scripts/docs-shots.sh` ran its project in restricted mode on this machine, also on the commit
   before this batch; the pictures show one tab each and are not changed by the rule).
+- FX-POST landed after the last check of the release candidate: a mark beside a declaration is
+  drawn only from statuses of the run in which the followed tab's engine confirmed its present visit
+  (`DocVerdict.confirmed`, `confirmsStatuses`; no dash of the last visit while Lake's lookup is slow
+  or hangs, after Stop Trusting, over a worker whose word was taken back); a header whose imports
+  could not be loaded lists what it looked for as its inputs (`Embedded.listLookedFor`: an import
+  error from a build that was still writing clears by itself); a re-check out with an engine that
+  gave no answer is given up when another tab asks for one (`dropSilentCheck`); the manual's pictures
+  regenerated (`scripts/docs-shots.sh` now trusts its volume; a picture of two tabs); known limits
+  in the README and the Marks page; the neutral mark is one constant (`PxTabs.seenIcon`), its
+  alternatives left to the owner. **Not done: the install, the public release, a full
+  `accept.sh`.**
 - Two builds of one tree: the product (`lake build ideil-product ideil-gui-product`, what `scripts/bundle-app.sh`
   ships, no test hooks) and the test build (`lake build ideil ideil-gui`) the suites run on.
 - Counts in FX-ACC8's runs: unit 1,095; GUI stub 6,614 + the timing shard; engine suite 468; terminal suite
