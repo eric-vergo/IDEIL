@@ -214,7 +214,14 @@ other engines said. Each engine is asked on a task of its own and a round waits 
 "states" the finished check it stated before) has what it said taken back in its record, in front or not,
 and its tab says `?`, "its engine does not answer". The engine is kept as silent under its own key, so the
 engine of the tab shown next is asked at once; an answer that comes after the wait is read by nobody, and
-the engine is asked again when its question has returned. A file written while or after the import ran counts as changed. Every restart
+the engine is asked again when its question has returned. A file written while or after the import ran counts as changed.
+A header whose imports could not be loaded (a build was writing them when the file was checked) lists what
+it looked for instead (`Embedded.listLookedFor`): the `.olean` of each module the header names along the
+search path, and the files the header's messages name as missing, each as an absent file whose appearance
+is a change; so the first question after the build has written them restarts the check, without Restart
+Engine. Weighed and not taken: watching the build folders' directories (their times move for every module
+built, and a module in a subfolder needs its own); and restarting a failed header on every round (a build
+still running would make each round import again). Every restart
 of the shown document's engine forgets the kernel and re-check verdicts and the declaration statuses of the
 run before (`forgetCheck`; the tab's statuses are emptied); a hidden document's are forgotten when its tab is
 shown and its engine restarts.
@@ -490,6 +497,19 @@ reported; for a file without its project's settings neither the tick, the ring n
 (`EditorDoc.declFresh`). The GUI draws `check-all` where the line-number column has room and `check` where it is
 narrow; both are ticks, both mean "accepted by a second checker", both are in the success colour. The state
 without a second checker is always the dash.
+
+**A mark beside a declaration is the word of the engine that confirmed this visit.** The tab's verdict
+carries the run in which its engine first stated a finished check the bridge confirmed since the tab was
+shown (`DocVerdict.confirmed`), and `declMark` draws the tick, the ring or the dash only from statuses asked
+for in that run or a later one (`DocVerdict.confirmsStatuses`), decided when the mark is drawn. `ready`
+sets it, `busy` keeps it (an edit checked again: the dash above the edit stays), any other engine item, a
+switch, a restart, a new run, Stop Trusting and a path that leads elsewhere clear it, and `notFollowed`
+clears it for every other tab. Weighed and not taken: emptying the tab's statuses at the switch only (it is
+done, but it waits for no op to be in flight, so a slow or hanging Lake lookup after a change of the
+settings left the dash of the last visit standing for as long as the lookup ran); asking for statuses only
+after the confirmation (it is done too, and leaves the statuses already on the tab); and requiring the
+engine item `ready` for every dash (it takes away the dash above an edit while the edit is checked, which
+the engine stands behind).
 
 ### Status bar
 
