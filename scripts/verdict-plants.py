@@ -46,6 +46,7 @@ ENGINE = "Ideil/UI/State/Engine.lean"
 APP = "Ideil/UI/App.lean"
 CONFIG = "Ideil/UI/EngineBridge/Config.lean"
 SETUP = "Ideil/Project/Setup.lean"
+CHROME = "Ideil/UI/Chrome.lean"
 MARKER = ".verdict-plants"
 UNITS = "LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run"
 
@@ -146,6 +147,13 @@ PLANTS = {
          "  for i in [0:1] do\n    let some d := dirs[i]? | break")]),
     "restart-lookup": ("Restart Engine restarts the worker with the answer of Lake it had", [
         (OPS, "restartAt := some now, relookup := true }", "restartAt := some now, relookup := false }")]),
+    "visit": ("a mark beside a declaration is drawn from statuses of an earlier visit, or of an "
+              "engine that has confirmed nothing since its tab was shown", [
+                  (CHROME, "    if !(s.verdictOf s.cur).confirmsStatuses (s.cur.declStatus.bind (·.run?)) "
+                   "then none\n", "    pure ()\n")]),
+    "visit-kept": ("the confirmation of a visit outlives a stopped engine, an engine whose word was "
+                   "taken back and Stop Trusting", [
+                       (REPORT, "      | some _, _ => none }", "      | some _, _ => v.confirmed }")]),
 }
 
 

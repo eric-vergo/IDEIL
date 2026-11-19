@@ -1329,6 +1329,100 @@ def forcedRestart (check : Check) : IO Unit := do
       statuses of the new run the tab and the gutter both show the error"
     ((tab1 matches some (.errors _ _)) && gutter1 == some .failed) s!"{repr tab1} {repr gutter1}"
 
+/-! ## A tab shown while an operation is held -/
+
+/-- One step of the real loop with the events `es`, a poll in it, without waiting for an op of
+the bridge that is in flight (`Run.step` waits): the steps of a forced order whose op is held. -/
+def Run.stepHeld (run : Run) (sh : Shell) (es : Array Event := #[]) : IO Shell := do
+  run.r.events.set es
+  let some sh ← IdeilGui.step run.b run.hk sh (pollMs := 0)
+    | throw (IO.userError "the shell quit")
+  discard <| Stub.take run.r
+  return sh
+
+/-- A forced order of a visit: `alpha` and `beta` are each shown until the tick stands beside
+their declaration; `beta` is in front. Its engine's next text is held on its way (`Sim.holdUpdate`)
+and a character is typed, so an operation stays in flight; then `alpha` is shown. Until the held
+text is let go the switch to `alpha` cannot begin, and `alpha`'s engine has said nothing of this
+visit, while the tab still holds the declaration statuses of its last visit. Returns whether the
+held moment was reached (the controls), how many steps of it showed a tick, a ring or a dash
+beside `alpha`'s declaration, the violations the oracle found, and `alpha`'s tab and gutter marks
+once the text was let go and the loop came to rest (the re-check's acceptance of its last visit is
+not brought back in this order: the tab ends at the dash). -/
+def heldVisitRun : IO (Bool × Nat × Array String × Option TabCheck × Option Chrome.MarkKind) :=
+  withTempDir fun dir => do
+    let old ← Ideil.Project.Trust.override.get
+    Ideil.Project.Trust.override.set (some .off)
+    try
+      let a := dir / "A.lean"
+      let b := dir / "B.lean"
+      IO.FS.writeFile a "alpha\n"
+      IO.FS.writeFile b "beta\n"
+      let s0 : State := { docs := #[← load a, ← load b], active := 0, cols := 100, rows := 30,
+                          tree := { root := dir } }
+      let br ← newBridge
+        { kind := .supervised, debounceMs := 0, autoRestartDelayMs := 0, inputsPollMs := 0,
+          holdMs := 0 }
+        s0.doc.path
+      let r ← Stub.new 100 30
+      let w : World := { inputs := ← IO.mkRef 0, seed := ← IO.mkRef 7,
+                          settings := ← IO.mkRef 0 }
+      let simA ← IO.mkRef ({} : Sim)
+      let simB ← IO.mkRef ({} : Sim)
+      keep w simA a
+      keep w simB b
+      let run : Run := { r, b := Stub.backend r, br, hk := EngineBridge.hooks br, w,
+                         bad := ← IO.mkRef #[], seen := ← IO.mkRef (0, 0) }
+      run.hk.onOpen s0
+      let mut sh : Shell := { st := s0, diskPollMs := 0 }
+      let gutter (sh : Shell) := (Chrome.declMark sh.st 0).map (·.2)
+      sh ← run.tillPassed sh "alpha shown" 0
+      sh ← run.tillTick sh "alpha shown"
+      sh ← run.step sh #[.app (.command .nextTab)]
+      sh ← run.tillPassed sh "beta shown" 1
+      sh ← run.tillTick sh "beta shown"
+      sh ← run.settle sh "beta shown"
+      -- beta's next text held on its way: the op stays in flight
+      simB.modify ({ · with holdUpdate := true })
+      sh ← run.stepHeld sh #[.key (.char 'x') {}]
+      let mut held := false
+      for _ in [0:stepCap] do
+        if ← run.br.sh.opBusy.get then
+          held := true
+          break
+        IO.sleep 1
+        sh ← run.stepHeld sh
+      sh ← run.stepHeld sh #[.app (.command .nextTab)]
+      let mut marks := 0
+      for _ in [0:200] do
+        IO.sleep 1
+        sh ← run.stepHeld sh
+        held := held && (← run.br.sh.opBusy.get) && sh.st.active == 0
+        if held && (gutter sh == some .elaborated || gutter sh == some .proved ||
+            gutter sh == some .replayed) then
+          marks := marks + 1
+      simB.modify ({ · with holdUpdate := false })
+      sh ← run.settle sh "the held text let go"
+      run.hk.onQuit
+      return (held, marks, ← run.bad.get, sh.st.tabCheck? 0, gutter sh)
+    finally Ideil.Project.Trust.override.set old
+
+/-- The checks of `heldVisitRun`: no mark of an earlier visit stands beside a declaration of a
+tab whose engine has confirmed nothing of this visit. -/
+def heldVisit (check : Check) : IO Unit := do
+  let (held, marks, bad, tab, gutter) ← heldVisitRun
+  check "verdict oracle: forced order, a tab shown while an op is held: the op stayed in flight \
+      with the tab in front (the control of the next check)" held ""
+  check "verdict oracle: forced order, a tab shown while an op is held: no step shows a tick, a \
+      ring or a dash beside its declaration, and the oracle finds no mark to refuse"
+    (marks == 0 && bad.isEmpty) s!"{marks} steps with a mark; {bad.toList.take 2}"
+  check "verdict oracle: forced order, a tab shown while an op is held: once it is let go the tab \
+      shows its finished check again, and its gutter the same (the tick with the double tick, the \
+      dash with the dash)"
+    (((tab matches some (.passed _)) && gutter == some .proved) ||
+      ((tab matches some (.elaborated _)) && gutter == some .elaborated))
+    s!"{repr tab} {repr gutter}"
+
 /-! ## Lake gave no answer for the file -/
 
 /-- A clean, saved, re-checked `alpha` holds the double tick. Then Lake's answer for the file
@@ -2401,6 +2495,7 @@ def run (check : Check) : IO Unit := do
   forced check
   forcedFast check
   forcedRestart check
+  heldVisit check
   noSettings check
   noEngineItem check
   hiddenOp check

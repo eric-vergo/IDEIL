@@ -425,19 +425,29 @@ def gutter (check : Check) : IO Unit := do
       (Chrome.declMark moved 2).isNone)
     s!"{repr (moved.tabCheck? 0)}"
   -- the dash is the word of an engine that runs: none beside a declaration of a document whose
-  -- engine is stopped, gone, no longer confirmed or refused; what was found wrong stays
+  -- engine is stopped, gone, no longer confirmed or refused; what was found wrong stays. While
+  -- the engine checks again, the dash stays only when the engine confirmed this visit in the run
+  -- its statuses were asked in (or an earlier one): never from an engine that confirmed nothing
+  let confirmedDash := sDash.reported (report path (some gen) (some .ready))
   let dashOf (e : EngineRun) :=
-    (Chrome.declMark (sDash.reported (report path none (some e))) 0).map (·.2)
+    (Chrome.declMark (confirmedDash.reported (report path none (some e))) 0).map (·.2)
+  let unconfirmedBusy :=
+    (Chrome.declMark (sDash.reported (report path none (some .busy))) 0).map (·.2)
+  let againBusy :=
+    (Chrome.declMark (((confirmedDash.reported (report path none (some .stopped))).reported
+      (report path none (some .busy)))) 0).map (·.2)
   let bad := { ds with
     decls := ds.decls.map fun d => { d with status := .error, kernel := .notRun } }
   let sBad := (s.reported { path := some path, declStatus := some bad }).reported
     (report path none (some .stopped))
   check "verdicts: gutter: no dash beside a declaration while the document's engine is stopped, no \
-      longer confirmed, restricted or none; a busy engine's dash and a stopped engine's error stay"
+      longer confirmed, restricted or none; a busy engine's dash stays only after it confirmed \
+      the visit, and a stopped engine's error stays"
     (dashOf .stopped == none && dashOf (.unconfirmed "w") == none && dashOf .restricted == none &&
-      dashOf .none == none && dashOf .busy == some .elaborated &&
-      (Chrome.declMark sBad 0).map (·.2) == some .failed)
-    s!"{repr (dashOf .stopped)} {repr (dashOf .busy)} {repr ((Chrome.declMark sBad 0).map (·.2))}"
+      dashOf .none == none && dashOf .busy == some .elaborated && unconfirmedBusy == none &&
+      againBusy == none && (Chrome.declMark sBad 0).map (·.2) == some .failed)
+    s!"{repr (dashOf .stopped)} {repr (dashOf .busy)} {repr unconfirmedBusy} {repr againBusy} \
+      {repr ((Chrome.declMark sBad 0).map (·.2))}"
   -- statuses whose count of leading current lines is not known (after a reload) mark nothing
   let sDash := sDash.reported (report path (some gen) (some .ready))
   let stale := sDash.modifyDoc fun d => { d with declFresh := none }

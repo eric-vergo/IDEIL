@@ -1009,8 +1009,9 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       runOp br fun eng? => do
         if let some e := eng? then release br e (background := false)
         detach br
+      -- (nothing its engine said stands from here on: no confirmation of this visit either)
       loc := { loc with restartAt := none, relookup := false, pending := false, noEngine := true,
-                        noEngineShown := false, restricted := true }
+                        noEngineShown := false, restricted := true, said := {} }
     else if now ≥ t && !(← br.sh.opBusy.get) && !switching then
       -- unsent edits ride along with the restart
       let edited := loc.pending
@@ -1610,7 +1611,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if !(← Guard.pointsAt g key.toString) then
         -- (what the engine said is of the file it holds, not of the one the path leads to now)
         Guard.qualify g identityWhy
-        loc := { loc with reopen? := some identityWhy }
+        loc := { loc with reopen? := some identityWhy,
+                          said := { loc.said with confirmed := none } }
         item := .busy
   let v := loc.said.record loc.sentGen s.cur.editGen (some item) out.kernelRun out.checkRun
     (some epochNow)

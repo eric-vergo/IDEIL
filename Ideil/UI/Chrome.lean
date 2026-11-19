@@ -126,7 +126,11 @@ of a declaration still being elaborated is shown while the document's engine ite
 not confirmed, restricted or none, or nothing is said of the tab at all: no engine stands behind
 them then. Nor is any of them shown for a document that is not the followed one (the other
 editor group's shown tab, whose engine item reads `EngineRun.seen`): its engine is not being
-read. -/
+read. And no tick, ring or dash is shown from statuses that were not asked for in the run in which
+the engine confirmed the tab's present visit or a later one (`DocVerdict.confirmsStatuses`):
+between a tab switch, a restart, Stop Trusting or an answer that took the engine's word back and
+the engine's next confirmed finished check, the gutter shows only what was found wrong and the
+declarations still being elaborated. -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let d ← declShown s line
   let (g, kind) ← declGlyph d
@@ -143,6 +147,11 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
     | some (.stopped, _) | some (.unconfirmed _, _) | some (.restricted, _) | some (.none, _)
     | some (.unread, _) | some (.seen, _) => none
     | _ => pure ()
+  -- a positive mark is the word of the engine that confirmed the tab's present visit: statuses of
+  -- an earlier visit, or of an engine that has confirmed nothing since the tab was shown, draw none
+  -- (while Lake's lookup runs, after Stop Trusting, while the engine is not confirmed)
+  if kind == .elaborated || kind == .proved || kind == .replayed then
+    if !(s.verdictOf s.cur).confirmsStatuses (s.cur.declStatus.bind (·.run?)) then none
   return (g, kind)
 
 /-- The style of a mark: proved in the success colour, sorry and warning in the warning

@@ -179,6 +179,13 @@ structure DocVerdict where
   moves with every operation on the document's engine and every replaced worker). Declaration
   statuses count as current only when they name this same run (`UIDeclStatuses.run?`). -/
   run : Option Nat := none
+  /-- The run in which the engine first stated a finished check of the tab's text that the bridge
+  confirmed (`EngineRun.ready`) since the tab was last shown, its engine began another run, or what
+  the engine said was taken back (`record`); `none` until then. While the engine checks the text
+  again after an edit, a mark beside a declaration whose statuses were asked for in this run or a
+  later one is the word of an engine that confirmed this visit (`confirmsStatuses`). Never set for
+  a tab that is not the followed one (`notFollowed`). -/
+  confirmed : Option Nat := none
 deriving Repr, BEq, Inhabited
 
 namespace DocVerdict
@@ -189,7 +196,10 @@ holds). An item that asserts something of one version of the text (`EngineRun.re
 or re-check's verdict) is recorded only with the generation the report names: without one it is
 dropped, never stamped with whatever the document's text is by now (`fallback`, used for the
 items that assert nothing of a version: busy, stopped, pending, switched off). With an engine item
-the run it was reported in is recorded too (`run?`). -/
+the run it was reported in is recorded too (`run?`). The first `ready` of a known generation sets
+the run of the confirmation (`confirmed`); `busy` keeps it (the engine checks an edit, or nothing was
+reported); every other engine item clears it (the engine stopped, is not confirmed, is refused by
+trust, is missing, or finished without the project's settings). -/
 def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option EngineRun)
     (k? : Option KernelRun) (c? : Option CheckRun) (run? : Option Nat := none) : DocVerdict :=
   let at_ {α : Type} (versioned : α → Bool) (x? : Option α) (old : Option (α × Nat)) :
@@ -202,7 +212,11 @@ def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option En
     kernel := at_ KernelRun.isVerdict k? v.kernel
     check := at_ CheckRun.isVerdict c? v.check
     -- the run of the engine item: an item reported without one is of no known run
-    run := if e?.isSome then run? else v.run }
+    run := if e?.isSome then run? else v.run
+    confirmed := match e?, gen? with
+      | some .ready, some _ => v.confirmed <|> run?
+      | some .ready, none | some .busy, _ | none, _ => v.confirmed
+      | some _, _ => none }
 
 /-- Whether the engine item says that a running engine finished the text at generation `gen`,
 against inputs it confirmed and with its project's settings (`EngineRun.ready`, reported for that
@@ -235,10 +249,25 @@ def replayPassedAt? (v : DocVerdict) (gen : Nat) : Option Nat :=
   | some (.replayPassed n, g) => if g == gen then some n else none
   | _ => none
 
+/-- Whether declaration statuses asked for in engine run `run?` are the word of an engine that
+confirmed the tab's present visit: the run of that confirmation is known and the statuses are of
+it or of a later run of the same visit. The run is `confirmed`; a verdict whose engine item is
+`ready` and that names none (one made by hand, as the Color Theme tab's sample) is confirmed in the
+run of that item. Statuses of an earlier visit, of a run before a restart, or of an engine that has
+confirmed nothing since the tab was shown are not. -/
+def confirmsStatuses (v : DocVerdict) (run? : Option Nat) : Bool :=
+  let at? := v.confirmed <|> match v.engine with
+    | some (.ready, _) => v.run
+    | _ => none
+  match at?, run? with
+  | some r, some q => r ≤ q
+  | _, _ => false
+
 /-- `v` as it reads for a tab that is not the followed one: an engine item `ready` is `seen`
-(checked when its tab was last the followed one; not confirmed now). Everything else as it
-is. -/
+(checked when its tab was last the followed one; not confirmed now), and no confirmation of a
+visit stands (`confirmed`). Everything else as it is. -/
 def notFollowed (v : DocVerdict) : DocVerdict :=
+  let v := { v with confirmed := none }
   match v.engine with
   | some (.ready, n) => { v with engine := some (.seen, n) }
   | _ => v
