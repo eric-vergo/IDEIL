@@ -3,7 +3,7 @@
 **For the operator:** review output stays private until the repository is public.
 
 Repository: `https://github.com/eric-vergo/LeAnTeX`, branch `main`, commit
-`dd07b4d98b328872b31f770cb4d3bd2a7c7b1452`. Review that commit. Paths are relative to the repository
+`16dc570a2ebd65c4f30baab8a1caa6b846bae438`. Review that commit. Paths are relative to the repository
 root. Run the tests, try to break the claims rather than read them, and be blunt. The repository also
 has a manual (`manual/`, section 5); the review covers it as well as the code.
 

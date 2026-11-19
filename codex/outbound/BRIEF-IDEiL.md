@@ -9,7 +9,7 @@ documents' description of it, and try to break the claims rather than read them.
 here is why" is as useful as a counterexample.
 
 **Which tree.** This brief was checked against the tree whose git tree hash is
-`d34589d08e390f6c7e65d5a8d3e403759dc58f7d` (2,542 files). In the folder, `git rev-parse 'HEAD^{tree}'`
+`d182ca95ec7267f3c14fa3a5958c2495eeef32b8` (2,542 files). In the folder, `git rev-parse 'HEAD^{tree}'`
 must print exactly that; if it prints anything else, say so at the top of your answer and review what
 you have. The commit id itself depends on the author and date given to the one commit and is named
 in the message that hands you the folder; the tree hash depends only on the files.
@@ -112,7 +112,7 @@ Five topics, in this order of stakes. Answer all five; if you run short, say whi
 Two libraries IDEiL depends on, LeAnTeX and PILean, and its verso-blueprint fork are reviewed
 separately; read them here only where IDEiL's claims depend on them. `fork:` paths in `docs/proved/`
 are in the fork at the revision `generator/lake-manifest.json` pins
-(`08a5079dfc7967b6a01fa5f54b8809e203557185`; Lake checks it out under
+(`9fa92b2bf1d3bf2071963157e077b011666c435d`; Lake checks it out under
 `generator/.lake/packages/VersoBlueprint/`); `pilean:` paths in PILean at the revision
 `lake-manifest.json` pins (`03a97d848bc88622890ec4abfcda108dfda59396`, under `.lake/packages/pilean/`).
 

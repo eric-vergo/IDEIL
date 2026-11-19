@@ -3,7 +3,7 @@
 **For the operator:** review output stays private until the repository is public.
 
 Repository: `https://github.com/eric-vergo/verso-blueprint`, branch `v4.35.0`, commit
-`08a5079dfc7967b6a01fa5f54b8809e203557185`. It is a fork of `https://github.com/leanprover/verso-blueprint`
+`9fa92b2bf1d3bf2071963157e077b011666c435d`. It is a fork of `https://github.com/leanprover/verso-blueprint`
 and tracks upstream's branch `v4.35.0`. **Review only what the fork adds over upstream**; upstream's
 own code is out of scope except where an addition depends on it. Paths are relative to the repository
 root. Run the tests, try to break the claims rather than read them, and be blunt.
@@ -12,7 +12,7 @@ root. Run the tests, try to break the claims rather than read them, and be blunt
 
 ```sh
 git clone --branch v4.35.0 https://github.com/eric-vergo/verso-blueprint && cd verso-blueprint
-git checkout 08a5079dfc7967b6a01fa5f54b8809e203557185
+git checkout 9fa92b2bf1d3bf2071963157e077b011666c435d
 git remote add upstream https://github.com/leanprover/verso-blueprint
 git fetch upstream v4.35.0
 base=$(git merge-base HEAD upstream/v4.35.0)     # 4943d3335ffa at the time of writing

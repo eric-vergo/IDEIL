@@ -3,7 +3,7 @@
 **For the operator:** review output stays private until the repository is public.
 
 Repository: `https://github.com/eric-vergo/PILean`, branch `main`, commit
-`e776bb20fbaaaf4a2a430a5dddfa8a88f0b2f44e`. Review that commit. Paths are relative to the repository
+`b1bb2ae20f33877ce6909a73cf914bd3c6467e45`. Review that commit. Paths are relative to the repository
 root. Run the tests, try to break the claims rather than read them, and be blunt. The repository also
 has a manual (`manual/`, section 5); the review covers it as well as the code.
 

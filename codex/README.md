@@ -29,10 +29,10 @@ repository and is left out of the published tree (`.claude/unpublished.txt`, rea
 
 | Repository | Brief | Written for commit | Sent | Answered | Responded |
 |---|---|---|---|---|---|
-| LeAnTeX | `outbound/BRIEF-LeAnTeX.md` | `dd07b4d98b328872b31f770cb4d3bd2a7c7b1452` (`main`) | not yet | not yet | not yet |
-| PILean | `outbound/BRIEF-PILean.md` | `e776bb20fbaaaf4a2a430a5dddfa8a88f0b2f44e` (`main`) | not yet | not yet | not yet |
-| verso-blueprint (fork) | `outbound/BRIEF-verso-blueprint.md` | `08a5079dfc7967b6a01fa5f54b8809e203557185` (branch `v4.35.0`) | not yet | not yet | not yet |
-| IDEiL | `outbound/BRIEF-IDEiL.md` | exported tree only: git tree `d34589d08e390f6c7e65d5a8d3e403759dc58f7d`, from source commit `ade4f4b05503e23d23f06d2557fe08b4d8a6d6ad`; the export's commit id is filled in at sending time (`outbound/CHECKLIST.md`, step 4) | not yet | not yet | not yet |
+| LeAnTeX | `outbound/BRIEF-LeAnTeX.md` | `16dc570a2ebd65c4f30baab8a1caa6b846bae438` (`main`) | not yet | not yet | not yet |
+| PILean | `outbound/BRIEF-PILean.md` | `b1bb2ae20f33877ce6909a73cf914bd3c6467e45` (`main`) | not yet | not yet | not yet |
+| verso-blueprint (fork) | `outbound/BRIEF-verso-blueprint.md` | `9fa92b2bf1d3bf2071963157e077b011666c435d` (branch `v4.35.0`) | not yet | not yet | not yet |
+| IDEiL | `outbound/BRIEF-IDEiL.md` | exported tree only: git tree `d182ca95ec7267f3c14fa3a5958c2495eeef32b8`, from source commit `7cd8dfbab390f623c193352ea30bcf70ac70b091`; the export's commit id is filled in at sending time (`outbound/CHECKLIST.md`, step 4) | not yet | not yet | not yet |
 
 ## Rules
 

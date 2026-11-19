@@ -15,3 +15,8 @@ One dated line per exchange, newest last.
   README, the plant count): the export tree is now `d34589d08e39`, 2,542 files, from source commit
   `ade4f4b05503`; the brief's quotes and counts (limits: thirteen and fourteen) brought up to date. Nothing
   sent yet.
+- 2026-11-19: Verso at upstream's v4.35.0 patch release: the fork's Verso `sbs` is `9aa40617` and the
+  verso-blueprint fork's `v4.35.0` is `9fa92b2bf1d3` (its Verso requirement only); IDEiL's manual and
+  generator pin them from source commit `7cd8dfbab390`, whose export tree is `d182ca95ec72`, 2,542 files.
+  LeAnTeX `16dc570a2ebd` and PILean `b1bb2ae20f33` move only their manuals' Verso pin; the briefs, the
+  checklist and the index name the new commits and tree. Nothing sent yet.
