@@ -118,8 +118,10 @@ the fly (Restart, a change of engine), and wrap it in tests. Its contract, state
   files the current check imported, outside the toolchain's own library, are still the files on
   disk, by modification time and size as they were when the header was imported
   ({name}`Ideil.Engine.InputsState`; one `stat` per file in the engine's process, the list made
-  once per import; a file written while the import ran counts as changed). The external engine
-  does not track them.
+  once per import; a file written while the import ran counts as changed). A header whose
+  imports could not be loaded lists what it looked for, each file as absent, and its appearance
+  counts as changed ({name}`Ideil.Engine.Embedded.listLookedFor`), so a build that was still
+  writing the imports is noticed once it has. The external engine does not track them.
 * *Queries block at most for a timeout.* {name}`Ideil.Engine.Engine.goalsAt`, `hoverAt`,
   `definitionAt`, `completionsAt` and the rest wait at most for the engine's goal timeout (five
   seconds by default) and answer a default — `none`, an empty array — when it passes, so a slow
@@ -631,7 +633,13 @@ A kept tab always shows its own text's results, which the pool keeps by these ru
   the engine's own key, so the engine of the tab shown next is asked at once). The followed
   tab's row is read from that record while its engine is not confirmed, so the tab says `?` and
   its gutter shows no dash. A record holds a statement that claims a finished check only while
-  the last thing the bridge learned of its engine was a confirmation.
+  the last thing the bridge learned of its engine was a confirmation. A re-check out with such
+  an engine is given up when another tab asks for one
+  ({name Ideil.UI.EngineBridge.dropSilentCheck}`dropSilentCheck`,
+  {name Ideil.UI.EngineBridge.Shared.checkOwner}`Shared.checkOwner`).
+* A mark beside a declaration needs the run in which the followed tab's engine confirmed the
+  present visit ({name Ideil.UI.DocVerdict.confirmed}`DocVerdict.confirmed`): statuses of an
+  earlier run draw no tick, ring or dash ({name Ideil.UI.DocVerdict.confirmsStatuses}`DocVerdict.confirmsStatuses`).
 * The engines of the tabs that are not the followed one are asked about their inputs only when a
   build ends; each is asked when its tab is shown, before its row can say `ready`.
 * A second switch before the first was carried out leaves what was kept of the tab passed over
