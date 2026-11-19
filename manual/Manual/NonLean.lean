@@ -1989,11 +1989,23 @@ file := "Test-suites-and-harness"
   action; a hidden tab among six loses its tick within 1.5 s of its worker being killed; the shown
   tab's worker stopped and another tab shown (no tick comes back, no mark stays beside the
   declaration, the next tab is not held up); the lakefile of a package required by path changed
-  under a hidden and a shown tab. Why not Lean: Python because the tests drive the real `ideil`
-  binary through a pseudo-terminal from outside the process under test (and run the toolchain's
-  `lake` beside it), and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this
-  repository. Licence: Apache-2.0. Defines `marks`, `tabs_named`, `watch`, `gutter`,
-  `VerdictGroundTest`.
+  under a hidden and a shown tab; an import that could not be loaded while it was built clears its
+  error by itself once built (both engines); the re-check of a stopped worker holds up no other
+  tab's re-check. Why not Lean: Python because the tests drive the real `ideil` binary through a
+  pseudo-terminal from outside the process under test (and run the toolchain's `lake` beside it),
+  and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
+  Licence: Apache-2.0. Defines `marks`, `tabs_named`, `watch`, `gutter`, `VerdictGroundTest`.
+
+: `tests/pty/test_gutter_confirmation.py` (code)
+
+  Terminal tests that a mark beside a declaration is drawn only for an engine that confirmed the
+  present visit of its tab: the tab row and the gutter read every 4 ms while Lake's lookup is held
+  after a change of the settings (five seconds, or until released), over a stopped worker whose
+  import was rebuilt, and after Stop Trusting. Why not Lean: Python because the tests drive the
+  real `ideil` binary through a pseudo-terminal from outside the process under test (and run the
+  toolchain's `lake` beside it, with a stand-in `lake` that holds its lookup), and Python's
+  `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository. Licence: Apache-2.0.
+  Defines `reading`, `front_mark`, `unconfirmed_marks`, `GutterConfirmationTest`.
 
 : `tests/pty/test_spawn_attrs.py` (code)
 
