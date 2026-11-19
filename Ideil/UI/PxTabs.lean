@@ -213,6 +213,12 @@ def checkColor? (s : State) : TabCheck → Option Color
   | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ | .noProject _
   | .replayed .. | .seen => some s.theme.dim.fg
 
+/-- The codicon of the neutral mark of a tab that is not in front (`TabCheck.seen`): a small
+filled dot, dim. It sits after the tab's name, apart from the actions slot where an unsaved tab's
+larger dot (`cpDirty`) is drawn; other shapes for it are a matter of taste, and this one constant
+decides it. -/
+def seenIcon : Nat := Codicon.cp "circle-small-filled"
+
 /-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
 item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by a
 kernel), `clock` (the second check pending), `unverified` (not checked by any kernel),
@@ -233,7 +239,7 @@ def checkIcon? : TabCheck → Option Nat
   | .unconfirmed _ | .noProject _ => some (Codicon.cp "question")
   | .elaborated _ => some (Codicon.cp "dash")
   | .replayed .. => some (Codicon.cp "circle-large")
-  | .seen => some (Codicon.cp "circle-small-filled")
+  | .seen => some seenIcon
   | .passed _ => some (Codicon.cp "check-all")
   | _ => none
 
