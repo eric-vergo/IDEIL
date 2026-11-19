@@ -583,22 +583,22 @@ class VerdictGroundTest(unittest.TestCase):
         self.import_missing_then_built("embedded")
 
     def test_recheck_of_a_stopped_worker_does_not_hold_up_another_tab(self):
-        """`T1.lean` is edited and saved, and its worker is stopped (not killed) while its re-check
-        is asked for: its tab says that its engine does not answer. `T2.lean` is shown, edited and
+        """`First.lean` is edited and saved, and its worker is stopped (not killed) while its re-check
+        is asked for: its tab says that its engine does not answer. `Second.lean` is shown, edited and
         saved: its own re-check is not held up by the stopped worker's, and it holds the double
         tick within the bound of a re-check (the time from the save is printed)."""
         self.write("lean-toolchain", TOOLCHAIN)
-        t1 = self.write("T1.lean", "theorem t1 : 1 + 1 = 2 := rfl\n")
-        t2 = self.write("T2.lean", "theorem t2 : 2 + 1 = 3 := rfl\n")
-        app = self.start([t1, t2])
-        app.wait_for(r"T1\.lean ✓✓", timeout=180)
+        first = self.write("First.lean", "theorem t1 : 1 + 1 = 2 := rfl\n")
+        second = self.write("Second.lean", "theorem t2 : 2 + 1 = 3 := rfl\n")
+        app = self.start([first, second])
+        app.wait_for(r"First\.lean ✓✓", timeout=180)
         before = app.engine_workers()
         app.send_keys(NEXT_TAB)
-        app.wait_for(r"T2\.lean ✓✓", timeout=120)
+        app.wait_for(r"Second\.lean ✓✓", timeout=120)
         app.send_keys(NEXT_TAB)
-        app.wait_for(r"T1\.lean ✓✓", timeout=60)
+        app.wait_for(r"First\.lean ✓✓", timeout=60)
         pid = before[0] if len(before) == 1 else None
-        self.assertIsNotNone(pid, "one worker for T1: %r" % before)
+        self.assertIsNotNone(pid, "one worker for the first tab: %r" % before)
         app.send_keys("<C-End>")
         app.send_keys("-- a")
         time.sleep(1.5)
@@ -606,21 +606,21 @@ class VerdictGroundTest(unittest.TestCase):
         time.sleep(0.05)
         os.kill(pid, signal.SIGSTOP)
         try:
-            app.wait_until(lambda x: marks(x, ["T1.lean"]) == ("?",),
-                           "T1 to say that its engine does not answer", timeout=30)
+            app.wait_until(lambda x: marks(x, ["First.lean"]) == ("?",),
+                           "the first tab to say that its engine does not answer", timeout=30)
             app.send_keys(NEXT_TAB)
-            app.wait_for(r"T2\.lean ✓✓", timeout=60)
+            app.wait_for(r"Second\.lean ✓✓", timeout=60)
             app.send_keys("<C-End>")
             app.send_keys("-- b")
             time.sleep(1.5)
             app.send_keys("<C-s>")
             t0 = time.time()
-            app.wait_until(lambda x: marks(x, ["T2.lean"])[0] in ("K⟳", "–"),
-                           "T2 to wait for its re-check", timeout=30)
-            while time.time() - t0 < 120 and marks(app, ["T2.lean"]) != ("✓✓",):
+            app.wait_until(lambda x: marks(x, ["Second.lean"])[0] in ("K⟳", "–"),
+                           "the second tab to wait for its re-check", timeout=30)
+            while time.time() - t0 < 120 and marks(app, ["Second.lean"]) != ("✓✓",):
                 time.sleep(0.05)
             took = time.time() - t0
-            self.assertEqual(marks(app, ["T2.lean"]), ("✓✓",), app.row(0).rstrip())
+            self.assertEqual(marks(app, ["Second.lean"]), ("✓✓",), app.row(0).rstrip())
             sys.stderr.write("a re-check behind a stopped worker's ended %.2f s after the save\n"
                              % took)
             load_bound(self, took <= 15.0, "a re-check waited %.1f s behind the re-check of a "
