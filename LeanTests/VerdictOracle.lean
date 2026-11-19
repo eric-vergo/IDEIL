@@ -28,11 +28,11 @@ commands through the shell (a save writes the file, the disk check reloads it), 
 and background tasks. Only the engines are stand-ins (`Sim`): the bridge itself creates each one
 through its engine seam (`EngineBridge.Config.spawn?`), when and for the file it would create an
 engine, and keeps it as it keeps any engine. A stand-in keeps the ground truth the product is not
-told: which text it holds, which version of the inputs it loaded when it started, whether it is alive, which text and
-inputs its finished check and its last re-check were of. What a text is worth is decided by the
-text alone (`truth`): an `E` is an error, a `W` a warning, an `F` a forgery that elaborates but
-that the independent check rejects, a `U` a use of the import that fails while the inputs'
-version is odd.
+told: which text it holds, which version of the inputs it loaded when it started, whether it is
+alive, which text and inputs its finished check and its last re-check were of. What a text is worth
+is decided by the text alone (`truth`): an `E` is an error, a `W` a warning, an `F` a forgery that
+elaborates but that the independent check rejects, a `U` a use of the import that fails while the
+inputs' version is odd.
 
 The operations, chosen at random (`ops`): typing, Backspace, Undo, Redo, Save, a tab switch, a
 file changed on disk and reloaded, a file changed on disk by another program while its tab is
@@ -58,7 +58,8 @@ for the tab's file as it is named now and that was handed exactly the tab's text
 tab at once, for every tab at rest. The oracle examines the tabs of the focused editor group
 (`s.docs`) only: that a tab shown in the other group shows no positive mark is held by a stub
 check in `LeanTests/TabCheckStates.lean`, not here. No wait of this module counts time or polls
-(`Run.settle`, `Run.till`), so a loaded machine changes how long a run takes and never what it finds.
+(`Run.settle`, `Run.till`), so a loaded machine changes how long a run takes and never what it
+finds.
 
 `planted` runs the same exploration with the loop's look at the disk switched off, the behaviour
 of a loop that looks only at the shown tab or only on a focus event: the oracle must then find a
