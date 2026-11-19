@@ -25,31 +25,42 @@ open Ideil.Core
 
 namespace EngineBridge
 
-/-- Export and check the engine's current environment in a background task. -/
+/-- Export and check the engine's current environment in a background task. The re-check is
+numbered and kept with the engine it was asked of (`Shared.checkOwner`): a re-check that was given
+up meanwhile (`dropSilentCheck`) leaves no answer when it ends and frees nothing. -/
 def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit := do
   br.sh.checkBusy.set true
   -- not `eng.status`: its `note?` is one-shot and belongs to `poll`
   let kind := (← br.loc.get).kind
   let kindName := kind.name
   let path := (← br.loc.get).path
+  let me ← br.sh.checkCount.modifyGet fun n => (n + 1, n + 1)
+  br.sh.checkOwner.set (some (me, ← br.sh.guard.get, path, (← br.sh.activeKey.get).getD ""))
+  -- (whether this re-check is still the one in flight: one given up says nothing)
+  let mine : IO Bool := return (← br.sh.checkOwner.get).any (·.1 == me)
   let _ ← IO.asTask (prio := .dedicated) do
     try
       -- through the engine (in the worker for the supervised engine)
       let label ← match ← eng.verify br.cfg.checker br.cfg.checkTimeoutMs with
         | some v =>
-          br.sh.verdictAnswer.set (some (epoch, v))
+          if ← mine then br.sh.verdictAnswer.set (some (epoch, v))
           pure (some (v.label, checkRunOf v))
         -- no answer from a supervised worker means it was replaced: `poll` re-runs it
         | none =>
           if kind == .supervised then pure none
           else pure (some (s!"check: n/a ({kindName})", CheckRun.unavailable kindName))
-      match label with
-      | some (l, run) => br.sh.checkAnswer.set (some (path, epoch, l, run))
-      | none => br.sh.checkLost.set true
+      if ← mine then
+        match label with
+        | some (l, run) => br.sh.checkAnswer.set (some (path, epoch, l, run))
+        | none => br.sh.checkLost.set true
     catch _ =>
-      br.sh.checkAnswer.set (some (path, epoch, "check: error", .failed "error"))
+      if ← mine then
+        br.sh.checkAnswer.set (some (path, epoch, "check: error", .failed "error"))
     finally
-      br.sh.checkBusy.set false
+      -- (taken off only by itself: a re-check started since in its place stays in flight)
+      let was ← br.sh.checkOwner.modifyGet fun o =>
+        if o.any (·.1 == me) then (true, none) else (false, o)
+      if was then br.sh.checkBusy.set false
 
 /-- Replay the current version through lean4lean in a background task. -/
 def startRoute (br : Bridge) (eng : Engine.Engine) (epoch : Nat) : IO Unit := do

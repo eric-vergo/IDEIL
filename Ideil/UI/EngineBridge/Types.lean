@@ -392,6 +392,13 @@ structure Shared where
   goalsAnswer : IO.Ref (Option (Nat × UIGoals))
   /-- A verified re-check is in flight. -/
   checkBusy : IO.Ref Bool
+  /-- The re-check in flight: its number (`startCheck` counts them in `checkCount`), the record of
+  the engine it was asked of, the path of that engine's document and its pool key. A re-check that
+  is given up (`dropSilentCheck`: its engine gave no answer about its inputs and another tab is
+  shown) leaves no answer, and its end frees nothing. -/
+  checkOwner : IO.Ref (Option (Nat × Option (IO.Ref Guard) × System.FilePath × String))
+  /-- How many re-checks were started (`checkOwner`). -/
+  checkCount : IO.Ref Nat
   /-- Label of the last finished check, taken by `poll`, with the path of the document it
   checked and the op epoch it ran at (a check finishing after a tab switch is dropped; one of an
   older epoch is not the current version's verdict). -/

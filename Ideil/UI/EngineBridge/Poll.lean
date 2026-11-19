@@ -511,6 +511,27 @@ def rebuiltWhy (what : String) : String := s!"{what} was rebuilt since this file
 `""` for an engine outside the pool. -/
 def frontKey (br : Bridge) : IO String := return (← br.sh.activeKey.get).getD ""
 
+/-- Gives up the re-check in flight when the engine it was asked of gave no answer about its
+inputs (its key is among the silent ones, or what its record holds was taken back with
+`noAnswerWhy`) and its document is not the one `loc` follows: that answer would not be taken (a tab
+left while its re-check runs owes it, and it runs again when the tab is shown), and the re-check of
+the tab shown is not held up behind a worker that is stopped or hangs. The re-check given up leaves
+no answer when it ends (`Shared.checkOwner`). -/
+def dropSilentCheck (br : Bridge) (loc : Local) : IO Unit := do
+  if !(← br.sh.checkBusy.get) then return
+  let some (_, g?, path, key) ← br.sh.checkOwner.get | return
+  if path == loc.path then return
+  let silentKey := (← br.sh.inputsSilent.get).contains key
+  let takenBack ← match g? with
+    | some g => do
+      match ← Guard.saidOf g (← docKey br path).toString with
+      | some sd => pure (sd.verdict.engine.any fun (e, _) => e == .unconfirmed noAnswerWhy)
+      | none => pure false
+    | none => pure false
+  if silentKey || takenBack then
+    br.sh.checkOwner.set none
+    br.sh.checkBusy.set false
+
 /-- Takes the answers about the engines' inputs and their projects' settings (`startInputs`).
 **No answer** (the engine threw, or stayed silent past `Config.inputsAnswerMs`: its worker ended,
 is stopped or hangs): what the engine said is taken back in its record (`Guard.qualify`,
@@ -1391,6 +1412,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
       if loc.kernelRetries < 2 then
         loc := { loc with routeWanted := true, kernelRetries := loc.kernelRetries + 1 }
     let quiet := !busy && err.isNone && !loc.pending
+    -- (a re-check of another tab's engine that gave no answer holds this one up no longer)
+    if quiet && loc.checkWanted then dropSilentCheck br loc
     if quiet && loc.checkWanted && !(← br.sh.checkBusy.get) then
       loc := { loc with checkWanted := false }
       out := { out with checkLabel := some "check: running", checkRun := some .running }
