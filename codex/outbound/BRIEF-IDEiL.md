@@ -9,7 +9,7 @@ documents' description of it, and try to break the claims rather than read them.
 here is why" is as useful as a counterexample.
 
 **Which tree.** This brief was checked against the tree whose git tree hash is
-`0aac22ac6131028bd40769349766f1fe2c12ee45` (2,542 files). In the folder, `git rev-parse 'HEAD^{tree}'`
+`9905db2f3878ed613c8002eb981ed3ab1b0133ce` (2,542 files). In the folder, `git rev-parse 'HEAD^{tree}'`
 must print exactly that; if it prints anything else, say so at the top of your answer and review what
 you have. The commit id itself depends on the author and date given to the one commit and is named
 in the message that hands you the folder; the tree hash depends only on the files.
@@ -40,8 +40,8 @@ From `README.md`:
 - On trust: "A folder is in *restricted mode* until you trust it: IDEiL then starts nothing the folder
   chooses and loads none of its code. Restricted mode is IDEiL's own rule, not a guarantee from the
   operating system"
-- "Known limits" in `README.md` has a sub-list of seven limits of the tab marks; the manual's page
-  `manual/Manual/Guide/Marks.lean` has its own "Known Limits" section (five items) and, before it, a
+- "Known limits" in `README.md` has a sub-list of thirteen limits of the tab marks; the manual's page
+  `manual/Manual/Guide/Marks.lean` has its own "Known Limits" section (fourteen items) and, before it, a
   list of how long a change outside the editor can go unnoticed. Section 5 asks you to test both.
 
 ## 2. Building and running the tests
@@ -241,8 +241,8 @@ engines' production of "finished" is tested end to end only by the terminal test
 A1. Answer every question in `docs/proved/QUESTIONS.md` (Q1 to Q27, Q2b, Q2c): a reproduction, or "no"
 with the reason read from the code. Q1, Q2, Q4, Q12 and Q16 are the ones where a yes would be a wrong
 result shown as right. Where a question's premise does not match the code as it stands (check in
-particular Q1's `State.mapAllDocs` and `restoreDoc`, Q2b's 500 ms, and Q9's kept engines asked in turn
-against `askInputs`), say so: that is a finding about the documents; then answer the question against
+particular Q1's `restoreDoc` and the two-tab case, Q2b's 500 ms and `sendHidden`, and Q9's statement that
+a kept engine is asked about its imports only after a build IDEiL ran, against `askInputs`), say so: that is a finding about the documents; then answer the question against
 the code.
 
 A2. The property in `docs/proved/README.md`: "no display says or implies 'checked', 'proved',
@@ -298,14 +298,15 @@ a Lean lakefile `import`s, a package after the 64th, a toolchain elan picks with
 `lean-toolchain`, a lakefile option that reaches Lean another way. For each, does the double tick stay?
 
 A8. **The bounds.** For each row of the bounds table in `MARKS.md` and each figure in the manual's list
-(`manual/Manual/Guide/Marks.lean`: "within about a third of a second", "within about three and a half
-seconds", "within two seconds", "within about a second"), does the bound follow from the code
+(`manual/Manual/Guide/Marks.lean`: the link's "about a third of a second" in the terminal UI and "about
+450 ms" in the window, "within about three and a half seconds", "within two seconds", "within about a second"), does the bound follow from the code
 (`askInputs`, `startInputs`, `takeInputs`, `publish`, `Config`, the loops' constants in the terminal
 and in the GUI)? Find a schedule that exceeds it: a round of questions still in flight when the next is
 due, a slow `stat`, a poll that skips the step, the GUI's idle intervals. `VOCABULARY.md` says a tab's
-mark is derived from the record of its engine "read from that engine again at least every 250 ms";
-`MARKS.md` gives one second for the tabs that are not followed: which is true, and does either matter
-for a positive mark?
+mark is derived from the record of its engine: the followed tab's engine is read on every poll, the
+file's identity every 250 ms (`Config.holdMs`), and the engines of the tabs that are not followed when
+a record changed and at the first poll one second after the last such reading (`hiddenHoldMs`). Are
+those figures what the code does, and does any matter for a positive mark?
 
 A9. **The oracle.** Is the oracle's invariant independent of the product's bookkeeping, as its module
 docstring says? It reads the marks through `State.tabCheck?` and `Chrome.declMark`, takes the shown
