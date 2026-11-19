@@ -173,8 +173,12 @@ tag := "marks-editor"
     (Lean itself would still use the built ones)
 * * `·` (a dim dot) on a tab
   * the tab is not in front, and it had no errors or warnings when it last was. That is all it
-    says: whatever the tab showed then (a tick, a ring, a dash) is this one mark, in the dim
-    colour, because nothing confirms a file while you are not looking at it. Show the tab and
+    says: whatever the tab showed then (`✓✓`, `K+`, `–`, `K⟳`, `K-`) is this one mark, in the
+    dim colour, because nothing confirms a file while you are not looking at it. The warning
+    colour of `K-` (not checked by any kernel) goes with it, as its claim of a clean check does;
+    it is back when the tab is shown. A rejection by a kernel (`K✗`), errors and warnings stay
+    on a hidden tab, as do `?`, `Δ`, `⊘` and `L?`. The dot sits right after the name; an unsaved
+    tab's larger dot is at the tab's right edge, where its close button goes. Show the tab and
     its engine is asked again before any tick is drawn; when nothing changed the tick is back at
     once, without a new check of the file
   * that the file is checked now, or that a second checker accepted it: a hidden tab never
@@ -212,7 +216,9 @@ tag := "marks-editor"
     and has finished, and Lake's own answer for this file has not arrived yet. Until it does the
     file is shown like one Lake gave no answer for: errors as errors, no dash and no tick on the
     tab, beside a declaration or in the kernel and check items. When the answer differs the
-    engine starts again with it
+    engine starts again with it. While Lake's lookup itself runs (the engine is not started
+    yet, as after a change of the project's settings) the tab says `⟳` and nothing positive
+    stands beside a declaration either, whatever the tab showed on its last visit
   * that anything is wrong: it lasts as long as one Lake lookup
 * * *Printed statements match* in the Comparator audit
   * the two open files declare the same names with the same printed types, without `sorry` or an
@@ -235,7 +241,13 @@ each time a mark is drawn it is taken from what the engine of the tab's file say
 tab and of the very lines the engine was given, and a positive mark (the tick, the ring, the
 dash) is drawn only for the tab you are working in, whose engine IDEiL reads all the time; in a
 split window that is the tab in front of the group that has the focus, and the tab shown in the
-other group shows `·` and no marks of that kind beside its declarations. When that engine goes
+other group shows `·` and no marks of that kind beside its declarations. Beside a declaration,
+such a mark also needs the engine to have confirmed a finished check since the tab was shown:
+from the moment you show a tab, restart its engine or stop trusting its folder, until its engine
+confirms again, the gutter shows only what was found wrong and the declarations still being
+elaborated, never a tick, ring or dash of the visit before. While a file you have edited is
+checked again, the dash beside a declaration above the edit stays: the engine confirmed this visit
+and the text up to it is unchanged. When that engine goes
 away or holds something else, the mark is gone with it: a tab whose file or folder you rename in the
 Explorer says `?`
 until it is shown and checked under its new name; after {cmd}[Workspace: Manage Trust…] and
@@ -259,8 +271,13 @@ asked, a mark is the one from before.
   the file you are looking at: found when IDEiL next asks about the imports and gets no answer
   for a second and a half, which is within about three and a half seconds. The tab says `?`,
   "its engine does not answer", the engine item reads `○ (not answering)`, and the dashes
-  beside its declarations go. The file shown next is not held up by it. A worker that stops
-  answering while it is still checking the file reads as checking.
+  beside its declarations go. The file shown next is not held up by it, nor is its second check:
+  a re-check that is out with that worker is given up when another tab asks for one, and runs
+  again when its own tab is shown. A worker that stops answering while it is still checking the
+  file reads as checking. If it was stopped while its tab was not in front, nothing finds it
+  until the tab is shown; a re-check of another tab can then wait for it (its 30 s limit, and
+  up to ten minutes for a large export). {cmd}[Lean: Restart Engine] on that tab, or closing it,
+  ends the wait.
 * *The project's settings*: `lean-toolchain`, the lakefile and `lake-manifest.json`, of the
   project and of every package it has on disk (one required by path, one cloned under
   `.lake/packages`). A change is noticed within two seconds: the file you are looking at
@@ -268,6 +285,9 @@ asked, a mark is the one from before.
   the project says `?` until you show it, also when the change would not alter that file's
   result.
 * *An import built again outside IDEiL*: within two seconds for the file you are looking at.
+  This holds also when the file was checked while the build was still writing its imports and
+  the check could not load them: what it looked for is watched, and when the build has written
+  it the file is checked again by itself, with no Restart Engine.
   An imported source that is edited and not built changes no mark: Lean itself would still use
   the built file.
 * *A symbolic link on the path of the tab you are looking at, given another target*: within
@@ -278,6 +298,27 @@ asked, a mark is the one from before.
 One file has one tab. Opening a file that is already open under another spelling of its path
 (through a linked folder, as `/tmp/…` and `/private/tmp/…`, in another letter case on a volume
 that ignores case), also from the command line or a saved session, shows the tab it has.
+
+# Known Limits
+%%%
+tag := "marks-known-limits"
+%%%
+
+What the marks above leave out, and stays so:
+
+* A project whose theorems the second checker declines (for example a Mathlib project in
+  `module` form, where it reports a non-standard axiom) settles its files at `K-` and never shows
+  `✓✓`; the reason is in the tab's hover.
+* A project on another Lean version runs on that version's own language server: its strongest
+  mark is the dash `–`, it has no gutter marks, and a build made outside IDEiL is not noticed
+  there.
+* Any change of a project's settings (`lean-toolchain`, a lakefile, `lake-manifest.json`, also a
+  package's) makes every tab of the project be confirmed again when it is shown, also when the
+  change would not alter that file's result.
+* An imported source that is edited but not built changes no mark.
+* Re-checks run one at a time for the whole editor. A re-check out with a worker that stopped
+  while its tab was hidden is not found before that tab is shown, and holds the next one up to
+  its limit; Restart Engine on that tab, or closing it, ends the wait.
 
 # On a Generated Site
 %%%

@@ -199,6 +199,9 @@ without that line, such as one an earlier version wrote, keeps the bar hidden. V
 status bar by default; IDEiL keeps the window quieter. The terminal UI follows the same setting and
 gives the freed row to the editor.
 
+:::shot "tabs" "Two Lean tabs: Lemmas.lean not in front, with the dim dot of a file that had no errors or warnings when it was last shown; Basic.lean in front, with its error count"
+:::
+
 While the bar is hidden, nothing it showed is lost:
 
 * Each Lean file's tab shows its check state after its name: a count in the error colour (and the
@@ -227,8 +230,12 @@ While the bar is hidden, nothing it showed is lost:
   gave no answer for it (its hover says why), and a lock on a
   read-only file. The double tick is the only tick, and only the tab you are working in shows
   it (or the ring, or the dash): a tab that is not in front, and the tab shown in the editor
-  group without the focus, show a dim dot (`·`) where they had no errors or warnings when they
-  were last in front, and their error and warning counts otherwise. Each tab says what
+  group without the focus, show a dim dot (`·`) after the name where they had no errors or
+  warnings when they were last in front (an unsaved tab's larger dot is at its right edge, where
+  its close button goes). What such a tab keeps: its error and warning counts, a kernel's
+  rejection (`K✗`), `?`, `Δ`, `⊘` and `L?`; a tick, a ring, a dash, the clock of a second check
+  and the unverified mark (`K-`) all become the dot, and come back, once confirmed, when the tab is
+  shown. Each tab says what
   its file's engine said of it and of its text as it is now when IDEiL last read the engines
   (several times a second; {ref "marks-editor"}[What the Marks Mean] has the bounds):
   `✓✓` only for a check of its

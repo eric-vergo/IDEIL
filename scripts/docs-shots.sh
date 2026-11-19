@@ -29,7 +29,7 @@
 # A script may ask for more environment with header lines `# docs-env: K=V K=V` (values without
 # spaces; every such line is taken, before the script's first step). Two names expand per run:
 # `@EMPTY@` is an empty file made in the run's folder (IDEIL_TRUST=@EMPTY@ runs the folder
-# untrusted: the trust prompt and restricted mode), `@RUN@` is the folder the workspace is in
+# untrusted: the trust prompt and restricted mode; without it the volume is trusted), `@RUN@` is the folder the workspace is in
 # (IDEIL_LIBRARY=@RUN@/Library/Caches/ideil/library). The variables follow the common ones, so they
 # win.
 #
@@ -89,8 +89,12 @@ for n in "${names[@]}"; do
     find "$home" -mindepth 1 -maxdepth 1 ! -name '.*' -exec rm -rf {} +
     proj="$home/odd-sums"; work="$tmp/$n-$theme/drive"; out="$tmp/$n-$theme/out"
     mkdir -p "$work" "$out"
-    # the status bar hidden, as the app starts (the suites' default shows it)
-    envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on IDEIL_STATUS_BAR=off"
+    # the status bar hidden, as the app starts (the suites' default shows it); the workspace on
+    # the volume and the run's folder (the blueprint project's copy) trusted: the suites' trust
+    # file names /tmp, the checkout and TMPDIR, not the volume, and without this every picture
+    # would show restricted mode
+    printf '%s\n' "$home" "$tmp" >"$tmp/trust-$n-$theme"
+    envs="IDEIL_CHROME=on IDEIL_MATH_PREVIEW=on IDEIL_STATUS_BAR=off IDEIL_TRUST=$tmp/trust-$n-$theme"
     # light: VS Code's current light theme, Light 2026, chosen from the View menu as the first
     # step after the script's first line (its `resize`)
     run="$script"
