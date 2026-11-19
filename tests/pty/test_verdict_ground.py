@@ -542,6 +542,46 @@ class VerdictGroundTest(unittest.TestCase):
         self.break_import()
         self.no_tick_until_the_error("B.lean")
 
+    def import_missing_then_built(self, engine):
+        """`B.lean` in front with the double tick; `A.olean` taken away as a build that rewrites it
+        does: B is checked again by itself and its import cannot be loaded (an error on the import
+        line). The `.olean` then comes back with a new time, as the build's end writes it: within
+        the bound of an import rebuilt outside (its 2 s question, plus the check) B leaves the error
+        and holds the double tick again, with no Restart Engine and no edit."""
+        b = self.importing_project()
+        olean = os.path.join(self.proj, ".lake", "build", "lib", "lean", "A.olean")
+        self.assertTrue(os.path.exists(olean), olean)
+        app = self.start([self.other, b], env={"IDEIL_ENGINE": engine})
+        app.wait_for(r"C\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"B\.lean ✓✓", timeout=120)
+        aside = olean + ".aside"
+        os.rename(olean, aside)
+        try:
+            app.wait_for(r"B\.lean ⊗\d", timeout=40)
+            time.sleep(3.0)
+            self.assertRegex(marks(app, ["B.lean"])[0] or "", r"⊗\d", app.row(0).rstrip())
+        finally:
+            os.rename(aside, olean)
+        os.utime(olean)
+        t0 = time.time()
+        while time.time() - t0 < 60 and marks(app, ["B.lean"]) != ("✓✓",):
+            time.sleep(0.05)
+        took = time.time() - t0
+        self.assertEqual(marks(app, ["B.lean"]), ("✓✓",),
+                         "the error of the missing import stays after the import was built: "
+                         + app.row(0).rstrip())
+        sys.stderr.write("an import built after its absence was noticed in %.2f s\n" % took)
+        load_bound(self, took <= 8.0, "the error of the missing import stayed %.1f s" % took)
+
+    def test_import_missing_then_built_supervised(self):
+        """The supervised engine: its worker lists what it looked for."""
+        self.import_missing_then_built("supervised")
+
+    def test_import_missing_then_built_embedded(self):
+        """The embedded engine, in the editor's own process."""
+        self.import_missing_then_built("embedded")
+
     def test_symlink_given_another_target(self):
         """A tab opened through a link to one checkout; the link is moved to another checkout
         whose file has the same text and modification time and an import that breaks it: the tab
