@@ -32,7 +32,7 @@ repository and is left out of the published tree (`.claude/unpublished.txt`, rea
 | LeAnTeX | `outbound/BRIEF-LeAnTeX.md` | `dd07b4d98b328872b31f770cb4d3bd2a7c7b1452` (`main`) | not yet | not yet | not yet |
 | PILean | `outbound/BRIEF-PILean.md` | `e776bb20fbaaaf4a2a430a5dddfa8a88f0b2f44e` (`main`) | not yet | not yet | not yet |
 | verso-blueprint (fork) | `outbound/BRIEF-verso-blueprint.md` | `08a5079dfc7967b6a01fa5f54b8809e203557185` (branch `v4.35.0`) | not yet | not yet | not yet |
-| IDEiL | `outbound/BRIEF-IDEiL.md` | exported tree only: git tree `9905db2f3878ed613c8002eb981ed3ab1b0133ce`, from source commit `630e53c1c5ad02e9c27fa3b994cd0a39f07aa527`; the export's commit id is filled in at sending time (`outbound/CHECKLIST.md`, step 4) | not yet | not yet | not yet |
+| IDEiL | `outbound/BRIEF-IDEiL.md` | exported tree only: git tree `d34589d08e390f6c7e65d5a8d3e403759dc58f7d`, from source commit `ade4f4b05503e23d23f06d2557fe08b4d8a6d6ad`; the export's commit id is filled in at sending time (`outbound/CHECKLIST.md`, step 4) | not yet | not yet | not yet |
 
 ## Rules
 

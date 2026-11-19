@@ -12,6 +12,6 @@ One dated line per exchange, newest last.
   the export with `release-build.sh --commit-only` and has a line for the commit id. Nothing sent yet.
 - 2026-11-18: five documents made exactly true (the questions' premises about the marks machinery, the
   vocabulary's read intervals, the Marks page's figures per front end, the known limits in the manual and the
-  README, the plant count): the export tree is now `9905db2f3878`, 2,542 files, from source commit
-  `630e53c1c5ad`; the brief's quotes and counts (limits: thirteen and fourteen) brought up to date. Nothing
+  README, the plant count): the export tree is now `d34589d08e39`, 2,542 files, from source commit
+  `ade4f4b05503`; the brief's quotes and counts (limits: thirteen and fourteen) brought up to date. Nothing
   sent yet.
