@@ -83,7 +83,7 @@ seen locally when this was written (no fetch was made to check them).
 | IDEiL | `/Users/eric/Github/IDEIL` | private | `claude/ideil-research-scope-az6yia` | `0d865a4a` + this batch | the IDE |
 | LeAnTeX | `LeAnTeX` | public | `main` | `1a4a3d93` | TeX renderer in Lean |
 | PILean | `PILean` | public | `main` | `3b6ae17c` | image library in Lean, with `verso/`, `verso/manual`, `leantex/`, `mathlib/` packages |
-| verso (fork) | `verso` | public | `sbs` (held) | `ea2e2ab3` | the documentation tool; its 4.36 copy `sbs-main` (`f37e8787`) is local only, held at the owner's decision |
+| verso (fork) | `verso` | public | `sbs` (held) | `9aa40617` (upstream's `v4.35.0-patch1` merged) | the documentation tool; its 4.36 copy `sbs-main` (`f37e8787`) is local only, held at the owner's decision |
 | subverso (fork) | `subverso` | public | `main` (4.36 line); `release/verso-v4.35.0` (4.35 line) | `a7c17e56` / `f53c070f` | Verso's code highlighting |
 | verso-blueprint (fork) | `verso-blueprint` | public | `v4.35.0` | trunk moved past IDEiL's pin by FX-V2 (pull request #10) | the blueprint genre and generator |
 | Rokicki's Constant | `Rokicki-s-Constant` | public | `main` | `12aced5` | the owner's project; its site at <https://eric-vergo.github.io/Rokicki-s-Constant/> |
@@ -101,8 +101,8 @@ reset or move the owner's checkouts.
 | LeAnTeX | root, `manual/`, `proofs/`, `generator/` manifests | `1a4a3d93` |
 | PILean (`pilean`) | root, `manual/`, `proofs/`, `generator/` manifests and the test sites | `03a97d84` (lays out and draws the blueprint graph inside the generator) |
 | `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `03a97d84` |
-| VersoBlueprint | `generator/` manifest and the test sites | `08a5079d` (trunk `v4.35.0` with pull requests #5 to #20 (the words of each kernel replay state; an open node view kept when the canvas only changes size): the graph laid out and drawn at generation time with PILean, no Graphviz, d3 or WebAssembly; a kernel replay behind every "proved" of a site, which checks what a site's declarations depend on, in dependencies too, from an export in a worker process; one divider per side-by-side node) |
-| verso | `manual/`, `generator/` | `ea2e2ab3` (`sbs`) |
+| VersoBlueprint | `generator/` manifest and the test sites | `9fa92b2b` (trunk `v4.35.0` with pull requests #5 to #21 (Verso at upstream's `v4.35.0-patch1`; the words of each kernel replay state; an open node view kept when the canvas only changes size): the graph laid out and drawn at generation time with PILean, no Graphviz, d3 or WebAssembly; a kernel replay behind every "proved" of a site, which checks what a site's declarations depend on, in dependencies too, from an export in a worker process; one divider per side-by-side node) |
+| verso | `manual/`, `generator/` | `9aa40617` (`sbs`: upstream's v4.35.0 patch release merged) |
 | subverso | `manual/`, `generator/` | `f53c070f` (`release/verso-v4.35.0`) |
 | Mathlib in the test projects | | `v4.35.0` (`56a00585`) |
 
@@ -131,7 +131,7 @@ the repository and not guaranteed to last).
 1. **`/tmp/rok5`, `/tmp/noper5`, `/tmp/ideil-preflight-mathlib`**: the recipe in `docs/PLAN-6.md` "Test
    projects" (check each fork clone out at its pin before `lake update` and set its remote URL to the
    lakefile's, or Lake clones it again). After the pins of round 8, rebuild their sites offline at
-   VersoBlueprint `08a5079d` (with the `pilean` package at `03a97d84` cloned locally and its manifest entry) and
+   verso `9aa40617`, VersoBlueprint `9fa92b2b` (with the `pilean` package at `03a97d84` cloned locally and its manifest entry) and
    LeAnTeX `9badbe4c`, into empty `_out` folders, or the `codesite` and `staticmath` flows fail on them.
 2. **`/tmp/pnt7`** (PrimeNumberTheoremAnd at `938912b`): `docs/research/round7/SCALE-PNT.md` §1; its three small
    package fetches (about 10 MB) need the owner's word first.

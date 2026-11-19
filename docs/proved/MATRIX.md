@@ -31,8 +31,9 @@ environment it reads):
 
 The pins: Lean 4.35.0 (`lean-toolchain`); IDEiL's generator at VersoBlueprint
 `f51aabea54ab807513e977b5c7729004b9df19f2`, which every picture of the rows except M8 was taken with;
-`generator/lake-manifest.json` pins `08a5079dfc7967b6a01fa5f54b8809e203557185`, which differs from it only in
-keeping an open node view when the graph's canvas changes size, so no picture changes. The rows M1 to M5 and M9 to M11 are
+`generator/lake-manifest.json` pins `9fa92b2bf1d3bf2071963157e077b011666c435d`, which differs from it only in
+keeping an open node view when the graph's canvas changes size and in requiring Verso's v4.35.0 patch
+release, so no picture changes. The rows M1 to M5 and M9 to M11 are
 small projects (a definition `Cmp.double` / `Demo.double`, lemmas, a challenge `Comparator/Challenge.lean`
 stating `Cmp.double_even` with `sorry`, its solution); their counts are those of these projects. M9 is a project
 with statements from TeX, a docstring and an author's claim.
