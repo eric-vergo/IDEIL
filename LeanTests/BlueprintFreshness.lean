@@ -465,6 +465,23 @@ private def reducer (check : Check) : IO Unit := do
       "Blueprint rebuild failed (exit 1)" &&
     (Chrome.blueprintItem (Chrome.bpOf x1)).endsWith "rebuild failed: stale Cayley, Main")
       s!"{x1.message} {Chrome.blueprintItem (Chrome.bpOf x1)}"
+  -- the generator refused the project's Comparator files: the message line names the rule and,
+  -- for the single-challenge layout, the fork's migration command
+  let refusal (ls : Array String) : State :=
+    { s1 with build := { s1.build with data := { s1.build.data with lines := ls } } }
+  let head := "vbp build: the project's Comparator files do not follow the layout (see the \
+    chapter \"Comparator challenges\" of the Verso Blueprint manual); 1 problem:"
+  let (l1, _) := endWith (refusal #[head, "  Comparator/Challenge.lean: rule L1 (one folder per \
+    challenge): the single-challenge layout …"]) { seq := 1, exit := 1 }
+  let (l2, _) := endWith (refusal #[head, "  Comparator/Main/comparator.json: rule J3 (module \
+    names): set it to \"Comparator.Main.Challenge\""]) { seq := 1, exit := 1 }
+  check "build end refused by the Comparator layout check: the rule and the migration command"
+    ((l1.message.splitOn "Comparator/Challenge.lean is in the single-challenge Comparator \
+        layout").length == 2 &&
+      (l1.message.splitOn ComparatorText.migrateCommand).length == 2 &&
+      (l2.message.splitOn "(1 problem; the Build panel lists them): \
+        Comparator/Main/comparator.json: rule J3").length == 2)
+    s!"{l1.message} / {l2.message}"
   let queued := { s1 with bpAuto := { s1.bpAuto with queued := true } }
   let (c1, cc1) := endWith queued { seq := 1, exit := 130 }
   check "build cancelled (exit 130): stale, the queue dropped, no new check"

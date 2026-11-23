@@ -502,19 +502,6 @@ def layoutProblems? {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   for l in lines do onLine l
   return some lines
 
-/-- The message line of a generation the generator's layout check refused (`lines`: what it
-printed): the first rule broken and how many, and, for the single-challenge layout, the fork's
-migration command (`ComparatorLayout.legacyText`). -/
-def layoutMessage (lines : Array String) (legacy? : Option String) : String :=
-  let n := (lines.filter fun l => (l.splitOn ": rule ").length > 1).size
-  let first := (ComparatorLayout.firstViolation? lines).getD
-    ((lines.find? (!·.trimAscii.isEmpty)).getD "the layout check failed")
-  match legacy? with
-  | some file => ComparatorLayout.legacyText file
-  | none =>
-    s!"Blueprint: the project's Comparator files do not follow the layout \
-      ({n} {if n == 1 then "problem" else "problems"}; the Build panel lists them): {first}"
-
 /-- The Project Stats page of a generated site written to `out`. -/
 def statsPage (out : FilePath) : FilePath := out / "html-multi" / "Project-Stats" / "index.html"
 
@@ -658,7 +645,8 @@ where
     if let .ok exe := exe? then
       if let some lines ← layoutProblems? permit exe root onLine then
         return { ok := false,
-                 message := layoutMessage lines (← ComparatorLayout.legacy? root) }
+                 message := Ideil.UI.ComparatorText.layoutMessage lines
+                   (← ComparatorLayout.legacy? root) }
     let challenges ← buildChallenges root
     let (s, entries) ← AutoBlueprint.run root { force } (cache?.map some)
     if s.refused then return { ok := false, refused := true, message := s.message }

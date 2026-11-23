@@ -5,6 +5,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.RunWebJump
 import Ideil.UI.RunMenu
 import Ideil.Core.Path
+import Ideil.UI.ComparatorText
 
 /-!
 # Blueprint freshness in the reducer
@@ -21,7 +22,9 @@ fingerprint of `Ideil/Project/BlueprintCache.lean`; design `docs/design/site-ser
   web tab whose page changed (the bridge compares the site's page hashes before / after) reloads
   keeping its page and scroll position (`keepReloadJs` stores `scrollX/Y` in the page's
   `sessionStorage`, `restoreJs` puts them back on its next `done`); unchanged pages are left alone.
-  Failure → the old site stays with `rebuild failed (exit N)`. Build: Cancel → stale again, the
+  Failure → the old site stays with `rebuild failed (exit N)`; when the generator refused the
+  project's Comparator files (`ComparatorText.refused`), the message line names the rule broken
+  and, for the single-challenge layout, the fork's migration command. Build: Cancel → stale again, the
   queue dropped (as Build: Cancel does for any build).
 * **Rebuild on save** (`blueprintAutoRebuild`, default on; Blueprint: Toggle Rebuild on Save): a
   save of a `.lean` / Lake file while the site is served schedules a check 2 s later
@@ -271,7 +274,12 @@ def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.
     s :=
       { s with bpAuto := { s.bpAuto with failedExit? := if cancelled then none else some f.exit } }
     s := s.setFreshness (.stale stale)
-    if !cancelled && wasBackground then
+    -- the generator refused the project's Comparator files: the rule, and the fork's migration
+    -- command for the single-challenge layout (`ComparatorText`)
+    let lines := s.build.data.lines
+    if !cancelled && ComparatorText.refused lines then
+      s := s.withMessage (ComparatorText.layoutMessage lines (ComparatorText.legacyFile? lines))
+    else if !cancelled && wasBackground then
       s := s.withMessage
         s!"Blueprint rebuild failed (exit {f.exit}): showing the last good build; \
           see the Build panel"

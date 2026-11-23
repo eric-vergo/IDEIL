@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Data.Name
 import Ideil.Rt.IO
+import Ideil.UI.ComparatorText
 
 /-!
 # A project's Comparator challenges, as IDEiL finds them
@@ -33,6 +34,7 @@ L3) holding a regular file `Challenge.lean`.
 namespace Ideil.Project.ComparatorLayout
 
 open Lean System
+export Ideil.UI.ComparatorText (migrateCommand legacyText firstViolation? refused)
 
 /-- The folder of the challenges at the project root. -/
 def folder : String := "Comparator"
@@ -128,19 +130,6 @@ def legacy? (root : FilePath) : IO (Option String) := do
       return some rel
   return none
 
-/-- The command that moves the single-challenge layout into `Comparator/Main/`, the fork's own
-(`vbp comparator-migrate`); `--dry-run` prints the changes and makes none. -/
-def migrateCommand : String := "lake exe vbp comparator-migrate --name Main --dry-run"
-
-/-- What the message line says of a project in the single-challenge layout (`file`: the entry
-`legacy?` found): the rule, and the fork's migration command as text. IDEiL changes nothing in
-the project by itself. -/
-def legacyText (file : String) : String :=
-  s!"Blueprint: {file} is in the single-challenge Comparator layout, which the blueprint \
-    generator refuses (rule L1: one folder Comparator/<Name>/ per challenge, with \
-    Challenge.lean, Solution.lean and comparator.json); `{migrateCommand}` shows the moves, \
-    and without --dry-run makes them (or Blueprint: Migrate Comparator Layout…)"
-
 /-- Whether the project at `root` has Comparator files the generator checks: a `Comparator`
 entry or a `comparator.json` at the root. A project with neither has no challenge, and the
 generator's layout check has nothing to say about it. -/
@@ -149,15 +138,5 @@ def present (root : FilePath) : IO Bool := do
     if (← try some <$> Ideil.Rt.IO.lstat (root / rel) catch _ => pure none).isSome then
       return true
   return false
-
-/-- The first line of the generator's layout check that names a broken rule (its lines read
-`<file>: rule <code> (<title>): <change>`), from the lines `lines` it printed. -/
-def firstViolation? (lines : Array String) : Option String :=
-  (lines.map (·.trimAscii.toString)).find? fun l => (l.splitOn ": rule ").length > 1
-
-/-- Whether the generator's lines `lines` say that the project's Comparator files do not follow
-the layout (the sentence its check starts with). -/
-def refused (lines : Array String) : Bool :=
-  lines.any fun l => (l.splitOn "Comparator files do not follow the layout").length > 1
 
 end Ideil.Project.ComparatorLayout
