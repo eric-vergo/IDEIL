@@ -497,4 +497,14 @@ def cSites : Array CEntry := #[
 /-- The flagged texts in the C objects' string constants, each with its reason. -/
 def cStrings : Array CEntry := #[]
 
+/-- The theorems of `proofs/` whose statement mentions an IDEiL definition that no shipped
+program runs (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
+def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.UI.Layout.SplitView.setViewVisible_inLimits",
+    "Code-OSS's setViewVisible, ported with the split view; the tests call it, the app lays its \
+    views out with laidOut, whose theorems are about what runs"),
+  ("IdeilProofs.UI.Layout.SplitView.resizeView_inLimits",
+    "Code-OSS's resizeView, ported with the split view; the tests call it, the app lays its \
+    views out with laidOut, whose theorems are about what runs")]
+
 end LeanTests.Reach

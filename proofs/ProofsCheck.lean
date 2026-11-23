@@ -14,7 +14,8 @@ reference's pages link from. `bash scripts/proofs-check.sh` runs it after buildi
 that script is the `proofs` stage of `scripts/qa.sh`.
 
 ```
-lake exe ideil-proofs-check --out DIR   check; write ProvedProperties.lean and proved.tsv to DIR
+lake exe ideil-proofs-check --out DIR   check; write ProvedProperties.lean, proved.tsv and
+                                        proved-subjects.tsv to DIR
 lake exe ideil-proofs-check --selftest  the check on the planted faults (ProofsPlanted, built
                                         first by the script)
 ```
@@ -49,6 +50,9 @@ lake exe ideil-proofs-check --selftest  the check on the planted faults (ProofsP
 * `proved.tsv`: one row per theorem and IDEiL module it is about: the IDEiL module, the proofs
   module, that module's title, the theorem's last name component. `scripts/api-coverage.sh` adds
   a line from it to each such module's API page.
+* `proved-subjects.tsv`: one row per theorem: its full name and the IDEiL definitions its
+  statement mentions (`subjectsOf`); `lake exe ideil-reach check` checks against the shipped
+  programs' environments that each is run by one of them.
 
 ## Implementation notes
 
@@ -77,6 +81,9 @@ structure Thm where
   line : Nat
   /-- The IDEiL modules its statement is about (see the module docstring). -/
   about : Array Name
+  /-- The IDEiL definitions its statement mentions (`subjectsOf`): what the reach gate checks a
+  shipped program runs (`lake exe ideil-reach check`, `manual/proved-subjects.tsv`). -/
+  subjects : Array Name := #[]
 
 /-- One module of theorems. -/
 structure Mod where
@@ -293,6 +300,15 @@ def aboutModules (env : Environment) (type : Expr) : Array Name :=
     (env.getModuleIdxFor? c).map fun i => env.header.moduleNames[i.toNat]!
   (mods.foldl (fun acc m => if acc.contains m then acc else acc.push m) #[]).qsort Name.lt
 
+/-- The IDEiL definitions a statement mentions: the constants of IDEiL's modules in it that are
+not type-like (`isTypeLike`), sorted. -/
+def subjectsOf (env : Environment) (type : Expr) : Array Name :=
+  let consts := type.getUsedConstants.filter fun c =>
+    match env.getModuleIdxFor? c with
+    | some i => isIdeilModule (env.header.moduleNames[i.toNat]!) && !isTypeLike env c
+    | none => false
+  (consts.foldl (fun acc c => if acc.contains c then acc else acc.push c) #[]).qsort Name.lt
+
 /-- How compiled code replaces definition `c`, if it does: `@[implemented_by]`, `@[extern]` or a
 `@[csimp]` lemma that rewrites it. A theorem about such a definition is about its logical value,
 not about what runs. Only a definition with a body counts: an `opaque` (the IO primitives) cannot
@@ -383,7 +399,8 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
         let line := rng.map (·.selectionRange.pos.line) |>.getD 1
         let type := (env.find? n).map (·.type) |>.getD (.sort .zero)
         r := { r with shown := mixHash r.shown (hash s!"{n}{type}{doc?.getD ""}") }
-        thms := thms.push ({ name := n, line, about := aboutModules env type } : Thm)
+        thms := thms.push
+          ({ name := n, line, about := aboutModules env type, subjects := subjectsOf env type } : Thm)
     let sorted := thms.qsort fun a b => a.line < b.line
     unless unlisted.contains m do
       r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }
@@ -506,6 +523,18 @@ def index (r : Report) : String := Id.run do
         rows := rows.push s!"{a}\t{m.name}\t{m.title}\t{short}"
   let head := "# IDEiL module, proofs module, its title, theorem: written by \
     `bash scripts/proofs-check.sh --update`; scripts/api-coverage.sh reads it.\n"
+  return head ++ "".intercalate ((rows.qsort (· < ·)).toList.map (· ++ "\n"))
+
+/-- The theorems and the IDEiL definitions each statement mentions, which the reach gate checks
+a shipped program runs (`lake exe ideil-reach check`): a comment line, then one row per theorem,
+`<theorem>\t<definition> <definition> …` (empty after the tab when it mentions none), sorted. -/
+def subjectsIndex (r : Report) : String := Id.run do
+  let mut rows : Array String := #[]
+  for m in r.mods do
+    for t in m.thms do
+      rows := rows.push s!"{t.name}\t{" ".intercalate (t.subjects.toList.map toString)}"
+  let head := "# theorem, the IDEiL definitions its statement mentions: written by \
+    `bash scripts/proofs-check.sh --update`; lake exe ideil-reach check reads it.\n"
   return head ++ "".intercalate ((rows.qsort (· < ·)).toList.map (· ++ "\n"))
 
 /-! ## Entry points -/
@@ -631,6 +660,7 @@ def main (args : List String) : IO UInt32 := do
     IO.FS.createDirAll dir
     IO.FS.writeFile (System.FilePath.mk dir / "ProvedProperties.lean") (chapter r)
     IO.FS.writeFile (System.FilePath.mk dir / "proved.tsv") (index r)
+    IO.FS.writeFile (System.FilePath.mk dir / "proved-subjects.tsv") (subjectsIndex r)
     let nThm := r.mods.foldl (· + ·.thms.size) 0
     for f in r.faults do IO.println s!"FAIL {f}"
     let allowed := ", ".intercalate (allowedAxioms.toList.map toString)
