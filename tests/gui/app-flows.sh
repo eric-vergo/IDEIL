@@ -218,8 +218,8 @@ PY
       else echo "app-flows: noper SKIP (no built site at /tmp/noper5/_out/site)"; fi ;;
     nodeview)  # the dependency graph's node view on the real sites (WebKit): statement beside Lean, Lean alone,
       # lean: links, the toolbar's Lean on #node=, light and dark; the copy trusted (IDEIL_TRUST) and its site
-      # fresh; APP_FLOWS_NODEVIEW_PROJECTS (default /tmp/rok6 /tmp/noper5)
-      for pj in ${APP_FLOWS_NODEVIEW_PROJECTS:-/tmp/rok6 /tmp/noper5}; do
+      # fresh; APP_FLOWS_NODEVIEW_PROJECTS (default /tmp/rok6 /tmp/noper6)
+      for pj in ${APP_FLOWS_NODEVIEW_PROJECTS:-/tmp/rok6 /tmp/noper6}; do
         nm="$(basename "$pj")"
         if [ ! -f "$pj/_out/site/html-multi/-verso-data/blueprint-node-views.json" ]; then
           echo "app-flows: nodeview $nm SKIP (no node views in $pj/_out/site)"; continue; fi
@@ -443,8 +443,8 @@ PY
       done ;;
     stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the
       # headline card (Rokicki's challenge) or the hint (no challenge), light and dark, the Summary link; the copy is
-      # trusted (IDEIL_TRUST). APP_FLOWS_STATS_PROJECTS (default /tmp/rok6 /tmp/noper5)
-      for pj in ${APP_FLOWS_STATS_PROJECTS:-/tmp/rok6 /tmp/noper5}; do
+      # trusted (IDEIL_TRUST). APP_FLOWS_STATS_PROJECTS (default /tmp/rok6 /tmp/noper6)
+      for pj in ${APP_FLOWS_STATS_PROJECTS:-/tmp/rok6 /tmp/noper6}; do
         nm="$(basename "$pj")"
         if [ ! -f "$pj/_out/site/html-multi/Project-Stats/index.html" ]; then
           echo "app-flows: stats $nm SKIP (no Project Stats page in $pj/_out/site)"; continue; fi
@@ -532,8 +532,8 @@ PY
       # is an APFS clone of a built one, trusted (IDEIL_TRUST); `stmt` is a copy of tests/fixtures/codesite-stmt
       # built here; the generator is IDEIL_BLUEPRINT_GENERATOR (default
       # the clone's own VersoBlueprint build, else the Rokicki project's). APP_FLOWS_CODESITE_PROJECTS (default /tmp/rok6
-      # /tmp/noper5 /tmp/pnt7 stmt)
-      for pj in ${APP_FLOWS_CODESITE_PROJECTS:-/tmp/rok6 /tmp/noper5 /tmp/pnt7 stmt}; do
+      # /tmp/noper6 /tmp/pnt8 stmt; the Noperthedron and PrimeNumberTheoremAnd copies on Lean 4.36.0, skipped when absent)
+      for pj in ${APP_FLOWS_CODESITE_PROJECTS:-/tmp/rok6 /tmp/noper6 /tmp/pnt8 stmt}; do
         nm="$(basename "$pj")"
         w="$(mktemp -d /tmp/ideil-app-codesite.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         if [ "$pj" = stmt ]; then
