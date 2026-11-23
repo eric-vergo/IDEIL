@@ -58,13 +58,18 @@ offered. Such copies survive a crash, not a restart of the machine, and the rest
 
 ### Durable writes off the main thread
 
-`Rt.IO.writeDurable` writes `<copy>.tmp` (created 0600, never through a link), flushes it to the
-disk itself (`Rt.IO.Fd.flushToDisk`, `c/ideil_flush.c`), renames it over the copy and flushes the
-folder's entry. On macOS `fsync(2)` is documented to hand the data to the drive, whose cache may
-still lose it, so the flush uses `fcntl(F_FULLFSYNC)`, falling back to `fsync` on a file system that
-does not support it. A power cut therefore leaves either the old copy or the whole new one; a crash
-between the write and the rename leaves a `.tmp` file that is never read and is overwritten by the
-next write. A link planted at a copy's name is replaced by the rename, never followed.
+`Rt.IO.writeDurable` writes a temporary file of its own beside the copy (`<copy>.<clock>-<n>.tmp`,
+`durableTemp`: created exclusively with mode 0600, so never an existing file, never through a link,
+and never shared by two writes of one copy), flushes it to the disk itself (`Rt.IO.Fd.flushToDisk`,
+`c/ideil_flush.c`), renames it over the copy and flushes the folder's entry. On macOS `fsync(2)` is
+documented to hand the data to the drive, whose cache may still lose it, so the flush uses
+`fcntl(F_FULLFSYNC)`, falling back to `fsync` on a file system that does not support it. A power cut
+therefore leaves either the old copy or the whole new one. A failure before the rename removes the
+temporary file and is thrown; a failure of the folder's flush after the rename is not an error (the
+copy is already the new one) and is the result `false` ("written, not flushed"). A crash between the
+write and the rename leaves a `.tmp` file that is never read; a start removes such a file once it is
+older than ten minutes (`Recovery.dropStaleTemp`; a younger one may be another instance's write). A
+link planted at a copy's name is replaced by the rename, never followed.
 
 The copies are written `recoveryMs` (1 s) after the last change of an unsaved buffer, and at most
 `recoveryMaxMs` (3 s) after the first change not copied yet while changes keep coming, so continuous
@@ -90,7 +95,7 @@ code a web page put into the Scratchpad (`workspace-trust.md`).
 
 **The terminal's crash handler** (`c/ideil_term.c`) writes its own copy on a fatal signal:
 `<copy>.crash.tmp` (0600, not through a link), flushed, renamed over the copy, so a crash during that
-write leaves the old copy whole; its own temporary name never meets the chain's `<copy>.tmp`.
+write leaves the old copy whole; its own temporary name never meets the chain's.
 
 ### The copy's format, read as untrusted
 
@@ -187,11 +192,52 @@ message comes once.
 `Document.load` reads through `Rt.IO.readUser` (`workspace-trust.md`): a directory, a FIFO, a device,
 a link loop or a file over 256 MiB, and a file that is not UTF-8, load as an empty buffer with a load
 error, and `Document.save` refuses to write such a buffer. `save` also refuses a path that names no
-file (`isFilePath`: a special tab's `<…>` name, a web tab's `web:<n>`). The file's modification time
-is recorded at load and after each save; a save that finds another time returns `.changedOnDisk` and
-writes nothing, and the editor opens "File Changed on Disk" with `[Overwrite] [Revert] [Cancel]`,
-Cancel selected (Ctrl-S overwrites). A tool that rewrites the file with identical content still
-triggers the question; that is the safe direction.
+file (`isFilePath`: a special tab's `<…>` name, a web tab's `web:<n>`).
+
+**What a tab records.** At load and after each save a document records what was at its path
+(`Document.recorded`): the file, by its modification time, device, inode and size (`Stamp`, read
+from the descriptor that read or wrote the bytes), or no file at all (a tab opened on a missing
+path, a Save As target that was free, a file the tab saw go). A tab restored from a recovery copy
+knows the time only.
+
+**The decision.** Every save of a user's file (Save, Save All, the save of a close or a quit, Save As,
+Replace in Files) goes through `Rt.IO.writeChecked`, which looks at the path (`observe`: absent, a
+regular file and its identity, or something else) and follows `Core.SaveStep.decide`: nothing there
+→ create; the recorded file there → replace; another regular file → conflict, nothing written;
+anything else (a folder, a dangling link) → refused. A conflict opens "File Changed on Disk" with
+`[Overwrite] [Revert] [Cancel]`, Cancel selected (Ctrl-S overwrites); a Save As onto a taken name opens
+macOS's question "“made.lean” already exists. Do you want to replace it?" with `[Replace] [Cancel]`,
+Cancel selected, and the tab keeps its untitled name until a write succeeds. The answer records the
+file the conflict found (`Recorded.ofFound`, `EditorDoc.conflictFound`), so it replaces exactly that
+file and a file changed once more is asked about again. A tool that rewrites the file with identical
+content still triggers the question; that is the safe direction.
+
+**The write.** A create opens with `O_CREAT | O_EXCL` (`c/ideil_save.c`): a file another program made
+between the look and the create fails it, and the save is a conflict with what is there. A replace
+writes the text to a fresh file beside the file (a symbolic link is followed to its file; the
+permission bits, the ACL and the extended attributes are copied, not the times or the owner),
+flushes it, and swaps the two names in one step (`renamex_np(RENAME_SWAP)`); the file the swap moved
+aside is compared with the identity of the look, and when it is another one (a program wrote in
+between) the names are swapped back, the new text removed and the save is a conflict. A volume that
+cannot swap gets a second look immediately before a plain rename. A file with more than one name, or
+in a folder where IDEiL may not create a file, is written in place through a descriptor checked
+against the identity first (then a failure in the middle of the write can leave it partly
+written); a file IDEiL may not write (`access(W_OK)`) is refused. The identity of the new file, read
+from its own descriptor, is what the tab records next.
+
+**The disk check** (`RunDisk.decide`, every two seconds and on focus) compares the same record with
+`observe`: a file found where the tab recorded none (a tab opened on a missing path) is a change like
+any other, and so is a file of the same time with another inode or size. A read of a changed file
+that fails (not UTF-8, too large, a folder in its place) keeps the tab's text, which then counts as
+modified (`RunDisk.failedDoc`), says why once, and records `EditorDoc.reloadFailed`; the tab keeps
+its record of the old file, so its next save asks.
+
+**The other writers** of a user's file make or move it in one step: the Explorer's New File creates
+exclusively (`Rt.IO.createExclusive`), its Rename and the Library's Get move with
+`renameExclusive`, the theme export onto a free path renames exclusively (`writeDurable` with
+`exclusive`). IDEiL's own files (settings, sessions, recovery copies, the scratch history) are
+written with `writeDurable`; a damaged copy is set aside under the first free `.bad` name by an
+exclusive rename, and a copy that cannot be renamed stays (never deleted).
 
 Line endings: the first line ending decides. If it is `\r\n`, the file is loaded with every `\r\n`
 turned into `\n` and every `\n` is written back as `\r\n`, so the file stays CRLF throughout; a file
@@ -242,6 +288,18 @@ diagnostics push always reaches the editor.
   needed before it, and the others need only their headers.
 - **On an external change:** writing a conflict copy beside the file instead of asking. Asking keeps
   one file of truth.
+- **How a save replaces a file.** In place (open, truncate, write), as many editors
+  do: a failed or interrupted write leaves the file cut short, and another program's write between
+  the check and the open is lost. A plain rename after a second look: the moment between the look and
+  the rename remains. The swap (`RENAME_SWAP`) checks the file it moved aside, so a write in that
+  moment is put back; it costs a second rename only when it finds one. The swap gives the file a new
+  inode, so a file with several names is written in place instead, and a file whose folder IDEiL
+  cannot write too.
+- **What a tab records.** The modification time alone (one replaced by a file of the same time went
+  unnoticed); the content's hash (a read of the whole file on every check). Device, inode, size and
+  time are one `stat`.
+- **A read-only file.** VS Code offers to overwrite it; IDEiL refuses, and the user changes the
+  permission.
 - **Long lines:** dropping a line silently, or ending the stream with an error. The first hides that
   output was lost, the second stops a build for one long line.
 
@@ -289,12 +347,23 @@ Tested:
   `tests/gui/session_mouse_2.txt` through `scripts/gui-session-check.sh`;
 - saving and loading: `tests/scenarios/crlf_edit_end_of_line.txt`,
   `external_change_not_overwritten.txt`, `open_invalid_utf8_or_dir.txt`,
-  `empty_file_roundtrip.txt`, `LeanTests/UserFileOpen.lean`.
+  `empty_file_roundtrip.txt`, `save_appeared_file.txt`, `save_as_existing_file.txt`,
+  `LeanTests/UserFileOpen.lean`, `LeanTests/SafeSave.lean` (the writer on real files: a file that
+  appeared, the races through a stand-in for another program between the look and the write,
+  `TestHooks.saveStandIn`, links, hard links, modes, read-only files, folders, the answers, and sixty
+  cases of the writer against the decision), `LeanTests/EditorFileRegressions.lean` (the disk
+  check), `tests/pty/test_unsaved_work.py` (a reload that fails), `tests/gui/app-flows.sh` flow
+  `saveconflict` (`tests/gui/save_conflict.txt`: both questions by mouse).
 
 Proved: `proofs/IdeilProofs/Project/Recovery.lean`: `fileName_one_component` (a copy's name is a
 single path component, never `.` or `..`), `dirFrom_eq_some_iff`, `dir_some`;
 `proofs/IdeilProofs/UI/BackupText.lean`: `decode_valid` (whatever `decode` accepts is `valid`). The
 round trip `decode (encode b) = .ok b` is checked by the fuzz target, not proved.
+`proofs/IdeilProofs/Core/SaveCheck.lean`: `decide_writes_iff` (a save writes exactly where nothing
+is or the recorded file is), `decide_replace`, `decide_absent_file`, `decide_ofFound` (the answer
+replaces that file and asks again about another), `disk_keep_file` (the disk check is quiet about a
+regular file only when it recorded it or already said its notice). That the create is exclusive and
+the swap checks what it moved aside is the system's part, tested, not proved.
 
 ## Known limits
 
@@ -307,9 +376,16 @@ round trip `decode (encode b) = .ok b` is checked by the fuzz target, not proved
   fatal signal in that window replaces the newer copy with the older text, whole.
 - Two IDEiL instances on the same folder: the second start restores the first one's live copies too.
 - Revert on a restored tab whose file cannot be read does nothing; Overwrite and Cancel work.
-- A save writes the file in place (open, truncate, write), not through a temporary file and a rename;
-  the buffer's recovery copy is removed after the save returned (`Ideil/UI/App/Commands.lean`), so a
-  crash during the write still leaves the copy.
+- A save replaces the file by a new one (a new inode): a program that holds the old file open and
+  writes to it after the swap writes into the file set aside, which is removed. A file with several
+  names keeps them by a write in place, which a failure can leave partly written. The buffer's
+  recovery copy is removed after the save returned (`Ideil/UI/App/Commands.lean`), so a crash during
+  the write still leaves the copy.
+- Between the swap and the check of what it moved aside, a reader of the path may see the new text
+  for an instant before it is put back.
+- A file replaced by another with the same modification time, size and inode is not noticed.
+- A file owned by another user that IDEiL may write takes IDEiL's user as its owner when it is
+  replaced (a rename cannot keep another owner).
 - A session file is named by Lean's `String.hash` of the root, which IDEiL does not define (the
   copies use FNV-1a for that reason); a toolchain whose `String.hash` differed would not find an
   earlier session.

@@ -342,6 +342,30 @@ status bar when it is shown) and whether it ends with a newline. Lean files are 
 spaces, two at a
 time.
 
+A save never writes over a file IDEiL has not seen. It writes only where the tab's path holds
+nothing, or holds the very file the tab read or last saved (the same modification time, size and
+place on the disk):
+
+* When the name of a new file's first save is taken, IDEiL asks, as VS Code and the macOS save
+  panel do: "“made.lean” already exists. Do you want to replace it?", with {menu}[Replace] and
+  {menu}[Cancel], Cancel selected. Cancel writes nothing and the tab stays untitled; Replace writes
+  there, and the tab takes the name. IDEiL has no native save panel: this question is its own, in
+  the window and in the terminal alike.
+* When another file is at a tab's path (one changed since the tab read it, or one another program
+  made where there was none: a tab opened on a path with no file, a file deleted and made again),
+  the save asks {menu}[Overwrite], {menu}[Revert] or {menu}[Cancel], Cancel selected.
+  {menu}[Overwrite] replaces exactly the file the question was about; a file changed once more
+  meanwhile is asked about again. {cmd}[File: Save All] skips such a file and names it.
+* A folder, a broken symbolic link or a file IDEiL may not write (read-only) at the path is never
+  written: the save says why.
+
+The new text is written beside the file, flushed to the disk, and takes the file's name in one
+step, so a failed write leaves the old file whole; the file keeps its permissions, and a symbolic
+link keeps pointing at it. A file that another program writes in the moment between IDEiL's look
+and that step is put back, and the save asks. A file with more than one name (a hard link), or
+one in a folder where IDEiL may not create a file, is written in place instead, after a check
+that it is still the file the tab read.
+
 # Quitting
 %%%
 tag := "quitting"
@@ -401,6 +425,17 @@ audit.
 * A tab with unsaved changes keeps them, and IDEiL says `file changed on disk (Revert File to
   reload)` once. {cmd}[File: Revert File] reloads it, dropping your changes; saving instead asks
   whether to {menu}[Overwrite] the new version, {menu}[Revert] to it, or {menu}[Cancel].
+* A file that appears where a tab had none (a tab opened on a path with no file, a file deleted
+  and made again) is a change like any other: a tab without unsaved changes shows its text, one
+  with unsaved changes is told, and its save asks.
+* When the changed file cannot be read (it is no longer UTF-8 text, it is too large, a folder took
+  its place), the tab keeps its text, which now counts as unsaved changes, and IDEiL says once
+  `the file on disk can no longer be read (not valid UTF-8 text); the tab keeps its text`. The
+  tab's text is no longer the file's, so no mark says it was checked as saved; saving asks
+  {menu}[Overwrite], {menu}[Revert] or {menu}[Cancel] before it writes over the file.
+
+A file replaced by another with the same modification time, size and place on the disk is not
+noticed.
 
 # Recovery of Unsaved Changes
 %%%
@@ -423,7 +458,9 @@ written (`Restored unsaved changes from 14:32`). The text comes back as one chan
 * If the file is gone, the tab comes back with its old path and your text; saving writes the file
   again.
 * A copy that cannot be read (damaged, or not written by IDEiL) is not opened: the message line
-  says so once, and the copy is set aside with `.bad` added to its name.
+  says so once, and the copy is set aside with `.bad` added to its name (`.2.bad`, `.3.bad` when
+  that name is taken: a copy set aside before is never replaced). A copy that cannot be renamed
+  stays where it is; it is never deleted.
 * If the file on disk can no longer be read as text, the tab comes back with your text and the
   notice "the file on disk can no longer be read as text (a save asks before overwriting it)";
   saving asks {menu}[Overwrite], {menu}[Revert] or {menu}[Cancel]. Opened by hand later, the copy of

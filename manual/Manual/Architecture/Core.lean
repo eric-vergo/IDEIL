@@ -230,10 +230,15 @@ tag := "arch-core-document"
 
 : Changed on disk
 
-  `mtime` is the modification time seen at load or at the last save. `save` refuses to overwrite a
-  file whose modification time has changed since then (it answers
-  {name}`Ideil.Core.Document.SaveResult.changedOnDisk`) unless it is called with `force`, so an
-  edit made by another program is never silently lost.
+  `mtime` and `node` are what was at the path at load or at the last save
+  ({name}`Ideil.Core.Document.recorded`): the file by its modification time, device, inode and size,
+  or no file at all. `save` writes through {name}`Ideil.Rt.IO.writeChecked`, which follows the pure
+  decision {name}`Ideil.Core.SaveStep.decide`: it creates the file only where nothing is (an
+  exclusive create) and replaces only the file recorded (a swap of names, checked again); any other
+  file there is {name}`Ideil.Core.Document.SaveResult.changedOnDisk`, and nothing is written. An
+  answer of Overwrite passes the file the conflict found ({name}`Ideil.Core.Recorded.ofFound`), so
+  an edit made by another program is never silently lost, also one that appeared at a path the tab
+  knew as empty.
 
 : Unreadable files
 
