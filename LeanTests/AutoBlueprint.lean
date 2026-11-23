@@ -56,6 +56,9 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
    and Verso's display math: with a real generator (`realGenerator?`) the site is generated, the
    text shown as text and the math as a formula; a generator that fails is named with its last
    output line.
+7. **The real generator's layout check** (`realLayoutCheck`, in the same lane): the challenge
+   fixture passes it; moved back to the single-challenge layout it is refused before anything is
+   built, the message naming rule L1 and the fork's migration command.
 -/
 
 namespace LeanTests.AutoBlueprint
@@ -542,7 +545,9 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   -- Comparator files off the layout: the generator's check stops the generation before anything
   -- is built or extracted; the single-challenge layout's message names the rule and the fork's
   -- migration command, any other names the first broken rule and how many
-  let before ← IO.FS.readFile hashFile
+  -- (a failed build removed the challenge's outputs: the generation must not build it again)
+  let readHash := fun (_ : Unit) => do try IO.FS.readFile hashFile catch _ => pure "absent"
+  let before ← readHash ()
   IO.FS.createDirAll (proj / "Comparator" / "Bad name")
   let rb ← CodeSite.generate proj (gen? := some gen) (cache? := some cache)
   IO.FS.writeFile (proj / "Comparator" / "Challenge.lean") "theorem legacy : True := sorry\n"
@@ -550,7 +555,7 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
   IO.FS.removeFile (proj / "Comparator" / "Challenge.lean")
   IO.FS.removeDirAll (proj / "Comparator" / "Bad name")
   ck check "challenge: Comparator files off the layout stop the generation, the rule named"
-    (!rb.ok && !rl.ok && (← IO.FS.readFile hashFile) == before &&
+    (!rb.ok && !rl.ok && (← readHash ()) == before &&
       (rb.message.splitOn "do not follow the layout (1 problem; the Build panel lists them): \
         Comparator/Bad name: rule L3").length == 2 &&
       (rl.message.splitOn "Comparator/Challenge.lean is in the single-challenge Comparator \
@@ -574,7 +579,9 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
     ((← IO.FS.readFile src2).replace "second_thm : 3 = = 3" "second_thm : 2 = 2")
   let bin := proj / ".lake" / "packages" / "VersoBlueprint" / ".lake" / "build" / "bin"
   IO.FS.createDirAll bin
-  IO.FS.writeFile (bin / "vbp") "#!/bin/sh\nsleep 120\n"
+  -- (its layout check answers at once: the generation goes on to the generator)
+  IO.FS.writeFile (bin / "vbp")
+    "#!/bin/sh\ncase \"$1\" in comparator-check) exit 0 ;; esac\nsleep 120\n"
   discard <| IO.Process.output { cmd := "chmod", args := #["+x", (bin / "vbp").toString] }
   let home := tmp / "kill-home"
   IO.FS.createDirAll home
@@ -628,6 +635,37 @@ def realGenerator? : IO (Option Ideil.Project.SiteGenerator.Generator) := do
   let vbp : System.FilePath := "/tmp/rok6/.lake/packages/VersoBlueprint/.lake/build/bin/vbp"
   if ← vbp.pathExists then return some { cmd := vbp, origin := .project }
   return none
+
+/-- The real generator's check of the Comparator layout (`realGenerator?`; skipped, named, when
+none is built), on a copy of the challenge fixture moved back to the single-challenge layout: the
+generation stops before anything is built, the message line names rule L1 and the fork's
+migration command, and the Build panel gets the generator's own lines, which name the rule and
+its migration command too; on the fixture as it is the check passes. -/
+def realLayoutCheck (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do
+  let some gen ← realGenerator?
+    | ck check "comparator layout, real generator: SKIP (no generator built)" true
+  let tmp ← IO.FS.realPath tmp
+  let proj := tmp / "legacy"
+  IO.FS.createDirAll proj
+  copyFixture proj ideilToolchain "codesite-challenge"
+  let lines ← IO.mkRef (#[] : Array String)
+  let permit ← Ideil.Rt.Permit.ask .blueprint proj
+  let fine ← CodeSite.layoutProblems? permit gen proj
+  let c := proj / "Comparator"
+  IO.FS.rename (c / "Main" / "Challenge.lean") (c / "Challenge.lean")
+  IO.FS.rename (c / "Main" / "Solution.lean") (c / "Solution.lean")
+  IO.FS.rename (c / "Main" / "comparator.json") (proj / "comparator.json")
+  IO.FS.removeDirAll (c / "Main")
+  let r ← CodeSite.generate proj (gen? := some gen) (cache? := some (tmp / "cache"))
+    (onLine := fun l => lines.modify (·.push l))
+  let ls ← lines.get
+  let has (t : String) := ls.any fun l => (l.splitOn t).length > 1
+  ck check "comparator layout, real generator: the single-challenge layout is refused with the \
+      rule and the fork's migration command; the folder layout passes"
+    (fine.isNone && !r.ok && (r.message.splitOn "rule L1").length == 2 &&
+      (r.message.splitOn ComparatorLayout.migrateCommand).length == 2 &&
+      has "rule L1 (one folder per challenge)" && has "comparator-migrate" &&
+      !(← (proj / ".lake").pathExists)) s!"{repr r} {ls}"
 
 /-- The checks on a built copy of the module docstrings fixture (see the module docstring). -/
 def moduleDocs (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do
