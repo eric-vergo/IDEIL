@@ -293,7 +293,9 @@ checks its own rows).
   `tests/pty/test_verdict_currency.py`, `tests/pty/test_verdict_ground.py`, and the vocabulary in
   `docs/proved/VOCABULARY.md`; a new mark, or a new route to an existing one, gets a case in them, and a
   plant in `scripts/verdict-plants.py` (`check` holds the plants to the source; `run <scratch>` builds each
-  into a scratch copy and requires a stub check to fail). The
+  into a scratch copy and requires a check to fail on it: one of the stub units, or for a plant in the engine,
+  which no stand-in engine runs, a `FAIL` line of the suite its entry in `LANES` names, such as
+  `tests/kernel/run.sh`, which also runs on the copy without a plant and must pass there). The
   terminal tests with a held checker need `ideil-engine-hooks` built (it is no default target: name it in the
   gate's `--targets`).
 - **A figure presented as proved is tied to its theorem**: the theorem mentions the figure's own data
