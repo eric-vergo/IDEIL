@@ -19,6 +19,8 @@ expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]'
 web 1 click #toc a[href*="Project-Stats"]
 expect 20000 page 1 url ~ Project-Stats
 expect 20000 page 1 count .bp_project_stats = 1
+# a site of the generator with the two-checker replay (schema 7): no frame line in IDEiL's slim row
+expect chrome !~ IDEiL has not checked
 # the headline card: its verdict follows the replay
 #CARD expect page 1 attr data-bp-verdict .bp_stats_theorem = @VERDICT@
 #CARD expect page 1 text .bp_stats_verdict ~ @WORDS@
