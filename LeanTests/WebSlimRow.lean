@@ -113,7 +113,7 @@ def run (check : Check) : IO Unit := do
     ("7 and 6 in one tag, the name in two cases", el s!"{schema7} DATA-BP-SCHEMA-VERSION=\"6\""),
     ("7 on one of two stats elements", el schema7 ++ el "")]
   for (what, html) in notSeven do
-    check s!"site marks: {what} is not the two-checker replay's"
+    check s!"site marks: not the two-checker replay's schema: {what}"
       (SiteMarks.ofStatsPage (some html) != .twoChecker) ""
   check "site marks: the stats element as the generator writes it is the two-checker replay's"
     (SiteMarks.ofStatsPage (some ("<h1>Project Stats</h1>\n<div class=\"bp_project_stats " ++

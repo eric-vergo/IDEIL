@@ -170,7 +170,7 @@ def tabStates (check : Check) : IO Unit := do
       | .text x _ t sz .. => x + m.widthPt sz 400 t
       | _ => 0
     let texts := ops.filterMap fun | .text _ _ t .. => some t | _ => none
-    check s!"tab check (GUI): the hover at a {ww} point wide window stays inside it, wrapped"
+    check s!"tab check (GUI): a long hover stays inside the window, wrapped: {ww} points wide"
       (!ops.isEmpty && ops.all (right · ≤ ww - 4) &&
         (" ".intercalate texts.toList).length ≥ long.length) s!"{ops.map right}"
   -- the terminal's tab bar: the mark after the name
