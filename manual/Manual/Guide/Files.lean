@@ -337,7 +337,8 @@ tag := "saving"
 
 {kbd}[Cmd-S] saves the active file, {cmd}[File: Save All] every modified one.
 {cmd}[File: New File] opens an empty tab, `untitled-1.lean`, `untitled-2.lean` and so on; the
-first save asks where to put it. IDEiL keeps a file's line endings (LF or CRLF, shown in the
+first save asks where to put it (so does {menu}[Save] in the question of closing it). IDEiL keeps a
+file's line endings (LF or CRLF, shown in the
 status bar when it is shown) and whether it ends with a newline. Lean files are indented with
 spaces, two at a
 time.
