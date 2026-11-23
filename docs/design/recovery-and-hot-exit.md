@@ -215,7 +215,7 @@ content still triggers the question; that is the safe direction.
 **The write.** A create opens with `O_CREAT | O_EXCL` (`c/ideil_save.c`): a file another program made
 between the look and the create fails it, and the save is a conflict with what is there. A replace
 writes the text to a fresh file beside the file (a symbolic link is followed to its file; the
-permission bits, the ACL and the extended attributes are copied, not the times or the owner),
+permission bits, the ACL and the extended attributes are copied, not the times or the ownership),
 flushes it, and swaps the two names in one step (`renamex_np(RENAME_SWAP)`); the file the swap moved
 aside is compared with the identity of the look, and when it is another one (a program wrote in
 between) the names are swapped back, the new text removed and the save is a conflict. A volume that
@@ -384,8 +384,8 @@ the swap checks what it moved aside is the system's part, tested, not proved.
 - Between the swap and the check of what it moved aside, a reader of the path may see the new text
   for an instant before it is put back.
 - A file replaced by another with the same modification time, size and inode is not noticed.
-- A file owned by another user that IDEiL may write takes IDEiL's user as its owner when it is
-  replaced (a rename cannot keep another owner).
+- A file of another user that IDEiL may write becomes the file of IDEiL's user when it is replaced
+  (a rename cannot keep another user's ownership).
 - A session file is named by Lean's `String.hash` of the root, which IDEiL does not define (the
   copies use FNV-1a for that reason); a toolchain whose `String.hash` differed would not find an
   earlier session.

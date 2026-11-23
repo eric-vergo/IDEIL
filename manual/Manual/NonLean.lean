@@ -140,6 +140,19 @@ file := "Terminal-and-system-shims-C"
   and fsync on a descriptor are POSIX and Darwin calls the toolchain does not reach; when to call
   it is Lean's. Licence: Apache-2.0. Defines `ideil_fd_flush_to_disk`.
 
+: `c/ideil_save.c` (code)
+
+  The system calls of a checked save for `Ideil/Rt/IO.lean` (`Ideil.Rt.IO.writeChecked`): an
+  exclusive create (`O_CREAT`, `O_EXCL`), an open for writing in place, ftruncate, the permission
+  bits, ACL and extended attributes of the old file put on its replacement (fchmod, fcopyfile
+  without the times), an atomic swap of two names (`renamex_np` with `RENAME_SWAP`, renameat2 with
+  `RENAME_EXCHANGE`), realpath and access(`W_OK`). One call per wrapper; every decision is Lean's.
+  Why not Lean: C: `O_EXCL`, `renamex_np`, fcopyfile, fchmod, ftruncate, realpath and access have
+  no binding in the toolchain's runtime, and `c/ideil_sys.c` had no room under the 100-line rule.
+  Licence: Apache-2.0. Defines `ideil_sys_open_excl`, `ideil_sys_open_in_place`,
+  `ideil_sys_ftruncate`, `ideil_fd_copy_meta`, `ideil_sys_rename_swap`, `ideil_sys_realpath`,
+  `ideil_sys_writable`.
+
 : `c/ideil_rmtree.c` (code)
 
   rm -r for Ideil.Rt.IO.removeAll, every step relative to an open directory descriptor (open with

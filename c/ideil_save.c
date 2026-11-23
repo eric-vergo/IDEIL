@@ -37,7 +37,7 @@ LEAN_EXPORT lean_obj_res ideil_sys_ftruncate(uint64_t fd, uint64_t len, lean_obj
   return RETRY(ftruncate((int)fd, (off_t)len)) < 0 ? ERR(NULL) : OK(lean_box(0));
 }
 /* The permission bits (0777) of the file `src` put on descriptor `dst` (fchmod; its failure is the result), then,
- * on macOS, its ACL and extended attributes (fcopyfile without COPYFILE_STAT, so the times and the owner stay
+ * on macOS, its ACL and extended attributes (fcopyfile without COPYFILE_STAT, so the times and the ownership stay
  * the new file's; a failure there is not reported: the text is what a save must keep). */
 LEAN_EXPORT lean_obj_res ideil_fd_copy_meta(b_lean_obj_arg src, uint64_t dst, lean_obj_arg w) {
   struct stat s;

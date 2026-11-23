@@ -293,7 +293,7 @@ class UnsavedWorkTest(unittest.TestCase):
 
     def test_failed_reload_takes_the_tick_back(self):
         """With the real engine: a checked file's tab shows `✓✓`; the file is replaced by a false
-        theorem in bytes that are not UTF-8; within a few seconds the tab no longer shows `✓✓`
+        theorem in bytes that are not UTF-8; within a few seconds the tab stops showing `✓✓`
         and says why."""
         from test_verdict_ground import TOOLCHAIN, marks  # noqa: E402
         lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")

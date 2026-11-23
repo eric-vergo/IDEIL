@@ -40,7 +40,7 @@ open Ideil.Core
 /-- The C binding of `ftruncate(2)`. -/
 @[extern "ideil_sys_ftruncate"] opaque sysFtruncate (fd len : UInt64) : IO Unit
 /-- The C binding that puts the permission bits, ACL and extended attributes of the file `src`
-on the descriptor `dst` (not its times, not its owner). -/
+on the descriptor `dst` (not its times, not who it belongs to). -/
 @[extern "ideil_fd_copy_meta"] opaque sysCopyMeta (src : @& String) (dst : UInt64) : IO Unit
 /-- The C binding of an atomic exchange of the names `a` and `b` (both must exist). -/
 @[extern "ideil_sys_rename_swap"] opaque sysRenameSwap (a b : @& String) : IO Unit
