@@ -144,7 +144,8 @@ lookup for each of them.
 
 - `own` (IDEiL's 4.36.0, or no toolchain named): IDEiL's engines, supervised by default; the external
   engine, when chosen, runs IDEiL's own `lean --server` by full path (`ownLean`).
-- `beam` (4.36 or newer, and the toolchain folder has lean-beam's plugin): that toolchain's
+- `beam` (a toolchain other than IDEiL's, of 4.36 or newer, whose folder has lean-beam's plugin: a
+  release candidate of 4.36.0 such as 4.36.0-rc2, a later release, a nightly): that toolchain's
   `lean --server --plugin=<toolchain>/lib/lean-beam/libbeam_Beam_LSP.dylib -Dexperimental.module=true`
   (`Beam.serverArgs`). A toolchain whose name has no version (a nightly, a linked toolchain) gets Beam
   when its folder carries the plugin; one older than 4.36 gets the plain server.
@@ -157,6 +158,13 @@ lookup for each of them.
 
 The editor's guard gives every project on another toolchain the external engine; the route then
 chooses between Beam and the plain server. IDEiL never installs a toolchain.
+
+Lean 4.36.0 itself ships lean-beam, but it is IDEiL's own toolchain, so its projects take `own` and IDEiL's
+engines, which answer everything Beam adds and the re-check besides. Loading the plugin into the external
+engine of the `own` route (the engine a file too long for the others gets) was set aside: that engine is
+the fallback for IDEiL's own toolchain, and its requests are the plain server's. A project on 4.35.0, the
+release before, is an ordinary other toolchain on the `plain` route; the engine suite keeps a lane for it
+(`oldtc435`) beside 4.34.1, 4.8.0 and 4.3.0, and the Beam lane runs on 4.36.0-rc2 (`beam436`).
 
 **Lake never runs under another toolchain than the project's.** Lean's file worker runs `lake
 setup-file` with the `lake` beside it when a lakefile is in the server's working directory, so the server

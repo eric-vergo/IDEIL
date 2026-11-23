@@ -57,7 +57,14 @@ Which definitions a theorem may be about is constrained in four ways:
   and `dir_some` in `proofs/IdeilProofs/Project/Recovery.lean` states the property of `dir` itself).
 - **No compiled replacement.** No theorem's statement may reach, through IDEiL's definitions, a definition that
   compiled code replaces (`implemented_by`, `extern`, `csimp`): the theorem would be about a value the app never
-  computes. The checker refuses such a theorem.
+  computes. The checker refuses such a theorem. One `implemented_by` is not such a replacement: the
+  constructor index `T.ctorIdx` Lean generates for every inductive type with more than one constructor, which
+  Lean 4.36 compiles as `T.ctorIdx._impl`, an unsafe definition reading the tag of the value's object
+  (`getObjTagNat`). That is the compiler's own representation of constructors, trusted as its compilation of
+  `T.casesOn` is, and every derived `DecidableEq` or `BEq` of an enumeration reaches it; the check recognises it
+  by its name, its unsafety and that tag primitive (`compilerCtorIdx` in `proofs/ProofsCheck.lean`, the
+  planted case `ProofsPlanted.CtorIdx`). Refusing it was set aside: it would refuse every theorem about a
+  value of an enumeration.
 - **Code in C** is stated as a Lean model of the C expression over the same bits (the packed mouse and key
   words of `c/ideil_gui_input.c`, `c/ideil_gui_keys.c` and their callers, in
   `proofs/IdeilProofs/Gui/Mouse.lean` and `proofs/IdeilProofs/Gui/Keys.lean`), and the theorem proves that the
