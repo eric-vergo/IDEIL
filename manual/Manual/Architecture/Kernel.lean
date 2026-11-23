@@ -8,6 +8,7 @@ import Ideil.Kernel.Types
 import Ideil.Kernel.Verify
 import Ideil.Kernel.BuildHash
 import Ideil.Engine.Types
+import Ideil.Engine.Embedded.Status
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -138,7 +139,7 @@ recorded with its syntax, so an `example` under `#guard_msgs in`, from a macro o
 `elabCommand` in `run_cmd` or an `elab` command is found as well as one written in the file; a
 declaration Lean elaborated whose constant did not stay in the environment; and a command whose
 tree is missing, which is not seen. Code that elaborates an `example` and then removes the record
-of it is not found; `docs/design/second-checker.md` lists those routes.
+of it is not found; {file}`docs/design/second-checker.md` lists those routes.
 
 {name}`Ideil.Kernel.Verify.checkExport` runs the same rule on an export another program wrote.
 The proofs gate uses it (through `ideil-engine --check-export`) on the export of the {file}`proofs/`
