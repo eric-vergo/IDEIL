@@ -1,0 +1,22 @@
+# A clean saved file whose `decide +kernel` proof con-leche cannot follow (its fuel runs out): the status bar says con-leche gave no answer, then the tab's mark and hover with the bar hidden.
+resize 1100 640 pt
+wait 1500
+key C-p
+type Deep.lean
+expect overlay ~ Deep.lean
+key Enter
+expect 30000 tab = Deep.lean
+expect 180000 chrome ~ no answer
+wait 2000
+probe chrome
+shot bar.png
+key s-S-p
+type View: Toggle Status Bar Visibility
+key Enter
+wait 800
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+wait 2800
+probe chrome
+shot hover.png
+quit
