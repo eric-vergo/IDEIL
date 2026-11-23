@@ -148,8 +148,8 @@ structure Local where
   openCheckDone : Bool := false
   /-- Re-checks run again after a lost answer (at most 2 for this document). -/
   kernelRetries : Nat := 0
-  /-- The first check label was sent. -/
-  kernelLabelSent : Bool := false
+  /-- The first check label (and the engine's refusals) was sent. -/
+  checkLabelSent : Bool := false
   /-- The project info was shown (warning message, toolchain tag). -/
   projectShown : Bool := false
   /-- The tag after the engine label when the project is on another toolchain than IDEiL's: the

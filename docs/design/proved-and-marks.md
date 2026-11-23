@@ -611,8 +611,8 @@ green. The rule per node, per count and after a rejection is in `site-kernel-rep
   `lean-toolchain`, a lakefile option that turns an accepted file into an error, and a link given another
   target take the tick away without any action; a hidden tab among six loses its tick within 1.5 s of its
   worker being killed.
-- `LeanTests/TabCheckStates.lean`: each tab state and its words, and the table of combinations of the engine,
-  kernel and check items.
+- `LeanTests/TabCheckStates.lean`: each tab state and its words, and the table of combinations of the engine
+  and check items.
 - `LeanTests/VerdictCurrency.lean`: reports of another generation, another document, the bridge's restore on a
   tab switch; the tab, the gutter, the words of a press and the bar's check item showing the acceptance in
   exactly the same states.

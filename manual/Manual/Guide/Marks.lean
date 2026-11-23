@@ -197,8 +197,8 @@ tag := "marks-editor"
   * Lake gave no answer for the file (an import is not built, Lake's lookup failed, took longer
     than its limit or was stopped), so the engine elaborated it without the options the project
     sets and against the built files it could find. Errors found that way are shown as errors.
-    Nothing else is: no dash and no tick on the tab or beside a declaration, and the kernel and
-    check items read `- (no project settings)` where they would hold a tick. The tab's hover
+    Nothing else is: no dash and no tick on the tab or beside a declaration, and the check
+    item reads `- (no project settings)` where it would hold a tick. The tab's hover
     gives Lake's reason. {cmd}[Lean: Restart Engine] asks Lake again; a build IDEiL ran does so
     by itself
   * that the file is wrong, or that it is right: with the project's own options Lean may accept
@@ -207,7 +207,7 @@ tag := "marks-editor"
   * the file's engine started at once with the settings Lake gave another file of the project
     and has finished, and Lake's own answer for this file has not arrived yet. Until it does the
     file is shown like one Lake gave no answer for: errors as errors, no dash and no tick on the
-    tab, beside a declaration or in the kernel and check items. When the answer differs the
+    tab, beside a declaration or in the check item. When the answer differs the
     engine starts again with it. While Lake's lookup itself runs (the engine is not started
     yet, as after a change of the project's settings) the tab says `⟳` and nothing positive
     stands beside a declaration either, whatever the tab showed on its last visit

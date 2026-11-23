@@ -200,7 +200,7 @@ inductive ThemeSlot where
   /-- A prominent status bar item: a restricted folder's engine label
   (`statusBarItem.prominent*`). -/
   | statusItemProminent
-  /-- An error status bar item: an engine, kernel or check label reporting a failure
+  /-- An error status bar item: an engine or check label reporting a failure
   (`statusBarItem.error*`). -/
   | statusItemError
   /-- A warning status bar item: a check that declined (`statusBarItem.warning*`). -/

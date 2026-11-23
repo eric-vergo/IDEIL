@@ -38,7 +38,7 @@ No tab keeps a verdict. A mark is derived, each time it is drawn, from what an e
 1. **The engine's record** (`Ideil/UI/EngineBridge/Guard.lean`). Every engine the bridge uses is wrapped
    with a record when it is created (`Guard.wrap`, called in `openOp`, the one place an engine is created).
    The record holds, per document the engine has open, one statement (`Said`): the tab it is of
-   (`EditorDoc.uid`: a tab closed and opened again is another tab), the engine, kernel and re-check items with
+   (`EditorDoc.uid`: a tab closed and opened again is another tab), the engine and re-check items with
    the generation each was said of, **the lines of the text the engine was handed**, the engine's own run
    number, and the version it stated finished. The wrapped engine's `openDoc`, `update`, `restart`,
    `closeDoc` and `shutdown` drop the statements of the documents they touch *before* the engine sees the
@@ -301,12 +301,12 @@ hover text (`TabCheck.describe`).
 | T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | the followed tab only: as T13 but without that acceptance: unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check is of the saved file: it runs after a save)", "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, why the checker program was refused, `stageChecker`, or that the file declares no constant for the re-check to check), "not re-checked yet (the re-check runs after a save, and after an open or an engine restart when the file has no errors, with its tab shown)" (`CheckRun.recheckWhen`), "the text changed since the re-check (it runs again after a save or an engine restart)". No word of it says kernel, accepted, verified or proved |
 | T16 | `·` / circle-small-filled (**a dot: not a tick, not a dash**) | **dim, never the success colour** | **a tab that is not the followed one** (hidden, or shown in the other editor group): the engine item is `seen` for this generation (its engine finished this text, against inputs it confirmed, while the tab was last the followed one, and still holds that statement: the same lines, the same run, no error, the same finished version), no progress line, and the diagnostics name no error, no warning and no kernel rejection (with those: T8, T9, T10, which err on the safe side). Whatever the tab showed when it was last followed (`✓✓`, `–`, `K⟳`, `K-`) is this one mark: nothing confirms it now | "No errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it is checked again when it is shown" |
 
-The hover also lists the engine, kernel and check items and the engine's workers with their memory
+The hover also lists the engine and check items and the engine's workers with their memory
 (`manual/Manual/Guide/Window.lean`, the status bar section). A press on the tab's mark shows the same
 sentence as a notification.
 
 Tests: `LeanTests/TabCheckStates.lean` (each state and its words; the table of every combination of the
-engine, kernel and check items against an independent statement of the rules; the four words "kernel",
+engine and check items against an independent statement of the rules; the four words "kernel",
 "accepted", "verified", "proved" absent from the dash's text; the only mark with a tick is the accepted
 state's), `LeanTests/VerdictCurrency.lean` (reports of another generation, another document, the bridge's
 restore on a tab switch), `LeanTests/VerdictOracle.lean` (the property below, against ground truth, for the tabs of the focused editor group only: that the tab shown in the other group shows no positive mark is held by a stub check in `LeanTests/TabCheckStates.lean`),

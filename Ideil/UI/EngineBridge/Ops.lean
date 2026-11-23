@@ -455,7 +455,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     wasBusy := true, label := "", checkWanted := false,
     -- the check badge belongs to the previous document: re-sent (`check: -`) by the next
     -- `poll`, then the new tab's check runs
-    restartAt := none, relookup := false, kernelLabelSent := false,
+    restartAt := none, relookup := false, checkLabelSent := false,
     projectShown := false, toolchainTag := "", toolchain := "", projectWarning := false,
     lastDecl? := none, lastDeclGen? := none, lastDeclRun? := none, declWanted := false,
     semWanted := false,

@@ -167,7 +167,7 @@ document had, without a new check. -/
 def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
   -- a re-check's verdict label comes back only with the result it names (kept by `onDocSwitched`
   -- only when it described the text left, and only for that same text); else the label starts
-  -- again from the initial one (`kernelLabelSent`), never an older version's
+  -- again from the initial one (`checkLabelSent`), never an older version's
   let keepCheck := sameText && snap.lastVerdict?.isSome
   let cur := if !keepCheck && cur.lastCheckRun.any CheckRun.isVerdict then
       { cur with lastCheckLabel := none, lastCheckRun := none } else cur
@@ -678,7 +678,7 @@ also sends the tab empty declaration statuses (`forgotStatuses`), so no mark of 
 stays in the gutter. -/
 def forgetCheck (loc : Local) : Local :=
   { loc with openCheckDone := false, checkWanted := false,
-             kernelLabelSent := false, lastCheckLabel := none,
+             checkLabelSent := false, lastCheckLabel := none,
              lastCheckRun := none, lastVerdict? := none,
              lastDecl? := none, lastDeclGen? := none,
              lastDeclRun? := none, declWanted := false, kernelRetries := 0, said := {} }
@@ -1192,8 +1192,8 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     loc := { loc with busySinceMs := now }
     -- the infoview shows `(updating…)` until fresh goals arrive
     out := { out with infoStale := some true }
-  if !loc.kernelLabelSent then
-    loc := { loc with kernelLabelSent := true }
+  if !loc.checkLabelSent then
+    loc := { loc with checkLabelSent := true }
     out := { out with engineRefusals := some (refusalsFor loc.kind loc.toolchain) }
     if cfg.checker == .off then
       out := { out with checkLabel := some "check: off", checkRun := some .off }

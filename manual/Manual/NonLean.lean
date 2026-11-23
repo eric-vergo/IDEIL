@@ -1102,14 +1102,14 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/proofs-check.sh` (code)
 
   The proofs gate (stage `proofs` of `scripts/qa.sh`): builds the theorems about IDEiL's code (the
-  Lake package proofs/, warnings as errors) with the pinned toolchain by full path, replays the
-  built modules through the kernel (leanchecker), runs the check's self-test on the planted faults
-  (the replay must refuse the unchecked one), checks every declaration's axioms against the
-  allow-list, the sources for banned tactics and options and every theorem's docstring, and
-  compares the generated chapter and index with the committed ones. Why not Lean: Shell, not Lean:
-  it chains lake builds of a second Lake package and compares files; the checking itself is the
-  Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`, `modules`,
-  `recheck`.
+  Lake package proofs/, warnings as errors) with the pinned toolchain by full path, exports the
+  built modules with leanexport and has con-leche check the export, runs the check's self-test on
+  the planted faults (the re-check must reject the one the kernel never checked), checks every
+  declaration's axioms against the allow-list, the sources for banned tactics and options and every
+  theorem's docstring, and compares the generated chapter and index with the committed ones. Why
+  not Lean: Shell, not Lean: it chains lake builds of a second Lake package and compares files; the
+  checking itself is the Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines
+  `step`, `modules`, `recheck`.
 
 
 # GUI shims (C, CoreFoundation)

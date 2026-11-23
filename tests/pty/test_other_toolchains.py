@@ -5,7 +5,7 @@
     python3 -m unittest tests/pty/test_other_toolchains.py -v
 
 * A copy of tests/fixtures/oldtc (Lean 4.34.1, plain `lean --server`): the status bar names the route
-  and the toolchain (`[v4.34.1 · Lean server]`), the kernel and check items name the toolchain, and the
+  and the toolchain (`[v4.34.1 · Lean server]`), the check item names the toolchain, and the
   message on the first open says what works and what needs a project on Lean 4.35.0 or lean-beam.
 * A Lake project with no `lean-toolchain` under a scratch elan home with no default toolchain: no
   engine starts, the status bar says why (`no toolchain`) and the message says what to do. The scratch
@@ -75,7 +75,7 @@ class TestOtherToolchains(unittest.TestCase):
         return a
 
     def test_older_toolchain_route_and_banner(self):
-        """Lean 4.34.1: the route and the toolchain in the status bar, the kernel and check items, and
+        """Lean 4.34.1: the route and the toolchain in the status bar, the check item, and
         the banner on the first open."""
         if not home_isolate.toolchain_dir(OLD):
             self.skipTest("%s not installed" % OLD)

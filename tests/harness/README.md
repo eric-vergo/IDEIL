@@ -67,7 +67,7 @@ plus `M-<key>` (Esc prefix) and any single character. Defined in `keys.mjs` and 
 IDEiL bindings (the full key map is docs/design/keys-and-menus.md): Ctrl-S save, Ctrl-Q quit (twice when dirty; Esc cancels),
 Ctrl-Z / Ctrl-Y undo / redo, F9 goals pane (needs at least 57 columns), F1 command palette,
 Ctrl-L redraw, Ctrl-Home / Ctrl-End start/end of file. Status bar (last row):
-`IDEiL  <path>[*]  Ln L, Col C  | engine: .. | kernel: .. | check: ..`. The row above it is
+`IDEiL  <path>[*]  Ln L, Col C  | engine: .. | check: ..`. The row above it is
 the message line ("Saved ...", the quit confirmation, the diagnostic under the cursor).
 
 ## HTTP API (127.0.0.1:`$(cat tests/harness/.port)`)

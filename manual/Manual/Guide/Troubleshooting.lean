@@ -15,7 +15,7 @@ htmlSplit := .never
 %%%
 
 Answers to the questions that come up most, grouped by topic. The notification at the bottom right
-and the file's tab (its mark, and its hover with the engine, kernel and check items) usually say
+and the file's tab (its mark, and its hover with the engine and check items) usually say
 what is wrong, as the status bar does when it is shown ({menu}[View ▸ Status Bar]); the Build tab
 shows what Lake printed.
 

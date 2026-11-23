@@ -734,7 +734,7 @@ if lane oldtc48; then
 fi
 # Projects on different routes in one window, through the editor's bridge (LeanTests/ExternalProbe.lean,
 # `--external-routes`): a 4.34.1 project (plain server) and a 4.36 one (lean-beam); after every switch the
-# tab's route tag, kernel item and banner are its own project's.
+# tab's route tag, check item and banner are its own project's.
 if lane beam436; then
   tcp="$(cat "$root/tests/fixtures/oldtc/lean-toolchain")"; tcb="$(cat "$root/tests/fixtures/beam436/lean-toolchain")"
   if ideil_toolchain_dir "$tcp" >/dev/null && ideil_toolchain_dir "$tcb" >/dev/null; then

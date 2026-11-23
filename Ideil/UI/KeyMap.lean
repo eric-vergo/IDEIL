@@ -429,7 +429,7 @@ def helpLines (gui : Bool := false) : Array String :=
   "",
   "E / W / I            error / warning / info on the line",
   "engine ✓ / ⟳ / ✗     idle / checking / failed",
-  "kernel / check       who type-checks; re-check on save"]
+  "check                second checker; re-check on save"]
 
 /-- Largest useful scroll of a key reference of `n` lines (the title included) in a window of `rows`
 rows (see `CellHelp.cells`). -/

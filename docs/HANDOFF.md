@@ -207,7 +207,7 @@ allows); the parity runner reads VS Code's recorded figures (`docs/qa/round8/par
   `ideil-art` draws), `python3 -I scripts/gen-registry.py --check` (the shared lists), the style, brand, purity,
   layer and documentation checks, `scripts/feature-coverage.sh`, `scripts/docs-coverage.sh`,
   `scripts/api-coverage.sh`.
-- `bash scripts/proofs-check.sh` — the proofs package with the kernel replay.
+- `bash scripts/proofs-check.sh` — the proofs package, exported with leanexport and checked by con-leche.
 
 ## The real-display tools and their guards
 

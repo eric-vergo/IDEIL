@@ -249,8 +249,8 @@ project's Lean version: what the server lacks (`serverLacks`), what needs a proj
 (`needsOwnEngine` for the features only IDEiL's own engines have: the kernel replay, Verify, declaration
 status, the Comparator audit, hover in the goals, goal spans), what needs lean-beam (`needsBeam`: the
 scratchpad, structured goals), the status tag after the engine item (`routeTag`: ` [v4.34.1 · Lean
-server]`, ` [v4.36.0-rc2 · lean-beam]`, ` [v4.99.0 not installed]`), the kernel and check items
-(`kernelLabel`, `checkLabel`), the banner shown once per project and run (`banner`,
+server]`, ` [v4.36.0-rc2 · lean-beam]`, ` [v4.99.0 not installed]`), the check item
+(`checkLabel`), the banner shown once per project and run (`banner`,
 `Shared.bannerShown`), and the two no-toolchain messages. The UI core cannot import the engine layer, so
 the bridge hands it the active engine's refusals (`EngineUpdate.engineRefusals`, worded by
 `Limits.ownEngineRefusals`) instead of the UI core reading the engine label's text.

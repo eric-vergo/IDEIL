@@ -288,7 +288,7 @@ What the bar said goes elsewhere while it is hidden:
   warnings as VS Code's problem decorations (the label in the error or warning colour, the count after it),
   and one codicon for the states VS Code has no item for. The states, and the rule that a tab never shows a
   positive mark the bar would have qualified, are in `proved-and-marks.md`. The tab's hover (`tab.check:<i>`)
-  carries the engine, kernel and check items the bar showed. With the bar shown the tabs carry no mark, since
+  carries the engine and check items the bar showed. With the bar shown the tabs carry no mark, since
   the bar says it.
 - In the terminal the hidden bar's row goes to the editor and the message line takes the last row; the tab bar
   appends each Lean file's mark (`⊗2`, `⚠1`, `✓`, `⟳`, `✗`, `⊘`, `RO`), and with one file the message line shows
