@@ -31,6 +31,10 @@ tag := "api-Ideil.UI.EngineReport-types"
 
 {apiDecl Ideil.UI.EngineRun}
 
+{apiDecl Ideil.UI.UnjudgedKind}
+
+{apiDecl Ideil.UI.UnjudgedItem}
+
 {apiDecl Ideil.UI.CheckRun}
 
 {apiDecl Ideil.UI.DocVerdict}
@@ -43,6 +47,10 @@ tag := "api-Ideil.UI.EngineReport-types"
 %%%
 tag := "api-Ideil.UI.EngineReport-defs"
 %%%
+
+{apiDecl Ideil.UI.UnjudgedKind.words}
+
+{apiDecl Ideil.UI.UnjudgedItem.text}
 
 {apiDecl Ideil.UI.CheckRun.isPending}
 
@@ -62,7 +70,11 @@ tag := "api-Ideil.UI.EngineReport-defs"
 
 {apiDecl Ideil.UI.DocVerdict.checkAccepts}
 
+{apiDecl Ideil.UI.DocVerdict.judgedAccepts}
+
 {apiDecl Ideil.UI.DocVerdict.recheckAccepted}
+
+{apiDecl Ideil.UI.DocVerdict.judgedAccepted}
 
 {apiDecl Ideil.UI.DocVerdict.confirmsStatuses}
 

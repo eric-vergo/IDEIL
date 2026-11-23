@@ -67,11 +67,19 @@ tag := "api-Ideil.Engine.Embedded.Status-defs"
 
 {apiDecl Ideil.Engine.Embedded.cmdData}
 
+{apiDecl Ideil.Engine.Embedded.ownerIn}
+
 {apiDecl Ideil.Engine.Embedded.statusesOf}
+
+{apiDecl Ideil.Engine.Embedded.orphansOf}
+
+{apiDecl Ideil.Engine.Embedded.examplesUnder}
 
 {apiDecl Ideil.Engine.Embedded.declsOfDoc}
 
 {apiDecl Ideil.Engine.Embedded.declStatus}
+
+{apiDecl Ideil.Engine.Embedded.scopeOf}
 
 {apiDecl Ideil.Engine.Embedded.auditKindOf}
 

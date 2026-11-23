@@ -1,11 +1,13 @@
 # The generated site: its wording, its counts and its headline
 
 IDEiL can show a project's blueprint site: either the project's own Verso blueprint, or a site IDEiL
-generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). Both are
-built by the project's fork of verso-blueprint (`fork:` below): IDEiL's generator at the revision
-`generator/lake-manifest.json` pins (`17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`), a project with its own
-blueprint with the VersoBlueprint revision that project pins (`MATRIX.md` names it per row). The fork's
-changes are meant for upstream. The site reads everything from the compiled modules of one build, and
+generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). The two are
+built differently. A site IDEiL generates is built by the bundled generator (`fork:` below, the project's fork of
+verso-blueprint) at the revision `generator/lake-manifest.json` pins
+(`17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`). A written blueprint is built by whatever VersoBlueprint the project
+pins (`MATRIX.md` names it per row), and **the two-checker statement below holds only for the fork at the pinned
+revision or later**: for any other generator IDEiL reads the site's own record of it and shows a frame line
+("Whose rules the site's marks follow", below). The fork's changes are meant for upstream. The site reads everything from the compiled modules of one build, and
 **while it is generated the generator runs a kernel replay of what the site's declarations depend on**: the
 declarations of its nodes and the theorems its headline judges, each with every constant it depends on, in
 the project, in its dependencies and in Lean's own library, exported in one file and checked by **two**
@@ -423,6 +425,36 @@ headline does not judge, in a band "Author's claims". An attestation reads "Atte
 "Nobody has recorded comparing it with the Lean statement." **Attestations are not signed**, and nothing checks
 who wrote them; no mark, colour or count changes because of one. The file is separate from `comparator.json` on
 purpose: that file configures a judgement a tool makes.
+
+## Whose rules the site's marks follow
+
+When IDEiL serves a blueprint site, written or generated, it reads the site's Project Stats page
+(`Project-Stats/index.html` below the site's root; `Ideil/Project/SiteMarks.lean` `read`, with a bounded read) and
+the value of its `data-bp-schema-version` (`Ideil.UI.SiteMarks.ofStatsPage`, `Ideil/UI/BlueprintFresh.lean`).
+
+| The page | `SiteMarks` | The web tab's slim row |
+|---|---|---|
+| schema exactly 7 (the generator with the two-checker replay, whose replay record names its checkers) | `twoChecker` | no line |
+| another schema (an older generator, or a later one IDEiL does not know yet) | `unknown` | the frame line |
+| a page that states no schema; no page; a page that cannot be read | `unknown` | the frame line |
+
+The frame line is in IDEiL's own chrome, on the slim row of the web tab, in the warning colour: "This site's marks
+come from the project's own generator (WHY); IDEiL has not checked them", where WHY is "its Project Stats page
+has schema N, not the two-checker replay's 7", "its Project Stats page states no schema", "it has no Project
+Stats page" or "its Project Stats page could not be read". Where the whole line does not fit the row it reads
+"IDEiL has not checked this site's marks" (`SiteMarks.note?`, `siteNoteShort` in `Ideil/UI/State/Layout.lean`,
+`State.siteNote?`). Tests: `LeanTests/WebSlimRow.lean`, `LeanTests/TrustPrompt.lean` (a real serve reads the
+page), and the hidden flow `sitemarks` of `tests/gui/app-flows.sh` (a copy of a site built by the fork: no line;
+the same site with schema 6: the line; without a stats page: the line).
+
+Limits. The record is the generator's own word: a generator that writes a false schema is not detected. The
+system browser, which IDEiL opens a site in on request, shows no row. The line says that IDEiL has not checked the
+marks; it does not say the marks are wrong.
+
+**When a generated site is served.** Whether a site IDEiL generated is served while out of date is decided by a
+typed reason, `Ideil.UI.SiteStale`, never by its words: `SiteStale.unserved` is true for a site with no record of
+its generation (`noRecord`) and for one another generator wrote (`generatorChanged`), which are shown only after
+they are generated again; any other stale site is served.
 
 ## What a site does not establish
 

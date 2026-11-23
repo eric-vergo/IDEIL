@@ -62,7 +62,7 @@ run.
 
 | Route | What is checked | By what | Trusts | Does not cover |
 |---|---|---|---|---|
-| The re-check on save (on by default; `IDEIL_CHECKER` = `con-leche` or `off`; `Ideil/Kernel/Verify.lean` `check`) | the file's own constants (without unsafe ones and `partial` definitions, which no safe declaration can use) **and their whole dependency closure** (imported constants of Mathlib and of Lean's own library included), exported from the engine's memory as NDJSON with the toolchain's exporter (`exportNdjson`, `LeanExport`), written to a private folder and read back (`census`) | `con-leche --verified --jobs=N FILE`, the toolchain's checker written in Lean, in a separate process; a private copy of the program's bytes, which must have the size and SHA-256 IDEiL's build recorded (below); its answer read by `judge` | the exporter, which runs in the engine's process on the environment the elaborator built; con-leche's build (compiler, runtime, arithmetic library), outside its theorem | that the exported terms are what the source text means (that is the elaborator's work); declarations of the imports that the file does not use |
+| The re-check on save (on by default; `IDEIL_CHECKER` = `con-leche` or `off`; `Ideil/Kernel/Verify.lean` `check`) | the file's own constants (without `unsafe` ones and `partial` definitions, which no safe declaration can use; an `example` adds no constant) **and their whole dependency closure** (imported constants of Mathlib and of Lean's own library included), exported from the engine's memory as NDJSON with the toolchain's exporter (`exportNdjson`, `LeanExport`), written to a private folder and read back (`census`) | `con-leche --verified --jobs=N FILE`, the toolchain's checker written in Lean, in a separate process; a private copy of the program's bytes, which must have the size and SHA-256 IDEiL's build recorded (below); its answer read by `judge` | the exporter, which runs in the engine's process on the environment the elaborator built; con-leche's build (compiler, runtime, arithmetic library), outside its theorem | that the exported terms are what the source text means (that is the elaborator's work); declarations of the imports that the file does not use; **`unsafe` declarations, the bodies of `partial` definitions and `example`s**, which are not in the export, so only Lean's own kernel can have checked them (see "What the export leaves out", below) |
 | `lake comparator` | a challenge and a solution from a sandboxed build | Lean's kernel in a fresh process; with `--paranoid` further checkers | those checkers; its sandbox (`bwrap`, Linux) | **not run by IDEiL**; the manual names it as the stronger check |
 
 - **Why con-leche.** Its `--help` states the theorem its verified mode is about: "a file that declares a theorem
@@ -103,7 +103,9 @@ run.
   never "accepted by a second checker" (`State.kernelOf`: no acceptance while `dirty`).
 - **Words of the re-check.** `check: con-leche ✓ N (T ms)`; on a tab the double tick `✓✓` in the success
   colour; in a declaration's message "accepted by a second checker" (`Ideil/UI/RunMouse.lean`
-  `declStatusText`). These belong to the re-check alone.
+  `declStatusText`). These belong to the re-check alone, and the double tick of the tab and the `✓` of the bar are
+  shown only when no item was left out of the export (below); `K∅`, `∅` and "partly judged" are the words of an
+  acceptance of the judged part and use no word of the stronger one (no "accepted by a second checker", no tick).
 - **Only the followed tab.** The tick and the dash are shown only for the followed tab: the
   active tab of the focused editor group, whose engine is read on every poll (`State.follows`,
   `State.verdictOf`). Every other tab, hidden or shown in the other group, reads its engine's finished check
@@ -111,6 +113,24 @@ run.
   errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it is
   checked again when it is shown". Those words claim a past state and nothing about now. Errors, warnings
   and the re-check's rejection are shown on any tab.
+- **What the export leaves out.** Three kinds of item are not judged by con-leche, because none is in its
+  export: an `unsafe` constant (any `unsafe` declaration, an `unsafe instance`, a member of a `mutual` block
+  that is `unsafe`), a `partial` definition's body (the helper `X._unsafe_rec` of a `partial def X`; the opaque
+  constant `X` itself is exported and judged), and an `example`, which adds no constant at all. The compiler's
+  copy `X._unsafe_rec` of a safe structural or well-founded definition `X` is left out too, but `X` is judged, so
+  it is no item (`Ideil.Kernel.Verify.compilerCopy`, `unjudgedKind?`, `unjudgedOf`). The engine finds the items
+  (`Ideil/Engine/Embedded/Status.lean`: `computeCmd`, `statusesOf`, `scopeOf`; `docs/design/second-checker.md`,
+  "What the export leaves out"). Commands that are not declarations (`notation`, `macro`, `syntax`, `elab`,
+  `initialize`, `run_cmd`, `#eval`) are not counted as items: the safe constants they add are exported and judged.
+  An `axiom` makes con-leche decline the file. When con-leche accepted and the file holds such items, the answer is
+  an acceptance of the judged part (`CheckRun.acceptedExcept`) and the displays say so with their own words: the
+  tab `K∅` (dim, the codicon `eye-closed`) with "N declaration(s) … M item(s) were not judged … not in the export, so
+  only Lean's own kernel can have checked it/them"; the gutter `∅` (dim) beside each declaration that holds an
+  item, with "not judged by con-leche: … so only Lean's own kernel can have checked it"; the bar "check: partly
+  judged: con-leche accepted N, M not judged (T ms)", with no tick. **The rule:** a tick beside a declaration needs
+  every constant it introduced judged and accepted; the tab's double tick and the bar's `✓` need the whole file
+  judged (`MARKS.md`, "The rule of the judged part"). These words are the not-judged words alone: no label of an
+  acceptance is used for them, and the success colour is never used for them.
 - **What the export covers.** A theorem proved from a constant an import forged with Lean's kernel switched
   off for it is rejected: the export holds that constant (`tests/pty/test_verdict_currency.py`
   `test_forged_import_is_rejected_by_the_recheck`: `K✗`, no tick anywhere).

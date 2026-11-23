@@ -5,12 +5,12 @@ Part 1 is the generated site, part 2 the editor. Every picture in `shots/` is na
 
 ## How the pictures were made
 
-All 70 pictures are made by one script, `tests/gui/proved-shots/run.sh` (its header gives the usage and the
+All 72 pictures are made by one script, `tests/gui/proved-shots/run.sh` (its header gives the usage and the
 environment it reads):
 
 - **The editor rows** (group `editor`) run the step scripts of `tests/gui/proved-shots/` (`clean.txt`,
   `forgery.txt`, `replaced.txt`, `rebuilt.txt`, `checking.txt`, `stopped.txt`, `restricted.txt`, `barclean.txt`,
-  `sorry.txt`, `off-checker.txt`, `noanswer.txt`) on the projects of `tests/gui/proved-shots/editor/`, in **hidden background instances
+  `sorry.txt`, `off-checker.txt`, `noanswer.txt`, `unjudged.txt`) on the projects of `tests/gui/proved-shots/editor/`, in **hidden background instances
   of the test build** (`ideil-gui`, `ideil-engine`, `ideil-engine-rt` from `.lake/build/bin`), with the real
   supervised engine and con-leche, under a scratch home (`scripts/home-isolate.sh`), through
   `scripts/gui-drive.sh`. The instances never take focus.
@@ -95,6 +95,7 @@ elaborated, and IDEiL claims nothing from it.
 | X9 | status bar shown; a file with `sorry` | `IDEIL_STATUS_BAR=on` (`barclean.txt`, `sorry.txt`) | `Sorry.lean`: the count `1` in the warning colour / `⚠1` | clean file: `supervised idle (pid N)`, `check: con-leche ✓ 1299 (550 ms)`, `0 ⚠ 0`; sorry file: `check: skipped` in the warning slot (the hover gives it whole: `check: skipped: the file uses sorry`), the gutter `?` beside `theorem t` and a dash beside `theorem u`, the lens "declaration uses `sorry`", tab hover "No errors, 1 warning" | `editor-09-bar-clean.png`, `editor-09-bar-sorry.png`, `editor-09-tab-sorry-hover.png` |
 | X10 | re-check off | `IDEIL_CHECKER=off` (`off-checker.txt`) | dim `dash` / `–` | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: the re-check is switched off"; `check: off`; dashes in the gutter | `editor-10-checker-off-hover.png`, `editor-10-checker-off-bar.png` |
 | X11 | no answer | `Deep.lean` of the folder `noanswer` (`tests/gui/proved-shots/editor/noanswer/`), saved; con-leche gives no answer for it (`noanswer.txt`) | `unverified` in the warning colour / `K-` | "Lean's elaborator reported no errors or warnings for this text; the second checker gave no verdict: con-leche gave no answer: fuel exhausted: whnfCore"; `check: no answer: fuel exhausted: whnfCore` | `editor-11-no-answer-bar.png`, `editor-11-no-answer-hover.png` |
+| X12 | not judged | `Unjudged.lean` of the folder `unjudged` (`tests/gui/proved-shots/editor/unjudged/`): a theorem, an `unsafe def`, a `partial def` and an `example`; saved; con-leche accepted the export, which holds none of the last three (`unjudged.txt`) | `eye-closed`, dim / `K∅` | "No errors or warnings; con-leche accepted 1 declaration of this saved version; 3 items were not judged (…): not in the export, so only Lean's own kernel can have checked them"; beside `theorem double_eq` the tick, beside the other three declarations `eye-closed` (`∅`), dim, and the words of a press "not judged by con-leche: …"; with the bar shown, `check: partly judged: con-leche accepted 1, 3 not judged (T ms)` and no tick | `editor-12-not-judged-hover.png`, `editor-12-not-judged-gutter.png` |
 
 Not produced as a picture: `K⟳` (the second check's verdict pending is too short to catch in a frame);
 `L?` (`tests/pty/test_project_settings.py` holds it in the terminal UI); a lasting `?` for an import rebuilt so

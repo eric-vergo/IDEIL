@@ -40,6 +40,10 @@ tag := "api-Ideil.UI.BlueprintFresh-types"
 
 {apiDecl Ideil.UI.BpAuto.AfterBuild}
 
+{apiDecl Ideil.UI.SiteStale}
+
+{apiDecl Ideil.UI.SiteMarks}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.BlueprintFresh-defs"
@@ -56,3 +60,15 @@ tag := "api-Ideil.UI.BlueprintFresh-defs"
 {apiDecl Ideil.UI.chapterShort}
 
 {apiDecl Ideil.UI.staleLabel}
+
+{apiDecl Ideil.UI.SiteStale.text}
+
+{apiDecl Ideil.UI.SiteStale.unserved}
+
+{apiDecl Ideil.UI.SiteMarks.twoCheckerSchema}
+
+{apiDecl Ideil.UI.SiteMarks.schemaOf?}
+
+{apiDecl Ideil.UI.SiteMarks.ofStatsPage}
+
+{apiDecl Ideil.UI.SiteMarks.note?}

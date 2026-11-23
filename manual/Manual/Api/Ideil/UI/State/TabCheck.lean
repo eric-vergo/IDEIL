@@ -48,6 +48,10 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 
 {apiDecl Ideil.UI.TabCheck.seenText}
 
+{apiDecl Ideil.UI.TabCheck.itemsText}
+
+{apiDecl Ideil.UI.TabCheck.partlyJudgedText}
+
 {apiDecl Ideil.UI.TabCheck.describe}
 
 {apiDecl Ideil.UI.TabCheck.style?}
@@ -57,6 +61,8 @@ tag := "api-Ideil.UI.State.TabCheck-defs"
 {apiDecl Ideil.UI.State.diagCounts}
 
 {apiDecl Ideil.UI.State.declKernel}
+
+{apiDecl Ideil.UI.State.partlyJudgedTab}
 
 {apiDecl Ideil.UI.State.checkOf}
 

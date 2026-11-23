@@ -18,7 +18,6 @@ role Ideil/UI/* [Oo]wner
 role Ideil/Project/CodeSite.lean [Oo]wner
 role Ideil/Project/Library.lean [Oo]wner
 role Ideil/Project/ThemeImport.lean owner probe
-role Ideil/Engine/Embedded/Status.lean owner
 role Ideil/Core/LineDiff.lean owner of the log
 role Ideil/Term/Vt.lean the owner writes
 role manual/Manual/Architecture/UiThemes.lean owner
@@ -101,7 +100,7 @@ dangling scripts/style-check.py ^(Ideil/Core/A|Ideil/CoreX|Ideil/UI/VM/RunX|manu
 dangling tests/build/verify-build.sh ^Ideil/A\.lean$
 dangling scripts/brand-check.sh ^mac/IDE[iI]L\.icns$
 # The rows, cases and questions of the documents on what "proved" means are numbered by letter
-# (MATRIX rows M1..M13 and X1..X11 with their editor rows E1..E4, MARKS rows T1..T15,
+# (MATRIX rows M1..M13 and X1..X12 with their editor rows E1..E4, MARKS rows T1..T15,
 # QUESTIONS Q1..Q27), and the pictures of the site rows carry their row's number.
 tag docs/proved/* ^([MXTQELmx]\d{1,2}[a-c]?)$
 tag tests/gui/proved-shots/* ^[Mm]\d{1,2}$

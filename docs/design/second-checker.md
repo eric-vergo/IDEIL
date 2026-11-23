@@ -99,9 +99,9 @@ own toolchain, `check: n/a (Lean v4.34.1)` for a project on that toolchain;
 
 1. names the constants to judge (`judgedConstants`): every constant added after the imports, auxiliary ones
    such as `match_1` and equation lemmas included, without the unsafe ones and the `partial` definitions
-   (`notJudged`; for instance the `_unsafe_rec` helper the compiler adds beside a structural recursion), which
-   Lean's kernel lets no safe declaration use. A file that declares none of them (only `example`s, say) is not
-   re-checked: `check: n/a (the file declares no constant for the re-check to check)`;
+   (`notJudged`), which Lean's kernel lets no safe declaration use (what this leaves out is the next
+   subsection). A file with no constant left to judge (`example`s alone add none; so do `unsafe` declarations
+   alone) is not re-checked: `check: n/a (the file declares no constant for the re-check to check)`;
 2. exports them as NDJSON with the toolchain's own exporter (`LeanExport`, the code of `leanexport`):
    `dumpConstant` writes each constant together with every constant its type and value depend on, recursively,
    so the export holds the file's declarations **and their whole dependency closure**, imported constants of
@@ -138,6 +138,69 @@ the exit code, the count accepted, the records written, the constants judged, a 
 `ideil-engine --check FILE` prints the verdict line and exits 0 accepted, 1 rejected, 2 declined, 3 no answer,
 an error or no checker, 4 a timeout (`Verdict.exitCode`); `--export FILE` prints the NDJSON; `--check-export
 EXPORT NAMES` judges an export another program wrote by the same rule (`checkExport`; the proofs gate's, below).
+
+### What the export leaves out
+
+con-leche judges what the export holds, and the export holds neither of two kinds of constant, while a third
+kind of command adds no constant at all. So an acceptance says nothing of them, and only Lean's own kernel can
+have checked them:
+
+- **`unsafe` constants** (`ConstantInfo.isUnsafe`): an `unsafe def`, an `unsafe instance`, a member of a
+  `mutual` block that is `unsafe`;
+- **`partial` definitions' bodies**: a `partial def X` adds an opaque constant `X`, which is exported and
+  judged, and a helper `X._unsafe_rec` of `partial` safety that holds the body, which is left out;
+- **`example`s**, which add no constant.
+
+The compiler's copy `X._unsafe_rec` of a *safe* definition `X` (structural or well-founded recursion adds one) is
+left out too, but its equations are those of `X`, which is judged, so it is no item (`compilerCopy`;
+`unjudgedKind?` returns `none` for it).
+
+**Detection** (`Ideil/Engine/Embedded/Status.lean`). `computeCmd` lists every constant a command added, internal
+ones too. `Kernel.Verify.unjudgedOf` gives each left-out one to the declaration whose user-facing constant is the
+longest prefix of its name. `statusesOf` attaches them to the command's declarations (`ownerIn`: the one whose
+selection range holds the position, else whose range does, else the only declaration) and marks an `example`
+declaration `exampleCmd`; the result is `DeclStatus.unjudged`, shown as `ideil-engine --decl-status` lines ending
+` unjudged=unsafe|partial|example`. `scopeOf` walks the whole fully elaborated document and gives
+`(judgedDecls, unjudged)`: a declaration with an unjudged kind becomes an item; a left-out constant owned by no
+declaration (`orphansOf`: for instance one added under `open … in` or by `run_cmd`) becomes an item; an `example`
+under a command combinator (`examplesUnder`: `open … in`, `set_option … in`) becomes an item. The embedded
+engine's `verify` fills `Verdict.judgedDecls` and `Verdict.unjudged` from the same document version as the
+export and gives an `error` verdict, never an acceptance, when that scope cannot be read (a command not finished).
+The supervised engine runs the same code in its worker.
+
+**What is not an item.** Commands that are not declarations (`notation`, `macro`, `syntax`, `elab`,
+`initialize`, `run_cmd`, `#eval`) are not declarations: the safe constants they add are exported and judged. An
+anonymous `instance` is a constant and judged; so are `private` declarations, a `theorem` inside `mutual` and an
+`opaque`. An `axiom` makes con-leche decline the file. `@[implemented_by f] def g` is judged as `g` by its
+definition (what con-leche sees is `g`'s kernel value); `f` is a separate declaration, `unsafe` when written so,
+and then an item. A declaration under `open … in` gets no gutter mark (`declsOfStx` lists no declaration there),
+but its left-out constants still count as items of the tab and the bar.
+
+**What the displays say.** An acceptance with items is `CheckRun.acceptedExcept decls items`
+(`Ideil/UI/EngineReport.lean`), not `accepted`: `DocVerdict.checkAccepts` (the rule of the tick) is false for it
+and `DocVerdict.judgedAccepts` / `judgedAccepted` (the rule of the judged part) is true for both. The bar says
+"check: partly judged: con-leche accepted N, M not judged (T ms)" with no tick; the gutter shows `∅`
+(`UIKernelState.notJudged`, the codicon `eye-closed`, dim) beside a declaration that holds an item, and the tick
+beside one all of whose constants were judged; the tab shows `K∅` (`TabCheck.partlyJudged`, decided in
+`State.partlyJudgedTab`, dim, never the success colour) with "con-leche accepted N declarations of this saved
+version; M items were not judged (…): not in the export, so only Lean's own kernel can have checked them". The
+double tick `✓✓` needs the whole file judged. The words of the press avoid "is checked by Lean's own kernel
+only", which `set_option debug.skipKernelTC` would make false; "can have checked" claims no more than the export's
+absence (`docs/proved/OPEN-CHOICES.md`, item 12).
+
+**Alternatives for the tab.**
+
+- *Filter the gutter only* and leave the tab's double tick: the tab would then say "re-checked by con-leche,
+  which accepted it" of a file part of which con-leche never saw, and a reader who looks at the tab alone would
+  take the whole file as judged. Rejected.
+- *Tick the tab regardless, with a note in the hover*: the tick is the one mark that means "both checkers"; a
+  note in a hover is read less often than a mark, and a tick that sometimes covers less than the file would
+  weaken it in every other file. Rejected.
+- *No tick for a file with any unjudged item* (chosen for the tab), *with the judged declarations keeping their
+  gutter ticks*: the tab says what holds of the whole file and the gutter says what holds of each declaration, so
+  nothing the checker judged is hidden and nothing it did not judge is ticked. The cost is that a file with an
+  `example` or a `partial def`, which is common, never shows the double tick; the tab shows `K∅` with the counts
+  instead, and the choice is one function, `State.partlyJudgedTab`.
 
 ### Which checker program runs
 
@@ -287,7 +350,19 @@ Where a figure below names no machine, it was not recorded.
   the merge of the verdict into the declarations, the labels and the words of every state.
 - `scripts/verdict-plants.py`: the plants `accept-without-count`, `short-count`, `no-answer-rejects` and
   `no-answer-accepts` put each wrong reading of con-leche's answer into a scratch copy, and a stub check must
-  fail on each.
+  fail on each; `unjudged-gutter`, `unjudged-tab` and `unjudged-dropped` do the same for the not-judged rule (35
+  plants in all).
+- The not-judged rule: `tests/kernel/run.sh` on `tests/fixtures/unjudged/` (`Unsafe`, `Example`, `Partial`,
+  `Mixed` with namespaces, sections, a mutual `partial`, an `unsafe instance`, `@[implemented_by]`, `open … in`
+  and `set_option … in`; `Recursion`, whose compiler copies are no item), under both engines;
+  `tests/engine/fixtures/unjudged.lean` with `unjudged.status.expected` (the `--decl-status` lines);
+  `LeanTests/CheckedWords.lean` section 6 (the words of each kind, the tab state, the bar's label);
+  `LeanTests/TabCheckStates.lean` (the table of 1188 combinations includes `acceptedExcept`);
+  `LeanTests/VerdictOracle.lean` (a stand-in text with `J`: its one declaration is `unsafe` and the stand-in
+  checker accepts; the directed case `unjudged`; its property fails any tick over an unjudged declaration);
+  `tests/pty/test_verdict_ground.py` (`test_unsafe_declaration_gets_no_tick`,
+  `test_example_takes_the_tick_from_the_tab`, `test_partial_definition_gets_no_tick`,
+  `test_file_with_only_judged_declarations_keeps_its_tick`); the pictures of the not-judged row of part 2 of `docs/proved/MATRIX.md`.
 
 No theorem of `proofs/` is about the re-check's code. What is trusted when it accepts is listed above.
 
@@ -302,7 +377,12 @@ No theorem of `proofs/` is about the re-check's code. What is trusted when it ac
    never accepted and never rejected.
 5. **Deep computations may get no answer**: a `decide +kernel` proof Lean's kernel accepts can exhaust
    con-leche's fuel; the file then shows "con-leche gave no answer: fuel exhausted: …" and no tick.
-6. **Unsafe constants and `partial` definitions are not judged.** No safe declaration can use them.
+6. **Unsafe constants, `partial` definitions' bodies and `example`s are not judged** (the subsection "What the
+   export leaves out"). No safe declaration can use the first two, but the declarations themselves are only as
+   checked as Lean's own kernel checked them, and the editor says so: `K∅`, `∅`, no tick of the whole file. A
+   command that is not a declaration and adds a constant IDEiL cannot attribute to a declaration is counted
+   through `orphansOf`; a kind of constant that neither the export nor the scope names would be shown as judged,
+   which is the first thing to try to break (the questions on the not-judged rule in `docs/proved/QUESTIONS.md`).
 7. **`parseFailingDecl?` reads the name the checker reports with `String.toName`**, so a name with `«»` escapes
    is split at its dots and may not match the declaration it names; the file is still rejected.
 8. **The staged copy's window**: a process of the same user can replace the copy between its write and its

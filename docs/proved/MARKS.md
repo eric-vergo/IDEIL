@@ -275,6 +275,18 @@ that run's statuses the tab and the bar show the acceptance and the gutter shows
 restart still on hand when the engine reports its finished check), and holds every state at rest to "the
 shown tab's double tick comes with the tick beside its declaration".
 
+**The rule of the judged part.** con-leche's export leaves out `unsafe` constants, `partial` definitions
+(the helper `X._unsafe_rec` that holds a `partial def`'s body) and adds nothing for an `example`; the file's
+other declarations are judged. When the re-check accepted an export and the file holds such items, its answer is
+`CheckRun.acceptedExcept decls items` (`Ideil/UI/EngineReport.lean`), not `accepted`. `DocVerdict.judgedAccepted`
+(with `judgedAccepts`) is the rule of the tick with either answer in place of `accepted`: it is true of both,
+and the rule of the tick (`recheckAccepted`, `checkAccepts`) is false for `acceptedExcept`. The tab's double tick
+(T13) and the bar's `✓` follow the rule of the tick, so **no tick of the whole file is shown for a file with an
+item that was not judged**. The rule of the judged part decides the tick beside a declaration all of whose
+constants were judged, the `∅` beside one that holds an item that was not judged, the tab's `K∅` (T13b) and the
+bar's `partly judged` label. What is left out, how it is found and why the tab and the gutter differ are in
+`docs/design/second-checker.md`; the words are in `VOCABULARY.md`, item 3.
+
 ## Tab marks
 
 Decided by `State.tabCheck?` (`Ideil/UI/State/TabCheck.lean`), first matching row wins; for an engine item
@@ -297,7 +309,8 @@ hover text (`TabCheck.describe`).
 | T10 | `⚠N` / the count | warning | `ready`, no errors, no rejection, N > 0 warnings (a `sorry` is a warning) | "No errors, N warnings" |
 | T11 | `K⟳` / clock | dim | `ready`, clean, and a re-check of this text is asked for or runs | "No errors or warnings; the re-check by con-leche is still running" |
 | T12 | `K-` / unverified | warning | `ready`, clean, and the re-check gave no verdict: con-leche declined (exit 2), gave no answer (exit 3: its fuel ran out, a usage or parse error), or the run ended without a verdict (an error, among them an exit 0 that did not say it accepted every record written, an exit 1 without the rejection wording; a timeout) | "Lean's elaborator reported no errors or warnings for this text; the second checker gave no verdict: WHY"; WHY is "the verified re-check declined: REASON", "con-leche gave no answer: REASON" or "the verified re-check ended without a verdict: REASON" |
-| T13 | `✓✓` / check-all (**the only tick**) | **success** | **the followed tab only** (the active tab of the focused editor group): the rule of the tick (`ready` for this generation, the buffer **saved**, the re-check's verdict for **this generation** `accepted`), and no errors, no warnings, nothing pending, declined or unanswered (`kernelOf`: `accepted?`); the acceptance is con-leche's by the rule of `Ideil.Kernel.Verify.judge` (exit 0, its line "accepted N declarations" with N at least the records written, the export read back first) | "No errors or warnings; this saved version was re-checked by con-leche (the verified re-check of the saved file), which accepted it" |
+| T13 | `✓✓` / check-all (**the only tick**) | **success** | **the followed tab only** (the active tab of the focused editor group): the rule of the tick (`ready` for this generation, the buffer **saved**, the re-check's verdict for **this generation** `accepted`, which it is only when the file holds nothing the re-check does not judge), and no errors, no warnings, nothing pending, declined or unanswered (`kernelOf`: `accepted?`); the acceptance is con-leche's by the rule of `Ideil.Kernel.Verify.judge` (exit 0, its line "accepted N declarations" with N at least the records written, the export read back first) | "No errors or warnings; this saved version was re-checked by con-leche (the verified re-check of the saved file), which accepted it" |
+| T13b | `K∅` / eye-closed (**not a tick**) | **dim, never the success colour** | the followed tab only: as T13 up to the re-check, but the re-check's verdict for **this generation** is `acceptedExcept`: con-leche accepted what the export held and the file holds items it does not judge (an `unsafe` declaration, a `partial` definition's body, an `example`, also one that sits under `open … in`); the buffer saved, no errors, no warnings, nothing pending, declined or unanswered (`kernelOf`: `acceptedExcept?`; the rule of the judged part, `DocVerdict.judgedAccepted`). One function decides it, `State.partlyJudgedTab` (`TabCheck.partlyJudged`) | "No errors or warnings; con-leche accepted N declaration(s) of this saved version; M item(s) were not judged (the first three, then \"K more\"): not in the export, so only Lean's own kernel can have checked it/them" (`TabCheck.partlyJudgedText`); an item reads `` `unsafe` NAME (line L) ``, `` `partial` NAME (line L) `` or ``an `example` (line L)`` |
 | T14 | `–` / dash (**a dash, not a tick**) | **dim, never the success colour** | the followed tab only: as T13 but without that acceptance: unsaved, re-check off, no checker on this route or a checker that is not the pinned program, not run yet, the text changed since | "Lean's elaborator reported no errors or warnings for this text; not checked by a second checker: WHY"; WHY is "it has unsaved changes (the re-check is of the saved file: it runs after a save)", "the re-check is switched off", "no second checker on this route (REASON)" (REASON: the toolchain on the external engine, why the checker program was refused, `stageChecker`, or that the file declares no constant for the re-check to check), "not re-checked yet (the re-check runs after a save, and after an open or an engine restart when the file has no errors, with its tab shown)" (`CheckRun.recheckWhen`), "the text changed since the re-check (it runs again after a save or an engine restart)". No word of it says kernel, accepted, verified or proved |
 | T16 | `·` / circle-small-filled (**a dot: not a tick, not a dash**) | **dim, never the success colour** | **a tab that is not the followed one** (hidden, or shown in the other editor group): the engine item is `seen` for this generation (its engine finished this text, against inputs it confirmed, while the tab was last the followed one, and still holds that statement: the same lines, the same run, no error, the same finished version), no progress line, and the diagnostics name no error, no warning and no kernel rejection (with those: T8, T9, T10, which err on the safe side). Whatever the tab showed when it was last followed (`✓✓`, `–`, `K⟳`, `K-`) is this one mark: nothing confirms it now | "No errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it is checked again when it is shown" |
 
@@ -306,15 +319,15 @@ The hover also lists the engine and check items and the engine's workers with th
 sentence as a notification.
 
 Tests: `LeanTests/TabCheckStates.lean` (each state and its words; the table of every combination of the
-engine and check items against an independent statement of the rules; the four words "kernel",
+engine and check items against an independent statement of the rules, `acceptedExcept` among them (1188 combinations); the four words "kernel",
 "accepted", "verified", "proved" absent from the dash's text; the only mark with a tick is the accepted
 state's), `LeanTests/VerdictCurrency.lean` (reports of another generation, another document, the bridge's
 restore on a tab switch), `LeanTests/VerdictOracle.lean` (the property below, against ground truth, for the tabs of the focused editor group only: that the tab shown in the other group shows no positive mark is held by a stub check in `LeanTests/TabCheckStates.lean`),
-`LeanTests/StatusBarHidden.lean`, `LeanTests/CheckedWords.lean`, `tests/pty/test_project_settings.py` (`L?`),
+`LeanTests/StatusBarHidden.lean`, `LeanTests/CheckedWords.lean` (section 6: the words of each kind, the tab's `partlyJudged` state, the bar's label), `tests/pty/test_project_settings.py` (`L?`),
 `tests/engine/run.sh` lane `lookup`, and `tests/pty/test_verdict_currency.py`, the end-to-end cases in the
 terminal UI with the real supervised engine and checker:
 
-| Property | Test (`tests/pty/test_verdict_currency.py`) |
+| Property | Test (`tests/pty/test_verdict_currency.py`; the last four rows: `tests/pty/test_verdict_ground.py`) |
 |---|---|
 | a changed import rebuilt outside the editor takes the double tick away, then the errors show | `test_changed_import` |
 | a worker that dies never reads as checked, and is restarted once | `test_dead_worker_never_reads_as_checked` |
@@ -329,6 +342,10 @@ terminal UI with the real supervised engine and checker:
 | a hidden tab whose file, or whose folder, is renamed in the Explorer says `?` at once, keeps no tick when its import is rebuilt, and is checked afresh when shown | `test_renamed_file_of_a_hidden_tab`, `test_renamed_folder_of_a_hidden_tab` |
 | after Stop Trusting every tab of the folder, the hidden one too, shows `⊘` and no worker runs | `test_stop_trusting_marks_every_tab_of_the_folder` |
 | a worker the engine replaced by itself (a runaway Scratchpad evaluation over its memory limit): no tick on the tab or beside the theorem until the new worker's check and re-check | `test_worker_replaced_by_the_engine` |
+| a file with an `unsafe` declaration: no tick beside it, `K∅` on the tab, the other declarations keep their ticks | `test_unsafe_declaration_gets_no_tick` |
+| a file of an `example` and judged declarations: the tab takes no double tick, the judged declarations keep theirs | `test_example_takes_the_tick_from_the_tab` |
+| a `partial` definition gets no tick, the tab `K∅` | `test_partial_definition_gets_no_tick` |
+| a file of judged declarations only (a structurally recursive definition among them, whose compiler copy is left out but is no item) keeps the double tick and the ticks | `test_file_with_only_judged_declarations_keeps_its_tick` |
 
 **The property the tests aim at** (`LeanTests/VerdictOracle.lean` module docstring): the dash and the double
 tick on a tab, and the double tick in the gutter of the shown tab, each imply that a running engine finished
@@ -350,7 +367,7 @@ answering (its status frozen, its questions unanswered) and goes on later, answe
 back past the bridge's wait and delivered late with what was true when they were asked, and the lakefile of
 a package the project requires by path rewritten). Directed cases (`noAnswer`) hold the silent, the late and
 the restart-crossing answer one at a time. `python3 -I scripts/verdict-plants.py run <scratch>` puts each
-of 24 old behaviours into a scratch copy and requires a stub check to fail on each. After every operation the oracle steps the loop until the bridge itself reports that it is at
+of 35 old behaviours into a scratch copy and requires a stub check to fail on each. After every operation the oracle steps the loop until the bridge itself reports that it is at
 rest (`EngineBridge.quiescent`: nothing pending, nothing in flight, no answer waiting) and every engine was
 asked about its inputs again (`Shared.inputsRounds`), then holds every mark to the property in full. No
 count of polls and no clock decides what a mark must be or when the product is at rest; one bound exists, a
@@ -365,7 +382,7 @@ statuses arrive); the cases of an engine that goes away or begins another run ar
 (`renamed`, `trust`, `replaced`), and so are the cases of what a tick rests on besides the text and the
 imports (`ground`: one file open under two names, a link given another target, the project's
 `lean-toolchain` or lakefile rewritten, quick tab switches, a tab passed over with its re-check owed) and a
-tab's lines replaced without its generation moving (`silentText`). The oracle's engines are created by the
+tab's lines replaced without its generation moving (`silentText`). A stand-in's text may carry the letter `J`: its one declaration is then `unsafe`, and the stand-in checker accepts the export. The oracle's property fails any tick beside, or on the tab of, a file whose declaration is not judged, and the directed case `unjudged` holds the whole set: the tab `partlyJudged`, the gutter `unjudged`, the words of a press, the bar's label without a tick. The plants `unjudged-gutter` (the gutter ticks an unjudged declaration), `unjudged-tab` (the tab takes the double tick for a file with items) and `unjudged-dropped` (the bridge drops the items of an acceptance) each fail a stub check. The oracle's engines are created by the
 bridge itself, through the one seam it has for it (`Config.spawn?`), for the file the bridge names, and the
 oracle finds a tab's engine by its own reading of the disk (the file's real path), not through anything the
 bridge keeps. That only the bridge's own steps write an engine's record or make the board is checked on the
@@ -381,9 +398,12 @@ by `Ideil/UI/RunMouse.lean` `declStatusText`. The declaration's state comes from
 `mergeKernel`; `Ideil/UI/DeclStatus.lean` `kernelStateOf`).
 
 **The tab and the gutter agree about an acceptance, in this sense:** a tick beside a declaration is shown
-only while the document's rule of the tick holds, so never without the tab's double tick being due on a
-clean file; and at rest the shown tab's double tick comes with the tick beside its declaration (the oracle
-holds this at every settled state, for the stand-in's one declaration). In between (the statuses of a new
+only while the document's rule of the judged part holds (the rule of the tick, or the acceptance of what the
+export held when the file holds items it does not judge), so never without the tab's double tick or its `K∅`
+being due on a clean file; and at rest the shown tab's double tick comes with the tick beside its declaration (the oracle
+holds this at every settled state, for the stand-in's one declaration). A file with an item that was not judged
+has no double tick on its tab by design, while its judged declarations keep their ticks (the alternatives are in
+`docs/design/second-checker.md`). In between (the statuses of a new
 run not yet arrived) the gutter shows less than the tab, never more. An acceptance is decided for both by the rule of the tick: the bridge's
 merge below supplies a rejection and a run in flight, and its `verified`
 alone draws no tick (`EditorDoc.declKernel`). The operation epoch counts the operations on the shown document and its
@@ -401,7 +421,8 @@ purpose (`LeanTests/VerdictOracle.lean`, `hiddenOp`; picture `editor-04-hidden-r
 | `!` / warning | warning | a warning inside it | "warning" |
 | `⟳` / sync | dim | not elaborated yet | "elaborating" |
 | (none) | | the re-check rejected the file without naming one of this declaration's constants: no positive mark on any declaration of that file | "…, not accepted: the re-check rejected this file" |
-| `✓✓` / check-all, or check where the column is narrow | success | the rule of the tick holds of the document, the statuses are those of the run the finished check was reported in and of this generation (`EditorDoc.declCurrent`), and the declaration has constants (`EditorDoc.declKernel`): a theorem with Lean's silent "goals accomplished" message, or a definition without any message | "no errors reported by Lean's elaborator, accepted by a second checker" / "no errors reported, accepted by a second checker" |
+| `✓✓` / check-all, or check where the column is narrow | success | the rule of the judged part holds of the document (`DocVerdict.judgedAccepted`: the rule of the tick, or an acceptance of a file with items that were not judged), the statuses are those of the run the finished check was reported in and of this generation (`EditorDoc.declCurrent`), the declaration has constants and **every constant it introduced was judged and accepted** (`EditorDoc.declKernel`: none of them is an item that was left out): a theorem with Lean's silent "goals accomplished" message, or a definition without any message | "no errors reported by Lean's elaborator, accepted by a second checker" / "no errors reported, accepted by a second checker" |
+| `∅` / eye-closed (`UIKernelState.notJudged`, `MarkKind.unjudged`) | **dim** | the rule of the judged part holds of the document and the statuses are current, and the declaration holds an item con-leche does not judge (`UIDeclStatus.unjudged`: an `unsafe` constant, a `partial` definition's body, an `example`), so no tick | "KIND NAME: no errors reported; not judged by con-leche: an `unsafe` declaration is not in the export, so only Lean's own kernel can have checked it" (or "a `partial` definition's body is not in the export", "an `example` is not in the export"; several are joined with "; ") |
 | `–` / dash | **dim** | "goals accomplished", no second checker's acceptance | "no errors reported by Lean's elaborator; not checked by a second checker" |
 | (none) | | no message and no second checker | |
 
@@ -446,11 +467,14 @@ settings change, five seconds or until released; a stopped worker and an import 
 (a busy engine's dash only after it confirmed the visit); plants `visit` and `visit-kept`. On the external engine there are no gutter
 marks (the manual's engine table, `manual/Manual/Guide/Lean.lean` "Engines and Toolchains").
 
+A declaration under `open … in` has no mark at all (`declsOfStx` lists no declaration there), whatever
+its constants; the items it adds still count for the tab and the bar.
+
 **Shapes in the GUI gutter.** A tick, single (`check`) where the line-number column is narrow and double
 (`check-all`) where it has room (`PxGutter.lean`), always means "accepted by a second checker" and is always in
-the success colour; the state without a second checker is the codicon `dash`. The two states differ by shape at
+the success colour; the state without a second checker is the codicon `dash`; a declaration con-leche did not judge is the dim `eye-closed`. The two states differ by shape at
 every width. Tests: `LeanTests/CheckedWords.lean` (the messages), `tests/engine/run.sh` (the statuses on
-fixtures under both engines), `test_unsaved_forgery_gets_the_weaker_mark` (no tick kept after a rejection).
+fixtures under both engines; `tests/engine/fixtures/unjudged.lean` with `unjudged.status.expected`: the `--decl-status` lines end ` unjudged=unsafe|partial|example`), `tests/kernel/run.sh` (the fixtures of `tests/fixtures/unjudged/`: `Unsafe`, `Example`, `Partial`, `Mixed` with namespaces, sections, a mutual `partial`, an `unsafe instance`, `@[implemented_by]`, `open … in` and `set_option … in`, and `Recursion`, which has no item), `test_unsaved_forgery_gets_the_weaker_mark` (no tick kept after a rejection).
 
 ## Status bar items (when the bar is shown)
 
@@ -462,12 +486,13 @@ fixtures under both engines), `test_unsaved_forgery_gets_the_weaker_mark` (no ti
 | | `○ (…)` | the engine is still being created or its worker never answered (the reason in brackets) | `supervisedStalled`, `lookupWaitNote`, `Supervised.noAnswerNote` |
 | | `idle [no project settings]`, the item in the warning slot | the engine item is `noProject` with a warning | `Poll.lean` `noProjectTag`; `StatusBar.lean` `statusItemSlot?` |
 | | `⟳ [awaiting Lake]` | the engine finished and Lake's own answer for the file is still to come: the engine item is `noProject` with `awaitingLakeWhy` | `Poll.lean` `awaitingLakeTag` |
-| Check | `check: -`, `check: off`, `check: pending`, `check: running`, `check: con-leche ✓ N (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: no answer: …`, `check: error: …`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
+| Check | `check: -`, `check: off`, `check: pending`, `check: running`, `check: con-leche ✓ N (T ms)`, `check: partly judged: con-leche accepted N, M not judged (T ms)`, `check: skipped: the file uses sorry`, `check: declined: …`, `check: rejected: …`, `check: no answer: …`, `check: error: …`, `check: timeout`, `check: n/a (…)` | the re-check's last answer for this document, of the current epoch | `Ideil/Kernel/Verify.lean` `Verdict.label`, `sorryLabel` |
+| | `check: partly judged: con-leche accepted N, M not judged (T ms)` | con-leche accepted an export and the file holds M items it does not judge; **no tick**; shown under the rule of the judged part (`checkShown` reads `State.checkRun`, `acceptedExcept`), and replaced by the same `- (unsaved)`, `- (text changed)` and `- (not confirmed)` forms when that rule does not hold | `Verdict.label`; `StatusBar.lean` `checkShown` |
 | | `check: - (no project settings)` | shown instead of a label with a `✓` while the engine item is `noProject` | `StatusBar.lean` `withoutTick`, `checkShown` |
 | | `check: - (unsaved)`; `check: - (text changed)`; `check: - (not confirmed)`; `✓` replaced by `partial` | shown instead of a `✓` label while the buffer has unsaved changes; while the re-check's acceptance is of another generation (an Undo back to the saved text); while no finished check of this text is on record (the engine checks again, stopped); while the file has errors | `StatusBar.lean` `checkShown`, `checkTextChanged`, `checkNotConfirmed` |
 
-The bar's check item keeps a `✓` only under the rule of the tick, as the tab and the gutter do
-(`QUESTIONS.md` Q5).
+The bar's check item keeps a `✓` only under the rule of the tick, as the tab's double tick does
+(`QUESTIONS.md` Q5); its `partly judged` label is shown under the rule of the judged part.
 
 ## Other displays
 
@@ -485,7 +510,8 @@ The bar's check item keeps a `✓` only under the rule of the tick, as the tab a
 | Restricted folder's terminal | first line "IDEiL: DIR is in restricted mode, so this shell starts in your home folder (a prompt there could run the folder's git settings). To go there: cd DIR" | the shell's folder or its Lake workspace or its git repository is not trusted | `Ideil/UI/App/Terminal.lean` `restrictedShellNotice`, `termStart`; `LeanTests/TermToolchain.lean` |
 | Git commit, stash, add, reset from IDEiL in a repository with filter drivers | refused: "This repository's configuration defines git filter drivers (…), which IDEiL does not run: use git in a terminal for this repository" | the repository's own configuration (scope local or worktree) defines a filter driver | `Ideil/Project/Git.lean` `filtersRefusal`; `LeanTests/RepoHardening.lean` |
 | Build panel | "exit 0 in 0.9 s, 0 errors", "up to date: nothing to build" | Lake's exit code and output | `manual/Manual/Guide/Lean.lean` "Building the Project" |
-| Command line | `ideil-engine --check`: "con-leche: accepted 26 declarations (… ms, export … bytes in … ms)" | the checker's own words | `Ideil/Kernel/Verify.lean` `Verdict.line`; `tests/kernel/run.sh` |
+| Command line | `ideil-engine --check`: "con-leche: accepted 26 declarations (… ms, export … bytes in … ms)"; with items left out the line ends "; not judged: `unsafe` ug (line 2), an `example` (line 4)" | the checker's own words, and what the export left out | `Ideil/Kernel/Verify.lean` `Verdict.line`; `tests/kernel/run.sh` |
+| Web tab on a blueprint site IDEiL serves, slim row | "⚠ This site's marks come from the project's own generator (WHY); IDEiL has not checked them" (short form "⚠ IDEiL has not checked this site's marks" where the whole does not fit), in IDEiL's own chrome, in the warning colour | the site's Project Stats page (`Project-Stats/index.html`) has no `data-bp-schema-version` of exactly 7 (the generator with the two-checker replay): another schema, none, or no page; WHY names which. For schema 7 there is no line. The record is the generator's own word, so a false one is not detected; the system browser shows no row | `Ideil/Project/SiteMarks.lean`; `Ideil.UI.SiteMarks.ofStatsPage`, `SiteMarks.note?` (`Ideil/UI/BlueprintFresh.lean`); `State.siteNote?`; `LeanTests/WebSlimRow.lean`, `LeanTests/TrustPrompt.lean`; the hidden flow `sitemarks` of `tests/gui/app-flows.sh` |
 
 ## The file behind a tab
 

@@ -15,7 +15,9 @@ an *engine*: by default a worker process (`ideil-engine`) running Lean 4.35.0's 
 type, supervised by the editor; projects on other Lean versions are checked by that toolchain's own
 `lean --server`. Lean's own kernel stays on while a file is elaborated, and IDEiL claims nothing from it. After a
 save, a second checker (con-leche, a Lean kernel reimplementation shipped with the toolchain) checks the file's
-declarations and everything they use again, in a separate process, from an export of the engine's environment;
+declarations and everything they use again, in a separate process, from an export of the engine's environment (an
+`unsafe` declaration, a `partial` definition's body and an `example` are not in the export and are shown as not
+judged);
 its acceptance is the only source of a positive mark in the editor. The checker program must be the one IDEiL's
 build recorded: it is read once, compared with the recorded size and SHA-256, and those bytes are run from a
 private folder.
@@ -26,16 +28,17 @@ compares the project's Comparator challenge (a module stating the main theorems 
 solution. While a site is generated, everything its declarations depend on is exported and checked again by
 the project toolchain's two checkers, `con-leche` and `con-ron`, each from its own built-in prelude;
 "proved", a check mark and the success colour need that replay's acceptance by both, and a declaration that
-rests on an axiom outside Lean's standard three is not checked. The sites are built by the project's fork of
-verso-blueprint at the revision `generator/lake-manifest.json` pins (`17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`),
-whose changes are meant for
-upstream.
+rests on an axiom outside Lean's standard three is not checked. The sites IDEiL generates are built by the
+bundled generator, the project's fork of verso-blueprint at the revision `generator/lake-manifest.json` pins
+(`17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`), whose changes are meant for upstream; a written blueprint is built by
+the VersoBlueprint its project pins, and IDEiL shows a frame line when it cannot tell from the site's own record
+that the two-checker replay made it.
 
 ## What you are asked to do
 
 1. Read `VOCABULARY.md` (what each kind of check claims, trusts, and how it can be wrong).
 2. Pick displays from `MARKS.md` (the editor) and `SITES.md` (the generated site) and try to make one say
-   more than is true. `QUESTIONS.md` has 29 concrete starting points.
+   more than is true. `QUESTIONS.md` has 31 concrete starting points.
 3. Report what you find, with a reproduction. Also report wording you find misleading even where it is
    technically right, and your view on the choices in `OPEN-CHOICES.md`.
 
@@ -153,5 +156,11 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
 7. **The site's kernel checkers are not pinned**: they are the project toolchain's `con-leche` and `con-ron`
    (`SITES.md`, `OPEN-CHOICES.md` item 9), while the editor's re-check takes a verdict only from the program
    IDEiL's build recorded.
-8. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps
+8. **What the export leaves out** (`unsafe` declarations, `partial` bodies, `example`s) is not judged by
+   con-leche, and only Lean's own kernel can have checked it; IDEiL shows `K∅` on the tab and `∅` in the gutter,
+   never a double tick for such a file. The items are found from the elaborated document; a command that is not a
+   declaration is not counted (`VOCABULARY.md`, item 3; `MARKS.md`, "The rule of the judged part"; Q7b, Q7c).
+9. **A site's marks follow the generator's own record** (the schema on its Project Stats page): a false record is
+   not detected, and the system browser shows no frame line (`SITES.md`, "Whose rules the site's marks follow").
+10. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps
    modification time and size (Q8), two editor groups on one file (Q1).

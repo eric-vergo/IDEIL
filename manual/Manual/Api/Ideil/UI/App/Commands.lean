@@ -29,4 +29,6 @@ shortTitle := "UI.App.Commands"
 tag := "api-Ideil.UI.App.Commands-defs"
 %%%
 
+{apiDecl Ideil.UI.openElsewhere}
+
 {apiDecl Ideil.UI.runCmds}

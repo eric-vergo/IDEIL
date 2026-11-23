@@ -46,6 +46,8 @@ tag := "api-Ideil.UI.RunWebTab-defs"
 
 {apiDecl Ideil.UI.RunWebTab.urlSpan}
 
+{apiDecl Ideil.UI.RunWebTab.noteSpan}
+
 {apiDecl Ideil.UI.RunWebTab.area}
 
 {apiDecl Ideil.UI.RunWebTab.pageRect}

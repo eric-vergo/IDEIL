@@ -36,6 +36,10 @@ tag := "api-Ideil.Kernel.Types-types"
 
 {apiDecl Ideil.Kernel.Verify.Outcome}
 
+{apiDecl Ideil.Kernel.Verify.UnjudgedKind}
+
+{apiDecl Ideil.Kernel.Verify.Unjudged}
+
 {apiDecl Ideil.Kernel.Verify.Verdict}
 
 # Definitions

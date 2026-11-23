@@ -250,7 +250,9 @@ wants to make a mark say more than is true.
     disk a tab still shows the mark from before.
   - The scan of a project's settings follows at most 64 package folders and compares a 64-bit
     hash of each file's text (not a cryptographic one) with its time and size: a settings file
-    rewritten with the same size and time is a change. Lake's cached answers for a file and the
+    rewritten with the same size and time is a change. Past those caps nothing is said: the
+    lakefile edits of a package beyond the 64th are not seen, and a settings file over 1 MiB, or
+    one read after 8 MiB of settings in all, is compared by its time and size alone. Lake's cached answers for a file and the
     project record are keyed on the same scan. A file a lakefile imports and a toolchain elan picks
     without a `lean-toolchain` are not compared.
   - A file reloaded from disk is not checked again by the second checker; it stays at the dash

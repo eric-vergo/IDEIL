@@ -62,6 +62,8 @@ tag := "api-Ideil.Engine.Embedded-defs"
 
 {apiDecl Ideil.Engine.Embedded.waitIdle}
 
+{apiDecl Ideil.Engine.Embedded.elabResultOf}
+
 {apiDecl Ideil.Engine.Embedded.elabResult}
 
 {apiDecl Ideil.Engine.Embedded.lastCmdState}

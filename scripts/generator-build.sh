@@ -3,7 +3,7 @@
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # Build the blueprint site generator IDEiL ships (the Lake package generator/), offline.
 #
-#   bash scripts/generator-build.sh [--fetch] [--pins]
+#   bash scripts/generator-build.sh [--fetch] [--pins] [--check | --fresh]
 #
 # generator/lake-manifest.json pins every package the generator is built from: verso-blueprint,
 # verso and subverso from the project's forks (the revisions the shared test projects use) and their
@@ -28,6 +28,11 @@
 # verso-slides' copy leaves out the reveal.js theme fonts generated sites do not use (slim_slides).
 # Output: generator/.lake/build/lib/libideil_vbp.dylib (printed with its size on the last line).
 # --pins prints "<name> <rev>" for each pinned package and exits.
+# The library's inputs (generator/lake-manifest.json, generator/lakefile.lean, generator/lean-toolchain)
+# are hashed into generator/.lake/build/lib/libideil_vbp.inputs when the library is built. --check
+# compares that record with the inputs as they are, without building: exit 0 when they match, 1 when the
+# library or its record is missing or the inputs changed (a library built at other pins). --fresh is
+# what the gate and `qa.sh --quick` run: --check, a build when it fails, then --check again.
 # Exit status: 0 when the library is built, 1 when a pinned package is not on this machine or the
 # build fails (the message names the package and the way out), 2 on bad usage.
 # Shell, not Lean: it orchestrates git and lake over third-party checkouts and must run before
@@ -38,15 +43,42 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 lake="${ELAN_HOME:-$IDEIL_REAL_HOME/.elan}/bin/lake"
 gen="$root/generator"
-fetch=0; pins=0
+fetch=0; pins=0; check=0; fresh=0
 for a in "$@"; do
   case "$a" in
     --fetch) fetch=1 ;;
     --pins) pins=1 ;;
-    -h|--help) sed -n '4,33p' "$0"; exit 0 ;;
-    *) echo "usage: $0 [--fetch] [--pins]" >&2; exit 2 ;;
+    --check) check=1 ;;
+    --fresh) fresh=1 ;;
+    -h|--help) sed -n '4,39p' "$0"; exit 0 ;;
+    *) echo "usage: $0 [--fetch] [--pins] [--check | --fresh]" >&2; exit 2 ;;
   esac
 done
+lib="$gen/.lake/build/lib/libideil_vbp.dylib"
+stamp="$gen/.lake/build/lib/libideil_vbp.inputs"
+# inputs_hash: the sha256 of the library's inputs, each file named before its bytes.
+inputs_hash() {
+  local f
+  for f in lake-manifest.json lakefile.lean lean-toolchain; do
+    printf '== %s\n' "$f"; cat "$gen/$f"
+  done | /usr/bin/shasum -a 256 | awk '{ print $1 }'
+}
+# check_stamp: whether the library and its record exist and the record names the inputs as they are.
+check_stamp() {
+  if [ ! -s "$lib" ]; then echo "generator-build: stale (no $lib)"; return 1; fi
+  if [ ! -f "$stamp" ]; then echo "generator-build: stale (no record of the inputs $lib was built from)"; return 1; fi
+  if [ "$(cat "$stamp")" != "$(inputs_hash)" ]; then
+    echo "generator-build: stale ($lib was built from other inputs than generator/'s manifest, lakefile and toolchain)"
+    return 1
+  fi
+  echo "generator-build: fresh ($lib matches generator/'s manifest, lakefile and toolchain)"
+}
+if [ "$check" = 1 ]; then check_stamp; exit $?; fi
+if [ "$fresh" = 1 ]; then
+  check_stamp && exit 0
+  bash "$0" || exit 1
+  check_stamp; exit $?
+fi
 
 # packages: prints "<name> <folder> <rev> <url>" for each package of generator/lake-manifest.json.
 packages() {
@@ -174,6 +206,6 @@ if ! (cd "$gen" && GIT_ALLOW_PROTOCOL=file "$lake" build --no-cache ideil-vbp-li
   exit 1
 fi
 rm -f "$log"
-lib="$gen/.lake/build/lib/libideil_vbp.dylib"
 [ -s "$lib" ] || { echo "generator-build: FAIL (no $lib)" >&2; exit 1; }
+inputs_hash >"$stamp"
 echo "generator-build: PASS ($lib, $(stat -f %z "$lib") bytes)"

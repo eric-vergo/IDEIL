@@ -57,12 +57,13 @@ hooks and stand-ins reachable from the product build.
 elaborators and `run_cmd`s run. Can a file arrange for the export to differ from what it elaborated (for
 example a `run_cmd` that replaces a constant after the forged one was added, or an `initialize` in an
 imported module that changes what `LeanExport` writes), so that con-leche accepts and the tab shows `✓✓`?
-What would a fresh `lake build` and the toolchain's `leanchecker` say on the same module?
+Would a fresh `lake build` of the same module produce a different environment from the one the engine exported?
 
 **Q5.** Find a state in which the status bar's check item (`check: con-leche ✓ N`,
 `Ideil/UI/View/StatusBar.lean` `checkShown`), the tick beside a declaration (`Ideil/UI/Chrome.lean`
-`declMark`) and the tab's mark disagree about a second checker's acceptance. All three read one function
-(`EditorDoc.recheckAccepted`; `MARKS.md`, "The rule of the tick"), and `LeanTests/VerdictCurrency.lean`
+`declMark`) and the tab's mark disagree about a second checker's acceptance. The tab's double tick and the bar's `✓` read one
+function (`EditorDoc.recheckAccepted`; `MARKS.md`, "The rule of the tick"), the tick beside a declaration its weaker
+form for the judged part (`EditorDoc.judgedAccepted`), and `LeanTests/VerdictCurrency.lean`
 holds them to agree over a list of states (the status bar and the gutter are of the followed tab; every
 other tab shows `·`): is a state missing from that list in which one of them shows the acceptance and
 another does not? (A tab with a warning elsewhere in the file shows the warning count while a clean
@@ -80,6 +81,22 @@ complete. Find an output of the checker, or a file whose export, that turns one 
 no-answer read as a rejection (a wrong red mark), a rejection read as no answer, or a partial run read as an
 acceptance (a wrong tick). Is the line `invalid:` possible in a declaration's own name or message in a way that
 changes the reading?
+
+**Q7b.** con-leche's export leaves out `unsafe` constants, `partial` definitions' bodies and `example`s, and
+IDEiL shows what it left out as `∅` beside the declaration and `K∅` on the tab, never a tick (`MARKS.md`, "The
+rule of the judged part"; `Ideil/Engine/Embedded/Status.lean` `unjudgedOf`, `scopeOf`). Find a file in which a
+constant of the environment that Lean's kernel checked, or that no one checked, is neither in the export nor
+counted as an item, so that the double tick stands over it. Try the commands that add constants without being
+declarations (`notation`, `macro`, `elab`, `initialize`, `run_cmd`, `#eval`), `open … in` and `set_option … in`
+around a declaration or an `example`, `mutual` blocks with a `partial` member, an `instance` without a name, a
+structural or well-founded definition whose compiler copy `X._unsafe_rec` is left out (judged through `X`, not
+counted), and `@[implemented_by f] def g`.
+
+**Q7c.** Two judgements of the not-judged rule are open. A `partial def`'s opaque constant is judged (it is in
+the export) while its body is not: should the declaration still be marked `∅`, as it is now, or is the
+constant's acceptance worth a tick? And `@[implemented_by f] def g` is judged through `g`'s own definition, while
+`f` is a separate declaration that may be `unsafe` and so not judged: should `g` lose its tick because the code
+that runs is `f`? Which reading would a reader of the tick expect (`OPEN-CHOICES.md`, item 12)?
 
 **Q8.** Imports are identified by modification time and size (`Engine.inputs`). Rebuild an import so that its
 `.olean` changes but keeps both (same size; `touch -r`; a rebuild within the file system's time resolution).

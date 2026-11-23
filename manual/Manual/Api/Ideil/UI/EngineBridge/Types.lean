@@ -48,4 +48,8 @@ tag := "api-Ideil.UI.EngineBridge.Types-defs"
 
 {apiDecl Ideil.UI.EngineBridge.externalCheckRun}
 
+{apiDecl Ideil.UI.EngineBridge.uiUnjudgedKind}
+
+{apiDecl Ideil.UI.EngineBridge.uiUnjudgedOf}
+
 {apiDecl Ideil.UI.EngineBridge.checkRunOf}

@@ -39,6 +39,7 @@ import Manual.Api.Ideil.Project.Serve
 import Manual.Api.Ideil.Project.Session
 import Manual.Api.Ideil.Project.Setup
 import Manual.Api.Ideil.Project.SiteGenerator
+import Manual.Api.Ideil.Project.SiteMarks
 import Manual.Api.Ideil.Project.TexMacros
 import Manual.Api.Ideil.Project.ThemeFile
 import Manual.Api.Ideil.Project.ThemeImport
@@ -116,6 +117,8 @@ modules, with the title of each module's docstring:
   record
 * {ref "api-Ideil.Project.SiteGenerator"}[`Ideil.Project.SiteGenerator`] — The blueprint site
   generator: which one runs, and what it printed
+* {ref "api-Ideil.Project.SiteMarks"}[`Ideil.Project.SiteMarks`] — Whose rules a served site's marks
+  follow
 * {ref "api-Ideil.Project.TexMacros"}[`Ideil.Project.TexMacros`] — A project's own TeX macros, for
   the editor's formulas
 * {ref "api-Ideil.Project.ThemeFile"}[`Ideil.Project.ThemeFile`] — Theme file
@@ -199,6 +202,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.Setup}
 
 {include 1 Manual.Api.Ideil.Project.SiteGenerator}
+
+{include 1 Manual.Api.Ideil.Project.SiteMarks}
 
 {include 1 Manual.Api.Ideil.Project.TexMacros}
 

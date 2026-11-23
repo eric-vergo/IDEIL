@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Manual.Api.Ideil.Rt.BuildHash
 import Manual.Api.Ideil.Rt.CheckedWrite
 import Manual.Api.Ideil.Rt.IO
 import Manual.Api.Ideil.Rt.Interp
@@ -37,6 +38,7 @@ shortTitle := "Rt"
 The Rt layer: IDEiL's own runtime calls over C shims (the only raw IO), the IR interpreter. Its
 modules, with the title of each module's docstring:
 
+* {ref "api-Ideil.Rt.BuildHash"}[`Ideil.Rt.BuildHash`] — Hashes taken while IDEiL compiles
 * {ref "api-Ideil.Rt.CheckedWrite"}[`Ideil.Rt.CheckedWrite`] — The checked write of a user's file
 * {ref "api-Ideil.Rt.IO"}[`Ideil.Rt.IO`] — `Ideil.Rt.IO`: files, directories, processes and the
   clock over POSIX
@@ -61,6 +63,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.Rt.Sysroot"}[`Ideil.Rt.Sysroot`] — IDEiL's own Lean toolchain
 * {ref "api-Ideil.Rt.TestBuild"}[`Ideil.Rt.TestBuild`] — The test build's hook table
 * {ref "api-Ideil.Rt.TestHooks"}[`Ideil.Rt.TestHooks`] — Test hooks, honoured by the test build only
+
+{include 1 Manual.Api.Ideil.Rt.BuildHash}
 
 {include 1 Manual.Api.Ideil.Rt.CheckedWrite}
 

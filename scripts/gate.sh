@@ -69,7 +69,7 @@ PINNED_UNITS="ThFixes.run"
 STATIC_STAGES="purity local-headers layer trust-suites toolchain-suites reach product-names merge-markers release-check gui-flows registry
 gate-selftest brand-selftest brand crashdump-selftest home-guard-selftest qa-retry-selftest
 par-selftest docs-selftest accept-selftest style doc-check abbrev-sync casefold-sync theme-sync art-sync
-dmg-layout menu-check-guard feature-coverage api"
+dmg-layout menu-check-guard feature-coverage api generator"
 # the stages it runs when asked or when the branch needs them (the builds by --targets, proofs, docs)
 COND_STAGES="build unit-build gui-test-build engine-unit-build fuzz-build proofs docs"
 # the stages left to a full `qa.sh --quick` run (whole suites, slow or machine-wide checks)
@@ -241,6 +241,9 @@ step syncs bash -c 'python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4
   python3 -I tests/build/dmg_layout_test.py'
 # shellcheck disable=SC2086
 step doc-check bash -c 'lake build --wfail $1 && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check' _ "$(echo $DOC_TARGETS)"
+# the site generator the bundle ships, built when its inputs changed (a library built at other pins says
+# "proved" by other rules: a stale one once passed every other check)
+step generator bash scripts/generator-build.sh --fresh
 step features bash scripts/feature-coverage.sh
 step api bash scripts/api-coverage.sh
 step docs-coverage bash scripts/docs-coverage.sh

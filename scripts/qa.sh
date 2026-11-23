@@ -196,6 +196,9 @@ if [ $FAILED -eq 0 ]; then
   tstage product-names 900 bash -c 'bash scripts/product-check.sh names --selftest && bash scripts/product-check.sh names &&
     bash scripts/product-check.sh static --selftest &&
     bash scripts/product-check.sh static .lake/build/bin/ideil-product .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-engine'
+  # the site generator the bundle ships: built when its inputs (generator/'s manifest, lakefile and
+  # toolchain) changed since it was built, and a failure when it cannot be (scripts/generator-build.sh --fresh)
+  tstage generator 1800 bash scripts/generator-build.sh --fresh
   tstage merge-markers 60 bash -c 'python3 -I scripts/merge-marker-check.py --selftest && python3 -I scripts/merge-marker-check.py'
   # the tracked files as they would be published (scripts/release_check.py lists the rules)
   tstage release-check 120 bash -c 'bash scripts/release-check.sh --selftest && bash scripts/release-check.sh --tracked'

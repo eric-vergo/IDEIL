@@ -23,16 +23,15 @@ shortTitle := "Core.Buffer"
 {ref "arch-docs"}[The Manual and Its Checks], {ref "arch-ui-state"}[State and Events]
 
 *Proved properties:* {ref "proved-IdeilProofs.Core.Buffer"}[The text buffer]: `backspace_def`,
-`clamp_clamp`, `clamp_line_lt`, `clamp_of_le`, `cur_bounds`, `cur_insertChar`, `cur_insertNewline`,
+`backspace_split`, `clamp_clamp`, `clamp_line_lt`, `clamp_of_le`, `cur_bounds`, `cur_insertChar`,
 `deleteRange_def`, `delete_def`, `getLine_insertChar`, `insertChar_backspace`, `insertInline_def`,
-`insertInline_deleteRange`, `insertNewline_backspace`, `insertNewline_def`,
-`lineCount_insertInline`, `lineCount_insertNewline`, `lineCount_insertText`, `valid_backspace`,
-`valid_delete`, `valid_deleteRange`, `valid_insertChar`, `valid_insertInline`,
-`valid_insertNewline`, `valid_insertText`, `valid_move`, `valid_ofString`, `valid_setCursor`;
+`insertInline_deleteRange`, `lineCount_insertInline`, `lineCount_insertText`, `valid_backspace`,
+`valid_delete`, `valid_deleteRange`, `valid_insertChar`, `valid_insertInline`, `valid_insertText`,
+`valid_move`, `valid_ofString`, `valid_setCursor`;
 {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `redo_undo`, `undo_recordGrouped`;
 {ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]: `backspace_def`,
-`insertChar_backspace`, `insertNewline_backspace`, `insertNewline_def`, `insertNewline_eq`,
-`lineCount_insertNewline`, `newlineIndent_def`;
+`cur_insertNewline`, `insertChar_backspace`, `insertNewline_backspace`, `insertNewline_def`,
+`insertNewline_eq`, `lineCount_insertNewline`, `newlineIndent_def`;
 {ref "proved-IdeilProofs.UI.State.Layout"}[The editor's scroll position]: `scrollByPt_normal`
 
 {apiModule Ideil.Core.Buffer}

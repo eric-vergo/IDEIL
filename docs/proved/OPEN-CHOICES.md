@@ -158,3 +158,27 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
 | Lean's own kernel gets no status item and no mark in the editor: it stays on while a file is elaborated and IDEiL claims nothing from it; only con-leche's acceptance after a save gives a positive mark | a status item naming the kernel in use; a mark for the elaborating process's own check | a mark from the process that also ran the user's code would be the process's word about itself |
 | A rejected site replay takes the positive mark from every node | per-node verdicts | the checker stops at its first problem, so which other declarations are sound is not known |
 | An Undo back to text the checker accepted shows the dash until the next save | reuse the earlier acceptance of identical text | reuse would be a second route to the strongest mark, needing the accepted texts and their inputs kept and confirmed |
+
+## 12. Files with items con-leche does not judge, and sites whose generator is not known
+
+- **Chosen (the tab).** A saved file whose clean text con-leche accepted in part, because it holds an `unsafe`
+  declaration, a `partial` definition or an `example` (none of which is in the export), shows `K∅` on its tab
+  (the codicon `eye-closed`, dim), never the double tick, with the counts in the hover. One function decides it,
+  `State.partlyJudgedTab` (`Ideil/UI/State/TabCheck.lean`), so the behaviour can be changed in one place.
+  The declarations con-leche did judge keep their ticks; each declaration holding an item shows `∅`.
+- **Alternatives.** Filter the gutter only, leaving the tab's double tick; tick the tab regardless and say it in
+  the hover; no tick at all for such a file, the gutter included (`docs/design/second-checker.md`).
+- **For.** A double tick on the tab reads as "this file was checked by two checkers", and for such a file that is
+  not so of the whole; the gutter still tells which declarations were judged.
+- **Against.** Many projects have an `example` or a `partial def`; for them the tab never shows the double tick,
+  and a reader who wants the whole file judged has to read the hover.
+- **Chosen (the glyphs).** `K∅` on the tab, `∅` in the gutter, the codicon `eye-closed` in the window: a closed
+  eye for "not looked at", dim and never the success colour. The dash is the mark of "no second checker looked",
+  and a warning colour would claim a defect, which these items are not.
+- **Chosen (the press words).** "not judged by con-leche: an `unsafe` declaration is not in the export, so only
+  Lean's own kernel can have checked it". The alternative "is checked by Lean's own kernel only" would be false
+  for a file that sets `debug.skipKernelTC`; "can have checked" claims no more than the export's absence.
+- **Chosen (sites).** A served blueprint site's marks are taken as the two-checker replay's only when its Project
+  Stats page says schema exactly 7 (`Ideil.UI.SiteMarks.twoCheckerSchema`). A later schema shows the frame line
+  "This site's marks come from the project's own generator (…); IDEiL has not checked them" until IDEiL learns
+  that schema. The alternative, schema 7 or later, would vouch for a generator IDEiL has not read.

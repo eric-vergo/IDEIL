@@ -11,6 +11,7 @@ import Ideil.Project.BlueprintCache
 import Ideil.Project.BlueprintAnchors
 import Ideil.Project.BlueprintManifest
 import Ideil.Project.Serve
+import Ideil.Project.SiteMarks
 import Ideil.Project.Docs
 import Ideil.Project.OwnSource
 import Ideil.Project.Viewer
@@ -831,6 +832,12 @@ tag := "arch-sites-modules"
 : {api}`Ideil.Project.Serve`, {api}`Ideil.Project.Docs`
 
   The keyed in-process static server; where the manual is.
+
+: {api}`Ideil.Project.SiteMarks`
+
+  Whose rules a served blueprint site's marks follow: the site's Project Stats page read when it
+  is served ({name}`Ideil.UI.SiteMarks.ofStatsPage`: the two-checker generator's schema, or not
+  known), for the web tab's frame line ({name}`Ideil.UI.State.siteNote?`).
 
 : {api}`Ideil.Project.OwnSource`
 

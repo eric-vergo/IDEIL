@@ -53,6 +53,8 @@ tag := "api-Ideil.UI.State.Doc-defs"
 
 {apiDecl Ideil.UI.EditorDoc.recheckAccepted}
 
+{apiDecl Ideil.UI.EditorDoc.judgedAccepted}
+
 {apiDecl Ideil.UI.EditorDoc.declCurrent}
 
 {apiDecl Ideil.UI.EditorDoc.declKernel}

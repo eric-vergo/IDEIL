@@ -43,6 +43,12 @@ tag := "api-Ideil.Kernel.Verify-defs"
 
 {apiDecl Ideil.Kernel.Verify.notJudged}
 
+{apiDecl Ideil.Kernel.Verify.compilerCopy}
+
+{apiDecl Ideil.Kernel.Verify.unjudgedKind?}
+
+{apiDecl Ideil.Kernel.Verify.unjudgedOf}
+
 {apiDecl Ideil.Kernel.Verify.judgedConstants}
 
 {apiDecl Ideil.Kernel.Verify.dumpConstants}
@@ -98,6 +104,8 @@ tag := "api-Ideil.Kernel.Verify-defs"
 {apiDecl Ideil.Kernel.Verify.sorryLabel}
 
 {apiDecl Ideil.Kernel.Verify.noAnswerWords}
+
+{apiDecl Ideil.Kernel.Verify.Unjudged.text}
 
 {apiDecl Ideil.Kernel.Verify.Verdict.label}
 

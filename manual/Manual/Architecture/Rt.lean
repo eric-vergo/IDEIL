@@ -16,6 +16,7 @@ import Ideil.Rt.Signal
 import Ideil.Rt.Sysroot
 import Ideil.Rt.Qos
 import Ideil.Rt.SharedRuntime
+import Ideil.Rt.BuildHash
 
 open Verso.Genre Manual
 open Verso.Genre.Manual.InlineLean
@@ -394,6 +395,11 @@ tag := "arch-rt-modules"
 
   The sha256 of a file and the image that holds the Lean runtime, for the shared-runtime worker's
   check ({ref "arch-engine-shared-runtime"}[The Shared-Runtime Worker]).
+
+: {api}`Ideil.Rt.BuildHash`
+
+  The sha256 of the toolchain's files while IDEiL compiles ({name}`Ideil.Rt.BuildHash.sha256Files`),
+  behind the build-time pins of the checker programs and the runtime libraries.
 
 : {api}`Ideil.Rt.TestHooks`, {api}`Ideil.Rt.TestBuild`
 

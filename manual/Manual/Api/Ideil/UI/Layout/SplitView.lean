@@ -23,8 +23,7 @@ shortTitle := "UI.Layout.SplitView"
 
 *Proved properties:* {ref "proved-IdeilProofs.UI.Layout.SplitView"}[The split view]:
 `clampSize_mem`, `laidOut_contentSize`, `laidOut_inLimits`, `layout_contentSize`, `layout_inLimits`,
-`layout_layout_proportional`, `proportionalOf_proportioned`, `resizeView_inLimits`,
-`setViewVisible_inLimits`
+`layout_layout_proportional`, `proportionalOf_proportioned`
 
 {apiModule Ideil.UI.Layout.SplitView}
 
@@ -109,10 +108,6 @@ tag := "api-Ideil.UI.Layout.SplitView-defs"
 {apiDecl Ideil.UI.SplitView.proportionalOf}
 
 {apiDecl Ideil.UI.SplitView.laidOut}
-
-{apiDecl Ideil.UI.SplitView.resizeView}
-
-{apiDecl Ideil.UI.SplitView.setViewVisible}
 
 {apiDecl Ideil.UI.SplitView.distributeViewSizes}
 
