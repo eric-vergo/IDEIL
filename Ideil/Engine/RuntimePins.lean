@@ -3,6 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Elab.Term
+import Ideil.Rt.BuildHash
 
 /-!
 # The runtime libraries IDEiL was built against, pinned
@@ -18,7 +19,8 @@ before it starts the worker.
 `buildPins` is computed while this module is compiled: the `build_runtime_pins%` term
 (`elabBuildRuntimePins`) reads the
 libraries of the toolchain that compiles it (the `lean` running the elaboration, the same one Lake
-links the engine library with) and hashes them with `/usr/bin/shasum`. Lake compiles a module again
+links the engine library with) and hashes them with `/usr/bin/shasum`
+(`Ideil.Rt.BuildHash.sha256Files`, which the checker pins use too). Lake compiles a module again
 when the toolchain changes, so the constant follows the toolchain. A copy of the hashes beside the
 libraries would prove nothing; a constant inside the signed app does. On a system without those
 libraries (not macOS) the list is empty and the worker is never started.
@@ -58,13 +60,8 @@ system); empty unless every library is there and hashed. -/
 def readPins (dir : System.FilePath) : IO (Array Pin) := do
   let paths := libNames.map fun (n : String) => dir / n
   unless ← paths.allM (·.pathExists) do return #[]
-  let out ← IO.Process.output
-    { cmd := "/usr/bin/shasum", args := #["-a", "256"] ++ paths.map (·.toString) }
-  if out.exitCode != 0 then return #[]
-  let sums := (out.stdout.splitOn "\n").filterMap fun l =>
-    (l.splitOn " ").head?.filter (·.length == 64)
-  if sums.length != libNames.size then return #[]
-  (libNames.zip sums.toArray).mapM fun (n, h) => do
+  let some sums ← Ideil.Rt.BuildHash.sha256Files paths | return #[]
+  (libNames.zip sums).mapM fun (n, h) => do
     return { name := n, bytes := (← (dir / n).metadata).byteSize.toNat, sha256 := h }
 
 /-- The `lib/lean` of the toolchain whose `lean` runs this code: the running executable's

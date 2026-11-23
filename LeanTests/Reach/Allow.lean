@@ -67,11 +67,9 @@ def classes : Array Class := #[
         "/usr/bin/open on a URL the scheme policy passed"⟩,
       ⟨`Ideil.Project.Tree, `Ideil.Project.Tree.trashWith, .user,
         "/usr/bin/trash on a path the user deletes"⟩,
-      ⟨`Ideil.Engine.RuntimePins, `Ideil.Engine.SharedRuntime.readPins, .build,
-        "shasum of the toolchain's runtime while IDEiL itself compiles; never at run time"⟩,
-      ⟨`Ideil.Kernel.CheckerPins, `Ideil.Kernel.readCheckerPins, .build,
-        "shasum of the toolchain's checker programs while IDEiL itself compiles; never at run \
-        time"⟩,
+      ⟨`Ideil.Rt.BuildHash, `Ideil.Rt.BuildHash.sha256Files, .build,
+        "shasum of the toolchain's runtime libraries and checker programs while IDEiL itself \
+        compiles (readPins, readCheckerPins); never at run time"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,
         "the extraction worker's entry under a project's own toolchain (`lean --run`): Lean's own \
         `findSysroot`, which asks `lean --print-prefix` when `LEAN_SYSROOT` is unset"⟩] },
