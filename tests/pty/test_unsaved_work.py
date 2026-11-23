@@ -300,13 +300,18 @@ class UnsavedWorkTest(unittest.TestCase):
         with open(os.path.join(self.proj, "lean-toolchain"), "w") as f:
             f.write(TOOLCHAIN)
         with open(os.path.join(self.proj, "lakefile.toml"), "w") as f:
-            f.write('name = "p"\ndefaultTargets = ["A"]\n[[lean_lib]]\nname = "A"\n')
+            f.write('name = "p"\ndefaultTargets = ["A", "C"]\n[[lean_lib]]\nname = "A"\n'
+                    '[[lean_lib]]\nname = "C"\n')
         apath = os.path.join(self.proj, "A.lean")
         with open(apath, "w") as f:
             f.write("theorem t : 1 + 1 = 2 := rfl\n")
+        # a second tab, so the tab row (where the marks are read) is shown
+        cpath = os.path.join(self.proj, "C.lean")
+        with open(cpath, "w") as f:
+            f.write("theorem c : 1 = 1 := rfl\n")
         r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        a = App([apath], 170, 34, env={"IDEIL_HOME": self.home, "IDEIL_ENGINE": "supervised",
+        a = App([apath, cpath], 170, 34, env={"IDEIL_HOME": self.home, "IDEIL_ENGINE": "supervised",
                                        "IDEIL_STATUS_BAR": "off"})
         self.apps.append(a)
         a.wait_for(r"A\.lean ✓✓", timeout=180)
