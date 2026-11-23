@@ -418,8 +418,8 @@ builds its site with that generator, whose
 *proved*, check marks and green fills follow its own rules: one checker behind them, or no replay
 at all. When IDEiL serves a site it reads which generator wrote it from the site's Project Stats
 page (its schema, which must be exactly 8, the schema of the generator IDEiL ships); for a site
-whose page has another schema (a site of the fork's Lean 4.35 revision has schema 7), or that has no such
-page, the row above the page in IDEiL's own window says *This site's marks come
+whose page has another schema (a site of the fork's Lean 4.35 revision has schema 7), or that
+has no such page, the row above the page in IDEiL's own window says *This site's marks come
 from the project's own generator (…); IDEiL has not checked them*, with the reason. VS Code has
 no such row. The page is the generator's own record: a generator that writes a false one is not
 detected, and a page opened in the system browser has no row. The generator reads the status from

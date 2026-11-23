@@ -24,8 +24,8 @@ fingerprint of `Ideil/Project/BlueprintCache.lean`; design `docs/design/site-ser
   `sessionStorage`, `restoreJs` puts them back on its next `done`); unchanged pages are left alone.
   Failure → the old site stays with `rebuild failed (exit N)`; when the generator refused the
   project's Comparator files (`ComparatorText.refused`), the message line names the rule broken
-  and, for the single-challenge layout, the fork's migration command. Build: Cancel → stale again, the
-  queue dropped (as Build: Cancel does for any build).
+  and, for the single-challenge layout, the fork's migration command. Build: Cancel → stale
+  again, the queue dropped (as Build: Cancel does for any build).
 * **Rebuild on save** (`blueprintAutoRebuild`, default on; Blueprint: Toggle Rebuild on Save): a
   save of a `.lean` / Lake file while the site is served schedules a check 2 s later
   (`BpAuto.noteSave`, the debounce restarts with every save); stale → rebuild. Saves during a build

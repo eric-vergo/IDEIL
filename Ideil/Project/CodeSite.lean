@@ -45,8 +45,8 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   (`layoutProblems?`: a project off it stops here, and the message line names the rule, with the
   fork's migration command for the single-challenge layout), each Comparator challenge built from
   its current source (`buildChallenges`), the data, the generator under the project's root at
-  utility class into an empty folder that then replaces the earlier site (`nextSite`, `replaceSite`), then
-  the record (`site.json`): the module keys the data was read with and the
+  utility class into an empty folder that then replaces the earlier site (`nextSite`,
+  `replaceSite`), then the record (`site.json`): the module keys the data was read with and the
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
   the project's Lean installation as `LEAN_SYSROOT` (`sysrootOf?`; none when it is not installed,
   and then no checker is found). On every generation it loads the project's compiled modules in a

@@ -324,6 +324,9 @@ def classes : Array Class := #[
         "the generator among the root's .lean files"⟩,
       ⟨`Ideil.Project.BlueprintCache, `Ideil.Project.BlueprintCache.statsInputs, .flat,
         "the README, licence and comparator.json at the root (the walk itself: walkWith)"⟩,
+      ⟨`Ideil.Project.ComparatorLayout, `Ideil.Project.ComparatorLayout.challenges, .flat,
+        "the names in the project's real folder Comparator/, at most twice the 64 challenges the \
+        generator accepts, links not followed"⟩,
       ⟨`Ideil.Project.Library, `Ideil.Project.Library.sizeOf, .ownRules,
         "a downloaded book's disk use: by lstat, never follows a link, depth 64, and counts its \
         .git on purpose"⟩,

@@ -585,7 +585,8 @@ def realTiming (check : Check) : IO Unit := do
 
 /-- A site with the Project Stats page: the files the page reads and no chapter imports (the
 README, the licence, a `comparator.json`, an unimported module such as a Comparator challenge,
-any file in a challenge's folder `Comparator/<Name>/`) make it stale, naming the page; without the page they do not count. -/
+any file in a challenge's folder `Comparator/<Name>/`) make it stale, naming the page; without
+the page they do not count. -/
 private def statsPage (check : Check) : IO Unit := do
   let root ← Ideil.Rt.IO.createTempDir
   try

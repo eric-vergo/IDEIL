@@ -480,13 +480,13 @@ single-challenge layout rule L1 and the fork's `comparator-migrate` command as t
 nothing, and the generator's lines go to the Build panel; the words are the pure module
 {api}`Ideil.UI.ComparatorText`, which also words a refused `vbp build` of a written
 blueprint). Which modules are challenges {api}`Ideil.Project.ComparatorLayout` says from names
-and kinds alone (the real folders `Comparator/<Name>/` with a challenge's name holding `Challenge.lean`; it reads no file's
-content). It then builds each Comparator challenge
+and kinds alone (the real folders `Comparator/<Name>/` with a challenge's name holding
+`Challenge.lean`; it reads no file's content). It then builds each Comparator challenge
 ({name}`Ideil.Project.CodeSite.buildChallenges`: `lake build` of each challenge module, trusted
 folders only), and runs the extraction (trust first), writes the data in the fork's format beside
-the auto-blueprint's cache (`code-site.json`), runs the generator under the project's root at utility
-class into `<cache>/<project>/site/` (when no challenge built, the generator is told why with
-`--challenge-not-built` and each band says
+the auto-blueprint's cache (`code-site.json`), runs the generator under the project's root at
+utility class into `<cache>/<project>/site/` (when no challenge built, the generator is told why
+with `--challenge-not-built` and each band says
 it was not compared; when some built, every challenge is compared and the generator's own
 build-record check reports an unbuilt one as not compared on its band; a generator that does not
 know
@@ -862,7 +862,8 @@ tag := "arch-sites-modules"
   Whose rules a served blueprint site's marks follow: the site's Project Stats page read when it
   is served ({name}`Ideil.UI.SiteMarks.ofStatsPage`: schema exactly 8, the shipped generator's
   ({name}`Ideil.UI.SiteMarks.twoCheckerSchema`), or not known: a site of the fork's Lean 4.35
-  revision, of schema 7, is not known), for the web tab's frame line ({name}`Ideil.UI.State.siteNote?`).
+  revision, of schema 7, is not known), for the web tab's frame line
+  ({name}`Ideil.UI.State.siteNote?`).
 
 : {api}`Ideil.Project.OwnSource`
 

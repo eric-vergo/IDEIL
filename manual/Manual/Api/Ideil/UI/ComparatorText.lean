@@ -19,7 +19,7 @@ tag := "api-Ideil.UI.ComparatorText"
 shortTitle := "UI.ComparatorText"
 %%%
 
-*Layer:* {ref "api-layer-ui"}[UI]
+*Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-sites"}[Blueprints and Sites]
 
 {apiModule Ideil.UI.ComparatorText}
 

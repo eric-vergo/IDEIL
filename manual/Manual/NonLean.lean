@@ -1695,7 +1695,7 @@ file := "Test-suites-and-harness"
   files, runs `scripts/gui-drive.sh` and reports. Why not Lean: Shell, not Lean: it is the suite
   runner that prepares fixture projects and runs the built app from outside through gui-drive.sh.
   Licence: Apache-2.0. Defines `run`, `bpproj`, `bpenv`, `books_page`, `books_refused`,
-  `known_flow`, `stop_fakebp`.
+  `known_flow`, `stop_fakebp`, `flow_vbp`, `figures_site`.
 
 : `tests/gui/nodeview_flow.py` (code)
 

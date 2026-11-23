@@ -311,8 +311,8 @@ def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool 
 /-- Update hook: a root with a detected blueprint but no site is asked whether it is a Verso
 one (once, on a tick: the blueprint mirror is applied there); the end of a Lake build while the
 generated site is shown asks whether it is stale, and so does a save of a file of the project
-that is not a Lean file or is one of its Comparator challenges (`savesStatementsSource`: the informal
-statements' sources and the headline's), with the same
+that is not a Lean file or is one of its Comparator challenges (`savesStatementsSource`: the
+informal statements' sources and the headline's), with the same
 debounce as a Verso blueprint's rebuild on save (`BpAuto.debounceMs`); a generation that waits for
 another one is asked again (`codeSiteRetryMs`). -/
 def codeSiteKick (s : State) (e : Ideil.Term.Event) (cmds : Array Cmd := #[]) :

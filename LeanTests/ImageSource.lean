@@ -317,9 +317,11 @@ def run (check : Check) : IO Unit := do
     ((prow.splitOn "recorded: proved by A.B.f_spec A.B.g_spec, not checked by IDEiL").length == 2 &&
       (ImageSource.row illus.get!).endsWith "recorded: illustration") prow
   -- the manifest's standing must be the file's
-  let withStanding := entry.replace "\"version\":" "\"standing\":\"proved\",\"proves\":\"X\",\"version\":"
+  let withStanding := entry.replace "\"version\":"
+    "\"standing\":\"proved\",\"proves\":\"X\",\"version\":"
   ck "manifest: the hash with a standing the file does not record differs"
-    ((entry.splitOn "\"version\":").length == 2 && verdict (only [withStanding]) rel sha == .differs)
+    ((entry.splitOn "\"version\":").length == 2 &&
+      verdict (only [withStanding]) rel sha == .differs)
     withStanding
   ck "manifest: a standing that is not well formed is invalid"
     (verdict (only [entry.replace "\"version\":" "\"standing\":\"proved\",\"version\":"]) rel sha
