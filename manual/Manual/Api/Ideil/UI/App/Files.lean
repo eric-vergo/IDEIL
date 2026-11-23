@@ -74,6 +74,10 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.imageVerdict}
 
+{apiDecl Ideil.UI.figurePageSlug}
+
+{apiDecl Ideil.UI.figurePage?}
+
 {apiDecl Ideil.UI.readImage}
 
 {apiDecl Ideil.UI.probeImage}

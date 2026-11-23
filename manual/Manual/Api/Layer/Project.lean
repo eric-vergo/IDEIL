@@ -17,6 +17,7 @@ import Manual.Api.Ideil.Project.CacheDir
 import Manual.Api.Ideil.Project.CodeSite
 import Manual.Api.Ideil.Project.CodeSiteStatements
 import Manual.Api.Ideil.Project.CodeSiteTex
+import Manual.Api.Ideil.Project.ComparatorLayout
 import Manual.Api.Ideil.Project.Config
 import Manual.Api.Ideil.Project.ConfigDir
 import Manual.Api.Ideil.Project.DefaultTarget
@@ -88,6 +89,8 @@ modules, with the title of each module's docstring:
   statements of a generated blueprint site
 * {ref "api-Ideil.Project.CodeSiteTex"}[`Ideil.Project.CodeSiteTex`] — Informal statements from TeX:
   leanblueprint's environments, macros and prose
+* {ref "api-Ideil.Project.ComparatorLayout"}[`Ideil.Project.ComparatorLayout`] — A project's
+  Comparator challenges, as IDEiL finds them
 * {ref "api-Ideil.Project.Config"}[`Ideil.Project.Config`] — UI config file
 * {ref "api-Ideil.Project.ConfigDir"}[`Ideil.Project.ConfigDir`] — Settings-file plumbing
 * {ref "api-Ideil.Project.DefaultTarget"}[`Ideil.Project.DefaultTarget`] — What a plain `lake build`
@@ -158,6 +161,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.Project.CodeSiteStatements}
 
 {include 1 Manual.Api.Ideil.Project.CodeSiteTex}
+
+{include 1 Manual.Api.Ideil.Project.ComparatorLayout}
 
 {include 1 Manual.Api.Ideil.Project.Config}
 

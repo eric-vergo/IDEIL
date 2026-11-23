@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.ImageSource-types"
 
 {apiDecl Ideil.UI.ManifestVerdict}
 
+{apiDecl Ideil.UI.Standing}
+
 {apiDecl Ideil.UI.ImageSource}
 
 # Definitions
@@ -53,6 +55,8 @@ tag := "api-Ideil.UI.ImageSource-defs"
 
 {apiDecl Ideil.UI.ImageSource.natField?}
 
+{apiDecl Ideil.UI.ImageSource.standingOf?}
+
 {apiDecl Ideil.UI.ImageSource.ofFields?}
 
 {apiDecl Ideil.UI.ImageSource.keyword}
@@ -74,5 +78,7 @@ tag := "api-Ideil.UI.ImageSource-defs"
 {apiDecl Ideil.UI.ImageSource.shown}
 
 {apiDecl Ideil.UI.ImageSource.shortFingerprint}
+
+{apiDecl Ideil.UI.Standing.text}
 
 {apiDecl Ideil.UI.ImageSource.row}

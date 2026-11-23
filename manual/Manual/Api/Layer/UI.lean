@@ -15,6 +15,7 @@ import Manual.Api.Ideil.UI.CodeActions
 import Manual.Api.Ideil.UI.Codicon
 import Manual.Api.Ideil.UI.ColorPicker
 import Manual.Api.Ideil.UI.Commands
+import Manual.Api.Ideil.UI.ComparatorText
 import Manual.Api.Ideil.UI.Completion
 import Manual.Api.Ideil.UI.Config
 import Manual.Api.Ideil.UI.ContextMenu
@@ -260,6 +261,8 @@ modules, with the title of each module's docstring:
   (generated; do not edit)
 * {ref "api-Ideil.UI.ColorPicker"}[`Ideil.UI.ColorPicker`] — Colour picker
 * {ref "api-Ideil.UI.Commands"}[`Ideil.UI.Commands`] — Commands
+* {ref "api-Ideil.UI.ComparatorText"}[`Ideil.UI.ComparatorText`] — What IDEiL says of Comparator
+  files off the generator's layout
 * {ref "api-Ideil.UI.Completion"}[`Ideil.UI.Completion`] — Completion popup
 * {ref "api-Ideil.UI.Config"}[`Ideil.UI.Config`] — UI config
 * {ref "api-Ideil.UI.ContextMenu"}[`Ideil.UI.ContextMenu`] — Context menus
@@ -550,6 +553,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.ColorPicker}
 
 {include 1 Manual.Api.Ideil.UI.Commands}
+
+{include 1 Manual.Api.Ideil.UI.ComparatorText}
 
 {include 1 Manual.Api.Ideil.UI.Completion}
 

@@ -108,13 +108,19 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.runGenerator}
 
-{apiDecl Ideil.Project.CodeSite.challengeWithSource?}
+{apiDecl Ideil.Project.CodeSite.Challenge.module}
 
-{apiDecl Ideil.Project.CodeSite.challengeModule?}
+{apiDecl Ideil.Project.CodeSite.challengesOf}
 
-{apiDecl Ideil.Project.CodeSite.challengeSource?}
+{apiDecl Ideil.Project.CodeSite.challengeSources}
 
 {apiDecl Ideil.Project.CodeSite.buildChallenge}
+
+{apiDecl Ideil.Project.CodeSite.buildChallenges}
+
+{apiDecl Ideil.Project.CodeSite.comparisonOf}
+
+{apiDecl Ideil.Project.CodeSite.layoutProblems?}
 
 {apiDecl Ideil.Project.CodeSite.statsPage}
 

@@ -32,6 +32,8 @@ tag := "api-Ideil.UI.RunImageSource-defs"
 
 {apiDecl Ideil.UI.State.imageSourceJump}
 
+{apiDecl Ideil.UI.State.imageFigurePage}
+
 {apiDecl Ideil.UI.State.imageSourceKey}
 
 {apiDecl Ideil.UI.State.imageSourceMouse}
