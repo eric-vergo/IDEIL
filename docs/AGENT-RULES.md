@@ -180,7 +180,7 @@ A batch does not run `bash scripts/qa.sh` or `bash scripts/accept.sh` unless its
 agent the round's plan names) runs `qa.sh --quick`, the whole suites and the full manual build on main after
 every three or four landings, and
 the full acceptance runs on main at the end of the round. `qa.sh` is the whole gate (the build, the unit and stub
-suites in shards, the pty suite, the engine suite, the fuzz stage, the proofs with their kernel replay, the static
+suites in shards, the pty suite, the engine suite, the fuzz stage, the proofs with con-leche's check of their export, the static
 checks, the documentation checks, the theme and icon syncs, the crash-dump check); `accept.sh` adds the bundles of
 both builds, the GUI suites, the menu check, idle CPU, the trust and elan-default rows and the home guard, reports
 a check it cannot make as a `SKIPPED` row, and ends `ACCEPT PASS` only when every check passed (`--selftest`
