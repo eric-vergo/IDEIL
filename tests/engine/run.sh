@@ -669,6 +669,17 @@ if [ -f /tmp/rok5/lake-manifest.json ] && [ -d /tmp/rok5/.lake/packages/verso-sl
   "$bin" --engine supervised --timeout 300000 --diags "$rk/rok/RokickiConstant/F3Scratch.lean" >"$out/rok-scratch.diags" 2>"$out/rok-scratch.diags.err"
   if grep -q "^4:" "$out/rok-scratch.diags" && ! grep -qi "unknown module\|import" "$out/rok-scratch.diags"; then pass=$((pass+1)); else
     fail=$((fail+1)); echo "FAIL rok scratch [supervised]: want norm_num's error on line 4 and no import error"; sed 's/^/    /' "$out/rok-scratch.diags" "$out/rok-scratch.diags.err" | head -20; fi
+  # Verso documents (tests/fixtures/verso-doc: lists first, last and nested, an ordered list, code
+  # blocks, a table, headers) and the project's own chapter are wholly seen: every command
+  # finished, no item the re-check leaves out (a list opens with an atom without a position)
+  vd="$rk/rok/blueprint/RokickiBlueprint"
+  for f in "$root"/tests/fixtures/verso-doc/*.lean "$vd/Introduction.lean"; do
+    b="$(basename "$f" .lean)"; [ -e "$vd/$b.lean" ] || cp "$f" "$vd/$b.lean"
+    o="$out/rok-verso-$b.status"
+    "$bin" --timeout 300000 --decl-status "$vd/$b.lean" >"$o" 2>"$o.err"; rc=$?
+    if [ $rc -eq 0 ] && grep -q 'complete=true' "$o" && ! grep -q 'unjudged=' "$o"; then pass=$((pass+1)); else
+      fail=$((fail+1)); echo "FAIL rok verso $b: want every command seen (exit $rc)"; sed 's/^/    /' "$o" "$o.err" | head -20; fi
+  done
   rm -rf "$rk"
 else
   echo "SKIP rok (real project: /tmp/rok5 absent)"

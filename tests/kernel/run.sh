@@ -87,6 +87,10 @@ expect unjudged-recall "$uj/Recall.lean" 0 \
 expect unjudged-not-kept "$uj/NotKept.lean" 0 'not judged: t4, whose constant was not kept \(line 6\)$'
 unseen='a command with no record of what it elaborated'
 expect unjudged-unseen "$uj/InfoOff.lean" 0 "not judged: $unseen \\(line 5\\), $unseen \\(line 6\\)\$"
+# a command whose first token has no position (a genre's parser can make one: Verso's lists) is
+# seen; one that switches the trees off is not, and is placed at its first token with a position
+expect unjudged-positionless "$uj/Positionless.lean" 0 \
+  "not judged: $unseen \\(line 16\\), $unseen \\(line 17\\)\$"
 "$bin" --check "$uj/Recursion.lean" >"$out/unjudged-none.out" 2>&1; rc=$?
 if [ "$rc" -eq 0 ] && grep -q 'con-leche: accepted' "$out/unjudged-none.out" &&
     ! grep -q 'not judged' "$out/unjudged-none.out"; then ok "unjudged-none-for-recursion"

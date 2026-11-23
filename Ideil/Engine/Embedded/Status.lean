@@ -125,6 +125,23 @@ def stxRange (text : FileMap) (stx : Syntax) : Option Range := do
   let r ← stx.getRange?
   return ⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩
 
+/-- The position of the first token of `stx` that has one. Unlike `Syntax.getPos?`, which reads
+only the first token, it looks past tokens without a position: a parser can open a command with
+an atom it made up (Verso's lists begin with one). Stops at the first token found. -/
+partial def firstTokenPos? : Syntax → Option String.Pos.Raw
+  | .node _ _ args => args.findSome? firstTokenPos?
+  | stx => stx.getPos?
+
+/-- The end of the last token of `stx` that has a position (`firstTokenPos?` from the end). -/
+partial def lastTokenTailPos? : Syntax → Option String.Pos.Raw
+  | .node _ _ args => args.findSomeRev? lastTokenTailPos?
+  | stx => stx.getTailPos?
+
+/-- The codepoint range of `stx` from its first to its last token that has a position
+(`firstTokenPos?`); `none` when no token has one. -/
+def tokenRange (text : FileMap) (stx : Syntax) : Option Range := do
+  return ⟨Pos.ofUtf8 text (← firstTokenPos? stx), Pos.ofUtf8 text (← lastTokenTailPos? stx)⟩
+
 /-- The declarations of one command: the declaration case of the toolchain's
 `handleDocumentSymbol.toDocumentSymbols` (`declId`, anonymous `instance` named
 `instance : C α`, `isIdOrAtom?` fallback, e.g. `example`), plus `mutual` blocks, whose
@@ -263,17 +280,19 @@ partial def infoRoot : InfoTree → InfoTree
 
 /-- What the information tree `tree?` of the command `cmd` says Lean elaborated beyond the
 command itself (`Found`), and whether the tree records `cmd` (its root is the `CommandInfo` of
-syntax of `cmd`'s kind at `cmd`'s position). The command's own declarations (`declsOfStx`) are
-not in `Found.examples`; a tree that does not record `cmd` is walked whole. A hole of the tree
-(information Lean never filled in, such as that of a `decreasing_by` proof) holds nothing to
-read. -/
+syntax of `cmd`'s kind whose first token with a position is `cmd`'s, `firstTokenPos?`; a command
+none of whose tokens has a position is never recorded). The command's own declarations
+(`declsOfStx`) are not in `Found.examples`; a tree that does not record `cmd` is walked whole. A
+hole of the tree (information Lean never filled in, such as that of a `decreasing_by` proof)
+holds nothing to read. -/
 def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found × Bool :=
   match tree? with
   | none => ({}, false)
   | some tree =>
     match infoRoot tree with
     | .node (.ofCommandInfo ci) cs =>
-      if ci.stx.getKind == cmd.getKind && ci.stx.getPos? == cmd.getPos? && cmd.getPos?.isSome then
+      let at? := firstTokenPos? cmd
+      if ci.stx.getKind == cmd.getKind && firstTokenPos? ci.stx == at? && at?.isSome then
         (cs.foldl (fun acc c => walkInfo env c (isDeclCmd ci.stx) (holdsExample ci.stx) acc) {},
           true)
       else (walkInfo env tree false false {}, false)
@@ -291,7 +310,7 @@ def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
   let rootStx? : Option Syntax := tree?.bind fun t => match infoRoot t with
     | .node (.ofCommandInfo ci) _ => some ci.stx
     | _ => none
-  let at? := stxRange text cmd <|> rootStx?.bind (stxRange text)
+  let at? := tokenRange text cmd <|> rootStx?.bind (tokenRange text)
   let (found, seen) := foundOf env cmd tree?
   -- the end of the input elaborates nothing (`elabEoi`)
   let seen := cmd.isOfKind ``Lean.Parser.Command.eoi ||
