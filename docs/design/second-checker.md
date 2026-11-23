@@ -192,7 +192,12 @@ put back: `recall` (it elaborates a `noncomputable def _recall_…` inside `with
 elaborator that does the same. **A command not seen** (`unseenCmd`): its tree is missing, its root is not the
 `CommandInfo` of the command itself (information trees switched off by an earlier command, which leaves the trees
 empty; `set_option internal.cmdlineSnapshots true`, which drops the command's syntax from the snapshot), or
-information trees are off when it ends. Each makes the file `K∅`, never `✓✓`. The end of the input elaborates
+information trees are off when it ends. Each makes the file `K∅`, never `✓✓`. The root is the command itself
+when its syntax has the command's kind and the same first token with a position (`firstTokenPos?`): a parser may
+open a command with an atom it made up, which has none (Verso's lists begin with one, so a document's list block
+is such a command), and such a command is told by its first token that has one; a command no token of which has a
+position is never the root of a tree. Comparing the whole syntax was set aside: it costs as much as the command is
+long, and the first placed token already tells two commands of one file apart. The end of the input elaborates
 nothing and is never one; a hole of a tree (information Lean never filled in, as for a `decreasing_by` proof) holds
 nothing to read and is not one either.
 
