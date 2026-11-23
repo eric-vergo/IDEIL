@@ -197,13 +197,15 @@ class _Project:
         a.wait_until(lambda x: self.markers(x, 10).strip() == "", "no error markers", 40)
 
     def test_kernel_check_in_project(self):
-        """The kernel check after opening still runs on a file that imports the package (not
-        applicable with the external engine).
+        """The second checker's check after opening still runs on a file that imports the package
+        (not applicable with the external engine). The file holds an `example`, which the export
+        leaves out: the acceptance is of the judged part, with the counts and no tick.
         """
         # The check after open works on a file that imports the package
         a = self.app(os.path.join(self.built, "Lakeproj", "B.lean"), cols=160)
         self.idle(a)
-        want = "check: con-leche ✓" if self.ENGINE == "embedded" else "check: n/a (external)"
+        want = ("check: partly judged: con-leche accepted 1, 1 not judged"
+                if self.ENGINE == "embedded" else "check: n/a (external)")
         a.wait_until(lambda x: want in x.row(STATUS_ROW), want, 30)
 
     def test_foreign_toolchain_shown(self):
