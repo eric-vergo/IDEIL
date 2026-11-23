@@ -47,8 +47,9 @@ against `Local.runSeen`: its memory limit, a loop that did not stop, also while 
 hidden). Every answer of a background task carries the epoch it was asked at and counts only at
 that epoch, so nothing a process said is read as said by the one after it.
 
-An answer that asserts something of one version of the text (the re-check's verdict) is reported only while the engine still holds the text the question was asked of. The op epoch
-alone does not say so: it moves when an op ends, while `Local.sentGen`, the generation every
+An answer that asserts something of one version of the text (the re-check's verdict) is reported
+only while the engine still holds the text the question was asked of. The op epoch alone does not
+say so: it moves when an op ends, while `Local.sentGen`, the generation every
 report names, moves when the op starts. So such an answer also needs no op in flight and the
 generation its question started at (`Local.checkRunGen?`); otherwise an
 answer about the text before an edit, arriving while the edit is on its way to the engine, would

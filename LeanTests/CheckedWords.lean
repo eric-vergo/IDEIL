@@ -167,7 +167,8 @@ def auditChecks (check : Check) : IO Unit := do
       text .notRun == "theorem t: no errors reported by Lean's elaborator; not checked by a \
         second checker" &&
       text .pending == "theorem t: no errors reported by Lean's elaborator, second check pending" &&
-      text .failed == "theorem t: no errors reported by Lean's elaborator, rejected by the re-check")
+      text .failed ==
+        "theorem t: no errors reported by Lean's elaborator, rejected by the re-check")
     (text .verified)
 
 /-- The note of an editor that cannot start the supervised engine (the terminal editor that the

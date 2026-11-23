@@ -116,7 +116,8 @@ def main : IO UInt32 := do
     (let cut := String.intercalate "\n" ((oneThm.splitOn "\n").take 3) ++ "\n"
      (Verify.coverageProblem? (Verify.census cut) #[`t]).isSome)
   report "a file cut inside a line is refused"
-    ((Verify.coverageProblem? (Verify.census (oneThm.take (oneThm.length - 5)).toString) #[`t]).isSome)
+    (let cut := (oneThm.take (oneThm.length - 5)).toString
+     (Verify.coverageProblem? (Verify.census cut) #[`t]).isSome)
   report "a whole export covering the judged name passes"
     ((Verify.coverageProblem? c #[`t]).isNone && (Verify.coverageProblem? c #[`u]).isSome)
   -- 3. the worker count and the pin

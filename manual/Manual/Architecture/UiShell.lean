@@ -196,8 +196,9 @@ restored in a `finally`, before the engine is shut down, so a slow shutdown neve
 in raw mode.
 
 {api}`Main` parses the command line, picks the engine and the checker (`con-leche` or `off`; flag,
-then environment variable, then default), creates the bridge and runs the editor; {api}`Ideil.UI.Launch`
-holds what both executables decide before the bridge exists: the default engine (the supervised
+then environment variable, then default), creates the bridge and runs the editor;
+{api}`Ideil.UI.Launch` holds what both executables decide before the bridge exists: the default
+engine (the supervised
 worker, {ref "arch-engine"}[The Engines]), the start message of the first tab, and that a single
 unreadable path opens with no engine.
 

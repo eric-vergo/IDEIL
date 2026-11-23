@@ -8,7 +8,8 @@ import Ideil.UI.State.Groups
 # A Lean tab's check state
 
 What a Lean tab says about its file's check while the status bar is hidden (`LayoutPrefs.statusBar`
-off): the status bar's engine and check items and the problem counts are then not on screen, so each tab of a Lean file carries them (and a read-only file a lock, where the bar said
+off): the status bar's engine and check items and the problem counts are then not on screen, so each
+tab of a Lean file carries them (and a read-only file a lock, where the bar said
 `[read-only]`) (VS Code's problem decorations on tabs: the label in the error or warning colour and
 the count after it, `workbench.editor.decorations.colors` and `.badges`), with the states VS Code
 has no item for (checking, the re-check's verdict pending, rejected or not given, checked, stopped,
@@ -194,8 +195,8 @@ def describe : TabCheck → String
 
 /-- The terminal's style of a tab's check mark (`TabCheck.mark`): errors, the re-check's rejection
 and a stopped worker in the error colour; warnings, restricted mode and no verdict of the re-check
-in the warning colour; re-checked and accepted in the success colour; everything else stays dim (`none`),
-also the dash of a text no second checker has checked, which is never drawn in the success
+in the warning colour; re-checked and accepted in the success colour; everything else stays dim
+(`none`), also the dash of a text no second checker has checked, which is never drawn in the success
 colour. -/
 def style? (th : Theme) : TabCheck → Option Style
   | .errors .. | .stopped | .kernelRejected _ => some { fg := (th.diag .error).fg }

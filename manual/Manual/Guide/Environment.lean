@@ -40,8 +40,8 @@ second checker's verdict is taken only from the checker program this IDEiL was b
 build records the size and SHA-256 of `con-leche`. IDEiL reads that program once, compares
 those bytes with the record and runs the same bytes from a private folder it makes for the run;
 a program that differs gives `check: n/a` with the reason (`unavailable:` on the command line),
-never a tick. The same holds for the runtime libraries the supervised engine's worker loads from that
-folder: they must be the build's, or the worker that carries its own runtime is used.
+never a tick. The same holds for the runtime libraries the supervised engine's worker loads from
+that folder: they must be the build's, or the worker that carries its own runtime is used.
 
 :::table +header
 * * Variable

@@ -84,16 +84,18 @@ The rule is a pure function, so it is evaluated here:
 ```lean (name := judgeEx)
 open Ideil.Kernel.Verify in
 #eval do
-  let out := "con-leche: accepted 24 declarations (--verified)\n"
-  IO.println (judge 24 2 (some 0) out "").label
+  let ok := "con-leche: accepted 24 declarations\n"
+  let fuel := "con-leche: fuel exhausted: whnfCore"
+  let dec := "con-leche: declined: uses sorryAx"
+  IO.println (judge 24 2 (some 0) ok "").label
   IO.println (judge 24 2 (some 0) "" "").label
-  IO.println (judge 24 2 (some 3) "" "con-leche: fuel exhausted: whnfCore").label
-  IO.println (judge 24 2 (some 2) "" "con-leche: declined: uses sorryAx").label
+  IO.println (judge 24 2 (some 3) "" fuel).label
+  IO.println (judge 24 2 (some 2) "" dec).label
 ```
 
 ```leanOutput judgeEx
 check: con-leche ✓ 24 (0 ms)
-check: error: con-leche exited 0 without saying it accepted the export
+check: error: con-leche exited 0 without its verdict line
 check: no answer: fuel exhausted: whnfCore
 check: skipped: the file uses sorry
 ```

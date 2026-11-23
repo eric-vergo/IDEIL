@@ -169,8 +169,9 @@ tag := "marks-editor"
     dim colour, because nothing confirms a file while you are not looking at it. The warning
     colour of `K-` (the re-check gave no verdict) goes with it, as its claim of a clean check
     does; it is back when the tab is shown. A rejection by the re-check (`K✗`), errors and
-    warnings stay on a hidden tab, as do `?`, `Δ`, `⊘` and `L?`. The dot sits right after the name; an unsaved
-    tab's larger dot is at the tab's right edge, where its close button goes. Show the tab and
+    warnings stay on a hidden tab, as do `?`, `Δ`, `⊘` and `L?`. The dot sits right after the name;
+    an unsaved tab's larger dot is at the tab's right edge, where its close button goes. Show the
+    tab and
     its engine is asked again before any tick is drawn; when nothing changed the tick is back at
     once, without a new check of the file
   * that the file is checked now, or that a second checker accepted it: a hidden tab never

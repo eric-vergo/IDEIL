@@ -22,7 +22,8 @@ project on Lean 4.35.0 (IDEiL's own engine) or lean-beam (Lean 4.36 and newer).
   re-check, declaration status, the Comparator audit, hovers inside the goals, spans of the
   printed goals): `ownEngineOnly`, `needsOwnEngine`; the ones that need lean-beam's requests:
   `needsBeam`.
-* The status bar's tag of the engine item (`routeTag`), the check item (`checkLabel`), the message on the first open of such a project (`banner`), the toolchain
+* The status bar's tag of the engine item (`routeTag`), the check item (`checkLabel`), the message
+on the first open of such a project (`banner`), the toolchain
   problems of a project without a `lean-toolchain` file (`noToolchain`, `elanNotInstalled`), and
   the warning when the project's toolchain cannot be used and the file is checked outside the
   project (`notInstalled`, `outsideProject`).

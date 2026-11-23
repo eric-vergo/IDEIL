@@ -134,11 +134,13 @@ error, as the real program words them (`tests/kernel/run.sh` measures each). -/
 def checkerAnswer (text : String) : UInt32 × String × String :=
   let has (c : Char) := text.toList.contains c
   if has 'F' then
-    (1, "", "con-leche: invalid: type mismatch in theorem standIn [at theorem standIn, fold       position 3] (--verified) t=0.0s\n")
+    (1, "", "con-leche: invalid: type mismatch in theorem standIn [at theorem standIn, fold \
+      position 3] (--verified) t=0.0s\n")
   else if has 'X' then
     (1, "", "uncaught exception: no such file or directory (error code: 2)\n  file: x.ndjson\n")
   else if has 'N' then
-    (3, "", "con-leche: internal error: fuel exhausted: whnfCore [at theorem standIn, fold       position 3] (--verified) t=3.6s\n")
+    (3, "", "con-leche: internal error: fuel exhausted: whnfCore [at theorem standIn, fold \
+      position 3] (--verified) t=3.6s\n")
   else if has 'Z' then (0, "con-leche: accepted 0 declarations (--verified)\n", "")
   else if has 'S' then (0, "con-leche: accepted 1 declarations (--verified)\n", "")
   else (0, s!"con-leche: accepted {standInRecords.1} declarations (--verified)\n", "")
@@ -2527,7 +2529,8 @@ def diskUnits (check : Check) : IO Unit :=
         (sh.st.docs[1]!.buf.lines == #["shown"] && sh.st.docs[1]!.doc.dirty &&
           sh.st.docs[1]!.editGen != s1.docs[1]!.editGen &&
           !(sh.st.tabCheck? 1 matches some (.passed _) | some (.elaborated _)) &&
-          (sh.st.message.splitOn "B.lean: the file changed on disk and cannot be read").length == 2 &&
+          (sh.st.message.splitOn "B.lean: the file changed on disk and cannot be read").length ==
+            2 &&
           sh2.st.docs[1]!.editGen == sh.st.docs[1]!.editGen)
         s!"{repr (sh.st.tabCheck? 1)} {sh.st.message}"
     finally Ideil.Project.Trust.override.set old

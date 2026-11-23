@@ -63,8 +63,9 @@ deriving Repr, BEq, Inhabited
 sorry, `!` a warning, `⟳` still elaborating, `✓✓` (`proved`, the only tick) accepted by con-leche
 in this version with everything it uses (the re-check after a save), a theorem and a definition
 alike, `–` (`elaborated`, a dash, never the success colour) a proof Lean's elaborator finished
-without an error that con-leche has not accepted; nothing for a plain `ok` declaration that no second checker has seen, and nothing positive
-for any declaration of a file the re-check rejected. -/
+without an error that con-leche has not accepted; nothing for a plain `ok` declaration that no
+second checker has seen, and nothing positive for any declaration of a file the re-check rejected.
+-/
 def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   if d.status == .error || d.kernel == .failed then some ("✗", .failed)
   else if d.status == .sorry then some ("?", .sorry)

@@ -69,6 +69,19 @@ def framing (check : Check) : IO Unit := do
   let got ← readOne [long]
   check "external framing: a header line over the cap is refused"
     (got.startsWith "error: LSP header line longer") (got.take 60).toString
+  -- the cap holds also when the line's newline comes in the same read, and for one byte a read
+  let withNl ← readOne [long ++ "\r\n\r\nab"]
+  check "external framing: a header line over the cap is refused when its newline has come"
+    (withNl.startsWith "error: LSP header line longer") (withNl.take 60).toString
+  let bytes := ((long ++ "\r\n").toList.map (String.singleton ·))
+  let oneByOne ← readOne bytes
+  check "external framing: a header line over the cap read one byte at a time is refused"
+    (oneByOne.startsWith "error: LSP header line longer") (oneByOne.take 60).toString
+  let near := String.ofList (List.replicate (Client.maxHeaderLineBytes - 40) 'x')
+  let ok ← readOne ((("X-Pad: " ++ near ++ "\r\nContent-Length: 2\r\n\r\nab").toList.map
+    (String.singleton ·)))
+  check "external framing: a long header line read one byte at a time, under the cap, is read"
+    (ok == "ab") (ok.take 60).toString
   -- two frames in one read, then the second after the first
   let two := "Content-Length: 1\r\n\r\naContent-Length: 2\r\n\r\nbc"
   let fr ← Client.FrameReader.new (← source [two.toUTF8])

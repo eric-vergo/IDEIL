@@ -161,7 +161,7 @@ PLANTS = {
     "accept-without-count": ("the re-check's exit 0 is an acceptance without con-leche's verdict "
                              "line", [
                                  (VERIFY, "    | none => { base with reason := \"con-leche exited 0 "
-                                  "without saying it accepted the export\" }",
+                                  "without its verdict line\" }",
                                   "    | none => { base with outcome := .accepted }"),
                                  (VERIFY, "      if n ≥ records then { base with outcome := .accepted, "
                                   "accepted := n }", "      if true then { base with outcome := "

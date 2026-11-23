@@ -368,8 +368,9 @@ def sharedRuntimeLinkArgs : Array String :=
   #["-lleanshared", "-lleanshared_1", "-lleanshared_2", "-lInit_shared", "-lLake_shared",
     "-Wl,-install_name,@rpath/libideil_engine.dylib", "-Wl,-dead_strip"]
 
-/-- The engine library: the objects of `ideil-engine` (the same modules and extern libraries) and `c/ideil_engine_entry.c`, linked against the Lean toolchain's shared runtime
-(`libleanshared.dylib` and its companions, `libInit_shared.dylib`, `libLake_shared.dylib`) as
+/-- The engine library: the objects of `ideil-engine` (the same modules and extern libraries) and
+`c/ideil_engine_entry.c`, linked against the Lean toolchain's shared runtime (`libleanshared.dylib`
+and its companions, `libInit_shared.dylib`, `libLake_shared.dylib`) as
 Lake links a plugin, instead of carrying the runtime as `ideil-engine` does. Its install name is
 `@rpath/libideil_engine.dylib` and it has no rpath: no builder's path is in it. It is only ever
 loaded by `ideil-engine-rt`, which loads those libraries first. -/

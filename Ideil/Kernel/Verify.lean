@@ -154,14 +154,15 @@ def census (nd : String) : Census := Id.run do
         | return { out with problem? := some "a name record is not JSON" }
       let some i := ((o.getObjVal? "in").bind (·.getNat?)).toOption
         | return { out with problem? := some "a name record has no index" }
-      let n? : Option Name := match (o.getObjVal? "str").toOption, (o.getObjVal? "num").toOption with
-        | some s, _ => do
-          let p ← nameAt names (← (s.getObjVal? "pre").toOption)
-          return .str p (← (s.getObjVal? "str" >>= (·.getStr?)).toOption)
-        | none, some n => do
-          let p ← nameAt names (← (n.getObjVal? "pre").toOption)
-          return .num p (← (n.getObjVal? "i" >>= (·.getNat?)).toOption)
-        | none, none => none
+      let n? : Option Name :=
+        match (o.getObjVal? "str").toOption, (o.getObjVal? "num").toOption with
+          | some s, _ => do
+            let p ← nameAt names (← (s.getObjVal? "pre").toOption)
+            return .str p (← (s.getObjVal? "str" >>= (·.getStr?)).toOption)
+          | none, some n => do
+            let p ← nameAt names (← (n.getObjVal? "pre").toOption)
+            return .num p (← (n.getObjVal? "i" >>= (·.getNat?)).toOption)
+          | none, none => none
       let some n := n? | return { out with problem? := some s!"name record {i} is not well formed" }
       names := names.insert i n
     else
@@ -345,7 +346,7 @@ def judge (records judged : Nat) (code? : Option UInt32) (out err : String) : Ve
       else { base with accepted := n,
                        reason := s!"con-leche said it accepted {n} declarations of the \
                          {records} written" }
-    | none => { base with reason := "con-leche exited 0 without saying it accepted the export" }
+    | none => { base with reason := "con-leche exited 0 without its verdict line" }
   | some 1 =>
     let all := err ++ "\n" ++ out
     if ((all.splitOn "\n").map (·.trimAscii.toString)).any rejectionLine then
@@ -435,7 +436,8 @@ def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
       return { outcome := .unavailable, reason := nothingToCheck, checker }
     let nd ← exportNdjson env names
     let dir ← Ideil.Rt.IO.createTempDir (mode := 0o700)
-    let v ← tryFinally (inDir checker timeoutMs dir nd names t0) (try Ideil.Rt.IO.removeAll dir catch _ => pure ())
+    let v ← tryFinally (inDir checker timeoutMs dir nd names t0)
+      (try Ideil.Rt.IO.removeAll dir catch _ => pure ())
     return { v with ms := (← Ideil.Rt.IO.monoMs) - t0 }
   catch e =>
     return { outcome := .error, reason := clip (toString e), checker,
