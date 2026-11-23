@@ -390,8 +390,8 @@ here.
   code is in `Contents/Frameworks/libideil_vbp.dylib` (section on the generator below), with its licence
   text `PILean-Apache-2.0.txt`.
 - Source: <https://github.com/eric-vergo/PILean>, pinned by git in `lakefile.lean` and `lake-manifest.json` (and in
-  the manifests of `manual/` and `proofs/`) at `9fd1cb6`; the generator's own workspace pins it separately, at
-  `c23ec7b7`, in `generator/lake-manifest.json`.
+  the manifests of `manual/` and `proofs/`) at `2a4f918`; the generator's own workspace pins it separately, at
+  `542cdfd7`, in `generator/lake-manifest.json`.
 - Copyright: Eric Vergo (Two-Circle Solutions), Claude (Anthropic). Licence: Apache License 2.0.
 
 ## Lean 4 runtime and libraries (statically linked)
@@ -505,9 +505,9 @@ here.
   `docs/design/blueprint.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `39675f22`, verso `94cea086`, subverso
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `29d7bff6`, verso `94cea086`, subverso
   `4e04c61d`, and their dependencies LeAnTeX `be3eb1be` (the same library IDEiL links, section above),
-  PILean `c23ec7b7` (section above), verso-slides `9b8020d8`, Illuminate `f77493ba`, MD4Lean `31907cc1`
+  PILean `542cdfd7` (section above), verso-slides `9b8020d8`, Illuminate `f77493ba`, MD4Lean `31907cc1`
   (plus ProofWidgets v0.0.120 `2f0f3520`, lean-vir `64497b98`, plausible and Cli, which the workspace needs and the library does not
   link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
   `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
