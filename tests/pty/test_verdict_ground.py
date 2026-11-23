@@ -805,8 +805,11 @@ class VerdictGroundTest(unittest.TestCase):
                            "Nat := if n = 0 then 0 else loop (n + 1)\n", "partial def loop")
 
     # a command whose syntax opens with an atom without a position, as Verso's lists do
-    UNPLACED = ("import Lean\nopen Lean Parser Elab Command\n"
+    UNPLACED = ("import Lean\nopen Lean Parser Elab Command PrettyPrinter\n"
                 "def unplaced : Parser where\n  fn := fun _ s => s.pushSyntax (mkAtom \"\")\n"
+                "@[combinator_formatter unplaced] def unplaced.formatter : Formatter := pure ()\n"
+                "@[combinator_parenthesizer unplaced] def unplaced.parenthesizer : Parenthesizer :=\n"
+                "  pure ()\n"
                 "syntax (name := placedLater) unplaced \"placed_later \" ident : command\n"
                 "@[command_elab placedLater] def elabPlacedLater : CommandElab := fun stx => do\n"
                 "  elabCommand (\u2190 `(theorem $(\u27e8stx[2]\u27e9) : 1 = 1 := rfl))\n"

@@ -92,7 +92,7 @@ expect unjudged-unseen "$uj/InfoOff.lean" 0 "not judged: $unseen \\(line 5\\), $
 # a command whose first token has no position (a genre's parser can make one: Verso's lists) is
 # seen; one that switches the trees off is not, and is placed at its first token with a position
 expect unjudged-positionless "$uj/Positionless.lean" 0 \
-  "not judged: $unseen \\(line 16\\), $unseen \\(line 17\\)\$"
+  "not judged: $unseen \\(line 20\\), $unseen \\(line 21\\)\$"
 # a snapshot that dropped the command's syntax (`internal.cmdlineSnapshots`): its tree's root is
 # not the command, which is not seen, placed at the command its tree records
 expect unjudged-cmdline "$uj/CmdlineSnapshots.lean" 0 \
