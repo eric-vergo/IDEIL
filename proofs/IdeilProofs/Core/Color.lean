@@ -49,7 +49,6 @@ private theorem solveL_ok (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) 
     (rgb : Rgb) (hs : solveL h c bg target dir = .ok l rgb) :
     meets dir bg target rgb = true ∧ (rgb = Rgb.ofOkLch ⟨l, c, h⟩ ∨
       (rgb = dir.extreme ∧ l = if dir == .lighter then 1 else 0)) := by
-  sorry
   unfold solveL at hs
   simp only [Std.Legacy.Range.forIn_eq_forIn_range'] at hs
   split at hs
@@ -59,7 +58,8 @@ private theorem solveL_ok (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) 
     simp only [Id.run_bind, Id.run_pure, Solved.ok.injEq] at hs
     obtain ⟨rfl, rfl⟩ := hs
     let P : Float × Float × Rgb → Prop := fun s => meets dir bg target s.2.2 = true ∧
-      (s.2.2 = Rgb.ofOkLch ⟨s.1, c, h⟩ ∨ s.2.2 = dir.extreme)
+      (s.2.2 = Rgb.ofOkLch ⟨s.1, c, h⟩ ∨
+        (s.2.2 = dir.extreme ∧ s.1 = if dir == .lighter then 1 else 0))
     have key := fun (xs : List Nat) (init : Float × Float × Rgb) (hi : P init) =>
       forIn_inv xs init (fun _ s =>
         if meets dir bg target (Rgb.ofOkLch { l := (s.fst + s.snd.fst) / 2, c := c, h := h }) = true
@@ -71,7 +71,7 @@ private theorem solveL_ok (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) 
           · rename_i hmid
             exact ⟨_, rfl, hmid, Or.inl rfl⟩
           · exact ⟨_, rfl, hb⟩)
-    exact key _ _ ⟨hm, Or.inr rfl⟩
+    exact key _ _ ⟨hm, Or.inr ⟨rfl, rfl⟩⟩
 
 /-- When `solveL` answers `ok l rgb`, the 8-bit colour `rgb` is on side `dir` of the background
 and contrasts with it at least `target` (the `meets` test the code makes). -/
