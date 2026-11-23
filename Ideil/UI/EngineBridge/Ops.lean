@@ -342,10 +342,7 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     checkOwner := ← IO.mkRef none
     checkCount := ← IO.mkRef 0
     checkAnswer := ← IO.mkRef none
-    routeBusy := ← IO.mkRef false
     checkLost := ← IO.mkRef false
-    routeLost := ← IO.mkRef false
-    routeAnswer := ← IO.mkRef none
     project := ← IO.mkRef none
     build := ← IO.mkRef none
     semBusy := ← IO.mkRef false
@@ -424,7 +421,7 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
   -- this hook reset for it, and what its engine's member keeps from its last visit stays
   if !l0.noEngine && !l0.switchWanted && (poolSharing l0.kind).isSome then
     let key := (← docKey br l0.path).toString
-    -- its kernel results only when they describe the text it leaves (no op since they ran):
+    -- its re-check's verdict only when it describes the text it leaves (no op since it ran):
     -- `restoreKernel` shows them again on the return
     -- (an edit not sent yet, or an op in flight, makes them describe an older text)
     let ep ← br.sh.opEpoch.get
@@ -433,7 +430,6 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     -- once another tab is followed, so it runs again on the return
     let owed := l0.checkWanted || l0.lastCheckRun.any CheckRun.isPending
     let snap := { l0 with lastVerdict? := l0.lastVerdict?.filter (current && ·.1 == ep),
-                          lastRoute? := l0.lastRoute?.filter (current && ·.1 == ep),
                           checkWanted := owed && br.cfg.checker != .off }
     br.sh.pool.modify (·.modifyState key fun m => { m with snap := some snap })
   -- what the tabs show is built again from the engines' records (`publish`), with trust asked
@@ -456,18 +452,17 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     switchMsg := msg,
     pending := false, version := 0, lastDiags := #[], goalsKey := none, openCheckDone := false,
     kernelRetries := 0,
-    kernelDiags := #[], wasBusy := true, label := "", checkWanted := false,
-    routeWanted := false,
-    -- the kernel and check badges belong to the previous document: re-sent
-    -- (`initialKernelLabel`, `check: -`) by the next `poll`, then the new tab's check runs
+    wasBusy := true, label := "", checkWanted := false,
+    -- the check badge belongs to the previous document: re-sent (`check: -`) by the next
+    -- `poll`, then the new tab's check runs
     restartAt := none, relookup := false, kernelLabelSent := false,
     projectShown := false, toolchainTag := "", toolchain := "", projectWarning := false,
     lastDecl? := none, lastDeclGen? := none, lastDeclRun? := none, declWanted := false,
-    semWanted := false, lastRoute? := none,
+    semWanted := false,
     lastVerdict? := none, lastProgress := none,
     -- the labels and the stale mark are the previous document's (`restoreDoc` brings a kept
     -- document's back)
-    lastKernelLabel := none, lastCheckLabel := none, lastKernelRun := none, lastCheckRun := none,
+    lastCheckLabel := none, lastCheckRun := none,
     staleUntilIdle := false, stopped := false }
 
 /-- `Hooks.onDocChanged`: mark the text as edited and remember the time; `poll` sends the
@@ -476,25 +471,6 @@ background tasks would hold the tab's lines, and every next edit would copy the 
 def onDocChanged (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
   br.loc.modify fun l => { l with pending := true, lastEditMs := now }
-
-/-- The kernel badge before any lean4lean result; `toolchain` is the project's when it is not
-IDEiL's (`Local.toolchain`), named by the external engine's badge. -/
-def initialKernelLabel (cfg : Config) (kind : EngineKind := cfg.kind) (toolchain : String := "") :
-    String :=
-  if kind == .external then Engine.External.Limits.kernelLabel toolchain else
-  match cfg.kernel with
-  | .cpp => "kernel: cpp"
-  | .skip => "kernel: NONE"
-  | .lean4lean => "kernel: lean4lean ⟳"
-
-/-- What `initialKernelLabel` says, as data: Lean's own kernel inline (`cpp`, the external
-engine's too), switched off, or a lean4lean replay that starts. -/
-def initialKernelRun (cfg : Config) (kind : EngineKind := cfg.kind) : KernelRun :=
-  if kind == .external then .inline else
-  match cfg.kernel with
-  | .cpp => .inline
-  | .skip => .skipped
-  | .lean4lean => .replayRunning
 
 /-- Called after every successful Ctrl-S: the check starts on the next idle
 `poll` (the saved text may still be waiting for the debounce). -/
@@ -515,7 +491,7 @@ def onSaved (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   br.loc.modify fun l =>
     { l with checkWanted := true, lastCheckLabel := some "check: pending",
              lastCheckRun := some .pending,
-             said := l.said.record l.sentGen s.cur.editGen none none (some .pending) l.said.run }
+             said := l.said.record l.sentGen s.cur.editGen none (some .pending) l.said.run }
   return #[{ checkLabel := some "check: pending", checkRun := some .pending }]
 
 /-- Every engine, build and served site whose folder workspace trust now refuses

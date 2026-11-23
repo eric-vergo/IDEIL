@@ -5,7 +5,6 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Engine
 import Ideil.Project.Engines
 import Ideil.Kernel.Verify
-import Ideil.Kernel.Route
 import Ideil.Engine.Embedded.Status
 import Ideil.Core.Version
 import Ideil.Rt.Qos
@@ -38,8 +37,7 @@ output.
     ideil-engine [--engine E] [--timeout MS] --code-actions L:C FILE
     ideil-engine [--engine E] [--timeout MS] --scratch TEXT FILE
     ideil-engine [--engine E] [--timeout MS] --scenario FILE
-    ideil-engine [--engine embedded|supervised] [--checker con-leche|leanchecker] --check FILE
-    ideil-engine [--engine embedded|supervised] --kernel-check FILE
+    ideil-engine [--engine embedded|supervised] [--checker con-leche|off] --check FILE
     ideil-engine [--engine E] --header-cycles N FILE
     ideil-engine [--engine supervised] [--timeout MS] --watch N FILE [--then FILE2]
     ideil-engine --export FILE
@@ -48,8 +46,8 @@ output.
     ideil-engine --create-blueprint DIR [--folder NAME]
     ideil-engine --runtime-pins
     ideil-engine --runtime-check [DIR]
-    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
-                         [--interp] [--goal-timeout MS]
+    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--interp]
+                         [--goal-timeout MS]
 
 `E` is `embedded` (the default), `supervised` or `external`. `--engine supervised` runs the
 embedded engine in a worker process (`Ideil.Engine.Supervised`): the shared-runtime worker
@@ -62,18 +60,16 @@ libraries IDEiL was built against, `--runtime-check` checks the installed ones a
 the root with the project's toolchain and the embedded engine gets Lake's search path; outside
 one, the server runs next to the file and the embedded engine uses the sysroot.
 
-## Kernel and memory modes
+## Re-check and memory modes
 
-`--check` elaborates FILE, exports the file's own constants and runs the checker on them; it
-prints the verdict line and exits with the checker's code (0 accept, 1 reject, 2 decline,
-3 error, 4 timeout). When Lake gave no answer for FILE the kernel modes give no verdict (the
-`project:` lines on standard error say why; `--check` exits 3, the others 2). `--export` prints
+`--check` elaborates FILE, exports the file's own constants and runs con-leche on them; it
+prints the verdict line and exits 0 accepted, 1 rejected, 2 declined, 3 no answer, an error or no
+checker, 4 a timeout (`Ideil.Kernel.Verify.Verdict.exitCode`; the rule is
+`Ideil.Kernel.Verify.judge`). When Lake gave no answer for FILE the re-check gives no verdict (the
+`project:` lines on standard error say why; `--check` exits 3, `--export` 2). `--export` prints
 the NDJSON that `--check` would check (always the in-process embedded engine: it needs the
-environment in this process). `--kernel-check`
-elaborates with `debug.skipKernelTC` and replays every command through lean4lean; it prints the
-outcome and exits 0 (accepted) or 1. These go through `Engine.verify` / `Engine.kernelCheck`, so
-`--engine supervised` runs them in the worker; any other engine name uses the in-process embedded
-engine.
+environment in this process). `--check` goes through `Engine.verify`, so `--engine supervised`
+runs it in the worker; any other engine name uses the in-process embedded engine.
 
 `--header-cycles N` (the memory check) opens FILE, then N times comments out or restores its
 first `import` line and waits for idle, printing
@@ -196,8 +192,6 @@ structure Args where
   check : Bool := false
   /-- `--checker`: the external checker for `--check`. -/
   checker : Ideil.Kernel.Verify.Checker := .conLeche
-  /-- `--kernel-check`: the lean4lean replay. -/
-  kernelCheck : Bool := false
   /-- `--export`: print the NDJSON export. -/
   exportOnly : Bool := false
   /-- `--hover L:C`. -/
@@ -247,15 +241,15 @@ def usage : String :=
    --rename L:C NEW FILE | --symbols FILE | --tokens FILE | --complete L:C FILE [--top N] | \
    --decl-status FILE | --audit FILE | --hover-goal L:C G t|h<i>|v<i> LINE:COL FILE | \
    --code-actions L:C FILE | --scratch TEXT FILE | --scenario FILE | --check FILE | \
-   --kernel-check FILE | --header-cycles N FILE | --watch N FILE) [--then FILE2] \
-   [--checker con-leche|leanchecker]\n\
+   --header-cycles N FILE | --watch N FILE) [--then FILE2] \
+   [--checker con-leche|off]\n\
    \x20      ideil-engine --export FILE\n\
    \x20      ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]\n\
    \x20      ideil-engine --code-site DIR [--force]\n\
    \x20      ideil-engine --create-blueprint DIR [--folder NAME]\n\
    \x20      ideil-engine --runtime-pins | --runtime-check [DIR]\n\
    \x20      ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* \
-   [--skip-kernel-tc] [--interp] [--goal-timeout MS]"
+   [--interp] [--goal-timeout MS]"
 
 /-- A 1-based `L:C` as a 0-based `Pos`; `none` unless both are numbers ≥ 1. -/
 def parsePos (s : String) : Option Pos := do
@@ -296,8 +290,6 @@ partial def parseArgs (a : Args) : List String → Except String Args
   | "--scenario" :: f :: rest => parseArgs { a with scenario := true, file? := some f } rest
   | "--check" :: f :: rest => parseArgs { a with check := true, file? := some f } rest
   | "--export" :: f :: rest => parseArgs { a with exportOnly := true, file? := some f } rest
-  | "--kernel-check" :: f :: rest =>
-    parseArgs { a with kernelCheck := true, file? := some f } rest
   | "--checker" :: c :: rest =>
     match Ideil.Kernel.Verify.Checker.parse? c with
     | some ch => parseArgs { a with checker := ch } rest
@@ -505,7 +497,7 @@ def scenario (eng : Engine) (a : Args) (text : String) : IO Bool := do
   return ok
 
 /-- The line on standard error when Lake gave no answer for the file (the `project:` line before
-it says why): the answers were made without the project's settings, or, for the kernel modes, no
+it says why): the answers were made without the project's settings, or, for the re-check, no
 verdict is given. -/
 def noProjectNote : String :=
   "project: the project's settings (Lake's options for this file) were not applied"
@@ -519,18 +511,16 @@ editor opened is involved. -/
 def cliPermit (file : System.FilePath) : IO (Ideil.Rt.Permit .engine) :=
   Ideil.Rt.Permit.ofInvocation .engine s!"{file}, named on the command line"
 
-/-- `--check`, `--kernel-check` and `--export`. The in-process embedded engine unless
-`--engine supervised` (then `verify`/`kernelCheck` run in the worker; `--export` needs the
-environment here and stays embedded). -/
+/-- `--check` and `--export`. The in-process embedded engine unless `--engine supervised` (then
+`verify` runs in the worker; `--export` needs the environment here and stays embedded). -/
 def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
   let text ← IO.FS.readFile file
   let t0 ← IO.monoMsNow
   let (eng, info) ← if a.engine == "supervised" && !a.exportOnly then
       Ideil.Project.createSupervised (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
-        (skipKernelTC := a.kernelCheck) (interp := false)
+        (interp := false)
     else
       Ideil.Project.createEmbedded (← cliPermit file) file (goalTimeoutMs := a.timeoutMs)
-        (skipKernelTC := a.kernelCheck)
   let finish (code : UInt32) : IO UInt32 := do
     eng.shutdown
     return code
@@ -552,19 +542,12 @@ def runKernel (a : Args) (file : System.FilePath) : IO UInt32 := do
     let some r ← eng.elabResult
       | IO.eprintln "engine produced no environment"; return ← finish 2
     let env := r.finalEnv
-    IO.print (← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.localConstants env))
+    IO.print (← Ideil.Kernel.Verify.exportNdjson env (Ideil.Kernel.Verify.judgedConstants env))
     return ← finish 0
-  if a.check then
-    let some v ← eng.verify a.checker 30000
-      | IO.eprintln "engine produced no environment"; return ← finish 2
-    IO.println v.line
-    return ← finish v.exitCode
-  let some o ← eng.kernelCheck
+  let some v ← eng.verify a.checker 30000
     | IO.eprintln "engine produced no environment"; return ← finish 2
-  for e in o.errors do
-    IO.println s!"{e.line + 1}: {e.message}"
-  IO.println s!"{o.label} ({o.commands} commands, {o.ms} ms)"
-  finish (if o.errors.isEmpty then 0 else 1)
+  IO.println v.line
+  finish v.exitCode
 
 /-- RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone. -/
 def rssMb? (pid : Nat) : IO (Option Nat) :=
@@ -642,7 +625,7 @@ def headerCycles (eng : Engine) (a : Args) (n : Nat) (text : String) : IO UInt32
 
 /-- Runs the query `a` against `file` and prints the answer; the exit code. -/
 def run (a : Args) (file : System.FilePath) : IO UInt32 := do
-  if a.check || a.kernelCheck || a.exportOnly then return ← runKernel a file
+  if a.check || a.exportOnly then return ← runKernel a file
   -- the features only IDEiL's own engines have (`Engine.External.Limits.ownEngineOnly`); the
   -- external engine answers the others through its server
   let ownOnly := a.declStatus || a.audit || a.hoverGoal?.isSome

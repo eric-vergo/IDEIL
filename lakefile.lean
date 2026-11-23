@@ -91,10 +91,6 @@ package ideil where
   leanOptions := #[⟨`autoImplicit, false⟩]
   weakLeancArgs := run_io leancPrefixMap
 
-/-- The Lean-written kernel that replays declarations for the kernel check. A path dependency on
-the clone that `scripts/bootstrap.sh` makes and patches with `vendor/patches/lean4lean.patch`. -/
-require lean4lean from "vendor/lean4lean"
-
 /-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list): the math
 preview lays formulas out with it. A git dependency at a pinned revision of its repository;
 Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
@@ -372,8 +368,7 @@ def sharedRuntimeLinkArgs : Array String :=
   #["-lleanshared", "-lleanshared_1", "-lleanshared_2", "-lInit_shared", "-lLake_shared",
     "-Wl,-install_name,@rpath/libideil_engine.dylib", "-Wl,-dead_strip"]
 
-/-- The engine library: the objects of `ideil-engine` (the same modules, extern libraries and
-lean4lean) and `c/ideil_engine_entry.c`, linked against the Lean toolchain's shared runtime
+/-- The engine library: the objects of `ideil-engine` (the same modules and extern libraries) and `c/ideil_engine_entry.c`, linked against the Lean toolchain's shared runtime
 (`libleanshared.dylib` and its companions, `libInit_shared.dylib`, `libLake_shared.dylib`) as
 Lake links a plugin, instead of carrying the runtime as `ideil-engine` does. Its install name is
 `@rpath/libideil_engine.dylib` and it has no rpath: no builder's path is in it. It is only ever
@@ -411,7 +406,8 @@ lean_exe «ideil-engine-test» where
   root := `LeanTests.Engine
   supportInterpreter := true
 
-/-- The lean4lean replay path on hand-built declarations; see `tests/kernel/run.sh`. -/
+/-- The re-check's rule (`Ideil.Kernel.Verify.judge`) and con-leche on hand-built declarations;
+see `tests/kernel/run.sh`. -/
 lean_exe «ideil-kernel-test» where
   root := `LeanTests.Kernel
   supportInterpreter := true

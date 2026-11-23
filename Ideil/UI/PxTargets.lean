@@ -22,7 +22,7 @@ file next to the geometry file), and unit tests look items up with `find?`.
 Names are `kind:key`; the kinds so far:
 - `card:<title|activity|sidebar|editor|panel|status>`, `tile:<tile name>`;
 - `status:<item>`: the status items by what a click does (`RunChrome.StatusHit`: `gotoLine`,
-  `problems`, `gitRefresh`, `lang`, `blueprint`, `engine`, `kernel`, `check`, `fixes`, `help`,
+  `problems`, `gitRefresh`, `lang`, `blueprint`, `engine`, `check`, `fixes`, `help`,
   `file`, `sorries`), others `status:<n>` (their index);
 - `split.sash`, `math:<i>` (the drawn formulas in screen order).
 
@@ -39,7 +39,7 @@ open Ideil.Term
 def hitKey : RunChrome.StatusHit → String
   | .gotoLine =>
     "gotoLine" | .problems => "problems" | .gitRefresh => "gitRefresh" | .lang => "lang"
-  | .blueprint => "blueprint" | .engine => "engine" | .kernel => "kernel" | .check => "check"
+  | .blueprint => "blueprint" | .engine => "engine" | .check => "check"
   | .fixes => "fixes" | .help => "help" | .file => "file" | .sorries => "sorries"
 
 /-- A card of the composed window. -/
@@ -211,13 +211,13 @@ def tooltipText (name : String) : Option String :=
 
 /-- The hover of document `i`'s tab while it shows its check state (status bar hidden): the state
 (`TabCheck.describe`), and for the active tab what the hidden status bar said of it: the engine item
-(the engine, its state, the toolchain), the kernel and check items, the kept workers with their
+(the engine, its state, the toolchain), the check item, the kept workers with their
 memory (`EngineWorkers.hoverText`). -/
 def tabCheckTip (s : State) (i : Nat) : Option String := do
   let c ← s.tabCheckShown? i
   if i != s.active || s.drawingOther then return c.describe
   -- the check item as the bar would show it (`checkShown`: unsaved, partial)
-  let items := [s.engineLabel, kernelShown s, checkShown s].filter (!·.isEmpty)
+  let items := [s.engineLabel, checkShown s].filter (!·.isEmpty)
   -- the workers' lines without the status item's own `Click: Restart Engine`
   let ws := ((EngineWorkers.hoverText s).map fun t =>
     (t.splitOn "\n").filter (· != "Click: Restart Engine")).getD []

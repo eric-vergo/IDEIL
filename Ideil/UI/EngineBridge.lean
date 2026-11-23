@@ -44,16 +44,13 @@ The reducer emits no command for cursor moves. `Hooks.pollGoals` (every tick) an
 `Hooks.poll` receive the `State` instead, and the bridge compares `s.buf.cur` with
 the position of the last goals request (`docs/design/product-build.md`).
 
-## Kernel checks
+## The re-check
 
-* **check** (`Config.checker`): after Ctrl-S, and once after open when the file
-  has no errors, the next idle `poll` with nothing pending starts one
-  background task that exports the file's constants and runs con-leche
-  (`Ideil.Kernel.Verify`). The result becomes `checkLabel`.
-* **kernel route** (`Config.kernel`): with `lean4lean`, every idle transition
-  starts (at most one) background replay of the version's commands through
-  lean4lean (`Ideil.Kernel.Route`). Its errors are appended to the engine's
-  diagnostics; a result for an outdated op epoch is dropped.
+After Ctrl-S, and once after open when the file has no errors (`Config.checker`), the next idle
+`poll` with nothing pending starts one background task that exports the file's constants and runs
+con-leche on them (`Ideil.Kernel.Verify`). The result becomes `checkLabel`. Lean's own kernel checks
+every declaration while the file is elaborated, as in the language server; IDEiL shows no mark of
+its own for that.
 
 ## Lake projects
 

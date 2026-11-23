@@ -202,16 +202,17 @@ def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : B
   out := out.push .unclip
   return out
 
-/-- The colour of a tab's check state: errors, a kernel's rejection and a stopped worker in the
-error colour; warnings, restricted mode and no kernel verdict in the warning colour; checked in the
-success colour; checking, a pending kernel and a text changed since its check dimmed. -/
+/-- The colour of a tab's check state: errors, the re-check's rejection and a stopped worker in the
+error colour; warnings, restricted mode and no verdict of the re-check in the warning colour;
+checked in the success colour; checking, a pending re-check and a text changed since its check
+dimmed. -/
 def checkColor? (s : State) : TabCheck → Option Color
   | .readOnly _ => some (s.theme.fgOr .iconFg s.theme.dim.fg)
   | .errors .. | .stopped | .kernelRejected _ => some (s.theme.diag .error).fg
-  | .warnings _ | .restricted | .kernelNone _ => some (s.theme.diag .warning).fg
+  | .warnings _ | .restricted | .noVerdict _ => some (s.theme.diag .warning).fg
   | .passed _ => some s.theme.success.fg
   | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ | .noProject _
-  | .replayed .. | .seen => some s.theme.dim.fg
+  | .seen => some s.theme.dim.fg
 
 /-- The codicon of the neutral mark of a tab that is not in front (`TabCheck.seen`): a small
 filled dot, dim. It sits after the tab's name, apart from the actions slot where an unsaved tab's
@@ -220,13 +221,11 @@ decides it. -/
 def seenIcon : Nat := Codicon.cp "circle-small-filled"
 
 /-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
-item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by a
-kernel), `clock` (the second check pending), `unverified` (not checked by any kernel),
+item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by the
+re-check), `clock` (the re-check pending), `unverified` (the re-check gave no verdict),
 `diff-modified` (changed since its last check), `question` (its check no longer confirmed, or
-made without the project's settings), `dash`
-(no errors or warnings reported, no second checker: not a tick), `circle-large` (a ring: its own
-declarations replayed by lean4lean, imported constants taken as given: not a tick), `check-all`
-(accepted by a second checker: the only tick). -/
+made without the project's settings), `dash` (no errors or warnings reported, no acceptance by
+con-leche: not a tick), `check-all` (accepted by con-leche: the only tick). -/
 def checkIcon? : TabCheck → Option Nat
   | .readOnly _ => some (Codicon.cp "lock")
   | .restricted => some (Codicon.cp "shield")
@@ -234,11 +233,10 @@ def checkIcon? : TabCheck → Option Nat
   | .checking _ => some (Codicon.cp "sync")
   | .kernelRejected _ => some (Codicon.cp "error")
   | .kernelPending => some (Codicon.cp "clock")
-  | .kernelNone _ => some (Codicon.cp "unverified")
+  | .noVerdict _ => some (Codicon.cp "unverified")
   | .outdated => some (Codicon.cp "diff-modified")
   | .unconfirmed _ | .noProject _ => some (Codicon.cp "question")
   | .elaborated _ => some (Codicon.cp "dash")
-  | .replayed .. => some (Codicon.cp "circle-large")
   | .seen => some seenIcon
   | .passed _ => some (Codicon.cp "check-all")
   | _ => none

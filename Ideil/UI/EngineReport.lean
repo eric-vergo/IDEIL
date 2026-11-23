@@ -7,14 +7,13 @@ import Std.Data.HashMap
 /-!
 # What the engine reports about the active document
 
-The status bar's engine, kernel and check items say in words what the engine side knows; the same
-facts as data: `EngineRun` (is the document's worker checking, idle, stopped, or is there none),
-`KernelRun` (who type-checks its declarations, and how a replay went) and `CheckRun` (the
-verified re-check after a save). The engine bridge sends each with its label
-(`EngineUpdate.engineRun`, `kernelRun`, `checkRun`), so the tabs' check state (`TabCheck`) and the
-status bar's item colours read the data and never the label's text: one source for both.
+The status bar's engine and check items say in words what the engine side knows; the same facts
+as data: `EngineRun` (is the document's worker checking, idle, stopped, or is there none) and
+`CheckRun` (the verified re-check after a save, by con-leche). The engine bridge sends each with its
+label (`EngineUpdate.engineRun`, `checkRun`), so the tabs' check state (`TabCheck`) and the status
+bar's item colours read the data and never the label's text: one source for both.
 
-`DocVerdict` is the three items of one document, each with the generation of the text it was said
+`DocVerdict` is the two items of one document, each with the generation of the text it was said
 of. It is never kept with a tab: `Board` is what the engines of the open documents say now, as the
 engine bridge last published it, one row per tab under the path the tab names its file by and for
 the tab that handed its engine the text (`Board.Row.uid`). A tab's marks are derived from its row
@@ -63,25 +62,8 @@ inductive EngineRun where
   | noProject (why : String)
 deriving Repr, BEq, Inhabited
 
-/-- Who type-checks the document's declarations, and how a replay went. -/
-inductive KernelRun where
-  /-- Not reported yet (`kernel: -`). -/
-  | unknown
-  /-- Lean's own kernel checks each declaration as it is elaborated (`kernel: cpp`, also the
-  external engine's). -/
-  | inline
-  /-- The kernel check is switched off (`kernel: NONE`): declarations are elaborated only. -/
-  | skipped
-  /-- The lean4lean replay of the current version is running (`kernel: lean4lean ⟳`). -/
-  | replayRunning
-  /-- The replay accepted `checked` declarations. -/
-  | replayPassed (checked : Nat)
-  /-- The replay rejected `errors` declarations. -/
-  | replayRejected (errors : Nat)
-deriving Repr, BEq, Inhabited
-
-/-- The verified re-check of the saved file (an exported environment checked by another
-checker). -/
+/-- The verified re-check of the saved file (an export of the file's constants with everything
+they use, checked by con-leche in a process of its own). -/
 inductive CheckRun where
   /-- None asked for yet (`check: -`). -/
   | none
@@ -99,29 +81,12 @@ inductive CheckRun where
   | rejected (why : String)
   /-- The check ended without a verdict (`why`: an error, a timeout). -/
   | failed (why : String)
+  /-- con-leche gave no answer (exit 3: `why`, a usage or parse error, or its fuel ran out on a
+  proof Lean's kernel accepted). Never a rejection, never an acceptance. -/
+  | noAnswer (why : String)
   /-- No checker for this engine or toolchain (`why`). -/
   | unavailable (why : String)
 deriving Repr, BEq, Inhabited
-
-namespace KernelRun
-
-/-- Whether the kernel's verdict on the current version is still to come. -/
-def isPending : KernelRun → Bool
-  | .replayRunning => true
-  | _ => false
-
-/-- Whether it is a replay's verdict, which describes one version of the text (a mode such as
-`inline` or `skipped` holds for every version). -/
-def isVerdict : KernelRun → Bool
-  | .replayPassed _ | .replayRejected _ => true
-  | _ => false
-
-/-- Whether the kernel rejected something of the current version. -/
-def isRejected : KernelRun → Bool
-  | .replayRejected _ => true
-  | _ => false
-
-end KernelRun
 
 namespace CheckRun
 
@@ -131,10 +96,10 @@ def isPending : CheckRun → Bool
   | _ => false
 
 /-- Whether it is the re-check's verdict on one version of the text (accepted, declined, rejected,
-failed), as against a state of the item (none asked for, switched off, waiting, running, no
-checker). -/
+failed, no answer), as against a state of the item (none asked for, switched off, waiting,
+running, no checker). -/
 def isVerdict : CheckRun → Bool
-  | .accepted | .declined _ | .rejected _ | .failed _ => true
+  | .accepted | .declined _ | .rejected _ | .failed _ | .noAnswer _ => true
   | _ => false
 
 /-- When the verified re-check runs, for the reasons a mark gives: after every save, and once
@@ -155,15 +120,16 @@ def notRun? : CheckRun → Option String
   | .unavailable why => some s!"no second checker on this route ({why})"
   | _ => Option.none
 
-/-- The reason the re-check qualifies a clean file (declined, failed), if it does. -/
+/-- The reason the re-check qualifies a clean file (declined, failed, no answer), if it does. -/
 def qualifier? : CheckRun → Option String
   | .declined why => some s!"the verified re-check declined: {why}"
   | .failed why => some s!"the verified re-check ended without a verdict: {why}"
+  | .noAnswer why => some s!"con-leche gave no answer: {why}"
   | _ => Option.none
 
 end CheckRun
 
-/-- What an engine says of one document's check: its engine, kernel and re-check items. Each item
+/-- What an engine says of one document's check: its engine and re-check items. Each item
 carries the `EditorDoc.editGen` of the text it was said of: an item whose generation is not the
 tab's present one describes another version of its text. The engine bridge keeps one beside each
 engine for each document the engine holds and publishes them as the `Board`; a tab has the
@@ -171,8 +137,6 @@ verdict of its row and keeps none of its own. -/
 structure DocVerdict where
   /-- The engine item (`EngineRun`) and the text generation it was reported at. -/
   engine : Option (EngineRun × Nat) := none
-  /-- The kernel item (`KernelRun`) and the text generation it was reported at. -/
-  kernel : Option (KernelRun × Nat) := none
   /-- The re-check item (`CheckRun`) and the text generation it was reported at. -/
   check : Option (CheckRun × Nat) := none
   /-- The engine run the engine item was reported in (`EngineUpdate.run`: a number the bridge
@@ -192,8 +156,8 @@ namespace DocVerdict
 
 /-- `v` with the items of an engine report recorded: each item the report carries replaces the
 one kept, at the text generation the report names (`gen?`, the generation of the text the engine
-holds). An item that asserts something of one version of the text (`EngineRun.ready`, a replay's
-or re-check's verdict) is recorded only with the generation the report names: without one it is
+holds). An item that asserts something of one version of the text (`EngineRun.ready`, a
+re-check's verdict) is recorded only with the generation the report names: without one it is
 dropped, never stamped with whatever the document's text is by now (`fallback`, used for the
 items that assert nothing of a version: busy, stopped, pending, switched off). With an engine item
 the run it was reported in is recorded too (`run?`). The first `ready` of a known generation sets
@@ -201,7 +165,7 @@ the run of the confirmation (`confirmed`); `busy` keeps it (the engine checks an
 was reported); every other engine item clears it (the engine stopped, is not confirmed, is refused
 by trust, is missing, or finished without the project's settings). -/
 def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option EngineRun)
-    (k? : Option KernelRun) (c? : Option CheckRun) (run? : Option Nat := none) : DocVerdict :=
+    (c? : Option CheckRun) (run? : Option Nat := none) : DocVerdict :=
   let at_ {α : Type} (versioned : α → Bool) (x? : Option α) (old : Option (α × Nat)) :
       Option (α × Nat) :=
     match x?, gen? with
@@ -209,7 +173,6 @@ def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option En
     | some x, none => if versioned x then old else some (x, fallback)
     | none, _ => old
   { engine := at_ (· == .ready) e? v.engine
-    kernel := at_ KernelRun.isVerdict k? v.kernel
     check := at_ CheckRun.isVerdict c? v.check
     -- the run of the engine item: an item reported without one is of no known run
     run := if e?.isSome then run? else v.run
@@ -239,15 +202,6 @@ running engine finished that generation against confirmed inputs and with the pr
 item and the words of the hovers and presses all read this one function. -/
 def recheckAccepted (v : DocVerdict) (gen : Nat) (dirty : Bool) : Bool :=
   v.finishedAt gen && checkAccepts v.check gen dirty
-
-/-- How many of the file's own declarations lean4lean's replay accepted, when the replay's
-verdict is of the text at generation `gen` and the engine finished that generation (`finishedAt`):
-the rule of the ring, read by the tab's `K+` and the ring beside a declaration. -/
-def replayPassedAt? (v : DocVerdict) (gen : Nat) : Option Nat :=
-  if !v.finishedAt gen then none else
-  match v.kernel with
-  | some (.replayPassed n, g) => if g == gen then some n else none
-  | _ => none
 
 /-- Whether declaration statuses asked for in engine run `run?` are the word of an engine that
 confirmed the tab's present visit: the run of that confirmation is known and the statuses are of

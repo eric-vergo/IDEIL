@@ -13,7 +13,7 @@ trailing white space, the gutter's added, modified and deleted marks; the explor
 holding changes and git marks (`M`, `A`, `?`, `D`, `!`), the names in their git colours; an
 active, a dirty and a plain tab; the breadcrumbs; the infoview with goals (a case name, an
 inserted hypothesis, a removed goal) and messages; the problems panel; the status bar with engine
-and kernel labels.
+and check labels.
 -/
 
 namespace Ideil.UI.Scene.Workbench
@@ -72,14 +72,13 @@ def build (m : UiMetrics) (sz : Size) : State :=
   let s := Build.atSize s m sz
   let s := s.applyEngineUpdate
     { path := some sample.doc.path, gen := some sample.editGen, goals := some (goals, ⟨1, 26⟩),
-      engineLabel := some "engine: embedded idle", kernelLabel := some "kernel: lean4lean ✓",
-      checkLabel := some "check: ✓", engineRun := some .ready, kernelRun := some (.replayPassed 3),
+      engineLabel := some "engine: embedded idle",
+      checkLabel := some "check: ✓", engineRun := some .ready,
       checkRun := some .accepted }
-  -- (what the sample's engine would say of it: finished, replayed, re-checked)
+  -- (what the sample's engine would say of it: finished, re-checked)
   let g := sample.editGen
   let s := Build.said s sample.doc.path
-    { engine := some (.ready, g), kernel := some (.replayPassed 3, g),
-      check := some (.accepted, g) }
+    { engine := some (.ready, g), check := some (.accepted, g) }
   let s := s.setShowGoals true
   Build.run (Build.settle s) .problems
 

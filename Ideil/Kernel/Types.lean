@@ -8,11 +8,11 @@ import Lean.Environment
 /-!
 # Kernel data
 
-The data types of `Ideil.Kernel.Route` and `Ideil.Kernel.Verify` live here (same fully
-qualified names) so that `Engine.kernelCheck`/`Engine.verify` can name them and the worker
-protocol can serialise them; the functions stay in `Ideil/Kernel/{Route,Verify}.lean`. So does
-what the kernel checks are given, `ElabResult`: the engine fills it in, the kernel route replays it.
-This module imports no engine module, so the engine layer can sit on top of the kernel's.
+The data types of `Ideil.Kernel.Verify` live here (same fully qualified names) so that
+`Engine.verify` can name them and the worker protocol can serialise them; the functions stay in
+`Ideil/Kernel/Verify.lean`. So does what the re-check is given, `ElabResult`: the engine fills it
+in, the export reads its last environment. This module imports no engine module, so the engine
+layer can sit on top of the kernel's.
 -/
 
 /-- Checker exit codes on the wire (the toolchain has JSON instances only for `UInt64`). -/
@@ -30,8 +30,8 @@ structure CommandEnv where
   /-- The environment after the command. -/
   env : Lean.Environment
 
-/-- What an in-process engine elaborated: the imported environment and the
-environment after each command, in order (the input of the kernel checks). -/
+/-- What an in-process engine elaborated: the imported environment and the environment after
+each command, in order. The re-check exports from the last one (`finalEnv`). -/
 structure ElabResult where
   /-- The environment after the imports. -/
   headerEnv : Lean.Environment
@@ -44,68 +44,36 @@ def ElabResult.finalEnv (r : ElabResult) : Lean.Environment :=
 
 end Ideil.Kernel
 
-namespace Ideil.Kernel.Route
-
-/-- Who type-checks the declarations of the open file in the embedded engine. -/
-inductive Mode where
-  /-- The C++ kernel, as usual. -/
-  | cpp
-  /-- The elaborator skips the kernel and lean4lean replays each command's new constants. -/
-  | lean4lean
-  /-- The kernel is skipped and nothing checks the declarations. -/
-  | skip
-deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
-
-/-- A command whose constants the lean4lean replay rejected. -/
-structure KernelError where
-  /-- 0-based line of the command whose constants were rejected. -/
-  line : Nat
-  /-- The rejection message. -/
-  message : String
-deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
-
-/-- The result of a lean4lean replay of a file's commands. -/
-structure Outcome where
-  /-- Declarations lean4lean added (constructors and recursors are generated
-  with their inductive and compared, not counted). -/
-  checked : Nat := 0
-  /-- Commands that added constants. -/
-  commands : Nat := 0
-  /-- The commands lean4lean rejected. -/
-  errors : Array KernelError := #[]
-  /-- Wall time of the replay in milliseconds. -/
-  ms : Nat := 0
-  /-- 0-based start lines of the commands whose constants lean4lean accepted (in order). -/
-  okLines : Array Nat := #[]
-deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
-
-end Ideil.Kernel.Route
-
 namespace Ideil.Kernel.Verify
 
-/-- The external checker run on save. -/
+/-- The second checker run on the saved file. -/
 inductive Checker where
-  /-- `con-leche --verified`. -/
+  /-- `con-leche --verified`, the toolchain's checker written and proved in Lean. -/
   | conLeche
-  /-- The official `leanchecker`, run on the export file. -/
-  | leanchecker
   /-- No checker. -/
   | off
 deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
 
-/-- How a checker run ended. -/
+/-- How a checker run ended (`Ideil.Kernel.Verify.judge` is the rule). -/
 inductive Outcome where
-  /-- The checker accepted every declaration (exit code 0). -/
+  /-- The checker exited 0, said it accepted at least as many declaration records as IDEiL
+  wrote, and the export held a record of every declaration of the file IDEiL meant to judge. -/
   | accepted
-  /-- The checker rejected a declaration (exit code 1; for `leanchecker` any non-zero code). -/
+  /-- The checker exited 1 with its rejection wording (`invalid:`): it rejected a declaration. -/
   | rejected
-  /-- `con-leche` declined to decide (exit code 2), for example because of `sorryAx`. -/
+  /-- The checker exited 2: it declined to decide (a use of `sorryAx`, another axiom it does not
+  take, such as the one `native_decide` adds). -/
   | declined
-  /-- The checker or the export failed (any other exit code, or an exception). -/
+  /-- The checker exited 3: it gave no answer (a usage or parse error, its fuel ran out). -/
+  | noAnswer
+  /-- No verdict: the export was not complete, the checker exited 0 without saying it accepted
+  every record, exited 1 without a rejection (an uncaught exception), any other exit code, or an
+  exception while exporting. -/
   | error
   /-- The checker did not finish within the time limit and was killed. -/
   | timeout
-  /-- No checker ran: it is switched off or its executable was not found. -/
+  /-- No checker ran: it is switched off, its program was not found or is not the one IDEiL was
+  built with, or the file declares nothing to check. -/
   | unavailable
 deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
 
@@ -115,9 +83,14 @@ structure Verdict where
   outcome : Outcome
   /-- Checker exit code; `none` for a timeout or when no checker ran. -/
   code : Option UInt32 := none
-  /-- Declarations the checker reports as accepted. -/
+  /-- The declaration records the checker said it accepted (`accepted N declarations`). -/
   accepted : Nat := 0
-  /-- Short reason for a decline/reject/error. -/
+  /-- The declaration records IDEiL wrote into the export (with the dependency closure). -/
+  records : Nat := 0
+  /-- Of the file's own constants, how many IDEiL meant to judge (the safe ones: the exporter
+  writes no unsafe constant), each confirmed to have a record in the export. -/
+  judged : Nat := 0
+  /-- Short reason for a decline, rejection, missing answer or error. -/
   reason : String := ""
   /-- Export plus checker wall time. -/
   ms : Nat := 0
@@ -127,7 +100,7 @@ structure Verdict where
   exportMs : Nat := 0
   /-- The checker that was asked to run. -/
   checker : Checker := .conLeche
-  /-- The declaration a reject/decline names (`[at theorem bad, …]`), if any. -/
+  /-- The declaration a rejection or decline names (`[at theorem bad, …]`), if any. -/
   failingDecl? : Option Lean.Name := none
 deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
 

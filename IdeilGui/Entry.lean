@@ -16,8 +16,8 @@ import Ideil.UI.WebPolicy
 
 The editor in a raylib window: `IdeilGui.Loop` over `IdeilGui.Raylib.backend`, wrapped by
 `IdeilGui.Script` for scripted runs, with the same engine bridge hooks as the terminal `ideil`.
-Engine, kernel and checker come from `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER` (or
-`--engine`), as in the terminal; the editor font from `IDEIL_GUI_FONT` (a `.ttf` / `.ttc`). With
+Engine and checker come from `IDEIL_ENGINE` / `IDEIL_CHECKER` (or `--engine`), as in the
+terminal; the editor font from `IDEIL_GUI_FONT` (a `.ttf` / `.ttc`). With
 `--viewer <url>` it is instead the terminal editor's blueprint viewer (`viewerMain`).
 
 The process starts at the C trampoline of `c/ideil_gui_main.c`, which keeps the main thread for
@@ -37,7 +37,7 @@ adds the lines of its hooks (`extra`). -/
 def usage (extra : String := "") : String :=
   s!"IDEiL {Ideil.version} (GUI)\nusage: ideil-gui \
      [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
-     env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
+     env: IDEIL_ENGINE, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, \
      IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), \
      IDEIL_GUI_FONT (.ttf/.ttc path, default Menlo), IDEIL_PX_CHROME=off (cell status bar), \
      IDEIL_CODICONS (icon font or off), IDEIL_LOGO (Welcome mark PNG or off), \
@@ -120,10 +120,7 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
   let path := paths.headD ""
   -- the same launch rules as the terminal (`Launch.chooseEngine`)
   let (name, startMsg) ← Launch.chooseEngine (← Launch.requested engine?) paths (gui := true)
-  let kernelName := (← IO.getEnv "IDEIL_KERNEL").getD "cpp"
   let checkerName := (← IO.getEnv "IDEIL_CHECKER").getD "con-leche"
-  let some kernel := Ideil.Kernel.Route.Mode.parse? kernelName
-    | IO.eprintln s!"unknown kernel '{kernelName}'"; return 2
   let some checker := Ideil.Kernel.Verify.Checker.parse? checkerName
     | IO.eprintln s!"unknown checker '{checkerName}'"; return 2
   let debounceMs := ((← IO.getEnv "IDEIL_DEBOUNCE_MS").bind String.toNat?).getD 200
@@ -131,11 +128,11 @@ def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
   let hooks ←
     if name == "off" then
     pure (EngineBridge.offHooks
-      (← EngineBridge.new { debounceMs, kernel, checker, gui := true } path)) else
+      (← EngineBridge.new { debounceMs, checker, gui := true } path)) else
     match EngineKind.parse? name with
     | some kind =>
         pure (EngineBridge.hooks
-          (← EngineBridge.new { kind, debounceMs, kernel, checker, gui := true } path))
+          (← EngineBridge.new { kind, debounceMs, checker, gui := true } path))
     | none => IO.eprintln s!"unknown engine '{name}'\n{usage}"; return 2
   launchTrace "engine"
   let (cols, rows) := match ((← IO.getEnv "IDEIL_GUI_SIZE").getD "").splitOn "x" with

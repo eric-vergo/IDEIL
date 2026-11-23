@@ -22,11 +22,11 @@ blueprint build as the bridge started it, and `Bridge`, the configuration with b
 
 ## Implementation notes
 
-Every background task (an op, a goals, tokens, status, navigation or kernel request) runs with a
+Every background task (an op, a goals, tokens, status, navigation or re-check request) runs with a
 `…Busy` flag set, so at most one of each kind is in flight, and leaves its answer in a `…Answer`
 ref with the op epoch (`Shared.opEpoch`) it was asked at. `poll` takes the answer and drops one
-that describes the text by position (semantic tokens, declaration status, lean4lean errors,
-goals, rename edits) when the epoch moved on, that is when an edit, a restart or a tab switch
+that describes the text by position (semantic tokens, declaration status, goals, rename
+edits) when the epoch moved on, that is when an edit, a restart or a tab switch
 happened since, so it is not applied to a text it was not computed for.
 -/
 
@@ -91,7 +91,7 @@ structure Local where
   lastEditMs : Nat := 0
   /-- Last version handed to `update` (`openDoc` is version 0). -/
   version : Nat := 0
-  /-- The engine's diagnostics at the last poll (without the lean4lean ones). -/
+  /-- The engine's diagnostics at the last poll. -/
   lastDiags : Array Engine.Diagnostic := #[]
   /-- When the diagnostics were last read (ms). -/
   lastDiagPollMs : Nat := 0
@@ -146,13 +146,9 @@ structure Local where
   checkWanted : Bool := false
   /-- The automatic check after open has been decided. -/
   openCheckDone : Bool := false
-  /-- Checks / replays re-run after a lost answer (at most 2 for this document). -/
+  /-- Re-checks run again after a lost answer (at most 2 for this document). -/
   kernelRetries : Nat := 0
-  /-- A lean4lean replay is due on the next idle poll. -/
-  routeWanted : Bool := false
-  /-- lean4lean errors for the current version, shown with the engine's diagnostics. -/
-  kernelDiags : Array Engine.Diagnostic := #[]
-  /-- The first kernel and check labels were sent. -/
+  /-- The first check label was sent. -/
   kernelLabelSent : Bool := false
   /-- The project info was shown (warning message, toolchain tag). -/
   projectShown : Bool := false
@@ -188,7 +184,7 @@ structure Local where
   wsSeen : Nat := 0
   /-- When the last `declStatus` request went out (ms). -/
   lastDeclMs : Nat := 0
-  /-- Last declaration statuses (op epoch, line texts) before the kernel merge. -/
+  /-- Last declaration statuses (op epoch, line texts) before the re-check's merge. -/
   lastDecl? : Option (Nat × Array String × Engine.DeclStatuses) := none
   /-- The text generation the engine held (`sentGen`) when the statuses in `lastDecl?` were asked
   for (`UIDeclStatuses.gen?`). -/
@@ -212,20 +208,14 @@ structure Local where
   the end of a busy stretch and kept while another request is in flight, so the statuses of a
   finished text are always fetched. -/
   declWanted : Bool := false
-  /-- Last lean4lean route outcome, with its op epoch. -/
-  lastRoute? : Option (Nat × Kernel.Route.Outcome) := none
   /-- Last checker verdict, with its op epoch. -/
   lastVerdict? : Option (Nat × Kernel.Verify.Verdict) := none
-  /-- Op epoch of the lean4lean replay last started. -/
-  routeRunEpoch? : Option Nat := none
   /-- Op epoch of the check last started. -/
   checkRunEpoch? : Option Nat := none
   /-- The text generation the engine held (`sentGen`) when the check last started: its answer is
   a verdict on that generation only. -/
   checkRunGen? : Option Nat := none
-  /-- The text generation the engine held (`sentGen`) when the lean4lean replay last started. -/
-  routeRunGen? : Option Nat := none
-  /-- A kernel run for the current epoch was in flight at the last poll. -/
+  /-- A re-check for the current epoch was in flight at the last poll. -/
   kernelRunning : Bool := false
   /-- Last progress line sent (`none`: nothing sent yet for this document). -/
   lastProgress : Option (Option Nat) := none
@@ -249,12 +239,8 @@ structure Local where
   /-- The worker of this document was replaced after it died: its last diagnostics stay (the
   label says `stale`) until the new worker has checked the file. -/
   staleUntilIdle : Bool := false
-  /-- The kernel label last sent for this document (restored with it on a return). -/
-  lastKernelLabel : Option String := none
   /-- The check label last sent for this document (restored with it on a return). -/
   lastCheckLabel : Option String := none
-  /-- `lastKernelLabel` as data. -/
-  lastKernelRun : Option KernelRun := none
   /-- `lastCheckLabel` as data. -/
   lastCheckRun : Option CheckRun := none
   /-- When the pool's memory was last read (ms). -/
@@ -279,7 +265,7 @@ structure Local where
   /-- The paths of the open tabs whose folder workspace trust refuses, as last asked
   (`Shared.trustDue`). -/
   refused : Array String := #[]
-  /-- The followed document's engine, kernel and re-check items as the bridge recorded them on
+  /-- The followed document's engine and re-check items as the bridge recorded them on
   this visit, each with the generation of the text it was said of (`DocVerdict.record`, as every
   report is made): what its row says, and what is written into its engine's record (`Guard.say`)
   when the engine itself stands behind it. -/
@@ -403,15 +389,9 @@ structure Shared where
   checked and the op epoch it ran at (a check finishing after a tab switch is dropped; one of an
   older epoch is not the current version's verdict). -/
   checkAnswer : IO.Ref (Option (System.FilePath × Nat × String × CheckRun))
-  /-- A lean4lean replay is in flight. -/
-  routeBusy : IO.Ref Bool
   /-- Set when the supervised worker was replaced while a check ran (the request failed):
   `poll` runs it again on the new worker. -/
   checkLost : IO.Ref Bool
-  /-- The same for a lean4lean replay. -/
-  routeLost : IO.Ref Bool
-  /-- Last finished lean4lean replay, with the op epoch it ran at. -/
-  routeAnswer : IO.Ref (Option (Nat × Kernel.Route.Outcome))
   /-- The Lake project of the current engine's document, set by `createEngine`. -/
   project : IO.Ref (Option Project.ProjectInfo)
   /-- The current or last build run: `lake build`, a blueprint build, or a `vbp --serve` run when
@@ -517,13 +497,10 @@ def checkRunOf (v : Kernel.Verify.Verdict) : CheckRun :=
   | .accepted => .accepted
   | .declined => .declined v.reason
   | .rejected => .rejected v.reason
-  | .error => .failed "error"
+  | .noAnswer => .noAnswer v.reason
+  | .error => .failed (if v.reason.isEmpty then "error" else s!"error: {v.reason}")
   | .timeout => .failed "timeout"
   | .unavailable => if v.checker == .off then .off else .unavailable v.reason
-
-/-- What a lean4lean replay's outcome (`Kernel.Route.Outcome.label`) says, as data. -/
-def routeRun (o : Kernel.Route.Outcome) : KernelRun :=
-  if o.errors.isEmpty then .replayPassed o.checked else .replayRejected o.errors.size
 
 end EngineBridge
 

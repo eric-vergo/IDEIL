@@ -57,7 +57,7 @@ def EngineUpdate.tag (u : EngineUpdate) : String :=
   let fs : List (String × Bool) :=
     [("path", u.path.isSome), ("label", u.engineLabel.isSome),
      ("refusals", u.engineRefusals.isSome), ("workers", u.workers.isSome),
-     ("kernel", u.kernelLabel.isSome), ("check", u.checkLabel.isSome),
+     ("check", u.checkLabel.isSome),
      ("diags", u.diagnostics.isSome), ("goalsText", u.goalsText.isSome),
      ("message", u.message.isSome), ("build", u.build.isSome), ("sem", u.semTokens.isSome),
      ("goals", u.goals.isSome), ("stale", u.infoStale.isSome), ("hover", u.hover.isSome),

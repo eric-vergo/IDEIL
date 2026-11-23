@@ -5,18 +5,18 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.EngineBridge.Types
 
 /-!
-# Kernel checks and declaration status
+# The re-check and declaration status
 
-The background kernel work: `startCheck` (export the file's constants and run the checker),
-`startRoute` (replay the version through lean4lean), the merge of both into the declaration
-statuses (`kernelFacts`, `mergeKernel`, `demoteDependentSorry`), their UI mirrors
-(`uiDeclStatusesOf`, `uiAuditOf`) and `startDeclStatus`.
+The background re-check: `startCheck` (export the file's constants and run con-leche on them), the
+merge of its verdict into the declaration statuses (`kernelFacts`, `mergeKernel`,
+`demoteDependentSorry`), their UI mirrors (`uiDeclStatusesOf`, `uiAuditOf`) and
+`startDeclStatus`.
 
 ## Implementation notes
 
-A supervised worker that is replaced while a check or replay runs gives no answer; that is not a
-verdict, so the task sets `Shared.checkLost` / `routeLost` and `poll` runs it again on the new
-worker (twice at most per document).
+A supervised worker that is replaced while a re-check runs gives no answer; that is not a
+verdict, so the task sets `Shared.checkLost` and `poll` runs it again on the new worker (twice at
+most per document).
 -/
 
 namespace Ideil.UI
@@ -62,40 +62,14 @@ def startCheck (br : Bridge) (eng : Engine.Engine) (epoch : Nat := 0) : IO Unit 
         if o.any (·.1 == me) then (true, none) else (false, o)
       if was then br.sh.checkBusy.set false
 
-/-- Replay the current version through lean4lean in a background task. -/
-def startRoute (br : Bridge) (eng : Engine.Engine) (epoch : Nat) : IO Unit := do
-  br.sh.routeBusy.set true
-  let sup := (← br.loc.get).kind == .supervised
-  let _ ← IO.asTask (prio := .dedicated) do
-    try
-      -- through the engine (in the worker for the supervised engine)
-      match ← eng.kernelCheck with
-      | some o => br.sh.routeAnswer.set (some (epoch, o))
-      | none => if sup then br.sh.routeLost.set true
-    catch e =>
-      br.sh.routeAnswer.set (some (epoch,
-        { errors := #[{ line := 0, message := s!"lean4lean: {e}" }] }))
-    finally
-      br.sh.routeBusy.set false
+/-! ### Re-check merge, UI mirrors, declaration-status requests -/
 
-/-- A lean4lean error as an engine diagnostic: an error over its whole line. -/
-def kernelDiag (e : Kernel.Route.KernelError) : Engine.Diagnostic where
-  range := ⟨⟨e.line, 0⟩, ⟨e.line + 1, 0⟩⟩
-  severity := .error
-  message := e.message
-
-/-! ### Kernel merge, UI mirrors, declaration-status requests -/
-
-/-- The kernel facts of op epoch `epoch`: route outcomes and verdicts of other epochs are
-ignored (they describe another version). -/
-def kernelFacts (route? : Option (Nat × Kernel.Route.Outcome))
-    (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat) (running : Bool := false) :
-    KernelFacts :=
-  let route := route?.bind fun (e, o) => if e == epoch then some o else none
+/-- The re-check's facts of op epoch `epoch`: verdicts of other epochs are ignored (they describe
+another version). -/
+def kernelFacts (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat)
+    (running : Bool := false) : KernelFacts :=
   let verdict := check?.bind fun (e, v) => if e == epoch then some v else none
   { running
-    okLines := (route.map (·.okLines)).getD #[]
-    errorLines := (route.map (·.errors.map (·.line))).getD #[]
     accepted := (verdict.map (·.outcome == .accepted)).getD false
     -- only a rejection is a kernel failure; a declined check (a `sorry`, an axiom
     -- the checker will not take) leaves the declaration's own status (`?`) in charge
@@ -106,19 +80,16 @@ def kernelFacts (route? : Option (Nat × Kernel.Route.Outcome))
 /-- The engine's kernel state for a UI one. -/
 def engineKernelState : UIKernelState → Engine.KernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
-  | .fileRejected => .fileRejected | .replayed => .replayed
+  | .fileRejected => .fileRejected
 
-/-- The statuses with each declaration's kernel state merged in: `failed` if a route error line
-falls in the range (or the checker names one of its constants), `verified` if the verdict is
-`accepted` and it has constants, `replayed` if its command replayed, `pending` while a run of this
-epoch is in flight, else `notRun` (`kernelStateOf`). -/
-def mergeKernel (ds : Engine.DeclStatuses) (route? : Option (Nat × Kernel.Route.Outcome))
-    (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat) (running : Bool := false) :
-    Engine.DeclStatuses :=
-  let f := kernelFacts route? check? epoch running
+/-- The statuses with each declaration's re-check state merged in: `failed` if the checker names
+one of its constants, `verified` if the verdict is `accepted` and it has constants, `pending`
+while a run of this epoch is in flight, else `notRun` (`kernelStateOf`). -/
+def mergeKernel (ds : Engine.DeclStatuses) (check? : Option (Nat × Kernel.Verify.Verdict))
+    (epoch : Nat) (running : Bool := false) : Engine.DeclStatuses :=
+  let f := kernelFacts check? epoch running
   let kernelOf (d : Engine.DeclStatus) : Engine.KernelState :=
-    engineKernelState
-      (kernelStateOf f d.range.start.line d.range.stop.line (d.constants.map toString))
+    engineKernelState (kernelStateOf f (d.constants.map toString))
   { ds with decls := ds.decls.map fun d => { d with kernel := kernelOf d } }
 
 /-- The UI's declaration state for an engine one. -/
@@ -129,7 +100,7 @@ def uiDeclState : Engine.DeclState → UIDeclState
 /-- The UI's kernel state for an engine one. -/
 def uiKernelState : Engine.KernelState → UIKernelState
   | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
-  | .fileRejected => .fileRejected | .replayed => .replayed
+  | .fileRejected => .fileRejected
 
 /-- Declarations whose `sorry` comes from `sorryAx` alone (no `declaration uses 'sorry'` in the
 declaration) while another declaration of the file has an error: the `sorryAx` is most likely

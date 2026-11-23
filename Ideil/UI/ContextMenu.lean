@@ -301,9 +301,9 @@ def forStatusBranch (isGui : Bool := false) : Array MenuItem :=
   #[cmdItem isGui .gitCommit "Commit…", cmdItem isGui .gitStash "Stash",
     cmdItem isGui .gitDiffHead "Diff with HEAD", cmdItem isGui .gitRefresh "Refresh"]
 
-/-- The status bar's kernel / check items: the labels in full, Restart Engine, Build. -/
-def forStatusKernel (kernel check : String) (isGui : Bool := false) : Array MenuItem :=
-  #[{ title := kernel, action := .dismiss }, { title := check, action := .dismiss },
+/-- The status bar's check item: the label in full, Restart Engine, Build. -/
+def forStatusCheck (check : String) (isGui : Bool := false) : Array MenuItem :=
+  #[{ title := check, action := .dismiss },
     cmdItem isGui .restartEngine "Restart Engine", cmdItem isGui .build "Build Project"]
 
 /-- The gutter's git bar on 0-based `line`: Show diff / Revert hunk / Diff with HEAD. -/

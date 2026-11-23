@@ -158,9 +158,7 @@ inductive StatusHit
   | blueprint
   /-- The engine label (both bars): Restart Engine. -/
   | engine
-  /-- The kernel label: the kernel and check menu. -/
-  | kernel
-  /-- The check label: the same kernel and check menu. -/
+  /-- The check label: the check menu. -/
   | check
   /-- `N fixes`: Quick Fix…. -/
   | fixes
@@ -214,7 +212,7 @@ def sorryItemCols (s : State) (t : String := statusText s) : Option (Nat × Nat)
 
 /-- The status items' ranges in the status text `t` (codepoint indices `[from, to)`), in the order a
 column is tried against them: the language, blueprint and sorry items, the labels both bars carry
-(`| engine ✓ |`, the kernel and check labels, `N fixes`, `F1 commands`, the file name), then
+(`| engine ✓ |`, the check label, `N fixes`, `F1 commands`, the file name), then
 with `prefs.chrome.statusItems` the position, the problem counts and the branch. Independent of the
 column, so a caller asking many columns computes them once (`PxTargets.statusHits`). -/
 def statusRanges (s : State) (t : String) : Array (StatusHit × Nat × Nat) := Id.run do
@@ -227,11 +225,11 @@ def statusRanges (s : State) (t : String) : Array (StatusHit × Nat × Nat) := I
     item .sorries (sorryItemCols s t)
   let found (h : StatusHit) (pat : String) : Array (StatusHit × Nat × Nat) :=
     if pat.isEmpty then #[] else item h ((findSub t pat).map (·, pat.length))
-  -- the engine / kernel / check / fixes / help / file items
+  -- the engine / check / fixes / help / file items
   let engShort := match s.engineLabel.splitOn " (pid " with | a :: _ :: _ => a | _ => s.engineLabel
   out := out ++ found .engine ("| " ++ s.engineLabel ++ " |") ++
     found .engine ("| " ++ engShort ++ " |") ++
-    found .kernel (kernelShown s) ++ found .check (checkShown s) ++
+    found .check (checkShown s) ++
       found .check (compactCheck (checkShown s)) ++
     found .fixes s.fixesStatus ++ found .help f1Hint
   -- the file name: the whole shown path (it may be shortened to `…/dir/File.lean`), from the
@@ -340,10 +338,8 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     | some .blueprint =>
       some ((s.bpStatusClick? m.col m.row).map (·, #[]) |>.getD (run .blueprintOpen s))
     | some .engine => some (run .restartEngine s)
-    | some .kernel | some .check =>
-      some
-        (s.showMenu (ContextMenu.forStatusKernel (kernelShown s) (checkShown s) s.isGui) m.col m.row
-          .status, #[])
+    | some .check =>
+      some (s.showMenu (ContextMenu.forStatusCheck (checkShown s) s.isGui) m.col m.row .status, #[])
     | some .fixes => some (run .quickFix s)
     | some .help => some (run .palette s)
     | some .file =>

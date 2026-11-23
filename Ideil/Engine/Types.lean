@@ -489,9 +489,6 @@ inductive KernelState where
   | pending
   /-- The kernel accepted the declaration. -/
   | verified
-  /-- lean4lean replayed the command that declared it and accepted it; the constants it takes
-  from imported modules were taken as given, not replayed. -/
-  | replayed
   /-- The kernel rejected it. -/
   | failed
   /-- The verified re-check rejected the file without naming a constant of this declaration:
@@ -673,10 +670,6 @@ structure Engine where
   /-- Embedded and supervised. The file's own constants for the Comparator audit, once the
   current version is fully elaborated (waits up to the goal timeout; `none` otherwise). -/
   auditDecls : IO (Option (Array AuditDecl)) := pure none
-  /-- The lean4lean replay (`Ideil.Kernel.Route.check`) of the current version, once it
-  is fully elaborated; `none` while busy and for engines without in-process environments
-  (external). Long-running: the bridge runs one at a time. Supervised: in the worker. -/
-  kernelCheck : IO (Option Ideil.Kernel.Route.Outcome) := pure none
   /-- Export the file's constants and run `checker` on them (`Ideil.Kernel.Verify.check`);
   `none` while busy and for the external engine. Long-running, one at a time. -/
   verify : Ideil.Kernel.Verify.Checker → (timeoutMs : Nat) →

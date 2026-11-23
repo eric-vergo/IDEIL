@@ -771,7 +771,7 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       stuckMs := ← envNat "IDEIL_WORKER_STUCK_MS" 5000 }
     let _ ← IO.asTask (prio := .dedicated) (watchdog st pollMs cfg)
   let q := queryTimeout st
-  -- the lean4lean replay and the export are not bounded by the goal timeout
+  -- the export and the re-check are not bounded by the goal timeout
   let kernelTimeout ← envNat "IDEIL_WORKER_KERNEL_TIMEOUT_MS" 600000
   return {
     openDoc := fun path text => st.mutLock.atomically (m := IO) do
@@ -904,10 +904,6 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
     auditDecls := do
       match ← call st .auditDecls q with
       | some (.audit a) => return a
-      | _ => return none
-    kernelCheck := do
-      match ← call st .kernelCheck kernelTimeout with
-      | some (.kernel o) => return o
       | _ => return none
     verify := fun checker timeoutMs => do
       -- the export runs before the checker's own timeout starts

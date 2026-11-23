@@ -19,7 +19,6 @@ import Ideil.Rt.Interp.Env
 import Ideil.Rt.Interp.Value
 import Ideil.Rt.Interp.Eval
 import Ideil.Rt.Permit
-import Ideil.Kernel.Route
 import Ideil.Kernel.Verify
 import Std.Time
 
@@ -81,15 +80,15 @@ open Lean Lean.Language Lean.Server
 (`Lean.Server.FileWorker.setupImports`): the project's options from Lake (`project`, the
 `leanOptions` of the lakefile that `lake setup-file` reports), `Elab.async` on unless they set it,
 `Elab.inServer` always. `IDEIL_ELAB_ASYNC=0` turns asynchronous elaboration off (one thread, the
-old message order). `skipKernelTC`: do not send declarations to the C++ kernel (the kernel routes
-`lean4lean` and `skip`). -/
-def elabOpts (skipKernelTC : Bool := false) (project : LeanOptions := {}) : IO Options := do
+old message order). Lean's kernel checks every declaration as it is elaborated, as in the language
+server; a file that sets `debug.skipKernelTC` itself keeps its declarations from it, which only
+the re-check after a save notices. -/
+def elabOpts (project : LeanOptions := {}) : IO Options := do
   let opts := project.toOptions
   let opts := if (← IO.getEnv "IDEIL_ELAB_ASYNC") == some "0" then Elab.async.set opts false
     else Elab.async.setIfNotSet opts true
   -- Same as the language server: affects `#eval`, initializers, etc.
   let opts := Elab.inServer.set opts true
-  let opts := if skipKernelTC then debug.skipKernelTC.set opts true else opts
   return opts
 
 /-- How many times this process has imported a header. Imported environments are never freed
@@ -124,10 +123,10 @@ def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
 
 /-- A fresh incremental processor for main module `mod`, with the project's options and
 plugins (`create`); `onImport` runs as each import starts (`setupImports`). -/
-def mkProcessor (mod : Name) (skipKernelTC : Bool := false) (project : LeanOptions := {})
+def mkProcessor (mod : Name) (project : LeanOptions := {})
     (plugins : Array System.FilePath := #[]) (onImport : IO Unit := pure ()) :
     IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
-  let opts ← elabOpts skipKernelTC project
+  let opts ← elabOpts project
   Language.mkIncrementalProcessor (Language.Lean.process (setupImports mod opts plugins onImport))
 
 -- `tagOf` and `convertMessages` (visible + tagged silent diagnostics) are in
@@ -575,7 +574,6 @@ project's options from Lake (`elabOpts`); `plugins`: its plugin libraries (`setu
 will elaborate (`Ideil.Rt.Permit.ask .engine`): an elaboration runs the file's code in this
 process and loads the project's native code into it, so no embedded engine exists without it. -/
 def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
-    (skipKernelTC : Bool := false)
     (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[])
     (srcRoots : Array System.FilePath := #[]) (options : LeanOptions := {})
     (plugins : Array System.FilePath := #[]) :
@@ -590,7 +588,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
   -- set by `shutdown`: a stopped engine never states a finished check
   let down ← IO.mkRef false
   let st : State := {
-    processor := ← IO.mkRef (← mkProcessor `_root_ skipKernelTC options plugins)
+    processor := ← IO.mkRef (← mkProcessor `_root_ options plugins)
     importAt
     inputsBase := ← IO.mkRef none
     doc := ← IO.mkRef none
@@ -612,7 +610,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
       -- a fresh processor does not know the old snapshots: cancel them
       if let some d ← st.doc.get then cancelDoc d
       let mod ← moduleFromDocumentUri (← pathToUri path)
-      st.processor.set (← mkProcessor mod skipKernelTC options plugins noteImport)
+      st.processor.set (← mkProcessor mod options plugins noteImport)
     current.set (some (path, version, text))
     startRun st path version text
   return {
@@ -656,10 +654,7 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     completionsAt := fun pos maxItems resolveTop => completionsAt st pos maxItems resolveTop
     declStatus := declStatus st
     auditDecls := auditDecls st
-    -- kernel route and on-save check on the in-process environments
-    kernelCheck := do
-      let some r ← elabResult st | return none
-      return some (← Ideil.Kernel.Route.check r)
+    -- the on-save re-check on the in-process environment
     verify := fun checker timeoutMs => do
       let some r ← elabResult st | return none
       return some (← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs)

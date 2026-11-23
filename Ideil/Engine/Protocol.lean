@@ -84,8 +84,6 @@ inductive Req where
   | declStatus
   /-- `Engine.auditDecls`; answered by `Resp.audit`. -/
   | auditDecls
-  /-- `Engine.kernelCheck`; answered by `Resp.kernel`. -/
-  | kernelCheck
   /-- `Engine.verify`; answered by `Resp.verdict`. -/
   | verify (checker : Ideil.Kernel.Verify.Checker) (timeoutMs : Nat)
   /-- `Engine.hoverGoalTerm`; answered by `Resp.goalHover`. -/
@@ -171,8 +169,6 @@ inductive Resp where
   | error (message : String)
   /-- `auditDecls`' answer. -/
   | audit (a : Option (Array AuditDecl))
-  /-- `kernelCheck`'s answer. -/
-  | kernel (o : Option Ideil.Kernel.Route.Outcome)
   /-- `verify`'s answer. -/
   | verdict (v : Option Ideil.Kernel.Verify.Verdict)
   /-- `hoverGoalTerm`'s answer. -/
