@@ -422,7 +422,7 @@ behaviour	Generated blueprint site's Project Stats headline	blueprint-generated-
 behaviour	Generated blueprint site from the generator shipped in the app	blueprint-generated-site
 behaviour	Generated blueprint site's build message	blueprint-generated-site
 behaviour	Generated blueprint site written whole by every generation	blueprint-generated-site
-behaviour	The Lean Language Reference (4.35.0) bundled and read offline	help-menu
+behaviour	The Lean Language Reference (4.36.0) bundled and read offline	help-menu
 behaviour	Generated blueprint site's informal statements	blueprint-generated-site
 behaviour	Auto-blueprint extraction on the shared-runtime worker	arch-sites-autobp
 behaviour	Web tab's page declarations read again	blueprint-generated-site
