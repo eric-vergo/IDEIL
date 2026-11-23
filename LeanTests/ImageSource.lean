@@ -93,7 +93,8 @@ def run (check : Check) : IO Unit := do
   ck "manifest: an unlisted path" (verdict manifest "x.png" sha == .notListed)
   ck "manifest: a path with a quote is not matched"
     (verdict manifest (rel ++ "\",\"sha256\":\"" ++ sha) sha == .notListed)
-  ck "manifest: another JSON file is not a manifest" (verdict "{\"files\":[]}" rel sha == .notListed)
+  ck "manifest: another JSON file is not a manifest"
+    (verdict "{\"files\":[]}" rel sha == .notListed)
   -- the manifest is parsed, not matched as text: each of these is refused as a whole
   let entryLine := ((manifest.splitOn "\n").find? (·.contains s!"\"path\":\"{rel}\"")).getD ""
   let entry := (entryLine.trimAscii.toString.dropEndWhile (· == ',')).toString
@@ -109,10 +110,10 @@ def run (check : Check) : IO Unit := do
     (verdict (only [entry] ++ "{}") rel sha == .invalid)
   ck "manifest: an entry without its source record is invalid"
     (verdict (only [entry.replace ",\"decl\":\"Example.divisorGraph\"" ""]) rel sha == .invalid)
+  let zeros := String.ofList (List.replicate 64 '0')
+  let noted := s!"\"sha256\":\"{zeros}\",\"note\":\"\\\"sha256\\\":\\\"{sha}\\\"\""
   ck "manifest: a hash written in a second string field is not the entry's"
-    (verdict (only [entry.replace s!"\"sha256\":\"{sha}\""
-      s!"\"sha256\":\"{String.ofList (List.replicate 64 '0')}\",\"note\":\"\\\"sha256\\\":\\\"{sha}\\\"\""]) rel sha
-      == .stale)
+    (verdict (only [entry.replace s!"\"sha256\":\"{sha}\"" noted]) rel sha == .stale)
   ck "manifest: the hash with another source record differs"
     (verdict (only [entry.replace "\"line\":" "\"line\":1"]) rel sha == .differs)
   ck "manifest: nested past the reader's depth is invalid"

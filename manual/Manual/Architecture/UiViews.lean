@@ -322,7 +322,7 @@ CRCs, a GIF comment, an SVG element) and decides what a `manifest.json` beside t
 {api}`Ideil.UI.ImageManifest`'s bounded JSON reader, given the SHA-256 of the bytes the shell's
 `readImage` read once, whose `imageVerdict` looks only in folders of the image's real path up to
 the workspace's real top; the same bytes go to the GUI's texture cache through
-{api}`Ideil.UI.ImageStore`, keyed by that hash, so the picture is of the bytes the verdict is
+{api}`Ideil.UI.App.ImageStore`, keyed by that hash, so the picture is of the bytes the verdict is
 about; `pollImages` compares the open image files with their stamps and reads a changed one
 again); the image
 tab draws {name Ideil.UI.ImageSource.row}`ImageSource.row` on its bottom row, and

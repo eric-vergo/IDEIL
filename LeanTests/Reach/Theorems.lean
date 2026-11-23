@@ -117,8 +117,8 @@ about what runs (`allowed`: theorem, reason). A theorem passes when its statemen
 definition a shipped program runs and every other definition it mentions is in `specs`; one that
 mentions IDEiL definitions and does not pass must be in `allowed`. An entry of either list that
 nothing needs is stale. -/
-def compare (rows : Array Row) (run : Std.HashSet String) (specs allowed : Array (String × String)) :
-    Outcome := Id.run do
+def compare (rows : Array Row) (run : Std.HashSet String)
+    (specs allowed : Array (String × String)) : Outcome := Id.run do
   let mut o : Outcome := {}
   let mut product := 0
   let mut none_ := 0

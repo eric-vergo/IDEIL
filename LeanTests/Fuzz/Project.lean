@@ -559,7 +559,8 @@ private def imageManifest : Target := .pure "image-manifest"
   "ImageManifest.parse: total; an accepted manifest is well-formed; a match names its entry"
   (do
     let h := String.ofList (List.replicate 64 'a')
-    let entry (p : String) := s!"\{\"path\":\"{p}\",\"format\":\"png\",\"bytes\":1,\"sha256\":\"{h}\",\
+    let entry (p : String) := s!"\{\"path\":\"{p}\",\"format\":\"png\",\"bytes\":1,\
+      \"sha256\":\"{h}\",\
       \"fingerprint\":\"{h}\",\"module\":\"M\",\"decl\":\"M.d\",\"file\":\"M.lean\",\"line\":1,\
       \"column\":0,\"version\":\"0\"}"
     let b ← Gen.tokens #["{\"format\":\"pilean-manifest-1\",\"files\":[", entry "a.png",

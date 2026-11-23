@@ -8,8 +8,8 @@ import Std.Data.HashSet
 /-!
 # The manifest beside a generated image
 
-Pure. PILean's site build writes `manifest.json` beside its figures (PILean's `docs/TRUST.md`,
-"The manifest"): one JSON object `{"format":"pilean-manifest-1","files":[ ... ]}` whose `files`
+Pure. PILean's site build writes `manifest.json` beside its figures (PILean's trust document, its
+section "The manifest"): one JSON object `{"format":"pilean-manifest-1","files":[ ... ]}` whose `files`
 are objects with the keys `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`, `decl`,
 `file`, `line`, `column`, `version` and optionally `repo` and `commit`. `parse` reads that text as
 untrusted input, the way PILean's own `pilean-verify` does: a small bounded JSON reader (nesting at

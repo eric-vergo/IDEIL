@@ -399,8 +399,9 @@ def check (env : Environment) (allowed : Array Name) (mods : Array Name)
         let line := rng.map (·.selectionRange.pos.line) |>.getD 1
         let type := (env.find? n).map (·.type) |>.getD (.sort .zero)
         r := { r with shown := mixHash r.shown (hash s!"{n}{type}{doc?.getD ""}") }
-        thms := thms.push
-          ({ name := n, line, about := aboutModules env type, subjects := subjectsOf env type } : Thm)
+        let thm : Thm :=
+          { name := n, line, about := aboutModules env type, subjects := subjectsOf env type }
+        thms := thms.push thm
     let sorted := thms.qsort fun a b => a.line < b.line
     unless unlisted.contains m do
       r := { r with mods := r.mods.push { name := m, title, body, thms := sorted } }

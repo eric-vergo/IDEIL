@@ -19,7 +19,8 @@ What the shell does with files outside the reducer: the crash-recovery copies
 (`syncRecovery`, `clearRecovery`, `dropRecoveryOf`; where they live is `Ideil.Project.Recovery`),
 the bytes a save writes (`diskText`, `docDiskText`), the message for a file being opened
 (`openMessage`), the image probe that fills in an image tab from a task (`readImage`,
-`probeImage`, `syncImageProbes`) and the check of its file on disk (`pollImages`), the check of the open tabs against their files on disk (`checkDisk`),
+`probeImage`, `syncImageProbes`) and the check of its file on disk (`pollImages`), the check of
+the open tabs against their files on disk (`checkDisk`),
 `sameOpenFile` (a tab that holds the same file under another spelling), and `openUrl`, which
 hands a URL to the system's handler.
 -/
