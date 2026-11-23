@@ -17,13 +17,17 @@ that script is the `proofs` stage of `scripts/qa.sh`.
 lake exe ideil-proofs-check --out DIR   check; write ProvedProperties.lean and proved.tsv to DIR
 lake exe ideil-proofs-check --selftest  the check on the planted faults (ProofsPlanted, built
                                         first by the script)
+lake exe ideil-proofs-check --names M…  the constants the modules M… declare, one per line
+                                        (the second checker's list: `ownNames`)
 ```
 
 ## What is checked
 
 * The modules are every `.lean` file under `IdeilProofs/` (the library's glob, so a new file is
-  checked without being listed), imported together from their `.olean` files. The script replays
-  the same built modules through the kernel (`leanchecker`) before this check runs.
+  checked without being listed), imported together from their `.olean` files. Before this check
+  runs, the script exports every constant those modules declare (`ownNames`), with everything they
+  use, with the toolchain's `leanexport`, and has con-leche check the export by the rule the
+  editor's re-check uses (`ideil-engine --check-export`).
 * Every declaration of those modules, auxiliary ones included, has its axioms collected as
   `#print axioms` does (`Lean.collectAxioms`). Only `allowedAxioms` may appear: `propext`,
   `Classical.choice`, `Quot.sound`. `sorryAx` is refused even if someone puts it on the list; an
@@ -427,8 +431,9 @@ the differential editor test (`LeanTests/EditDiff.lean`), which drives the edito
 compiled operations and compares every step with a list-of-characters model.
 
 The `proofs` stage of IDEiL's test gate (`scripts/proofs-check.sh`) checks them on every run. The
-package is built with warnings as errors, and every declaration of the built modules is replayed
-through Lean's kernel (`leanchecker`), so no proof stands that the kernel has not checked. The
+package is built with warnings as errors, and every declaration of the built modules is exported
+with everything it uses and checked by con-leche, the second checker of IDEiL's editor, in a
+process of its own, so no proof stands on the word of the process that elaborated it alone. The
 axioms of every declaration are read from the built environment, as `#print axioms` reads them,
 and compared with an allow-list of Lean's three standard axioms: `propext`, `Classical.choice`
 and `Quot.sound`; a `sorry` (which rests on the axiom `sorryAx`), an axiom declared in the
@@ -602,9 +607,26 @@ def selftest : IO Bool := do
   IO.println s!"{if pass then "ok  " else "FAIL"} sorryAx on the allow-list is still refused"
   return ok && pass
 
+/-- The constants the modules `mods` declare, imported together from their `.olean` files: every
+constant whose module is one of them, auxiliary ones included, without the unsafe ones and the
+`partial` definitions (which no theorem can rest on: Lean's kernel lets no safe declaration use
+them), sorted by name. What the second checker is to judge of those modules. -/
+def ownNames (mods : Array Name) : IO (Array Name) := do
+  let env ← importModules (mods.map fun m => { module := m }) {}
+  let own := env.constants.fold (init := #[]) fun acc n ci =>
+    let inMods := match env.getModuleIdxFor? n with
+      | some i => mods.contains env.header.moduleNames[i.toNat]!
+      | none => false
+    let skipped := ci.isUnsafe || match ci with
+      | .defnInfo d => d.safety == .partial
+      | _ => false
+    if inMods && !skipped then acc.push n else acc
+  return own.qsort Name.lt
+
 /-- The usage text. -/
 def usage : String :=
-  "usage: lake exe ideil-proofs-check --out DIR | --selftest   (run from proofs/)"
+  "usage: lake exe ideil-proofs-check --out DIR | --selftest | --names MODULE...   (run from \
+    proofs/)"
 
 end ProofsCheck
 
@@ -615,6 +637,9 @@ def main (args : List String) : IO UInt32 := do
   match args with
   | ["--selftest"] =>
     return if ← selftest then 0 else 1
+  | "--names" :: mods@(_ :: _) =>
+    for n in ← ownNames (mods.toArray.map String.toName) do IO.println n
+    return 0
   | ["--out", dir] =>
     let mods ← modulesUnder "." "IdeilProofs"
     if mods.isEmpty then

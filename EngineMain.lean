@@ -41,6 +41,7 @@ output.
     ideil-engine [--engine E] --header-cycles N FILE
     ideil-engine [--engine supervised] [--timeout MS] --watch N FILE [--then FILE2]
     ideil-engine --export FILE
+    ideil-engine --check-export EXPORT NAMES
     ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]
     ideil-engine --code-site DIR [--force]
     ideil-engine --create-blueprint DIR [--folder NAME]
@@ -70,6 +71,10 @@ checker, 4 a timeout (`Ideil.Kernel.Verify.Verdict.exitCode`; the rule is
 the NDJSON that `--check` would check (always the in-process embedded engine: it needs the
 environment in this process). `--check` goes through `Engine.verify`, so `--engine supervised`
 runs it in the worker; any other engine name uses the in-process embedded engine.
+`--check-export EXPORT NAMES` judges an export another program wrote (the proofs gate's, made with
+the toolchain's `leanexport`) by the same rule: `NAMES` lists the constants it must hold, one
+printed name per line; it prints the verdict line and exits as `--check` does
+(`Ideil.Kernel.Verify.checkExport`).
 
 `--header-cycles N` (the memory check) opens FILE, then N times comments out or restores its
 first `import` line and waits for idle, printing
@@ -244,6 +249,7 @@ def usage : String :=
    --header-cycles N FILE | --watch N FILE) [--then FILE2] \
    [--checker con-leche|off]\n\
    \x20      ideil-engine --export FILE\n\
+   \x20      ideil-engine --check-export EXPORT NAMES\n\
    \x20      ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]\n\
    \x20      ideil-engine --code-site DIR [--force]\n\
    \x20      ideil-engine --create-blueprint DIR [--folder NAME]\n\
@@ -956,6 +962,15 @@ def runtimeCheck (dir? : Option String) : IO UInt32 := do
   if let some why := last.why? then IO.println why
   return if last == .ok then 0 else 1
 
+/-- `--check-export EXPORT NAMES`: the export `EXPORT` another program wrote, judged by the
+re-check's rule for the constants `NAMES` lists (one printed name per line,
+`Ideil.Kernel.Verify.checkExport`); the verdict line, and the exit code of `--check`. -/
+def checkExport (file names : System.FilePath) : IO UInt32 := do
+  let want := ((← Ideil.Rt.IO.readFile names).splitOn "\n").toArray.filter (!·.isEmpty)
+  let v ← Ideil.Kernel.Verify.checkExport file want
+  IO.println v.line
+  return v.exitCode
+
 /-- The engine program's entry: `--serve` runs the worker, anything else one query (`run`). The
 roots call it: `EngineProductMain.lean` (the `ideil-engine` that ships) and `EngineTestMain.lean`
 (`ideil-engine-hooks`, with the test hooks installed first). -/
@@ -975,6 +990,7 @@ def engineMain (args : List String) : IO UInt32 := do
   if let "--create-blueprint" :: rest := args then return ← guarded (createBlueprint rest)
   if args == ["--runtime-pins"] then return ← runtimePins
   if let "--runtime-check" :: rest := args then return ← guarded (runtimeCheck rest.head?)
+  if let ["--check-export", file, names] := args then return ← guarded (checkExport file names)
   match parseArgs {} args with
   | .error e =>
     IO.eprintln e

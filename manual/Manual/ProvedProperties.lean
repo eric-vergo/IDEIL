@@ -76,8 +76,9 @@ the differential editor test (`LeanTests/EditDiff.lean`), which drives the edito
 compiled operations and compares every step with a list-of-characters model.
 
 The `proofs` stage of IDEiL's test gate (`scripts/proofs-check.sh`) checks them on every run. The
-package is built with warnings as errors, and every declaration of the built modules is replayed
-through Lean's kernel (`leanchecker`), so no proof stands that the kernel has not checked. The
+package is built with warnings as errors, and every declaration of the built modules is exported
+with everything it uses and checked by con-leche, the second checker of IDEiL's editor, in a
+process of its own, so no proof stands on the word of the process that elaborated it alone. The
 axioms of every declaration are read from the built environment, as `#print axioms` reads them,
 and compared with an allow-list of Lean's three standard axioms: `propext`, `Classical.choice`
 and `Quot.sound`; a `sorry` (which rests on the axiom `sorryAx`), an axiom declared in the

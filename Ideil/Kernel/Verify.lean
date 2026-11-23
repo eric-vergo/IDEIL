@@ -189,6 +189,17 @@ def coverageProblem? (c : Census) (judged : Array Name) : Option String :=
     | some n => some s!"the export holds no record of {n}"
     | none => none
 
+/-- `coverageProblem?` for constants given by their printed names (`Name.toString`, as a list of
+names written by another program gives them). -/
+def coverageProblemNamed? (c : Census) (names : Array String) : Option String :=
+  if let some p := c.problem? then some s!"the export could not be read back: {p}"
+  else if !c.complete then some "the export file does not end with a complete line"
+  else
+    let declared : Std.HashSet String := c.declared.fold (init := {}) fun s n => s.insert n.toString
+    match names.find? (!declared.contains ·) with
+    | some n => some s!"the export holds no record of {n}"
+    | none => none
+
 /-! ### The checker program -/
 
 /-- Path of a bundled checker: the sysroot's `bin`; in the test build the toolchain hook's `bin`
@@ -373,6 +384,26 @@ def runChecker (checker : Checker) (dir file : System.FilePath) (records judged 
     | some (code, out, err) => judge records judged (some code) out err
     | none => judge records judged none "" ""
   return { v with checker }
+
+/-- The re-check of an export another program wrote (`file`) of the constants printed in `names`
+(the proofs gate's: `scripts/proofs-check.sh`), by the rule of the editor's re-check: the file is
+read and its census taken (`census`, `coverageProblemNamed?`) before con-leche runs on it, from a
+private copy (`runChecker`, with its folder made here), with the time limit `timeoutMs`. -/
+def checkExport (file : System.FilePath) (names : Array String) (timeoutMs : Nat := 600000) :
+    IO Verdict := do
+  let t0 ← Ideil.Rt.IO.monoMs
+  try
+    let nd ← Ideil.Rt.IO.readFile file
+    let c := census nd
+    if let some why := coverageProblemNamed? c names then
+      return { outcome := .error, reason := why, records := c.records, judged := names.size,
+               exportBytes := nd.utf8ByteSize }
+    let dir ← Ideil.Rt.IO.createTempDir (mode := 0o700)
+    let v ← tryFinally (runChecker .conLeche dir file c.records names.size timeoutMs)
+      (try Ideil.Rt.IO.removeAll dir catch _ => pure ())
+    return { v with ms := (← Ideil.Rt.IO.monoMs) - t0, exportBytes := nd.utf8ByteSize }
+  catch e =>
+    return { outcome := .error, reason := clip (toString e), ms := (← Ideil.Rt.IO.monoMs) - t0 }
 
 /-- Why there is nothing to check: the file declares no constant the re-check judges. -/
 def nothingToCheck : String := "the file declares no constant for the re-check to check"
