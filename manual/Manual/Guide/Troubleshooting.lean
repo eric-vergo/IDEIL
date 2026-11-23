@@ -40,7 +40,7 @@ tag := "trouble-lean"
   The file is checked by the external engine, the project's own Lean language server, and that
   Lean version's server has no answer for the request (rename on Lean 4.3, for example). IDEiL
   says so once and leaves the feature off for the project; the rest works. IDEiL uses it
-  when the project is on a different Lean version than IDEiL's own (4.35.0; the
+  when the project is on a different Lean version than IDEiL's own (4.36.0; the
   notification says so when the project opens), for a file longer than 10,000 lines, and when you
   chose it. See {ref "toolchains"}[Which Engine a Project Gets].
 
@@ -77,7 +77,7 @@ mark).
   The project has no {file}`lean-toolchain` file and elan names no toolchain for its folder (no
   default), or one that is not installed. IDEiL then starts nothing there, as `lake build` in a
   terminal would fail too. Add a {file}`lean-toolchain` file, or set elan's default toolchain in a
-  terminal (`elan default leanprover/lean4:v4.35.0`), or install the toolchain it names.
+  terminal (`elan default leanprover/lean4:v4.36.0`), or install the toolchain it names.
 
 : The engine shows `○` and nothing happens.
 
@@ -90,11 +90,11 @@ mark).
   {kbd}[Cmd-R] ends it: with the supervised engine the worker process is replaced, and the editor
   keeps your text. The worker is also replaced on its own when it grows too large while idle.
 
-: Elan is missing, or Lean 4.35.0 is not installed.
+: Elan is missing, or Lean 4.36.0 is not installed.
 
   The app says so and quits. Install elan from its
   [instructions](https://github.com/leanprover/elan), then
-  `elan toolchain install leanprover/lean4:v4.35.0`.
+  `elan toolchain install leanprover/lean4:v4.36.0`.
 
 # Blueprints
 %%%

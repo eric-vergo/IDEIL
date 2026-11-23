@@ -50,7 +50,7 @@ is on the machine, and a missing piece stops the build with its name. In outline
 documents with `LSHandlerRank` `Alternate` (so the app appears under Open With without taking over `.lean`
 files), and `NSAllowsLocalNetworking` for the loopback site server. The bundle is signed ad hoc
 (`CODESIGN_IDENTITY` or `IDEIL_SIGN_IDENTITY` for a real identity). The Lean toolchain is not inside: the
-app needs elan with Lean 4.35.0, as the terminal `ideil` does, and runs project toolchains by full path in
+app needs elan with Lean 4.36.0, as the terminal `ideil` does, and runs project toolchains by full path in
 elan's toolchain folder, never through `PATH`. `bundle-app.sh` refuses a binary that holds a `/Users/` path
 other than the Lean toolchain's own.
 
@@ -231,7 +231,7 @@ Proved: nothing in this note.
   access to protected folders after a reinstall (`docs/MAC-APP.md` "Privacy prompts and the terminal").
 - One window per process.
 - macOS 26 or later, Apple silicon only.
-- The Lean toolchain is not bundled; without elan and Lean 4.35.0 the app says so and exits.
+- The Lean toolchain is not bundled; without elan and Lean 4.36.0 the app says so and exits.
 - `WindowBounds` holds the window's content size (640 × 400), as widely used disk-image tools pass it. Finder's
   own rendering of the window (the picture's fit, the label colours in light and dark appearance, whether the
   content is the full 640 × 400 points) is checked by eye, since no tool or test opens a Finder window; if Finder

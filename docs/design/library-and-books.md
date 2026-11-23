@@ -6,7 +6,7 @@ to try a book's examples at once. Four parts:
 - **Bundled books**: Lean books built offline by IDEiL's own Verso pipeline and served beside the
   manual by Help ▸ Documentation (`scripts/books-build.sh`, `Ideil/Project/BookLinks.lean`,
   `manual/BookLinks.lean`, `Ideil/Project/Docs.lean`). The bundle carries one: the Lean Language
-  Reference for Lean 4.35.0.
+  Reference for Lean 4.36.0.
 - **The Library page** (Help ▸ Library): a catalogue of Lean books and games, each either bundled,
   downloadable on request, or a link (`mac/library/catalogue.txt`, `Ideil/UI/LibraryState.lean`,
   `Ideil/UI/Library.lean`, `Ideil/UI/RunLibrary.lean`, `Ideil/UI/PxLibrary.lean`,
@@ -39,7 +39,7 @@ sections "The Bundled Books" and "The Library").
 ### Building the books offline
 
 `scripts/books-build.sh [--fetch] [--force] [--fingerprint] [--sizes] [book…]` knows two books:
-`reference`, the Lean Language Reference (`leanprover/reference-manual`, tag `v4.35.0`), and `tpil`,
+`reference`, the Lean Language Reference (`leanprover/reference-manual`, tag `v4.36.0`), and `tpil`,
 Theorem Proving in Lean 4 (pinned to a commit of its `master`; its examples are built with an installed
 Lean 4.34.0 toolchain, the version its text describes). The bundle carries the Reference only.
 Everything lives under `IDEIL_BOOKS_DIR` (default `<repo>/.lake/books`, git-ignored):

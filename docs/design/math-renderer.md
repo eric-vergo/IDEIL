@@ -25,7 +25,7 @@ Where the parts live:
 - A project's own macros: `Ideil/Project/TexMacros.lean`, `Ideil/UI/RunTexMacros.lean`.
 - Statement math in generated sites: `Ideil/Project/SiteGenerator.lean` (`mathFontsDir?`) and
   `Ideil/Project/CodeSite.lean`.
-- LeAnTeX is a Lake dependency pinned in `lakefile.lean` (`require leantex … @ "c3fdbeec…"`). KaTeX's twenty
+- LeAnTeX is a Lake dependency pinned in `lakefile.lean` (`require leantex … @ "be3eb1be…"`). KaTeX's twenty
   font files ship in the app (`vendor/katex/fonts/`); licences in `docs/THIRD-PARTY.md`, "KaTeX (the fonts the GUI
   draws math in)" and "The blueprint site generator".
 

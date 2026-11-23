@@ -2,7 +2,7 @@
 
 Third-party files IDEiL carries, each tracked by git with its licence.
 
-The second checker is not vendored: the re-check after a save runs `con-leche` from the Lean 4.35.0 toolchain's `bin/`, the program whose size and SHA-256 IDEiL's build records (`Ideil/Kernel/CheckerPins.lean`; `docs/design/second-checker.md`). The proofs gate exports with the toolchain's `leanexport` and checks with the same `con-leche`.
+The second checker is not vendored: the re-check after a save runs `con-leche` from the Lean 4.36.0 toolchain's `bin/`, the program whose size and SHA-256 IDEiL's build records (`Ideil/Kernel/CheckerPins.lean`; `docs/design/second-checker.md`). The proofs gate exports with the toolchain's `leanexport` and checks with the same `con-leche`.
 
 - `codicons/` (microsoft/vscode-codicons, npm `@vscode/codicons` 0.0.46-24): the Codicons icon font (`codicon.ttf`) and its CSS, unchanged copies with their licences (CC BY 4.0 / MIT). Vendored and tracked by git, not cloned by `bootstrap.sh`. `scripts/gen-codicons.py` turns the CSS into `Ideil/UI/Codicon.lean`. See `vendor/codicons/README.md` and `docs/THIRD-PARTY.md`.
 

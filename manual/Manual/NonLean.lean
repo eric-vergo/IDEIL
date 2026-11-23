@@ -1029,10 +1029,10 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/elan-default-check.sh` (code)
 
   The proof that the suites do not depend on `elan default`: a scratch `ELAN_HOME` whose default is
-  the 4.36 toolchain and whose toolchains are links to the installed ones in read-only folders;
-  qa.sh --quick and the engine suite run under it, and nothing under the real `ELAN_HOME` may
-  change. Why not Lean: Shell, not Lean: it sets up a scratch elan folder and runs the shell suite
-  runners under it. Licence: Apache-2.0. Defines `dirname_of`, `cleanup`, `under`.
+  the 4.36.0-rc2 toolchain and whose toolchains are links to the installed ones in read-only
+  folders; qa.sh --quick and the engine suite run under it, and nothing under the real `ELAN_HOME`
+  may change. Why not Lean: Shell, not Lean: it sets up a scratch elan folder and runs the shell
+  suite runners under it. Licence: Apache-2.0. Defines `dirname_of`, `cleanup`, `under`.
 
 : `scripts/purity-doc.py` (code)
 
@@ -2647,7 +2647,7 @@ file := "Configuration"
 
 : `lean-toolchain` (config)
 
-  The Lean version IDEiL builds with (v4.35.0). Why not Lean: elan's format. Licence: Apache-2.0.
+  The Lean version IDEiL builds with (v4.36.0). Why not Lean: elan's format. Licence: Apache-2.0.
 
 : `lake-manifest.json` (config)
 

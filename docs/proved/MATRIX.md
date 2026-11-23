@@ -2,6 +2,7 @@
 
 Each row is one state, with the sentences it shows, the words it must not show, and its pictures in `shots/`.
 Part 1 is the generated site, part 2 the editor. Every picture in `shots/` is named in a row.
+The pictures below, and the words quoted from them, are of a build on Lean 4.35.0; they were not taken again on Lean 4.36.0.
 
 ## How the pictures were made
 

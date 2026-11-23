@@ -56,7 +56,7 @@
 #                           scripts/docs-build.sh, which skips the build when manual/_out is
 #                           fresh; Help ▸ Documentation serves it, found by
 #                           Ideil.Project.Docs.locate);
-#                           books/reference (the Lean Language Reference 4.35.0, the one bundled
+#                           books/reference (the Lean Language Reference 4.36.0, the one bundled
 #                           book: scripts/books-build.sh builds it offline from its
 #                           pinned source into IDEIL_BOOKS_DIR, default .lake/books, and skips the
 #                           build when the site is fresh; Help ▸ Documentation serves it with the
@@ -185,7 +185,7 @@ books_problems() {
     cmp -s "$b/reference/static/fonts/${f%%=*}" "$r/licenses/${f#*=}" || echo "licenses/${f#*=} differs from the Reference's static/fonts/${f%%=*}"
   done
   [ -s "$r/licenses/Lean-Language-Reference-Apache-2.0.txt" ] || echo "licenses/Lean-Language-Reference-Apache-2.0.txt missing"
-  grep -qF -- "The Lean Language Reference (4.35.0)" "$r/Credits.html" || echo "Credits.html does not name the Lean Language Reference"
+  grep -qF -- "The Lean Language Reference (4.36.0)" "$r/Credits.html" || echo "Credits.html does not name the Lean Language Reference"
   grep -qF -- "Apache 2.0 at repository level (the prose is not licensed separately)" "$r/Credits.html" \
     || echo "Credits.html does not give the Reference's licence"
   ! grep -qF -- "Theorem Proving" "$r/Credits.html" || echo "Credits.html names Theorem Proving in Lean, which is not bundled"

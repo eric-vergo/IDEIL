@@ -76,7 +76,7 @@ text; not checked by a second checker: WHY" and is drawn as a dash. Is that true
 **Q7.** con-leche's exit status 3 means "no answer" (its fuel ran out, a usage or parse error) and is shown as
 `K-` with "con-leche gave no answer: WHY", never as `K✗` (`Ideil/Kernel/Verify.lean` `judge`, `noAnswerWords`;
 `MATRIX.md` row X11); a rejection needs exit status 1 and a line starting `invalid:`, and an acceptance needs
-exit status 0, "accepted N declarations" with N at least the records written, and an export read back
+exit status 0, "accepted N declarations" with N at least the declarations written, counted as con-leche counts them, and an export read back
 complete. Find an output of the checker, or a file whose export, that turns one of the three into another: a
 no-answer read as a rejection (a wrong red mark), a rejection read as no answer, or a partial run read as an
 acceptance (a wrong tick). Is the line `invalid:` possible in a declaration's own name or message in a way that

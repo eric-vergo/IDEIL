@@ -8,7 +8,9 @@ into the app as `Contents/Resources/docs/html-multi`, and opened from Help ▸ D
 Where it lives: `manual/lakefile.lean`, `manual/Main.lean` (the site's configuration), `manual/Manual.lean`
 and the parts under `manual/Manual/` (`Guide/`, `Architecture/`, `Api/`, `NonLean.lean`, `Licences.lean`),
 the markup extensions `manual/Manual/Meta.lean`, `manual/Manual/Meta/Roles.lean`,
-`manual/Manual/Meta/Excerpt.lean`, `manual/Manual/ApiMeta.lean`; the gates `scripts/docs-build.sh`,
+`manual/Manual/Meta/Excerpt.lean`, `manual/Manual/ApiMeta.lean` (the markup builds its HTML with Lean's
+core `Lean.Html`: the constructors `element`, `text` and `raw`, and the literal `html%{…}`; PILean's adapters
+read Verso documents through Lean's syntax views, `InlineView` and `BlockView`); the gates `scripts/docs-build.sh`,
 `scripts/docs-coverage.sh`, `scripts/api-coverage.sh`, `scripts/docs-reference.sh`, `scripts/docs-ratchet.py`;
 the screenshots `scripts/docs-shots.sh`; serving in the app `Ideil/Project/Docs.lean` and
 `Ideil/UI/RunHelp.lean`. The chapter for page authors is "The Manual and Its Checks"
@@ -58,9 +60,8 @@ instead (`manual/Manual/Api/Program/`: the usage text, the module docstring and 
 - the logo (the Welcome mark drawn by PILean, `.lake/build/art/logo.png`), the stylesheet of
   `Manual.Style`, the screenshots of `manual/static/shots/`, and the licence texts of `vendor/licenses/` as
   `licenses/` (the Licences page links each file; the bundle carries the same folder);
-- **`marked`**, the Markdown renderer of docstring hovers, as a local file (Verso's vendored copy,
-  `Verso.Code.Highlighted.WebAssets.marked`), so the pages need no network: the local copy defines the
-  global the page's scripts read;
+- no Markdown renderer in the page: docstring Markdown is rendered when the site is built, so the site
+  carries no `marked.min.js`;
 - three levels of pages (`htmlDepth := 3`): the API reference's module pages sit below its layer pages,
   while the User Guide's and the Architecture's chapters keep their sections on one page
   (`htmlSplit := .never`);
@@ -156,7 +157,7 @@ in `build-manifests.md`.
 3. builds the manual (`lake build` in `manual/`: any warning fails) and generates the site
    (`lake exe ideil-manual --output _out`); an unresolved `{ref}` or a generator error fails, with no
    fingerprint written;
-4. checks the site: the landing page, each part, the logo, the local `marked`, the dark theme, that no page
+4. checks the site: the landing page, each part, the logo, the dark theme, that no page
    loads a script or stylesheet from the network, that every screenshot a page shows is there, and that no
    Lean example shows a warning or an error;
 5. runs `scripts/docs-coverage.sh`: every row of `docs/FEATURES.md` maps through `manual/coverage.tsv` to a

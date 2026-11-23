@@ -156,7 +156,7 @@ tag := "blueprint-navigation"
   PILean's design notes, section "Graph layout"
   (<https://github.com/eric-vergo/PILean/blob/main/docs/DESIGN.md>), and the table for blueprint
   graphs in the verso-blueprint fork's manual, "How the graph is laid out"
-  (<https://github.com/eric-vergo/verso-blueprint/blob/v4.35.0/doc/MANUAL.md>).
+  (<https://github.com/eric-vergo/verso-blueprint/blob/v4.36.0/doc/MANUAL.md>).
 
 : Chapter pages
 
@@ -219,8 +219,8 @@ tag := "blueprint-stats-sections"
   file at the project's root, named by its SPDX identifier when the text is one the generator
   knows (`Apache-2.0` for Rokicki's constant), or *No license file*. The Lean version from
   {file}`lean-toolchain`. The packages the project requires directly, each with the revision its
-  lakefile asks for and the commit {file}`lake-manifest.json` locks (`mathlib v4.35.0 · 56a0058`).
-  Then the sentence "This page reports on one build, made with Lean v4.35.0 and the package
+  lakefile asks for and the commit {file}`lake-manifest.json` locks (`mathlib v4.36.0 · fc4f59e`).
+  Then the sentence "This page reports on one build, made with Lean v4.36.0 and the package
   revisions above. No other toolchain or revision was checked.": a site made from a port of a
   project reports on the port. The links of the site's sidebar, such as the repository.
 
@@ -595,7 +595,7 @@ the trust prompt first. The generator is the verso-blueprint fork's `vbp` (its `
 command), and the app ships one: IDEiL uses the one named by {env}`IDEIL_BLUEPRINT_GENERATOR`, else
 its
 own, else the project's own VersoBlueprint build; without one the message line says so. The app's
-generator runs on the Lean toolchain IDEiL itself uses (4.35.0) once that toolchain's runtime
+generator runs on the Lean toolchain IDEiL itself uses (4.36.0) once that toolchain's runtime
 passed the check the engine worker makes; when it does not, the message line says what is wrong.
 The generator lays out and draws the dependency graph itself, so nothing else needs to be
 installed for it. Every generation writes the site into an empty folder that then takes the place

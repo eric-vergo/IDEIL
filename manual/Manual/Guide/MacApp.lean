@@ -25,7 +25,7 @@ tag := "mac-install"
 
 The app contains IDEiL itself (the editor, the engine worker, its fonts and icons, KaTeX's fonts
 for the math preview, and this manual) but not Lean: like `lake`, it uses the toolchains elan
-manages in `~/.elan`, and it needs Lean 4.35.0 installed there. If elan is missing, the app says so
+manages in `~/.elan`, and it needs Lean 4.36.0 installed there. If elan is missing, the app says so
 in a dialog and quits. When it starts it puts IDEiL's own toolchain's `bin`, `~/.elan/bin` and
 Homebrew's `bin` first on its `PATH`, so the `lake` and `git` it runs are the ones your shell would
 find; it runs nothing to work this out.
@@ -90,7 +90,7 @@ tag := "help-menu"
 : {menu}[Help ▸ Documentation] — {cmd}[Help: Documentation]
 
   Opens the documentation in a web tab beside your code: a page that lists this manual and the
-  Lean books that come with the app (*The Lean Language Reference* for Lean 4.35.0, with its
+  Lean books that come with the app (*The Lean Language Reference* for Lean 4.36.0, with its
   authors, its licence and its source). All of it is part of the app and served from your
   machine, so it works offline; the search box at the top of every page of the manual or the
   Reference finds pages and declarations by name, and the *Open in Scratchpad* link after each of

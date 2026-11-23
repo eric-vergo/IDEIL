@@ -60,7 +60,7 @@ The rule of the verdict:
 : Exit 0
 
   An acceptance only with con-leche's line "accepted N declarations" and `N` at least the number
-  of records written; without it, an error.
+  of declarations written, counted as con-leche counts them; without it, an error.
 
 : Exit 1
 

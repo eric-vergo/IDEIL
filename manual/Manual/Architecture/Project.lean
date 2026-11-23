@@ -84,7 +84,7 @@ process never takes the editor down with it.
   path. The directory is one path component under `toolchains/`
   ({name}`Ideil.Project.toolchainDir?`): a name that starts with `.`, such as `..`, is refused with
   a message instead of being resolved outside it. A project on another Lean version than IDEiL's
-  4.35 is flagged ({name}`Ideil.Project.Workspace.foreignToolchain?`): only the external engine can
+  4.36 is flagged ({name}`Ideil.Project.Workspace.foreignToolchain?`): only the external engine can
   check it ({ref "arch-engine-external"}[The External Engine]).
 
   These files are read before the folder is trusted, so they are read as untrusted input: every
@@ -150,7 +150,8 @@ process never takes the editor down with it.
 {api}`Ideil.Project.Engines` puts these together to create an engine for a file
 ({ref "arch-engine-tool"}[The `ideil-engine` Tool]): the external engine runs in the workspace root
 with the project's `lean` on the workspace's route ({name}`Ideil.Project.route`: lean-beam's plugin
-from Lean 4.36, the plain server on older toolchains) and Lake's search paths; the embedded and
+on a toolchain of 4.36 or newer that carries it, the plain server on any other) and Lake's search
+paths; the embedded and
 supervised engines get the search path, the dynamic libraries and the source roots as arguments,
 so the worker never runs Lake itself.
 

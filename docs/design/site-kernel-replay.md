@@ -9,7 +9,7 @@ describes what the replay reaches, why it runs two checkers, how it runs inside 
 it leaves trusted, and IDEiL's part in it.
 
 The replay is code of the verso-blueprint fork that builds IDEiL's sites, at the revision
-`generator/lake-manifest.json` pins (`VersoBlueprint` at `17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`).
+`generator/lake-manifest.json` pins (`VersoBlueprint` at `36f08811`).
 Paths written `fork:…` are in that package's sources at that revision, which Lake checks out under
 `generator/.lake/packages/VersoBlueprint/`: `fork:src/VersoBlueprint/Stats/RunReplay.lean` holds the two halves
 of a replay (`loadModules`, `restingAxioms`, `prepareExport` in the worker; `checkExport`, `parseAnswer`,
@@ -144,7 +144,7 @@ are two candidates for one module.
 
 - **"Lean statement proved"** needs the same statement as the challenge, no `sorry`, only permitted axioms (all
   three from the loaded environment), and an accepted replay that covers the theorem. The line under it says
-  what was checked: "Kernel replay: con-leche and con-ron (Lean 4.35.0) each checked this theorem and every
+  what was checked: "Kernel replay: con-leche and con-ron (Lean 4.36.0) each checked this theorem and every
   constant it depends on, in this project, in its dependencies and in Lean's own library, starting from its
   own built-in prelude, and both accepted it (in this run, or in an earlier one for an export identical to
   this build's)." IDEiL generates its sites `--reproducible`, so its pages do not say which of the two it was.
@@ -159,12 +159,12 @@ are two candidates for one module.
   statement as the challenge; no sorry; permitted axioms: as the compiled files report, with no verdict of a
   kernel replay", and the node mark `◇`. **Nothing replayed** (the project's toolchain ships neither checker,
   the export over its size limit, no worker, the replay switched off) says "…, not replayed by a kernel" with
-  the reason, for example "this project's Lean (v4.35.0) ships no con-leche or con-ron". The words of every
+  the reason, for example "this project's Lean (v4.36.0) ships no con-leche or con-ron". The words of every
   state are in the fork's manual, "What each state says", and its test `BlueprintReplayWording` renders each
   combination. When the worker stopped before it compared anything, a site from code has no headline card but
   "Not compared: The compiled modules were not loaded for the comparison" with the reason.
 - **The band "Kernel replay"** on the Project Stats page gives the outcome, each checker's answer ("con-leche
-  (Lean 4.35.0) accepted the export (N declaration records)", "con-ron (Lean 4.35.0) rejected the export: …"),
+  (Lean 4.36.0) accepted the export (N declaration records)", "con-ron (Lean 4.36.0) rejected the export: …"),
   the number of declarations and constants checked, where the constants come from (this project, each
   dependency by name, Lean's own library), the declarations checked, those left out with the reason, those
   not checked because they rest on an axiom, and what stays trusted.

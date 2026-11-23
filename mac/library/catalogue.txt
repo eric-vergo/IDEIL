@@ -36,7 +36,7 @@ kind = link
 page = https://lean-lang.org/theorem_proving_in_lean4/
 
 [reference]
-title = The Lean Language Reference (4.35.0)
+title = The Lean Language Reference (4.36.0)
 authors = The Lean developers
 group = Books
 kind = included
@@ -44,9 +44,9 @@ licence = Apache-2.0
 licence-note = Apache License 2.0 at repository level; the prose is not licensed separately
 licence-url = https://github.com/leanprover/reference-manual/blob/HEAD/LICENSE
 source = https://github.com/leanprover/reference-manual
-page = https://lean-lang.org/doc/reference/4.35.0/
-ref = v4.35.0
-toolchain = v4.35.0
+page = https://lean-lang.org/doc/reference/4.36.0/
+ref = v4.36.0
+toolchain = v4.36.0
 size = 163 MB built
 
 [fpil]

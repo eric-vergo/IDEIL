@@ -548,15 +548,16 @@ IDEiL has three ways to run Lean, the *engines*:
 
 : External
 
-  The project toolchain's own Lean language server (`lean --server`, with lean-beam's plugin on
-  Lean 4.36 and newer), spoken to over the language server protocol as VS Code does. It gives
+  The project toolchain's own Lean language server (`lean --server`, with lean-beam's plugin on a
+  toolchain of 4.36 or newer that carries it), spoken to over the language server protocol as
+  VS Code does. It gives
   diagnostics, goals, the outline, hovers, go to definition, references across the project's
   built files, rename in the file, completion, the server's code actions and semantic
   highlighting; with lean-beam also `Try exact? here` and the scratchpad. When the project's
   server does not answer one of these (an old Lean version), IDEiL says so once on the message
   line and leaves that feature off for the project. The declaration marks, the re-check, the
   Comparator audit and the hovers inside the goals need IDEiL's own engines
-  (a project on Lean 4.35.0).
+  (a project on Lean 4.36.0).
 
 What each engine provides:
 
@@ -610,7 +611,7 @@ without Lean.
 
 Each project uses its own Lean version, the one its {file}`lean-toolchain` file names, through elan,
 and Lake supplies the paths of the file's imports. The supervised and embedded engines run the
-Lean version IDEiL is built with (4.35.0); a project on another version is opened with the
+Lean version IDEiL is built with (4.36.0); a project on another version is opened with the
 external engine running the project's `lean`, and IDEiL says so once ({ref "toolchains"}[Toolchains
 and Engines]). Two more rules choose the
 external engine for a file: a file longer than 10,000 lines, and (if you ask for it with
@@ -627,7 +628,7 @@ tag := "toolchains"
 
 Which engine checks a project depends on the Lean version the project uses:
 
-: Lean 4.35.0, IDEiL's own version
+: Lean 4.36.0, IDEiL's own version
 
   IDEiL's own engines (supervised by default): everything in this guide.
 
@@ -636,18 +637,19 @@ Which engine checks a project depends on the Lean version the project uses:
   another toolchain than the project's. When IDEiL's own toolchain is not installed, the external
   engine does not start and the message names what to install.
 
-: Lean 4.36 or newer
+: Another toolchain of Lean 4.36 or newer that carries lean-beam's plugin (a release candidate such
+  as 4.36.0-rc2, a later release, a nightly)
 
   The project's own Lean language server with lean-beam's plugin, the way VS Code runs Lean's
   server.
 
-: Any older Lean version (4.34.1, 4.8.0, 4.3.0 were tried)
+: Any other installed toolchain (for example 4.35.0, 4.34.1, 4.8.0, 4.3.0)
 
   The project's own Lean language server, plain `lean --server`.
 
 On the last two, the status bar's engine item (with the bar hidden, the hover of the file's tab)
 names the version and the server
-(`external idle [v4.34.1 · Lean server]`, `external idle [v4.36.0 · lean-beam]`), the check
+(`external idle [v4.34.1 · Lean server]`, `external idle [v4.36.0-rc2 · lean-beam]`), the check
 item names the version (`check: n/a (Lean v4.34.1)`), and the first time a project opens IDEiL
 says once what works and what does
 not. What
@@ -655,9 +657,9 @@ works where:
 
 :::table +header
 * * Feature
-  * Lean 4.35.0
-  * Lean 4.36+ (lean-beam)
-  * Older Lean
+  * Lean 4.36.0
+  * Another 4.36+ (lean-beam)
+  * Other toolchain
 * * Diagnostics, goals, the outline, the sorry tracker
   * yes
   * yes
@@ -697,7 +699,7 @@ A feature a project's server does not answer is switched off for that project wi
 naming the Lean version and the request, never an error; asking again (a key, a menu entry) shows
 the same message at once. A feature that needs IDEiL's own engine or lean-beam says so and names
 the project's version, for example `The scratchpad needs lean-beam (a project on Lean 4.36 or
-newer) or a project on Lean 4.35.0; this project uses Lean v4.34.1`.
+newer) or a project on Lean 4.36.0; this project uses Lean v4.34.1`.
 
 The project's server runs a worker per file. A worker that is killed or crashes is started again
 by itself, once per text within a minute, and the file is checked again. A worker that crashes
@@ -719,10 +721,10 @@ what IDEiL sends it for 10 s is stopped and reported.
 
 A project whose {file}`lean-toolchain` names a toolchain that is not installed is checked by IDEiL's
 own
-Lean 4.35.0 *outside the project*: imports from the project are not found and nothing of the
+Lean 4.36.0 *outside the project*: imports from the project are not found and nothing of the
 project is built. The warning says so and how to install it: "toolchain v4.20.0 is not installed
 (install it with `elan toolchain install v4.20.0`; IDEiL does not install toolchains): IDEiL checks
-this file with its own Lean 4.35.0 outside the project, so imports from the project are not found
+this file with its own Lean 4.36.0 outside the project, so imports from the project are not found
 and nothing of the project is built". An empty, malformed or unreadable {file}`lean-toolchain` gets
 the
 same warning with its reason first. elan's short forms (`v4.34.1`) and channels (`stable`: the
@@ -734,7 +736,7 @@ folder, as
 {file}`lean-toolchain` in a folder above it, else elan's default toolchain (the newest installed
 release
 for `stable`). IDEiL only reads elan's settings; it never changes them and never downloads a
-toolchain. When that version is not 4.35.0 the project runs on its own Lean server as above, and the
+toolchain. When that version is not 4.36.0 the project runs on its own Lean server as above, and the
 first message says the version came from elan; builds use the same version. When elan has no
 default, or names a version that is not installed, IDEiL starts no engine and no build for the
 project and says why (`engine: - (no toolchain)`).

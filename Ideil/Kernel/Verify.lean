@@ -423,7 +423,7 @@ def parseReason (code : UInt32) (out err : String) : String :=
 
 /-- The declaration con-leche names in its location tag:
 `… [at theorem bad, fold position 302] …` ↦ `bad` (`Foo.bar` for a dotted name); without a tag,
-the first it names as skipped (`… first skipped: bad2, bad1` ↦ `bad2`). -/
+the first it names as skipped (`… first skipped: second, first` ↦ `second`). -/
 def parseFailingDecl? (out : String) : Option Name := do
   let rest ← match out.splitOn "[at " with
     | _ :: r :: _ => some r

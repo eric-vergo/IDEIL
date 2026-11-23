@@ -266,7 +266,7 @@ checks its own rows).
 - Every launch of IDEiL or a test executable by hand runs under a scratch home: `source scripts/home-isolate.sh`
   in that shell, the isolation variables on the command line of that launch. **Never run a bare `lean`, `lake` or
   `elan` under a scratch home**, nor in a script that exports one, (elan's proxies would look for, and may fetch, a toolchain there): run the
-  toolchain's own binaries by full path (`$ELAN_HOME/toolchains/leanprover--lean4---v4.35.0/bin/lake`).
+  toolchain's own binaries by full path (`$ELAN_HOME/toolchains/leanprover--lean4---v4.36.0/bin/lake`).
 - Test projects live under `/tmp` and are wiped by a reboot (`docs/HANDOFF.md` lists them). Work on APFS copies named
   `/tmp/<project>-<pkg>` (`cp -c -R`), never on the originals; a flow that copies a built site uses
   `tests/gui/site-copy.sh`; Lake in a test project only as the toolchain's `lake`, never `lake update`; remove
@@ -354,9 +354,9 @@ checks its own rows).
 
 `/Users/eric/Github/{verso,subverso,verso-blueprint}`: `origin` is the owner's fork, `upstream` the original.
 Work on a `feat/<slug>`, `fix/<slug>` or `chore/<slug>` branch off the fork's trunk, pushed to `origin` only:
-subverso: `main` for the Lean 4.36 line, `release/verso-v4.35.0` for what a 4.35 consumer (Verso `v4.35.0`,
-IDEiL) needs; verso-blueprint: `v4.35.0`; verso is held (no pull request, untouched): its `sbs` stays the 4.35
-line IDEiL pins. A pull request inside the fork into that trunk is opened only when the brief asks. A gated and
+subverso: `release/verso-v4.36.0` for what IDEiL's Lean 4.36.0 line needs (`release/verso-v4.35.0` keeps the
+4.35 line); verso-blueprint: `v4.36.0` (`v4.35.0` keeps the 4.35 line); verso: `release/v4.36.0`, the line IDEiL
+pins (its `sbs` keeps the 4.35 line). A pull request inside the fork into that trunk is opened only when the brief asks. A gated and
 reviewed pull request **inside the owner's own repositories** (the forks, Rokicki's Constant) may be merged by
 the run, and the owner is told afterwards; never upstream, never with force, never the held one. The `sbs` branches of subverso and verso-blueprint are kept as history (IDEiL's records name
 them); new work does not go there. The

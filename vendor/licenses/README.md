@@ -12,8 +12,8 @@ excerpt comes from when the text is a notice taken out of a source file.
 | File | Component | Ships in | Source of the text |
 |---|---|---|---|
 | `IDEiL-Apache-2.0.txt` | IDEiL | everything | `LICENSE` of this repository (checked identical) |
-| `Lean-4-Apache-2.0.txt` | Lean 4 runtime and libraries | `IDEiL`, `ideil-engine` | the toolchain's `LICENSE` (Lean v4.35.0) |
-| `Lean-4-bundled-LICENSES.txt` | what the Lean toolchain bundles, among it GMP's GNU LGPL v3 | `IDEiL`, `ideil-engine` | the toolchain's `LICENSES` (Lean v4.35.0) |
+| `Lean-4-Apache-2.0.txt` | Lean 4 runtime and libraries | `IDEiL`, `ideil-engine` | the toolchain's `LICENSE` (Lean v4.36.0) |
+| `Lean-4-bundled-LICENSES.txt` | what the Lean toolchain bundles, among it GMP's GNU LGPL v3 | `IDEiL`, `ideil-engine` | the toolchain's `LICENSES` (Lean v4.36.0) |
 | `GNU-GPL-3.0.txt` | the GNU GPL v3, which the LGPL v3 (GMP) refers to | — | <https://www.gnu.org/licenses/gpl-3.0.txt>, 2026-11-12 |
 | `mimalloc-MIT.txt` | mimalloc (the Lean runtime's allocator) | `IDEiL`, `ideil-engine` | <https://github.com/microsoft/mimalloc> `LICENSE` (master), 2026-11-12 |
 | `libuv-MIT.txt` | libuv (the Lean runtime's event loop) | `IDEiL`, `ideil-engine` | <https://github.com/libuv/libuv> `LICENSE` (v1.x), 2026-11-12 |
@@ -30,12 +30,12 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `VS-Code-MIT.txt` | Visual Studio Code's theme colours | `IDEiL` (compiled presets) | `vendor/vscode-theme/LICENSE` (checked identical) |
 | `vscode-lean4-Apache-2.0.txt` | vscode-lean4 (Unicode abbreviations, infoview colours) | `IDEiL`, `ideil` | the Apache 2.0 text quoted in `docs/THIRD-PARTY.md` |
 | `Verso-Apache-2.0.txt` | Verso (the manual's generator and page assets) | the manual | Verso's `LICENSE` (the `eric-vergo` fork, `sbs`) |
-| `marked-MIT.txt` | marked (the manual's hovers) | the manual | Verso `vendored-js/marked/LICENSE.md` |
+| `marked-MIT.txt` | marked 11.1.1 (verso-slides' copy) | the blueprint site generator | Verso `vendored-js/marked/LICENSE.md` |
 | `Popper-MIT.txt` | Popper (the manual's hovers) | the manual | Verso `vendored-js/popper/LICENSE.md` |
 | `Tippy-MIT.txt` | Tippy.js (the manual's hovers) | the manual | Verso `vendored-js/tippy/LICENSE` |
 | `elasticlunr-MIT.txt` | elasticlunr (the manual's search) | the manual | Verso `vendored-js/elasticlunr/elasticlunr.js`, its notice |
 | `Verso-search-box.txt` | fuzzysort and the W3C combobox example (the manual's search box) | the manual | the site's `-verso-search/licenses.md`, as Verso writes it |
-| `Lean-Language-Reference-Apache-2.0.txt` | The Lean Language Reference (4.35.0): Apache License 2.0 at repository level; the prose is not licensed separately | `Contents/Resources/books/reference/` | `leanprover/reference-manual` `LICENSE` at tag `v4.35.0` (checked identical to the source `scripts/books-build.sh` built from) |
+| `Lean-Language-Reference-Apache-2.0.txt` | The Lean Language Reference (4.36.0): Apache License 2.0 at repository level; the prose is not licensed separately | `Contents/Resources/books/reference/` | `leanprover/reference-manual` `LICENSE` at tag `v4.36.0` (checked identical to the source `scripts/books-build.sh` built from) |
 | `Source-Sans-3-OFL-1.1.txt` | Source Sans 3 (Adobe; the Reference's text face): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/source-sans/` | that folder's `LICENSE.md` (checked identical) |
 | `Source-Serif-OFL-1.1.txt` | Source Serif (Adobe; the Reference's headings): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/source-serif/` | that folder's `LICENSE.md` (checked identical) |
 | `Source-Code-Pro-OFL-1.1.txt` | Source Code Pro (Adobe; the Reference's code): SIL Open Font License 1.1 | `Contents/Resources/books/reference/static/fonts/source-code-pro/` | that folder's `LICENSE.md` (checked identical) |

@@ -20,7 +20,7 @@ below names the code that decides it.
 
 Paths are relative to the repository root unless they start with `fork:` (the project's fork of
 verso-blueprint, the site generator, at the revision `generator/lake-manifest.json` pins,
-`17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
+`36f08811`; Lake checks it out under `generator/.lake/packages/VersoBlueprint/`;
 the fork's changes are meant for upstream) or `pilean:` (the PILean image library, see `FIGURES.md`).
 
 ## 1. Elaborated without errors
@@ -67,11 +67,11 @@ run.
 
 - **Why con-leche.** Its `--help` states the theorem its verified mode is about: "a file that declares a theorem
   of type False is never accepted in this mode" (`ConLeche.no_False_declaration`, `ConLeche/MainTheorem.lean`,
-  the 4.35.0 program), proved through a model of the checked environment (`ConLeche.model_exists`). What the
+  the 4.36.0 program), proved through a model of the checked environment (`ConLeche.model_exists`). What the
   theorem does not cover is in `docs/design/second-checker.md`, "Why con-leche".
 - **The rule of its answer** (`Ideil/Kernel/Verify.lean` `judge`, by the exit code first and the wording
   second). Exit 0 is an acceptance only with con-leche's line "accepted N declarations" and N at least the
-  declaration records IDEiL wrote, after IDEiL read the export back and found a record of every judged
+  declarations IDEiL wrote, counted as con-leche counts them, after IDEiL read the export back and found a record of every judged
   constant and a complete last line (con-leche itself exits 0 on an empty export, on one of only the metadata
   line and on one cut at a line boundary); exit 1 is a rejection only with its wording `invalid:` (with an
   uncaught exception, such as a missing file, it is an error); exit 2 is a decline; exit 3 is "no answer"
@@ -249,26 +249,26 @@ item, from `ProjectInfo.warning?` and `ProjectInfo.check?`; design: `docs/design
 
 Every report above is about one build: one Lean toolchain and one set of dependency revisions. A site made
 from a port (another Lean version, another Mathlib) reports on the port. The Project Stats page says so:
-"This page reports on one build, made with Lean v4.35.0 and the package revisions above. No other toolchain
+"This page reports on one build, made with Lean v4.36.0 and the package revisions above. No other toolchain
 or revision was checked." (`fork:src/VersoBlueprint/Commands/Stats.lean`).
 
 ## The engine routes
 
 Which of the checks above exist depends on how a file is checked. IDEiL picks the route from the project's
-`lean-toolchain` (`Ideil/Project/Engines.lean` `routeOf`, `route`): IDEiL's own toolchain (Lean 4.35.0, or none
+`lean-toolchain` (`Ideil/Project/Engines.lean` `routeOf`, `route`): IDEiL's own toolchain (Lean 4.36.0, or none
 named) uses IDEiL's engines; any other installed toolchain uses that toolchain's Lean server; a named toolchain
 that is not installed (or a `lean-toolchain` that is empty, malformed or unreadable) uses IDEiL's own `lean`
 outside the project.
 
 | Route | When | No errors (1) | Kernel inline (2) | Second checker (3) | Declaration marks in the gutter | Imports watched | Strongest tab mark |
 |---|---|---|---|---|---|---|---|
-| Supervised engine, shared-runtime worker (`ideil-engine-rt`; the default) | project on 4.35.0, the toolchain's runtime libraries match the ones IDEiL was built with (`Ideil/Engine/SharedRuntime.lean` `verify`) | yes | yes, no word | the re-check on save | yes | yes: the worker lists the `.olean` files it imported (`Engine.inputs`) | `✓✓` |
+| Supervised engine, shared-runtime worker (`ideil-engine-rt`; the default) | project on 4.36.0, the toolchain's runtime libraries match the ones IDEiL was built with (`Ideil/Engine/SharedRuntime.lean` `verify`) | yes | yes, no word | the re-check on save | yes | yes: the worker lists the `.olean` files it imported (`Engine.inputs`) | `✓✓` |
 | Supervised engine, built-in worker (`ideil-engine` as the worker process) | the same, when the runtime libraries differ (an automatic fallback, with a message) or `IDEIL_WORKER_RUNTIME=builtin` | yes | as above | as above | yes | yes | `✓✓` |
 | Embedded engine (Lean inside IDEiL's own process; `IDEIL_ENGINE=embedded`) | on request; refuses a file whose imports bring precompiled code it cannot load (`Ideil/UI/EngineBridge/Config.lean` `createEngine`) | yes | as above | as above | yes | yes (`Ideil/Engine/Embedded.lean` `inputs`) | `✓✓` |
-| External engine, plain `lean --server` (route `plain`) | project on another installed toolchain (for example 4.34.1) | yes | the project toolchain's own kernel, no word | none: `check: n/a (Lean v4.34.1)` (`Ideil/Engine/External/Limits.lean` `checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (v4.34.1)" |
-| External engine on IDEiL's own toolchain (`lean --server` of Lean 4.35.0) | project on 4.35.0 when the file has more than 10,000 lines (`IDEIL_EMBEDDED_MAX_LINES`), has an `#eval` under `IDEIL_EVAL_GUARD=external`, the embedded engine is past its import cap, or `IDEIL_ENGINE=external` (`Ideil/UI/EngineBridge/Config.lean` `guardEngine`) | yes | Lean's own kernel, no word | none: `check: n/a (external)` (`checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (external)" |
+| External engine, plain `lean --server` (route `plain`) | project on another installed toolchain (for example 4.35.0 or 4.34.1) | yes | the project toolchain's own kernel, no word | none: `check: n/a (Lean v4.34.1)` (`Ideil/Engine/External/Limits.lean` `checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (v4.34.1)" |
+| External engine on IDEiL's own toolchain (`lean --server` of Lean 4.36.0) | project on 4.36.0 when the file has more than 10,000 lines (`IDEIL_EMBEDDED_MAX_LINES`), has an `#eval` under `IDEIL_EVAL_GUARD=external`, the embedded engine is past its import cap, or `IDEIL_ENGINE=external` (`Ideil/UI/EngineBridge/Config.lean` `guardEngine`) | yes | Lean's own kernel, no word | none: `check: n/a (external)` (`checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (external)" |
 | External engine, lean-beam (route `beam`: `lean --server` with Beam's plugin) | project on Lean 4.36.0 or later whose toolchain carries the plugin (`Ideil/Engine/Beam.lean` `beamFrom`) | yes | as the plain server | none | no | no | the dash `–` |
-| External engine on IDEiL's own `lean` (route `missing`) | the project names a toolchain that is not installed, or its `lean-toolchain` cannot be read | yes, **with IDEiL's 4.35.0 Lean, outside the project** (run in `/`, so imports from the project are not found and Lake does not run) | inline | none | no | no | `L?`: the route's warning (`Ideil/Project/Engines.lean` `missingWarning`, `createExternal`) is the engine's `ProjectInfo.warning?`, so a clean finished check is `noProject` (the qualifier above); with errors, the errors |
+| External engine on IDEiL's own `lean` (route `missing`) | the project names a toolchain that is not installed, or its `lean-toolchain` cannot be read | yes, **with IDEiL's 4.36.0 Lean, outside the project** (run in `/`, so imports from the project are not found and Lake does not run) | inline | none | no | no | `L?`: the route's warning (`Ideil/Project/Engines.lean` `missingWarning`, `createExternal`) is the engine's `ProjectInfo.warning?`, so a clean finished check is `noProject` (the qualifier above); with errors, the errors |
 
 The same holds on routes `plain` and `beam` while the project's dependencies are not downloaded: IDEiL's warning
 makes a finished check `noProject`. The lean-beam row, the `missing` row and the row of the external engine on IDEiL's own toolchain do not

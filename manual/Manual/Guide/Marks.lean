@@ -443,7 +443,7 @@ on are not checked.
 
   The node's Lean declarations, with everything they use, contain no `sorry`, and the kernel
   replay checked them with everything they depend on, and both checkers accepted. A theorem's
-  tooltip says *Lean proof complete … checked again by con-leche and con-ron (Lean 4.35.0), with
+  tooltip says *Lean proof complete … checked again by con-leche and con-ron (Lean 4.36.0), with
   everything it depends on, and both accepted it*, a
   definition's *Lean definition complete*; a definition is never called proved.
 

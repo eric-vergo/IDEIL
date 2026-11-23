@@ -11,7 +11,7 @@ absence of bad news is never one. Every path below is relative to the repository
 
 IDEiL is an IDE for Lean 4, written in Lean 4, for macOS. It has a window (`ideil-gui`, bundled as
 `IDEiL.app`) and a terminal front end (`ideil`), both driving the same editor core. Lean files are checked by
-an *engine*: by default a worker process (`ideil-engine`) running Lean 4.35.0's elaborator on the file as you
+an *engine*: by default a worker process (`ideil-engine`) running Lean 4.36.0's elaborator on the file as you
 type, supervised by the editor; projects on other Lean versions are checked by that toolchain's own
 `lean --server`. Lean's own kernel stays on while a file is elaborated, and IDEiL claims nothing from it. After a
 save, a second checker (con-leche, a Lean kernel reimplementation shipped with the toolchain) checks the file's
@@ -30,7 +30,7 @@ the project toolchain's two checkers, `con-leche` and `con-ron`, each from its o
 "proved", a check mark and the success colour need that replay's acceptance by both, and a declaration that
 rests on an axiom outside Lean's standard three is not checked. The sites IDEiL generates are built by the
 bundled generator, the project's fork of verso-blueprint at the revision `generator/lake-manifest.json` pins
-(`17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`), whose changes are meant for upstream; a written blueprint is built by
+(`36f08811`), whose changes are meant for upstream; a written blueprint is built by
 the VersoBlueprint its project pins, and IDEiL shows a frame line when it cannot tell from the site's own record
 that the two-checker replay made it.
 
@@ -65,7 +65,7 @@ the manual page `manual/Manual/Guide/Marks.lean`.
 
 ## How to reproduce
 
-All commands run from the repository root on macOS with elan and the toolchain `leanprover/lean4:v4.35.0`
+All commands run from the repository root on macOS with elan and the toolchain `leanprover/lean4:v4.36.0`
 installed (the file `lean-toolchain`). Nothing below downloads anything except where it says so.
 
 **The two builds.** The repository builds two flavours from the same `Ideil` library (`lakefile.lean`): the
@@ -118,8 +118,8 @@ rebuild the port (this downloads the files and Mathlib):
 1. Take from the release's `lean/` folder `OAI/Algebra/Universal/Congruence.lean`,
    `OAI/Algebra/Universal/GraphCriterion.lean`, `ComparatorChallenges/FiniteCongruenceGraph.lean` and its
    `.json`, and the repository's `LICENSE` and `README.md`. Do not change any Lean file.
-2. Write `lean-toolchain` (`leanprover/lean4:v4.35.0`) and a `lakefile.toml` with package `OAI`, default target
-   `OAI`, `autoImplicit = false`, a `require` of `mathlib` at `v4.35.0`, a library `OAI` with globs
+2. Write `lean-toolchain` (`leanprover/lean4:v4.36.0`) and a `lakefile.toml` with package `OAI`, default target
+   `OAI`, `autoImplicit = false`, a `require` of `mathlib` at `v4.36.0`, a library `OAI` with globs
    `OAI.Algebra.Universal.+` and a library `ComparatorChallenges` with globs `ComparatorChallenges.+`.
 3. Copy the challenge's `.json` to `comparator.json` at the root (the file the site's headline reads).
 4. `lake exe cache get` and `lake build` (the toolchain's `lake`), then open the folder in IDEiL, trust it, and
@@ -130,7 +130,7 @@ The release itself is on Lean 4.34.1 with another Mathlib; the port is another b
 build").
 
 **Rokicki's constant** (row M8) is a written Verso blueprint with a Comparator challenge: the public
-`Rokicki-s-Constant` project's port to Lean 4.35.0 and Mathlib `v4.35.0` (branch `lean-4.35`), built with
+`Rokicki-s-Constant` project's port to Lean 4.36.0 and Mathlib `v4.36.0`, built with
 `lake build`, then `lake exe vbp build`, at the VersoBlueprint revision `MATRIX.md` names; for the pictures,
 `PROVED_SHOTS_ROKICKI` names a checkout whose blueprint builds offline.
 

@@ -385,8 +385,8 @@ tag := "arch-testing-gates"
   toolchain and
   checks their pins of shared packages. {file}`scripts/elan-default-check.sh` (a row of
   {file}`scripts/accept.sh`) runs
-  `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the 4.36
-  toolchain, with the installed toolchains linked in read-only folders.
+  `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is the
+  4.36.0-rc2 toolchain, with the installed toolchains linked in read-only folders.
 
 : `merge-markers`
 

@@ -655,8 +655,8 @@ tag := "arch-sites-books"
 %%%
 
 Two Lean books are built with the same pipeline as the manual: the Lean Language Reference
-(its `v4.35.0` tag) and Theorem Proving in Lean (its newest revision, written for Lean 4.33 and
-4.34: the document is built on IDEiL's 4.35.0 toolchain, its examples on Lean 4.34.0, whose
+(its `v4.36.0` tag) and Theorem Proving in Lean (its newest revision, written for Lean 4.33 and
+4.34: the document is built on IDEiL's 4.36.0 toolchain, its examples on Lean 4.34.0, whose
 definitions match the text). Both are Apache-2.0 at repository level. Only the Reference is
 bundled: Theorem Proving in Lean has no revision for IDEiL's Lean version, so it stays a link of
 the Library until one exists, and nothing of it enters the app. {file}`scripts/books-build.sh`

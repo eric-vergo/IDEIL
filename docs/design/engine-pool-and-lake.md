@@ -26,7 +26,7 @@ Lake run is in `workspace-trust.md`.
    given the `.olean` roots, shared libraries, plugins, options and source roots of the file's
    imports. Lean's server runs `lake setup-file` for every file it opens; on a Mathlib-sized project
    that is about two seconds of Lake's up-to-date check before the first line elaborates.
-3. **Other toolchains.** IDEiL's own engines run the Lean 4.35.0 that IDEiL is built with and can import
+3. **Other toolchains.** IDEiL's own engines run the Lean 4.36.0 that IDEiL is built with and can import
    only that toolchain's `.olean` files. A project pinned to another Lean must still get diagnostics,
    goals, hovers and navigation, from that toolchain's own Lean, and never have Lake run under a
    toolchain other than its own.
@@ -142,7 +142,7 @@ lookup for each of them.
 `Ideil.Project.route` decides which Lean serves a workspace's files, from its `lean-toolchain`
 (`Route`, `routeOf`):
 
-- `own` (IDEiL's 4.35.0, or no toolchain named): IDEiL's engines, supervised by default; the external
+- `own` (IDEiL's 4.36.0, or no toolchain named): IDEiL's engines, supervised by default; the external
   engine, when chosen, runs IDEiL's own `lean --server` by full path (`ownLean`).
 - `beam` (4.36 or newer, and the toolchain folder has lean-beam's plugin): that toolchain's
   `lean --server --plugin=<toolchain>/lib/lean-beam/libbeam_Beam_LSP.dylib -Dexperimental.module=true`
@@ -245,7 +245,7 @@ the server's arguments and in the requests Beam adds (`Beam.extend`, `lean-featu
   code), and the bridge restarts it once.
 
 **Words.** Every message about a project on another toolchain is worded in `Limits.lean` and names the
-project's Lean version: what the server lacks (`serverLacks`), what needs a project on Lean 4.35.0
+project's Lean version: what the server lacks (`serverLacks`), what needs a project on Lean 4.36.0
 (`needsOwnEngine` for the features only IDEiL's own engines have: the kernel replay, Verify, declaration
 status, the Comparator audit, hover in the goals, goal spans), what needs lean-beam (`needsBeam`: the
 scratchpad, structured goals), the status tag after the engine item (`routeTag`: ` [v4.34.1 · Lean

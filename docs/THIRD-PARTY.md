@@ -396,9 +396,9 @@ here.
 ## Lean 4 runtime and libraries (statically linked)
 
 - What: every Lean executable links the toolchain's runtime and the libraries it uses; `IDEiL` and
-  `ideil-engine` contain the Lean 4 v4.35.0 runtime, `Init`, `Std` and `Lean` (the elaborator and the
-  embedded engine run in-process), linked statically from `~/.elan/toolchains/leanprover--lean4---v4.35.0/lib`.
-- Source: <https://github.com/leanprover/lean4>, release v4.35.0.
+  `ideil-engine` contain the Lean 4 v4.36.0 runtime, `Init`, `Std` and `Lean` (the elaborator and the
+  embedded engine run in-process), linked statically from `~/.elan/toolchains/leanprover--lean4---v4.36.0/lib`.
+- Source: <https://github.com/leanprover/lean4>, release v4.36.0.
 - Copyright: Microsoft Corporation, Lean FRO LLC and contributors. Licence: Apache License 2.0 (text
   above; the toolchain's `LICENSE`).
 - Bundled with it, also statically linked (the toolchain's `LICENSES` file lists their terms):
@@ -442,12 +442,12 @@ here.
 
 - What: the manual (`manual/`, a Verso document built by `scripts/docs-build.sh`) is bundled as
   `Contents/Resources/docs/html-multi`; Verso emits its own JavaScript, CSS and fonts next to the pages.
-- Source: Verso (<https://github.com/leanprover/verso>, the `eric-vergo` fork's `sbs` branch),
+- Source: Verso (<https://github.com/leanprover/verso>, the `eric-vergo` fork's `release/v4.36.0` branch at `94cea086`),
   Apache License 2.0, Lean FRO LLC. Its `vendored-js/README` lists the
-  third-party files it redistributes; those that reach the site:
+  third-party files it redistributes; those that reach the site (the site carries no `marked.min.js`:
+  docstring Markdown is rendered when the site is built):
   - KaTeX 0.16.22 (Khan Academy and contributors; code MIT, fonts SIL OFL 1.1 as above): `-verso-data/katex/`
     (JS, CSS, fonts).
-  - marked 17.0.5 (MarkedJS, Christopher Jeffrey; MIT): `-verso-data/marked.min.js`.
   - Popper 2.11.8 (Federico Zivolo; MIT) and Tippy.js 6.3.7 (atomiks; MIT): the hovers.
   - elasticlunr 0.9.5 (Oliver Nightingale, Wei Song; MIT) and fuzzysort 3.1.0 (Stephen Kamenar; MIT):
     the search box; `-verso-search/licenses.md` carries their texts and the W3C combobox example's
@@ -459,13 +459,13 @@ here.
 
 ## The Lean Language Reference (bundled book)
 
-- What: The Lean Language Reference for Lean 4.35.0, bundled as `Contents/Resources/books/reference/`
+- What: The Lean Language Reference for Lean 4.36.0, bundled as `Contents/Resources/books/reference/`
   and served with the manual in Help ▸ Documentation (`Ideil.Project.Docs`); the only bundled book
   (Theorem Proving in Lean is a Library link until a revision for IDEiL's Lean version
   exists, and nothing of it ships).
-- Source: <https://github.com/leanprover/reference-manual>, tag `v4.35.0` =
-  `54e83e8e886c960ae86deb160e52c8f234290364`, fetched shallow by `scripts/books-build.sh --fetch` and built
-  offline by it with the forks' Verso (`verso` `9aa40617`, `subverso` `f53c070f`, the manual's pins).
+- Source: <https://github.com/leanprover/reference-manual>, tag `v4.36.0` (commit
+  `496fa422`), fetched shallow by `scripts/books-build.sh --fetch` and built
+  offline by it with the forks' Verso (`verso` `94cea086`, `subverso` `4e04c61d`, the manual's pins).
 - Licence: the repository's `LICENSE` is the Apache License 2.0, at repository level; the prose is not
   licensed separately, so the whole book is treated as Apache-2.0. The
   repository has no `NOTICE` file. Text: `vendor/licenses/Lean-Language-Reference-Apache-2.0.txt`
@@ -477,11 +477,11 @@ here.
     Pro (Adobe, Reserved Font Name "Source") and Noto Sans Mono (the Noto Project Authors), all SIL Open
     Font License 1.1; texts in `vendor/licenses/` (`Source-Sans-3-OFL-1.1.txt`, `Source-Serif-OFL-1.1.txt`,
     `Source-Code-Pro-OFL-1.1.txt`, `Noto-Sans-Mono-OFL-1.1.txt`, identical to the site's files);
-  - Verso's assets (KaTeX 0.16.22, marked, Popper, Tippy.js, elasticlunr, fuzzysort, the W3C combobox
+  - Verso's assets (KaTeX 0.16.22, Popper, Tippy.js, elasticlunr, fuzzysort, the W3C combobox
     example), the same files as the manual's (section above).
 - Modifications (to the build copy only, `scripts/books-build.sh`): the analytics script of the page head
   dropped, root-absolute asset paths made relative, the five references into the separate tutorials site made
-  plain links to <https://lean-lang.org/doc/tutorials/4.35.0/> (they open in the browser), remote
+  plain links to <https://lean-lang.org/doc/tutorials/4.36.0/> (they open in the browser), remote
   cross-reference configuration emptied, and an "Open in Scratchpad" link added after each example
   (`ideil-book-links`, IDEiL's). The fonts are unmodified. Ships in: `Contents/Resources/books/reference/`.
 
@@ -504,10 +504,10 @@ here.
   `docs/design/blueprint.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `17b967df`, verso `9aa40617`, subverso
-  `f53c070f`, and their dependencies LeAnTeX `c3fdbeec` (the same library IDEiL links, section above),
-  PILean `795c7259` (section above), verso-slides `b43d452d`, Illuminate `f77493ba`, MD4Lean `31907cc1`
-  (plus ProofWidgets, lean-vir, plausible and Cli, which the workspace needs and the library does not
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `36f08811`, verso `94cea086`, subverso
+  `4e04c61d`, and their dependencies LeAnTeX `be3eb1be` (the same library IDEiL links, section above),
+  PILean `c23ec7b7` (section above), verso-slides `9b8020d8`, Illuminate `f77493ba`, MD4Lean `31907cc1`
+  (plus ProofWidgets v0.0.120 `2f0f3520`, lean-vir `64497b98`, plausible and Cli, which the workspace needs and the library does not
   link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
   `-ffile-prefix-map` so that no builder's path is recorded, and the objects are linked as a library.
 - Linked into the library, with the licence each states:
@@ -547,7 +547,7 @@ here.
   `-verso-search/`):
   - verso-blueprint's own scripts and styles (Apache 2.0, as above), and the dependency graph's
     drawings, SVG files the generator writes (`-verso-data/blueprint-graph/`; no third-party code);
-  - Verso's KaTeX 0.16.22, marked, Popper, Tippy.js, elasticlunr, fuzzysort and the W3C combobox
+  - Verso's KaTeX 0.16.22, Popper, Tippy.js, elasticlunr, fuzzysort and the W3C combobox
     example, the same files as the manual's (section above).
 - Also compiled into the library (verso-slides' slide decks, which the generated sites do not use):
   reveal.js 5.1.0 (Hakim El Hattab; MIT, `reveal.js-MIT.txt`), highlight.js theme styles (Ivan Sagalaev;

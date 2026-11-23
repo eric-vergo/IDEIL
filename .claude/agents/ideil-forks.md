@@ -14,8 +14,8 @@ What you need to know:
 
 - The clones are `/Users/eric/Github/verso`, `/Users/eric/Github/subverso`, `/Users/eric/Github/verso-blueprint`.
   In each, `origin` is the owner's fork and `upstream` the original project. Work on `feat/<slug>`,
-  `fix/<slug>` or `chore/<slug>` branches off the fork's trunk (subverso: `main`, or `release/verso-v4.35.0`
-  for what a 4.35 consumer needs; verso-blueprint: `v4.35.0`; verso is held and its `sbs` stays the 4.35 line
+  `fix/<slug>` or `chore/<slug>` branches off the fork's trunk (subverso: `main`, or `release/verso-v4.36.0`
+  for what a 4.36 consumer needs; verso-blueprint: `v4.36.0`; verso is held and its `release/v4.36.0` is the line
   IDEiL pins), and push **to `origin` only** — the one push an agent makes; a pull request inside the fork
   only when the brief asks (who merges it: below). **Never push to `upstream`; never open an issue, pull request or comment on any upstream project.**
 - The forks are public. **Nothing about a third-party security vulnerability may appear in a fork: no fix, no

@@ -63,7 +63,8 @@ only. The three differ in where Lean runs:
 : External ({api}`Ideil.Engine.External`, {api}`Ideil.Engine.Beam`)
 
   The project toolchain's own language server, `lean --server`, driven over LSP as VS Code drives
-  it: with lean-beam's plugin from Lean 4.36 on, plain on older toolchains. It answers
+  it: with lean-beam's plugin on a toolchain of 4.36 or newer that carries it, plain on any
+  other. It answers
   diagnostics, goals, the outline, hovers, definition, references, completion, rename, code
   actions and semantic tokens (structured goals and the scratchpad with Beam only); it has no
   second checker and no declaration marks. It runs any toolchain, so it is the engine for
@@ -138,7 +139,7 @@ implements what it can and the editor degrades gracefully: the external engine a
 Lean's language server has a request for ({ref "arch-engine-external-nav"}[Navigation over the
 Language Server]), and the features only IDEiL's own engines have — declaration status, audits,
 re-checks, verification, goal hovers and goal spans, which need the elaborator's environments
-and info trees in IDEiL's process — say that they need a project on Lean 4.35.0.
+and info trees in IDEiL's process — say that they need a project on Lean 4.36.0.
 The answer types — {name}`Ideil.Engine.Diagnostic`,
 {name}`Ideil.Engine.StructuredGoals`, {name}`Ideil.Engine.HoverInfo`,
 {name}`Ideil.Engine.Location`, {name}`Ideil.Engine.Completions`, {name}`Ideil.Engine.Tokens`,
@@ -663,7 +664,7 @@ does, but with a background reader, so the UI thread never waits on the pipe.
 Which server it starts is the workspace's *route* ({name}`Ideil.Project.route`), from the project's
 {file}`lean-toolchain`:
 
-* IDEiL's 4.35.0 (route `own`): IDEiL's engines by default; the external engine runs IDEiL's own
+* IDEiL's 4.36.0 (route `own`): IDEiL's engines by default; the external engine runs IDEiL's own
   `lean --server` by full path ({name}`Ideil.Project.ownLean`), never a `lean` found on `PATH`.
 * 4.36 or newer, with lean-beam's plugin in the toolchain (`beam`): that toolchain's
   `lean --server --plugin=…/libbeam_Beam_LSP.dylib -Dexperimental.module=true`.
@@ -834,7 +835,7 @@ the resident size of the server's whole process tree, read from one `/bin/ps -ax
 The editor's other words about such a project come from the same module: the status bar's tag
 after the engine item, naming the toolchain and the route
 ({name}`Ideil.Engine.External.Limits.routeTag`: `[v4.34.1 · Lean server]`,
-`[v4.36.0 · lean-beam]`), the check item, and the message on the first open of the
+`[v4.36.0-rc2 · lean-beam]`), the check item, and the message on the first open of the
 project in a run ({name}`Ideil.Engine.External.Limits.banner`). The UI core cannot import the engine
 layer, so the bridge hands it the refusals it shows itself (the Comparator audit, the hover inside
 the goals) in the UI state's `engineRefusals`.

@@ -115,12 +115,12 @@ deriving Repr, BEq, Inhabited
 
 /-- The books IDEiL bundles (the Language Reference alone). -/
 def books : List Book :=
-  [{ id := "reference", title := "The Lean Language Reference (4.35.0)",
+  [{ id := "reference", title := "The Lean Language Reference (4.36.0)",
      authors := "The Lean developers",
      licence := "Apache License 2.0 at repository level; the prose is not licensed separately",
      licenceFile := "Lean-Language-Reference-Apache-2.0.txt",
-     source := "leanprover/reference-manual, tag v4.35.0, built by IDEiL's Verso pipeline",
-     sourceUrl := "https://github.com/leanprover/reference-manual/tree/v4.35.0" }]
+     source := "leanprover/reference-manual, tag v4.36.0, built by IDEiL's Verso pipeline",
+     sourceUrl := "https://github.com/leanprover/reference-manual/tree/v4.36.0" }]
 
 /-- The mount name of the manual when books are served with it. -/
 def manualMount : String := "manual"

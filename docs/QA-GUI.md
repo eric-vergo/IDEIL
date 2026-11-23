@@ -274,7 +274,7 @@ No suite depends on the toolchain `elan default` names (`docs/design/testing.md`
   these, and probes the set-up itself under a fake elan (its rule F: a fake default, no `ELAN_HOME`, a
   missing toolchain with a recording proxy). `scripts/elan-default-check.sh` (`accept.sh` row
   `elan-default`) runs `qa.sh --quick` and the engine suite under a scratch `ELAN_HOME` whose default is
-  the 4.36 toolchain, with the network denied except the loopback names (`NO_PROXY`); `--probe` runs only
+  the 4.36.0-rc2 toolchain, with the network denied except the loopback names (`NO_PROXY`); `--probe` runs only
   its two quick probes.
 
 ### The test build and the product
@@ -668,7 +668,7 @@ is a path with a slash: the runner refuses a flow's name in that place, exit 2):
   program writes a marker; restricted, no git call and no marker; trusted, git runs and the marker is
   still not written);
 - `policy` (the site server's content policy on a served page; its second part,
-  `served_policy_site`, runs on a copy of a built blueprint site at `/tmp/rok5` and is skipped
+  `served_policy_site`, runs on a copy of a built blueprint site at `/tmp/rok6` and is skipped
   without one);
 - `books`, `library` (`library_local`, with `IDEIL_TRASH=off`: Remove's button is Delete), `codesite`
   (`web_codesite`, a generated site, its Comparator challenge left out);

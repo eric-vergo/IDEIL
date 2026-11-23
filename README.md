@@ -18,7 +18,7 @@ Required to build and run the app and the terminal editor:
 
 - The Xcode command line tools (`clang`, `git`, and what bundling uses: `codesign`, `iconutil`, `otool`,
   `install_name_tool`, `strip`).
-- [elan](https://github.com/leanprover/elan), with Lean 4.35.0 (the version `lean-toolchain` names).
+- [elan](https://github.com/leanprover/elan), with Lean 4.36.0 (the version `lean-toolchain` names).
   IDEiL does not bring its own Lean: it uses the toolchains elan keeps in `~/.elan`, and the scripts stop
   when the pinned one is missing.
 - For the app: raylib 6.2 from Homebrew (`brew install raylib`). The build checks the files it links
@@ -191,7 +191,7 @@ wants to make a mark say more than is true.
 
 - The app is for macOS on Apple silicon only. The terminal editor is meant to run wherever Lean
   does; the suites are run on macOS.
-- IDEiL itself is built with Lean 4.35.0 and needs that toolchain installed. A project on another
+- IDEiL itself is built with Lean 4.36.0 and needs that toolchain installed. A project on another
   Lean version is checked by that version's own language server; the manual's section *Toolchains
   and Engines* says what works there.
 - IDEiL installs no toolchain and downloads nothing unless asked (the Library's *Get*, a build you

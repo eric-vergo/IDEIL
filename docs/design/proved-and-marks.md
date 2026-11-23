@@ -65,7 +65,7 @@ points shape the editor's design:
   the kernel saw it. So no mark, no status item and no hover says "accepted by Lean's kernel". Only con-leche's
   acceptance after the fact (row 3) gives a positive mark.
 - **An acceptance is con-leche's statement, read whole.** Exit 0 counts only with con-leche's line "accepted N
-  declarations" and N at least the declaration records IDEiL wrote and read back, all of the file's own judged
+  declarations" and N at least the declarations IDEiL wrote and read back, counted as con-leche counts them, all of the file's own judged
   constants among them; exit 1 is a rejection only with its rejection wording; exit 3 is "no answer"
   (`second-checker.md`, "The re-check").
 

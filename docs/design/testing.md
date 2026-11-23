@@ -340,7 +340,7 @@ stopped tree (`Ideil.Rt.IO.stopTree`, `killTree`), so no child started meanwhile
 
 `scripts/mathlib-check.sh` creates its own Lake project (by default `ideil-mathlib-check` in the
 temporary folder): a
-`lakefile.toml` requiring `mathlib` at the tag that matches IDEiL's toolchain (`v4.35.0`), a
+`lakefile.toml` requiring `mathlib` at the tag that matches IDEiL's toolchain (`v4.36.0`), a
 `lean-toolchain` naming that toolchain, then `lake update` and `lake exe cache get`. It writes three
 check files of its own (`Check/Basic.lean`, `Check/Heavy.lean`, `Check/Bad.lean`, rewritten every
 run) as `lean_lib Check`. For each engine it opens a file, waits for the engine to be idle, checks a

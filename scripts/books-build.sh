@@ -6,8 +6,8 @@
 #   bash scripts/books-build.sh [--fetch] [--force] [--fingerprint] [--sizes] [book…]
 #
 # Books (default: both): `reference`, the Lean Language Reference (leanprover/reference-manual,
-# tag v4.35.0), and `tpil`, Theorem Proving in Lean 4 (leanprover/theorem_proving_in_lean4,
-# master at 4e28129, written for Lean 4.33 / 4.34: its book is built on IDEiL's 4.35.0 toolchain
+# tag v4.36.0), and `tpil`, Theorem Proving in Lean 4 (leanprover/theorem_proving_in_lean4,
+# master at 4e28129, written for Lean 4.33 / 4.34: its book is built on IDEiL's 4.36.0 toolchain
 # and the forks, its examples on Lean 4.34.0, an installed toolchain whose definitions match the
 # text, where 4.35.0 changed `Decidable`). Both are Apache-2.0 at repository level
 # (docs/design/library-and-books.md). Everything lives under IDEIL_BOOKS_DIR (default <repo>/.lake/books):
@@ -146,8 +146,8 @@ setup() {
       edit "$b/lakefile.lean" 'require versowebcomponents from git "https://github.com/leanprover/verso-web-components"@"main"
 ' ''
       edit "$b/lakefile.lean" 'require verso from git "https://github.com/leanprover/verso.git"@"main"' \
-        'require subverso from git "https://github.com/eric-vergo/subverso"@"sbs"
-require verso from git "https://github.com/eric-vergo/verso"@"sbs"'
+        'require subverso from git "https://github.com/eric-vergo/subverso"@"release/verso-v4.36.0"
+require verso from git "https://github.com/eric-vergo/verso"@"release/v4.36.0"'
       patch_manifest "$b/lake-manifest.json" all
       edit "$b/Main.lean" 'extraHead := #[plausible, staticJs, staticCss]' 'extraHead := #[staticJs, staticCss]'
       edit "$b/Main.lean" 'logo := some "/static/lean_logo.svg"' 'logo := some "static/lean_logo.svg"'
@@ -158,7 +158,7 @@ import pathlib, re, sys
 pat = re.compile(r'\{ref "[^"]*" \(remote := "tutorials"\)\}\[([^\]]*)\]')
 for f in pathlib.Path(sys.argv[1]).rglob("*.lean"):
     s = f.read_text(encoding="utf-8")
-    t = pat.sub(r"[\1](https://lean-lang.org/doc/tutorials/4.35.0/)", s)
+    t = pat.sub(r"[\1](https://lean-lang.org/doc/tutorials/4.36.0/)", s)
     if t != s:
         f.write_text(t, encoding="utf-8")
 PY
@@ -178,15 +178,15 @@ git = "https://github.com/leanprover/verso.git"
 rev = "main"' '[[require]]
 name = "subverso"
 git = "https://github.com/eric-vergo/subverso"
-rev = "sbs"
+rev = "release/verso-v4.36.0"
 
 [[require]]
 name = "verso"
 git = "https://github.com/eric-vergo/verso"
-rev = "sbs"'
+rev = "release/v4.36.0"'
       edit "$b/examples/lakefile.toml" 'git = "https://github.com/leanprover/subverso.git"
 rev = "main"' 'git = "https://github.com/eric-vergo/subverso"
-rev = "sbs"'
+rev = "release/verso-v4.36.0"'
       patch_manifest "$b/book/lake-manifest.json" all
       patch_manifest "$b/examples/lake-manifest.json" subverso
       edit "$b/book/Main.lean" '  extraHead := #[plausible]

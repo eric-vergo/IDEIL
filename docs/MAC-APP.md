@@ -100,7 +100,7 @@ packages, not that the packages build from nothing.
 | `Contents/Resources/licenses/` | `vendor/licenses/`: the licence texts of IDEiL and of every third-party component in the bundle, with its index |
 | `Contents/Resources/Credits.html` | `mac/Credits.html`, the credits About IDEiL shows |
 | `Contents/Resources/docs/html-multi` | this manual, built by `scripts/docs-build.sh`; Help ▸ Documentation serves it |
-| `Contents/Resources/books/reference` | the Lean Language Reference for 4.35.0, the one bundled book, built offline by `scripts/books-build.sh`; served with the manual |
+| `Contents/Resources/books/reference` | the Lean Language Reference for 4.36.0, the one bundled book, built offline by `scripts/books-build.sh`; served with the manual |
 | `Contents/Resources/library/catalogue.txt` | `mac/library/catalogue.txt`: the Library's rows |
 | `Contents/Resources/src/` | the source the app was built from, with its `MANIFEST`; the manual's source links open it read-only |
 | `Contents/Info.plist` | `mac/Info.plist` with the version from `Ideil/Core/Version.lean` and the build identity; declares the `.lean` document type and folders, so the app appears under Open With |
@@ -114,12 +114,12 @@ way).
 
 ## What is not inside
 
-The Lean toolchain. The app needs elan at `~/.elan` with Lean 4.35.0, exactly as the terminal `ideil`
+The Lean toolchain. The app needs elan at `~/.elan` with Lean 4.36.0, exactly as the terminal `ideil`
 does (`scripts/bootstrap.sh` installs that toolchain and leaves the machine's default toolchain alone),
 and it finds project toolchains the same way, by full path in elan's toolchain folder, never through
 `PATH`. The supervised engine runs on that toolchain's shared runtime, checked against the hashes the
 build recorded; the external engine runs a project's own `lean --server`; the check badge runs its
-`con-leche`. If elan or Lean 4.35.0 is missing the app says so in a dialog and exits.
+`con-leche`. If elan or Lean 4.36.0 is missing the app says so in a dialog and exits.
 
 The terminal editor. `bundle-app.sh` writes it beside the app (`dist/ideil`, the product build of the
 terminal editor, stamped with the same identity), not into it. No engine worker is written beside that
@@ -294,7 +294,7 @@ file within its size, and written to a temporary file of its own, flushed and re
   expected, what was found and how to update the pin (`lake build -R` after changing `RAYLIB_PREFIX`).
 - macOS 26 or later (`LSMinimumSystemVersion`): Homebrew's static `libraylib.a` is built for 26.0, and
   the binary is linked with `-mmacosx-version-min=26.0`.
-- The link uses Lean 4.35's bundled `ld64.lld`, which cannot read the TAPI stubs of the macOS 27 SDK.
+- The link uses Lean 4.36's bundled `ld64.lld`, which cannot read the TAPI stubs of the macOS 27 SDK.
   `macSdkPath` in `lakefile.lean` then links against the newest older `MacOSX*.sdk` installed beside it;
   an explicit `SDKROOT` is honoured first (`docs/design/mac-bundle.md`).
 - `Contents/MacOS/IDEiL` and `ideil-engine` each link the Lean toolchain's runtime, elaborator and
