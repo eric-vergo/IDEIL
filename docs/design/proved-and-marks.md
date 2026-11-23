@@ -420,7 +420,7 @@ file under two spellings, a session under another spelling, quick switches, a ch
 lakefile, a link given another target, a killed hidden worker, the shown tab's worker stopped and another
 tab shown, the lakefile of a package required by path); the oracle's stand-ins can fall silent, answer
 late and answer across a restart (`noAnswer`), and `LeanTests/ProjectSettings.lean` checks the list of
-settings files and its bounds. `scripts/verdict-plants.py` plants the old behaviours one at a time into a
+settings files and its bounds. `scripts/verdict-plants.py` plants each fault one at a time into a
 scratch copy and runs these checks on it.
 
 ## Declaration status

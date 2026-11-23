@@ -330,7 +330,9 @@ What the marks above leave out, and stays so:
   opaque constant of its name is checked; its body is the compiler's helper, which is left out)
   or an `example` (it adds no constant). The compiler's copy of a recursive definition is left
   out too; the definition itself is checked, so it is not counted. A declaration whose compiled
-  code an `@[implemented_by]` replaces is checked by its definition, not by the code that runs.
+  code an `@[implemented_by]` or `@[extern]` replaces, an `opaque` constant and an `initialize`d
+  reference are checked by their definitions in Lean's logic, not by the code that runs, which
+  may be an `unsafe` function: such a declaration keeps its tick.
   Commands that are not declarations (notation, macros, `initialize`, `run_cmd`) are not
   counted as declarations; the safe constants they add are in the export.
 * A project on another Lean version runs on that version's own language server: its strongest

@@ -226,7 +226,9 @@ wants to make a mark say more than is true.
     `example` (it adds no constant). Such a declaration gets `∅` (dim, never a tick) beside it,
     and a file holding one never shows `✓✓`: its tab shows `K∅` with the number of declarations
     con-leche accepted and the items it did not judge. A declaration whose compiled code an
-    `@[implemented_by]` replaces is judged by its definition, not by the code that runs.
+    `@[implemented_by]` or `@[extern]` replaces, an `opaque` constant and an `initialize`d
+    reference are judged by their definitions in Lean's logic, not by the code that runs: such a
+    declaration keeps its tick even when the code that runs is an `unsafe` function.
     Commands that are not declarations (notation, macros, `initialize`, `run_cmd`) are not
     counted; the safe constants they add are in the export and judged.
   - A blueprint site's marks are its generator's. The two-checker statement (a site's "proved"

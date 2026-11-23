@@ -173,7 +173,8 @@ The supervised engine runs the same code in its worker.
 anonymous `instance` is a constant and judged; so are `private` declarations, a `theorem` inside `mutual` and an
 `opaque`. An `axiom` makes con-leche decline the file. `@[implemented_by f] def g` is judged as `g` by its
 definition (what con-leche sees is `g`'s kernel value); `f` is a separate declaration, `unsafe` when written so,
-and then an item. A declaration under `open … in` gets no gutter mark (`declsOfStx` lists no declaration there),
+and then an item. A declaration under a command combinator (`open … in`, `set_option … in`,
+`variable … in`) gets no gutter mark (`declsOfStx` lists no declaration there),
 but its left-out constants still count as items of the tab and the bar.
 
 **What the displays say.** An acceptance with items is `CheckRun.acceptedExcept decls items`
