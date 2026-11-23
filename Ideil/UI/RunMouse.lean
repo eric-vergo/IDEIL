@@ -153,7 +153,9 @@ def gutterClickable (s : State) (col row : Nat) : Bool :=
         match s.gutterMarker? line with | some .progress => false | some _ => true | none => false)
   | none => false
 
-/-- The words of a declaration's status for the message line. -/
+/-- The words of a declaration's status for the message line. An entry of kind `other` (what the
+engine found at a command that is no declaration: a constant no declaration owns, a command not
+seen) is named by its name alone (`declaration` when it has none). -/
 def declStatusText (d : UIDeclStatus) : String :=
   let st := match d.status with
     | .pending =>
@@ -169,7 +171,9 @@ def declStatusText (d : UIDeclStatus) : String :=
     | .notRun => match d.status with
       | .accomplished | .ok => "; not checked by a second checker"
       | _ => ""
-  s!"{d.kind} {d.name}: {st}{k}"
+  let head := if d.kind != "other" then s!"{d.kind} {d.name}"
+    else if d.name.isEmpty then "declaration" else d.name
+  s!"{head}: {st}{k}"
 
 /-- A press on a declaration mark: its status; for `✗ ? !` also the Problems tab on its row. -/
 def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=

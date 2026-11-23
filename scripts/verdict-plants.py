@@ -10,6 +10,9 @@ checks of the marks are run on it:
 
 * the stub units `LeanTests.VerdictOracle.run`, `LeanTests.VerdictCurrency.run` and
   `LeanTests.ProjectSettings.run` (one short random run of the oracle, seed 11, 30 steps);
+* for a plant in the engine, which no stand-in engine runs, the suite its plant names (`LANES`:
+  the re-check's acceptance tests, `tests/kernel/run.sh`, with the real engine and con-leche),
+  run on the copy without a plant too;
 * with `--pty`, the terminal tests of `tests/pty/test_verdict_ground.py` as well.
 
     python3 -I scripts/verdict-plants.py list
@@ -18,9 +21,10 @@ checks of the marks are run on it:
 
 `<scratch>` is a folder this tool makes (an APFS copy of the tracked files and of the build folder
 `.lake`, so the first build is short) or one it made before (it holds the marker `.verdict-plants`);
-any other existing folder is refused. A run prints one line per plant (`<name>: N stub checks failed`
+any other existing folder is refused. A run prints one line per plant (`<name>: N checks failed`
 and the failing terminal tests) and writes `<scratch>/plants-summary.txt` and one log per plant.
-Every plant must be caught by at least one stub check, and the copy without a plant (`none`) by none.
+Every plant must be caught by at least one stub check (or a check of its suite), and the copy without
+a plant (`none`) by none.
 
 Exit status: 0 when that holds for every plant run; 1 when a plant was caught by no stub check, the
 unplanted copy failed a check, a plant's text is no longer in the source (the plant is to be brought
@@ -52,6 +56,7 @@ FILES = "Ideil/UI/App/Files.lean"
 DOC = "Ideil/UI/State/Doc.lean"
 TABCHECK = "Ideil/UI/State/TabCheck.lean"
 BRIDGE = "Ideil/UI/EngineBridge/Types.lean"
+STATUS = "Ideil/Engine/Embedded/Status.lean"
 MARKER = ".verdict-plants"
 UNITS = "LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run"
 
@@ -203,10 +208,23 @@ PLANTS = {
                      "when what it judged was accepted", [
                          (TABCHECK, "  .partlyJudged decls items\n",
                           "  let _ := items\n  .passed s!\"con-leche ({decls})\"\n")]),
+    "unjudged-syntax-only": ("the examples of a file are found from what was written only, not from "
+                             "what Lean elaborated: an `example` under `#guard_msgs in` or from a "
+                             "macro leaves the double tick on its tab", [
+                                 (STATUS, "  let found' := found.examples.flatMap "
+                                  "(declsOfStx text · at?)",
+                                  "  let found' : Array RawDecl := #[]")]),
     "unjudged-dropped": ("the bridge drops what the export left out: an acceptance with items not "
                          "judged reads as an acceptance of the whole file", [
                              (BRIDGE, "    if v.unjudged.isEmpty then .accepted",
                               "    if v.unjudged.isEmpty || true then .accepted")]),
+}
+
+
+# plant -> the suite that catches it besides the stub units, a command run in the copy whose
+# `FAIL` lines count as failed checks (a plant in the engine: no stand-in engine runs that code)
+LANES = {
+    "unjudged-syntax-only": ["bash", "tests/kernel/run.sh"],
 }
 
 
@@ -283,8 +301,9 @@ def check():
 
 
 def run_plant(scratch, name, lake, pty, env):
-    """Plant `name`, build the copy and run the checks; (failed stub checks, failed terminal tests,
-    whether the build passed). The log is `<scratch>/plant-<name>.log`."""
+    """Plant `name`, build the copy and run the checks; (failed checks: the stub units' and those of
+    the plant's suite in `LANES`, every such suite for `none`; failed terminal tests; whether the
+    build passed). The log is `<scratch>/plant-<name>.log`."""
     plant(scratch, name)
     log = os.path.join(scratch, "plant-%s.log" % name)
     targets = ["ideil-gui-test"] + (["ideil", "ideil-engine", "ideil-engine-hooks"] if pty else [])
@@ -300,6 +319,12 @@ def run_plant(scratch, name, lake, pty, env):
                            cwd=scratch, capture_output=True, text=True, env=e, timeout=3000)
         out.write(r.stdout + r.stderr)
         stub = len(re.findall(r"^FAIL", r.stdout + "\n" + r.stderr, re.M))
+        lanes = list(LANES.values()) if name == "none" else [LANES[name]] if name in LANES else []
+        for cmd in lanes:
+            ln = subprocess.run(cmd, cwd=scratch, capture_output=True, text=True, env=env,
+                                timeout=3000)
+            out.write(ln.stdout + ln.stderr)
+            stub += len(re.findall(r"^FAIL", ln.stdout, re.M)) or (1 if ln.returncode else 0)
         tests = []
         if pty:
             t = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests/pty", "-p",
@@ -343,7 +368,7 @@ def main(argv):
             caught = stub > 0
             ok = built and (caught == (name != "none")) and not (name == "none" and tests)
             bad = bad or not ok
-            line = "%s: %s%d stub checks failed%s%s" % (
+            line = "%s: %s%d checks failed%s%s" % (
                 name, "" if built else "BUILD FAILED; ", stub,
                 ("; terminal tests failed: " + (" ".join(tests) or "none")) if pty else "",
                 "" if ok else "   <-- NOT AS EXPECTED")

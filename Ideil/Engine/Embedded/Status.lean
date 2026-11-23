@@ -228,8 +228,6 @@ structure Found where
   /-- Constants a declaration (not an example) named as its own that are not in the command's
   environment, with the syntax that named them. -/
   discarded : Array (Name × Syntax) := #[]
-  /-- Holes left in the tree: information that was never filled in. -/
-  holes : Nat := 0
   deriving Inhabited
 
 /-- The walk of `t` below a command (`foundOf`): `inDecl` when inside a declaration command,
@@ -238,7 +236,7 @@ partial def walkInfo (env : Environment) (t : InfoTree) (inDecl inExample : Bool
     (acc : Found) : Found :=
   match t with
   | .context _ t => walkInfo env t inDecl inExample acc
-  | .hole _ => { acc with holes := acc.holes + 1 }
+  | .hole _ => acc
   | .node i cs =>
     let (acc, inDecl, inExample) : Found × Bool × Bool := match i with
       | .ofCommandInfo ci =>
@@ -264,9 +262,10 @@ partial def infoRoot : InfoTree → InfoTree
 
 /-- What the information tree `tree?` of the command `cmd` says Lean elaborated beyond the
 command itself (`Found`), and whether the tree records `cmd` (its root is the `CommandInfo` of
-syntax of `cmd`'s kind at `cmd`'s position) with nothing left unfilled. The command's own
-declarations (`declsOfStx`) are not in `Found.examples`; a tree that does not record `cmd` is
-walked whole. -/
+syntax of `cmd`'s kind at `cmd`'s position). The command's own declarations (`declsOfStx`) are
+not in `Found.examples`; a tree that does not record `cmd` is walked whole. A hole of the tree
+(information Lean never filled in, such as that of a `decreasing_by` proof) holds nothing to
+read. -/
 def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found × Bool :=
   match tree? with
   | none => ({}, false)
@@ -274,9 +273,8 @@ def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found
     match infoRoot tree with
     | .node (.ofCommandInfo ci) cs =>
       if ci.stx.getKind == cmd.getKind && ci.stx.getPos? == cmd.getPos? && cmd.getPos?.isSome then
-        let f := cs.foldl (fun acc c =>
-          walkInfo env c (isDeclCmd ci.stx) (holdsExample ci.stx) acc) {}
-        (f, f.holes == 0)
+        (cs.foldl (fun acc c => walkInfo env c (isDeclCmd ci.stx) (holdsExample ci.stx) acc) {},
+          true)
       else (walkInfo env tree false false {}, false)
     | _ => (walkInfo env tree false false {}, false)
 
@@ -288,7 +286,9 @@ def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
   let at? := stxRange text cmd
   let (found, seen) := foundOf env cmd elabSnap.infoTreeSnap.get.infoTree?
-  let seen := seen && elabSnap.resultSnap.get.cmdState.infoState.enabled
+  -- the end of the input elaborates nothing (`elabEoi`)
+  let seen := cmd.isOfKind ``Lean.Parser.Command.eoi ||
+    (seen && elabSnap.resultSnap.get.cmdState.infoState.enabled)
   let found' := found.examples.flatMap (declsOfStx text · at?)
   let posOf (stx : Syntax) : Option Pos := do
     let p ← stx.getPos?
@@ -380,8 +380,9 @@ def statusesOf (raws : Array RawDecl) (data? : Option CmdData) : Array DeclStatu
       match ownerIn raws sel? n with
       | some i => left := left.modify i fun ks => if ks.contains k then ks else ks.push k
       | none =>
-        let name := (privateToUserName n).eraseMacroScopes.toString (escape := false)
-        extra := extra.push (name, sel?, k)
+        -- an internal name (a `recall`'s `_recall_…`) is not shown
+        let u := (privateToUserName n).eraseMacroScopes
+        extra := extra.push (if u.isInternal then "" else u.toString (escape := false), sel?, k)
     if !data.seen then extra := extra.push ("command", none, .unseenCmd)
     let mut out := #[]
     let statusIn (range : Range) : DeclState :=

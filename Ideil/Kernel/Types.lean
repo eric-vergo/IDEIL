@@ -104,7 +104,8 @@ deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
 structure Unjudged where
   /-- Why it is not judged. -/
   kind : UnjudgedKind
-  /-- The declaration's name as the user wrote it (`example` for an example). -/
+  /-- The declaration's name as the user wrote it (`example` for an example), macro scopes
+  erased; empty for a constant not kept whose name is internal. -/
   name : String
   /-- 0-based line of the declaration. -/
   line : Nat

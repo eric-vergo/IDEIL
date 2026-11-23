@@ -69,6 +69,24 @@ expect unjudged-example "$uj/Example.lean" 0 'accepted [0-9]+ declarations .*; n
 expect unjudged-partial "$uj/Partial.lean" 0 'accepted [0-9]+ declarations .*; not judged: `partial` loop \(line 2\)$'
 expect unjudged-mixed   "$uj/Mixed.lean"   0 'not judged: an `example` \(line 4\), `partial` f \(line 7\), `partial` g \(line 8\), `unsafe` foo \(line 10\), `unsafe` ugImpl \(line 11\), `unsafe` N.hid \(line 13\), an `example` \(line 15\), an `example` \(line 17\)$'
 expect unjudged-mixed-sup "$uj/Mixed.lean" 0 'not judged: an `example` \(line 4\), .*an `example` \(line 17\)$' --engine supervised
+# an `example` that is not written as one is found all the same (Lean's information tree):
+# under `#guard_msgs in`, from a macro, from `run_cmd`, from an `elab` command, from
+# `macro_rules` beside a theorem
+for c in "GuardMsgs 3" "MacroExample 3" "RunCmdExample 4" "ElabExample 5" "MacroRules 5"; do
+  set -- $c
+  expect "unjudged-elaborated-$1" "$uj/$1.lean" 0 \
+    "accepted [0-9]+ declarations .*; not judged: an \`example\` \\(line $2\\)\$"
+done
+expect unjudged-elaborated-sup "$uj/MacroExample.lean" 0 'not judged: an `example` \(line 3\)$' \
+  --engine supervised
+# a macro's `unsafe` declaration is named with its macro scopes erased (no path of the file)
+expect unjudged-macro-name "$uj/MacroUnsafe.lean" 0 'not judged: `unsafe` hidden \(line 3\)$'
+# a declaration Lean elaborated and did not keep; commands of which Lean kept no record
+expect unjudged-recall "$uj/Recall.lean" 0 \
+  'not judged: a declaration whose constant was not kept \(line 3\)$'
+expect unjudged-not-kept "$uj/NotKept.lean" 0 'not judged: t4, whose constant was not kept \(line 6\)$'
+unseen='a command with no record of what it elaborated'
+expect unjudged-unseen "$uj/InfoOff.lean" 0 "not judged: $unseen \\(line 5\\), $unseen \\(line 6\\)\$"
 "$bin" --check "$uj/Recursion.lean" >"$out/unjudged-none.out" 2>&1; rc=$?
 if [ "$rc" -eq 0 ] && grep -q 'con-leche: accepted' "$out/unjudged-none.out" &&
     ! grep -q 'not judged' "$out/unjudged-none.out"; then ok "unjudged-none-for-recursion"

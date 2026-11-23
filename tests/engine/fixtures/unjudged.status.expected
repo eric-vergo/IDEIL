@@ -5,5 +5,7 @@
 10:1-10:52 sel 10:17-10:20 instance foo ok consts=N.foo unjudged=unsafe
 11:1-11:29 sel 11:12-11:18 definition ugImpl ok consts=N.ugImpl unjudged=unsafe
 12:1-12:43 sel 12:30-12:32 definition ib ok consts=N.ib
+13:1-13:38 sel 13:24-13:24 other N.hid ok unjudged=unsafe
+15:1-15:23 sel 15:1-15:8 example example accomplished unjudged=example
 17:1-17:26 sel 17:1-17:8 example example accomplished unjudged=example
 covered=17 complete=true

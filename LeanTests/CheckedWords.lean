@@ -194,7 +194,8 @@ def fallbackChecks (check : Check) : IO Unit := do
 
 /-- Section 6: the words and states of a file whose items the re-check does not judge. -/
 def unjudgedChecks (check : Check) : IO Unit := do
-  let kinds : Array UnjudgedKind := #[.unsafeDecl, .partialImpl, .exampleCmd]
+  let kinds : Array UnjudgedKind :=
+    #[.unsafeDecl, .partialImpl, .exampleCmd, .discardedDecl, .unseenCmd]
   let press (k : UnjudgedKind) : String := State.declStatusText
     { name := "u", kind := "definition", status := .ok, kernel := .notJudged, unjudged := #[k]
       start := ⟨0, 0⟩, stop := ⟨0, 0⟩, sel := ⟨0, 0⟩ }
@@ -207,6 +208,28 @@ def unjudgedChecks (check : Check) : IO Unit := do
       kinds.all fun k => !positiveWord (press k) &&
         (press k).startsWith "definition u: no errors reported; not judged by con-leche: ")
     s!"{(kinds.map press).toList}"
+  let found : String := State.declStatusText
+    { name := "hidden", kind := "other", status := .ok, kernel := .notJudged,
+      unjudged := #[.unsafeDecl], start := ⟨0, 0⟩, stop := ⟨0, 0⟩, sel := ⟨0, 0⟩ }
+  let unnamed : String := State.declStatusText
+    { name := "", kind := "other", status := .ok, kernel := .notJudged,
+      unjudged := #[.discardedDecl], start := ⟨0, 0⟩, stop := ⟨0, 0⟩, sel := ⟨0, 0⟩ }
+  check "not judged: an item found at a command that is no declaration is named by its name \
+      alone, or as a declaration"
+    (found.startsWith "hidden: no errors reported; not judged by con-leche: an `unsafe` " &&
+      unnamed.startsWith "declaration: no errors reported; not judged by con-leche: a \
+        declaration whose constant was not kept is not in the export")
+    s!"{found} | {unnamed}"
+  let named (k : UnjudgedKind) (n : String) : String :=
+    ({ kind := k, name := n, line := 2 } : UnjudgedItem).text
+  check "not judged: the items Lean elaborated without a constant, and a command of which it kept \
+      no record, are named with their lines"
+    (named .discardedDecl "t4" == "t4, whose constant was not kept (line 3)" &&
+      named .discardedDecl "" == "a declaration whose constant was not kept (line 3)" &&
+      named .unseenCmd "command" == "a command with no record of what it elaborated (line 3)" &&
+      EngineBridge.uiUnjudgedKind .discardedDecl == .discardedDecl &&
+      EngineBridge.uiUnjudgedKind .unseenCmd == .unseenCmd)
+    ""
   let items (k : UnjudgedKind) : Array UnjudgedItem := #[{ kind := k, name := "u", line := 1 }]
   let tab (k : UnjudgedKind) : TabCheck := State.partlyJudgedTab 2 (items k)
   check "not judged: the tab of a file with an unjudged item is the neutral K∅, dim, with the \

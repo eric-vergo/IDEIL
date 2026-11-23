@@ -514,7 +514,9 @@ def Unjudged.text (u : Unjudged) : String :=
   | .unsafeDecl => s!"`unsafe` {u.name} (line {u.line + 1})"
   | .partialImpl => s!"`partial` {u.name} (line {u.line + 1})"
   | .exampleCmd => s!"an `example` (line {u.line + 1})"
-  | .discardedDecl => s!"{u.name}, whose constant was not kept (line {u.line + 1})"
+  | .discardedDecl =>
+    if u.name.isEmpty then s!"a declaration whose constant was not kept (line {u.line + 1})"
+    else s!"{u.name}, whose constant was not kept (line {u.line + 1})"
   | .unseenCmd => s!"a command with no record of what it elaborated (line {u.line + 1})"
 
 /-- The status-bar badge. It says what the checker did: `✓` with a count when it accepted that

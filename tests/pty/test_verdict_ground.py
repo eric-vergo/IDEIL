@@ -43,8 +43,11 @@ change what a tick rests on in ways the editor is not told about, with the real 
 * **A tick covers only what con-leche judged.** A theorem beside an `unsafe` declaration, an
   `example` or a `partial` definition (none of which goes into the export): the re-check
   accepts what it was given, the tab shows `K∅` and never the double tick, the theorem keeps its
-  tick and the other declaration shows `∅`, never a tick. A file whose declarations are all
-  judged (a recursive definition, whose compiled copy is not exported) keeps the double tick.
+  tick and the other declaration shows `∅`, never a tick. The same for an `example` Lean
+  elaborated that is not written as one: under `#guard_msgs in`, from a macro, from `run_cmd`,
+  from an `elab` command, beside a theorem from `macro_rules` (`∅` at the line of the command,
+  the counts of the status bar). A file whose declarations are all judged (a recursive
+  definition, whose compiled copy is not exported) keeps the double tick.
 
 Each test starts the real `ideil` under the pty harness. Python because the tests drive the app from
 outside as a black box through a pseudo-terminal (harness_py.py) and run the toolchain's `lake`
@@ -728,11 +731,13 @@ class VerdictGroundTest(unittest.TestCase):
             except OSError:
                 pass
 
-    def unjudged_file(self, name, text, second):
-        """`name` holding `text`: a theorem on line 1 and, on line 2, `second` (the start of a
-        declaration con-leche does not judge), shown with the real checker. At rest after the
-        re-check: the tab shows `K∅` (never the double tick), the theorem the tick, the second
-        declaration `∅` (never a tick)."""
+    def unjudged_file(self, name, text, second, counts=None):
+        """`name` holding `text`: a theorem `ok1` and `second` (the start of the line of a
+        declaration con-leche does not judge, or of the command Lean elaborated one for), shown
+        with the real checker. At rest after the re-check: the tab shows `K∅` (never the double
+        tick), the theorem the tick, the line of `second` `∅` (never a tick). With `counts`
+        `(N, M)` the status bar, shown then, says con-leche accepted N declarations and M items
+        were not judged."""
         self.write("lean-toolchain", TOOLCHAIN)
         path = self.write(name, text)
         other = self.write("Other.lean", "def other : Nat := 1\n")
@@ -748,6 +753,10 @@ class VerdictGroundTest(unittest.TestCase):
         mark = gutter(app, second)
         self.assertTrue(mark.startswith("∅"), app.text())
         self.assertNotIn("✓", mark, app.text())
+        if counts:
+            app.send_keys("<F1>View: Toggle Status Bar Visibility<Enter>")
+            want = "check: partly judged: con-leche accepted %d, %d not judged" % counts
+            app.wait_until(lambda x: want in x.row(33), want, 30)
         return app
 
     def test_unsafe_declaration_gets_no_tick(self):
@@ -759,6 +768,36 @@ class VerdictGroundTest(unittest.TestCase):
         """An `example` beside a theorem: `K∅` on the tab, `∅` beside it, the theorem's tick."""
         self.unjudged_file("E.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nexample : 2 + 2 = 4 := rfl\n",
                            "example : 2")
+
+    def test_example_under_guard_msgs_takes_the_tick(self):
+        """An `example` under `#guard_msgs in` (no `example` command at the top level): `K∅`,
+        `∅` at the example, one declaration accepted and one item not judged."""
+        self.unjudged_file("G.lean", "theorem ok1 : 1 + 1 = 2 := rfl\n#guard_msgs in\n"
+                           "example : 2 + 2 = 4 := rfl\n", "example : 2", counts=(1, 1))
+
+    def test_example_from_a_macro_takes_the_tick(self):
+        """A command macro that expands to an `example`: `∅` at the line of its use."""
+        self.unjudged_file("M.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nmacro \"myex\" : command => "
+                           "`(example : 2 + 2 = 4 := rfl)\nmyex\n", "3  myex", counts=(1, 1))
+
+    def test_example_from_run_cmd_takes_the_tick(self):
+        """`run_cmd` elaborating an `example` with `elabCommand`: `∅` at the `run_cmd`."""
+        self.unjudged_file("R.lean", "import Lean\nopen Lean Elab Command\n"
+                           "theorem ok1 : 1 + 1 = 2 := rfl\n"
+                           "run_cmd do elabCommand (← `(example : 2 + 2 = 4 := rfl))\n",
+                           "run_cmd do")
+
+    def test_example_from_an_elab_command_takes_the_tick(self):
+        """An `elab` command whose elaborator runs `elabCommand` on an `example`."""
+        self.unjudged_file("L.lean", "import Lean\nopen Lean Elab Command\nelab \"myelab\" : "
+                           "command => do elabCommand (← `(example : 2 + 2 = 4 := rfl))\n"
+                           "theorem ok1 : 1 + 1 = 2 := rfl\nmyelab\n", "5  myelab")
+
+    def test_example_beside_a_theorem_from_macro_rules_takes_the_tick(self):
+        """`macro_rules` expanding to a theorem and an `example`: the example is not judged."""
+        self.unjudged_file("X.lean", "syntax \"ex!\" : command\nmacro_rules | `(ex!) => "
+                           "`(theorem fromMacro : 3 = 3 := rfl\nexample : 4 = 4 := rfl)\n"
+                           "theorem ok1 : 1 + 1 = 2 := rfl\nex!\n", "5  ex!", counts=(1, 1))
 
     def test_partial_definition_gets_no_tick(self):
         """A `partial` definition beside a theorem: `K∅` on the tab, `∅` beside it, no tick."""
