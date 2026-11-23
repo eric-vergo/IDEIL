@@ -35,10 +35,6 @@ namespace Ideil.Rt.IO
 
 open Ideil.Core
 
-/-- The C binding of an exclusive create (`c/ideil_save.c`): `open(2)` for writing with
-`O_CREAT | O_EXCL` and permission bits `mode` (less the umask); fails when the name is taken by
-anything, a dangling symbolic link included. -/
-@[extern "ideil_sys_open_excl"] opaque sysOpenExcl (path : @& String) (mode : UInt32) : IO UInt64
 /-- The C binding of `open(2)` for writing in place: no create, no truncation. -/
 @[extern "ideil_sys_open_in_place"] opaque sysOpenInPlace (path : @& String) : IO UInt64
 /-- The C binding of `ftruncate(2)`. -/
@@ -114,10 +110,10 @@ private def openBeside (target : System.FilePath) : IO (System.FilePath × Fd) :
       | _ => throw e
   throw (last.getD (IO.userError s!"no free name beside {target}"))
 
-/-- Flush the entries of the folder of `p` to the disk (a create or a rename into it). -/
-private def flushDirOf (p : System.FilePath) : IO Unit := do
-  let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
-  try withFd (Fd.openRead dir) (·.flushToDisk) catch _ => pure ()
+/-- `flushDirOf`, a failure ignored: the text is written, and a folder entry the system has not
+flushed yet is no reason to report a save as failed. -/
+private def flushDir (p : System.FilePath) : IO Unit := do
+  try flushDirOf p catch _ => pure ()
 
 /-- Create `p` with `b` (`SaveStep.create`). A name taken since the look is a conflict with what
 is there now; a write that fails removes the file it created. -/
@@ -137,7 +133,7 @@ private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome :=
     f.flushToDisk
     let st ← f.stat
     f.close
-    flushDirOf p
+    flushDir p
     return .written st.fileId
   catch e =>
     f.close
@@ -195,7 +191,7 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
     let old ← observe tmp
     if old == .file id then
       drop
-      flushDirOf target
+      flushDir target
       return .written newId
     try sysRenameSwap tmp.toString target.toString
     catch e =>
@@ -207,7 +203,7 @@ private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
   let now ← observe target
   if now != .file id then drop; return .conflict now
   try rename tmp target catch e => drop; throw e
-  flushDirOf target
+  flushDir target
   return .written newId
 
 /-- Write `b` to the user's file `p`, which the caller recorded as `r` (module doc): created when

@@ -26,7 +26,10 @@ decision it follows (`Ideil.Core.SaveStep.decide`), on real files in a temporary
    file changed once more is asked about again; Save As asks before replacing (`Cmd.saveAs`,
    `RunDisk.replaceDialog`, the dialog's `Replace`).
 5. **The property**: for every kind of thing at the path and every record, the writer writes
-   exactly when the decision says so, and what it writes is the text (random cases).
+   exactly when the decision says so, and what it writes is the text (sixty cases over the
+   kinds and the records).
+6. **The other writers** of a user's file make or move it in one step: the Explorer's New File and
+   Rename, the theme export onto a free path never replace a file made there meanwhile.
 -/
 
 namespace LeanTests.SafeSave
@@ -46,9 +49,9 @@ private def modeOf (p : System.FilePath) : IO String := do
   let o ← IO.Process.output { cmd := "stat", args := #["-f", "%Lp", p.toString] }
   return o.stdout.trimAscii.toString
 
-/-- The names in `d` a checked write uses for a file's new text beside it (none may be left). -/
+/-- The temporary names in `d` a write uses for a file's new text beside it (none may be left). -/
 private def leftovers (d : System.FilePath) : IO (Array String) := do
-  return ((← d.readDir).map (·.fileName)).filter (·.endsWith ".save")
+  return ((← d.readDir).map (·.fileName)).filter fun n => n.endsWith ".save" || n.endsWith ".tmp"
 
 /-- Save the text `t` into the document `d` (a buffer of its lines). -/
 private def saveText (d : Document) (t : String) (r : Recorded := d.recorded) :
@@ -213,6 +216,34 @@ def answerChecks (check : Check) : IO Unit := withTempDir fun tmp => do
       c2 == #[.saveAs "/w/made.lean" (.file { mtime := (5, 0), node := some (1, 2, 9) })])
     s!"{repr c2}"
 
+/-- 6: the other writers that make or move a user's file in one step: the Explorer's New File
+(`createExclusive`), its Rename (`renameExclusive`) and the theme export onto a free path
+(`writeDurable` with `exclusive`). -/
+def otherWriterChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let p := tmp / "there.lean"
+  IO.FS.writeFile p "keep\n"
+  let threw ← try Ideil.Rt.IO.createExclusive p; pure false catch _ => pure true
+  check "New File: a name taken (a file made meanwhile) is refused, the file not truncated"
+    (threw && (← textOf p) == "keep\n") ""
+  let dangling := tmp / "dangling.lean"
+  discard <| sh "ln" #["-s", (tmp / "elsewhere").toString, dangling.toString]
+  let threw ← try Ideil.Rt.IO.createExclusive dangling; pure false catch _ => pure true
+  check "New File: a dangling link is refused, nothing made where it points"
+    (threw && !(← (tmp / "elsewhere").pathExists)) ""
+  Ideil.Rt.IO.createExclusive (tmp / "new.lean")
+  check "New File: a free name is created empty" ((← textOf (tmp / "new.lean")) == "") ""
+  let src := tmp / "src.lean"
+  IO.FS.writeFile src "moving\n"
+  let threw ← try Ideil.Rt.IO.renameExclusive src p; pure false catch _ => pure true
+  check "Rename: onto a name taken meanwhile is refused, both files kept"
+    (threw && (← textOf p) == "keep\n" && (← textOf src) == "moving\n") ""
+  let threw ← try
+      discard (Ideil.Rt.IO.writeDurable p "theme\n".toUTF8 (exclusive := true))
+      pure false
+    catch _ => pure true
+  check "theme export: a path that was free and is taken meanwhile is not replaced"
+    (threw && (← textOf p) == "keep\n" && (← leftovers tmp).isEmpty) ""
+
 /-- The kinds of thing a random case puts at the path. -/
 private inductive Put where
   | nothing | file | folder | dangling
@@ -270,6 +301,7 @@ def run (check : Check) : IO Unit := do
   appearedChecks check
   replaceChecks check
   answerChecks check
+  otherWriterChecks check
   propertyChecks check
 
 end LeanTests.SafeSave

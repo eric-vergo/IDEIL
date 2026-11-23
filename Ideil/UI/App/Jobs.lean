@@ -372,9 +372,11 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   | .createFile p =>
     let t ← IO.asTask do
       let r ← try
-          if ← Ideil.Rt.IO.fileExists p then pure (false, "it exists already")
-          else do Ideil.Rt.IO.writeFile p ""; pure (true, "")
-        catch e => pure (false, toString e)
+          -- created in one step: a file made there meanwhile is never truncated
+          Ideil.Rt.IO.createExclusive p; pure (true, "")
+        catch e => match e with
+          | .alreadyExists .. => pure (false, "it exists already")
+          | _ => pure (false, toString e)
       return Event.app (.pathCreated p false r.1 r.2)
     sh := { sh with jobs := sh.jobs.push t }
   | .createDir p =>
@@ -388,10 +390,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
   | .renamePath src dst =>
     let t ← IO.asTask do
       let r ← try
-          if ← Ideil.Rt.IO.fileExists dst then
-            pure (false, s!"{dst.fileName.getD dst.toString} exists already")
-          else do Ideil.Rt.IO.rename src dst; pure (true, "")
-        catch e => pure (false, toString e)
+          -- moved in one step only while nothing is at `dst` (a file made there meanwhile is
+          -- never replaced)
+          Ideil.Rt.IO.renameExclusive src dst; pure (true, "")
+        catch e => match e with
+          | .alreadyExists .. => pure (false, s!"{dst.fileName.getD dst.toString} exists already")
+          | _ => pure (false, toString e)
       return Event.app (.pathRenamed src dst r.1 r.2)
     sh := { sh with jobs := sh.jobs.push t }
   | .deletePath p toTrash =>

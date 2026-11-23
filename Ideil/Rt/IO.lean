@@ -529,27 +529,62 @@ def flushStep (f : Fd) (step : String) : IO Unit := do
   if let some k ← TestHooks.durableStandIn.get then k step
   f.flushToDisk
 
-/-- The temporary name `writeDurable` writes `p`'s new contents under, beside it. -/
-def durableTemp (p : System.FilePath) : System.FilePath := p.toString ++ ".tmp"
+private builtin_initialize durableSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- Write `b` to `p` for this user only so that, once this returns, `p` holds either its old
-contents or all of `b`, also after a power cut: `b` is written to the temporary file `tmp` beside
-it (`durableTemp p` unless given; created with mode 0600, never through a symbolic link), flushed
-to the disk itself (`flushToDisk`), renamed over `p`, and the folder's entry flushed. On a failure
-the temporary file is removed and `p` keeps its old contents. -/
-def writeDurable (p : System.FilePath) (b : ByteArray) (tmp : System.FilePath := durableTemp p) :
-    IO Unit := do
+/-- A fresh temporary name for `writeDurable` beside `p`: `<p>.<clock>-<n>.tmp`, new for every
+write of this process (a counter) and, through the monotonic clock, of any other. -/
+def durableTemp (p : System.FilePath) : IO System.FilePath := do
+  let n ← durableSeq.modifyGet fun n => (n, n + 1)
+  return p.toString ++ s!".{← monoNanos}-{n}.tmp"
+
+/-- Whether `name` is a temporary name `durableTemp` gives for the file named `base`. -/
+def isDurableTemp (base name : String) : Bool :=
+  name.startsWith (base ++ ".") && name.endsWith ".tmp"
+
+/-- The C binding of an exclusive create (`c/ideil_save.c`): `open(2)` for writing with
+`O_CREAT | O_EXCL` and permission bits `mode` (less the umask); fails when the name is taken by
+anything, a symbolic link (dangling or not) included, so it never writes through one. -/
+@[extern "ideil_sys_open_excl"] opaque sysOpenExcl (path : @& String) (mode : UInt32) : IO UInt64
+
+/-- Create the empty file `p` (mode 0644 less the umask) in one step: it fails (`alreadyExists`)
+when anything is at the name, a dangling symbolic link included, so no file is ever truncated and
+no link followed. -/
+def createExclusive (p : System.FilePath) : IO Unit := do
+  discard <| sysClose (← sysOpenExcl p.toString 0o644)
+
+/-- Flush the entries of the folder of `p` to the disk (a create or a rename into it,
+`flushStep`'s `"dir"`). -/
+def flushDirOf (p : System.FilePath) : IO Unit := do
+  let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
+  withFd (Fd.openRead dir) (flushStep · "dir")
+
+/-- Write `b` to `p` for this user only so that, once the rename is done, `p` holds all of `b`,
+and before it, its old contents, also after a power cut: `b` is written to the temporary file
+`tmp` beside it (a fresh `durableTemp p` unless given; created exclusively with mode 0600, so
+never an existing file and never through a symbolic link, and no two writes of one file share
+it), flushed to the disk itself (`flushToDisk`), renamed over `p`, and the folder's entry
+flushed. With `exclusive` the rename takes the name only while nothing is at `p`
+(`renameExclusive`): a file made there since the caller looked is never replaced, and the write
+fails. On a failure before the rename the temporary file is removed, `p` keeps its old contents
+and the error is thrown. The result says whether the folder's entry was flushed after the rename
+(`false`: `p` holds `b`, but a power cut before the system writes the folder may bring the old
+contents back; nothing is thrown then, since `p` was replaced). -/
+def writeDurable (p : System.FilePath) (b : ByteArray) (tmp : Option System.FilePath := none)
+    (exclusive : Bool := false) : IO Bool := do
+  let tmp ← match tmp with | some t => pure t | none => durableTemp p
+  -- the temporary file is this write's own from here on (a name taken fails here, untouched)
+  let f : Fd := ⟨← sysOpenExcl tmp.toString 0o600⟩
   try
-    withFd (Fd.openPrivate tmp) fun f => do
+    try
       f.writeAll b
       flushStep f "data"
+    finally f.close
     if let some k ← TestHooks.durableStandIn.get then k "rename"
-    rename tmp p
+    if exclusive then renameExclusive tmp p else rename tmp p
   catch e =>
     try discard <| sysUnlink tmp.toString catch _ => pure ()
     throw e
-  let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
-  withFd (Fd.openRead dir) (flushStep · "dir")
+  try flushDirOf p; return true catch _ => return false
 
 /-! ## Environment and temp dirs -/
 
