@@ -9,6 +9,7 @@ import Ideil.Project.SiteGenerator
 import Ideil.Project.Build
 import Ideil.Project.Docs
 import Ideil.Project.JsonCap
+import Ideil.UI.State.Record
 
 /-!
 # The generated blueprint site of a project without one
@@ -662,7 +663,7 @@ def check (root : FilePath) (folder? : Option FilePath := none)
     | return some "no cache folder"
   let root ← AutoBlueprint.projectRoot root
   unless ← fileExists (siteDir folder / "index.html") do return some "not generated yet"
-  let some r ← loadRecord folder | return some "no record of the last generation"
+  let some r ← loadRecord folder | return some Ideil.UI.codeSiteNoRecord
   let now ← keysOf root
   if now.map (·.1) != r.keys.map (·.1) then return some "the built modules changed"
   let changed := now.filter fun (m, k) => r.keys.find? (·.1 == m) != some (m, k)
@@ -677,7 +678,7 @@ def check (root : FilePath) (folder? : Option FilePath := none)
   let now ← match gen? with
     | some g => generatorId g
     | none => currentGenerator root
-  if now != r.generator then return some "the site generator changed"
+  if now != r.generator then return some Ideil.UI.codeSiteGeneratorChanged
   return none
 
 /-- Whether the project at `root` has a Verso blueprint (`Ideil.Project.versoMarker?`: a

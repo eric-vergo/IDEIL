@@ -564,8 +564,10 @@ project's Comparator challenge, which no build of the default targets rebuilds; 
 manifest, HTML cache or front page) or when the generator changes (an update of
 the app, the project's VersoBlueprint rebuilt); the banner then says "the informal statements'
 source changed: <file>" or "the site generator changed". A stale site opened with
-{cmd}[Blueprint: Open] shows the regenerating banner on its pages. A check's answer generates the
-site again in the background only while it is shown.
+{cmd}[Blueprint: Open] shows the regenerating banner on its pages, except a site another generator
+wrote or one without a record of its generation: its words and marks may follow another
+generator's rules for *proved*, so it is not shown until it has been generated again. A check's
+answer generates the site again in the background only while it is shown.
 
 {cmd}[Blueprint: Build] generates it again from the changed modules,
 {cmd}[Blueprint: Rebuild (force)] from every module, and {cmd}[Blueprint: Build and Serve] serves it

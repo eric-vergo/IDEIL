@@ -183,7 +183,8 @@ generator was compiled, with the neutral verdict.
   report." / "Not replayed by a kernel: REASON. The marks on this site say what the compiled files report."
   Below it each checker's answer: "con-leche (Lean 4.35.0) accepted the export (57,135 declaration records) (11
   s, at most 461 MiB of memory); its file's SHA-256 begins 4dc91239adc0", "con-ron (Lean 4.35.0) rejected the
-  export: …" (no time and memory on a reproducible build). Then folded lists: the declarations checked; the
+  export: …"; on a reproducible build, which is how IDEiL generates its sites, without the count, the time and
+  the memory ("con-leche (Lean 4.35.0) accepted the export; its file's SHA-256 begins 4dc91239adc0"). Then folded lists: the declarations checked; the
   declarations of the site that the replay does not cover, each with its reason (not in the compiled modules
   that were loaded, in another module there, unsafe code); the declarations not checked because each rests on an
   axiom outside the standard three, with the axioms; the nodes not part of the replay; the nodes without `sorry`
@@ -249,7 +250,7 @@ loaded, nothing is compared, no verdict is given, and the band says why.
 
 These states are a test: the flow `replay` of `tests/gui/app-flows.sh` builds copies of
 `tests/fixtures/replay-states` with the toolchain's own Lake, generates each site in the app and reads the
-pages and their computed colours in a hidden web view. It has 15 states: an honest solution (`proved`), the
+pages and their computed colours in a hidden web view. It has 16 states: an honest solution (`proved`), the
 forged one (`forged`, both checkers reject), the forged one with a stand-in `con-ron` that gives no answer
 (`rejectone`), the honest one with a stand-in `con-ron` that rejects (`disagreed`), declines (`declined`) or
 says it accepted fewer declaration records than the export holds (`noanswer`), a checker variable that names
@@ -257,7 +258,9 @@ no file (`misnamed`), the replay's switch set to `leanchecker` (`checkervar`), a
 checkers (`nocheckers`), a project with a `sorry`, a theorem that uses it and one on an axiom of the project
 (`mixed`), a challenge edited after the build (`challengeedit`), a judged name the challenge declares as a
 definition (`notheorem`), a replay that gets no time (`timeout`), a forged constant in a dependency
-(`forgeddep`) and one module name with two files (`namesake`). The fork carries its own tests of the replay
+(`forgeddep`), one module name with two files (`namesake`), and the product's engine generating the honest
+site while the environment names stand-in checkers that accept and switches the replay off (`productenv`: both
+real checkers still run and the site says proved). The fork carries its own tests of the replay
 (`tests/VersoBlueprintTests/BlueprintKernelReplay.lean` in the fork, among them a forged constant in a
 dependency, one module name with two files in both orders of the path with a symbolic and a hard link, an
 axiom, the record not reused for another export, and the limits), run in the fork's repository.
@@ -433,7 +436,9 @@ purpose: that file configures a judgement a tool makes.
 4. That a build did not interfere: code that a project's build runs with the user's rights can write the
    replay's record, as it can write the site.
 5. That the checkers are particular programs: the site's `con-leche` and `con-ron` are the project toolchain's,
-   found through `LEAN_SYSROOT` under the project's installation, and are not compared with a pin; the page
+   found through `LEAN_SYSROOT` in the project's installation under elan, whose folder (`ELAN_HOME`) the
+   environment IDEiL was started with decides (`docs/SECURITY.md`, S-12): an elan folder whose toolchain holds
+   other programs under those names makes the site report their answers. They are not compared with a pin; the page
    names each with its Lean version and the first digits of its SHA-256. The two share their design (`con-ron`
    implements `con-leche`'s checker and reads its pinned data), so a flaw in that design is not caught by
    running both.

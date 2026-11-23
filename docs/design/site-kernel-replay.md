@@ -316,8 +316,10 @@ machine are damaged or not built.
   differs"); a judged name that the challenge declares as a definition ("Not a theorem in the challenge"); a
   replay that gets no time (nothing loaded, nothing compared, with the reason); a solution resting on a forged
   constant of a dependency (rejected, naming the dependency's constant); and the forged solution beside a
-  harmless compiled file of the same module name in a dependency's build folder (no verdict, not compared).
-  Without the real pair's acceptance nothing is written to the record. Flows `codesite` and `stats` read the
+  harmless compiled file of the same module name in a dependency's build folder (no verdict, not compared);
+  and, without a page view, the product's engine (`ideil-engine --code-site`, the bundled generator) on the
+  honest solution while its environment names accepting stand-ins for both checkers and switches the replay
+  off: the site still says proved, by the real pair (`productenv`). Without the real pair's acceptance nothing is written to the record. Flows `codesite` and `stats` read the
   pages.
 - `LeanTests/SiteGenerator.lean`: the record beside the site, the worker named with the launcher's paths, no
   checker variable and no inherited `LEAN_SYSROOT` reaching the generator, a test hook's stand-in reaching it

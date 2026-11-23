@@ -54,7 +54,8 @@ tag := "marks-kinds"
     imported modules as given, so it has its own words and marks (below)
   * the exporter, which runs inside the engine, and the second checker. On a generated site the
     checkers are the `con-leche` and `con-ron` of the project's own toolchain (the programs
-    found there, not compared with a recorded hash as the editor's checker is): the generator
+    found there, in the elan folder the environment names, not compared with a recorded hash as
+    the editor's checker is): the generator
     exports the declarations of the site's nodes and the judged theorems with everything they
     use, in the project, in its dependencies and in Lean's own library, and each checks the
     export from its own built-in prelude while the site is generated; both take on trust the

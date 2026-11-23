@@ -159,8 +159,12 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
     (dir? : Option System.FilePath) (stale? : Option String)
     (challenge? : Option System.FilePath := none) : State × Array Cmd :=
   if root.toString != s.codeRoot.toString then (s, #[]) else
+  -- a site another generator wrote, or one without a record, is not shown before it is generated
+  -- again (`codeSiteUnserved`)
+  let dir? := if stale?.any codeSiteUnserved then none else dir?
   let v := { s.codeView with checking := false, verso? := some verso,
-                             dir := (dir?.map (·.toString)).getD s.codeView.dir,
+                             dir := (dir?.map (·.toString)).getD
+                               (if stale?.any codeSiteUnserved then "" else s.codeView.dir),
                              challengeSrc := (challenge?.map (·.toString)).getD "" }
   let s := s.withCode v
   match v.pending? with

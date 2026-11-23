@@ -116,6 +116,36 @@ private def data (check : Check) : IO Unit := do
       (((decl2.getObjValD "occurrences").getArrVal? 0).toOption.bind
         (·.getObjValAs? String "name" |>.toOption)) == some "True") j2.compress
 
+/-- Every declaration of the data carries its status, a proved one too: the generator reads a
+declaration without one as unverified, never as proved. -/
+private def statusAlways (check : Check) : IO Unit := do
+  let mk (n : Lean.Name) (st : String) : Ideil.Project.AutoBlueprintCore.Node :=
+    { name := n, display := n, kind := "theorem", status := st }
+  let e : Ideil.Project.AutoBlueprint.Entry := {
+    key := "k", module := `A, package := "", source := "A.lean",
+    data := { module := `A, nodes := #[mk `A.p "proved", mk `A.s "sorry-here"] }, refs := #[] }
+  let s : Ideil.Project.AutoBlueprint.Summary := { ok := true, message := "", root := "/w/proj" }
+  let j := Ideil.Project.CodeSite.dataJson "leanprover/lean4:v4.35.0" s #[e]
+  let decls := ((j.getObjValD "modules").getArrVal? 0 |>.toOption |>.bind
+    fun m => (m.getObjValAs? (Array Json) "declarations").toOption).getD #[]
+  let statuses := decls.map fun d => (d.getObjValAs? String "status").toOption
+  check "codesite data: every declaration carries its status, a proved one too"
+    (statuses == #[some "proved", some "sorry-here"]) s!"{statuses}"
+
+/-- A site without a record, or one another generator wrote, is not served while it is generated
+again: its words and marks come from a generator whose rules for "proved" may be another's. Any
+other stale site is served with the regenerating banner. -/
+private def unserved (check : Check) : IO Unit := do
+  let (s, _) := cmd plain .blueprintOpen
+  let serves (cs : Array Cmd) := hasJob cs (· matches .serveCodeSite ..)
+  let gens (cs : Array Cmd) := hasJob cs (· matches .codeSite ..)
+  let (_, gen) := checked s (some siteDir) (some codeSiteGeneratorChanged)
+  let (_, none') := checked s (some siteDir) (some codeSiteNoRecord)
+  let (_, rebuilt) := checked s (some siteDir) (some "rebuilt: A")
+  check "codesite open: a site of another generator, or without a record, waits for its generation"
+    (!serves gen && gens gen && !serves none' && gens none' && serves rebuilt && gens rebuilt &&
+      codeSiteUnserved codeSiteGeneratorChanged && !codeSiteUnserved "rebuilt: A") ""
+
 /-- Whether `s` holds `<` followed by an ASCII letter, `/` or `!` (a tag-like sequence). -/
 def tagLike (s : String) : Bool :=
   let cs := s.toList.toArray
@@ -559,6 +589,8 @@ private def shell (check : Check) : IO Unit := withTempDir fun tmp => do
 def run (check : Check) : IO Unit := do
   model check
   data check
+  statusAlways check
+  unserved check
   shownNames check
   notCompared check
   helpers check

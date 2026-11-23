@@ -87,7 +87,7 @@ bash tests/gui/app-flows.sh <out-dir> trust hostile replay   # hidden GUI instan
 **Hidden GUI flows.** `bash tests/gui/app-flows.sh <out-dir> [flow…]` runs scripted flows on background instances
 that never take focus (`docs/QA-GUI.md`); the output folder must be a path with a slash. The flows that touch
 these documents: `trust`, `hostile` (workspace trust and the hostile project of `tests/gui/hostile-project.sh`),
-`replay` (the kernel replay's 15 states on sites generated in the app from `tests/fixtures/replay-states`:
+`replay` (the kernel replay's 16 states on sites generated in the app from `tests/fixtures/replay-states`:
 accepted, a forged proof rejected by both checkers or by one, the checkers disagreeing, one declining or
 giving no answer, a checker variable naming no file, a toolchain without the two checkers, a mixed project, a
 challenge edited or declared as a definition, no time, a forged constant in a dependency rejected, one module
