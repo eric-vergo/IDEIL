@@ -105,6 +105,10 @@ link itself, not what it names). -/
 @[extern "ideil_sys_rename"] opaque sysRename (src dst : @& String) : IO UInt64
 /-- The C binding of directory listing: the entry names, without `.` and `..`. -/
 @[extern "ideil_sys_list_dir"] opaque sysListDir (path : @& String) : IO (Array String)
+/-- The C binding of a bounded directory listing: at most `max` entry names (without `.` and
+`..`), in the order the directory gives them; the rest is never read. -/
+@[extern "ideil_sys_list_dir_max"]
+opaque sysListDirMax (path : @& String) (max : UInt32) : IO (Array String)
 /-- The C binding of `removeAll` (`c/ideil_rmtree.c`): `path` unlinked when it is not a real
 directory, else emptied relative to its open descriptor (`openat` with `O_NOFOLLOW`, `fstatat`,
 `unlinkat`) and removed; at most 100 levels of folders. -/
@@ -467,6 +471,13 @@ def writePrivate (p : System.FilePath) (s : String) : IO Unit :=
 /-- Entry names (no `.`/`..`), sorted. -/
 def listDir (p : System.FilePath) : IO (Array String) := do
   return (← sysListDir p.toString).qsort (· < ·)
+
+/-- At most `max` entry names of `p` (no `.`/`..`), sorted, and whether there were more: the
+listing stops reading the directory after `max + 1` names, so a folder of a million entries costs
+no more than `max`. -/
+def listDirMax (p : System.FilePath) (max : Nat) : IO (Array String × Bool) := do
+  let names ← sysListDirMax p.toString (min (max + 1) 0xFFFFFFFF).toUInt32
+  return ((names.extract 0 max).qsort (· < ·), names.size > max)
 
 /-- Create the directory `p` (its parent must exist) with the permission bits `mode`. -/
 def mkdir (p : System.FilePath) (mode : UInt32 := 0o755) : IO Unit :=

@@ -9,7 +9,8 @@
 #                    toolchain that does not exist, with a Lean file beside it whose `#eval` writes a marker; a git repository whose configuration names a monitor, filter
 #                    drivers, a text converter and a hooks folder, each writing a marker; a leanblueprint folder whose
 #                    TeX files `\input` paths outside it and link out of it; a Markdown file whose formulas use those
-#                    macros; a PILean figure whose `manifest.json` links to a FIFO outside; links out of the tree (a
+#                    macros; a PILean figure whose `manifest.json` links to a FIFO outside; a figure in a linked folder
+#                    outside with a `manifest.json` beside it there; links out of the tree (a
 #                    source, a folder, a package, the build's library folder, the `.gitignore`); files named like
 #                    options;
 #   <dir>/outside    what the links and inputs reach: regular files whose access time is set to 2020, so a read moves
@@ -114,6 +115,12 @@ ln -s "$o/fifo.tex" "$p/blueprint/src/link.tex"
 mkdir -p "$p/fig"
 cp "$(dirname "$0")/../fixtures/pilean/Example/Figures/Example.divisorGraph.png" "$p/fig/" || exit 1
 ln -s "$o/fifo-manifest" "$p/fig/manifest.json"
+# --- a figure in a folder outside reached through a link, with a regular manifest beside it there
+mkdir -p "$o/figs"
+cp "$(dirname "$0")/../fixtures/pilean/Example/Figures/Example.divisorGraph.png" "$o/figs/linked-figure.png" || exit 1
+printf '{"format":"pilean-manifest-1","files":[]}\n' > "$o/figs/manifest.json"
+touch -a -t 202001010000 "$o/figs/manifest.json" || exit 1
+ln -s "$o/figs" "$p/figlink"
 
 # --- links out of the tree
 ln -s "$o/Secret.lean" "$p/Outside.lean"

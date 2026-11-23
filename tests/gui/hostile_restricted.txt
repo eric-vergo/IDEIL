@@ -2,7 +2,8 @@
 # in restricted mode (an empty trust file, Stay restricted by mouse), a file under the nested folder whose
 # `lean-toolchain` names another toolchain and a file named like an option opened, then every path that could build,
 # elaborate, extract, generate, serve or read the project's files: Find in Files, Go to Symbol in Workspace, the
-# PILean figure (its manifest links to a FIFO outside), the Markdown preview whose formulas use the project's
+# PILean figure (its manifest links to a FIFO outside), a figure in a linked folder outside (its manifest is not
+# read), the Markdown preview whose formulas use the project's
 # macros (its TeX files input and link to files outside), Create from Code, Build Project, Blueprint Build, Git
 # Refresh, the terminal panel (its shell records PATH), Restart Engine, then an unsaved change and the quit (hot
 # exit). The runner checks that nothing ran and nothing outside the folder was opened or read.
@@ -46,6 +47,13 @@ key s-p
 type divisorGraph
 wait 800
 key Enter
+expect 10000 kind ~ image
+wait 1500
+mouse press @tree:figlink
+mouse release @tree:figlink
+wait 1000
+mouse press @tree:linked-figure.png
+mouse release @tree:linked-figure.png
 expect 10000 kind ~ image
 wait 1500
 mouse press @tab:README.md

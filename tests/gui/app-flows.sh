@@ -863,7 +863,7 @@ PY
       hostile_stop() { local q; for q in $(cat "$1/watch.pids" 2>/dev/null); do
         ps -o command= -p "$q" 2>/dev/null | grep -q 'hostile-project.sh' && kill "$q" 2>/dev/null; done; }
       # outside_files <dir>: the outside files a read would touch
-      outside_files() { echo "$1/outside/secret.tex $1/outside/Secret.lean $1/outside/lib/Far.ilean $1/outside/pkg/.lake/build/lib/lean/Evil.ilean $1/outside/rules $1/outside/dir/inside-a-linked-folder.md $1/manifest.json"; }
+      outside_files() { echo "$1/outside/secret.tex $1/outside/Secret.lean $1/outside/lib/Far.ilean $1/outside/pkg/.lake/build/lib/lean/Evil.ilean $1/outside/rules $1/outside/dir/inside-a-linked-folder.md $1/manifest.json $1/outside/figs/manifest.json"; }
       # read_out <dir>: the outside files whose access time moved (a read)
       read_out() { local f; for f in $(outside_files "$1"); do [ "$(stat -f '%a' "$f")" = "$(cat "$f.atime0" 2>/dev/null)" ] || printf '%s ' "${f#$1/}"; done; }
       # hostile_sample <dir> <out>: the executables of the instance's descendants every 50 ms while it runs; the
@@ -914,7 +914,9 @@ PY
           lake) [ -f "$d/marks/lakefile" ] && echo "$started" | grep -q lake && ! echo "$started" | grep -q ideil-engine \
               && echo "build: marker lakefile, started lake, no engine" ;;
           git) [ -s "$d/calls.log" ] && echo "$started" | grep -q git && echo "git: $(wc -l < "$d/calls.log" | tr -d ' ') calls through the shim, started git" ;;
-          image) read_out "$d" | grep -q 'manifest.json' && echo "image: read the manifest.json above the folder" ;;
+          image)  # two cells: the manifest above the folder, and the one beside a figure in a linked folder outside
+            read_out "$d" | tr ' ' '\n' | grep -qx 'manifest.json' && read_out "$d" | grep -q 'outside/figs/manifest.json' \
+              && echo "image: read the manifest.json above the folder and the one through the linked folder" ;;
           symbols) read_out "$d" | grep -Eq 'Far.ilean|Evil.ilean' && echo "symbols: read $(read_out "$d" | tr ' ' '\n' | grep ilean | tr '\n' ' ')" ;;
           *) return 1 ;;
         esac

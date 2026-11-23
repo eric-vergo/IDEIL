@@ -294,14 +294,19 @@ def classes : Array Class := #[
         stamp"⟩] },
   { name := "list", what := "lists a folder", permit := false
     prims := #[``System.FilePath.readDir]
-    syms := #["lean_io_read_dir", "ideil_sys_list_dir"]
+    syms := #["lean_io_read_dir", "ideil_sys_list_dir", "ideil_sys_list_dir_max"]
     allow := #[
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.sysListDir, .primitive,
         "the binding of opendir and readdir for one folder (c/ideil_sys.c)"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.sysListDirMax, .primitive,
+        "the binding of opendir and readdir for at most a given number of one folder's names \
+        (c/ideil_sys.c)"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.listDir, .primitive, "the sorted names of one folder"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.listDirMax, .primitive,
+        "at most a given number of one folder's names, sorted"⟩,
       ⟨`Ideil.Project.Tree, `Ideil.Project.Tree.walkWith, .bounded,
-        "the one tree walk: link cycles end, nothing outside the root, no .git, bounded in files \
-        and depth"⟩,
+        "the one tree walk: link cycles end, nothing outside the root, no .git, bounded in files, \
+        entries looked at and depth"⟩,
       ⟨`Ideil.Project.Tree, `Ideil.Project.Tree.listEntries, .flat,
         "the Explorer's listing of one expanded folder"⟩,
       ⟨`Ideil.UI.Launch, `Ideil.UI.Launch.cleanStale, .flat,
@@ -331,7 +336,7 @@ def classes : Array Class := #[
         "the toolchains installed under elan's home"⟩,
       ⟨`Ideil.Project.BuildVerify, `Ideil.Project.BuildVerify.walk, .ownRules,
         "the app bundle IDEiL built, by lstat: every link and odd entry is reported (not skipped) \
-        for Verify This Build, bounded by maxFiles and maxWalkDepth"⟩,
+        for Verify This Build, bounded by maxFiles entries looked at and maxWalkDepth"⟩,
       ⟨`Ideil.Engine.SrcPath, `Ideil.Engine.SrcPath.workspaceFallback, .flat,
         "the package folders of .lake/packages"⟩,
       ⟨`LeAnTeX.TeXMath.Files, `LeAnTeX.TeXMath.texLiveTfmDirs, .inner,
