@@ -82,8 +82,8 @@ numbering, a label the product shows, a byte value, another project's name) gets
 - **Never message an agent inside a workflow** (`SendMessage` to a workflow agent's id starts a second copy of
   it): a correction goes into the brief, a file or a follow-up package.
 - **The worktree**, named in the brief: `git worktree add -b wt-<pkg> ../IDEIL-wt-<pkg>` from the main checkout,
-  then symlink `vendor/lean4lean` and `tests/harness/node_modules` from the main checkout (**never `git add`
-  either link, never write through them**), and clone the build folders with APFS copies: `cp -c -R <main>/.lake
+  then symlink `tests/harness/node_modules` from the main checkout (**never `git add` the link, never write
+  through it**), and clone the build folders with APFS copies: `cp -c -R <main>/.lake
   .lake`, the same for `manual/.lake` and `proofs/.lake`. The three LeAnTeX folders
   (`.lake/packages/leantex`, `manual/.lake/packages/leantex`, `proofs/.lake/packages/leantex`) must exist at the
   pinned revision: when one is missing or empty, clone it from the main checkout (`cp -c -R`) and check its

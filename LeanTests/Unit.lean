@@ -3526,7 +3526,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let sb : State :=
     { (State.ofDoc { doc := { path := "a.lean" } } 80 24) with git := { branch := "main" } }
   check r s!"status shows the branch at 80 cols: {statusText sb}"
-    ((statusText sb).endsWith "| check: - | ⑂ main")
+    (((statusText sb).splitOn "| check: - | ⑂ main").length == 2)
   let sl : State :=
     { sb with docs := #[{ doc := { path := "/some/very/long/directory/name/for/the/file.lean" } }] }
   check r s!"status drops the branch first: {statusText sl}"

@@ -32,7 +32,11 @@ told: which text it holds, which version of the inputs it loaded when it started
 alive, which text and inputs its finished check and its last re-check were of. What a text is worth
 is decided by the text alone (`truth`): an `E` is an error, a `W` a warning, an `F` a forgery that
 elaborates but that the independent check rejects, a `U` a use of the import that fails while the
-inputs' version is odd.
+inputs' version is odd. The stand-in's re-check answers as con-leche does (`checkerAnswer`: an exit
+code, its output and its standard error) and the product's own rule makes the verdict of it
+(`Ideil.Kernel.Verify.judge`): besides a rejection (`F`), a `Z` is an answer of exit 0 that accepted
+no declaration, an `S` one that accepted fewer than were written, an `N` no answer (exit 3, its fuel
+ran out) and an `X` an exit 1 with an uncaught exception; none of them is an acceptance.
 
 The operations, chosen at random (`ops`): typing, Backspace, Undo, Redo, Save, a tab switch, a
 file changed on disk and reloaded, a file changed on disk by another program while its tab is
@@ -122,11 +126,29 @@ structure Truth where
   accepted : Bool
 deriving BEq, Repr
 
+/-- The declaration records a stand-in's export holds, and the file's own constants among them. -/
+def standInRecords : Nat × Nat := (3, 1)
+
+/-- What the stand-in con-leche answers for `text`: the exit code, its output and its standard
+error, as the real program words them (`tests/kernel/run.sh` measures each). -/
+def checkerAnswer (text : String) : UInt32 × String × String :=
+  let has (c : Char) := text.toList.contains c
+  if has 'F' then
+    (1, "", "con-leche: invalid: type mismatch in theorem standIn [at theorem standIn, fold       position 3] (--verified) t=0.0s\n")
+  else if has 'X' then
+    (1, "", "uncaught exception: no such file or directory (error code: 2)\n  file: x.ndjson\n")
+  else if has 'N' then
+    (3, "", "con-leche: internal error: fuel exhausted: whnfCore [at theorem standIn, fold       position 3] (--verified) t=3.6s\n")
+  else if has 'Z' then (0, "con-leche: accepted 0 declarations (--verified)\n", "")
+  else if has 'S' then (0, "con-leche: accepted 1 declarations (--verified)\n", "")
+  else (0, s!"con-leche: accepted {standInRecords.1} declarations (--verified)\n", "")
+
 /-- The worth of `text` against `inputs`, from the text alone: `E` an error, `W` a warning, `F`
 elaborates but is rejected by the independent check, `U` an error while `inputs` is odd. -/
 def truth (text : String) (inputs : Nat) : Truth :=
   let has (c : Char) := text.toList.contains c
-  { error := has 'E' || (has 'U' && inputs % 2 == 1), warning := has 'W', accepted := !has 'F' }
+  { error := has 'E' || (has 'U' && inputs % 2 == 1), warning := has 'W',
+    accepted := !(['F', 'X', 'N', 'Z', 'S'].any has) }
 
 /-- A stand-in engine's own state: the ground truth of one document's worker. -/
 structure Sim where
@@ -310,9 +332,12 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
       | true, some (text, loaded) =>
         let t := truth text loaded
         let ok := t.accepted && !t.error
-        (some { outcome := if ok then .accepted else .rejected, accepted := 1,
-                reason := if ok then "" else "stand-in" },
-          { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1 })
+        -- the stand-in checker's answer, judged by the product's own rule
+        let (code, out, err) := checkerAnswer text
+        let v := Ideil.Kernel.Verify.judge standInRecords.1 standInRecords.2 (some code) out err
+        -- (a text that fails to elaborate has no export: the real engine's checker rejects it)
+        let v := if t.error then { v with outcome := .rejected, reason := "stand-in" } else v
+        (some v, { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1 })
       | _, _ => (none, s)
     waitWhile sim (·.holdAnswer)
     return answer
@@ -813,7 +838,8 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
   match ops[k]! with
   | "type" =>
     -- mostly harmless letters, so that files are clean often enough to show both marks
-    let c := #['a', 'b', 'c', 'a', 'b', 'c', 'a', 'b', 'E', 'W', 'F', 'U'][← run.w.rand 12]!
+    let c := #['a', 'b', 'c', 'a', 'b', 'c', 'a', 'b', 'c', 'a', 'E', 'W', 'F', 'U', 'Z', 'S', 'N',
+      'X'][← run.w.rand 18]!
     run.step sh #[.key (.char c) {}]
   | "backspace" => run.step sh #[.key .backspace {}]
   | "undo" => run.step sh #[.app (.command .undo)]
@@ -1789,6 +1815,52 @@ def trust (check : Check) : IO Unit := do
       (m[2]!.2 matches some (.passed _)) && bad.isEmpty)
     s!"{repr m[1]!} {repr m[2]!} {bad.toList.take 2}"
 
+/-- A re-checked tab hidden, its file written again on disk with the very same text (a checkout of
+the same commit, a copy over it), then shown again: its mark once it is shown and at rest, its
+mark after a save, and the oracle's violations. The reload is a new generation of the tab's text,
+so its first mark rests on a new statement of its engine and no re-check of it has run. -/
+def reloadedSameRun : IO (Option TabCheck × Option TabCheck × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh dir => do
+    let a := dir / "src" / "A.lean"
+    let mut sh ← run.showNext sh "B shown"
+    IO.sleep 5
+    IO.FS.writeFile a "alpha\n"
+    sh ← run.settle sh "A written again with its text"
+    sh ← run.settle sh "A written again with its text"
+    for _ in [0:3] do
+      if sh.st.active == 0 then break
+      sh ← run.showNext sh "A shown again"
+    let shown := sh.st.tabCheck? 0
+    sh ← run.step sh #[.app (.command .save)]
+    sh ← run.settle sh "A saved"
+    sh ← run.tillPassed sh "A saved" 0
+    return (shown, sh.st.tabCheck? 0, ← run.bad.get)
+
+/-- The checks of `reloadedSameRun`: a reload is a new generation, whatever its text. -/
+def reloadedSame (check : Check) : IO Unit := do
+  let (shown, saved, bad) ← reloadedSameRun
+  check "verdict oracle: a hidden re-checked tab reloaded from disk with the same text shows no \
+      double tick when it is shown again, only the dash: its re-check is of a generation before"
+    ((shown matches some (.elaborated _)) && bad.isEmpty) s!"{repr shown} {bad.toList.take 2}"
+  check "verdict oracle: the tick returns after the re-check (a save)"
+    (saved matches some (.passed _)) s!"{repr saved}"
+
+/-- The rule of the re-check's verdict on the answers the stand-in checker gives
+(`checkerAnswer`, `Ideil.Kernel.Verify.judge`): only a whole count of every record written is an
+acceptance. -/
+def checkerRule (check : Check) : IO Unit := do
+  let (recs, judged) := standInRecords
+  let out (t : String) :=
+    let (c, o, e) := checkerAnswer t
+    (Ideil.Kernel.Verify.judge recs judged (some c) o e).outcome
+  check "verdict oracle: the stand-in checker's answers, read by the product's rule: a clean text \
+      is accepted; accepted 0, a short count, exit 1 with an exception and exit 3 are not; exit 1 \
+      with the rejection wording rejects; exit 3 is no answer"
+    (out "alpha" == .accepted && out "Zeta" == .error && out "Sigma" == .error &&
+      out "Xi" == .error && out "Nu" == .noAnswer && out "Falpha" == .rejected)
+    s!"{repr (out "alpha")} {repr (out "Zeta")} {repr (out "Sigma")} {repr (out "Xi")} \
+      {repr (out "Nu")} {repr (out "Falpha")}"
+
 /-- A worker the engine replaced by itself, with two re-checked tabs, the first (text `text`)
 shown with the double tick and the gutter's tick. `how = 0`: the inputs change and the shown tab's
 worker is replaced, the new one finished when its status is next read (the replacement falls
@@ -2442,6 +2514,22 @@ def diskUnits (check : Check) : IO Unit :=
           !(sh.st.tabCheck? 0 matches some (.passed _)) &&
           (sh.st.message.splitOn "A.lean: file changed on disk").length == 2)
         s!"{repr (sh.st.tabCheck? 0)} {sh.st.message}"
+      -- the shown, re-checked tab's file replaced by bytes that are not UTF-8: the reload fails,
+      -- the tab keeps its text as unsaved changes at a new generation, and says why once
+      let s1 := passedAll { st with active := 1 }
+      check "verdict oracle: the shown re-checked tab has the double tick (the control of the next \
+          check)" (s1.tabCheck? 1 matches some (.passed _)) s!"{repr (s1.tabCheck? 1)}"
+      IO.FS.writeBinFile b (ByteArray.mk #[0x74, 0x20, 0xff, 0xfe, 0x0a])
+      let sh ← afterTick {} pf { sh with st := s1, diskPollMs := 0 }
+      let sh2 ← afterTick {} pf { sh with diskPollMs := 0 }
+      check "verdict oracle: a re-checked tab whose file can no longer be read keeps its text as \
+          unsaved changes, takes back its tick at once, and says why once"
+        (sh.st.docs[1]!.buf.lines == #["shown"] && sh.st.docs[1]!.doc.dirty &&
+          sh.st.docs[1]!.editGen != s1.docs[1]!.editGen &&
+          !(sh.st.tabCheck? 1 matches some (.passed _) | some (.elaborated _)) &&
+          (sh.st.message.splitOn "B.lean: the file changed on disk and cannot be read").length == 2 &&
+          sh2.st.docs[1]!.editGen == sh.st.docs[1]!.editGen)
+        s!"{repr (sh.st.tabCheck? 1)} {sh.st.message}"
     finally Ideil.Project.Trust.override.set old
 
 /-- A planted fault: a loop that never looks at the disk on its own (as one that looks
@@ -2502,6 +2590,8 @@ def run (check : Check) : IO Unit := do
   noSettings check
   noEngineItem check
   hiddenOp check
+  reloadedSame check
+  checkerRule check
   renamed check
   trust check
   replaced check

@@ -24,7 +24,8 @@ folder:
    a dependency's `lean-toolchain`, a cloned package's lakefile, a manifest created in a
    dependency, the root's manifest edited; and so does the stamp Lake's answers are kept under;
 3. a file rewritten to another text of the same size with its modification time put back moves
-   the number (the texts are compared, by a hash, not the times alone);
+   the number and the key of Lake's cached answers (the texts are compared, by a hash, not the
+   times alone): a kept answer and the project record are used only for the same texts;
 4. the bounds: no more folders than `Project.settingsPackageCap`, and a file over
    `Project.settingsTextCap` is told apart by its time and size.
 -/
@@ -128,11 +129,21 @@ def run (check : Check) : IO Unit :=
     -- a rewrite that a look at the times and sizes cannot see
     put (root / "sub" / "lakefile.toml") "name = \"sub\"\n# option = true \n"
     token ← EngineBridge.settingsToken a
+    stamp ← stampOf root
+    let ws : Workspace :=
+      { root, lakefile := root / "lakefile.toml", name := "p", toolchain? := some ideilToolchain }
+    putRecord { root, stamp, leanPath := #["/l/a"], srcPath := #[], precompiled := false }
+    let served ← record? ws
     let kept ← rewriteKeepingTime (root / "sub" / "lakefile.toml")
       "name = \"sub\"\n# option = false\n"
     check "settings: a dependency's lakefile rewritten to another text of the same size, its \
         modification time put back: the time and size are the ones it had, and the number moves"
       (kept && (← EngineBridge.settingsToken a) != token) s!"time and size kept: {kept}"
+    check "settings: the same rewrite moves the key Lake's cached answers are kept under, and the \
+        project record kept for the text before serves no file"
+      (kept && served.isSome && (← stampOf root) != stamp && (← record? ws).isNone)
+      s!"record before: {served.isSome}"
+    invalidate root
     -- the bounds
     let many := (List.range 80).foldl (init := "name = \"p\"\n") fun acc i =>
       acc ++ s!"\n[[require]]\nname = \"m{i}\"\npath = \"many/m{i}\"\n"

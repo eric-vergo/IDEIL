@@ -97,7 +97,7 @@ patch_manifest() {
 import json, sys
 """Rewrite a Lake manifest's packages from the manual's (the forks and their dependencies)."""
 path, names, manual = sys.argv[1], sys.argv[2].split(), sys.argv[3]
-own = {"ideil", "lean4lean"}
+own = {"ideil"}
 pkgs = [dict(p) for p in json.load(open(manual))["packages"]
         if p["name"] not in own and ("all" in names or p["name"] in names)]
 for p in pkgs:

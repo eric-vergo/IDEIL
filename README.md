@@ -54,11 +54,8 @@ lake build ideil-gui
 
 `scripts/bootstrap.sh` installs elan if it is missing and the pinned Lean toolchain (elan's default
 toolchain is left as it is), the Python packages of the terminal suite (`pexpect`, `pyte`), the Node
-packages of the browser harness when Node is installed (Playwright with Chromium among them), and
-clones
-[lean4lean](https://github.com/digama0/lean4lean) at a pinned commit into `vendor/lean4lean` with
-the patch in `vendor/patches/`. `lake build` needs that clone. Read the script before you run it: it
-downloads.
+packages of the browser harness when Node is installed (Playwright with Chromium among them). Read
+the script before you run it: it downloads.
 
 The first `lake build` clones two libraries at the revisions `lake-manifest.json` pins (LeAnTeX and
 PILean, see below) into `.lake/packages`; later builds use no network. It builds the terminal editor

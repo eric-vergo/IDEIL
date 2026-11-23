@@ -351,8 +351,6 @@ cells.
 | `vendor/licenses/*.txt` | third-party | Vendored third-party | The licence texts and notices of IDEiL and of every third-party component the app contains, shipped as `Contents/Resources/licenses/` and in the manual's Licences page (`vendor/licenses/README.md` lists each with its source). | Licence texts. | various (each file's own) | — |
 | `vendor/licenses/README.md` | docs | Vendored third-party | The index of `vendor/licenses/`: each file's component, where it ships and where its text comes from; shipped with the texts. | Documentation. | Apache-2.0 | — |
 | `vendor/vscode-lean4-abbreviations.json` | third-party | Vendored third-party | vscode-lean4's Unicode input abbreviations, converted by scripts/gen-abbrev.py into `Ideil/Lang/AbbrevTable.lean`. | Third-party data, read at build time only. | Apache-2.0 | — |
-| `vendor/patches/lean4lean.patch` | data | Vendored third-party | IDEiL's patch to the cloned lean4lean (toolchain v4.35.0, the primitive recognizer, no Batteries), applied by scripts/bootstrap.sh. | A diff of a third-party Lean package. | Apache-2.0 | — |
-| `vendor/patches/.keep` | config | Vendored third-party | Keeps the directory in git. | Empty. | Apache-2.0 | — |
 | `vendor/README.md` | docs | Vendored third-party | What is vendored or cloned under vendor/ and how to update it. | Documentation. | Apache-2.0 | — |
 | `README.md` | docs | Documentation | What IDEiL is and its status, what a build needs and downloads, how to build, bundle and test it, what is proved and what is not, the known limits, the related repositories and the licence; at the top of the repository, where it is looked for. | Documentation. | Apache-2.0 | — |
 | `SECURITY.md` | docs | Documentation | How to report a vulnerability privately, what IDEiL defends against, and where the security table is (docs/SECURITY.md); at the top of the repository, where it is looked for. | Documentation. | Apache-2.0 | — |
@@ -407,8 +405,7 @@ cells.
   `Contents/Resources/docs/html-multi`: third-party code that runs in the web tab, listed in
   `docs/THIRD-PARTY.md`.
 - Linked statically into the executables: the Lean 4 runtime and libraries (with mimalloc, libuv,
-  GMP), lean4lean (cloned by `scripts/bootstrap.sh`, patched by `vendor/patches/lean4lean.patch`), and
-  Homebrew's raylib 6.2 with GLFW; see `docs/THIRD-PARTY.md`. Not bundled: the Lean toolchain the app
+  GMP), and Homebrew's raylib 6.2 with GLFW; see `docs/THIRD-PARTY.md`. Not bundled: the Lean toolchain the app
   runs projects with (elan in `~/.elan`).
 
 ## Runtime IO still on the toolchain

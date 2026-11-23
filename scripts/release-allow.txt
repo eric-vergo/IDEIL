@@ -151,11 +151,10 @@ tag tests/pty/test_colour_query.py ^d0d0$
 tag tests/fixtures/pilean/Example/Figures/*.svg ^[CLM]\d{1,2}$
 tag scripts/c-symbols.txt ^[ev]\d{1,2}$
 # Names from other projects: Lean abbreviations (the vscode-lean4 table and its generated copy),
-# lean4lean's patch (its `l4l_` names), PrimeNumberTheoremAnd's chapter folders, Mathematics in
+# PrimeNumberTheoremAnd's chapter folders, Mathematics in
 # Lean's chapter files, a Verso element id, the W3C, the math fixture's labels.
 tag vendor/vscode-lean4-abbreviations.json ^[IPU]0$
 tag Ideil/Lang/AbbrevTable.lean ^[IPU]0$
-tag vendor/patches/lean4lean.patch ^l4l$
 tag docs/design/second-checker.md ^l4l$
 tag scripts/elab-parity.sh ^CH2$
 tag tests/gui/app-flows.sh ^C0[12]$
