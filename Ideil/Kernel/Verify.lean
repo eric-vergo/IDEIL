@@ -66,10 +66,18 @@ end Checker
 def localConstants (env : Environment) : Array Name :=
   env.constants.foldStage2 (fun acc n _ => acc.push n) #[]
 
-/-- The file's own constants the re-check judges: `localConstants` without the unsafe ones,
-which the exporter does not write (and which no safe declaration can use). -/
+/-- Whether constant `ci` is one the re-check leaves out: an unsafe one (the exporter writes none)
+or a `partial` definition (such as the `_unsafe_rec` helper the compiler adds beside a recursive
+definition). Lean's kernel lets no safe declaration use either, so no theorem rests on them. -/
+def notJudged (ci : ConstantInfo) : Bool :=
+  ci.isUnsafe || match ci with
+    | .defnInfo d => d.safety == .partial
+    | _ => false
+
+/-- The file's own constants the re-check judges: `localConstants` without the ones it leaves
+out (`notJudged`). -/
 def judgedConstants (env : Environment) : Array Name :=
-  env.constants.foldStage2 (fun acc n ci => if ci.isUnsafe then acc else acc.push n) #[]
+  env.constants.foldStage2 (fun acc n ci => if notJudged ci then acc else acc.push n) #[]
 
 /-- `LeanExport.dumpEnv env (some names)`, but with small initial hash maps:
 `dumpEnv`'s default state preallocates room for ten million expressions (sized
