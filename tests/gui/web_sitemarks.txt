@@ -1,0 +1,16 @@
+# Whose rules a served blueprint site's marks follow, in IDEiL's own chrome (tests/gui/app-flows.sh flow
+# `sitemarks`; a template: the runner fills in @NAME@ — the state, for the shot — and keeps the `#LINE` lines for a
+# site whose own record is not the two-checker generator's, with @WHY@ the reason the line gives, the `#NOLINE`
+# lines otherwise). A copy of the project without .lake, a fake toolchain, engine off, the copy trusted.
+# Blueprint: Open serves the copy's site; the slim row of its web tab carries the frame line exactly when the site's
+# Project Stats page does not have the schema of the generator with the two-checker replay.
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 60000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 count body = 1
+#LINE expect 20000 chrome ~ This site's marks come from the project's own generator (@WHY@); IDEiL has not checked them
+#NOLINE expect 5000 chrome ~ Lean
+#NOLINE expect chrome !~ IDEiL has not checked
+shot sitemarks_@NAME@.png
+quit

@@ -4,7 +4,7 @@
 # Scripted GUI flows that assert on behaviour: every check is an
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
-# Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats replay fresh
+# Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats sitemarks replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
 #        recover-nohome saveconflict hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
@@ -479,6 +479,45 @@ open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
 PY
         echo "app-flows: stats $nm: headline ${theorem:-none}"
         run web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
+      done ;;
+    sitemarks)  # whose rules a served written blueprint's marks follow, in IDEiL's slim row (WebKit): a copy of a site
+      # the fork built (its Project Stats page of the two-checker generator's schema 7: no frame line), the same site
+      # with the page's schema made 6 (an older generator: the line, with that reason), and without the page (the
+      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok5) must hold a site with a schema-7 page.
+      pj="${APP_FLOWS_SITEMARKS_PROJECT:-/tmp/rok5}"
+      if ! grep -q 'data-bp-schema-version="7"' "$pj/_out/site/html-multi/Project-Stats/index.html" 2>/dev/null; then
+        echo "app-flows: sitemarks SKIP (no Project Stats page of schema 7 in $pj/_out/site)"; continue; fi
+      for st in fork oldschema nostats; do
+        w="$(mktemp -d /tmp/ideil-app-sitemarks.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        bash tests/gui/site-copy.sh "$pj" "$w"  # the site taken as built from its sources; $w/trust
+        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+        page="$w/proj/_out/site/html-multi/Project-Stats/index.html"
+        case "$st" in
+          fork) why="" ;;
+          oldschema) sed -i '' 's/data-bp-schema-version="7"/data-bp-schema-version="6"/' "$page"
+            why="its Project Stats page has schema 6, not the two-checker replay's 7" ;;
+          nostats) rm -rf "$(dirname "$page")"; why="it has no Project Stats page" ;;
+        esac
+        # (the site's stamp touched again: the edit leaves the site newer than its inputs)
+        touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json" 2>/dev/null || true
+        mkdir -p "$w/work"
+        python3 -I - tests/gui/web_sitemarks.txt "$w/work/web_sitemarks.txt" "$st" "$why" <<'PY'
+import sys
+"""Fill in the sitemarks flow's template: the state's name and, for a site with the frame line, its reason."""
+tpl, out, name, why = sys.argv[1:5]
+kept = []
+for line in open(tpl, encoding="utf-8").read().splitlines():
+    for tag, keep in (("#LINE ", bool(why)), ("#NOLINE ", not why)):
+        if line.startswith(tag):
+            line = line[len(tag):] if keep else None
+            break
+    if line is None:
+        continue
+    kept.append(line.replace("@WHY@", why).replace("@NAME@", name))
+open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
+PY
+        echo "app-flows: sitemarks $st"
+        run web_sitemarks "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
       done ;;
     codesite)  # the blueprint site generated from a project's build (WebKit): generated, served and opened, the graph
       # drawn when the site was generated, a node view with Lean alone, its editor link and back, the probe's ego view and its
