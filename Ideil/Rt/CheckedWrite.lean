@@ -18,8 +18,8 @@ and then:
 * **replace**: the new text is written to a fresh file beside the file (a symbolic link is
   followed to the file it names, which the link keeps naming), with the file's permission bits
   (and its ACL and extended attributes where the system copies them), flushed to the disk, and
-  the two names are swapped in one step (`renamex_np` with `RENAME_SWAP`). The file that the swap moved aside is then compared with the
-  identity found at the look: when it is another one (a program wrote between the look and the
+  the two names are swapped in one step (`renamex_np` with `RENAME_SWAP`). The file that the
+  swap moved aside is then compared with the identity found at the look: when it is another one (a program wrote between the look and the
   swap) the names are swapped back and the save reports a conflict, so that program's text stays
   at the path. A volume that cannot swap gets a second look immediately before a plain rename.
   A file with more than one name (a hard link), or one in a folder IDEiL cannot create a file in,
