@@ -20,7 +20,9 @@ a long number, a bad fingerprint, two SVG elements, an unknown entity, a missing
 carriage return in a GIF comment, a value over the cap, every truncation and many single-byte
 changes of the PNG), the marking of control and invisible characters, and the tab: the terminal's
 bottom row, `g` and a press on that row asking for the declaration, nothing for an image without
-a record.
+a record; the standing the file records (proved with its theorems, an illustration, none; every
+malformed form refused as no record), shown as the file's claim, held to the manifest's; the
+figure's page on the workspace's built blueprint site at PILean's address, and `p` opening it.
 -/
 
 namespace LeanTests.ImageSource
@@ -291,5 +293,70 @@ def run (check : Check) : IO Unit := do
   let (plain, _) := st0.openImageDoc (fig / "x.png") (some { info with source := none }) 10
   ck "tab: an image without a record keeps its info row and g does nothing"
     ((plain.imageSourceKey (.char 'g') {}).isNone)
+  -- 6. the standing the file records, as the file's own claim
+  let rec_ (extra : List (String × String)) := ImageSource.read? (pngWith (good ++ extra))
+  let proved := rec_ [("standing", "proved"), ("proves", "A.B.f_spec A.B.g_spec")]
+  let illus := rec_ [("standing", "illustration")]
+  ck "standing: proved with its theorems, an illustration, none"
+    ((proved.bind (·.standing)) == some (.proved #["A.B.f_spec", "A.B.g_spec"]) &&
+      (illus.bind (·.standing)) == some .illustration &&
+      ((rec_ []).map (·.standing)) == some none) s!"{repr proved}"
+  let bad : List (String × List (String × String)) := [
+    ("proved without theorems", [("standing", "proved")]),
+    ("proved with an empty list", [("standing", "proved"), ("proves", "")]),
+    ("two spaces between names", [("standing", "proved"), ("proves", "a  b")]),
+    ("a tab in a name", [("standing", "proved"), ("proves", "a\tb")]),
+    ("an illustration with theorems", [("standing", "illustration"), ("proves", "a")]),
+    ("theorems without a standing", [("proves", "a")]),
+    ("another standing", [("standing", "checked")])]
+  for (what, extra) in bad do
+    ck s!"standing: not well formed, no record at all: {what}" (rec_ extra).isNone
+  let some pr := proved | check "standing: the proved record" false ""
+  let prow := ImageSource.row pr
+  ck "row: a recorded proof is the file's claim, not IDEiL's check"
+    ((prow.splitOn "recorded: proved by A.B.f_spec A.B.g_spec, not checked by IDEiL").length == 2 &&
+      (ImageSource.row illus.get!).endsWith "recorded: illustration") prow
+  -- the manifest's standing must be the file's
+  let withStanding := entry.replace "\"version\":" "\"standing\":\"proved\",\"proves\":\"X\",\"version\":"
+  ck "manifest: the hash with a standing the file does not record differs"
+    ((entry.splitOn "\"version\":").length == 2 && verdict (only [withStanding]) rel sha == .differs)
+    withStanding
+  ck "manifest: a standing that is not well formed is invalid"
+    (verdict (only [entry.replace "\"version\":" "\"standing\":\"proved\",\"version\":"]) rel sha
+      == .invalid)
+  -- the page of the figure on the workspace's built blueprint site, and `p`
+  let slugOk := figurePageSlug "Example.divisorGraph" == "Example.divisorGraph" &&
+    (figurePageSlug "A.«b c»").startsWith "A._b_c_-" &&
+    (figurePageSlug "A.«b c»").length == "A._b_c_-".length + 12
+  ck "figure page: its address is PILean's (the name, or the name made plain and its hash)" slugOk
+    (figurePageSlug "A.«b c»")
+  let tmp : System.FilePath := s!"/tmp/ideil-image-standing-{← IO.monoNanosNow}"
+  let site := tmp / "site"
+  IO.FS.createDirAll (site / "Example" / "Figures")
+  IO.FS.writeFile (site / "manifest.json") manifest
+  IO.FS.writeBinFile (site / rel) png
+  let bsite := tmp / "bsite"
+  IO.FS.createDirAll (bsite / "Figures" / "Example.divisorGraph")
+  IO.FS.writeFile (bsite / "Figures" / "Example.divisorGraph" / "index.html") "<p>page</p>"
+  let withPage := (← readImage (site / rel) (site := bsite.toString)).toOption.bind (·.info.source)
+  let noPage := (← readImage (site / rel) (site := (tmp / "none").toString)).toOption.bind
+    (·.info.source)
+  ck "figure page: found on the built site, not elsewhere"
+    ((withPage.bind (·.figurePage)) == some "Figures/Example.divisorGraph/index.html" &&
+      (noPage.bind (·.figurePage)).isNone) s!"{repr withPage}"
+  let page := "Figures/Example.divisorGraph/index.html"
+  let src2 : ImageSource := { src with figurePage := some page }
+  let info2 : ImageInfo := { info with source := some src2 }
+  let (st2, _) := st0.openImageDoc (fig / "Example.divisorGraph.png") (some info2) png.size
+  let bp : BlueprintState :=
+    { st2.blueprint with detected := true, outDir := bsite.toString, outExists := true }
+  let st2 : State := { st2 with blueprint := bp }
+  let (_, pc) := updateKey st2 (.char 'p')
+  let (_, pn) := updateKey st (.char 'p')
+  ck "tab: p opens the figure's page through Blueprint: Open, and says why not without one"
+    ((pc.any fun | .io (.serveSite d) => d.toString == bsite.toString | _ => false) &&
+      !(pn.any fun | .io (.serveSite _) => true | _ => false))
+    s!"{repr pc} {repr pn}"
+  IO.FS.removeDirAll tmp
 
 end LeanTests.ImageSource

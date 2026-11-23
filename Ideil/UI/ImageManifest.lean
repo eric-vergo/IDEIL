@@ -11,7 +11,8 @@ import Std.Data.HashSet
 Pure. PILean's site build writes `manifest.json` beside its figures (PILean's trust document, its
 section "The manifest"): one JSON object `{"format":"pilean-manifest-1","files":[ ... ]}` whose
 `files` are objects with the keys `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`,
-`decl`, `file`, `line`, `column`, `version` and optionally `repo` and `commit`. `parse` reads that
+`decl`, `file`, `line`, `column`, `version` and optionally `repo`, `commit`, `standing` and
+`proves` (the figure's standing, `ImageSource.standingOf?`). `parse` reads that
 text as untrusted input, the way PILean's own `pilean-verify` does: a small bounded JSON reader
 (nesting at most `maxDepth`, strings at most `maxString` bytes, integers of at most 15 digits, no
 repeated key in an object, nothing after the value), then every entry checked (a safe relative path,
@@ -241,6 +242,8 @@ structure Entry where
   repo : Option String := none
   /-- The commit, if the build was given one. -/
   commit : Option String := none
+  /-- The standing recorded for the file (`standing`, `proves`), if any. -/
+  standing : Option Standing := none
 deriving Repr, BEq, Inhabited
 
 /-- Whether `s` is 64 lower-case hexadecimal digits. -/
@@ -276,7 +279,10 @@ def Entry.ofFields (fs : Array (String × Value)) : Except String Entry := do
     sha256 := (← str "sha256"), fingerprint := (← str "fingerprint"),
     module := (← str "module"), decl := (← str "decl"), file := (← str "file"),
     line := (← num "line"), column := (← num "column"), version := (← str "version"),
-    repo := (← opt "repo"), commit := (← opt "commit") }
+    repo := (← opt "repo"), commit := (← opt "commit"),
+    standing := ← match ImageSource.standingOf? (← opt "standing") (← opt "proves") with
+      | some st => pure st
+      | none => throw "a standing that is not well formed" }
   if !safePath e.path then throw "a path that is not a safe relative path"
   if !["svg", "png", "apng", "gif"].contains e.format then throw "an unknown format"
   if !isHash e.sha256 || !isHash e.fingerprint then throw "a hash that is not 64 hex digits"
@@ -303,11 +309,12 @@ def parse (b : ByteArray) : Except String (Array Entry) := do
   return out
 
 /-- Whether the entry's source record is the one read from the image: every field the image's
-record carries, the fingerprint, and the repository and commit as both have them. -/
+record carries, the fingerprint, the repository and commit as both have them, and the standing
+with its theorems. -/
 def Entry.agrees (e : Entry) (s : ImageSource) : Bool :=
   e.module == s.module && e.decl == s.decl && e.file == s.file && e.line == s.line &&
     e.column == s.column && e.version == s.version && some e.fingerprint == s.fingerprint &&
-    e.repo == s.repo && e.commit == s.commit
+    e.repo == s.repo && e.commit == s.commit && e.standing == s.standing
 
 end ImageManifest
 

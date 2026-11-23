@@ -211,6 +211,27 @@ def imageVerdict (path : System.FilePath) (src : ImageSource) (sha : String)
     | _ => pure ()
   return src
 
+/-- PILean's address of a figure's page below a site's root (its adapters' `pageSlug`): the
+declaration's name when it has only ASCII letters, digits, `.`, `_` and `-` (a leading `.` made
+`_`), else that name with every other character `_`, cut to 100 characters, then `-` and the
+first 12 digits of the name's SHA-256. -/
+def figurePageSlug (decl : String) : String :=
+  let clean := String.ofList (decl.toList.map fun c =>
+    if c.toNat < 128 && (c.isAlphanum || c == '.' || c == '_' || c == '-') then c else '_')
+  let cut := (clean.take 100).toString
+  let cut := if cut.startsWith "." then "_" ++ (cut.drop 1).toString else cut
+  if cut == decl then cut else s!"{cut}-{(Ideil.Rt.sha256Bytes decl.toUTF8).take 12}"
+
+/-- The page of the figure `decl` on the built blueprint site in `site` (`Figures/<slug>/`,
+relative to it), when that site has it as a regular file (`Ideil.Rt.IO.readControl` of its
+first bytes: a link or a folder is no page). -/
+def figurePage? (site : String) (decl : String) : IO (Option String) := do
+  if site.isEmpty then return none
+  let rel := s!"Figures/{figurePageSlug decl}/index.html"
+  match ← Ideil.Rt.IO.readControl (System.FilePath.mk site / rel) 64 with
+  | .ok _ => return some rel
+  | _ => return none
+
 /-- What a probe read: the tab's information and the bytes (`ImageStore`). -/
 structure ImageRead where
   /-- The header's information, the hash and the source record with its verdict. -/
@@ -222,13 +243,15 @@ structure ImageRead where
 `Ideil.Rt.IO.readUser`, so a FIFO, a device, a directory, a link loop or a huge file answers at
 once): its header (`Image.probe?` over the first `Image.probeBytes`), its size, the SHA-256 of
 those bytes, its source record with the manifest's verdict about those bytes (`imageVerdict`),
-and the bytes themselves; or the sentence that says why no picture is shown ("x.png is not a
+the page of the figure on the workspace's built blueprint site `site` when it has one
+(`figurePage?`), and the bytes themselves; or the sentence that says why no picture is shown
+("x.png is not a
 readable image", "x.png is not a regular file …", "x.png is too large to show …": a header over
 `Image.withinBudget` is refused before anything is decoded). `live` stops the manifest lookup
 when the tab is gone. Run in a task (`startImageProbe`), never on the main loop.
 `Ideil.Rt.IO` only. -/
-def readImage (path : System.FilePath) (live : IO Bool := pure true) (root : String := "") :
-    IO (Except String ImageRead) := do
+def readImage (path : System.FilePath) (live : IO Bool := pure true) (root : String := "")
+    (site : String := "") : IO (Except String ImageRead) := do
   let name := path.fileName.getD path.toString
   match ← Ideil.Rt.IO.readUser path ImageSource.maxInput with
   | .absent => return .error s!"{name} does not exist"
@@ -242,7 +265,9 @@ def readImage (path : System.FilePath) (live : IO Bool := pure true) (root : Str
         {Image.maxSide} on a side and {Image.maxPixels / 1048576} Mpx in all)"
     let sha := Ideil.Rt.sha256Bytes bytes
     let source ← match ImageSource.read? head with
-      | some src => some <$> imageVerdict path src sha live root
+      | some src =>
+        let src ← imageVerdict path src sha live root
+        pure (some { src with figurePage := ← figurePage? site src.decl })
       | none => pure none
     return .ok { info := { w, h, format, bytes := st.size, source, sha }, bytes }
 
@@ -290,6 +315,7 @@ def startImageProbe (sh : Shell) (id : Nat) (path : System.FilePath) : IO Shell 
     let stamp ← imageStampOf path
     imageStamps.modify fun a => (a.filter (·.1 != path.toString)).push (path.toString, stamp)
     let r ← readImage path flag.get sh.st.tree.root.toString
+      (if sh.st.blueprint.outExists then sh.st.blueprint.outDir else "")
     if gui then
       if let .ok rd := r then
         if let some k := rd.info.textureKey then ImageStore.put k id rd.bytes
