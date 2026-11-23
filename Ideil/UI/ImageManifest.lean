@@ -11,12 +11,12 @@ import Std.Data.HashSet
 Pure. PILean's site build writes `manifest.json` beside its figures (PILean's trust document, its
 section "The manifest"): one JSON object `{"format":"pilean-manifest-1","files":[ ... ]}` whose
 `files` are objects with the keys `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`,
-`decl`, `file`, `line`, `column`, `version` and optionally `repo` and `commit`. `parse` reads
-that text as untrusted input, the way PILean's own `pilean-verify` does: a small bounded JSON reader (nesting at
-most `maxDepth`, strings at most `maxString` bytes, integers of at most 15 digits, no repeated key
-in an object, nothing after the value), then every entry checked (a safe relative path, a known
-format, hashes of 64 lower-case hexadecimal digits) and no path listed twice. A manifest that
-breaks any of these is refused as a whole.
+`decl`, `file`, `line`, `column`, `version` and optionally `repo` and `commit`. `parse` reads that
+text as untrusted input, the way PILean's own `pilean-verify` does: a small bounded JSON reader
+(nesting at most `maxDepth`, strings at most `maxString` bytes, integers of at most 15 digits, no
+repeated key in an object, nothing after the value), then every entry checked (a safe relative path,
+a known format, hashes of 64 lower-case hexadecimal digits) and no path listed twice. A manifest
+that breaks any of these is refused as a whole.
 
 `ImageSource.manifestVerdict` says what such a manifest says about one image: the entry for its
 path, its SHA-256 compared with the hash of the bytes read, and the entry's source record compared
