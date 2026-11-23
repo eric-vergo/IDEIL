@@ -301,11 +301,13 @@ def aboutModules (env : Environment) (type : Expr) : Array Name :=
   (mods.foldl (fun acc m => if acc.contains m then acc else acc.push m) #[]).qsort Name.lt
 
 /-- The IDEiL definitions a statement mentions: the constants of IDEiL's modules in it that are
-not type-like (`isTypeLike`), sorted. -/
+neither type-like (`isTypeLike`) nor instances (an instance in a statement decides its `=` or
+`if`, it is not what the statement is about), sorted. -/
 def subjectsOf (env : Environment) (type : Expr) : Array Name :=
   let consts := type.getUsedConstants.filter fun c =>
     match env.getModuleIdxFor? c with
-    | some i => isIdeilModule (env.header.moduleNames[i.toNat]!) && !isTypeLike env c
+    | some i => isIdeilModule (env.header.moduleNames[i.toNat]!) && !isTypeLike env c &&
+      !Meta.isInstanceCore env c
     | none => false
   (consts.foldl (fun acc c => if acc.contains c then acc else acc.push c) #[]).qsort Name.lt
 

@@ -534,7 +534,9 @@ def specificationDefs : Array (String × String) := #[
   ("Ideil.UI.SplitView.minimumSize",
     "the sum of the views' minimums: the layout's size theorems are stated with it"),
   ("Ideil.UI.SplitView.maximumSize",
-    "the sum of the views' maximums: the layout's size theorems are stated with it")]
+    "the sum of the views' maximums: the layout's size theorems are stated with it"),
+  ("Ideil.Core.SaveStep.writes",
+    "whether a save step writes: the save decision's theorem states which steps write with it")]
 
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/

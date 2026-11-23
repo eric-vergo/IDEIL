@@ -6,7 +6,7 @@ IdeilProofs.Core.Buffer.clamp_of_le	Ideil.Core.Buffer.clamp Ideil.Core.Buffer.ge
 IdeilProofs.Core.Buffer.cur_bounds	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine
 IdeilProofs.Core.Buffer.cur_insertChar	Ideil.Core.Buffer.cur Ideil.Core.Buffer.insertChar
 IdeilProofs.Core.Buffer.cur_insertNewline	Ideil.Core.Buffer.cur Ideil.Core.Buffer.insertNewline
-IdeilProofs.Core.Buffer.deleteRange_def	Ideil.Core.instBEqPos Ideil.Core.Buffer.deleteRange Ideil.Core.Buffer.getLine Ideil.Core.Buffer.ordered Ideil.Core.Buffer.setCursor
+IdeilProofs.Core.Buffer.deleteRange_def	Ideil.Core.Buffer.deleteRange Ideil.Core.Buffer.getLine Ideil.Core.Buffer.ordered Ideil.Core.Buffer.setCursor
 IdeilProofs.Core.Buffer.delete_def	Ideil.Core.Buffer.cur Ideil.Core.Buffer.delete Ideil.Core.Buffer.getLine Ideil.Core.Buffer.lineCount Ideil.Core.Buffer.lineLen Ideil.Core.Buffer.setCursor
 IdeilProofs.Core.Buffer.getLine_insertChar	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Buffer.insertChar
 IdeilProofs.Core.Buffer.insertChar_backspace	Ideil.Core.Buffer.backspace Ideil.Core.Buffer.cur Ideil.Core.Buffer.insertChar
@@ -28,7 +28,7 @@ IdeilProofs.Core.Buffer.valid_move	Ideil.Core.Buffer.moveDocEnd Ideil.Core.Buffe
 IdeilProofs.Core.Buffer.valid_ofString	Ideil.Core.Buffer.ofString
 IdeilProofs.Core.Buffer.valid_setCursor	Ideil.Core.Buffer.setCursor
 IdeilProofs.Core.Color.hex_toList	Ideil.Core.Color.Rgb.hex
-IdeilProofs.Core.Color.solveL_ok_colour	Ideil.Core.Color.instBEqDir Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch
+IdeilProofs.Core.Color.solveL_ok_colour	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch
 IdeilProofs.Core.Color.solveL_ok_meets	Ideil.Core.Color.meets Ideil.Core.Color.solveL
 IdeilProofs.Core.Color.solveL_unreachable	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme
 IdeilProofs.Core.Invisible.controlShown_safe	Ideil.Core.Invisible.controlShown Ideil.Core.Invisible.isFlagged
@@ -38,6 +38,13 @@ IdeilProofs.Core.LineDiff.extract_eq_of
 IdeilProofs.Core.LineDiff.of_valid	Ideil.Core.LineDiff.of
 IdeilProofs.Core.LineDiff.preFrom_spec	Ideil.Core.LineDiff.preFrom
 IdeilProofs.Core.LineDiff.sufFrom_spec	Ideil.Core.LineDiff.sufFrom
+IdeilProofs.Core.SaveCheck.decide_absent_file	Ideil.Core.SaveStep.decide
+IdeilProofs.Core.SaveCheck.decide_create_iff	Ideil.Core.SaveStep.decide
+IdeilProofs.Core.SaveCheck.decide_ofFound	Ideil.Core.Recorded.ofFound Ideil.Core.SaveStep.decide
+IdeilProofs.Core.SaveCheck.decide_other	Ideil.Core.SaveStep.decide
+IdeilProofs.Core.SaveCheck.decide_replace	Ideil.Core.SaveStep.decide Ideil.Core.Stamp.matches
+IdeilProofs.Core.SaveCheck.decide_writes_iff	Ideil.Core.SaveStep.decide Ideil.Core.SaveStep.writes Ideil.Core.Stamp.matches
+IdeilProofs.Core.SaveCheck.disk_keep_file	Ideil.Core.Document.recorded Ideil.Core.Stamp.matches Ideil.UI.EditorDoc.isUntitled Ideil.UI.RunDisk.decide
 IdeilProofs.Core.Text.all_one_of_length	
 IdeilProofs.Core.Text.ascii_of	
 IdeilProofs.Core.Text.byteSize_ofList	
@@ -184,5 +191,5 @@ IdeilProofs.UI.WebPolicy.under?_eq_some	Ideil.Core.Path.withSlash Ideil.UI.WebSo
 IdeilProofs.UI.Wheel.advance_remainder_lt	Ideil.UI.Wheel.advance
 IdeilProofs.UI.Wheel.advance_total	Ideil.UI.Wheel.advance
 IdeilProofs.UI.Wheel.distance_notch	Ideil.UI.Wheel.notchU Ideil.UI.Wheel.unitsPerPt Ideil.UI.WheelState.distance
-IdeilProofs.UI.Wheel.take_total	Ideil.UI.Wheel.instBEqSurface Ideil.UI.WheelState.distance Ideil.UI.WheelState.take
-IdeilProofs.UI.Wheel.wheelRun_total	Ideil.UI.Wheel.instBEqSurface
+IdeilProofs.UI.Wheel.take_total	Ideil.UI.WheelState.distance Ideil.UI.WheelState.take
+IdeilProofs.UI.Wheel.wheelRun_total	
