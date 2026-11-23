@@ -1,0 +1,23 @@
+# A tab opened on a path where no file is; another program then creates the file. The disk check
+# tells the modified tab, Ctrl-S asks (Overwrite / Revert / Cancel, Cancel selected) and writes
+# nothing; Overwrite then writes the tab's text over exactly the file the question named.
+timeout 10
+write $TMP/a.lean def a := 1\n
+open $TMP/new.lean 100x30
+type editor text
+sleep 300
+write $TMP/new.lean external text\n
+expect new\.lean: file changed on disk
+key C-s
+expect File Changed on Disk
+expect new\.lean changed on disk since it was opened
+assert_file $TMP/new.lean external text\n
+key Esc
+expect_not File Changed on Disk
+assert_file $TMP/new.lean external text\n
+key C-s
+expect File Changed on Disk
+key C-s
+sleep 500
+assert_file $TMP/new.lean editor text\n
+expect_not new\.lean\*

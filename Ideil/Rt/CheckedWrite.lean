@@ -128,7 +128,8 @@ private def createNew (p : System.FilePath) (b : ByteArray) : IO WriteOutcome :=
     | _ => throw e
   let some fd := fd | do
     let now ← observe p
-    return if now matches .file _ then .conflict now else .refused (← refusedText p now)
+    if now matches .file _ then return .conflict now
+    return .refused (← refusedText p now)
   let f : Fd := ⟨fd⟩
   let mine ← f.stat
   try
@@ -168,7 +169,8 @@ private def writeInPlace (target : System.FilePath) (b : ByteArray) (id : FileId
 private def replaceKnown (p : System.FilePath) (b : ByteArray) (id : FileId) :
     IO WriteOutcome := do
   -- a symbolic link keeps naming the file: its file is the one replaced
-  let target : System.FilePath ← if ← isLink p then pure (← sysRealPath p.toString) else pure p
+  let target : System.FilePath ←
+    if ← isLink p then pure (← sysRealPath p.toString) else pure p
   unless ← sysWritable target.toString do return .refused "is read-only"
   let st ← stat target
   if st.fileId != id then return .conflict (← observe target)

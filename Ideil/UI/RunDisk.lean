@@ -187,8 +187,7 @@ def replaceDialog (p : System.FilePath) (found : Found) : Dialog :=
   let name := p.fileName.getD p.toString
   { title := "Save As",
     body := #[s!"“{name}” already exists. Do you want to replace it?",
-      s!"A file with the same name already exists in {(p.parent.getD "").toString}. \
-        Replacing it will overwrite its current contents."],
+      "Replacing it will overwrite its current contents."],
     buttons := #[("Replace", .saveAsReplace p found), ("Cancel", .cancel)], sel := 1 }
 
 /-- `Revert File`, `New File` and the Save of an untitled tab; `none` for the other commands (and

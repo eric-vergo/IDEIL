@@ -79,7 +79,10 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     let named := RunDisk.adoptPath sh.st p
     try
       match ← named.doc.save named.buf recorded with
-      | .saved doc => sh ← afterSaved hooks pf { sh with st := named } doc
+      | .saved doc =>
+        sh ← afterSaved hooks pf { sh with st := named } doc
+        -- the tab has another path: the engine follows it
+        sh ← docSwitched hooks sh
       | .changedOnDisk found =>
         let st := sh.st.withMessage s!"{p.fileName.getD p.toString} exists already"
         sh := { sh with st := st.openDialog (RunDisk.replaceDialog p found) }
