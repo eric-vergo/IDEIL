@@ -74,6 +74,15 @@ def main : IO UInt32 := do
     ((j (some 0) "" "").outcome == .error &&
      (j (some 0) "accepted 24 declarations\n" "").outcome == .error &&
      (j (some 0) "con-leche: accepted many declarations\n" "").outcome == .error)
+  report "exit 0 that also rejects, declines or failed is no acceptance"
+    ((j (some 0) "con-leche: accepted 24 declarations (--verified)\n"
+        "con-leche: invalid: type mismatch [at theorem t, fold position 3]\n").outcome == .error &&
+     (j (some 0) "con-leche: accepted 24 declarations\ncon-leche: declined: x\n" "").outcome ==
+       .error &&
+     (j (some 0) "con-leche: accepted 24 declarations\n" "uncaught exception: x\n").outcome ==
+       .error)
+  report "the reason of a missing answer is not an acceptance line"
+    ((j (some 3) "con-leche: accepted 24 declarations\n" "").reason != "accepted 24 declarations")
   report "exit 1 with the rejection wording rejects, naming the declaration"
     (let v := j (some 1) ""
         "con-leche: invalid: type mismatch in theorem good [at theorem good, fold position 31] \

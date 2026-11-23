@@ -40,7 +40,8 @@ tag := "arch-kernel-verify"
 private folder (mode 0700):
 
 1. It names the constants to judge ({name}`Ideil.Kernel.Verify.judgedConstants`): every constant
-   the file added, auxiliary ones included, without the unsafe ones.
+   the file added, auxiliary ones included, without the unsafe ones and the `partial` definitions
+   ({name}`Ideil.Kernel.Verify.notJudged`), which no safe declaration can use.
 2. It exports them, with everything they depend on, as NDJSON with the toolchain's exporter.
 3. It reads the file back and takes its census ({name}`Ideil.Kernel.Verify.census`). It goes on
    only when the export holds a record of every judged constant and ends in a whole last line

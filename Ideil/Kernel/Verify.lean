@@ -307,12 +307,13 @@ def reasonOf (l : String) : String :=
 
 /-- The reason of a run that ended with exit code `code`, from its standard error `err` and output
 `out`: the first line that carries the wording the code calls for (a rejection for 1, a decline
-for 2), else the first line that is not informational (`informational`), standard error first. -/
+for 2), else the first line that is neither informational (`informational`) nor a verdict line of
+an acceptance, standard error first. -/
 def parseReason (code : UInt32) (out err : String) : String :=
   let lines := ((err.splitOn "\n") ++ (out.splitOn "\n")).map (·.trimAscii.toString)
     |>.filter (!·.isEmpty)
   let wanted := lines.find? fun l => (code == 1 && rejectionLine l) || (code == 2 && declineLine l)
-  let any := lines.find? (!informational ·)
+  let any := lines.find? fun l => !informational l && !l.startsWith "con-leche: accepted "
   reasonOf ((wanted <|> any).getD "")
 
 /-- The declaration con-leche names in its location tag:
@@ -333,13 +334,21 @@ def parseFailingDecl? (out : String) : Option Name := do
 declaration records, covering the `judged` constants of the file (`coverageProblem?` found
 nothing), says: exit code `code?` (`none`: killed at the time limit), output `out` and standard
 error `err`. Decided by the exit code first and the wording second: 0 with the verdict line's
-count at least `records` accepts, 0 without it is an error; 1 with the rejection wording rejects,
+count at least `records` accepts, 0 without it or with a rejection, decline or failure in its
+output is an error; 1 with the rejection wording rejects,
 1 without it is an error; 2 declines; 3 is no answer; anything else is an error. -/
 def judge (records judged : Nat) (code? : Option UInt32) (out err : String) : Verdict :=
   let base : Verdict := { outcome := .error, code := code?, records, judged }
   match code? with
   | none => { base with outcome := .timeout }
   | some 0 =>
+    -- an exit 0 whose output also rejects, declines or failed says two things: no acceptance
+    let all := ((err ++ "\n" ++ out).splitOn "\n").map (·.trimAscii.toString)
+    if let some l := all.find? fun l =>
+        rejectionLine l || declineLine l || l.startsWith "uncaught exception" ||
+          l.startsWith "con-leche: internal error" then
+      { base with reason := s!"con-leche exited 0 but also said: {reasonOf l}" }
+    else
     match parseAccepted? out with
     | some n =>
       if n ≥ records then { base with outcome := .accepted, accepted := n }

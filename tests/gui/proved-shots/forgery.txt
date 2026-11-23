@@ -62,7 +62,7 @@ shot forgery_unsaved_gutter.png
 key C-s
 wait 500
 move @tab.check:0
-expect 90000 chrome ~ Rejected by the kernel
+expect 90000 chrome ~ Rejected by the re-check
 wait 2500
 probe chrome
 probe diags

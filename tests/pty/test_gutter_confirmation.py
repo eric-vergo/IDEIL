@@ -39,7 +39,7 @@ TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
 TOOLCHAIN_DIR = "leanprover--lean4---v4.35.0"
 # the marks of a tab in front whose engine stated a finished check of its text that the editor
 # confirmed (with or without a second check): only then may a positive mark stand in the gutter
-FINISHED = ("✓✓", "–", "K+", "K⟳", "K-", "K✗")
+FINISHED = ("✓✓", "–", "K⟳", "K-", "K✗")
 # the positive marks of the gutter: the tick (double, or single where the column is narrow), the
 # ring of a replay, the dash
 POSITIVE = ("✓✓", "✓", "○", "–")
