@@ -492,7 +492,7 @@ behaviour	Go to File, Find in Files and Replace in Files never	explorer-files
 behaviour	One tree walk with rules	arch-project-files
 behaviour	The app's start-up runs nothing in the opened folder	arch-gui-launch
 behaviour	The site server's content policy	arch-project-serve
-behaviour	A generated site's headline compares	blueprint-generated-site
+behaviour	A generated site's headline bands compare	blueprint-generated-site
 behaviour	A generated site is stale when	blueprint-generated-site
 behaviour	Workspace: Manage Trust… on a trusted folder	workspace-trust
 behaviour	Workspace trust is asked again at every engine start	workspace-trust
@@ -531,7 +531,7 @@ behaviour	Dialogs are drawn with the VS Code chrome off	notifications
 behaviour	A formula costs a bounded amount	math-errors
 behaviour	A formula too large to draw	math-errors
 behaviour	A generation of a generated site	blueprint-generated-site
-behaviour	The Comparator challenge is left out	blueprint-generated-site
+behaviour	Every Comparator challenge is left out	blueprint-generated-site
 behaviour	A served page runs only	web-tabs
 behaviour	Names on generated pages	blueprint-generated-site
 behaviour	A saved statements source	blueprint-generated-site
@@ -643,3 +643,6 @@ behaviour	The disk check compares a tab's whole record	changed-on-disk
 behaviour	A file that changes on disk into something that cannot be read	changed-on-disk
 behaviour	IDEiL's own writes (recovery copies, settings)	recovery
 behaviour	The Explorer's New File and Rename, the Library's Get	saving
+behaviour	The image tab's figure page	status-bar
+behaviour	Several Comparator challenges and the layout check	blueprint-generated-site
+behaviour	The site's Comparator pages	blueprint-stats-headline

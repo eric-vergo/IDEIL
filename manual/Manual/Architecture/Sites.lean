@@ -477,11 +477,14 @@ project's Comparator files ({name}`Ideil.Project.CodeSite.layoutProblems?`: `vbp
 which reads the files only); a project off the layout stops there, with the message line from
 {name}`Ideil.UI.ComparatorText.layoutMessage` (the first rule broken and the count, or for the
 single-challenge layout rule L1 and the fork's `comparator-migrate` command as text; IDEiL moves
-nothing, and the generator's lines go to the Build panel). It then builds each Comparator challenge
+nothing, and the generator's lines go to the Build panel; the words are the pure module
+{api}`Ideil.UI.ComparatorText`, which also words a refused `vbp build` of a written
+blueprint). Which modules are challenges {api}`Ideil.Project.ComparatorLayout` says from names
+and kinds alone (the real folders `Comparator/<Name>/` with a challenge's name holding `Challenge.lean`; it reads no file's
+content). It then builds each Comparator challenge
 ({name}`Ideil.Project.CodeSite.buildChallenges`: `lake build` of each challenge module, trusted
 folders only), and runs the extraction (trust first), writes the data in the fork's format beside
-the
-auto-blueprint's cache (`code-site.json`), runs the generator under the project's root at utility
+the auto-blueprint's cache (`code-site.json`), runs the generator under the project's root at utility
 class into `<cache>/<project>/site/` (when no challenge built, the generator is told why with
 `--challenge-not-built` and each band says
 it was not compared; when some built, every challenge is compared and the generator's own
