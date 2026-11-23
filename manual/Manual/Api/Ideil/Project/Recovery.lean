@@ -86,7 +86,15 @@ tag := "api-Ideil.Project.Recovery-defs"
 
 {apiDecl Ideil.Project.Recovery.scan}
 
+{apiDecl Ideil.Project.Recovery.asideName}
+
+{apiDecl Ideil.Project.Recovery.asideTries}
+
 {apiDecl Ideil.Project.Recovery.setAside}
+
+{apiDecl Ideil.Project.Recovery.staleTempSeconds}
+
+{apiDecl Ideil.Project.Recovery.dropStaleTemp}
 
 {apiDecl Ideil.Project.Recovery.nowSeconds}
 

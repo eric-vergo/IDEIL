@@ -203,6 +203,14 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.durableTemp}
 
+{apiDecl Ideil.Rt.IO.isDurableTemp}
+
+{apiDecl Ideil.Rt.IO.sysOpenExcl}
+
+{apiDecl Ideil.Rt.IO.createExclusive}
+
+{apiDecl Ideil.Rt.IO.flushDirOf}
+
 {apiDecl Ideil.Rt.IO.writeDurable}
 
 {apiDecl Ideil.Rt.IO.environ}

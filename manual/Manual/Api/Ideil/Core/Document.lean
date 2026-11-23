@@ -46,4 +46,10 @@ tag := "api-Ideil.Core.Document-defs"
 
 {apiDecl Ideil.Core.Document.fromLf}
 
+{apiDecl Ideil.Core.Document.recorded}
+
+{apiDecl Ideil.Core.Document.withRecorded}
+
+{apiDecl Ideil.Core.Document.withFile}
+
 {apiDecl Ideil.Core.Document.relativeName}
