@@ -20,7 +20,8 @@ breaks any of these is refused as a whole.
 
 `ImageSource.manifestVerdict` says what such a manifest says about one image: the entry for its
 path, its SHA-256 compared with the hash of the bytes read, and the entry's source record compared
-with the one in those bytes.
+with the one in those bytes. The entry's `bytes` and `format` are checked for their form only and
+not compared with the file: the hash decides.
 
 ## Main definitions
 
