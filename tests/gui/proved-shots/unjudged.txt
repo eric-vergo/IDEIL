@@ -1,0 +1,21 @@
+# A saved file con-leche accepted in part: a theorem it judged, an `unsafe` definition, a `partial` definition and an
+# `example`, none of which goes into the export. The tab shows the neutral K∅ (a closed eye) with the counts, the
+# theorem its tick, the other three the not-judged mark; then the bar's check item with the counts and no tick.
+resize 1100 640 pt
+wait 1500
+key C-p
+type Unjudged.lean
+expect overlay ~ Unjudged.lean
+key Enter
+expect 30000 tab = Unjudged.lean
+expect 30000 targets ~ tab.check:0
+move @tab.check:0
+expect 120000 chrome ~ items were not judged
+expect chrome !~ re-checked by con-leche
+wait 2500
+probe chrome
+shot unjudged_hover.png
+move @tree:lean-toolchain
+wait 2500
+shot unjudged_gutter.png
+quit

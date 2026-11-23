@@ -131,14 +131,27 @@ tag := "marks-editor"
     runs after each save, and when a file's check ends without errors after it was opened or its
     engine started again). It is the only tick, shown only while the engine says it has finished
     this text; where the gutter is narrow it is drawn as a single tick. A definition without
-    problems that no second checker has seen has no mark
+    problems that no second checker has seen has no mark. Every constant the declaration
+    introduced went into the export: a declaration with one that did not has `∅` instead
   * anything about what its statement means, or what it defines
+* * `∅` (dim) beside a declaration
+  * con-leche accepted what the re-check gave it of this version, and this declaration holds
+    something it never sees: an `unsafe` declaration, the body of a `partial` definition, or an
+    `example`. A press says *not judged by con-leche: an `unsafe` declaration is not in the
+    export, so only Lean's own kernel can have checked it* (or the same of a `partial`
+    definition's body, or of an `example`)
+  * that it was checked by a second checker, or that it is wrong. It is not a tick
 * * `?` beside a declaration
   * it uses `sorry`, itself or through something it uses
   * that it is wrong
 * * `check: con-leche ✓ 3066`
   * the checker accepted the file's declarations and what they use: 3066 declarations
   * that the imports it did not need were checked
+* * `check: partly judged: con-leche accepted 4, 2 not judged`
+  * the checker accepted the file's declarations it was given (4 of the file's declarations in
+    full) and what they use, and 2 items of the file are not in the export (`unsafe`
+    declarations, `partial` definitions' bodies, `example`s)
+  * that the whole file was checked by a second checker: there is no tick
 * * `check: skipped: the file uses sorry`
   * the checker gives no verdict on a file with a `sorry`, so nothing was re-checked
   * that the proofs without `sorry` in the file are wrong
@@ -161,7 +174,14 @@ tag := "marks-editor"
     (the re-check). Only the tab you are working in can show it: the tab in front of the
     editor group that has the focus, whose engine IDEiL reads all the time
   * anything about another tab, an earlier text, or imports that were edited but not built again
-    (Lean itself would still use the built ones)
+    (Lean itself would still use the built ones). A file with an item the re-check never sees
+    (an `unsafe` declaration, a `partial` definition's body, an `example`) never shows it
+* * `K∅` (dim) on a tab; in the GUI a closed eye
+  * no errors or warnings, the file is saved, con-leche accepted the declarations it was given of
+    this same version, and the file holds items it never sees. The hover says *con-leche accepted
+    N declarations of this saved version; M items were not judged (…): not in the export, so
+    only Lean's own kernel can have checked them*, naming the first three
+  * that the file was checked by a second checker as a whole: it is not a tick
 * * `·` (a dim dot) on a tab
   * the tab is not in front, and it had no errors or warnings when it last was. That is all it
     says: whatever the tab showed then (`✓✓`, `–`, `K⟳`, `K-`) is this one mark, in the
@@ -306,6 +326,13 @@ What the marks above leave out, and stays so:
 * A project whose theorems the second checker declines (for example a Mathlib project in
   `module` form, where it reports a non-standard axiom) settles its files at `K-` and never shows
   `✓✓`; the reason is in the tab's hover.
+* The second checker never sees an `unsafe` declaration, a `partial` definition's body (the
+  opaque constant of its name is checked; its body is the compiler's helper, which is left out)
+  or an `example` (it adds no constant). The compiler's copy of a recursive definition is left
+  out too; the definition itself is checked, so it is not counted. A declaration whose compiled
+  code an `@[implemented_by]` replaces is checked by its definition, not by the code that runs.
+  Commands that are not declarations (notation, macros, `initialize`, `run_cmd`) are not
+  counted as declarations; the safe constants they add are in the export.
 * A project on another Lean version runs on that version's own language server: its strongest
   mark is the dash `–`, it has no gutter marks, and a build made outside IDEiL is not noticed
   there. One server serves every file of the project, so a hidden tab keeps its `·` when only its
@@ -362,8 +389,18 @@ tag := "marks-site"
 %%%
 
 The site of a blueprint, and the site IDEiL generates for a project without one
-({ref "blueprint-generated-site"}[A Site for Any Project]), show a status for every node. The
-generator reads it from the compiled files of the build, and it runs a *kernel replay*: it
+({ref "blueprint-generated-site"}[A Site for Any Project]), show a status for every node. **What
+this section says of a site's marks holds for the sites of the generator with the two-checker
+replay**: those IDEiL generates from code with its bundled generator, and written blueprints a
+project builds with the fork's VersoBlueprint at the revision IDEiL pins or a later one. A project
+that pins upstream verso-blueprint or an older revision builds its site with that generator, whose
+*proved*, check marks and green fills follow its own rules: one checker behind them, or no replay
+at all. When IDEiL serves a site it reads which generator wrote it from the site's Project Stats
+page (its schema); for a site whose page does not have the two-checker generator's schema, or
+that has no such page, the row above the page in IDEiL's own window says *This site's marks come
+from the project's own generator (…); IDEiL has not checked them*, with the reason. VS Code has
+no such row. The page is the generator's own record: a generator that writes a false one is not
+detected, and a page opened in the system browser has no row. The generator reads the status from the compiled files of the build, and it runs a *kernel replay*: it
 loads the compiled modules, exports the Lean declarations of the site's nodes and the theorems
 the headline judges together with every constant they depend on (in the project, in its
 dependencies, Mathlib included, and in Lean's own library), and the project toolchain's two
@@ -470,6 +507,15 @@ on are not checked.
   The Project Stats page names the Lean version and the dependency revisions under the project's
   name. A port to another Lean version, or the same project with other revisions, is another
   build; a site made from a port says nothing about the original release.
+
+: The checkers a site names
+
+  The site's two checkers are the project toolchain's own `con-leche` and `con-ron`, found in the
+  project's installation under elan, whose folder (`ELAN_HOME`) the environment IDEiL was started
+  with decides. They are not pinned or compared with a recorded hash, as the editor's second
+  checker is: an elan folder whose toolchain holds other programs under those names makes the
+  site report their answers. The Project Stats page names each with its Lean version and the
+  first digits of its program file's SHA-256.
 
 # Informal Text Beside a Lean Statement
 %%%

@@ -138,11 +138,15 @@ without one say `none`.
 - Each theorem is a statement about named functions of IDEiL's source and no more: for example
   the text buffer's edits, undo, the wheel's bookkeeping, the parsing of a `lean-toolchain` file,
   the buttons the Library offers. The gate checks every statement against what the shipped
-  programs run (`lake exe ideil-reach check`, from the built environments): almost all are about
-  functions a shipped program runs; the ones about a function only the tests run are named there
-  with why (`LeanTests/Reach/Allow.lean`: the plain buffer's newline, which the editor's Enter does
-  not run, and two split-view operations), and a few are lemmas about Lean's own string and list
-  operations that IDEiL's code uses.
+  programs run (`lake exe ideil-reach check`, from the built environments). Of the 189 theorems,
+  179 are about functions a shipped program runs; a definition a statement mentions that no
+  shipped program runs (a predicate such as the buffer's invariant, a formula of what the C layer
+  packs, a reference reader), including one made in `proofs/`, must be named there as a
+  specification with what it states, so a theorem about a copy of a product function cannot pass
+  unnoticed. One theorem is named as not about what runs (`LeanTests/Reach/Allow.lean`:
+  `wheelRun_total`, a run of wheel events through the reducer's steps folded by a function written
+  in `proofs/`; the step it folds has its own theorem, `take_total`). Nine are lemmas about Lean's
+  own string, list and array operations that IDEiL's code uses.
 - `scripts/proofs-check.sh` (with `proofs/ProofsCheck.lean`) fails unless every declaration of
   the package rests only on Lean's three standard axioms, `propext`, `Classical.choice` and
   `Quot.sound`: no `sorry`, no axiom of the package's own, no `native_decide`. The built modules
@@ -217,6 +221,27 @@ wants to make a mark say more than is true.
   - A project whose theorems the second checker declines (for example a Mathlib project in
     `module` form, where it reports a non-standard axiom) settles its files at `K-` and never
     shows `✓✓`.
+  - The second checker never sees an `unsafe` declaration, the body of a `partial` definition
+    (the opaque constant of its name is checked; the body is the compiler's helper) or an
+    `example` (it adds no constant). Such a declaration gets `∅` (dim, never a tick) beside it,
+    and a file holding one never shows `✓✓`: its tab shows `K∅` with the number of declarations
+    con-leche accepted and the items it did not judge. A declaration whose compiled code an
+    `@[implemented_by]` replaces is judged by its definition, not by the code that runs.
+    Commands that are not declarations (notation, macros, `initialize`, `run_cmd`) are not
+    counted; the safe constants they add are in the export and judged.
+  - A blueprint site's marks are its generator's. The two-checker statement (a site's "proved"
+    needs both con-leche and con-ron to accept) covers sites IDEiL generates from code with its
+    bundled generator, and written blueprints a project builds with the fork's VersoBlueprint at
+    the revision IDEiL pins or later. A project that pins upstream verso-blueprint or an older
+    revision draws its site's marks by that generator's own rules (one checker, or no replay).
+    IDEiL reads which generator wrote a site from its Project Stats page when it serves it, and
+    for any site whose page does not have the two-checker generator's schema the web tab's row
+    says "This site's marks come from the project's own generator (…); IDEiL has not checked
+    them". The page is the generator's own record: a generator that writes a false one is not
+    detected, and a page opened in the system browser has no such row.
+  - The site's two checkers are the project toolchain's own `con-leche` and `con-ron`, found
+    under `ELAN_HOME`; they are not pinned or compared with a recorded hash, as the editor's
+    second checker is.
   - Imports are identified by their modification time and size, not by their contents: a rebuilt
     import that keeps both is not noticed. The toolchain's own library is assumed not to change
     while IDEiL runs.
