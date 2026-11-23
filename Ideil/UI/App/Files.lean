@@ -531,12 +531,30 @@ def scheduleRecovery (sh : Shell) (now : Nat) : Shell :=
   { sh with recoverSince := some since,
             recoverDue := some (min (now + sh.recoveryMs) (since + sh.recoveryMaxMs)) }
 
+/-- What a tab says when its file changed on disk and could not be read again (`why`: not UTF-8,
+too large, no longer a regular file): the tab keeps its text as unsaved changes. -/
+def unreadableText (name why : String) : String :=
+  s!"{name}: the file changed on disk and cannot be read ({why}); the tab keeps its text as \
+    unsaved changes"
+
+/-- Tab `d` whose file changed on disk at `now` and could not be read again: its text is no longer
+the file's, so it has unsaved changes (until a save writes it, or a later change of the file is
+reloaded), and it is a new version in time (`EditorDoc.withText`: a new generation), so nothing an
+engine or the re-check said of the text before stands for it. The disk change is noticed
+(`diskNoticed`), so it is not read again every poll. -/
+def unreadableDoc (d : EditorDoc) (now : Option (Nat × Nat)) : EditorDoc :=
+  { d.withText d.buf with doc := { d.doc with dirty := true }, savedLines := none,
+                          diskNoticed := now, overwriteArmed := false }
+
 /-- Compare the open tabs (`all`) or the active one with their files on disk
 (`RunDisk.decide`): reload unmodified tabs whose file changed, show the notice once for a
 modified one, keep the text of a tab whose file is gone as unsaved changes; `force` reloads the
 active tab even when modified (Revert File). A reloaded active tab is sent to the engine at
 once (so an audit that follows sees the new text); a reloaded tab that is not shown has a new
-text generation, so its check mark says "changed since its last check" until it is shown. -/
+text generation, so its check mark says "changed since its last check" until it is shown. A
+file that changed and can no longer be read (`unreadableDoc`) leaves its tab with its text as
+unsaved changes at a new generation, with the reason said once (`unreadableText`), so no mark of
+the text before stays. -/
 def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   let mut st := sh.st
   let mut changedActive := false
@@ -558,13 +576,21 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
       notices := notices.push (RunDisk.goneText d)
       st := { st with docs := st.docs.set! i (RunDisk.goneDoc d) }
     | .reload =>
-      try
-        let (doc, buf) ← Document.load d.doc.path
-        if doc.loadError.isNone then
-          st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
-          reloaded := reloaded.push d.tabName
-          if i == st.active && pass == 0 then changedActive := true
-      catch _ => pure ()
+      let r ← try
+          let (doc, buf) ← Document.load d.doc.path
+          pure (match doc.loadError with
+            | none => Except.ok (doc, buf)
+            | some why => .error why)
+        catch e => pure (.error (toString e))
+      match r with
+      | .ok (doc, buf) =>
+        st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
+        reloaded := reloaded.push d.tabName
+        if i == st.active && pass == 0 then changedActive := true
+      | .error why =>
+        st := { st with docs := st.docs.set! i (unreadableDoc d now) }
+        notices := notices.push (unreadableText d.tabName why)
+        if i == st.active && pass == 0 then changedActive := true
    if pass == 1 then st := st.swapped
   if !reloaded.isEmpty then
     st := { (st.setGit fun g => { g with want := true }) with

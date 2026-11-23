@@ -102,27 +102,40 @@ def FrameReader.new (readSome : IO ByteArray) (maxLine : Nat := maxHeaderLineByt
   return { readSome, buf := ← IO.mkRef .empty, pos := ← IO.mkRef 0, maxLine }
 
 /-- The next line with its `\n` (decoded lossily), what is left without one at the end of the
-stream, `""` at the end. Throws when no newline comes within `maxLine` bytes. -/
+stream, `""` at the end. Throws when the line, its `\n` included, is longer than `maxLine`
+bytes, whether its newline has come or not. Each byte is looked at once: a read that brings no
+newline moves the search on past what was searched (linear in the line's length, however short
+the reads). -/
 partial def FrameReader.getLine (r : FrameReader) : IO String := do
-  let b ← r.buf.get
-  let p ← r.pos.get
-  let nl? : Option Nat := Id.run do
-    for i in [p:b.size] do
-      if b[i]! == 10 then return some i
-    return none
-  match nl? with
-  | some i =>
-    r.pos.set (i + 1)
-    return Ideil.Rt.IO.decodeLossy (b.extract p (i + 1))
-  | none =>
-    if b.size - p > r.maxLine then
-      throw (IO.userError s!"LSP header line longer than {r.maxLine} bytes")
-    let more ← r.readSome
-    if more.isEmpty then
-      r.buf.set .empty; r.pos.set 0
-      return Ideil.Rt.IO.decodeLossy (b.extract p b.size)
-    r.buf.set (b.extract p b.size ++ more); r.pos.set 0
-    r.getLine
+  let mut b ← r.buf.get
+  let mut p ← r.pos.get
+  -- the first byte not searched for a newline yet
+  let mut scan := p
+  repeat
+    let nl? : Option Nat := Id.run do
+      for i in [scan:b.size] do
+        if b[i]! == 10 then return some i
+      return none
+    match nl? with
+    | some i =>
+      if i + 1 - p > r.maxLine then
+        throw (IO.userError s!"LSP header line longer than {r.maxLine} bytes")
+      r.buf.set b; r.pos.set (i + 1)
+      return Ideil.Rt.IO.decodeLossy (b.extract p (i + 1))
+    | none =>
+      if b.size - p > r.maxLine then
+        throw (IO.userError s!"LSP header line longer than {r.maxLine} bytes")
+      let more ← r.readSome
+      if more.isEmpty then
+        r.buf.set .empty; r.pos.set 0
+        return Ideil.Rt.IO.decodeLossy (b.extract p b.size)
+      -- (the bytes of earlier lines are dropped once, at the first read of this call)
+      if p > 0 then
+        b := b.extract p b.size
+        p := 0
+      scan := b.size
+      b := b ++ more
+  return ""
 
 /-- At most `n` bytes: from the buffer when it holds any, else from one `readSome`; empty at the
 end of the stream. -/
