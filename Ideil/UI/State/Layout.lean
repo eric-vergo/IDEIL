@@ -39,6 +39,19 @@ def State.webSlim (s : State) (w : WebTab) : Bool :=
     (WebSource.of w.url s.site.docsUrl? s.site.docsBooks s.site.url?.toList != .elsewhere ||
       (WebSource.under? w.url w.site).isSome)
 
+/-- The frame line of web tab `w` (on its slim row, `webSlim`): when its page is on a blueprint
+site IDEiL served whose own record does not say that its marks rest on the two-checker replay
+(`SiteState.marks`, `SiteMarks.note?`), the words that the site's marks are its generator's and
+that IDEiL has not checked them; `none` on every other page. VS Code's Simple Browser has no
+such line: it serves no sites of its own. -/
+def State.siteNote? (s : State) (w : WebTab) : Option String := do
+  if w.failed then none
+  let (_, m) ← s.site.marks.find? fun (base, _) => (WebSource.under? w.url base).isSome
+  m.note?
+
+/-- The short frame line where the whole one does not fit (`State.siteNote?`). -/
+def siteNoteShort : String := "IDEiL has not checked this site's marks"
+
 /-- The layout preferences in force for the shown tab: tabs without an engine get no infoview, so
 their room goes to the content (the Color Theme tab, a diff, the Welcome tab, a Markdown preview,
 a web tab; the preference is kept, other tabs show the infoview again); with pixel chrome the tab

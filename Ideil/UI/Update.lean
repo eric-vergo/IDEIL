@@ -548,11 +548,11 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.webEvent k i u) =>  -- web tabs (id > 0) and the terminal's viewer
     -- a `jump` with no tab is a page jump too
     if i > 0 || k.startsWith "viewer" || k == "jump" then s.webTabEvent k i u else s.webMsg k u
-  | .app (.siteServed d u e) =>  -- the in-process site server
+  | .app (.siteServed d u e m) =>  -- the in-process site server
     -- a refused serve of the generated site waits for the trust prompt as its open does
     if u.isNone && e == Trust.refusal .site && s.noVersoBlueprint then
       s.codeSiteTrustRefused ((s.site.pending?.map fun o => { o with serveAsked := false }).getD {})
-    else s.siteServedMsg d u e
+    else s.siteServedMsg d u e m
   -- Reveal in Blueprint
   | .app (.revealFound n l) => (s.codeSiteRevealFound? n l).getD (s.revealFoundMsg n l)
   | .app (.readyPageFound p) => s.readyPageFoundMsg p  -- Blueprint: Ready to Prove

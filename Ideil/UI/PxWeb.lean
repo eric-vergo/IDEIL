@@ -89,6 +89,21 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       let lfg := if off then
         s.theme.fgOr .widgetBorder th.borderLine else s.theme.fgOr .abbrevFg th.accent.fg
       out := out.push (.text (lx + (if cp?.isSome && m.icons then 20 else 0)) (ty 12) lab 12 lfg)
+  -- the slim row's frame line (`State.siteNote?`): a warning codicon and the words, in the
+  -- warning colour, between the history buttons and `Lean`; the short form where the whole
+  -- line does not fit
+  if s.webSlim w then
+    if let some note := s.siteNote? w then
+      let (nx, nw) := RunWebTab.noteSpan a.w
+      let bx := colX nx
+      let bw := nw * cw / 100
+      let col := (th.diag .warning).fg
+      if bw > 40 then
+        if m.icons then out := out.push (.icon Codicon.warning bx (y0 + (h - min h 16) / 2) 16 col)
+        let tx := bx + (if m.icons then 20 else 0)
+        let room := bw - min bw (tx - bx)
+        let text := if m.widthPt 12 400 note ≤ room then note else siteNoteShort
+        out := out.push (.text tx (ty 12) (m.ellipsize 12 400 text room) 12 col)
   -- the URL in an input box
   let (ux, uw) := RunWebTab.urlSpan a.w (s.webSlim w)
   if uw > 2 then

@@ -106,6 +106,12 @@ def urlSpan (w : Nat) (slim : Bool := false) : Nat × Nat :=
   let rightStart := ((toolbar w).filter (·.1 > 8)).foldl (fun m (x, _, _) => min m x) w
   (11, rightStart - min rightStart 13)
 
+/-- Where the slim row's frame line goes (`State.siteNote?`): (column offset, width), between the
+history buttons and `Lean`. -/
+def noteSpan (w : Nat) : Nat × Nat :=
+  let rightStart := ((toolbar w true).filter (·.1 > 8)).foldl (fun m (x, _, _) => min m x) w
+  (11, rightStart - min rightStart 13)
+
 /-- A web tab's editor area: gutter and text. -/
 def area (l : Layout) : Rect := ⟨l.gutter.x, l.text.y, l.gutter.w + l.text.w, l.text.h⟩
 
@@ -428,6 +434,14 @@ def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
     let off := (act == .back && !w.canBack) || (act == .forward && !w.canForward)
     scr := scr.putStr a.y (a.x + bx) label
       (if off then { bar with fg := th.dim.fg } else { bar with fg := th.accent.fg, bold := true })
+  -- the slim row's frame line: a blueprint site whose marks IDEiL has not checked
+  if s.webSlim w then
+    if let some note := s.siteNote? w then
+      let (nx, nw) := noteSpan a.w
+      let warn : Style := { bar with fg := (th.diag .warning).fg }
+      let full := "⚠ " ++ note
+      let text := if Ideil.Term.listWidth full.toList ≤ nw then full else "⚠ " ++ siteNoteShort
+      if nw > 4 then scr := scr.putStr a.y (a.x + nx) text warn nw
   let (ux, uw) := urlSpan a.w (s.webSlim w)
   if uw > 2 then
     scr := scr.putStr a.y (a.x + ux - 2) "│" { bar with fg := th.borderLine } 1

@@ -14,6 +14,12 @@ the left, Lean on the right, no address and no breadcrumbs; Open in Browser and 
 View menu, the palette and the tab's menu. An external page, and one that failed to load, keep the
 full row with the address. These checks open the tabs as a user does and read the frame's named
 targets, the layout and the commands.
+
+On a blueprint site whose own record does not say that its generator is the one with the
+two-checker replay (`SiteMarks`, read from its Project Stats page when it is served), the slim row
+carries the frame line "This site's marks come from the project's own generator (…); IDEiL has
+not checked them", drawn by IDEiL, in the warning colour; a site of that generator, another
+site's tab and a page that failed to load have none.
 -/
 
 namespace LeanTests.WebSlimRow
@@ -76,5 +82,45 @@ def run (check : Check) : IO Unit := do
     | _ => false
   check "slim row: View: Open Web Page in Browser opens the page in the browser"
     (cmds.any opened) ""
+  -- the frame line: what the site's own record says of its marks
+  let stats (n : Nat) := s!"<div class=\"bp_project_stats\" data-bp-schema-version=\"{n}\">"
+  check "site marks: schema 7 is the two-checker replay's; another schema, none and no page are not \
+      known"
+    (SiteMarks.ofStatsPage (some (stats 7)) == .twoChecker &&
+      SiteMarks.ofStatsPage (some (stats 6)) == .unknown "its Project Stats page has schema 6, not \
+        the two-checker replay's 7" &&
+      SiteMarks.ofStatsPage (some "<div class=\"bp_project_stats\">") ==
+        .unknown "its Project Stats page states no schema" &&
+      SiteMarks.ofStatsPage none == .unknown "it has no Project Stats page") ""
+  let bpBase := "http://127.0.0.1:9100/tok/"
+  let served (m? : Option SiteMarks) (url : String := bpBase ++ "index.html") : State :=
+    let g := PixelChrome.guiDocs 1440 900 #["/w/a.lean"]
+    let g := match m? with
+      | some m => (g.siteServedMsg "/w/_out/site/html-multi" (some bpBase) "" m).1
+      | none => (g.siteServedMsg "/w/_out/site/html-multi" (some bpBase) "").1
+    (g.openWebTab url "Page" (site := bpBase)).1
+  let texts (s : State) : Array String :=
+    (PxWeb.ops s).filterMap fun | .text _ _ t .. => some t | _ => none
+  let has (s : State) (t : String) := (texts s).any fun x => (x.splitOn t).length > 1
+  let old := served (some (.unknown "its Project Stats page has schema 6, not the two-checker \
+    replay's 7"))
+  check "site marks: a site of another generator has the frame line on its slim row, in IDEiL's \
+      own chrome, with why"
+    (has old "This site's marks come from the project's own generator (its Project Stats page \
+        has schema 6" && has old "IDEiL has not checked them" &&
+      (old.curWeb?.bind old.siteNote?).isSome) s!"{texts old}"
+  check "site marks: a site whose record was not read, or that has none, has the line too"
+    (has (served none) "IDEiL has not checked" &&
+      has (served (some (.unknown "it has no Project Stats page"))) "it has no Project Stats page")
+    s!"{texts (served none)}"
+  let ok := served (some .twoChecker)
+  check "site marks: a site of the generator with the two-checker replay has no frame line"
+    (!has ok "IDEiL has not checked" && (ok.curWeb?.bind ok.siteNote?).isNone) s!"{texts ok}"
+  let other := served (some (.unknown "x")) "https://example.org/page"
+  let gone := match old.curWeb? with
+    | some w => old.setWebTab { w with failed := true }
+    | none => old
+  check "site marks: a page of another site, and one that failed to load, have no frame line"
+    (!has other "IDEiL has not checked" && !has gone "IDEiL has not checked") ""
 
 end LeanTests.WebSlimRow

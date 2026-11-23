@@ -132,8 +132,11 @@ inductive AppMsg where
   viewer: the browser) and `viewerEnded` with `id` 0, and the terminal's standalone viewer's
   events as `viewer-<kind>`. -/
   | webEvent (kind : String) (id : Nat) (arg : String)
-  /-- `AppJob.serveSite`: the site's URL (`none`: the server could not start, `err`). -/
+  /-- `AppJob.serveSite`: the site's URL (`none`: the server could not start, `err`) and what
+  the site's own record says of its marks (`marks`, read when it was served; not known when not
+  read). -/
   | siteServed (dir : System.FilePath) (url? : Option String) (err : String)
+      (marks : SiteMarks := .unknown "its record was not read")
   /-- `AppJob.findNode`: the node's page (relative to the site) and anchor. -/
   | revealFound (name : String) (loc? : Option (String × String))
   /-- `AppJob.findReadyPage`: the site's "Ready to Prove" page (relative), if any. -/

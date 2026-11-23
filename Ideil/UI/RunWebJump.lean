@@ -358,12 +358,15 @@ def openSite (s : State) (o : SiteOpen := {}) : State × Array Cmd :=
       cs.push (.io (.blueprintCheck s.bpRoot .opened)))
   else (s, cs)
 
-/-- `AppMsg.siteServed`. -/
-def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (err : String) :
-    State × Array Cmd :=
+/-- `AppMsg.siteServed`; what the site's record says of its marks (`marks`) is kept with its URL
+(`SiteState.marks`), for the frame line of its tabs (`State.siteNote?`). -/
+def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (err : String)
+    (marks : SiteMarks := .unknown "its record was not read") : State × Array Cmd :=
   match url? with
   | some u =>
-    let s := { s with site := { s.site with dir := dir.toString, url? := some u } }
+    let kept := (s.site.marks.filter (·.1 != u)).take 7
+    let s := { s with site := { s.site with dir := dir.toString, url? := some u,
+                                            marks := (u, marks) :: kept } }
     match s.site.pending? with
     | some o =>
       if o.serveOnly then

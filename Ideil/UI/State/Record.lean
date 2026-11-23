@@ -144,6 +144,10 @@ structure SiteState where
   /-- The bundled books served with the manual, by their path below `docsUrl?` (`reference`):
   only their pages may put code into the Scratchpad (`WebSource.book`). -/
   docsBooks : List String := []
+  /-- What each blueprint site served (a written blueprint, a site generated from code) says of
+  its marks, by its URL, most recent first (eight at most): read from the site's own record when
+  it was served (`AppMsg.siteServed`). -/
+  marks : List (String × SiteMarks) := []
 deriving Repr, BEq, Inhabited
 
 /-- The generated blueprint site of a project without a Verso blueprint

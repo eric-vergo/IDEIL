@@ -18,6 +18,7 @@ import Ideil.Project.ScratchFile
 import Ideil.Project.Search
 import Ideil.Project.TexMacros
 import Ideil.Project.Serve
+import Ideil.Project.SiteMarks
 import Ideil.Project.ThemeFile
 import Ideil.Project.ThemeImport
 import Ideil.Project.Trust
@@ -469,7 +470,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         -- keyed by the project root's realpath, beside the manual's server (`serveDocs`)
         let key ← Ideil.Project.Session.canonical sh.st.bpRoot.toString
         let srv ← Ideil.Project.Serve.start dir key
-        pure (Event.app (.siteServed dir (some srv.url) ""))
+        pure (Event.app (.siteServed dir (some srv.url) "" (← Ideil.Project.SiteMarks.read dir)))
       catch e => pure (Event.app (.siteServed dir none s!"{e}"))
     sh := pushEvent sh ev
   | .findNode dir name =>
@@ -583,7 +584,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     let ev ← try
         let key ← Ideil.Project.Session.canonical root.toString
         let srv ← Ideil.Project.Serve.start dir key
-        pure (Event.app (.siteServed dir (some srv.url) ""))
+        pure (Event.app (.siteServed dir (some srv.url) "" (← Ideil.Project.SiteMarks.read dir)))
       catch e => pure (Event.app (.siteServed dir none s!"{e}"))
     sh := pushEvent sh ev
   -- the theme designer's preview: pure work, the scenes rebuilt from the job's plain data (each

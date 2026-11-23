@@ -196,4 +196,52 @@ def SiteStale.unserved : SiteStale → Bool
   | .noRecord | .generatorChanged => true
   | _ => false
 
+/-- Whose rules the marks of a served blueprint site follow, as the site's own record says
+(`ofStatsPage`): those of the generator with the two-checker replay, or not known. Read when the
+site is served, from the generator's Project Stats page (its `data-bp-schema-version`), never
+from a sentence. A generator that writes a false record is not detected: the record is the
+generator's own word. -/
+inductive SiteMarks where
+  /-- The Project Stats page has the schema of the generator with the two-checker replay (7,
+  whose replay record names its checkers): a "proved" of the site needs both `con-leche` and
+  `con-ron` to accept. -/
+  | twoChecker
+  /-- Not known (`why`: no Project Stats page, one that states no schema, another schema): the
+  site's marks are its generator's own, possibly with one checker or none behind a "proved". -/
+  | unknown (why : String)
+deriving Repr, BEq, Inhabited
+
+namespace SiteMarks
+
+/-- The schema of the Project Stats page that the generator with the two-checker replay
+writes. -/
+def twoCheckerSchema : Nat := 7
+
+/-- The value of the first `data-bp-schema-version="N"` attribute of `html`, when it has one. -/
+def schemaOf? (html : String) : Option Nat :=
+  match html.splitOn "data-bp-schema-version=\"" with
+  | _ :: rest :: _ => ((rest.splitOn "\"").headD "").toNat?
+  | _ => none
+
+/-- What the Project Stats page `html` (`none`: there is none) says of the site's marks: the
+schema of the generator with the two-checker replay, or why not known. -/
+def ofStatsPage (html? : Option String) : SiteMarks :=
+  match html? with
+  | none => .unknown "it has no Project Stats page"
+  | some html =>
+    match schemaOf? html with
+    | none => .unknown "its Project Stats page states no schema"
+    | some n =>
+      if n == twoCheckerSchema then .twoChecker
+      else .unknown s!"its Project Stats page has schema {n}, not the two-checker replay's \
+        {twoCheckerSchema}"
+
+/-- The frame line of a web tab on a site with these marks (`none` for `twoChecker`). -/
+def note? : SiteMarks → Option String
+  | .twoChecker => none
+  | .unknown why => some s!"This site's marks come from the project's own generator ({why}); \
+      IDEiL has not checked them"
+
+end SiteMarks
+
 end Ideil.UI
