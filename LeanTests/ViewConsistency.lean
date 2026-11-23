@@ -217,6 +217,8 @@ def sameFileJobs (check : Check) : IO Unit := do
   let (u, ju) := frame (update u (.key .endKey { ctrl := true })).1
   let u := { u with pickAccepted? := some "/tmp/never-written/saved.lean" }
   let (u, _) := RunDisk.saveUntitled u
+  -- the shell names the tab once the write succeeded
+  let u := RunDisk.adoptPath u "/tmp/never-written/saved.lean"
   match seedOf ju with
   | some (pu, sd) =>
     let (u, _) := update u (.app (.lexAhead pu (LexAhead.run sd)))

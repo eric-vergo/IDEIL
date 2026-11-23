@@ -43,6 +43,7 @@ Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solv
 Ideil.Core.Color	IdeilProofs.Core.Color	The contrast solver and hex colours	solveL_unreachable
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixJointOn_fixed
 Ideil.Core.Color	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixOn_fixed
+Ideil.Core.Document	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	controlShown_safe
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	isFlagged_iff
 Ideil.Core.Invisible	IdeilProofs.Core.Invisible	Bidirectional and invisible characters	markerOf_not_flagged
@@ -54,6 +55,13 @@ Ideil.Core.Path	IdeilProofs.Project.OwnSource	Links into IDEiL's own source	reso
 Ideil.Core.Path	IdeilProofs.Project.Tree	Workspace walks and symbolic links	insideReal_iff
 Ideil.Core.Path	IdeilProofs.Project.Tree	Workspace walks and symbolic links	underGit_iff
 Ideil.Core.Path	IdeilProofs.UI.WebPolicy	The web tabs' gate	under?_eq_some
+Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_absent_file
+Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_create_iff
+Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_ofFound
+Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_other
+Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_replace
+Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_writes_iff
+Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfColWith_none_splits
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_eq
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_hint
@@ -141,6 +149,7 @@ Ideil.Term.Screen	IdeilProofs.Term.Screen	Characters of the terminal editor's ce
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Characters of the terminal editor's cells, and moved chrome	safeChar_safe
 Ideil.Term.Screen	IdeilProofs.Term.Screen	Characters of the terminal editor's cells, and moved chrome	translate_zero
 Ideil.UI.BackupText	IdeilProofs.UI.BackupText	Reading recovery copies back	decode_valid
+Ideil.UI.Diff	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_columns
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_gutter
 Ideil.UI.Layout.Cells	IdeilProofs.UI.Layout.Cells	The split of the editor in cells	place_split_text_disjoint
@@ -164,9 +173,11 @@ Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	ofPos_sub
 Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	pos_ofPos
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_no_break
 Ideil.UI.RunBlueprintFresh	IdeilProofs.UI.RunBlueprintFresh	The script string escaper	jsStr_reads_back
+Ideil.UI.RunDisk	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	Smooth scrolling's ease	pos_done
 Ideil.UI.SmoothScroll	IdeilProofs.UI.SmoothScroll	Smooth scrolling's ease	pos_start
 Ideil.UI.State.Access	IdeilProofs.UI.State.Layout	The editor's scroll position	scrollByPt_normal
+Ideil.UI.State.Doc	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
 Ideil.UI.State.Layout	IdeilProofs.UI.State.Layout	The editor's scroll position	scrollByPt_normal
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixJointOn_fixed
 Ideil.UI.ThemeRecipe	IdeilProofs.UI.ThemeRecipe	The theme designer's Fix and the recipe's seeds	fixJointOn_keeps_pins

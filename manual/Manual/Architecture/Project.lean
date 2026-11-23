@@ -620,7 +620,7 @@ scratchpad's are named after the workspace root and the tab's name
 ({name}`Ideil.Project.Recovery.untitledName`, {name}`Ideil.Project.Recovery.scratchName`), never
 after the text. {name}`Ideil.Project.Recovery.write` creates the folder with mode 0700 and writes
 the copy durably with mode 0600 ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`: a temporary
-name opened without following a
+name of its own, created exclusively, so never through a
 link, flushed to the disk itself with `fcntl(F_FULLFSYNC)`, renamed into place, the folder's entry
 flushed), so once a write returns the copy survives a power cut. A copy is a header and the text
 ({name}`Ideil.UI.Backup`); read back it is untrusted input: {name}`Ideil.Project.Recovery.scan`

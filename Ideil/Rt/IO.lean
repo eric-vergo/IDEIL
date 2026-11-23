@@ -88,7 +88,7 @@ end; the resulting offset. -/
 @[extern "ideil_sys_lseek"]
 opaque sysLseek (fd : UInt64) (off : Int64) (whence : UInt32) : IO UInt64
 /-- The C binding of `stat(2)`: `#[kind (0 file, 1 directory, 2 other), size in bytes, mtime
-seconds, mtime nanoseconds]`. -/
+seconds, mtime nanoseconds, device, inode, link count]`. -/
 @[extern "ideil_sys_stat"] opaque sysStat (path : @& String) : IO (Array UInt64)
 /-- The C binding of `lstat(2)`, with the layout of `sysStat` and kind 3 for a symbolic link (the
 link itself, not what it names). -/
@@ -220,11 +220,19 @@ structure Stat where
   mtimeSec : Nat
   /-- The nanoseconds part of the modification time. -/
   mtimeNsec : Nat
+  /-- The device the file is on. -/
+  dev : Nat := 0
+  /-- The inode that names the file on its device. -/
+  ino : Nat := 0
+  /-- The number of names (hard links) the file has. -/
+  nlink : Nat := 1
   deriving BEq, Inhabited, Repr
 
 private def decodeStat (a : Array UInt64) : Stat :=
   { kind := match a[0]! with | 0 => .file | 1 => .dir | 3 => .link | _ => .other
-    size := a[1]!.toNat, mtimeSec := a[2]!.toNat, mtimeNsec := a[3]!.toNat }
+    size := a[1]!.toNat, mtimeSec := a[2]!.toNat, mtimeNsec := a[3]!.toNat,
+    dev := (a[4]?.map (·.toNat)).getD 0, ino := (a[5]?.map (·.toNat)).getD 0,
+    nlink := (a[6]?.map (·.toNat)).getD 1 }
 
 /-- Metadata of the file at `p` (symbolic links are followed). -/
 def stat (p : System.FilePath) : IO Stat := return decodeStat (← sysStat p.toString)
@@ -532,27 +540,65 @@ def flushStep (f : Fd) (step : String) : IO Unit := do
   if let some k ← TestHooks.durableStandIn.get then k step
   f.flushToDisk
 
-/-- The temporary name `writeDurable` writes `p`'s new contents under, beside it. -/
-def durableTemp (p : System.FilePath) : System.FilePath := p.toString ++ ".tmp"
+private builtin_initialize durableSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- Write `b` to `p` for this user only so that, once this returns, `p` holds either its old
-contents or all of `b`, also after a power cut: `b` is written to the temporary file `tmp` beside
-it (`durableTemp p` unless given; created with mode 0600, never through a symbolic link), flushed
-to the disk itself (`flushToDisk`), renamed over `p`, and the folder's entry flushed. On a failure
-the temporary file is removed and `p` keeps its old contents. -/
-def writeDurable (p : System.FilePath) (b : ByteArray) (tmp : System.FilePath := durableTemp p) :
-    IO Unit := do
+/-- A fresh temporary name for `writeDurable` beside `p`: `.<name>.<clock>-<n>.tmp`, new for every
+write of this process (a counter) and, through the monotonic clock, of any other. It starts with a
+dot, so it is never the name of a file a reader of the folder takes as its own (a recovery copy's
+name never starts with one: `Recovery.isCopyName`). -/
+def durableTemp (p : System.FilePath) : IO System.FilePath := do
+  let n ← durableSeq.modifyGet fun n => (n, n + 1)
+  let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
+  return dir / s!".{p.fileName.getD "file"}.{← monoNanos}-{n}.tmp"
+
+/-- Whether `name` is a temporary name `durableTemp` gives for the file named `base`. -/
+def isDurableTemp (base name : String) : Bool :=
+  name.startsWith ("." ++ base ++ ".") && name.endsWith ".tmp"
+
+/-- The C binding of an exclusive create (`c/ideil_save.c`): `open(2)` for writing with
+`O_CREAT | O_EXCL` and permission bits `mode` (less the umask); fails when the name is taken by
+anything, a symbolic link (dangling or not) included, so it never writes through one. -/
+@[extern "ideil_sys_open_excl"] opaque sysOpenExcl (path : @& String) (mode : UInt32) : IO UInt64
+
+/-- Create the empty file `p` (mode 0644 less the umask) in one step: it fails (`alreadyExists`)
+when anything is at the name, a dangling symbolic link included, so no file is ever truncated and
+no link followed. -/
+def createExclusive (p : System.FilePath) : IO Unit := do
+  discard <| sysClose (← sysOpenExcl p.toString 0o644)
+
+/-- Flush the entries of the folder of `p` to the disk (a create or a rename into it,
+`flushStep`'s `"dir"`). -/
+def flushDirOf (p : System.FilePath) : IO Unit := do
+  let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
+  withFd (Fd.openRead dir) (flushStep · "dir")
+
+/-- Write `b` to `p` for this user only so that, once the rename is done, `p` holds all of `b`,
+and before it, its old contents, also after a power cut: `b` is written to the temporary file
+`tmp` beside it (a fresh `durableTemp p` unless given; created exclusively with mode 0600, so
+never an existing file and never through a symbolic link, and no two writes of one file share
+it), flushed to the disk itself (`flushToDisk`), renamed over `p`, and the folder's entry
+flushed. With `exclusive` the rename takes the name only while nothing is at `p`
+(`renameExclusive`): a file made there since the caller looked is never replaced, and the write
+fails. On a failure before the rename the temporary file is removed, `p` keeps its old contents
+and the error is thrown. The result says whether the folder's entry was flushed after the rename
+(`false`: `p` holds `b`, but a power cut before the system writes the folder may bring the old
+contents back; nothing is thrown then, since `p` was replaced). -/
+def writeDurable (p : System.FilePath) (b : ByteArray) (tmp : Option System.FilePath := none)
+    (exclusive : Bool := false) : IO Bool := do
+  let tmp ← match tmp with | some t => pure t | none => durableTemp p
+  -- the temporary file is this write's own from here on (a name taken fails here, untouched)
+  let f : Fd := ⟨← sysOpenExcl tmp.toString 0o600⟩
   try
-    withFd (Fd.openPrivate tmp) fun f => do
+    try
       f.writeAll b
       flushStep f "data"
+    finally f.close
     if let some k ← TestHooks.durableStandIn.get then k "rename"
-    rename tmp p
+    if exclusive then renameExclusive tmp p else rename tmp p
   catch e =>
     try discard <| sysUnlink tmp.toString catch _ => pure ()
     throw e
-  let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
-  withFd (Fd.openRead dir) (flushStep · "dir")
+  try flushDirOf p; return true catch _ => return false
 
 /-! ## Environment and temp dirs -/
 

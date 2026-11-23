@@ -6,7 +6,7 @@
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats replay fresh
 #        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        recover-nohome saveconflict hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -725,6 +725,26 @@ PY
         fi
         unset GUI_DRIVE_UNSET
       fi ;;
+    saveconflict)  # saving over a file the tab has not seen: the overwrite and the replace questions
+      # (tests/gui/save_conflict.txt): the runner deletes ok.lean once the tab has unsaved text, makes another file
+      # at its name once the tab said it is gone, and reads the file while the dialog's Cancel holds
+      w="$(mktemp -d /tmp/ideil-app-saveconflict.XXXXXX)"; mkdir -p "$w/proj"; printf 'precious\n' > "$w/proj/made.lean"
+      sed "s|@DIR@|$w/proj|g" tests/gui/save_conflict.txt > "$w/proj/save_conflict.txt"
+      log="$w/proj/gui.log"; : > "$log"
+      # seen <text> [n]: wait (bounded) until the flow's log has the line (n times)
+      seen() { for _ in $(seq 1 400); do [ "$(grep -cF "$1" "$log" 2>/dev/null)" -ge "${2:-1}" ] && return 0; sleep 0.05; done; return 1; }
+      ( seen "expect ok: dirty = true" && rm -f "$w/proj/ok.lean" \
+        && seen "expect ok: message ~ ok.lean: file deleted on disk" && printf 'external text\n' > "$w/proj/ok.lean" \
+        && seen "expect ok: overlay = none" && cat "$w/proj/ok.lean" > "$w/after-cancel" \
+        && seen "expect ok: overlay = none" 3 && cat "$w/proj/made.lean" > "$w/after-replace-cancel" ) &
+      side=$!
+      if run save_conflict "$w/proj" "IDEIL_ENGINE=off" tests/fixtures/ok.lean; then
+        wait "$side"
+        if [ "$(cat "$w/after-cancel" 2>/dev/null)" != "external text" ] || ! grep -q "^-- mine" "$w/proj/ok.lean" \
+            || [ "$(cat "$w/after-replace-cancel" 2>/dev/null)" != "precious" ] || ! grep -q "^def fresh := 7$" "$w/proj/made.lean"; then
+          echo "app-flows: FAIL ($f: after Cancel '$(cat "$w/after-cancel" 2>/dev/null)' / '$(cat "$w/after-replace-cancel" 2>/dev/null)', at the end '$(head -1 "$w/proj/ok.lean")' / '$(head -1 "$w/proj/made.lean")')"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w"; fi
+      else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
       # copies are written (hotexit) or the close button at once (hotexit-quit: no dialog, the copies written before the
       # app ends); the next start restores all three with their notices, and the file on disk is untouched

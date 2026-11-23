@@ -101,9 +101,11 @@ def setDiagnostics (s : State) (ds : Array Diag) : State :=
 /-- `s` with the active document's goals pane lines `g`. -/
 def setGoalsText (s : State) (g : Array String) : State :=
   s.modifyDoc fun d => { d with goalsText := g }
-/-- `s` with the active document's overwrite armed or disarmed. -/
+/-- `s` with the active document's overwrite armed or disarmed (disarming also forgets what the
+conflict found, `EditorDoc.conflictFound`). -/
 def setOverwriteArmed (s : State) (b : Bool) : State :=
-  s.modifyDoc fun d => { d with overwriteArmed := b }
+  s.modifyDoc fun d =>
+    { d with overwriteArmed := b, conflictFound := if b then d.conflictFound else none }
 
 /-- A state showing one document (tests and the shells). -/
 def ofDoc (d : EditorDoc) (cols : Nat := 80) (rows : Nat := 24) : State :=

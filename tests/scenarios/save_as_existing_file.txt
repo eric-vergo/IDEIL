@@ -1,0 +1,33 @@
+# Save As of an untitled tab onto a file that exists asks VS Code's (and macOS's) replace question,
+# Cancel selected: Enter cancels and the file keeps its text, the tab stays untitled; Replace
+# writes the tab's text there and names the tab.
+timeout 10
+write $TMP/a.lean def a := 1\n
+write $TMP/made.lean precious\n
+open $TMP/a.lean 100x30
+key C-p
+type >New File
+key Enter
+expect untitled-1\.lean\*
+type def fresh := 7
+key C-s
+expect Save untitled-1\.lean as
+type made
+key Enter
+expect “made\.lean” already exists\. Do you want to replace it\?
+assert_file $TMP/made.lean precious\n
+key Enter
+expect_not already exists\. Do you
+assert_file $TMP/made.lean precious\n
+expect untitled-1\.lean\*
+key C-s
+expect Save untitled-1\.lean as
+type made
+key Enter
+expect “made\.lean” already exists
+key Left
+key Enter
+sleep 500
+assert_file $TMP/made.lean def fresh := 7\n
+expect made\.lean
+expect_not untitled-1

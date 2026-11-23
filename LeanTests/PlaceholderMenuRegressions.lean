@@ -285,7 +285,7 @@ private def part3 (check : Check) : IO Unit := do
   let some (_, sc, sr) := rowOf sa | check "[Save] row cell" false ""
   let (sa2, scs) := evs sa (click sc sr)
   check "a click on `[Save]` names the file and saves"
-    (sa2.overlay.isNone && sa2.doc.path == "/w/fresh.lean" && scs.contains .save) s!"{sa2.doc.path}"
+    (sa2.overlay.isNone && scs.contains (.saveAs "/w/fresh.lean" .absent)) s!"{repr scs}"
   -- Go to Line…: the `.line` row accepts by click (as before)
   let (gl, _) := Command.gotoLine.run (gui #[tdoc "/w/ok.lean" "a\nb\nc\nd\n"] "/w")
   let gl := typed gl "3"

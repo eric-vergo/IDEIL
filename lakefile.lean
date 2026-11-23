@@ -277,6 +277,8 @@ c_objects leanInc
   | ideil_flush_o "ideil_flush.c"
   -- rm -r relative to open folder descriptors (`Ideil.Rt.IO.removeAll`)
   | ideil_rmtree_o "ideil_rmtree.c"
+  -- the calls of a checked save: exclusive create, swap, in place (`Ideil.Rt.IO.writeChecked`)
+  | ideil_save_o "ideil_save.c"
   -- a process's resident memory and CPU time, read in this process (`Ideil.Rt.Proc.sample`)
   | ideil_procinfo_o "ideil_procinfo.c"
 
@@ -313,7 +315,9 @@ extern_lib libideil_c pkg := do
   let o10 ← ideil_flush_o.fetch
   let o11 ← ideil_rmtree_o.fetch
   let o12 ← ideil_procinfo_o.fetch
-  buildStaticLib (pkg.staticLibDir / name) #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12]
+  let o13 ← ideil_save_o.fetch
+  buildStaticLib (pkg.staticLibDir / name)
+    #[o, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12, o13]
 
 /-! ## Lean libraries and executables -/
 

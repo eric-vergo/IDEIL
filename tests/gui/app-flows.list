@@ -32,6 +32,7 @@ trust
 hostile
 recover-off
 recover-nohome
+saveconflict
 hotexit
 hotexit-quit
 bidi

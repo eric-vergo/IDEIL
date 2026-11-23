@@ -645,23 +645,30 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
    for i in [0:st.docs.size] do
     unless all || i == st.active do continue
     let d := st.docs[i]!
-    let now ← try Document.mtimeOf d.doc.path catch _ => pure none
+    let now ← try Ideil.Rt.IO.observe d.doc.path catch _ => pure .absent
     match RunDisk.decide d now (force && i == st.active && pass == 0) with
     | .keep => pure ()
     | .notice =>
       notices := notices.push (RunDisk.noticeText d)
-      st := { st with docs := st.docs.set! i { d with diskNoticed := now } }
+      let t := match now with | .file id | .other id => some id.mtime | .absent => none
+      st := { st with docs := st.docs.set! i { d with diskNoticed := t } }
     | .gone =>
       notices := notices.push (RunDisk.goneText d)
       st := { st with docs := st.docs.set! i (RunDisk.goneDoc d) }
     | .reload =>
+      -- a read that fails keeps the tab's text, says why once, and makes the next save ask
+      let failed (why : String) : Array String × State :=
+        (notices.push (RunDisk.failedText d why),
+          { st with docs := st.docs.set! i (RunDisk.failedDoc d now why) })
       try
         let (doc, buf) ← Document.load d.doc.path
-        if doc.loadError.isNone then
+        match doc.loadError with
+        | none =>
           st := { st with docs := st.docs.set! i (RunDisk.reloadDoc d doc buf) }
           reloaded := reloaded.push d.tabName
           if i == st.active && pass == 0 then changedActive := true
-      catch _ => pure ()
+        | some why => (notices, st) := failed why
+      catch e => (notices, st) := failed (toString e)
    if pass == 1 then st := st.swapped
   if !reloaded.isEmpty then
     st := { (st.setGit fun g => { g with want := true }) with

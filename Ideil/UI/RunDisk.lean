@@ -16,20 +16,28 @@ open tabs, so the Comparator audit and the diff view never certify stale text. T
 * every `pollMs`, for every open tab, shown or not (a tab that is not shown must not keep a mark
   for text that is no longer the file's, and a terminal gets no focus events), and at once when
   the window regains the focus, the active tab changes, on F5 / "Sidebar: Refresh", and before a
-  diff or an audit (`Cmd.checkDisk`, run by the shell, which stats the files);
-* a text tab whose file's mtime differs from the one recorded at load / last save
-  (`Document.mtime`, seconds and nanoseconds) is **reloaded** when unmodified (cursor and scroll
-  kept where the new text allows, undo history dropped, the engine re-runs);
+  diff or an audit (`Cmd.checkDisk`, run by the shell, which looks at the files:
+  `Ideil.Rt.IO.observe`);
+* a text tab whose path no longer holds the file it recorded at load / last save
+  (`Document.recorded`: the modification time, device, inode and size), or holds a file where
+  the tab recorded none (it was opened on a missing path, or saw its file go), is **reloaded**
+  when unmodified (cursor and scroll kept where the new text allows, undo history dropped, the
+  engine re-runs);
 * a **modified** one gets the one-line notice `<name>: file changed on disk (Revert File to
-  reload)` once per disk change; `File: Revert File` reloads it (dropping the changes);
+  reload)` once per disk change; `File: Revert File` reloads it (dropping the changes); its next
+  save asks (Overwrite / Revert / Cancel);
+* a reload that fails (the new file is not UTF-8, too large, a folder, ...) keeps the tab's text,
+  which then counts as modified, with the notice `<name>: the file on disk can no longer be read
+  (<reason>); the tab keeps its text`, once (`failedDoc`, `EditorDoc.reloadFailed`); its next save
+  asks before overwriting the file;
 * a tab whose file is **gone** (deleted, or moved away) keeps its text, which is now the only
   copy: the tab counts as modified, with the notice `<name>: file deleted on disk (Save writes it
   again)`, so nothing says of it that a saved version was checked.
 
-A file is taken as changed by its modification time alone (seconds and nanoseconds): one
-replaced by another file that carries the same time to the nanosecond is not noticed.
+A file replaced by another that carries the same modification time to the nanosecond, the same
+size and the same inode is not noticed.
 
-`decide` and `reloadDoc` are pure; `App.checkDisk` does the stat / read.
+`decide`, `reloadDoc` and `failedDoc` are pure; `App.checkDisk` does the look and the read.
 
 Also here: `File: New File` (an untitled tab) and the Save As prompt an untitled tab's Save opens.
 -/
@@ -56,19 +64,23 @@ namespace RunDisk
 `Shell.diskPollMs`). -/
 def pollMs : Nat := 2000
 
-/-- What to do with tab `d` when its file's mtime is now `now` (`none`: no such file).
-`force` (Revert File) reloads a modified tab too. A file that is gone is `gone` once, whether
-the tab was modified or not. -/
-def decide (d : EditorDoc) (now : Option (Nat × Nat)) (force : Bool := false) : DiskAction :=
-  if d.kind != .text || !d.doc.existed || d.doc.loadError.isSome then .keep else
-  match now with
-  | none =>
-    -- gone since it was loaded or saved (said once: the tab then records no file time)
-    if d.doc.mtime.isNone then .keep else .gone
-  | some t =>
+/-- What to do with tab `d` when its path now holds `now` (`Ideil.Rt.IO.observe`). `force`
+(Revert File) reloads a modified tab too. A file that is gone is `gone` once, whether the tab was
+modified or not; a file found where the tab recorded none is a change like any other. An untitled
+tab, a tab that is not text and one that never loaded its file are kept. -/
+def decide (d : EditorDoc) (now : Found) (force : Bool := false) : DiskAction :=
+  if d.kind != .text || d.isUntitled || d.doc.loadError.isSome then .keep else
+  match now, d.doc.recorded with
+  | .absent, .absent => .keep
+  -- gone since it was loaded or saved (said once: the tab then records no file)
+  | .absent, .file _ => .gone
+  | .file id, r | .other id, r =>
+    let known := match now, r with
+      | .file _, .file st => st.matches id
+      | _, _ => false
     if force then .reload
-    else if d.doc.mtime == some t then .keep
-    else if d.doc.dirty then (if d.diskNoticed == some t then .keep else .notice)
+    else if known then .keep
+    else if d.doc.dirty then (if d.diskNoticed == some id.mtime then .keep else .notice)
     else .reload
 
 /-- The status notice for a modified tab `d` whose file changed on disk. -/
@@ -80,10 +92,25 @@ def goneText (d : EditorDoc) : String :=
   s!"{d.tabName}: file deleted on disk (Save writes it again)"
 
 /-- Tab `d` after its file went away: its text is the only copy, so it has unsaved changes
-(until a save writes the file again), and no file time is recorded for it. -/
+(until a save writes the file again), and it records no file (`Recorded.absent`: a file that
+appears there later is a change the next save asks about). -/
 def goneDoc (d : EditorDoc) : EditorDoc :=
-  { d with doc := { d.doc with dirty := true, mtime := none }, savedLines := none,
-           diskNoticed := none, overwriteArmed := false }
+  { d with doc := { d.doc with dirty := true }.withRecorded .absent, savedLines := none,
+           diskNoticed := none, overwriteArmed := false, conflictFound := none }
+
+/-- The status notice for tab `d` whose file changed on disk into something that could not be
+read, for the reason `why`. -/
+def failedText (d : EditorDoc) (why : String) : String :=
+  s!"{d.tabName}: the file on disk can no longer be read ({why}); the tab keeps its text"
+
+/-- Tab `d` after a read of its changed file (found as `now`) failed for the reason `why`: it
+keeps its text, which is no longer the file's, so it counts as modified; it keeps what it
+recorded of the old file, so its next save finds another file there and asks before
+overwriting; the notice is said once for this change of the disk (`diskNoticed`). -/
+def failedDoc (d : EditorDoc) (now : Found) (why : String) : EditorDoc :=
+  let t := match now with | .file id | .other id => some id.mtime | .absent => none
+  { d with doc := { d.doc with dirty := true }, savedLines := none, diskNoticed := t,
+           reloadFailed := some why, overwriteArmed := false, conflictFound := none }
 
 /-- Tab `d` with the text just read from disk (`doc`, `buf`): the cursor and the first shown
 line stay where the new text allows; the undo history (of the old text) is dropped; git hunks
@@ -94,7 +121,8 @@ def reloadDoc (d : EditorDoc) (doc : Document) (buf : Buffer) : EditorDoc :=
   { t with doc := { doc with displayName := d.doc.displayName }, undo := {},
            anchor := none, scrollLine := min d.scrollLine (b.lineCount - min b.lineCount 1),
            scrollSub := if d.scrollLine + 1 < b.lineCount then d.scrollSub else 0,
-           savedLines := none, overwriteArmed := false, diskNoticed := none,
+           savedLines := none, overwriteArmed := false, conflictFound := none,
+           diskNoticed := none, reloadFailed := none,
            gitHunks := none, abbrev? := none, declFresh := none }
 
 /-! ### File > New File -/
@@ -126,8 +154,10 @@ def saveAsPath (s : State) (answer : String) : System.FilePath :=
   if p.isAbsolute then p
   else if s.tree.root.toString.isEmpty then s.absPath p else s.tree.root / p
 
-/-- Save of an untitled tab: ask for the path, then give the tab that path and save it (an
-existing file is not overwritten). -/
+/-- Save of an untitled tab: ask for the path, then save the tab there (`Cmd.saveAs`). Nothing
+at that path is ever replaced without a question: when a file is there (or appears before the
+write) the shell asks `replaceDialog`, and the tab keeps its untitled name until a write
+succeeds. -/
 def saveUntitled (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | none =>
@@ -141,14 +171,24 @@ def saveUntitled (s : State) : State × Array Cmd :=
     let p := saveAsPath s ans
     if s.allDocs.any (fun d => s.absPath d.doc.path == p) then  -- in either editor group
       s.say s!"{p} is open in another tab"
-    else
-      let s := s.modifyDoc fun d =>
-        let d := d.withPath p p.toString
-        { d with untitled := false, doc := { d.doc with existed := false, mtime := none } }
-      -- Save As picks the language of the new name
-      let s := s.modifyDoc fun d => let d' := d.withLang;
-        { d' with hl := d'.hl.reset d'.lang }
-      (s, #[.save, .docSwitched])
+    else (s, #[.saveAs p .absent])
+
+/-- The active untitled tab named `p` by a Save As that wrote it: no longer untitled, recording
+no file yet (the shell's save gives it the file it wrote), in the language of its new name. -/
+def adoptPath (s : State) (p : System.FilePath) : State :=
+  let s := s.modifyDoc fun d =>
+    let d := d.withPath p p.toString
+    { d with untitled := false, doc := { d.doc with existed := false }.withRecorded .absent }
+  s.modifyDoc fun d => let d' := d.withLang; { d' with hl := d'.hl.reset d'.lang }
+
+/-- The question of a Save As onto `p`, where the file `found` is (as macOS's save panel asks
+it): `[Replace] [Cancel]`, Cancel selected. -/
+def replaceDialog (p : System.FilePath) (found : Found) : Dialog :=
+  let name := p.fileName.getD p.toString
+  { title := "Save As",
+    body := #[s!"“{name}” already exists. Do you want to replace it?",
+      "Replacing it will overwrite its current contents."],
+    buttons := #[("Replace", .saveAsReplace p found), ("Cancel", .cancel)], sel := 1 }
 
 /-- `Revert File`, `New File` and the Save of an untitled tab; `none` for the other commands (and
 for the Save of a tab that has a file). -/

@@ -417,10 +417,13 @@ def trashWith (t : Option String) (p : System.FilePath) : IO Unit := do
     let name := p.fileName.getD "item"
     for n in [1:trashNameTries + 1] do
       let dst := (d : System.FilePath) / trashName name n
-      -- taken by anything, a dangling link included
+      -- taken by anything, a dangling link included: the move is exclusive, so a name taken
+      -- meanwhile is never replaced
       if (← try discard <| Ideil.Rt.IO.lstat dst; pure true catch _ => pure false) then continue
-      Ideil.Rt.IO.rename p dst
-      return
+      try Ideil.Rt.IO.renameExclusive p dst; return
+      catch e => match e with
+        | .alreadyExists .. => continue
+        | _ => throw e
     throw (IO.userError s!"the Trash folder {d} has no free name for {name}")
   let trash : Ideil.Rt.IO.SpawnArgs :=
     { cmd := "/usr/bin/trash", args := #[p.toString], stdin := .null }

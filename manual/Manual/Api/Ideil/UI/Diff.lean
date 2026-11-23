@@ -21,6 +21,10 @@ shortTitle := "UI.Diff"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-workspace"}[Around the Editor]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
+`disk_keep_file`
+
 {apiModule Ideil.UI.Diff}
 
 # Types

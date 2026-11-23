@@ -18,6 +18,7 @@ because the tests drive the app from outside as a black box through a pseudo-ter
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -269,6 +270,55 @@ class UnsavedWorkTest(unittest.TestCase):
         a.wait_for(r"You are deleting a\.lean with unsaved changes")
         a.send_keys("<Left><Enter>")
         a.wait_for(r"Moved a\.lean to the Trash")
+
+    # -- A file that changed on disk into something that cannot be read --------
+
+    def test_failed_reload_keeps_the_text_and_save_asks(self):
+        """The shown, saved file is replaced on disk by bytes that are not UTF-8: the tab says so
+        once, keeps its text, counts as modified, and Ctrl-S asks before overwriting the file,
+        whose bytes stay."""
+        a = self.start()
+        a.wait_for(r"def a := 1")
+        bad = b"def a := 2 -- \xff\xfe\n"
+        with open(self.path, "wb") as f:
+            f.write(bad)
+        a.wait_for(r"a\.lean: the file on disk can no longer be read \(not valid UTF-8 text\)",
+                   timeout=10)
+        a.wait_for(r"a\.lean\*")
+        self.assertIn("def a := 1", a.text())
+        a.send_keys("<C-s>")
+        a.wait_for(r"changed on disk since it was opened")
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), bad)
+
+    def test_failed_reload_takes_the_tick_back(self):
+        """With the real engine: a checked file's tab shows `✓✓`; the file is replaced by a false
+        theorem in bytes that are not UTF-8; within a few seconds the tab stops showing `✓✓`
+        and says why."""
+        from test_verdict_ground import TOOLCHAIN, marks  # noqa: E402
+        lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
+        with open(os.path.join(self.proj, "lean-toolchain"), "w") as f:
+            f.write(TOOLCHAIN)
+        with open(os.path.join(self.proj, "lakefile.toml"), "w") as f:
+            f.write('name = "p"\ndefaultTargets = ["A", "C"]\n[[lean_lib]]\nname = "A"\n'
+                    '[[lean_lib]]\nname = "C"\n')
+        apath = os.path.join(self.proj, "A.lean")
+        with open(apath, "w") as f:
+            f.write("theorem t : 1 + 1 = 2 := rfl\n")
+        # a second tab, so the tab row (where the marks are read) is shown
+        cpath = os.path.join(self.proj, "C.lean")
+        with open(cpath, "w") as f:
+            f.write("theorem c : 1 = 1 := rfl\n")
+        r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        a = App([apath, cpath], 170, 34, env={"IDEIL_HOME": self.home, "IDEIL_ENGINE": "supervised",
+                                       "IDEIL_STATUS_BAR": "off"})
+        self.apps.append(a)
+        a.wait_for(r"A\.lean ✓✓", timeout=180)
+        with open(apath, "wb") as f:
+            f.write(b"theorem t : 1 + 1 = 3 := rfl -- \xff\xfe\n")
+        a.wait_for(r"A\.lean: the file on disk can no longer be read", timeout=10)
+        a.wait_until(lambda x: marks(x, ["A.lean"])[0] != "✓✓", "the tick taken back", 5)
 
 
 if __name__ == "__main__":

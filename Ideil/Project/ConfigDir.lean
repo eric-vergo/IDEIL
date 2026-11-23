@@ -303,7 +303,7 @@ def writeText (f : System.FilePath) (text : String) : IO Bool := do
         if ← Ideil.Rt.IO.fileExists f then pure (← canonical f.toString) else pure f
       if let some d := f.parent then Ideil.Rt.IO.mkdirAll d
       sweepTemps f
-      Ideil.Rt.IO.writeDurable f text.toUTF8 (← tempFor f)
+      discard <| Ideil.Rt.IO.writeDurable f text.toUTF8 (some (← tempFor f))
       return true
     catch _ => return false
 

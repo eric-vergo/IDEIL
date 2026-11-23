@@ -22,6 +22,10 @@ shortTitle := "Core.Document"
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
 {ref "arch-ui-state"}[State and Events]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
+`disk_keep_file`
+
 {apiModule Ideil.Core.Document}
 
 # Types
@@ -45,5 +49,11 @@ tag := "api-Ideil.Core.Document-defs"
 {apiDecl Ideil.Core.Document.toLf}
 
 {apiDecl Ideil.Core.Document.fromLf}
+
+{apiDecl Ideil.Core.Document.recorded}
+
+{apiDecl Ideil.Core.Document.withRecorded}
+
+{apiDecl Ideil.Core.Document.withFile}
 
 {apiDecl Ideil.Core.Document.relativeName}
