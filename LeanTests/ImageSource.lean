@@ -6,6 +6,7 @@ import LeanTests.Support.Check
 import LeanTests.Support.Events
 import Ideil.UI.Update
 import Ideil.UI.App.Files
+import Ideil.UI.ImageManifest
 import Ideil.UI.Panel
 
 /-!
@@ -79,17 +80,43 @@ def run (check : Check) : IO Unit := do
     ((ImageSource.read? png).map (·.line) == (ImageSource.read? svg).map (·.line))
   -- 2. the manifest's verdicts
   let manifest ← IO.FS.readFile (dir / "manifest.json")
+  let mb := manifest.toUTF8
   let rel := "Example/Figures/Example.divisorGraph.png"
   let sha := Ideil.Rt.sha256Bytes png
-  ck "manifest: the fixture is verified"
-    (ImageSource.manifestVerdict manifest rel sha == .verified)
-  ck "manifest: another hash is stale"
-    (ImageSource.manifestVerdict manifest rel (Ideil.Rt.sha256Bytes svg) == .stale)
-  ck "manifest: an unlisted path" (ImageSource.manifestVerdict manifest "x.png" sha == .notListed)
+  let some pngSrc := ImageSource.read? png | check "manifest: the fixture has a record" false ""
+  let verdict (m : String) (r s : String) := ImageSource.manifestVerdict m.toUTF8 r s pngSrc
+  ck "manifest: the fixture parses (every file listed once)"
+    ((ImageManifest.parse mb).toOption.map (·.size) == some 16)
+    s!"{match ImageManifest.parse mb with | .ok es => toString es.size | .error e => e}"
+  ck "manifest: the fixture is verified" (verdict manifest rel sha == .verified)
+  ck "manifest: another hash is stale" (verdict manifest rel (Ideil.Rt.sha256Bytes svg) == .stale)
+  ck "manifest: an unlisted path" (verdict manifest "x.png" sha == .notListed)
   ck "manifest: a path with a quote is not matched"
-    (ImageSource.manifestVerdict manifest (rel ++ "\",\"sha256\":\"" ++ sha) sha == .notListed)
-  ck "manifest: another JSON file is not a manifest"
-    (ImageSource.manifestVerdict "{\"files\":[]}" rel sha == .notListed)
+    (verdict manifest (rel ++ "\",\"sha256\":\"" ++ sha) sha == .notListed)
+  ck "manifest: another JSON file is not a manifest" (verdict "{\"files\":[]}" rel sha == .notListed)
+  -- the manifest is parsed, not matched as text: each of these is refused as a whole
+  let entryLine := ((manifest.splitOn "\n").find? (·.contains s!"\"path\":\"{rel}\"")).getD ""
+  let entry := (entryLine.trimAscii.toString.dropEndWhile (· == ',')).toString
+  let only (es : List String) : String :=
+    s!"\{\"format\":\"pilean-manifest-1\",\"files\":[{",".intercalate es}]}"
+  ck "manifest: the one entry alone is verified" (verdict (only [entry]) rel sha == .verified)
+    entry
+  ck "manifest: a path listed twice is invalid" (verdict (only [entry, entry]) rel sha == .invalid)
+  ck "manifest: a repeated key is invalid"
+    (verdict (only [entry.replace "{\"path\"" s!"\{\"sha256\":\"{sha}\",\"path\""]) rel sha
+      == .invalid)
+  ck "manifest: text after the object is invalid"
+    (verdict (only [entry] ++ "{}") rel sha == .invalid)
+  ck "manifest: an entry without its source record is invalid"
+    (verdict (only [entry.replace ",\"decl\":\"Example.divisorGraph\"" ""]) rel sha == .invalid)
+  ck "manifest: a hash written in a second string field is not the entry's"
+    (verdict (only [entry.replace s!"\"sha256\":\"{sha}\""
+      s!"\"sha256\":\"{String.ofList (List.replicate 64 '0')}\",\"note\":\"\\\"sha256\\\":\\\"{sha}\\\"\""]) rel sha
+      == .stale)
+  ck "manifest: the hash with another source record differs"
+    (verdict (only [entry.replace "\"line\":" "\"line\":1"]) rel sha == .differs)
+  ck "manifest: nested past the reader's depth is invalid"
+    (verdict (only [entry] ++ String.ofList (List.replicate 20 '[')) rel sha == .invalid)
   -- through the shell, on copies
   let tmp : System.FilePath := s!"/tmp/ideil-image-source-{← IO.monoNanosNow}"
   let site := tmp / "site"
@@ -99,6 +126,8 @@ def run (check : Check) : IO Unit := do
   let info? := (← probeImage (site / rel)).toOption
   ck "shell: a listed image is verified"
     ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified) s!"{repr info?}"
+  ck "shell: the tab keys its picture by the SHA-256 of the bytes it read"
+    ((info?.bind (·.textureKey)) == some (sha ++ ".png")) s!"{info?.map (·.sha)}"
   -- inside a workspace below the manifest's folder: nothing above the workspace is read
   let inner := (← probeImage (site / rel) (root := (site / "Example").toString)).toOption
   ck "shell: the manifest lookup stops at the workspace folder (one above it is not read)"
@@ -107,6 +136,20 @@ def run (check : Check) : IO Unit := do
   let atTop := (← probeImage (site / rel) (root := site.toString)).toOption
   ck "shell: a manifest at the workspace's top is read"
     ((atTop.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified)
+  -- a link inside the workspace to a folder outside it that holds a listed image and its manifest
+  IO.FS.createDirAll (tmp / "ws")
+  discard <| IO.Process.output
+    { cmd := "/bin/ln", args := #["-s", site.toString, (tmp / "ws" / "lnk").toString] }
+  let viaLink := (← probeImage (tmp / "ws" / "lnk" / rel) (root := (tmp / "ws").toString)).toOption
+  ck "shell: through a link leading out of the workspace no manifest is read"
+    ((viaLink.bind (·.source)).map (·.verdict) == some ManifestVerdict.notLooked)
+    s!"{repr (viaLink.bind (·.source))}"
+  -- the workspace named through a link to its real folder: the bound is its real top
+  discard <| IO.Process.output
+    { cmd := "/bin/ln", args := #["-s", site.toString, (tmp / "siteLink").toString] }
+  let named := (← probeImage (site / rel) (root := (tmp / "siteLink").toString)).toOption
+  ck "shell: a workspace named through a link is bounded by its real folder"
+    ((named.bind (·.source)).map (·.verdict) == some ManifestVerdict.verified)
   IO.FS.writeBinFile (site / rel) (setByte png (png.size - 20) 1)
   let info? := (← probeImage (site / rel)).toOption
   ck "shell: a changed image is stale"
@@ -117,17 +160,44 @@ def run (check : Check) : IO Unit := do
     ((info?.bind (·.source)).map (·.verdict) == some ManifestVerdict.noManifest)
   let info? := (← probeImage "tests/fixtures/img/a.png").toOption
   ck "shell: an ordinary PNG has no record" (info?.isSome && (info?.bind (·.source)).isNone)
+  -- a header that asks for more pixels than an image tab decodes is refused before decoding
+  let huge := (pngWith good).set! 18 0x9C |>.set! 17 0x40 |>.set! 22 0x9C |>.set! 21 0x40
+  IO.FS.writeBinFile (tmp / "huge.png") huge
+  let r ← probeImage (tmp / "huge.png")
+  ck "shell: a 40000×40000 header is refused before anything is decoded"
+    (match r with | .error why => (why.splitOn "too large to show").length == 2 | .ok _ => false)
+    (match r with | .error why => why | .ok i => i.dimText)
   -- opening an image whose tab is open reads it again: the verdict is of the file as it is now
   let s0 : State := {}
   let (s1, _) := s0.openImageChecking (site / rel) 1
   let (s2, _) := s1.imageProbedMsg 1 (site / rel)
-    (some { w := 1, h := 1, format := "PNG", source := none }) ""
+    (some { w := 1, h := 1, format := "PNG", source := some { pngSrc with verdict := .verified },
+            sha }) ""
   let (s3, _) := s2.openImageChecking (site / rel) 2
   let waits := s3.docs.any fun d => match d.kind with
-    | .image i => i.checking == some 2
+    | .image i => i.checking == some 2 && i.source.isNone
     | _ => false
-  ck "shell: opening an image that has a tab reads it again (its verdict is current)"
+  ck "shell: opening an image that has a tab reads it again (its verdict goes until then)"
     (s3.docs.size == s2.docs.size && waits) s!"{s3.docs.size}"
+  -- a file that changed on disk: its tab waits for a new probe, with no picture and no verdict
+  let gui2 := { s2 with isGui := true, cols := 100, rows := 32 }
+  ck "shell: the GUI draws a shown image tab from the bytes its probe hashed"
+    ((images gui2 (layout gui2)).map (·.key) == #[sha ++ ".png"])
+    s!"{(images gui2 (layout gui2)).map (·.key)}"
+  let (s4, _) := s2.imagesChangedMsg #[(site / rel, 3)]
+  let gui4 := { s4 with isGui := true, cols := 100, rows := 32 }
+  let dropped := s4.docs.any fun d => match d.kind with
+    | .image i => i.checking == some 3 && i.source.isNone && i.textureKey.isNone
+    | _ => false
+  ck "shell: a changed image file drops its verdict and picture until it is read again"
+    (dropped && (images gui4 (layout gui4)).isEmpty) ""
+  -- the probe of a shown tab finds no picture now: the tab stays, unreadable, no verdict
+  let (s5, _) := s4.imageProbedMsg 3 (site / rel) none "Example.divisorGraph.png does not exist"
+  let kept := s5.docs.any fun d => match d.kind with
+    | .image i => i.unreadable.isSome && i.source.isNone && i.textureKey.isNone
+    | _ => false
+  ck "shell: a shown image that cannot be read again keeps its tab, with no picture or verdict"
+    (s5.docs.size == s2.docs.size && kept) s5.message
   IO.FS.removeDirAll tmp
   -- 3. hostile files
   ck "hostile: a built PNG with the fields is read" ((ImageSource.read? (pngWith good)).isSome)

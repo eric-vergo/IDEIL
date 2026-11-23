@@ -8,7 +8,8 @@ import Ideil.UI.ImageSource
 # Images: header probing and the zoom state
 
 Pure. `Image.probe?` reads the width, height and format from the first bytes of a PNG, GIF, BMP
-or JPEG file (no decoding: the GUI's raylib loads the texture, `c/ideil_gui_image.c`). An image
+or JPEG file (no decoding: the GUI's raylib decodes the bytes the shell read and hashed,
+`c/ideil_gui_image.c`; `withinBudget` bounds what it may be asked to decode). An image
 tab is a read-only `EditorDoc` of kind `DocKind.image info` (`Ideil.UI.RunImage`); its zoom is
 `EditorDoc.img`.
 
@@ -36,6 +37,15 @@ structure ImageInfo where
   tab then shows "checking…" and no picture, and only that probe's answer fills it in
   (`State.imageProbedMsg`). `none` once the header was read. -/
   checking : Option Nat := none
+  /-- The lower-case hexadecimal SHA-256 of the file's bytes as the probe read them, once: the
+  bytes the header above, the source record, the manifest's verdict and the GUI's picture are all
+  about (`App.Files.probeImage`; the picture is decoded from those same bytes, keyed by this
+  hash, `textureKey`). `""` while none were read. -/
+  sha : String := ""
+  /-- Why the file, read again after it changed on disk, is no picture now (it vanished, is being
+  written, is no image): the tab stays open without a picture, a source line or a verdict until
+  the file reads as an image again. -/
+  unreadable : Option String := none
 deriving Repr, BEq, Inhabited
 
 /-- An image tab's zoom. -/
@@ -111,6 +121,24 @@ def probe? (b : ByteArray) : Option (Nat × Nat × String) :=
     else none
   r.filter fun (w, h, _) => w > 0 && h > 0
 
+/-- The longest side an image tab decodes, in pixels (the GPU's largest texture side). -/
+def maxSide : Nat := 16384
+
+/-- The most pixels an image tab decodes (64 Mpx: 256 MiB as RGBA). A header that says more is
+refused before anything is decoded, so a small file cannot make the GUI allocate more. -/
+def maxPixels : Nat := 64 * 1024 * 1024
+
+/-- Whether a picture of `w` × `h` pixels is within `maxSide` and `maxPixels`. -/
+def withinBudget (w h : Nat) : Bool := w ≤ maxSide && h ≤ maxSide && w * h ≤ maxPixels
+
+/-- The file extension raylib decodes the format `f` (`ImageInfo.format`) by. -/
+def extOf (f : String) : String :=
+  match f with
+  | "PNG" => ".png"
+  | "GIF" => ".gif"
+  | "BMP" => ".bmp"
+  | _ => ".jpg"
+
 /-- `12 KB`, `75 B`, `1.5 MB`. -/
 def bytesText (n : Nat) : String :=
   if n < 1024 then s!"{n} B"
@@ -134,6 +162,12 @@ def zoomOut (pct : Nat) : Nat :=
 def scaleText (pct : Nat) : String := if pct == 0 then "fit" else s!"{pct}%"
 
 end Image
+
+/-- The key of the GUI's picture of these bytes: their SHA-256 and the format's extension
+(`Image.extOf`); `none` without bytes read, or when the file is unreadable now. -/
+def ImageInfo.textureKey (i : ImageInfo) : Option String :=
+  if i.sha.isEmpty || i.unreadable.isSome || i.checking.isSome then none
+  else some (i.sha ++ Image.extOf i.format)
 
 /-- `640×480 PNG`. -/
 def ImageInfo.dimText (i : ImageInfo) : String := s!"{i.w}×{i.h} {i.format}"
