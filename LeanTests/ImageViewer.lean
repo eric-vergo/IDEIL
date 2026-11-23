@@ -88,7 +88,9 @@ def run (check : Check) : IO Unit := do
     "b.JPG" &&
     !FileTree.hiddenFile "c.gif" && FileTree.hiddenFile "IDEiL.icns") ""
   -- 3. the tab
-  let info : ImageInfo := { w := 2, h := 3, format := "PNG" }
+  -- the hash of the bytes the probe read: the GUI's picture is keyed by it
+  let sha := String.ofList (List.replicate 64 'a')
+  let info : ImageInfo := { w := 2, h := 3, format := "PNG", sha }
   let s0 : State := { cols := 80, rows := 24 }
   let (s, cs) := s0.openImageDoc (img / "a.png") (some info) 80
   check "open: a read-only image tab, active"
@@ -144,8 +146,8 @@ def run (check : Check) : IO Unit := do
   let ims := (render g 80 24).images
   check "View.images: the text area minus the toolbar and status rows"
     (ims ==
-      #[{ path := (img / "a.png").toString, x := gl.text.x, y := gl.text.y + 1, w := gl.text.w,
-          h := gl.text.h - 2 }])
+      #[{ path := (img / "a.png").toString, key := sha ++ ".png", x := gl.text.x,
+          y := gl.text.y + 1, w := gl.text.w, h := gl.text.h - 2 }])
     s!"{repr ims} {repr gl.text}"
   check "View.images: none under an overlay"
     ((render (g.openQuickPick .commands) 80 24).images.isEmpty) ""
