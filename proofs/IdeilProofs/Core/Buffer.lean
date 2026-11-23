@@ -505,7 +505,51 @@ theorem backspace_split (b : Buffer) (h : 1 ≤ b.lines.size) :
         #[String.ofList (cs.take b.cur.col), String.ofList (cs.drop b.cur.col)] ++
         b.lines.extract (b.cur.line + 1) b.lines.size } : Buffer).setCursor ⟨b.cur.line + 1, 0⟩
     split.backspace.lines = b.lines ∧ split.backspace.cur = b.cur := by
-  sorry
+  intro cs split
+  obtain ⟨hl, hc⟩ := cur_bounds b h
+  generalize hp : b.cur = p at hl hc
+  generalize hL : b.getLine p.line = line at hc
+  have hget : b.lines[p.line]'hl = line := by
+    rw [← hL]; simp [Buffer.getLine, Array.getD, hl]
+  have hcs : line.toList.length = line.length := String.length_toList
+  let l := String.ofList (line.toList.take p.col)
+  let r := String.ofList (line.toList.drop p.col)
+  have hlr : l ++ r = line := by
+    simp only [l, r, ← String.ofList_append, List.take_append_drop, String.ofList_toList]
+  have hll : l.length = p.col := by simp [l]; omega
+  let L1 := b.lines.extract 0 p.line ++ #[l, r] ++ b.lines.extract (p.line + 1) b.lines.size
+  have hL1s : L1.size = b.lines.size + 1 := by simp [L1]; omega
+  have hm : min p.line b.lines.size = p.line := by omega
+  have hL1a : L1.getD p.line "" = l := by
+    simp [L1, Array.getD, hm]
+  have hL1b : L1.getD (p.line + 1) "" = r := by
+    simp [L1, Array.getD, hm]
+    intro; omega
+  have hB : split = ({ b with lines := L1 } : Buffer).setCursor ⟨p.line + 1, 0⟩ := by
+    simp only [split, cs]
+    rw [hp, hL]
+  have hBcur : split.cur = ⟨p.line + 1, 0⟩ := by
+    rw [hB]
+    let B0 : Buffer := { b with lines := L1 }
+    have e := clamp_of_le B0 ⟨p.line + 1, 0⟩ (by simp [B0, hL1s]; omega) (by simp)
+    show B0.clamp (B0.clamp _) = _
+    rw [e, e]
+  have hBl : split.lines = L1 := by rw [hB]; rfl
+  rw [backspace_def]
+  dsimp only
+  rw [hBcur]
+  simp only [Nat.lt_irrefl, ↓reduceIte, show p.line + 1 > 0 from Nat.succ_pos _,
+    Nat.add_sub_cancel, Buffer.getLine, hBl, hL1a, hL1b, hlr, Buffer.lineLen, hll]
+  have hlines : (L1.eraseIdxIfInBounds (p.line + 1)).set! p.line line = b.lines := by
+    rw [← hget]; exact join_split b.lines p.line l r hl
+  rw [hlines]
+  refine ⟨rfl, ?_⟩
+  let B2 : Buffer := { split with lines := b.lines }
+  have e := clamp_of_le B2 ⟨p.line, p.col⟩ (by simp [B2, hl])
+    (by simp only [B2, Buffer.getLine] at hL ⊢; rw [hL]; exact hc)
+  show B2.clamp (B2.clamp _) = _
+  rw [e, e]
+
 /-- Deleting the range an insertion without a line break just filled (from the old cursor to the
 new one) gives back the lines. -/
 theorem insertInline_deleteRange (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :

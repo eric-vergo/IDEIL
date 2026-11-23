@@ -8,10 +8,9 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 
 A `SplitView` is a row (or a column) of views, each with a minimum, an optional maximum, a layout
 `Priority`, a snap flag and a size. It answers the questions a workbench layout asks: how a new
-container size is shared out (`layout`), how a pane is resized from code (`resizeView`) or by a
-dragged sash (`dragStart`, `dragTo`, `dragEnd`), how a pane is hidden and shown again at the
-size it had (`setViewVisible`, the cached size), and how sizes are made equal
-(`distributeViewSizes`). The unit is whatever the caller uses: points in the GUI, cells in the
+container size is shared out (`layout`), how a pane is resized by a dragged sash (`dragStart`,
+`dragTo`, `dragEnd`; a snap view hidden and shown again at the size it had, the cached size), and
+how sizes are made equal (`distributeViewSizes`). The unit is whatever the caller uses: points in the GUI, cells in the
 terminal.
 
 **Not proportional** (VS Code's workbench grid: the root row and the editor column): a new
@@ -21,7 +20,7 @@ infoview (Low) keep their widths until the editor is at its minimum, and the edi
 does not move.
 
 **Proportional** (VS Code's editor-group grid): each view keeps the share of the container it had
-when the proportions were last saved (after a sash drag, a `resizeView`, a show or hide), rounded
+when the proportions were last saved (after a sash drag), rounded
 to a whole unit and clamped; what rounding and clamping leave over goes out by priority. So a
 split's ratio survives any window size.
 
@@ -45,8 +44,7 @@ layout depends only on the saved proportions and the size.
 * `SplitView`: the views and the container size; `contentSize`, `minimumSize`, `maximumSize`
   (what a split view nested in another one reports as its own limits), `sizes`, `offsets`.
 * `SplitView.layout`, `SplitView.laidOut`, `SplitView.distributeEmptySpace`,
-  `SplitView.relayout`, `SplitView.resizeView`, `SplitView.setViewVisible`,
-  `SplitView.distributeViewSizes`, `SplitView.ofViews`, `SplitView.proportionalOf`.
+  `SplitView.relayout`, `SplitView.distributeViewSizes`, `SplitView.ofViews`, `SplitView.proportionalOf`.
 * `SplitView.fixedItem`, `SplitView.item`: a fixed view, a view shown or hidden at a size.
 * `SplitView.Drag`, `SplitView.dragStart`, `SplitView.dragTo`, `SplitView.dragEnd`: a sash drag.
 * `SplitView.Part`: the workbench part table (activity bar fixed; side bar Low, 170, snap;
@@ -65,7 +63,7 @@ sides of a sash, sash enablement and the DOM (`layoutViews` here only computes `
 
 The algorithms are ported (logic, not text) from Code-OSS,
 `src/vs/base/browser/ui/splitview/splitview.ts` (`SplitView.layout`, `resize`,
-`distributeEmptySpace`, `relayout`, `resizeView`, `setViewVisible`, `distributeViewSizes`,
+`distributeEmptySpace`, `relayout`, `distributeViewSizes`,
 `saveProportions`, `onSashStart`, `onSashChange`, `findFirstSnapIndex`, `ViewItem.setVisible`)
 and `src/vs/base/common/arrays.ts` (`pushToStart`, `pushToEnd`); the part table from
 `src/vs/workbench/browser/layout.ts` and the parts under `src/vs/workbench/browser/parts/`
@@ -380,25 +378,6 @@ def laidOut (sv : SplitView) (size : Nat) : SplitView :=
     | some ps => ps == sv.items.map fun it => some it.size
   if sv.size == size && sv.contentSize == size && saved && sv.items.all within then sv
   else sv.layout size
-
-/-- Code-OSS `resizeView`: set view `index` to `size` (clamped to its limits and the container),
-then `relayout` with that view changed last. -/
-def resizeView (sv : SplitView) (index size : Nat) : SplitView :=
-  if sv.items.length ≤ index then sv else
-  let others := (List.range sv.items.length).filter (· != index)
-  let lows := sv.indexesOf .low others ++ [index]
-  let highs := sv.indexesOf .high others
-  let it := itemAt sv.items index
-  let hi := match it.maximum with | none => sv.size | some m => min m sv.size
-  let s := clampSize size it.minimum (some hi)
-  { sv with items := setSize sv.items index s }.relayout lows highs
-
-/-- Code-OSS `setViewVisible`: show (at the cached size) or hide view `index`, hand the difference
-to the others (that view last), save the proportions. -/
-def setViewVisible (sv : SplitView) (index : Nat) (visible : Bool) : SplitView :=
-  if sv.items.length ≤ index then sv else
-  let it := (itemAt sv.items index).setVisible visible
-  ({ sv with items := sv.items.set index it }.distributeEmptySpace (some index)).saveProportions
 
 /-- Code-OSS `distributeViewSizes`: every view that can change size gets the same size (their
 total divided equally, clamped), then `relayout`. -/

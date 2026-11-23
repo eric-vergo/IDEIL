@@ -23,9 +23,7 @@ saves a proportion for every group and not all 0 (`proportionalOf_proportioned`)
 clamps every group too. The hypotheses (`Starts`) are those starts, and no view's minimum above
 its maximum (`Sane`); a start within the limits (`InLimits`) is covered as well.
 
-Showing or hiding a view and resizing one from code (`setViewVisible`, `resizeView`) keep every
-view within its limits; those two are Code-OSS's API, ported with the rest, which only the tests
-call (the app does not show, hide or resize a view this way). Sash drags, and the rule that a
+Sash drags, and the rule that a
 window resize changes only the High view while it stays within its limits, are checked by the
 property tests (`LeanTests/SplitView.lean`) and not proved here.
 
@@ -40,9 +38,6 @@ property tests (`LeanTests/SplitView.lean`) and not proved here.
   proportion for every group.
 * `IdeilProofs.UI.Layout.SplitView.groups_inLimits`: the GUI's editor groups are within their
   limits after every layout.
-* `IdeilProofs.UI.Layout.SplitView.setViewVisible_inLimits`,
-  `IdeilProofs.UI.Layout.SplitView.resizeView_inLimits`: showing, hiding and resizing a view keep
-  every view within its limits.
 * `IdeilProofs.UI.Layout.SplitView.layout_layout_proportional`: a proportional layout depends only
   on the saved proportions and the size.
 -/
@@ -342,60 +337,6 @@ private theorem ok_setVisible (it : Item) (h : OK it) (visible : Bool) (s? : Opt
       simpa [InLimits, Item.minimum, Item.maximum] using this
     · refine ⟨h.1, ?_⟩
       simp [InLimits, Item.minimum, Item.maximum]
-
-/-- Showing or hiding a view keeps every view within its limits (the view comes back at its
-cached size clamped to its limits; the others take up the difference within theirs). This is
-Code-OSS's `setViewVisible`, ported with the split view; only the tests call it, the app does
-not. -/
-theorem setViewVisible_inLimits (sv : SplitView) (index : Nat) (visible : Bool)
-    (h : ∀ it ∈ sv.items, Sane it ∧ InLimits it) :
-    ∀ it ∈ (sv.setViewVisible index visible).items, InLimits it := by
-  have hok : ∀ it ∈ sv.items, OK it := h
-  suffices ∀ it ∈ (sv.setViewVisible index visible).items, OK it from fun it hit => (this it hit).2
-  unfold setViewVisible
-  split
-  · exact hok
-  · rw [saveProportions_items]
-    apply distribute_ok
-    intro it hit
-    rcases List.mem_or_eq_of_mem_set hit with hm | rfl
-    · exact hok it hm
-    · exact ok_setVisible _ ((all_ok_iff _).mp hok index) _ _
-
-/-- Resizing a view from code to any size keeps every view within its limits. This is Code-OSS's
-`resizeView`, ported with the split view; only the tests call it, the app does not. -/
-theorem resizeView_inLimits (sv : SplitView) (index size : Nat)
-    (h : ∀ it ∈ sv.items, Sane it ∧ InLimits it) :
-    ∀ it ∈ (sv.resizeView index size).items, InLimits it := by
-  have hok : ∀ it ∈ sv.items, OK it := h
-  suffices ∀ it ∈ (sv.resizeView index size).items, OK it from fun it hit => (this it hit).2
-  unfold resizeView
-  split
-  · exact hok
-  · rename_i hn
-    unfold relayout
-    dsimp only
-    rw [saveProportions_items]
-    apply distribute_ok
-    rw [all_ok_iff]
-    intro j
-    dsimp only
-    have hsh := setSize_shape sv.items index (clampSize size (itemAt sv.items index).minimum
-      (some (match (itemAt sv.items index).maximum with
-        | none => sv.size
-        | some m => min m sv.size)))
-    apply resizeCore_ok
-    · intro i
-      exact sane_of_shape (itemAt_shape hsh i) ((all_ok_iff _).mp hok i).1
-    · by_cases hji : j = index
-      · right
-        subst hji
-        refine ⟨by rw [setSize_length]; omega, ?_⟩
-        rw [(priorityOrder_perm _ _ _).mem_iff, List.mem_reverse, List.mem_range, setSize_length]
-        omega
-      · left
-        rw [itemAt_setSize_ne _ _ _ _ hji]
-        exact (all_ok_iff _).mp hok j
 
 /-- One step of handing out empty space: toward the view's limit, never past zero, and a
 remainder left over only when the view reached its limit. -/

@@ -527,21 +527,6 @@ def specificationDefs : Array (String × String) := #[
 
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
-def theoremsNotRun : Array (String × String) := #[
-  ("IdeilProofs.Core.Buffer.insertNewline_def",
-    "the plain buffer's newline, which the tests run; the editor's Enter runs \
-    Edit.Indent.insertNewline, whose theorems relate the two"),
-  ("IdeilProofs.Core.Buffer.cur_insertNewline", "the plain buffer's newline (as above)"),
-  ("IdeilProofs.Core.Buffer.valid_insertNewline", "the plain buffer's newline (as above)"),
-  ("IdeilProofs.Core.Buffer.lineCount_insertNewline", "the plain buffer's newline (as above)"),
-  ("IdeilProofs.Core.Buffer.insertNewline_backspace", "the plain buffer's newline (as above)"),
-  ("IdeilProofs.Edit.Indent.insertNewline_eq",
-    "Enter, which runs, stated against the plain buffer's newline, which only the tests run"),
-  ("IdeilProofs.UI.Layout.SplitView.setViewVisible_inLimits",
-    "Code-OSS's setViewVisible, ported with the split view; the tests call it, the app lays its \
-    views out with laidOut, whose theorems are about what runs"),
-  ("IdeilProofs.UI.Layout.SplitView.resizeView_inLimits",
-    "Code-OSS's resizeView, ported with the split view; the tests call it, the app lays its \
-    views out with laidOut, whose theorems are about what runs")]
+def theoremsNotRun : Array (String × String) := #[]
 
 end LeanTests.Reach

@@ -22,7 +22,7 @@ Run from `LeanTests/Gui.lean`'s `main` (`docs/design/split-view-layout.md`).
    before a group goes under 220. A ratio the user dragged survives a resize and comes back
    exactly.
 3. Sash drags: limits, snap past half the minimum, the cached size, showing a hidden view by
-   dragging; hide and show; `resizeView`; `distributeViewSizes`.
+   dragging; hide and show by a drag; `distributeViewSizes`.
 4. Properties over generated split views (a fixed seed): every view within its limits; the
    sizes sum to the container whenever the limits allow; a resize changes only the High view
    while it stays within its limits; a layout to `s'` and back to `s` returns the first sizes
@@ -160,7 +160,7 @@ def editorGroups (check : Check) : IO Unit := do
   check "split view: … at 1200 pt (956 pt of groups): 287 + 669 (3 : 7 rounded)"
     (mid == some [287, 669]) s!"{mid}"
 
-/-- Part 3: sash drags, snap, hide and show, `resizeView`, `distributeViewSizes`. -/
+/-- Part 3: sash drags, snap, hide and show by a drag, `distributeViewSizes`. -/
 def sashes (check : Check) : IO Unit := do
   let r0 := row 1500 196
   let d := r0.dragStart 1
@@ -178,23 +178,14 @@ def sashes (check : Check) : IO Unit := do
   check "split view: … +2000 stops at the editor's 220"
     (to 2000 == [48, 1232, 220, 0]) s!"{to 2000}"
   -- dragging out a hidden side bar: nothing until half its minimum, then at least 170
-  let h0 := r0.setViewVisible 1 false
+  let h0 := hid.dragEnd
   let dh := h0.dragStart 1
   check "split view: a hidden side bar: dragging 84 shows nothing; 85 shows it at 170; 250 at 250"
     (h0.sizes == [48, 0, 1452, 0] && (h0.dragTo dh 84).sizes == [48, 0, 1452, 0] &&
       (h0.dragTo dh 85).sizes == [48, 170, 1282, 0] &&
       (h0.dragTo dh 250).sizes == [48, 250, 1202, 0]) s!"{(h0.dragTo dh 85).sizes}"
-  check "split view: hide then show the side bar: back at 196, the editor at 1256"
-    ((h0.setViewVisible 1 true).sizes == r0.sizes) s!"{(h0.setViewVisible 1 true).sizes}"
-  let iv := r0.setViewVisible 3 true
-  check "split view: showing the infoview (280 cached) takes its room from the editor"
-    (iv.sizes == [48, 196, 976, 280]) s!"{iv.sizes}"
-  check "split view: resizeView: the side bar to 300 (the editor gives), to 50 (its minimum 170), \
-      to 2000 (the editor keeps 220)"
-    ((r0.resizeView 1 300).sizes == [48, 300, 1152, 0] &&
-      (r0.resizeView 1 50).sizes == [48, 170, 1282, 0] &&
-      (r0.resizeView 1 2000).sizes == [48, 1232, 220, 0]) s!"{(r0.resizeView 1 2000).sizes}"
-  let g := (groups 1256).resizeView 0 300
+  let g0 := groups 1256
+  let g := (g0.dragTo (g0.dragStart 0) (-328)).dragEnd
   check "split view: distributeViewSizes: two groups back to 628 + 628"
     (g.sizes == [300, 956] && g.distributeViewSizes.sizes == [628, 628]) s!"{g.sizes}"
   -- the editor column: editor High (70), panel Normal (77)
@@ -306,13 +297,11 @@ def properties (check : Check) : IO Unit := do
       inLimits a && a.contentSize == sv.contentSize && (sv.dragTo d 0).sizes == sv.sizes &&
         applied * delta ≥ 0 && applied.natAbs ≤ delta.natAbs &&
         (!sv.items.all (·.visible) || applied == clampDelta delta d.minDelta d.maxDelta)
-  report "split view: property: resizeView, setViewVisible and distributeViewSizes keep the limits \
-      and fill a feasible container" <| forAll 2000 fun r =>
+  report "split view: property: distributeViewSizes keeps the limits and fills a feasible \
+      container" <| forAll 2000 fun r =>
       let sv := gen r (r.getD 25 0 % 2 == 0) false false false
-      let i := r.getD 26 0 % sv.items.length
       let ok (x : SplitView) := inLimits x && (!feasible x x.size || x.contentSize == x.size)
-      ok (sv.resizeView i (s1 r)) && ok (sv.setViewVisible i false) &&
-        ok (sv.setViewVisible i true) && ok sv.distributeViewSizes
+      ok sv.distributeViewSizes
 
 /-- Proportions that are all 0 (`proportionalOf` of zero sizes) are saved as an even split: the
 layout depends only on the size, whatever the path. -/

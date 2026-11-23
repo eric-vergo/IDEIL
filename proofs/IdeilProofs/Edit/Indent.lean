@@ -255,6 +255,25 @@ theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid (Indent.ba
   · exact valid_deleteRange b _ _ h
   · exact IdeilProofs.Core.Buffer.valid_backspace b h
 
+/-- A buffer whose cursor's line was split into `l` and `n` spaces followed by `rest`, with the
+cursor set at column `n` of the second part, has its cursor there. -/
+private theorem cur_setCursor_split (b : Buffer) (hl : b.cur.line < b.lines.size) (l : String)
+    (n : Nat) (rest : String) :
+    (({ b with lines := b.lines.extract 0 b.cur.line ++ #[l, Ideil.Core.Text.spaces n ++ rest] ++
+        b.lines.extract (b.cur.line + 1) b.lines.size } : Buffer).setCursor
+        ⟨b.cur.line + 1, n⟩).cur = ⟨b.cur.line + 1, n⟩ := by
+  let B0 : Buffer := { b with lines := b.lines.extract 0 b.cur.line ++
+    #[l, Ideil.Core.Text.spaces n ++ rest] ++ b.lines.extract (b.cur.line + 1) b.lines.size }
+  have hm : min b.cur.line b.lines.size = b.cur.line := by omega
+  have e := clamp_of_le B0 ⟨b.cur.line + 1, n⟩ (by simp [B0]; omega)
+    (by
+      simp only [B0, Buffer.getLine, Array.getD, Array.size_append, Array.size_extract, hm,
+        List.size_toArray, List.length_cons, List.length_nil]
+      rw [dif_pos (by omega)]
+      simp [Ideil.Core.Text.spaces, hm])
+  show B0.clamp (B0.clamp _) = _
+  rw [e, e]
+
 /-- After the editor's Enter, in a buffer that has a line, the cursor is on the new line at the
 indentation Enter gave it: the line's indentation when only spaces are before the cursor, else
 `newlineIndent`'s (the line's indentation, two more columns after a block opener). -/
@@ -264,7 +283,10 @@ theorem cur_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
         if ((b.getLine b.cur.line).toList.take b.cur.col).all (· == ' ') then
           leadingSpaces (b.getLine b.cur.line)
         else Indent.newlineIndent b b.cur⟩ := by
-  sorry
+  rw [insertNewline_def, newlineIndent_def]
+  dsimp only
+  rw [insert_set_eq_split _ _ _ _ (cur_bounds b h).1]
+  exact cur_setCursor_split b (cur_bounds b h).1 _ _ _
 
 /-- In a buffer that has a line, when the cursor's line has no indentation, the text before the
 cursor opens no block and no space follows the cursor, the editor's Enter splits the line at the
@@ -282,7 +304,17 @@ theorem insertNewline_eq (b : Buffer) (h : 1 ≤ b.lines.size)
               String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col)] ++
             b.lines.extract (b.cur.line + 1) b.lines.size } : Buffer).setCursor
         ⟨b.cur.line + 1, 0⟩ := by
-  sorry
+  have h0 : (b.getLine b.cur.line).toList.head? ≠ some ' ' := (leadingSpaces_eq_zero _).mp hind
+  rw [insertNewline_def]
+  dsimp only
+  rw [insert_set_eq_split _ _ _ _ (cur_bounds b h).1, dropWhile_space _ hsp]
+  by_cases hb : ((b.getLine b.cur.line).toList.take b.cur.col).all (· == ' ') = true
+  · have ht := take_space_nil _ _ h0 hb
+    rw [ht] at hb ⊢
+    simp only [hb, ↓reduceIte, hind, spaces_zero, String.empty_append]
+  · simp only [Bool.not_eq_true] at hb
+    simp only [hb, Bool.false_eq_true, ↓reduceIte, hind, hopen, Nat.zero_add,
+      spaces_zero, String.empty_append]
 
 /-- The editor's Enter then its Backspace gives back the lines and the cursor, when the line has
 no indentation, the text before the cursor opens no block and no space follows the cursor. Without
@@ -295,7 +327,11 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size)
     (hsp : ((b.getLine b.cur.line).toList.drop b.cur.col).head? ≠ some ' ') :
     (Indent.backspace (Indent.insertNewline b)).lines = b.lines ∧
       (Indent.backspace (Indent.insertNewline b)).cur = b.cur := by
-  sorry
+  have hcol : (Indent.insertNewline b).cur.col = 0 := by
+    rw [cur_insertNewline b h, newlineIndent_def]
+    split <;> simp [hind, hopen]
+  rw [backspace_of_col_zero _ hcol, insertNewline_eq b h hind hopen hsp]
+  exact IdeilProofs.Core.Buffer.backspace_split b h
 
 /-- Typing a character as the editor does (`Buffer.insertChar`) then the editor's Backspace gives
 back the lines and the cursor, unless the character is a space typed where only spaces are before
