@@ -421,6 +421,11 @@ tag := "arch-testing-gates"
   {file}`scripts/c-symbols.txt`, an import that starts, looks up, opens or lists needs a reason,
   the objects' string constants are scanned for a short list of names, an object's code must lie
   in its text section alone, and that section may hold no system-call instruction.
+  The same gate checks the theorems of {file}`proofs/` against the shipped programs
+  ({file}`LeanTests/Reach/Theorems.lean`): each program's root is imported, what its code can run
+  is computed from `main` and the module initializers, and every theorem must mention a
+  definition one of them runs (with the other IDEiL definitions it mentions written only to state
+  the property), or be named with why in {file}`LeanTests/Reach/Allow.lean`.
   `selftest` compiles plants (Lean, C, Objective-C) and requires each to be reported; `plants`
   removes a trust check from each start site in turn and requires the compiler to refuse the
   module. What the gate does not establish is stated in {file}`LeanTests/Reach/Rules.lean` and

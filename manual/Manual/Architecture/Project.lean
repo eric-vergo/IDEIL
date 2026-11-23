@@ -216,9 +216,11 @@ opened descriptor is a regular file, and at most {name}`Ideil.Rt.IO.userFileMax`
 are read. A FIFO, a device, a socket, a directory, a link loop or a larger file is refused with
 its reason ({name}`Ideil.Rt.IO.UserRefusal`), which {name}`Ideil.Core.Document.load` shows as the
 tab's load error. An image tab reads its file in a task: {name}`Ideil.UI.syncImageProbes` (once a
-tick) starts {name}`Ideil.UI.probeImage` for each tab that waits ({name}`Ideil.UI.ImageInfo` with
-`checking`) and stops the task of a tab that closed, and {name}`Ideil.UI.State.imageProbedMsg`
-takes only the answer of the probe its tab waits for. The reach gate (`lake exe ideil-reach
+tick) starts {name}`Ideil.UI.readImage` for each tab that waits ({name}`Ideil.UI.ImageInfo` with
+`checking`), which reads the file once and hands its bytes to the GUI under their hash, stops the
+task of a tab that closed, and through {name}`Ideil.UI.pollImages` compares the shown image files
+with the stamps their reads saw; {name}`Ideil.UI.State.imageProbedMsg` takes only the answer of
+the probe its tab waits for. The reach gate (`lake exe ideil-reach
 check`, the `reach` stage) names every other declaration that opens a file and fails on a new
 one.
 
