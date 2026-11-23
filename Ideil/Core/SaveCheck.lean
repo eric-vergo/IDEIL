@@ -11,8 +11,9 @@ The pure decision every write of a user's file goes through (`Ideil.Rt.IO.writeC
 and what is at the path now (`Found`), `SaveStep.decide` says whether the save creates the file,
 replaces the file it knows, asks first, or refuses.
 
-* Nothing at the path: the file is **created**, exclusively (a file that appears in the meantime
-  makes the create fail, and the save asks).
+* Nothing at the path: the file is **created**, exclusively (anything that appears in the
+  meantime makes the create fail: a regular file is a conflict the save asks about, anything else
+  is refused).
 * The file the tab recorded (`Stamp.matches`: the same modification time and, when recorded, the
   same device, inode and size): it is **replaced**, and the replacement is checked again against
   the identity found here when the new text takes its name.

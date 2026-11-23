@@ -22,6 +22,10 @@ shortTitle := "Core.Document"
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core],
 {ref "arch-ui-state"}[State and Events]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
+`disk_keep_file`
+
 {apiModule Ideil.Core.Document}
 
 # Types

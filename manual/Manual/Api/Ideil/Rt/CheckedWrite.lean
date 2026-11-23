@@ -19,7 +19,7 @@ tag := "api-Ideil.Rt.CheckedWrite"
 shortTitle := "Rt.CheckedWrite"
 %%%
 
-*Layer:* {ref "api-layer-rt"}[Rt]
+*Layer:* {ref "api-layer-rt"}[Rt] · *Architecture:* {ref "arch-rt"}[The Runtime Layer]
 
 {apiModule Ideil.Rt.CheckedWrite}
 

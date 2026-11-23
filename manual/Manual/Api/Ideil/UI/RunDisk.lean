@@ -21,6 +21,10 @@ shortTitle := "UI.RunDisk"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-editing"}[Editing and Navigation]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
+`disk_keep_file`
+
 {apiModule Ideil.UI.RunDisk}
 
 # Types

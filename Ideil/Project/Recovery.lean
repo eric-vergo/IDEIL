@@ -278,8 +278,10 @@ def setAside (p : System.FilePath) : IO Unit := do
     try Ideil.Rt.IO.renameExclusive p (asideName p n); return
     catch _ => continue
 
-/-- How old (seconds) a temporary file of a copy's write is before a start removes it: the write
-of a process that crashed or was killed while it wrote (`Rt.IO.durableTemp`). -/
+/-- How old (seconds) a temporary file of a copy's write (`.<copy>.<clock>-<n>.tmp`,
+`Rt.IO.durableTemp`) is before a start removes it: the write of a process that crashed or was
+killed while it wrote. A copy's own name never starts with a dot (`isCopyName`), so a copy of a
+file whose name ends in `.tmp` is never taken for one. -/
 def staleTempSeconds : Nat := 600
 
 /-- Remove the temporary file `p` of a copy's write when it is older than `staleTempSeconds`
@@ -342,7 +344,8 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
   let names ← try Ideil.Rt.IO.listDir d catch _ => return (#[], #[])
   for n in names do
     -- the temporary file of a write that never finished
-    if n.endsWith ".tmp" && !n.startsWith "." then dropStaleTemp (d / n) now
+    -- (only a dot name: a copy's own name never starts with a dot, whatever its file is called)
+    if n.startsWith "." && n.endsWith ".tmp" then dropStaleTemp (d / n) now
     unless isCopyName n do continue
     let p := d / n
     -- the header alone first: a copy of another workspace is not read further

@@ -150,7 +150,7 @@ def durableChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     (threw && (← IO.FS.readFile t1) == "someone else's\n" && (← IO.FS.readFile p) == "four\n") ""
   IO.FS.removeFile t1
   -- a crash between the write and the rename leaves a temporary file: never read as a copy
-  IO.FS.writeFile (p.toString ++ ".1-0.tmp") "half"
+  IO.FS.writeFile (d / ".c.1-0.tmp") "half"
   let names := (← Ideil.Project.Recovery.scan d).map (·.1.fileName.getD "")
   check "durable: a crash's leftover temporary file is not read as a copy" (names == #["c"])
     s!"{names}"
@@ -174,15 +174,27 @@ def durableChecks (check : Check) : IO Unit := withTempDir fun tmp => do
     ((← IO.FS.readFile y) == "damaged\n") ""
   IO.FS.removeFile y
   -- a leftover temporary file of a write that never finished goes once it is old
-  let old := d / "c.5-0.tmp"
+  let old := d / ".c.5-0.tmp"
   IO.FS.writeFile old "half"
   Ideil.Project.Recovery.dropStaleTemp old ((← Ideil.Project.Recovery.nowSeconds) + 3600)
-  let young := d / "c.6-0.tmp"
+  let young := d / ".c.6-0.tmp"
   IO.FS.writeFile young "half"
   Ideil.Project.Recovery.dropStaleTemp young (← Ideil.Project.Recovery.nowSeconds)
   check "durable: an old leftover temporary file is removed, a young one (a write in progress) kept"
     (!(← old.pathExists) && (← young.pathExists)) ""
   IO.FS.removeFile young
+  -- the copy of a file named like a temporary file (`notes.tmp`) is a copy: an old one stays
+  let tmpNamed := d / "0123456789abcdef-notes.tmp"
+  IO.FS.writeFile tmpNamed "a copy\n"
+  discard <| IO.Process.output
+    { cmd := "touch", args := #["-t", "202001010000", tmpNamed.toString] }
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  Ideil.Project.Recovery.dirOverride.set (some d)
+  try discard <| Ideil.Project.Recovery.loadFor "/p"
+  finally Ideil.Project.Recovery.dirOverride.set saved
+  check "durable: an old copy of a file whose name ends in .tmp is never removed as a leftover"
+    ((← IO.FS.readFile tmpNamed) == "a copy\n") ""
+  IO.FS.removeFile tmpNamed
   -- what a copy costs the writing task (the delay before a copy is chosen against it)
   let small := String.ofList (List.replicate 1000 'x')
   let big := String.ofList (List.replicate 7000000 'y')

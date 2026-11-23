@@ -19,7 +19,12 @@ tag := "api-Ideil.Core.SaveCheck"
 shortTitle := "Core.SaveCheck"
 %%%
 
-*Layer:* {ref "api-layer-core"}[Core]
+*Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
+
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
+`decide_absent_file`, `decide_create_iff`, `decide_ofFound`, `decide_other`, `decide_replace`,
+`decide_writes_iff`, `disk_keep_file`
 
 {apiModule Ideil.Core.SaveCheck}
 

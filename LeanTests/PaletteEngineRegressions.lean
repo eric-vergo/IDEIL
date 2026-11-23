@@ -181,8 +181,12 @@ private def part3 (check : Check) : IO Unit := do
   check "New File and the Close Tab placeholder only: no tab needs an engine"
     (EngineBridge.noEngineFor sn && !EngineBridge.anyEngineTab sn && !EngineBridge.anyEngineTab
       (tui #[{}])) ""
-  let (sa, _) := RunDisk.saveUntitled { sn with pickAccepted? := some "/w/New.lean" }
+  -- the shell names the tab once the write succeeded (`Cmd.saveAs`, `RunDisk.adoptPath`)
+  let (_, sac) := RunDisk.saveUntitled { sn with pickAccepted? := some "/w/New.lean" }
+  let sa := RunDisk.adoptPath sn "/w/New.lean"
   check "Save As names it: the engine attaches (`.docSwitched`)"
+    (sac == #[.saveAs "/w/New.lean" .absent]) s!"{repr sac}"
+  check "Save As names it: the named tab has an engine"
     (!EngineBridge.noEngineFor sa && EngineBridge.anyEngineTab sa) sa.doc.path.toString
 
   -- Rename Symbol on a keyword

@@ -362,10 +362,13 @@ place on the disk):
 
 The new text is written beside the file, flushed to the disk, and takes the file's name in one
 step, so a failed write leaves the old file whole; the file keeps its permissions, and a symbolic
-link keeps pointing at it. A file that another program writes in the moment between IDEiL's look
-and that step is put back, and the save asks. A file with more than one name (a hard link), or
-one in a folder where IDEiL may not create a file, is written in place instead, after a check
-that it is still the file the tab read.
+link keeps pointing at it. On a disk that can swap two names in one step (the Mac's own disks), a
+file that another program writes in the moment between IDEiL's look and that step is put back, and
+the save asks; on other volumes a second look comes just before the new file takes the name. A
+file replaced by another with the same modification time, size and place on the disk is taken for
+the same file; a tab restored from a recovery copy compares the modification time only. A file
+with more than one name (a hard link), or one in a folder where IDEiL may not create a file, is
+written in place instead, after a check that it is still the file the tab read.
 
 # Quitting
 %%%

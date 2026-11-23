@@ -7,6 +7,7 @@ import Manual.Meta
 import Ideil.Project.Build
 import Ideil.Engine.Types
 import Ideil.Rt.IO
+import Ideil.Rt.CheckedWrite
 import Ideil.Rt.Pty
 import Ideil.Rt.Net
 import Ideil.Rt.Proc

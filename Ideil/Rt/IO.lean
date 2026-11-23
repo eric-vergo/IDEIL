@@ -531,15 +531,18 @@ def flushStep (f : Fd) (step : String) : IO Unit := do
 
 private builtin_initialize durableSeq : IO.Ref Nat ← IO.mkRef 0
 
-/-- A fresh temporary name for `writeDurable` beside `p`: `<p>.<clock>-<n>.tmp`, new for every
-write of this process (a counter) and, through the monotonic clock, of any other. -/
+/-- A fresh temporary name for `writeDurable` beside `p`: `.<name>.<clock>-<n>.tmp`, new for every
+write of this process (a counter) and, through the monotonic clock, of any other. It starts with a
+dot, so it is never the name of a file a reader of the folder takes as its own (a recovery copy's
+name never starts with one: `Recovery.isCopyName`). -/
 def durableTemp (p : System.FilePath) : IO System.FilePath := do
   let n ← durableSeq.modifyGet fun n => (n, n + 1)
-  return p.toString ++ s!".{← monoNanos}-{n}.tmp"
+  let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
+  return dir / s!".{p.fileName.getD "file"}.{← monoNanos}-{n}.tmp"
 
 /-- Whether `name` is a temporary name `durableTemp` gives for the file named `base`. -/
 def isDurableTemp (base name : String) : Bool :=
-  name.startsWith (base ++ ".") && name.endsWith ".tmp"
+  name.startsWith ("." ++ base ++ ".") && name.endsWith ".tmp"
 
 /-- The C binding of an exclusive create (`c/ideil_save.c`): `open(2)` for writing with
 `O_CREAT | O_EXCL` and permission bits `mode` (less the umask); fails when the name is taken by

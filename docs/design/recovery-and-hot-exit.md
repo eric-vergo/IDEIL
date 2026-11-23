@@ -383,7 +383,15 @@ the swap checks what it moved aside is the system's part, tested, not proved.
   the write still leaves the copy.
 - Between the swap and the check of what it moved aside, a reader of the path may see the new text
   for an instant before it is put back.
-- A file replaced by another with the same modification time, size and inode is not noticed.
+- A file replaced by another with the same modification time, size and inode is not noticed; a tab
+  restored from a recovery copy records the modification time only, so for it a file of the same
+  time is not noticed either.
+- On a volume that cannot swap two names in one step, the replace is a second look and a plain
+  rename: a write by another program between the two is lost.
+- A crash between the write of the new text and the swap leaves the new text beside the file
+  (`.<name>.<clock>-<n>.save`); nothing removes it.
+- The ACL and the extended attributes are copied where the system allows; a failure there is not
+  reported. The file's flags and its creation date are not kept.
 - A file of another user that IDEiL may write becomes the file of IDEiL's user when it is replaced
   (a rename cannot keep another user's ownership).
 - A session file is named by Lean's `String.hash` of the root, which IDEiL does not define (the
