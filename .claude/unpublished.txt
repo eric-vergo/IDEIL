@@ -3,3 +3,4 @@
 docs/AGENT-RULES.md
 docs/HANDOFF.md
 codex
+.codex
