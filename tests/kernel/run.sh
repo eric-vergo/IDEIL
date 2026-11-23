@@ -1,22 +1,26 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Kernel-check acceptance tests.
+# The re-check's acceptance tests (con-leche, the one second checker).
 #
 #   tests/kernel/run.sh
 #
-# 1. `ideil-engine --check` (con-leche) on the fixtures: ok accepts, sorry and
-#    axiom are declined/rejected with the reason.
-# 2. A hand-corrupted export (theorem `t` of ok.lean retyped as `False`) fed to
-#    con-leche directly must not be accepted.
-# 3. `ideil-engine --checker leanchecker --check` on ok.lean accepts.
-# 4. `ideil-engine --kernel-check` (lean4lean replay) accepts ok.lean.
-#    1, 3 and 4 also run with `--engine supervised` (`Engine.verify`/`kernelCheck` in the
-#    worker).
-# 5. `ideil-kernel-test`: lean4lean rejects a hand-built ill-typed declaration.
+# 1. `ideil-engine --check` on the fixtures: ok accepts with a count, sorry and axiom are declined
+#    with the reason, deep_decide gets no answer (con-leche's fuel runs out on a `decide +kernel`
+#    proof Lean's kernel accepts: exit 3, never a rejection or an acceptance); the same through
+#    `Engine.verify` in a supervised worker; `--checker` takes `con-leche` or `off` only.
+# 2. A hand-corrupted export (theorem `t` of ok.lean retyped as `False`) fed to con-leche directly
+#    must not be accepted.
+# 3. What con-leche itself answers for exports that hold nothing of the file: an empty file, a
+#    file with only the metadata line and a file cut at a line boundary exit 0 with a count of 0
+#    or less than the records written (why IDEiL's rule reads the count and the export it wrote:
+#    `Ideil.Kernel.Verify.judge`, `census`), a file cut inside a line exits 3, a missing file exits
+#    1 with an uncaught exception (an error, not a rejection).
+# 4. `ideil-kernel-test`: the rule on every such answer, the export census, the pin, and the real
+#    con-leche on hand-built declarations.
 # Exit status: 0 when every check passed, 1 otherwise.
 # Shell, not Lean: it is the suite runner around the built `ideil-engine` and `ideil-kernel-test`
-# binaries and the external checkers.
+# binaries and the external checker.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
@@ -47,14 +51,18 @@ expect() {
   else ko "$name (rc=$rc)" "$out/$name.out"; fi
 }
 
-expect ok-accepted     "$fx/ok.lean"    0   'con-leche: accepted [1-9][0-9]* declarations'
+expect ok-accepted     "$fx/ok.lean"    0   'con-leche: accepted [1-9][0-9]* declarations \([0-9]+ ms, [1-9][0-9]* records'
 expect sorry-declined  "$fx/sorry.lean" 2   'con-leche: declined: .*sorryAx'
 expect axiom-not-acc   "$fx/axiom.lean" '1|2' 'con-leche: (declined|rejected): .*evil'
-expect leanchecker-ok  "$fx/ok.lean"    0   'leanchecker: accepted' --checker leanchecker
+expect fuel-no-answer  "$fx/deep_decide.lean" 3 'con-leche: no answer: fuel exhausted'
+expect checker-off     "$fx/ok.lean"    3   'off: unavailable' --checker off
 # The same checks through `Engine.verify` in an `ideil-engine --serve` worker
 expect ok-accepted-sup    "$fx/ok.lean"    0   'con-leche: accepted [1-9][0-9]* declarations' --engine supervised
 expect sorry-declined-sup "$fx/sorry.lean" 2   'con-leche: declined: .*sorryAx' --engine supervised
-expect leanchecker-ok-sup "$fx/ok.lean"    0   'leanchecker: accepted' --engine supervised --checker leanchecker
+# no other checker is taken
+"$bin" --checker leanchecker --check "$fx/ok.lean" >"$out/other-checker.out" 2>&1; rc=$?
+if [ "$rc" -ne 0 ] && grep -q "unknown checker 'leanchecker'" "$out/other-checker.out"; then ok "other-checker-refused"
+else ko "other-checker-refused (rc=$rc)" "$out/other-checker.out"; fi
 
 # corrupted export, straight to con-leche
 "$bin" --export "$fx/ok.lean" >"$out/ok.ndjson" 2>"$out/export.err"
@@ -68,18 +76,30 @@ else
   ko "corrupted-export-rejected (corrupt.py failed)" "$out/corrupt.err"
 fi
 
-# lean4lean route on a real file
-"$bin" --kernel-check "$fx/ok.lean" >"$out/lean4lean.out" 2>&1; rc=$?
-if [ "$rc" -eq 0 ] && grep -q 'kernel: lean4lean ✓ [1-9]' "$out/lean4lean.out"; then ok "lean4lean-route-ok"
-else ko "lean4lean-route-ok (rc=$rc)" "$out/lean4lean.out"; fi
-# `Engine.kernelCheck` in the worker (started with --skip-kernel-tc)
-"$bin" --engine supervised --kernel-check "$fx/ok.lean" >"$out/lean4lean-sup.out" 2>&1; rc=$?
-if [ "$rc" -eq 0 ] && grep -q 'kernel: lean4lean ✓ [1-9]' "$out/lean4lean-sup.out" \
-   && [ "$(sed 's/ ([0-9]* commands.*//' "$out/lean4lean.out")" = "$(sed 's/ ([0-9]* commands.*//' "$out/lean4lean-sup.out")" ]; then
-  ok "lean4lean-route-ok-sup"
-else ko "lean4lean-route-ok-sup (rc=$rc)" "$out/lean4lean-sup.out"; fi
+# what con-leche answers for exports that hold nothing of the file (the reason for IDEiL's rule)
+# cl NAME FILE RC STDOUT_REGEX: con-leche on FILE exits RC and prints a line matching the regex
+cl() {
+  local name=$1 f=$2 want=$3 re=$4
+  con-leche --verified --jobs=2 "$f" >"$out/$name.out" 2>&1; local rc=$?
+  echo "rc=$rc" >>"$out/$name.out"
+  if [ "$rc" -eq "$want" ] && grep -Eq "$re" "$out/$name.out"; then ok "$name"
+  else ko "$name (rc=$rc)" "$out/$name.out"; fi
+}
+records=$(grep -Ec '^\{"(def|thm|opaque|axiom|inductive|quot)":' "$out/ok.ndjson")
+: >"$out/empty.ndjson"
+head -1 "$out/ok.ndjson" >"$out/meta.ndjson"
+head -n $(( $(wc -l <"$out/ok.ndjson") / 2 )) "$out/ok.ndjson" >"$out/cut.ndjson"
+head -c $(( $(wc -c <"$out/ok.ndjson") / 2 )) "$out/ok.ndjson" >"$out/cutmid.ndjson"
+cl con-leche-empty-accepts-0 "$out/empty.ndjson" 0 'accepted 0 declarations'
+cl con-leche-meta-only-accepts-0 "$out/meta.ndjson" 0 'accepted 0 declarations'
+cl con-leche-cut-at-line "$out/cut.ndjson" 0 'accepted [0-9]+ declarations'
+cut_n=$(grep -Eo 'accepted [0-9]+' "$out/con-leche-cut-at-line.out" | grep -Eo '[0-9]+')
+if [ -n "$cut_n" ] && [ "$cut_n" -lt "$records" ]; then ok "con-leche-cut-count-short ($cut_n of $records)"
+else ko "con-leche-cut-count-short (${cut_n:-none} of $records)" "$out/con-leche-cut-at-line.out"; fi
+cl con-leche-cut-mid-line "$out/cutmid.ndjson" 3 'con-leche: .*:[0-9]+: '
+cl con-leche-missing-file "$out/no-such.ndjson" 1 'uncaught exception'
 
-# lean4lean on hand-built declarations
+# the rule, the census and the pin, and con-leche on hand-built declarations
 if "$root/.lake/build/bin/ideil-kernel-test" >"$out/unit.out" 2>&1; then ok "kernel-unit ($(tail -1 "$out/unit.out"))"
 else ko "kernel-unit" "$out/unit.out"; fi
 
