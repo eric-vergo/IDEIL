@@ -24,8 +24,9 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
    `code-site` and its options, none about the graph (the generator lays it out and draws it
    itself) and none naming a layout program; the build message has no clause on the graph's layout
    whatever `dot` is on the `PATH`; the kernel replay's environment (`replayEnv`: the record, the
-   worker; `replayRecordEnv` for a blueprint build), its lines as they come and its last one in the
-   build message (`replayNote`); Build: Cancel ends the generator and a process it started (its
+   worker, no checker named by the environment unless a test hook names a stand-in, no inherited
+   `LEAN_SYSROOT`; `replayRecordEnv` for a blueprint build), its lines as they come and its last
+   one in the build message (`replayNote`); Build: Cancel ends the generator and a process it started (its
    process group); the launcher's arguments come before `code-site`; the app's generator gets the
    bundle's math font folder in its environment (`mathFontsDir?`), another generator none; a
    failing generator's last line.
@@ -123,21 +124,25 @@ private def lookup (check : Check) : IO Unit := withTempDir fun tmp => do
 
 private def output (check : Check) : IO Unit := do
   let out := (List.range 25).foldl (fun o i => o.push s!"line {i}") ({} : Output)
-  let replayed := (out.push "Kernel replay: 1 of 3 modules to replay").push
-    "Kernel replay: rejected (A.B)"
+  let replayed := (out.push
+    "Kernel replay: checking 3 constants (1 MiB, 2 declaration records) with con-leche").push
+    "Kernel replay: con-leche (Lean 4.35.0) rejected this build: (A.B)"
   check "replay: the last kernel replay line, and its clause in the build message"
-    (replayed.replay? == some "rejected (A.B)" && out.replay?.isNone &&
-      replayNote replayed == "; kernel replay: rejected (A.B)" && replayNote out == "")
+    (replayed.replay? == some "con-leche (Lean 4.35.0) rejected this build: (A.B)" &&
+      out.replay?.isNone && replayNote out == "" && replayNote replayed ==
+        "; kernel replay: con-leche (Lean 4.35.0) rejected this build: (A.B)")
     s!"{replayed.replay?}"
   check "output: the last 20 lines are kept"
     (out.tail.size == 20 && out.tail[0]! == "line 5" && replayed.tail.back? ==
-      some "Kernel replay: rejected (A.B)") s!"{out.tail}"
+      some "Kernel replay: con-leche (Lean 4.35.0) rejected this build: (A.B)") s!"{out.tail}"
 
 /-- A stand-in generator: records its arguments, its `PATH` and its font folder, and writes a
 page. -/
 def fakeGenerator (log : System.FilePath) : String :=
   s!"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{log}'\necho \"PATH=$PATH\" >> '{log}'\n\
   echo \"FONTS=$VERSO_BLUEPRINT_MATH_FONTS\" >> '{log}'\n\
+  echo \"CHECKERS=$\{VERSO_BLUEPRINT_CON_LECHE-unset}:$\{VERSO_BLUEPRINT_CON_RON-unset}:\
+  $\{VERSO_BLUEPRINT_KERNEL_CHECKER-unset}:$\{LEAN_SYSROOT-unset}\" >> '{log}'\n\
   mkdir -p \"$7/html-multi\" && echo '<html></html>' > \"$7/html-multi/index.html\"\n"
 
 private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
@@ -189,34 +194,66 @@ private def runs (check : Check) : IO Unit := withTempDir fun tmp => do
   let lines := (← IO.FS.readFile log).splitOn "\n"
   check "run: another generator's environment has no font folder from IDEiL"
     (r.toOption.isSome && lines.contains "FONTS=") s!"{shown r} {lines}"
+  -- the generator gets no checker from the environment IDEiL was started with; a test hook names
+  -- a stand-in checker, and only in the test build (the product reads no hook)
+  check "run: the generator is given no checker and no other Lean installation"
+    (lines.any (·.startsWith "CHECKERS=unset:unset:unset:")) s!"{lines}"
+  let saved ← Ideil.Rt.TestHooks.table.get
+  Ideil.Rt.TestHooks.table.set (some {
+    read := fun h => pure <| match h with
+      | .siteConLeche => some "/stand/in/con-leche"
+      | .siteConRon => some "/stand/in/con-ron"
+      | _ => none
+    names := #[] })
+  let hooked ← Ideil.Project.replayCheckerEnv
+  Ideil.Rt.TestHooks.table.set none
+  let product ← Ideil.Project.replayCheckerEnv
+  Ideil.Rt.TestHooks.table.set saved
+  check "replay: a test hook's stand-in checker reaches the generator; none in the product"
+    (hooked == #[("VERSO_BLUEPRINT_CON_LECHE", some "/stand/in/con-leche"),
+        ("VERSO_BLUEPRINT_CON_RON", some "/stand/in/con-ron"),
+        ("VERSO_BLUEPRINT_KERNEL_CHECKER", none)] &&
+      product == Ideil.Project.replayCheckerVars.map (·, none)) s!"{hooked} {product}"
   -- the kernel replay's environment: its record beside the site, its worker the generator as
-  -- IDEiL starts it (the launcher's two paths first), its time inside the generator's
+  -- IDEiL starts it (the launcher's two paths first), its time inside the generator's, and no
+  -- checker named by the environment IDEiL was started with (the hooks are unset here)
   let env ← Ideil.Project.CodeSite.replayEnv
     { cmd := "/app/rt", pre := #["/tc/lib/lean", "/app/gen.dylib"], origin := .app } "/cache/x"
     600000
   check "replay: the record beside the site, the worker with the launcher's paths"
-    (env.contains (Ideil.Project.CodeSite.replayRecordVar, some "/cache/x/kernel-replay.json") &&
+    (env.contains (Ideil.Project.CodeSite.replayRecordVar,
+        some "/cache/x/kernel-replay-checkers.json") &&
       env.contains (Ideil.Project.CodeSite.replayWorkerVar,
         some "/app/rt\n/tc/lib/lean\n/app/gen.dylib") &&
       (env.contains (Ideil.Project.CodeSite.replaySecondsVar, some "480") ||
         (← IO.getEnv Ideil.Project.CodeSite.replaySecondsVar).isSome)) s!"{env}"
+  check "replay: the checker variables are removed unless a test hook names them"
+    (Ideil.Project.replayCheckerVars.all fun v => env.contains (v, none)) s!"{env}"
+  check "replay: no LEAN_SYSROOT is inherited for a project whose Lean is not installed"
+    (Ideil.Project.CodeSite.sysrootEnv none == #[("LEAN_SYSROOT", none)] &&
+      Ideil.Project.CodeSite.sysrootEnv (some "/tc") == #[("LEAN_SYSROOT", some "/tc")]) ""
   -- a blueprint build's record: in IDEiL's blueprint cache, and none when that cache is off (the
-  -- test build's), never the generator's own place in the user's cache folder
+  -- test build's), never the generator's own place in the user's cache folder nor a file the
+  -- environment names; its checkers are the project's
   let env ← Ideil.Project.replayRecordEnv
-  check "replay: a blueprint build's record is IDEiL's, or none"
-    (env == #[(Ideil.Project.replayRecordVar, some "")] ||
-      (← IO.getEnv Ideil.Project.replayRecordVar).isSome) s!"{env}"
+  check "replay: a blueprint build's record is IDEiL's, or none, and names no checker"
+    (env.contains (Ideil.Project.replayRecordVar, some "") &&
+      Ideil.Project.replayCheckerVars.all fun v => env.contains (v, none)) s!"{env}"
   -- the kernel replay's lines: each one told as it comes, the last in the build message
-  put gen "#!/bin/sh\necho 'Kernel replay: 2 of 2 modules to replay' >&2\n\
-    echo 'Kernel replay: accepted, 2 modules' >&2\necho 'written'\n" (exec := true)
+  put gen "#!/bin/sh\n\
+    echo 'Kernel replay: checking 9 constants (1 MiB, 4 declaration records) with con-leche' >&2\n\
+    echo 'Kernel replay: con-leche ran for 1 s, at most 20 MiB of memory' >&2\n\
+    echo 'Kernel replay: accepted by both checkers, 9 constants' >&2\necho 'written'\n"
+    (exec := true)
   let seen ← IO.mkRef (#[] : Array String)
   let r ← Ideil.Project.CodeSite.runGenerator (← LeanTests.Support.permit .blueprint)
     g proj data (tmp / "out")
     (onLine := fun l => seen.modify (·.push l))
   let seen ← seen.get
   check "run: the kernel replay's lines as they come, and its outcome in the build message"
-    (shown r == "ok: ; kernel replay: accepted, 2 modules" &&
-      seen.contains "Kernel replay: 2 of 2 modules to replay") s!"{shown r} {seen}"
+    (shown r == "ok: ; kernel replay: accepted by both checkers, 9 constants" &&
+      seen.contains "Kernel replay: con-leche ran for 1 s, at most 20 MiB of memory")
+    s!"{shown r} {seen}"
   -- Build: Cancel ends the generator and what it started (a stand-in for a checker process)
   let pids := tmp / "pids.txt"
   put gen s!"#!/bin/sh\nsleep 60 &\necho $! > '{pids}'\necho $$ >> '{pids}'\nwait\n"
@@ -263,7 +300,7 @@ private def fresh (check : Check) : IO Unit := withTempDir fun tmp => do
 
 private def shown' (check : Check) : IO Unit := do
   let msg := "Blueprint generated from the code: 3 declarations in 1 modules; \
-    kernel replay: accepted, 1 modules"
+    kernel replay: accepted by both checkers, 12 constants"
   let (s, _) := cmd LeanTests.CodeSiteUi.plain .blueprintOpen
   let (s, _) := LeanTests.CodeSiteUi.checked s none
   let (s, c) := evs s [.app (.codeSiteDone "/w/proj" true false msg

@@ -300,14 +300,33 @@ def buildQos (byHand : Bool) : Ideil.Rt.IO.SpawnQos := if byHand then .inherit e
 /-- The generator's variable for the file that records the exports a kernel replay accepted. -/
 def replayRecordVar : String := "VERSO_BLUEPRINT_KERNEL_REPLAY_RECORD"
 
+/-- The file name of the record of exports both of a kernel replay's checkers accepted (the
+generator's own name for it, `kernel-replay-checkers.json`). -/
+def replayRecordName : String := "kernel-replay-checkers.json"
+
+/-- The generator's variables that name the programs its kernel replay runs as `con-leche` and
+`con-ron`, and its switch of the replay (`off`). -/
+def replayCheckerVars : Array String :=
+  #["VERSO_BLUEPRINT_CON_LECHE", "VERSO_BLUEPRINT_CON_RON", "VERSO_BLUEPRINT_KERNEL_CHECKER"]
+
+/-- The values of `replayCheckerVars` a generator IDEiL starts gets. In the product each is
+removed from the environment the generator would inherit, so the environment IDEiL was started
+with cannot choose the checkers behind a site's "proved": the generator runs those of the
+project's Lean installation (`LEAN_SYSROOT`'s `bin`). In the test build each takes its test hook's
+value (`siteConLeche`, `siteConRon`, `siteKernelChecker`), and is removed when the hook is unset:
+the replay flows' stand-in checkers. -/
+def replayCheckerEnv : IO (Array (String × Option String)) := do
+  let hooks := #[Ideil.Rt.TestHooks.Hook.siteConLeche, .siteConRon, .siteKernelChecker]
+  (replayCheckerVars.zip hooks).mapM fun (var, h) => return (var, ← Ideil.Rt.TestHooks.get h)
+
 /-- The environment a blueprint build adds: the record of the generator's kernel replay is kept
-in IDEiL's blueprint cache (`BlueprintCache.dir`, `kernel-replay.json`), and nowhere when that
+in IDEiL's blueprint cache (`BlueprintCache.dir`, `replayRecordName`), and nowhere when that
 cache is off (an empty value: no record), so a build IDEiL starts writes no file of the
-generator's own into the user's cache folder. A value already in IDEiL's environment stays. -/
+generator's own into the user's cache folder and reads no record the environment names; the
+checker variables are `replayCheckerEnv`'s. -/
 def replayRecordEnv : IO (Array (String × Option String)) := do
-  if (← IO.getEnv replayRecordVar).isSome then return #[]
-  let file := (← BlueprintCache.dir).map (· / "kernel-replay.json")
-  return #[(replayRecordVar, some ((file.map (·.toString)).getD ""))]
+  let file := (← BlueprintCache.dir).map (· / replayRecordName)
+  return #[(replayRecordVar, some ((file.map (·.toString)).getD ""))] ++ (← replayCheckerEnv)
 
 /-- Start `<binDir>/lake <sub>` in the workspace root as a run of `kind`, at `buildQos byHand`, in
 a process group that ends with the editor (`Ideil.Rt.IO.SpawnArgs.ownGroup`). A blueprint build

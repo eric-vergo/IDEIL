@@ -263,25 +263,40 @@ PY
       touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"
       rm -rf "$w/pilean"; mkdir -p "$w/work"
       run web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
-    replay)  # the kernel replay behind a generated site's "proved" (WebKit): six copies of
-      # tests/fixtures/replay-states, built here with IDEiL's toolchain's own Lake, each trusted, its site generated
-      # from its code: an honest solution with the replay (proved, the check mark), the forged solution (rejected,
-      # with the checker's message), the honest one with no checker (what the compiled files report) and with a
-      # replay that gets no time (nothing is loaded, so nothing is compared, with the reason), a solution whose proof rests on a forged constant of
-      # a dependency (forgeddep: rejected, naming the dependency's constant) and the forged solution beside a
-      # harmless compiled file of the same module name in a dependency's build folder (namesake: no verdict, not
-      # compared). The two dependencies are git repositories made here and cloned by Lake from their folders (git
-      # limited to local transports). The generator is IDEIL_BLUEPRINT_GENERATOR (default the Rokicki copy's
-      # VersoBlueprint build); SKIP without one that runs a replay.
+    replay)  # the kernel replay behind a generated site's "proved" (WebKit): copies of tests/fixtures/replay-states,
+      # built here with IDEiL's toolchain's own Lake, each trusted, its site generated from its code. "Proved" and
+      # a check mark need both of the project toolchain's checkers, con-leche and con-ron, to accept an export of
+      # what the site's declarations depend on. The states: an honest solution (proved); the forged solution
+      # (rejected by both, named); the forged one with con-ron giving no answer (rejected by con-leche alone);
+      # the honest one with a stand-in con-ron that rejects (the checkers disagree), declines, or says it accepted
+      # fewer declarations than the export holds (no answer); a con-ron variable that names no file and the
+      # replay's switch set to a checker's name (no verdict, the setting named); a toolchain without the checkers
+      # (nothing replayed); a mixed project (a sorry, a theorem that uses it and one on an axiom of the project
+      # are not checked, the rest is); a challenge edited after the build (IDEiL builds it again: the statement
+      # differs, not proved); a judged name that is a definition ("Not a theorem"); a replay that gets no time
+      # (nothing loaded, nothing compared); a forged constant of a dependency (forgeddep); and the forged solution
+      # beside a harmless compiled file of its module name in a dependency's build folder (namesake: no verdict,
+      # not compared). The stand-ins reach the generator through the test build's hooks (IDEIL_SITE_CON_LECHE,
+      # IDEIL_SITE_CON_RON, IDEIL_SITE_KERNEL_CHECKER); the product passes no checker variable at all. The two
+      # dependencies are git repositories made here and cloned by Lake from their folders (git limited to local
+      # transports). The generator is IDEIL_BLUEPRINT_GENERATOR (default the Rokicki copy's VersoBlueprint build);
+      # SKIP without one whose replay runs two checkers. APP_FLOWS_REPLAY_STATES: the states to run (default all).
       gen="${IDEIL_BLUEPRINT_GENERATOR:-/tmp/rok5/.lake/packages/VersoBlueprint/.lake/build/bin/vbp}"
-      if ! { [ -x "$gen" ] && "$gen" code-site --help 2>&1 | grep -q -- --no-kernel-replay; }; then
-        echo "app-flows: replay SKIP (no vbp whose code-site runs a kernel replay: $gen)"; continue; fi
+      if ! { [ -x "$gen" ] && "$gen" code-site --help 2>&1 | grep -q -- --no-kernel-replay &&
+             grep -q VERSO_BLUEPRINT_CON_RON "$gen" 2>/dev/null; }; then
+        echo "app-flows: replay SKIP (no vbp whose code-site runs a two-checker kernel replay: $gen)"; continue; fi
       tc="$(sed 's|/|--|; s|:|---|' lean-toolchain)"
       tcbin="${ELAN_HOME:-$HOME/.elan}/toolchains/$tc/bin"
-      for st in proved forged nochecker timeout forgeddep namesake; do
+      if [ ! -x "$tcbin/con-leche" ] || [ ! -x "$tcbin/con-ron" ]; then
+        echo "app-flows: replay SKIP (the toolchain $tc ships no con-leche or con-ron)"; continue; fi
+      # standin <dir> <name> <status> <words>: a stand-in checker that writes <words> and exits with <status>
+      standin() { mkdir -p "$1"; printf '#!/bin/sh\necho "%s"\nexit %s\n' "$4" "$3" > "$1/$2"; chmod +x "$1/$2"; }
+      for st in ${APP_FLOWS_REPLAY_STATES:-proved forged rejectone disagreed declined noanswer misnamed checkervar nocheckers mixed challengeedit notheorem timeout forgeddep namesake}; do
         w="$(mktemp -d /tmp/ideil-app-replay.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
-        [ $st = forged ] && cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/Solution.lean" "$w/proj/Comparator/"
+        case $st in forged|rejectone) cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/Solution.lean" "$w/proj/Comparator/" ;; esac
+        if [ $st = mixed ]; then cp "$w/proj/mixed/Mixed.lean" "$w/proj/Demo/Mixed.lean"; printf 'import Demo.Mixed\n' >> "$w/proj/Demo.lean"; fi
+        [ $st = notheorem ] && cp "$w/proj/notheorem/comparator.json" "$w/proj/comparator.json"
         dep=""
         case $st in
           forgeddep) dep=dependency; cp "$w/proj/forged/Challenge.lean" "$w/proj/dependency/Solution.lean" "$w/proj/Comparator/" ;;
@@ -298,45 +313,87 @@ PY
             git -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m dependency ) >"$w/dep.log" 2>&1
           printf '\n[[require]]\nname = "dep"\ngit = "%s"\nrev = "main"\n' "$w/depsrc" >> "$w/proj/lakefile.toml"
         fi
-        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake"
+        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem"
         ( cd "$w/proj" && GIT_ALLOW_PROTOCOL=file "$tcbin/lake" build >"$w/build.log" 2>&1 ) || true
         if [ ! -f "$w/proj/.lake/build/lib/lean/Comparator/Solution.olean" ]; then
           echo "app-flows: FAIL (replay $st: the fixture did not build; $w/build.log)"; fail=1; continue; fi
+        # the challenge edited after the build, inside its statement, and not built again (IDEiL builds it)
+        [ $st = challengeedit ] && sed -i '' 's/∃ k, double n = 2 \* k/∃ k, double n = k + k/' "$w/proj/Comparator/Challenge.lean"
         mkdir -p "$w/work"; printf '%s\n' "$w/proj" > "$w/trust"
-        extra=""; rejected=0; card=1; culprit="Cmp.sneaky"; why="-"
+        extra=""; rejected=0; card=1; culprit="Cmp.sneaky"; why="-"; site=""; uniform=1; mixed=0
+        leche="accepted the export"; ron="accepted the export"
+        notproved="Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report"
         case $st in
-          proved) v=proved; words="Lean statement proved"; note="accepted this theorem and every constant it depends on"
-            rp=accepted; sum="Accepted: leanchecker"; sym="✓" ;;
-          forged) v=rejected; words="Not accepted: the kernel checker rejected this build"; note="rejected this build"
-            rp=rejected; sum="Rejected: leanchecker"; sym="⊘"; rejected=1 ;;
-          forgeddep) v=rejected; words="Not accepted: the kernel checker rejected this build"; note="rejected this build"
-            rp=rejected; sum="Rejected: leanchecker"; sym="⊘"; rejected=1; culprit="Lemmas.helper" ;;
-          namesake) v=none; words="-"; note="-"; card=0; why="more than one directory of the search path"
+          proved) v=proved; words="Lean statement proved"; note="each checked this theorem and every constant it depends on"
+            rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
+          forged) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche and con-ron rejected this build"
+            rp=rejected; sum="Rejected: con-leche and con-ron rejected this build"; sym="⊘"; rejected=1
+            leche="rejected the export"; ron="rejected the export" ;;
+          rejectone) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.35.0) rejected this build"
+            rp=rejected; sum="Rejected: con-leche (Lean 4.35.0) rejected this build"; sym="⊘"; rejected=1
+            leche="rejected the export"; ron="gave no answer"
+            standin "$w/standin" con-ron 3 "stand-in: no answer"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
+          disagreed) v=rejected; words="Not accepted: the two kernel checkers disagree on this build"
+            note="the two checkers disagree on this build: con-leche (Lean 4.35.0) accepted it and con-ron (Lean 4.35.0) rejected it"
+            rp=rejected; sum="Rejected: the two checkers disagree on this build"; sym="⊘"; rejected=1; culprit="Cmp.double_even"
+            ron="rejected the export"
+            standin "$w/standin" con-ron 1 "rejected: Cmp.double_even (stand-in)"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
+          declined) v=none; words="$notproved, with no verdict of a kernel replay"; note="No verdict of a kernel replay: con-ron (Lean 4.35.0) declined to check the export"
+            rp=none; sum="No verdict of a kernel replay: con-ron (Lean 4.35.0) declined to check the export"; sym="◇"; ron="declined"
+            standin "$w/standin" con-ron 2 "declined: stand-in"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
+          noanswer) v=none; words="$notproved, with no verdict of a kernel replay"; note="con-ron (Lean 4.35.0) gave no answer (status 0, and it said it accepted 1 declarations, but the export holds"
+            rp=none; sum="No verdict of a kernel replay: the replay could not run to a verdict: con-ron (Lean 4.35.0) gave no answer"; sym="◇"; ron="gave no answer"
+            standin "$w/standin" con-ron 0 "accepted 1 declarations"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
+          misnamed) v=none; words="$notproved, with no verdict of a kernel replay"; note="VERSO_BLUEPRINT_CON_RON names $w/no-such-con-ron, which does not exist"
+            rp=none; sum="No verdict of a kernel replay: the replay could not run to a verdict: VERSO_BLUEPRINT_CON_RON names"; sym="◇"; leche="-"; ron="-"
+            extra="IDEIL_SITE_CON_RON=$w/no-such-con-ron" ;;
+          checkervar) v=none; words="$notproved, with no verdict of a kernel replay"; note="VERSO_BLUEPRINT_KERNEL_CHECKER is set to 'leanchecker', and it takes only 'off'"
+            rp=none; sum="it takes only 'off': the checkers are named by VERSO_BLUEPRINT_CON_LECHE and VERSO_BLUEPRINT_CON_RON"; sym="◇"; leche="-"; ron="-"
+            extra="IDEIL_SITE_KERNEL_CHECKER=leanchecker" ;;
+          nocheckers) v=not-replayed; words="$notproved, not replayed by a kernel"; note="No kernel replay: this project's Lean (v4.35.0) ships no con-leche or con-ron"
+            rp=none; sum="Not replayed by a kernel: this project's Lean (v4.35.0) ships no con-leche or con-ron"; sym="◇"; leche="-"; ron="-"
+            # an elan whose toolchain is the real one without the two checkers (links to every other file)
+            ft="$w/elan/toolchains/$tc"; mkdir -p "$ft/bin"
+            for e in "$tcbin/../"*; do [ "$(basename "$e")" = bin ] || ln -s "$(cd "$(dirname "$e")" && pwd -P)/$(basename "$e")" "$ft/$(basename "$e")"; done
+            for e in "$tcbin/"*; do case "$(basename "$e")" in con-leche|con-ron) ;; *) ln -s "$e" "$ft/bin/$(basename "$e")" ;; esac; done
+            extra="ELAN_HOME=$w/elan" ;;
+          mixed) v=proved; words="Lean statement proved"; note="each checked this theorem and every constant it depends on"
+            rp=accepted; site=none; sum="Accepted: con-leche and con-ron (Lean"; sym="✓"; uniform=0; mixed=1 ;;
+          challengeedit) v=differs; words="Lean statement differs from the challenge"; note="-"
+            rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
+          notheorem) v=not-theorem; words="Not a theorem in the challenge"; note="-"
+            rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
+          forgeddep) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche and con-ron rejected this build"
+            rp=rejected; sum="Rejected: con-leche and con-ron rejected this build"; sym="⊘"; rejected=1; culprit="Lemmas.helper"
+            leche="rejected the export"; ron="rejected the export" ;;
+          namesake) v=none; words="-"; note="-"; card=0; why="more than one directory of the search path"; leche="-"; ron="-"
             rp=none; sum="module Comparator.Solution has a compiled file in more than one directory of the search path"; sym="◇" ;;
-          nochecker) v=not-replayed; words="Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, not replayed by a kernel"
-            note="No kernel replay: no kernel checker was found"; rp=none; sum="Not replayed by a kernel: no kernel checker was found"
-            sym="◇"; extra="VERSO_BLUEPRINT_KERNEL_CHECKER=$w/no-such-checker" ;;
-          timeout) v=none; words="-"; note="-"; card=0; why="did not finish within 0 s"  # no time to load the modules: not compared either
+          timeout) v=none; words="-"; note="-"; card=0; why="did not finish within 0 s"; leche="-"; ron="-"  # no time to load the modules: not compared either
             rp=none; sum="did not finish within 0 s"
             sym="◇"; extra="VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS=0" ;;
         esac
-        python3 -I - tests/gui/web_replay.txt "$w/work/web_replay.txt" "$st" "$v" "$words" "$note" "$rp" "$sum" "$sym" "$rejected" "$card" "$culprit" "$why" <<'PY'
+        [ -n "$site" ] || site="$rp"
+        python3 -I - tests/gui/web_replay.txt "$w/work/web_replay.txt" "$st" "$v" "$words" "$note" "$rp" "$sum" "$sym" "$rejected" "$card" "$culprit" "$why" "$site" "$leche" "$ron" "$uniform" "$mixed" <<'PY'
 import sys
 """Fill in the replay flow's template: the state's name, its verdict, words and marks."""
-tpl, out, name, verdict, words, note, replay, summary, symbol, rejected, card, culprit, why = sys.argv[1:14]
+(tpl, out, name, verdict, words, note, replay, summary, symbol, rejected, card, culprit, why, site, leche, ron,
+ uniform, mixed) = sys.argv[1:19]
 keep = {"#PROVED ": verdict == "proved", "#NOTPROVED ": verdict != "proved", "#REJECTED ": rejected == "1",
-        "#CARD ": card == "1", "#NOCARD ": card != "1", "#NOTPROVEDCARD ": verdict != "proved" and card == "1"}
+        "#CARD ": card == "1", "#NOCARD ": card != "1", "#NOTPROVEDCARD ": verdict != "proved" and card == "1",
+        "#NOTE ": note != "-", "#SITEOK ": site == "accepted", "#SITENOTOK ": site != "accepted",
+        "#LECHE ": leche != "-", "#RON ": ron != "-", "#UNIFORM ": uniform == "1", "#MIXED ": mixed == "1"}
 kept = []
 for line in open(tpl, encoding="utf-8").read().splitlines():
-    for tag, on in keep.items():
-        if line.startswith(tag):
-            line = line[len(tag):] if on else None
+    while line is not None:  # a line may carry more than one tag
+        tag = next((t for t in keep if line.startswith(t)), None)
+        if tag is None:
             break
+        line = line[len(tag):] if keep[tag] else None
     if line is None:
         continue
     for k, v in (("@NAME@", name), ("@VERDICT@", verdict), ("@WORDS@", words), ("@NOTE@", note),
                  ("@REPLAY@", replay), ("@SUMMARY@", summary), ("@SYMBOL@", symbol), ("@CULPRIT@", culprit),
-                 ("@WHY@", why)):
+                 ("@WHY@", why), ("@SITE@", site), ("@LECHE@", leche), ("@RON@", ron)):
         line = line.replace(k, v)
     kept.append(line)
 open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
@@ -347,8 +404,13 @@ PY
         # generating a site writes nothing into the project: the replay's record stays with the site
         if [ -n "$(find "$w/proj" -name '*kernel-replay*.json' -not -path '*/packages/*' 2>/dev/null | head -1)" ]; then
           echo "app-flows: FAIL (replay $st: the replay's record was written into the project)"; fail=1; ok=0; fi
-        if [ $st = proved ] && ! ls "$w"/autobp/*/kernel-replay.json >/dev/null 2>&1; then
+        if [ $st = proved ] && ! ls "$w"/autobp/*/kernel-replay-checkers.json >/dev/null 2>&1; then
           echo "app-flows: FAIL (replay proved: no record of the replay beside the site)"; fail=1; ok=0; fi
+        # nothing is recorded as accepted by both checkers unless the project toolchain's two accepted
+        case $st in rejectone|disagreed|declined|noanswer|misnamed|checkervar|nocheckers)
+          if ls "$w"/autobp/*/kernel-replay-checkers.json >/dev/null 2>&1; then
+            echo "app-flows: FAIL (replay $st: an acceptance was recorded without both checkers' own)"; fail=1; ok=0; fi ;;
+        esac
         [ $ok = 1 ] && rm -rf "$w"
       done ;;
     stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the

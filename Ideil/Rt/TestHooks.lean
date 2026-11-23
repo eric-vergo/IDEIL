@@ -9,10 +9,10 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 IDEiL's suites drive the real app through environment variables: a step script for the GUI, a file
 of injected input, a program that receives the URLs IDEiL opens, the terminal panel's shell, a
 screenshot and a timed close, the programs IDEiL runs as its engine worker, its viewer window, its
-blueprint site generator and its kernel checkers, the trust store (a file that may trust every
-folder, or trust switched off), the native file dialogs, and the web tab's test page, its handling
-of other sites, the documentation site Open in Docs links to, and a delay of the infoview's goals
-answer. In a shipped app those same
+blueprint site generator and its kernel checkers, the checkers of a generated site's kernel
+replay, the trust store (a file that may trust every folder, or trust switched off), the native
+file dialogs, and the web tab's test page, its handling of other sites, the documentation site
+Open in Docs links to, and a delay of the infoview's goals answer. In a shipped app those same
 variables would let any process of the user that can set the environment of a later launch
 (`launchctl setenv`) run a program of its choice whenever IDEiL opens a link or a Lean file, or
 drive the UI from a file. So IDEiL is built in two flavours from one tree:
@@ -84,6 +84,14 @@ inductive Hook where
   /-- The blueprint site generator, in place of the one in the app or the project's own (`off`:
   none). -/
   | blueprintGenerator
+  /-- The program a generated site's kernel replay runs as `con-leche`, in place of the one in the
+  project's Lean installation (a stand-in checker for the replay flows). -/
+  | siteConLeche
+  /-- The program a generated site's kernel replay runs as `con-ron`, likewise. -/
+  | siteConRon
+  /-- The value of the generator's switch of its kernel replay (`off`, or another value, which the
+  generator refuses with a reason). -/
+  | siteKernelChecker
   /-- The workspace trust store: a file of trust records in place of the settings folder's, or
   `off` (trust switched off). -/
   | trust
@@ -129,8 +137,9 @@ deriving BEq, Inhabited
 def Hook.all : Array Hook :=
   #[.guiScript, .guiDemo, .guiShot, .guiShotMs, .guiShotDir, .guiShotCanvas, .guiQuitMs,
     .guiUnfocused, .guiInject, .guiBackground, .openUrl, .shell, .shellArgs, .guiTileShift,
-    .guiSubptSample, .libraryCatalogue, .workerExe, .guiBin, .blueprintGenerator, .trust,
-    .toolchain, .guiNoDialogs, .webTestUrl, .webExternal, .docsBase,
+    .guiSubptSample, .libraryCatalogue, .workerExe, .guiBin, .blueprintGenerator,
+    .siteConLeche, .siteConRon, .siteKernelChecker, .trust, .toolchain, .guiNoDialogs,
+    .webTestUrl, .webExternal, .docsBase,
     .goalsDelayMs, .statusBar, .keepCrashPorts, .trustHole, .spawnLog, .fault,
     .faultHangMs, .workerRssFake]
 

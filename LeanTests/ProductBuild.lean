@@ -6,6 +6,7 @@ import IdeilGui.Script
 import Ideil.Project.Trust
 import Ideil.Project.Viewer
 import Ideil.Project.SiteGenerator
+import Ideil.Project.Build
 import Ideil.Engine.SharedRuntime
 import Ideil.Rt.TestBuild
 import Ideil.UI.App
@@ -165,6 +166,9 @@ def programHooks (check : Check) : IO Unit := LeanTests.Support.withRtTempDir fu
           | .ok a, .ok b => a.cmd == b.cmd && a.origin != .variable
           | .error _, _ => true
           | _, _ => false)) ""
+      let replay ← Ideil.Project.replayCheckerEnv
+      check "product: a generated site's kernel replay is given no checker by the environment"
+        (replay == Ideil.Project.replayCheckerVars.map (·, none)) s!"{replay}"
       let dir ← Ideil.Project.ConfigDir.dir
       check "product: the trust records are the settings folder's own"
         ((← Ideil.Project.Trust.mode) == .store (dir.map (· / "trust"))) ""

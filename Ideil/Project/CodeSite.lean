@@ -44,12 +44,15 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   class into an empty folder that then replaces the earlier site (`nextSite`, `replaceSite`), then
   the record (`site.json`): the module keys the data was read with and the
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
-  the project's Lean installation as `LEAN_SYSROOT` (`sysrootOf?`, when it is installed). On every
-  generation it loads the project's compiled modules in a worker process and has that
-  installation's `leanchecker` check the site's declarations, with every constant they depend on,
-  from an empty environment: the kernel replay behind the site's "proved" and its check marks
-  (`replayEnv`: the record of accepted exports stays in the cache folder, the worker is the
-  generator itself, the time limit is inside the generator's; `docs/design/site-kernel-replay.md`).
+  the project's Lean installation as `LEAN_SYSROOT` (`sysrootOf?`; none when it is not installed,
+  and then no checker is found). On every generation it loads the project's compiled modules in a
+  worker process, exports the site's declarations that rest on Lean's standard three axioms alone,
+  with every constant they depend on, and has that installation's two checkers, `con-leche` and
+  `con-ron`, each check the export from its own built-in prelude: the kernel replay behind the
+  site's "proved" and its check marks, which needs both to accept (`replayEnv`: the record of
+  accepted exports stays in the cache folder, the worker is the generator itself, the time limit
+  is inside the generator's, and the environment IDEiL was started with names no checker;
+  `docs/design/site-kernel-replay.md`).
   For a project with a Comparator challenge the worker also compares the solution as a Verso
   blueprint site does, and the replay covers the judged theorems too; when the challenge did not
   build, the generator is told why (`--challenge-not-built`, `Comparison`), leaves the comparison
@@ -253,28 +256,35 @@ write the site, which then says that the replay did not finish. -/
 def replaySeconds (timeoutMs : Nat) : Nat := timeoutMs / 1000 - 120
 
 /-- The environment of the generator's kernel replay (the generator exports the site's
-declarations and the judged theorems with every constant they depend on, has the toolchain's
-`leanchecker`, which it finds in `LEAN_SYSROOT`, check the export from an empty environment, and
-only then calls anything proved): its record of accepted exports is kept in `folder`, beside the
-generated site in IDEiL's own cache folder, so that generating a site writes nothing into the
-project and nothing into the generator's own default cache folder; its worker, the process that
-loads the compiled modules and writes the export, is the
-generator `g` itself as IDEiL starts it (the launcher's two paths come first for the app's);
-its time limit fits inside the generator's (`replaySeconds`) unless the environment already
-names one. -/
+declarations that rest on Lean's standard three axioms alone and the judged theorems, with every
+constant they depend on, has the toolchain's `con-leche` and `con-ron`, which it finds in
+`LEAN_SYSROOT`'s `bin`, each check the export, and calls nothing proved unless both accept): its
+record of accepted exports is kept in `folder` (`Build.replayRecordName`), beside the generated
+site in IDEiL's own cache folder, so that generating a site writes nothing into the project and
+nothing into the generator's own default cache folder; its worker, the process that loads the
+compiled modules and writes the export, is the generator `g` itself as IDEiL starts it (the
+launcher's two paths come first for the app's); its time limit fits inside the generator's
+(`replaySeconds`) unless the environment already names one; and the variables that would name
+other checkers are `Build.replayCheckerEnv`'s (removed in the product). -/
 def replayEnv (g : SiteGenerator.Generator) (folder : FilePath) (timeoutMs : Nat) :
     IO (Array (String × Option String)) := do
   let limit := if (← IO.getEnv replaySecondsVar).isSome then #[] else
     #[(replaySecondsVar, some (toString (replaySeconds timeoutMs)))]
   let worker := "\n".intercalate (g.cmd.toString :: g.pre.toList)
-  return #[(replayRecordVar, some (folder / "kernel-replay.json").toString),
-    (replayWorkerVar, some worker)] ++ limit
+  return #[(replayRecordVar, some (folder / Ideil.Project.replayRecordName).toString),
+    (replayWorkerVar, some worker)] ++ limit ++ (← Ideil.Project.replayCheckerEnv)
 
 /-- The Lean installation of the project at `root` (its toolchain under elan), when installed. -/
 def sysrootOf? (root : FilePath) : IO (Option FilePath) := do
   let ws? : Option Workspace ← (try find? root catch _ => pure none)
   let some ws := ws? | return none
   return (← toolchainBin? ws).bind (·.parent)
+
+/-- The generator's `LEAN_SYSROOT` for a project whose Lean installation is `sysroot?`: that
+installation, or no value at all when it is not installed (an inherited one is removed, so the
+replay then finds no checker rather than those of another installation). -/
+def sysrootEnv (sysroot? : Option FilePath) : Array (String × Option String) :=
+  #[("LEAN_SYSROOT", sysroot?.map (·.toString))]
 
 /-- How the headline's comparison is asked of the generator: made (`compare`), left out because
 the challenge module could not be built (`notBuilt why`: the page says so, with `why`), or left out
@@ -347,7 +357,7 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     cmd := exe.toString, cwd := some root, stdin := .null, stdout := .piped, stderr := .piped
     args := g.pre ++ generatorArgs root data out comparison
     -- the app's generator runs under the shared-runtime launcher, which refuses DYLD_ variables
-    env := (sysroot?.map fun d => #[("LEAN_SYSROOT", some d.toString)]).getD #[] ++
+    env := sysrootEnv sysroot? ++
       (fonts?.map fun d => #[(SiteGenerator.mathFontsVar, some d.toString)]).getD #[] ++
       (← replayEnv g (data.parent.getD out) (← timeoutMs)) ++
       (← Ideil.Engine.SharedRuntime.loaderEnv)

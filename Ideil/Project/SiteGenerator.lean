@@ -42,7 +42,8 @@ The generator lays out and draws every view of the dependency graph itself while
 site (verso-blueprint's layered layout from the PILean library, in Lean), so IDEiL gives it
 nothing for the graph and needs no program on the `PATH` for it. What the generator prints is read
 as it comes (`drain`, `Output`): its last lines for an error message, and its last line about the
-kernel replay, which `replayNote` turns into the build message's clause.
+kernel replay (its outcome: accepted only when both of the project toolchain's checkers,
+`con-leche` and `con-ron`, accepted), which `replayNote` turns into the build message's clause.
 
 ## Main definitions
 
@@ -168,8 +169,10 @@ none in the product). -/
 def locate (root : FilePath) : IO (Except String Generator) := do
   locateWith (← Ideil.Rt.TestHooks.get .blueprintGenerator) root
 
-/-- What the generator prints before each line about its kernel replay (the replay's start, each
-module, its end). -/
+/-- What the generator prints before each line about its kernel replay: what is checked with each
+checker ("checking N constants (… K declaration records) with con-leche"), how long each ran
+("con-leche ran for …", "con-ron ran for …") and the outcome ("accepted by both checkers, N
+constants", the rejection, or why there is no verdict). -/
 def replayPrefix : String := "Kernel replay: "
 
 /-- What the generator printed: the last lines and its last line about the kernel replay

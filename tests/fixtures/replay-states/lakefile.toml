@@ -6,8 +6,11 @@
 # a solution whose own module is sound and whose proof rests on a constant of that kind in a
 # dependency (`dependency/dep`). `namesake/` holds the forged solution with an import of a
 # dependency (`namesake/dep`) and a harmless module (`Benign.lean`) that the flow compiles into that
-# dependency's build folder under the solution module's name. The flow builds a copy for each
-# state and adds the dependency to this file where a state has one.
+# dependency's build folder under the solution module's name. `mixed/Mixed.lean` becomes the module
+# `Demo.Mixed` (a proved theorem beside a `sorry`, a theorem that uses it and one that rests on an
+# axiom of the project), and `notheorem/comparator.json` judges a name the challenge declares as a
+# definition. The flow builds a copy for each state and adds the dependency to this file where a
+# state has one.
 name = "replaystates"
 defaultTargets = ["Demo", "Comparator"]
 

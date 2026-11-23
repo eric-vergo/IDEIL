@@ -1,12 +1,16 @@
 # The kernel replay behind a generated site's "proved" (tests/gui/app-flows.sh flow `replay`; a template: the runner
 # fills in @NAME@ — the state, for the shot — @VERDICT@ — the headline card's verdict token — @WORDS@ — the
-# verdict's words — @NOTE@ — a part of the line under it — @REPLAY@ — the replay band's token — @SUMMARY@ — a part
-# of the band's first sentence — @SYMBOL@ — the mark of the Lean link in a node's header — @CULPRIT@ — the
-# constant the checker's message names — @WHY@ — why nothing was compared — and keeps the `#PROVED` lines for the accepted state, the `#NOTPROVED`
-# lines for the others, the `#REJECTED` lines for a rejected replay, the `#CARD` lines for a state whose headline
-# has a card, `#NOTPROVEDCARD` for one that has a card and is not proved, and the `#NOCARD` lines for the state
-# whose headline is not compared). The project is a copy of tests/fixtures/replay-states built by the runner,
-# trusted, engine off; the site is generated from its code.
+# verdict's words — @NOTE@ — a part of the line under it — @REPLAY@ — the replay band's token — @SITE@ — the token
+# of what the site's counts and colours stand on — @SUMMARY@ — a part of the band's first sentence — @LECHE@ and
+# @RON@ — a part of each checker's answer in the band — @SYMBOL@ — the mark of the Lean link in a node's header
+# — @CULPRIT@ — the constant the checker's message names — @WHY@ — why nothing was compared. A line's tags keep it
+# when they all hold: `#PROVED` the accepted headline, `#NOTPROVED` the others, `#REJECTED` a rejected replay,
+# `#CARD` a headline with a card, `#NOTPROVEDCARD` one with a card that is not proved, `#NOCARD` a headline that is
+# not compared, `#NOTE` a card with a line under its verdict, `#SITEOK` a site whose counts and colours stand on an
+# accepted replay of every node, `#SITENOTOK` the others, `#LECHE` and `#RON` a state in which that checker
+# answered, `#UNIFORM` a site whose every node block has the replay's standing, `#MIXED` the mixed project.) The
+# project is a copy of tests/fixtures/replay-states built by the runner, trusted, engine off; the site is
+# generated from its code.
 resize 1440 900 pt
 wait 1500
 menu Blueprint Open
@@ -17,55 +21,74 @@ expect 20000 page 1 url ~ Project-Stats
 expect 20000 page 1 count .bp_project_stats = 1
 # the headline card: its verdict follows the replay
 #CARD expect page 1 attr data-bp-verdict .bp_stats_theorem = @VERDICT@
-#CARD expect page 1 text .bp_stats_verdict = @WORDS@
-#CARD expect page 1 text .bp_stats_replay_note ~ @NOTE@
+#CARD expect page 1 text .bp_stats_verdict ~ @WORDS@
+#CARD #NOTE expect page 1 text .bp_stats_replay_note ~ @NOTE@
 # the compiled modules were not loaded (a module name with two compiled files, a replay without time): nothing
 # is compared, and the headline says why
 #NOCARD expect page 1 count .bp_stats_theorem = 0
 #NOCARD expect page 1 text .bp_stats_headline_unavailable ~ Not compared: The compiled modules were not loaded for the comparison.
 #NOCARD expect page 1 text .bp_stats_headline_unavailable ~ @WHY@
-# the band: the result, and what a replay leaves trusted
+# the band: the result, each checker's answer, and what a replay leaves trusted
 expect page 1 count .bp_stats_band.bp_stats_replay = 1
 expect page 1 attr data-bp-replay .bp_stats_replay_summary = @REPLAY@
 expect page 1 text .bp_stats_replay_summary ~ @SUMMARY@
-expect page 1 text .bp_stats_replay_trusted ~ It leaves trusted: the checker and Lean's kernel in it
-#PROVED expect page 1 text .bp_stats_replay_summary ~ leanchecker (Lean
-#PROVED expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('\u2713') = true
+#LECHE expect page 1 text .bp_stats_replay_checker_con-leche ~ @LECHE@
+#RON expect page 1 text .bp_stats_replay_checker_con-ron ~ @RON@
+expect page 1 text .bp_stats_replay_trusted ~ It leaves trusted: the export, which the generator writes from the modules it loaded
+expect page 1 text .bp_stats_replay_trusted ~ con-leche, a checker written in Lean
+expect page 1 text .bp_stats_replay_trusted ~ con-ron, a checker written in Rust
+#PROVED expect page 1 text .bp_stats_replay_summary ~ con-leche and con-ron (Lean
+#PROVED expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('✓') = true
 # without an accepted replay the word is not a verdict anywhere, and no check mark is drawn
-#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_stats_verdict')].some(e=>/proved/i.test(e.textContent)) = false
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_stats_verdict')].some(e=>/statement proved/i.test(e.textContent)) = false
+#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_stats_theorem')].some(e=>e.getAttribute('data-bp-verdict')==='proved') = false
 #NOTPROVEDCARD expect page 1 js getComputedStyle(document.querySelector('.bp_stats_verdict'),'::before').content.includes('✓') = false
 #REJECTED expect page 1 text .bp_stats_replay_message ~ @CULPRIT@
 #REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_summary')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
+# the mixed project: the sorry, the theorem that uses it and the one on the project's axiom are not checked
+#MIXED expect page 1 text .bp_stats_replay_axioms ~ Mixed.open_step
+#MIXED expect page 1 text .bp_stats_replay_axioms ~ Mixed.uses_open
+#MIXED expect page 1 text .bp_stats_replay_axioms ~ Mixed.rests_on_axiom
+#MIXED expect page 1 text .bp_stats_replay_declarations ~ Mixed.sound
 # colour is a statement too: the page says what stands behind its counts, and the bar is in the success colour
 # only under an accepted replay of every node
-expect page 1 attr data-bp-replay-state .bp_project_stats = @REPLAY@
-#PROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_bar .bp_stats_status_fully-proved') = true
-#PROVED expect page 1 count .bp_stats_replay_counts = 0
-#NOTPROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_bar .bp_stats_status_fully-proved') = false
-#NOTPROVED expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_legend .bp_stats_status_fully-proved') = false
-#NOTPROVED expect page 1 text .bp_stats_legend ~ Lean complete, dependencies too (
-#NOTPROVED expect page 1 count .bp_stats_replay_counts = 1
-#REJECTED expect page 1 text .bp_stats_replay_counts ~ This build was rejected by the kernel checker
+expect page 1 attr data-bp-replay-state .bp_project_stats = @SITE@
+#SITEOK expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_bar .bp_stats_status_fully-proved') = true
+#SITEOK expect page 1 count .bp_stats_replay_counts = 0
+#SITENOTOK expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_bar .bp_stats_status_fully-proved') = false
+#SITENOTOK expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_legend .bp_stats_status_fully-proved') = false
+#SITENOTOK expect page 1 text .bp_stats_legend ~ Lean complete, dependencies too (
+#SITENOTOK expect page 1 count .bp_stats_replay_counts = 1
+#REJECTED expect page 1 text .bp_stats_replay_counts ~ This build was rejected by a kernel checker
 #REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_counts')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
-#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_project_stats *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+#SITENOTOK #NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_project_stats *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
 expect page 1 js document.scrollingElement.scrollWidth<=document.scrollingElement.clientWidth = true
 shot replay_@NAME@_stats.png
 # a chapter page: the mark of the Lean link in a node's header
 web 1 click #toc a[href*="Comparator"]
 expect 20000 page 1 url ~ Comparator
 expect 20000 page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].map(e=>e.textContent).join('') ~ @SYMBOL@
-#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].some(e=>e.textContent.includes('✓')) = false
+#NOTPROVED #SITENOTOK expect page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].some(e=>e.textContent.includes('✓')) = false
 # every node block says what stands behind its Lean code
-expect page 1 js [...document.querySelectorAll('[data-bp-replay-scope]')].length>0&&[...document.querySelectorAll('[data-bp-replay-scope]')].every(e=>e.getAttribute('data-bp-replay-scope')==='@REPLAY@') = true
+#UNIFORM expect page 1 js [...document.querySelectorAll('[data-bp-replay-scope]')].length>0&&[...document.querySelectorAll('[data-bp-replay-scope]')].every(e=>e.getAttribute('data-bp-replay-scope')==='@REPLAY@') = true
 shot replay_@NAME@_chapter.png
+# the mixed project's chapter: only the checked theorem has the check mark, the others are not shown as proved
+#MIXED web 1 click #toc a[href*="Mixed"]
+#MIXED expect 20000 page 1 url ~ Mixed
+#MIXED expect 20000 page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].filter(e=>e.textContent.includes('✓')).length = 1
+#MIXED expect page 1 js [...document.querySelectorAll('[data-bp-replay-scope]')].filter(e=>e.getAttribute('data-bp-replay-scope')==='accepted').length>=1 = true
+#MIXED expect page 1 js [...document.querySelectorAll('[data-bp-replay-scope]')].filter(e=>e.getAttribute('data-bp-replay-scope')!=='accepted').length>=3 = true
+#MIXED expect page 1 js document.body.textContent.includes('not checked by the kernel replay') = true
+#MIXED shot replay_@NAME@_mixed.png
 # the dependency graph: a node's fill is in the success colour only under an accepted replay of its module
 web 1 click #toc a[href*="Dependency-Graph"]
 expect 20000 page 1 url ~ Dependency-Graph
 expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0&&!document.querySelector('.bp_graph_canvas').hasAttribute('data-bp-graph-rendering') = true
-#PROVED expect 20000 page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].every(g=>g.classList.contains('bp_replay_accepted')) = true
-#PROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].every(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path')).fill.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25}) = true
-#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].some(g=>g.classList.contains('bp_replay_accepted')) = false
-#NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].some(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path'));return [c.fill,c.stroke].some(v=>{const m=v.match(/\d+/g).map(Number);return m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
-#NOTPROVED expect page 1 text .bp_graph_legend ~ Lean code without sorry (
+#SITEOK expect 20000 page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].every(g=>g.classList.contains('bp_replay_accepted')) = true
+#SITEOK expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].every(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path')).fill.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25}) = true
+#SITENOTOK #UNIFORM expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].some(g=>g.classList.contains('bp_replay_accepted')) = false
+#SITENOTOK #UNIFORM expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].some(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path'));return [c.fill,c.stroke].some(v=>{const m=v.match(/\d+/g).map(Number);return m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+#SITENOTOK expect page 1 text .bp_graph_legend ~ Lean code without sorry (
+#MIXED expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].some(g=>g.classList.contains('bp_replay_accepted'))&&![...document.querySelectorAll('.bp_graph_canvas > svg g.node')].every(g=>g.classList.contains('bp_replay_accepted')) = true
 shot replay_@NAME@_graph.png
 quit
