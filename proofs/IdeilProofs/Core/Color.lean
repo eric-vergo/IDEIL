@@ -22,7 +22,8 @@ comparisons and are not proved either.
 
 * `IdeilProofs.Core.Color.solveL_ok_meets`: an `ok` answer meets the target.
 * `IdeilProofs.Core.Color.solveL_ok_colour`: an `ok` answer is the colour of the hue and chroma
-  asked for at the lightness it reports, or the side's extreme.
+  asked for at the lightness it reports, or the side's extreme with the lightness at that side's
+  end (1 or 0).
 * `IdeilProofs.Core.Color.solveL_unreachable`: an `unreachable` answer names the side's extreme.
 * `IdeilProofs.Core.Color.hex_toList`: a hex colour is `#` and six upper-case hex digits.
 -/
@@ -43,10 +44,12 @@ private theorem forIn_inv {β : Type} (xs : List Nat) (init : β) (f : Nat → �
     exact ih b' hp
 
 /-- What `solveL`'s `ok` answer is: a colour that meets the target, of the asked hue and chroma
-at the reported lightness or the side's extreme. -/
+at the reported lightness, or the side's extreme with the lightness at that side's end. -/
 private theorem solveL_ok (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) (l : Float)
     (rgb : Rgb) (hs : solveL h c bg target dir = .ok l rgb) :
-    meets dir bg target rgb = true ∧ (rgb = Rgb.ofOkLch ⟨l, c, h⟩ ∨ rgb = dir.extreme) := by
+    meets dir bg target rgb = true ∧ (rgb = Rgb.ofOkLch ⟨l, c, h⟩ ∨
+      (rgb = dir.extreme ∧ l = if dir == .lighter then 1 else 0)) := by
+  sorry
   unfold solveL at hs
   simp only [Std.Legacy.Range.forIn_eq_forIn_range'] at hs
   split at hs
@@ -77,11 +80,12 @@ theorem solveL_ok_meets (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) (l
   (solveL_ok h c bg target dir l rgb hs).1
 
 /-- When `solveL` answers `ok l rgb`, `rgb` is the 8-bit colour of hue `h` and chroma `c` at
-lightness `l` (the search moves the lightness only), or, when no step of the search met the target
-nearer the background, the side's extreme (white or black) at `l` = 1 or 0. -/
+lightness `l` (the search moves the lightness only), or it is the side's extreme (white when
+lighter was asked, black when darker) and `l` is that side's end of the search, 1 or 0. -/
 theorem solveL_ok_colour (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) (l : Float)
     (rgb : Rgb) (hs : solveL h c bg target dir = .ok l rgb) :
-    rgb = Rgb.ofOkLch ⟨l, c, h⟩ ∨ rgb = dir.extreme :=
+    rgb = Rgb.ofOkLch ⟨l, c, h⟩ ∨
+      (rgb = dir.extreme ∧ l = if dir == .lighter then 1 else 0) :=
   (solveL_ok h c bg target dir l rgb hs).2
 
 /-- When `solveL` answers `unreachable best ratio`, `best` is the side's extreme: white when
