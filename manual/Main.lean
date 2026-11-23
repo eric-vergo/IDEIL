@@ -3,7 +3,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
-import Verso.Code.Highlighted.WebAssets
 import Manual
 import Manual.Style
 import PILeanVersoManual
@@ -22,9 +21,6 @@ configuration:
 * the screenshots, `static/shots/` (written by `scripts/docs-shots.sh`), as `shots/`;
 * the licence texts, the repository's `vendor/licenses/`, as `licenses/` (the *Licences* page links
   each file; the app bundle carries the same folder);
-* `marked`, the Markdown renderer that docstring hovers use, as a local file: IDEiL shows the
-  manual without network, and the local copy defines the global the page's scripts read. The copy
-  is the one Verso vendors (`Verso.Code.Highlighted.WebAssets.marked`, MIT);
 * three levels of pages (`htmlDepth`): the API reference's module pages sit below its layer pages;
   the User Guide's and the Architecture's chapters keep their sections on one page
   (`htmlSplit := .never` in each chapter);
@@ -94,19 +90,16 @@ def sourceLinkJs : String :=
 def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
   let base : RenderConfig := {}
   let headTags : Array Verso.Output.Html := match sourceUrl? with
-    | some u => #[.text false s!"<meta name=\"ideil-source-url\" content=\"{u}\"/>"]
+    | some u => #[.raw s!"<meta name=\"ideil-source-url\" content=\"{u}\"/>"]
     | none => #[]
   { base with
     htmlDepth := 3
-    extraContents := base.extraContents.push (.text false footer)
+    extraContents := base.extraContents.push (.raw footer)
     extraHead := base.extraHead ++ headTags
     sourceLink := sourceUrl?
     extraJs := base.extraJs.insert ⟨sourceLinkJs⟩
     logo := some "-verso-data/ideil-logo.png"
     extraCss := base.extraCss.insert ⟨IdeilManual.css⟩
-    extraJsFiles := base.extraJsFiles.insert
-      { filename := "marked.min.js", contents := ⟨Verso.Code.Highlighted.WebAssets.marked⟩,
-        sourceMap? := none }
     extraDataFiles := base.extraDataFiles.insert { filename := "ideil-logo.png", contents := logo }
     extraFiles := base.extraFiles ++ [((("static" : System.FilePath) / "shots"), "shots"),
       ((".." : System.FilePath) / "vendor" / "licenses", "licenses")]
@@ -124,10 +117,10 @@ def repoPath (module file : String) : String :=
 the API reference shows a source location (`IdeilManual.srcLinkHtml`: in IDEiL a link that opens
 the file read-only, elsewhere a link into the repository). -/
 def figureDeclStyle : PILeanVerso.DeclStyle where
-  decl n := .tag "code" #[("class", "pilean-decl")] (.text true n)
+  decl n := .element "code" #[("class", "pilean-decl")] (.text n)
   place r _ :=
     let path := repoPath r.module r.file
-    IdeilManual.srcLinkHtml path r.line (.text true s!"{path}:{r.line}")
+    IdeilManual.srcLinkHtml path r.line (.text s!"{path}:{r.line}")
 
 def main (args : List String) : IO UInt32 := do
   let logo ← IO.FS.readBinFile (← logoPath)

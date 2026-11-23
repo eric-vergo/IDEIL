@@ -57,10 +57,9 @@ def sourceHtml (path : String) (line : Nat) : Verso.Output.Html :=
   open Verso.Output.Html in
   let loc := s!"{path}:{line}"
   let href := s!"ideil:source/{path}:{line}:1"
-  {{<div class="ideil-src">"source "<a class="ideil-src-app" href={{href}}
-      title="Open the source in IDEiL (read-only)">{{Verso.Output.Html.text true loc}}</a><span
-      class="ideil-src-text" data-path={{path}} data-line={{toString line}}>{{Verso.Output.Html.text
-      true loc}}</span></div>}}
+  html%{<div class="ideil-src">{"source "}<a class="ideil-src-app" href={href}
+      title="Open the source in IDEiL (read-only)">{.text loc}</a><span
+      class="ideil-src-text" data-path={path} data-line={toString line}>{.text loc}</span></div>}
 
 /-- The line stored in a source location's data (`0` when malformed). -/
 def lineOf (j : Json) : Nat := ((Lean.fromJson? j : Except String Nat).toOption).getD 0
@@ -250,7 +249,7 @@ by the generator), rendered as `moduleDoc` renders a docstring. -/
 @[code_block]
 meta def apiMarkdown : CodeBlockExpanderOf Unit
   | (), str => do
-    let some ast := MD4Lean.parse (escapeRawTags str.getString)
+    let some ast := MD4Lean.parse (escapeRawTags str.getVersoCodeBlock)
       | throwErrorAt str "Failed to parse the block as Markdown"
     ``(Block.concat #[$(← ast.blocks.mapM (blockFromMarkdownWithLean [])),*])
 

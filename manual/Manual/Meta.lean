@@ -59,9 +59,9 @@ def kbdHtml (label : String) : Verso.Output.Html :=
     if c.endsWith "--" then (((c.dropEnd 2).toString.splitOn "-").filter (!·.isEmpty)) ++ ["-"]
     else (c.splitOn "-").filter (!·.isEmpty)
   let one (c : String) : Verso.Output.Html :=
-    let caps := (keysOf c).toArray.map fun k => {{<kbd>{{Verso.Output.Html.text true k}}</kbd>}}
-    {{<kbd class="ideil-chord">{{caps}}</kbd>}}
-  {{<span class="ideil-kbd">{{chords.toArray.map one}}</span>}}
+    let caps := (keysOf c).toArray.map fun k => html%{<kbd>{.text k}</kbd>}
+    html%{<kbd class="ideil-chord">{caps}</kbd>}
+  html%{<span class="ideil-kbd">{chords.toArray.map one}</span>}
 
 inline_extension Inline.kbd (label : String) where
   data := Json.str label
@@ -78,7 +78,7 @@ inline_extension Inline.menu where
   toHtml :=
     open Verso.Output.Html in
     some fun go _ _ content => do
-      pure {{<span class="ideil-menu">{{← content.mapM go}}</span>}}
+      pure html%{<span class="ideil-menu">{← content.mapM go}</span>}
 
 inline_extension Inline.cmd where
   traverse _ _ _ := pure none
@@ -86,7 +86,7 @@ inline_extension Inline.cmd where
   toHtml :=
     open Verso.Output.Html in
     some fun go _ _ content => do
-      pure {{<span class="ideil-cmd">{{← content.mapM go}}</span>}}
+      pure html%{<span class="ideil-cmd">{← content.mapM go}</span>}
 
 /-- The text of a role's argument (its plain text and code pieces). -/
 meta def roleText (args : Array Lean.Syntax) : DocElabM String := do
@@ -122,7 +122,7 @@ meta def cmd : RoleExpanderOf Unit
 
 /-- A block wrapped in `<div class="…">` (TeX: the blocks as they are). -/
 def divHtml (cls : String) (body : Verso.Output.Html) : Verso.Output.Html :=
-  open Verso.Output.Html in {{<div class={{cls}}>{{body}}</div>}}
+  open Verso.Output.Html in html%{<div class={cls}>{body}</div>}
 
 block_extension Block.hero where
   traverse _ _ _ := pure none
@@ -200,7 +200,7 @@ block_extension Block.buildIdentity where
   traverse _ _ _ := pure none
   toTeX := some fun _ _ _ _ _ => pure (.text "development build")
   toHtml := some fun _ _ _ _ _ => do
-    return .text false ("<p class=\"ideil-identity-line\"><code><!--ideil-identity-->" ++
+    return .raw ("<p class=\"ideil-identity-line\"><code><!--ideil-identity-->" ++
       "development build, not stamped<!--/ideil-identity--></code></p>")
 
 /-- The build identity of the app that shows the page: `{buildIdentity}` (the "This Build" page).
@@ -217,12 +217,12 @@ def shotHtml (name : String) (pair : Bool) (alt : String) (caption : Verso.Outpu
     Verso.Output.Html :=
   open Verso.Output.Html in
   let img (file cls : String) : Verso.Output.Html :=
-    {{<img src={{"shots/" ++ file}} alt={{alt}} class={{cls}} loading="lazy"/>}}
+    html%{<img src={"shots/" ++ file} alt={alt} class={cls} loading="lazy"/>}
   let pics : Verso.Output.Html :=
     if pair then
       .seq #[img s!"{name}-dark.png" "ideil-shot-dark", img s!"{name}-light.png" "ideil-shot-light"]
     else img s!"{name}.png" "ideil-shot-one"
-  {{<figure class="ideil-shot">{{pics}}<figcaption>{{caption}}</figcaption></figure>}}
+  html%{<figure class="ideil-shot">{pics}<figcaption>{caption}</figcaption></figure>}
 
 block_extension Block.shot (name : String) (pair : Bool) (alt : String) where
   data := Json.arr #[Json.str name, Json.bool pair, Json.str alt]

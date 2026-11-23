@@ -43,7 +43,7 @@ block_extension Block.legend where
   traverse _ _ _ := pure none
   toTeX := some fun _ go _ _ content => content.mapM go
   toHtml := some fun _ go _ _ content => do
-    return .tag "div" #[("class", "ideil-legend")] (← content.mapM go)
+    return .element "div" #[("class", "ideil-legend")] (← content.mapM go)
 
 /-- The legend of a `Shot`, as a block. -/
 def legendTerm (s : Shot) : DocElabM Term := do
@@ -73,7 +73,7 @@ def annotated : DirectiveExpanderOf AnnotatedArgs
     let cfg : PILeanVerso.FigureConfig := {
       decl := shot, label := some s!"shot-{s.name}", alt := some s.alt, title := none,
       format := none, width := none, proves := none,
-      backdrop := some ⟨s!"shots/{s.name}-\{theme}.png", shot⟩ }
+      backdrop := some ⟨s!"shots/{s.name}-\{theme}.png", shot⟩, inline := none }
     let fig ← PILeanVerso.Manual.figure cfg contents
     ``(Verso.Doc.Block.concat #[$fig, $(← legendTerm s)])
 
@@ -107,7 +107,7 @@ def drawn : DirectiveExpanderOf DrawnArgs
     let last := match n with | .str _ s => s | _ => n.toString
     let cfg : PILeanVerso.FigureConfig := {
       decl := pic, label := some s!"fig-{last}", alt := some p.alt, title := none,
-      format := none, width := none, proves, backdrop := none }
+      format := none, width := none, proves, backdrop := none, inline := none }
     PILeanVerso.Manual.figure cfg contents
 
 end IdeilManual

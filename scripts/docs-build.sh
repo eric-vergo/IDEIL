@@ -34,7 +34,7 @@
 #      writes the fingerprint; the build fails, with no fingerprint written, when the generator
 #      exits non-zero or reports an error (an unresolved `{ref}`: "No destination found …",
 #      "An error was encountered!");
-#   4. checks the site: the landing page, each part, the logo, the local copy of `marked`, the dark
+#   4. checks the site: the landing page, each part, the logo, the dark
 #      theme (theme-toggle.js, the dark rules in book.css), that no page loads a script or a
 #      stylesheet from the network, that every screenshot a page shows is in the site, and that no
 #      Lean example shows a warning or an error (Verso keeps an example's messages out of the
@@ -268,13 +268,12 @@ fi
 echo "== checks ($site)"
 fail=0
 for f in -verso-data/pilean-figures/manifest.json Figures/index.html index.html User-Guide/index.html User-Guide/Getting-Started/index.html Architecture/index.html \
-         API-Reference/index.html Non-Lean-Surface/index.html -verso-data/ideil-logo.png -verso-data/marked.min.js \
+         API-Reference/index.html Non-Lean-Surface/index.html -verso-data/ideil-logo.png \
          theme-toggle.js book.css Licences/index.html licenses/README.md licenses/IDEiL-Apache-2.0.txt; do
   [ -s "$site/$f" ] || { echo "   FAIL: $f missing"; fail=1; }
 done
 grep -q 'data-theme="dark"' "$site/book.css" || { echo "   FAIL: book.css has no dark theme (verso fork without the Manual dark theme?)"; fail=1; }
 grep -q 'ideil-hero' "$site/index.html" || { echo "   FAIL: the landing page has no banner"; fail=1; }
-grep -q -- '-verso-data/marked.min.js' "$site/index.html" || { echo "   FAIL: the pages do not load the local marked.min.js"; fail=1; }
 ext="$(grep -rhoE '<(script|link)[^>]*(src|href)="https?://[^"]*"' "$site" --include='*.html' | sort -u || true)"
 if [ -n "$ext" ]; then echo "   FAIL: pages load from the network:"; echo "$ext" | sed 's/^/     /'; fail=1; fi
 # every screenshot a page names is in the site (`:::shot`, from manual/static/shots/)

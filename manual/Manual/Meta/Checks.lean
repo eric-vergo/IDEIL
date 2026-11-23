@@ -46,9 +46,9 @@ locations do (`Manual.ApiMeta`): the stylesheet shows one of the two. -/
 def srcLinkHtml (path : String) (line : Nat) (label : Verso.Output.Html) : Verso.Output.Html :=
   open Verso.Output.Html in
   let href := s!"ideil:source/{path}:{line}:1"
-  {{<a class="ideil-src-app" href={{href}}
-      title="Open the source in IDEiL (read-only)">{{label}}</a><span
-      class="ideil-src-text" data-path={{path}} data-line={{toString line}}>{{label}}</span>}}
+  html%{<a class="ideil-src-app" href={href}
+      title="Open the source in IDEiL (read-only)">{label}</a><span
+      class="ideil-src-text" data-path={path} data-line={toString line}>{label}</span>}
 
 inline_extension Inline.srcLink (path : String) (line : Nat) where
   data := Json.arr #[Json.str path, Lean.toJson line]

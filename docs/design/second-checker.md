@@ -45,12 +45,11 @@ than that process's word needs a check that:
 
 ## Why con-leche
 
-con-leche is a checker for Lean exports written in Lean and shipped in the toolchain's `bin/` (4.35.0 and
-4.36.0 alike). Its `--help` states the theorem its verified mode (`--verified`, the default, the mode IDEiL
-runs) is about: on the 4.35.0 program, "a file that declares a theorem of type False is never accepted in this
-mode" (`ConLeche.no_False_declaration`, `ConLeche/MainTheorem.lean`); the 4.36.0 program states it as "the
-environment env holds no constant whose type is False" for a stream the declaration fold accepts
-(`ConLeche.no_proof_of_False`). The help names the model the proof goes through (`ConLeche.model_exists`, about
+con-leche is a checker for Lean exports written in Lean and shipped in the toolchain's `bin/`; IDEiL runs the
+one of its own toolchain, Lean 4.36.0. Its `--help` states the theorem its verified mode (`--verified`, the
+default, the mode IDEiL runs) is about: "the environment env holds no constant whose type is False" for a
+stream the declaration fold accepts (`checkDecls .verified ds = .ok env`, `ConLeche.no_proof_of_False`,
+`ConLeche/MainTheorem.lean`). The help names the model the proof goes through (`ConLeche.model_exists`, about
 the fold `checkDecls`; "the graded model"), and says that a run with `--jobs` or `--progress` is covered as a
 run without them. Its unverified mode (`--trusted`) is outside the theorem, and IDEiL never runs it.
 
@@ -61,20 +60,27 @@ What the theorem does not cover, and IDEiL therefore trusts when it shows an acc
 - **the exporter**: `LeanExport` writes the export in the engine's process, on the environment the elaborator
   built, beside the project's metaprograms; that the exported terms are what the source text means is the
   elaborator's work;
-- **its prelude and pins**: every run installs con-leche's own prelude first (the help: "the five pinned basis
-  blocks (Eq, Nat, Empty, False, Quot) and the toolchain's Bool and And blocks"); a stream's copy that differs is
-  declined or rejected, as the help says.
+- **its prelude and pins**: every run installs con-leche's own prelude first (the help: "the six pinned basis
+  blocks (Eq, Nat, PUnit, Empty, False, Quot) and the toolchain's Bool block"; its `--progress` lists `And` too,
+  eight prelude records in all); a stream's copy that is the same declaration is dropped, one that differs is
+  declined or rejected, as the help says. Mutual and nested inductive blocks are installed through models
+  con-leche generates in its own process ("inductive blocks modelled in-process"), which it checks as ordinary
+  declarations and does not count as records of the file.
 
-What it declines (exit 2, with its words): a **use** of `sorryAx` ("not implemented yet: use of the sorryAx
-axiom …"; a stream that only declares it is accepted, and installs nothing for it), any other axiom it does not
-take ("non-standard axiom", among them the one `native_decide` adds for each use and an `axiom` a file
-declares), a prelude declaration that differs from its own, and an inductive block whose shape its installer
-does not recognise.
+What it declines (exit 2, with its words): a **use** of `sorryAx`, an axiom it tolerates: it checks every other
+declaration, skips those that rest on `sorryAx`, and ends "declined (295 declarations checked, 1 skipped for
+tolerated axioms) (--verified): 1 via sorryAx; first skipped: bad" (a stream that only declares `sorryAx` is
+accepted, and its record is not counted); any other axiom it does not take ("not implemented yet: non-standard
+axiom (evil) [at axiom evil, …]", among them the one `native_decide` adds for each use and an `axiom` a file
+declares; when such a file also uses `sorry`, a second line "declined: skipped 1 declarations that use a
+tolerated axiom (…)" follows); a prelude declaration that differs from its own; and an inductive block no
+install route takes.
 
 What it gives no answer to (exit 3): a usage error, an export it cannot parse (a file cut inside a line), and a
 proof its fuel cannot follow. Measured on both toolchains' programs: `theorem deep : build 100000 = 100000 :=
 by decide +kernel` (with `build` a structural recursion; `tests/fixtures/deep_decide.lean`), which Lean's
-kernel accepts, ends with "internal error: fuel exhausted: whnfCore … t=3.6s" (4.35.0) and exit 3. IDEiL says
+kernel accepts, ends with "internal error: fuel exhausted: whnfCore [at theorem deep._proof_1_1, …] t=4.3s"
+and exit 3 (con-ron: "error: fuel exhausted: whnfCore", exit 3). IDEiL says
 "con-leche gave no answer: fuel exhausted: whnfCore": no rejection, no acceptance.
 
 What stays with Lean's kernel only: the imported modules a project builds with `lake build` (their own
@@ -118,14 +124,18 @@ own toolchain, `check: n/a (Lean v4.34.1)` for a project on that toolchain;
    30 s (`Config.checkTimeoutMs`);
 5. judges the run (`judge`), by the exit code first and the wording second:
    - **0** is an acceptance only when the output has con-leche's verdict line `con-leche: accepted N
-     declarations` with `N` at least the records IDEiL wrote. Measured on both programs: con-leche exits 0 on
-     an empty file, on a file of only the metadata line ("accepted 0 declarations") and on a file cut at a line
-     boundary (a smaller count). Exit 0 without the line, or with a smaller count, is an error, never a tick;
+     declarations` with `N` at least the declarations IDEiL wrote, counted as con-leche counts them
+     (`Census.declarations`; "The count", below). Measured on both programs: con-leche exits 0 on an empty
+     file, on a file of only the metadata line ("accepted 0 declarations") and on a file cut at a line
+     boundary (a smaller count). Exit 0 without the line, with a smaller count, or with a rejection or decline
+     line beside it, is an error, never a tick;
    - **1** is a rejection only with con-leche's rejection wording (`con-leche: invalid: …`; the declaration it
      names is read from its `[at theorem bad, …]` tag, `parseFailingDecl?`). Exit 1 with anything else, such
      as "uncaught exception: no such file or directory", is an error;
-   - **2** is a decline: `check: skipped: the file uses sorry` for a use of `sorryAx` (`sorryLabel`), else
-     `check: declined: REASON`;
+   - **2** is a decline: `check: skipped: the file uses sorry` for a use of `sorryAx` (`sorryLabel`; the reason
+     of the summary line is its detail and its counts, "1 via sorryAx; first skipped: bad (295 declarations
+     checked, 1 skipped for tolerated axioms)", and the declaration named is the first one it lists as
+     skipped), else `check: declined: REASON`;
    - **3** is no answer: `check: no answer: REASON`;
    - anything else (for instance 134 when the runtime cannot create a thread) is an error, and the kill at the
      time limit is a timeout.
@@ -138,6 +148,30 @@ the exit code, the count accepted, the records written, the constants judged, a 
 `ideil-engine --check FILE` prints the verdict line and exits 0 accepted, 1 rejected, 2 declined, 3 no answer,
 an error or no checker, 4 a timeout (`Verdict.exitCode`); `--export FILE` prints the NDJSON; `--check-export
 EXPORT NAMES` judges an export another program wrote by the same rule (`checkExport`; the proofs gate's, below).
+
+### The count
+
+The count is there so that an acceptance covers everything IDEiL wrote: a checker that read less than the file
+must not be taken as having checked it. con-leche's `--help` defines its unit: "the stream's accepted
+declaration records: one per def/theorem/opaque/axiom/inductive record the stream declared and the fold
+consumed", a record dropped as an identical copy of a prelude record counted, the prelude's own records and the
+records it generates for a modelled block not. Measured on the con-leche and con-ron of Lean 4.36.0 (both count
+alike), on exports with and without each record, that unit differs from the plain number of declaration
+records in exactly three ways, and `Census.declarations` follows them:
+
+- the `quot` records (the exporter writes four: `Quot`, `Quot.mk`, `Quot.lift`, `Quot.ind`) count as one, the
+  copy of the prelude's quotient block, when the record of `Quot` itself is among them, and as none without it
+  (an export of `Quot.mk 3` with ten records is "accepted 7"; with two, four or five `quot` records, 7; with
+  the others but not `Quot`'s, 6);
+- the axiom record of `Quot.sound`, part of that block, is not counted;
+- the axiom record of `sorryAx`, which con-leche tolerates and builds in, is not counted (an export of one
+  theorem with `sorryAx` beside it: 25 records, "accepted 24").
+
+Records of modelled blocks are counted like any other (a file with a mutual and a nested inductive: 72 records,
+"accepted 72", three blocks modelled). With these the count is exact on every export measured: the fixtures of
+the kernel suite, a recursive definition whose closure holds the quotient block and `Quot.sound` (1,370 records,
+"accepted 1366"), and the whole of Lean's `Init` and `Lean` (58,550 records, "accepted 58545"). An export whose
+count the checker gives as smaller for any other reason is an error, never a tick.
 
 ### What the export leaves out
 
