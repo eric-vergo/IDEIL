@@ -102,6 +102,9 @@ inductive AppMsg where
   /-- The image probe `id` of `path` ended (`App.Files.probeImage`): the header's information, or
   `none` and the sentence that says why no image tab opens. -/
   | imageProbed (id : Nat) (path : System.FilePath) (info? : Option ImageInfo) (why : String)
+  /-- The image files whose size or modification time changed since their tabs' probes read them
+  (`App.Files.pollImages`), each with the number of the probe that reads it again. -/
+  | imagesChanged (changes : Array (System.FilePath × Nat))
   /-- The answer of `AppJob.pickPath` (a native dialog, or `.unsupported`). -/
   | pathPicked (kind : PickKind) (r : PickResult)
   /-- `AppJob.recordProject` wrote the recent-projects file (`ok`). -/

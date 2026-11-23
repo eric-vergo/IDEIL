@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import LeanTests.Reach.Allow
 import LeanTests.Reach.Plants
+import LeanTests.Reach.Theorems
 
 /-!
 # The reach gate
@@ -17,6 +18,9 @@ reference to it.
 
 ```
 lake exe ideil-reach check       the gate: exit 0 when nothing is unlisted or stale, 1 otherwise
+                                 (the theorems' check below included)
+lake exe ideil-reach theorems    each theorem of proofs/ against the definitions the shipped
+                                 programs run (`LeanTests/Reach/Theorems.lean`)
 lake exe ideil-reach list        every finding with its state and one chain of references, the
                                  `@[extern]`, `@[export]` and `@[implemented_by]` declarations
 lake exe ideil-reach selftest    the plants: each must be reported, each control must not
@@ -230,6 +234,31 @@ def recordLines : IO (Array String) := do
   return ((← IO.FS.readFile recordFile).splitOn "\n").toArray.filter fun l =>
     l != "" && !l.startsWith "#"
 
+/-- The definitions of `manual/proved-subjects.tsv` that some shipped program runs (each root in
+a process of its own, `--reached`), and the problems met. -/
+def theoremRuns : IO (Std.HashSet String × Array String) := do
+  let tasks ← Theorems.productRoots.mapM fun f => IO.asTask do
+    IO.Process.output { cmd := (← IO.appPath).toString, args := #["--reached", f] }
+  let mut run : Std.HashSet String := {}
+  let mut problems := #[]
+  for (t, f) in tasks.zip Theorems.productRoots do
+    match t.get with
+    | .ok out =>
+      if out.exitCode != 0 then problems := problems.push s!"theorems: {f}: exit {out.exitCode}: \
+        {out.stderr.takeEnd 400}"
+      else for l in out.stdout.splitOn "\n" do if !l.isEmpty then run := run.insert l
+    | .error e => problems := problems.push s!"theorems: {f}: {e}"
+  return (run, problems)
+
+/-- The theorems against the shipped programs (`LeanTests.Reach.Theorems`): prints the table and
+returns the problems. -/
+def checkTheorems : IO (Array String) := do
+  let (run, problems) ← theoremRuns
+  if !problems.isEmpty then return problems
+  let o := Theorems.compare (← Theorems.readRows) run specificationDefs theoremsNotRun
+  for l in o.table do IO.println l
+  return o.problems
+
 /-- `check`: prints every problem and the verdict. -/
 def check : IO UInt32 := do
   let objs ← Objects.read "."
@@ -237,7 +266,7 @@ def check : IO UInt32 := do
     objs.objs.foldl (fun s o => o.defines.foldl (·.insert ·) s) {}
   let (lines, readProblems) ← allLines
   let problems := readProblems ++ leanProblems lines classes cDefined ++
-    objs.problems (← recordLines) cSites cStrings
+    objs.problems (← recordLines) cSites cStrings ++ (← checkTheorems)
   for p in problems do IO.println p
   if !problems.isEmpty then
     IO.println s!"ideil-reach: FAIL ({problems.size} problem(s))"
@@ -314,6 +343,19 @@ def selftest : IO UInt32 := do
       if problems.any fun p => (p.splitOn s!": ReachPlants: {name} ").length > 1 then
         IO.println s!"  selftest: the control {name} was reported"
         ok := false
+    -- the theorems' comparison: a theorem about what runs passes, one about a definition no
+    -- program runs is reported unless listed, a specification definition passes, stale entries
+    -- are reported
+    let rows : Array Theorems.Row := #[{ thm := "T.runs", subjects := #["A.run", "A.spec"] },
+      { thm := "T.dead", subjects := #["A.dead"] }, { thm := "T.kept", subjects := #["A.dead"] }]
+    let run : Std.HashSet String := ({} : Std.HashSet String).insert "A.run"
+    let o := Theorems.compare rows run #[("A.spec", "s"), ("A.unused", "u")]
+      #[("T.kept", "k"), ("T.runs", "r"), ("T.gone", "g")]
+    let says (w : String) := o.problems.any fun p => (p.splitOn w).length > 1
+    unless says "T.dead is about" && says "T.runs is listed" && says "T.gone is listed" &&
+        says "A.unused is listed" && !says "T.kept" && o.problems.size == 4 do
+      IO.println s!"  selftest: the theorems' comparison said {o.problems}"
+      ok := false
     -- the C plants: the pseudo-terminal's file with starts appended, and an Objective-C file
     let recorded ← recordLines
     let pty ← IO.FS.readFile ("c" / "ideil_pty.c")
@@ -431,15 +473,23 @@ def run (args : List String) : IO UInt32 := do
     let w ← World.load sysroot (files.toArray.map moduleOfFile)
     for l in (analyse w classes).lines do IO.println l
     return 0
+  | ["--reached", file] =>
+    for l in ← Theorems.reachedLines sysroot (moduleOfFile file) do IO.println l
+    return 0
   | ["check"] => check
+  | ["theorems"] =>
+    let ps ← checkTheorems
+    for p in ps do IO.println p
+    IO.println s!"ideil-reach: theorems {if ps.isEmpty then "PASS" else "FAIL"}"
+    return if ps.isEmpty then 0 else 1
   | ["list"] => list
   | ["selftest"] => selftest
   | ["plants"] => plants
   | ["try", file] => tryFile file
   | ["c-record"] => cRecord
   | _ =>
-    IO.eprintln "usage: ideil-reach check | list | selftest | plants | try FILE.lean | c-record \
-      (from the repository root)"
+    IO.eprintln "usage: ideil-reach check | list | theorems | selftest | plants | try FILE.lean | \
+      c-record (from the repository root)"
     return 2
 
 end LeanTests.Reach

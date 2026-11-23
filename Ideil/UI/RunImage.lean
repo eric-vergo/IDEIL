@@ -134,7 +134,9 @@ def openImageChecking (s : State) (path : System.FilePath) (id : Nat)
     -- verdict ("verified", "stale") is of the file and manifest as they are now, not at the
     -- first open
     let docs := s.docs.modify i fun d => match d.kind with
-      | .image info => { d with kind := .image { info with checking := some id } }
+      | .image info =>
+        -- the old source line and its verdict go: they are about the bytes read before
+        { d with kind := .image { info with checking := some id, source := none } }
       | _ => d
     ({ s with docs, active := i, focus := .editor, message }, #[.docSwitched])
   | none =>
@@ -164,17 +166,49 @@ def imageProbedMsg (s : State) (id : Nat) (path : System.FilePath) (info? : Opti
   | none => (if inOther then s.swapped else s, #[])
   | some i =>
     let wasActive := i == s.active
+    let d := s.docs[i]!
+    -- a tab that showed its file before (it is read again: reopened, or changed on disk)
+    let shown := match d.kind with
+      | .image old => !old.format.isEmpty || old.unreadable.isSome
+      | _ => false
     let (s, cs) := match info? with
       | some info =>
-        let d := s.docs[i]!
         let d := { d with kind := .image { info with checking := none } }
         let s := { s with docs := s.docs.set! i d }
         if wasActive && !inOther then ({ s with message := imageMessage path info }, #[Cmd.redraw])
         else (s, #[Cmd.redraw])
       | none =>
+        if shown then
+          -- the tab stays, with no picture, source line or verdict, until the file reads again
+          let gone : ImageInfo := { w := 0, h := 0, format := "", unreadable := some why }
+          let s := { s with docs := s.docs.set! i { d with kind := .image gone } }
+          if wasActive && !inOther then (s.withMessage why, #[Cmd.redraw]) else (s, #[Cmd.redraw])
+        else
         let (s, cs) := s.closeTabNow i
         (s.withMessage s!"Not opened: {why}", cs ++ #[Cmd.redraw])
     (if inOther then s.swapped else s, cs)
+
+/-- Image files changed on disk (`AppMsg.imagesChanged`): the first shown tab of each path (in
+either group) waits for the new probe (`ImageInfo.checking`), so its picture, source line and
+verdict go until the file is read again; the shell starts the probe. -/
+def imagesChangedMsg (s : State) (changes : Array (System.FilePath × Nat)) :
+    State × Array Cmd := Id.run do
+  if changes.isEmpty then return (s, #[])
+  let mark (docs : Array EditorDoc) (p : System.FilePath) (id : Nat) : Option (Array EditorDoc) :=
+    let i? := docs.findIdx? fun d => d.doc.path == p && match d.kind with
+      | .image i => i.checking.isNone
+      | _ => false
+    i?.map fun i => docs.modify i fun d => match d.kind with
+      | .image info => { d with kind := .image { info with checking := some id, source := none } }
+      | _ => d
+  let mut s := s
+  for (p, id) in changes do
+    match mark s.docs p id with
+    | some docs => s := { s with docs }
+    | none =>
+      if let some g := s.other? then
+        if let some docs := mark g.docs p id then s := { s with other? := some { g with docs } }
+  return (s, #[Cmd.redraw])
 
 /-- Set the active image tab's zoom. -/
 def imageAct (s : State) (a : RunImage.Action) : State × Array Cmd :=

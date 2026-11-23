@@ -154,6 +154,24 @@ def rules (check : Check) : IO Unit := withRtTempDir fun tmp => do
     (g == some #["A.lean", "L.lean", "Sub/B.lean"]) s!"{g}"
   let (capped, cut) ← Ideil.Project.Tree.walkWith w { cap := 1 }
   check "walkWith: the file cap stops the walk and says so" (capped.size == 1 && cut) s!"{capped}"
+  -- a folder of 300 empty folders and 300 files: the entries looked at are bounded, folders too
+  IO.FS.createDirAll (tmp / "wide")
+  for i in [0:300] do
+    IO.FS.createDirAll (tmp / "wide" / s!"d{i}")
+    IO.FS.writeFile (tmp / "wide" / s!"f{i}.lean") ""
+  let (few, cutWide) ← Ideil.Project.Tree.walkWith (tmp / "wide") { entryCap := 50 }
+  check "walkWith: the entry budget stops a walk of a wide folder and says so"
+    (few.size ≤ 50 && cutWide) s!"{few.size} {cutWide}"
+  let noFiles : Ideil.Project.Tree.WalkRules := { entryCap := 50, keepFile := fun _ => false }
+  let (dirsOnly, cutDirs) ← Ideil.Project.Tree.walkWith (tmp / "wide") noFiles
+  check "walkWith: entries that list no file count against the budget too"
+    (dirsOnly.isEmpty && cutDirs) s!"{dirsOnly.size} {cutDirs}"
+  let (all, cutAll) ← Ideil.Project.Tree.walkWith (tmp / "wide")
+  check "walkWith: under the budget every file is listed" (all.size == 300 && !cutAll)
+    s!"{all.size} {cutAll}"
+  let (names, more) ← Ideil.Rt.IO.listDirMax (tmp / "wide") 10
+  check "listDirMax: at most the names asked for, and whether there were more"
+    (names.size == 10 && more) s!"{names.size} {more}"
   let (shallow, _) ← Ideil.Project.Tree.walkWith w { depthCap := 0 }
   check "walkWith: the depth cap keeps out deeper folders"
     (!shallow.contains "Sub/B.lean" && shallow.contains "A.lean") s!"{shallow}"

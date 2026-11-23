@@ -85,6 +85,10 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         let t := s!"{s.doc.path.fileName.getD s.doc.path.toString} checking…"
         out := out.push
           (.text (x0 + 4) (yb + (ch - min ch (m.lineBox 12 400)) / 2) t 12 th.dim.fg 400)
+      -- the file read again and no picture now: why (no picture, no source line)
+      else if let some why := info.unreadable then
+        out := out.push
+          (.text (x0 + 4) (yb + (ch - min ch (m.lineBox 12 400)) / 2) why 12 th.dim.fg 400)
       if let some src := info.source then
         let t := src.row
         let tw := m.widthPt 12 400 t

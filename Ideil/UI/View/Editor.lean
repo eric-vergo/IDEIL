@@ -588,10 +588,13 @@ def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Scree
       | none, some src =>
         scr.putStr (a.y + a.h - 1) x0 src.row { th.accent with bg := th.editor.bg } w
       | none, none =>
-        scr.putStr (a.y + a.h - 1) x0 (State.imageMessage s.doc.path info)
-          { th.dim with bg := th.editor.bg } w
+        match info.unreadable with
+        | some why => scr.putStr (a.y + a.h - 1) x0 why { th.dim with bg := th.editor.bg } w
+        | none =>
+          scr.putStr (a.y + a.h - 1) x0 (State.imageMessage s.doc.path info)
+            { th.dim with bg := th.editor.bg } w
   let r := RunImage.imageRect l
-  if s.isGui || r.isEmpty || info.checking.isSome then return scr
+  if s.isGui || r.isEmpty || info.checking.isSome || info.unreadable.isSome then return scr
   let label := s!"[image {info.dimText}]"
   let bw := label.length + 4
   if bw > r.w || r.h < 3 then
@@ -605,16 +608,20 @@ def drawImage (scr : Screen) (s : State) (l : Layout) (info : ImageInfo) : Scree
   scr := scr.putStr (by_ + 2) bx (line "└" "─" "┘") st
   return scr
 
-/-- The GUI's texture over an image tab's picture rows (`RunImage.imageRect`);
-nothing in the terminal, nor while an overlay or the key reference covers the editor, nor while
-the tab's file is being read (`ImageInfo.checking`: the file may not be a picture at all). -/
+/-- The GUI's texture over an image tab's picture rows (`RunImage.imageRect`), keyed by the
+bytes the tab's probe read (`ImageInfo.textureKey`); nothing in the terminal, nor while an
+overlay or the key reference covers the editor, nor while the tab's file is being read
+(`ImageInfo.checking`: the file may not be a picture at all) or is unreadable now. -/
 def images (s : State) (l : Layout) : Array ImageDraw :=
   if !s.isGui || l.tooSmall || s.overlay.isSome || s.mode != .normal then #[] else
   let r := RunImage.imageRect l
-  let checking := match s.cur.kind with | .image i => i.checking.isSome | _ => false
-  if !s.cur.kind.isImage || r.isEmpty || checking then #[] else
-  #[{ path := s.doc.path.toString, x := r.x, y := r.y, w := r.w, h := r.h,
-      scalePct := s.cur.img.scalePct }]
+  let key? := match s.cur.kind with | .image i => i.textureKey | _ => none
+  match key? with
+  | none => #[]
+  | some key =>
+    if r.isEmpty then #[] else
+    #[{ path := s.doc.path.toString, key, x := r.x, y := r.y, w := r.w, h := r.h,
+        scalePct := s.cur.img.scalePct }]
 
 /-- The other editor group's image tab. -/
 def splitImages (s : State) (l : Layout) : Array ImageDraw :=

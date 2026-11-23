@@ -310,14 +310,19 @@ def classes : Array Class := #[
         stamp"⟩] },
   { name := "list", what := "lists a folder", permit := false
     prims := #[``System.FilePath.readDir]
-    syms := #["lean_io_read_dir", "ideil_sys_list_dir"]
+    syms := #["lean_io_read_dir", "ideil_sys_list_dir", "ideil_sys_list_dir_max"]
     allow := #[
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.sysListDir, .primitive,
         "the binding of opendir and readdir for one folder (c/ideil_sys.c)"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.sysListDirMax, .primitive,
+        "the binding of opendir and readdir for at most a given number of one folder's names \
+        (c/ideil_sys.c)"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.listDir, .primitive, "the sorted names of one folder"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.listDirMax, .primitive,
+        "at most a given number of one folder's names, sorted"⟩,
       ⟨`Ideil.Project.Tree, `Ideil.Project.Tree.walkWith, .bounded,
-        "the one tree walk: link cycles end, nothing outside the root, no .git, bounded in files \
-        and depth"⟩,
+        "the one tree walk: link cycles end, nothing outside the root, no .git, bounded in files, \
+        entries looked at and depth"⟩,
       ⟨`Ideil.Project.Tree, `Ideil.Project.Tree.listEntries, .flat,
         "the Explorer's listing of one expanded folder"⟩,
       ⟨`Ideil.UI.Launch, `Ideil.UI.Launch.cleanStale, .flat,
@@ -347,7 +352,7 @@ def classes : Array Class := #[
         "the toolchains installed under elan's home"⟩,
       ⟨`Ideil.Project.BuildVerify, `Ideil.Project.BuildVerify.walk, .ownRules,
         "the app bundle IDEiL built, by lstat: every link and odd entry is reported (not skipped) \
-        for Verify This Build, bounded by maxFiles and maxWalkDepth"⟩,
+        for Verify This Build, bounded by maxFiles entries looked at and maxWalkDepth"⟩,
       ⟨`Ideil.Engine.SrcPath, `Ideil.Engine.SrcPath.workspaceFallback, .flat,
         "the package folders of .lake/packages"⟩,
       ⟨`LeAnTeX.TeXMath.Files, `LeAnTeX.TeXMath.texLiveTfmDirs, .inner,
@@ -510,5 +515,46 @@ def cSites : Array CEntry := #[
 
 /-- The flagged texts in the C objects' string constants, each with its reason. -/
 def cStrings : Array CEntry := #[]
+
+/-- The IDEiL definitions written to state a property of what runs, which no shipped program
+runs itself (`LeanTests/Reach/Theorems.lean`), each with what it states. -/
+def specificationDefs : Array (String × String) := #[
+  ("Ideil.Edit.Indent.opensBlock",
+    "sliceOpensBlock on a whole line: the editor runs sliceOpensBlock; Enter's theorems state \
+    their block condition with it"),
+  ("Ideil.Edit.Indent.newlineIndent",
+    "the indent Enter gives, as indentAfter computes it: Enter's theorems state the new line's \
+    indent with it"),
+  ("Ideil.Project.Ignore.globNameRef",
+    "the plain backtracking matcher globName is proved equal to"),
+  ("Ideil.UI.Backup.valid",
+    "what a well-formed recovery copy is: the decoder's theorem says what it reads back is one"),
+  ("Ideil.UI.RowScroll.pos",
+    "a row and an offset as points: the inverse ofPos's theorems are stated with"),
+  ("Ideil.UI.SplitView.minimumSize",
+    "the sum of the views' minimums: the layout's size theorems are stated with it"),
+  ("Ideil.UI.SplitView.maximumSize",
+    "the sum of the views' maximums: the layout's size theorems are stated with it"),
+  ("Ideil.Core.SaveStep.writes",
+    "whether a save step writes: the save decision's theorem states which steps write with it")]
+
+/-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
+(`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
+def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.Core.Buffer.insertNewline_def",
+    "the plain buffer's newline, which the tests run; the editor's Enter runs \
+    Edit.Indent.insertNewline, whose theorems relate the two"),
+  ("IdeilProofs.Core.Buffer.cur_insertNewline", "the plain buffer's newline (as above)"),
+  ("IdeilProofs.Core.Buffer.valid_insertNewline", "the plain buffer's newline (as above)"),
+  ("IdeilProofs.Core.Buffer.lineCount_insertNewline", "the plain buffer's newline (as above)"),
+  ("IdeilProofs.Core.Buffer.insertNewline_backspace", "the plain buffer's newline (as above)"),
+  ("IdeilProofs.Edit.Indent.insertNewline_eq",
+    "Enter, which runs, stated against the plain buffer's newline, which only the tests run"),
+  ("IdeilProofs.UI.Layout.SplitView.setViewVisible_inLimits",
+    "Code-OSS's setViewVisible, ported with the split view; the tests call it, the app lays its \
+    views out with laidOut, whose theorems are about what runs"),
+  ("IdeilProofs.UI.Layout.SplitView.resizeView_inLimits",
+    "Code-OSS's resizeView, ported with the split view; the tests call it, the app lays its \
+    views out with laidOut, whose theorems are about what runs")]
 
 end LeanTests.Reach

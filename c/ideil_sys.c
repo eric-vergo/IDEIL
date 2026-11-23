@@ -68,13 +68,14 @@ LEAN_EXPORT lean_obj_res ideil_sys_rename_excl(b_lean_obj_arg a, b_lean_obj_arg 
   return OKU(renameat2(AT_FDCWD, S(a), AT_FDCWD, S(b), RENAME_NOREPLACE), b);
 #endif
 }
-LEAN_EXPORT lean_obj_res ideil_sys_list_dir(b_lean_obj_arg p, lean_obj_arg w) {  /* the entry names, without . and .. */
+static lean_obj_res list_dir(b_lean_obj_arg p, size_t max) {  /* at most max entry names, without . and .. */
   DIR *d = opendir(S(p)); if (!d) return ERR(p);
-  lean_object *a = lean_mk_empty_array(); struct dirent *e;
-  while ((e = readdir(d)))
-    if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) a = lean_array_push(a, lean_mk_string(e->d_name));
-  closedir(d); return OK(a);
-}
+  lean_object *a = lean_mk_empty_array(); struct dirent *e; size_t n = 0;
+  while (n < max && (e = readdir(d)))
+    if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) { a = lean_array_push(a, lean_mk_string(e->d_name)); n++; }
+  closedir(d); return OK(a); }
+LEAN_EXPORT lean_obj_res ideil_sys_list_dir(b_lean_obj_arg p, lean_obj_arg w) { return list_dir(p, (size_t)-1); }  /* every name */
+LEAN_EXPORT lean_obj_res ideil_sys_list_dir_max(b_lean_obj_arg p, uint32_t max, lean_obj_arg w) { return list_dir(p, max); }  /* the first max */
 /* pipe(2): (read end << 32) | write end, both close-on-exec. Darwin has no pipe2, so another thread's spawn may
  * fall between pipe and fcntl; its child still gets none of the two (c/ideil_spawn.c passes only 0-2, and the
  * pty child closes everything above 2). */

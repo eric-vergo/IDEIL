@@ -57,9 +57,11 @@ Restricted mode also keeps IDEiL's reading inside the folder. Its walks (the Exp
 Quick Open, Find in Files, Replace in Files, the outline of the workspace) do not follow a link that
 leads out of the folder; Go to Symbol's index skips a package folder or library folder that links
 out; the `.gitignore` is not followed when it is a link; an image's source record is checked
-against a `manifest.json` inside the folder only (and "matches its manifest" on an image tab means
-just that: the file's SHA-256 is the one the manifest shipped beside it lists; whoever ships the
-image ships the manifest too); and a TeX file of a trusted blueprint is read
+against a `manifest.json` inside the folder only, found by the image's real path, so a link that
+leads out of the folder leads no lookup out (the tab then says the manifest was not read); and
+"matches its manifest" on an image tab means just that: the manifest shipped beside the image
+lists it with the hash of the bytes shown and with the same source record; whoever ships the image
+ships the manifest too; and a TeX file of a trusted blueprint is read
 only from inside its blueprint folder. Files that would stall or exhaust the editor (a FIFO, a
 device, a huge file, deeply nested JSON) are refused with a reason.
 

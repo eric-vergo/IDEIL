@@ -137,9 +137,14 @@ without one say `none`.
 `proofs/` is a Lake package of theorems about IDEiL's own code, shown in the manual's chapter
 *Proved Properties* (`manual/Manual/ProvedProperties.lean`).
 
-- Each theorem is about named functions that the product calls: for example the text buffer's
-  edits, undo, the wheel's bookkeeping, the parsing of a `lean-toolchain` file, the buttons the
-  Library offers. It is a statement about those functions and no more.
+- Each theorem is a statement about named functions of IDEiL's source and no more: for example
+  the text buffer's edits, undo, the wheel's bookkeeping, the parsing of a `lean-toolchain` file,
+  the buttons the Library offers. The gate checks every statement against what the shipped
+  programs run (`lake exe ideil-reach check`, from the built environments): almost all are about
+  functions a shipped program runs; the ones about a function only the tests run are named there
+  with why (`LeanTests/Reach/Allow.lean`: the plain buffer's newline, which the editor's Enter does
+  not run, and two split-view operations), and a few are lemmas about Lean's own string and list
+  operations that IDEiL's code uses.
 - `scripts/proofs-check.sh` (with `proofs/ProofsCheck.lean`) fails unless every declaration of
   the package rests only on Lean's three standard axioms, `propext`, `Classical.choice` and
   `Quot.sound`: no `sorry`, no axiom of the package's own, no `native_decide`. The built modules

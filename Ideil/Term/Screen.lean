@@ -126,12 +126,17 @@ inductive Deco where
   | boxFill (x y w h : Nat) (color : Color) (radius : Nat := 0)
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only: the image file `path` drawn over the cell canvas inside the cell rectangle
+/-- GUI-only: the picture of the image file `path` (the bytes `key` names) drawn over the cell
+canvas inside the cell rectangle
 `x y w h`, centred; `scalePct` 0 = fit with the aspect kept, else percent of its pixel size. The
 terminal ignores it. -/
 structure ImageDraw where
   /-- The image file. -/
   path : String
+  /-- The picture's key in the GUI's texture cache: the SHA-256 of the bytes the tab's probe
+  read and the format's extension (`ImageInfo.textureKey`); the picture is decoded from those
+  bytes, never from a second read of `path`. -/
+  key : String := ""
   /-- The rectangle's left edge (cells, or window points when `pt`). -/
   x : Nat
   /-- The rectangle's top edge (cells, or window points when `pt`). -/

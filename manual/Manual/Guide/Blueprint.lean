@@ -716,7 +716,8 @@ in the browser") and the tab shows its page again; a page script's `mailto:` nav
 press does nothing. A page that tries to load another kind of address in the tab is refused and the
 tab shows its page again ("The page tried to load a data: address in the tab; only http and https
 pages load there"). The pages IDEiL serves itself (this manual, the books, blueprint sites) run
-only their own scripts: the scripts in their files and the inline scripts of a page's head. A
+only their own scripts: the scripts in their files and the inline scripts of a page's head (an
+inline script anywhere in the page runs only when its text is that of one of those). A
 redirect of the address you opened is followed, a local file may link to
 other local files, and what IDEiL opens outside itself ({menu}[Open in Browser], a link to
 another site, a mail link) is an `http`, `https` or `mailto` address only. With the page

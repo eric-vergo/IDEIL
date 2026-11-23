@@ -9,6 +9,7 @@ import Ideil.Project.Recovery
 import Ideil.Project.Build
 import Ideil.UI.Git
 import Ideil.UI.Image
+import Ideil.UI.ImageManifest
 import Ideil.UI.Config
 import Ideil.UI.SessionText
 import Ideil.UI.BackupText
@@ -58,6 +59,9 @@ settings files are read back after any edit by hand.
   `/`; a remembered record matches exactly its own path, never one below it; a recordable path
   added reads back and is removed again, the other records kept.
 * `image-probe`: the image header probe is total and never gives a zero size.
+* `image-manifest`: the reader of the manifest beside a generated image is total; a manifest it
+  accepts lists every path once, each a safe relative path with hashes of 64 hexadecimal digits,
+  and "matches its manifest" is said only of an entry that lists that path with that hash.
 * `diff`: every line of both sides is in the side-by-side rows once, in order; equal rows hold
   equal lines; without the cap the equal rows are a longest common subsequence.
 -/
@@ -549,6 +553,35 @@ private def imageProbe : Target := .pure "image-probe"
       | some (w, h, _) => expect (w > 0 && h > 0) fun _ => s!"{w}×{h}"
       | none => none
 
+/-- Manifests: PILean's shape built from entries, strings with escapes, numbers and brackets,
+then mutated, against the reader's promises (see the module docstring). -/
+private def imageManifest : Target := .pure "image-manifest"
+  "ImageManifest.parse: total; an accepted manifest is well-formed; a match names its entry"
+  (do
+    let h := String.ofList (List.replicate 64 'a')
+    let entry (p : String) := s!"\{\"path\":\"{p}\",\"format\":\"png\",\"bytes\":1,\
+      \"sha256\":\"{h}\",\
+      \"fingerprint\":\"{h}\",\"module\":\"M\",\"decl\":\"M.d\",\"file\":\"M.lean\",\"line\":1,\
+      \"column\":0,\"version\":\"0\"}"
+    let b ← Gen.tokens #["{\"format\":\"pilean-manifest-1\",\"files\":[", entry "a.png",
+      entry "b/c.png", entry "../x.png", ",", "]}", "\"", "\\u00e9", "\\ud800", "\\\"", "[", "{",
+      "}", "]", "1", "00", "1e5", " ", "\n", "\"path\":\"a.png\"", "true", "null", ":"] 12
+    if (← Gen.below 3) == 0 then Gen.mutate b else pure b) fun b =>
+    let h := String.ofList (List.replicate 64 'a')
+    let src : ImageSource := {
+      module := "M", decl := "M.d", file := "M.lean", line := 1, column := 0, version := "0",
+      fingerprint := some h }
+    match ImageManifest.parse b with
+    | .error _ => none
+    | .ok es =>
+      let paths := es.map (·.path)
+      firstFail [
+        fun _ => expect (paths.toList.eraseDups.length == paths.size) fun _ => s!"{paths}",
+        fun _ => expect (es.all fun e => ImageManifest.safePath e.path &&
+          ImageManifest.isHash e.sha256 && ImageManifest.isHash e.fingerprint) fun _ => s!"{paths}",
+        fun _ => expect (ImageSource.manifestVerdict b "a.png" h src != .verified ||
+          es.any fun e => e.path == "a.png" && e.sha256 == h) fun _ => "a match without its entry"]
+
 /-- The length of a longest common subsequence of `a` and `b`. -/
 private def lcs (a b : Array String) : Nat := Id.run do
   let mut prev := Array.replicate (b.size + 1) 0
@@ -593,6 +626,6 @@ def targets : List Target :=
   [ignoreGlob, gitStatus, gitHunks, toolchain, recoveryName, recoveryCopy, buildOutput,
     settingsConfig,
     settingsSession, settingsTheme, settingsRecipe, settingsThemeFile,
-    libraryRecord, trustRecords, imageProbe, diff]
+    libraryRecord, trustRecords, imageProbe, imageManifest, diff]
 
 end LeanTests.Fuzz.Project

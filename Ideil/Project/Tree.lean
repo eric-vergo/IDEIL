@@ -128,6 +128,10 @@ structure WalkRules where
   links : WalkLinks := .inside
   /-- At most this many files are listed (the walk then stops and says so). -/
   cap : Nat := 20000
+  /-- At most this many entries are looked at in all, folders, links and entries left out
+  included (the walk then stops and says so); a folder's listing reads no more names than are
+  left of this budget, so one huge folder costs no more than it. -/
+  entryCap : Nat := 200000
   /-- Folders deeper than this many levels below the root are not entered. -/
   depthCap : Nat := 12
 
@@ -158,19 +162,26 @@ resolved, lies inside the root and not in a repository's `.git` there (`walkEntr
 real directory is walked once (the set of real paths walked), so a link cycle, a link to an
 ancestor and two links to one folder all end, and a folder that is walked for real is not listed
 again under a link's path. An entry named `.git` is never entered. Nothing outside the root is
-listed. -/
+listed. The work is bounded by `r.entryCap` entries looked at, however they are spread over the
+folders: when it is reached, or a listing had more names than were left of it, the walk stops
+and says so (the second component). -/
 partial def walkWith (root : System.FilePath) (r : WalkRules := {}) :
     IO (Array String × Bool) := do
   let acc ← IO.mkRef (#[] : Array String)
   let truncated ← IO.mkRef false
   let walked ← IO.mkRef (Std.HashSet.emptyWithCapacity : Std.HashSet String)
+  -- the entries looked at so far (`WalkRules.entryCap`)
+  let seen ← IO.mkRef 0
   -- links to directories not yet followed: (path, relative path, real path, depth)
   let links ← IO.mkRef (#[] : Array (System.FilePath × String × String × Nat))
   let rootReal ← ConfigDir.canonical root.toString
   let rec go (dir : System.FilePath) (rel real : String) (depth : Nat) : IO Unit := do
     if depth > r.depthCap || (← truncated.get) || (← walked.get).contains real then return
     walked.modify (·.insert real)
-    let names ← try Ideil.Rt.IO.listDir dir catch _ => pure #[]
+    let left := r.entryCap - min r.entryCap (← seen.get)
+    let (names, more) ← try Ideil.Rt.IO.listDirMax dir left catch _ => pure (#[], false)
+    seen.modify (· + names.size)
+    if more then truncated.set true
     let mut dirs : Array String := #[]
     for n in names do
       if n == ".git" || r.skipName n then continue

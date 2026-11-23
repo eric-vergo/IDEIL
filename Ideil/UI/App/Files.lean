@@ -9,6 +9,8 @@ import Ideil.Rt.SharedRuntime
 import Ideil.UI.App.Shell
 import Ideil.UI.RunDisk
 import Ideil.UI.FileTree
+import Ideil.UI.App.ImageStore
+import Ideil.UI.ImageManifest
 
 /-!
 # Shell file work
@@ -16,8 +18,9 @@ import Ideil.UI.FileTree
 What the shell does with files outside the reducer: the crash-recovery copies
 (`syncRecovery`, `clearRecovery`, `dropRecoveryOf`; where they live is `Ideil.Project.Recovery`),
 the bytes a save writes (`diskText`, `docDiskText`), the message for a file being opened
-(`openMessage`), the image probe that fills in an image tab from a task (`probeImage`,
-`syncImageProbes`), the check of the open tabs against their files on disk (`checkDisk`),
+(`openMessage`), the image probe that fills in an image tab from a task (`readImage`,
+`probeImage`, `syncImageProbes`) and the check of its file on disk (`pollImages`), the check of
+the open tabs against their files on disk (`checkDisk`),
 `sameOpenFile` (a tab that holds the same file under another spelling), and `openUrl`, which
 hands a URL to the system's handler.
 -/
@@ -155,66 +158,98 @@ def diskText (s : State) : String :=
 /-- How many folders up from an image `imageVerdict` looks for a `manifest.json`. -/
 def manifestLevels : Nat := 8
 
-/-- The source record `src` of the image `path` with the verdict of the first `manifest.json` in
-its folder or the `manifestLevels` folders above, never above the workspace folder `root` when the
-image is inside it (a folder's image never reads a file outside that folder): the image's SHA-256
-against the manifest's line
-for its path relative to that folder (`ImageSource.manifestVerdict`). The image and the manifest
-are read only as regular files (no symbolic link) of at most `ImageSource.maxInput` and 16 MiB.
-`live` is asked before each folder and before the hash: once it says `false` (the tab closed) the
-lookup stops and `src` comes back as it is. `Ideil.Rt.IO` only; run in a task (`probeImage`). -/
-def imageVerdict (path : System.FilePath) (src : ImageSource) (live : IO Bool := pure true)
-    (root : String := "") : IO ImageSource := do
+/-- The folders `imageVerdict` reads a `manifest.json` in, nearest first, each with the image's
+path relative to it, for the image whose real path has the components `img` (`realPath`: no
+symbolic link in it) in the workspace whose real path has the components `root` (empty: none
+open): when the image lies in the workspace, its folder and those above it up to the
+workspace's top; otherwise its folder and the `manifestLevels` above it. Every folder named is a
+prefix of the image's real path, so no link leads the lookup anywhere else. -/
+def manifestFolders (img root : List String) : Array (String × String) := Id.run do
+  let inside := !root.isEmpty && root.length < img.length && img.take root.length == root
+  let most := if inside then img.length - root.length else manifestLevels + 1
+  let mut out := #[]
+  for up in [1:(min most (manifestLevels + 1)) + 1] do
+    if up > img.length then break
+    out := out.push ("/" ++ "/".intercalate (img.take (img.length - up)),
+      "/".intercalate (img.drop (img.length - up)))
+  return out
+
+/-- The source record `src` of the image `path`, whose bytes as read hash to `sha`, with the
+verdict of the first `manifest.json` found (`ImageSource.manifestVerdict`): looked for in the
+folders `manifestFolders` names for the image's real path and the workspace folder `root`'s real
+path. Nothing outside the workspace is read for an image inside it: when the image's path is
+inside `root` but its real path is not (a link leads out), no manifest is read at all and the
+verdict is `notLooked`; a path that cannot be resolved reads nothing. A manifest is read only as
+a regular file (no symbolic link) of at most 16 MiB. `live` is asked before each folder: once it
+says `false` (the tab closed) the lookup stops and `src` comes back as it is.
+`Ideil.Rt.IO` only; run in a task (`probeImage`). -/
+def imageVerdict (path : System.FilePath) (src : ImageSource) (sha : String)
+    (live : IO Bool := pure true) (root : String := "") : IO ImageSource := do
   let cwd ← IO.currentDir
   let abs := if path.isAbsolute then path else cwd / path
-  let comps := abs.components.filter (!·.isEmpty)
-  -- the folders of the workspace's own path: inside it the lookup stops at its top
-  let rootComps := (System.FilePath.mk root).components.filter (!·.isEmpty)
-  let inside := !rootComps.isEmpty && rootComps.length < comps.length &&
-    comps.take rootComps.length == rootComps
-  -- (the test build's `trustHole` named `image` leaves the lookup's bound at the folder's top open)
+  let comps (p : System.FilePath) := p.components.filter (!·.isEmpty)
+  -- (the test build's `trustHole` named `image` reads by the lexical path, with no bound at the
+  -- folder's top: the detector of the `hostile` flow)
   let hole ← Ideil.Rt.TestHooks.holeOpen "image"
-  let most := if inside && !hole then comps.length - rootComps.length else manifestLevels + 1
-  for up in [1:(min most (manifestLevels + 1)) + 1] do
-    if up > comps.length then break
+  let folders ← if hole then pure (manifestFolders (comps abs) []) else do
+    let some img ← Ideil.Project.ConfigDir.realPath? abs.toString | return src
+    let rootReal ← if root.isEmpty then pure none
+      else Ideil.Project.ConfigDir.realPath? root
+    let rootComps := (rootReal.map fun r => comps r).getD []
+    let lexRoot := comps root
+    let lexInside := !lexRoot.isEmpty && lexRoot.length < (comps abs).length &&
+      (comps abs).take lexRoot.length == lexRoot
+    let inside := !rootComps.isEmpty && rootComps.length < (comps img).length &&
+      (comps img).take rootComps.length == rootComps
+    if lexInside && !inside then return { src with verdict := .notLooked }
+    pure (manifestFolders (comps img) (if inside then rootComps else []))
+  for (dir, rel) in folders do
     unless ← live do return src
-    let dirComps := comps.take (comps.length - up)
-    let dir : System.FilePath := "/" ++ "/".intercalate dirComps
-    let rel := "/".intercalate (comps.drop (comps.length - up))
-    match ← Ideil.Rt.IO.readControl (dir / "manifest.json") (16 * 1024 * 1024) with
-    | .ok m =>
-      unless ← live do return src
-      let .ok bytes ← Ideil.Rt.IO.readControl abs ImageSource.maxInput
-        | return { src with verdict := .notListed }
-      let sha := Ideil.Rt.sha256Bytes bytes
-      let text := String.fromUTF8? m |>.getD ""
-      return { src with verdict := ImageSource.manifestVerdict text rel sha }
+    match ← Ideil.Rt.IO.readControl (System.FilePath.mk dir / "manifest.json")
+        (16 * 1024 * 1024) with
+    | .ok m => return { src with verdict := ImageSource.manifestVerdict m rel sha src }
     | _ => pure ()
   return src
 
-/-- An image file's header (`Image.probe?` over its first `Image.probeBytes`), its size on disk
-and its source record with the manifest's verdict (`imageVerdict`), or the sentence that says why
-no image tab opens ("x.png is not a readable image", "x.png is not a regular file …"). The file is
-read by `Ideil.Rt.IO.readUser`, so a FIFO, a device, a directory, a link loop or a huge file
-answers at once; `live` stops the manifest lookup when the tab is gone. Run in a task
-(`startImageProbe`), never on the main loop. `Ideil.Rt.IO` only. -/
-def probeImage (path : System.FilePath) (live : IO Bool := pure true) (root : String := "") :
-    IO (Except String ImageInfo) := do
+/-- What a probe read: the tab's information and the bytes (`ImageStore`). -/
+structure ImageRead where
+  /-- The header's information, the hash and the source record with its verdict. -/
+  info : ImageInfo
+  /-- The file's bytes, as hashed. -/
+  bytes : ByteArray
+
+/-- An image file read once, whole (at most `ImageSource.maxInput` bytes, by
+`Ideil.Rt.IO.readUser`, so a FIFO, a device, a directory, a link loop or a huge file answers at
+once): its header (`Image.probe?` over the first `Image.probeBytes`), its size, the SHA-256 of
+those bytes, its source record with the manifest's verdict about those bytes (`imageVerdict`),
+and the bytes themselves; or the sentence that says why no picture is shown ("x.png is not a
+readable image", "x.png is not a regular file …", "x.png is too large to show …": a header over
+`Image.withinBudget` is refused before anything is decoded). `live` stops the manifest lookup
+when the tab is gone. Run in a task (`startImageProbe`), never on the main loop.
+`Ideil.Rt.IO` only. -/
+def readImage (path : System.FilePath) (live : IO Bool := pure true) (root : String := "") :
+    IO (Except String ImageRead) := do
   let name := path.fileName.getD path.toString
-  match ← Ideil.Rt.IO.readUser path Image.probeBytes (truncate := true) with
+  match ← Ideil.Rt.IO.readUser path ImageSource.maxInput with
   | .absent => return .error s!"{name} does not exist"
   | .refused r => return .error s!"{name} {r.text}"
-  | .ok head st =>
-    -- the picture is drawn from at most this many bytes (`c/ideil_gui_image.c`)
-    if st.size > ImageSource.maxInput then
-      let r := Ideil.Rt.IO.UserRefusal.tooLarge st.size ImageSource.maxInput
-      return .error s!"{name} {r.text}"
+  | .ok bytes st =>
+    let head := bytes.extract 0 Image.probeBytes
     let some (w, h, format) := Image.probe? head
       | return .error s!"{name} is not a readable image"
+    if !Image.withinBudget w h then
+      return .error s!"{name} is too large to show ({w}×{h} pixels; at most \
+        {Image.maxSide} on a side and {Image.maxPixels / 1048576} Mpx in all)"
+    let sha := Ideil.Rt.sha256Bytes bytes
     let source ← match ImageSource.read? head with
-      | some src => some <$> imageVerdict path src live root
+      | some src => some <$> imageVerdict path src sha live root
       | none => pure none
-    return .ok { w, h, format, bytes := st.size, source }
+    return .ok { info := { w, h, format, bytes := st.size, source, sha }, bytes }
+
+/-- `readImage` without the bytes: what an image tab shows of the file `path`. -/
+def probeImage (path : System.FilePath) (live : IO Bool := pure true) (root : String := "") :
+    IO (Except String ImageInfo) :=
+  return (← readImage path live root).map (·.info)
 
 /-- The image probes started and not yet answered, by probe number, each with the flag its task
 reads (`false`: the tab is gone, the task stops and its answer is dropped). -/
@@ -232,25 +267,87 @@ def checkingImages (st : State) : Array (Nat × System.FilePath) :=
     | .image i => i.checking.map (·, d.doc.path)
     | _ => none
 
-/-- Start the probe `id` of the image `path` in a task (`probeImage`); its answer is
-`AppMsg.imageProbed`. -/
+/-- How a file looked on disk when its image was last read: its size and modification time in
+nanoseconds (`0, 0`: no such file). -/
+def imageStampOf (path : System.FilePath) : IO (Nat × Nat) := do
+  try
+    let st ← Ideil.Rt.IO.stat path
+    return (st.size, st.mtimeSec * 1000000000 + st.mtimeNsec)
+  catch _ => return (0, 0)
+
+/-- The stamp (`imageStampOf`) of each image file as its last probe read it, by path. -/
+initialize imageStamps : IO.Ref (Array (String × Nat × Nat)) ← IO.mkRef #[]
+
+/-- Start the probe `id` of the image `path` in a task (`readImage`); its answer is
+`AppMsg.imageProbed`. In the GUI the bytes go to `ImageStore` under the tab's key, so the picture
+drawn is the bytes the answer is about. The file's stamp is recorded first (`imageStamps`), so a
+change during or after the read is seen by `pollImages`. -/
 def startImageProbe (sh : Shell) (id : Nat) (path : System.FilePath) : IO Shell := do
   let flag ← IO.mkRef true
   imageProbes.modify (·.push (id, flag))
+  let gui := sh.st.isGui
   let t ← IO.asTask (prio := .dedicated) do
-    let r ← probeImage path flag.get sh.st.tree.root.toString
+    let stamp ← imageStampOf path
+    imageStamps.modify fun a => (a.filter (·.1 != path.toString)).push (path.toString, stamp)
+    let r ← readImage path flag.get sh.st.tree.root.toString
+    if gui then
+      if let .ok rd := r then
+        if let some k := rd.info.textureKey then ImageStore.put k id rd.bytes
     return Event.app (match r with
-      | .ok info => .imageProbed id path (some info) ""
+      | .ok rd => .imageProbed id path (some rd.info) ""
       | .error why => .imageProbed id path none why)
   return { sh with jobs := sh.jobs.push t }
 
+/-- How often the open image tabs' files are compared with their stamps (`pollImages`), in
+milliseconds: `RunDisk.pollMs`, as for text files. -/
+def imagePollMs : Nat := 2000
+
+/-- When `pollImages` last started a comparison (monotonic milliseconds). -/
+initialize imagePollLast : IO.Ref Nat ← IO.mkRef 0
+
+/-- The image tabs of `st` that show a file's answer (both groups): their paths. -/
+def shownImages (st : State) : Array System.FilePath :=
+  st.allDocs.filterMap fun d => match d.kind with
+    | .image i => if i.checking.isNone then some d.doc.path else none
+    | _ => none
+
+/-- Every `imagePollMs`, compare the shown image tabs' files with the stamps their probes
+recorded, in a task (`stat` only: nothing is read); a file whose size or modification time
+changed (or that vanished or appeared) gets a new probe number, and the answer
+`AppMsg.imagesChanged` makes its tab wait for that probe: the picture, the source line and the
+verdict go until the file is read again. Linear in the number of image tabs. -/
+def pollImages (sh : Shell) : IO Shell := do
+  let paths := shownImages sh.st
+  if paths.isEmpty then return sh
+  let now ← IO.monoMsNow
+  if now < (← imagePollLast.get) + imagePollMs then return sh
+  imagePollLast.set now
+  let t ← IO.asTask (prio := .dedicated) do
+    let stamps ← imageStamps.get
+    let mut changed : Array (System.FilePath × Nat) := #[]
+    for p in paths do
+      let some (_, was) := stamps.find? (·.1 == p.toString) | continue
+      if (← imageStampOf p) != was then changed := changed.push (p, ← nextImageProbe)
+    return Event.app (.imagesChanged changed)
+  return { sh with jobs := sh.jobs.push t }
+
 /-- Keep the image probes in step with the tabs, once a tick: a tab that waits for a probe not
-started yet (opened by a command, the command line or the session) gets one (`startImageProbe`);
-a probe whose tab is gone is told to stop and forgotten (its answer, if any, is dropped by
-`State.imageProbedMsg`). The work is linear in the number of tabs. -/
+started yet (opened by a command, the command line, the session or a changed file) gets one
+(`startImageProbe`); a probe whose tab is gone is told to stop and forgotten (its answer, if any,
+is dropped by `State.imageProbedMsg`); the image bytes and stamps no tab or probe names any more
+are dropped; the shown tabs' files are compared with their stamps (`pollImages`). The work is
+linear in the number of tabs. -/
 def syncImageProbes (sh : Shell) : IO Shell := do
   let running ← imageProbes.get
   let waiting := checkingImages sh.st
+  let keys := sh.st.allDocs.filterMap fun d => match d.kind with
+    | .image i => i.textureKey
+    | _ => none
+  ImageStore.retain keys (running.map (·.1))
+  let paths := sh.st.allDocs.filterMap fun d =>
+    if d.kind.isImage then some d.doc.path.toString else none
+  if !(← imageStamps.get).isEmpty then imageStamps.modify (·.filter (paths.contains ·.1))
+  let sh ← pollImages sh
   if waiting.isEmpty && running.isEmpty then return sh
   let mut sh := sh
   for (id, flag) in running do

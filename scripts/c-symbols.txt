@@ -416,6 +416,8 @@ ideil_gui_image.o	U	_SetTextureFilter
 ideil_gui_image.o	U	_SetTextureWrap
 ideil_gui_image.o	U	_UnloadImage
 ideil_gui_image.o	U	_UnloadTexture
+ideil_gui_image.o	U	__Block_object_assign
+ideil_gui_image.o	U	__Block_object_dispose
 ideil_gui_image.o	U	__NSConcreteGlobalBlock
 ideil_gui_image.o	U	__NSConcreteStackBlock
 ideil_gui_image.o	U	_bzero
@@ -435,8 +437,11 @@ ideil_gui_image.o	U	_open
 ideil_gui_image.o	U	_read
 ideil_gui_image.o	U	_snprintf
 ideil_gui_image.o	U	_strcmp
+ideil_gui_image.o	D	___copy_helper_block_8_32r
+ideil_gui_image.o	D	___destroy_helper_block_8_32r
 ideil_gui_image.o	D	_ideil_gui_image
 ideil_gui_image.o	D	_ideil_gui_image_clear
+ideil_gui_image.o	D	_ideil_gui_image_put
 ideil_gui_image.o	D	_ideil_gui_image_px
 ideil_gui_image.o	D	_ideil_gui_images_unload
 ideil_gui_image.o	D	_ideil_gui_replay_images
@@ -2242,6 +2247,7 @@ ideil_sys.o	D	_ideil_sys_environ
 ideil_sys.o	D	_ideil_sys_fstat
 ideil_sys.o	D	_ideil_sys_kill
 ideil_sys.o	D	_ideil_sys_list_dir
+ideil_sys.o	D	_ideil_sys_list_dir_max
 ideil_sys.o	D	_ideil_sys_lseek
 ideil_sys.o	D	_ideil_sys_lstat
 ideil_sys.o	D	_ideil_sys_mkdir

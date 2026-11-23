@@ -188,12 +188,14 @@ theorem fixOn_fixed (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg :
       · rename_i l0 x hx
         simp only [ThemeRecipe.FixResult.fixed.injEq] at h
         obtain ⟨rfl, rfl, -⟩ := h
-        exact ⟨x, _, solveL_ok_meets _ _ _ _ _ _ _ hx, solveL_ok_colour _ _ _ _ _ _ _ hx, rfl⟩
+        exact ⟨x, _, solveL_ok_meets _ _ _ _ _ _ _ hx,
+          (solveL_ok_colour _ _ _ _ _ _ _ hx).imp_right And.left, rfl⟩
       · split at h
         · rename_i l0 x hx
           simp only [ThemeRecipe.FixResult.fixed.injEq] at h
           obtain ⟨rfl, rfl, -⟩ := h
-          exact ⟨x, _, solveL_ok_meets _ _ _ _ _ _ _ hx, solveL_ok_colour _ _ _ _ _ _ _ hx, rfl⟩
+          exact ⟨x, _, solveL_ok_meets _ _ _ _ _ _ _ hx,
+          (solveL_ok_colour _ _ _ _ _ _ _ hx).imp_right And.left, rfl⟩
         · simp at h
 
 /-- `setInk` on an unpinned slot leaves the pins and every pinned slot's overrides as they were. -/
@@ -284,7 +286,7 @@ theorem fixJointOn_fixed (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (in
           · rename_i l1 x1 hs
             simp only [Option.some.injEq, Prod.mk.injEq] at hd
             obtain ⟨rfl, rfl⟩ := hd
-            refine ⟨x1, d, ?_, solveL_ok_colour _ _ _ _ _ _ _ hs, rfl⟩
+            refine ⟨x1, d, ?_, (solveL_ok_colour _ _ _ _ _ _ _ hs).imp_right And.left, rfl⟩
             intro bt hbt
             have := Array.all_eq_true_iff_forall_mem.1 hm bt hbt
             simpa using this

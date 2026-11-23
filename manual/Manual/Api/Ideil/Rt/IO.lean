@@ -91,6 +91,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.sysListDir}
 
+{apiDecl Ideil.Rt.IO.sysListDirMax}
+
 {apiDecl Ideil.Rt.IO.sysRemoveTree}
 
 {apiDecl Ideil.Rt.IO.sysPipe}
@@ -180,6 +182,8 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.writePrivate}
 
 {apiDecl Ideil.Rt.IO.listDir}
+
+{apiDecl Ideil.Rt.IO.listDirMax}
 
 {apiDecl Ideil.Rt.IO.mkdir}
 
