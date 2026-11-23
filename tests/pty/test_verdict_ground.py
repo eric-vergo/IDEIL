@@ -830,7 +830,7 @@ class VerdictGroundTest(unittest.TestCase):
 
     def test_command_without_a_placed_first_token_that_hides_itself_takes_the_tick(self):
         """Such a command that switches the information trees off is not seen: `K∅`, `∅` at it."""
-        self.unjudged_file("H.lean", self.UNPLACED + "info_off_later\n", "info_off_later")
+        self.unjudged_file("H.lean", self.UNPLACED + "info_off_later\n", "15  info_off_later")
 
     def test_file_with_only_judged_declarations_keeps_its_tick(self):
         """A recursive definition (its compiled copy is not exported) and a theorem: `✓✓` stays."""
