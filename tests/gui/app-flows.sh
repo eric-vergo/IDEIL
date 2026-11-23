@@ -680,7 +680,10 @@ key Enter'
           noper5*) numbers="69 nodes|165|13,616|876" ;;
           *) numbers="" ;;
         esac
-        theorem=""; [ -f "$pj/Comparator/Challenge.lean" ] && theorem="$(sed -n 's/^theorem \([^ ]*\).*/\1/p' "$pj/Comparator/Challenge.lean" | head -1)"
+        # the headline's theorem: the first judged theorem of the project's one challenge (Comparator/<Name>/)
+        theorem="$(python3 -I -c 'import glob,json,sys
+fs = sorted(glob.glob(sys.argv[1] + "/Comparator/*/comparator.json"))
+print(json.load(open(fs[0]))["theorem_names"][0] if len(fs) == 1 else "")' "$pj" 2>/dev/null)"
         python3 -I - tests/gui/web_stats.txt "$w/work/web_stats.txt" "$nm" "$theorem" "$numbers" <<'PY'
 import sys
 """Fill in the stats flow's template: the shots' name, the headline or no-headline lines, the counts."""
