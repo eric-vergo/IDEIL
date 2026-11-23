@@ -67,8 +67,10 @@ is public.
    the commit; give your own if you prefer. Then write the commit id it printed here and in your first
    message to Codex:
 
-   > **FILL IN AT SENDING TIME — IDEiL export commit:** `________________________________________`
-   > (the `<C>` of `release-build: COMMIT <C>`; the brief names only the tree hash)
+   > **IDEiL export commit:** `a075614d7c65619cce5b835516845d3eb5a41de5`
+   > Exported from `bae82fefa6757ed1f47b00025e132d46b01097b5` with the date
+   > `2026-11-22T22:36:00Z`. The later source head differs from the brief’s baseline only in
+   > unpublished files. Both identify the published tree named above.
 
    Give Codex `<EXPORT>` only: run Codex
    with `<EXPORT>` as its working folder and its file access limited to that folder, or push `<EXPORT>`
