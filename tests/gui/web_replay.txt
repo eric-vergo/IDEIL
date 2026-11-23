@@ -19,7 +19,7 @@ expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]'
 web 1 click #toc a[href*="Project-Stats"]
 expect 20000 page 1 url ~ Project-Stats
 expect 20000 page 1 count .bp_project_stats = 1
-# a site of the generator with the two-checker replay (schema 7): no frame line in IDEiL's slim row
+# a site of the shipped generator (schema 8): no frame line in IDEiL's slim row
 expect chrome !~ IDEiL has not checked
 # the headline card: its verdict follows the replay
 #CARD expect page 1 attr data-bp-verdict .bp_stats_theorem = @VERDICT@
@@ -67,8 +67,8 @@ expect page 1 attr data-bp-replay-state .bp_project_stats = @SITE@
 expect page 1 js document.scrollingElement.scrollWidth<=document.scrollingElement.clientWidth = true
 shot replay_@NAME@_stats.png
 # a chapter page: the mark of the Lean link in a node's header
-web 1 click #toc a[href*="Comparator"]
-expect 20000 page 1 url ~ Comparator
+web 1 click #toc a[href*="Comparator___"]
+expect 20000 page 1 url ~ Comparator___
 expect 20000 page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].map(e=>e.textContent).join('') ~ @SYMBOL@
 #NOTPROVED #SITENOTOK expect page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].some(e=>e.textContent.includes('✓')) = false
 # every node block says what stands behind its Lean code

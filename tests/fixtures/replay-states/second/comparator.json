@@ -1,0 +1,6 @@
+{
+  "challenge_module": "Comparator.Forged.Challenge",
+  "solution_module": "Comparator.Forged.Solution",
+  "theorem_names": ["Fgd.double_odd"],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}

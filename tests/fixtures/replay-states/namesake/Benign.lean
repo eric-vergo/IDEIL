@@ -4,7 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-! A harmless module with the name of the project's solution: the runner compiles it into the
-dependency's build folder as `Comparator/Solution.olean`. -/
+dependency's build folder as `Comparator/Main/Solution.olean`. -/
 
 namespace Cmp
 def double (n : Nat) : Nat := 2 * n

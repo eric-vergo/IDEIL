@@ -57,6 +57,12 @@ bpproj() {
 # bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
 # embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
 bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_FAKE_SERVER_TAG=ideil-fakebp-$(basename "$1") IDEIL_FAKE_SERVER_PIDFILE=$1.pids"; }
+# flow_vbp: print the blueprint generator the site flows run by default: this checkout's own build of the
+# fork's `vbp` at the generator's pins (`lake build vbp` in generator/), else the Rokicki copy's VersoBlueprint build.
+flow_vbp() {
+  if [ -x "$root/generator/.lake/build/bin/vbp" ]; then echo "$root/generator/.lake/build/bin/vbp"
+  else echo /tmp/rok6/.lake/packages/VersoBlueprint/.lake/build/bin/vbp; fi
+}
 # stop_fakebp <dir>: end the fake servers the project in <dir> started, by the process ids its fake `lake` wrote
 # (<dir>.pids), each only while its command line still carries this project's tag; never by a name pattern.
 stop_fakebp() {
@@ -282,7 +288,7 @@ PY
       # dependencies are git repositories made here and cloned by Lake from their folders (git limited to local
       # transports). The generator is IDEIL_BLUEPRINT_GENERATOR (default the Rokicki copy's VersoBlueprint build);
       # SKIP without one whose replay runs two checkers. APP_FLOWS_REPLAY_STATES: the states to run (default all).
-      gen="${IDEIL_BLUEPRINT_GENERATOR:-/tmp/rok6/.lake/packages/VersoBlueprint/.lake/build/bin/vbp}"
+      gen="${IDEIL_BLUEPRINT_GENERATOR:-$(flow_vbp)}"
       if ! { [ -x "$gen" ] && "$gen" code-site --help 2>&1 | grep -q -- --no-kernel-replay &&
              grep -q VERSO_BLUEPRINT_CON_RON "$gen" 2>/dev/null; }; then
         echo "app-flows: replay SKIP (no vbp whose code-site runs a two-checker kernel replay: $gen)"; continue; fi
@@ -295,31 +301,32 @@ PY
       for st in ${APP_FLOWS_REPLAY_STATES:-proved forged rejectone disagreed declined noanswer misnamed checkervar nocheckers mixed challengeedit notheorem timeout forgeddep namesake productenv}; do
         w="$(mktemp -d /tmp/ideil-app-replay.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
-        case $st in forged|rejectone) cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/Solution.lean" "$w/proj/Comparator/" ;; esac
+        cm="$w/proj/Comparator/Main"
+        case $st in forged|rejectone) cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/Solution.lean" "$w/proj/forged/comparator.json" "$cm/" ;; esac
         if [ $st = mixed ]; then cp "$w/proj/mixed/Mixed.lean" "$w/proj/Demo/Mixed.lean"; printf 'import Demo.Mixed\n' >> "$w/proj/Demo.lean"; fi
-        [ $st = notheorem ] && cp "$w/proj/notheorem/comparator.json" "$w/proj/comparator.json"
+        [ $st = notheorem ] && cp "$w/proj/notheorem/comparator.json" "$cm/comparator.json"
         dep=""
         case $st in
-          forgeddep) dep=dependency; cp "$w/proj/forged/Challenge.lean" "$w/proj/dependency/Solution.lean" "$w/proj/Comparator/" ;;
-          namesake) dep=namesake; cp "$w/proj/forged/Challenge.lean" "$w/proj/namesake/Solution.lean" "$w/proj/Comparator/" ;;
+          forgeddep) dep=dependency; cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/comparator.json" "$w/proj/dependency/Solution.lean" "$cm/" ;;
+          namesake) dep=namesake; cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/comparator.json" "$w/proj/namesake/Solution.lean" "$cm/" ;;
         esac
         if [ -n "$dep" ]; then  # the dependency: a git repository of its own, required by its folder
           cp -R "$w/proj/$dep/dep" "$w/depsrc"; cp lean-toolchain "$w/depsrc/lean-toolchain"
           if [ $st = namesake ]; then  # a harmless compiled file with the solution module's name in its build folder
-            mkdir -p "$w/depsrc/.lake/build/lib/lean/Comparator" "$w/benign/Comparator"
-            cp "$w/proj/namesake/Benign.lean" "$w/benign/Comparator/Solution.lean"
-            ( cd "$w/benign" && "$tcbin/lean" Comparator/Solution.lean -o "$w/depsrc/.lake/build/lib/lean/Comparator/Solution.olean" ) >"$w/benign.log" 2>&1
+            mkdir -p "$w/depsrc/.lake/build/lib/lean/Comparator/Main" "$w/benign/Comparator/Main"
+            cp "$w/proj/namesake/Benign.lean" "$w/benign/Comparator/Main/Solution.lean"
+            ( cd "$w/benign" && "$tcbin/lean" Comparator/Main/Solution.lean -o "$w/depsrc/.lake/build/lib/lean/Comparator/Main/Solution.olean" ) >"$w/benign.log" 2>&1
           fi
           ( cd "$w/depsrc" && git init -q -b main . && git add -A -f &&
             git -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m dependency ) >"$w/dep.log" 2>&1
           printf '\n[[require]]\nname = "dep"\ngit = "%s"\nrev = "main"\n' "$w/depsrc" >> "$w/proj/lakefile.toml"
         fi
-        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem"
+        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second"
         ( cd "$w/proj" && GIT_ALLOW_PROTOCOL=file "$tcbin/lake" build >"$w/build.log" 2>&1 ) || true
-        if [ ! -f "$w/proj/.lake/build/lib/lean/Comparator/Solution.olean" ]; then
+        if [ ! -f "$w/proj/.lake/build/lib/lean/Comparator/Main/Solution.olean" ]; then
           echo "app-flows: FAIL (replay $st: the fixture did not build; $w/build.log)"; fail=1; continue; fi
         # the challenge edited after the build, inside its statement, and not built again (IDEiL builds it)
-        [ $st = challengeedit ] && sed -i '' 's/∃ k, double n = 2 \* k/∃ k, double n = k + k/' "$w/proj/Comparator/Challenge.lean"
+        [ $st = challengeedit ] && sed -i '' 's/∃ k, double n = 2 \* k/∃ k, double n = k + k/' "$cm/Challenge.lean"
         mkdir -p "$w/work"; printf '%s\n' "$w/proj" > "$w/trust"
         if [ $st = productenv ]; then
           # the product's engine generates the honest site from its code (`ideil-engine --code-site`, in the
@@ -340,7 +347,9 @@ PY
           if [ -n "$pg" ] && python3 -I - "$pg" <<'PY'
 import re, sys
 s = open(sys.argv[1], encoding="utf-8").read()
-ok = ('data-bp-verdict="proved"' in s and 'data-bp-replay="accepted"' in s and "stand-in" not in s
+# the verdict is an element's attribute (the page's stylesheet names every verdict too)
+tag = lambda a: re.search(r"<[a-z][^<>]*\s" + re.escape(a), s) is not None
+ok = (tag('data-bp-verdict="proved"') and tag('data-bp-replay="accepted"') and "stand-in" not in s
       and "con-leche (Lean" in s and "con-ron (Lean" in s)
 sys.exit(0 if ok else 1)
 PY
@@ -395,7 +404,7 @@ PY
             rp=rejected; sum="Rejected: con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this build"; sym="⊘"; rejected=1; culprit="Lemmas.helper"
             leche="rejected the export"; ron="rejected the export" ;;
           namesake) v=none; words="-"; note="-"; card=0; why="more than one directory of the search path"; leche="-"; ron="-"
-            rp=none; sum="module Comparator.Solution has a compiled file in more than one directory of the search path"; sym="◇" ;;
+            rp=none; sum="module Comparator.Main.Solution has a compiled file in more than one directory of the search path"; sym="◇" ;;
           timeout) v=none; words="-"; note="-"; card=0; why="did not finish within 0 s"; leche="-"; ron="-"  # no time to load the modules: not compared either
             rp=none; sum="did not finish within 0 s"
             sym="◇"; extra="VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS=0" ;;
@@ -441,6 +450,126 @@ PY
         esac
         [ $ok = 1 ] && rm -rf "$w"
       done ;;
+    challenges)  # two Comparator challenges in one project, one verdict each, generated by the product's engine
+      # (`ideil-engine --code-site`, in the app's layout with this checkout's generator) with the toolchain's real
+      # con-leche and con-ron: a copy of tests/fixtures/replay-states with `Comparator/Main/` (sound) and a second
+      # challenge, sound (`Comparator/Second/`, namespace Snd) or forged (`Comparator/Forged/`, the fixture's
+      # `second/`). States: both sound (both proved); one forged (the build rejected: nothing proved); the second
+      # not built, sound or forged (its band not compared, the other as before); the second's statement edited
+      # after the build, sound or forged (IDEiL builds it again: its statement differs); the forged solution beside
+      # a harmless compiled file of its module name in a dependency's build folder (no verdict at all). Each band's
+      # verdicts are read from the elements of the Project Stats page, the Comparator page and the challenge's own
+      # page, which must agree, and match the state's; no element anywhere says "proved" of a challenge whose
+      # band is not proved; the build message names a challenge that was not built. APP_FLOWS_CHALLENGES_STATES:
+      # the states to run (default all). The site is kept in the flow's folder for the comparator flow.
+      tc="$(sed 's|/|--|; s|:|---|' lean-toolchain)"
+      tcbin="${ELAN_HOME:-$HOME/.elan}/toolchains/$tc/bin"
+      if [ ! -f generator/.lake/build/lib/libideil_vbp.dylib ]; then
+        echo "app-flows: challenges SKIP (no generator/.lake/build/lib/libideil_vbp.dylib)"; continue; fi
+      if [ ! -x "$tcbin/con-leche" ] || [ ! -x "$tcbin/con-ron" ]; then
+        echo "app-flows: challenges SKIP (the toolchain $tc ships no con-leche or con-ron)"; continue; fi
+      for st in ${APP_FLOWS_CHALLENGES_STATES:-sound forged notbuilt forgednotbuilt edited forgededited namesake}; do
+        w="$(mktemp -d /tmp/ideil-app-challenges.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
+        cm="$w/proj/Comparator"
+        case $st in
+          sound|notbuilt|edited) two=Second; mkdir -p "$cm/Second"
+            for f in Challenge.lean Solution.lean comparator.json; do
+              sed 's/namespace Cmp/namespace Snd/; s/end Cmp/end Snd/; s/Cmp\./Snd./g; s/Comparator\.Main\./Comparator.Second./g' \
+                "$cm/Main/$f" > "$cm/Second/$f"; done ;;
+          *) two=Forged; mkdir -p "$cm/Forged"; cp "$w/proj/second/"* "$cm/Forged/" ;;
+        esac
+        if [ $st = namesake ]; then  # the dependency with a harmless compiled file of the forged solution's module name
+          cp -R "$w/proj/namesake/dep" "$w/depsrc"; cp lean-toolchain "$w/depsrc/lean-toolchain"
+          mkdir -p "$w/depsrc/.lake/build/lib/lean/Comparator/Forged" "$w/benign/Comparator/Forged"
+          sed 's/namespace Cmp/namespace Fgd/; s/end Cmp/end Fgd/' "$w/proj/namesake/Benign.lean" > "$w/benign/Comparator/Forged/Solution.lean"
+          ( cd "$w/benign" && "$tcbin/lean" Comparator/Forged/Solution.lean -o "$w/depsrc/.lake/build/lib/lean/Comparator/Forged/Solution.olean" ) >"$w/benign.log" 2>&1
+          ( cd "$w/depsrc" && git init -q -b main . && git add -A -f &&
+            git -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m dependency ) >"$w/dep.log" 2>&1
+          printf '\n[[require]]\nname = "dep"\ngit = "%s"\nrev = "main"\n' "$w/depsrc" >> "$w/proj/lakefile.toml"
+          sed -i '' 's/^import Lean$/import Lean\nimport Filler/' "$cm/Forged/Solution.lean"
+        fi
+        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second"
+        ( cd "$w/proj" && GIT_ALLOW_PROTOCOL=file "$tcbin/lake" build >"$w/build.log" 2>&1 ) || true
+        if [ ! -f "$w/proj/.lake/build/lib/lean/Comparator/$two/Solution.olean" ]; then
+          echo "app-flows: FAIL (challenges $st: the fixture did not build; $w/build.log)"; fail=1; continue; fi
+        # after the build: the second challenge broken, or its statement edited (IDEiL builds it again)
+        case $st in
+          notbuilt|forgednotbuilt) sed -i '' 's/^theorem \(.*\) :/theorem \1 : = :/' "$cm/$two/Challenge.lean" ;;
+          edited) sed -i '' 's/∃ k, double n = 2 \* k/∃ k, double n = k + k/' "$cm/$two/Challenge.lean" ;;
+          forgededited) sed -i '' 's/double n = 2 \* n + 1/double n = 2 * n + 3/' "$cm/$two/Challenge.lean" ;;
+        esac
+        # the expected verdict of each band: main, then the second (none: not compared)
+        case $st in
+          sound) want="proved proved" ;;
+          forged|namesake) want="rejected rejected" ;;
+          notbuilt) want="proved none" ;;
+          forgednotbuilt) want="rejected none" ;;
+          edited) want="proved differs" ;;
+          forgededited) want="rejected differs" ;;
+        esac
+        [ $st = namesake ] && want="none none"
+        a="$w/app"; mkdir -p "$a/bin" "$a/lib" "$w/ehome"
+        for f in ideil-engine ideil-engine-rt; do cp -c -p ".lake/build/bin/$f" "$a/bin/$f"; done
+        cp -c -p generator/.lake/build/lib/libideil_vbp.dylib .lake/build/lib/libideil_engine.dylib "$a/lib/" 2>/dev/null
+        printf '%s\n' "$w/proj" > "$w/ehome/trust"  # the product's own trust record
+        env -u IDEIL_TRUST HOME="$w/ehome" IDEIL_HOME="$w/ehome" IDEIL_AUTOBP="$w/autobp" \
+          "$a/bin/ideil-engine" --code-site "$w/proj" >"$w/gen.log" 2>&1
+        site="$(dirname "$(ls "$w"/autobp/*/site/html-multi/index.html 2>/dev/null | head -1)")"
+        if python3 -I - "$site" "$two" "$want" "$st" "$w/gen.log" <<'PY'
+import html.parser, os, sys
+"""Read every challenge band's verdicts from the elements of the three kinds of page and compare them."""
+site, two, want, state, log = sys.argv[1:6]
+want = dict(zip(("Main", two), want.split()))
+class Bands(html.parser.HTMLParser):
+    """The verdict of each card (`data-bp-verdict`) inside each element with `data-bp-challenge`, and every
+    start tag's attributes (for the check that no element says proved where nothing is)."""
+    def __init__(self):
+        super().__init__(); self.stack = []; self.bands = {}; self.tags = []
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs); self.tags.append(a)
+        ch = a.get("data-bp-challenge") or (self.stack[-1] if self.stack else None)
+        self.stack.append(ch)
+        if ch and "data-bp-verdict" in a and "bp_stats_theorem" in (a.get("class") or "").split():
+            self.bands.setdefault(ch, []).append(a["data-bp-verdict"])
+        if ch and "bp_stats_headline_unavailable" in (a.get("class") or "").split():
+            self.bands.setdefault(ch, []).append("none")
+    def handle_endtag(self, tag):
+        if self.stack: self.stack.pop()
+def read(rel):
+    p = os.path.join(site, rel)
+    if not os.path.isfile(p): return None
+    b = Bands(); b.feed(open(p, encoding="utf-8").read()); return b
+problems = []
+pages = {"Project Stats": read("Project-Stats/index.html")}
+for name in want: pages[f"the page of {name}"] = read(f"Comparator/{name}/index.html")
+for what, b in pages.items():
+    if b is None: problems.append(f"no {what}"); continue
+    for name, v in want.items():
+        if what.startswith("the page of") and not what.endswith(name): continue
+        got = sorted(set(b.bands.get(name, [])))
+        if got != [v]: problems.append(f"{what}: {name} reads {got}, the state wants {v}")
+    # no element says proved of a band that is not proved
+    for name, v in want.items():
+        if v != "proved" and "proved" in b.bands.get(name, []): problems.append(f"{what}: {name} said proved")
+idx = os.path.join(site, "Comparator/index.html")
+text = open(idx, encoding="utf-8").read() if os.path.isfile(idx) else ""
+if not text: problems.append("no Comparator page")
+for name, v in want.items():
+    if f'Comparator/{name}/' not in text.replace("./", "") and f'{name}/' not in text: problems.append(f"the Comparator page has no link to {name}")
+if all(v != "proved" for v in want.values()) and "Lean statement proved" in text:
+    problems.append("the Comparator page says Lean statement proved")
+msg = open(log, encoding="utf-8").read()
+if state in ("notbuilt", "forgednotbuilt") and f"not built, so not compared on its band: Comparator.{two}.Challenge" not in msg:
+    problems.append("the build message does not name the challenge that was not built")
+for p in problems: print(f"challenges {state}: {p}")
+sys.exit(1 if problems else 0)
+PY
+        then summary="$summary challenges-$st:ok"
+          if [ $st = sound ]; then rm -rf "$out/challenges-site"; mkdir -p "$out"; cp -c -R "$w" "$out/challenges-site"; fi
+          rm -rf "$w"
+        else echo "app-flows: FAIL (challenges $st: the verdicts are not the state's; $w/gen.log)"; fail=1; fi
+      done ;;
     stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the
       # headline card (Rokicki's challenge) or the hint (no challenge), light and dark, the Summary link; the copy is
       # trusted (IDEIL_TRUST). APP_FLOWS_STATS_PROJECTS (default /tmp/rok6 /tmp/noper6)
@@ -481,12 +610,12 @@ PY
         run web_stats "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
       done ;;
     sitemarks)  # whose rules a served written blueprint's marks follow, in IDEiL's slim row (WebKit): a copy of a site
-      # the fork built (its Project Stats page of the two-checker generator's schema 7: no frame line), the same site
-      # with the page's schema made 6 (an older generator: the line, with that reason), and without the page (the
-      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok6) must hold a site with a schema-7 page.
+      # the fork built (its Project Stats page of the shipped generator's schema 8: no frame line), the same site
+      # with the page's schema made 7 (the earlier generator: the line, with that reason), and without the page (the
+      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok6) must hold a site with a schema-8 page.
       pj="${APP_FLOWS_SITEMARKS_PROJECT:-/tmp/rok6}"
-      if ! grep -q 'data-bp-schema-version="7"' "$pj/_out/site/html-multi/Project-Stats/index.html" 2>/dev/null; then
-        echo "app-flows: sitemarks SKIP (no Project Stats page of schema 7 in $pj/_out/site)"; continue; fi
+      if ! grep -q 'data-bp-schema-version="8"' "$pj/_out/site/html-multi/Project-Stats/index.html" 2>/dev/null; then
+        echo "app-flows: sitemarks SKIP (no Project Stats page of schema 8 in $pj/_out/site)"; continue; fi
       for st in fork oldschema nostats; do
         w="$(mktemp -d /tmp/ideil-app-sitemarks.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         bash tests/gui/site-copy.sh "$pj" "$w"  # the site taken as built from its sources; $w/trust
@@ -494,8 +623,8 @@ PY
         page="$w/proj/_out/site/html-multi/Project-Stats/index.html"
         case "$st" in
           fork) why="" ;;
-          oldschema) sed -i '' 's/data-bp-schema-version="7"/data-bp-schema-version="6"/' "$page"
-            why="its Project Stats page has schema 6, not the two-checker replay's 7" ;;
+          oldschema) sed -i '' 's/data-bp-schema-version="8"/data-bp-schema-version="7"/' "$page"
+            why="its Project Stats page has schema 7, not 8" ;;
           nostats) rm -rf "$(dirname "$page")"; why="it has no Project Stats page" ;;
         esac
         # (the site's stamp touched again: the edit leaves the site newer than its inputs)
@@ -531,7 +660,7 @@ PY
       # a restricted folder gets the trust prompt and no site. Each project
       # is an APFS clone of a built one, trusted (IDEIL_TRUST); `stmt` is a copy of tests/fixtures/codesite-stmt
       # built here; the generator is IDEIL_BLUEPRINT_GENERATOR (default
-      # the clone's own VersoBlueprint build, else the Rokicki project's). APP_FLOWS_CODESITE_PROJECTS (default /tmp/rok6
+      # this checkout's `vbp` at the generator's pins, flow_vbp, else the clone's own VersoBlueprint build). APP_FLOWS_CODESITE_PROJECTS (default /tmp/rok6
       # /tmp/noper6 /tmp/pnt8 stmt; the Noperthedron and PrimeNumberTheoremAnd copies on Lean 4.36.0, skipped when absent)
       for pj in ${APP_FLOWS_CODESITE_PROJECTS:-/tmp/rok6 /tmp/noper6 /tmp/pnt8 stmt}; do
         nm="$(basename "$pj")"
@@ -548,7 +677,7 @@ PY
         if [ ! -d "$w/proj/.lake/build/lib/lean" ]; then echo "app-flows: FAIL (codesite $nm: not built)"; fail=1; continue; fi
         mkdir -p "$w/work" "$w/work-r"; printf '%s\n' "$w/proj" > "$w/trust"; : > "$w/trust-empty"
         gen="${IDEIL_BLUEPRINT_GENERATOR:-}"
-        for g in "$w/proj/.lake/packages/VersoBlueprint/.lake/build/bin/vbp" /tmp/rok6/.lake/packages/VersoBlueprint/.lake/build/bin/vbp; do
+        for g in "$(flow_vbp)" "$w/proj/.lake/packages/VersoBlueprint/.lake/build/bin/vbp"; do
           [ -z "$gen" ] && [ -x "$g" ] && "$g" code-site --help >/dev/null 2>&1 && gen="$g"; done
         if [ -z "$gen" ]; then echo "app-flows: codesite $nm SKIP (no vbp with code-site)"; rm -rf "$w"; continue; fi
         # the probe declaration: a public theorem of a known module, else of the first module that has one
