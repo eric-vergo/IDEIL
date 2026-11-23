@@ -146,15 +146,14 @@ def run (check : Check) : IO Unit := do
     let st0 : State :=
       { docs := #[tab "Chi4", tab "Heavy"], cols := cols, rows := 40, isGui := true }
     let st :=
-      { st0 with engineLabel := "supervised idle (pid 76275) rss=2168M",
-                 kernelLabel := "kernel: cpp" }
+      { st0 with engineLabel := "supervised idle (pid 76275) rss=2168M" }
     let st := { st with checkLabel := "check: con-leche ✓ 26 (56 ms)" }
     -- (the label keeps its tick for a document the engine finished and the re-check accepted)
     let st := LeanTests.Support.saidActive st fun d _ =>
       { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
     let st := st.withChrome (if chrome then none else some "off")
     let t := statusText st
-    let items := ["supervised idle", "kernel: cpp", "check: con-leche ✓ 26 (56 ms)",
+    let items := ["supervised idle", "check: con-leche ✓ 26 (56 ms)",
       "check: con-leche ✓",
       "F1 commands", "Lean 4", "LF", "UTF-8", "Spaces: 2", "rss=2168M", "Col 1"]
     let tr := (t.trimAsciiEnd.toString)

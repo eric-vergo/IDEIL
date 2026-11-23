@@ -31,7 +31,7 @@ def window (tabs lines : Nat) : State :=
   let s : State := { docs, cols := 200, rows := 40 }
   let s := { s with prefs := { s.prefs with statusBar := false } }
   (List.range tabs).foldl (init := s) fun s i =>
-    LeanTests.TabCheckStates.withVerdict s i .ready .inline .accepted
+    LeanTests.TabCheckStates.withVerdict s i .ready .accepted
 
 /-- How many of the window's tabs show the mark of a checked file: the double tick on the
 followed tab, the neutral mark of a tab checked when it was last in front on the others. -/

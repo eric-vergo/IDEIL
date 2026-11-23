@@ -427,8 +427,6 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
   let gutterMark := if !shown || s.drawingOther then none else (Chrome.declMark s 0).map (·.2)
   let gutter := match gutterMark with
     | some .proved => some true
-    -- the ring is a second checker's word too (lean4lean's replay): held to the same engine
-    | some .replayed => some false
     | _ => none
   let (positive, strong) := match tab, gutter with
     | none, none => (false, false)
@@ -1405,8 +1403,7 @@ def heldVisitRun : IO (Bool × Nat × Array String × Option TabCheck × Option 
         IO.sleep 1
         sh ← run.stepHeld sh
         held := held && (← run.br.sh.opBusy.get) && sh.st.active == 0
-        if held && (gutter sh == some .elaborated || gutter sh == some .proved ||
-            gutter sh == some .replayed) then
+        if held && (gutter sh == some .elaborated || gutter sh == some .proved) then
           marks := marks + 1
       simB.modify ({ · with holdUpdate := false })
       sh ← run.settle sh "the held text let go"
@@ -1579,7 +1576,7 @@ def noEngineItem (check : Check) : IO Unit := do
     s!"{repr before} {beforeBad}"
   check "verdict oracle: a document that keeps its statuses but of which no engine item was \
       reported shows no tick in the gutter, and the oracle finds no mark to refuse"
-    (hasStatuses && after != some .proved && after != some .replayed && afterBad.isNone)
+    (hasStatuses && after != some .proved && afterBad.isNone)
     s!"{repr after} {afterBad}"
 
 /-! ## An operation on a hidden tab -/
@@ -2002,8 +1999,8 @@ def hiddenUnaskedRun :
     let mut seen := false
     for _ in [0:stepCap] do
       let g := (Chrome.declMark sh.st 0).map (·.2)
-      if positive (sh.st.tabCheck? 1) || g == some .elaborated || g == some .proved ||
-          g == some .replayed then seen := true
+      if positive (sh.st.tabCheck? 1) || g == some .elaborated || g == some .proved then
+        seen := true
       if sh.st.tabCheck? 1 matches some (.errors _ _) then break
       IO.sleep 1
       sh ← run.step sh
@@ -2381,8 +2378,7 @@ def ground (check : Check) : IO Unit := do
 def passedAll (s : State) : State :=
   (List.range s.docs.size).foldl (init := s) fun s i =>
     LeanTests.Support.saidAt s i fun d _ =>
-      { engine := some (.ready, d.editGen), kernel := some (.inline, d.editGen),
-        check := some (.accepted, d.editGen) }
+      { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen) }
 
 /-- The per-tick function the terminal's loop and the GUI's share (`afterTick`), without an
 engine: three re-checked tabs, then another program rewrites the file of a hidden one and of the

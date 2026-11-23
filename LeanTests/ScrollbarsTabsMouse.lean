@@ -357,11 +357,10 @@ private def part3 (check : Check) : IO Unit := do
   let t := statusText st
   let idx (pat : String) : Nat := (RunChrome.findSub t pat).getD 999
   check "status (chrome, 140 cols): the text carries every item"
-      (t.contains "| engine" && t.contains "kernel: -" && t.contains "check: -" &&
+      (t.contains "| engine" && !t.contains "kernel:" && t.contains "check: -" &&
         t.contains "F1 commands" && t.contains "Main.lean") t
-  check "status hits: engine / kernel / check / help / file / branch / Ln / problems"
+  check "status hits: engine / check / help / file / branch / Ln / problems"
       (RunChrome.statusHit st (idx "engine" + 1) == some .engine &&
-    RunChrome.statusHit st (idx "kernel: -" + 2) == some .kernel &&
     RunChrome.statusHit st (idx "check: -") == some .check &&
     RunChrome.statusHit st (idx "F1 commands" + 3) == some .help &&
     RunChrome.statusHit st (idx "Main.lean" + 2) == some .file &&
@@ -378,9 +377,9 @@ private def part3 (check : Check) : IO Unit := do
   let plain := { st with prefs := { st.prefs with chrome := ChromePrefs.all false } }
   let tp := statusText plain
   let pidx (pat : String) : Nat := (RunChrome.findSub tp pat).getD 999
-  check "status hits (plain bar): engine / kernel / check / help / file; no Ln / problems"
+  check "status hits (plain bar): engine / check / help / file; no Ln / problems"
       (RunChrome.statusHit plain (pidx "engine" + 1) == some .engine &&
-    RunChrome.statusHit plain (pidx "kernel: -") == some .kernel &&
+    RunChrome.statusHit plain (pidx "check: -") == some .check &&
     RunChrome.statusHit plain (pidx "F1 commands") == some .help &&
     RunChrome.statusHit plain (pidx "Main.lean") == some .file &&
     RunChrome.statusHit plain (pidx "Ln 1") == none) tp
@@ -403,9 +402,9 @@ private def part3 (check : Check) : IO Unit := do
   let (s4b, _) := evs s4 (click (menuCell s4 "Refresh").1 (menuCell s4 "Refresh").2)
   check "status: Refresh from the git menu" (s4b.message == "Git refreshed" || s4b.git.want)
       s4b.message
-  let (s5, _) := evs st (click (idx "kernel: -") row)
-  check "status: the kernel item opens the kernel menu"
-      (menuTitles s5 == some ["kernel: -", "check: -", "Restart Engine", "Build Project"])
+  let (s5, _) := evs st (click (idx "check: -") row)
+  check "status: the check item opens the check menu"
+      (menuTitles s5 == some ["check: -", "Restart Engine", "Build Project"])
       s!"{menuTitles s5}"
   let (s6, c6) := evs stf (click ((RunChrome.findSub tf "1 fix").getD 999 + 1) row)
   check "status: N fixes opens the Quick Fix list"

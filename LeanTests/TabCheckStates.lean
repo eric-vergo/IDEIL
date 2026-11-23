@@ -7,12 +7,12 @@ import LeanTests.PixelHitPath
 import LeanTests.Support.Said
 
 /-!
-# Every engine, kernel and check state of a tab
+# Every engine and check state of a tab
 
 What a Lean tab says about its file's check, over every combination of the engine's report
-(`EngineRun`, `KernelRun`, `CheckRun`), the diagnostics and the declarations' kernel verdicts: the
-case of the kernel switched off, the re-check rejected and a declaration failed, the table of
-all combinations of the active tab against an independent statement of the rules, the principle
+(`EngineRun`, `CheckRun`), the diagnostics and the declarations' re-check verdicts: the re-check
+rejected and a declaration failed, con-leche giving no answer, the table of all combinations of
+the active tab against an independent statement of the rules, the principle
 that a tab never says "checked" for something the status bar would have qualified, another tab's
 state, the read-only and non-Lean cases, the hover texts and marks, the status bar's colours from
 one source, and the colours of the new states in every preset theme.
@@ -41,12 +41,12 @@ def errDiag : Diag := { start := ⟨0, 0⟩, stop := ⟨0, 3⟩, severity := .er
 /-- A warning diagnostic. -/
 def warnDiag : Diag := { start := ⟨1, 0⟩, stop := ⟨1, 3⟩, severity := .warning, message := "w" }
 
-/-- A declaration whose kernel verdict is `k`. -/
+/-- A declaration whose re-check verdict is `k`. -/
 def declOf (k : UIKernelState) : UIDeclStatus :=
   { name := "a", kind := "definition", start := ⟨0, 0⟩, stop := ⟨0, 10⟩, sel := ⟨0, 4⟩,
     status := .ok, kernel := k }
 
-/-- The declaration statuses of a document whose declarations have the kernel verdicts `ks`. -/
+/-- The declaration statuses of a document whose declarations have the re-check verdicts `ks`. -/
 def declsOf (ks : List UIKernelState) : UIDeclStatuses :=
   { decls := (ks.map declOf).toArray, complete := true }
 
@@ -59,18 +59,17 @@ def withDoc (s : State) (i : Nat) (ds : Array Diag) (d? : Option UIDeclStatuses)
 def tag : Option TabCheck → String
   | none => "none"
   | some (.kernelRejected _) => "kernelRejected"
-  | some (.kernelNone _) => "kernelNone"
+  | some (.noVerdict _) => "noVerdict"
   | some (.elaborated _) => "elaborated"
   | some (.passed _) => "passed"
   | some (.unconfirmed _) => "unconfirmed"
   | some (.noProject _) => "noProject"
-  | some (.replayed ..) => "replayed"
   | some c => s!"{repr c}"
 
 /-- Whether `s` contains `sub`. -/
 def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-- The seven engine reports. -/
+/-- The engine reports. -/
 def engines : List EngineRun :=
   [.none, .restricted, .busy, .ready, .stopped, .unconfirmed "u", .unread, .noProject "p", .seen]
 
@@ -79,14 +78,10 @@ def isPassed : Option TabCheck → Bool
   | some (.passed _) => true
   | _ => false
 
-/-- The kernel items the table runs over. -/
-def kernels : List KernelRun :=
-  [.unknown, .inline, .skipped, .replayRunning, .replayPassed 3, .replayRejected 2]
-
 /-- The re-check items the table runs over. -/
 def rechecks : List CheckRun :=
   [.none, .off, .pending, .running, .accepted, .declined "d", .rejected "r", .failed "timeout",
-    .unavailable "external"]
+    .noAnswer "fuel exhausted: whnfCore", .unavailable "external"]
 
 /-- The diagnostic sets the table runs over: none, one warning, one error. -/
 def diagSets : List (Array Diag) := [#[], #[warnDiag], #[errDiag]]
@@ -96,9 +91,9 @@ def declCases : List (Option UIDeclStatuses) :=
   [none, some (declsOf [.verified, .verified]), some (declsOf [.verified, .pending]),
     some (declsOf [.verified, .failed])]
 
-/-- An independent statement of the active tab's state from the rules: `eng`, `k`, `c`, the
+/-- An independent statement of the active tab's state from the rules: `eng`, `c`, the
 diagnostics `ds` and the declaration case `d?`, as a tag (`tag`). -/
-def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
+def expected (eng : EngineRun) (c : CheckRun) (ds : Array Diag)
     (d? : Option UIDeclStatuses) : String :=
   let errs := (ds.filter (·.severity == .error)).size
   let warns := (ds.filter (·.severity == .warning)).size
@@ -106,19 +101,13 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     match d? with
     | none => false
     | some d => d.decls.any (p ·.kernel)
-  let rejected := (match k with | .replayRejected _ => true | _ => false) ||
-    (match c with | .rejected _ => true | _ => false) || declAny (· == .failed)
-  let pending := (match k with | .replayRunning => true | _ => false) ||
-    (match c with | .pending | .running => true | _ => false) || declAny (· == .pending)
-  -- the inline kernel switched off counts only while the re-check has not accepted the text
-  let noKernel := ((match k with | .skipped => true | _ => false) &&
-      !(match c with | .accepted => true | _ => false)) ||
-    (match c with | .declined _ | .failed _ => true | _ => false)
-  let kernelOk := match k with | .inline | .replayPassed _ => true | _ => false
-  -- an independent acceptance of this generation (the text is saved): the re-check's alone.
-  -- lean4lean's replay covers the file's own declarations and is its own state
+  let rejected := (match c with | .rejected _ => true | _ => false) || declAny (· == .failed)
+  let pending := (match c with | .pending | .running => true | _ => false) ||
+    declAny (· == .pending)
+  -- the re-check gave no verdict: it declined, gave no answer, or ended without one
+  let noVerdict := match c with | .declined _ | .failed _ | .noAnswer _ => true | _ => false
+  -- con-leche's acceptance of this generation (the text is saved)
   let accepted := match c with | .accepted => true | _ => false
-  let replayed := match k with | .replayPassed _ => true | _ => false
   match eng with
   | .unconfirmed _ => "unconfirmed"
   | .unread => "outdated"
@@ -140,22 +129,21 @@ def expected (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
     else if rejected then "kernelRejected"
     else if warns > 0 then s!"warnings {warns}"
     else if pending then "kernelPending"
-    else if noKernel then "kernelNone"
+    else if noVerdict then "noVerdict"
     else if accepted then "passed"
-    else if replayed then "replayed"
-    else if kernelOk then "elaborated" else "none"
+    else "elaborated"
 
-/-- `s` with what an engine says of document `i`: the engine `e`, kernel `k` and re-check `c`
-items, said of its current text. -/
-def withVerdict (s : State) (i : Nat) (e : EngineRun) (k : KernelRun) (c : CheckRun) : State :=
+/-- `s` with what an engine says of document `i`: the engine `e` and re-check `c` items, said of
+its current text. -/
+def withVerdict (s : State) (i : Nat) (e : EngineRun) (c : CheckRun) : State :=
   LeanTests.Support.saidAt s i fun d _ =>
-    { engine := some (e, d.editGen), kernel := some (k, d.editGen), check := some (c, d.editGen) }
+    { engine := some (e, d.editGen), check := some (c, d.editGen) }
 
 /-- The active tab's state in the table's combination, as a tag. -/
-def actual (eng : EngineRun) (k : KernelRun) (c : CheckRun) (ds : Array Diag)
+def actual (eng : EngineRun) (c : CheckRun) (ds : Array Diag)
     (d? : Option UIDeclStatuses) : Option TabCheck :=
-  let s := withDoc { base with engineRun := eng, kernelRun := k, checkRun := c } 0 ds d?
-  (withVerdict s 0 eng k c).tabCheck? 0
+  let s := withDoc { base with engineRun := eng, checkRun := c } 0 ds d?
+  (withVerdict s 0 eng c).tabCheck? 0
 
 /-- The table's tag of a state, in the notation of `expected`. -/
 def tagOf : Option TabCheck → String
@@ -168,155 +156,134 @@ def tagOf : Option TabCheck → String
   | some (.kernelRejected _) => "kernelRejected"
   | some (.warnings w) => s!"warnings {w}"
   | some .kernelPending => "kernelPending"
-  | some (.kernelNone _) => "kernelNone"
+  | some (.noVerdict _) => "noVerdict"
   | some (.passed _) => "passed"
   | some (.elaborated _) => "elaborated"
   | some (.unconfirmed _) => "unconfirmed"
   | some (.noProject _) => "noProject"
-  | some (.replayed ..) => "replayed"
   | some (.readOnly o) => s!"readOnly {o}"
   | some .outdated => "outdated"
   | some .seen => "seen"
 
-/-- Every combination of the table: engine, kernel, re-check, diagnostics, declarations, with the
-state computed and the expected tag. -/
-def table : List (EngineRun × KernelRun × CheckRun × Array Diag × Option UIDeclStatuses ×
+/-- Every combination of the table: engine, re-check, diagnostics, declarations, with the state
+computed and the expected tag. -/
+def table : List (EngineRun × CheckRun × Array Diag × Option UIDeclStatuses ×
     Option TabCheck × String) :=
-  engines.flatMap fun e => kernels.flatMap fun k => rechecks.flatMap fun c =>
+  engines.flatMap fun e => rechecks.flatMap fun c =>
     diagSets.flatMap fun ds => declCases.map fun d =>
-      (e, k, c, ds, d, actual e k c ds d, expected e k c ds d)
+      (e, c, ds, d, actual e c ds d, expected e c ds d)
 
-/-- The kernel verdicts of the declarations `d`. -/
+/-- The re-check verdicts of the declarations `d`. -/
 def declKernels (d : UIDeclStatuses) : Array UIKernelState := d.decls.map (·.kernel)
 
-/-- The kernel-off case, the tab check of the active tab, the table, the principle. -/
+/-- The rejection, no answer, the tab check of the active tab, the table, the principle. -/
 def active (check : Check) : IO Unit := do
-  -- the kernel switched off, the re-check rejected, a declaration failed
+  -- the re-check rejected, a declaration failed
   let s0 : State :=
     { base with
-      engineLabel := "supervised idle", engineRun := .ready, kernelRun := .skipped,
-      checkRun := .rejected "x", kernelLabel := "kernel: NONE", checkLabel := "check: rejected: x" }
-  let s := withVerdict (withDoc s0 0 #[] (some (declsOf [.failed]))) 0 .ready .skipped
-    (.rejected "x")
+      engineLabel := "supervised idle", engineRun := .ready,
+      checkRun := .rejected "x", checkLabel := "check: rejected: x" }
+  let s := withVerdict (withDoc s0 0 #[] (some (declsOf [.failed]))) 0 .ready (.rejected "x")
   let r := s.tabCheck? 0
-  check "tab states: kernel off, re-check rejected and a failed declaration is rejected"
+  check "tab states: the re-check rejected and a failed declaration is rejected"
     ((match r with | some (.kernelRejected _) => true | _ => false) && !isPassed r)
     s!"{repr r}"
-  -- the inline kernel switched off: the mark follows what was checked. A saved text the
-  -- re-check accepted is passed, and its words name what was skipped; without that acceptance
-  -- the tab says that no kernel checked the text and why
-  let off (c : CheckRun) := (withVerdict base 0 .ready .skipped c).tabCheck? 0
-  let offDescribe (c : CheckRun) := ((off c).map TabCheck.describe).getD ""
-  check "tab states: kernel off and the re-check accepted is passed, and says what was skipped"
-    (isPassed (off .accepted) &&
-      offDescribe .accepted == "No errors or warnings; this saved version was re-checked by a \
-        second checker (the verified re-check of the saved file), which accepted it; Lean's own \
-        kernel was switched off while it was elaborated (kernel: NONE)") (offDescribe .accepted)
-  check "tab states: kernel off without an accepted re-check is not checked by any kernel"
-    ((match off .none, off .off with
-        | some (.kernelNone _), some (.kernelNone _) => true | _, _ => false) &&
-      has (offDescribe .off) "Lean's own kernel is switched off (kernel: NONE), and no second \
-        checker has checked this text: the re-check is switched off" &&
-      has (offDescribe .none) "not checked by any kernel")
-    s!"{offDescribe .none} | {offDescribe .off}"
+  -- con-leche gave no answer (exit 3): no verdict, never a rejection, never a tick, in its words
+  let na := (withVerdict base 0 .ready (.noAnswer "fuel exhausted: whnfCore")).tabCheck? 0
+  let naText := (na.map TabCheck.describe).getD ""
+  check "tab states: con-leche giving no answer is no verdict, never a rejection or a tick, and \
+      says so in its words"
+    (tag na == "noVerdict" && !isPassed na &&
+      has naText "con-leche gave no answer: fuel exhausted: whnfCore" &&
+      !has naText "ejected") naText
   -- the table
-  let bad := table.filter fun (_, _, _, _, _, a, x) => tagOf a != x
-  let shown := (bad.take 3).map fun (e, k, c, ds, d, a, x) =>
-    s!"{repr e} {repr k} {repr c} diags={ds.size} decls={repr (d.map declKernels)} " ++
+  let bad := table.filter fun (_, _, _, _, a, x) => tagOf a != x
+  let shown := (bad.take 3).map fun (e, c, ds, d, a, x) =>
+    s!"{repr e} {repr c} diags={ds.size} decls={repr (d.map declKernels)} " ++
       s!"got {repr a} expected {x}"
   check "tab states: every combination of the active tab"
-    (bad.isEmpty && table.length == 5832) s!"{table.length} cases, {bad.length} differ: {shown}"
+    (bad.isEmpty && table.length == 1080) s!"{table.length} cases, {bad.length} differ: {shown}"
   -- the principle
-  let independent (k : KernelRun) (c : CheckRun) : Bool :=
-    (match k with | .replayPassed _ => true | _ => false) ||
-      (match c with | .accepted => true | _ => false)
-  let badPassed := table.filter fun (_, k, c, ds, d, a, _) =>
+  let independent (c : CheckRun) : Bool := match c with | .accepted => true | _ => false
+  let badPassed := table.filter fun (_, c, ds, d, a, _) =>
     isPassed a &&
-      !(independent k c &&
+      !(independent c &&
         (match c with
-          | .rejected _ | .declined _ | .failed _ | .pending | .running => false
+          | .rejected _ | .declined _ | .failed _ | .noAnswer _ | .pending | .running => false
           | _ => true) &&
         (match d with
           | none => true
           | some d => !d.decls.any fun x => x.kernel == .failed || x.kernel == .pending) &&
         ds.isEmpty)
   check "tab states: passed is never shown for something the status bar would qualify"
-    (badPassed.isEmpty && table.any (fun (_, _, _, _, _, a, _) => isPassed a))
+    (badPassed.isEmpty && table.any (fun (_, _, _, _, a, _) => isPassed a))
     s!"{badPassed.length} violations"
-  -- the weaker positive state: Lean's own kernel inline and nothing independent
-  let weakOnly := table.filter fun (_, k, c, _, _, a, _) =>
-    (match a with | some (.elaborated _) => true | _ => false) &&
-      (independent k c || (match k with | .inline => false | _ => true))
-  check "tab states: elaborated is only Lean's inline kernel without an independent acceptance"
-    (weakOnly.isEmpty && table.any (fun (_, _, _, _, _, a, _) =>
+  -- the dash: no errors or warnings reported and no acceptance of this text
+  let weakOnly := table.filter fun (_, c, _, _, a, _) =>
+    (match a with | some (.elaborated _) => true | _ => false) && independent c
+  check "tab states: elaborated is only a clean text without con-leche's acceptance"
+    (weakOnly.isEmpty && table.any (fun (_, _, _, _, a, _) =>
       match a with | some (.elaborated _) => true | _ => false))
     s!"{weakOnly.length} violations"
   -- an unsaved buffer has no acceptance, whatever was accepted of its text before
   let dirtyDoc := fun (st : State) =>
     { st with docs := st.docs.modify 0 fun d => { d with doc := { d.doc with dirty := true } } }
-  let acc := (dirtyDoc (withVerdict base 0 .ready .inline .accepted)).tabCheck? 0
-  let rep := (dirtyDoc (withVerdict base 0 .ready (.replayPassed 3) .none)).tabCheck? 0
-  check "tab states: an unsaved buffer is elaborated, never passed, though it was accepted; a \
-      replay of it is the replay's own state"
-    (tag acc == "elaborated" && tag rep == "replayed") s!"{repr acc} {repr rep}"
-  let clean := (withVerdict base 0 .ready .inline .accepted).tabCheck? 0
-  check "tab states: a saved text accepted at this generation is passed, inline alone is elaborated"
-    (isPassed clean && tag ((withVerdict base 0 .ready .inline .none).tabCheck? 0) == "elaborated")
+  let acc := (dirtyDoc (withVerdict base 0 .ready .accepted)).tabCheck? 0
+  check "tab states: an unsaved buffer is elaborated, never passed, though it was accepted"
+    (tag acc == "elaborated") s!"{repr acc}"
+  let clean := (withVerdict base 0 .ready .accepted).tabCheck? 0
+  check "tab states: a saved text accepted at this generation is passed, without the re-check it \
+      is elaborated"
+    (isPassed clean && tag ((withVerdict base 0 .ready .none).tabCheck? 0) == "elaborated")
     s!"{repr clean}"
   -- an acceptance of another generation is no acceptance
   let stale := LeanTests.Support.saidAt base 0 fun d _ =>
-    { engine := some (.ready, d.editGen), kernel := some (.inline, d.editGen),
-      check := some (.accepted, d.editGen + 1) }
+    { engine := some (.ready, d.editGen), check := some (.accepted, d.editGen + 1) }
   check "tab states: a re-check accepted at another generation is not an acceptance of this one"
     (tag (stale.tabCheck? 0) != "passed") s!"{repr (stale.tabCheck? 0)}"
 
 /-- Another tab's state from what it kept, the read-only and non-Lean cases. -/
 def others (check : Check) : IO Unit := do
-  let s1 : State := { base with engineRun := .ready, kernelRun := .inline, checkRun := .none }
-  let s0 := withVerdict s1 1 .ready .inline .none
+  let s1 : State := { base with engineRun := .ready, checkRun := .none }
+  let s0 := withVerdict s1 1 .ready .none
   let other (st : State) (ds : Array Diag) (d? : Option UIDeclStatuses) : Option TabCheck :=
     (withDoc st 1 ds d?).tabCheck? 1
   let failed := other s0 #[] (some (declsOf [.verified, .failed]))
-  check "tab states: another tab with a failed declaration is rejected by the kernel"
+  check "tab states: another tab with a failed declaration is rejected by the re-check"
     (tag failed == "kernelRejected") s!"{repr failed}"
   let pend := other s0 #[] (some (declsOf [.pending]))
   -- a tab that is not the followed one has no positive mark, and none that waits for one: where
   -- it has no problem it says only that it was checked when last in front
   check "tab states: another tab with a pending declaration says it was checked when last in \
-      front, not that a kernel's verdict is to come"
+      front, not that the re-check's verdict is to come"
     (pend == some .seen) s!"{repr pend}"
   let ok := other s0 #[] (some (declsOf [.verified]))
-  check "tab states: another tab with every declaration verified by Lean's kernel shows no dash: \
-      it was checked when last in front"
+  check "tab states: another tab with every declaration verified shows no tick or dash: it was \
+      checked when last in front"
     (ok == some .seen) s!"{repr ok}"
-  let acc1 := other (withVerdict s0 1 .ready .inline .accepted) #[] (some (declsOf [.verified]))
+  let acc1 := other (withVerdict s0 1 .ready .accepted) #[] (some (declsOf [.verified]))
   check "tab states: another tab whose text the re-check accepted shows no tick: it was checked \
       when last in front, in the dim colour, with a hover that says it is not confirmed"
     (acc1 == some .seen && TabCheck.mark .seen == "·" &&
       (TabCheck.style? base.theme .seen).isNone && has (TabCheck.describe .seen) "not confirmed")
     s!"{repr acc1}"
-  let off := other (withVerdict s0 1 .ready .skipped .none) #[] (some (declsOf [.verified]))
-  check "tab states: another tab with the kernel check switched off says it was checked when last \
-      in front"
-    (off == some .seen) s!"{repr off}"
   -- the tab shown in the other editor group is not the followed one either
   let split := { s0 with docs := s0.docs.extract 0 1, active := 0,
                          other? := some { docs := s0.docs.extract 1 2, active := 0 } }
-  let split := withVerdict (withVerdict split 0 .ready .inline .accepted) 0 .ready .inline .accepted
+  let split := withVerdict (withVerdict split 0 .ready .accepted) 0 .ready .accepted
   check "tab states: the followed tab reads its engine's finished check, and the same row read \
       for the other editor group's shown tab (drawn as its own) is not positive"
     (split.follows split.cur && (split.verdictOf split.cur).engine.any (·.1 == .ready) &&
       !(split.inactiveLook.follows split.inactiveLook.cur) &&
       (List.range split.inactiveLook.docs.size).all fun i =>
-        !(split.inactiveLook.tabCheck? i matches some (.passed _) | some (.elaborated _)
-          | some (.replayed ..)))
+        !(split.inactiveLook.tabCheck? i matches some (.passed _) | some (.elaborated _)))
     s!"{repr (split.tabCheck? 0)} {repr (split.inactiveLook.tabCheck? 0)}"
   let line := { s0 with docs := s0.docs.modify 1 fun d => { d with progressLine := some 4 } }
   check "tab states: another tab with a progress line is checking, without a line (the line is \
       the shown document's)"
     (line.tabCheck? 1 == some (.checking none)) s!"{repr (line.tabCheck? 1)}"
   let errs := other s0 #[errDiag, warnDiag] (some (declsOf [.failed]))
-  check "tab states: another tab with errors says errors before the kernel"
+  check "tab states: another tab with errors says errors before the re-check"
     (errs == some (.errors 1 1)) s!"{repr errs}"
   -- read-only and non-Lean
   let ro := { s0 with docs := s0.docs.modify 1 fun d => { d with readOnly := true } }
@@ -328,7 +295,7 @@ def others (check : Check) : IO Unit := do
 /-- Every state with its name, one of each constructor. -/
 def allStates : List TabCheck :=
   [.readOnly false, .restricted, .stopped, .checking none, .outdated, .errors 1 0,
-    .kernelRejected "x", .warnings 1, .kernelPending, .kernelNone "y", .elaborated "w", .passed "r"]
+    .kernelRejected "x", .warnings 1, .kernelPending, .noVerdict "y", .elaborated "w", .passed "r"]
 
 /-- Whether the list `l` has no repeated element. -/
 def distinct (l : List String) : Bool :=
@@ -336,47 +303,33 @@ def distinct (l : List String) : Bool :=
 
 /-- The hover texts and marks of the states. -/
 def texts (check : Check) : IO Unit := do
-  let news : List TabCheck := [.kernelRejected "x", .kernelPending, .kernelNone "y", .passed "r"]
+  let news : List TabCheck := [.kernelRejected "x", .kernelPending, .noVerdict "y", .passed "r"]
   let ds := news.map TabCheck.describe
-  check "tab states: the hover text of each new state is its own; the kernel's states name it"
-    (distinct ds && has ds[0]! "kernel" && has ds[1]! "second check" && has ds[2]! "kernel" &&
+  check "tab states: the hover text of each new state is its own; the re-check's states name it"
+    (distinct ds && has ds[0]! "re-check" && has ds[1]! "re-check" &&
+      has ds[2]! "gave no verdict" &&
       -- the state without a second checker claims no kernel verdict, in none of these words
       (["kernel", "accepted", "verified", "proved"].all fun w =>
         !has (TabCheck.elaborated "it has unsaved changes").describe w) &&
       (TabCheck.elaborated "w").describe == "Lean's elaborator reported no errors or warnings \
         for this text; not checked by a second checker: w") s!"{ds}"
-  check "tab states: the hover text of passed names the independent check of this saved version"
-    (has (TabCheck.passed "a second checker (the verified re-check of the saved file), which \
+  check "tab states: the hover text of passed names con-leche's re-check of this saved version"
+    (has (TabCheck.passed "con-leche (the verified re-check of the saved file), which \
         accepted it").describe
-      "re-checked by a second checker (the verified re-check of the saved file)") ""
-  -- lean4lean's replay: its own state, never the tick, and its words say what was not replayed
-  let rp : TabCheck := .replayed 3 "the re-check is switched off"
-  let rpTab := (withVerdict base 0 .ready (.replayPassed 3) .off).tabCheck? 0
-  check "tab states: a passed lean4lean replay without the re-check is marked K+, not the double \
-      tick, in no success colour, and says that imported constants are taken as given"
-    (tag rpTab == "replayed" && !isPassed rpTab && rp.mark == "K+" && !has rp.mark "✓" &&
-      !(allStates.map TabCheck.mark).contains rp.mark && (TabCheck.style? base.theme rp).isNone &&
-      PxTabs.checkColor? base rp == some base.theme.dim.fg &&
-      PxTabs.checkIcon? rp != PxTabs.checkIcon? (.passed "r") &&
-      has rp.describe "lean4lean replayed this file's own declarations" &&
-      has rp.describe "Constants taken from imported modules were not replayed" &&
-      !has rp.describe "second checker") rp.describe
-  check "tab states: with the re-check's acceptance of the saved text the tab is passed, replay \
-      or not" (isPassed ((withVerdict base 0 .ready (.replayPassed 3) .accepted).tabCheck? 0)) ""
-  -- the gutter and the status bar say the same of a replay
-  let rd : UIDeclStatus := { declOf .replayed with status := .accomplished }
-  check "tab states: a replayed declaration's gutter mark is a ring, not a tick; the re-check's \
-      acceptance is the tick"
-    (Chrome.declGlyph rd == some ("○", .replayed) &&
+      "re-checked by con-leche (the verified re-check of the saved file)") ""
+  -- the gutter: con-leche's acceptance is the only tick; an elaborated proof is a dash
+  let rd : UIDeclStatus := { declOf .notRun with status := .accomplished, constants := #["a"] }
+  check "tab states: a declaration's gutter tick is the re-check's acceptance alone"
+    (Chrome.declGlyph rd == some ("–", .elaborated) &&
       Chrome.declGlyph { rd with kernel := .verified } == some ("✓✓", .proved) &&
-      (Chrome.markStyle base.theme .replayed) == base.theme.dim &&
-      kernelStateOf { okLines := #[0] } 0 0 #["a"] == .replayed &&
-      kernelStateOf { okLines := #[0], accepted := true } 0 0 #["a"] == .verified)
+      kernelStateOf {} #["a"] == .notRun &&
+      kernelStateOf { accepted := true } #["a"] == .verified &&
+      kernelStateOf { accepted := true } #[] == .notRun &&
+      kernelStateOf { rejected := true, failing? := some "a" } #["a"] == .failed &&
+      kernelStateOf { rejected := true } #["b"] == .fileRejected)
     s!"{repr (Chrome.declGlyph rd)}"
-  check "tab states: the status bar words a passed replay without a tick"
-    (replayWords "kernel: lean4lean ✓ 12" == "kernel: lean4lean replayed 12 (imports as given)" &&
-      replayWords "kernel: cpp" == "kernel: cpp" &&
-      replayWords "kernel: lean4lean ✗ 2" == "kernel: lean4lean ✗ 2") ""
+  check "tab states: the status bar has no kernel item"
+    (!has (statusText { base with prefs := { base.prefs with statusBar := true } }) "kernel:") ""
   let ms := allStates.map TabCheck.mark
   check "tab states: the marks are distinct across all states" (distinct ms) s!"{ms}"
   -- a check no longer confirmed and a text changed since its check have marks of their own
@@ -398,14 +351,14 @@ def texts (check : Check) : IO Unit := do
       PxTabs.checkColor? base np == some base.theme.dim.fg &&
       np.describe == "Not checked with the project's settings: Lake's lookup of this file was \
         stopped (Lean: Restart Engine asks Lake again)") np.describe
-  let npTab (k : KernelRun) (c : CheckRun) (ds : Array Diag) :=
-    (withVerdict (withDoc base 0 ds (some (declsOf [.verified, .verified]))) 0 (.noProject "p") k
+  let npTab (c : CheckRun) (ds : Array Diag) :=
+    (withVerdict (withDoc base 0 ds (some (declsOf [.verified, .verified]))) 0 (.noProject "p")
       c).tabCheck? 0
   check "tab states: without the project's settings no acceptance of a second checker gives a \
       tick or a dash; errors found are still shown as errors"
-    (tag (npTab (.replayPassed 3) .accepted #[]) == "noProject" &&
-      tag (npTab .inline .accepted #[warnDiag]) == "noProject" &&
-      npTab .inline .accepted #[errDiag] == some (.errors 1 0)) ""
+    (tag (npTab .accepted #[]) == "noProject" &&
+      tag (npTab .accepted #[warnDiag]) == "noProject" &&
+      npTab .accepted #[errDiag] == some (.errors 1 0)) ""
   -- the gutter: a declaration a second checker accepted shows no tick there either
   let src := "theorem a1 : 1 = 1 := rfl\n\ntheorem a2 : 2 = 2 := sorry"
   let b := Buffer.ofString src
@@ -436,14 +389,12 @@ def texts (check : Check) : IO Unit := do
 /-- The status bar's colours and the active tab's from one source. -/
 def barColours (check : Check) : IO Unit := do
   let s := { base with engineRun := .ready, engineLabel := "supervised idle" }
-  let k1 := { s with kernelRun := .replayRejected 2 }
-  let k2 := { s with kernelRun := .replayPassed 3 }
-  let kt := "kernel: lean4lean ✗ 2"
-  check "tab states: the kernel item is red when the replay rejected, whatever its text says"
-    (statusItemSlot? k1 kt == some .statusItemError && statusItemSlot? k2 kt == none)
-    s!"{repr (statusItemSlot? k1 kt)} {repr (statusItemSlot? k2 kt)}"
   let c1 := { s with checkRun := .rejected "x" }
   let c2 := { s with checkRun := .declined "d" }
+  let c3 := { s with checkRun := .noAnswer "fuel exhausted: whnfCore" }
+  check "tab states: the check item is yellow when con-leche gave no answer, whatever its text says"
+    (statusItemSlot? c3 "check: no answer: fuel exhausted: whnfCore" == some .statusItemWarning)
+    s!"{repr (statusItemSlot? c3 "check: no answer: fuel exhausted: whnfCore")}"
   let e := { s with engineRun := .restricted, engineLabel := "engine: - (restricted)" }
   check "tab states: the check item is red when rejected and yellow when declined"
     (statusItemSlot? c1 "check: rejected: x" == some .statusItemError &&
@@ -467,7 +418,7 @@ def colours (check : Check) : IO Unit := do
   let mut weak : Array String := #[]
   for (nm, sp) in presets do
     let s := base.setTheme sp
-    for c in [TabCheck.kernelRejected "x", .kernelNone "y", .kernelPending, .outdated] do
+    for c in [TabCheck.kernelRejected "x", .noVerdict "y", .kernelPending, .outdated] do
       if (PxTabs.checkColor? s c).isNone then undefined := undefined.push s!"{nm} {c.mark}"
     let bg := s.theme.editor.bg
     for (what, col) in [("error", (s.theme.diag .error).fg),

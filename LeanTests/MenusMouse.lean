@@ -73,7 +73,7 @@ def ctxItems (isGui : Bool) : Array MenuItem :=
       ContextMenu.forInfoview isGui ++
   ContextMenu.forBar isGui ++ ContextMenu.forPalette (some ("t", "k")) ++
   ContextMenu.forStatusFile 0 "/w/a.lean" isGui true ++ ContextMenu.forStatusBranch isGui ++
-  ContextMenu.forStatusKernel "k" "c" isGui ++ ContextMenu.forGitHunk 0 isGui ++
+  ContextMenu.forStatusCheck "c" isGui ++ ContextMenu.forGitHunk 0 isGui ++
   ContextMenu.forCrumbFile "/w/a.lean" #[] isGui ++ ContextMenu.forStatusPanel isGui
 
 private def ctxCommands : Array Command :=

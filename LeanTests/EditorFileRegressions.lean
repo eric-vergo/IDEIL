@@ -47,7 +47,6 @@ def run (check : Check) : IO Unit := do
     dd "a3" 5 9 8 16 .accomplished, dd "B.b4" 11 11 11 25 .ok]
   let ds : UIDeclStatuses :=
     { decls, text := lines, version := 1, coveredThroughLine := 12, complete := true }
-  let ds := ds.mergeKernel { okLines := #[0, 3, 5, 11] }
   let marks := (List.range b.lineCount).map fun l => (Chrome.declAt ds b l).map (·.name)
   check "decl marks on the keyword lines of documented/attributed/private decls"
     (marks == [none, some "a1", none, some "a2", none, none, none, none, some "a3", none, none,
@@ -58,20 +57,19 @@ def run (check : Check) : IO Unit := do
   check "edit inside a documented decl clears its mark"
     ((Chrome.declAt ds b2 8).isNone && (Chrome.declAt ds b2 1).isSome) ""
   let st : State := { State.ofDoc { buf := b } 100 30 with }
-  -- (the engine stated this text finished: the tick and the ring need that)
-  -- (statuses of that run and text, and the replay's verdict of it: the ring needs them)
+  -- (the engine stated this text finished, and the statuses are of that run and text: the tick
+  -- needs them)
   let st := { st with docs := st.docs.modify 0 fun d =>
     { d with declStatus := some { ds with gen? := some d.editGen, run? := some 0 },
              declFresh := some d.buf.lines.size } }
   let st := LeanTests.Support.saidAt st 0 fun d v =>
-    { v with engine := some (.ready, d.editGen), run := some 0,
-             kernel := some (.replayPassed 4, d.editGen) }
-  -- (a replayed command is the ring; the re-check's acceptance of the file is the tick)
+    { v with engine := some (.ready, d.editGen), run := some 0 }
+  -- (without the re-check's acceptance a proof is a dash; with it, the tick)
   let stAcc := LeanTests.Support.saidAt st 0 fun d v =>
     { v with check := some (.accepted, d.editGen) }
   check "declMark ✓✓ on a1"
     ((Chrome.declMark stAcc 1).map (·.1) == some "✓✓" &&
-      (Chrome.declMark st 1).map (·.1) == some "○")
+      (Chrome.declMark st 1).map (·.1) == some "–")
     s!"{repr ((Chrome.declMark stAcc 1).map (·.1))} {repr ((Chrome.declMark st 1).map (·.1))}"
   -- input prompts in the command bar show their title (both shells)
   for gui in [false, true] do
@@ -92,13 +90,13 @@ def run (check : Check) : IO Unit := do
   -- a declined check naming a `sorry` theorem is not a kernel failure (`?`, not `✗`)
   let vd (o : Ideil.Kernel.Verify.Outcome) : Ideil.Kernel.Verify.Verdict :=
     { outcome := o, failingDecl? := some `todo }
-  let fd := EngineBridge.kernelFacts none (some (1, vd .declined)) 1
-  let fr := EngineBridge.kernelFacts none (some (1, vd .rejected)) 1
+  let fd := EngineBridge.kernelFacts (some (1, vd .declined)) 1
+  let fr := EngineBridge.kernelFacts (some (1, vd .rejected)) 1
   let todo : UIDeclStatus :=
     { name := "todo", kind := "theorem", start := ⟨9, 0⟩, stop := ⟨9, 30⟩, sel := ⟨9, 8⟩,
       status := .sorry, constants := #["todo"] }
   let gl (f : KernelFacts) :=
-    (Chrome.declGlyph { todo with kernel := kernelStateOf f 9 9 todo.constants }).map (·.1)
+    (Chrome.declGlyph { todo with kernel := kernelStateOf f todo.constants }).map (·.1)
   check "declined check: sorry theorem keeps `?`" (gl fd == some "?") s!"{gl fd}"
   check "rejected check: the named theorem is `✗`" (gl fr == some "✗") s!"{gl fr}"
   -- the reload rule (pure part)

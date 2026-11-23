@@ -1744,7 +1744,7 @@ def f1bTests (r : IO.Ref Result) : IO Unit := do
   -- the tab counter goes before the check label
   let s5 : State := { docs := #[mk "/private/tmp/scratch-01/q/ok.lean", mk "b.lean", mk "c.lean"],
                       cols := 80,
-                      engineLabel := "embedded idle", kernelLabel := "kernel: cpp",
+                      engineLabel := "embedded idle",
                       checkLabel := "check: con-leche ✓" }
   -- (the label keeps its tick only for a document the engine finished and the re-check accepted)
   let s5 := LeanTests.Support.saidActive s5 fun d _ =>
@@ -1846,18 +1846,12 @@ def e1bTests (r : IO.Ref Result) : IO Unit := do
     (ks {} == #[.notRun, .notRun, .notRun, .notRun, .notRun])
   check r "mergeKernel: running is pending" (ks { running := true } ==
     #[.pending, .pending, .pending, .pending, .pending])
-  check r "mergeKernel: route ok lines are replayed (mutual members by their command), not \
-      verified; an error line fails"
-    (ks { okLines := #[0, 2], errorLines := #[6] } ==
-      #[.replayed, .replayed, .replayed, .failed, .notRun] &&
-     ks { okLines := #[0, 2], accepted := true } ==
-      #[.verified, .verified, .verified, .verified, .notRun])
   check r "mergeKernel: accepted verdict verifies declarations with constants only"
     (ks { accepted := true } == #[.verified, .verified, .verified, .verified, .notRun])
   check r "mergeKernel: a rejected verdict fails the named declaration, others notRun"
     (ks { failing? := some "bad" } == #[.notRun, .notRun, .notRun, .failed, .notRun])
   check r "mergeKernel: failed beats a pending run and an accepted verdict"
-    (ks { running := true, accepted := true, errorLines := #[7] } ==
+    (ks { running := true, accepted := true, failing? := some "bad" } ==
       #[.verified, .verified, .verified, .failed, .pending])
   -- atLine: same line, shifted by an insertion above, edited line
   let at0 := ds.atLine 10 0 "a"
@@ -4224,8 +4218,8 @@ def run (r : IO.Ref Result) : IO Unit := do
     (Chrome.declGlyph (decl "a" 0 0 .warning .fileRejected)).map (·.1) == some "!" &&
     Chrome.markStyle {} .elaborated == ({} : Theme).dim)
   check r "decl marks: a file the checker rejected without naming a constant is fileRejected" (
-    kernelStateOf { rejected := true, okLines := #[0] } 0 0 #["a"] == .fileRejected &&
-    kernelStateOf { okLines := #[0] } 0 0 #["a"] == .replayed)
+    kernelStateOf { rejected := true } #["a"] == .fileRejected &&
+    kernelStateOf {} #["a"] == .notRun)
   check r "decl marks: the message line says who accepted it, and that the re-check rejected" (
     (State.declStatusText (decl "a" 0 0 .accomplished .verified)).endsWith
       ", accepted by a second checker" &&

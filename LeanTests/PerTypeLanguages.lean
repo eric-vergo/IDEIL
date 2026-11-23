@@ -91,14 +91,13 @@ def gui (txt : String) (cols := 140) (rows := 40) : State :=
   let s0 : State := State.ofDoc d cols rows
   let s : State := { s0 with isGui := true }
   let s : State := { s with engineLabel := "engine: -" }
-  let s : State := { s with kernelLabel := "kernel: -" }
   let s : State := { s with checkLabel := "check: -" }
   let s := { s with prefs := { s.prefs with sidebar := true } }.initTheme {}
   ((s.withBar none).withChrome (some "on")).ensureVisible
 
 /-- `tests/gui/lang_mouse.txt`'s cells (140 × 40): the status bar's `{} Markdown` item and the
 language pick's `TOML` row. -/
-def scriptLang : Nat × Nat := (132, 39)
+def scriptLang : Nat × Nat := (118, 39)
 private def scriptToml : Nat × Nat := (70, 3)
 
 /-- The per-type language checks. -/
