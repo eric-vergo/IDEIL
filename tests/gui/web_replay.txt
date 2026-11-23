@@ -46,10 +46,10 @@ expect page 1 text .bp_stats_replay_trusted ~ con-ron, a checker written in Rust
 #REJECTED expect page 1 text .bp_stats_replay_message ~ @CULPRIT@
 #REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_summary')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
 # the mixed project: the sorry, the theorem that uses it and the one on the project's axiom are not checked
-#MIXED expect page 1 text .bp_stats_replay_axioms ~ Mixed.open_step
-#MIXED expect page 1 text .bp_stats_replay_axioms ~ Mixed.uses_open
-#MIXED expect page 1 text .bp_stats_replay_axioms ~ Mixed.rests_on_axiom
-#MIXED expect page 1 text .bp_stats_replay_declarations ~ Mixed.sound
+#MIXED expect page 1 js document.querySelector('.bp_stats_replay_axioms').textContent.includes('Mixed.open_step') = true
+#MIXED expect page 1 js document.querySelector('.bp_stats_replay_axioms').textContent.includes('Mixed.uses_open') = true
+#MIXED expect page 1 js document.querySelector('.bp_stats_replay_axioms').textContent.includes('Mixed.rests_on_axiom') = true
+#MIXED expect page 1 js document.querySelector('.bp_stats_replay_declarations').textContent.includes('Mixed.sound') = true
 # colour is a statement too: the page says what stands behind its counts, and the bar is in the success colour
 # only under an accepted replay of every node
 expect page 1 attr data-bp-replay-state .bp_project_stats = @SITE@
@@ -78,7 +78,7 @@ shot replay_@NAME@_chapter.png
 #MIXED expect 20000 page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].filter(e=>e.textContent.includes('✓')).length = 1
 #MIXED expect page 1 js [...document.querySelectorAll('[data-bp-replay-scope]')].filter(e=>e.getAttribute('data-bp-replay-scope')==='accepted').length>=1 = true
 #MIXED expect page 1 js [...document.querySelectorAll('[data-bp-replay-scope]')].filter(e=>e.getAttribute('data-bp-replay-scope')!=='accepted').length>=3 = true
-#MIXED expect page 1 js document.body.textContent.includes('not checked by the kernel replay') = true
+#MIXED expect page 1 js [...document.querySelectorAll('.bp_code_status_symbol')].filter(e=>e.textContent.includes('⚠')).length>=3 = true
 #MIXED shot replay_@NAME@_mixed.png
 # the dependency graph: a node's fill is in the success colour only under an accepted replay of its module
 web 1 click #toc a[href*="Dependency-Graph"]

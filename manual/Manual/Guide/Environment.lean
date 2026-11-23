@@ -225,6 +225,13 @@ programs it uses. A path moves the file; `off` neither reads nor writes it.
   * Test build only: the verso-blueprint `vbp` that generates a site from code (it must know
     `code-site`); `off`: none. The app as shipped, and by default the test build, use the generator
     shipped in the app, else the project's own VersoBlueprint build.
+* * {env}`IDEIL_SITE_CON_LECHE`, {env}`IDEIL_SITE_CON_RON`
+  * Test build only: a program the generated site's kernel replay runs in place of the project
+    toolchain's `con-leche` or `con-ron` (the replay flow's stand-in checkers). The app as shipped
+    gives the generator no checker of the environment's: it runs the project toolchain's two.
+* * {env}`IDEIL_SITE_KERNEL_CHECKER`
+  * Test build only: the value of the generator's switch of its kernel replay (`off`; any other
+    value, which the generator refuses with a reason). The app as shipped passes none.
 * * {env}`IDEIL_CODE_SITE_TIMEOUT_MS`
   * How long one generation of the site may take before it is ended (default 900000: fifteen
     minutes).
@@ -331,6 +338,7 @@ test
 catalogue ({env}`IDEIL_LIBRARY_CATALOGUE`), and from other tables {env}`IDEIL_OPEN_URL`,
 {env}`IDEIL_SHELL`,
 {env}`IDEIL_SHELL_ARGS`, {env}`IDEIL_WORKER_EXE`, {env}`IDEIL_BLUEPRINT_GENERATOR`,
+{env}`IDEIL_SITE_CON_LECHE`, {env}`IDEIL_SITE_CON_RON`, {env}`IDEIL_SITE_KERNEL_CHECKER`,
 {env}`IDEIL_GUI_BIN`, {env}`IDEIL_TRUST`,
 {env}`IDEIL_TOOLCHAIN`, {env}`IDEIL_GUI_NO_DIALOGS`, {env}`IDEIL_WEB_TEST_URL`,
 {env}`IDEIL_WEB_EXTERNAL`,

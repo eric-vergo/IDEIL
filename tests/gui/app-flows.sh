@@ -326,28 +326,28 @@ PY
         case $st in
           proved) v=proved; words="Lean statement proved"; note="each checked this theorem and every constant it depends on"
             rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
-          forged) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche and con-ron rejected this build"
-            rp=rejected; sum="Rejected: con-leche and con-ron rejected this build"; sym="⊘"; rejected=1
+          forged) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this build"
+            rp=rejected; sum="Rejected: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this build"; sym="⊘"; rejected=1
             leche="rejected the export"; ron="rejected the export" ;;
           rejectone) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.35.0) rejected this build"
             rp=rejected; sum="Rejected: con-leche (Lean 4.35.0) rejected this build"; sym="⊘"; rejected=1
             leche="rejected the export"; ron="gave no answer"
-            standin "$w/standin" con-ron 3 "stand-in: no answer"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
+            standin "$w/standin" con-ron 3 "con-ron: fuel exhausted (stand-in)"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
           disagreed) v=rejected; words="Not accepted: the two kernel checkers disagree on this build"
             note="the two checkers disagree on this build: con-leche (Lean 4.35.0) accepted it and con-ron (Lean 4.35.0) rejected it"
             rp=rejected; sum="Rejected: the two checkers disagree on this build"; sym="⊘"; rejected=1; culprit="Cmp.double_even"
             ron="rejected the export"
-            standin "$w/standin" con-ron 1 "rejected: Cmp.double_even (stand-in)"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
-          declined) v=none; words="$notproved, with no verdict of a kernel replay"; note="No verdict of a kernel replay: con-ron (Lean 4.35.0) declined to check the export"
+            standin "$w/standin" con-ron 1 "con-ron: rejected: type mismatch in theorem Cmp.double_even (stand-in)"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
+          declined) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="No verdict of a kernel replay: con-ron (Lean 4.35.0) declined to check the export"
             rp=none; sum="No verdict of a kernel replay: con-ron (Lean 4.35.0) declined to check the export"; sym="◇"; ron="declined"
-            standin "$w/standin" con-ron 2 "declined: stand-in"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
-          noanswer) v=none; words="$notproved, with no verdict of a kernel replay"; note="con-ron (Lean 4.35.0) gave no answer (status 0, and it said it accepted 1 declarations, but the export holds"
+            standin "$w/standin" con-ron 2 "con-ron: declined: use of the sorryAx axiom (stand-in)"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
+          noanswer) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="con-ron (Lean 4.35.0) gave no answer (status 0, and it said it accepted 1 declarations, but the export holds"
             rp=none; sum="No verdict of a kernel replay: the replay could not run to a verdict: con-ron (Lean 4.35.0) gave no answer"; sym="◇"; ron="gave no answer"
-            standin "$w/standin" con-ron 0 "accepted 1 declarations"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
-          misnamed) v=none; words="$notproved, with no verdict of a kernel replay"; note="VERSO_BLUEPRINT_CON_RON names $w/no-such-con-ron, which does not exist"
+            standin "$w/standin" con-ron 0 "con-ron: accepted 1 declarations"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
+          misnamed) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="VERSO_BLUEPRINT_CON_RON names $w/no-such-con-ron, which does not exist"
             rp=none; sum="No verdict of a kernel replay: the replay could not run to a verdict: VERSO_BLUEPRINT_CON_RON names"; sym="◇"; leche="-"; ron="-"
             extra="IDEIL_SITE_CON_RON=$w/no-such-con-ron" ;;
-          checkervar) v=none; words="$notproved, with no verdict of a kernel replay"; note="VERSO_BLUEPRINT_KERNEL_CHECKER is set to 'leanchecker', and it takes only 'off'"
+          checkervar) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="VERSO_BLUEPRINT_KERNEL_CHECKER is set to 'leanchecker', and it takes only 'off'"
             rp=none; sum="it takes only 'off': the checkers are named by VERSO_BLUEPRINT_CON_LECHE and VERSO_BLUEPRINT_CON_RON"; sym="◇"; leche="-"; ron="-"
             extra="IDEIL_SITE_KERNEL_CHECKER=leanchecker" ;;
           nocheckers) v=not-replayed; words="$notproved, not replayed by a kernel"; note="No kernel replay: this project's Lean (v4.35.0) ships no con-leche or con-ron"
@@ -363,8 +363,8 @@ PY
             rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
           notheorem) v=not-theorem; words="Not a theorem in the challenge"; note="-"
             rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
-          forgeddep) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche and con-ron rejected this build"
-            rp=rejected; sum="Rejected: con-leche and con-ron rejected this build"; sym="⊘"; rejected=1; culprit="Lemmas.helper"
+          forgeddep) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this build"
+            rp=rejected; sum="Rejected: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this build"; sym="⊘"; rejected=1; culprit="Lemmas.helper"
             leche="rejected the export"; ron="rejected the export" ;;
           namesake) v=none; words="-"; note="-"; card=0; why="more than one directory of the search path"; leche="-"; ron="-"
             rp=none; sum="module Comparator.Solution has a compiled file in more than one directory of the search path"; sym="◇" ;;
