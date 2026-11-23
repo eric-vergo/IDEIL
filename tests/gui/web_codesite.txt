@@ -119,10 +119,10 @@ expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node'
 #FRESH web 1 eval (location.href=new URL('Project-Stats/',document.baseURI).href,'stats')
 #FRESH expect 20000 page 1 attr data-bp-verdict .bp_stats_theorem = proved
 #FRESH key s-p
-#FRESH type Comparator/Challenge.lean
+#FRESH type Comparator/Main/Challenge.lean
 #FRESH expect 10000 picksel ~ Challenge.lean
 #FRESH key Enter
-#FRESH expect 20000 file ~ Comparator/Challenge.lean
+#FRESH expect 20000 file ~ Comparator/Main/Challenge.lean
 #FRESH key C-g
 #FRESH type 29:1
 #FRESH key Enter

@@ -6,8 +6,8 @@ name = "Demo"
 
 [[lean_lib]]
 name = "ComparatorChallenge"
-roots = ["Comparator.Challenge"]
+roots = ["Comparator.Main.Challenge"]
 
 [[lean_lib]]
 name = "ComparatorSolution"
-roots = ["Comparator.Solution"]
+roots = ["Comparator.Main.Solution"]

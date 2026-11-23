@@ -254,18 +254,18 @@ replay_state() {
   local p="$vol/$1" st="$2" dep="$vol/$1-dep" fx="$root/tests/fixtures/replay-states" sub
   sub=dependency; [ "$st" = namesake ] && sub=namesake
   mkdir -p "$p" && cp -R "$fx/." "$p/" && cp lean-toolchain "$p/" || return 1
-  cp "$p/forged/Challenge.lean" "$p/$sub/Solution.lean" "$p/Comparator/"
+  cp "$p/forged/Challenge.lean" "$p/forged/comparator.json" "$p/$sub/Solution.lean" "$p/Comparator/Main/"
   cp -R "$p/$sub/dep" "$dep" && cp lean-toolchain "$dep/"
   if [ "$st" = namesake ]; then  # a harmless compiled file with the solution's module name
-    mkdir -p "$dep/.lake/build/lib/lean/Comparator" "$tmp/benign/Comparator"
-    cp "$p/namesake/Benign.lean" "$tmp/benign/Comparator/Solution.lean"
-    ( cd "$tmp/benign" && "$lean" Comparator/Solution.lean -o "$dep/.lake/build/lib/lean/Comparator/Solution.olean" ) \
+    mkdir -p "$dep/.lake/build/lib/lean/Comparator/Main" "$tmp/benign/Comparator/Main"
+    cp "$p/namesake/Benign.lean" "$tmp/benign/Comparator/Main/Solution.lean"
+    ( cd "$tmp/benign" && "$lean" Comparator/Main/Solution.lean -o "$dep/.lake/build/lib/lean/Comparator/Main/Solution.olean" ) \
       >"$tmp/benign.log" 2>&1 || return 1
   fi
   ( cd "$dep" && git init -q -b main . && git add -A -f \
     && git -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m dependency ) >/dev/null 2>&1 || return 1
   printf '\n[[require]]\nname = "dep"\ngit = "%s"\nrev = "main"\n' "$dep" >>"$p/lakefile.toml"
-  rm -rf "$p/forged" "$p/dependency" "$p/namesake"
+  rm -rf "$p/forged" "$p/dependency" "$p/namesake" "$p/mixed" "$p/notheorem" "$p/second"
   printf '%s\n' "$p"
 }
 

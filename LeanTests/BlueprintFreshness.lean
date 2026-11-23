@@ -584,15 +584,17 @@ def realTiming (check : Check) : IO Unit := do
     forget ws.root
 
 /-- A site with the Project Stats page: the files the page reads and no chapter imports (the
-README, the licence, `comparator.json`, an unimported module such as a Comparator challenge)
-make it stale, naming the page; without the page they do not count. -/
+README, the licence, a `comparator.json`, an unimported module such as a Comparator challenge,
+any file in a challenge's folder `Comparator/<Name>/`) make it stale, naming the page; without the page they do not count. -/
 private def statsPage (check : Check) : IO Unit := do
   let root ← Ideil.Rt.IO.createTempDir
   try
     mkProject root
     write (root / "LICENSE") "Apache
 "
-    write (root / "Comparator" / "Challenge.lean") "theorem c : True := trivial
+    write (root / "Comparator" / "Main" / "Challenge.lean") "theorem c : True := trivial
+"
+    write (root / "Comparator" / "Main" / "comparator.json") "{}
 "
     write (root / ".lake" / "packages" / "VersoBlueprint" / "src" / "VersoBlueprint" /
       "Commands" / "Stats.lean") "-- the page
@@ -603,12 +605,14 @@ private def statsPage (check : Check) : IO Unit := do
     let fp0 ← compute ws info #[]
     check "stats page: the page's inputs are one more chapter entry"
       (fp0.chapters.any (·.1 == statsChapter) &&
-        ["README.md", "LICENSE", "Other.lean", "Comparator/Challenge.lean"].all fun p =>
+        ["README.md", "LICENSE", "Other.lean", "Comparator/Main/Challenge.lean",
+          "Comparator/Main/comparator.json"].all fun p =>
           fp0.files.any (·.path == p)) s!"{fp0.chapters.map (·.1)}"
     let mut ok := true
     let mut detail := ""
     for (f, t) in [("README.md", "a new description\n"), ("LICENSE", "MIT\n"),
-        ("Comparator/Challenge.lean", "theorem c : 1 = 1 := rfl\n"),
+        ("Comparator/Main/Challenge.lean", "theorem c : 1 = 1 := rfl\n"),
+        ("Comparator/Main/comparator.json", "{\"x\": 1}\n"), ("Comparator/Main/Notes.md", "x\n"),
         ("Other.lean", "theorem other : 2 = 2 := rfl\n"), ("comparator.json", "{}\n")] do
       let before ← compute ws info #[]
       write (root / f) t
@@ -616,7 +620,8 @@ private def statsPage (check : Check) : IO Unit := do
       let stale := staleChapters before.chapters after.chapters
       if before.total == after.total || stale != #[statsChapter] then
         ok := false; detail := detail ++ s!"{f}: {stale} "
-    check "stats page: README, licence, comparator.json, an unimported module make it stale"
+    check "stats page: README, licence, comparator.json, an unimported module, a file in a \
+        challenge's folder make it stale"
       ok detail
     let off ← compute ws info #["--no-stats-page"]
     write (root / "README.md") "once more\n"
