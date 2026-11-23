@@ -19,7 +19,8 @@ tag := "api-Ideil.UI.App.ImageStore"
 shortTitle := "UI.App.ImageStore"
 %%%
 
-*Layer:* {ref "api-layer-shell"}[Shell]
+*Layer:* {ref "api-layer-shell"}[Shell] · *Architecture:*
+{ref "arch-ui-views"}[Layout and Cell Views]
 
 {apiModule Ideil.UI.App.ImageStore}
 
