@@ -95,6 +95,10 @@ structure CmdData where
   /-- New user-facing constants: name, start of its selection range (if Lean recorded
   one), its axioms (sorted, deduplicated). -/
   consts : Array (Name × Option Pos × Array Name) := #[]
+  /-- The declarations of the command with constants the re-check leaves out
+  (`Ideil.Kernel.Verify.unjudgedOf`): the declaration's constant, the start of its selection
+  range, and why. -/
+  unjudged : Array (Name × Option Pos × Kernel.Verify.UnjudgedKind) := #[]
   deriving Inhabited
 
 /-- `declStatus` cache: the generation it belongs to and command index → data. -/

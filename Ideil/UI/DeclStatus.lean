@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Ideil.Core.Buffer
 import Ideil.UI.Highlight
+import Ideil.UI.EngineReport
 
 /-!
 # Declaration status and audit: the UI mirror
@@ -54,6 +55,10 @@ inductive UIKernelState where
   /-- The verified re-check rejected the file without naming a constant of this declaration: it
   is not shown as proved. -/
   | fileRejected
+  /-- The re-check accepted what it judged of the file, and this declaration holds an item it
+  does not judge (`UIDeclStatus.unjudged`): not a positive state. Decided by
+  `EditorDoc.declKernel`, never by the bridge's merge. -/
+  | notJudged
 deriving Repr, BEq, Inhabited
 
 /-- The status of one declaration of the document. -/
@@ -76,6 +81,9 @@ structure UIDeclStatus where
   status : UIDeclState
   /-- The kernel's verdict (`mergeKernel` fills it in). -/
   kernel : UIKernelState := .notRun
+  /-- Why the re-check does not judge all of it (an `unsafe` constant, a `partial` body, an
+  `example`); empty when every constant it introduced goes into the export. -/
+  unjudged : Array UnjudgedKind := #[]
 deriving Repr, BEq, Inhabited
 
 /-- The declaration statuses of one document version. -/

@@ -163,6 +163,9 @@ def declStatusText (d : UIDeclStatus) : String :=
     | .verified => ", accepted by a second checker"
     | .failed => ", rejected by the re-check" | .pending => ", second check pending"
     | .fileRejected => ", not accepted: the re-check rejected this file"
+    | .notJudged =>
+      let why := "; ".intercalate (d.unjudged.map UnjudgedKind.words).toList
+      s!"; not judged by con-leche: {why}, so only Lean's own kernel can have checked it"
     | .notRun => match d.status with
       | .accomplished | .ok => "; not checked by a second checker"
       | _ => ""

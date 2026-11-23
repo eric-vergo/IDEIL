@@ -517,6 +517,10 @@ structure DeclStatus where
   kernel : KernelState := .notRun
   /-- `collectAxioms` over `constants`, sorted, deduplicated. -/
   axioms : Array Lean.Name := #[]
+  /-- Why the re-check does not judge all of it: an `unsafe` constant or a `partial` body among
+  the constants it introduced, or an `example` (which introduces none). Empty when every
+  constant it introduced goes into the export. -/
+  unjudged : Array Kernel.Verify.UnjudgedKind := #[]
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
 /-- The declaration status of a document version (`Engine.declStatus`). -/

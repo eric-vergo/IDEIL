@@ -79,7 +79,7 @@ def kernelFacts (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat)
 
 /-- The engine's kernel state for a UI one. -/
 def engineKernelState : UIKernelState → Engine.KernelState
-  | .notRun => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
+  | .notRun | .notJudged => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
   | .fileRejected => .fileRejected
 
 /-- The statuses with each declaration's re-check state merged in: `failed` if the checker names
@@ -127,7 +127,8 @@ def uiDeclStatusesOf (ds : Engine.DeclStatuses) (lines : Array String)
     start := ⟨d.range.start.line, d.range.start.col⟩,
     stop := ⟨d.range.stop.line, d.range.stop.col⟩,
     sel := ⟨d.selection.start.line, d.selection.start.col⟩,
-    status := uiDeclState d.status, kernel := uiKernelState d.kernel }
+    status := uiDeclState d.status, kernel := uiKernelState d.kernel,
+    unjudged := d.unjudged.map uiUnjudgedKind }
   text := lines
   gen? := gen?
   run? := run?

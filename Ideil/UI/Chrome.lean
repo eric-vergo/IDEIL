@@ -57,12 +57,17 @@ inductive MarkKind
   | failed
   /-- Still elaborating. -/
   | pending
+  /-- The re-check accepted what it judged of the file, and the declaration holds an item it does
+  not judge (an `unsafe` constant, a `partial` body, an `example`): `∅`, dim, never the success
+  colour. -/
+  | unjudged
 deriving Repr, BEq, Inhabited
 
 /-- The mark of a declaration, most severe first: `✗` an error or a rejection by the re-check, `?`
 sorry, `!` a warning, `⟳` still elaborating, `✓✓` (`proved`, the only tick) accepted by con-leche
 in this version with everything it uses (the re-check after a save), a theorem and a definition
-alike, `–` (`elaborated`, a dash, never the success colour) a proof Lean's elaborator finished
+alike, `∅` (`unjudged`, dim) a declaration of an accepted file that holds an item the re-check does
+not judge, `–` (`elaborated`, a dash, never the success colour) a proof Lean's elaborator finished
 without an error that con-leche has not accepted; nothing for a plain `ok` declaration that no
 second checker has seen, and nothing positive for any declaration of a file the re-check rejected.
 -/
@@ -73,6 +78,7 @@ def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   else if d.status == .pending then some ("⟳", .pending)
   else if d.kernel == .fileRejected then none
   else if d.kernel == .verified then some ("✓✓", .proved)
+  else if d.kernel == .notJudged then some ("∅", .unjudged)
   else if d.status == .accomplished then some ("–", .elaborated)
   else none
 
@@ -154,7 +160,7 @@ def markStyle (th : Theme) : MarkKind → Style
   | .proved => { th.success with bold := true }
   | .sorry | .warning => { fg := (th.diag .warning).fg, bold := true }
   | .failed => { fg := (th.diag .error).fg, bold := true }
-  | .pending | .elaborated => th.dim
+  | .pending | .elaborated | .unjudged => th.dim
 
 /-! ### Breadcrumbs -/
 

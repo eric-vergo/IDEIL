@@ -61,13 +61,15 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
     -- the declaration's mark (`Chrome.declGlyph`: `✓✓` `–` `✗` `?` `!` `⟳`) as a codicon in its
     -- leading cell: a tick for accepted by a second checker (`check-all` where the column has
     -- room, else `check`), `dash` for elaborated only, so the two differ by shape at every
-    -- width; `error`, `question`, `warning`, `sync`
+    -- width; `eye-closed` for an item the re-check does not judge; `error`, `question`,
+    -- `warning`, `sync`
     if let some (g, k) := Chrome.declMark st line then
       if numW > (toString (line + 1)).length then
         let cp := Codicon.cp (match k with
           | .proved =>
             if g == "✓✓" && numW ≥ (toString (line + 1)).length + 2 then "check-all" else "check"
           | .elaborated => "dash"
+          | .unjudged => "eye-closed"
           | .failed => "error" | .sorry => "question" | .warning => "warning" | .pending => "sync")
         let (x, y) := ptAt l.gutter.x (l.gutter.y + r)
         let c := match (Chrome.markStyle st.theme k).fg with | .default => st.theme.dim.fg | c => c

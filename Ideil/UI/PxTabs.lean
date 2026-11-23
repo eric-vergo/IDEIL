@@ -212,7 +212,7 @@ def checkColor? (s : State) : TabCheck → Option Color
   | .warnings _ | .restricted | .noVerdict _ => some (s.theme.diag .warning).fg
   | .passed _ => some s.theme.success.fg
   | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ | .noProject _
-  | .seen => some s.theme.dim.fg
+  | .seen | .partlyJudged .. => some s.theme.dim.fg
 
 /-- The codicon of the neutral mark of a tab that is not in front (`TabCheck.seen`): a small
 filled dot, dim. It sits after the tab's name, apart from the actions slot where an unsaved tab's
@@ -225,7 +225,8 @@ item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` 
 re-check), `clock` (the re-check pending), `unverified` (the re-check gave no verdict),
 `diff-modified` (changed since its last check), `question` (its check no longer confirmed, or
 made without the project's settings), `dash` (no errors or warnings reported, no acceptance by
-con-leche: not a tick), `check-all` (accepted by con-leche: the only tick). -/
+con-leche: not a tick), `check-all` (accepted by con-leche: the only tick), `eye-closed` (con-leche
+accepted what it judged; the file holds items it does not judge). -/
 def checkIcon? : TabCheck → Option Nat
   | .readOnly _ => some (Codicon.cp "lock")
   | .restricted => some (Codicon.cp "shield")
@@ -239,6 +240,7 @@ def checkIcon? : TabCheck → Option Nat
   | .elaborated _ => some (Codicon.cp "dash")
   | .seen => some seenIcon
   | .passed _ => some (Codicon.cp "check-all")
+  | .partlyJudged .. => some (Codicon.cp "eye-closed")
   | _ => none
 
 /-- A tab's check state drawn from `x`: the count (errors, else warnings; 12 points, VS Code's

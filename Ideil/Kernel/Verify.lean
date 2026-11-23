@@ -74,6 +74,48 @@ def notJudged (ci : ConstantInfo) : Bool :=
     | .defnInfo d => d.safety == .partial
     | _ => false
 
+/-- Whether `n` is the compiler's copy of a safe definition: `X._unsafe_rec` beside a definition
+`X` of `safe` safety (structural or well-founded recursion adds one). Its equations are those of
+`X`, which the re-check judges; the copy is only what compiled code runs. The helper of a
+`partial def` is not one: `X` is then an opaque constant and the helper holds the only body. -/
+def compilerCopy (env : Environment) (n : Name) : Bool :=
+  match n with
+  | .str p "_unsafe_rec" =>
+    match env.find? p with
+    | some (.defnInfo d) => d.safety == .safe
+    | _ => false
+  | _ => false
+
+/-- Why the re-check leaves the file's own constant `n` (with info `ci`) out, as the editor names
+it (`UnjudgedKind`); `none` when the re-check judges it (`notJudged` is false) or it is the
+compiler's copy of a judged definition (`compilerCopy`). -/
+def unjudgedKind? (env : Environment) (n : Name) (ci : ConstantInfo) : Option UnjudgedKind :=
+  if !notJudged ci || compilerCopy env n then none
+  else if ci.isUnsafe then some .unsafeDecl
+  else some .partialImpl
+
+/-- The constants of `names` (constants of the file, of one command) the re-check leaves out
+(`unjudgedKind?`), each given to the declaration it belongs to: the longest of `owners` (the
+command's user-facing constants) that is a prefix of its name, else itself. One entry per such
+declaration, `unsafeDecl` when any of its left-out constants is unsafe. -/
+def unjudgedOf (env : Environment) (names owners : Array Name) :
+    Array (Name × UnjudgedKind) := Id.run do
+  let mut out : Array (Name × UnjudgedKind) := #[]
+  for n in names do
+    let some ci := env.find? n | continue
+    let some k := unjudgedKind? env n ci | continue
+    let longest : Option Name := owners.foldl (init := none) fun best o =>
+      if !o.isPrefixOf n then best
+      else match best with
+        | some b => if o.getNumParts > b.getNumParts then some o else best
+        | none => some o
+    let root := longest.getD n
+    match out.findIdx? (·.1 == root) with
+    | some i =>
+      out := out.modify i fun (r, k0) => (r, if k0 == .unsafeDecl then k0 else k)
+    | none => out := out.push (root, k)
+  return out
+
 /-- The file's own constants the re-check judges: `localConstants` without the ones it leaves
 out (`notJudged`). -/
 def judgedConstants (env : Environment) : Array Name :=
@@ -466,11 +508,23 @@ def sorryLabel : String := "check: skipped: the file uses sorry"
 rejection. -/
 def noAnswerWords (reason : String) : String := s!"con-leche gave no answer: {reason}"
 
+/-- How the editor names an item the re-check does not judge, with its line (1-based). -/
+def Unjudged.text (u : Unjudged) : String :=
+  match u.kind with
+  | .unsafeDecl => s!"`unsafe` {u.name} (line {u.line + 1})"
+  | .partialImpl => s!"`partial` {u.name} (line {u.line + 1})"
+  | .exampleCmd => s!"an `example` (line {u.line + 1})"
+
 /-- The status-bar badge. It says what the checker did: `✓` with a count when it accepted that
-many declarations, and for a decline that nothing was re-checked. -/
+many declarations and the file holds nothing it does not judge; `partly judged:` with the counts,
+and no tick, when it accepted what it was given and the file holds items it does not judge
+(`Verdict.unjudged`); for a decline that nothing was re-checked. -/
 def Verdict.label (v : Verdict) : String :=
   match v.outcome with
-  | .accepted => s!"check: {v.checker.name} ✓ {v.accepted} ({v.ms} ms)"
+  | .accepted =>
+    if v.unjudged.isEmpty then s!"check: {v.checker.name} ✓ {v.accepted} ({v.ms} ms)"
+    else s!"check: partly judged: {v.checker.name} accepted {v.judgedDecls}, \
+      {v.unjudged.size} not judged ({v.ms} ms)"
   | .declined =>
     if declinedForSorry v.reason then sorryLabel else s!"check: declined: {v.reason}"
   | .rejected => s!"check: rejected: {v.reason}"
@@ -489,8 +543,10 @@ def Verdict.line (v : Verdict) : String :=
     | .error => s!"{v.checker.name}: error: {v.reason}"
     | .timeout => s!"{v.checker.name}: timeout"
     | .unavailable => s!"{v.checker.name}: unavailable: {v.reason}"
+  let notJudged := if v.unjudged.isEmpty then ""
+    else s!"; not judged: {", ".intercalate (v.unjudged.map (·.text)).toList}"
   s!"{base} ({v.ms} ms, {v.records} records, {v.judged} judged, export {v.exportBytes} bytes in \
-    {v.exportMs} ms)"
+    {v.exportMs} ms){notJudged}"
 
 /-- Exit code for the CLI: 0 accepted, 1 rejected, 2 declined, 3 no answer, an error or no
 checker, 4 a timeout. -/

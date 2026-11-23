@@ -68,23 +68,30 @@ the tab's text is on record (it checks again, stopped, its imports are no longer
 def checkNotConfirmed : String := "check: - (not confirmed)"
 
 /-- The check label as shown. A label with a `✓` is shown only under the rule of the tick
-(`EditorDoc.recheckAccepted`), the one the tab's double tick and the gutter's tick follow: for a
-file checked without the project's settings (`EngineRun.noProject`) it reads without its tick
-(`withoutTick`), with unsaved edits `check: - (unsaved)`, for a text other than the one the
-re-check accepted `checkTextChanged`, without a finished check of this text on record
-`checkNotConfirmed`; and with an error in the file `partial` in place of the tick (the re-check
-covers the declarations that elaborated). -/
+(`EditorDoc.recheckAccepted`), the one the tab's double tick follows, and the counts of a file the
+re-check judged in part (`CheckRun.acceptedExcept`, a label without a tick: `check: partly judged:
+con-leche accepted N, M not judged`) only under the rule of the judged part
+(`EditorDoc.judgedAccepted`), the one the gutter's tick follows: for a file checked without the
+project's settings (`EngineRun.noProject`) either reads `check: - (no project settings)`, with
+unsaved edits `check: - (unsaved)`, for a text other than the one the re-check accepted
+`checkTextChanged`, without a finished check of this text on record `checkNotConfirmed`; and with
+an error in the file `partial` in place of the tick (the re-check covers the declarations that
+elaborated). Which label is an acceptance is read from the item's data (`State.checkRun`), and the
+tick from the label. -/
 def checkShown (s : State) : String :=
-  let l := match s.engineRun with
-    | .noProject _ => withoutTick s.checkLabel
-    | _ => s.checkLabel
-  if (l.splitOn "✓").length ≤ 1 then l
+  let l := s.checkLabel
+  let tick := (l.splitOn "✓").length > 1
+  let part := s.checkRun matches .acceptedExcept ..
+  if !tick && !part then l
+  else if s.engineRun matches .noProject _ then (if tick then withoutTick l else "check: - (no project settings)")
   else if s.dirty then "check: - (unsaved)"
-  else if !s.cur.recheckAccepted (s.verdictOf s.cur) then
+  else if !(if tick then s.cur.recheckAccepted (s.verdictOf s.cur)
+            else s.cur.judgedAccepted (s.verdictOf s.cur)) then
     match (s.verdictOf s.cur).check with
-    | some (.accepted, g) => if g != s.cur.editGen then checkTextChanged else checkNotConfirmed
+    | some (.accepted, g) | some (.acceptedExcept .., g) =>
+      if g != s.cur.editGen then checkTextChanged else checkNotConfirmed
     | _ => checkNotConfirmed
-  else if s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
+  else if tick && s.diagnostics.any (·.severity == .error) then l.replace "✓" "partial"
   else l
 
 /-- The plain status bar's language part (` | Markdown`): non-Lean tabs only (a Lean

@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean
 import Ideil.Engine.Embedded.Requests
+import Ideil.Kernel.Verify
 
 /-!
 # Embedded engine: message tags, declaration status and the audit
@@ -195,14 +196,23 @@ def sortNames (ns : Array Name) : Array Name :=
 def computeCmd (text : FileMap) (prev env : Environment)
     (elabSnap : Language.Lean.CommandElaboratingSnapshot) : IO CmdData := do
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
-  let names := sortNames ((newConstNames prev env).filter (isUserConst env))
+  let added := newConstNames prev env
+  let names := sortNames (added.filter (isUserConst env))
   let ctx : Core.Context := { fileName := "<ideil-status>", fileMap := text }
-  let act : CoreM (Array (Name × Option Pos × Array Name)) := names.mapM fun n => do
-    let sel? := (← findDeclarationRanges? n).map fun r =>
+  let selOf (n : Name) : CoreM (Option Pos) := do
+    return (← findDeclarationRanges? n).map fun r =>
       (⟨r.selectionRange.pos.line - 1, r.selectionRange.pos.column⟩ : Pos)
-    return (n, sel?, sortNames (← collectAxioms n))
+  let act : CoreM (Array (Name × Option Pos × Array Name)) := names.mapM fun n => do
+    return (n, ← selOf n, sortNames (← collectAxioms n))
   let consts ← try (·.1) <$> act.toIO ctx { env } catch _ => pure #[]
-  return { visible, silent, consts }
+  -- every constant the command added, internal ones too (a `partial` body is one)
+  let left := Ideil.Kernel.Verify.unjudgedOf env added names
+  let actU : CoreM (Array (Name × Option Pos × Kernel.Verify.UnjudgedKind)) :=
+    left.mapM fun (n, k) => return (n, ← selOf n, k)
+  -- (a constant whose range cannot be read is still left out: it is kept without a position)
+  let unjudged ← try (·.1) <$> actU.toIO ctx { env }
+    catch _ => pure (left.map fun (n, k) => (n, none, k))
+  return { visible, silent, consts, unjudged }
 
 /-- Cached per `(gen, command index)`. -/
 def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := do
@@ -216,35 +226,66 @@ def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := 
     else c
   return d
 
-/-- Statuses of the declarations of one command. -/
+/-- The declaration of `raws` (one command's) a constant whose selection range starts at `sel?`
+belongs to: selection containment, else range containment (`where` helpers, generated
+instances), else the only declaration of the command. -/
+def ownerIn (raws : Array RawDecl) (sel? : Option Pos) : Option Nat :=
+  let found := match sel? with
+    | some p =>
+      raws.findIdx? (·.selection.containsPos p) <|> raws.findIdx? (·.range.containsPos p)
+    | none => none
+  found <|> (if raws.size == 1 then some 0 else none)
+
+/-- Statuses of the declarations of one command. A declaration's `unjudged` lists why the
+re-check does not judge all of it: the left-out constants of the command it owns (`ownerIn`), and
+`exampleCmd` for an `example`. -/
 def statusesOf (raws : Array RawDecl) (data? : Option CmdData) : Array DeclStatus :=
   match data? with
   | none => raws.map fun r =>
     { name := r.name, kind := r.kind, range := r.range, selection := r.selection,
       status := .pending }
   | some data => Id.run do
-    -- attach each constant: selection containment, else range containment (`where`
-    -- helpers, generated instances), else the only declaration of the command
-    let owner (sel? : Option Pos) : Option Nat :=
-      match sel? with
-      | some p =>
-        raws.findIdx? (·.selection.containsPos p) <|> raws.findIdx? (·.range.containsPos p)
-      | none => none
     let mut consts : Array (Array (Name × Array Name)) := raws.map fun _ => #[]
     for (n, sel?, ax) in data.consts do
-      match owner sel? <|> (if raws.size == 1 then some 0 else none) with
+      match ownerIn raws sel? with
       | some i => consts := consts.modify i (·.push (n, ax))
       | none => pure ()
+    let mut left : Array (Array Kernel.Verify.UnjudgedKind) := raws.map fun r =>
+      if r.kind == .example then #[.exampleCmd] else #[]
+    for (_, sel?, k) in data.unjudged do
+      match ownerIn raws sel? with
+      | some i => left := left.modify i fun ks => if ks.contains k then ks else ks.push k
+      | none => pure ()
     let mut out := #[]
-    for r in raws, cs in consts do
+    for r in raws, cs in consts, unjudged in left do
       let inside := data.visible.filter (r.range.containsPos ·.range.start)
       let silent := data.silent.filter (r.range.containsPos ·.range.start)
       let axioms := sortNames (cs.flatMap (·.2))
       let status := classify true inside silent axioms
       let (constants, axioms) := if status == .error then (#[], #[]) else (cs.map (·.1), axioms)
       out := out.push { name := r.name, kind := r.kind, range := r.range, selection := r.selection,
-                        status, constants, axioms }
+                        status, constants, axioms, unjudged }
     return out
+
+/-- The left-out constants of one command that belong to none of its declarations (`ownerIn`):
+a command that is not a declaration (`open … in` before one, `run_cmd`, a command a package
+defines) added them. -/
+def orphansOf (raws : Array RawDecl) (data : CmdData) :
+    Array (Name × Option Pos × Kernel.Verify.UnjudgedKind) :=
+  data.unjudged.filter fun (_, sel?, _) => (ownerIn raws sel?).isNone
+
+/-- The 0-based lines of the `example`s of a command that `declsOfStx` does not list: those
+under a command combinator such as `open … in` or `set_option … in`. -/
+partial def examplesUnder (text : FileMap) (stx : Syntax) : Array Nat :=
+  if stx.isOfKind ``Lean.Parser.Command.«in» then
+    let inner := stx[2]
+    if inner.isOfKind ``Lean.Parser.Command.declaration &&
+        inner[1].isOfKind ``Lean.Parser.Command.«example» then
+      match stxRange text inner with
+      | some r => #[r.start.line]
+      | none => #[]
+    else examplesUnder text inner
+  else #[]
 
 /-- The declarations of `d` with status, `coveredThroughLine` (0-based line of the first
 unfinished command) and `complete`. Never blocks on elaboration. -/
@@ -306,6 +347,53 @@ def declStatus (st : State) : IO (Option DeclStatuses) := do
   catch e =>
     st.lastError.set (some s!"declStatus: {e}")
     return none
+
+/-- What the re-check of the fully elaborated version of `d` judges, as `(judgedDecls,
+unjudged)` (`Verdict.judgedDecls`, `Verdict.unjudged`): the declarations every constant of
+which goes into the export, and the items it leaves out, in the order of the file. An item is a
+declaration with a left-out constant (`unsafe`, a `partial` body: the most severe kind is named)
+or an `example`, a left-out constant no declaration owns (`orphansOf`), or an `example` under a
+command combinator (`examplesUnder`). `none` while any command is unfinished. -/
+def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify.Unjudged)) := do
+  let text := d.dmeta.text
+  let some parsed := d.snap.result? | return none
+  unless ← IO.hasFinished parsed.processedSnap.task do return none
+  let some hps := parsed.processedSnap.get.result? | return none
+  unless ← IO.hasFinished hps.firstCmdSnap.task do return none
+  let mut cur := hps.firstCmdSnap.get
+  let mut prevEnv := hps.cmdState.env
+  let mut idx := 0
+  let mut judged := 0
+  let mut items : Array Kernel.Verify.Unjudged := #[]
+  let worst (ks : Array Kernel.Verify.UnjudgedKind) : Kernel.Verify.UnjudgedKind :=
+    if ks.contains .unsafeDecl then .unsafeDecl
+    else if ks.contains .partialImpl then .partialImpl else .exampleCmd
+  repeat
+    unless ← treeFinished (toSnapshotTree cur.elabSnap) do return none
+    let raws := declsOfStx text cur.stx
+    let env := cur.elabSnap.resultSnap.get.cmdState.env
+    let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.elabSnap)
+    for x in statusesOf raws (some data) do
+      if !x.unjudged.isEmpty then
+        items := items.push { kind := worst x.unjudged, name := x.name,
+                              line := x.selection.start.line }
+      else if !x.constants.isEmpty then judged := judged + 1
+    let cmdLine := match cur.stx.getPos? with
+      | some p => (text.toPosition p).line - 1
+      | none => 0
+    for (n, sel?, k) in orphansOf raws data do
+      items := items.push { kind := k, name := (privateToUserName n).toString,
+                            line := (sel?.map (·.line)).getD cmdLine }
+    for l in examplesUnder text cur.stx do
+      items := items.push { kind := .exampleCmd, name := "example", line := l }
+    prevEnv := env
+    match cur.nextCmdSnap? with
+    | none => break
+    | some n =>
+      unless ← IO.hasFinished n.task do return none
+      cur := n.get
+      idx := idx + 1
+  return some (judged, items)
 
 /-! ### Audit -/
 

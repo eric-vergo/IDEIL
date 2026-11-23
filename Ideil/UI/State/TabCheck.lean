@@ -101,8 +101,14 @@ inductive TabCheck where
   version (`why`). It reports the absence of bad news: not a positive state, and not a tick. -/
   | elaborated (why : String)
   /-- Accepted by con-leche: no errors or warnings, saved, and this version re-checked and
-  accepted with everything it uses (`route`: the words for the re-check). -/
+  accepted with everything it uses (`route`: the words for the re-check), and the file holds
+  nothing the re-check does not judge. -/
   | passed (route : String)
+  /-- No errors or warnings, saved, con-leche accepted what the re-check gave it of this version
+  (`decls` of the file's declarations in full), and the file holds `items` the re-check does not
+  judge (`unsafe` declarations, `partial` bodies, `example`s). Not a positive state: the file as a
+  whole was not judged (`State.partlyJudgedTab`). -/
+  | partlyJudged (decls : Nat) (items : Array UnjudgedItem)
   /-- Not confirmed (`why`): no running engine's statement stands behind what the tab showed;
   the file is checked again when its tab is shown. -/
   | unconfirmed (why : String)
@@ -127,7 +133,8 @@ project's settings (Lake gave no answer for the file), `⊗N` errors, `K✗` rej
 re-check, `⚠N` warnings, `K⟳` the re-check's verdict pending, `K-` the re-check gave no verdict
 (declined, no answer, ended without one), `–` no errors or warnings reported and no acceptance by
 con-leche (a dash: not a tick), `✓✓` re-checked and accepted by con-leche (the only tick, and only
-on the followed tab), `·` a tab that is not in
+on the followed tab), `K∅` con-leche accepted what it judged and the file holds items it does not
+judge, `·` a tab that is not in
 front and had no errors or warnings when it last was, `RO` read-only. -/
 def mark : TabCheck → String
   | .readOnly _ => "RO"
@@ -142,6 +149,7 @@ def mark : TabCheck → String
   | .noVerdict _ => "K-"
   | .elaborated _ => "–"
   | .passed _ => "✓✓"
+  | .partlyJudged .. => "K∅"
   | .unconfirmed _ => "?"
   | .noProject _ => "L?"
   | .seen => "·"
@@ -163,6 +171,21 @@ front (`TabCheck.seen`). -/
 def seenText : String :=
   "No errors or warnings when this tab was last in front. A tab that is not in front is not \
     confirmed: it is checked again when it is shown"
+
+/-- The items `items` as the words of a mark list them: the first three, then how many more. -/
+def itemsText (items : Array UnjudgedItem) : String :=
+  let shown := (items.toList.take 3).map (·.text)
+  let more := if items.size > 3 then [s!"{items.size - 3} more"] else []
+  ", ".intercalate (shown ++ more)
+
+/-- What a file con-leche accepted in part says (`TabCheck.partlyJudged`): the counts, the items,
+and that no second checker saw them. -/
+def partlyJudgedText (decls : Nat) (items : Array UnjudgedItem) : String :=
+  let m := items.size
+  s!"No errors or warnings; con-leche accepted {decls} declaration{if decls == 1 then "" else "s"} \
+    of this saved version; {m} item{if m == 1 then " was" else "s were"} not judged \
+    ({itemsText items}): not in the export, so only Lean's own kernel can have checked \
+    {if m == 1 then "it" else "them"}"
 
 /-- What the tab's hover and the toast of a press say about it. -/
 def describe : TabCheck → String
@@ -187,6 +210,7 @@ def describe : TabCheck → String
       checker: {why}"
   | .passed route =>
     s!"No errors or warnings; this saved version was re-checked by {route}"
+  | .partlyJudged n items => partlyJudgedText n items
   | .unconfirmed why =>
     s!"Not confirmed: {why} (it is checked again when its tab is shown)"
   | .noProject why =>
@@ -203,7 +227,7 @@ def style? (th : Theme) : TabCheck → Option Style
   | .warnings _ | .restricted | .noVerdict _ => some { fg := (th.diag .warning).fg }
   | .passed _ => some th.success
   | .checking _ | .readOnly _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _
-  | .noProject _ | .seen => none
+  | .noProject _ | .seen | .partlyJudged .. => none
 
 end TabCheck
 
@@ -243,14 +267,25 @@ structure KernelSays where
   /-- The words for con-leche's acceptance of this version of the text, when it accepted it and
   the buffer is saved. -/
   accepted? : Option String := none
+  /-- con-leche's acceptance of what it judged of this version of a saved buffer whose file holds
+  items it does not judge: the file's declarations judged in full, and those items. -/
+  acceptedExcept? : Option (Nat × Array UnjudgedItem) := none
   /-- Why this version has no acceptance. -/
   weak : String := ""
+
+/-- **What a tab shows for a file with items the re-check does not judge**, whose judged part
+con-leche accepted (`decls` declarations in full; `items`: what it left out). The one function
+that decides it: `TabCheck.partlyJudged`, a neutral mark (`K∅`, the codicon `eye-closed`, dim) and
+the counts, never the double tick. -/
+def partlyJudgedTab (decls : Nat) (items : Array UnjudgedItem) : TabCheck :=
+  .partlyJudged decls items
 
 /-- The check state from the diagnostics `ds` and what the re-check says (`k`), once the engine
 stated the version finished: errors, else the re-check's rejection, else warnings, else its
 verdict pending, else no verdict (`KernelSays.none?`: declined, no answer, ended without one),
-else `passed` on con-leche's acceptance of this version, else `elaborated` (no errors or
-warnings reported, nothing more). -/
+else `passed` on con-leche's acceptance of this version, else `partlyJudgedTab` on its
+acceptance of the judged part of a file with items it does not judge, else `elaborated` (no
+errors or warnings reported, nothing more). -/
 def checkOf (ds : Array Diag) (k : KernelSays) : Option TabCheck :=
   let (e, w) := diagCounts ds
   if e > 0 then some (.errors e w)
@@ -259,6 +294,7 @@ def checkOf (ds : Array Diag) (k : KernelSays) : Option TabCheck :=
   else if k.pending then some .kernelPending
   else if let some why := k.none? then some (.noVerdict why)
   else if let some route := k.accepted? then some (.passed route)
+  else if let some (n, items) := k.acceptedExcept? then some (partlyJudgedTab n items)
   else some (.elaborated k.weak)
 
 /-- What the re-check says of a document whose text is at generation `gen` (`dirty`: it has
@@ -281,7 +317,8 @@ def kernelOf (gen : Nat) (dirty : Bool) (c? : Option (CheckRun × Nat))
       else none
   let weak :=
     if dirty then "it has unsaved changes (the re-check is of the saved file: it runs after a save)"
-    else if c == .accepted then s!"the text changed since the re-check ({CheckRun.recheckAgain})"
+    else if c == .accepted || c matches .acceptedExcept .. then
+      s!"the text changed since the re-check ({CheckRun.recheckAgain})"
     else c.notRun?.getD "not re-checked yet"
   -- (the rule of the tick, `DocVerdict.checkAccepts`: the caller has the engine's half of it)
   let recheckAccepted := DocVerdict.checkAccepts c? gen dirty
@@ -290,7 +327,12 @@ def kernelOf (gen : Nat) (dirty : Bool) (c? : Option (CheckRun × Nat))
     if recheckAccepted then
       some "con-leche (the verified re-check of the saved file), which accepted it"
     else none
-  { rejected?, none?, accepted?, weak, pending := c.isPending || declPending }
+  let acceptedExcept? :=
+    match c with
+    | .acceptedExcept n items =>
+      if DocVerdict.judgedAccepts c? gen dirty then some (n, items) else none
+    | _ => none
+  { rejected?, none?, accepted?, acceptedExcept?, weak, pending := c.isPending || declPending }
 
 /-- Why a tab an engine reported on says nothing is confirmed when the board has no statement
 for it: no engine is kept for its file under the name the tab has now (the engine followed

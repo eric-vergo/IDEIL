@@ -491,10 +491,20 @@ structure Bridge where
 def externalCheckRun (toolchain : String) : CheckRun :=
   .unavailable (if toolchain.isEmpty then "external" else toolchain)
 
+/-- The UI's kind for an engine one. -/
+def uiUnjudgedKind : Kernel.Verify.UnjudgedKind → UnjudgedKind
+  | .unsafeDecl => .unsafeDecl | .partialImpl => .partialImpl | .exampleCmd => .exampleCmd
+
+/-- The UI's item for an engine one. -/
+def uiUnjudgedOf (u : Kernel.Verify.Unjudged) : UnjudgedItem :=
+  { kind := uiUnjudgedKind u.kind, name := u.name, line := u.line }
+
 /-- What a checker's verdict (`Kernel.Verify.Verdict.label`) says, as data. -/
 def checkRunOf (v : Kernel.Verify.Verdict) : CheckRun :=
   match v.outcome with
-  | .accepted => .accepted
+  | .accepted =>
+    if v.unjudged.isEmpty then .accepted
+    else .acceptedExcept v.judgedDecls (v.unjudged.map uiUnjudgedOf)
   | .declined => .declined v.reason
   | .rejected => .rejected v.reason
   | .noAnswer => .noAnswer v.reason

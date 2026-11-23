@@ -62,6 +62,46 @@ inductive EngineRun where
   | noProject (why : String)
 deriving Repr, BEq, Inhabited
 
+/-- Why the re-check does not judge an item of a file (the engine's `UnjudgedKind`). -/
+inductive UnjudgedKind where
+  /-- An `unsafe` declaration: never in the export. -/
+  | unsafeDecl
+  /-- A `partial` definition: its body (the compiler's helper) is not in the export. -/
+  | partialImpl
+  /-- An `example`: it adds no constant, so nothing of it is in the export. -/
+  | exampleCmd
+deriving Repr, BEq, Inhabited
+
+/-- An item of a file the re-check does not judge (the engine's `Unjudged`). -/
+structure UnjudgedItem where
+  /-- Why it is not judged. -/
+  kind : UnjudgedKind
+  /-- The declaration's name as written (`example` for an example). -/
+  name : String
+  /-- 0-based line. -/
+  line : Nat
+deriving Repr, BEq, Inhabited
+
+namespace UnjudgedKind
+
+/-- What the gutter's press says of a declaration with such an item: none of the words "accepted",
+"verified" or "proved", and only what is exactly true (with `set_option debug.skipKernelTC` not
+even Lean's kernel sees a declaration). -/
+def words : UnjudgedKind → String
+  | .unsafeDecl => "an `unsafe` declaration is not in the export"
+  | .partialImpl => "a `partial` definition's body is not in the export"
+  | .exampleCmd => "an `example` is not in the export"
+
+end UnjudgedKind
+
+/-- How an item is named in the tab's words: `` `unsafe` ug (line 2) ``, `` an `example` (line
+4) `` (lines 1-based). -/
+def UnjudgedItem.text (u : UnjudgedItem) : String :=
+  match u.kind with
+  | .unsafeDecl => s!"`unsafe` {u.name} (line {u.line + 1})"
+  | .partialImpl => s!"`partial` {u.name} (line {u.line + 1})"
+  | .exampleCmd => s!"an `example` (line {u.line + 1})"
+
 /-- The verified re-check of the saved file (an export of the file's constants with everything
 they use, checked by con-leche in a process of its own). -/
 inductive CheckRun where
@@ -73,8 +113,12 @@ inductive CheckRun where
   | pending
   /-- Running. -/
   | running
-  /-- The checker accepted every declaration. -/
+  /-- The checker accepted every declaration, and the file holds nothing it does not judge. -/
   | accepted
+  /-- The checker accepted every declaration it was given (`decls` of the file's declarations in
+  full), and the file holds `items` it does not judge (`unsafe` declarations, `partial` bodies,
+  `example`s): an acceptance of the judged part only, never the file's tick. -/
+  | acceptedExcept (decls : Nat) (items : Array UnjudgedItem)
   /-- The checker declined to check (`why`: a `sorry`, an unsupported axiom). -/
   | declined (why : String)
   /-- The checker rejected the file (`why`). -/
@@ -99,7 +143,7 @@ def isPending : CheckRun → Bool
 failed, no answer), as against a state of the item (none asked for, switched off, waiting,
 running, no checker). -/
 def isVerdict : CheckRun → Bool
-  | .accepted | .declined _ | .rejected _ | .failed _ | .noAnswer _ => true
+  | .accepted | .acceptedExcept .. | .declined _ | .rejected _ | .failed _ | .noAnswer _ => true
   | _ => false
 
 /-- When the verified re-check runs, for the reasons a mark gives: after every save, and once
@@ -194,14 +238,31 @@ is pending or in flight behind. -/
 def checkAccepts (c? : Option (CheckRun × Nat)) (gen : Nat) (dirty : Bool) : Bool :=
   !dirty && c? == some (.accepted, gen)
 
+/-- Whether the re-check item `c?` is an acceptance of what the re-check judged of the text at
+generation `gen`, of a saved buffer: `checkAccepts`, or an acceptance of a file that holds items
+the re-check does not judge (`CheckRun.acceptedExcept`). -/
+def judgedAccepts (c? : Option (CheckRun × Nat)) (gen : Nat) (dirty : Bool) : Bool :=
+  !dirty && match c? with
+    | some (.accepted, g) | some (.acceptedExcept .., g) => g == gen
+    | _ => false
+
 /-- **The rule of the tick.** A second checker's acceptance may be shown for a document whose
 text is at generation `gen` (`dirty`: it has unsaved changes) exactly when the engine item says a
 running engine finished that generation against confirmed inputs and with the project's settings
 (`finishedAt`), the buffer is saved, and the re-check item is `accepted` for that same generation
-(`checkAccepts`). The tab's double tick, the tick beside a declaration, the status bar's check
-item and the words of the hovers and presses all read this one function. -/
+(`checkAccepts`), an acceptance of a file that holds nothing the re-check does not judge. The tab's
+double tick, the status bar's `✓` and the words of the hovers that quote them read this one
+function; the tick beside a declaration reads its weaker form for the judged part
+(`judgedAccepted`), which holds whenever this does. -/
 def recheckAccepted (v : DocVerdict) (gen : Nat) (dirty : Bool) : Bool :=
   v.finishedAt gen && checkAccepts v.check gen dirty
+
+/-- **The rule of the judged part.** As the rule of the tick (`recheckAccepted`), with an
+acceptance of what the re-check judged (`judgedAccepts`) in place of the whole file's: the tick
+beside a declaration every constant of which was judged reads this, and so do the words and the
+bar's counts of a file whose other items were not judged. Implied by `recheckAccepted`. -/
+def judgedAccepted (v : DocVerdict) (gen : Nat) (dirty : Bool) : Bool :=
+  v.finishedAt gen && judgedAccepts v.check gen dirty
 
 /-- Whether declaration statuses asked for in engine run `run?` are the word of an engine that
 confirmed the tab's present visit: the run of that confirmation is known and the statuses are of

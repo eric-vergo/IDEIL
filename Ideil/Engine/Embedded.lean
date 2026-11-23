@@ -363,10 +363,9 @@ def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
     IO.sleep 5
   return false
 
-/-- The header environment and each command's environment, once the current
-version is fully reported (all snapshot tasks have finished by then). -/
-def elabResult (st : State) : IO (Option Kernel.ElabResult) := do
-  let some d ← st.doc.get | return none
+/-- The header environment and each command's environment of document `d`, once its version is
+the one fully reported (all snapshot tasks have finished by then). -/
+def elabResultOf (st : State) (d : DocState) : IO (Option Kernel.ElabResult) := do
   let r ← st.report.get
   unless r.done && r.gen == d.gen do return none
   let some parsed := d.snap.result? | return none
@@ -382,6 +381,11 @@ def elabResult (st : State) : IO (Option Kernel.ElabResult) := do
     | some n => cur := n.get
     | none => break
   return some { headerEnv := hps.cmdState.env, commands := cmds }
+
+/-- `elabResultOf` the current document. -/
+def elabResult (st : State) : IO (Option Kernel.ElabResult) := do
+  let some d ← st.doc.get | return none
+  elabResultOf st d
 
 /-! ### Scratchpad
 
@@ -656,8 +660,15 @@ def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     auditDecls := auditDecls st
     -- the on-save re-check on the in-process environment
     verify := fun checker timeoutMs => do
-      let some r ← elabResult st | return none
-      return some (← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs)
+      let some d ← st.doc.get | return none
+      let some r ← elabResultOf st d | return none
+      let v ← Ideil.Kernel.Verify.check checker r.finalEnv timeoutMs
+      -- what the export left out of this same version (no acceptance without knowing it)
+      match ← Embedded.scopeOf st d with
+      | some (judgedDecls, unjudged) => return some { v with judgedDecls, unjudged }
+      | none =>
+        return some { v with outcome := .error,
+                             reason := "what the re-check leaves out of the file is not known" }
     hoverGoalTerm := fun pos g part line col width => hoverGoalTerm st pos g part line col width
     codeActionsAt := codeActionsAt st
     evalScratch := evalScratch st

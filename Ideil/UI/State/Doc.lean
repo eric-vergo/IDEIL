@@ -313,6 +313,14 @@ hovers. -/
 def EditorDoc.recheckAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.recheckAccepted d.editGen d.doc.dirty
 
+/-- Whether the re-check's acceptance of what it judged may be shown for this tab under verdict
+`v`: the rule of the judged part (`DocVerdict.judgedAccepted`) for the text as it is now, with no
+line of a check in progress. Behind the tick beside a declaration (`EditorDoc.declKernel`) and the
+words and counts of a file the re-check judged in part (`TabCheck.partlyJudged`, the bar's check
+item). Implied by `recheckAccepted`. -/
+def EditorDoc.judgedAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
+  d.progressLine.isNone && v.judgedAccepted d.editGen d.doc.dirty
+
 /-- Whether the tab's declaration statuses are those of the engine run verdict `v` names
 (`UIDeclStatuses.run?` against `DocVerdict.run`, both known) and of the text as it is now
 (`UIDeclStatuses.gen?`). -/
@@ -324,17 +332,21 @@ def EditorDoc.declCurrent (d : EditorDoc) (v : DocVerdict) : Bool :=
 /-- What a second checker says of declaration `x` of this tab under verdict `v`, as the gutter
 and a press on its mark show it. A rejection, and a run still in flight, are shown as the bridge
 merged them (`UIDeclStatus.kernel`). An acceptance is decided here, by the document's own rule and
-never by the merged state alone: `verified` exactly when the statuses are current (`declCurrent`),
-the declaration has constants and the document's re-check is accepted (`recheckAccepted`); else
-`notRun`. So the tab and the gutter cannot disagree about an acceptance. -/
+never by the merged state alone. Under the rule of the judged part (`judgedAccepted`) for current
+statuses (`declCurrent`): `notJudged` for a declaration holding an item the re-check does not judge
+(`UIDeclStatus.unjudged`: an `unsafe` constant, a `partial` body, an `example`), `verified` for one
+with constants every one of which went into the export and was accepted; else `notRun`. So a tick
+beside a declaration means that everything it introduced was judged and accepted, and the gutter
+never shows an acceptance the tab's words do not state. -/
 def EditorDoc.declKernel (d : EditorDoc) (v : DocVerdict) (x : UIDeclStatus) : UIKernelState :=
   match x.kernel with
   | .failed => .failed
   | .fileRejected => .fileRejected
   | .pending => .pending
   | _ =>
-    if !d.declCurrent v then .notRun
-    else if !x.constants.isEmpty && d.recheckAccepted v then .verified
+    if !d.declCurrent v || !d.judgedAccepted v then .notRun
+    else if !x.unjudged.isEmpty then .notJudged
+    else if !x.constants.isEmpty then .verified
     else .notRun
 
 /-- A tab with no file behind it: File > New File's `untitled-N.lean`

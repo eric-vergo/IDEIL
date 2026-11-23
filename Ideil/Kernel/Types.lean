@@ -77,6 +77,29 @@ inductive Outcome where
   | unavailable
 deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
 
+/-- Why the re-check does not judge an item of the file. -/
+inductive UnjudgedKind where
+  /-- An `unsafe` declaration: the exporter writes no unsafe constant, and no safe declaration
+  can use one. -/
+  | unsafeDecl
+  /-- A `partial` definition: the constant holding its body (the compiler's `_unsafe_rec`
+  helper, of `partial` safety) is left out; what the file can state about it rests on the
+  opaque constant of its name, which is judged. -/
+  | partialImpl
+  /-- An `example`: it adds no constant to the environment, so there is nothing to export. -/
+  | exampleCmd
+deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
+
+/-- An item of the file the re-check does not judge (`Ideil.Kernel.Verify.unjudgedOf`). -/
+structure Unjudged where
+  /-- Why it is not judged. -/
+  kind : UnjudgedKind
+  /-- The declaration's name as the user wrote it (`example` for an example). -/
+  name : String
+  /-- 0-based line of the declaration. -/
+  line : Nat
+deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
+
 /-- The result of exporting a file's constants and running a checker on them. -/
 structure Verdict where
   /-- How the run ended. -/
@@ -102,6 +125,13 @@ structure Verdict where
   checker : Checker := .conLeche
   /-- The declaration a rejection or decline names (`[at theorem bad, …]`), if any. -/
   failingDecl? : Option Lean.Name := none
+  /-- The file's declarations every constant of which went into the export (an engine that
+  knows the file's commands fills it in; `0` otherwise). -/
+  judgedDecls : Nat := 0
+  /-- The items of the file the re-check does not judge (`unsafe` declarations, `partial`
+  definitions' bodies, `example`s), filled in by an engine that knows the file's commands. An
+  acceptance with any is an acceptance of the judged part only. -/
+  unjudged : Array Unjudged := #[]
 deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
 
 end Ideil.Kernel.Verify
