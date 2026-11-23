@@ -12,6 +12,7 @@ import Ideil.Engine.SharedRuntime
 import Ideil.Project.Setup
 import Ideil.Project.JsonCap
 import Ideil.Project.ComparatorLayout
+import Ideil.Project.BlueprintCache
 
 /-!
 # Auto-blueprint: a project's declarations and their dependencies, from its build
@@ -34,8 +35,9 @@ root:
    `Comparator/<Name>/`) is always the one skipped: its proofs are `sorry` by design and its
    solution declares the same names (a challenge is skipped also when its own solution module,
    `Comparator.<Name>.Solution`, is one of the project's: the `.ilean` file lists no theorem
-   proved by `sorry`). Source modules without build
-   output are reported (`Ilean.unbuilt`).
+   proved by `sorry`). A compiled module under `Comparator` whose source file is gone (the files
+   an earlier build left when a challenge moved into its folder) is left out, named. Source
+   modules without build output are reported (`Ilean.unbuilt`).
 3. **The cache** (`dir`, `IDEIL_AUTOBP`): one JSON per module under
    `<cache>/<hash of the root's real path>/modules/`, keyed by the `.hash` files Lake writes next to
    the module's `.olean`, `.olean.server`, `.olean.private` and `.ilean` (the toolchain and
@@ -172,6 +174,19 @@ def plan (root : FilePath) : IO Plan := do
         | some i => i.decls.foldl (init := #[]) fun acc n _ => acc.push n
         | none => #[]
       mods := mods.push { file := f, package := p.name, imports, declared, ilean := i? }
+  -- a compiled module under `Comparator` whose source is gone (a challenge moved into its folder
+  -- `Comparator/<Name>/` leaves the old build's files behind) is not the project's code
+  let lakefile := (← ConfigDir.readText? (root / "lakefile.toml")).getD
+    ((← ConfigDir.readText? (root / "lakefile.lean")).getD "")
+  let dirs := #["."] ++ BlueprintCache.srcDirs lakefile
+  let mut orphans : Array Name := #[]
+  for m in mods do
+    if (`Comparator).isPrefixOf m.file.module then
+      let found ← dirs.anyM fun d =>
+        (modToFilePath (if d == "." then m.file.pkgDir else m.file.pkgDir / d) m.file.module
+          "lean").pathExists
+      unless found do orphans := orphans.push m.file.module
+  mods := mods.filter fun m => !orphans.contains m.file.module
   -- documents: modules that import Verso, directly or through another document
   let docs := closeOver mods fun n => isVersoModule n
   let code := mods.filter fun m => !docs.contains m.file.module
@@ -210,6 +225,8 @@ def plan (root : FilePath) : IO Plan := do
   for (_, d) in ← Ilean.packages root do searchPath := searchPath.push (Ilean.libDir d)
   for p in pkgs do
     unless p.name.isEmpty do searchPath := searchPath.push (Ilean.libDir p.dir)
+  let skipped := skipped ++ orphans.map fun m =>
+    (m, "a compiled Comparator module whose source file is gone")
   return { code, documents := (mods.filter fun m => docs.contains m.file.module).map
              (·.file.module),
            skipped, unbuilt, searchPath }

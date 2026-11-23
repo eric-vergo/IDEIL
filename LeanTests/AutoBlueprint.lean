@@ -498,6 +498,17 @@ def challenge (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp
       (data.splitOn "\"module\":\"Comparator.Second.Solution\"").length == 2 &&
       (data.splitOn "sorry-here").length == 1 && (data.splitOn "sorryAx").length == 1)
     s!"{repr skipped} {data.take 600}"
+  -- the files of a challenge's earlier build left where its source no longer is (a challenge moved
+  -- into its folder): not the project's code
+  for ext in ["olean", "ilean"] do
+    IO.FS.writeBinFile (lib / s!"Old.{ext}")
+      (← IO.FS.readBinFile (lib / "Main" / s!"Challenge.{ext}"))
+  let plan2 ← AutoBlueprint.plan proj
+  for ext in ["olean", "ilean"] do IO.FS.removeFile (lib / s!"Old.{ext}")
+  ck check "challenge: a compiled Comparator module whose source is gone is left out, named"
+    (plan2.skipped.any (· == (`Comparator.Old, "a compiled Comparator module whose source file is \
+        gone")) && !plan2.code.any (·.file.module == `Comparator.Old) &&
+      plan2.code.any (·.file.module == `Comparator.Main.Solution)) s!"{repr plan2.skipped}"
   -- one challenge that does not build: every challenge compared, the generator holds that one
   -- to its source (its band says it was not compared), and the message names it
   IO.FS.writeFile src2
