@@ -226,7 +226,10 @@ def classes : Array Class := #[
         "a document's declarations with their state (reads a snapshot of the built-in engine)"⟩,
       ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.declStatus, .inner,
         "the state of every declaration of a document (reads a snapshot of the built-in \
-        engine)"⟩] },
+        engine)"⟩,
+      ⟨`Ideil.Engine.Embedded.Status, `Ideil.Engine.Embedded.scopeOf, .inner,
+        "what the re-check judges of a document and what it leaves out (reads a snapshot of the \
+        built-in engine)"⟩] },
   { name := "read", what := "opens a file", permit := false
     prims := #[``IO.FS.Handle.mk]
     syms := #["lean_io_prim_handle_mk", "ideil_sys_open", "ideil_sys_open_excl",
@@ -523,10 +526,53 @@ def specificationDefs : Array (String × String) := #[
   ("Ideil.UI.SplitView.maximumSize",
     "the sum of the views' maximums: the layout's size theorems are stated with it"),
   ("Ideil.Core.SaveStep.writes",
-    "whether a save step writes: the save decision's theorem states which steps write with it")]
+    "whether a save step writes: the save decision's theorem states which steps write with it"),
+  -- definitions made in `proofs/` (`ProofsCheck.subjectsOf` lists them): predicates, formulas of
+  -- what the C layer packs, and reference readers, never a copy of a product function
+  ("IdeilProofs.Core.Buffer.Valid",
+    "the buffer's invariant (a line at least, the cursor where it was set): the edits' theorems \
+    say each keeps it"),
+  ("IdeilProofs.Core.LineDiff.Valid",
+    "what a correct diff of two line arrays is: the diff's and the undo history's theorems are \
+    stated with it"),
+  ("IdeilProofs.Core.Undo.Bounded",
+    "the undo history's size bound: the history's theorems say each step keeps it"),
+  ("IdeilProofs.Gui.Keys.keyWord",
+    "a key event's word as the C layer's on_key packs it, as a formula: the decoder, which runs, \
+    is proved to read it back"),
+  ("IdeilProofs.Gui.Keys.charWord",
+    "a character event's word as the C layer packs it, as a formula: the decoder, which runs, is \
+    proved to read it back"),
+  ("IdeilProofs.Gui.Mouse.header",
+    "a mouse event's header word as the C layer packs it, as a formula: the decoder, which runs, \
+    is proved to read it back"),
+  ("IdeilProofs.Project.Serve.wellEncoded",
+    "what a percent-encoded path segment is: encodeSegment's theorem says its output is one"),
+  ("IdeilProofs.Project.Serve.servedRoots",
+    "the folders a site serves files from: the server's theorem says every read is inside one"),
+  ("IdeilProofs.Project.Serve.traceFS",
+    "a file system for the proofs that logs every read: the server's own respond runs against \
+    it, so its theorems hold for any file system"),
+  ("IdeilProofs.UI.Layout.SplitView.InLimits",
+    "a view within its minimum and maximum: the layout's theorems say every view is"),
+  ("IdeilProofs.UI.Layout.SplitView.Starts",
+    "the split views the app starts from: the layout's theorems hold from each"),
+  ("IdeilProofs.UI.Layout.SplitView.Proportioned",
+    "a proportion saved for every view, not all 0: proportionalOf's theorem says it builds one"),
+  ("IdeilProofs.UI.RunBlueprintFresh.jsLit",
+    "a JavaScript string literal read as JavaScript reads it: jsStr's theorem says its output \
+    reads back as the string"),
+  ("IdeilProofs.UI.ThemeRecipe.inkStyle",
+    "the style setInk stores, as an expression: setInk_eq proves setInk is setOverride with it"),
+  ("IdeilProofs.UI.WebPolicy.Bounded",
+    "the web gate's bound on recent opens: the gate's theorems say each step keeps it")]
 
 /-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
 (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
-def theoremsNotRun : Array (String × String) := #[]
+def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.UI.Wheel.wheelRun_total",
+    "a run of wheel events through the reducer's steps (WheelState.accept, then take), folded by \
+    wheelRun, a fold written in proofs/: the reducer's loop is not stated. The steps themselves \
+    run, and take_total states the per-event account about them")]
 
 end LeanTests.Reach

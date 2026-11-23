@@ -269,7 +269,7 @@ private theorem cur_setCursor_split (b : Buffer) (hl : b.cur.line < b.lines.size
     (by
       simp only [B0, Buffer.getLine, Array.getD, Array.size_append, Array.size_extract, hm,
         List.size_toArray, List.length_cons, List.length_nil]
-      rw [dif_pos (by omega)]
+      rw [dite_eq_left (by omega)]
       simp [Ideil.Core.Text.spaces, hm])
   show B0.clamp (B0.clamp _) = _
   rw [e, e]

@@ -1,28 +1,24 @@
 # IDEiL module, proofs module, its title, theorem: written by `bash scripts/proofs-check.sh --update`; scripts/api-coverage.sh reads it.
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	backspace_def
+Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	backspace_split
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_clamp
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_line_lt
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	clamp_of_le
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	cur_bounds
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	cur_insertChar
-Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	cur_insertNewline
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	deleteRange_def
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	delete_def
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	getLine_insertChar
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertChar_backspace
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertInline_def
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertInline_deleteRange
-Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertNewline_backspace
-Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	insertNewline_def
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	lineCount_insertInline
-Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	lineCount_insertNewline
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	lineCount_insertText
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_backspace
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_delete
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_deleteRange
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_insertChar
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_insertInline
-Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_insertNewline
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_insertText
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_move
 Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_ofString
@@ -30,6 +26,7 @@ Ideil.Core.Buffer	IdeilProofs.Core.Buffer	The text buffer	valid_setCursor
 Ideil.Core.Buffer	IdeilProofs.Core.Undo	The undo history	redo_undo
 Ideil.Core.Buffer	IdeilProofs.Core.Undo	The undo history	undo_recordGrouped
 Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	backspace_def
+Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	cur_insertNewline
 Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertChar_backspace
 Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
 Ideil.Core.Buffer	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_def
@@ -69,6 +66,7 @@ Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_splits
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	splitAtCol_eq
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	window_eq_of_not_ascii
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	window_hint
+Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	cur_insertNewline
 Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
 Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_def
 Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_eq
@@ -96,6 +94,7 @@ Ideil.Core.Undo	IdeilProofs.Core.Undo	The undo history	undo_redo
 Ideil.Core.Url	IdeilProofs.Project.Serve	The static site server	resolvePath_nul
 Ideil.Core.Url	IdeilProofs.UI.WebPolicy	The web tabs' gate	of_book
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	backspace_def
+Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	cur_insertNewline
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertChar_backspace
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_backspace
 Ideil.Edit.Indent	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	insertNewline_def
@@ -166,8 +165,6 @@ Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_inLimits
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	layout_layout_proportional
 Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	proportionalOf_proportioned
-Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	resizeView_inLimits
-Ideil.UI.Layout.SplitView	IdeilProofs.UI.Layout.SplitView	The split view	setViewVisible_inLimits
 Ideil.UI.Library	IdeilProofs.UI.Library	The Library page	actions_get_only
 Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	ofPos_sub_lt
 Ideil.UI.RowScroll	IdeilProofs.UI.RowScroll	Scroll positions over rows	pos_ofPos

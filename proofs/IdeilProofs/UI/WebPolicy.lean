@@ -76,8 +76,9 @@ theorem admit_uses_press (g : WebGate) (a : WebAct) (now : Nat)
 `admit_opens_bounded`). -/
 def Bounded (g : WebGate) : Prop := ∀ t, (g.recentOpens t).length ≤ WebGate.openLimit
 
-/-- A new tab's record (no opens yet) is `Bounded`. -/
-theorem bounded_empty : Bounded {} := by
+/-- A new tab's record (no opens yet) counts no more than `openLimit` opens in any window: it is
+`Bounded`. -/
+theorem bounded_empty : ∀ t, (({} : WebGate).recentOpens t).length ≤ WebGate.openLimit := by
   intro t
   simp [WebGate.recentOpens, WebGate.openLimit]
 

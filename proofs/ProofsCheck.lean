@@ -54,8 +54,8 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
 * `proved.tsv`: one row per theorem and IDEiL module it is about: the IDEiL module, the proofs
   module, that module's title, the theorem's last name component. `scripts/api-coverage.sh` adds
   a line from it to each such module's API page.
-* `proved-subjects.tsv`: one row per theorem: its full name and the IDEiL definitions its
-  statement mentions (`subjectsOf`); `lake exe ideil-reach check` checks against the shipped
+* `proved-subjects.tsv`: one row per theorem: its full name and the definitions its statement
+  mentions, IDEiL's and this package's own (`subjectsOf`); `lake exe ideil-reach check` checks against the shipped
   programs' environments that each is run by one of them.
 
 ## Implementation notes
@@ -304,14 +304,25 @@ def aboutModules (env : Environment) (type : Expr) : Array Name :=
     (env.getModuleIdxFor? c).map fun i => env.header.moduleNames[i.toNat]!
   (mods.foldl (fun acc m => if acc.contains m then acc else acc.push m) #[]).qsort Name.lt
 
-/-- The IDEiL definitions a statement mentions: the constants of IDEiL's modules in it that are
-neither type-like (`isTypeLike`) nor instances (an instance in a statement decides its `=` or
-`if`, it is not what the statement is about), sorted. -/
+/-- Whether module `m` belongs to this proofs package (`IdeilProofs`): a definition made there and
+named in a statement is a copy or a specification, never what a shipped program runs. -/
+def isProofsModule (m : Name) : Bool := m.getRoot == `IdeilProofs
+
+/-- The definitions a statement mentions: the constants in it of IDEiL's modules, and of this
+package's own (`isProofsModule`), that are neither type-like (`isTypeLike`) nor instances (an
+instance in a statement decides its `=` or `if`, it is not what the statement is about), sorted.
+A definition of this package is listed so that the reach gate (`lake exe ideil-reach check`)
+finds it run by no shipped program: such a statement passes only when the definition is a
+specification named with its reason (`LeanTests/Reach/Allow.lean`, `specificationDefs`), so a
+theorem about a copy of a product function made here never passes silently. -/
 def subjectsOf (env : Environment) (type : Expr) : Array Name :=
   let consts := type.getUsedConstants.filter fun c =>
     match env.getModuleIdxFor? c with
-    | some i => isIdeilModule (env.header.moduleNames[i.toNat]!) && !isTypeLike env c &&
-      !Meta.isInstanceCore env c
+    | some i =>
+      let m := env.header.moduleNames[i.toNat]!
+      -- (a matcher Lean made for a `match` in a statement is the statement's own, not a subject)
+      (isIdeilModule m || (isProofsModule m && !c.isInternalDetail)) && !isTypeLike env c &&
+        !Meta.isInstanceCore env c
     | none => false
   (consts.foldl (fun acc c => if acc.contains c then acc else acc.push c) #[]).qsort Name.lt
 
