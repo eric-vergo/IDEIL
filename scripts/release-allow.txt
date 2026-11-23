@@ -206,3 +206,9 @@ tag LeanTests/StatusBarHidden.lean ^L4$
 tag LeanTests/SessionFolderRegressions.lean ^(G2|L1)$
 tag LeanTests/SplitEditor.lean ^G2$
 tag docs/FEATURES.md ^G2$
+# The rule codes of the blueprint generator's Comparator layout (L1–L5, F1–F2, J1–J7, C1–C3, S1–S2, K1),
+# as the fork's manual numbers them and its messages print them.
+tag Ideil/Project/ComparatorLayout.lean ^[LFJCSK][1-7]$
+tag Ideil/UI/ComparatorText.lean ^[LFJCSK][1-7]$
+tag LeanTests/AutoBlueprint.lean ^[LFJCSK][1-7]$
+tag LeanTests/BlueprintFreshness.lean ^[LFJCSK][1-7]$
