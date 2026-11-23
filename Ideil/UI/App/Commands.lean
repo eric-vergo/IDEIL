@@ -41,6 +41,25 @@ private def afterSaved (hooks : Hooks) (pf : Platform) (sh : Shell) (doc : Docum
   if cs.contains .docSwitched then sh ← docSwitched hooks sh
   return sh
 
+/-- The open tab other than the active one whose file `p` names, by the file itself: the real path
+(every link resolved, `ConfigDir.canonicalPath`), or, when `p` names an existing file, the same
+device and inode (one file under another spelling, another letter case on a volume that ignores
+case, or a hard link). `none` when no other tab has it. -/
+def openElsewhere (st : State) (p : System.FilePath) : IO (Option String) := do
+  let key ← Ideil.Project.ConfigDir.canonicalPath p
+  let id? := match ← (try some <$> Ideil.Rt.IO.stat p catch _ => pure none) with
+    | some x => if x.kind == Ideil.Rt.IO.Kind.file then some (x.dev, x.ino) else none
+    | none => none
+  let me := st.cur.uid
+  for d in st.allDocs do
+    if d.uid == me || d.untitled then continue
+    let q := st.absPath d.doc.path
+    if (← Ideil.Project.ConfigDir.canonicalPath q) == key then return some d.tabName
+    if let some id := id? then
+      if let some y ← (try some <$> Ideil.Rt.IO.stat q catch _ => pure none) then
+        if y.kind == Ideil.Rt.IO.Kind.file && (y.dev, y.ino) == id then return some d.tabName
+  return none
+
 /-- Run one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
   let mut sh := sh
@@ -76,6 +95,9 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
     -- the untitled tab takes the name only once the file is written
     if !(sh.st.cur.kind matches .text) || !sh.st.cur.untitled || sh.st.readOnly then
       return sh
+    -- a file another tab holds, under any spelling of its path, is not written over from here
+    if let some other ← openElsewhere sh.st p then
+      return { sh with st := sh.st.withMessage s!"{p} is open in another tab ({other})" }
     let named := RunDisk.adoptPath sh.st p
     try
       match ← named.doc.save named.buf recorded with

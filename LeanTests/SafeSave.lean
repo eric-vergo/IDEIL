@@ -7,6 +7,7 @@ import Ideil.UI.RunDisk
 import Ideil.UI.RunDialog
 import LeanTests.Support.TempDir
 import LeanTests.Support.Check
+import Ideil.UI.App.Commands
 
 /-!
 # A save never writes over a file it has not seen
@@ -296,6 +297,30 @@ def propertyChecks (check : Check) (n : Nat := 60) : IO Unit := withTempDir fun 
   check "property: the decision writes only over nothing or the recorded file (every pair)"
     wrong.isEmpty s!"{wrong}"
 
+/-- Save As onto a file another tab holds is refused whatever spelling names it
+(`Ideil.UI.openElsewhere`): the same path, a path through a linked folder, another letter case
+(the volume ignores case), a hard link; another file is not refused. -/
+def openElsewhereChecks (check : Check) : IO Unit := withTempDir fun tmp => do
+  let tmp ← IO.FS.realPath tmp
+  let real := tmp / "Real.lean"
+  IO.FS.writeFile real "x\n"
+  IO.FS.writeFile (tmp / "Other.lean") "y\n"
+  let ln (args : Array String) : IO Unit :=
+    discard <| IO.Process.output { cmd := "/bin/ln", args }
+  ln #["-s", tmp.toString, (tmp / "link").toString]
+  ln #[real.toString, (tmp / "Hard.lean").toString]
+  let other : EditorDoc := { doc := { path := real }, uid := 1 }
+  let cur : EditorDoc := { untitled := true, uid := 2 }
+  let st : State := { docs := #[other, cur], active := 1 }
+  let at_ (p : System.FilePath) : IO Bool := return (← openElsewhere st p).isSome
+  -- (whether this volume ignores letter case: the case check is meaningful only there)
+  let caseless ← (tmp / "real.lean").pathExists
+  check "Save As: a file another tab holds is refused by its path, through a linked folder, in \
+      another letter case (a volume that ignores case) and through a hard link; another file is not"
+    ((← at_ real) && (← at_ (tmp / "link" / "Real.lean")) &&
+      (!caseless || (← at_ (tmp / "real.lean"))) && (← at_ (tmp / "Hard.lean")) &&
+      !(← at_ (tmp / "Other.lean")) && !(← at_ (tmp / "New.lean"))) s!"caseless {caseless}"
+
 /-- Every check of this file. -/
 def run (check : Check) : IO Unit := do
   appearedChecks check
@@ -303,5 +328,6 @@ def run (check : Check) : IO Unit := do
   answerChecks check
   otherWriterChecks check
   propertyChecks check
+  openElsewhereChecks check
 
 end LeanTests.SafeSave
