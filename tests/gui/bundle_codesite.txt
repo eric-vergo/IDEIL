@@ -4,7 +4,8 @@
 # lays out and draws the dependency graph itself while it writes the site: the build message says nothing about the
 # graph's layout (the runner checks that the stand-in `dot` first on the PATH was never called), and the graph page
 # holds its first drawing as served. The copy has one more theorem, `with_math`, whose docstring has formulas: the
-# generator typesets them with the bundle's fonts.
+# generator typesets them with the bundle's fonts. The Project Stats page names the project toolchain's two
+# checkers, which both accepted.
 resize 1440 900 pt
 wait 1500
 menu Blueprint Open
@@ -31,4 +32,12 @@ expect page 1 js document.querySelectorAll('template.bp_math_stored').length>=2 
 expect page 1 js typeof katex = undefined
 expect page 1 js document.querySelectorAll('script[src*="katex"], link[href*="katex"]').length = 0
 shot bundle_codesite.png
+# the kernel replay ran with the project toolchain's two checkers, which the bundle's generator found through the
+# project's own Lean installation (IDEiL passes it as LEAN_SYSROOT): both named, both accepted
+web 1 clicktext Project Stats
+expect 20000 page 1 url ~ Project-Stats
+expect 20000 page 1 attr data-bp-replay .bp_stats_replay_summary = accepted
+expect page 1 text .bp_stats_replay_summary ~ Accepted: con-leche and con-ron (Lean
+expect page 1 text .bp_stats_replay_checker_con-leche ~ accepted the export
+expect page 1 text .bp_stats_replay_checker_con-ron ~ accepted the export
 quit
