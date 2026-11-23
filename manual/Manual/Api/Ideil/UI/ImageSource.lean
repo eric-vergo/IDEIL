@@ -71,8 +71,6 @@ tag := "api-Ideil.UI.ImageSource-defs"
 
 {apiDecl Ideil.UI.ImageSource.read?}
 
-{apiDecl Ideil.UI.ImageSource.manifestVerdict}
-
 {apiDecl Ideil.UI.ImageSource.shown}
 
 {apiDecl Ideil.UI.ImageSource.shortFingerprint}

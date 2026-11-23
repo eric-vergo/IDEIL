@@ -62,6 +62,8 @@ tag := "api-Ideil.UI.RunImage-defs"
 
 {apiDecl Ideil.UI.State.imageProbedMsg}
 
+{apiDecl Ideil.UI.State.imagesChangedMsg}
+
 {apiDecl Ideil.UI.State.imageAct}
 
 {apiDecl Ideil.UI.State.imageKey}

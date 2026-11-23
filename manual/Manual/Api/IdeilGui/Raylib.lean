@@ -166,6 +166,8 @@ tag := "api-IdeilGui.Raylib-defs"
 
 {apiDecl IdeilGui.Raylib.rlImage}
 
+{apiDecl IdeilGui.Raylib.rlImagePut}
+
 {apiDecl IdeilGui.Raylib.webShown}
 
 {apiDecl IdeilGui.Raylib.webHoles}

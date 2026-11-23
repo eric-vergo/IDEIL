@@ -41,6 +41,7 @@ import Manual.Api.Ideil.UI.HoverFlow
 import Manual.Api.Ideil.UI.HoverItems
 import Manual.Api.Ideil.UI.IconGap
 import Manual.Api.Ideil.UI.Image
+import Manual.Api.Ideil.UI.ImageManifest
 import Manual.Api.Ideil.UI.ImageSource
 import Manual.Api.Ideil.UI.Infoview
 import Manual.Api.Ideil.UI.KeyMap
@@ -292,6 +293,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.HoverItems"}[`Ideil.UI.HoverItems`] — The pixel hover's laid-out contents
 * {ref "api-Ideil.UI.IconGap"}[`Ideil.UI.IconGap`] — Icon–label gaps
 * {ref "api-Ideil.UI.Image"}[`Ideil.UI.Image`] — Images: header probing and the zoom state
+* {ref "api-Ideil.UI.ImageManifest"}[`Ideil.UI.ImageManifest`] — The manifest beside a generated
+  image
 * {ref "api-Ideil.UI.ImageSource"}[`Ideil.UI.ImageSource`] — The source record of a generated image
 * {ref "api-Ideil.UI.Infoview"}[`Ideil.UI.Infoview`] — Infoview
 * {ref "api-Ideil.UI.KeyMap"}[`Ideil.UI.KeyMap`] — Key map
@@ -599,6 +602,8 @@ modules, with the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.IconGap}
 
 {include 1 Manual.Api.Ideil.UI.Image}
+
+{include 1 Manual.Api.Ideil.UI.ImageManifest}
 
 {include 1 Manual.Api.Ideil.UI.ImageSource}
 
