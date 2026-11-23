@@ -287,7 +287,17 @@ declaration records) with con-leche", "con-leche ran for 11 s, at most 461 MiB o
 Apple M2 Ultra, 64 GiB, 24 cores (so `--jobs=8` for each checker), Lean 4.35.0, November 2026. Times and peaks
 are the generator's own progress lines (memory sampled twice a second).
 
-@MEASUREMENTS@
+Load averages of 7 to 24 from other work on the machine during these runs.
+
+| Project | Roots | Constants (declaration records) | Export | Worker | `con-leche` | `con-ron` | Site build, first / unchanged |
+|---|---|---|---|---|---|---|---|
+| Rokicki's constant (`vbp build`) | 82 and the judged theorem | 59,247 (57,135) | 381 MiB | 32 s, 1,055 MiB | 11 s, 461 MiB | 6 s, 717 MiB | 213 s (VersoBlueprint rebuilt at the new pin) / 152 s (worker 51 s, checkers skipped: "an identical export (381 MiB) was accepted by both checkers before") |
+| `tests/fixtures/replay-states` (site from code, `ideil-engine --code-site` with the bundled generator) | 5 | 91 (5 of the project, 86 of Lean's own library) | | | | | 4.6 s for the whole generation |
+
+Every state of the replay flow generates and reads its site in 10 to 14 s, the page view included, at a
+load average under 12. The other projects measured with the one-checker replay (the example port,
+Noperthedron, a copy of the Prime Number Theorem project) were not measured again: their test copies on this
+machine are damaged or not built.
 
 ## What is tested and what is proved
 
