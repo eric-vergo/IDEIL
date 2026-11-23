@@ -11,7 +11,7 @@
 #     500,001-line file (Go to File Enter to its text, 30 keys at its end) and a file of 500,001 declarations (keys at
 #     its start, middle and end, a far jump), driven here.
 #   --rok DIR   M5 file open and elaboration, M7 goals after a cursor move, M8 memory and M9 with the file checked,
-#     on DIR, an APFS copy of /tmp/rok5 (RokickiConstant/PartialSums.lean, the infoview open).
+#     on DIR, an APFS copy of /tmp/rok6 (RokickiConstant/PartialSums.lean, the infoview open).
 #   --pfm DIR   M10: the goal-latency probe (ideil-engine --engine supervised --goals 13:4 on Check/Sched.lean,
 #     written into DIR, an APFS copy of /tmp/ideil-preflight-mathlib) idle and beside 24 default-class burners,
 #     --m10-runs each (default 5); scripted keys with and without the burners.

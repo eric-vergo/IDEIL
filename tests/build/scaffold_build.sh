@@ -11,7 +11,7 @@
 #      hostile data;
 #   2. `ideil-engine --create-blueprint` writes `blueprint/` (exit 0, `created:`);
 #   3. the forks' packages are put into the new folder's `.lake/packages` offline (APFS copies of
-#      checkouts at the pinned revisions: the project's generator folder, else /tmp/rok5), then
+#      checkouts at the pinned revisions: the project's generator folder, else /tmp/rok6), then
 #      `lake build` and `lake exe vbp build --output _out/site --reproducible` run there;
 #   4. every hostile text is on the rendered pages as written (HTML unescaped, white space folded,
 #      control characters dropped), formulas as TeX in their math elements, code spans as code;
@@ -118,7 +118,7 @@ common = subprocess.run(["git", "-C", root, "rev-parse", "--path-format=absolute
                         capture_output=True, text=True).stdout.strip()
 main = os.path.dirname(common) if common else root
 sources = [os.path.join(main, "generator", ".lake", "packages"),
-           os.path.join(root, "generator", ".lake", "packages"), "/tmp/rok5/.lake/packages"]
+           os.path.join(root, "generator", ".lake", "packages"), "/tmp/rok6/.lake/packages"]
 def head(d):
     r = subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None

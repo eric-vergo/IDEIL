@@ -538,7 +538,7 @@ def realGenerator? : IO (Option Ideil.Project.SiteGenerator.Generator) := do
   let runtime := (← elanHome) / "toolchains" / elanDirName ideilToolchain / "lib" / "lean"
   if (← lib.pathExists) && (← launcher.pathExists) && (← runtime.pathExists) then
     return some { cmd := launcher, pre := #[runtime.toString, lib.toString], origin := .app }
-  let vbp : System.FilePath := "/tmp/rok5/.lake/packages/VersoBlueprint/.lake/build/bin/vbp"
+  let vbp : System.FilePath := "/tmp/rok6/.lake/packages/VersoBlueprint/.lake/build/bin/vbp"
   if ← vbp.pathExists then return some { cmd := vbp, origin := .project }
   return none
 
@@ -562,7 +562,7 @@ def moduleDocs (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tm
     (!rb.ok && (rb.message.splitOn "exited with code 1: no module in the data: X").length == 2)
     rb.message
   match ← realGenerator? with
-  | none => ck check "module docs: SKIP (no generator built in this checkout or at /tmp/rok5)" true
+  | none => ck check "module docs: SKIP (no generator built in this checkout or at /tmp/rok6)" true
   | some g =>
     let r ← CodeSite.generate proj (gen? := some g) (cache? := some (tmp / "cache"))
     let chapter ← match r.dir? with

@@ -119,7 +119,7 @@ instance : BEq ElanToolchain.Pick where
 
 /-- The installed toolchain folders of the pure checks. -/
 def installed : Array String :=
-  #["leanprover--lean4---v4.8.0", "leanprover--lean4---v4.36.0", "leanprover--lean4---v4.34.1",
+  #["leanprover--lean4---v4.8.0", "leanprover--lean4---v4.35.0", "leanprover--lean4---v4.34.1",
     "leanprover--lean4---v4.36.0-rc2", "leanprover--lean4-nightly---nightly-2025-01-02",
     "leanprover--lean4-nightly---nightly-2025-03-01"]
 
@@ -141,7 +141,7 @@ def elanPure (check : Check) : IO Unit := do
      ElanToolchain.normalise "leanprover/lean4:v4.8.0" == "leanprover/lean4:v4.8.0") ""
   let rc (c : String) := ElanToolchain.resolveChannel (ElanToolchain.normalise c) installed
   check "elan: stable is the newest installed release, beta may be a candidate, nightly the newest"
-    (rc "stable" == some "leanprover/lean4:v4.36.0" &&
+    (rc "stable" == some "leanprover/lean4:v4.35.0" &&
      rc "beta" == some "leanprover/lean4:v4.36.0-rc2" &&
      rc "nightly" == some "leanprover/lean4-nightly:nightly-2025-03-01" &&
      rc "v4.8.0" == some "leanprover/lean4:v4.8.0" &&

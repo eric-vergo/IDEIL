@@ -55,6 +55,8 @@ tag := "api-Ideil.Kernel.Verify-defs"
 
 {apiDecl Ideil.Kernel.Verify.exportNdjson}
 
+{apiDecl Ideil.Kernel.Verify.Census.declarations}
+
 {apiDecl Ideil.Kernel.Verify.declKeys}
 
 {apiDecl Ideil.Kernel.Verify.census}

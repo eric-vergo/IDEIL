@@ -658,11 +658,11 @@ fi  # nested
 if lane rok; then
 # a real project whose manifest names a package with guillemets (`«verso-slides»`, Lake's
 # directory `verso-slides`): the supervised engine opens a Rokicki file with ZERO diagnostics (no `unknown module
-# prefix`), and a scratch file in the project gets Mathlib's `norm_num` answer. On an APFS clone of /tmp/rok5 (never
-# the original); skipped when /tmp/rok5 is absent.
-if [ -f /tmp/rok5/lake-manifest.json ] && [ -d /tmp/rok5/.lake/packages/verso-slides ]; then
+# prefix`), and a scratch file in the project gets Mathlib's `norm_num` answer. On an APFS clone of /tmp/rok6 (never
+# the original); skipped when /tmp/rok6 is absent.
+if [ -f /tmp/rok6/lake-manifest.json ] && [ -d /tmp/rok6/.lake/packages/verso-slides ]; then
   rk="$(cd "$(mktemp -d /tmp/ideil-rok.XXXXXX)" && pwd -P)"
-  cp -c -R /tmp/rok5 "$rk/rok" 2>/dev/null || cp -R /tmp/rok5 "$rk/rok"
+  cp -c -R /tmp/rok6 "$rk/rok" 2>/dev/null || cp -R /tmp/rok6 "$rk/rok"
   "$bin" --engine supervised --timeout 300000 --diags "$rk/rok/RokickiConstant/Defs.lean" >"$out/rok-defs.diags" 2>"$out/rok-defs.diags.err"
   if [ ! -s "$out/rok-defs.diags" ] && ! grep -q "not downloaded" "$out/rok-defs.diags.err"; then pass=$((pass+1)); else
     fail=$((fail+1)); echo "FAIL rok Defs.lean [supervised]: want zero diagnostics"; sed 's/^/    /' "$out/rok-defs.diags" "$out/rok-defs.diags.err" | head -20; fi
@@ -683,7 +683,7 @@ if [ -f /tmp/rok5/lake-manifest.json ] && [ -d /tmp/rok5/.lake/packages/verso-sl
   done
   rm -rf "$rk"
 else
-  echo "SKIP rok (real project: /tmp/rok5 absent)"
+  echo "SKIP rok (real project: /tmp/rok6 absent)"
 fi
 fi  # rok
 if lane oldtc; then

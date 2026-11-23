@@ -18,7 +18,7 @@
 #   3. manual/.lake/packages (verso, subverso and the dependencies they share with the manual);
 #   4. this checkout's own .lake/packages (pilean, leantex);
 #   5. the clones beside this repository (../verso, ../subverso, ../verso-blueprint, ../PILean);
-#   6. the shared test projects' packages (/tmp/rok5, /tmp/noper5).
+#   6. the shared test projects' packages (/tmp/rok6, /tmp/noper5).
 # A checkout at the pinned revision with no local changes is copied as an APFS clone (its build
 # comes with it); a git repository that holds the revision is cloned locally and checked out at
 # it; a partial clone (one that fetches files on demand) is never a source, and git is told not to
@@ -107,7 +107,7 @@ candidates() {
     VersoBlueprint) echo "$(dirname "$root")/verso-blueprint" ;;
     pilean) echo "$(dirname "$root")/PILean" ;;
   esac
-  echo "/tmp/rok5/.lake/packages/$d"; echo "/tmp/noper5/.lake/packages/$d"
+  echo "/tmp/rok6/.lake/packages/$d"; echo "/tmp/noper5/.lake/packages/$d"
 }
 # at_rev DIR REV: whether DIR is a git checkout at REV with no local changes.
 at_rev() {

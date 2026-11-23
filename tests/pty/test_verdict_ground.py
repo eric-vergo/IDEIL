@@ -68,7 +68,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness_py import App, load_bound  # noqa: E402
 
 TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
-OTHER_TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
+OTHER_TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
 NEXT_TAB = "<F1>Next Tab<Enter>"
 TWO_LIBS = ('name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n'
             '[[lean_lib]]\nname = "C"\n')

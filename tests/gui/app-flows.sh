@@ -144,9 +144,9 @@ for f in $flows; do
       cp tests/fixtures/web/served-policy.html "$w/proj/_out/site/html-multi/index.html"
       run served_policy "$w/proj" "$(bpenv "$w")" tests/fixtures/blueprint/A.lean && rm -rf "$w"
       # a real site whose graph page has one more inline script in its body: it does not run, the page works
-      if [ -f /tmp/rok5/_out/site/html-multi/Dependency-Graph/index.html ]; then
+      if [ -f /tmp/rok6/_out/site/html-multi/Dependency-Graph/index.html ]; then
         w="$(mktemp -d /tmp/ideil-app-policy.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-        bash tests/gui/site-copy.sh /tmp/rok5 "$w"
+        bash tests/gui/site-copy.sh /tmp/rok6 "$w"
         bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null; elan_stub "$w/fake/elan"  # a fake toolchain, as for noper
         g="$w/proj/_out/site/html-multi/Dependency-Graph/index.html"
         python3 -I -c 'import sys; p = sys.argv[1]; s = open(p).read(); i = s.rindex("</body>")
@@ -154,14 +154,14 @@ open(p, "w").write(s[:i] + "<p>text</p><script id=\"probe-body-script\">window._
         mkdir -p "$w/work"
         run served_policy_site "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" \
           "$w/proj" && rm -rf "$w"
-      else echo "app-flows: policy site SKIP (no built site at /tmp/rok5/_out/site)"; fi
+      else echo "app-flows: policy site SKIP (no built site at /tmp/rok6/_out/site)"; fi
       unset GUI_DRIVE_BIN ;;
     staticmath)  # formulas typeset when the site was built (inline SVG, no script) on a copy of the Rokicki site,
       # in IDEiL's web view under the site server's content policy: drawn, sized, in the text colour of both themes,
       # and nothing refused; the runner puts the policy's refusal recorder first in each page's head, as for figures
-      if grep -qs bp_math_static /tmp/rok5/_out/site/html-multi/Binary-expansions-of-rational-numbers/index.html; then
+      if grep -qs bp_math_static /tmp/rok6/_out/site/html-multi/Binary-expansions-of-rational-numbers/index.html; then
         w="$(mktemp -d /tmp/ideil-app-staticmath.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-        bash tests/gui/site-copy.sh /tmp/rok5 "$w"
+        bash tests/gui/site-copy.sh /tmp/rok6 "$w"
         bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
         python3 -I - "$w/proj/_out/site/html-multi" <<'PY'
 import pathlib, sys
@@ -177,7 +177,7 @@ PY
         touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"; mkdir -p "$w/work"
         run web_static_math "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" &&
           rm -rf "$w"
-      else echo "app-flows: staticmath SKIP (no build-time math in /tmp/rok5/_out/site)"; fi ;;
+      else echo "app-flows: staticmath SKIP (no build-time math in /tmp/rok6/_out/site)"; fi ;;
     docs)  # the manual and the books under the site server's policy (not in the default: it needs the built manual,
       # APP_FLOWS_DOCS, default manual/_out/html-multi, and built books with the Reference, APP_FLOWS_BOOKS, default
       # .lake/books/site): search pages, a hover, formulas, nothing fetched from elsewhere, the Library's Open
@@ -218,8 +218,8 @@ PY
       else echo "app-flows: noper SKIP (no built site at /tmp/noper5/_out/site)"; fi ;;
     nodeview)  # the dependency graph's node view on the real sites (WebKit): statement beside Lean, Lean alone,
       # lean: links, the toolbar's Lean on #node=, light and dark; the copy trusted (IDEIL_TRUST) and its site
-      # fresh; APP_FLOWS_NODEVIEW_PROJECTS (default /tmp/rok5 /tmp/noper5)
-      for pj in ${APP_FLOWS_NODEVIEW_PROJECTS:-/tmp/rok5 /tmp/noper5}; do
+      # fresh; APP_FLOWS_NODEVIEW_PROJECTS (default /tmp/rok6 /tmp/noper5)
+      for pj in ${APP_FLOWS_NODEVIEW_PROJECTS:-/tmp/rok6 /tmp/noper5}; do
         nm="$(basename "$pj")"
         if [ ! -f "$pj/_out/site/html-multi/-verso-data/blueprint-node-views.json" ]; then
           echo "app-flows: nodeview $nm SKIP (no node views in $pj/_out/site)"; continue; fi
@@ -282,7 +282,7 @@ PY
       # dependencies are git repositories made here and cloned by Lake from their folders (git limited to local
       # transports). The generator is IDEIL_BLUEPRINT_GENERATOR (default the Rokicki copy's VersoBlueprint build);
       # SKIP without one whose replay runs two checkers. APP_FLOWS_REPLAY_STATES: the states to run (default all).
-      gen="${IDEIL_BLUEPRINT_GENERATOR:-/tmp/rok5/.lake/packages/VersoBlueprint/.lake/build/bin/vbp}"
+      gen="${IDEIL_BLUEPRINT_GENERATOR:-/tmp/rok6/.lake/packages/VersoBlueprint/.lake/build/bin/vbp}"
       if ! { [ -x "$gen" ] && "$gen" code-site --help 2>&1 | grep -q -- --no-kernel-replay &&
              grep -q VERSO_BLUEPRINT_CON_RON "$gen" 2>/dev/null; }; then
         echo "app-flows: replay SKIP (no vbp whose code-site runs a two-checker kernel replay: $gen)"; continue; fi
@@ -443,8 +443,8 @@ PY
       done ;;
     stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the
       # headline card (Rokicki's challenge) or the hint (no challenge), light and dark, the Summary link; the copy is
-      # trusted (IDEIL_TRUST). APP_FLOWS_STATS_PROJECTS (default /tmp/rok5 /tmp/noper5)
-      for pj in ${APP_FLOWS_STATS_PROJECTS:-/tmp/rok5 /tmp/noper5}; do
+      # trusted (IDEIL_TRUST). APP_FLOWS_STATS_PROJECTS (default /tmp/rok6 /tmp/noper5)
+      for pj in ${APP_FLOWS_STATS_PROJECTS:-/tmp/rok6 /tmp/noper5}; do
         nm="$(basename "$pj")"
         if [ ! -f "$pj/_out/site/html-multi/Project-Stats/index.html" ]; then
           echo "app-flows: stats $nm SKIP (no Project Stats page in $pj/_out/site)"; continue; fi
@@ -454,7 +454,7 @@ PY
         mkdir -p "$w/work"
         # the counts the page must show, for the projects whose numbers are known
         case "$nm" in
-          rok5*) numbers="58 nodes|18|2,133|95" ;;
+          rok6*) numbers="58 nodes|18|2,133|95" ;;
           noper5*) numbers="69 nodes|165|13,616|876" ;;
           *) numbers="" ;;
         esac
@@ -483,8 +483,8 @@ PY
     sitemarks)  # whose rules a served written blueprint's marks follow, in IDEiL's slim row (WebKit): a copy of a site
       # the fork built (its Project Stats page of the two-checker generator's schema 7: no frame line), the same site
       # with the page's schema made 6 (an older generator: the line, with that reason), and without the page (the
-      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok5) must hold a site with a schema-7 page.
-      pj="${APP_FLOWS_SITEMARKS_PROJECT:-/tmp/rok5}"
+      # line: no record). APP_FLOWS_SITEMARKS_PROJECT (default /tmp/rok6) must hold a site with a schema-7 page.
+      pj="${APP_FLOWS_SITEMARKS_PROJECT:-/tmp/rok6}"
       if ! grep -q 'data-bp-schema-version="7"' "$pj/_out/site/html-multi/Project-Stats/index.html" 2>/dev/null; then
         echo "app-flows: sitemarks SKIP (no Project Stats page of schema 7 in $pj/_out/site)"; continue; fi
       for st in fork oldschema nostats; do
@@ -531,9 +531,9 @@ PY
       # a restricted folder gets the trust prompt and no site. Each project
       # is an APFS clone of a built one, trusted (IDEIL_TRUST); `stmt` is a copy of tests/fixtures/codesite-stmt
       # built here; the generator is IDEIL_BLUEPRINT_GENERATOR (default
-      # the clone's own VersoBlueprint build, else the Rokicki project's). APP_FLOWS_CODESITE_PROJECTS (default /tmp/rok5
+      # the clone's own VersoBlueprint build, else the Rokicki project's). APP_FLOWS_CODESITE_PROJECTS (default /tmp/rok6
       # /tmp/noper5 /tmp/pnt7 stmt)
-      for pj in ${APP_FLOWS_CODESITE_PROJECTS:-/tmp/rok5 /tmp/noper5 /tmp/pnt7 stmt}; do
+      for pj in ${APP_FLOWS_CODESITE_PROJECTS:-/tmp/rok6 /tmp/noper5 /tmp/pnt7 stmt}; do
         nm="$(basename "$pj")"
         w="$(mktemp -d /tmp/ideil-app-codesite.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         if [ "$pj" = stmt ]; then
@@ -548,13 +548,13 @@ PY
         if [ ! -d "$w/proj/.lake/build/lib/lean" ]; then echo "app-flows: FAIL (codesite $nm: not built)"; fail=1; continue; fi
         mkdir -p "$w/work" "$w/work-r"; printf '%s\n' "$w/proj" > "$w/trust"; : > "$w/trust-empty"
         gen="${IDEIL_BLUEPRINT_GENERATOR:-}"
-        for g in "$w/proj/.lake/packages/VersoBlueprint/.lake/build/bin/vbp" /tmp/rok5/.lake/packages/VersoBlueprint/.lake/build/bin/vbp; do
+        for g in "$w/proj/.lake/packages/VersoBlueprint/.lake/build/bin/vbp" /tmp/rok6/.lake/packages/VersoBlueprint/.lake/build/bin/vbp; do
           [ -z "$gen" ] && [ -x "$g" ] && "$g" code-site --help >/dev/null 2>&1 && gen="$g"; done
         if [ -z "$gen" ]; then echo "app-flows: codesite $nm SKIP (no vbp with code-site)"; rm -rf "$w"; continue; fi
         # the probe declaration: a public theorem of a known module, else of the first module that has one
         # (layout: its node view, `both` when it has an informal statement); snode: one with a statement
         case "$nm" in
-          rok5*) node=RokickiConstant.tendsto_exp_re_of_exp_eq_LFunction; file=RokickiConstant/CharacterSums.lean
+          rok6*) node=RokickiConstant.tendsto_exp_re_of_exp_eq_LFunction; file=RokickiConstant/CharacterSums.lean
             layout=both; snode=RokickiConstant.tendsto_exp_re_of_exp_eq_LFunction ;;
           noper5*) node=Cayley.vIdx_surj; file=Noperthedron/Cayley/Soundness/Approx.lean
             layout=lean; snode=Cayley.cTab_err ;;
@@ -568,7 +568,7 @@ PY
 type Blueprint: Open Site Generated from Code
 key Enter'
         else open='menu Blueprint Open'; fi
-        fresh=0; case "$nm" in rok5*) fresh=1 ;; esac
+        fresh=0; case "$nm" in rok6*) fresh=1 ;; esac
         python3 -I - tests/gui/web_codesite.txt "$w/work/web_codesite.txt" "$nm" "$open" "$node" "$file" "$fresh" "$layout" "$snode" <<'PY'
 import sys
 """Fill in the codesite flow's template: the shots' name, the open, the probes, the #FRESH lines."""
@@ -623,7 +623,7 @@ PY
         fi
         if [ -n "$(find "$w/proj" -name 'code-site.json' -o -name 'site.json' -newer "$w/trust" 2>/dev/null | grep -v '/.lake/' | head -1)" ]; then
           echo "app-flows: FAIL (codesite $nm: data written into the project)"; fail=1; ok=0; fi
-        case "$nm" in rok5*)
+        case "$nm" in rok6*)
           run web_codesite_restricted "$w/work-r" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust-empty IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp-r" "$w/proj" || ok=0
           [ -d "$w/autobp-r" ] && { echo "app-flows: FAIL (codesite restricted: the extraction ran)"; fail=1; ok=0; } ;;
         esac
@@ -634,8 +634,8 @@ PY
       # trusted, with the data of its generated site made beforehand by `ideil-engine --code-site`; the palette command
       # asks for blueprint-2, Create writes it and opens its BlueprintMain.lean; with blueprint-2/ as the open folder
       # Blueprint: Build and Blueprint: Open build and show its site, whose chapter list and node pages are the project's; the project's own files are
-      # unchanged (a hash of each, outside blueprint-2/ and .lake). APP_FLOWS_SCAFFOLD_PROJECT (default /tmp/rok5)
-      pj="${APP_FLOWS_SCAFFOLD_PROJECT:-/tmp/rok5}"
+      # unchanged (a hash of each, outside blueprint-2/ and .lake). APP_FLOWS_SCAFFOLD_PROJECT (default /tmp/rok6)
+      pj="${APP_FLOWS_SCAFFOLD_PROJECT:-/tmp/rok6}"
       if [ ! -d "$pj/.lake/build/lib/lean" ] || [ ! -x .lake/build/bin/ideil-engine ]; then
         echo "app-flows: scaffold SKIP (not built: $pj, or ideil-engine)"; continue; fi
       w="$(mktemp -d /tmp/ideil-app-scaffold.XXXXXX)"; w="$(cd "$w" && pwd -P)"

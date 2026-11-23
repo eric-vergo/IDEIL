@@ -165,7 +165,7 @@ def run (check : Check) : IO Unit := do
     s!"{pruned.map (·.compress)}"
   -- on a real site, the graph nodes' declarations are those of the whole manifest, read once
   let rokManifest : System.FilePath :=
-    "/tmp/rok5/_out/site/html-multi/-verso-data/blueprint-manifest.json"
+    "/tmp/rok6/_out/site/html-multi/-verso-data/blueprint-manifest.json"
   if ← Ideil.Rt.IO.fileExists rokManifest then
     let full ← Ideil.Rt.IO.readFile rokManifest
     let reference : Array (String × Array String) := Id.run do
@@ -187,7 +187,7 @@ def run (check : Check) : IO Unit := do
     let first ← Ideil.Project.BlueprintAnchors.graphNodeDeclsOf rokManifest
     let cached ← Ideil.Project.BlueprintAnchors.graphDeclsCache.get
     let again ← Ideil.Project.BlueprintAnchors.graphNodeDeclsOf rokManifest
-    check "real site (/tmp/rok5): the graph nodes' declarations as from the whole manifest, kept"
+    check "real site (/tmp/rok6): the graph nodes' declarations as from the whole manifest, kept"
       (first == reference && !first.isEmpty && again == first &&
         (cached.map (·.1)) == some rokManifest.toString) s!"{first.size} {reference.size}"
   -- 5. the stable port

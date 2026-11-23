@@ -11,7 +11,7 @@
 #   3. a package folder at another revision or with local changes is replaced by the pinned one;
 #   4. --pins prints the pinned revision;
 #   5. the real generator/lake-manifest.json pins verso-blueprint, verso, subverso and PILean at the
-#      revisions the shared test projects' manifests name (when /tmp/rok5 is there).
+#      revisions the shared test projects' manifests name (when /tmp/rok6 is there).
 #   bash tests/build/generator_build.sh
 # Exit status: 0 when every check passes, 1 otherwise (each failure named).
 # Shell, not Lean: it drives a shell script, git and lake on scratch trees.
@@ -84,13 +84,13 @@ echo "== --pins"
 ok "prints the pin" [ "$(bash "$t/scripts/generator-build.sh" --pins)" = "fake $rev" ]
 
 echo "== the real pins are the shared test projects'"
-if [ -f /tmp/rok5/lake-manifest.json ]; then
+if [ -f /tmp/rok6/lake-manifest.json ]; then
   for n in VersoBlueprint verso subverso pilean; do
     want="$(python3 -I -c 'import json, sys
-print(next(p["rev"] for p in json.load(open(sys.argv[1]))["packages"] if p["name"] == sys.argv[2]))' /tmp/rok5/lake-manifest.json "$n")"
+print(next(p["rev"] for p in json.load(open(sys.argv[1]))["packages"] if p["name"] == sys.argv[2]))' /tmp/rok6/lake-manifest.json "$n")"
     ok "$n $want" [ "$(bash scripts/generator-build.sh --pins | awk -v n="$n" '$1 == n { print $2 }')" = "$want" ]
   done
-else echo "  skip (no /tmp/rok5)"; fi
+else echo "  skip (no /tmp/rok6)"; fi
 
 [ "$fail" = 0 ] && echo "generator_build: PASS" || echo "generator_build: FAIL"
 exit "$fail"

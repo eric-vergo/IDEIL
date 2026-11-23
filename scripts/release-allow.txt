@@ -168,7 +168,7 @@ tag tests/fixtures/autobp/AutoBpFix/* ^Dup\d$
 # The large fixtures by their size (5,001 and 50,001 lines).
 tag * ^big50?k$
 # The test projects the suites look for under /tmp, by their folder names.
-tag * ^(rok5|noper5|pnt7)$
+tag * ^(rok5|rok6|noper5|pnt7)$
 # The tests' own data: paths a check plants or expects not to exist, SVG path commands, byte
 # values, the designer's ladder, line labels and editor groups the product shows, Mathematics in
 # Lean's chapter files, a Lean name of a real project, fixture names of a duplicate and a search.

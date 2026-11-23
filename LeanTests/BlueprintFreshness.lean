@@ -31,7 +31,7 @@ Checks for blueprint freshness (whether the built site is stale), run from `Lean
    the status item and the banner; the build's end reloads only the tabs whose page changed and
    puts their scroll back on the next load; failure / cancel; rebuild on save (2 s debounce,
    queued during a build); Rebuild (force); the toggle and its config key; the status item's menu.
-5. The real projects (`/tmp/noper5`, `/tmp/rok5`) when they are there: the fingerprint is computed
+5. The real projects (`/tmp/noper5`, `/tmp/rok6`) when they are there: the fingerprint is computed
    in well under a second and a second computation reads no file (skipped otherwise).
 
 ## References
@@ -241,7 +241,7 @@ private def project (check : Check) : IO Unit := do
       (write (root / "lake-manifest.json")
       "{\"version\": \"1.1.0\", \"packages\": [{\"type\": \"path\", \"name\": \"pkg\", \"dir\": \
         \"./pkg\"}, {\"type\": \"git\", \"name\": \"VersoBlueprint\", \"rev\": \"aaa\"}]}\n") none
-    flip "lean-toolchain" (write (root / "lean-toolchain") "leanprover/lean4:v4.36.0\n")
+    flip "lean-toolchain" (write (root / "lean-toolchain") "leanprover/lean4:v4.35.0\n")
       (write (root / "lean-toolchain") "leanprover/lean4:v4.36.0\n") none
     flip "the lakefile"
       (write (root / "lakefile.toml")
@@ -549,10 +549,10 @@ private def reducer (check : Check) : IO Unit := do
     ((RunBlueprintFresh.bannerJs "stale" "a \"b\" <c>").contains "ideil-bp-banner" &&
     (RunBlueprintFresh.jsStr "a\"b\n<") == "\"a\\\"b\\n\\u003c\"") ""
 
-/-- The real projects, when there (`/tmp/noper5`, `/tmp/rok5`): compute (cold, then warm). A
+/-- The real projects, when there (`/tmp/noper5`, `/tmp/rok6`): compute (cold, then warm). A
 timing unit: the timing stage of `scripts/qa.sh` runs it. -/
 def realTiming (check : Check) : IO Unit := do
-  for (name, dir) in [("Noperthedron", "/tmp/noper5"), ("Rokicki", "/tmp/rok5")] do
+  for (name, dir) in [("Noperthedron", "/tmp/noper5"), ("Rokicki", "/tmp/rok6")] do
     unless ← Ideil.Rt.IO.fileExists (dir ++ "/lakefile.lean") <||> Ideil.Rt.IO.fileExists
       (dir ++ "/lakefile.toml") do continue
     let some ws ← find? dir | continue

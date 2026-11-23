@@ -4,7 +4,7 @@
 # One measured session of the VS Code side of the parity harness, with every guard around it:
 #   bash tests/parity/vscode/run.sh <session> [--runs N] [--project DIR] [--out DIR]
 # Sessions (metrics.mjs): prepare, probe, launch (M4), feel (M1 M2 M3), large (M6), lean (M5 M7 M8
-# M9 M10; --project an APFS copy of /tmp/rok5), load (M10 alone; same), pnt (M11 M12; --project a
+# M9 M10; --project an APFS copy of /tmp/rok6), load (M10 alone; same), pnt (M11 M12; --project a
 # copy of /tmp/pnt7), hotexit (no measurement, no timing lock: VS Code's hot exit observed, hotexit.mjs),
 # quitdialog (as hotexit: a quit while a modal dialog is open),
 # scrollobs and smoothobs (observations of scrolling; no timing lock).

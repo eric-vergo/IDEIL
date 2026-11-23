@@ -30,7 +30,7 @@ open Ideil.Core Ideil.Term Ideil.UI IdeilGui
 open LeanTests.Support (Check withTempDir)
 
 /-- manifest names → Lake's package directories, on Rokicki's and Noperthedron's
-manifests (`tests/fixtures/manifests`, copies of `/tmp/rok5` / `/tmp/noper5`). -/
+manifests (`tests/fixtures/manifests`, copies of `/tmp/rok6` / `/tmp/noper5`). -/
 def packageDirs (check : Check) : IO Unit := do
   check "lakePackageDirName: guillemets dropped, plain names kept"
     (Ideil.Project.lakePackageDirName "«verso-slides»" == "verso-slides" &&

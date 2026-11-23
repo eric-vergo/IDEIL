@@ -284,7 +284,7 @@ if [ "$built" = 1 ]; then
   job trust-marker "bash tests/gui/app-flows.sh $(printf %q "$L/trust-marker") trust"
   job trust-fsmonitor "bash tests/gui/app-flows.sh $(printf %q "$L/trust-fsmonitor") trust-fsmonitor"
   # the blueprint site generated from a project's build (tests/gui/app-flows.sh flow codesite, hidden
-  # instances) on APFS clones of the shared test projects (/tmp/rok5, /tmp/noper5, /tmp/pnt7; a missing one is
+  # instances) on APFS clones of the shared test projects (/tmp/rok6, /tmp/noper5, /tmp/pnt7; a missing one is
   # skipped): generated, opened, the graph drawn when the site was generated (its first drawing with no script, its
   # pan and zoom keys, a neighbourhood, on PrimeNumberTheoremAnd the notice for one not drawn and `#node=` from the
   # group view), a node view, the ego view, the search box, a hover in a source excerpt, and on Rokicki freshness
