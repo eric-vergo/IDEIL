@@ -201,7 +201,7 @@ private def refresh (check : Check) : IO Unit := do
   let g := LeanTests.CodeSiteUi.shown
   let gid := (g.codeSiteTabs[0]?.map (·.id)).getD 0
   let (g, _) := evs g [.app (.codeSiteChecked "/w/proj" false (some LeanTests.CodeSiteUi.siteDir)
-    (some "rebuilt: A"))]
+    (some (.rebuilt "A")))]
   let (_, cg) := evs g [.app (.codeSiteDone "/w/proj" true false "done"
     (some LeanTests.CodeSiteUi.siteDir))]
   check "statements refresh: a generated site's regeneration makes its tabs read them again"

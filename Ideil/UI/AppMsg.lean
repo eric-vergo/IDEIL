@@ -218,7 +218,7 @@ inductive AppMsg where
   site's pages when there is one, why it is out of date (`none`: up to date), and the source file
   of the project's Comparator challenge when it has one (its save asks for a check). -/
   | codeSiteChecked (root : System.FilePath) (verso : Bool) (dir? : Option System.FilePath)
-      (stale? : Option String) (challenge? : Option System.FilePath := none)
+      (stale? : Option SiteStale) (challenge? : Option System.FilePath := none)
   /-- `AppJob.codeSite root`: another running generation of the project holds its generation lock
   (`who` names it); this one did not start (`Ideil.Project.CodeSite.withGenerationLock`). -/
   | codeSiteBusy (root : System.FilePath) (who : String)

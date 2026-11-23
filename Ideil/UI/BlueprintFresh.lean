@@ -153,4 +153,47 @@ def staleLabel (chapters : Array String) (all : Bool) (n : Nat := 2) : String :=
   let shown := ", ".intercalate (names.extract 0 n).toList
   if names.size > n then s!"{shown} +{names.size - n}" else shown
 
+/-- Why a generated site is out of date (`Ideil.Project.CodeSite.check`), as data: whether such a
+site may be served is decided from the constructor (`SiteStale.unserved`), never from its words. -/
+inductive SiteStale where
+  /-- No cache folder for the project's site. -/
+  | noFolder
+  /-- No site was generated yet. -/
+  | notGenerated
+  /-- The site has no record of the generation that wrote it (or one of another format). -/
+  | noRecord
+  /-- The set of the project's built modules changed. -/
+  | modulesChanged
+  /-- Modules were built again (`names`: up to three, and how many more). -/
+  | rebuilt (names : String)
+  /-- The README, the licence or the Lean files changed. -/
+  | inputsChanged
+  /-- A file the informal statements were read from changed (`file`: its name). -/
+  | statementsChanged (file : String)
+  /-- Another generator wrote the site (an update of the app, the project's VersoBlueprint rebuilt). -/
+  | generatorChanged
+  /-- The check itself failed (`why`). -/
+  | checkFailed (why : String)
+deriving Repr, BEq, Inhabited
+
+/-- The words of a stale site's reason, as the message and the banner say them. -/
+def SiteStale.text : SiteStale → String
+  | .noFolder => "no cache folder"
+  | .notGenerated => "not generated yet"
+  | .noRecord => "no record of the last generation"
+  | .modulesChanged => "the built modules changed"
+  | .rebuilt names => s!"rebuilt: {names}"
+  | .inputsChanged => "the README, licence or Lean files changed"
+  | .statementsChanged file => s!"the informal statements' source changed: {file}"
+  | .generatorChanged => "the site generator changed"
+  | .checkFailed why => why
+
+/-- Whether a site out of date for this reason is shown only after it is generated again: one
+without a record, or one another generator wrote. Such a site's words, marks and colours come from
+a generator whose rules for "proved" may not be the current one's (an earlier generator's kernel
+replay), so it is not served while the new generation runs; any other stale site is. -/
+def SiteStale.unserved : SiteStale → Bool
+  | .noRecord | .generatorChanged => true
+  | _ => false
+
 end Ideil.UI

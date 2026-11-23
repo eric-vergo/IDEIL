@@ -156,15 +156,15 @@ def openCodeSite (s : State) (o : SiteOpen) (forced : Bool := false) : State × 
 
 /-- `AppMsg.codeSiteChecked`; `challenge?` is kept as `CodeSiteView.challengeSrc`. -/
 def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
-    (dir? : Option System.FilePath) (stale? : Option String)
+    (dir? : Option System.FilePath) (stale? : Option SiteStale)
     (challenge? : Option System.FilePath := none) : State × Array Cmd :=
   if root.toString != s.codeRoot.toString then (s, #[]) else
   -- a site another generator wrote, or one without a record, is not shown before it is generated
-  -- again (`codeSiteUnserved`)
-  let dir? := if stale?.any codeSiteUnserved then none else dir?
+  -- again (`SiteStale.unserved`)
+  let dir? := if stale?.any (·.unserved) then none else dir?
   let v := { s.codeView with checking := false, verso? := some verso,
                              dir := (dir?.map (·.toString)).getD
-                               (if stale?.any codeSiteUnserved then "" else s.codeView.dir),
+                               (if stale?.any (·.unserved) then "" else s.codeView.dir),
                              challengeSrc := (challenge?.map (·.toString)).getD "" }
   let s := s.withCode v
   match v.pending? with
@@ -182,7 +182,8 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
       let (s, cs) := (s.withCode { v with pending? := none }).serveCodeSite v.dir o
       match stale? with
       | some why =>
-        let (s, c2) := s.generateCodeSite false s!"Blueprint out of date ({why}): regenerating…"
+        let (s, c2) :=
+          s.generateCodeSite false s!"Blueprint out of date ({why.text}): regenerating…"
         (s.withCode { s.codeSite with stale? := some why }, cs ++ c2)
       | none => (s, cs)
   | none =>
@@ -190,10 +191,11 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
     -- detected blueprint is a Verso one regenerates nothing nobody asked for)
     match stale?, v.dir.isEmpty, s.codeSiteTabs.isEmpty with
     | some why, false, false =>
-      let (s, cs) := s.generateCodeSite false s!"Blueprint out of date ({why}): regenerating…"
+      let (s, cs) :=
+        s.generateCodeSite false s!"Blueprint out of date ({why.text}): regenerating…"
       let s := s.withCode { s.codeSite with stale? := some why }
       (s, cs ++ s.codeSiteBanner "building"
-        s!"⟳ Regenerating the blueprint ({why}): the pages reload when it is done")
+        s!"⟳ Regenerating the blueprint ({why.text}): the pages reload when it is done")
     | _, _, _ => (s, #[])
 
 /-- How long a generation that waits for another one waits before it is asked again (ms). -/
@@ -356,7 +358,8 @@ def codeSiteKick (s : State) (e : Ideil.Term.Event) (cmds : Array Cmd := #[]) :
     else if let some why := s.codeSite.stale? then
       if s.codeSite.generating && s.codeSiteTabs.any (·.id == id) then
         out := out.push (.io (.webTabEval id "banner-building" (RunBlueprintFresh.bannerJs
-          "building" s!"⟳ Regenerating the blueprint ({why}): the pages reload when it is done")))
+          "building"
+          s!"⟳ Regenerating the blueprint ({why.text}): the pages reload when it is done")))
   return (s, out)
 
 end State

@@ -146,21 +146,6 @@ structure SiteState where
   docsBooks : List String := []
 deriving Repr, BEq, Inhabited
 
-/-- Why a generated site is out of date when there is no record of the generation that wrote it
-(`Ideil.Project.CodeSite.check`). -/
-def codeSiteNoRecord : String := "no record of the last generation"
-
-/-- Why a generated site is out of date when another generator wrote it (an update of the app, the
-project's VersoBlueprint rebuilt). -/
-def codeSiteGeneratorChanged : String := "the site generator changed"
-
-/-- Whether a site out of date for `why` is shown only after it is generated again: one without a
-record, or one another generator wrote. Such a site's words, marks and colours come from a
-generator whose rules for "proved" may not be the current one's (an earlier generator's kernel
-replay), so it is not served while the new generation runs; any other stale site is. -/
-def codeSiteUnserved (why : String) : Bool :=
-  why == codeSiteNoRecord || why == codeSiteGeneratorChanged
-
 /-- The generated blueprint site of a project without a Verso blueprint
 (`Ideil/UI/RunCodeSite.lean`). -/
 structure CodeSiteView where
@@ -184,7 +169,7 @@ structure CodeSiteView where
   /-- An open refused in restricted mode, run once the folder is trusted. -/
   afterTrust? : Option SiteOpen := none
   /-- Why the site shown is out of date, while it is regenerated. -/
-  stale? : Option String := none
+  stale? : Option SiteStale := none
   /-- The Lake build was running at the last update (its end asks for a check). -/
   buildSeen : Bool := false
   /-- A Reveal in Blueprint waits for its node in the generated site. -/

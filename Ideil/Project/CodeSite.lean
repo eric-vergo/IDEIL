@@ -653,32 +653,33 @@ where
                  {replay}{headline}" }
 
 /-- Freshness of the generated site of the project `root` belongs to
-(`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not (no site yet or no record
-of this format, a module built again, a module built or gone, the files of the stats page, the
-files the informal statements were read from, the generator). `folder?` replaces the cache folder
+(`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not, as data
+(`Ideil.UI.SiteStale`: no site yet or no record of this format, a module built again, a module
+built or gone, the files of the stats page, the files the informal statements were read from, the
+generator). `folder?` replaces the cache folder
 (`folder?`, the tests) and `gen?` the generator found now (`generator?`, the tests). -/
 def check (root : FilePath) (folder? : Option FilePath := none)
-    (gen? : Option SiteGenerator.Generator := none) : IO (Option String) := do
+    (gen? : Option SiteGenerator.Generator := none) : IO (Option Ideil.UI.SiteStale) := do
   let some folder ← (match folder? with | some f => pure (some f) | none => CodeSite.folder? root)
-    | return some "no cache folder"
+    | return some .noFolder
   let root ← AutoBlueprint.projectRoot root
-  unless ← fileExists (siteDir folder / "index.html") do return some "not generated yet"
-  let some r ← loadRecord folder | return some Ideil.UI.codeSiteNoRecord
+  unless ← fileExists (siteDir folder / "index.html") do return some .notGenerated
+  let some r ← loadRecord folder | return some .noRecord
   let now ← keysOf root
-  if now.map (·.1) != r.keys.map (·.1) then return some "the built modules changed"
+  if now.map (·.1) != r.keys.map (·.1) then return some .modulesChanged
   let changed := now.filter fun (m, k) => r.keys.find? (·.1 == m) != some (m, k)
   unless changed.isEmpty do
     let names := (changed.extract 0 3).map (·.1)
-    return some s!"rebuilt: {", ".intercalate names.toList}\
-      {if changed.size > 3 then s!" +{changed.size - 3}" else ""}"
-  if (← inputsOf root) != r.inputs then return some "the README, licence or Lean files changed"
+    return some (.rebuilt s!"{", ".intercalate names.toList}\
+      {if changed.size > 3 then s!" +{changed.size - 3}" else ""}")
+  if (← inputsOf root) != r.inputs then return some .inputsChanged
   for (p, s) in r.statements do
     if (← stampOf p) != s then
-      return some s!"the informal statements' source changed: {(p : FilePath).fileName.getD p}"
+      return some (.statementsChanged ((p : FilePath).fileName.getD p))
   let now ← match gen? with
     | some g => generatorId g
     | none => currentGenerator root
-  if now != r.generator then return some Ideil.UI.codeSiteGeneratorChanged
+  if now != r.generator then return some .generatorChanged
   return none
 
 /-- Whether the project at `root` has a Verso blueprint (`Ideil.Project.versoMarker?`: a

@@ -50,8 +50,16 @@ open Lean
 /-- A trusted workspace `/w/proj` without a Verso blueprint (trust off: everything runs). -/
 def plain : State := base false
 
+/-- A stale reason of the tests: a module built again. -/
+def rebuiltX : Option SiteStale := some (.rebuilt "x")
+
+/-- The words of `Ideil.Project.CodeSite.check`'s answer (`SiteStale.text`). -/
+def checkText (root : System.FilePath) (folder? : Option System.FilePath := none)
+    (gen? : Option Ideil.Project.SiteGenerator.Generator := none) : IO (Option String) :=
+  return (← Ideil.Project.CodeSite.check root folder? gen?).map (·.text)
+
 /-- `s` after the shell answered that `/w/proj` has a generated site at `dir` (stale or not). -/
-def checked (s : State) (dir? : Option System.FilePath) (stale? : Option String := none)
+def checked (s : State) (dir? : Option System.FilePath) (stale? : Option SiteStale := none)
     (verso := false) : State × Array Cmd :=
   evs s [.app (.codeSiteChecked "/w/proj" verso dir? stale?)]
 
@@ -139,12 +147,16 @@ private def unserved (check : Check) : IO Unit := do
   let (s, _) := cmd plain .blueprintOpen
   let serves (cs : Array Cmd) := hasJob cs (· matches .serveCodeSite ..)
   let gens (cs : Array Cmd) := hasJob cs (· matches .codeSite ..)
-  let (_, gen) := checked s (some siteDir) (some codeSiteGeneratorChanged)
-  let (_, none') := checked s (some siteDir) (some codeSiteNoRecord)
-  let (_, rebuilt) := checked s (some siteDir) (some "rebuilt: A")
+  let (_, gen) := checked s (some siteDir) (some .generatorChanged)
+  let (_, none') := checked s (some siteDir) (some .noRecord)
+  let (_, rebuilt) := checked s (some siteDir) (some (.rebuilt "A"))
+  -- decided by the reason's constructor: the same words under another reason are served
+  let (_, failedLikeGen) :=
+    checked s (some siteDir) (some (.checkFailed "the site generator changed"))
   check "codesite open: a site of another generator, or without a record, waits for its generation"
     (!serves gen && gens gen && !serves none' && gens none' && serves rebuilt && gens rebuilt &&
-      codeSiteUnserved codeSiteGeneratorChanged && !codeSiteUnserved "rebuilt: A") ""
+      SiteStale.generatorChanged.unserved && SiteStale.noRecord.unserved &&
+      !(SiteStale.rebuilt "A").unserved && serves failedLikeGen) ""
 
 /-- Whether `s` holds `<` followed by an ASCII letter, `/` or `!` (a tag-like sequence). -/
 def tagLike (s : String) : Bool :=
@@ -218,7 +230,7 @@ private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeFile (root / "README.md") "# Demo\n"
   IO.FS.writeFile (root / "A.lean") "theorem t : True := trivial\n"
   let folder := tmp / "cache"
-  let none1 ← Ideil.Project.CodeSite.check root (some folder)
+  let none1 ← checkText root (some folder)
   let site := Ideil.Project.CodeSite.siteDir folder
   IO.FS.createDirAll site
   IO.FS.writeFile (site / "index.html") "<html></html>"
@@ -226,14 +238,14 @@ private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
   let rec_ : Ideil.Project.CodeSite.Record :=
     { keys := #[], inputs := ← Ideil.Project.CodeSite.inputsOf root, generator }
   IO.FS.writeFile (folder / "site.json") (toJson rec_).compress
-  let fresh ← Ideil.Project.CodeSite.check root (some folder)
+  let fresh ← checkText root (some folder)
   IO.sleep 20
   IO.FS.writeFile (root / "README.md") "# Demo, described\n"
-  let readme ← Ideil.Project.CodeSite.check root (some folder)
+  let readme ← checkText root (some folder)
   let rec2 : Ideil.Project.CodeSite.Record :=
     { keys := #[("A", "k")], inputs := ← Ideil.Project.CodeSite.inputsOf root, generator }
   IO.FS.writeFile (folder / "site.json") (toJson rec2).compress
-  let mods ← Ideil.Project.CodeSite.check root (some folder)
+  let mods ← checkText root (some folder)
   check "codesite check: no site, fresh, the stats page's files, the built modules"
     (none1 == some "not generated yet" && fresh == none &&
       readme == some "the README, licence or Lean files changed" &&
@@ -251,21 +263,21 @@ private def helpers (check : Check) : IO Unit := withTempDir fun tmp => do
     { keys := #[], inputs := ← Ideil.Project.CodeSite.inputsOf root, generator,
       statements := ← stamps #[tex, manifest] }
   IO.FS.writeFile (folder / "site.json") (toJson rec3).compress
-  let fresh3 ← Ideil.Project.CodeSite.check root (some folder)
+  let fresh3 ← checkText root (some folder)
   IO.sleep 20
   IO.FS.writeFile tex "\\lean{t} new\n"
-  let texEdit ← Ideil.Project.CodeSite.check root (some folder)
+  let texEdit ← checkText root (some folder)
   let rec4 := { rec3 with statements := ← stamps #[tex, manifest] }
   IO.FS.writeFile (folder / "site.json") (toJson rec4).compress
   IO.FS.writeFile manifest "{}"
-  let built ← Ideil.Project.CodeSite.check root (some folder)
+  let built ← checkText root (some folder)
   let rec5 := { rec4 with statements := ← stamps #[tex, manifest] }
   IO.FS.writeFile (folder / "site.json") (toJson rec5).compress
   let other : Ideil.Project.SiteGenerator.Generator := { cmd := root / "vbp", origin := .project }
-  let gen ← Ideil.Project.CodeSite.check root (some folder) (gen? := some other)
+  let gen ← checkText root (some folder) (gen? := some other)
   IO.FS.writeFile (folder / "site.json")
     ((toJson rec5).compress.replace Ideil.Project.CodeSite.recordTag "ideil-code-site-1")
-  let oldTag ← Ideil.Project.CodeSite.check root (some folder)
+  let oldTag ← checkText root (some folder)
   check "codesite check: the statements' sources and the generator; an older record"
     (fresh3 == none &&
       texEdit == some "the informal statements' source changed: content.tex" &&
@@ -309,9 +321,9 @@ private def nested (check : Check) : IO Unit := withTempDir fun tmp => do
       inputs := ← Ideil.Project.CodeSite.inputsOf root,
       generator := ← Ideil.Project.CodeSite.currentGenerator root }
   IO.FS.writeFile (fRoot / "site.json") (toJson rec_).compress
-  let fresh ← Ideil.Project.CodeSite.check sub (some fSub)
+  let fresh ← checkText sub (some fSub)
   fakeBuilt root "Root" "3"
-  let stale ← Ideil.Project.CodeSite.check sub (some fSub)
+  let stale ← checkText sub (some fSub)
   check "codesite nested package: fresh from the path package, stale once the workspace rebuilds"
     (fresh == none && stale == some "rebuilt: Root" && rec_.keys.size == 2)
     s!"{fresh} {stale} {rec_.keys}"
@@ -399,16 +411,16 @@ private def reducer (check : Check) : IO Unit := do
   check "codesite served: opened in a web tab"
     (c4.contains .docSwitched && (s4.curWeb?.map (·.url)) == some "http://127.0.0.1:8200/") ""
   -- an existing site: shown at once, generated again when stale, tabs reloaded at the end
-  let (e1, ce1) := checked (cmd plain .blueprintOpen).1 (some siteDir) (some "rebuilt: A")
+  let (e1, ce1) := checked (cmd plain .blueprintOpen).1 (some siteDir) (some (.rebuilt "A"))
   check "codesite Open, a stale site: served at once and generated again"
     (hasJob ce1 (· == .serveCodeSite "/w/proj" siteDir) && hasJob ce1 (· matches .codeSite ..) &&
-      e1.codeSite.stale? == some "rebuilt: A") s!"{repr ce1}"
+      e1.codeSite.stale? == some (.rebuilt "A")) s!"{repr ce1}"
   let (_, cb) :=
-    evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) (some "rebuilt: A"))]
+    evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) (some (.rebuilt "A")))]
   check "codesite stale while shown: the banner and a generation"
     (hasJob cb (· matches .codeSite ..) &&
       hasJob cb fun | .webTabEval _ t _ => t == "banner-building" | _ => false) s!"{repr cb}"
-  let (g, _) := evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) (some "x"))]
+  let (g, _) := evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) rebuiltX)]
   let (_, cr) := evs g [.app (.codeSiteDone "/w/proj" true false "done" (some siteDir))]
   check "codesite generated again: the site's tabs reload where they were"
     (hasJob cr fun | .webTabEval _ t _ => t == "keep-reload" | _ => false) s!"{repr cr}"
@@ -421,7 +433,7 @@ private def reducer (check : Check) : IO Unit := do
       r2.bpTabs.isEmpty) s!"{repr cl}"
   -- a check's answer while the site is not shown regenerates nothing
   let hidden : State := { plain with codeSite := { root := "/w/proj", dir := siteDir.toString } }
-  let (_, ch) := evs hidden [.app (.codeSiteChecked "/w/proj" false (some siteDir) (some "x"))]
+  let (_, ch) := evs hidden [.app (.codeSiteChecked "/w/proj" false (some siteDir) rebuiltX)]
   check "codesite: a stale site that is not shown is not regenerated by a check's answer"
     (!hasJob ch (· matches .codeSite ..)) s!"{repr ch}"
   -- Rebuild (force) while a generation runs: kept, forced, also after a failure
@@ -434,7 +446,7 @@ private def reducer (check : Check) : IO Unit := do
       hasJob cok (· == .codeSite "/w/proj" true) && hasJob cfail (· == .codeSite "/w/proj" true))
     s!"{repr cok} {repr cfail}"
   -- a page of a stale site that loads while it is generated again gets the banner
-  let (st, _) := evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) (some "x"))]
+  let (st, _) := evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) rebuiltX)]
   let stTab := (st.codeSiteTabs[0]?.map (·.id)).getD 0
   let (_, cld) := evs st [.app (.webEvent "done" stTab "http://127.0.0.1:8200/A/")]
   check "codesite: a page loaded while the stale site is generated again gets the banner"

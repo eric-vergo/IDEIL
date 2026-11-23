@@ -383,7 +383,7 @@ def statements (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tm
   let stale ← CodeSite.check proj (some folder) (gen? := some gen)
   ck check "statements: a generated site is stale once a TeX statement is edited"
     (r.ok && fresh == none &&
-      stale == some "the informal statements' source changed: content.tex")
+      stale == some (.statementsChanged "content.tex"))
     s!"{repr r} {fresh} {stale}"
 
 /-! ## 5. The Comparator challenge -/
