@@ -170,7 +170,8 @@ inductive SiteStale where
   | inputsChanged
   /-- A file the informal statements were read from changed (`file`: its name). -/
   | statementsChanged (file : String)
-  /-- Another generator wrote the site (an update of the app, the project's VersoBlueprint rebuilt). -/
+  /-- Another generator wrote the site (an update of the app, the project's VersoBlueprint
+  rebuilt). -/
   | generatorChanged
   /-- The check itself failed (`why`). -/
   | checkFailed (why : String)

@@ -105,9 +105,10 @@ ratio survives any window size; the shares of views that are all zero in size ar
 on the order it was reached in. A
 dragged sash ({name}`Ideil.UI.SplitView.dragTo`) moves the views
 on both sides of it, and dragging a snap view more than half its minimum below that minimum hides
-it with its size remembered, and dragging back shows it at the size it had. As in Code-OSS, a container smaller than the views' minimums is overflowed, not
-fitted by hiding views: the GUI's window clips the overflow at its edge, and the terminal, which
-cannot, chooses its panes before the layout ({ref "arch-ui-views-layout"}[The Layout]). The unit is
+it with its size remembered, and dragging back shows it at the size it had. As in Code-OSS, a
+container smaller than the views' minimums is overflowed, not fitted by hiding views: the GUI's
+window clips the overflow at its edge, and the terminal, which cannot, chooses its panes before the
+layout ({ref "arch-ui-views-layout"}[The Layout]). The unit is
 the caller's: points in the GUI, cells in the terminal.
 
 ```lean (name := uiSplitEx)

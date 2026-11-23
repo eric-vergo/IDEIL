@@ -751,18 +751,22 @@ class VerdictGroundTest(unittest.TestCase):
         return app
 
     def test_unsafe_declaration_gets_no_tick(self):
+        """An `unsafe` definition beside a theorem: `K∅` on the tab, `∅` beside it, no tick."""
         self.unjudged_file("U.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nunsafe def ug : Nat := 5\n",
                            "unsafe def ug")
 
     def test_example_takes_the_tick_from_the_tab(self):
+        """An `example` beside a theorem: `K∅` on the tab, `∅` beside it, the theorem's tick."""
         self.unjudged_file("E.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nexample : 2 + 2 = 4 := rfl\n",
                            "example : 2")
 
     def test_partial_definition_gets_no_tick(self):
+        """A `partial` definition beside a theorem: `K∅` on the tab, `∅` beside it, no tick."""
         self.unjudged_file("P.lean", "theorem ok1 : 1 + 1 = 2 := rfl\npartial def loop (n : Nat) : "
                            "Nat := if n = 0 then 0 else loop (n + 1)\n", "partial def loop")
 
     def test_file_with_only_judged_declarations_keeps_its_tick(self):
+        """A recursive definition (its compiled copy is not exported) and a theorem: `✓✓` stays."""
         self.write("lean-toolchain", TOOLCHAIN)
         path = self.write("R.lean", "def str : Nat → Nat\n  | 0 => 0\n  | n + 1 => str n\n"
                           "theorem ok1 : str 0 = 0 := rfl\n")

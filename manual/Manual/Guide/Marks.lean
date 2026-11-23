@@ -391,9 +391,9 @@ tag := "marks-site"
 %%%
 
 The site of a blueprint, and the site IDEiL generates for a project without one
-({ref "blueprint-generated-site"}[A Site for Any Project]), show a status for every node. **What
+({ref "blueprint-generated-site"}[A Site for Any Project]), show a status for every node. *What
 this section says of a site's marks holds for the sites of the generator with the two-checker
-replay**: those IDEiL generates from code with its bundled generator, and written blueprints a
+replay*: those IDEiL generates from code with its bundled generator, and written blueprints a
 project builds with the fork's VersoBlueprint at the revision IDEiL pins or a later one. A project
 that pins upstream verso-blueprint or an older revision builds its site with that generator, whose
 *proved*, check marks and green fills follow its own rules: one checker behind them, or no replay
@@ -402,9 +402,10 @@ page (its schema); for a site whose page does not have the two-checker generator
 that has no such page, the row above the page in IDEiL's own window says *This site's marks come
 from the project's own generator (…); IDEiL has not checked them*, with the reason. VS Code has
 no such row. The page is the generator's own record: a generator that writes a false one is not
-detected, and a page opened in the system browser has no row. The generator reads the status from the compiled files of the build, and it runs a *kernel replay*: it
-loads the compiled modules, exports the Lean declarations of the site's nodes and the theorems
-the headline judges together with every constant they depend on (in the project, in its
+detected, and a page opened in the system browser has no row. The generator reads the status from
+the compiled files of the build, and it runs a *kernel replay*: it loads the compiled modules,
+exports the Lean declarations of the site's nodes and the theorems the headline judges together with
+every constant they depend on (in the project, in its
 dependencies, Mathlib included, and in Lean's own library), and the project toolchain's two
 checkers, `con-leche` and `con-ron`, each check all of them again, starting from its own
 built-in prelude. A site says *proved*, and draws a check mark or a green fill, only for a

@@ -55,8 +55,8 @@ lake exe ideil-proofs-check --names M…  the constants the modules M… declare
   module, that module's title, the theorem's last name component. `scripts/api-coverage.sh` adds
   a line from it to each such module's API page.
 * `proved-subjects.tsv`: one row per theorem: its full name and the definitions its statement
-  mentions, IDEiL's and this package's own (`subjectsOf`); `lake exe ideil-reach check` checks against the shipped
-  programs' environments that each is run by one of them.
+  mentions, IDEiL's and this package's own (`subjectsOf`); `lake exe ideil-reach check` checks
+  against the shipped programs' environments that each is run by one of them.
 
 ## Implementation notes
 

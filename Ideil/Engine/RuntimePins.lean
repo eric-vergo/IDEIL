@@ -3,7 +3,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import Lean.Elab.Term
-import Ideil.Rt.BuildHash
+import Ideil.Kernel.BuildHash
 
 /-!
 # The runtime libraries IDEiL was built against, pinned
@@ -20,7 +20,7 @@ before it starts the worker.
 (`elabBuildRuntimePins`) reads the
 libraries of the toolchain that compiles it (the `lean` running the elaboration, the same one Lake
 links the engine library with) and hashes them with `/usr/bin/shasum`
-(`Ideil.Rt.BuildHash.sha256Files`, which the checker pins use too). Lake compiles a module again
+(`Ideil.Kernel.BuildHash.sha256Files`, which the checker pins use too). Lake compiles a module again
 when the toolchain changes, so the constant follows the toolchain. A copy of the hashes beside the
 libraries would prove nothing; a constant inside the signed app does. On a system without those
 libraries (not macOS) the list is empty and the worker is never started.
@@ -60,7 +60,7 @@ system); empty unless every library is there and hashed. -/
 def readPins (dir : System.FilePath) : IO (Array Pin) := do
   let paths := libNames.map fun (n : String) => dir / n
   unless ← paths.allM (·.pathExists) do return #[]
-  let some sums ← Ideil.Rt.BuildHash.sha256Files paths | return #[]
+  let some sums ← Ideil.Kernel.BuildHash.sha256Files paths | return #[]
   (libNames.zip sums).mapM fun (n, h) => do
     return { name := n, bytes := (← (dir / n).metadata).byteSize.toNat, sha256 := h }
 

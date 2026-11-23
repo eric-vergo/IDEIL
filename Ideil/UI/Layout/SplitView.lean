@@ -10,8 +10,8 @@ A `SplitView` is a row (or a column) of views, each with a minimum, an optional 
 `Priority`, a snap flag and a size. It answers the questions a workbench layout asks: how a new
 container size is shared out (`layout`), how a pane is resized by a dragged sash (`dragStart`,
 `dragTo`, `dragEnd`; a snap view hidden and shown again at the size it had, the cached size), and
-how sizes are made equal (`distributeViewSizes`). The unit is whatever the caller uses: points in the GUI, cells in the
-terminal.
+how sizes are made equal (`distributeViewSizes`). The unit is whatever the caller uses: points in
+the GUI, cells in the terminal.
 
 **Not proportional** (VS Code's workbench grid: the root row and the editor column): a new
 container size goes to the views in priority order, `High` first and `Low` last, each clamped to
@@ -44,7 +44,8 @@ layout depends only on the saved proportions and the size.
 * `SplitView`: the views and the container size; `contentSize`, `minimumSize`, `maximumSize`
   (what a split view nested in another one reports as its own limits), `sizes`, `offsets`.
 * `SplitView.layout`, `SplitView.laidOut`, `SplitView.distributeEmptySpace`,
-  `SplitView.relayout`, `SplitView.distributeViewSizes`, `SplitView.ofViews`, `SplitView.proportionalOf`.
+  `SplitView.relayout`, `SplitView.distributeViewSizes`, `SplitView.ofViews`,
+  `SplitView.proportionalOf`.
 * `SplitView.fixedItem`, `SplitView.item`: a fixed view, a view shown or hidden at a size.
 * `SplitView.Drag`, `SplitView.dragStart`, `SplitView.dragTo`, `SplitView.dragEnd`: a sash drag.
 * `SplitView.Part`: the workbench part table (activity bar fixed; side bar Low, 170, snap;

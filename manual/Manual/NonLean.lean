@@ -480,10 +480,13 @@ file := "Build-bundle-and-gate-scripts"
   `generator/lake-manifest.json` pins is filled from a checkout already on the machine
   (`IDEIL_GENERATOR_SOURCES`, the main checkout's, the manual's, this checkout's own, the clones
   beside it of the forks and PILean, the test projects') or, with --fetch only, from its URL; then
-  Lake builds it with git limited to local transports and no cache downloads. Why not Lean: Shell,
-  not Lean: it orchestrates git and lake over third-party checkouts and must run before any IDEiL
-  binary exists; the manifest is read with Python's standard library. Licence: Apache-2.0. Defines
-  `packages`, `candidates`, `at_rev`, `fill`, `slim_slides`.
+  Lake builds it with git limited to local transports and no cache downloads, and records a hash of
+  the library's inputs (manifest, lakefile, toolchain) beside it; --check compares that record with
+  the inputs, --fresh (the gate's and `qa.sh --quick`'s stage) builds when they differ. Why not
+  Lean: Shell, not Lean: it orchestrates git and lake over third-party checkouts and must run
+  before any IDEiL binary exists; the manifest is read with Python's standard library. Licence:
+  Apache-2.0. Defines `inputs_hash`, `check_stamp`, `packages`, `candidates`, `at_rev`, `fill`,
+  `slim_slides`.
 
 : `scripts/dmg-layout.py` (code)
 

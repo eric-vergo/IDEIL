@@ -4,6 +4,7 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 import VersoManual
 import Manual.Meta
+import Manual.Api.Ideil.Kernel.BuildHash
 import Manual.Api.Ideil.Kernel.CheckerPins
 import Manual.Api.Ideil.Kernel.Types
 import Manual.Api.Ideil.Kernel.Verify
@@ -22,10 +23,13 @@ shortTitle := "Kernel"
 
 The Kernel layer: the verified re-check. Its modules, with the title of each module's docstring:
 
+* {ref "api-Ideil.Kernel.BuildHash"}[`Ideil.Kernel.BuildHash`] — Hashes taken while IDEiL compiles
 * {ref "api-Ideil.Kernel.CheckerPins"}[`Ideil.Kernel.CheckerPins`] — The checker programs IDEiL was
   built with, pinned
 * {ref "api-Ideil.Kernel.Types"}[`Ideil.Kernel.Types`] — Kernel data
 * {ref "api-Ideil.Kernel.Verify"}[`Ideil.Kernel.Verify`] — On-save verified re-check
+
+{include 1 Manual.Api.Ideil.Kernel.BuildHash}
 
 {include 1 Manual.Api.Ideil.Kernel.CheckerPins}
 

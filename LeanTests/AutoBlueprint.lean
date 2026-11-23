@@ -384,7 +384,7 @@ def statements (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tm
   ck check "statements: a generated site is stale once a TeX statement is edited"
     (r.ok && fresh == none &&
       stale == some (.statementsChanged "content.tex"))
-    s!"{repr r} {fresh} {stale}"
+    s!"{repr r} {repr fresh} {repr stale}"
 
 /-! ## 5. The Comparator challenge -/
 

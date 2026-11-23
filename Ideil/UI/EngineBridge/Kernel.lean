@@ -79,7 +79,8 @@ def kernelFacts (check? : Option (Nat × Kernel.Verify.Verdict)) (epoch : Nat)
 
 /-- The engine's kernel state for a UI one. -/
 def engineKernelState : UIKernelState → Engine.KernelState
-  | .notRun | .notJudged => .notRun | .pending => .pending | .verified => .verified | .failed => .failed
+  | .notRun | .notJudged => .notRun | .pending => .pending | .verified => .verified
+  | .failed => .failed
   | .fileRejected => .fileRejected
 
 /-- The statuses with each declaration's re-check state merged in: `failed` if the checker names

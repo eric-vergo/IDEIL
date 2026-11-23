@@ -67,7 +67,7 @@ def classes : Array Class := #[
         "/usr/bin/open on a URL the scheme policy passed"⟩,
       ⟨`Ideil.Project.Tree, `Ideil.Project.Tree.trashWith, .user,
         "/usr/bin/trash on a path the user deletes"⟩,
-      ⟨`Ideil.Rt.BuildHash, `Ideil.Rt.BuildHash.sha256Files, .build,
+      ⟨`Ideil.Kernel.BuildHash, `Ideil.Kernel.BuildHash.sha256Files, .build,
         "shasum of the toolchain's runtime libraries and checker programs while IDEiL itself \
         compiles (readPins, readCheckerPins); never at run time"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,

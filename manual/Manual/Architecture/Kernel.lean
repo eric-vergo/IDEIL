@@ -6,6 +6,7 @@ import VersoManual
 import Manual.Meta
 import Ideil.Kernel.Types
 import Ideil.Kernel.Verify
+import Ideil.Kernel.BuildHash
 import Ideil.Engine.Types
 
 open Verso.Genre Manual
@@ -190,3 +191,9 @@ tag := "arch-kernel-modules"
 : {api}`Ideil.Kernel.CheckerPins`
 
   The size and SHA-256 of the checker program, recorded when IDEiL is built.
+
+: {api}`Ideil.Kernel.BuildHash`
+
+  The SHA-256 of the toolchain's files while IDEiL compiles
+  ({name}`Ideil.Kernel.BuildHash.sha256Files`), behind the build-time pins of the checker programs
+  and the shared runtime's libraries.

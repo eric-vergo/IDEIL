@@ -13,7 +13,7 @@ C shims (`Ideil.Rt.IO`, `Ideil.Rt.sha256File`) are not loaded, so the hashes are
 `/usr/bin/shasum`: here, once for both.
 -/
 
-namespace Ideil.Rt.BuildHash
+namespace Ideil.Kernel.BuildHash
 
 /-- The lowercase hex sha256 of each file of `paths`, in order, by one run of
 `/usr/bin/shasum -a 256`; `none` unless the run exited 0 and gave one 64-digit hash per file. For
@@ -28,4 +28,4 @@ def sha256Files (paths : Array System.FilePath) : IO (Option (Array String)) := 
   if sums.length != paths.size then return none
   return some sums.toArray
 
-end Ideil.Rt.BuildHash
+end Ideil.Kernel.BuildHash

@@ -83,7 +83,8 @@ def checkShown (s : State) : String :=
   let tick := (l.splitOn "✓").length > 1
   let part := s.checkRun matches .acceptedExcept ..
   if !tick && !part then l
-  else if s.engineRun matches .noProject _ then (if tick then withoutTick l else "check: - (no project settings)")
+  else if s.engineRun matches .noProject _ then
+    (if tick then withoutTick l else "check: - (no project settings)")
   else if s.dirty then "check: - (unsaved)"
   else if !(if tick then s.cur.recheckAccepted (s.verdictOf s.cur)
             else s.cur.judgedAccepted (s.verdictOf s.cur)) then

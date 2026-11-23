@@ -83,9 +83,10 @@ def run (check : Check) : IO Unit := do
   check "slim row: View: Open Web Page in Browser opens the page in the browser"
     (cmds.any opened) ""
   -- the frame line: what the site's own record says of its marks
-  let stats (n : Nat) := s!"<div class=\"bp_project_stats\" data-bp-schema-version=\"{n}\">"
-  check "site marks: schema 7 is the two-checker replay's; another schema, none and no page are not \
-      known"
+  let stats (n : Nat) :=
+    s!"<div class=\"bp_project_stats\" data-bp-schema-version=\"{n}\">"
+  check "site marks: schema 7 is the two-checker replay's; another schema, none and no page \
+      are not known"
     (SiteMarks.ofStatsPage (some (stats 7)) == .twoChecker &&
       SiteMarks.ofStatsPage (some (stats 6)) == .unknown "its Project Stats page has schema 6, not \
         the two-checker replay's 7" &&
