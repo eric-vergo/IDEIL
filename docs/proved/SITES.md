@@ -435,7 +435,9 @@ The value is read as an attribute of the page's stats element, the start tag the
 `bp_project_stats` (`SiteMarks.startTags`, `SiteMarks.schemaOf`), never from text: the attribute counts only when
 it occurs once in the page, on that element, in double quotes and as a number in the generator's form (digits, no
 sign, no space, no leading zero). One inside a comment, a script, another attribute's value or a sentence is no
-schema; two of them, or two stats elements, are read as no schema either.
+schema; two of them, two stats elements, or the attribute's name anywhere else in the text (in any case, also
+where a browser's reading of comments and raw text would differ from IDEiL's) are read as more than one schema, and
+a tag that the page's end cuts off is no tag.
 
 | The page | `SiteMarks` | The web tab's slim row |
 |---|---|---|

@@ -254,11 +254,14 @@ private partial def scanTo (b : ByteArray) (p : UInt8 → Bool) (i : Nat) : Nat 
 private def slice (b : ByteArray) (i j : Nat) : String :=
   (String.fromUTF8? (b.extract i j)).getD ""
 
-/-- The attributes of the start tag whose name ends before `i`, and the index after its `>`. -/
-private partial def attrsFrom (b : ByteArray) (i : Nat) (acc : Array Attr) : Array Attr × Nat :=
+/-- The attributes of the start tag whose name ends before `i`, the index after its `>`, and
+whether the tag was closed: a tag or a quoted value that the end of the text cuts off is not
+(an HTML parser drops such a tag). -/
+private partial def attrsFrom (b : ByteArray) (i : Nat) (acc : Array Attr) :
+    Array Attr × Nat × Bool :=
   let i := scanTo b (fun c => !isTagSpace c) i
-  if i ≥ b.size then (acc, b.size)
-  else if b[i]! == '>'.toUInt8 then (acc, i + 1)
+  if i ≥ b.size then (acc, b.size, false)
+  else if b[i]! == '>'.toUInt8 then (acc, i + 1, true)
   else if b[i]! == '/'.toUInt8 then attrsFrom b (i + 1) acc
   else
     let e := scanTo b (fun c => isTagSpace c || c == '='.toUInt8 || c == '>'.toUInt8 ||
@@ -270,6 +273,7 @@ private partial def attrsFrom (b : ByteArray) (i : Nat) (acc : Array Attr) : Arr
       if k < b.size && (b[k]! == '"'.toUInt8 || b[k]! == '\''.toUInt8) then
         let q := b[k]!
         let close := scanTo b (· == q) (k + 1)
+        if close ≥ b.size then (acc, b.size, false) else
         attrsFrom b (close + 1)
           (acc.push { name, value := slice b (k + 1) close, quoted := q == '"'.toUInt8 })
       else
@@ -277,15 +281,20 @@ private partial def attrsFrom (b : ByteArray) (i : Nat) (acc : Array Attr) : Arr
         attrsFrom b close (acc.push { name, value := slice b k close, quoted := false })
     else attrsFrom b e (acc.push { name, value := "", quoted := false })
 
-/-- The elements whose content is text up to their end tag, not markup. -/
-private def rawTextTags : List String := ["script", "style", "textarea", "title", "xmp"]
+/-- The elements whose content is text up to their end tag, not markup (`plaintext` has no end
+tag: the rest of the text is its content). -/
+private def rawTextTags : List String :=
+  ["script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript",
+    "plaintext"]
 
 /-- The start tags of `html` in order, each as its name in ASCII lower case and its attributes,
 read as an HTML parser tokenizes them: comments, declarations, processing instructions and end
 tags are skipped, attribute values are read up to their closing quote (a `<` or `>` inside one is
-text), and the content of `script`, `style`, `textarea`, `title` and `xmp` is text up to the end
-tag. Text between tags (prose, an attribute written out in a sentence) is no tag. One pass over the
-bytes. -/
+text), a tag the end of the text cuts off is dropped, and the content of the raw-text elements
+(`script`, `style`, `iframe` and the like) is text up to the end tag. Text between tags (prose,
+an attribute written out in a sentence) is no tag. Where this reading and a browser's could
+differ (a comment closed by `--!>`, a `title` inside SVG) `schemaOf` also counts the attribute's
+name in the whole text. One pass over the bytes. -/
 partial def startTags (html : String) : Array (String × Array Attr) :=
   let b := html.toUTF8
   let rec go (i : Nat) (acc : Array (String × Array Attr)) : Array (String × Array Attr) :=
@@ -302,12 +311,18 @@ partial def startTags (html : String) : Array (String × Array Attr) :=
       else if ('a'.toUInt8 ≤ lowerByte c && lowerByte c ≤ 'z'.toUInt8) then
         let e := scanTo b (fun c => isTagSpace c || c == '>'.toUInt8 || c == '/'.toUInt8) (i + 1)
         let name := (slice b (i + 1) e).map fun c => if c.isUpper then c.toLower else c
-        let (attrs, next) := attrsFrom b e #[]
-        let acc := acc.push (name, attrs)
+        let (attrs, next, closed) := attrsFrom b e #[]
+        let acc := if closed then acc.push (name, attrs) else acc
         if rawTextTags.contains name then go (findFrom b ("</" ++ name).toUTF8 next) acc
         else go next acc
       else go (i + 1) acc
   go 0 #[]
+
+/-- `n` plus the number of places at or after `i` where the bytes of `pat` occur in `b` (ASCII
+case ignored, `findFrom`). -/
+private partial def countFrom (b pat : ByteArray) (i n : Nat) : Nat :=
+  let k := findFrom b pat i
+  if k ≥ b.size then n else countFrom b pat (k + 1) (n + 1)
 
 /-- Whether `s` is a number as the generator writes one: decimal digits, no sign, no space, no
 leading zero. -/
@@ -318,19 +333,25 @@ def isCanonicalNat (s : String) : Bool :=
 `data-bp-schema-version` attribute of the page's stats element, the start tag the generator
 writes with the class `bp_project_stats` (`startTags`: never text, a comment or a script): the
 attribute must occur exactly once in the page, on that element, in double quotes, as a number in
-the generator's form (`isCanonicalNat`). Another attribute whose name merely ends in it is not it.
-Two such attributes or two stats elements are read as more than one schema; anything else (no
-such attribute, another form of the value) as no schema. -/
+the generator's form (`isCanonicalNat`), and its name, in any case, nowhere else in the text (so a
+copy that a reading of tags unlike a browser's could hide or show counts too). Another attribute
+whose name merely ends in it is not it. Two such attributes, two stats elements or a second
+occurrence of the name are read as more than one schema; anything else (no such attribute,
+another form of the value) as no schema. -/
 def schemaOf (html : String) : Except String Nat :=
   let tags := startTags html
   let isStats (attrs : Array Attr) : Bool :=
     attrs.any fun a => a.name == "class" &&
-      (a.value.splitToList (fun c => c == ' ' || c == '\t' || c == '\n')).contains
+      (a.value.splitToList (fun c => c == ' ' || c == '\t' || c == '\n' || c == '\r' ||
+        c == '\x0c')).contains
         "bp_project_stats"
   let stated := tags.foldl (fun n (_, attrs) =>
     n + (attrs.filter (·.name == "data-bp-schema-version")).size) 0
   let stats := tags.filter fun (_, attrs) => isStats attrs
-  if stated > 1 || stats.size > 1 then .error "its Project Stats page states more than one schema"
+  -- every occurrence of the name in the text, in any case, wherever it stands
+  let named := countFrom html.toUTF8 "data-bp-schema-version".toUTF8 0 0
+  if stated > 1 || stats.size > 1 || named > 1 then
+    .error "its Project Stats page states more than one schema"
   else
     match stats[0]? with
     | none => .error "its Project Stats page states no schema"

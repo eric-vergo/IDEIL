@@ -111,7 +111,13 @@ def run (check : Check) : IO Unit := do
     ("7 then 6", el schema7 ++ el "data-bp-schema-version=\"6\""),
     ("6 then 7", el "data-bp-schema-version=\"6\"" ++ el schema7),
     ("7 and 6 in one tag, the name in two cases", el s!"{schema7} DATA-BP-SCHEMA-VERSION=\"6\""),
-    ("7 on one of two stats elements", el schema7 ++ el "")]
+    ("7 on one of two stats elements", el schema7 ++ el ""),
+    ("7 in a quote the page's end cuts off",
+      "<div class=\"bp_project_stats\" data-bp-schema-version=\"7"),
+    ("7 in a tag the page's end cuts off", s!"<div class=\"bp_project_stats\" {schema7}"),
+    ("7 inside noscript", s!"<noscript>{el schema7}</noscript>"),
+    ("7 after a 6 that a comment closed by --!> shows a browser",
+      s!"<!-- a --!>{el "data-bp-schema-version=\"6\""}-->{el schema7}")]
   for (what, html) in notSeven do
     check s!"site marks: not the two-checker replay's schema: {what}"
       (SiteMarks.ofStatsPage (some html) != .twoChecker) ""
