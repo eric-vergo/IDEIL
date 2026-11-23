@@ -148,6 +148,31 @@ def tabStates (check : Check) : IO Unit := do
     s!"{tip}"
   check "tab check (GUI): the hover is the tab's named target"
     ((PxTargets.targets s).any (·.1 == "tab.check:0")) ""
+  -- a long hover stays inside the window at every width: its lines wrap
+  let long := "check: partly judged: con-leche accepted 1 declaration of this saved version; \
+    1 item was not judged (an `example` (line 3)): not in the export, so only Lean's own kernel \
+    can have checked it (580 ms)"
+  for ww in [1440, 1100, 800, 600, 420] do
+    let g := PixelChrome.guiDocs ww 800 #["/w/a.lean"]
+    let g := { g with prefs := { g.prefs with statusBar := false } }
+    let (cols, rows) := PxFrame.gridFor g g.pxGeom.get!
+    let g := (({ g with cols, rows } : State).reported
+      { engineLabel := some "supervised idle", engineRun := some .ready,
+        gen := some g.docs[0]!.editGen }).setDiagnostics #[]
+    let g := { g with checkLabel := long }
+    let some r := PxTargets.find? g "tab.check:0"
+      | check s!"tab check (GUI): the hover's target at {ww}" false ""
+    let ops := PxTargets.tooltipOps
+      { g with hoverPt := some r.centre, hoverSince := 0, nowMs := 2000 }
+    let m := g.uiMetrics
+    let right : ChromeOp → Nat
+      | .rect x _ w .. | .stroke x _ w .. | .shadow x _ w .. => x + w
+      | .text x _ t sz .. => x + m.widthPt sz 400 t
+      | _ => 0
+    let texts := ops.filterMap fun | .text _ _ t .. => some t | _ => none
+    check s!"tab check (GUI): the hover at a {ww} point wide window stays inside it, wrapped"
+      (!ops.isEmpty && ops.all (right · ≤ ww - 4) &&
+        (" ".intercalate texts.toList).length ≥ long.length) s!"{ops.map right}"
   -- the terminal's tab bar: the mark after the name
   let t0 := tui false
   let bDoc : EditorDoc := { doc := { path := "/w/B.lean" }, diagnostics := #[err] }

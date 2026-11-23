@@ -8,6 +8,7 @@ import Ideil.UI.MathView  -- the `math:<i>` targets
 import Ideil.UI.VM.Types
 import Ideil.UI.EngineWorkers
 import Ideil.UI.PxLibrary
+import Ideil.UI.PxDialog  -- `wrapPt`, a long tooltip's lines
 
 /-!
 # Named mouse targets
@@ -246,17 +247,24 @@ where
       some s!"Blueprint\n{s.blueprint.freshLabel}"
     else tooltipText n
 
-/-- The tooltip's box and ops. -/
+/-- The tooltip's box and ops. The box stays inside the window: a line wider than the room it
+has (the window less 4 points each side; right of the activity bar, the room right of the control)
+is wrapped between words (`PxDialog.wrapPt`, a word wider than the room between its characters). -/
 def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some (t, r) := tooltip? s l | return #[]
   let some p := l.px | return #[]
   let m := s.uiMetrics
   let th := s.theme
+  let side := r.x + r.w ≤ p.activity.x + p.activity.w
+  -- the widest text that fits: the box's 8 points of padding each side and 4 of margin
+  let room := if side then p.window.w - min p.window.w (r.x + r.w + 6 + 4)
+    else p.window.w - min p.window.w 8
+  let tw := max 1 (room - min room 16)
   -- a tooltip of several lines (the engine item's worker list) is as wide as its widest line
-  let ls := (t.splitOn "\n").toArray
+  let ls := (t.splitOn "\n").toArray.flatMap fun ln =>
+    if m.widthPt 13 400 ln ≤ tw then #[ln] else PxDialog.wrapPt m ln tw
   let w := ls.foldl (fun a ln => max a (m.widthPt 13 400 ln)) 0 + 16
   let h := m.lineBox 13 * ls.size + 8
-  let side := r.x + r.w ≤ p.activity.x + p.activity.w
   let (bx, by0) := if side then (r.x + r.w + 6, r.y + (r.h - min r.h h) / 2)
     else
       (max 4
