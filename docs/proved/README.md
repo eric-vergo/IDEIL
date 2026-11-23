@@ -158,8 +158,12 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    IDEiL's build recorded.
 8. **What the export leaves out** (`unsafe` declarations, `partial` bodies, `example`s) is not judged by
    con-leche, and only Lean's own kernel can have checked it; IDEiL shows `K∅` on the tab and `∅` in the gutter,
-   never a double tick for such a file. The items are found from the elaborated document; a command that is not a
-   declaration is not counted (`VOCABULARY.md`, item 3; `MARKS.md`, "The rule of the judged part"; Q7b, Q7c).
+   never a double tick for such a file. The items are found from the elaborated document: an `example` from
+   Lean's information trees wherever it was elaborated (under `#guard_msgs in`, from a macro, from `run_cmd` or an
+   `elab` command), with a declaration whose constant was not kept and a command Lean kept no record of as items
+   too; a command that is not a declaration is not counted. An `example` that a command's own code elaborates and
+   then removes the record of is not found (`VOCABULARY.md`, item 3; `MARKS.md`, "The rule of the judged part";
+   `docs/design/second-checker.md`, "What the tree cannot show"; Q7b, Q7c).
 9. **A site's marks follow the generator's own record** (the schema on its Project Stats page): a false record is
    not detected, and the system browser shows no frame line (`SITES.md`, "Whose rules the site's marks follow").
 10. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps

@@ -120,6 +120,25 @@ def declsTests (r : IO.Ref Result) (env : Environment) : IO Unit := do
   | .error e => check r "declsOfStx: #check parses" false e
   | .ok stx => check r "declsOfStx: #check has no declaration"
                 (declsOfStx "#check Nat".toFileMap stx).isEmpty
+  -- what Lean elaborates as an example, whatever command holds it
+  let kinds : Array (String × Bool) := #[("example : 1 = 1 := rfl", true),
+    ("mutual\nexample : 1 = 1 := rfl\nend", true), ("theorem t : 1 = 1 := rfl", false),
+    ("open Nat in example : 1 = 1 := rfl", false), ("#check Nat", false)]
+  for (src, want) in kinds do
+    match parseCmd env src with
+    | .error e => check r s!"holdsExample: {src} parses" false e
+    | .ok stx => check r s!"holdsExample: {src.replace "\n" " "} is {want}"
+                  (holdsExample stx == want)
+  -- one macro call made two theorems at one range: each constant goes to the one it names
+  let at1 : Range := ⟨⟨4, 0⟩, ⟨4, 3⟩⟩
+  let two : Array RawDecl := #[{ name := "a", kind := .theorem, range := at1, selection := at1 },
+    { name := "b", kind := .theorem, range := at1, selection := at1 },
+    { name := "example", kind := .example, range := at1, selection := at1 }]
+  check r "ownerIn: of declarations at one range, a constant goes to the one it names"
+    (ownerIn two (some ⟨4, 1⟩) (some `N.b) == some 1 &&
+      ownerIn two (some ⟨4, 1⟩) (some `a) == some 0)
+  check r "ownerIn: an example owns no constant"
+    (ownerIn #[two[2]!] (some ⟨4, 1⟩) (some `c) == none && ownerIn #[two[2]!] none none == none)
 
 private def msg (data : MessageData) (severity := MessageSeverity.warning) : Message :=
   { fileName := "<test>", pos := ⟨1, 0⟩, data, severity }

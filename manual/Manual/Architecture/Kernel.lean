@@ -128,6 +128,18 @@ the re-check what it elaborated through {name}`Ideil.Engine.Engine.elabResult` a
 {name}`Ideil.Engine.Engine.verify`; only an engine that holds the environment (the embedded one,
 and the supervised engine's worker) can, and the external engine gives no second check.
 
+What the export leaves out is named beside an acceptance
+({name}`Ideil.Kernel.Verify.Verdict.unjudged`), and a file with any such item has no double tick.
+The engine lists the items from the same document version
+({name}`Ideil.Engine.Embedded.scopeOf`): an `unsafe` constant or a `partial` definition's body,
+read from the constants each command added; an `example`, read from Lean's information tree of
+each command ({name}`Ideil.Engine.Embedded.foundOf`), where every command Lean elaborated is
+recorded with its syntax, so an `example` under `#guard_msgs in`, from a macro or from
+`elabCommand` in `run_cmd` or an `elab` command is found as well as one written in the file; a
+declaration Lean elaborated whose constant did not stay in the environment; and a command whose
+tree is missing, which is not seen. Code that elaborates an `example` and then removes the record
+of it is not found; `docs/design/second-checker.md` lists those routes.
+
 {name}`Ideil.Kernel.Verify.checkExport` runs the same rule on an export another program wrote.
 The proofs gate uses it (through `ideil-engine --check-export`) on the export of the {file}`proofs/`
 package's constants made with `leanexport`.

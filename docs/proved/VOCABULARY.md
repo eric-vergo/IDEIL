@@ -119,8 +119,13 @@ run.
   constant `X` itself is exported and judged), and an `example`, which adds no constant at all. The compiler's
   copy `X._unsafe_rec` of a safe structural or well-founded definition `X` is left out too, but `X` is judged, so
   it is no item (`Ideil.Kernel.Verify.compilerCopy`, `unjudgedKind?`, `unjudgedOf`). The engine finds the items
-  (`Ideil/Engine/Embedded/Status.lean`: `computeCmd`, `statusesOf`, `scopeOf`; `docs/design/second-checker.md`,
-  "What the export leaves out"). Commands that are not declarations (`notation`, `macro`, `syntax`, `elab`,
+  (`Ideil/Engine/Embedded/Status.lean`: `computeCmd`, `foundOf`, `statusesOf`, `scopeOf`;
+  `docs/design/second-checker.md`, "What the export leaves out"): an `example` wherever Lean's information tree
+  records that it elaborated one (under `#guard_msgs in` or a command combinator, from a macro, from
+  `elabCommand` in `run_cmd`, an `elab` command or a tactic), and two more kinds of item, a declaration Lean
+  elaborated whose constant it did not keep ("NAME, whose constant was not kept") and a command of which Lean
+  kept no record ("a command with no record of what it elaborated"). An `example` that a command's own code
+  elaborates and then removes the record of is not found (the limit in that design note). Commands that are not declarations (`notation`, `macro`, `syntax`, `elab`,
   `initialize`, `run_cmd`, `#eval`) are not counted as items: the safe constants they add are exported and judged.
   An `axiom` makes con-leche decline the file. When con-leche accepted and the file holds such items, the answer is
   an acceptance of the judged part (`CheckRun.acceptedExcept`) and the displays say so with their own words: the

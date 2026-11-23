@@ -36,6 +36,8 @@ tag := "api-Ideil.Engine.Embedded.Requests-types"
 
 {apiDecl Ideil.Engine.Embedded.InputsBase}
 
+{apiDecl Ideil.Engine.Embedded.RawDecl}
+
 {apiDecl Ideil.Engine.Embedded.CmdData}
 
 {apiDecl Ideil.Engine.Embedded.StatusCache}

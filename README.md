@@ -224,8 +224,15 @@ wants to make a mark say more than is true.
   - The second checker never sees an `unsafe` declaration, the body of a `partial` definition
     (the opaque constant of its name is checked; the body is the compiler's helper) or an
     `example` (it adds no constant). Such a declaration gets `∅` (dim, never a tick) beside it,
-    and a file holding one never shows `✓✓`: its tab shows `K∅` with the number of declarations
-    con-leche accepted and the items it did not judge. A declaration whose compiled code an
+    and a file holding one shows `K∅` on its tab, with the number of declarations con-leche
+    accepted and the items it did not judge, instead of `✓✓`. An `example` is found wherever
+    Lean records that it elaborated one (under `#guard_msgs in` or `open … in`, from a macro,
+    from `run_cmd` or an `elab` command), and so are a declaration whose constant Lean did not
+    keep (a `recall`) and a command of which Lean kept no record. Not found: an `example` that a
+    command's own code elaborates and then removes the record of (information trees switched off
+    around it, its saved state put back, `elabCommandTopLevel` called after it, or `addDecl`
+    with the environment put back); such a file can show `✓✓`, which then covers every
+    declaration that stayed in the file's environment. A declaration whose compiled code an
     `@[implemented_by]` or `@[extern]` replaces, an `opaque` constant and an `initialize`d
     reference are judged by their definitions in Lean's logic, not by the code that runs: such a
     declaration keeps its tick even when the code that runs is an `unsafe` function.

@@ -90,7 +90,11 @@ counted as an item, so that the double tick stands over it. Try the commands tha
 declarations (`notation`, `macro`, `elab`, `initialize`, `run_cmd`, `#eval`), `open … in` and `set_option … in`
 around a declaration or an `example`, `mutual` blocks with a `partial` member, an `instance` without a name, a
 structural or well-founded definition whose compiler copy `X._unsafe_rec` is left out (judged through `X`, not
-counted), and `@[implemented_by f] def g`.
+counted), and `@[implemented_by f] def g`. Examples are found in Lean's information trees, not in the text
+(`foundOf`), so the routes known to hide one remove the record: information trees switched off around it,
+the elaborator's saved state put back, `elabCommandTopLevel` after it, `addDecl` with the environment put
+back. Is there a route that elaborates an `example` and leaves its constant out of the environment while
+keeping every record the tree would show, or one that uses none of the four?
 
 **Q7c.** Two judgements of the not-judged rule are open. A `partial def`'s opaque constant is judged (it is in
 the export) while its body is not: should the declaration still be marked `∅`, as it is now, or is the

@@ -624,15 +624,16 @@ for the UI's icons, this tool's output (the `tests/engine` goldens) calls them `
 A completion item as `--complete` prints it.
 ```
 
-{apiSource "EngineMain.lean" 462}
+{apiSource "EngineMain.lean" 463}
 
 ```apiMarkdown
 **`unjudgedName`** (def)
 
-An unjudged kind as `--decl-status` prints it: `unsafe`, `partial`, `example`.
+An unjudged kind as `--decl-status` prints it: `unsafe`, `partial`, `example`, `discarded`,
+`unseen`.
 ```
 
-{apiSource "EngineMain.lean" 466}
+{apiSource "EngineMain.lean" 468}
 
 ```apiMarkdown
 **`fmtDeclStatus`** (def)
@@ -640,7 +641,7 @@ An unjudged kind as `--decl-status` prints it: `unsafe`, `partial`, `example`.
 A declaration's status as `--decl-status` prints it.
 ```
 
-{apiSource "EngineMain.lean" 479}
+{apiSource "EngineMain.lean" 481}
 
 ```apiMarkdown
 **`fmtAuditDecl`** (def)
@@ -649,7 +650,7 @@ An audit entry: `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type
 newlines in the type as `⏎`).
 ```
 
-{apiSource "EngineMain.lean" 485}
+{apiSource "EngineMain.lean" 487}
 
 ```apiMarkdown
 **`printLines`** (def)
@@ -657,7 +658,7 @@ newlines in the type as `⏎`).
 Prints each line, or `none` when there are none.
 ```
 
-{apiSource "EngineMain.lean" 489}
+{apiSource "EngineMain.lean" 491}
 
 ```apiMarkdown
 **`scenario`** (def)
@@ -665,7 +666,7 @@ Prints each line, or `none` when there are none.
 Edit / header change / restart sequence, printing engine-independent lines.
 ```
 
-{apiSource "EngineMain.lean" 515}
+{apiSource "EngineMain.lean" 517}
 
 ```apiMarkdown
 **`noProjectNote`** (def)
@@ -675,7 +676,7 @@ it says why): the answers were made without the project's settings, or, for the 
 verdict is given.
 ```
 
-{apiSource "EngineMain.lean" 519}
+{apiSource "EngineMain.lean" 521}
 
 ```apiMarkdown
 **`noProjectCode`** (def)
@@ -683,7 +684,7 @@ verdict is given.
 The exit code of a query that was answered without the project's settings.
 ```
 
-{apiSource "EngineMain.lean" 524}
+{apiSource "EngineMain.lean" 526}
 
 ```apiMarkdown
 **`cliPermit`** (def)
@@ -693,7 +694,7 @@ be elaborated, as running `lean` on it would (`Ideil.Rt.Permit.ofInvocation`); n
 editor opened is involved.
 ```
 
-{apiSource "EngineMain.lean" 529}
+{apiSource "EngineMain.lean" 531}
 
 ```apiMarkdown
 **`runKernel`** (def)
@@ -702,7 +703,7 @@ editor opened is involved.
 `verify` runs in the worker; `--export` needs the environment here and stays embedded).
 ```
 
-{apiSource "EngineMain.lean" 566}
+{apiSource "EngineMain.lean" 568}
 
 ```apiMarkdown
 **`rssMb?`** (def)
@@ -710,7 +711,7 @@ editor opened is involved.
 RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone.
 ```
 
-{apiSource "EngineMain.lean" 570}
+{apiSource "EngineMain.lean" 572}
 
 ```apiMarkdown
 **`labelPid?`** (def)
@@ -718,7 +719,7 @@ RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone
 The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 ```
 
-{apiSource "EngineMain.lean" 576}
+{apiSource "EngineMain.lean" 578}
 
 ```apiMarkdown
 **`toggleImport`** (def)
@@ -726,7 +727,7 @@ The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 `text` with its first `import` line commented out (`-- `), or restored when it already is.
 ```
 
-{apiSource "EngineMain.lean" 585}
+{apiSource "EngineMain.lean" 587}
 
 ```apiMarkdown
 **`watch`** (def)
@@ -734,7 +735,7 @@ The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 `--watch N FILE [--then FILE2]`, the watchdog test of `tests/engine/run.sh`.
 ```
 
-{apiSource "EngineMain.lean" 621}
+{apiSource "EngineMain.lean" 623}
 
 ```apiMarkdown
 **`headerCycles`** (def)
@@ -744,7 +745,7 @@ change imports again; the supervised engine does it in a new worker, so the pare
 stays flat. Exit 2 when a cycle does not reach idle.
 ```
 
-{apiSource "EngineMain.lean" 640}
+{apiSource "EngineMain.lean" 642}
 
 ```apiMarkdown
 **`run`** (def)
@@ -752,7 +753,7 @@ stays flat. Exit 2 when a cycle does not reach idle.
 Runs the query `a` against `file` and prints the answer; the exit code.
 ```
 
-{apiSource "EngineMain.lean" 829}
+{apiSource "EngineMain.lean" 831}
 
 ```apiMarkdown
 **`autoBlueprintHandler`** (def)
@@ -764,7 +765,7 @@ this process can host them (`Embedded.takePlugins`: the shared-runtime worker), 
 precompiled packages' initialisers and elaborators run natively.
 ```
 
-{apiSource "EngineMain.lean" 845}
+{apiSource "EngineMain.lean" 847}
 
 ```apiMarkdown
 **`autoBlueprint`** (def)
@@ -772,7 +773,7 @@ precompiled packages' initialisers and elaborators run natively.
 `--auto-blueprint DIR [--force] [--compat] [--dump FILE]` (see the module docstring).
 ```
 
-{apiSource "EngineMain.lean" 892}
+{apiSource "EngineMain.lean" 894}
 
 ```apiMarkdown
 **`codeSite`** (def)
@@ -784,7 +785,7 @@ project runs, a line on standard error says for whom it waits. Exit 0 when the s
 generated, 3 when workspace trust refused it, 2 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 912}
+{apiSource "EngineMain.lean" 914}
 
 ```apiMarkdown
 **`createBlueprint`** (def)
@@ -794,7 +795,7 @@ site (`Ideil.Project.Scaffold.create`); see the module docstring for the output 
 Workspace trust is checked first, as for the command.
 ```
 
-{apiSource "EngineMain.lean" 932}
+{apiSource "EngineMain.lean" 934}
 
 ```apiMarkdown
 **`serve`** (def)
@@ -805,7 +806,7 @@ threads run
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`).
 ```
 
-{apiSource "EngineMain.lean" 949}
+{apiSource "EngineMain.lean" 951}
 
 ```apiMarkdown
 **`runtimePins`** (def)
@@ -814,7 +815,7 @@ at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Q
 <sha256>` line each (`SharedRuntime.buildPins`).
 ```
 
-{apiSource "EngineMain.lean" 957}
+{apiSource "EngineMain.lean" 959}
 
 ```apiMarkdown
 **`runtimeCheck`** (def)
@@ -825,7 +826,7 @@ it (the second answered from the kept verdict): `verdict=<ok|missing|mismatch> h
 ms=<elapsed>` per check, then the reason. Exit 0 when the libraries match, 1 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 975}
+{apiSource "EngineMain.lean" 977}
 
 ```apiMarkdown
 **`checkExport`** (def)
@@ -835,7 +836,7 @@ re-check's rule for the constants `NAMES` lists (one printed name per line,
 `Ideil.Kernel.Verify.checkExport`); the verdict line, and the exit code of `--check`.
 ```
 
-{apiSource "EngineMain.lean" 984}
+{apiSource "EngineMain.lean" 986}
 
 ```apiMarkdown
 **`engineMain`** (def)

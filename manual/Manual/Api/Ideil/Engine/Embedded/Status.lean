@@ -28,7 +28,7 @@ shortTitle := "Engine.Embedded.Status"
 tag := "api-Ideil.Engine.Embedded.Status-types"
 %%%
 
-{apiDecl Ideil.Engine.Embedded.RawDecl}
+{apiDecl Ideil.Engine.Embedded.Found}
 
 # Definitions
 %%%
@@ -63,17 +63,27 @@ tag := "api-Ideil.Engine.Embedded.Status-defs"
 
 {apiDecl Ideil.Engine.Embedded.sortNames}
 
+{apiDecl Ideil.Engine.Embedded.isExampleDecl}
+
+{apiDecl Ideil.Engine.Embedded.holdsExample}
+
+{apiDecl Ideil.Engine.Embedded.isDeclCmd}
+
+{apiDecl Ideil.Engine.Embedded.walkInfo}
+
+{apiDecl Ideil.Engine.Embedded.infoRoot}
+
+{apiDecl Ideil.Engine.Embedded.foundOf}
+
 {apiDecl Ideil.Engine.Embedded.computeCmd}
 
 {apiDecl Ideil.Engine.Embedded.cmdData}
 
 {apiDecl Ideil.Engine.Embedded.ownerIn}
 
+{apiDecl Ideil.Engine.Embedded.worstUnjudged}
+
 {apiDecl Ideil.Engine.Embedded.statusesOf}
-
-{apiDecl Ideil.Engine.Embedded.orphansOf}
-
-{apiDecl Ideil.Engine.Embedded.examplesUnder}
 
 {apiDecl Ideil.Engine.Embedded.declsOfDoc}
 

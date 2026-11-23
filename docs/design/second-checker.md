@@ -158,24 +158,68 @@ left out too, but its equations are those of `X`, which is judged, so it is no i
 **Detection** (`Ideil/Engine/Embedded/Status.lean`). `computeCmd` lists every constant a command added, internal
 ones too. `Kernel.Verify.unjudgedOf` gives each left-out one to the declaration whose user-facing constant is the
 longest prefix of its name. `statusesOf` attaches them to the command's declarations (`ownerIn`: the one whose
-selection range holds the position, else whose range does, else the only declaration) and marks an `example`
+selection range holds the position, else whose range does, else the only declaration that can own one; among
+several at one range, the one the constant's name ends in; an `example` owns none) and marks an `example`
 declaration `exampleCmd`; the result is `DeclStatus.unjudged`, shown as `ideil-engine --decl-status` lines ending
-` unjudged=unsafe|partial|example`. `scopeOf` walks the whole fully elaborated document and gives
-`(judgedDecls, unjudged)`: a declaration with an unjudged kind becomes an item; a left-out constant owned by no
-declaration (`orphansOf`: for instance one added under `open … in` or by `run_cmd`) becomes an item; an `example`
-under a command combinator (`examplesUnder`: `open … in`, `set_option … in`) becomes an item. The embedded
-engine's `verify` fills `Verdict.judgedDecls` and `Verdict.unjudged` from the same document version as the
-export and gives an `error` verdict, never an acceptance, when that scope cannot be read (a command not finished).
-The supervised engine runs the same code in its worker.
+` unjudged=unsafe|partial|example|discarded|unseen`. What no declaration owns gets an entry of its own at the
+command (kind `other`), so the gutter shows `∅` there too. `scopeOf` walks the whole fully elaborated document and
+gives `(judgedDecls, unjudged)`: every entry with an unjudged kind is an item (the most severe kind named,
+`worstUnjudged`). `judgedDecls` counts the declarations written in the file (and the members of a `mutual`
+block) every constant of which went into the export; a declaration a macro or a command elaborator made is not
+counted there, but its constants are in the export and judged. The embedded engine's `verify` fills
+`Verdict.judgedDecls` and `Verdict.unjudged` from the same document version as the export and gives an `error`
+verdict, never an acceptance, when that scope cannot be read (a command not finished). The supervised engine runs
+the same code in its worker.
+
+**Examples are read from what Lean elaborated, not from what was written** (`foundOf`). Lean 4.35's
+`Lean.Elab.Term.elabMutualDef` elaborates a set of def-like views inside `withoutModifyingEnv` exactly when one of
+them has kind `.example`, and `Lean.Elab.Command.mkDefView` gives that kind to exactly the syntax
+`Lean.Parser.Command.example`; that syntax reaches `elabMutualDef` only through the elaborators of `declaration`
+and `mutual`. `Lean.Elab.Command.elabCommand` runs every command elaborator, and every macro step, inside
+`withInfoTreeContext` with a `CommandInfo` node holding the syntax it was given (`elabCommandUsing`, and the macro
+branch of `elabCommand`), and the language processor stores a command's complete tree, the parts elaborated in
+tasks substituted, in `CommandElaboratingSnapshot.infoTreeSnap`. So every `CommandInfo` node of a declaration
+holding an `example` (or of a `mutual` block holding one) is an example Lean elaborated: under `#guard_msgs in`
+(which runs `elabCommandTopLevel` on its command and keeps the tree), under a command combinator (`open … in`,
+`set_option … in`, `variable … in`), from a macro or `macro_rules` expansion, from `elabCommand` in `run_cmd`, an
+`elab` command or a tactic (`liftCommandElabM` appends the trees of the command it runs). The command's own
+examples (`declsOfStx`) are the root of its tree and are not counted twice.
+
+Two more kinds come from the same tree. **A declaration's constant that was not kept** (`discardedDecl`):
+`Lean.Elab.addPreDefInfo` records a binder `TermInfo` of a definition's constant after `addDecl`; one under a
+declaration node (not an example) whose constant is not in the command's resulting environment was elaborated and
+put back: `recall` (it elaborates a `noncomputable def _recall_…` inside `withoutModifyingEnv`), a command
+elaborator that does the same. **A command not seen** (`unseenCmd`): its tree is missing, its root is not the
+`CommandInfo` of the command itself (information trees switched off by an earlier command, which leaves the trees
+empty; `set_option internal.cmdlineSnapshots true`, which drops the command's syntax from the snapshot), or
+information trees are off when it ends. Each makes the file `K∅`, never `✓✓`. The end of the input elaborates
+nothing and is never one; a hole of a tree (information Lean never filled in, as for a `decreasing_by` proof) holds
+nothing to read and is not one either.
+
+**What the tree cannot show, and stays a limit.** Code of a command elaborator (or of a tactic) that elaborates an
+`example` and then removes the record of it: switching information trees off around it (`withEnableInfoTree
+false`), putting its whole saved state back (`set s` after `get`), calling `elabCommandTopLevel` after it (which
+empties the trees gathered so far in that command), or adding a declaration with `addDecl` and no declaration
+syntax inside `withoutModifyingEnv`. Nothing Lean keeps tells such a file from one without the example, so it
+can show `✓✓`; what the tick covers then is exactly what it says, every declaration that stayed in the file's
+environment, not what such code checked and threw away. The alternative of a hook in the elaborator (an entry of
+IDEiL's in Lean's table of command elaborators for `declaration`, recording every example in a reference that no
+state restore reaches) was set aside: it changes how every file is elaborated, it would have to keep Lean's
+incremental reuse of declarations working, and it still misses `addDecl` called directly. Treating every command
+whose elaborator is not Lean's own as not seen was set aside too: Mathlib's commands (`assert_not_exists`,
+`alias`, `irreducible_def`, `notation3`) would put `K∅` on most files that use Mathlib.
 
 **What is not an item.** Commands that are not declarations (`notation`, `macro`, `syntax`, `elab`,
-`initialize`, `run_cmd`, `#eval`) are not declarations: the safe constants they add are exported and judged. An
-anonymous `instance` is a constant and judged; so are `private` declarations, a `theorem` inside `mutual` and an
-`opaque`. An `axiom` makes con-leche decline the file. `@[implemented_by f] def g` is judged as `g` by its
-definition (what con-leche sees is `g`'s kernel value); `f` is a separate declaration, `unsafe` when written so,
-and then an item. A declaration under a command combinator (`open … in`, `set_option … in`,
-`variable … in`) gets no gutter mark (`declsOfStx` lists no declaration there),
-but its left-out constants still count as items of the tab and the bar.
+`initialize`, `run_cmd`, `#eval`) are not declarations: the safe constants they add are exported and judged
+(`#eval`'s own `_eval` definition, which it puts back, is no declaration of the file). Queries that elaborate a
+term and keep nothing (`#check`, `#reduce`, `#synth`, `#eval`) make no claim and are no item. An anonymous
+`instance` is a constant and judged; so are `private` declarations, a `theorem` inside `mutual` and an `opaque`.
+An `axiom` makes con-leche decline the file. `@[implemented_by f] def g` is judged as `g` by its definition (what
+con-leche sees is `g`'s kernel value); `f` is a separate declaration, `unsafe` when written so, and then an item.
+A declaration under a command combinator (`open … in`, `set_option … in`, `variable … in`) gets no gutter mark of
+its own (`declsOfStx` lists no declaration there); its left-out constants become an entry at the command, and an
+`example` there is found in the tree and gets `∅` at its line. A name with macro scopes (a macro's `unsafe def
+hidden`) is shown with them erased.
 
 **What the displays say.** An acceptance with items is `CheckRun.acceptedExcept decls items`
 (`Ideil/UI/EngineReport.lean`), not `accepted`: `DocVerdict.checkAccepts` (the rule of the tick) is false for it
@@ -381,9 +425,11 @@ No theorem of `proofs/` is about the re-check's code. What is trusted when it ac
 6. **Unsafe constants, `partial` definitions' bodies and `example`s are not judged** (the subsection "What the
    export leaves out"). No safe declaration can use the first two, but the declarations themselves are only as
    checked as Lean's own kernel checked them, and the editor says so: `K∅`, `∅`, no tick of the whole file. A
-   command that is not a declaration and adds a constant IDEiL cannot attribute to a declaration is counted
-   through `orphansOf`; a kind of constant that neither the export nor the scope names would be shown as judged,
-   which is the first thing to try to break (the questions on the not-judged rule in `docs/proved/QUESTIONS.md`).
+   command that is not a declaration and adds a constant IDEiL cannot attribute to a declaration gets an entry of
+   its own at the command; examples are found in Lean's information trees, and a command without one is not seen
+   (`K∅`). An example elaborated by code that removes the record of it (the limits above) is not found, and a
+   kind of constant that neither the export nor the scope names would be shown as judged: the first things to try
+   to break (the questions on the not-judged rule in `docs/proved/QUESTIONS.md`).
 7. **`parseFailingDecl?` reads the name the checker reports with `String.toName`**, so a name with `«»` escapes
    is split at its dots and may not match the declaration it names; the file is still rejected.
 8. **The staged copy's window**: a process of the same user can replace the copy between its write and its

@@ -136,8 +136,10 @@ tag := "marks-editor"
   * anything about what its statement means, or what it defines
 * * `∅` (dim) beside a declaration
   * con-leche accepted what the re-check gave it of this version, and this declaration holds
-    something it never sees: an `unsafe` declaration, the body of a `partial` definition, or an
-    `example`. A press says *not judged by con-leche: an `unsafe` declaration is not in the
+    something it never sees: an `unsafe` declaration, the body of a `partial` definition, an
+    `example` (also one under `#guard_msgs in` or made by a macro: then `∅` is at the command
+    that made it), a declaration Lean elaborated whose constant it did not keep (a `recall`), or
+    a command of which Lean kept no record of what it elaborated. A press says *not judged by con-leche: an `unsafe` declaration is not in the
     export, so only Lean's own kernel can have checked it* (or the same of a `partial`
     definition's body, or of an `example`)
   * that it was checked by a second checker, or that it is wrong. It is not a tick
@@ -175,7 +177,9 @@ tag := "marks-editor"
     editor group that has the focus, whose engine IDEiL reads all the time
   * anything about another tab, an earlier text, or imports that were edited but not built again
     (Lean itself would still use the built ones). A file with an item the re-check never sees
-    (an `unsafe` declaration, a `partial` definition's body, an `example`) never shows it
+    (an `unsafe` declaration, a `partial` definition's body, an `example` wherever Lean
+    elaborated it) never shows it, except for an `example` that a command's own code
+    elaborates and then removes Lean's record of (Known Limits)
 * * `K∅` (dim) on a tab; in the GUI a closed eye
   * no errors or warnings, the file is saved, con-leche accepted the declarations it was given of
     this same version, and the file holds items it never sees. The hover says *con-leche accepted
@@ -335,6 +339,17 @@ What the marks above leave out, and stays so:
   may be an `unsafe` function: such a declaration keeps its tick.
   Commands that are not declarations (notation, macros, `initialize`, `run_cmd`) are not
   counted as declarations; the safe constants they add are in the export.
+* IDEiL finds an `example` wherever Lean records that it elaborated one: written in the file,
+  under `#guard_msgs in`, `open … in` or `set_option … in`, made by a macro or `macro_rules`,
+  or elaborated through `elabCommand` by `run_cmd`, an `elab` command or a tactic. It also counts
+  a declaration Lean elaborated whose constant was not kept (a `recall`, or a command that puts
+  the environment back) and a command of which Lean kept no record (information trees switched
+  off). It cannot see an `example` that a command's own code (a command elaborator, `run_cmd`, a
+  tactic) elaborates and then removes the record of: by switching information trees off around
+  it (`withEnableInfoTree false`), by putting back its saved state, by calling
+  `elabCommandTopLevel` after it, or by adding the declaration with `addDecl` and putting the
+  environment back. A file that does this can show `✓✓`; the tick then covers every declaration
+  that stayed in the file's environment, not what that code checked and threw away.
 * A project on another Lean version runs on that version's own language server: its strongest
   mark is the dash `–`, it has no gutter marks, and a build made outside IDEiL is not noticed
   there. One server serves every file of the project, so a hidden tab keeps its `·` when only its
