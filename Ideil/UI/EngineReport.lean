@@ -70,6 +70,10 @@ inductive UnjudgedKind where
   | partialImpl
   /-- An `example`: it adds no constant, so nothing of it is in the export. -/
   | exampleCmd
+  /-- A declaration whose constant did not stay in the environment: not in the export. -/
+  | discardedDecl
+  /-- A command of which Lean kept no record of what it elaborated. -/
+  | unseenCmd
 deriving Repr, BEq, Inhabited
 
 /-- An item of a file the re-check does not judge (the engine's `Unjudged`). -/
@@ -91,6 +95,8 @@ def words : UnjudgedKind → String
   | .unsafeDecl => "an `unsafe` declaration is not in the export"
   | .partialImpl => "a `partial` definition's body is not in the export"
   | .exampleCmd => "an `example` is not in the export"
+  | .discardedDecl => "a declaration whose constant was not kept is not in the export"
+  | .unseenCmd => "Lean kept no record of what this command elaborated"
 
 end UnjudgedKind
 
@@ -101,6 +107,8 @@ def UnjudgedItem.text (u : UnjudgedItem) : String :=
   | .unsafeDecl => s!"`unsafe` {u.name} (line {u.line + 1})"
   | .partialImpl => s!"`partial` {u.name} (line {u.line + 1})"
   | .exampleCmd => s!"an `example` (line {u.line + 1})"
+  | .discardedDecl => s!"{u.name}, whose constant was not kept (line {u.line + 1})"
+  | .unseenCmd => s!"a command with no record of what it elaborated (line {u.line + 1})"
 
 /-- The verified re-check of the saved file (an export of the file's constants with everything
 they use, checked by con-leche in a process of its own). -/

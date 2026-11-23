@@ -18,9 +18,10 @@ conversion maps `hasSorry` to nothing and drops silent messages), and
 `nextCmdSnap?`) without ever blocking: a command counts as finished only when every task
 of its subtree has (`treeFinished`; the `goalsAccomplished` task is a child that finishes
 after the main one). Declarations come from the command syntax (`declsOfStx`, a port of
-the declaration case of `handleDocumentSymbol` plus `mutual`); a finished command's
-diagnostics, new constants and their axioms are computed once per `(gen, command index)`
-(`State.statusCache`) and classified by `classify`.
+the declaration case of `handleDocumentSymbol` plus `mutual`), and the `example`s, the
+constants not kept and whether the command was seen come from what Lean elaborated (its
+information tree, `foundOf`); a finished command's diagnostics, new constants and their axioms
+are computed once per `(gen, command index)` (`State.statusCache`) and classified by `classify`.
 
 `auditDecls` lists the file's own constants with their types and axioms once the version is
 fully elaborated (the Comparator audit).
@@ -32,7 +33,7 @@ fully elaborated (the Comparator audit).
 
 namespace Ideil.Engine.Embedded
 
-open Lean Lean.Language Lean.Server
+open Lean Lean.Elab Lean.Language Lean.Server
 
 /-! ### Tags -/
 
@@ -88,18 +89,6 @@ partial def treeDiags (text : FileMap) (t : SnapshotTree) :
 
 /-! ### Declarations of a command -/
 
-/-- A declaration as written, before status. -/
-structure RawDecl where
-  /-- The name as written (`DeclStatus.name`). -/
-  name : String
-  /-- What kind of command it is. -/
-  kind : DeclKind
-  /-- The whole declaration command. -/
-  range : Range
-  /-- The name's syntax (or the instance's type, or the keyword of an `example`). -/
-  selection : Range
-  deriving BEq, Repr, Inhabited
-
 /-- The declaration kind of a `Lean.Parser.Command` node kind (`classInductive` and
 `coinductive` count as `inductive`). -/
 def declKindOf (k : SyntaxNodeKind) : DeclKind :=
@@ -139,25 +128,27 @@ def stxRange (text : FileMap) (stx : Syntax) : Option Range := do
 /-- The declarations of one command: the declaration case of the toolchain's
 `handleDocumentSymbol.toDocumentSymbols` (`declId`, anonymous `instance` named
 `instance : C α`, `isIdOrAtom?` fallback, e.g. `example`), plus `mutual` blocks, whose
-members become separate entries. -/
-partial def declsOfStx (text : FileMap) (stx : Syntax) : Array RawDecl :=
+members become separate entries. Names are shown with macro scopes erased. Syntax without a
+position takes `at?` as its range and selection (`none`: it gives no entry). -/
+partial def declsOfStx (text : FileMap) (stx : Syntax) (at? : Option Range := none) :
+    Array RawDecl :=
   if stx.isOfKind ``Lean.Parser.Command.«mutual» then
-    stx[1].getArgs.foldl (fun acc c => acc ++ declsOfStx text c) #[]
+    stx[1].getArgs.foldl (fun acc c => acc ++ declsOfStx text c (stxRange text stx <|> at?)) #[]
   else if stx.isOfKind ``Lean.Parser.Command.declaration then
-    match stxRange text stx with
+    match stxRange text stx <|> at? with
     | none => #[]
     | some range =>
       let d := stx[1]
       let (name, sel) : String × Syntax :=
         if d.isOfKind ``Lean.Parser.Command.«instance» then
           -- attrKind "instance" optNamedPrio (optional declId) declSig declVal
-          if d[3].getNumArgs > 0 then (d[3][0][0].getId.toString, d[3][0][0])
+          if d[3].getNumArgs > 0 then (d[3][0][0].getId.eraseMacroScopes.toString, d[3][0][0])
           else (s!"instance {(d[4].reprint.getD "").trimAscii}", d[4])
-        else if d[1].isOfKind ``Lean.Parser.Command.declId then (d[1][0].getId.toString, d[1][0])
+        else if d[1].isOfKind ``Lean.Parser.Command.declId then
+          (d[1][0].getId.eraseMacroScopes.toString, d[1][0])
         else (d[0].isIdOrAtom?.getD "<unknown>", d[0])
-      match stxRange text sel with
-      | some selection => #[{ name, kind := declKindOf d.getKind, range, selection }]
-      | none => #[]
+      let selection := (stxRange text sel).getD range
+      #[{ name, kind := declKindOf d.getKind, range, selection }]
   else #[]
 
 /-! ### Classification -/
@@ -191,11 +182,118 @@ def isUserConst (env : Environment) (n : Name) : Bool :=
 def sortNames (ns : Array Name) : Array Name :=
   (ns.qsort fun a b => a.toString < b.toString).toList.eraseDups.toArray
 
-/-- The data of one finished command: its subtree's diagnostics and the user constants it added
-(`env` against `prev`), with selection start and axioms. -/
-def computeCmd (text : FileMap) (prev env : Environment)
+/-! ### What Lean elaborated for a command
+
+An `example` adds no constant: `Lean.Elab.Term.elabMutualDef` elaborates every def-like view of
+kind `.example` inside `withoutModifyingEnv`, and `Lean.Elab.Command.mkDefView` gives that kind to
+exactly the syntax `Lean.Parser.Command.example`. Such syntax reaches `elabMutualDef` only
+through the elaborators of `declaration` and `mutual`, and `Lean.Elab.Command.elabCommand` runs
+every command elaborator, and every macro step, inside `withInfoTreeContext` with a `CommandInfo`
+node holding the syntax it was given. The node is recorded wherever the command came from: the
+file, a command combinator (`open … in`), `#guard_msgs in`, a macro or `macro_rules` expansion,
+or `elabCommand` called by `run_cmd`, an `elab` command or a tactic (`liftCommandElabM` keeps
+the information trees). So the examples of a command are read from its information tree
+(`CommandElaboratingSnapshot.infoTreeSnap`, complete once the command's tasks have finished),
+not from what was written.
+
+A declaration's constant is named in the tree by `Lean.Elab.addPreDefInfo` (a binder `TermInfo`
+of the constant) after `addDecl`; one that is not in the command's resulting environment was
+elaborated and put back (`recall`, a command elaborator that runs `withoutModifyingEnv`).
+
+What the tree cannot show: a command elaborator that switches information trees off around the
+elaboration (`withEnableInfoTree false`), puts its whole saved state back (`set s`, which takes
+back the trees with the environment), calls `elabCommandTopLevel` after it (which empties the
+trees gathered so far), or adds a declaration with `addDecl` and no syntax at all. A command
+with no tree, or whose tree does not record the command itself (information trees switched off
+for the commands after it, `internal.cmdlineSnapshots`), is not seen (`CmdData.seen`). -/
+
+/-- Whether `stx` is a declaration command whose declaration is an `example`. -/
+def isExampleDecl (stx : Syntax) : Bool :=
+  stx.isOfKind ``Lean.Parser.Command.declaration && stx[1].isOfKind ``Lean.Parser.Command.«example»
+
+/-- Whether `stx` is a command Lean elaborates as `example`s (`elabMutualDef`'s `isExample`): an
+`example` declaration, or a `mutual` block holding one. -/
+def holdsExample (stx : Syntax) : Bool :=
+  isExampleDecl stx ||
+    (stx.isOfKind ``Lean.Parser.Command.«mutual» && stx[1].getArgs.any isExampleDecl)
+
+/-- Whether `stx` is a declaration command or a `mutual` block. -/
+def isDeclCmd (stx : Syntax) : Bool :=
+  stx.isOfKind ``Lean.Parser.Command.declaration || stx.isOfKind ``Lean.Parser.Command.«mutual»
+
+/-- What a walk of one command's information tree found (`foundOf`). -/
+structure Found where
+  /-- The commands holding examples Lean elaborated, outermost first, not inside another one. -/
+  examples : Array Syntax := #[]
+  /-- Constants a declaration (not an example) named as its own that are not in the command's
+  environment, with the syntax that named them. -/
+  discarded : Array (Name × Syntax) := #[]
+  /-- Holes left in the tree: information that was never filled in. -/
+  holes : Nat := 0
+  deriving Inhabited
+
+/-- The walk of `t` below a command (`foundOf`): `inDecl` when inside a declaration command,
+`inExample` when inside one holding examples; `env` is the command's resulting environment. -/
+partial def walkInfo (env : Environment) (t : InfoTree) (inDecl inExample : Bool)
+    (acc : Found) : Found :=
+  match t with
+  | .context _ t => walkInfo env t inDecl inExample acc
+  | .hole _ => { acc with holes := acc.holes + 1 }
+  | .node i cs =>
+    let (acc, inDecl, inExample) : Found × Bool × Bool := match i with
+      | .ofCommandInfo ci =>
+        if holdsExample ci.stx then
+          (if inExample then acc else { acc with examples := acc.examples.push ci.stx },
+            true, true)
+        else if isDeclCmd ci.stx then (acc, true, inExample)
+        else (acc, inDecl, inExample)
+      | .ofTermInfo ti =>
+        match ti.expr.constName? with
+        | some n =>
+          if ti.isBinder && inDecl && !inExample && !env.contains n then
+            ({ acc with discarded := acc.discarded.push (n, ti.stx) }, inDecl, inExample)
+          else (acc, inDecl, inExample)
+        | none => (acc, inDecl, inExample)
+      | _ => (acc, inDecl, inExample)
+    cs.foldl (fun acc c => walkInfo env c inDecl inExample acc) acc
+
+/-- The node of `t` below its context wrappers. -/
+partial def infoRoot : InfoTree → InfoTree
+  | .context _ t => infoRoot t
+  | t => t
+
+/-- What the information tree `tree?` of the command `cmd` says Lean elaborated beyond the
+command itself (`Found`), and whether the tree records `cmd` (its root is the `CommandInfo` of
+syntax of `cmd`'s kind at `cmd`'s position) with nothing left unfilled. The command's own
+declarations (`declsOfStx`) are not in `Found.examples`; a tree that does not record `cmd` is
+walked whole. -/
+def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found × Bool :=
+  match tree? with
+  | none => ({}, false)
+  | some tree =>
+    match infoRoot tree with
+    | .node (.ofCommandInfo ci) cs =>
+      if ci.stx.getKind == cmd.getKind && ci.stx.getPos? == cmd.getPos? && cmd.getPos?.isSome then
+        let f := cs.foldl (fun acc c =>
+          walkInfo env c (isDeclCmd ci.stx) (holdsExample ci.stx) acc) {}
+        (f, f.holes == 0)
+      else (walkInfo env tree false false {}, false)
+    | _ => (walkInfo env tree false false {}, false)
+
+/-- The data of one finished command `cmd`: its subtree's diagnostics, the user constants it added
+(`env` against `prev`) with selection start and axioms, and what its information tree says Lean
+elaborated (`foundOf`). -/
+def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
     (elabSnap : Language.Lean.CommandElaboratingSnapshot) : IO CmdData := do
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
+  let at? := stxRange text cmd
+  let (found, seen) := foundOf env cmd elabSnap.infoTreeSnap.get.infoTree?
+  let seen := seen && elabSnap.resultSnap.get.cmdState.infoState.enabled
+  let found' := found.examples.flatMap (declsOfStx text · at?)
+  let posOf (stx : Syntax) : Option Pos := do
+    let p ← stx.getPos?
+    return Pos.ofUtf8 text p
+  let discarded := found.discarded.map fun (n, stx) => (n, posOf stx)
   let added := newConstNames prev env
   let names := sortNames (added.filter (isUserConst env))
   let ctx : Core.Context := { fileName := "<ideil-status>", fileMap := text }
@@ -212,7 +310,7 @@ def computeCmd (text : FileMap) (prev env : Environment)
   -- (a constant whose range cannot be read is still left out: it is kept without a position)
   let unjudged ← try (·.1) <$> actU.toIO ctx { env }
     catch _ => pure (left.map fun (n, k) => (n, none, k))
-  return { visible, silent, consts, unjudged }
+  return { visible, silent, consts, unjudged, at?, found := found', discarded, seen }
 
 /-- Cached per `(gen, command index)`. -/
 def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := do
@@ -226,37 +324,69 @@ def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := 
     else c
   return d
 
-/-- The declaration of `raws` (one command's) a constant whose selection range starts at `sel?`
+/-- The declaration of `raws` (one command's) a constant `n` whose selection range starts at `sel?`
 belongs to: selection containment, else range containment (`where` helpers, generated
-instances), else the only declaration of the command. -/
-def ownerIn (raws : Array RawDecl) (sel? : Option Pos) : Option Nat :=
+instances), else the only declaration of the command that can own one; among several whose selection contains
+`sel?` (the declarations one macro call made share its range) the first whose name `n` ends in.
+An `example` owns no constant. -/
+def ownerIn (raws : Array RawDecl) (sel? : Option Pos) (n? : Option Name := none) :
+    Option Nat :=
+  let owns (i : Nat) : Bool := (raws[i]?.map (·.kind != .example)).getD false
+  let idxs := (List.range raws.size).filter owns
+  let named (i : Nat) : Bool := match n?, raws[i]? with
+    | some n, some r =>
+      let u := (privateToUserName n).eraseMacroScopes.toString
+      u == r.name || u.endsWith ("." ++ r.name)
+    | _, _ => false
   let found := match sel? with
     | some p =>
-      raws.findIdx? (·.selection.containsPos p) <|> raws.findIdx? (·.range.containsPos p)
-    | none => none
-  found <|> (if raws.size == 1 then some 0 else none)
+      let bySel := idxs.filter fun i => (raws[i]?.map (·.selection.containsPos p)).getD false
+      (bySel.find? named <|> bySel.head?) <|>
+        idxs.find? fun i => (raws[i]?.map (·.range.containsPos p)).getD false
+    | none => idxs.find? named
+  found <|> (if idxs.length == 1 then idxs.head? else none)
 
-/-- Statuses of the declarations of one command. A declaration's `unjudged` lists why the
-re-check does not judge all of it: the left-out constants of the command it owns (`ownerIn`), and
-`exampleCmd` for an `example`. -/
+/-- The kind an item with left-out parts `ks` is named by: a command not seen, else a
+declaration whose constant was not kept, else `unsafe`, else `partial`, else an `example`. -/
+def worstUnjudged (ks : Array Kernel.Verify.UnjudgedKind) : Kernel.Verify.UnjudgedKind :=
+  if ks.contains .unseenCmd then .unseenCmd
+  else if ks.contains .discardedDecl then .discardedDecl
+  else if ks.contains .unsafeDecl then .unsafeDecl
+  else if ks.contains .partialImpl then .partialImpl else .exampleCmd
+
+/-- Statuses of the declarations of one command: `raws` (the command's own, `declsOfStx`) and
+the examples Lean elaborated for it (`CmdData.found`). A declaration's `unjudged` lists why the
+re-check does not judge all of it: the left-out constants of the command it owns (`ownerIn`), the
+constants it named that were not kept, and `exampleCmd` for an `example`. What no declaration owns
+gets an entry of its own at the command (kind `other`): a left-out or not-kept constant (named
+with macro scopes erased), and, when the command was not seen (`CmdData.seen`), the command. -/
 def statusesOf (raws : Array RawDecl) (data? : Option CmdData) : Array DeclStatus :=
   match data? with
   | none => raws.map fun r =>
     { name := r.name, kind := r.kind, range := r.range, selection := r.selection,
       status := .pending }
   | some data => Id.run do
+    let raws := raws ++ data.found
     let mut consts : Array (Array (Name × Array Name)) := raws.map fun _ => #[]
     for (n, sel?, ax) in data.consts do
-      match ownerIn raws sel? with
+      match ownerIn raws sel? n with
       | some i => consts := consts.modify i (·.push (n, ax))
       | none => pure ()
     let mut left : Array (Array Kernel.Verify.UnjudgedKind) := raws.map fun r =>
       if r.kind == .example then #[.exampleCmd] else #[]
-    for (_, sel?, k) in data.unjudged do
-      match ownerIn raws sel? with
+    let mut extra : Array (String × Option Pos × Kernel.Verify.UnjudgedKind) := #[]
+    let parts := data.unjudged ++ data.discarded.map fun (n, p?) => (n, p?, .discardedDecl)
+    for (n, sel?, k) in parts do
+      match ownerIn raws sel? n with
       | some i => left := left.modify i fun ks => if ks.contains k then ks else ks.push k
-      | none => pure ()
+      | none =>
+        let name := (privateToUserName n).eraseMacroScopes.toString (escape := false)
+        extra := extra.push (name, sel?, k)
+    if !data.seen then extra := extra.push ("command", none, .unseenCmd)
     let mut out := #[]
+    let statusIn (range : Range) : DeclState :=
+      classify true (data.visible.filter (range.containsPos ·.range.start))
+        (data.silent.filter (range.containsPos ·.range.start)) #[]
     for r in raws, cs in consts, unjudged in left do
       let inside := data.visible.filter (r.range.containsPos ·.range.start)
       let silent := data.silent.filter (r.range.containsPos ·.range.start)
@@ -265,27 +395,13 @@ def statusesOf (raws : Array RawDecl) (data? : Option CmdData) : Array DeclStatu
       let (constants, axioms) := if status == .error then (#[], #[]) else (cs.map (·.1), axioms)
       out := out.push { name := r.name, kind := r.kind, range := r.range, selection := r.selection,
                         status, constants, axioms, unjudged }
+    let start : Pos := (data.at?.map (·.start)).getD ⟨0, 0⟩
+    for (name, p?, k) in extra do
+      let p := p?.getD start
+      let range := data.at?.getD ⟨p, p⟩
+      out := out.push { name, kind := .other, range, selection := ⟨p, p⟩,
+                        status := statusIn range, unjudged := #[k] }
     return out
-
-/-- The left-out constants of one command that belong to none of its declarations (`ownerIn`):
-a command that is not a declaration (`open … in` before one, `run_cmd`, a command a package
-defines) added them. -/
-def orphansOf (raws : Array RawDecl) (data : CmdData) :
-    Array (Name × Option Pos × Kernel.Verify.UnjudgedKind) :=
-  data.unjudged.filter fun (_, sel?, _) => (ownerIn raws sel?).isNone
-
-/-- The 0-based lines of the `example`s of a command that `declsOfStx` does not list: those
-under a command combinator such as `open … in` or `set_option … in`. -/
-partial def examplesUnder (text : FileMap) (stx : Syntax) : Array Nat :=
-  if stx.isOfKind ``Lean.Parser.Command.«in» then
-    let inner := stx[2]
-    if inner.isOfKind ``Lean.Parser.Command.declaration &&
-        inner[1].isOfKind ``Lean.Parser.Command.«example» then
-      match stxRange text inner with
-      | some r => #[r.start.line]
-      | none => #[]
-    else examplesUnder text inner
-  else #[]
 
 /-- The declarations of `d` with status, `coveredThroughLine` (0-based line of the first
 unfinished command) and `complete`. Never blocks on elaboration. -/
@@ -311,7 +427,7 @@ def declsOfDoc (st : State) (d : DocState) : IO (Array DeclStatus × Nat × Bool
     let finished ← treeFinished (toSnapshotTree cur.elabSnap)
     if finished then
       let env := cur.elabSnap.resultSnap.get.cmdState.env
-      let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.elabSnap)
+      let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.stx cur.elabSnap)
       out := out ++ statusesOf raws (some data)
       prevEnv := env
     else
@@ -350,10 +466,11 @@ def declStatus (st : State) : IO (Option DeclStatuses) := do
 
 /-- What the re-check of the fully elaborated version of `d` judges, as `(judgedDecls,
 unjudged)` (`Verdict.judgedDecls`, `Verdict.unjudged`): the declarations every constant of
-which goes into the export, and the items it leaves out, in the order of the file. An item is a
-declaration with a left-out constant (`unsafe`, a `partial` body: the most severe kind is named)
-or an `example`, a left-out constant no declaration owns (`orphansOf`), or an `example` under a
-command combinator (`examplesUnder`). `none` while any command is unfinished. -/
+which goes into the export, and the items it leaves out, in the order of the file. An item is an
+entry of `statusesOf` with a left-out part (the most severe kind is named, `worstUnjudged`): a
+declaration with a left-out constant (`unsafe`, a `partial` body) or a constant it named that was
+not kept, an `example` written or elaborated, a left-out or not-kept constant no declaration owns,
+a command not seen. `none` while any command is unfinished. -/
 def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify.Unjudged)) := do
   let text := d.dmeta.text
   let some parsed := d.snap.result? | return none
@@ -365,27 +482,19 @@ def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify
   let mut idx := 0
   let mut judged := 0
   let mut items : Array Kernel.Verify.Unjudged := #[]
-  let worst (ks : Array Kernel.Verify.UnjudgedKind) : Kernel.Verify.UnjudgedKind :=
-    if ks.contains .unsafeDecl then .unsafeDecl
-    else if ks.contains .partialImpl then .partialImpl else .exampleCmd
   repeat
     unless ← treeFinished (toSnapshotTree cur.elabSnap) do return none
     let raws := declsOfStx text cur.stx
     let env := cur.elabSnap.resultSnap.get.cmdState.env
-    let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.elabSnap)
-    for x in statusesOf raws (some data) do
+    let data ← cmdData st d.gen idx (computeCmd text prevEnv env cur.stx cur.elabSnap)
+    -- one command's entries, few: in the order of their lines
+    let xs := (statusesOf raws (some data)).insertionSort
+      (·.selection.start.line < ·.selection.start.line)
+    for x in xs do
       if !x.unjudged.isEmpty then
-        items := items.push { kind := worst x.unjudged, name := x.name,
+        items := items.push { kind := worstUnjudged x.unjudged, name := x.name,
                               line := x.selection.start.line }
       else if !x.constants.isEmpty then judged := judged + 1
-    let cmdLine := match cur.stx.getPos? with
-      | some p => (text.toPosition p).line - 1
-      | none => 0
-    for (n, sel?, k) in orphansOf raws data do
-      items := items.push { kind := k, name := (privateToUserName n).toString,
-                            line := (sel?.map (·.line)).getD cmdLine }
-    for l in examplesUnder text cur.stx do
-      items := items.push { kind := .exampleCmd, name := "example", line := l }
     prevEnv := env
     match cur.nextCmdSnap? with
     | none => break

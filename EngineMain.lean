@@ -458,9 +458,11 @@ def completionKindName : CompletionKind → String
 def fmtCompletion (c : CompletionItem) : String :=
   s!"{c.label}\t{completionKindName c.kind}\t{(c.detail?.getD "").replace "\n" "⏎"}"
 
-/-- An unjudged kind as `--decl-status` prints it: `unsafe`, `partial`, `example`. -/
+/-- An unjudged kind as `--decl-status` prints it: `unsafe`, `partial`, `example`, `discarded`,
+`unseen`. -/
 def unjudgedName : Ideil.Kernel.Verify.UnjudgedKind → String
   | .unsafeDecl => "unsafe" | .partialImpl => "partial" | .exampleCmd => "example"
+  | .discardedDecl => "discarded" | .unseenCmd => "unseen"
 
 /-- A declaration's status as `--decl-status` prints it. -/
 def fmtDeclStatus (d : DeclStatus) : String :=

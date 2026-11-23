@@ -86,8 +86,18 @@ inductive UnjudgedKind where
   helper, of `partial` safety) is left out; what the file can state about it rests on the
   opaque constant of its name, which is judged. -/
   | partialImpl
-  /-- An `example`: it adds no constant to the environment, so there is nothing to export. -/
+  /-- An `example`: it adds no constant to the environment, so there is nothing to export.
+  Found wherever Lean elaborated one: written in the file, under a command combinator, made by
+  a macro or by a command elaborator (`Ideil.Engine.Embedded.foundOf`). -/
   | exampleCmd
+  /-- A declaration Lean elaborated whose constant did not stay in the environment (a `recall`,
+  or a command that elaborated a declaration and then put the environment back): nothing of it
+  is in the export. -/
+  | discardedDecl
+  /-- A command of which Lean kept no record of what it elaborated (its information tree is
+  missing, or information trees were switched off): what it elaborated is not known, so the
+  file is not known to hold only judged items. -/
+  | unseenCmd
 deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
 
 /-- An item of the file the re-check does not judge (`Ideil.Kernel.Verify.unjudgedOf`). -/

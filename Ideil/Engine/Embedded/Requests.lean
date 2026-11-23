@@ -86,8 +86,32 @@ structure InputsBase where
   tainted? : Option String := none
   deriving Inhabited
 
+/-- A declaration as written (or as Lean elaborated it), before status. -/
+structure RawDecl where
+  /-- The name as written (`DeclStatus.name`), macro scopes erased. -/
+  name : String
+  /-- What kind of command it is. -/
+  kind : DeclKind
+  /-- The whole declaration command. -/
+  range : Range
+  /-- The name's syntax (or the instance's type, or the keyword of an `example`). -/
+  selection : Range
+  deriving BEq, Repr, Inhabited
+
 /-- What `declStatus` derives from one finished command (`Ideil.Engine.Embedded.Status`). -/
 structure CmdData where
+  /-- The command's own range (`none` for syntax without position). -/
+  at? : Option Range := none
+  /-- The `example`s Lean elaborated for the command that are not the command itself or a member
+  of its `mutual` block (`Ideil.Engine.Embedded.foundOf`): under `#guard_msgs` or a command
+  combinator, made by a macro or a command elaborator. -/
+  found : Array RawDecl := #[]
+  /-- Constants a declaration elaborated for the command named that did not stay in the
+  environment, with the start of the syntax that named them. -/
+  discarded : Array (Name × Option Pos) := #[]
+  /-- Whether Lean's information tree of the command is there and records the command itself
+  (`Ideil.Engine.Embedded.foundOf`); when it is not, what the command elaborated is not known. -/
+  seen : Bool := true
   /-- Visible diagnostics of the command's whole snapshot subtree. -/
   visible : Array Diagnostic := #[]
   /-- Tagged silent diagnostics of the subtree. -/

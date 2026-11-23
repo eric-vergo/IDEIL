@@ -494,6 +494,7 @@ def externalCheckRun (toolchain : String) : CheckRun :=
 /-- The UI's kind for an engine one. -/
 def uiUnjudgedKind : Kernel.Verify.UnjudgedKind → UnjudgedKind
   | .unsafeDecl => .unsafeDecl | .partialImpl => .partialImpl | .exampleCmd => .exampleCmd
+  | .discardedDecl => .discardedDecl | .unseenCmd => .unseenCmd
 
 /-- The UI's item for an engine one. -/
 def uiUnjudgedOf (u : Kernel.Verify.Unjudged) : UnjudgedItem :=
