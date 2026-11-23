@@ -13,13 +13,13 @@ key Enter
 expect 30000 tab = C.lean
 expect 30000 targets ~ tab.check:1
 move @tab.check:1
-expect 120000 chrome ~ re-checked by a second checker
+expect 120000 chrome ~ re-checked by con-leche
 wait 1500
 mouse click @tab:K.lean
 expect 10000 tab = K.lean
 expect 30000 targets ~ tab.check:0
 move @tab.check:0
-expect 120000 chrome ~ re-checked by a second checker
+expect 120000 chrome ~ re-checked by con-leche
 wait 1500
 shot forgery_checked.png
 mouse click @tab:K.lean

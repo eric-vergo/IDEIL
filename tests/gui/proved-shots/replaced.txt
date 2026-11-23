@@ -8,7 +8,7 @@ key Enter
 expect 30000 tab = X.lean
 expect 30000 targets ~ tab.check:0
 move @tab.check:0
-expect 120000 chrome ~ re-checked by a second checker
+expect 120000 chrome ~ re-checked by con-leche
 key C-p
 type Y.lean
 expect overlay ~ Y.lean
@@ -16,7 +16,7 @@ key Enter
 expect 30000 tab = Y.lean
 expect 60000 targets ~ tab.check:1
 move @tab.check:1
-expect 120000 chrome ~ re-checked by a second checker
+expect 120000 chrome ~ re-checked by con-leche
 expect 30000 marks = 1:✓✓
 menu Edit Find in Files…
 expect overlay ~ pick

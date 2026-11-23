@@ -8,7 +8,7 @@ key Enter
 expect 30000 tab = Clean.lean
 expect 30000 targets ~ tab.check:0
 move @tab.check:0
-expect 120000 chrome ~ re-checked by a second checker
+expect 120000 chrome ~ re-checked by con-leche
 wait 2500
 probe chrome
 shot checked_hover.png
