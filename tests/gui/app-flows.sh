@@ -60,7 +60,8 @@ bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.s
 # flow_vbp: print the blueprint generator the site flows run by default: this checkout's own build of the
 # fork's `vbp` at the generator's pins (`lake build vbp` in generator/), else the Rokicki copy's VersoBlueprint build.
 flow_vbp() {
-  if [ -x "$root/generator/.lake/build/bin/vbp" ]; then echo "$root/generator/.lake/build/bin/vbp"
+  local g="$root/generator/.lake/packages/VersoBlueprint/.lake/build/bin/vbp"
+  if [ -x "$g" ]; then echo "$g"
   else echo /tmp/rok6/.lake/packages/VersoBlueprint/.lake/build/bin/vbp; fi
 }
 # stop_fakebp <dir>: end the fake servers the project in <dir> started, by the process ids its fake `lake` wrote
@@ -570,6 +571,78 @@ PY
           rm -rf "$w"
         else echo "app-flows: FAIL (challenges $st: the verdicts are not the state's; $w/gen.log)"; fail=1; fi
       done ;;
+    comparator)  # the Comparator pages of a blueprint site (WebKit): the index, a challenge's page with both files in
+      # full and its configuration, the same verdict in the same words as the Project Stats page's band, its links
+      # inside the web view, nothing loaded from outside, the content policy refusing nothing (web_comparator). On the
+      # Rokicki copy's written blueprint (APP_FLOWS_COMPARATOR_PROJECT, default /tmp/rok6; its site copied by
+      # tests/gui/site-copy.sh, fresh, trusted, the policy recorder put first in each page's head as for figures)
+      # and on the two-challenge project of the challenges flow with a forged second challenge, its site generated
+      # from the code by IDEIL_BLUEPRINT_GENERATOR (default flow_vbp): each challenge's page read in turn.
+      pj="${APP_FLOWS_COMPARATOR_PROJECT:-/tmp/rok6}"
+      fill() {  # fill <out> <name> <open> <challenge> <theorem> <verdict> <words> <policy>
+        python3 -I - tests/gui/web_comparator.txt "$@" <<'PY'
+import sys
+"""Fill in the comparator flow's template."""
+tpl, out, name, opn, chal, thm, verdict, words, policy = sys.argv[1:10]
+kept = []
+for line in open(tpl, encoding="utf-8").read().splitlines():
+    if line.startswith("#POLICY "):
+        if policy != "1": continue
+        line = line[len("#POLICY "):]
+    elif line.startswith("#"):
+        kept.append(line)
+        continue
+    for k, v in (("@NAME@", name), ("@OPEN@", opn), ("@CHAL@", chal), ("@THEOREM_SHORT@", thm.split(".")[-1]),
+                 ("@THEOREM@", thm), ("@VERDICT@", verdict), ("@WORDS@", words)):
+        line = line.replace(k, v)
+    kept.append(line)
+open(out, "w", encoding="utf-8").write("\n".join(kept) + "\n")
+PY
+      }
+      if [ ! -f "$pj/_out/site/html-multi/Comparator/Main/index.html" ]; then
+        echo "app-flows: comparator SKIP (no Comparator page of a challenge Main in $pj/_out/site)"
+      else
+        w="$(mktemp -d /tmp/ideil-app-comparator.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+        bash tests/gui/site-copy.sh "$pj" "$w"
+        bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+        python3 -I - "$w/proj/_out/site/html-multi" <<'PY'
+import pathlib, sys
+"""Put the content policy's refusal recorder first in the head of every page of the copied site."""
+rec = ("<script>window.__probePolicy=[];document.addEventListener('securitypolicyviolation',"
+       "function(e){window.__probePolicy.push(e.effectiveDirective+' '+e.blockedURI)});</script>")
+for p in pathlib.Path(sys.argv[1]).rglob("*.html"):
+    s = p.read_text(encoding="utf-8")
+    i = s.find("<head>")
+    if i >= 0:
+        p.write_text(s[:i + 6] + rec + s[i + 6:], encoding="utf-8")
+PY
+        touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"
+        thm="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["theorem_names"][0])' "$pj/Comparator/Main/comparator.json")"
+        mkdir -p "$w/work"
+        fill "$w/work/web_comparator.txt" rokicki "menu Blueprint Open" Main "$thm" proved "Lean statement proved" 1
+        run web_comparator "$w/work" "IDEIL_ENGINE=off ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w"
+      fi
+      gen="${IDEIL_BLUEPRINT_GENERATOR:-$(flow_vbp)}"
+      tc="$(sed 's|/|--|; s|:|---|' lean-toolchain)"; tcbin="${ELAN_HOME:-$HOME/.elan}/toolchains/$tc/bin"
+      if [ ! -x "$gen" ]; then echo "app-flows: comparator (two challenges) SKIP (no generator $gen)"; continue; fi
+      w="$(mktemp -d /tmp/ideil-app-comparator2.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
+      mkdir -p "$w/proj/Comparator/Forged"; cp "$w/proj/second/"* "$w/proj/Comparator/Forged/"
+      rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second"
+      ( cd "$w/proj" && "$tcbin/lake" build >"$w/build.log" 2>&1 ) || true
+      printf '%s\n' "$w/proj" > "$w/trust"
+      open='key s-S-p
+type Blueprint: Open Site Generated from Code
+key Enter'
+      ok=1
+      for c in Main:Cmp.double_even Forged:Fgd.double_odd; do
+        mkdir -p "$w/work-${c%%:*}"
+        fill "$w/work-${c%%:*}/web_comparator.txt" "two_${c%%:*}" "$open" "${c%%:*}" "${c#*:}" rejected \
+          "Not accepted: a kernel checker rejected this build" 0
+        GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_comparator "$w/work-${c%%:*}" \
+          "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp" "$w/proj" || ok=0
+      done
+      [ "${ok:-1}" = 1 ] && rm -rf "$w" ;;
     stats)  # the Project Stats page on the real sites (WebKit): from the site's left bar, the project's numbers, the
       # headline card (Rokicki's challenge) or the hint (no challenge), light and dark, the Summary link; the copy is
       # trusted (IDEIL_TRUST). APP_FLOWS_STATS_PROJECTS (default /tmp/rok6 /tmp/noper6)
