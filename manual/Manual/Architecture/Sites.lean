@@ -205,8 +205,9 @@ dependency, loopback only. {name}`Ideil.Project.Serve.listen` serves the files u
   head by their hashes ({name}`Ideil.Project.Serve.inlineScriptHashes`, which finds the head's end
   with {name Ideil.Project.Serve.headEndIn}`Serve.headEndIn` and
   {name Ideil.Project.Serve.endsTagName}`Serve.endsTagName`; {name}`Ideil.Project.Serve.policyFor`),
-  so an
-  inline script in a page's body never runs, with WebAssembly allowed; no script in attributes, no
+  so an inline script elsewhere runs only when its text is exactly that of one in the head (a
+  browser checks a script's hash wherever the script stands), and nothing is compiled from
+  WebAssembly or evaluated from a string; no script in attributes, no
   plugins, no frames in or around the page, no form submissions, the base address fixed to the
   site. Every response also carries `X-Content-Type-Options: nosniff`, so a file is never run as
   another type than its extension names. The served pages work under it; two things a page did

@@ -90,8 +90,11 @@ being answered (`Serve.inlineScriptHashes`, computed from the bytes the server s
    script address and every inline script added later. Nonces would need the pages rewritten as they
    are served; hashes leave the bytes as they are. Only the head's script elements are hashed, and
    only those a browser would run inline (no `src`; no type, a JavaScript type, `module` or
-   `importmap`): the sites' own inline scripts are all in the head, a page's text is in its body, so
-   an inline script in a page's body never runs.
+   `importmap`): the sites' own inline scripts are all in the head. A browser checks a hash against
+   an inline script wherever it stands in the document, so a script in a page's body runs exactly
+   when its text is that of one of the head's scripts; any other inline script does not. The head is
+   written by the site's generator, which IDEiL trusts for the site it serves; a policy with no
+   inline script at all would need every site's head scripts moved into files.
 2. **`script-src-attr 'none'`.** No inline event-handler attribute runs.
 3. **No WebAssembly, no `eval`, no workers from `blob:` addresses.** A blueprint site's dependency
    graph is laid out and drawn when the site is generated, so a page shows it without compiling
