@@ -209,7 +209,7 @@ def tracked():
 
 def make_copy(scratch):
     """The scratch copy: made when `scratch` does not exist, reused when it holds the marker, refused
-    otherwise. The tracked files are copied, `.lake` cloned (`cp -c -R`), and the two folders a
+    otherwise. The tracked files are copied, `.lake` cloned (`cp -c -R`), and the
     folder a worktree links (`tests/harness/node_modules`) linked to this checkout's."""
     if os.path.exists(scratch):
         if not os.path.isfile(os.path.join(scratch, MARKER)):
