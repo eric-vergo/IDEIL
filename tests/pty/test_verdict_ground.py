@@ -40,6 +40,11 @@ change what a tick rests on in ways the editor is not told about, with the real 
 * **Only the tab in front shows a tick.** A checked tab that is hidden shows the neutral mark `·`;
   shown again it holds the double tick only once its engine has confirmed it, at once when
   nothing changed and never when its import was rebuilt into a state that breaks it.
+* **A tick covers only what con-leche judged.** A theorem beside an `unsafe` declaration, an
+  `example` or a `partial` definition (none of which goes into the export): the re-check
+  accepts what it was given, the tab shows `K∅` and never the double tick, the theorem keeps its
+  tick and the other declaration shows `∅`, never a tick. A file whose declarations are all
+  judged (a recursive definition, whose compiled copy is not exported) keeps the double tick.
 
 Each test starts the real `ideil` under the pty harness. Python because the tests drive the app from
 outside as a black box through a pseudo-terminal (harness_py.py) and run the toolchain's `lake`
@@ -64,7 +69,7 @@ OTHER_TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 NEXT_TAB = "<F1>Next Tab<Enter>"
 TWO_LIBS = ('name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n'
             '[[lean_lib]]\nname = "C"\n')
-MARK = r"(✓✓|–|·|✗|\?|⟳|K-|K⟳|K✗|Δ|⊘|L\?|RO|⊗\d+|⚠\d+)"
+MARK = r"(✓✓|–|·|✗|\?|⟳|K-|K⟳|K✗|K∅|Δ|⊘|L\?|RO|⊗\d+|⚠\d+)"
 # the mark of a tab that is not in front and had no errors or warnings when it last was: only the
 # tab in front shows a tick
 SEEN = "·"
@@ -722,6 +727,49 @@ class VerdictGroundTest(unittest.TestCase):
                 os.kill(pid, signal.SIGCONT)
             except OSError:
                 pass
+
+    def unjudged_file(self, name, text, second):
+        """`name` holding `text`: a theorem on line 1 and, on line 2, `second` (the start of a
+        declaration con-leche does not judge), shown with the real checker. At rest after the
+        re-check: the tab shows `K∅` (never the double tick), the theorem the tick, the second
+        declaration `∅` (never a tick)."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        path = self.write(name, text)
+        other = self.write("Other.lean", "def other : Nat := 1\n")
+        app = self.start([path, other])
+        app.wait_for(re.escape(name) + r" K∅", timeout=120)
+        end = time.time() + 3
+        while time.time() < end:
+            self.assertNotRegex(app.row(0), re.escape(name) + r"\*? ✓✓",
+                                "a file with an item con-leche did not judge shows the double tick")
+            app.pump()
+            time.sleep(0.05)
+        self.assertTrue(gutter(app, "theorem ok1").startswith("✓✓"), app.text())
+        mark = gutter(app, second)
+        self.assertTrue(mark.startswith("∅"), app.text())
+        self.assertNotIn("✓", mark, app.text())
+        return app
+
+    def test_unsafe_declaration_gets_no_tick(self):
+        self.unjudged_file("U.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nunsafe def ug : Nat := 5\n",
+                           "unsafe def ug")
+
+    def test_example_takes_the_tick_from_the_tab(self):
+        self.unjudged_file("E.lean", "theorem ok1 : 1 + 1 = 2 := rfl\nexample : 2 + 2 = 4 := rfl\n",
+                           "example : 2")
+
+    def test_partial_definition_gets_no_tick(self):
+        self.unjudged_file("P.lean", "theorem ok1 : 1 + 1 = 2 := rfl\npartial def loop (n : Nat) : "
+                           "Nat := if n = 0 then 0 else loop (n + 1)\n", "partial def loop")
+
+    def test_file_with_only_judged_declarations_keeps_its_tick(self):
+        self.write("lean-toolchain", TOOLCHAIN)
+        path = self.write("R.lean", "def str : Nat → Nat\n  | 0 => 0\n  | n + 1 => str n\n"
+                          "theorem ok1 : str 0 = 0 := rfl\n")
+        other = self.write("Other.lean", "def other : Nat := 1\n")
+        app = self.start([path, other])
+        app.wait_for(r"R\.lean ✓✓", timeout=120)
+        self.assertTrue(gutter(app, "def str").startswith("✓✓"), app.text())
 
     def test_symlink_given_another_target(self):
         """A tab opened through a link to one checkout; the link is moved to another checkout
