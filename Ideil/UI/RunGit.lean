@@ -47,7 +47,7 @@ def gitResetHunks (s : State) : State :=
 def gitKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
   if !s.git.enabled || s.tree.root.toString.isEmpty then return (s, #[])
   let mut s := s
-  if cmds.any (fun | .save | .saveAll => true | _ => false) || e matches .focus true then
+  if cmds.any (fun | .save | .saveAs .. | .saveAll => true | _ => false) || e matches .focus true then
     s := s.gitWant
   -- a command in the integrated terminal finished (the pty went idle: `git
   -- checkout`, `git stash pop`, …), or another tab came to the front

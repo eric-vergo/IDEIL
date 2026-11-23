@@ -24,6 +24,23 @@ private def docSwitched (hooks : Hooks) (sh : Shell) : IO Shell := do
   hooks.onDocSwitched sh.st
   return { sh with lastPoll := 0 }
 
+/-- The shell after the active tab was saved as `doc`: the tab marked saved, its recovery copy
+dropped, the engine told, and the Close Tab dialog's `[Save]` closing the tab. -/
+private def afterSaved (hooks : Hooks) (pf : Platform) (sh : Shell) (doc : Document) :
+    IO Shell := do
+  -- (a crash-handler text still being serialized is for the text before the save)
+  let mut sh := { sh with st := sh.st.markSaved doc, crashText := none, crashTextStale := false }
+  pf.setRecovery "" ""
+  sh ← clearRecovery sh
+  dropRecoveryOf doc.path
+  for u in ← hooks.onSaved sh.st do
+    sh := { sh with st := sh.st.applyEngineUpdate u }
+  -- the Close Tab dialog's `[Save]` closes the tab once saved
+  let (st, cs) := sh.st.closeAfterSaved
+  sh := { sh with st }
+  if cs.contains .docSwitched then sh ← docSwitched hooks sh
+  return sh
+
 /-- Run one command, except `requestPaste` (see `runCmds`). -/
 private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO Shell := do
   let mut sh := sh
@@ -35,25 +52,37 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
       sh := { sh with st := { sh.st with message := s!"Not saved: {sh.st.cur.tabName} is not a \
         file you can edit" } }
       return sh
+    -- an untitled tab has no file yet (the Close Tab dialog's `[Save]` reaches this): Save asks
+    -- for its path first, as its Ctrl-S does
+    if sh.st.cur.untitled then
+      return { sh with st := (RunDisk.saveUntitled { sh.st with pickAccepted? := none }).1 }
     try
-      match ← sh.st.doc.save sh.st.buf (force := sh.st.overwriteArmed) with
-      | .saved doc =>
-        -- (a crash-handler text still being serialized is for the text before the save)
-        sh := { sh with st := sh.st.markSaved doc, crashText := none, crashTextStale := false }
-        pf.setRecovery "" ""
-        sh ← clearRecovery sh
-        dropRecoveryOf doc.path
-        for u in ← hooks.onSaved sh.st do
-          sh := { sh with st := sh.st.applyEngineUpdate u }
-        -- the Close Tab dialog's `[Save]` closes the tab once saved
-        let (st, cs) := sh.st.closeAfterSaved
-        sh := { sh with st }
-        if cs.contains .docSwitched then sh ← docSwitched hooks sh
-      | .changedOnDisk =>
+      -- an armed overwrite replaces the file the conflict found, and only that one
+      let d := sh.st.cur
+      let recorded := match d.overwriteArmed, d.conflictFound with
+        | true, some f => Recorded.ofFound f
+        | _, _ => d.doc.recorded
+      match ← d.doc.save d.buf recorded with
+      | .saved doc => sh ← afterSaved hooks pf sh doc
+      | .changedOnDisk found =>
         -- `[Overwrite] [Revert] [Cancel]`
         let st :=
           ({ sh.st with message := State.changedOnDiskMessage sh.st }.setOverwriteArmed true)
+        let st := st.modifyDoc fun d => { d with conflictFound := some found }
         sh := { sh with st := st.openDialog (State.overwriteDialog sh.st.cur.tabName) }
+    catch e =>
+      sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
+  | .saveAs p recorded =>
+    -- the untitled tab takes the name only once the file is written
+    if !(sh.st.cur.kind matches .text) || !sh.st.cur.untitled || sh.st.readOnly then
+      return sh
+    let named := RunDisk.adoptPath sh.st p
+    try
+      match ← named.doc.save named.buf recorded with
+      | .saved doc => sh ← afterSaved hooks pf { sh with st := named } doc
+      | .changedOnDisk found =>
+        let st := sh.st.withMessage s!"{p.fileName.getD p.toString} exists already"
+        sh := { sh with st := st.openDialog (RunDisk.replaceDialog p found) }
     catch e =>
       sh := { sh with st := { sh.st with message := s!"Save failed: {e}" } }
   | .saveAll =>
@@ -77,7 +106,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
             odocs := odocs.set! i { d with doc, overwriteArmed := false }
             saved := saved + 1
             dropRecoveryOf doc.path
-          | .changedOnDisk => failed := failed.push s!"{d.tabName} (changed on disk)"
+          | .changedOnDisk _ => failed := failed.push s!"{d.tabName} (changed on disk)"
         catch e => failed := failed.push s!"{d.tabName} ({e})"
       other? := some { g with docs := odocs }
     let mut docs := st.docs
@@ -93,7 +122,7 @@ private def runCmd (hooks : Hooks) (pf : Platform) (sh : Shell) (cmd : Cmd) : IO
           docs := docs.set! i { d with doc, overwriteArmed := false }
           saved := saved + 1
           dropRecoveryOf doc.path
-        | .changedOnDisk => failed := failed.push s!"{d.tabName} (changed on disk)"
+        | .changedOnDisk _ => failed := failed.push s!"{d.tabName} (changed on disk)"
       catch e => failed := failed.push s!"{d.tabName} ({e})"
     let message := if failed.isEmpty then s!"Saved {saved} file{if saved == 1 then "" else "s"}"
       else s!"Not saved: {", ".intercalate failed.toList}"

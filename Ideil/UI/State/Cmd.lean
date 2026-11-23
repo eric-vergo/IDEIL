@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.SaveCheck
 import Ideil.UI.AppMsg
 import Ideil.UI.Find
 import Ideil.UI.UiText
@@ -342,6 +343,10 @@ inductive Cmd where
   /-- Save the active document; a file changed on disk since it was read opens the
   `[Overwrite] [Revert] [Cancel]` dialog instead, unless the overwrite is armed. -/
   | save
+  /-- Save the active untitled tab as `path`, expecting `recorded` there (`Recorded.absent`, or the
+  file a Replace answer accepted): written, the tab takes the name; a file found there instead
+  opens the replace question (`State.replaceDialog`), and the tab stays untitled. -/
+  | saveAs (path : System.FilePath) (recorded : Ideil.Core.Recorded)
   /-- Save every dirty, writable document of both editor groups (an untitled or changed-on-disk
   one is skipped and named in the message). -/
   | saveAll

@@ -170,7 +170,7 @@ def replaceOnDisk (root : System.FilePath) (edits : Array SearchHit) (r : String
       unless ← insideWorkspace rootReal p do continue
       match ← Document.save d { b with lines } with
       | .saved _ => files := files + 1; hits := hits + n
-      | .changedOnDisk => pure ()
+      | .changedOnDisk _ => pure ()
     catch _ => pure ()
   return (files, hits)
 

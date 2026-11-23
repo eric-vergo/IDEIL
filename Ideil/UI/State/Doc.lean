@@ -165,6 +165,11 @@ structure EditorDoc where
   readOnly : Bool := false
   /-- The last Ctrl-S found the file changed on disk; the next Ctrl-S overwrites it. -/
   overwriteArmed : Bool := false
+  /-- What the last save of this tab found at its path when it was refused as a conflict (a file
+  changed since it was read, or one that appeared where there was none). An armed overwrite
+  (`overwriteArmed`) replaces exactly that file (`Recorded.ofFound`), so a file changed once more
+  after the question is asked about again. -/
+  conflictFound : Option Ideil.Core.Found := none
   /-- Lexer cache and frame spans (`State.prepareFrame`). -/
   hl : HighlightCache := {}
   /-- Last semantic tokens from the engine (lines whose text changed since are ignored). -/
@@ -224,6 +229,12 @@ structure EditorDoc where
   symbolsGot : Option Nat := none
   /-- The disk mtime the "changed on disk" notice was shown for (once each). -/
   diskNoticed : Option (Nat × Nat) := none
+  /-- The last read of the tab's file after it changed on disk failed, for this reason (not
+  UTF-8, too large, a folder in its place, ...): the tab kept its text, which no longer is the
+  file's, so it counts as modified and a save asks before overwriting the file. `none` once the
+  tab is reloaded, reverted or saved. A check mark of the saved file is not current while this is
+  set. -/
+  reloadFailed : Option String := none
   /-- A File > New File buffer (`untitled-N.lean`): Save asks for a path first. -/
   untitled : Bool := false
   /-- Restored from a recovery copy at start: the tab's notice (from when, and what changed on

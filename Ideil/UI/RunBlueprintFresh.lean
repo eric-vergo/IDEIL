@@ -286,7 +286,7 @@ def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.
 /-- A save is coming (`.save` / `.saveAll` among the reducer's commands): a `.lean` or Lake file
 of a served blueprint schedules the debounced check. -/
 def bpSaveSeen (s : State) (cmds : Array Cmd) : State :=
-  if !(cmds.any fun c => c matches .save | .saveAll) then s else
+  if !(cmds.any fun c => c matches .save | .saveAs .. | .saveAll) then s else
   if !s.blueprint.detected || s.site.url?.isNone then s else
   let leanish (p : String) : Bool :=
     p.endsWith ".lean" || p.endsWith "lakefile.toml" || p.endsWith "lake-manifest.json" ||

@@ -82,7 +82,7 @@ def sorriesKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd 
   let mut out : Array Cmd := #[]
   -- the tracker
   if s.sorries.wanted then
-    let saved := cmds.any fun c => c matches .save | .saveAll
+    let saved := cmds.any fun c => c matches .save | .saveAs .. | .saveAll
     let f5 := match e with
       | .key (.fn 5) _ => s.focus == .panel && s.panel.tab == .sorries && s.build.visible
       | _ => false

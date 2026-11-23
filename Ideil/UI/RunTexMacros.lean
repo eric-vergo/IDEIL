@@ -68,7 +68,7 @@ def texMacrosKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cm
     let s := s.setTexMacros #[]
     { s with texMacros := { root := key } }.askTexMacros
   else if key.isEmpty then (s, #[])
-  else if cmds.any (fun | .save | .saveAll => true | _ => false) || e matches .focus true then
+  else if cmds.any (fun | .save | .saveAs .. | .saveAll => true | _ => false) || e matches .focus true then
     s.askTexMacros
   else (s, #[])
 

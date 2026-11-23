@@ -88,7 +88,7 @@ end; the resulting offset. -/
 @[extern "ideil_sys_lseek"]
 opaque sysLseek (fd : UInt64) (off : Int64) (whence : UInt32) : IO UInt64
 /-- The C binding of `stat(2)`: `#[kind (0 file, 1 directory, 2 other), size in bytes, mtime
-seconds, mtime nanoseconds]`. -/
+seconds, mtime nanoseconds, device, inode, link count]`. -/
 @[extern "ideil_sys_stat"] opaque sysStat (path : @& String) : IO (Array UInt64)
 /-- The C binding of `lstat(2)`, with the layout of `sysStat` and kind 3 for a symbolic link (the
 link itself, not what it names). -/
@@ -216,11 +216,19 @@ structure Stat where
   mtimeSec : Nat
   /-- The nanoseconds part of the modification time. -/
   mtimeNsec : Nat
+  /-- The device the file is on. -/
+  dev : Nat := 0
+  /-- The inode that names the file on its device. -/
+  ino : Nat := 0
+  /-- The number of names (hard links) the file has. -/
+  nlink : Nat := 1
   deriving BEq, Inhabited, Repr
 
 private def decodeStat (a : Array UInt64) : Stat :=
   { kind := match a[0]! with | 0 => .file | 1 => .dir | 3 => .link | _ => .other
-    size := a[1]!.toNat, mtimeSec := a[2]!.toNat, mtimeNsec := a[3]!.toNat }
+    size := a[1]!.toNat, mtimeSec := a[2]!.toNat, mtimeNsec := a[3]!.toNat,
+    dev := (a[4]?.map (·.toNat)).getD 0, ino := (a[5]?.map (·.toNat)).getD 0,
+    nlink := (a[6]?.map (·.toNat)).getD 1 }
 
 /-- Metadata of the file at `p` (symbolic links are followed). -/
 def stat (p : System.FilePath) : IO Stat := return decodeStat (← sysStat p.toString)
