@@ -125,7 +125,7 @@ the re-check what it elaborated through {name}`Ideil.Engine.Engine.elabResult` a
 and the supervised engine's worker) can, and the external engine gives no second check.
 
 {name}`Ideil.Kernel.Verify.checkExport` runs the same rule on an export another program wrote.
-The proofs gate uses it (through `ideil-engine --check-export`) on the export of the `proofs/`
+The proofs gate uses it (through `ideil-engine --check-export`) on the export of the {file}`proofs/`
 package's constants made with `leanexport`.
 
 # Which Program Runs

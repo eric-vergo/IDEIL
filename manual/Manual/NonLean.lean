@@ -1091,7 +1091,8 @@ file := "Build-bundle-and-gate-scripts"
   allow-list, the sources for banned tactics and options and every theorem's docstring, and
   compares the generated chapter and index with the committed ones. Why not Lean: Shell, not Lean:
   it chains lake builds of a second Lake package and compares files; the checking itself is the
-  Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`, `modules`.
+  Lean program `proofs/ProofsCheck.lean`. Licence: Apache-2.0. Defines `step`, `modules`,
+  `recheck`.
 
 
 # GUI shims (C, CoreFoundation)
@@ -1878,7 +1879,7 @@ file := "Test-suites-and-harness"
   The re-check's acceptance tests: `ideil-engine --check` and `ideil-kernel-test` on the fixtures,
   con-leche's answers to empty, cut and corrupted exports. Why not Lean: Shell, not Lean: it is the
   suite runner around the built `ideil-engine` and `ideil-kernel-test` binaries and the external
-  checkers. Licence: Apache-2.0. Defines `ok`, `ko`, `expect`.
+  checkers. Licence: Apache-2.0. Defines `ok`, `ko`, `expect`, `cl`.
 
 : `tests/pty/harness_py.py` (code)
 
