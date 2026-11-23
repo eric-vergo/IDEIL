@@ -431,16 +431,22 @@ purpose: that file configures a judgement a tool makes.
 When IDEiL serves a blueprint site, written or generated, it reads the site's Project Stats page
 (`Project-Stats/index.html` below the site's root; `Ideil/Project/SiteMarks.lean` `read`, with a bounded read) and
 the value of its `data-bp-schema-version` (`Ideil.UI.SiteMarks.ofStatsPage`, `Ideil/UI/BlueprintFresh.lean`).
+The value is read as an attribute of the page's stats element, the start tag the generator writes with the class
+`bp_project_stats` (`SiteMarks.startTags`, `SiteMarks.schemaOf`), never from text: the attribute counts only when
+it occurs once in the page, on that element, in double quotes and as a number in the generator's form (digits, no
+sign, no space, no leading zero). One inside a comment, a script, another attribute's value or a sentence is no
+schema; two of them, or two stats elements, are read as no schema either.
 
 | The page | `SiteMarks` | The web tab's slim row |
 |---|---|---|
 | schema exactly 7 (the generator with the two-checker replay, whose replay record names its checkers) | `twoChecker` | no line |
 | another schema (an older generator, or a later one IDEiL does not know yet) | `unknown` | the frame line |
-| a page that states no schema; no page; a page that cannot be read | `unknown` | the frame line |
+| a page that states no schema, or more than one; no page; a page that cannot be read | `unknown` | the frame line |
 
 The frame line is in IDEiL's own chrome, on the slim row of the web tab, in the warning colour: "This site's marks
 come from the project's own generator (WHY); IDEiL has not checked them", where WHY is "its Project Stats page
-has schema N, not the two-checker replay's 7", "its Project Stats page states no schema", "it has no Project
+has schema N, not the two-checker replay's 7", "its Project Stats page states no schema", "its Project Stats
+page states more than one schema", "it has no Project
 Stats page" or "its Project Stats page could not be read". Where the whole line does not fit the row it reads
 "IDEiL has not checked this site's marks" (`SiteMarks.note?`, `siteNoteShort` in `Ideil/UI/State/Layout.lean`,
 `State.siteNote?`). Tests: `LeanTests/WebSlimRow.lean`, `LeanTests/TrustPrompt.lean` (a real serve reads the

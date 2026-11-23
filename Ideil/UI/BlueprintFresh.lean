@@ -199,16 +199,17 @@ def SiteStale.unserved : SiteStale → Bool
 
 /-- Whose rules the marks of a served blueprint site follow, as the site's own record says
 (`ofStatsPage`): those of the generator with the two-checker replay, or not known. Read when the
-site is served, from the generator's Project Stats page (its `data-bp-schema-version`), never
-from a sentence. A generator that writes a false record is not detected: the record is the
-generator's own word. -/
+site is served, from the generator's Project Stats page (the `data-bp-schema-version` of its
+stats element, `schemaOf`), never from a sentence. A generator that writes a false record is not
+detected: the record is the generator's own word. -/
 inductive SiteMarks where
   /-- The Project Stats page has the schema of the generator with the two-checker replay (7,
   whose replay record names its checkers): a "proved" of the site needs both `con-leche` and
   `con-ron` to accept. -/
   | twoChecker
-  /-- Not known (`why`: no Project Stats page, one that states no schema, another schema): the
-  site's marks are its generator's own, possibly with one checker or none behind a "proved". -/
+  /-- Not known (`why`: no Project Stats page, one that states no schema or more than one, another
+  schema): the site's marks are its generator's own, possibly with one checker or none behind a
+  "proved". -/
   | unknown (why : String)
 deriving Repr, BEq, Inhabited
 
@@ -218,21 +219,137 @@ namespace SiteMarks
 writes. -/
 def twoCheckerSchema : Nat := 7
 
-/-- The value of the first `data-bp-schema-version="N"` attribute of `html`, when it has one. -/
-def schemaOf? (html : String) : Option Nat :=
-  match html.splitOn "data-bp-schema-version=\"" with
-  | _ :: rest :: _ => ((rest.splitOn "\"").headD "").toNat?
-  | _ => none
+/-- One attribute of an HTML start tag as `startTags` reads it: the name in ASCII lower case,
+the value, and whether the value was written in double quotes (the generator's form). -/
+structure Attr where
+  /-- The name, in ASCII lower case (HTML's attribute names are not case-sensitive). -/
+  name : String
+  /-- The value as written, without its quotes and with no reference decoded. -/
+  value : String
+  /-- The value was written in double quotes. -/
+  quoted : Bool
+deriving Repr, BEq, Inhabited
+
+/-- Whether `c` ends an attribute name or an unquoted value. -/
+private def isTagSpace (c : UInt8) : Bool :=
+  c == ' '.toUInt8 || c == '\t'.toUInt8 || c == '\n'.toUInt8 || c == '\r'.toUInt8 ||
+    c == 0x0C
+
+/-- ASCII lower case of a byte. -/
+private def lowerByte (c : UInt8) : UInt8 :=
+  if 'A'.toUInt8 ≤ c && c ≤ 'Z'.toUInt8 then c + 32 else c
+
+/-- The first index `≥ i` at which the bytes of `pat` occur in `b` (ASCII case ignored), or
+`b.size`. -/
+private partial def findFrom (b : ByteArray) (pat : ByteArray) (i : Nat) : Nat :=
+  if i + pat.size > b.size then b.size
+  else if (List.range pat.size).all fun k => lowerByte b[i + k]! == lowerByte pat[k]! then i
+  else findFrom b pat (i + 1)
+
+/-- The first index `≥ i` at which `p` holds of the byte, or `b.size`. -/
+private partial def scanTo (b : ByteArray) (p : UInt8 → Bool) (i : Nat) : Nat :=
+  if i ≥ b.size then b.size else if p b[i]! then i else scanTo b p (i + 1)
+
+/-- The text of the bytes `[i, j)` of `b` (invalid UTF-8 gives the empty string). -/
+private def slice (b : ByteArray) (i j : Nat) : String :=
+  (String.fromUTF8? (b.extract i j)).getD ""
+
+/-- The attributes of the start tag whose name ends before `i`, and the index after its `>`. -/
+private partial def attrsFrom (b : ByteArray) (i : Nat) (acc : Array Attr) : Array Attr × Nat :=
+  let i := scanTo b (fun c => !isTagSpace c) i
+  if i ≥ b.size then (acc, b.size)
+  else if b[i]! == '>'.toUInt8 then (acc, i + 1)
+  else if b[i]! == '/'.toUInt8 then attrsFrom b (i + 1) acc
+  else
+    let e := scanTo b (fun c => isTagSpace c || c == '='.toUInt8 || c == '>'.toUInt8 ||
+      c == '/'.toUInt8) (i + 1)
+    let name := (slice b i e).map fun c => if c.isUpper then c.toLower else c
+    let j := scanTo b (fun c => !isTagSpace c) e
+    if j < b.size && b[j]! == '='.toUInt8 then
+      let k := scanTo b (fun c => !isTagSpace c) (j + 1)
+      if k < b.size && (b[k]! == '"'.toUInt8 || b[k]! == '\''.toUInt8) then
+        let q := b[k]!
+        let close := scanTo b (· == q) (k + 1)
+        attrsFrom b (close + 1)
+          (acc.push { name, value := slice b (k + 1) close, quoted := q == '"'.toUInt8 })
+      else
+        let close := scanTo b (fun c => isTagSpace c || c == '>'.toUInt8) k
+        attrsFrom b close (acc.push { name, value := slice b k close, quoted := false })
+    else attrsFrom b e (acc.push { name, value := "", quoted := false })
+
+/-- The elements whose content is text up to their end tag, not markup. -/
+private def rawTextTags : List String := ["script", "style", "textarea", "title", "xmp"]
+
+/-- The start tags of `html` in order, each as its name in ASCII lower case and its attributes,
+read as an HTML parser tokenizes them: comments, declarations, processing instructions and end
+tags are skipped, attribute values are read up to their closing quote (a `<` or `>` inside one is
+text), and the content of `script`, `style`, `textarea`, `title` and `xmp` is text up to the end
+tag. Text between tags (prose, an attribute written out in a sentence) is no tag. One pass over the
+bytes. -/
+partial def startTags (html : String) : Array (String × Array Attr) :=
+  let b := html.toUTF8
+  let rec go (i : Nat) (acc : Array (String × Array Attr)) : Array (String × Array Attr) :=
+    let i := scanTo b (· == '<'.toUInt8) i
+    if i + 1 ≥ b.size then acc
+    else
+      let c := b[i + 1]!
+      if c == '!'.toUInt8 && i + 3 < b.size && b[i + 2]! == '-'.toUInt8 &&
+          b[i + 3]! == '-'.toUInt8 then
+        let e := findFrom b "-->".toUTF8 (i + 4)
+        go (e + 3) acc
+      else if c == '!'.toUInt8 || c == '?'.toUInt8 || c == '/'.toUInt8 then
+        go (scanTo b (· == '>'.toUInt8) (i + 2) + 1) acc
+      else if ('a'.toUInt8 ≤ lowerByte c && lowerByte c ≤ 'z'.toUInt8) then
+        let e := scanTo b (fun c => isTagSpace c || c == '>'.toUInt8 || c == '/'.toUInt8) (i + 1)
+        let name := (slice b (i + 1) e).map fun c => if c.isUpper then c.toLower else c
+        let (attrs, next) := attrsFrom b e #[]
+        let acc := acc.push (name, attrs)
+        if rawTextTags.contains name then go (findFrom b ("</" ++ name).toUTF8 next) acc
+        else go next acc
+      else go (i + 1) acc
+  go 0 #[]
+
+/-- Whether `s` is a number as the generator writes one: decimal digits, no sign, no space, no
+leading zero. -/
+def isCanonicalNat (s : String) : Bool :=
+  !s.isEmpty && s.all Char.isDigit && (s == "0" || !s.startsWith "0")
+
+/-- The schema the Project Stats page `html` states, or why none is read. It is the value of the
+`data-bp-schema-version` attribute of the page's stats element, the start tag the generator
+writes with the class `bp_project_stats` (`startTags`: never text, a comment or a script): the
+attribute must occur exactly once in the page, on that element, in double quotes, as a number in
+the generator's form (`isCanonicalNat`). Another attribute whose name merely ends in it is not it.
+Two such attributes or two stats elements are read as more than one schema; anything else (no
+such attribute, another form of the value) as no schema. -/
+def schemaOf (html : String) : Except String Nat :=
+  let tags := startTags html
+  let isStats (attrs : Array Attr) : Bool :=
+    attrs.any fun a => a.name == "class" &&
+      (a.value.splitToList (fun c => c == ' ' || c == '\t' || c == '\n')).contains
+        "bp_project_stats"
+  let stated := tags.foldl (fun n (_, attrs) =>
+    n + (attrs.filter (·.name == "data-bp-schema-version")).size) 0
+  let stats := tags.filter fun (_, attrs) => isStats attrs
+  if stated > 1 || stats.size > 1 then .error "its Project Stats page states more than one schema"
+  else
+    match stats[0]? with
+    | none => .error "its Project Stats page states no schema"
+    | some (_, attrs) =>
+      match attrs.find? (·.name == "data-bp-schema-version") with
+      | some a =>
+        if a.quoted && isCanonicalNat a.value then .ok a.value.toNat!
+        else .error "its Project Stats page states no schema"
+      | none => .error "its Project Stats page states no schema"
 
 /-- What the Project Stats page `html` (`none`: there is none) says of the site's marks: the
-schema of the generator with the two-checker replay, or why not known. -/
+schema of the generator with the two-checker replay (`schemaOf`), or why not known. -/
 def ofStatsPage (html? : Option String) : SiteMarks :=
   match html? with
   | none => .unknown "it has no Project Stats page"
   | some html =>
-    match schemaOf? html with
-    | none => .unknown "its Project Stats page states no schema"
-    | some n =>
+    match schemaOf html with
+    | .error why => .unknown why
+    | .ok n =>
       if n == twoCheckerSchema then .twoChecker
       else .unknown s!"its Project Stats page has schema {n}, not the two-checker replay's \
         {twoCheckerSchema}"
