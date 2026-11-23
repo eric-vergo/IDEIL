@@ -301,7 +301,7 @@ hand-off (above), and raylib's single vertex buffer made the GPU wait at every r
 tag := "arch-gui-launch"
 %%%
 
-{api}`IdeilGui.Entry` is the executable's body: the engine, kernel route and checker chosen as in
+{api}`IdeilGui.Entry` is the executable's body: the engine and the checker chosen as in
 the terminal editor, the editor font from {env}`IDEIL_GUI_FONT`, the loop over the raylib backend
 wrapped
 by the script runner. Two roots run it. {api}`IdeilGui.ProductMain` is the product, the app as

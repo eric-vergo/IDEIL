@@ -76,7 +76,7 @@ tag := "api-Ideil.UI.ContextMenu-defs"
 
 {apiDecl Ideil.UI.ContextMenu.forStatusBranch}
 
-{apiDecl Ideil.UI.ContextMenu.forStatusKernel}
+{apiDecl Ideil.UI.ContextMenu.forStatusCheck}
 
 {apiDecl Ideil.UI.ContextMenu.forGitHunk}
 

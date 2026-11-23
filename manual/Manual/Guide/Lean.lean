@@ -30,7 +30,7 @@ tag := "engine-status"
 
 The status bar shows the file's engine and its state, for example `supervised idle`. The bar is
 hidden until you show it ({menu}[View ▸ Status Bar]); while it is hidden, the file's tab shows the
-state as a mark after its name, and resting the pointer on the tab shows the engine, kernel and
+state as a mark after its name, and resting the pointer on the tab shows the engine and
 check items in words ({ref "status-bar"}[The Status Bar]):
 
 : `idle`
@@ -87,7 +87,7 @@ tag := "engine-workers"
 Each open Lean file has its own engine process (a *worker*), as with Lean's server in VS Code. It
 is started the first time the tab is shown and kept until you close the tab. Coming back to a
 file — another tab, the other editor group, {menu}[Go ▸ Back] after Go to Definition into another
-file of the project — shows it as it was, checked, without checking it again, the kernel marks of
+file of the project — shows it as it was, checked, without checking it again, the marks of
 its declarations included. A worker whose file
 is not shown runs at a lower priority, so it never slows down the one you are working in.
 
@@ -290,13 +290,10 @@ Left of a declaration's first line the gutter shows how that declaration stands:
 * * Mark
   * Meaning
 * * `–` (a dim dash)
-  * Lean's elaborator finished the proof without errors or `sorry`; no second checker has
-    checked this version. It is not a tick: it reports that nothing bad was reported
-* * `○` (a dim ring)
-  * lean4lean replayed the declaration and accepted it (`IDEIL_KERNEL=lean4lean`); what it uses
-    from imported modules was taken as given. Not a tick
+  * Lean's elaborator finished the proof without errors or `sorry`; con-leche has not
+    accepted this version. It is not a tick: it reports that nothing bad was reported
 * * `✓✓` (green; a single tick where the gutter is narrow)
-  * a second checker (below) accepted it, in this version: a theorem or a definition. It is the
+  * con-leche (below) accepted it, in this version: a theorem or a definition. It is the
     only tick, and it is shown only while the engine says it has finished this text: not while
     the file is checked again (after a restart, or when an import was built again), and never
     for a file checked without the project's settings
@@ -305,7 +302,7 @@ Left of a declaration's first line the gutter shows how that declaration stands:
 * * `!`
   * has warnings
 * * `✗`
-  * has errors, or the kernel rejected it
+  * has errors, or con-leche rejected it
 * * `⟳`
   * still being checked
 :::
@@ -314,13 +311,13 @@ A click on a mark says the same in a notification; for `✗`, `?` and `!` it als
 Problems tab on that declaration. An edit inside a declaration clears its mark until Lean has
 checked it again.
 
-The status bar's *kernel* and *check* labels say who checks the finished declarations; with the
-bar hidden they are in the hover of the file's tab, and the tab's mark says the verdict. The kernel
-is Lean's own (`kernel: cpp`), or the Lean-written kernel lean4lean, which replays the file's
-declarations in the background (`IDEIL_KERNEL=lean4lean`). After each save, and whenever a
+Lean's own kernel checks every declaration while the file is elaborated, as in the language
+server; IDEiL shows no mark and no status item for it. The status bar's *check* label says what
+the second checker found; with the bar hidden it is in the hover of the file's tab, and the tab's
+mark says the verdict. After each save, and whenever a
 file's check ends without errors after the file was opened or its engine started again
 ({cmd}[Lean: Restart Engine], an import that was built again, a worker IDEiL replaced), a second
-checker (con-leche by default) checks the file's declarations
+checker, con-leche, checks the file's own declarations
 and everything they use again in the background; its verdict is the *check* label
 (`check: pending`, then `check: con-leche ✓` with the number of declarations it accepted; for a
 file with a `sorry`, `check: skipped: the file uses sorry`). See
@@ -353,7 +350,7 @@ default target imports). The same message comes when a built import was edited a
 again. In that state Lake gives no options for the file, so what the engine finds is found
 without the project's settings (`autoImplicit`, the linters, any option of the lakefile): the
 engine's name is followed by `[no project settings]`, errors are shown, and neither the tab nor a
-declaration nor the kernel and check items show a dash or a tick, whatever a second checker said
+declaration nor the check item show a dash or a tick, whatever con-leche said
 ({ref "marks-editor"}[What the Marks Mean]). When a build finishes and the open file had that
 problem, IDEiL restarts its engine so that Lean picks up the new build; {cmd}[Lean: Restart
 Engine] asks Lake again too.
@@ -557,8 +554,8 @@ IDEiL has three ways to run Lean, the *engines*:
   built files, rename in the file, completion, the server's code actions and semantic
   highlighting; with lean-beam also `Try exact? here` and the scratchpad. When the project's
   server does not answer one of these (an old Lean version), IDEiL says so once on the message
-  line and leaves that feature off for the project. The declaration marks, the kernel check, the
-  lean4lean replay, the Comparator audit and the hovers inside the goals need IDEiL's own engines
+  line and leaves that feature off for the project. The declaration marks, the re-check, the
+  Comparator audit and the hovers inside the goals need IDEiL's own engines
   (a project on Lean 4.35.0).
 
 What each engine provides:
@@ -584,7 +581,7 @@ What each engine provides:
   * no
   * no
   * no
-* * Declaration marks, the kernel check, the lean4lean replay
+* * Declaration marks, the re-check
   * yes
   * yes
   * no
@@ -650,9 +647,9 @@ Which engine checks a project depends on the Lean version the project uses:
 
 On the last two, the status bar's engine item (with the bar hidden, the hover of the file's tab)
 names the version and the server
-(`external idle [v4.34.1 · Lean server]`, `external idle [v4.36.0 · lean-beam]`), the kernel and
-check items name the version (`kernel: cpp (Lean v4.34.1)`: the project's Lean checks the
-declarations itself), and the first time a project opens IDEiL says once what works and what does
+(`external idle [v4.34.1 · Lean server]`, `external idle [v4.36.0 · lean-beam]`), the check
+item names the version (`check: n/a (Lean v4.34.1)`), and the first time a project opens IDEiL
+says once what works and what does
 not. What
 works where:
 
@@ -686,7 +683,7 @@ works where:
   * yes
   * no
   * no
-* * Declaration marks, the kernel check and the lean4lean replay, Verify
+* * Declaration marks, the re-check, Verify
   * yes
   * no
   * no

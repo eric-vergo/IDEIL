@@ -13,9 +13,12 @@ IDEiL is an IDE for Lean 4, written in Lean 4, for macOS. It has a window (`idei
 `IDEiL.app`) and a terminal front end (`ideil`), both driving the same editor core. Lean files are checked by
 an *engine*: by default a worker process (`ideil-engine`) running Lean 4.35.0's elaborator on the file as you
 type, supervised by the editor; projects on other Lean versions are checked by that toolchain's own
-`lean --server`. After a save, a second checker (by default con-leche, a Lean kernel reimplementation shipped
-with the toolchain) checks the file's declarations and everything they use again, in a separate process, from
-an export of the engine's environment; the checker program must be the one IDEiL's build recorded.
+`lean --server`. Lean's own kernel stays on while a file is elaborated, and IDEiL claims nothing from it. After a
+save, a second checker (con-leche, a Lean kernel reimplementation shipped with the toolchain) checks the file's
+declarations and everything they use again, in a separate process, from an export of the engine's environment;
+its acceptance is the only source of a positive mark in the editor. The checker program must be the one IDEiL's
+build recorded: it is read once, compared with the recorded size and SHA-256, and those bytes are run from a
+private folder.
 
 IDEiL also shows a project's blueprint site, and for a project without one it generates a site from the
 compiled code: one node per declaration, a dependency graph, and a Project Stats page with a *headline* that
@@ -65,8 +68,7 @@ product (`lake build ideil-product ideil-gui-product ideil-engine`, what `script
 no test hook; the test build (`lake build ideil ideil-gui ideil-engine`) is what the suites run and what the
 pictures came from. A test bundle: `bash scripts/bundle-app.sh --flavour test`. Environment switches used
 here, honoured by both builds (all in `manual/Manual/Guide/Environment.lean`): `IDEIL_ENGINE` (`supervised`,
-`embedded`, `external`, `off`), `IDEIL_KERNEL` (`cpp`, `lean4lean`, `skip`), `IDEIL_CHECKER` (`con-leche`,
-`leanchecker`, `off`).
+`embedded`, `external`, `off`), `IDEIL_CHECKER` (`con-leche`, `off`).
 
 **Run under a scratch home**, so that your own settings are not touched: `source scripts/home-isolate.sh` in the
 shell first; then run the toolchain's programs by full path, not elan's proxies.
@@ -135,8 +137,8 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    test build's engine program with the generator library IDEiL ships (`MATRIX.md`). That the marks are the same
    in the product is read from the build (the same `Ideil` library), not shown.
 3. **The lean-beam route and the `missing` route** (`VOCABULARY.md`, the route table) have no picture; their
-   rows are read from the code. The states `K+`, `K⟳` and `L?` have no picture either; `K+` and `L?` are held
-   by terminal tests (`MATRIX.md`, end of part 2).
+   rows are read from the code. The states `K⟳` and `L?` have no picture either; `L?` is held
+   by a terminal test (`MATRIX.md`, end of part 2).
 4. **The verdict oracle uses stand-in engines** (`LeanTests/VerdictOracle.lean`); the real engines' "finished"
    is tested end to end only by the cases of `tests/pty/test_verdict_currency.py`,
    `tests/pty/test_project_settings.py` and the GUI flows.

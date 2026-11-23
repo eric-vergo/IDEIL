@@ -122,7 +122,8 @@ are installed.
 bash scripts/proofs-check.sh
 ```
 
-builds `proofs/` alone, replays it in the kernel with `leanchecker` and checks its axioms. The
+builds `proofs/` alone, exports its constants with `leanexport`, has con-leche check the export and checks
+its axioms. The
 suites that drive the built app through scripted flows, as hidden windows, are described in
 [`docs/QA-GUI.md`](docs/QA-GUI.md).
 [`docs/FEATURES.md`](docs/FEATURES.md) lists the features against the tests that cover them, by
@@ -140,7 +141,7 @@ without one say `none`.
 - `scripts/proofs-check.sh` (with `proofs/ProofsCheck.lean`) fails unless every declaration of
   the package rests only on Lean's three standard axioms, `propext`, `Classical.choice` and
   `Quot.sound`: no `sorry`, no axiom of the package's own, no `native_decide`. The built modules
-  are replayed through `leanchecker` first.
+  are exported and checked by con-leche first.
 - **The program as a whole is not verified.** Most of IDEiL (the drawing, the engine's use of Lean,
   the C and Objective-C layer, everything that talks to the system) has tests and no theorem.
   [`docs/SECURITY.md`](docs/SECURITY.md) says row by row which behaviour has a test and which also
@@ -218,15 +219,20 @@ wants to make a mark say more than is true.
     same time, to the nanosecond, is not noticed, and for up to two seconds after a change on
     disk a tab still shows the mark from before.
   - The scan of a project's settings follows at most 64 package folders and compares a 64-bit
-    hash of the files' text (not a cryptographic one) with their time and size. A file a lakefile
-    imports and a toolchain elan picks without a `lean-toolchain` are not compared.
+    hash of each file's text (not a cryptographic one) with its time and size: a settings file
+    rewritten with the same size and time is a change. Lake's cached answers for a file and the
+    project record are keyed on the same scan. A file a lakefile imports and a toolchain elan picks
+    without a `lean-toolchain` are not compared.
   - A file reloaded from disk is not checked again by the second checker; it stays at the dash
-    until you save it here or its engine starts again, and in a tab that is not in front the new
-    text is confirmed only when the tab is shown. An earlier acceptance of identical text is not
+    until you save it here or its engine starts again, also when the text on disk is identical, and
+    in a tab that is not in front the new text is confirmed only when the tab is shown. A reload
+    that cannot read the file (it is not UTF-8, or too large) keeps the tab's text as unsaved
+    changes and says so once. An earlier acceptance of identical text is not
     reused: after an Undo back to accepted text the tab shows the dash until the next save.
   - The second checker checks the saved file and the imported declarations it uses, in the
-    engine's own process, which runs the project's metaprograms. A declaration forged with the
-    kernel switched off is caught only when the file is saved with the re-check on; before that
+    engine's own process, which runs the project's metaprograms. A declaration a file adds with
+    Lean's own kernel check switched off (`debug.skipKernelTC`) is caught only when the file is saved
+    with the re-check on; before that
     the dash claims only that Lean's elaborator reported no errors.
   - A declaration whose `sorry` follows an error elsewhere in the file shows no mark. Two tabs of
     one file that come to exist after both are open do not share a buffer: only one can show a
@@ -264,7 +270,7 @@ revisions.
 
 | Path | What |
 |---|---|
-| `Ideil/` | the editor: core data structures, the Lean lexer, the terminal layer, editing, the UI reducer and views, the runtime, the kernel routes, the engines, projects |
+| `Ideil/` | the editor: core data structures, the Lean lexer, the terminal layer, editing, the UI reducer and views, the runtime, the second checker, the engines, projects |
 | `IdeilGui/`, `c/` | the app's shell on raylib, and a thin C and Objective-C layer ([`docs/PURITY.md`](docs/PURITY.md) lists every non-Lean file and why it exists) |
 | `IdeilArt/` | the icon and pictures, drawn in Lean |
 | `LeanTests/`, `tests/` | the suites |

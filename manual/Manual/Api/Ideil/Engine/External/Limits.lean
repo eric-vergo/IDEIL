@@ -60,8 +60,6 @@ tag := "api-Ideil.Engine.External.Limits-defs"
 
 {apiDecl Ideil.Engine.External.Limits.ownEngineRefusals}
 
-{apiDecl Ideil.Engine.External.Limits.kernelLabel}
-
 {apiDecl Ideil.Engine.External.Limits.checkLabel}
 
 {apiDecl Ideil.Engine.External.Limits.routeTag}

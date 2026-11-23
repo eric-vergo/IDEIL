@@ -16,7 +16,7 @@ in its own process so that the parent (`Ideil.Engine.Supervised`) can reclaim it
 ending it, since imported environments are never freed inside a process.
 
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--plugin L]* [--options JSON]
-                         [--src-root R]* [--skip-kernel-tc] [--interp] [--goal-timeout MS]
+                         [--src-root R]* [--interp] [--goal-timeout MS]
 
 `--plugin` and `--options` carry what `lake setup-file` reports under `plugins` and `options`
 (the project's plugin libraries and its lakefile's `leanOptions`), which Lean's own file worker

@@ -5,7 +5,6 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import VersoManual
 import Manual.Meta
 import Manual.Api.Ideil.Kernel.CheckerPins
-import Manual.Api.Ideil.Kernel.Route
 import Manual.Api.Ideil.Kernel.Types
 import Manual.Api.Ideil.Kernel.Verify
 
@@ -21,18 +20,14 @@ tag := "api-layer-kernel"
 shortTitle := "Kernel"
 %%%
 
-The Kernel layer: kernel route and verified re-check. Its modules, with the title of each module's
-docstring:
+The Kernel layer: the verified re-check. Its modules, with the title of each module's docstring:
 
 * {ref "api-Ideil.Kernel.CheckerPins"}[`Ideil.Kernel.CheckerPins`] — The checker programs IDEiL was
   built with, pinned
-* {ref "api-Ideil.Kernel.Route"}[`Ideil.Kernel.Route`] — Kernel route
 * {ref "api-Ideil.Kernel.Types"}[`Ideil.Kernel.Types`] — Kernel data
 * {ref "api-Ideil.Kernel.Verify"}[`Ideil.Kernel.Verify`] — On-save verified re-check
 
 {include 1 Manual.Api.Ideil.Kernel.CheckerPins}
-
-{include 1 Manual.Api.Ideil.Kernel.Route}
 
 {include 1 Manual.Api.Ideil.Kernel.Types}
 

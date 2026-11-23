@@ -102,8 +102,8 @@ class KernelUI(unittest.TestCase):
 
     def test_no_kernel_item(self):
         """The bar has no kernel item: Lean's kernel checks the file while it is elaborated and IDEiL
-        shows no mark of its own for that; `IDEIL_KERNEL` changes nothing, and the old `--kernel`
-        option is refused as an unknown argument.
+        shows no mark of its own for that; `IDEIL_KERNEL` changes nothing, and `--kernel` is refused
+        as an unknown argument.
         """
         app = self.open("ok.lean", IDEIL_KERNEL="skip")
         bar = self.wait_status(app, "check: con-leche ✓", 30)

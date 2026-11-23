@@ -1,11 +1,10 @@
 # With no IDEIL_ENGINE (and no --engine) the editor uses the supervised engine: the
-# embedded engine in an `ideil-engine --serve` worker. The kernel badge and the on-open check
-# work as with the embedded engine (they run in the worker through Engine.kernelCheck/verify).
+# embedded engine in an `ideil-engine --serve` worker. The on-open check works as with the
+# embedded engine (it runs in the worker through Engine.verify).
 unenv IDEIL_ENGINE
 timeout 60
 copy $FIXTURES/ok.lean $TMP/ok.lean
 open $TMP/ok.lean 100x24
 expect_row -1 supervised idle
-expect_row -1 kernel: cpp
 expect_row -1 check: con-leche ✓
 assert_alive

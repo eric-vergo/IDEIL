@@ -44,11 +44,11 @@ tag := "api-Main-usage"
 
 ```
 IDEiL 0.0.1
-usage: ideil [--engine embedded|supervised|external|off] [--kernel cpp|lean4lean|skip] [--checker
-    con-leche|leanchecker|off] [folder] [file.lean...]
+usage: ideil [--engine embedded|supervised|external|off] [--checker con-leche|off] [folder]
+    [file.lean...]
 or: ideil --verify-build [IDEiL.app]  (Help: Verify This Build, printed)
-env: IDEIL_ENGINE (default supervised), IDEIL_KERNEL (default cpp), IDEIL_CHECKER (default
-    con-leche), IDEIL_DEBOUNCE_MS (default 200),
+env: IDEIL_ENGINE (default supervised), IDEIL_CHECKER (default con-leche), IDEIL_DEBOUNCE_MS
+    (default 200),
 IDEIL_EVAL_GUARD (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (default 10000, 0 = no
     limit)
 ```

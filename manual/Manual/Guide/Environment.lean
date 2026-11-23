@@ -31,15 +31,16 @@ variable marked *App* applies only to IDEiL.app; the others apply to both editor
 tag := "env-lean"
 %%%
 
-How Lean is run. `--engine`, `--kernel` and `--checker` on the command line win over the variables.
+How Lean is run. `--engine` and `--checker` on the command line win over the variables.
 
 IDEiL's own Lean toolchain (its library, its `lean` for a file no project governs, its checker
 programs) is the folder `LEAN_SYSROOT` names when that variable is set, else elan's folder for the
 Lean version IDEiL was built with (`ELAN_HOME`, default `~/.elan`). Whatever folder that is, the
 second checker's verdict is taken only from the checker program this IDEiL was built with: the
-build records the size and SHA-256 of `con-leche` and `leanchecker`, and a program of that name
-that differs gives `check: n/a` with the reason (`unavailable:` on the command line), never a
-tick. The same holds for the runtime libraries the supervised engine's worker loads from that
+build records the size and SHA-256 of `con-leche`. IDEiL reads that program once, compares
+those bytes with the record and runs the same bytes from a private folder it makes for the run;
+a program that differs gives `check: n/a` with the reason (`unavailable:` on the command line),
+never a tick. The same holds for the runtime libraries the supervised engine's worker loads from that
 folder: they must be the build's, or the worker that carries its own runtime is used.
 
 :::table +header
@@ -51,11 +52,8 @@ folder: they must be the build's, or the worker that carries its own runtime is 
     error. The embedded engine refuses a file whose imports bring precompiled code it cannot load
     inside IDEiL (running it there could stop IDEiL) and says that the supervised engine checks
     it.
-* * {env}`IDEIL_KERNEL`
-  * `cpp` (default: Lean's kernel), `lean4lean` (the Lean-written kernel replays each file's
-    declarations in the background) or `skip`.
 * * {env}`IDEIL_CHECKER`
-  * `con-leche` (default), `leanchecker` or `off`: the independent checker that re-verifies a file's
+  * `con-leche` (default) or `off`: the independent checker that re-verifies a file's
     declarations after a save ({ref "decl-status"}[Declaration Marks]).
 * * {env}`IDEIL_TOOLCHAIN`
   * Test build only: a toolchain directory whose `bin` holds the checkers. The app as shipped, and
@@ -126,7 +124,8 @@ Tuning for the worker process of the supervised engine; the defaults suit most m
   * `0`: keep the worker when a file's `import` lines change (by default a fresh worker loads the
     new imports).
 * * {env}`IDEIL_WORKER_KERNEL_TIMEOUT_MS`
-  * Time limit for the lean4lean replay of a file (default 600000 ms).
+  * Time the worker gets, beyond the re-check's own limit, to export a file and have con-leche check
+    it (default 600000 ms).
 * * {env}`IDEIL_SCRATCH_RSS_MB`
   * A scratchpad command that makes the worker grow by more than this is stopped by replacing the
     worker (default 8192 MB; `off` or `0`: no limit).

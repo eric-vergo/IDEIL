@@ -2,4 +2,4 @@
 # should be shortened instead. The right part of the status bar is not cut off.
 write $TMP/MyProject_Analysis_Calculus_FDeriv_Basic_lemmas.lean def a := 1\n
 open $TMP/MyProject_Analysis_Calculus_FDeriv_Basic_lemmas.lean 80x24
-expect_row -1 engine: off \| kernel: - \| check: -
+expect_row -1 engine: off \| check: -

@@ -12,9 +12,8 @@ import Ideil.Project.BuildVerify
 /-!
 # The `ideil` terminal editor
 
-The entry point of `ideil`, IDEiL's terminal UI: parses the command line, picks the engine,
-kernel route and checker (flag, then `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER`, then the
-default), creates the engine bridge and runs the shared shell loop (`Ideil.UI.App`) on the
+The entry point of `ideil`, IDEiL's terminal UI: parses the command line, picks the engine
+and the checker (flag, then `IDEIL_ENGINE` / `IDEIL_CHECKER`, then the default), creates the engine bridge and runs the shared shell loop (`Ideil.UI.App`) on the
 terminal. `ideil --blueprint-status DIR` prints the blueprint's freshness without the editor, and
 `ideil --verify-build [APP]` checks the app this program belongs to (or `APP`) against its build
 manifests, as Help: Verify This Build does (`Ideil.Project.BuildVerify`).

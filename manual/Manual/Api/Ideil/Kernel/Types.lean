@@ -32,12 +32,6 @@ tag := "api-Ideil.Kernel.Types-types"
 
 {apiDecl Ideil.Kernel.ElabResult}
 
-{apiDecl Ideil.Kernel.Route.Mode}
-
-{apiDecl Ideil.Kernel.Route.KernelError}
-
-{apiDecl Ideil.Kernel.Route.Outcome}
-
 {apiDecl Ideil.Kernel.Verify.Checker}
 
 {apiDecl Ideil.Kernel.Verify.Outcome}

@@ -53,18 +53,18 @@ output.
     ideil-engine [--engine E] [--timeout MS] --code-actions L:C FILE
     ideil-engine [--engine E] [--timeout MS] --scratch TEXT FILE
     ideil-engine [--engine E] [--timeout MS] --scenario FILE
-    ideil-engine [--engine embedded|supervised] [--checker con-leche|leanchecker] --check FILE
-    ideil-engine [--engine embedded|supervised] --kernel-check FILE
+    ideil-engine [--engine embedded|supervised] [--checker con-leche|off] --check FILE
     ideil-engine [--engine E] --header-cycles N FILE
     ideil-engine [--engine supervised] [--timeout MS] --watch N FILE [--then FILE2]
     ideil-engine --export FILE
+    ideil-engine --check-export EXPORT NAMES
     ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]
     ideil-engine --code-site DIR [--force]
     ideil-engine --create-blueprint DIR [--folder NAME]
     ideil-engine --runtime-pins
     ideil-engine --runtime-check [DIR]
-    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
-                         [--interp] [--goal-timeout MS]
+    ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--interp]
+                         [--goal-timeout MS]
 
 `E` is `embedded` (the default), `supervised` or `external`. `--engine supervised` runs the
 embedded engine in a worker process (`Ideil.Engine.Supervised`): the shared-runtime worker
@@ -77,18 +77,20 @@ libraries IDEiL was built against, `--runtime-check` checks the installed ones a
 the root with the project's toolchain and the embedded engine gets Lake's search path; outside
 one, the server runs next to the file and the embedded engine uses the sysroot.
 
-## Kernel and memory modes
+## Re-check and memory modes
 
-`--check` elaborates FILE, exports the file's own constants and runs the checker on them; it
-prints the verdict line and exits with the checker's code (0 accept, 1 reject, 2 decline,
-3 error, 4 timeout). When Lake gave no answer for FILE the kernel modes give no verdict (the
-`project:` lines on standard error say why; `--check` exits 3, the others 2). `--export` prints
+`--check` elaborates FILE, exports the file's own constants and runs con-leche on them; it
+prints the verdict line and exits 0 accepted, 1 rejected, 2 declined, 3 no answer, an error or no
+checker, 4 a timeout (`Ideil.Kernel.Verify.Verdict.exitCode`; the rule is
+`Ideil.Kernel.Verify.judge`). When Lake gave no answer for FILE the re-check gives no verdict (the
+`project:` lines on standard error say why; `--check` exits 3, `--export` 2). `--export` prints
 the NDJSON that `--check` would check (always the in-process embedded engine: it needs the
-environment in this process). `--kernel-check`
-elaborates with `debug.skipKernelTC` and replays every command through lean4lean; it prints the
-outcome and exits 0 (accepted) or 1. These go through `Engine.verify` / `Engine.kernelCheck`, so
-`--engine supervised` runs them in the worker; any other engine name uses the in-process embedded
-engine.
+environment in this process). `--check` goes through `Engine.verify`, so `--engine supervised`
+runs it in the worker; any other engine name uses the in-process embedded engine.
+`--check-export EXPORT NAMES` judges an export another program wrote (the proofs gate's, made with
+the toolchain's `leanexport`) by the same rule: `NAMES` lists the constants it must hold, one
+printed name per line; it prints the verdict line and exits as `--check` does
+(`Ideil.Kernel.Verify.checkExport`).
 
 `--header-cycles N` (the memory check) opens FILE, then N times comments out or restores its
 first `import` line and waits for idle, printing
@@ -202,15 +204,15 @@ usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--ve
     | --def L:C FILE | --refs L:C FILE | --rename L:C NEW FILE | --symbols FILE | --tokens FILE |
     --complete L:C FILE [--top N] | --decl-status FILE | --audit FILE | --hover-goal L:C G
     t|h<i>|v<i> LINE:COL FILE | --code-actions L:C FILE | --scratch TEXT FILE | --scenario FILE |
-    --check FILE | --kernel-check FILE | --header-cycles N FILE | --watch N FILE) [--then FILE2]
-    [--checker con-leche|leanchecker]
+    --check FILE | --header-cycles N FILE | --watch N FILE) [--then FILE2] [--checker con-leche|off]
        ideil-engine --export FILE
+       ideil-engine --check-export EXPORT NAMES
        ideil-engine --auto-blueprint DIR [--force] [--compat] [--dump FILE]
        ideil-engine --code-site DIR [--force]
        ideil-engine --create-blueprint DIR [--folder NAME]
        ideil-engine --runtime-pins | --runtime-check [DIR]
-       ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--skip-kernel-tc]
-    [--interp] [--goal-timeout MS]
+       ideil-engine --serve [--search-path P]* [--dynlib D]* [--src-root R]* [--interp]
+    [--goal-timeout MS]
 ```
 
 # Declarations
@@ -218,7 +220,7 @@ usage: ideil-engine [--engine embedded|supervised|external] [--timeout MS] [--ve
 tag := "api-EngineMain-defs"
 %%%
 
-{apiSource "EngineMain.lean" 180}
+{apiSource "EngineMain.lean" 181}
 
 ```apiMarkdown
 **`Args`** (structure)
@@ -226,7 +228,7 @@ tag := "api-EngineMain-defs"
 The parsed command line (everything but `--serve`).
 ```
 
-{apiSource "EngineMain.lean" 182}
+{apiSource "EngineMain.lean" 183}
 
 ```apiMarkdown
 **`Args.engine`** (field)
@@ -234,7 +236,7 @@ The parsed command line (everything but `--serve`).
 `--engine`: `embedded`, `supervised` or `external`.
 ```
 
-{apiSource "EngineMain.lean" 184}
+{apiSource "EngineMain.lean" 185}
 
 ```apiMarkdown
 **`Args.timeoutMs`** (field)
@@ -242,7 +244,7 @@ The parsed command line (everything but `--serve`).
 `--timeout`: the goal timeout and the wait for idle (ms).
 ```
 
-{apiSource "EngineMain.lean" 186}
+{apiSource "EngineMain.lean" 187}
 
 ```apiMarkdown
 **`Args.diags`** (field)
@@ -250,7 +252,7 @@ The parsed command line (everything but `--serve`).
 `--diags`: print the diagnostics.
 ```
 
-{apiSource "EngineMain.lean" 188}
+{apiSource "EngineMain.lean" 189}
 
 ```apiMarkdown
 **`Args.goals?`** (field)
@@ -258,7 +260,7 @@ The parsed command line (everything but `--serve`).
 `--goals L:C`: print the plain goals there.
 ```
 
-{apiSource "EngineMain.lean" 190}
+{apiSource "EngineMain.lean" 191}
 
 ```apiMarkdown
 **`Args.file?`** (field)
@@ -266,7 +268,7 @@ The parsed command line (everything but `--serve`).
 The file the query is about.
 ```
 
-{apiSource "EngineMain.lean" 192}
+{apiSource "EngineMain.lean" 193}
 
 ```apiMarkdown
 **`Args.verbose`** (field)
@@ -274,7 +276,7 @@ The file the query is about.
 `--verbose`: timings and the engine's label on stderr.
 ```
 
-{apiSource "EngineMain.lean" 194}
+{apiSource "EngineMain.lean" 195}
 
 ```apiMarkdown
 **`Args.scenario`** (field)
@@ -282,7 +284,7 @@ The file the query is about.
 `--scenario`: run the edit / header change / restart sequence.
 ```
 
-{apiSource "EngineMain.lean" 196}
+{apiSource "EngineMain.lean" 197}
 
 ```apiMarkdown
 **`Args.check`** (field)
@@ -290,7 +292,7 @@ The file the query is about.
 `--check`: run `checker` on the file's exported constants.
 ```
 
-{apiSource "EngineMain.lean" 198}
+{apiSource "EngineMain.lean" 199}
 
 ```apiMarkdown
 **`Args.checker`** (field)
@@ -298,15 +300,7 @@ The file the query is about.
 `--checker`: the external checker for `--check`.
 ```
 
-{apiSource "EngineMain.lean" 200}
-
-```apiMarkdown
-**`Args.kernelCheck`** (field)
-
-`--kernel-check`: the lean4lean replay.
-```
-
-{apiSource "EngineMain.lean" 202}
+{apiSource "EngineMain.lean" 201}
 
 ```apiMarkdown
 **`Args.exportOnly`** (field)
@@ -314,7 +308,7 @@ The file the query is about.
 `--export`: print the NDJSON export.
 ```
 
-{apiSource "EngineMain.lean" 204}
+{apiSource "EngineMain.lean" 203}
 
 ```apiMarkdown
 **`Args.hover?`** (field)
@@ -322,7 +316,7 @@ The file the query is about.
 `--hover L:C`.
 ```
 
-{apiSource "EngineMain.lean" 206}
+{apiSource "EngineMain.lean" 205}
 
 ```apiMarkdown
 **`Args.goals2?`** (field)
@@ -330,7 +324,7 @@ The file the query is about.
 `--goals-structured L:C`.
 ```
 
-{apiSource "EngineMain.lean" 208}
+{apiSource "EngineMain.lean" 207}
 
 ```apiMarkdown
 **`Args.width`** (field)
@@ -338,7 +332,7 @@ The file the query is about.
 `--width`: the width structured goals are printed at (at least 10).
 ```
 
-{apiSource "EngineMain.lean" 210}
+{apiSource "EngineMain.lean" 209}
 
 ```apiMarkdown
 **`Args.spans`** (field)
@@ -346,7 +340,7 @@ The file the query is about.
 `--spans`: print the spans of structured goals.
 ```
 
-{apiSource "EngineMain.lean" 212}
+{apiSource "EngineMain.lean" 211}
 
 ```apiMarkdown
 **`Args.def?`** (field)
@@ -354,7 +348,7 @@ The file the query is about.
 `--def L:C`.
 ```
 
-{apiSource "EngineMain.lean" 214}
+{apiSource "EngineMain.lean" 213}
 
 ```apiMarkdown
 **`Args.refs?`** (field)
@@ -362,7 +356,7 @@ The file the query is about.
 `--refs L:C`.
 ```
 
-{apiSource "EngineMain.lean" 216}
+{apiSource "EngineMain.lean" 215}
 
 ```apiMarkdown
 **`Args.rename?`** (field)
@@ -370,7 +364,7 @@ The file the query is about.
 `--rename L:C NEW`.
 ```
 
-{apiSource "EngineMain.lean" 218}
+{apiSource "EngineMain.lean" 217}
 
 ```apiMarkdown
 **`Args.symbols`** (field)
@@ -378,7 +372,7 @@ The file the query is about.
 `--symbols`.
 ```
 
-{apiSource "EngineMain.lean" 220}
+{apiSource "EngineMain.lean" 219}
 
 ```apiMarkdown
 **`Args.tokens`** (field)
@@ -386,7 +380,7 @@ The file the query is about.
 `--tokens`.
 ```
 
-{apiSource "EngineMain.lean" 222}
+{apiSource "EngineMain.lean" 221}
 
 ```apiMarkdown
 **`Args.complete?`** (field)
@@ -394,7 +388,7 @@ The file the query is about.
 `--complete L:C`.
 ```
 
-{apiSource "EngineMain.lean" 224}
+{apiSource "EngineMain.lean" 223}
 
 ```apiMarkdown
 **`Args.top`** (field)
@@ -402,7 +396,7 @@ The file the query is about.
 `--top`: how many completion items are resolved and printed.
 ```
 
-{apiSource "EngineMain.lean" 226}
+{apiSource "EngineMain.lean" 225}
 
 ```apiMarkdown
 **`Args.declStatus`** (field)
@@ -410,7 +404,7 @@ The file the query is about.
 `--decl-status`.
 ```
 
-{apiSource "EngineMain.lean" 228}
+{apiSource "EngineMain.lean" 227}
 
 ```apiMarkdown
 **`Args.audit`** (field)
@@ -418,7 +412,7 @@ The file the query is about.
 `--audit`.
 ```
 
-{apiSource "EngineMain.lean" 230}
+{apiSource "EngineMain.lean" 229}
 
 ```apiMarkdown
 **`Args.headerCycles?`** (field)
@@ -426,7 +420,7 @@ The file the query is about.
 `--header-cycles N`.
 ```
 
-{apiSource "EngineMain.lean" 232}
+{apiSource "EngineMain.lean" 231}
 
 ```apiMarkdown
 **`Args.watch?`** (field)
@@ -434,7 +428,7 @@ The file the query is about.
 `--watch N`: seconds to watch the worker.
 ```
 
-{apiSource "EngineMain.lean" 234}
+{apiSource "EngineMain.lean" 233}
 
 ```apiMarkdown
 **`Args.then?`** (field)
@@ -442,7 +436,7 @@ The file the query is about.
 `--then FILE2`: the second file (see the module docstring).
 ```
 
-{apiSource "EngineMain.lean" 236}
+{apiSource "EngineMain.lean" 235}
 
 ```apiMarkdown
 **`Args.hoverGoal?`** (field)
@@ -450,7 +444,7 @@ The file the query is about.
 `--hover-goal L:C G P LINE:COL`: position, goal index, part, line and column.
 ```
 
-{apiSource "EngineMain.lean" 238}
+{apiSource "EngineMain.lean" 237}
 
 ```apiMarkdown
 **`Args.codeActions?`** (field)
@@ -458,7 +452,7 @@ The file the query is about.
 `--code-actions L:C`.
 ```
 
-{apiSource "EngineMain.lean" 240}
+{apiSource "EngineMain.lean" 239}
 
 ```apiMarkdown
 **`Args.scratch?`** (field)
@@ -466,7 +460,7 @@ The file the query is about.
 `--scratch TEXT`.
 ```
 
-{apiSource "EngineMain.lean" 243}
+{apiSource "EngineMain.lean" 242}
 
 ```apiMarkdown
 **`usage`** (def)
@@ -507,7 +501,7 @@ coordinates of `--goals-structured --spans`).
 `a` updated by the arguments; an error names the first bad one.
 ```
 
-{apiSource "EngineMain.lean" 372}
+{apiSource "EngineMain.lean" 370}
 
 ```apiMarkdown
 **`fmtPos`** (def)
@@ -515,7 +509,7 @@ coordinates of `--goals-structured --spans`).
 `p` as 1-based `L:C`.
 ```
 
-{apiSource "EngineMain.lean" 375}
+{apiSource "EngineMain.lean" 373}
 
 ```apiMarkdown
 **`fmtDiag`** (def)
@@ -523,7 +517,7 @@ coordinates of `--goals-structured --spans`).
 `L:C-L:C severity: message`, newlines in the message as `⏎`.
 ```
 
-{apiSource "EngineMain.lean" 380}
+{apiSource "EngineMain.lean" 378}
 
 ```apiMarkdown
 **`fmtRange`** (def)
@@ -531,7 +525,7 @@ coordinates of `--goals-structured --spans`).
 `r` as 1-based `L:C-L:C`.
 ```
 
-{apiSource "EngineMain.lean" 383}
+{apiSource "EngineMain.lean" 381}
 
 ```apiMarkdown
 **`fmtHover`** (def)
@@ -539,7 +533,7 @@ coordinates of `--goals-structured --spans`).
 `--hover`'s output (see the module docstring).
 ```
 
-{apiSource "EngineMain.lean" 388}
+{apiSource "EngineMain.lean" 386}
 
 ```apiMarkdown
 **`marks`** (def)
@@ -547,7 +541,7 @@ coordinates of `--goals-structured --spans`).
 The `[+] ` / `[-] ` prefix of an inserted / removed hypothesis or goal.
 ```
 
-{apiSource "EngineMain.lean" 392}
+{apiSource "EngineMain.lean" 390}
 
 ```apiMarkdown
 **`fmtSpanKind`** (def)
@@ -555,7 +549,7 @@ The `[+] ` / `[-] ` prefix of an inserted / removed hypothesis or goal.
 A span kind as `kind[(name)]`.
 ```
 
-{apiSource "EngineMain.lean" 403}
+{apiSource "EngineMain.lean" 401}
 
 ```apiMarkdown
 **`fmtSpans`** (def)
@@ -564,7 +558,7 @@ One `  @<k>: s-e kind …` line per printed line (`pre` = `""` for types, `"v"` 
 values); `k`, `s`, `e` are 0-based codepoints into the type/value string, `[s, e)`.
 ```
 
-{apiSource "EngineMain.lean" 409}
+{apiSource "EngineMain.lean" 407}
 
 ```apiMarkdown
 **`fmtGoal`** (def)
@@ -572,7 +566,7 @@ values); `k`, `s`, `e` are 0-based codepoints into the type/value string, `[s, e
 One structured goal as `--goals-structured` prints it.
 ```
 
-{apiSource "EngineMain.lean" 423}
+{apiSource "EngineMain.lean" 421}
 
 ```apiMarkdown
 **`fmtStructuredGoals`** (def)
@@ -580,7 +574,7 @@ One structured goal as `--goals-structured` prints it.
 `--goals-structured`'s output (see the module docstring).
 ```
 
-{apiSource "EngineMain.lean" 433}
+{apiSource "EngineMain.lean" 431}
 
 ```apiMarkdown
 **`substPath`** (def)
@@ -588,7 +582,7 @@ One structured goal as `--goals-structured` prints it.
 `path` with the first matching prefix of `subst` (`(dir, "$NAME")`) replaced.
 ```
 
-{apiSource "EngineMain.lean" 439}
+{apiSource "EngineMain.lean" 437}
 
 ```apiMarkdown
 **`fmtLocation`** (def)
@@ -596,7 +590,7 @@ One structured goal as `--goals-structured` prints it.
 A definition target as `--def` prints it, paths substituted by `subst`.
 ```
 
-{apiSource "EngineMain.lean" 445}
+{apiSource "EngineMain.lean" 443}
 
 ```apiMarkdown
 **`fmtSymbol`** (def)
@@ -604,7 +598,7 @@ A definition target as `--def` prints it, paths substituted by `subst`.
 An outline entry as `--symbols` prints it.
 ```
 
-{apiSource "EngineMain.lean" 449}
+{apiSource "EngineMain.lean" 447}
 
 ```apiMarkdown
 **`fmtToken`** (def)
@@ -612,7 +606,7 @@ An outline entry as `--symbols` prints it.
 A semantic token as `--tokens` prints it.
 ```
 
-{apiSource "EngineMain.lean" 454}
+{apiSource "EngineMain.lean" 452}
 
 ```apiMarkdown
 **`completionKindName`** (def)
@@ -621,7 +615,7 @@ A completion kind as this tool prints it: Lean's theorems and constants are thei
 for the UI's icons, this tool's output (the `tests/engine` goldens) calls them `other`.
 ```
 
-{apiSource "EngineMain.lean" 459}
+{apiSource "EngineMain.lean" 457}
 
 ```apiMarkdown
 **`fmtCompletion`** (def)
@@ -629,7 +623,7 @@ for the UI's icons, this tool's output (the `tests/engine` goldens) calls them `
 A completion item as `--complete` prints it.
 ```
 
-{apiSource "EngineMain.lean" 463}
+{apiSource "EngineMain.lean" 461}
 
 ```apiMarkdown
 **`fmtDeclStatus`** (def)
@@ -637,7 +631,7 @@ A completion item as `--complete` prints it.
 A declaration's status as `--decl-status` prints it.
 ```
 
-{apiSource "EngineMain.lean" 474}
+{apiSource "EngineMain.lean" 472}
 
 ```apiMarkdown
 **`fmtAuditDecl`** (def)
@@ -646,7 +640,7 @@ An audit entry: `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type
 newlines in the type as `⏎`).
 ```
 
-{apiSource "EngineMain.lean" 480}
+{apiSource "EngineMain.lean" 478}
 
 ```apiMarkdown
 **`printLines`** (def)
@@ -654,7 +648,7 @@ newlines in the type as `⏎`).
 Prints each line, or `none` when there are none.
 ```
 
-{apiSource "EngineMain.lean" 484}
+{apiSource "EngineMain.lean" 482}
 
 ```apiMarkdown
 **`scenario`** (def)
@@ -662,17 +656,17 @@ Prints each line, or `none` when there are none.
 Edit / header change / restart sequence, printing engine-independent lines.
 ```
 
-{apiSource "EngineMain.lean" 510}
+{apiSource "EngineMain.lean" 508}
 
 ```apiMarkdown
 **`noProjectNote`** (def)
 
 The line on standard error when Lake gave no answer for the file (the `project:` line before
-it says why): the answers were made without the project's settings, or, for the kernel modes, no
+it says why): the answers were made without the project's settings, or, for the re-check, no
 verdict is given.
 ```
 
-{apiSource "EngineMain.lean" 514}
+{apiSource "EngineMain.lean" 512}
 
 ```apiMarkdown
 **`noProjectCode`** (def)
@@ -680,7 +674,7 @@ verdict is given.
 The exit code of a query that was answered without the project's settings.
 ```
 
-{apiSource "EngineMain.lean" 519}
+{apiSource "EngineMain.lean" 517}
 
 ```apiMarkdown
 **`cliPermit`** (def)
@@ -690,17 +684,16 @@ be elaborated, as running `lean` on it would (`Ideil.Rt.Permit.ofInvocation`); n
 editor opened is involved.
 ```
 
-{apiSource "EngineMain.lean" 525}
+{apiSource "EngineMain.lean" 522}
 
 ```apiMarkdown
 **`runKernel`** (def)
 
-`--check`, `--kernel-check` and `--export`. The in-process embedded engine unless
-`--engine supervised` (then `verify`/`kernelCheck` run in the worker; `--export` needs the
-environment here and stays embedded).
+`--check` and `--export`. The in-process embedded engine unless `--engine supervised` (then
+`verify` runs in the worker; `--export` needs the environment here and stays embedded).
 ```
 
-{apiSource "EngineMain.lean" 570}
+{apiSource "EngineMain.lean" 559}
 
 ```apiMarkdown
 **`rssMb?`** (def)
@@ -708,7 +701,7 @@ environment here and stays embedded).
 RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone.
 ```
 
-{apiSource "EngineMain.lean" 574}
+{apiSource "EngineMain.lean" 563}
 
 ```apiMarkdown
 **`labelPid?`** (def)
@@ -716,7 +709,7 @@ RSS of `pid` in MB (`ps -o rss=`); `none` when `ps` fails or the process is gone
 The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 ```
 
-{apiSource "EngineMain.lean" 580}
+{apiSource "EngineMain.lean" 569}
 
 ```apiMarkdown
 **`toggleImport`** (def)
@@ -724,7 +717,7 @@ The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 `text` with its first `import` line commented out (`-- `), or restored when it already is.
 ```
 
-{apiSource "EngineMain.lean" 589}
+{apiSource "EngineMain.lean" 578}
 
 ```apiMarkdown
 **`watch`** (def)
@@ -732,7 +725,7 @@ The worker pid in a supervised label (`supervised (pid 123) rss=80M`).
 `--watch N FILE [--then FILE2]`, the watchdog test of `tests/engine/run.sh`.
 ```
 
-{apiSource "EngineMain.lean" 625}
+{apiSource "EngineMain.lean" 614}
 
 ```apiMarkdown
 **`headerCycles`** (def)
@@ -742,7 +735,7 @@ change imports again; the supervised engine does it in a new worker, so the pare
 stays flat. Exit 2 when a cycle does not reach idle.
 ```
 
-{apiSource "EngineMain.lean" 644}
+{apiSource "EngineMain.lean" 633}
 
 ```apiMarkdown
 **`run`** (def)
@@ -750,7 +743,7 @@ stays flat. Exit 2 when a cycle does not reach idle.
 Runs the query `a` against `file` and prints the answer; the exit code.
 ```
 
-{apiSource "EngineMain.lean" 833}
+{apiSource "EngineMain.lean" 822}
 
 ```apiMarkdown
 **`autoBlueprintHandler`** (def)
@@ -762,7 +755,7 @@ this process can host them (`Embedded.takePlugins`: the shared-runtime worker), 
 precompiled packages' initialisers and elaborators run natively.
 ```
 
-{apiSource "EngineMain.lean" 849}
+{apiSource "EngineMain.lean" 838}
 
 ```apiMarkdown
 **`autoBlueprint`** (def)
@@ -770,7 +763,7 @@ precompiled packages' initialisers and elaborators run natively.
 `--auto-blueprint DIR [--force] [--compat] [--dump FILE]` (see the module docstring).
 ```
 
-{apiSource "EngineMain.lean" 896}
+{apiSource "EngineMain.lean" 885}
 
 ```apiMarkdown
 **`codeSite`** (def)
@@ -782,7 +775,7 @@ project runs, a line on standard error says for whom it waits. Exit 0 when the s
 generated, 3 when workspace trust refused it, 2 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 916}
+{apiSource "EngineMain.lean" 905}
 
 ```apiMarkdown
 **`createBlueprint`** (def)
@@ -792,7 +785,7 @@ site (`Ideil.Project.Scaffold.create`); see the module docstring for the output 
 Workspace trust is checked first, as for the command.
 ```
 
-{apiSource "EngineMain.lean" 936}
+{apiSource "EngineMain.lean" 925}
 
 ```apiMarkdown
 **`serve`** (def)
@@ -803,7 +796,7 @@ threads run
 at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Qos`).
 ```
 
-{apiSource "EngineMain.lean" 953}
+{apiSource "EngineMain.lean" 942}
 
 ```apiMarkdown
 **`runtimePins`** (def)
@@ -812,7 +805,7 @@ at user-initiated's priority, or utility's once the parent parks it (`Ideil.Rt.Q
 <sha256>` line each (`SharedRuntime.buildPins`).
 ```
 
-{apiSource "EngineMain.lean" 961}
+{apiSource "EngineMain.lean" 950}
 
 ```apiMarkdown
 **`runtimeCheck`** (def)
@@ -823,7 +816,17 @@ it (the second answered from the kept verdict): `verdict=<ok|missing|mismatch> h
 ms=<elapsed>` per check, then the reason. Exit 0 when the libraries match, 1 otherwise.
 ```
 
-{apiSource "EngineMain.lean" 979}
+{apiSource "EngineMain.lean" 968}
+
+```apiMarkdown
+**`checkExport`** (def)
+
+`--check-export EXPORT NAMES`: the export `EXPORT` another program wrote, judged by the
+re-check's rule for the constants `NAMES` lists (one printed name per line,
+`Ideil.Kernel.Verify.checkExport`); the verdict line, and the exit code of `--check`.
+```
+
+{apiSource "EngineMain.lean" 977}
 
 ```apiMarkdown
 **`engineMain`** (def)

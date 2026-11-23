@@ -122,6 +122,10 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.scheduleRecovery}
 
+{apiDecl Ideil.UI.unreadableText}
+
+{apiDecl Ideil.UI.unreadableDoc}
+
 {apiDecl Ideil.UI.checkDisk}
 
 {apiDecl Ideil.UI.sameOpenFile}

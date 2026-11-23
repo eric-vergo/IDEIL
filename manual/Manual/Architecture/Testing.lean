@@ -58,7 +58,8 @@ tag := "arch-testing-layers"
 : Runtime, interpreter, kernel — `ideil-rt-test`, `ideil-interp-test`, {file}`tests/kernel/run.sh`
 
   File and process calls against the real system; the IR interpreter against Lean's own evaluator
-  on a corpus of fifty programs; the kernel checks ({ref "arch-kernel-tests"}[Kernel Checks]).
+  on a corpus of fifty programs; the second checker, con-leche, and the rule that judges its
+  answers ({ref "arch-kernel-tests"}[Kernel Checks]).
 
 : Fuzz — `ideil-fuzz` ({file}`LeanTests/FuzzMain.lean`, {file}`LeanTests/Fuzz/`)
 
@@ -310,8 +311,9 @@ tag := "arch-testing-gates"
   The theorems about IDEiL's code, in the separate Lake package {file}`proofs/`, build with warnings
   as
   errors with the pinned toolchain by full path (the stage fails when it is missing; elan's
-  proxies are never called); every built module is replayed through the kernel by the
-  toolchain's `leanchecker`, so a declaration the kernel never checked fails the stage; every
+  proxies are never called); every constant the package declares is exported with the
+  toolchain's `leanexport` and judged by con-leche (`ideil-engine --check-export`, the editor's
+  rule), so a declaration Lean's kernel never checked fails the stage; every
   declaration rests only on `propext`, `Classical.choice` and `Quot.sound`; the sources,
   examples included, are scanned for what the rule bans (`sorry`, `native_decide`, `bv_decide`,
   `warn.sorry`, `debug.` options, `addDecl`, metaprogram commands), and no theorem may be about a

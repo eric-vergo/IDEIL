@@ -83,7 +83,6 @@ class TestOtherToolchains(unittest.TestCase):
                                ignore=shutil.ignore_patterns(".lake"))
         a = self.app(os.path.join(root, "Oldtc", "Outline.lean"))
         a.wait_until(lambda x: "[v4.34.1 · Lean server]" in x.row(STATUS_ROW), "route tag", 60)
-        a.wait_until(lambda x: "kernel: cpp (Lean v4.34.1)" in x.row(STATUS_ROW), "kernel item", 30)
         a.wait_until(lambda x: "check: n/a (Lean v4.34.1)" in x.row(STATUS_ROW), "check item", 30)
         # the message line wraps a long message over the rows above it
         a.wait_until(lambda x: "Lean v4.34.1 project, on its own Lean server" in x.text(),

@@ -103,6 +103,8 @@ tag := "api-Ideil.Engine.External-defs"
 
 {apiDecl Ideil.Engine.External.callDoc}
 
+{apiDecl Ideil.Engine.External.progressOf}
+
 {apiDecl Ideil.Engine.External.handleProgressOf}
 
 {apiDecl Ideil.Engine.External.handleProgress}

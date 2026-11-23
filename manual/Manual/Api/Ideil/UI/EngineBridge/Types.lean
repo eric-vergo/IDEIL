@@ -49,5 +49,3 @@ tag := "api-Ideil.UI.EngineBridge.Types-defs"
 {apiDecl Ideil.UI.EngineBridge.externalCheckRun}
 
 {apiDecl Ideil.UI.EngineBridge.checkRunOf}
-
-{apiDecl Ideil.UI.EngineBridge.routeRun}

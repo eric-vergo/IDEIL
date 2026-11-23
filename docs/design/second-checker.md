@@ -277,7 +277,7 @@ Where a figure below names no machine, it was not recorded.
 - `tests/engine/run.sh`: the shipped engine gives no verdict from a checker that is not the build's (a stand-in
   of another size, a copy with one byte changed); the Comparator fixtures audited.
 - `tests/pty/test_kernel.py`: the check badge after open and after a save, `sorry`, no kernel item in the bar,
-  `IDEIL_KERNEL` without effect and `--kernel` refused, con-leche's no answer, the external engine.
+  `IDEIL_KERNEL` without effect and `--kernel` refused as an unknown argument, con-leche's no answer, the external engine.
 - `tests/pty/test_verdict_currency.py`: a saved forgery is rejected; a theorem proved from a forged constant of
   an import is rejected by the re-check (`K✗`), with no tick anywhere.
 - `LeanTests/VerdictOracle.lean`: the stand-in engines' re-check answers as con-leche does (an acceptance, a

@@ -16,7 +16,7 @@ keeps a verdict: the tab compares the row the board holds for its path and ident
 (`State.verdictOf`), and the board is made from the engines' records (`Guard.lean`, `publish`). Is there
 another answer that is matched by the epoch alone and can lead to a positive mark (the inputs' answer,
 `takeInputs`; the declaration statuses merged with the checker's verdict, `mergeKernel`, whose dashes the UI
-keeps for the declarations above the first changed line, never its tick or ring)? Try: an edit and a save
+keeps for the declarations above the first changed line, never its tick)? Try: an edit and a save
 landing between the export and the verdict; two tabs of one file, in one editor group or in both (the engine
 holds the text of one of them; `State.mapAllDocs` only maps tabs, and the second tab should say `?`); Save As;
 a reload from disk with the same bytes; Restart Engine while a re-check runs; a hidden tab returning to its
@@ -38,7 +38,7 @@ its watchdog (`staleUntilIdle`, the engine's run number), a restart, a return to
 handed to it while the tab was hidden (`sendHidden`; its record is emptied and the tab shows `Δ`, `unread`,
 until the engine says something of the text)?
 
-**Q2c.** The gutter withholds the tick, the ring and the dash unless the shown tab is the followed one and its
+**Q2c.** The gutter withholds the tick and the dash unless the shown tab is the followed one and its
 engine item is `ready` for the current generation, and unless the engine confirmed the tab's present visit
 (`DocVerdict.confirmsStatuses`); a document for which no engine item was reported at all shows none of them
 (`Ideil/UI/Chrome.lean` `declMark`, the `none` case of the engine item; `LeanTests/VerdictCurrency.lean`
@@ -57,7 +57,7 @@ hooks and stand-ins reachable from the product build.
 elaborators and `run_cmd`s run. Can a file arrange for the export to differ from what it elaborated (for
 example a `run_cmd` that replaces a constant after the forged one was added, or an `initialize` in an
 imported module that changes what `LeanExport` writes), so that con-leche accepts and the tab shows `✓✓`?
-What would `leanchecker --fresh` say on the same module?
+What would a fresh `lake build` and the toolchain's `leanchecker` say on the same module?
 
 **Q5.** Find a state in which the status bar's check item (`check: con-leche ✓ N`,
 `Ideil/UI/View/StatusBar.lean` `checkShown`), the tick beside a declaration (`Ideil/UI/Chrome.lean`
@@ -70,15 +70,16 @@ declaration keeps its tick: the acceptance is of the file, and the tab reports t
 
 **Q6.** The state without a second checker says "Lean's elaborator reported no errors or warnings for this
 text; not checked by a second checker: WHY" and is drawn as a dash. Is that true in every state that produces
-`TabCheck.elaborated` on every engine route (`VOCABULARY.md`, the route table), including a buffer that uses
-`debug.skipKernelTC`? Does the dash read as neutral to you, or as "nothing happened"?
+`TabCheck.elaborated` on every engine route (`VOCABULARY.md`, the route table)? Does the dash read as neutral to you, or as "nothing happened"?
 
-**Q7.** With `IDEIL_KERNEL=lean4lean` and the re-check off or not yet accepting, a passed replay of this
-generation gives `K+`, a dim ring, never `✓✓` (`TabCheck.lean` `State.checkOf`, `TabCheck.replayed`). The replay
-runs in the engine's process and does not cover imported constants, while the re-check covers the dependency
-closure in another process. Is the ring distinct enough from the double tick, on the tab and in the gutter, for a
-reader who has not read this file? Is there any state in which a passed replay leads to `✓✓` without the
-re-check's acceptance of the same generation?
+**Q7.** con-leche's exit status 3 means "no answer" (its fuel ran out, a usage or parse error) and is shown as
+`K-` with "con-leche gave no answer: WHY", never as `K✗` (`Ideil/Kernel/Verify.lean` `judge`, `noAnswerWords`;
+`MATRIX.md` row X11); a rejection needs exit status 1 and a line starting `invalid:`, and an acceptance needs
+exit status 0, "accepted N declarations" with N at least the records written, and an export read back
+complete. Find an output of the checker, or a file whose export, that turns one of the three into another: a
+no-answer read as a rejection (a wrong red mark), a rejection read as no answer, or a partial run read as an
+acceptance (a wrong tick). Is the line `invalid:` possible in a declaration's own name or message in a way that
+changes the reading?
 
 **Q8.** Imports are identified by modification time and size (`Engine.inputs`). Rebuild an import so that its
 `.olean` changes but keeps both (same size; `touch -r`; a rebuild within the file system's time resolution).
@@ -101,10 +102,12 @@ outside the project, and a clean result shows `L?` (`VOCABULARY.md`, the route t
 that route, or on `plain` or `beam` with its dependencies missing, where the warning that makes the check
 `noProject` is absent, so that a file checked by IDEiL's own Lean outside its project shows the dash?
 
-**Q12.** The checker programs are compared with the size and SHA-256 IDEiL's build recorded
-(`Ideil/Kernel/Verify.lean` `pinProblem?`), once per path, size and modification time. Can a different program
-get a verdict counted: a file replaced between the comparison and the run, a replacement that keeps the size
-and the modification time, a `LEAN_SYSROOT` that points at another folder?
+**Q12.** The checker program is read once, its bytes are compared with the size and SHA-256 IDEiL's build
+recorded (`Ideil/Kernel/Verify.lean` `pinMismatch?`), and those same bytes are run from a private folder of mode
+0700 (`stageChecker`). Can a different program get a verdict counted: a program replaced between the read and
+the write of the copy (a process of the same user can replace the copy between its write and its start; that
+window is stated in `docs/SECURITY.md`), a replacement that keeps the size, a `LEAN_SYSROOT` that points at
+another folder?
 
 ## The trust gate
 

@@ -180,7 +180,7 @@ copy could not be written, when a terminal command is running, or with `askToSav
 `scripts/mac-menu-check.sh [app]` launches the app under the GUI lock and checks the menu bar, View ▸
 Toggle Sidebar, File ▸ Save and IDEiL ▸ Quit through real menu clicks.
 
-The GUI then behaves as documented in `IdeilGui/Main.lean`: `IDEIL_ENGINE`, `IDEIL_KERNEL`,
+The GUI then behaves as documented in `IdeilGui/Main.lean`: `IDEIL_ENGINE`,
 `IDEIL_CHECKER` and the `#eval` guard apply (`open --env NAME=value ...` passes them through). With
 `IDEIL_GUI_STDERR=log` stderr goes to a new `$TMPDIR/ideil-gui-stderr-<pid>.log` (in the private
 per-user folder, never the shared `/tmp`; `-<pid>-<n>.log` when the name is taken), removed at exit when

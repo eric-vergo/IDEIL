@@ -3,7 +3,7 @@
 IDEiL carries theorems about its own definitions: properties of the functions the app calls, stated and proved
 in Lean about those definitions as IDEiL's source defines them. They live in a separate Lake package,
 `proofs/`, which requires IDEiL by path and which IDEiL never imports, so the app is built without them. A gate
-builds them, replays them through Lean's kernel, checks every declaration's axioms against Lean's three standard
+builds them, has the second checker judge an export of every constant they declare, checks every declaration's axioms against Lean's three standard
 axioms, scans the sources for what the package's rule bans, and generates the manual's chapter "Proved
 Properties" from the same modules, so the chapter and the gate cannot disagree about which theorems exist.
 
@@ -94,17 +94,19 @@ the chapter's *About* links and the rows of `manual/proved.tsv`.
 
 ### The gate
 
-`bash scripts/proofs-check.sh` runs, with the pinned toolchain's `lake` and `leanchecker` by full path (from
+`bash scripts/proofs-check.sh` runs, with the pinned toolchain's `lake` and `leanexport` by full path (from
 `scripts/env.sh`; it fails when that toolchain is missing and never calls elan's proxies, so nothing is
 downloaded):
 
 1. **Build** the library and the checker with warnings as errors (`lake build --wfail`).
-2. **Kernel replay**: `leanchecker` on every module of `proofs/IdeilProofs/`, which checks every declaration of
-   those built modules again in Lean's kernel; the IDEiL modules they import are taken as checked (they were
+2. **Second check**: every constant the package declares (the names come from `ideil-proofs-check
+   --names`) is exported with the toolchain's `leanexport` (`LEAN_SYSROOT` set) and the export is judged by
+   `ideil-engine --check-export EXPORT NAMES`, which applies the rule of `Ideil.Kernel.Verify.judge`: con-leche
+   must accept every named constant. The IDEiL modules the package imports are taken as checked (they were
    compiled by the same toolchain).
-3. **Self-test** (not with `--update`): build `ProofsPlanted`, require the replay to pass
-   `ProofsPlanted.Clean` and to refuse `ProofsPlanted.SkipKernel` (a declaration the kernel never checked) with a
-   type mismatch, and run `ideil-proofs-check --selftest`, which must refuse each planted fault of
+3. **Self-test** (not with `--update`): build `ProofsPlanted`, require the second check to accept
+   `ProofsPlanted.Clean` and to reject `ProofsPlanted.SkipKernel` (a declaration Lean's kernel never checked),
+   and run `ideil-proofs-check --selftest`, which must refuse each planted fault of
    `tests/fixtures/proofs/ProofsPlanted/` with the expected reason (a `sorry`, a `sorry` hidden by
    `warn.sorry`, an axiom, `native_decide` in a theorem and in an `example`, `bv_decide`, a missing docstring,
    a missing module title, a theorem reaching a definition with a compiled replacement) and must pass
@@ -131,8 +133,8 @@ downloaded):
 5. **Compare** the generated `ProvedProperties.lean` and `proved.tsv` with the committed ones; a difference
    fails the gate. `--update` writes them instead.
 
-`IdeilProofs.Support` sits inside the library's glob, so it is replayed, axiom-checked and scanned like every
-module; it is not listed in the chapter. A library outside the glob would escape the replay and the scan, and a
+`IdeilProofs.Support` sits inside the library's glob, so it is exported, axiom-checked and scanned like every
+module; it is not listed in the chapter. A library outside the glob would escape the second check and the scan, and a
 theorem there could carry an unchecked declaration into a listed one.
 
 ### The chapter
@@ -164,12 +166,12 @@ root's toolchain and the git packages they share with the root's manifest to be 
   covers every declaration with nothing to list, and that also writes the chapter.
 - **Statements pretty-printed into the chapter as text.** No hovers or links, and a second rendering of
   signatures beside the API reference's. Rejected for Verso's `{docstring}` block.
-- **The vendored lean4lean for the gate's kernel replay.** An independent checker, but slower and a second
-  implementation to keep at the toolchain's version. Rejected for the toolchain's `leanchecker`, which refuses
-  the planted declaration and passes the real modules.
+- **A replay by the toolchain's `leanchecker`.** It re-runs Lean's own kernel, so a flaw shared with the
+  kernel passes both. Rejected for an export judged by the project's one second checker, which is the rule the
+  editor applies and which rejects the planted declaration and accepts the real modules.
 - **The axiom check alone** is blind to `example`s and to `bv_decide`; **a linter every file imports** depends on
   an import convention a file can leave out or switch off. Rejected for the source scan beside the axiom check
-  and the replay.
+  and the second check.
 - **Checking theorems where they are, in product modules.** It needs the whole product imported into the
   checker. Rejected: theorems live in `proofs/` and the scan refuses one in `Ideil/` or `IdeilGui/`.
 - **Restating `IO` code over a capability record** to prove it. It changes product code for a proof. Taken only
@@ -187,7 +189,7 @@ root's toolchain and the git packages they share with the root's manifest to be 
 
 - The gate's self-test: the planted faults of `tests/fixtures/proofs/ProofsPlanted/` (`Sorry.lean`,
   `QuietSorry.lean`, `Axiom.lean`, `NativeDecide.lean`, `NativeExample.lean`, `BvDecide.lean`,
-  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, and `SkipKernel.lean` for the replay)
+  `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, and `SkipKernel.lean` for the second check)
   must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass,
   and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the expected theorems.
 - `scripts/toolchain-suites-check.py`: the nested pins (rule H), with its own planted cases.
@@ -207,8 +209,8 @@ root's toolchain and the git packages they share with the root's manifest to be 
    model, not the C.
 3. **`IO` statements trust the system calls.** They hold for whatever the calls return; a disk that changes
    between a check and a read (a link swapped in) is not modelled, and the docstrings say so.
-4. **The kernel replay takes the imported IDEiL modules as checked.** They are compiled by the same toolchain
-   and are not replayed by the gate.
+4. **The second check takes the imported IDEiL modules as checked.** They are compiled by the same toolchain
+   and their constants are not exported by the gate.
 5. **Not everything is provable as written.** Code with `while` loops or `partial` definitions is opaque or
    costly to proofs (`Ideil.Core.Url.percentDecode` is a `while` loop; `IO` code that loops over directory
    listings or a path's ancestors is not stated). `docs/STYLE.md` "Pure code" asks new code to avoid them; old

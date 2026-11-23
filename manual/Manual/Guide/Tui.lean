@@ -42,13 +42,9 @@ options come before the paths:
 
   The Lean engine (see {ref "engines"}[Engines and Toolchains]); the same as {env}`IDEIL_ENGINE`.
 
-: `--kernel cpp|lean4lean|skip`
+: `--checker con-leche|off`
 
-  The kernel that checks finished declarations; the same as {env}`IDEIL_KERNEL`.
-
-: `--checker con-leche|leanchecker|off`
-
-  The independent checker run after a save; the same as {env}`IDEIL_CHECKER`.
+  The second checker run after a save; the same as {env}`IDEIL_CHECKER`.
 
 : `--blueprint-status <folder>`
 

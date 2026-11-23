@@ -22,7 +22,7 @@ layer Term    : Core     # screen model, display width, keys and input decoding,
 layer Edit    : Lang Term  # editing operations on buffers
 layer UI      : Edit     # the UI core: state, reducer, commands, key maps, views, pixel chrome (pure)
 layer Rt      : Core     # IDEiL's own runtime calls over C shims (the only raw IO), the IR interpreter
-layer Kernel  : Rt       # kernel route and verified re-check
+layer Kernel  : Rt       # the verified re-check
 layer Engine  : Kernel   # the engine interface and its implementations
 layer Project : UI Engine  # workspaces, builds, files, search, git, settings and sessions on disk, sites
 layer Shell   : Project  # the loop the terminal and the GUI share, and the engine bridge

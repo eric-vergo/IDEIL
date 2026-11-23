@@ -1875,8 +1875,8 @@ file := "Test-suites-and-harness"
 
 : `tests/kernel/run.sh` (code)
 
-  Kernel-check acceptance tests: `ideil-engine --check` and the kernel test executable on the
-  fixtures, and corrupted exports that must be rejected. Why not Lean: Shell, not Lean: it is the
+  The re-check's acceptance tests: `ideil-engine --check` and `ideil-kernel-test` on the fixtures,
+  con-leche's answers to empty, cut and corrupted exports. Why not Lean: Shell, not Lean: it is the
   suite runner around the built `ideil-engine` and `ideil-kernel-test` binaries and the external
   checkers. Licence: Apache-2.0. Defines `ok`, `ko`, `expect`.
 
@@ -2104,10 +2104,11 @@ file := "Test-suites-and-harness"
 
 : `tests/pty/test_kernel.py` (code)
 
-  Terminal tests of the kernel-check badges in the status bar. Why not Lean: Python because the
-  tests drive the real `ideil` binary through a pseudo-terminal from outside the process under
-  test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean equivalent in this repository.
-  Licence: Apache-2.0. Defines `log`, `KernelUI`, `KernelUISupervised`.
+  Terminal tests of the re-check's badge in the status bar (con-leche, the one second checker). Why
+  not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
+  outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
+  equivalent in this repository. Licence: Apache-2.0. Defines `log`, `KernelUI`,
+  `KernelUISupervised`.
 
 : `tests/pty/test_mathlib.py` (code)
 
@@ -2519,16 +2520,6 @@ file := "Vendored-third-party"
   `Ideil/Lang/AbbrevTable.lean`. Why not Lean: Third-party data, read at build time only. Licence:
   Apache-2.0.
 
-: `vendor/patches/lean4lean.patch` (data)
-
-  IDEiL's patch to the cloned lean4lean (toolchain v4.35.0, the primitive recognizer, no
-  Batteries), applied by `scripts/bootstrap.sh`. Why not Lean: A diff of a third-party Lean
-  package. Licence: Apache-2.0.
-
-: `vendor/patches/.keep` (config)
-
-  Keeps the directory in git. Why not Lean: Empty. Licence: Apache-2.0.
-
 : `vendor/README.md` (docs)
 
   What is vendored or cloned under vendor/ and how to update it. Why not Lean: Documentation.
@@ -2632,13 +2623,13 @@ file := "Configuration"
 
 : `lake-manifest.json` (config)
 
-  IDEiL's pinned Lake dependencies (lean4lean by path). Why not Lean: Lake's lock file format.
-  Licence: Apache-2.0.
+  IDEiL's pinned Lake dependencies (LeAnTeX and PILean by git). Why not Lean: Lake's lock file
+  format. Licence: Apache-2.0.
 
 : `proofs/lake-manifest.json` (config)
 
-  The proofs package's Lake dependencies (IDEiL and lean4lean, both by path). Why not Lean: Lake's
-  lock file format. Licence: Apache-2.0.
+  The proofs package's Lake dependencies (IDEiL by path). Why not Lean: Lake's lock file format.
+  Licence: Apache-2.0.
 
 : `proofs/lean-toolchain` (config)
 

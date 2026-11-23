@@ -31,10 +31,6 @@ tag := "api-Ideil.UI.EngineBridge.Kernel-defs"
 
 {apiDecl Ideil.UI.EngineBridge.startCheck}
 
-{apiDecl Ideil.UI.EngineBridge.startRoute}
-
-{apiDecl Ideil.UI.EngineBridge.kernelDiag}
-
 {apiDecl Ideil.UI.EngineBridge.kernelFacts}
 
 {apiDecl Ideil.UI.EngineBridge.engineKernelState}

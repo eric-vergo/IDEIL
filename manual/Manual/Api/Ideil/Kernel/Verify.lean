@@ -23,6 +23,13 @@ shortTitle := "Kernel.Verify"
 
 {apiModule Ideil.Kernel.Verify}
 
+# Types
+%%%
+tag := "api-Ideil.Kernel.Verify-types"
+%%%
+
+{apiDecl Ideil.Kernel.Verify.Census}
+
 # Definitions
 %%%
 tag := "api-Ideil.Kernel.Verify-defs"
@@ -34,31 +41,63 @@ tag := "api-Ideil.Kernel.Verify-defs"
 
 {apiDecl Ideil.Kernel.Verify.localConstants}
 
+{apiDecl Ideil.Kernel.Verify.notJudged}
+
+{apiDecl Ideil.Kernel.Verify.judgedConstants}
+
 {apiDecl Ideil.Kernel.Verify.dumpConstants}
 
 {apiDecl Ideil.Kernel.Verify.exportNdjson}
 
+{apiDecl Ideil.Kernel.Verify.declKeys}
+
+{apiDecl Ideil.Kernel.Verify.census}
+
+{apiDecl Ideil.Kernel.Verify.coverageProblem?}
+
+{apiDecl Ideil.Kernel.Verify.coverageProblemNamed?}
+
 {apiDecl Ideil.Kernel.Verify.checkerPath}
 
-{apiDecl Ideil.Kernel.Verify.pinChecks}
+{apiDecl Ideil.Kernel.Verify.pinMismatch?}
 
-{apiDecl Ideil.Kernel.Verify.pinProblem?}
+{apiDecl Ideil.Kernel.Verify.stageChecker}
+
+{apiDecl Ideil.Kernel.Verify.jobsFor}
+
+{apiDecl Ideil.Kernel.Verify.jobs}
 
 {apiDecl Ideil.Kernel.Verify.parseAccepted?}
+
+{apiDecl Ideil.Kernel.Verify.informational}
+
+{apiDecl Ideil.Kernel.Verify.rejectionLine}
+
+{apiDecl Ideil.Kernel.Verify.declineLine}
+
+{apiDecl Ideil.Kernel.Verify.reasonOf}
 
 {apiDecl Ideil.Kernel.Verify.parseReason}
 
 {apiDecl Ideil.Kernel.Verify.parseFailingDecl?}
 
+{apiDecl Ideil.Kernel.Verify.judge}
+
 {apiDecl Ideil.Kernel.Verify.runWithTimeout}
 
 {apiDecl Ideil.Kernel.Verify.runChecker}
+
+{apiDecl Ideil.Kernel.Verify.checkExport}
+
+{apiDecl Ideil.Kernel.Verify.nothingToCheck}
 
 {apiDecl Ideil.Kernel.Verify.check}
 
 {apiDecl Ideil.Kernel.Verify.declinedForSorry}
 
 {apiDecl Ideil.Kernel.Verify.sorryLabel}
+
+{apiDecl Ideil.Kernel.Verify.noAnswerWords}
 
 {apiDecl Ideil.Kernel.Verify.Verdict.label}
 
