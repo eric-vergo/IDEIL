@@ -26,10 +26,10 @@ Run from `LeanTests/Gui.lean`'s `main` (`ideil-gui-test`; one unit, `SiteGenerat
    whatever `dot` is on the `PATH`; the kernel replay's environment (`replayEnv`: the record, the
    worker, no checker named by the environment unless a test hook names a stand-in, no inherited
    `LEAN_SYSROOT`; `replayRecordEnv` for a blueprint build), its lines as they come and its last
-   one in the build message (`replayNote`); Build: Cancel ends the generator and a process it started (its
-   process group); the launcher's arguments come before `code-site`; the app's generator gets the
-   bundle's math font folder in its environment (`mathFontsDir?`), another generator none; a
-   failing generator's last line.
+   one in the build message (`replayNote`); Build: Cancel ends the generator and a process it
+   started (its process group); the launcher's arguments come before `code-site`; the app's
+   generator gets the bundle's math font folder in its environment (`mathFontsDir?`), another
+   generator none; a failing generator's last line.
 4. **A fresh site** (`CodeSite.replaceSite`): a generation's site replaces the earlier one whole:
    a file only the earlier generation wrote is gone, the new pages are in place, nothing is left
    beside them.

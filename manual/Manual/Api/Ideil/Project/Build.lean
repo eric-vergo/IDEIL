@@ -80,6 +80,12 @@ tag := "api-Ideil.Project.Build-defs"
 
 {apiDecl Ideil.Project.replayRecordVar}
 
+{apiDecl Ideil.Project.replayRecordName}
+
+{apiDecl Ideil.Project.replayCheckerVars}
+
+{apiDecl Ideil.Project.replayCheckerEnv}
+
 {apiDecl Ideil.Project.replayRecordEnv}
 
 {apiDecl Ideil.Project.startWith}

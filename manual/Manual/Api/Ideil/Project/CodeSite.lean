@@ -92,6 +92,8 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.sysrootOf?}
 
+{apiDecl Ideil.Project.CodeSite.sysrootEnv}
+
 {apiDecl Ideil.Project.CodeSite.generatorArgs}
 
 {apiDecl Ideil.Project.CodeSite.cancelled}

@@ -545,7 +545,7 @@ was.
 
 The kernel replay that runs inside the generator checks the site's declarations with two
 checkers of the project's Lean toolchain, `con-leche` and `con-ron`, and accepts only when both
-accept (`docs/design/site-kernel-replay.md` is the design). IDEiL's part is what it hands the
+accept ({file}`docs/design/site-kernel-replay.md` is the design). IDEiL's part is what it hands the
 generator. The generator looks for the checkers in `LEAN_SYSROOT`'s `bin`: for a site from code
 {name Ideil.Project.CodeSite.sysrootOf?}`CodeSite.sysrootOf?` gives the project's own Lean
 installation and {name Ideil.Project.CodeSite.sysrootEnv}`CodeSite.sysrootEnv` sets it, or

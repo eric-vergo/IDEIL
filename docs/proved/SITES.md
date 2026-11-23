@@ -17,7 +17,9 @@ checkers accepted; a declaration that rests on an axiom outside Lean's standard 
 The pages that carry the words are: the front page; the chapter pages (one card per node: the informal
 statement, if any, beside the Lean code); the dependency graph with its node view; the Blueprint Summary; and
 the Project Stats page ("Headline result", "Kernel replay", "How far along", "Does it build", "What the Lean
-code rests on", "What this page reports, and what it does not"). Pictures: `MATRIX.md`.
+code rests on", "What this page reports, and what it does not"). Pictures: `MATRIX.md`. In the quotations below, words
+in capitals stand for what a page fills in: ONE and OTHER for the two checkers, each with its version (`con-ron
+(Lean 4.35.0)`), NAME for an axiom, REASON for a reason.
 
 ## The headline (Project Stats)
 
@@ -71,8 +73,8 @@ project, in its dependencies and in Lean's own library, starting from its own bu
 accepted it." (when the record answered: "(in an earlier run, for an export identical to this build's)"; on a
 reproducible build, which is how IDEiL generates its sites, "(in this run, or in an earlier one for an export
 identical to this build's)") / "Kernel replay: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this
-build: MESSAGE" (error colour; for a disagreement "the two checkers disagree on this build: C1 accepted it and
-C2 rejected it" and the rejecting checker's words) / "No kernel replay: REASON." / "No verdict of a kernel
+build: MESSAGE" (error colour; for a disagreement "the two checkers disagree on this build: ONE accepted it and
+OTHER rejected it" and the rejecting checker's words) / "No kernel replay: REASON." / "No verdict of a kernel
 replay: REASON." / "Kernel replay: not checked: it rests on an axiom outside Lean's standard three (NAME), and
 a replay checks only what rests on the standard three alone." Under the cards (`headlineMethodText`):
 "Comparator challenge X, solution Y. Compared by this site's generator from the compiled modules of this build,
@@ -176,7 +178,7 @@ generator was compiled, with the neutral verdict.
   earlier run: …"; reproducible: "… both accepted this build's export, in this run or, for an identical export,
   in an earlier one: …") / "Rejected: con-ron (Lean 4.35.0) rejected this build (the export of this site's
   declarations and what they depend on). Nothing on this site counts as checked by a kernel." / "Rejected: the
-  two checkers disagree on this build: C1 accepted it and C2 rejected it. Nothing on this site counts as checked
+  two checkers disagree on this build: ONE accepted it and OTHER rejected it. Nothing on this site counts as checked
   by a kernel." / "No verdict of a kernel replay: REASON. The marks on this site say what the compiled files
   report." / "Not replayed by a kernel: REASON. The marks on this site say what the compiled files report."
   Below it each checker's answer: "con-leche (Lean 4.35.0) accepted the export (57,135 declaration records) (11
@@ -192,7 +194,7 @@ generator was compiled, with the neutral verdict.
   elaborator, for the step from the source text to the compiled module. A replay says nothing about what a
   statement means."
 - **Reasons for no verdict or nothing replayed** (`Replay.Result.whyNot`): "this project's Lean (v4.35.0) ships
-  no con-leche or con-ron"; "C1 declined to check the export: …"; "the replay with con-leche and con-ron (Lean
+  no con-leche or con-ron"; "ONE declined to check the export: …"; "the replay with con-leche and con-ron (Lean
   V) did not finish within N s"; "the replay was stopped: WHO went over its memory limit of N MiB"; "the export
   of what the site's declarations depend on went over its size limit of N MiB, so the checker was not run";
   "the replay could not run to a verdict: WHY" (a module with two files, modules that cannot be loaded together,
@@ -284,10 +286,10 @@ the node's Lean code. "C" below is "con-leche and con-ron (Lean 4.35.0)", the ch
 |---|---|---|
 | `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), no axiom outside the standard three, **and the kernel replay checked every declaration of the node with everything it depends on, found no axiom outside the standard three under them, and both checkers accepted** | "Lean proof complete: no sorry in it or in what it uses; checked again by con-leche and con-ron (Lean 4.35.0), with everything it depends on, and both accepted it" (theorem), "Lean definition complete: …" (definition) |
 | `◇` (neutral colour) | the same without an accepted replay that covers it: the replay accepted the build without covering the node (a declaration is not in the compiled modules that were loaded, is in another module there, is unsafe code, or its module is not known: a code block in a file that is never compiled), a replay was started and stopped, or nothing was replayed | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (not part of the replay: REASON)", "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
-| `⊘` (error colour) | the same, and the replay rejected the build, or the checkers disagree: every such node, since a checker stops at its first problem | "Lean proof not accepted: C1 rejected this build" (both, when both did); when they disagree "Lean proof not accepted: the two checkers disagree on this build: C1 accepted it and C2 rejected it" |
+| `⊘` (error colour) | the same, and the replay rejected the build, or the checkers disagree: every such node, since a checker names only the first declaration it rejects | "Lean proof not accepted: ONE rejected this build" (both, when both did); when they disagree "Lean proof not accepted: the two checkers disagree on this build: ONE accepted it and OTHER rejected it" |
 | `⚠` | free of `sorry` and resting on an axiom outside the standard three or on compiled code, the declaration not checked | "Lean proof without sorry, as the compiled files report; not checked by the kernel replay: it rests on an axiom outside Lean's standard three (NAME), and a replay checks only what rests on Lean's standard three axioms alone, so it is not shown as proved" / "… it rests on the result of compiled code (NAME) …" |
 | `⚠` | the same, where the compiled files report no axiom and the replay found one in the terms | the same, ending "(the replay found it in the terms; the compiled files report none)" |
-| `⚠` | free of `sorry` and resting on an axiom or compiled code the compiled files report, under a replay that rejected, disagreed, stopped or did not run | "Lean proof without sorry, as the compiled files report, resting on NAME; not accepted: C1 rejected this build" (or the disagreement), "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
+| `⚠` | free of `sorry` and resting on an axiom or compiled code the compiled files report, under a replay that rejected, disagreed, stopped or did not run | "Lean proof without sorry, as the compiled files report, resting on NAME; not accepted: ONE rejected this build" (or the disagreement), "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
 | `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
 | `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three), or code that could not be inspected" |
 | `◐` | a `sorry` in the proof or in what it uses | "Lean code incomplete: a sorry in the proof or in what it uses" |
