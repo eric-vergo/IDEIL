@@ -154,8 +154,9 @@ token (length in codepoints), then `covered=<line> complete=<bool>` (`covered`
 0-based, as in `Tokens.coveredThroughLine`). `--complete` prints
 `incomplete=<bool>`, then `label<TAB>kind<TAB>detail` for the first N items
 (`--top N`, default 20; these are also the resolved ones). `--decl-status` prints one
-`L:C-L:C sel L:C-L:C <kind> <name> <status>[ kernel=<state>][ axioms=a,b][ consts=x,y]`
-line per declaration (`kernel=` only when it ran), then `covered=<line> complete=<bool>`.
+`L:C-L:C sel L:C-L:C <kind> <name> <status>[ kernel=<state>][ axioms=a,b][ consts=x,y]
+[ unjudged=k,…]` line per declaration (`kernel=` only when it ran; `unjudged=` names what the
+re-check leaves out of it: `unsafe`, `partial`, `example`), then `covered=<line> complete=<bool>`.
 `--audit` prints `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type`
 per constant of the file (1-based line, type newlines as `⏎`).
 `--code-actions` prints `title<TAB>kind<TAB>preferred=<bool>[<TAB>unavailable: why]` per
@@ -457,6 +458,10 @@ def completionKindName : CompletionKind → String
 def fmtCompletion (c : CompletionItem) : String :=
   s!"{c.label}\t{completionKindName c.kind}\t{(c.detail?.getD "").replace "\n" "⏎"}"
 
+/-- An unjudged kind as `--decl-status` prints it: `unsafe`, `partial`, `example`. -/
+def unjudgedName : Ideil.Kernel.Verify.UnjudgedKind → String
+  | .unsafeDecl => "unsafe" | .partialImpl => "partial" | .exampleCmd => "example"
+
 /-- A declaration's status as `--decl-status` prints it. -/
 def fmtDeclStatus (d : DeclStatus) : String :=
   let names (ns : Array Lean.Name) := ",".intercalate (ns.map toString).toList
@@ -464,8 +469,10 @@ def fmtDeclStatus (d : DeclStatus) : String :=
     if d.kernel == .notRun then "" else s!" kernel={Embedded.KernelState.name d.kernel}"
   let axioms := if d.axioms.isEmpty then "" else s!" axioms={names d.axioms}"
   let consts := if d.constants.isEmpty then "" else s!" consts={names d.constants}"
+  let unjudged := if d.unjudged.isEmpty then ""
+    else s!" unjudged={",".intercalate (d.unjudged.map unjudgedName).toList}"
   s!"{fmtRange d.range} sel {fmtRange d.selection} {Embedded.DeclKind.name d.kind} {d.name} \
-    {Embedded.DeclState.name d.status}{kernel}{axioms}{consts}"
+    {Embedded.DeclState.name d.status}{kernel}{axioms}{consts}{unjudged}"
 
 /-- An audit entry: `name<TAB>kind<TAB>line<TAB>sorry=<bool><TAB>axioms=a,b<TAB>type` (1-based line,
 newlines in the type as `⏎`). -/

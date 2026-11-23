@@ -49,6 +49,9 @@ SETUP = "Ideil/Project/Setup.lean"
 CHROME = "Ideil/UI/Chrome.lean"
 VERIFY = "Ideil/Kernel/Verify.lean"
 FILES = "Ideil/UI/App/Files.lean"
+DOC = "Ideil/UI/State/Doc.lean"
+TABCHECK = "Ideil/UI/State/TabCheck.lean"
+BRIDGE = "Ideil/UI/EngineBridge/Types.lean"
 MARKER = ".verdict-plants"
 UNITS = "LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run"
 
@@ -193,6 +196,17 @@ PLANTS = {
         (FILES, "          { st with docs := st.docs.set! i "
                 "((RunDisk.failedDoc d now why).withText d.buf) })\n",
          "          st)\n")]),
+    "unjudged-gutter": ("a declaration holding an item con-leche does not judge (an `unsafe` constant) "
+                        "gets the tick beside it when the rest of the file was accepted", [
+                            (DOC, "    else if !x.unjudged.isEmpty then .notJudged\n", "")]),
+    "unjudged-tab": ("a file with items con-leche does not judge shows the double tick on its tab "
+                     "when what it judged was accepted", [
+                         (TABCHECK, "  .partlyJudged decls items\n",
+                          "  let _ := items\n  .passed s!\"con-leche ({decls})\"\n")]),
+    "unjudged-dropped": ("the bridge drops what the export left out: an acceptance with items not "
+                         "judged reads as an acceptance of the whole file", [
+                             (BRIDGE, "    if v.unjudged.isEmpty then .accepted",
+                              "    if v.unjudged.isEmpty || true then .accepted")]),
 }
 
 

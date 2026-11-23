@@ -81,7 +81,8 @@ def isPassed : Option TabCheck → Bool
 /-- The re-check items the table runs over. -/
 def rechecks : List CheckRun :=
   [.none, .off, .pending, .running, .accepted, .declined "d", .rejected "r", .failed "timeout",
-    .noAnswer "fuel exhausted: whnfCore", .unavailable "external"]
+    .noAnswer "fuel exhausted: whnfCore", .unavailable "external",
+    .acceptedExcept 1 #[{ kind := .exampleCmd, name := "example", line := 1 }]]
 
 /-- The diagnostic sets the table runs over: none, one warning, one error. -/
 def diagSets : List (Array Diag) := [#[], #[warnDiag], #[errDiag]]
@@ -108,6 +109,8 @@ def expected (eng : EngineRun) (c : CheckRun) (ds : Array Diag)
   let noVerdict := match c with | .declined _ | .failed _ | .noAnswer _ => true | _ => false
   -- con-leche's acceptance of this generation (the text is saved)
   let accepted := match c with | .accepted => true | _ => false
+  -- con-leche's acceptance of what it judged, the file holding items it does not judge
+  let partly := match c with | .acceptedExcept .. => true | _ => false
   match eng with
   | .unconfirmed _ => "unconfirmed"
   | .unread => "outdated"
@@ -131,6 +134,7 @@ def expected (eng : EngineRun) (c : CheckRun) (ds : Array Diag)
     else if pending then "kernelPending"
     else if noVerdict then "noVerdict"
     else if accepted then "passed"
+    else if partly then "partlyJudged"
     else "elaborated"
 
 /-- `s` with what an engine says of document `i`: the engine `e` and re-check `c` items, said of
@@ -158,6 +162,7 @@ def tagOf : Option TabCheck → String
   | some .kernelPending => "kernelPending"
   | some (.noVerdict _) => "noVerdict"
   | some (.passed _) => "passed"
+  | some (.partlyJudged ..) => "partlyJudged"
   | some (.elaborated _) => "elaborated"
   | some (.unconfirmed _) => "unconfirmed"
   | some (.noProject _) => "noProject"
@@ -202,7 +207,7 @@ def active (check : Check) : IO Unit := do
     s!"{repr e} {repr c} diags={ds.size} decls={repr (d.map declKernels)} " ++
       s!"got {repr a} expected {x}"
   check "tab states: every combination of the active tab"
-    (bad.isEmpty && table.length == 1080) s!"{table.length} cases, {bad.length} differ: {shown}"
+    (bad.isEmpty && table.length == 1188) s!"{table.length} cases, {bad.length} differ: {shown}"
   -- the principle
   let independent (c : CheckRun) : Bool := match c with | .accepted => true | _ => false
   let badPassed := table.filter fun (_, c, ds, d, a, _) =>

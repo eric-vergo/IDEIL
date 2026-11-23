@@ -124,6 +124,9 @@ structure Truth where
   warning : Bool
   /-- The independent check accepts it. -/
   accepted : Bool
+  /-- The independent check judges all of it: a `J` makes the stand-in's one declaration one the
+  re-check leaves out (an `unsafe` one), which no tick may cover. -/
+  judged : Bool := true
 deriving BEq, Repr
 
 /-- The declaration records a stand-in's export holds, and the file's own constants among them. -/
@@ -150,7 +153,7 @@ elaborates but is rejected by the independent check, `U` an error while `inputs`
 def truth (text : String) (inputs : Nat) : Truth :=
   let has (c : Char) := text.toList.contains c
   { error := has 'E' || (has 'U' && inputs % 2 == 1), warning := has 'W',
-    accepted := !(['F', 'X', 'N', 'Z', 'S'].any has) }
+    accepted := !(['F', 'X', 'N', 'Z', 'S'].any has), judged := !has 'J' }
 
 /-- A stand-in engine's own state: the ground truth of one document's worker. -/
 structure Sim where
@@ -319,7 +322,7 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
     let range : Ideil.Engine.Range := ⟨⟨0, 0⟩, ⟨0, line⟩⟩
     return some
       { decls := #[{ name := "standIn", constants := #[`standIn], kind := .theorem, range,
-                     selection := range,
+                     selection := range, unjudged := if t.judged then #[] else #[.unsafeDecl],
                      status := if t.error then .error else if t.warning then .warning
                        else .accomplished }],
         version := s.version, coveredThroughLine := 1, complete := true }
@@ -339,6 +342,9 @@ def simEngine (w : World) (sim : IO.Ref Sim) (me : Nat := 0) : Engine where
         let v := Ideil.Kernel.Verify.judge standInRecords.1 standInRecords.2 (some code) out err
         -- (a text that fails to elaborate has no export: the real engine's checker rejects it)
         let v := if t.error then { v with outcome := .rejected, reason := "stand-in" } else v
+        -- (what the real engine says the export left out: the declaration itself, for a `J`)
+        let v := if t.judged then { v with judgedDecls := 1 }
+          else { v with unjudged := #[{ kind := .unsafeDecl, name := "standIn", line := 0 }] }
         (some v, { s with recheck := some (text, loaded, ok), verifies := s.verifies + 1 })
       | _, _ => (none, s)
     waitWhile sim (·.holdAnswer)
@@ -532,6 +538,8 @@ def violation (w : World) (sims : Array (Option (IO.Ref Sim))) (s : State)
   if strong then
     if sim.recheck != some (text, sim.loaded, true) then
       return fail s!"the last re-check was {repr sim.recheck}"
+    -- a tick covers only what con-leche judged: none stands over a declaration it left out
+    if !t.judged then return fail "its declaration is one the re-check does not judge"
   -- the stronger mark says "this saved version", on the tab and beside a declaration alike (one
   -- rule decides both: `EditorDoc.recheckAccepted`)
   if strong then
@@ -841,7 +849,7 @@ def Run.op (run : Run) (sh : Shell) (k : Nat) : IO Shell := do
   | "type" =>
     -- mostly harmless letters, so that files are clean often enough to show both marks
     let c := #['a', 'b', 'c', 'a', 'b', 'c', 'a', 'b', 'c', 'a', 'E', 'W', 'F', 'U', 'Z', 'S', 'N',
-      'X'][← run.w.rand 18]!
+      'X', 'J'][← run.w.rand 19]!
     run.step sh #[.key (.char c) {}]
   | "backspace" => run.step sh #[.key .backspace {}]
   | "undo" => run.step sh #[.app (.command .undo)]
@@ -1847,6 +1855,35 @@ def reloadedSame (check : Check) : IO Unit := do
   check "verdict oracle: the tick returns after the re-check (a save)"
     (saved matches some (.passed _)) s!"{repr saved}"
 
+/-- A file whose one declaration the re-check does not judge (`J`: an `unsafe` one), the stand-in
+checker accepting what it was given: typed into the shown re-checked tab and saved. At rest: the
+tab's state, the gutter's mark beside the declaration, the words of a press on it, the bar's check
+item, and the oracle's violations. -/
+def unjudgedRun : IO (Option TabCheck × Option Chrome.MarkKind × String × String × Array String) :=
+  withScene "alpha\n" "beta\n" fun run sh _ => do
+    let mut sh ← run.step sh #[.key (.char 'J') {}]
+    sh ← run.settle sh "J typed"
+    sh ← run.step sh #[.app (.command .save)]
+    sh ← run.settle sh "J saved"
+    let (sh', _) ← run.till sh "J re-checked" fun sh =>
+      return sh.st.tabCheck? 0 matches some (.partlyJudged ..)
+    sh ← run.settle sh' "J re-checked"
+    let words := ((Chrome.declShown sh.st 0).map State.declStatusText).getD ""
+    return (sh.st.tabCheck? 0, (Chrome.declMark sh.st 0).map (·.2), words,
+      checkShown sh.st, ← run.bad.get)
+
+/-- The checks of `unjudgedRun`: con-leche's acceptance of what it judged is no tick over what it
+did not judge, on the tab, beside the declaration, in a press's words or in the bar. -/
+def unjudged (check : Check) : IO Unit := do
+  let (tab, gutter, words, bar, bad) ← unjudgedRun
+  check "verdict oracle: a declaration the re-check does not judge, in a file con-leche accepted: \
+      the tab shows the neutral not-judged mark and no double tick, the gutter the not-judged \
+      mark and no tick, a press says it was not judged, the bar has no tick"
+    ((tab matches some (.partlyJudged 0 _)) && gutter == some .unjudged &&
+      (words.splitOn "not judged by con-leche").length > 1 &&
+      (bar.splitOn "✓").length == 1 && (bar.splitOn "not judged").length > 1 && bad.isEmpty)
+    s!"{repr tab} {repr gutter} {repr words} {repr bar} {bad.toList.take 2}"
+
 /-- The rule of the re-check's verdict on the answers the stand-in checker gives
 (`checkerAnswer`, `Ideil.Kernel.Verify.judge`): only a whole count of every record written is an
 acceptance. -/
@@ -2594,6 +2631,7 @@ def run (check : Check) : IO Unit := do
   noEngineItem check
   hiddenOp check
   reloadedSame check
+  unjudged check
   checkerRule check
   renamed check
   trust check

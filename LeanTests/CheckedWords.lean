@@ -31,6 +31,10 @@ The wording of the displays that say something was checked, pinned to the state 
 5. **The note of an editor without an engine worker.** When the supervised engine cannot start
    (no `ideil-engine` beside the program) the message says why, that the embedded engine is used
    in its place, and what differs.
+6. **What the re-check does not judge.** For each kind of item con-leche never sees (an `unsafe`
+   declaration, a `partial` definition's body, an `example`): the press beside the declaration
+   says it was not judged, the tab's state is the neutral `K∅` with the counts and the items, the
+   bar's label has no tick, and only an acceptance with nothing left out is the double tick.
 -/
 
 namespace LeanTests.CheckedWords
@@ -188,6 +192,60 @@ def fallbackChecks (check : Check) : IO Unit := do
       has "a crash in a file's code ends the editor" && !has "second line")
     m
 
+/-- Section 6: the words and states of a file whose items the re-check does not judge. -/
+def unjudgedChecks (check : Check) : IO Unit := do
+  let kinds : Array UnjudgedKind := #[.unsafeDecl, .partialImpl, .exampleCmd]
+  let press (k : UnjudgedKind) : String := State.declStatusText
+    { name := "u", kind := "definition", status := .ok, kernel := .notJudged, unjudged := #[k]
+      start := ⟨0, 0⟩, stop := ⟨0, 0⟩, sel := ⟨0, 0⟩ }
+  let positiveWord (t : String) : Bool :=
+    ["accepted by", "verified", "proved", "✓"].any fun w => (t.splitOn w).length > 1
+  check "not judged: a press beside an unsafe declaration, a partial definition and an example \
+      says con-leche did not judge it and that only Lean's own kernel can have checked it"
+    (press .unsafeDecl == "definition u: no errors reported; not judged by con-leche: an \
+        `unsafe` declaration is not in the export, so only Lean's own kernel can have checked it" &&
+      kinds.all fun k => !positiveWord (press k) &&
+        (press k).startsWith "definition u: no errors reported; not judged by con-leche: ")
+    s!"{(kinds.map press).toList}"
+  let items (k : UnjudgedKind) : Array UnjudgedItem := #[{ kind := k, name := "u", line := 1 }]
+  let tab (k : UnjudgedKind) : TabCheck := State.partlyJudgedTab 2 (items k)
+  check "not judged: the tab of a file with an unjudged item is the neutral K∅, dim, with the \
+      counts and the item, for each kind; never the double tick"
+    (kinds.all fun k => (tab k).mark == "K∅" && TabCheck.style? Theme.dark (tab k) == none &&
+      PxTabs.checkIcon? (tab k) == some (Codicon.cp "eye-closed") &&
+      ((tab k).describe.splitOn "con-leche accepted 2 declarations of this saved version; 1 \
+        item was not judged (").length == 2 &&
+      ((tab k).describe.splitOn (items k)[0]!.text).length == 2 && !positiveWord (tab k).describe)
+    s!"{(kinds.map fun k => (tab k).describe).toList}"
+  let many : Array UnjudgedItem := (Array.range 5).map fun i =>
+    { kind := .exampleCmd, name := "example", line := i }
+  check "not judged: a long list names three items and how many more"
+    ((State.partlyJudgedTab 0 many).describe.endsWith "an `example` (line 3), 2 more): not in \
+        the export, so only Lean's own kernel can have checked them")
+    (State.partlyJudgedTab 0 many).describe
+  -- the re-check's half: an acceptance with items left out is the judged part's, never the tick's
+  let c? (k : UnjudgedKind) : Option (CheckRun × Nat) := some (.acceptedExcept 2 (items k), 4)
+  check "not judged: an acceptance with an item left out is not the rule of the tick's acceptance, \
+      only of the judged part's, and only for a saved text of that generation"
+    (kinds.all fun k => !DocVerdict.checkAccepts (c? k) 4 false &&
+      DocVerdict.judgedAccepts (c? k) 4 false && !DocVerdict.judgedAccepts (c? k) 4 true &&
+      !DocVerdict.judgedAccepts (c? k) 5 false &&
+      State.checkOf #[] (State.kernelOf 4 false (c? k) none) == some (tab k) &&
+      State.checkOf #[] (State.kernelOf 4 true (c? k) none) matches some (.elaborated _))
+    ""
+  let left : Ideil.Kernel.Verify.Unjudged := { kind := .exampleCmd, name := "example", line := 3 }
+  let v : Ideil.Kernel.Verify.Verdict :=
+    { outcome := .accepted, accepted := 26, ms := 70, judgedDecls := 2, unjudged := #[left] }
+  check "not judged: the bar's label of such an acceptance has the counts and no tick, and its \
+      short form says partly judged; the command line names the items"
+    (v.label == "check: partly judged: con-leche accepted 2, 1 not judged (70 ms)" &&
+      compactCheck v.label == "check: partly judged" &&
+      v.line.endsWith "; not judged: an `example` (line 4)" &&
+      EngineBridge.checkRunOf v == .acceptedExcept 2 #[EngineBridge.uiUnjudgedOf left] &&
+      EngineBridge.uiUnjudgedOf left == { kind := .exampleCmd, name := "example", line := 3 } &&
+      EngineBridge.checkRunOf { v with unjudged := #[] } == .accepted)
+    s!"{v.label} | {v.line}"
+
 /-- The checks (see the module docstring). -/
 def run (check : Check) : IO Unit := do
   labelChecks check
@@ -195,5 +253,6 @@ def run (check : Check) : IO Unit := do
   helpChecks check
   auditChecks check
   fallbackChecks check
+  unjudgedChecks check
 
 end LeanTests.CheckedWords

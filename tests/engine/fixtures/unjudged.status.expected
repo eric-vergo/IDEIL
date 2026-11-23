@@ -1,0 +1,9 @@
+3:1-3:28 sel 3:9-3:10 theorem a accomplished consts=N.a
+4:1-4:23 sel 4:1-4:8 example example accomplished unjudged=example
+7:1-7:37 sel 7:13-7:14 definition f ok consts=N.f unjudged=partial
+8:1-8:37 sel 8:13-8:14 definition g ok consts=N.g unjudged=partial
+10:1-10:52 sel 10:17-10:20 instance foo ok consts=N.foo unjudged=unsafe
+11:1-11:29 sel 11:12-11:18 definition ugImpl ok consts=N.ugImpl unjudged=unsafe
+12:1-12:43 sel 12:30-12:32 definition ib ok consts=N.ib
+17:1-17:26 sel 17:1-17:8 example example accomplished unjudged=example
+covered=17 complete=true

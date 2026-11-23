@@ -16,7 +16,8 @@
 #    or less than the records written (why IDEiL's rule reads the count and the export it wrote:
 #    `Ideil.Kernel.Verify.judge`, `census`), a file cut inside a line exits 3, a missing file exits
 #    1 with an uncaught exception (an error, not a rejection).
-# 4. `ideil-kernel-test`: the rule on every such answer, the export census, the pin, and the real
+# 4. What the export leaves out is named beside an acceptance (`tests/fixtures/unjudged/`).
+# 5. `ideil-kernel-test`: the rule on every such answer, the export census, the pin, and the real
 #    con-leche on hand-built declarations.
 # Exit status: 0 when every check passed, 1 otherwise.
 # Shell, not Lean: it is the suite runner around the built `ideil-engine` and `ideil-kernel-test`
@@ -59,6 +60,19 @@ expect checker-off     "$fx/ok.lean"    3   'off: unavailable' --checker off
 # The same checks through `Engine.verify` in an `ideil-engine --serve` worker
 expect ok-accepted-sup    "$fx/ok.lean"    0   'con-leche: accepted [1-9][0-9]* declarations' --engine supervised
 expect sorry-declined-sup "$fx/sorry.lean" 2   'con-leche: declined: .*sorryAx' --engine supervised
+# what the export leaves out is named with the acceptance: an `unsafe` declaration, a `partial`
+# definition's body, an `example` (alone, and mixed in namespaces, sections, mutual blocks and
+# under `open … in` / `set_option … in`), and no item for recursion the compiler copies
+uj="$fx/unjudged"
+expect unjudged-unsafe  "$uj/Unsafe.lean"  0 'accepted [0-9]+ declarations .*; not judged: `unsafe` ug \(line 2\)$'
+expect unjudged-example "$uj/Example.lean" 0 'accepted [0-9]+ declarations .*; not judged: an `example` \(line 2\)$'
+expect unjudged-partial "$uj/Partial.lean" 0 'accepted [0-9]+ declarations .*; not judged: `partial` loop \(line 2\)$'
+expect unjudged-mixed   "$uj/Mixed.lean"   0 'not judged: an `example` \(line 4\), `partial` f \(line 7\), `partial` g \(line 8\), `unsafe` foo \(line 10\), `unsafe` ugImpl \(line 11\), `unsafe` N.hid \(line 13\), an `example` \(line 15\), an `example` \(line 17\)$'
+expect unjudged-mixed-sup "$uj/Mixed.lean" 0 'not judged: an `example` \(line 4\), .*an `example` \(line 17\)$' --engine supervised
+"$bin" --check "$uj/Recursion.lean" >"$out/unjudged-none.out" 2>&1; rc=$?
+if [ "$rc" -eq 0 ] && grep -q 'con-leche: accepted' "$out/unjudged-none.out" &&
+    ! grep -q 'not judged' "$out/unjudged-none.out"; then ok "unjudged-none-for-recursion"
+else ko "unjudged-none-for-recursion (rc=$rc)" "$out/unjudged-none.out"; fi
 # no other checker is taken
 "$bin" --checker leanchecker --check "$fx/ok.lean" >"$out/other-checker.out" 2>&1; rc=$?
 if [ "$rc" -ne 0 ] && grep -q "unknown checker 'leanchecker'" "$out/other-checker.out"; then ok "other-checker-refused"
