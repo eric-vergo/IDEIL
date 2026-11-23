@@ -15,16 +15,16 @@ and then:
 
 * **create**: the file is created exclusively (`open` with `O_CREAT | O_EXCL`), so a file another
   program made since the look is never written over: the save reports a conflict instead;
-* **replace**: the new text is written to a fresh file beside the file (a symbolic link is
-  followed to the file it names, which the link keeps naming), with the file's permission bits
-  (and its ACL and extended attributes where the system copies them), flushed to the disk, and
-  the two names are swapped in one step (`renamex_np` with `RENAME_SWAP`). The file that the
-  swap moved aside is then compared with the identity found at the look: when it is another one (a program wrote between the look and the
-  swap) the names are swapped back and the save reports a conflict, so that program's text stays
-  at the path. A volume that cannot swap gets a second look immediately before a plain rename.
-  A file with more than one name (a hard link), or one in a folder IDEiL cannot create a file in,
-  is written in place instead, through a descriptor whose file is checked against the identity
-  first; a file IDEiL may not write is refused;
+* **replace**: the new text is written to a fresh file beside the file (a symbolic link is followed
+  to the file it names, which the link keeps naming), with the file's permission bits (and its ACL
+  and extended attributes where the system copies them), flushed to the disk, and the two names are
+  swapped in one step (`renamex_np` with `RENAME_SWAP`). The file that the swap moved aside is then
+  compared with the identity found at the look: when it is another one (a program wrote between the
+  look and the swap) the names are swapped back and the save reports a conflict, so that program's
+  text stays at the path. A volume that cannot swap gets a second look immediately before a plain
+  rename. A file with more than one name (a hard link), or one in a folder IDEiL cannot create a
+  file in, is written in place instead, through a descriptor whose file is checked against the
+  identity first; a file IDEiL may not write is refused;
 * **conflict** and **refuse**: nothing is written.
 
 The new file's identity, read from its own descriptor, is what the tab records next, so a change
