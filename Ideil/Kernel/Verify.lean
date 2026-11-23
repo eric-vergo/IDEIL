@@ -331,9 +331,31 @@ def rejectionLine (l : String) : Bool := l.startsWith "con-leche: invalid: "
 def declineLine (l : String) : Bool :=
   l.startsWith "con-leche: declined: " || l.startsWith "con-leche: not implemented yet: "
 
+/-- `s` with the macro scopes of every name in it erased, as `Name.eraseMacroScopes` erases them:
+each `._@.` up to the end of the `._hyg.N` that follows it is dropped (`hid._@.M._hyg.3` ↦ `hid`;
+the main module there can be a file's address). Text without a whole such tail is kept as it is. -/
+partial def eraseMacroScopesIn (s : String) : String :=
+  match s.splitOn "._@." with
+  | [] | [_] => s
+  | head :: rest =>
+    let tail := "._@.".intercalate rest
+    match tail.splitOn "._hyg." with
+    | [] | [_] => s
+    | _ :: after =>
+      let after := "._hyg.".intercalate after
+      -- the scopes: numbers separated by dots
+      let cs := after.toList
+      let isScope (c : Char) := c.isDigit || c == '.'
+      let n := (cs.takeWhile isScope).length
+      -- a trailing dot belongs to the text after the name
+      let n := if n > 0 && cs[n - 1]? == some '.' then n - 1 else n
+      if n == 0 || !(cs.headD ' ').isDigit then s
+      else head ++ eraseMacroScopesIn (String.ofList (cs.drop n))
+
 /-- The reason in line `l`: a `con-leche: ` prefix, its location and mode tail
 (` [at theorem bad, …] (--verified) t=0.1s`) and the verdict word (`declined: `, `invalid: `,
-`internal error: `) dropped. -/
+`internal error: `) dropped, and every name in it shown with its macro scopes erased
+(`eraseMacroScopesIn`). -/
 def reasonOf (l : String) : String :=
   let l := l.trimAscii.toString
   let l := if l.startsWith "con-leche: " then (l.drop "con-leche: ".length).toString else l
@@ -345,7 +367,7 @@ def reasonOf (l : String) : String :=
     | _ => l
   let l := ["declined: ", "invalid: ", "internal error: "].foldl (init := l) fun l p =>
     if l.startsWith p then (l.drop p.length).toString else l
-  clip l
+  clip (eraseMacroScopesIn l)
 
 /-- The reason of a run that ended with exit code `code`, from its standard error `err` and output
 `out`: the first line that carries the wording the code calls for (a rejection for 1, a decline

@@ -56,6 +56,8 @@ expect ok-accepted     "$fx/ok.lean"    0   'con-leche: accepted [1-9][0-9]* dec
 expect sorry-declined  "$fx/sorry.lean" 2   'con-leche: declined: .*sorryAx'
 expect axiom-not-acc   "$fx/axiom.lean" '1|2' 'con-leche: (declined|rejected): .*evil'
 expect fuel-no-answer  "$fx/deep_decide.lean" 3 'con-leche: no answer: fuel exhausted'
+# the axiom a macro declared is named with its macro scopes erased (no address of the file)
+expect axiom-macro-name "$fx/macro_axiom.lean" 2 'con-leche: declined: .*non-standard axiom \(hid\) \('
 expect checker-off     "$fx/ok.lean"    3   'off: unavailable' --checker off
 # The same checks through `Engine.verify` in an `ideil-engine --serve` worker
 expect ok-accepted-sup    "$fx/ok.lean"    0   'con-leche: accepted [1-9][0-9]* declarations' --engine supervised

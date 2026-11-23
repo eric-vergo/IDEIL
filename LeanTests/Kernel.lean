@@ -110,6 +110,14 @@ def main : IO UInt32 := do
   report "another exit code, a timeout: no acceptance"
     ((j (some 134) "" "failed to create thread\n").outcome == .error &&
      (j none "" "").outcome == .timeout)
+  report "a name in the reason is shown with its macro scopes erased, the reason kept"
+    (let v := j (some 2) ""
+        "con-leche: not implemented yet: non-standard axiom (hid._@.external:file:///tmp/a \
+          b/X.lean.1315676114._hygCtx._hyg.3) (--verified) t=0.0s\n"
+     v.outcome == .declined && v.reason == "not implemented yet: non-standard axiom (hid)" &&
+       Verify.eraseMacroScopesIn "a._@.M._hyg.2.5, b._@.N._hyg.7." == "a, b." &&
+       Verify.eraseMacroScopesIn "no scopes ._@. here" == "no scopes ._@. here")
+    (j (some 2) "" "con-leche: declined: axiom (x._@.M._hyg.1)\n").reason
   report "an informational line is not taken as the reason"
     (Verify.parseReason 1 ""
         "con-leche: parse done: 40 fold records t=0.0s\ncon-leche: invalid: bad [at def x, fold \
