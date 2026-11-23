@@ -155,7 +155,6 @@ tag scripts/c-symbols.txt ^[ev]\d{1,2}$
 # Lean's chapter files, a Verso element id, the W3C, the math fixture's labels.
 tag vendor/vscode-lean4-abbreviations.json ^[IPU]0$
 tag Ideil/Lang/AbbrevTable.lean ^[IPU]0$
-tag docs/design/second-checker.md ^l4l$
 tag scripts/elab-parity.sh ^CH2$
 tag tests/gui/app-flows.sh ^C0[12]$
 tag tests/gui/web_codesite.txt ^cb1$
