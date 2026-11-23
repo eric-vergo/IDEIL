@@ -733,12 +733,13 @@ class VerdictCurrencyTest(unittest.TestCase):
     def recheck_against_undo(self, order, rounds):
         """The forgery `K.lean`, saved; per round: saved again (a re-check of it, held), saved once
         more while that runs (so another re-check is owed), edited into an accepted text (`/-` makes
-        the rest a comment), the first answer let go; the re-check then owed runs on the edited text
+        the forgery a comment; the theorem after it stays, so the edited text declares something for
+        the re-check to accept), the first answer let go; the re-check then owed runs on the edited text
         and is held; Undo, with that answer let go `order` it: "before" (a second earlier), "with"
         (as the text after the Undo is handed to the engine) or "after" (a second later). Every mark
         the tab showed."""
         self.write("lean-toolchain", TOOLCHAIN)
-        k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\n")
+        k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\ntheorem kept : 1 = 1 := rfl\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
         tc, ctl = self.held_checker()
         hooked = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".lake", "build", "bin", "ideil-engine-hooks")
