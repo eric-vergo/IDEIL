@@ -346,7 +346,7 @@ def runRoutes (args : List String) : IO UInt32 := do
                       tree := { root := (← IO.FS.realPath dirP) } }
   let sB : State := { sP with active := 1 }
   Ideil.Project.Trust.override.set (some .off)
-  let br ← EngineBridge.new { kind := .external, checker := .off } fP
+  let br ← EngineBridge.new { kind := .external, checker := .conLeche } fP
   let hk := EngineBridge.hooks br
   let plainTag := " [v4.34.1 · Lean server]"
   let beamTag := " [v4.36.0-rc2 · lean-beam]"
