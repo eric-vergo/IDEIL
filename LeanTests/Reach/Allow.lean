@@ -59,8 +59,8 @@ def classes : Array Class := #[
       ⟨`Ideil.Kernel.Verify, `Ideil.Kernel.Verify.runWithTimeout, .inner,
         "a program its caller names, with a time limit; its one caller is runChecker"⟩,
       ⟨`Ideil.Kernel.Verify, `Ideil.Kernel.Verify.runChecker, .own,
-        "the checker program of IDEiL's toolchain, by full path and only when it is the one \
-        the build recorded, on an export IDEiL wrote"⟩,
+        "a private copy of the checker program of IDEiL's toolchain, made from the bytes compared \
+        with the ones the build recorded (stageChecker), on an export IDEiL wrote and read back"⟩,
       ⟨`Ideil.UI.App.Terminal, `Ideil.UI.spawnTermPty, .user,
         "the user's shell, started outside a restricted folder (termStart)"⟩,
       ⟨`Ideil.UI.App.Files, `Ideil.UI.openUrl, .user,
@@ -89,9 +89,7 @@ def classes : Array Class := #[
         handler calls it, which takes the permit"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,
         "the extraction worker's entry under a project's own toolchain (`lean --run`), started \
-        behind a blueprint permit"⟩,
-      ⟨`Lean4Lean.Replay, `Lean4Lean.Replay.replayFromFresh, .inner,
-        "lean4lean's replay from a module's file; nothing in IDEiL calls it"⟩] },
+        behind a blueprint permit"⟩] },
   { name := "import", what := "imports compiled modules or runs their initializers", permit := true
     prims := #[`Lean.importModules, `Lean.importModulesCore, `Lean.withImportModules,
       `Lean.readModuleData, `Lean.readModuleDataParts, `Lean.enableInitializersExecution,
@@ -110,11 +108,7 @@ def classes : Array Class := #[
         handler calls it, which takes the permit"⟩,
       ⟨`Ideil.Project.AutoBlueprintCore, `Ideil.Project.AutoBlueprintCore.scriptMain, .worker,
         "the extraction worker's entry under a project's own toolchain (`lean --run`), started \
-        behind a blueprint permit"⟩,
-      ⟨`Lean4Lean.Replay, `Lean4Lean.Replay.replayFromFresh, .inner,
-        "lean4lean's replay from a module's file; nothing in IDEiL calls it"⟩,
-      ⟨`Lean4Lean.Replay, `Lean4Lean.Replay.replayFromImports, .inner,
-        "lean4lean's replay from a module's imports; nothing in IDEiL calls it"⟩] },
+        behind a blueprint permit"⟩] },
   { name := "elab", what := "elaborates Lean text", permit := true
     prims := #[`Lean.Elab.runFrontend, `Lean.Elab.IO.processCommands,
       `Lean.Elab.IO.processCommandsIncrementally, `Lean.Elab.Frontend.processCommand,
@@ -148,11 +142,7 @@ def classes : Array Class := #[
       ⟨`Ideil.Engine.Embedded.CodeActions, `Ideil.Engine.Embedded.exactActionsAt, .inner,
         "the `exact?` code actions at a position"⟩,
       ⟨`Ideil.Engine.Embedded.CodeActions, `Ideil.Engine.Embedded.codeActionsAt, .inner,
-        "the code actions at a position; a field of the engine"⟩,
-      ⟨`Lean4Lean.Primitive,
-        `Lean4Lean.Primitive._aux_Lean4Lean_Primitive___elabRules_Lean4Lean_Primitive_microQq_1,
-        .build,
-        "an elaborator of lean4lean's own source, run while lean4lean is compiled"⟩] },
+        "the code actions at a position; a field of the engine"⟩] },
   { name := "eval", what := "evaluates a constant of an environment", permit := true
     prims := #[`Lean.Environment.evalConst, `Lean.Environment.evalConstCheck, `Lean.evalConst,
       `Lean.evalConstCheck, `Lean.Meta.evalExpr, `Lean.Meta.evalExpr']
@@ -424,10 +414,7 @@ def externAllow : Array (Name × String × String) := #[]
 def exportAllow : Array (Name × String × String) := #[]
 
 /-- The axioms in modules linked into the product: declaration and why it is there. -/
-def axiomAllow : Array (Name × String) := #[
-  (`Lean4Lean.ptrEqConstantInfo_eq,
-    "lean4lean: pointer equality of two constants implies equality"),
-  (`Lean4Lean.ptrEqExpr_eq, "lean4lean: pointer equality of two expressions implies equality")]
+def axiomAllow : Array (Name × String) := #[]
 
 /-- The sensitive imports of the C objects, each with its reason. -/
 def cSites : Array CEntry := #[

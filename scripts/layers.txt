@@ -61,5 +61,5 @@ module EngineTestMain   App
 # Lean's core library (`Init`), `Std` and IDEiL's own pure modules; never Lean's elaborator, compiler,
 # server or anything else of the `Lean` library, nor the IDEiL modules that wrap them.
 pure-layer UI
-forbid Lean Lean.* Lake Lake.* Lean4Lean Lean4Lean.* LeanExport LeanExport.*
+forbid Lean Lean.* Lake Lake.* LeanExport LeanExport.*
 forbid Ideil.Rt.* Ideil.Kernel.* Ideil.Engine Ideil.Engine.* Ideil.Project.*

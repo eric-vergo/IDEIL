@@ -130,7 +130,25 @@ def main : IO UInt32 := do
      (Verify.pinMismatch? "con-leche" "/x" "abd".toUTF8 #[pin]).isSome &&
      (Verify.pinMismatch? "con-leche" "/x" "abcd".toUTF8 #[pin]).isSome &&
      (Verify.pinMismatch? "con-leche" "/x" "abc".toUTF8 #[]).isSome)
-  -- 4. the real checker on hand-built declarations
+  -- 4. the program that runs is a private copy of the bytes compared with the pin
+  let dir ← Ideil.Rt.IO.createTempDir (mode := 0o700)
+  let staged ← Verify.stageChecker "con-leche" dir
+  let pinOf := checkerPins.find? (·.name == "con-leche")
+  match staged, pinOf with
+  | .ok copy, some p =>
+    let h ← Ideil.Rt.sha256File copy.toString
+    let r ← Ideil.Rt.IO.runUngated { cmd := copy.toString, args := #["--help"] }
+    report "the checker that runs is a copy, in the run's private folder, of the pinned bytes"
+      (copy == dir / "con-leche" && copy != (← Verify.checkerPath "con-leche") && h == p.sha256 &&
+        r.any (·.exitCode == 0)) s!"{copy}"
+  | .error why, _ => report "the checker that runs is a copy of the pinned bytes" false why
+  | _, none => report "the checker that runs is a copy of the pinned bytes" false "no pin"
+  report "a program that is not the pinned one is not staged"
+    (match ← Verify.stageChecker "con-leche" dir #[{ pin with name := "con-leche" }] with
+      | .error why => (why.splitOn "is not the con-leche this IDEiL was built with").length > 1
+      | .ok _ => false)
+  try Ideil.Rt.IO.removeAll dir catch _ => pure ()
+  -- 5. the real checker on hand-built declarations
   Lean.initSearchPath (← Lean.findSysroot)
   let env ← importModules #[{ module := `Init }] {} (trustLevel := 1024)
   let bad := mkThm `bad (.const ``False []) (.const ``Nat.zero [])

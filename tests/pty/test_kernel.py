@@ -1,9 +1,9 @@
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-"""Terminal tests of the kernel-check badges in the status bar.
+"""Terminal tests of the re-check's badge in the status bar (con-leche, the one second checker).
 
 Runs with the embedded engine and again under the supervised engine (`KernelUISupervised`: the
-kernel route and the check run in the worker, the badges are the same). Each test copies its fixture
+re-check runs in the worker, the badges are the same). Each test copies its fixture
 into a temporary directory, so nothing in the repository is edited. The terminal is wide enough that
 the whole status bar is visible.
 
@@ -16,6 +16,7 @@ repository.
 
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -79,7 +80,6 @@ class KernelUI(unittest.TestCase):
         """
         app = self.open("ok.lean")
         self.wait_status(app, self.ENGINE + " idle", 30)
-        self.wait_status(app, "kernel: cpp", 5)
         # the automatic check after open finishes first; then a save re-checks
         self.wait_status(app, "check: con-leche ✓", 15)
         app.send_keys("<C-s>")
@@ -100,39 +100,37 @@ class KernelUI(unittest.TestCase):
         bar = self.wait_status(app, "check: skipped", 15)
         self.assertNotIn("not implemented yet", bar)
 
-    def test_kernel_lean4lean(self):
-        """IDEIL_KERNEL=lean4lean selects that kernel and the bar shows `kernel: lean4lean replayed N (imports as given)`."""
-        app = self.open("ok.lean", IDEIL_KERNEL="lean4lean")
-        bar = self.wait_status(app, "kernel: lean4lean replayed", 30)
-        log(bar.strip())
-
-    def test_kernel_flag(self):
-        """The `--kernel` command-line option (via a wrapper script) beats IDEIL_KERNEL."""
-        # `--kernel` on the command line beats IDEIL_KERNEL
-        wrapper = os.path.join(self.tmp, "ideil-lean4lean")
-        with open(wrapper, "w") as f:
-            f.write('#!/bin/sh\nexec "%s" --kernel lean4lean "$@"\n' % BIN)
-        os.chmod(wrapper, 0o755)
-        path = os.path.join(self.tmp, "ok.lean")
-        shutil.copy(os.path.join(FIXTURES, "ok.lean"), path)
-        app = App(path, cols=COLS, rows=ROWS, binary=wrapper,
-                  env={"IDEIL_ENGINE": self.ENGINE, "IDEIL_KERNEL": "skip", "IDEIL_DEBOUNCE_MS": "0",
-                       "IDEIL_EVAL_GUARD": "off"})
-        self.apps.append(app)
-        self.wait_status(app, "kernel: lean4lean replayed", 30)
-
-    def test_kernel_skip(self):
-        """IDEIL_KERNEL=skip shows `kernel: NONE`."""
+    def test_no_kernel_item(self):
+        """The bar has no kernel item: Lean's kernel checks the file while it is elaborated and IDEiL
+        shows no mark of its own for that; `IDEIL_KERNEL` changes nothing, and the old `--kernel`
+        option is refused as an unknown argument.
+        """
         app = self.open("ok.lean", IDEIL_KERNEL="skip")
-        self.wait_status(app, self.ENGINE + " idle", 30)
-        self.wait_status(app, "kernel: NONE", 5)
+        bar = self.wait_status(app, "check: con-leche ✓", 30)
+        self.assertNotIn("kernel:", bar)
+        # `--kernel` is no option of the editor: a usage error, nothing opened
+        path = os.path.join(self.tmp, "ok.lean")
+        r = subprocess.run([BIN, "--kernel", "skip", path], capture_output=True, text=True,
+                           timeout=30, env=dict(os.environ, IDEIL_ENGINE=self.ENGINE))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("usage:", r.stderr)
+
+    def test_deep_decide_no_answer(self):
+        """A `decide +kernel` proof Lean's kernel accepts and con-leche's fuel cannot follow: the bar
+        says con-leche gave no answer, and the tab has no tick and no rejection.
+        """
+        app = self.open("deep_decide.lean", IDEIL_STATUS_BAR="on")
+        bar = self.wait_status(app, "check: no answer: fuel exhausted", 120)
+        self.assertNotIn("✓", bar)
+        self.assertNotIn("rejected", bar)
 
     def test_kernel_external(self):
-        """With the external engine the bar shows `kernel: cpp (external)` and a save reports
+        """With the external engine the bar has no kernel item and a save reports
         `check: n/a (external)`.
         """
-        app = self.open("ok.lean", IDEIL_ENGINE="external", IDEIL_KERNEL="lean4lean")
-        self.wait_status(app, "kernel: cpp (external)", 30)
+        app = self.open("ok.lean", IDEIL_ENGINE="external")
+        bar = self.wait_status(app, "check: n/a (external)", 30)
+        self.assertNotIn("kernel:", bar)
         app.send_keys("<C-s>")
         self.wait_status(app, "check: n/a (external)", 10)
 

@@ -22,7 +22,14 @@ change what a tick rests on in ways the editor is not told about, with the real 
   the link is moved to another checkout whose copy of the file has the same text and time but an
   import that breaks it: the tab leaves the double tick by itself and shows the errors.
 * **A lakefile rewritten with its size and time kept**, and **workers that are stopped, not
-  killed**: the tick does not stand on the file's time, nor on an engine that no longer answers.
+  killed**: the tick does not stand on the file's time, nor on an engine that no longer answers;
+  also while no engine of the project runs (the file closed, the lakefile rewritten so, the file
+  opened again): Lake's kept answer is used only for the same texts of the settings.
+* **A file written again with the same text.** A re-checked tab hidden, its file written again
+  with the very text it holds: shown again it has no double tick until the re-check runs again (a
+  save); a reload is a new generation, whatever its text.
+* **A file replaced by bytes that are not UTF-8.** The shown, re-checked tab leaves the double
+  tick, keeps its text as unsaved changes and says why.
 * **The shown tab's worker stopped, then another tab shown.** The tab of the stopped worker
   never shows the double tick again, hidden or shown, no mark stays beside its declaration, and
   the tab shown next is not held up.
@@ -57,7 +64,7 @@ OTHER_TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 NEXT_TAB = "<F1>Next Tab<Enter>"
 TWO_LIBS = ('name = "p"\ndefaultTargets = ["A", "B"]\n[[lean_lib]]\nname = "A"\n[[lean_lib]]\nname = "B"\n'
             '[[lean_lib]]\nname = "C"\n')
-MARK = r"(✓✓|–|·|✗|\?|⟳|K\+|K-|K⟳|K✗|Δ|⊘|L\?|RO|⊗\d+|⚠\d+)"
+MARK = r"(✓✓|–|·|✗|\?|⟳|K-|K⟳|K✗|Δ|⊘|L\?|RO|⊗\d+|⚠\d+)"
 # the mark of a tab that is not in front and had no errors or warnings when it last was: only the
 # tab in front shows a tick
 SEEN = "·"
@@ -379,6 +386,91 @@ class VerdictGroundTest(unittest.TestCase):
         self.assertEqual(os.stat(path).st_size, st.st_size)
         app.wait_for(r"A\.lean ⊗\d", timeout=60)
         self.assertNotEqual(marks(app, ["B.lean"]), ("✓✓",), app.row(0).rstrip())
+
+    def test_lakefile_rewritten_with_its_size_and_time_kept_while_no_engine_runs(self):
+        """The file needs `autoImplicit`, which the lakefile turns on; it is accepted and its tab
+        closed, so no engine of the project runs. The lakefile is rewritten to turn it off, its size
+        and modification time kept, and the file opened again: Lake's answer kept for the text
+        before is not used, and the file shows its error, never the double tick."""
+        lf = ('name = "p"\ndefaultTargets = ["A"]\n[[lean_lib]]\nname = "A"\n'
+              'leanOptions = { autoImplicit = %s }\n')
+        self.write("lean-toolchain", TOOLCHAIN)
+        lakefile = self.write("lakefile.toml", lf % "true ")
+        a = self.write("A.lean", "theorem ta (x : α) : x = x := rfl\n")
+        loose = self.write("O.lean", "theorem o : 1 = 1 := rfl\n", root=os.path.join(self.tmp, "loose"))
+        self.assertEqual(self.build(), 0)
+        app = self.start([a, loose])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        app.send_keys("<C-w>")
+        app.wait_until(lambda x: "A.lean" not in x.row(0), "A.lean closed", timeout=10)
+        time.sleep(1.5)
+        st = os.stat(lakefile)
+        self.write("lakefile.toml", lf % "false")
+        os.utime(lakefile, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual(os.stat(lakefile).st_size, st.st_size)
+        self.assertNotEqual(self.build(), 0, "the rewritten lakefile makes the file an error")
+        os.utime(lakefile, ns=(st.st_atime_ns, st.st_mtime_ns))
+        time.sleep(3.0)
+        app.send_keys("<C-p>")
+        time.sleep(0.5)
+        app.send_keys("A.lean")
+        time.sleep(1.0)
+        app.send_keys("<Enter>")
+        end = time.time() + 60
+        while time.time() < end:
+            mark = marks(app, ["A.lean"])[0]
+            self.assertNotEqual(mark, "✓✓", "a tick under settings that make the file an error")
+            if re.match(r"⊗\d", mark or ""):
+                return
+            app.pump()
+            time.sleep(0.05)
+        self.fail("the file opened again never showed its error: " + app.row(0).rstrip())
+
+    def test_hidden_tab_written_again_with_the_same_text(self):
+        """A re-checked tab hidden, its file written again with the very same text (a new
+        modification time): shown again, it has no double tick at any reading until it is saved;
+        after the save's re-check it has it again."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["B", "C"]\n[[lean_lib]]\n'
+                   'name = "B"\n[[lean_lib]]\nname = "C"\n')
+        btext = "theorem t : 1 + 1 = 2 := rfl\n"
+        b = self.write("B.lean", btext)
+        c = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        app = self.start([b, c])
+        app.wait_for(r"B\.lean ✓✓", timeout=180)
+        app.send_keys(NEXT_TAB)
+        app.wait_for(r"C\.lean ✓✓", timeout=120)
+        time.sleep(1.1)
+        self.write("B.lean", btext)
+        # the disk poll (2 s) and the pool's upkeep hand the reload to the kept engine
+        time.sleep(4.5)
+        app.send_keys(NEXT_TAB)
+        for _, st in watch(app, ["B.lean"], 8.0):
+            self.assertNotEqual(st, ("✓✓",), "the reloaded tab shows the tick of the generation before")
+        self.assertEqual(marks(app, ["B.lean"]), ("–",), app.row(0).rstrip())
+        app.send_keys("<C-s>")
+        app.wait_for(r"B\.lean ✓✓", timeout=60)
+
+    def test_shown_file_replaced_by_bytes_that_are_not_utf8(self):
+        """The shown, re-checked file is replaced on disk by bytes that do not decode as UTF-8: the
+        tab leaves the double tick within the disk poll, keeps its text as unsaved changes, and the
+        message line says the file cannot be read."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        self.write("lakefile.toml", 'name = "p"\ndefaultTargets = ["A", "C"]\n[[lean_lib]]\n'
+                   'name = "A"\n[[lean_lib]]\nname = "C"\n')
+        a = self.write("A.lean", "theorem t : 1 + 1 = 2 := rfl\n")
+        c = self.write("C.lean", "theorem c : 1 = 1 := rfl\n")
+        self.assertEqual(self.build(), 0)
+        app = self.start([a, c])
+        app.wait_for(r"A\.lean ✓✓", timeout=180)
+        with open(a, "wb") as f:
+            f.write(b"theorem t : 1 + 1 = 3 := rfl -- \xff\xfe\n")
+        app.wait_until(lambda x: marks(x, ["A.lean"])[0] != "✓✓", "the tick taken back", timeout=8)
+        app.wait_for(r"A\.lean: the file changed on disk and cannot be read", timeout=8)
+        for _, st in watch(app, ["A.lean"], 4.0):
+            self.assertNotEqual(st, ("✓✓",), "the tick came back over a file that cannot be read")
+        self.assertRegex(app.row(0), r"A\.lean\*", "the tab keeps its text as unsaved changes")
 
     def test_stopped_worker_keeps_no_tick(self):
         """The shown tab's worker and a hidden tab's worker are stopped (not killed: they stay,
