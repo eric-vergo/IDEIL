@@ -497,9 +497,38 @@ def cSites : Array CEntry := #[
 /-- The flagged texts in the C objects' string constants, each with its reason. -/
 def cStrings : Array CEntry := #[]
 
-/-- The theorems of `proofs/` whose statement mentions an IDEiL definition that no shipped
-program runs (`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
+/-- The IDEiL definitions written to state a property of what runs, which no shipped program
+runs itself (`LeanTests/Reach/Theorems.lean`), each with what it states. -/
+def specificationDefs : Array (String × String) := #[
+  ("Ideil.Edit.Indent.opensBlock",
+    "sliceOpensBlock on a whole line: the editor runs sliceOpensBlock; Enter's theorems state \
+    their block condition with it"),
+  ("Ideil.Edit.Indent.newlineIndent",
+    "the indent Enter gives, as indentAfter computes it: Enter's theorems state the new line's \
+    indent with it"),
+  ("Ideil.Project.Ignore.globNameRef",
+    "the plain backtracking matcher globName is proved equal to"),
+  ("Ideil.UI.Backup.valid",
+    "what a well-formed recovery copy is: the decoder's theorem says what it reads back is one"),
+  ("Ideil.UI.RowScroll.pos",
+    "a row and an offset as points: the inverse ofPos's theorems are stated with"),
+  ("Ideil.UI.SplitView.minimumSize",
+    "the sum of the views' minimums: the layout's size theorems are stated with it"),
+  ("Ideil.UI.SplitView.maximumSize",
+    "the sum of the views' maximums: the layout's size theorems are stated with it")]
+
+/-- The theorems of `proofs/` about an IDEiL definition that no shipped program runs
+(`LeanTests/Reach/Theorems.lean`), each with why it is kept. -/
 def theoremsNotRun : Array (String × String) := #[
+  ("IdeilProofs.Core.Buffer.insertNewline_def",
+    "the plain buffer's newline, which the tests run; the editor's Enter runs \
+    Edit.Indent.insertNewline, whose theorems relate the two"),
+  ("IdeilProofs.Core.Buffer.cur_insertNewline", "the plain buffer's newline (as above)"),
+  ("IdeilProofs.Core.Buffer.valid_insertNewline", "the plain buffer's newline (as above)"),
+  ("IdeilProofs.Core.Buffer.lineCount_insertNewline", "the plain buffer's newline (as above)"),
+  ("IdeilProofs.Core.Buffer.insertNewline_backspace", "the plain buffer's newline (as above)"),
+  ("IdeilProofs.Edit.Indent.insertNewline_eq",
+    "Enter, which runs, stated against the plain buffer's newline, which only the tests run"),
   ("IdeilProofs.UI.Layout.SplitView.setViewVisible_inLimits",
     "Code-OSS's setViewVisible, ported with the split view; the tests call it, the app lays its \
     views out with laidOut, whose theorems are about what runs"),

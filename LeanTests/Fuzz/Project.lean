@@ -567,8 +567,9 @@ private def imageManifest : Target := .pure "image-manifest"
       "}", "]", "1", "00", "1e5", " ", "\n", "\"path\":\"a.png\"", "true", "null", ":"] 12
     if (← Gen.below 3) == 0 then Gen.mutate b else pure b) fun b =>
     let h := String.ofList (List.replicate 64 'a')
-    let src : ImageSource := { module := "M", decl := "M.d", file := "M.lean", line := 1,
-      column := 0, version := "0", fingerprint := some h }
+    let src : ImageSource := {
+      module := "M", decl := "M.d", file := "M.lean", line := 1, column := 0, version := "0",
+      fingerprint := some h }
     match ImageManifest.parse b with
     | .error _ => none
     | .ok es =>

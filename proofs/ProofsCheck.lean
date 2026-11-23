@@ -422,11 +422,17 @@ def fenceFor (s : String) : String := Id.run do
 
 /-- The chapter's opening text (Verso markup), given the counts it states. -/
 def intro (nThm nMod : Nat) : String :=
-  s!"IDEiL carries theorems about its own code: properties of the definitions the app runs, stated
-and proved in Lean about those definitions as IDEiL's source defines them. They live in a separate
+  s!"IDEiL carries theorems about its own code: properties of its definitions, stated and proved
+in Lean about those definitions as IDEiL's source defines them. The reach gate checks each
+statement against what the shipped programs run (`lake exe ideil-reach check`): almost every one
+is about definitions a shipped program runs; those about a definition only the tests run (the
+plain buffer's newline, which the editor's Enter does not run, and two split-view operations) are
+named in `LeanTests/Reach/Allow.lean` with why, and a few are lemmas about Lean's own string and
+list operations that IDEiL's code uses. They live in a separate
 Lake package, `proofs/`, which requires IDEiL and which IDEiL never imports, so the app is built
-without them; IDEiL's own modules hold no theorems. This chapter lists all {nThm} of them, in
-{nMod} groups.
+without them; IDEiL's own modules hold no theorems. This chapter lists all {nThm} public theorems,
+in {nMod} groups; the lemmas the proofs share (`IdeilProofs.Support`) and private lemmas are
+checked the same way and not listed.
 
 A theorem covers what its statement says about the definition's logical value. The app runs
 that definition compiled, and core Lean's library is partly replaced in compiled code by native
@@ -454,8 +460,9 @@ evaluated the statement) all fail there. The sources are scanned too, examples i
 `sorry`, `native_decide`, `bv_decide`, the options that hide a `sorry` or skip the kernel and
 metaprograms that add declarations fail the stage, as does a theorem without a docstring.
 
-Each entry shows the theorem's statement, which is what it proves, and its docstring, which says
-the same in words and where the property stops. *About* links the API pages of the modules whose
+Each entry shows the theorem's statement, which is what it proves, and its docstring, written to
+say the same in words and where the property stops; where the two differ, the statement is what
+the kernel checked. *About* links the API pages of the modules whose
 definitions the statement mentions; those pages link back here. The chapter is generated from the
 package (`bash scripts/proofs-check.sh --update`); new pure code is written so that properties
 like these can be proved about it (`docs/STYLE.md`, \"Pure code\")."

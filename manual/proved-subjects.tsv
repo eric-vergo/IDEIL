@@ -1,0 +1,188 @@
+# theorem, the IDEiL definitions its statement mentions: written by `bash scripts/proofs-check.sh --update`; lake exe ideil-reach check reads it.
+IdeilProofs.Core.Buffer.backspace_def	Ideil.Core.Buffer.backspace Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Buffer.lineLen Ideil.Core.Buffer.setCursor
+IdeilProofs.Core.Buffer.clamp_clamp	Ideil.Core.Buffer.clamp
+IdeilProofs.Core.Buffer.clamp_line_lt	Ideil.Core.Buffer.clamp Ideil.Core.Buffer.lineCount
+IdeilProofs.Core.Buffer.clamp_of_le	Ideil.Core.Buffer.clamp Ideil.Core.Buffer.getLine
+IdeilProofs.Core.Buffer.cur_bounds	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine
+IdeilProofs.Core.Buffer.cur_insertChar	Ideil.Core.Buffer.cur Ideil.Core.Buffer.insertChar
+IdeilProofs.Core.Buffer.cur_insertNewline	Ideil.Core.Buffer.cur Ideil.Core.Buffer.insertNewline
+IdeilProofs.Core.Buffer.deleteRange_def	Ideil.Core.instBEqPos Ideil.Core.Buffer.deleteRange Ideil.Core.Buffer.getLine Ideil.Core.Buffer.ordered Ideil.Core.Buffer.setCursor
+IdeilProofs.Core.Buffer.delete_def	Ideil.Core.Buffer.cur Ideil.Core.Buffer.delete Ideil.Core.Buffer.getLine Ideil.Core.Buffer.lineCount Ideil.Core.Buffer.lineLen Ideil.Core.Buffer.setCursor
+IdeilProofs.Core.Buffer.getLine_insertChar	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Buffer.insertChar
+IdeilProofs.Core.Buffer.insertChar_backspace	Ideil.Core.Buffer.backspace Ideil.Core.Buffer.cur Ideil.Core.Buffer.insertChar
+IdeilProofs.Core.Buffer.insertInline_def	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Buffer.insertInline Ideil.Core.Buffer.setCursor
+IdeilProofs.Core.Buffer.insertInline_deleteRange	Ideil.Core.Buffer.cur Ideil.Core.Buffer.deleteRange Ideil.Core.Buffer.insertInline
+IdeilProofs.Core.Buffer.insertNewline_backspace	Ideil.Core.Buffer.backspace Ideil.Core.Buffer.cur Ideil.Core.Buffer.insertNewline
+IdeilProofs.Core.Buffer.insertNewline_def	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Buffer.insertNewline Ideil.Core.Buffer.setCursor
+IdeilProofs.Core.Buffer.lineCount_insertInline	Ideil.Core.Buffer.insertInline Ideil.Core.Buffer.lineCount
+IdeilProofs.Core.Buffer.lineCount_insertNewline	Ideil.Core.Buffer.insertNewline Ideil.Core.Buffer.lineCount
+IdeilProofs.Core.Buffer.lineCount_insertText	Ideil.Core.Buffer.insertText Ideil.Core.Buffer.lineCount
+IdeilProofs.Core.Buffer.valid_backspace	Ideil.Core.Buffer.backspace
+IdeilProofs.Core.Buffer.valid_delete	Ideil.Core.Buffer.delete
+IdeilProofs.Core.Buffer.valid_deleteRange	Ideil.Core.Buffer.deleteRange
+IdeilProofs.Core.Buffer.valid_insertChar	Ideil.Core.Buffer.insertChar
+IdeilProofs.Core.Buffer.valid_insertInline	Ideil.Core.Buffer.insertInline
+IdeilProofs.Core.Buffer.valid_insertNewline	Ideil.Core.Buffer.insertNewline
+IdeilProofs.Core.Buffer.valid_insertText	Ideil.Core.Buffer.insertText
+IdeilProofs.Core.Buffer.valid_move	Ideil.Core.Buffer.moveDocEnd Ideil.Core.Buffer.moveDocStart Ideil.Core.Buffer.moveDown Ideil.Core.Buffer.moveEnd Ideil.Core.Buffer.moveHome Ideil.Core.Buffer.moveLeft Ideil.Core.Buffer.moveRight Ideil.Core.Buffer.moveUp Ideil.Core.Buffer.pageDown Ideil.Core.Buffer.pageUp Ideil.Core.Buffer.wordLeft Ideil.Core.Buffer.wordRight
+IdeilProofs.Core.Buffer.valid_ofString	Ideil.Core.Buffer.ofString
+IdeilProofs.Core.Buffer.valid_setCursor	Ideil.Core.Buffer.setCursor
+IdeilProofs.Core.Color.hex_toList	Ideil.Core.Color.Rgb.hex
+IdeilProofs.Core.Color.solveL_ok_colour	Ideil.Core.Color.instBEqDir Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch
+IdeilProofs.Core.Color.solveL_ok_meets	Ideil.Core.Color.meets Ideil.Core.Color.solveL
+IdeilProofs.Core.Color.solveL_unreachable	Ideil.Core.Color.solveL Ideil.Core.Color.Dir.extreme
+IdeilProofs.Core.Invisible.controlShown_safe	Ideil.Core.Invisible.controlShown Ideil.Core.Invisible.isFlagged
+IdeilProofs.Core.Invisible.isFlagged_iff	Ideil.Core.Invisible.isFlagged
+IdeilProofs.Core.Invisible.markerOf_not_flagged	Ideil.Core.Invisible.isFlagged Ideil.Core.Invisible.markerOf
+IdeilProofs.Core.LineDiff.extract_eq_of	
+IdeilProofs.Core.LineDiff.of_valid	Ideil.Core.LineDiff.of
+IdeilProofs.Core.LineDiff.preFrom_spec	Ideil.Core.LineDiff.preFrom
+IdeilProofs.Core.LineDiff.sufFrom_spec	Ideil.Core.LineDiff.sufFrom
+IdeilProofs.Core.Text.all_one_of_length	
+IdeilProofs.Core.Text.ascii_of	
+IdeilProofs.Core.Text.byteSize_ofList	
+IdeilProofs.Core.Text.extract_prefix	
+IdeilProofs.Core.Text.extract_suffix	
+IdeilProofs.Core.Text.go₁_ascii	
+IdeilProofs.Core.Text.go₂_ascii	
+IdeilProofs.Core.Text.posOfColWith_none_splits	Ideil.Core.Text.posOfColWith Ideil.Core.Text.ColHint.none
+IdeilProofs.Core.Text.posOfCol_eq	Ideil.Core.Text.Hint Ideil.Core.Text.posOfCol
+IdeilProofs.Core.Text.posOfCol_hint	Ideil.Core.Text.Hint Ideil.Core.Text.posOfCol Ideil.Core.Text.Hint.none
+IdeilProofs.Core.Text.posOfCol_splits	Ideil.Core.Text.Hint Ideil.Core.Text.posOfCol
+IdeilProofs.Core.Text.splitAtCol_eq	Ideil.Core.Text.Hint Ideil.Core.Text.splitAtCol Ideil.Core.Text.Hint.none
+IdeilProofs.Core.Text.window_eq_of_not_ascii	Ideil.Core.Text.Hint Ideil.Core.Text.window
+IdeilProofs.Core.Text.window_hint	Ideil.Core.Text.Hint Ideil.Core.Text.window Ideil.Core.Text.Hint.none
+IdeilProofs.Core.Undo.applyAll_invertAll	Ideil.Core.LineChange.applyAll Ideil.Core.LineChange.invertAll
+IdeilProofs.Core.Undo.apply_back	Ideil.Core.LineChange.apply Ideil.Core.LineChange.back
+IdeilProofs.Core.Undo.apply_congr	Ideil.Core.LineChange.apply
+IdeilProofs.Core.Undo.apply_eq	Ideil.Core.LineChange.apply Ideil.Core.LineChange.kept
+IdeilProofs.Core.Undo.apply_inverse	Ideil.Core.LineChange.apply Ideil.Core.LineChange.inverse
+IdeilProofs.Core.Undo.bounded_record	Ideil.Core.Undo.record
+IdeilProofs.Core.Undo.bounded_recordGrouped	Ideil.Core.Undo.recordGrouped
+IdeilProofs.Core.Undo.bounded_redo	Ideil.Core.Undo.redo
+IdeilProofs.Core.Undo.bounded_undo	Ideil.Core.Undo.undo
+IdeilProofs.Core.Undo.extract_three	
+IdeilProofs.Core.Undo.keepWithin_cons	Ideil.Core.keepWithin
+IdeilProofs.Core.Undo.keepWithin_go_length_le	Ideil.Core.keepWithin.go
+IdeilProofs.Core.Undo.keepWithin_length_le	Ideil.Core.keepWithin
+IdeilProofs.Core.Undo.keepWithin_prefix	Ideil.Core.keepWithin
+IdeilProofs.Core.Undo.redo_record	Ideil.Core.Undo.record Ideil.Core.Undo.redo
+IdeilProofs.Core.Undo.redo_undo	Ideil.Core.Buffer.setCursor Ideil.Core.Undo.redo Ideil.Core.Undo.undo
+IdeilProofs.Core.Undo.restore_reverse	Ideil.Core.UndoStep.restore Ideil.Core.UndoStep.reverse
+IdeilProofs.Core.Undo.undo_eq_none_iff	Ideil.Core.Undo.undo
+IdeilProofs.Core.Undo.undo_record	Ideil.Core.Undo.record Ideil.Core.Undo.undo
+IdeilProofs.Core.Undo.undo_recordGrouped	Ideil.Core.Buffer.cur Ideil.Core.Undo.continues Ideil.Core.Undo.recordGrouped Ideil.Core.Undo.undo
+IdeilProofs.Core.Undo.undo_redo	Ideil.Core.Undo.redo Ideil.Core.Undo.undo
+IdeilProofs.Edit.Indent.backspace_def	Ideil.Core.Buffer.backspace Ideil.Core.Buffer.cur Ideil.Core.Buffer.deleteRange Ideil.Core.Buffer.getLine Ideil.Edit.Indent.backspace Ideil.Edit.Indent.unit
+IdeilProofs.Edit.Indent.insertChar_backspace	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Buffer.insertChar Ideil.Edit.Indent.backspace
+IdeilProofs.Edit.Indent.insertNewline_backspace	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Text.leadingSpaces Ideil.Edit.Indent.backspace Ideil.Edit.Indent.insertNewline Ideil.Edit.Indent.opensBlock
+IdeilProofs.Edit.Indent.insertNewline_def	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Buffer.setCursor Ideil.Core.Text.leadingSpaces Ideil.Core.Text.spaces Ideil.Edit.Indent.insertNewline Ideil.Edit.Indent.opensBlock Ideil.Edit.Indent.unit
+IdeilProofs.Edit.Indent.insertNewline_eq	Ideil.Core.Buffer.cur Ideil.Core.Buffer.getLine Ideil.Core.Buffer.insertNewline Ideil.Core.Text.leadingSpaces Ideil.Edit.Indent.insertNewline Ideil.Edit.Indent.opensBlock
+IdeilProofs.Edit.Indent.lineCount_insertNewline	Ideil.Core.Buffer.lineCount Ideil.Edit.Indent.insertNewline
+IdeilProofs.Edit.Indent.newlineIndent_def	Ideil.Core.Buffer.getLine Ideil.Core.Text.leadingSpaces Ideil.Edit.Indent.newlineIndent Ideil.Edit.Indent.opensBlock Ideil.Edit.Indent.unit
+IdeilProofs.Edit.Indent.opensBlock_def	Ideil.Edit.Indent.identChar Ideil.Edit.Indent.openers Ideil.Edit.Indent.opensBlock
+IdeilProofs.Edit.Indent.sliceOpensBlock_eq	Ideil.Edit.Indent.identChar Ideil.Edit.Indent.openers Ideil.Edit.Indent.sliceOpensBlock
+IdeilProofs.Edit.Indent.valid_backspace	Ideil.Edit.Indent.backspace
+IdeilProofs.Edit.Indent.valid_insertNewline	Ideil.Edit.Indent.insertNewline
+IdeilProofs.Gui.Keys.decode_charWord	IdeilGui.Keys.decodeEvents
+IdeilProofs.Gui.Keys.decode_keyWord	IdeilGui.Keys.decodeEvents IdeilGui.Keys.ofKeyCode
+IdeilProofs.Gui.Mouse.decode_header	IdeilGui.Mouse.buttonOf IdeilGui.Mouse.decode IdeilGui.Mouse.kindOf
+IdeilProofs.Gui.Mouse.decode_pair	IdeilGui.Mouse.decode IdeilGui.Mouse.kindOf IdeilGui.Mouse.pairBit
+IdeilProofs.Gui.Mouse.takeLeft_left	IdeilGui.Mouse.leftBit IdeilGui.Mouse.takeLeft
+IdeilProofs.Project.BlueprintAnchors.sourceRelOk_join	Ideil.Project.BlueprintAnchors.sourceRelOk
+IdeilProofs.Project.Git.guardedArgs_bad_filter	Ideil.Project.Git.filterNameOk Ideil.Project.Git.guardedArgs
+IdeilProofs.Project.Git.guardedArgs_filters	Ideil.Project.Git.baseArgs Ideil.Project.Git.filterOffArgs Ideil.Project.Git.guardedArgs
+IdeilProofs.Project.Git.guardedArgs_fsmonitor	Ideil.Project.Git.guardedArgs
+IdeilProofs.Project.Git.guardedArgs_textconv	Ideil.Project.Git.baseArgs Ideil.Project.Git.filterOffArgs Ideil.Project.Git.guardedArgs
+IdeilProofs.Project.Ignore.globName_eq_ref	Ideil.Project.Ignore.globName Ideil.Project.Ignore.globNameRef
+IdeilProofs.Project.Ignore.globStart_length	Ideil.Project.Ignore.globStart
+IdeilProofs.Project.Ignore.globStep_length	Ideil.Project.Ignore.globStep
+IdeilProofs.Project.OwnSource.relOk_join	Ideil.Project.OwnSource.relOk
+IdeilProofs.Project.OwnSource.resolve_within	Ideil.Core.Path.withSlash Ideil.Project.ConfigDir.canonical Ideil.Project.OwnSource.relOk Ideil.Project.OwnSource.resolve Ideil.Rt.IO.fileExists
+IdeilProofs.Project.Recovery.dirFrom_eq_some_iff	Ideil.Project.Recovery.dirFrom
+IdeilProofs.Project.Recovery.dir_some	Ideil.Project.ConfigDir.dir Ideil.Project.Recovery.dir Ideil.Project.Recovery.dirOverride Ideil.Project.Recovery.privateDir Ideil.Project.Recovery.userTempDir Ideil.Rt.IO.fileExists
+IdeilProofs.Project.Recovery.fileName_one_component	Ideil.Project.Recovery.fileName
+IdeilProofs.Project.Serve.encodeSegment_wellEncoded	Ideil.Project.Serve.encodeSegment
+IdeilProofs.Project.Serve.resolvePath_no_dotdot	Ideil.Project.Serve.resolvePath
+IdeilProofs.Project.Serve.resolvePath_nul	Ideil.Core.Url.percentDecode Ideil.Project.Serve.resolvePath
+IdeilProofs.Project.Serve.resolvePath_segments	Ideil.Project.Serve.resolvePath
+IdeilProofs.Project.Serve.respond_reads_inside	Ideil.Project.Serve.inside Ideil.Project.Serve.respond
+IdeilProofs.Project.Serve.respond_unadmitted	Ideil.Project.Serve.admitted Ideil.Project.Serve.respond
+IdeilProofs.Project.Serve.stripToken_empty	Ideil.Project.Serve.stripToken
+IdeilProofs.Project.ThemeFile.cleanName_length_le	Ideil.Project.ThemeFile.cleanName Ideil.Project.ThemeFile.maxName
+IdeilProofs.Project.ThemeFile.cleanName_no_hostile	Ideil.Project.ThemeFile.cleanName Ideil.Project.ThemeFile.hostileChar
+IdeilProofs.Project.Tree.insideReal_iff	Ideil.Core.Path.withSlash Ideil.Project.Tree.insideReal
+IdeilProofs.Project.Tree.underGit_iff	Ideil.Core.Path.withSlash Ideil.Project.Tree.underGit
+IdeilProofs.Project.Tree.walkEntry_descend	Ideil.Project.Tree.walkEntry Ideil.Rt.IO.lstat
+IdeilProofs.Project.Tree.walkEntry_follow	Ideil.Project.ConfigDir.realPath? Ideil.Project.Tree.insideReal Ideil.Project.Tree.underGit Ideil.Project.Tree.walkEntry Ideil.Rt.IO.lstat
+IdeilProofs.Project.Tree.walkEntry_list	Ideil.Project.ConfigDir.realPath? Ideil.Project.Tree.insideReal Ideil.Project.Tree.underGit Ideil.Project.Tree.walkEntry Ideil.Rt.IO.lstat
+IdeilProofs.Project.Workspace.parseToolchain_no_dot	Ideil.Project.parseToolchain
+IdeilProofs.Project.Workspace.toolchainDir_one_component	Ideil.Project.toolchainDir?
+IdeilProofs.Term.ColorQuery.reply_color_bounds	Ideil.Term.ColorQuery.entries Ideil.Term.ColorQuery.maxBody Ideil.Term.ColorQuery.reply
+IdeilProofs.Term.Screen.safeChar_blank	Ideil.Term.Screen.safeChar
+IdeilProofs.Term.Screen.safeChar_safe	Ideil.Core.Invisible.isFlagged Ideil.Term.Screen.safeChar
+IdeilProofs.Term.Screen.translate_zero	Ideil.Term.ChromeOp.outside Ideil.Term.ChromeOp.translate
+IdeilProofs.UI.BackupText.decode_valid	Ideil.UI.Backup.decode Ideil.UI.Backup.valid
+IdeilProofs.UI.Layout.Cells.place_split_columns	Ideil.UI.Layout.place
+IdeilProofs.UI.Layout.Cells.place_split_gutter	Ideil.UI.Layout.place
+IdeilProofs.UI.Layout.Cells.place_split_text_disjoint	Ideil.UI.Layout.place Ideil.UI.Rect.contains
+IdeilProofs.UI.Layout.Rect.contains_iff	Ideil.UI.Rect.contains
+IdeilProofs.UI.Layout.Rect.contains_of_isEmpty	Ideil.UI.Rect.contains Ideil.UI.Rect.isEmpty
+IdeilProofs.UI.Layout.Rect.pxContains_iff	Ideil.UI.PxRect.contains
+IdeilProofs.UI.Layout.Rect.pxContains_of_isEmpty	Ideil.UI.PxRect.contains Ideil.UI.PxRect.isEmpty
+IdeilProofs.UI.Layout.SplitView.clampSize_mem	Ideil.UI.SplitView.clampSize
+IdeilProofs.UI.Layout.SplitView.groups_inLimits	Ideil.UI.Layout.Points.groups
+IdeilProofs.UI.Layout.SplitView.laidOut_contentSize	Ideil.UI.SplitView.contentSize Ideil.UI.SplitView.laidOut Ideil.UI.SplitView.maximumSize Ideil.UI.SplitView.minimumSize
+IdeilProofs.UI.Layout.SplitView.laidOut_inLimits	Ideil.UI.SplitView.laidOut
+IdeilProofs.UI.Layout.SplitView.layout_contentSize	Ideil.UI.SplitView.contentSize Ideil.UI.SplitView.layout Ideil.UI.SplitView.maximumSize Ideil.UI.SplitView.minimumSize
+IdeilProofs.UI.Layout.SplitView.layout_inLimits	Ideil.UI.SplitView.layout
+IdeilProofs.UI.Layout.SplitView.layout_layout_proportional	Ideil.UI.SplitView.layout Ideil.UI.SplitView.sizes
+IdeilProofs.UI.Layout.SplitView.proportionalOf_proportioned	Ideil.UI.SplitView.proportionalOf
+IdeilProofs.UI.Layout.SplitView.resizeView_inLimits	Ideil.UI.SplitView.resizeView
+IdeilProofs.UI.Layout.SplitView.setViewVisible_inLimits	Ideil.UI.SplitView.setViewVisible
+IdeilProofs.UI.Library.actions_get_only	Ideil.UI.Library.actions
+IdeilProofs.UI.RowScroll.ofPos_sub_lt	Ideil.UI.RowScroll.ofPos
+IdeilProofs.UI.RowScroll.pos_ofPos	Ideil.UI.RowScroll.ofPos Ideil.UI.RowScroll.pos
+IdeilProofs.UI.RunBlueprintFresh.jsStr_no_break	Ideil.UI.RunBlueprintFresh.jsStr
+IdeilProofs.UI.RunBlueprintFresh.jsStr_reads_back	Ideil.UI.RunBlueprintFresh.jsStr
+IdeilProofs.UI.SmoothScroll.pos_done	Ideil.UI.SmoothScroll.Ease.over Ideil.UI.SmoothScroll.Ease.pos
+IdeilProofs.UI.SmoothScroll.pos_start	Ideil.UI.SmoothScroll.Ease.pos
+IdeilProofs.UI.State.Layout.scrollByPt_normal	Ideil.Core.Buffer.lineCount Ideil.UI.State.buf Ideil.UI.State.pixelScroll Ideil.UI.State.rowHund Ideil.UI.State.scrollByPt Ideil.UI.State.scrollLine Ideil.UI.State.scrollPos Ideil.UI.State.scrollSub
+IdeilProofs.UI.ThemeRecipe.fixJointOn_fixed	Ideil.Core.Color.contrast Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.setInk Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch Ideil.Core.Color.Rgb.toOkLch
+IdeilProofs.UI.ThemeRecipe.fixJointOn_keeps_pins	Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.isPinned Ideil.UI.ThemeRecipe.override?
+IdeilProofs.UI.ThemeRecipe.fixJointOn_pinned	Ideil.UI.ThemeRecipe.fixJointOn Ideil.UI.ThemeRecipe.isPinned
+IdeilProofs.UI.ThemeRecipe.fixOn_fixed	Ideil.Core.Color.meets Ideil.UI.ThemeRecipe.fixOn Ideil.UI.ThemeRecipe.setInk Ideil.Core.Color.Dir.extreme Ideil.Core.Color.Rgb.ofOkLch Ideil.Core.Color.Rgb.toOkLch
+IdeilProofs.UI.ThemeRecipe.fixOn_keeps_pins	Ideil.UI.ThemeRecipe.fixOn Ideil.UI.ThemeRecipe.isPinned Ideil.UI.ThemeRecipe.override?
+IdeilProofs.UI.ThemeRecipe.fixOn_pinned	Ideil.UI.ThemeRecipe.fixOn Ideil.UI.ThemeRecipe.isPinned
+IdeilProofs.UI.ThemeRecipe.setInk_override_of_ne	Ideil.UI.ThemeRecipe.override? Ideil.UI.ThemeRecipe.setInk
+IdeilProofs.UI.ThemeRecipe.setInk_override_self	Ideil.UI.ThemeRecipe.override? Ideil.UI.ThemeRecipe.setInk
+IdeilProofs.UI.ThemeRecipe.setInk_rest	Ideil.UI.ThemeRecipe.setInk
+IdeilProofs.UI.ThemeRules.inMode_inMode	Ideil.UI.ThemeRules.Rule.inMode
+IdeilProofs.UI.ThemeRules.inMode_ne_dual	Ideil.UI.ThemeRules.Rule.inMode
+IdeilProofs.UI.ThemeRules.other_other	Ideil.UI.ThemeRules.ThemeMode.other
+IdeilProofs.UI.ThemeSlot.surface_of_usesFg	Ideil.UI.ThemeSlot.paints Ideil.UI.ThemeSlot.surface Ideil.UI.ThemeSlot.Paints.usesBg Ideil.UI.ThemeSlot.Paints.usesFg
+IdeilProofs.UI.ThemeSlot.tab_not_virtual	Ideil.UI.ThemeSlot.tab Ideil.UI.ThemeSlot.Tab.isVirtual
+IdeilProofs.UI.TrustPolicy.allowed_restricted_iff	Ideil.UI.allowed Ideil.UI.Cmd.effect Ideil.UI.Effect.runsFolderCode
+IdeilProofs.UI.TrustPolicy.allowed_restricted_serveSite	Ideil.UI.allowed Ideil.UI.AppJob.refusedAnswer Ideil.UI.Trust.refusal
+IdeilProofs.UI.TrustPolicy.coversOne_iff	Ideil.UI.TrustStore.coversOne
+IdeilProofs.UI.TrustPolicy.decide_store	Ideil.UI.TrustStore.coversOne Ideil.UI.TrustStore.decide
+IdeilProofs.UI.TrustPolicy.mode_off_iff	Ideil.UI.TrustMode.of
+IdeilProofs.UI.TrustPolicy.mode_product_ne_off	Ideil.UI.TrustMode.of
+IdeilProofs.UI.TrustPolicy.permits_unchecked	Ideil.UI.Trust.permits
+IdeilProofs.UI.TrustPolicy.remembers_iff	Ideil.UI.TrustStore.dropSlashes Ideil.UI.TrustStore.remembers
+IdeilProofs.UI.TrustPolicy.runsFolderCode_iff	Ideil.UI.Effect.runsFolderCode
+IdeilProofs.UI.WebPolicy.admit_allow_recent	Ideil.UI.WebGate.admit Ideil.UI.WebGate.pressWindowMs
+IdeilProofs.UI.WebPolicy.admit_opens_bounded	Ideil.UI.WebGate.admit
+IdeilProofs.UI.WebPolicy.admit_uses_press	Ideil.UI.WebGate.admit
+IdeilProofs.UI.WebPolicy.allows_elsewhere	Ideil.UI.WebSource.allows
+IdeilProofs.UI.WebPolicy.allows_scratch_book	Ideil.UI.WebSource.allows
+IdeilProofs.UI.WebPolicy.bounded_empty	
+IdeilProofs.UI.WebPolicy.bounded_press	Ideil.UI.WebGate.press
+IdeilProofs.UI.WebPolicy.decodePart_safe	Ideil.UI.WebLocation.decodePart Ideil.UI.WebLocation.unsafeChar
+IdeilProofs.UI.WebPolicy.of_book	Ideil.Core.Url.percentDecode Ideil.UI.WebSource.of Ideil.UI.WebSource.under?
+IdeilProofs.UI.WebPolicy.under?_eq_some	Ideil.Core.Path.withSlash Ideil.UI.WebSource.under?
+IdeilProofs.UI.Wheel.advance_remainder_lt	Ideil.UI.Wheel.advance
+IdeilProofs.UI.Wheel.advance_total	Ideil.UI.Wheel.advance
+IdeilProofs.UI.Wheel.distance_notch	Ideil.UI.Wheel.notchU Ideil.UI.Wheel.unitsPerPt Ideil.UI.WheelState.distance
+IdeilProofs.UI.Wheel.take_total	Ideil.UI.Wheel.instBEqSurface Ideil.UI.WheelState.distance Ideil.UI.WheelState.take
+IdeilProofs.UI.Wheel.wheelRun_total	Ideil.UI.Wheel.instBEqSurface
