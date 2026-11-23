@@ -35,11 +35,11 @@ and the command row says whether the behaviour is tested.
 | Command | Title | unit | stub | pty | gui script | real QA |
 |---|---|---|---|---|---|---|
 | `save` | File: Save | `Unit: editing: Ctrl-S requests a save` | `EditorFileRegressions: Save of an untitled tab asks for a path`; `PlaceholderMenuRegressions: Save of an untitled tab` | `01_open_type_save`; `undo_to_saved_clean` | none | `scripts/mac-menu-check.sh` (File > Save writes the file) |
-| `quit` | Quit | `Unit: replace in files: the confirm dialog opens (` | `MenuTerminalRegressions: TUI: Ctrl-Q prompts, Ctrl-Q again quits (unchanged)`; `SessionRestore: sessionKick: quit saves at once, before .quit` | `07_dirty_quit`; `01_open_type_save` | `dialogs_mouse` | `scripts/mac-menu-check.sh` (IDEiL > Quit IDEiL) |
+| `quit` | Quit | `Unit: quit: with unsaved changes the first Ctrl-Q asks`; `Unit: quit: a second Ctrl-Q quits` | `MenuTerminalRegressions: TUI: Ctrl-Q prompts, Ctrl-Q again quits (unchanged)`; `SessionRestore: sessionKick: quit saves at once, before .quit` | `07_dirty_quit`; `01_open_type_save` | `dialogs_mouse` | `scripts/mac-menu-check.sh` (IDEiL > Quit IDEiL) |
 | `undo` | Undo | `Unit: undo`; `Unit: typing is one undo step`; `Unit: undo: the history is bounded by a line budget` | `EditorFileRegressions: undo with the Search tab open searches again`; `UndoSteps: undo steps: every undo and redo gives the snapshot history's buffer`; `UndoSteps: undo steps: a planted fault`; `UndoSteps: undo steps: 200 one-line steps on 500,001 lines are all kept` | `02_undo_redo`; `13_undo_grouping` | none | none |
 | `redo` | Redo | `Unit: redo`; `Unit: undo to saved is clean, redo dirty` | none | `02_undo_redo`; `redo_cursor_position` | none | none |
 | `redraw` | Redraw Screen | none | none | `08_resize`; `hscroll_reset_on_grow`; `test_editor.py::test_resize_and_redraw` | none | none |
-| `restartEngine` | Lean: Restart Engine | `Unit: motion: Ctrl-Right moves a word and Ctrl-Shift-Right selects it` | `FeatureGaps: engine: Lean: Restart Engine asks the shell to restart, says so`; `MenusMouse: script: ≡ → Lean → Restart Engine restarts`; `ScrollbarsTabsMouse: status: the engine item restarts the engine` | `test_engine_ui.py::test_ctrl_r_restart` | `menus_mouse` | none |
+| `restartEngine` | Lean: Restart Engine | `Unit: engine: Ctrl-R restarts the engine`; `Unit: infoview: [ Restart File ] emits restartEngine` | `FeatureGaps: engine: Lean: Restart Engine asks the shell to restart, says so`; `MenusMouse: script: ≡ → Lean → Restart Engine restarts`; `ScrollbarsTabsMouse: status: the engine item restarts the engine` | `test_engine_ui.py::test_ctrl_r_restart` | `menus_mouse` | none |
 | `build` | Lean: Build Project (lake build) | `Unit: build: F7 requests a build` | `ScrollbarsTabsMouse: script: [⟳] builds again` | `test_project.py::test_build_streams_and_jumps` | `targets_mouse` | none |
 | `cut` | Cut | `Unit: selection: Ctrl-A then Ctrl-X cuts the whole text` | none | `11_selection_clipboard` | none | none |
 | `copy` | Copy | `Unit: clipboard: Ctrl-C copies the selection and keeps the text`; `Unit: Enter on Copy copies` | none | `11_selection_clipboard` | none | none |
@@ -357,7 +357,7 @@ and the command row says whether the behaviour is tested.
 | Key | Command | unit | stub | pty | gui script | real QA |
 |---|---|---|---|---|---|---|
 | `Ctrl-S` | `save` | `Unit: keymap: every binding is found again by its key`; `Unit: editing: Ctrl-S requests a save` | none | `01_open_type_save`; `undo_to_saved_clean`; `24_comment_toggle` | none | none |
-| `Ctrl-Q` | `quit` | `Unit: keymap: every binding is found again by its key`; `Unit: replace in files: the confirm dialog opens (` | `MenuTerminalRegressions: TUI: Ctrl-Q prompts, Ctrl-Q again quits (unchanged)` | `07_dirty_quit`; `01_open_type_save` | none | none |
+| `Ctrl-Q` | `quit` | `Unit: keymap: every binding is found again by its key`; `Unit: quit: with unsaved changes the first Ctrl-Q asks`; `Unit: quit: a second Ctrl-Q quits` | `MenuTerminalRegressions: TUI: Ctrl-Q prompts, Ctrl-Q again quits (unchanged)` | `07_dirty_quit`; `01_open_type_save` | none | none |
 | `Ctrl-Z` | `undo` | `Unit: keymap: every binding is found again by its key`; `Unit: undo` | none | `02_undo_redo`; `13_undo_grouping` | none | none |
 | `Ctrl-Y` | `redo` | `Unit: keymap: every binding is found again by its key`; `Unit: redo` | none | `02_undo_redo`; `redo_cursor_position` | none | none |
 | `Ctrl-Shift-Z` | `redo` | `Unit: keymap: every binding is found again by its key` | none | n.a. (GUI only) | none | none |
@@ -434,7 +434,7 @@ and the command row says whether the behaviour is tested.
 | `Ctrl--` | `zoomOut` | `Unit: keymap: every binding is found again by its key` | none | n.a. (GUI only) | none | none |
 | `Ctrl-0` | `zoomReset` | `Unit: keymap: every binding is found again by its key` | none | n.a. (GUI only) | none | none |
 | `Ctrl-L` | `redraw` | `Unit: keymap: every binding is found again by its key` | none | `08_resize`; `hscroll_reset_on_grow` | none | none |
-| `Ctrl-R` | `restartEngine` | `Unit: keymap: every binding is found again by its key`; `Unit: motion: Ctrl-Right moves a word and Ctrl-Shift-Right selects it` | `FeatureGaps: engine: Lean: Restart Engine asks the shell to restart, says so`; `ScratchpadPanel: Ctrl-R in the scratchpad restarts the engine` | `test_engine_ui.py::test_ctrl_r_restart` | none | none |
+| `Ctrl-R` | `restartEngine` | `Unit: keymap: every binding is found again by its key`; `Unit: engine: Ctrl-R restarts the engine` | `FeatureGaps: engine: Lean: Restart Engine asks the shell to restart, says so`; `ScratchpadPanel: Ctrl-R in the scratchpad restarts the engine` | `test_engine_ui.py::test_ctrl_r_restart` | none | none |
 | `` Alt-` `` | `toggleTerminal` | `Unit: keymap: every binding is found again by its key`; `Unit: toggle shows the terminal tab, focused` | none | `61_terminal_echo`; `62_terminal_resize_scroll`; `63_terminal_focus_keys` | none | none |
 | `` Ctrl-` `` | `toggleTerminal` | `Unit: keymap: every binding is found again by its key`; `Unit: Ctrl-` | none | n.a. (GUI only) | none | none |
 | `Alt-Shift-F` | `findInFiles` | `Unit: keymap: every binding is found again by its key`; `Unit: Alt-Shift-F opens the query box` | none | `66_find_in_files` | none | none |
