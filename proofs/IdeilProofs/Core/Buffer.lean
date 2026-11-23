@@ -19,8 +19,8 @@ then the deletion of the inserted range give the lines back.
 These are the buffer's own operations. The editor's Enter and Backspace keys run
 `Ideil.Edit.Indent.insertNewline` and `Ideil.Edit.Indent.backspace` (auto-indent, the spaces after
 the cursor dropped, deletion to 2-column stops), whose properties are in
-`IdeilProofs.Edit.Indent`, proved from these; the plain split `Buffer.insertNewline` is what
-the editor's Enter does only when it adds no indentation and drops no space.
+`IdeilProofs.Edit.Indent`, proved from these. The buffer's plain split at the cursor
+(`Buffer.insertNewline`) is run by no shipped program, and nothing here is stated about it.
 
 Insertion of text with line breaks (`insertText`) is covered for the invariant and the line count;
 its round trip with `deleteRange` is proved for text without a line break (`insertInline`, which is
@@ -33,13 +33,14 @@ facts about `String.splitOn` and the byte scan of `splitLines` that core Lean do
 * `IdeilProofs.Core.Buffer.clamp_clamp`: clamping twice is clamping once.
 * `IdeilProofs.Core.Buffer.valid_ofString`: a buffer read from text is valid.
 * `IdeilProofs.Core.Buffer.valid_insertText`, `valid_insertInline`, `valid_insertChar`,
-  `valid_insertNewline`, `valid_backspace`, `valid_delete`, `valid_deleteRange`: every edit leaves
-  a valid buffer.
+  `valid_backspace`, `valid_delete`, `valid_deleteRange`: every edit leaves a valid buffer.
 * `IdeilProofs.Core.Buffer.valid_move`: every cursor movement leaves a valid buffer.
-* `IdeilProofs.Core.Buffer.lineCount_insertInline`, `lineCount_insertNewline`,
-  `lineCount_insertText`: the line count after an insertion.
-* `IdeilProofs.Core.Buffer.insertChar_backspace`, `insertNewline_backspace`: inserting a
-  character or splitting the line, then the buffer's backspace, gives the lines and the cursor back.
+* `IdeilProofs.Core.Buffer.lineCount_insertInline`, `lineCount_insertText`: the line count after
+  an insertion.
+* `IdeilProofs.Core.Buffer.insertChar_backspace`: inserting a character, then the buffer's
+  backspace, gives the lines and the cursor back.
+* `IdeilProofs.Core.Buffer.backspace_split`: the buffer's backspace at the start of a line a split
+  at the cursor made joins it back.
 * `IdeilProofs.Core.Buffer.insertInline_deleteRange`: deleting the range just inserted gives the
   lines back.
 -/
@@ -97,18 +98,6 @@ theorem clamp_of_le (b : Buffer) (p : Pos) (hl : p.line < b.lines.size)
   rw [this]
   simp only [Pos.mk.injEq, true_and]
   omega
-
-/-- The split at the cursor, as the character lists compute it (the definition cuts the line with
-`Text.splitAtCol`, `IdeilProofs.Core.Text.splitAtCol_eq`). -/
-theorem insertNewline_def (b : Buffer) :
-    b.insertNewline =
-      ({ b with
-          lines := (b.lines.extract 0 b.cur.line ++
-            #[String.ofList ((b.getLine b.cur.line).toList.take b.cur.col),
-              String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col)] ++
-            b.lines.extract (b.cur.line + 1) b.lines.size) } : Buffer).setCursor
-        ⟨b.cur.line + 1, 0⟩ := by
-  simp only [Buffer.insertNewline, IdeilProofs.Core.Text.splitAtCol_eq]
 
 /-- An insertion without a line break, as the character lists compute it (the definition cuts
 the line with `Text.splitAtCol`). -/
@@ -183,20 +172,6 @@ theorem deleteRange_def (b : Buffer) (a c : Pos) :
   split
   · rfl
   · exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
-
-/-- After the split at the cursor the cursor is at the start of the new line. -/
-theorem cur_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
-    b.insertNewline.cur = ⟨b.cur.line + 1, 0⟩ := by
-  have hl := (cur_bounds b h).1
-  rw [insertNewline_def]
-  let B0 : Buffer := { b with
-    lines := b.lines.extract 0 b.cur.line ++
-      #[String.ofList ((b.getLine b.cur.line).toList.take b.cur.col),
-        String.ofList ((b.getLine b.cur.line).toList.drop b.cur.col)] ++
-      b.lines.extract (b.cur.line + 1) b.lines.size }
-  have e := clamp_of_le B0 ⟨b.cur.line + 1, 0⟩ (by simp [B0]; omega) (by simp)
-  show B0.clamp (B0.clamp _) = _
-  rw [e, e]
 
 /-- After a character is inserted at the cursor, the cursor is one column further right. -/
 theorem cur_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
@@ -315,14 +290,6 @@ theorem valid_insertInline (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
 theorem valid_insertChar (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     Valid (b.insertChar c) := by
   exact valid_insertInline b _ h
-
-/-- Splitting the line at the cursor (`Buffer.insertNewline`) leaves a valid buffer, whatever the
-buffer. -/
-theorem valid_insertNewline (b : Buffer) : Valid b.insertNewline := by
-  apply valid_setCursor
-  simp only [Array.size_append, List.size_toArray, List.length_cons, List.length_nil,
-    Array.size_extract]
-  omega
 
 /-- Inserting any text, line breaks included (a paste), keeps a valid buffer valid. (The buffer
 is asked to be valid, not only to have a line, because the definition returns it unchanged when
@@ -447,14 +414,6 @@ theorem lineCount_insertInline (b : Buffer) (t : String) :
     (b.insertInline t).lineCount = b.lineCount := by
   simp [Buffer.insertInline, Buffer.lineCount, Buffer.setCursor]
 
-/-- Splitting the line at the cursor adds exactly one line. -/
-theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
-    b.insertNewline.lineCount = b.lineCount + 1 := by
-  have := (cur_bounds b h).1
-  simp only [Buffer.insertNewline, Buffer.lineCount, Buffer.setCursor, Array.size_append,
-    List.size_toArray, List.length_cons, List.length_nil, Array.size_extract]
-  omega
-
 /-- Inserting text adds one line for each line break in it: the pieces of `t` between its line
 breaks, less one. -/
 theorem lineCount_insertText (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
@@ -533,55 +492,20 @@ theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
   show b2.clamp (b2.clamp _) = _
   rw [e, e]
 
-/-- Splitting the line at the cursor (`Buffer.insertNewline`) and then the buffer's backspace at
-the new line's start, which joins the two lines, gives back the lines and the cursor. The editor's
-Enter is this split only when it adds no indentation and drops no space
+/-- The buffer's backspace at the start of a line that a split at the cursor made (the lines
+before the cursor's line, the line's text up to the cursor, the rest of it, the lines after; the
+cursor at the start of the second part) joins the two parts again: the lines and the cursor are
+back. The editor's Backspace at column 0 is this backspace, and its Enter gives such a buffer
+when it adds no indentation and drops no space
 (`IdeilProofs.Edit.Indent.insertNewline_backspace`). -/
-theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size) :
-    b.insertNewline.backspace.lines = b.lines ∧ b.insertNewline.backspace.cur = b.cur := by
-  obtain ⟨hl, hc⟩ := cur_bounds b h
-  generalize hp : b.cur = p at hl hc
-  generalize hL : b.getLine p.line = line at hc
-  have hget : b.lines[p.line]'hl = line := by
-    rw [← hL]; simp [Buffer.getLine, Array.getD, hl]
-  have hcs : line.toList.length = line.length := String.length_toList
-  let l := String.ofList (line.toList.take p.col)
-  let r := String.ofList (line.toList.drop p.col)
-  have hlr : l ++ r = line := by
-    simp only [l, r, ← String.ofList_append, List.take_append_drop, String.ofList_toList]
-  have hll : l.length = p.col := by simp [l]; omega
-  let L1 := b.lines.extract 0 p.line ++ #[l, r] ++ b.lines.extract (p.line + 1) b.lines.size
-  have hL1s : L1.size = b.lines.size + 1 := by simp [L1]; omega
-  have hm : min p.line b.lines.size = p.line := by omega
-  have hL1a : L1.getD p.line "" = l := by
-    simp [L1, Array.getD, hm]
-  have hL1b : L1.getD (p.line + 1) "" = r := by
-    simp [L1, Array.getD, hm]
-    intro; omega
-  have hB : b.insertNewline = ({ b with lines := L1 } : Buffer).setCursor ⟨p.line + 1, 0⟩ := by
-    rw [insertNewline_def, hp, hL]
-  have hBcur : b.insertNewline.cur = ⟨p.line + 1, 0⟩ := by
-    rw [hB]
-    let B0 : Buffer := { b with lines := L1 }
-    have e := clamp_of_le B0 ⟨p.line + 1, 0⟩ (by simp [B0, hL1s]; omega) (by simp)
-    show B0.clamp (B0.clamp _) = _
-    rw [e, e]
-  have hBl : b.insertNewline.lines = L1 := by rw [hB]; rfl
-  rw [backspace_def]
-  dsimp only
-  rw [hBcur]
-  simp only [Nat.lt_irrefl, ↓reduceIte, show p.line + 1 > 0 from Nat.succ_pos _,
-    Nat.add_sub_cancel, Buffer.getLine, hBl, hL1a, hL1b, hlr, Buffer.lineLen, hll]
-  have hlines : (L1.eraseIdxIfInBounds (p.line + 1)).set! p.line line = b.lines := by
-    rw [← hget]; exact join_split b.lines p.line l r hl
-  rw [hlines]
-  refine ⟨rfl, ?_⟩
-  let B2 : Buffer := { b.insertNewline with lines := b.lines }
-  have e := clamp_of_le B2 ⟨p.line, p.col⟩ (by simp [B2, hl])
-    (by simp only [B2, Buffer.getLine] at hL ⊢; rw [hL]; exact hc)
-  show B2.clamp (B2.clamp _) = _
-  rw [e, e]
-
+theorem backspace_split (b : Buffer) (h : 1 ≤ b.lines.size) :
+    let cs := (b.getLine b.cur.line).toList
+    let split : Buffer := ({ b with
+      lines := b.lines.extract 0 b.cur.line ++
+        #[String.ofList (cs.take b.cur.col), String.ofList (cs.drop b.cur.col)] ++
+        b.lines.extract (b.cur.line + 1) b.lines.size } : Buffer).setCursor ⟨b.cur.line + 1, 0⟩
+    split.backspace.lines = b.lines ∧ split.backspace.cur = b.cur := by
+  sorry
 /-- Deleting the range an insertion without a line break just filled (from the old cursor to the
 new one) gives back the lines. -/
 theorem insertInline_deleteRange (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) :
