@@ -171,6 +171,13 @@ name (`"data"`, `"rename"`, `"dir"`) before it runs, it may throw to stand for a
 cut there. Set by the unit tests only (it is no environment variable); `none` in the apps. -/
 initialize durableStandIn : IO.Ref (Option (String → IO Unit)) ← IO.mkRef none
 
+/-- A unit test's stand-in for another program at the steps of `Ideil.Rt.IO.writeChecked`: called
+with the step's name (`"found"`: the path was looked at, `"swap"`: the new text is written beside
+it and about to take its name, `"inPlace"`: the file is open to be written in place) and the path,
+it may create, change or remove files to stand for a program that writes at that moment. Set by
+the unit tests only (it is no environment variable); `none` in the apps. -/
+initialize saveStandIn : IO.Ref (Option (String → System.FilePath → IO Unit)) ← IO.mkRef none
+
 /-- Whether the trust hook's `off` (workspace trust switched off, every folder runs everything) is
 honoured: in the test build only. The product reads no trust hook at all: the records in the
 settings folder decide. -/

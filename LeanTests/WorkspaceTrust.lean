@@ -112,7 +112,8 @@ def blueprintTable : List (BlueprintOp × Effect) :=
 /-- A command of every `Cmd` constructor (every job and blueprint operation under `io` and
 `blueprint`) with its effect. -/
 def cmdTable : List (Cmd × Effect) :=
-  [(.save, .inProcess), (.saveAll, .inProcess), (.quit, .inProcess), (.redraw, .inProcess),
+  [(.save, .inProcess), (.saveAs "/w/a.lean" .absent, .inProcess),
+   (.saveAll, .inProcess), (.quit, .inProcess), (.redraw, .inProcess),
    (.docChanged, .inProcess), (.restartEngine, .engine), (.build, .lake),
    (.setClipboard "x", .inProcess), (.requestPaste, .inProcess), (.setTitle "t", .inProcess),
    (.openFile "/w/a.lean", .inProcess), (.docSwitched, .inProcess), (.checkDisk, .inProcess),

@@ -27,6 +27,12 @@ type divisorGraph
 wait 800
 key Enter
 wait 2500
+mouse press @tree:figlink
+mouse release @tree:figlink
+wait 1000
+mouse press @tree:linked-figure.png
+mouse release @tree:linked-figure.png
+wait 1500
 mouse press @tab:README.md
 mouse release @tab:README.md
 menu View Markdown: Open Preview

@@ -45,6 +45,14 @@ tag := "api-Ideil.UI.Image-defs"
 
 {apiDecl Ideil.UI.Image.probe?}
 
+{apiDecl Ideil.UI.Image.maxSide}
+
+{apiDecl Ideil.UI.Image.maxPixels}
+
+{apiDecl Ideil.UI.Image.withinBudget}
+
+{apiDecl Ideil.UI.Image.extOf}
+
 {apiDecl Ideil.UI.Image.bytesText}
 
 {apiDecl Ideil.UI.Image.steps}
@@ -54,6 +62,8 @@ tag := "api-Ideil.UI.Image-defs"
 {apiDecl Ideil.UI.Image.zoomOut}
 
 {apiDecl Ideil.UI.Image.scaleText}
+
+{apiDecl Ideil.UI.ImageInfo.textureKey}
 
 {apiDecl Ideil.UI.ImageInfo.dimText}
 

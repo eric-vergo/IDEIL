@@ -783,7 +783,8 @@ in use (`ThemeFile.path`), or is an existing file that is not a colour theme (a 
 only when it is one already, and only with `replace`: else `ask`). The text is written to a fresh
 temporary file beside `p`, flushed and renamed over it (`Rt.IO.writeDurable`), so a failed write
 leaves the old file whole, and a symbolic link at `p` is replaced by the new file while the file
-it points to is left as it is. -/
+it points to is left as it is. A path that was free is taken only while it still is (an exclusive
+rename): a file made there meanwhile is never replaced. -/
 def save (sp : ThemeSpec) (p : System.FilePath) (replace : Bool := false) : IO ExportResult := do
   let name := p.fileName.getD p.toString
   if !p.toString.endsWith ".json" then
@@ -791,7 +792,8 @@ def save (sp : ThemeSpec) (p : System.FilePath) (replace : Bool := false) : IO E
   if (← ThemeFile.path).any (·.toString == p.toString) then
     return .refused s!"Not exported: {shown name} is the theme file"
   let link ← Ideil.Rt.IO.isLink p
-  if ← Ideil.Rt.IO.fileExists p then
+  let there ← Ideil.Rt.IO.fileExists p
+  if there then
     match ← readCapped p with
     | .ok t =>
       match parse t >>= docOf with
@@ -801,7 +803,9 @@ def save (sp : ThemeSpec) (p : System.FilePath) (replace : Bool := false) : IO E
     | .error _ => return .refused s!"Not exported: {shown name} exists and cannot be read"
     unless replace do return .ask link
   try
-    Ideil.Rt.IO.writeDurable p (exportText sp).toUTF8 (← ConfigDir.tempFor p)
+    -- a path that was free takes the export only while it still is
+    discard <| Ideil.Rt.IO.writeDurable p (exportText sp).toUTF8 (some (← ConfigDir.tempFor p))
+      (exclusive := !there && !link)
     return .written <| s!"Exported for VS Code to {p}" ++
       (if link then " (the link there was replaced; the file it pointed to is unchanged)" else "")
   catch _ => return .refused s!"Not exported: could not write {p}"

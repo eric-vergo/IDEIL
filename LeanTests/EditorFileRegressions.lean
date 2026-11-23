@@ -104,26 +104,53 @@ def run (check : Check) : IO Unit := do
     { buf := Buffer.ofString "a\nb\nc",
       doc := { path := "/w/x.lean", existed := true, mtime := some (10, 5) } }
   let dirty := { clean with doc := { clean.doc with dirty := true } }
-  check "disk: same mtime keeps" (RunDisk.decide clean (some (10, 5)) == .keep) ""
-  check "disk: clean tab, new mtime reloads" (RunDisk.decide clean (some (11, 0)) ==
+  -- what a look at the path finds: the file at a modification time
+  let at_ (sec ns : Nat) : Found := .file { dev := 1, ino := 7, size := 5, mtime := (sec, ns) }
+  check "disk: same mtime keeps" (RunDisk.decide clean (at_ 10 5) == .keep) ""
+  check "disk: clean tab, new mtime reloads" (RunDisk.decide clean (at_ 11 0) ==
     .reload) ""
   check "disk: modified tab gets the notice, once"
-    (RunDisk.decide dirty (some (11, 0)) == .notice &&
-     RunDisk.decide { dirty with diskNoticed := some (11, 0) } (some (11, 0)) == .keep) ""
+    (RunDisk.decide dirty (at_ 11 0) == .notice &&
+     RunDisk.decide { dirty with diskNoticed := some (11, 0) } (at_ 11 0) == .keep) ""
   check "disk: Revert File reloads a modified tab"
-    (RunDisk.decide dirty (some (10, 5)) (force := true) == .reload) ""
+    (RunDisk.decide dirty (at_ 10 5) (force := true) == .reload) ""
   check "disk: a file that is gone is said once, for a clean and for a modified tab; the tab then \
-      has unsaved changes and no file time"
-    (RunDisk.decide clean none == .gone && RunDisk.decide dirty none == .gone &&
+      has unsaved changes and records no file"
+    (RunDisk.decide clean .absent == .gone && RunDisk.decide dirty .absent == .gone &&
      (RunDisk.goneDoc clean).doc.dirty && (RunDisk.goneDoc clean).doc.mtime == none &&
-     RunDisk.decide (RunDisk.goneDoc clean) none == .keep &&
-     RunDisk.decide (RunDisk.goneDoc clean) (some (12, 0)) == .notice &&
+     (RunDisk.goneDoc clean).doc.recorded == .absent &&
+     RunDisk.decide (RunDisk.goneDoc clean) .absent == .keep &&
+     RunDisk.decide (RunDisk.goneDoc clean) (at_ 12 0) == .notice &&
      RunDisk.goneText clean == "x.lean: file deleted on disk (Save writes it again)") ""
-  check "disk: diff tab / never-saved file keep"
-    (RunDisk.decide { clean with kind := .themeEditor } none == .keep &&
-     RunDisk.decide { clean with kind := .themeEditor } (some (11, 0)) == .keep &&
-     RunDisk.decide { clean with doc := { clean.doc with existed := false } } (some (11, 0)) ==
-       .keep) ""
+  -- the same identity: a file replaced by another of the same time but another inode or size
+  let full : EditorDoc :=
+    { clean with doc := clean.doc.withFile { dev := 1, ino := 7, size := 5, mtime := (10, 5) } }
+  check "disk: a file replaced by another with the same time is a change (inode, size)"
+    (RunDisk.decide full (at_ 10 5) == .keep &&
+     RunDisk.decide full (.file { dev := 1, ino := 8, size := 5, mtime := (10, 5) }) == .reload &&
+     RunDisk.decide full (.file { dev := 1, ino := 7, size := 6, mtime := (10, 5) }) == .reload)
+    ""
+  check "disk: a theme-editor tab and an untitled tab keep"
+    (RunDisk.decide { clean with kind := .themeEditor } .absent == .keep &&
+     RunDisk.decide { clean with kind := .themeEditor } (at_ 11 0) == .keep &&
+     RunDisk.decide { clean with untitled := true } (at_ 11 0) == .keep) ""
+  -- a tab opened on a path where no file was: a file that appears there is a change on disk
+  let none_ : EditorDoc := { clean with doc := { path := "/w/x.lean" } }
+  check "disk: a file appearing at a tab's missing path reloads a clean tab, tells a modified one"
+    (RunDisk.decide none_ .absent == .keep && RunDisk.decide none_ (at_ 11 0) == .reload &&
+     RunDisk.decide { none_ with doc := { none_.doc with dirty := true } } (at_ 11 0) ==
+       .notice) ""
+  -- a folder in the file's place: a change, which the read then reports (`failedDoc`)
+  check "disk: something that is not a file in its place is a change"
+    (RunDisk.decide clean (.other { dev := 1, ino := 9, size := 64, mtime := (12, 0) }) ==
+      .reload) ""
+  let fd := RunDisk.failedDoc clean (at_ 13 0) "not valid UTF-8 text"
+  check "disk: a failed reload keeps the text, counts as modified, says it once, keeps the record"
+    (fd.buf.lines == clean.buf.lines && fd.doc.dirty && fd.savedLines.isNone &&
+     fd.reloadFailed == some "not valid UTF-8 text" && fd.doc.mtime == some (10, 5) &&
+     RunDisk.decide fd (at_ 13 0) == .keep && RunDisk.decide fd (at_ 14 0) == .notice &&
+     RunDisk.failedText clean "not valid UTF-8 text" == "x.lean: the file on disk can no \
+       longer be read (not valid UTF-8 text); the tab keeps its text") ""
   let moved := { clean with buf := clean.buf.setCursor ⟨2, 1⟩, scrollLine := 2 }
   let r := RunDisk.reloadDoc moved { path := "/w/x.lean", existed := true, mtime := some (11, 0) }
     (Buffer.ofString "new\nlonger line")
@@ -151,9 +178,12 @@ def run (check : Check) : IO Unit := do
   check "Save of an untitled tab asks for a path"
     (sc1.isEmpty && askTitle.startsWith "Save untitled-1.lean as") askTitle
   let (ns2, sc2) := Command.run .save { nf1 with pickAccepted? := some "sub/new" }
-  check "Save As names the tab and saves it"
-    (ns2.cur.doc.path.toString == "/w/sub/new.lean" && !ns2.cur.untitled && sc2 ==
-      #[.save, .docSwitched])
+  let named := RunDisk.adoptPath ns2 "/w/sub/new.lean"
+  check "Save As asks the shell to save where nothing is expected; the tab keeps its name until \
+      the write succeeds, then takes the new one"
+    (ns2.cur.untitled && sc2 == #[.saveAs "/w/sub/new.lean" .absent] &&
+      named.cur.doc.path.toString == "/w/sub/new.lean" && !named.cur.untitled &&
+      named.cur.doc.recorded == .absent)
     s!"{ns2.cur.doc.path} {repr sc2}"
   -- rename / references are file-local and say so; other files are counted textually
   check "mentionsWord: whole identifiers only"

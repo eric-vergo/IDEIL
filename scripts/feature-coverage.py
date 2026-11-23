@@ -30,6 +30,15 @@ Prints the counts (rows, covered, none, pending, per layer) and exits 1 on any e
 instead prints matrix rows for every registered feature with heuristically found tests (the
 bootstrap of the matrix; review before pasting). `--missing` prints skeleton rows for the registered
 features that have no row yet.
+
+A unit test cited in the Unit column must also be about the row's feature: its name has to contain
+(case-insensitively, plural `s` ignored) a word of the row's identifying cells (stop words and
+words under three letters dropped, the command id split at its capitals), or, for a command row,
+one of the key labels the Key bindings section binds to the command (whole token, so `Ctrl-R` is not
+found in `Ctrl-Right`), or, on a key row, the word `keymap`. A citation that fails this is an error
+unless UNIT_NAME_EXCEPTIONS lists it with a reason (a test that exercises the feature without
+naming it). `--selftest` runs that rule on two in-memory rows and exits 1 on a wrong answer; it
+needs no dump.
 """
 import os
 import re
@@ -156,6 +165,74 @@ def load_matrix(path):
     return rows
 
 
+STOP_WORDS = {"the", "and", "for", "with", "lean", "env"}  # grammar words and the menu prefix `Lean:`
+
+# (first 40 characters of the row's first cell, cited unit name) -> why the name does not say it
+UNIT_NAME_EXCEPTIONS = {
+    ("toggleSidebar", "hidden at 80 columns"): "the check presses Ctrl-B at 80 columns: the sidebar refuses",
+    ("Ctrl-B", "hidden at 80 columns"): "the same check",
+    ("toggleInfoview", "auto-show does not come back"): "F9 hides the infoview, which stays hidden",
+    ("F9", "auto-show does not come back"): "the same check",
+    ("hover", "an unanswered request keeps the slot"): "the slot is the hover request's",
+    ("completion", "answer opens the popup"): "the popup is the completion popup",
+    ("gitRefresh", "status on a temp repo"): "Git: Refresh reads this status",
+    ("Ctrl-`", "Ctrl-"): "a prefix of a check whose name goes on with the backtick",
+    ("IDEIL_FAULT", "a worker without hello is reported (label)"): "the fault the check injects",
+    ("IDEIL_FAULT_HANG_MS", "a worker without hello is reported (label)"): "the fault the check injects",
+    ("Scheduling classes: builds the user star", "SpawnClass: a child spawned"):
+        "spawns children in each scheduling class",
+    ("Control files read before trust (a FIFO,", "find?:"): "the toolchain lookup that reads those files",
+    ("A stopped file is never shown as checked", "worker stop: imports that do not build"):
+        "the stopped worker of that name",
+    ("The cursor line's outline on the text's ", "dirFg?"): "the folder colour of its changes",
+}
+
+
+def name_words(text):
+    """The lower-case words of `text` worth matching: the identifier split at its capitals, plural
+    `s` dropped, stop words and words under three letters left out."""
+    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", text)
+    ws = (re.sub(r"s$", "", w.lower()) for w in re.findall(r"[A-Za-z0-9]+", text))
+    return {w for w in ws if len(w) >= 3 and w not in STOP_WORDS}
+
+
+def unit_name_error(kind, ids, name, keys_of):
+    """None if the unit test name `name` names the feature of the row (`kind`, identifying cells
+    `ids`; `keys_of` maps a command id to the key labels bound to it), else the reason it does not.
+    """
+    low = name.lower().strip()
+    cells = [strip_code(i) for i in ids]
+    if (cells[0][:40], name.strip()) in UNIT_NAME_EXCEPTIONS:
+        return None
+    words = set()
+    for c in (cells[1:] if kind == "key" else cells):
+        words |= name_words(c)
+    keys = [k.lower() for c in cells for k in keys_of.get(c, [])]
+    if kind == "key":
+        keys += [cells[0].lower(), "keymap"]
+    if any(w in low for w in words) or \
+            any(re.search(r"(?<![a-z0-9])" + re.escape(k) + r"(?![a-z0-9])", low) for k in keys):
+        return None
+    return f"unit test {name!r} names none of the row's words ({', '.join(sorted(words)) or 'none'}) " \
+           f"or keys ({', '.join(keys) or 'none'})"
+
+
+def selftest():
+    """Run `unit_name_error` on two in-memory rows (a related citation, an unrelated one); 1 if it
+    answers wrongly, else 0."""
+    keys_of = {"quit": ["Ctrl-Q"]}
+    ids = ["`quit`", "Quit"]
+    good = unit_name_error("command", ids, "quit: with unsaved changes the first Ctrl-Q asks", keys_of)
+    bad = unit_name_error("command", ids, "replace in files: the confirm dialog opens (", keys_of)
+    near = unit_name_error("command", ["`restartEngine`", "Lean: Restart Engine"],
+                           "motion: Ctrl-Right moves a word", {"restartEngine": ["Ctrl-R"]})
+    if good is None and bad is not None and near is not None:
+        print("selftest: PASS")
+        return 0
+    print(f"selftest: FAIL (related {good!r}, unrelated {bad!r}, key prefix {near!r})")
+    return 1
+
+
 def split_refs(cell):
     """`; `-separated tokens, code spans kept whole."""
     toks, cur, tick = [], "", 0
@@ -278,7 +355,7 @@ def asserting(tests, ref):
 WEAK = []
 
 
-def check_cells(tests, kind, n, cells, errors, ids=()):
+def check_cells(tests, kind, n, cells, errors, ids=(), keys_of=None):
     """-> 'covered' | 'pending' | 'none', per-layer bools."""
     has = {}
     # a backticked `@name` in the feature's text must be addressed by a cited gui step script
@@ -297,6 +374,8 @@ def check_cells(tests, kind, n, cells, errors, ids=()):
             if tok.startswith("`"):
                 ref = strip_code(tok)
                 err = tests.check(layer, ref)
+                if not err and layer == "unit" and not ref.startswith("engine: ") and ids:
+                    err = unit_name_error(kind, ids, ref.split(": ", 1)[1], keys_of or {})
                 if err:
                     errors.append(f"FEATURES.md:{n}: {layer}: {err}")
                 else:
@@ -358,10 +437,14 @@ def check_matrix(reg, rows):
                 errors.append(f"FEATURES.md:{n}: row {k!r} names no registered {kind}")
     # tests
     stats = OrderedDict()
+    keys_of = defaultdict(list)  # command id -> the key labels bound to it
+    for _, ids, _ in rows.get("key", []):
+        if len(ids) > 1:
+            keys_of[strip_code(ids[1])].append(strip_code(ids[0]))
     for kind, rs in rows.items():
         st = {"rows": 0, "covered": 0, "none": 0, "na": 0, "pending": 0, **{l: 0 for l in LAYERS}}
         for n, ids, cells in rs:
-            status, has = check_cells(tests, kind, n, cells, errors, ids)
+            status, has = check_cells(tests, kind, n, cells, errors, ids, keys_of)
             st["rows"] += 1
             st[status] += 1
             for l in LAYERS:
@@ -555,6 +638,8 @@ def main():
     `--missing` print rows; returns the exit status (1 on any error).
     """
     args = sys.argv[1:]
+    if "--selftest" in args:
+        return selftest()
     dump = None
     if "--dump" in args:
         dump = read(args[args.index("--dump") + 1])

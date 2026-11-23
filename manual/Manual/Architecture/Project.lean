@@ -216,9 +216,11 @@ opened descriptor is a regular file, and at most {name}`Ideil.Rt.IO.userFileMax`
 are read. A FIFO, a device, a socket, a directory, a link loop or a larger file is refused with
 its reason ({name}`Ideil.Rt.IO.UserRefusal`), which {name}`Ideil.Core.Document.load` shows as the
 tab's load error. An image tab reads its file in a task: {name}`Ideil.UI.syncImageProbes` (once a
-tick) starts {name}`Ideil.UI.probeImage` for each tab that waits ({name}`Ideil.UI.ImageInfo` with
-`checking`) and stops the task of a tab that closed, and {name}`Ideil.UI.State.imageProbedMsg`
-takes only the answer of the probe its tab waits for. The reach gate (`lake exe ideil-reach
+tick) starts {name}`Ideil.UI.readImage` for each tab that waits ({name}`Ideil.UI.ImageInfo` with
+`checking`), which reads the file once and hands its bytes to the GUI under their hash, stops the
+task of a tab that closed, and through {name}`Ideil.UI.pollImages` compares the shown image files
+with the stamps their reads saw; {name}`Ideil.UI.State.imageProbedMsg` takes only the answer of
+the probe its tab waits for. The reach gate (`lake exe ideil-reach
 check`, the `reach` stage) names every other declaration that opens a file and fails on a new
 one.
 
@@ -618,7 +620,7 @@ scratchpad's are named after the workspace root and the tab's name
 ({name}`Ideil.Project.Recovery.untitledName`, {name}`Ideil.Project.Recovery.scratchName`), never
 after the text. {name}`Ideil.Project.Recovery.write` creates the folder with mode 0700 and writes
 the copy durably with mode 0600 ({name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`: a temporary
-name opened without following a
+name of its own, created exclusively, so never through a
 link, flushed to the disk itself with `fcntl(F_FULLFSYNC)`, renamed into place, the folder's entry
 flushed), so once a write returns the copy survives a power cut. A copy is a header and the text
 ({name}`Ideil.UI.Backup`); read back it is untrusted input: {name}`Ideil.Project.Recovery.scan`

@@ -189,9 +189,10 @@ PLANTS = {
                               "m.state.text then\n      br.sh.pool.modify (·.modifyState k fun st => "
                               "{ st with gen := some d.editGen })\n      continue\n    let some sn "
                               ":= m.state.snap | continue")]),
-    "unreadable-kept": ("a reload that cannot read the file changes nothing: the tick stays", [
-        (FILES, "        st := { st with docs := st.docs.set! i (unreadableDoc d now) }\n",
-         "        let _ := unreadableDoc d now\n")]),
+    "unreadable-kept": ("a reload that cannot read the file leaves the tab as it was: the tick stays", [
+        (FILES, "          { st with docs := st.docs.set! i "
+                "((RunDisk.failedDoc d now why).withText d.buf) })\n",
+         "          st)\n")]),
 }
 
 

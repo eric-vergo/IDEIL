@@ -511,7 +511,8 @@ where
       if ← trustRecorded dest then
         return ← done (false, s!"{old}, but IDEiL could not forget that you trusted it, so the \
           new copy of {item.title} was not put in place", none)
-    try rename tmp dest
+    -- in one step, and only while nothing is at `dest` (a folder made there meanwhile is kept)
+    try renameExclusive tmp dest
     catch e =>
       return ← done (false, s!"Could not put the new copy of {item.title} in place: {e}\
         {if old.isEmpty then "" else s!"; {old}"}", none)

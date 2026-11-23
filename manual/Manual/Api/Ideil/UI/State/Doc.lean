@@ -21,6 +21,10 @@ shortTitle := "UI.State.Doc"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-state"}[State and Events]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
+`disk_keep_file`
+
 {apiModule Ideil.UI.State.Doc}
 
 # Types

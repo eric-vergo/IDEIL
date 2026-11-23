@@ -43,13 +43,15 @@ LEAN_EXPORT lean_obj_res ideil_sys_write(uint64_t fd, b_lean_obj_arg a, uint64_t
 }
 LEAN_EXPORT lean_obj_res ideil_sys_lseek(uint64_t fd, int64_t off, uint32_t wh, lean_obj_arg w) {  /* whence 0 set, 1 cur, 2 end; the offset */
   return OKU(lseek((int)fd, off, wh == 0 ? SEEK_SET : wh == 1 ? SEEK_CUR : SEEK_END), NULL); }
-/* stat4: #[kind (0 file, 1 dir, 2 other, 3 symbolic link: lstat only), size in bytes, mtime s, mtime ns] for _stat, _lstat, _fstat */
+/* stat4: #[kind (0 file, 1 dir, 2 other, 3 symbolic link: lstat only), size in bytes, mtime s, mtime ns, device, inode,
+ * link count] for _stat, _lstat, _fstat */
 static lean_obj_res stat4(int r, struct stat *s, b_lean_obj_arg p) {
   if (r < 0) return ERR(p);
-  uint64_t v[4] = {S_ISREG(s->st_mode) ? 0 : S_ISDIR(s->st_mode) ? 1 : S_ISLNK(s->st_mode) ? 3 : 2, (uint64_t)s->st_size,
-                   (uint64_t)s->st_mtim.tv_sec, (uint64_t)s->st_mtim.tv_nsec};
+  uint64_t v[7] = {S_ISREG(s->st_mode) ? 0 : S_ISDIR(s->st_mode) ? 1 : S_ISLNK(s->st_mode) ? 3 : 2, (uint64_t)s->st_size,
+                   (uint64_t)s->st_mtim.tv_sec, (uint64_t)s->st_mtim.tv_nsec, (uint64_t)s->st_dev, (uint64_t)s->st_ino,
+                   (uint64_t)s->st_nlink};
   lean_object *a = lean_mk_empty_array();
-  for (int i = 0; i < 4; i++) a = lean_array_push(a, lean_box_uint64(v[i]));
+  for (int i = 0; i < 7; i++) a = lean_array_push(a, lean_box_uint64(v[i]));
   return OK(a); }
 LEAN_EXPORT lean_obj_res ideil_sys_stat(b_lean_obj_arg p, lean_obj_arg w) { struct stat s; return stat4(stat(S(p), &s), &s, p); }
 LEAN_EXPORT lean_obj_res ideil_sys_lstat(b_lean_obj_arg p, lean_obj_arg w) { struct stat s; return stat4(lstat(S(p), &s), &s, p); }  /* a link itself */
@@ -66,13 +68,14 @@ LEAN_EXPORT lean_obj_res ideil_sys_rename_excl(b_lean_obj_arg a, b_lean_obj_arg 
   return OKU(renameat2(AT_FDCWD, S(a), AT_FDCWD, S(b), RENAME_NOREPLACE), b);
 #endif
 }
-LEAN_EXPORT lean_obj_res ideil_sys_list_dir(b_lean_obj_arg p, lean_obj_arg w) {  /* the entry names, without . and .. */
+static lean_obj_res list_dir(b_lean_obj_arg p, size_t max) {  /* at most max entry names, without . and .. */
   DIR *d = opendir(S(p)); if (!d) return ERR(p);
-  lean_object *a = lean_mk_empty_array(); struct dirent *e;
-  while ((e = readdir(d)))
-    if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) a = lean_array_push(a, lean_mk_string(e->d_name));
-  closedir(d); return OK(a);
-}
+  lean_object *a = lean_mk_empty_array(); struct dirent *e; size_t n = 0;
+  while (n < max && (e = readdir(d)))
+    if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) { a = lean_array_push(a, lean_mk_string(e->d_name)); n++; }
+  closedir(d); return OK(a); }
+LEAN_EXPORT lean_obj_res ideil_sys_list_dir(b_lean_obj_arg p, lean_obj_arg w) { return list_dir(p, (size_t)-1); }  /* every name */
+LEAN_EXPORT lean_obj_res ideil_sys_list_dir_max(b_lean_obj_arg p, uint32_t max, lean_obj_arg w) { return list_dir(p, max); }  /* the first max */
 /* pipe(2): (read end << 32) | write end, both close-on-exec. Darwin has no pipe2, so another thread's spawn may
  * fall between pipe and fcntl; its child still gets none of the two (c/ideil_spawn.c passes only 0-2, and the
  * pty child closes everything above 2). */

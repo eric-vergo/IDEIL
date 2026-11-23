@@ -7,6 +7,7 @@ import Manual.Meta
 import Manual.Api.Ideil.UI.App
 import Manual.Api.Ideil.UI.App.Commands
 import Manual.Api.Ideil.UI.App.Files
+import Manual.Api.Ideil.UI.App.ImageStore
 import Manual.Api.Ideil.UI.App.Jobs
 import Manual.Api.Ideil.UI.App.Loop
 import Manual.Api.Ideil.UI.App.Shell
@@ -44,6 +45,7 @@ the title of each module's docstring:
 * {ref "api-Ideil.UI.App"}[`Ideil.UI.App`] — Main loop
 * {ref "api-Ideil.UI.App.Commands"}[`Ideil.UI.App.Commands`] — Shell commands
 * {ref "api-Ideil.UI.App.Files"}[`Ideil.UI.App.Files`] — Shell file work
+* {ref "api-Ideil.UI.App.ImageStore"}[`Ideil.UI.App.ImageStore`] — The bytes of the open image tabs
 * {ref "api-Ideil.UI.App.Jobs"}[`Ideil.UI.App.Jobs`] — Shell jobs
 * {ref "api-Ideil.UI.App.Loop"}[`Ideil.UI.App.Loop`] — Shell loop
 * {ref "api-Ideil.UI.App.Shell"}[`Ideil.UI.App.Shell`] — Shell types
@@ -73,6 +75,8 @@ the title of each module's docstring:
 {include 1 Manual.Api.Ideil.UI.App.Commands}
 
 {include 1 Manual.Api.Ideil.UI.App.Files}
+
+{include 1 Manual.Api.Ideil.UI.App.ImageStore}
 
 {include 1 Manual.Api.Ideil.UI.App.Jobs}
 

@@ -140,11 +140,14 @@ def workspaceSubject (path : System.FilePath) : IO System.FilePath := do
 /-- The directory whose configuration git reads in `root`: the nearest one at or above `root`'s
 real path (`canonical`: git finds the repository from the physical folder, so through a link it
 walks the target's parents, not the link's) with a `.git` (a directory, or a file for a worktree or
-submodule), else that real path. -/
+submodule), else that real path. Every folder from that real path up to `/` is looked at (one per
+component of the path, however deep), so the answer is that real path only when no folder above
+it has a `.git`. -/
 def gitSubject (root : System.FilePath) : IO System.FilePath := do
   let abs := System.FilePath.mk (← canonical root)
   let mut d := abs
-  for _ in [0:64] do
+  -- a canonical path has finitely many components: the walk reaches `/` before the bound
+  for _ in [0:abs.components.length + 1] do
     if ← (d / ".git").pathExists then return d
     match d.parent with
     | some p => if p == d then break else d := p

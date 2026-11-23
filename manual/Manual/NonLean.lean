@@ -73,8 +73,8 @@ file := "Terminal-and-system-shims-C"
   `IO.Process`. Licence: Apache-2.0. Defines `ideil_sys_open`, `ideil_sys_close`, `ideil_sys_read`,
   `ideil_sys_write`, `ideil_sys_lseek`, `stat4`, `ideil_sys_stat`, `ideil_sys_lstat`,
   `ideil_sys_fstat`, `ideil_sys_mkdir`, `ideil_sys_unlink`, `ideil_sys_rmdir`, `ideil_sys_rename`,
-  `ideil_sys_rename_excl`, `ideil_sys_list_dir`, `ideil_sys_pipe`, `ideil_sys_wait`,
-  `ideil_sys_kill`, `ideil_sys_environ`, `ideil_sys_mono_ns`.
+  `ideil_sys_rename_excl`, `list_dir`, `ideil_sys_list_dir`, `ideil_sys_list_dir_max`,
+  `ideil_sys_pipe`, `ideil_sys_wait`, `ideil_sys_kill`, `ideil_sys_environ`, `ideil_sys_mono_ns`.
 
 : `c/ideil_spawn.c` (code)
 
@@ -139,6 +139,19 @@ file := "Terminal-and-system-shims-C"
   hands the data to the drive), else `fsync` on a file system without it. Why not Lean: C: fcntl
   and fsync on a descriptor are POSIX and Darwin calls the toolchain does not reach; when to call
   it is Lean's. Licence: Apache-2.0. Defines `ideil_fd_flush_to_disk`.
+
+: `c/ideil_save.c` (code)
+
+  The system calls of a checked save for `Ideil/Rt/IO.lean` (`Ideil.Rt.IO.writeChecked`): an
+  exclusive create (`O_CREAT`, `O_EXCL`), an open for writing in place, ftruncate, the permission
+  bits, ACL and extended attributes of the old file put on its replacement (fchmod, fcopyfile
+  without the times), an atomic swap of two names (`renamex_np` with `RENAME_SWAP`, renameat2 with
+  `RENAME_EXCHANGE`), realpath and access(`W_OK`). One call per wrapper; every decision is Lean's.
+  Why not Lean: C: `O_EXCL`, `renamex_np`, fcopyfile, fchmod, ftruncate, realpath and access have
+  no binding in the toolchain's runtime, and `c/ideil_sys.c` had no room under the 100-line rule.
+  Licence: Apache-2.0. Defines `ideil_sys_open_excl`, `ideil_sys_open_in_place`,
+  `ideil_sys_ftruncate`, `ideil_fd_copy_meta`, `ideil_sys_rename_swap`, `ideil_sys_realpath`,
+  `ideil_sys_writable`.
 
 : `c/ideil_rmtree.c` (code)
 
@@ -241,11 +254,14 @@ file := "GUI-shims-C-raylib"
 
 : `c/ideil_gui_image.c` (code)
 
-  Image tabs: Lean (View.images) says which file goes in which rectangle at what scale; this keeps
-  the frame's list, an 8-entry LRU texture cache, and draws inside `ideil_gui_end`'s MAIN. Why not
-  Lean: C: raylib's Texture2D and Rectangle pass by value, drawn in the same frame as the canvas.
-  Licence: Apache-2.0. Defines `ideil_gui_image_clear`, `ideil_gui_image`, `load_regular`,
-  `texture`, `ideil_gui_replay_images`, `ideil_gui_image_px`, `ideil_gui_images_unload`.
+  Image tabs: Lean (View.images) says which picture goes in which rectangle at what scale; this
+  keeps the frame's list, an 8-entry LRU texture cache, and draws inside `ideil_gui_end`'s MAIN. An
+  image tab's picture is decoded from the bytes Lean read and hashed (`ideil_gui_image_put`, keyed
+  by their SHA-256), never read again here; the Welcome logo is loaded by path. Why not Lean: C:
+  raylib's Texture2D and Rectangle pass by value, drawn in the same frame as the canvas. Licence:
+  Apache-2.0. Defines `ideil_gui_image_clear`, `find`, `ideil_gui_image`, `load_regular`, `slot`,
+  `texture`, `ideil_gui_image_put`, `ideil_gui_replay_images`, `ideil_gui_image_px`,
+  `ideil_gui_images_unload`.
 
 : `c/ideil_gui_imgmem.c` (code)
 
@@ -619,7 +635,8 @@ file := "Build-bundle-and-gate-scripts"
   scripts with the standard library, and the gate must run without building anything. Licence:
   Apache-2.0. Defines `read`, `join_string_gaps`, `load_registry`, `strip_code`, `split_row`,
   `load_matrix`, `split_refs`, `Tests`, `asserting`, `check_cells`, `check_matrix`,
-  `harness_tokens`, `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`, `main`.
+  `harness_tokens`, `scan_lean_checks`, `cmd_refs_in`, `suggest`, `missing`, `main`, `name_words`,
+  `unit_name_error`, `selftest`.
 
 : `scripts/feature-coverage.sh` (code)
 
@@ -2601,6 +2618,13 @@ file := "Manual"
   The index of the theorems about each IDEiL module, written by `scripts/proofs-check.sh` --update;
   `scripts/api-coverage.sh` adds a line from it to each such module's API page. Why not Lean: A
   table read by a shell gate. Licence: Apache-2.0.
+
+: `manual/proved-subjects.tsv` (data)
+
+  Each theorem of proofs/ with the IDEiL definitions its statement mentions, written by
+  `scripts/proofs-check.sh` --update; lake exe ideil-reach check reads it to check each theorem
+  against what the shipped programs run. Why not Lean: A table read by a Lean gate from another
+  Lake package's output. Licence: Apache-2.0.
 
 
 # Configuration

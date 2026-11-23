@@ -64,6 +64,7 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
       (s1.modifyDoc fun d => { d with closeAfterSave := true }, c.push .save)
     | _ => (s0, #[.save])
   | .overwrite => (s0.setOverwriteArmed true, #[.save])
+  | .saveAsReplace p found => (s0, #[.saveAs p (.ofFound found)])
   -- the revert keeps the tab
   | .revert => (s0.setOverwriteArmed false |>.clearCloseAfterSave, #[.checkDisk false true])
   | .replaceAll => (s0.setSearch fun st => { st with phase := .idle }).doReplace

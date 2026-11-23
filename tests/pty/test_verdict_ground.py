@@ -467,7 +467,7 @@ class VerdictGroundTest(unittest.TestCase):
         with open(a, "wb") as f:
             f.write(b"theorem t : 1 + 1 = 3 := rfl -- \xff\xfe\n")
         app.wait_until(lambda x: marks(x, ["A.lean"])[0] != "✓✓", "the tick taken back", timeout=8)
-        app.wait_for(r"A\.lean: the file changed on disk and cannot be read", timeout=8)
+        app.wait_for(r"A\.lean: the file on disk can no longer be read", timeout=8)
         for _, st in watch(app, ["A.lean"], 4.0):
             self.assertNotEqual(st, ("✓✓",), "the tick came back over a file that cannot be read")
         self.assertRegex(app.row(0), r"A\.lean\*", "the tab keeps its text as unsaved changes")

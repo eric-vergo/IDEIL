@@ -11,6 +11,7 @@ import IdeilGui.Palette
 import IdeilGui.Probe
 import Ideil.Core.Path
 import Ideil.Rt.TestHooks
+import Ideil.UI.App.ImageStore
 
 /-!
 # The raylib backend
@@ -319,9 +320,15 @@ opaque rlShotOverlay (base over : @& String) (same : Bool) (x y w h : UInt32) : 
 opaque rlDeco (kind a b c d e color flags : UInt32) : IO Unit
 /-- Empties the frame's image list (image tabs, replayed after the decorations). Main thread. -/
 @[extern "ideil_gui_image_clear"] opaque rlImageClear : IO Unit
-/-- Adds one image of the frame (at most 64): the file at `path` in the rectangle `x y w h` (cells,
-or points with `scale` bit 15) at `scale` percent (bits 0–14). Main thread. -/
-@[extern "ideil_gui_image"] opaque rlImage (path : @& String) (x y w h scale : UInt32) : IO Unit
+/-- Adds one image of the frame (at most 64): the picture stored as `key` (`rlImagePut`) in the
+rectangle `x y w h` (cells, or points with `scale` bit 15) at `scale` percent (bits 0–14);
+`true` when that key is stored (else nothing is drawn for it until it is). Main thread. -/
+@[extern "ideil_gui_image"] opaque rlImage (key : @& String) (x y w h scale : UInt32) : IO Bool
+/-- Decodes `bytes` (an image file's bytes as the shell read and hashed them) as the format of
+extension `ext` and stores the picture as `key`, unless that key is stored already; bytes that do
+not decode store no picture. Main thread. -/
+@[extern "ideil_gui_image_put"]
+opaque rlImagePut (key ext : @& String) (bytes : @& ByteArray) : IO Unit
 
 /-! ### The backend's state -/
 
@@ -652,8 +659,14 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   hasDialogs := return !(← Ideil.Rt.TestHooks.flag .guiNoDialogs)
   pollOpen := rlOpenPoll
   imageClear := rlImageClear
-  drawImage d := rlImage d.path d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
-    (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- bit 15: points
+  drawImage d := do
+    let stored ← rlImage d.key d.x.toUInt32 d.y.toUInt32 d.w.toUInt32 d.h.toUInt32
+      (d.scalePct.toUInt32 ||| if d.pt then 0x8000 else 0)  -- bit 15: points
+    -- the picture is decoded from the bytes the probe hashed (`ImageStore`), never read again
+    unless stored do
+      if let some b ← Ideil.UI.ImageStore.find? d.key then
+        let ext := "." ++ ((d.key.splitOn ".").getLast?.getD "png")
+        rlImagePut d.key ext b
   mathFonts := mathFontsDir
   webViewShow i url x y w h := do
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"

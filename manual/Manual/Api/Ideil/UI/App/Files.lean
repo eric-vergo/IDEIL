@@ -35,6 +35,8 @@ tag := "api-Ideil.UI.App.Files-types"
 
 {apiDecl Ideil.UI.CopyResult}
 
+{apiDecl Ideil.UI.ImageRead}
+
 {apiDecl Ideil.UI.Uncopied}
 
 {apiDecl Ideil.UI.CopyPlan}
@@ -68,7 +70,11 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.manifestLevels}
 
+{apiDecl Ideil.UI.manifestFolders}
+
 {apiDecl Ideil.UI.imageVerdict}
+
+{apiDecl Ideil.UI.readImage}
 
 {apiDecl Ideil.UI.probeImage}
 
@@ -80,7 +86,19 @@ tag := "api-Ideil.UI.App.Files-defs"
 
 {apiDecl Ideil.UI.checkingImages}
 
+{apiDecl Ideil.UI.imageStampOf}
+
+{apiDecl Ideil.UI.imageStamps}
+
 {apiDecl Ideil.UI.startImageProbe}
+
+{apiDecl Ideil.UI.imagePollMs}
+
+{apiDecl Ideil.UI.imagePollLast}
+
+{apiDecl Ideil.UI.shownImages}
+
+{apiDecl Ideil.UI.pollImages}
 
 {apiDecl Ideil.UI.syncImageProbes}
 
@@ -121,10 +139,6 @@ tag := "api-Ideil.UI.App.Files-defs"
 {apiDecl Ideil.UI.quitKeeping}
 
 {apiDecl Ideil.UI.scheduleRecovery}
-
-{apiDecl Ideil.UI.unreadableText}
-
-{apiDecl Ideil.UI.unreadableDoc}
 
 {apiDecl Ideil.UI.checkDisk}
 

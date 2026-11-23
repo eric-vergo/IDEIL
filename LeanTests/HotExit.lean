@@ -95,15 +95,21 @@ def modeOf (p : System.FilePath) : IO String := do
     { cmd := "stat", args := #["-f", "%Lp", p.toString] } | return "?"
   return o.stdout.trimAscii.toString
 
-/-- `writeDurable` with a stand-in that throws at `step`; whether it threw. -/
-def failingAt (step : String) (p : System.FilePath) (text : String) : IO Bool := do
+/-- `writeDurable` with a stand-in that throws at `step`: `none` when it threw, else whether it
+says the folder's entry was flushed. -/
+def failingAt (step : String) (p : System.FilePath) (text : String) : IO (Option Bool) := do
   Ideil.Rt.TestHooks.durableStandIn.set (some fun s =>
     if s == step then throw (IO.userError s!"stand-in: power cut at {s}") else pure ())
   try
-    Ideil.Rt.IO.writeDurable p text.toUTF8
-    return false
-  catch _ => return true
+    return some (← Ideil.Rt.IO.writeDurable p text.toUTF8)
+  catch _ => return none
   finally Ideil.Rt.TestHooks.durableStandIn.set none
+
+/-- The temporary files of writes beside `p` (none may be left). -/
+def tempsBeside (p : System.FilePath) : IO (Array String) := do
+  let some d := p.parent | return #[]
+  let base := p.fileName.getD ""
+  return (← Ideil.Rt.IO.listDir d).filter (Ideil.Rt.IO.isDurableTemp base)
 
 /-- The write path, a step at a time. -/
 def durableChecks (check : Check) : IO Unit := withTempDir fun tmp => do
@@ -114,30 +120,81 @@ def durableChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   Ideil.Project.Recovery.write p "one\n"
   check "durable: written, flushed, renamed (mode 0600, no temporary file left)"
     ((← IO.FS.readFile p) == "one\n" && (← modeOf p) == "600" &&
-      !(← (Ideil.Rt.IO.durableTemp p).pathExists)) (← modeOf p)
+      (← tempsBeside p).isEmpty) (← modeOf p)
   -- the order of the steps
   let steps ← IO.mkRef (#[] : Array String)
   Ideil.Rt.TestHooks.durableStandIn.set (some fun s => steps.modify (·.push s))
-  Ideil.Rt.IO.writeDurable p "two\n".toUTF8
+  discard <| Ideil.Rt.IO.writeDurable p "two\n".toUTF8
   Ideil.Rt.TestHooks.durableStandIn.set none
   check "durable: the data flushed, then renamed, then the folder's entry flushed"
     ((← steps.get) == #["data", "rename", "dir"]) s!"{← steps.get}"
   for step in #["data", "rename"] do
-    let threw ← failingAt step p "three\n"
+    let r ← failingAt step p "three\n"
     check s!"durable: a failure at {step}: reported, the earlier copy whole, no temporary file"
-      (threw && (← IO.FS.readFile p) == "two\n" && !(← (Ideil.Rt.IO.durableTemp p).pathExists))
-      s!"{threw} {(← IO.FS.readFile p).quote}"
-  -- after the rename the copy is the new one, even when the folder's flush fails
-  let threw ← failingAt "dir" p "four\n"
-  check "durable: a failure at the folder's flush: reported, the copy already the new one"
-    (threw && (← IO.FS.readFile p) == "four\n") ""
+      (r.isNone && (← IO.FS.readFile p) == "two\n" && (← tempsBeside p).isEmpty)
+      s!"{r} {(← IO.FS.readFile p).quote}"
+  -- after the rename the copy is the new one, even when the folder's flush fails: said as such
+  let r ← failingAt "dir" p "four\n"
+  check "durable: a failure at the folder's flush: the copy already the new one, said as not \
+      flushed (no error: the old contents are gone)"
+    (r == some false && (← IO.FS.readFile p) == "four\n") s!"{r}"
+  -- two writes of one file never share a temporary name
+  let t1 ← Ideil.Rt.IO.durableTemp p
+  let t2 ← Ideil.Rt.IO.durableTemp p
+  check "durable: every write has its own temporary name" (t1 != t2) s!"{t1} {t2}"
+  -- a temporary file at the name a write is given is never written through or replaced
+  IO.FS.writeFile t1 "someone else's\n"
+  let threw ← try discard (Ideil.Rt.IO.writeDurable p "five\n".toUTF8 (some t1)); pure false
+    catch _ => pure true
+  check "durable: an existing file at the temporary name is refused, not written"
+    (threw && (← IO.FS.readFile t1) == "someone else's\n" && (← IO.FS.readFile p) == "four\n") ""
+  IO.FS.removeFile t1
   -- a crash between the write and the rename leaves a temporary file: never read as a copy
-  IO.FS.writeFile (Ideil.Rt.IO.durableTemp p) "half"
+  IO.FS.writeFile (d / ".c.1-0.tmp") "half"
   let names := (← Ideil.Project.Recovery.scan d).map (·.1.fileName.getD "")
   check "durable: a crash's leftover temporary file is not read as a copy" (names == #["c"])
     s!"{names}"
   -- the folder holds this user's files only
   check "durable: the recovery folder is 0700" ((← modeOf d) == "700") (← modeOf d)
+  -- a damaged copy set aside never replaces one set aside before, and is never deleted
+  let x := d / "x"
+  IO.FS.writeFile x "second damaged\n"
+  IO.FS.writeFile (x.toString ++ ".bad") "first damaged\n"
+  Ideil.Project.Recovery.setAside x
+  check "set aside: an earlier .bad is kept, the copy takes the next free name"
+    ((← IO.FS.readFile (x.toString ++ ".bad")) == "first damaged\n" &&
+      (← IO.FS.readFile (x.toString ++ ".2.bad")) == "second damaged\n" && !(← x.pathExists))
+    ""
+  let y := d / "y"
+  IO.FS.writeFile y "damaged\n"
+  IO.setAccessRights d { user := { read := true, execution := true } }
+  Ideil.Project.Recovery.setAside y
+  IO.setAccessRights d { user := { read := true, write := true, execution := true } }
+  check "set aside: a copy that cannot be renamed stays where it is (never deleted)"
+    ((← IO.FS.readFile y) == "damaged\n") ""
+  IO.FS.removeFile y
+  -- a leftover temporary file of a write that never finished goes once it is old
+  let old := d / ".c.5-0.tmp"
+  IO.FS.writeFile old "half"
+  Ideil.Project.Recovery.dropStaleTemp old ((← Ideil.Project.Recovery.nowSeconds) + 3600)
+  let young := d / ".c.6-0.tmp"
+  IO.FS.writeFile young "half"
+  Ideil.Project.Recovery.dropStaleTemp young (← Ideil.Project.Recovery.nowSeconds)
+  check "durable: an old leftover temporary file is removed, a young one (a write in progress) kept"
+    (!(← old.pathExists) && (← young.pathExists)) ""
+  IO.FS.removeFile young
+  -- the copy of a file named like a temporary file (`notes.tmp`) is a copy: an old one stays
+  let tmpNamed := d / "0123456789abcdef-notes.tmp"
+  IO.FS.writeFile tmpNamed "a copy\n"
+  discard <| IO.Process.output
+    { cmd := "touch", args := #["-t", "202001010000", tmpNamed.toString] }
+  let saved ← Ideil.Project.Recovery.dirOverride.get
+  Ideil.Project.Recovery.dirOverride.set (some d)
+  try discard <| Ideil.Project.Recovery.loadFor "/p"
+  finally Ideil.Project.Recovery.dirOverride.set saved
+  check "durable: an old copy of a file whose name ends in .tmp is never removed as a leftover"
+    ((← IO.FS.readFile tmpNamed) == "a copy\n") ""
+  IO.FS.removeFile tmpNamed
   -- what a copy costs the writing task (the delay before a copy is chosen against it)
   let small := String.ofList (List.replicate 1000 'x')
   let big := String.ofList (List.replicate 7000000 'y')

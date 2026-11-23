@@ -459,18 +459,23 @@ structure Walk where
   bytes : Nat := 0
   /-- The paths not read, with why. -/
   odd : Array (String × String) := #[]
+  /-- The entries looked at so far: files, folders and the others (bounded by `maxFiles`). -/
+  seen : Nat := 0
 
 /-- Walk `root`'s folder `rel` (`""` for `root` itself) without following a symbolic link, leaving
-out the paths `skip` names (and what is below them). -/
+out the paths `skip` names (and what is below them). At most `maxFiles` entries are looked at in
+all (folders and entries left out count); a bundle with more is refused. -/
 def walk (root : System.FilePath) (skip : String → Bool) (rel : String := "")
     (depth : Nat := 0) (acc : Walk := {}) : IO Walk := do
   let mut acc := acc
   let dir := if rel.isEmpty then root else root / rel
-  for e in ← listDir dir do
+  -- a folder's listing reads no more names than are left of the budget
+  let (names, more) ← listDirMax dir (maxFiles - min maxFiles acc.seen)
+  if more then throw (IO.userError s!"the app holds more than {maxFiles} entries")
+  for e in names do
     let r := if rel.isEmpty then e else s!"{rel}/{e}"
+    acc := { acc with seen := acc.seen + 1 }
     if skip r then continue
-    if acc.files.size + acc.odd.size ≥ maxFiles then
-      throw (IO.userError s!"the app holds more than {maxFiles} files")
     let st ← try some <$> lstat (root / r) catch _ => pure none
     match (st.map (·.kind) : Option Kind) with
     | some .file =>

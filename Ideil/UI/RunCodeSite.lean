@@ -298,7 +298,8 @@ def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool 
       (!p.endsWith ".lean" || (!challenge.isEmpty && p == challenge))
   if cmds.any (· matches .saveAll) then
     s.allDocs.any fun d => d.doc.dirty && counts d.doc.path.toString
-  else cmds.any (· matches .save) && counts s.doc.path.toString
+  else (cmds.any (· matches .save) && counts s.doc.path.toString) ||
+    cmds.any fun | .saveAs p _ => counts p.toString | _ => false
 
 /-- Update hook: a root with a detected blueprint but no site is asked whether it is a Verso
 one (once, on a tick: the blueprint mirror is applied there); the end of a Lake build while the

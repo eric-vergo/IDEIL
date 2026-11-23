@@ -250,8 +250,8 @@ generation: `Δ` while hidden, checked when shown); a modified one keeps its tex
 file is gone keeps its text as unsaved changes ("NAME: file deleted on disk (Save writes it again)"), so
 nothing says of it that a saved version was checked; one whose file changed and can no longer be read (not
 UTF-8, too large, no longer a regular file) keeps its text as unsaved changes at a new generation and says so
-once ("NAME: the file changed on disk and cannot be read (WHY); the tab keeps its text as unsaved changes",
-`App.unreadableDoc`). The re-check runs after a save from IDEiL and after an open or a new run of the engine,
+once ("NAME: the file on disk can no longer be read (WHY); the tab keeps its text", `RunDisk.failedDoc`,
+`RunDisk.failedText`), and its next save asks before overwriting. The re-check runs after a save from IDEiL and after an open or a new run of the engine,
 so a reloaded file ends at the dash until it is saved here or its engine starts again. A generation is a
 version in time, not a content: a hidden tab reloaded with the very text its engine holds is handed to the
 engine like any other new text (`sendHidden`), and its tick returns only after a new re-check.

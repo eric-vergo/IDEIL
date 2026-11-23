@@ -146,7 +146,7 @@ def Cmd.effect : Cmd → Effect
   | .blueprint op => op.effect
   | .io job => job.effect
   | .openUrl _ => .tool
-  | .save | .saveAll | .quit | .redraw | .docChanged | .setClipboard _ | .requestPaste
+  | .save | .saveAs .. | .saveAll | .quit | .redraw | .docChanged | .setClipboard _ | .requestPaste
   | .setTitle _ | .openFile .. | .docSwitched | .checkDisk .. => .inProcess
 
 /-- Whether trust `t` lets `e` run: restricted mode refuses the effects that run the folder's

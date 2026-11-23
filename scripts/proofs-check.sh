@@ -11,17 +11,19 @@
 # and accept the clean one), then checks every
 # declaration's axioms against the allow-list, every theorem's docstring and the sources for what
 # the rule bans (lake exe ideil-proofs-check), and compares the files it generates with the
-# committed ones: the manual's chapter manual/Manual/ProvedProperties.lean and the index
-# manual/proved.tsv that scripts/api-coverage.sh reads.
+# committed ones: the manual's chapter manual/Manual/ProvedProperties.lean, the index
+# manual/proved.tsv that scripts/api-coverage.sh reads, and manual/proved-subjects.tsv (each
+# theorem's IDEiL definitions), from which `lake exe ideil-reach check` checks that a shipped
+# program runs what each theorem is about.
 #   bash scripts/proofs-check.sh            the gate
-#   bash scripts/proofs-check.sh --update   build, re-check, check, and write the two generated files
+#   bash scripts/proofs-check.sh --update   build, re-check, check, and write the three generated files
 # Toolchain: the pinned one, from scripts/env.sh, by full path (lake and leanexport in
 # $IDEIL_SUITE_TOOLCHAIN_DIR/bin; leanexport with LEAN_SYSROOT set to that folder, or it would start
 # a `lean` from PATH): elan's proxies are never called, so nothing is downloaded, and the script
 # fails when env.sh fails. The root's `ideil-engine` is built for the check. Environment: LAKE
 # overrides the lake. Writes proofs/.lake, the root's .lake (the package requires IDEiL by path, so
 # a stale IDEiL module is rebuilt there) and a scratch directory (mktemp); --update also writes the
-# two generated files.
+# three generated files.
 # Exit status: 0 when the gate passes, 1 on a missing toolchain, a failed build, re-check, check,
 # self-test or a stale generated file, 2 on a bad option.
 # Shell, not Lean: it chains lake builds of a second Lake package and compares files; the checking
@@ -37,7 +39,7 @@ update=0
 for a in "$@"; do
   case "$a" in
     --update) update=1 ;;
-    -h|--help) sed -n '4,27p' "$0"; exit 0 ;;
+    -h|--help) sed -n '4,30p' "$0"; exit 0 ;;
     *) echo "usage: $0 [--update]" >&2; exit 2 ;;
   esac
 done
@@ -45,6 +47,7 @@ scratch="$(mktemp -d /tmp/ideil-proofs.XXXXXX)"
 trap 'rm -rf "$scratch"' EXIT
 chapter=manual/Manual/ProvedProperties.lean
 index=manual/proved.tsv
+subjects=manual/proved-subjects.tsv
 
 # step NAME CMD...: runs CMD in proofs/, prints its output's last lines, and exits 1 when it fails.
 step() {
@@ -117,11 +120,12 @@ step check "$lake" exe ideil-proofs-check --out "$scratch/out"
 if [ $update = 1 ]; then
   cp "$scratch/out/ProvedProperties.lean" "$root/$chapter"
   cp "$scratch/out/proved.tsv" "$root/$index"
-  echo "proofs: wrote $chapter and $index"
+  cp "$scratch/out/proved-subjects.tsv" "$root/$subjects"
+  echo "proofs: wrote $chapter, $index and $subjects"
   exit 0
 fi
 stale=0
-for f in "$chapter" "$index"; do
+for f in "$chapter" "$index" "$subjects"; do
   if ! diff -u "$root/$f" "$scratch/out/$(basename "$f")" >"$scratch/diff.txt" 2>&1; then
     head -n 40 "$scratch/diff.txt"
     echo "proofs: $f is stale; run bash scripts/proofs-check.sh --update"

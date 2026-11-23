@@ -59,7 +59,7 @@ private def pseudoSaveTests (check : Check) : IO Unit := do
     for name in ["<Welcome>", "<Color Theme>"] do
       let d : Ideil.Core.Document := { path := dir / name, displayName := name }
       let threw ← try
-          discard <| d.save (Ideil.Core.Buffer.ofLines #["typed"]) (force := true)
+          discard <| d.save (Ideil.Core.Buffer.ofLines #["typed"]) .absent
           pure false
         catch _ => pure true
       check s!"Document.save refuses {name} and writes nothing"

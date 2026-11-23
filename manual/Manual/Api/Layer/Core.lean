@@ -19,6 +19,7 @@ import Manual.Api.Ideil.Core.Num
 import Manual.Api.Ideil.Core.Path
 import Manual.Api.Ideil.Core.PathFill
 import Manual.Api.Ideil.Core.Regex
+import Manual.Api.Ideil.Core.SaveCheck
 import Manual.Api.Ideil.Core.Text
 import Manual.Api.Ideil.Core.Undo
 import Manual.Api.Ideil.Core.Url
@@ -56,6 +57,7 @@ module's docstring:
 * {ref "api-Ideil.Core.Path"}[`Ideil.Core.Path`] — Path helpers (pure, no file system)
 * {ref "api-Ideil.Core.PathFill"}[`Ideil.Core.PathFill`] — Filling SVG paths
 * {ref "api-Ideil.Core.Regex"}[`Ideil.Core.Regex`] — Regular expressions without backtracking
+* {ref "api-Ideil.Core.SaveCheck"}[`Ideil.Core.SaveCheck`] — May a save write?
 * {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`] — Small string helpers
 * {ref "api-Ideil.Core.Undo"}[`Ideil.Core.Undo`] — Undo/redo
 * {ref "api-Ideil.Core.Url"}[`Ideil.Core.Url`] — URL text
@@ -90,6 +92,8 @@ module's docstring:
 {include 1 Manual.Api.Ideil.Core.PathFill}
 
 {include 1 Manual.Api.Ideil.Core.Regex}
+
+{include 1 Manual.Api.Ideil.Core.SaveCheck}
 
 {include 1 Manual.Api.Ideil.Core.Text}
 

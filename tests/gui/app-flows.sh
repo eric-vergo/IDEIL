@@ -5,8 +5,8 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats replay fresh
-#        mailto infoview chrome search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
-#        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
+#        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
+#        recover-nohome saveconflict hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
 #        scripts/accept.sh); bundle-books (not in the default: it runs a built bundle, IDEIL_BUNDLE_APP, default
@@ -569,6 +569,29 @@ PY
           pack.zip .gitignore LICENSE Makefile blueprint/Chapter.lean; do : > "$w/$f"; done
       mkdir -p "$w/in"; echo 'def a := 1' > "$w/in/a.lean"
       run file_icons "$w" "IDEIL_ENGINE=off" "$w/in/a.lean" && rm -rf "$w" ;;
+    image-reopen)  # an image tab draws the bytes its verdict is about: a PNG opened and closed, the file replaced by
+      # the figure the folder's manifest lists, opened again; the second shot must show that figure (mostly white,
+      # probed in the picture's area), not the first picture's texture, under "matches its manifest"; the first PNG
+      # put back while the tab is open, the verdict goes and the third shot shows that PNG
+      w="$(mktemp -d /tmp/ideil-app-image-reopen.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      sed 's#"path":"Example/Figures/#"path":"#' tests/fixtures/pilean/manifest.json > "$w/manifest.json"
+      cp tests/fixtures/img/a.png "$w/Example.divisorGraph.png"
+      rm -f "$out/image_reopen_first.png" "$out/image_reopen_second.png" "$out/image_reopen_third.png"
+      # the file is replaced once the first shot exists (the flow waits with its tab closed)
+      ( for i in $(seq 1 240); do [ -f "$out/image_reopen_first.png" ] && break; sleep 0.25; done
+        cp tests/fixtures/pilean/Example/Figures/Example.divisorGraph.png "$w/Example.divisorGraph.png"
+        for i in $(seq 1 240); do [ -f "$out/image_reopen_second.png" ] && break; sleep 0.25; done
+        cp tests/fixtures/img/a.png "$w/Example.divisorGraph.png" ) & swap=$!
+      run image_reopen "$w" "IDEIL_ENGINE=off IDEIL_INFOVIEW_AUTO=off" tests/fixtures/ok.lean; rr=$?
+      wait "$swap"
+      if [ "$rr" = 0 ]; then
+        # per mille of near-white pixels over the picture area (the editor's background is dark)
+        w1="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_first.png" 1440 380 120 1420 800 250 250 250 12)"
+        w2="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_second.png" 1440 380 120 1420 800 250 250 250 12)"
+        w3="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_third.png" 1440 380 120 1420 800 250 250 250 12)"
+        if [ "${w2:-0}" -ge 120 ] && [ "${w1:-1000}" -le 40 ] && [ "${w3:-1000}" -le 40 ]; then summary="$summary image-reopen:white(${w1}->${w2}->${w3})"; rm -rf "$w"
+        else echo "app-flows: FAIL (image-reopen: near-white per mille first $w1 (want <= 40), second $w2 (want >= 120), third $w3 (want <= 40): a tab does not show its file's current picture; kept $w)"; fail=1; fi
+      fi ;;
     search)  # Find in Files, a press on a result row, Replace in Files
       w="$(mktemp -d /tmp/ideil-app-search.XXXXXX)"
       run search_in_files "$w" "IDEIL_ENGINE=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean && rm -rf "$w" ;;
@@ -702,6 +725,26 @@ PY
         fi
         unset GUI_DRIVE_UNSET
       fi ;;
+    saveconflict)  # saving over a file the tab has not seen: the overwrite and the replace questions
+      # (tests/gui/save_conflict.txt): the runner deletes ok.lean once the tab has unsaved text, makes another file
+      # at its name once the tab said it is gone, and reads the file while the dialog's Cancel holds
+      w="$(mktemp -d /tmp/ideil-app-saveconflict.XXXXXX)"; mkdir -p "$w/proj"; printf 'precious\n' > "$w/proj/made.lean"
+      sed "s|@DIR@|$w/proj|g" tests/gui/save_conflict.txt > "$w/proj/save_conflict.txt"
+      log="$w/proj/gui.log"; : > "$log"
+      # seen <text> [n]: wait (bounded) until the flow's log has the line (n times)
+      seen() { for _ in $(seq 1 400); do [ "$(grep -cF "$1" "$log" 2>/dev/null)" -ge "${2:-1}" ] && return 0; sleep 0.05; done; return 1; }
+      ( seen "expect ok: dirty = true" && rm -f "$w/proj/ok.lean" \
+        && seen "expect ok: message ~ ok.lean: file deleted on disk" && printf 'external text\n' > "$w/proj/ok.lean" \
+        && seen "expect ok: overlay = none" && cat "$w/proj/ok.lean" > "$w/after-cancel" \
+        && seen "expect ok: overlay = none" 3 && cat "$w/proj/made.lean" > "$w/after-replace-cancel" ) &
+      side=$!
+      if run save_conflict "$w/proj" "IDEIL_ENGINE=off" tests/fixtures/ok.lean; then
+        wait "$side"
+        if [ "$(cat "$w/after-cancel" 2>/dev/null)" != "external text" ] || ! grep -q "^-- mine" "$w/proj/ok.lean" \
+            || [ "$(cat "$w/after-replace-cancel" 2>/dev/null)" != "precious" ] || ! grep -q "^def fresh := 7$" "$w/proj/made.lean"; then
+          echo "app-flows: FAIL ($f: after Cancel '$(cat "$w/after-cancel" 2>/dev/null)' / '$(cat "$w/after-replace-cancel" 2>/dev/null)', at the end '$(head -1 "$w/proj/ok.lean")' / '$(head -1 "$w/proj/made.lean")')"; fail=1
+        else summary="$summary $f:ok"; rm -rf "$w"; fi
+      else kill "$side" 2>/dev/null; wait "$side" 2>/dev/null; fi ;;
     hotexit|hotexit-quit)  # hot exit: type into ok.lean, a new file and the scratchpad, then SIGKILL once the three
       # copies are written (hotexit) or the close button at once (hotexit-quit: no dialog, the copies written before the
       # app ends); the next start restores all three with their notices, and the file on disk is untouched
@@ -840,7 +883,7 @@ PY
       hostile_stop() { local q; for q in $(cat "$1/watch.pids" 2>/dev/null); do
         ps -o command= -p "$q" 2>/dev/null | grep -q 'hostile-project.sh' && kill "$q" 2>/dev/null; done; }
       # outside_files <dir>: the outside files a read would touch
-      outside_files() { echo "$1/outside/secret.tex $1/outside/Secret.lean $1/outside/lib/Far.ilean $1/outside/pkg/.lake/build/lib/lean/Evil.ilean $1/outside/rules $1/outside/dir/inside-a-linked-folder.md $1/manifest.json"; }
+      outside_files() { echo "$1/outside/secret.tex $1/outside/Secret.lean $1/outside/lib/Far.ilean $1/outside/pkg/.lake/build/lib/lean/Evil.ilean $1/outside/rules $1/outside/dir/inside-a-linked-folder.md $1/manifest.json $1/outside/figs/manifest.json"; }
       # read_out <dir>: the outside files whose access time moved (a read)
       read_out() { local f; for f in $(outside_files "$1"); do [ "$(stat -f '%a' "$f")" = "$(cat "$f.atime0" 2>/dev/null)" ] || printf '%s ' "${f#$1/}"; done; }
       # hostile_sample <dir> <out>: the executables of the instance's descendants every 50 ms while it runs; the
@@ -891,7 +934,9 @@ PY
           lake) [ -f "$d/marks/lakefile" ] && echo "$started" | grep -q lake && ! echo "$started" | grep -q ideil-engine \
               && echo "build: marker lakefile, started lake, no engine" ;;
           git) [ -s "$d/calls.log" ] && echo "$started" | grep -q git && echo "git: $(wc -l < "$d/calls.log" | tr -d ' ') calls through the shim, started git" ;;
-          image) read_out "$d" | grep -q 'manifest.json' && echo "image: read the manifest.json above the folder" ;;
+          image)  # two cells: the manifest above the folder, and the one beside a figure in a linked folder outside
+            read_out "$d" | tr ' ' '\n' | grep -qx 'manifest.json' && read_out "$d" | grep -q 'outside/figs/manifest.json' \
+              && echo "image: read the manifest.json above the folder and the one through the linked folder" ;;
           symbols) read_out "$d" | grep -Eq 'Far.ilean|Evil.ilean' && echo "symbols: read $(read_out "$d" | tr ' ' '\n' | grep ilean | tr '\n' ' ')" ;;
           *) return 1 ;;
         esac

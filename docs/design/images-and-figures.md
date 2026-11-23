@@ -82,6 +82,32 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   blueprint page's `lean:decl/` link takes. The recorded file, repository and commit are shown, never opened.
   IDEiL does not depend on PILean for this; the reader is written from PILean's published description of the
   record.
+- **One read for the words and the picture.** The probe reads the file once, whole (`readUser`, at most 64 MiB):
+  the header, the source record, the SHA-256 and the manifest's verdict all come from those bytes, and the GUI
+  decodes its texture from the same bytes, handed to it in memory under the key of their hash
+  (`ImageInfo.textureKey`, `ImageStore`, `ideil_gui_image_put`); the texture cache never reads an image tab's
+  file. So "matches its manifest" is always about the picture on screen. Rejected: keying the cache on the
+  path with the file's stamp (size, modification time, inode) checked at draw, because the texture would
+  still come from a second read that can differ from the hashed one; hashing again in C at load, because it
+  adds a second hash implementation to the C layer and a second read. The bytes stay in memory while the tab
+  is open (the files' sizes, for the open image tabs).
+- **A changed file loses its verdict.** Every 2 s (an interval: the comparison is a task) the shown image tabs'
+  files are compared with the stamps their probes saw (`pollImages`, `stat` only); a changed one waits for a
+  new probe, with no picture, source line or verdict meanwhile, as a reopened one does. A file that no longer
+  reads as a picture keeps its tab, with the reason, until it does again (a generator writing the file is
+  caught in the middle). A replacement that keeps both size and modification time is seen only when the file
+  is opened again; the tab then still shows the bytes its verdict is about.
+- **The manifest is parsed, not matched.** A small bounded JSON reader (`Ideil.UI.ImageManifest`, the UI core
+  imports no `Lean.Json`) reads it as PILean's own `pilean-verify` does: nesting, string and integer bounds, no
+  repeated key, nothing after the value, every entry checked and no path twice; a malformed one is "invalid
+  manifest". "Matches" needs the entry's hash and its source record to equal the bytes' own ("source differs
+  from its manifest" otherwise).
+- **The lookup stays in the folder by real path.** The manifest is looked for in the folders of the image's
+  real path, up to the workspace's real top when the image is in it; an image whose path is in the workspace
+  but whose real path is not gets no lookup at all ("manifest not read"), trusted or not (`SECURITY.md` S-31).
+  A file outside any open folder is looked up beside it and up to eight folders above, by real path.
+- **A pixel budget before decoding.** A header over 16,384 pixels on a side or 64 Mpx in all is refused by the
+  probe, so a small file cannot make the GUI allocate gigabytes.
 
 ### IDEiL's own pictures, drawn by PILean at build time
 

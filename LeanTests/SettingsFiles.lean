@@ -169,7 +169,8 @@ def writer (ck : Check) : IO Unit := withRtTempDir fun d => do
     Ideil.Rt.TestHooks.durableStandIn.set none
     let t ← Ideil.Rt.IO.readFile f
     let want := if step == "dir" then textOf 'n' 300 else textOf 'o' 100
-    if ok || t != want || !(← tempsBeside f).isEmpty then bad := bad.push step
+    -- after the rename the file is the new one: a failed folder flush is no failed write
+    if ok != (step == "dir") || t != want || !(← tempsBeside f).isEmpty then bad := bad.push step
   ck "settings writer: a failure at the data, rename or folder step leaves a whole file, no temp"
     bad.isEmpty s!"{bad}"
   -- a link is written through

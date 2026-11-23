@@ -24,7 +24,8 @@ other modules of the same fixes).
    added path itself.
 2. **Git's trust subject** (`Ideil.Project.Trust.gitSubject`): for a folder reached through a
    symbolic link, the repository git itself finds from the physical folder (its real parents),
-   not a lexical parent of the link's path.
+   not a lexical parent of the link's path; for a folder 70 levels below the repository's top,
+   that top.
 3. **The prompt says what a folder's trust covers** (`TrustPrompt.body`): one line that trusting a
    folder trusts every folder inside it, for folders and not for files.
 4. **The terminal editor's window title** (`Ideil.Term.Ansi.osc2`): a bidirectional or invisible
@@ -104,6 +105,12 @@ def gitSubject (check : Check) : IO Unit := withRtTempDir fun tmp => do
   let top ← Ideil.Project.Trust.gitTop? (tmp / "proj")
   check "git subject: the prompt names that repository" ((top.map (·.toString)) == some want)
     s!"{top}"
+  -- a folder deeper below the repository's top than any fixed number of steps up
+  let deep := (List.range 70).foldl (fun p _ => p / "d") (tmp / "src" / "repo")
+  IO.FS.createDirAll deep
+  let s ← Ideil.Project.Trust.gitSubject deep
+  check "git subject: 70 folders below the repository's top, that top" (s.toString == want)
+    s!"{s} (want {want})"
 
 /-- 3. What the prompt says a folder's trust covers. -/
 def scope (check : Check) : IO Unit := do

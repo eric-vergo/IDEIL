@@ -171,14 +171,14 @@ directory created for this user only, the file with mode 0600, never through a s
 written to a temporary name, flushed to the disk and renamed into place (`Rt.IO.writeDurable`). -/
 def write (rp : System.FilePath) (text : String) : IO Unit := do
   if let some d := rp.parent then ensureDir d
-  Ideil.Rt.IO.writeDurable rp text.toUTF8
+  discard <| Ideil.Rt.IO.writeDurable rp text.toUTF8
 
 /-- Write the copy `bytes` as `rp` as `write` does, then read it back: this fails unless the file
 now holds exactly `bytes` and they decode as a copy (`Backup.decode`), so a copy the next start
 would refuse is never counted as kept. -/
 def writeChecked (rp : System.FilePath) (bytes : ByteArray) : IO Unit := do
   if let some d := rp.parent then ensureDir d
-  Ideil.Rt.IO.writeDurable rp bytes
+  discard <| Ideil.Rt.IO.writeDurable rp bytes
   let back ← Ideil.Rt.IO.readBytes rp
   unless back == bytes do throw (IO.userError "the copy read back differs from what was written")
   if let .error why := Ideil.UI.Backup.decode back then
@@ -261,11 +261,36 @@ def scan (d : System.FilePath) : IO (Array (System.FilePath × Except String Ide
       | none => .error "no copy")
   return out
 
-/-- Set the copy `p` aside as `<p>.bad` (it is kept for the user to look at, and not read
-again). -/
+/-- The `n`-th name a copy `p` set aside may take: `<p>.bad`, then `<p>.2.bad`, `<p>.3.bad`, …
+(each ends in `.bad`, so none is read as a copy: `isCopyName`). -/
+def asideName (p : System.FilePath) (n : Nat) : System.FilePath :=
+  if n ≤ 1 then p.toString ++ ".bad" else p.toString ++ s!".{n}.bad"
+
+/-- The most names `setAside` tries. -/
+def asideTries : Nat := 100
+
+/-- Set the copy `p` aside under the first free `asideName` (it is kept for the user to look at,
+and not read again), by an exclusive rename: a copy set aside before is never replaced. When no
+name can be taken the copy stays where it is (it is refused again at the next start, and never
+removed). -/
 def setAside (p : System.FilePath) : IO Unit := do
-  try Ideil.Rt.IO.rename p (p.toString ++ ".bad") catch _ =>
-    try Ideil.Rt.IO.remove p catch _ => pure ()
+  for n in [1:asideTries + 1] do
+    try Ideil.Rt.IO.renameExclusive p (asideName p n); return
+    catch _ => continue
+
+/-- How old (seconds) a temporary file of a copy's write (`.<copy>.<clock>-<n>.tmp`,
+`Rt.IO.durableTemp`) is before a start removes it: the write of a process that crashed or was
+killed while it wrote. A copy's own name never starts with a dot (`isCopyName`), so a copy of a
+file whose name ends in `.tmp` is never taken for one. -/
+def staleTempSeconds : Nat := 600
+
+/-- Remove the temporary file `p` of a copy's write when it is older than `staleTempSeconds`
+(`now`, seconds since 1970); a younger one may be another IDEiL's write in progress. -/
+def dropStaleTemp (p : System.FilePath) (now : Nat) : IO Unit := do
+  try
+    let st ← Ideil.Rt.IO.lstat p
+    if st.kind == .file && st.mtimeSec + staleTempSeconds < now then Ideil.Rt.IO.remove p
+  catch _ => pure ()
 
 /-- Seconds since 1970, now. -/
 def nowSeconds : IO Nat := do
@@ -318,6 +343,9 @@ def loadFor (root : String) : IO (Array Ideil.UI.RestoreItem × Array String) :=
   let mut refused := #[]
   let names ← try Ideil.Rt.IO.listDir d catch _ => return (#[], #[])
   for n in names do
+    -- the temporary file of a write that never finished
+    -- (only a dot name: a copy's own name never starts with a dot, whatever its file is called)
+    if n.startsWith "." && n.endsWith ".tmp" then dropStaleTemp (d / n) now
     unless isCopyName n do continue
     let p := d / n
     -- the header alone first: a copy of another workspace is not read further

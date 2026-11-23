@@ -2529,7 +2529,7 @@ def diskUnits (check : Check) : IO Unit :=
         (sh.st.docs[1]!.buf.lines == #["shown"] && sh.st.docs[1]!.doc.dirty &&
           sh.st.docs[1]!.editGen != s1.docs[1]!.editGen &&
           !(sh.st.tabCheck? 1 matches some (.passed _) | some (.elaborated _)) &&
-          (sh.st.message.splitOn "B.lean: the file changed on disk and cannot be read").length ==
+          (sh.st.message.splitOn "B.lean: the file on disk can no longer be read").length ==
             2 &&
           sh2.st.docs[1]!.editGen == sh.st.docs[1]!.editGen)
         s!"{repr (sh.st.tabCheck? 1)} {sh.st.message}"

@@ -192,6 +192,13 @@ root's toolchain and the git packages they share with the root's manifest to be 
   `Undocumented.lean`, `Untitled.lean`, `Replaced.lean`, `EqName.lean`, and `SkipKernel.lean` for the second check)
   must each be refused with the expected reason; `Clean.lean`, `Generated.lean` and `PropInstance.lean` must pass,
   and `Generated.lean`, `EqName.lean` and `PropInstance.lean` must list exactly the expected theorems.
+- What each theorem is about against what the app runs: `scripts/proofs-check.sh` writes each theorem's IDEiL
+  definitions (`manual/proved-subjects.tsv`), and `lake exe ideil-reach check` (`LeanTests/Reach/Theorems.lean`)
+  imports each shipped program's root and requires every theorem to mention a definition that program can run,
+  any other IDEiL definition it mentions being one written to state the property (`specificationDefs`), unless
+  the theorem is named with why in `theoremsNotRun` (`LeanTests/Reach/Allow.lean`: the plain buffer's newline,
+  which only the tests run, and two split-view operations); stale entries fail, and its self-test plants each
+  case.
 - `scripts/toolchain-suites-check.py`: the nested pins (rule H), with its own planted cases.
 - `LeanTests/EditDiff.lean`: the differential editor test that drives the editor through the compiled string
   operations and compares every step with a list-of-characters model, the check on the path the theorems cannot

@@ -2,6 +2,7 @@
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
+import Ideil.Core.SaveCheck
 import Ideil.UI.Commands
 import Ideil.UI.Layout.Cells
 import Ideil.UI.Theme
@@ -43,6 +44,9 @@ inductive DialogAction where
   | save
   /-- Overwrite the file that changed on disk. -/
   | overwrite
+  /-- Save As onto an existing file: replace the file `found` at `p` (`Cmd.saveAs`), which the
+  question named; a file changed once more since is asked about again. -/
+  | saveAsReplace (p : System.FilePath) (found : Ideil.Core.Found)
   /-- Reload the tab from disk, dropping the edits (`Cmd.checkDisk false true`). -/
   | revert
   /-- Replace in Files: run the planned replace. -/

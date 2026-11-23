@@ -966,7 +966,7 @@ def markSaved (s : State) (doc : Document) : State :=
     let abs := Path.absOf doc.path s.tree.cwd
     let ro := FileTree.readOnlyUnder s.tree.root abs
     s.modifyDoc fun d => { d with readOnly := ro, roByWorkspace := ro }
-  let s := s.modifyDoc fun d => { d with restored := none }
+  let s := s.modifyDoc fun d => { d with restored := none, reloadFailed := none }
   -- the Comparator's kept answers of other files may name what this file defined: they describe
   -- an earlier state of the project, so the next audit asks again (an answer still awaited stays)
   let s := { s with auditCache := s.auditCache.filter fun e => !e.ready || e.path == doc.path }

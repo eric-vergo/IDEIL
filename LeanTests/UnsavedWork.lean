@@ -145,7 +145,7 @@ def restoreChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   IO.FS.writeBinFile f (ByteArray.mk #[0x63, 0x61, 0x66, 0xe9, 0x0a])
   let res ← Document.save { tab.doc with path := f } tab.buf
   check "restore: a save asks before overwriting the file (changed on disk)"
-    (match res with | .changedOnDisk => true | _ => false) ""
+    (match res with | .changedOnDisk _ => true | _ => false) ""
   check "restore: the file on disk is untouched"
     ((← IO.FS.readBinFile f) == ByteArray.mk #[0x63, 0x61, 0x66, 0xe9, 0x0a]) ""
   -- a tab that failed to load its file is never given the copy's text

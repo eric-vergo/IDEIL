@@ -7,6 +7,7 @@ import Manual.Meta
 import Ideil.Project.Build
 import Ideil.Engine.Types
 import Ideil.Rt.IO
+import Ideil.Rt.CheckedWrite
 import Ideil.Rt.Pty
 import Ideil.Rt.Net
 import Ideil.Rt.Proc
@@ -101,10 +102,11 @@ appending), `readSome`, `readToEnd`, `writeAll` (looping over short writes), `se
 
 Settings files are written whole to a temporary file of their own, flushed to the disk and renamed
 over the target (see {ref "arch-project-config"}[Settings Files]); that policy lives with the
-settings code, built from {name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable`. Editor documents are
-written in place, after the
-check that the file did
-not change on disk ({ref "arch-core-document"}[Files on Disk]).
+settings code, built from {name Ideil.Rt.IO.writeDurable}`Rt.IO.writeDurable` (a temporary name of
+its own, created exclusively). Editor documents are written by
+{name}`Ideil.Rt.IO.writeChecked` ({file}`c/ideil_save.c`): created exclusively where nothing is, or
+written beside the recorded file and swapped with it in one step, the swap undone when the file it
+moved aside is another one ({ref "arch-core-document"}[Files on Disk]).
 
 # Processes
 %%%
@@ -369,6 +371,12 @@ tag := "arch-rt-modules"
 
   Descriptors, files, directories, metadata, the environment, the clock, processes, pipes, line
   reading, process trees.
+
+: {api}`Ideil.Rt.CheckedWrite`
+
+  The one writer of a user's file: what is at the path ({name}`Ideil.Rt.IO.observe`), and the
+  create, the swap and the write in place that follow the save decision
+  ({name}`Ideil.Rt.IO.writeChecked`, {file}`c/ideil_save.c`).
 
 : {api}`Ideil.Rt.Pty`
 

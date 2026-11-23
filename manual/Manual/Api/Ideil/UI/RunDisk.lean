@@ -21,6 +21,10 @@ shortTitle := "UI.RunDisk"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-editing"}[Editing and Navigation]
 
+*Proved properties:*
+{ref "proved-IdeilProofs.Core.SaveCheck"}[A save never writes over a file it has not seen]:
+`disk_keep_file`
+
 {apiModule Ideil.UI.RunDisk}
 
 # Types
@@ -45,6 +49,10 @@ tag := "api-Ideil.UI.RunDisk-defs"
 
 {apiDecl Ideil.UI.RunDisk.goneDoc}
 
+{apiDecl Ideil.UI.RunDisk.failedText}
+
+{apiDecl Ideil.UI.RunDisk.failedDoc}
+
 {apiDecl Ideil.UI.RunDisk.reloadDoc}
 
 {apiDecl Ideil.UI.RunDisk.untitledName}
@@ -56,6 +64,10 @@ tag := "api-Ideil.UI.RunDisk-defs"
 {apiDecl Ideil.UI.RunDisk.saveAsPath}
 
 {apiDecl Ideil.UI.RunDisk.saveUntitled}
+
+{apiDecl Ideil.UI.RunDisk.adoptPath}
+
+{apiDecl Ideil.UI.RunDisk.replaceDialog}
 
 {apiDecl Ideil.UI.RunDisk.handle}
 

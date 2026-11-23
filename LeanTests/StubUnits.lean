@@ -113,6 +113,7 @@ import LeanTests.RepoHardening
 import LeanTests.ResidentBuilds
 import LeanTests.ResizeMonotonic
 import LeanTests.ResizeScroll
+import LeanTests.SafeSave
 import LeanTests.SameFileRegressions
 import LeanTests.Scaffold
 import LeanTests.ScratchpadPanel
@@ -325,6 +326,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.WebGate.run ck  -- what a web page may make IDEiL do; the toolbar's location
   LocalHardening.run ck  -- a child's long line, an LSP header, controls, recovery copies, the build
   LocalHardening.lineTiming ck  -- a timing unit: a 15 MiB line
+  LeanTests.SafeSave.run ck  -- a save never writes over a file it has not seen
   LeanTests.HotExit.run ck  -- durable recovery copies, the restore at start, quit without a prompt
   LeanTests.UnsavedWork.run ck  -- quit asks about tabs without a copy; dirty deletes ask
   LeanTests.WorkspaceTrust.run ck  -- what an opened folder may make IDEiL run (workspace trust)

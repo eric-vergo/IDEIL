@@ -91,6 +91,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.sysListDir}
 
+{apiDecl Ideil.Rt.IO.sysListDirMax}
+
 {apiDecl Ideil.Rt.IO.sysRemoveTree}
 
 {apiDecl Ideil.Rt.IO.sysPipe}
@@ -181,6 +183,8 @@ tag := "api-Ideil.Rt.IO-defs"
 
 {apiDecl Ideil.Rt.IO.listDir}
 
+{apiDecl Ideil.Rt.IO.listDirMax}
+
 {apiDecl Ideil.Rt.IO.mkdir}
 
 {apiDecl Ideil.Rt.IO.mkdirAll}
@@ -202,6 +206,14 @@ tag := "api-Ideil.Rt.IO-defs"
 {apiDecl Ideil.Rt.IO.flushStep}
 
 {apiDecl Ideil.Rt.IO.durableTemp}
+
+{apiDecl Ideil.Rt.IO.isDurableTemp}
+
+{apiDecl Ideil.Rt.IO.sysOpenExcl}
+
+{apiDecl Ideil.Rt.IO.createExclusive}
+
+{apiDecl Ideil.Rt.IO.flushDirOf}
 
 {apiDecl Ideil.Rt.IO.writeDurable}
 
