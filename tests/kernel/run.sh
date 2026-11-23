@@ -93,6 +93,10 @@ expect unjudged-unseen "$uj/InfoOff.lean" 0 "not judged: $unseen \\(line 5\\), $
 # seen; one that switches the trees off is not, and is placed at its first token with a position
 expect unjudged-positionless "$uj/Positionless.lean" 0 \
   "not judged: $unseen \\(line 16\\), $unseen \\(line 17\\)\$"
+# a snapshot that dropped the command's syntax (`internal.cmdlineSnapshots`): its tree's root is
+# not the command, which is not seen, placed at the command its tree records
+expect unjudged-cmdline "$uj/CmdlineSnapshots.lean" 0 \
+  "not judged: $unseen \\(line 2\\), an \`example\` \\(line 3\\), $unseen \\(line 3\\)\$"
 "$bin" --check "$uj/Recursion.lean" >"$out/unjudged-none.out" 2>&1; rc=$?
 if [ "$rc" -eq 0 ] && grep -q 'con-leche: accepted' "$out/unjudged-none.out" &&
     ! grep -q 'not judged' "$out/unjudged-none.out"; then ok "unjudged-none-for-recursion"

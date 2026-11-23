@@ -214,6 +214,11 @@ PLANTS = {
                                  (STATUS, "  let found' := found.examples.flatMap "
                                   "(declsOfStx text · at?)",
                                   "  let found' : Array RawDecl := #[]")]),
+    "unseen-any-root": ("a command's tree whose root is another command's counts as the command's "
+                        "own record: a command Lean kept no record of is seen", [
+                            (STATUS, "      if ci.stx.getKind == cmd.getKind && "
+                                     "firstTokenPos? ci.stx == at? && at?.isSome then",
+                             "      if true then")]),
     "unjudged-dropped": ("the bridge drops what the export left out: an acceptance with items not "
                          "judged reads as an acceptance of the whole file", [
                              (BRIDGE, "    if v.unjudged.isEmpty then .accepted",
@@ -225,6 +230,7 @@ PLANTS = {
 # `FAIL` lines count as failed checks (a plant in the engine: no stand-in engine runs that code)
 LANES = {
     "unjudged-syntax-only": ["bash", "tests/kernel/run.sh"],
+    "unseen-any-root": ["bash", "tests/kernel/run.sh"],
 }
 
 
