@@ -804,6 +804,31 @@ class VerdictGroundTest(unittest.TestCase):
         self.unjudged_file("P.lean", "theorem ok1 : 1 + 1 = 2 := rfl\npartial def loop (n : Nat) : "
                            "Nat := if n = 0 then 0 else loop (n + 1)\n", "partial def loop")
 
+    # a command whose syntax opens with an atom without a position, as Verso's lists do
+    UNPLACED = ("import Lean\nopen Lean Parser Elab Command\n"
+                "def unplaced : Parser where\n  fn := fun _ s => s.pushSyntax (mkAtom \"\")\n"
+                "syntax (name := placedLater) unplaced \"placed_later \" ident : command\n"
+                "@[command_elab placedLater] def elabPlacedLater : CommandElab := fun stx => do\n"
+                "  elabCommand (\u2190 `(theorem $(\u27e8stx[2]\u27e9) : 1 = 1 := rfl))\n"
+                "syntax (name := infoOffLater) unplaced \"info_off_later\" : command\n"
+                "@[command_elab infoOffLater] def elabInfoOffLater : CommandElab := fun _ =>\n"
+                "  modifyInfoState fun s => { s with enabled := false }\n"
+                "theorem ok1 : 1 + 1 = 2 := rfl\n")
+
+    def test_command_without_a_placed_first_token_keeps_the_tick(self):
+        """A command whose first token has no position (Lean recorded it all the same): the
+        file keeps `✓✓`, the theorem its tick."""
+        self.write("lean-toolchain", TOOLCHAIN)
+        path = self.write("Q.lean", self.UNPLACED + "placed_later t1\n")
+        other = self.write("Other.lean", "def other : Nat := 1\n")
+        app = self.start([path, other])
+        app.wait_for(r"Q\.lean ✓✓", timeout=120)
+        self.assertTrue(gutter(app, "theorem ok1").startswith("✓✓"), app.text())
+
+    def test_command_without_a_placed_first_token_that_hides_itself_takes_the_tick(self):
+        """Such a command that switches the information trees off is not seen: `K∅`, `∅` at it."""
+        self.unjudged_file("H.lean", self.UNPLACED + "info_off_later\n", "info_off_later")
+
     def test_file_with_only_judged_declarations_keeps_its_tick(self):
         """A recursive definition (its compiled copy is not exported) and a theorem: `✓✓` stays."""
         self.write("lean-toolchain", TOOLCHAIN)
