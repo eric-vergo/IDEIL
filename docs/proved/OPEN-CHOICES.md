@@ -134,14 +134,16 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
   refuses that, and the site's strongest word could follow the same rule for IDEiL's own toolchain. The page
   shows the first digits of each program's SHA-256, so a reader can compare them.
 
-## 10. Without `comparator.json` the permitted axioms are the standard three
+## 10. The permitted axioms are the challenge's own list
 
-- **Chosen.** The `Comparator/Challenge.lean` layout without a configuration file judges every authored theorem
-  of the challenge and permits Lean's standard three.
-- **For.** A project axiom is never hidden behind "proved".
-- **Against.** `lake comparator` is configured by that file (the fork reads it as `lake comparator` does and
-  requires its `permitted_axioms` field, `ChallengeConfig.parse`), so for the layout without it the rule is the
-  site's own.
+- **Chosen.** Each challenge's `comparator.json` (in its folder `Comparator/<Name>/`, the one layout the
+  generator accepts) names the theorems judged and the `permitted_axioms`; the band judges by that file, and
+  IDEiL reads none of it.
+- **For.** The file is the one `lake comparator` is configured by, so the band and `lake comparator` are asked
+  the same question, and a project axiom is never hidden behind "proved" (a proof resting on one gets the
+  verdict `axioms` whatever the file lists).
+- **Against.** A list that permits too much makes "proved" a weaker statement; the band shows the axioms of the
+  proof beside the verdict so that a reader can see them.
 
 ## 11. Smaller ones
 
@@ -179,6 +181,8 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
   Lean's own kernel can have checked it". The alternative "is checked by Lean's own kernel only" would be false
   for a file that sets `debug.skipKernelTC`; "can have checked" claims no more than the export's absence.
 - **Chosen (sites).** A served blueprint site's marks are taken as the two-checker replay's only when its Project
-  Stats page says schema exactly 7 (`Ideil.UI.SiteMarks.twoCheckerSchema`). A later schema shows the frame line
-  "This site's marks come from the project's own generator (…); IDEiL has not checked them" until IDEiL learns
-  that schema. The alternative, schema 7 or later, would vouch for a generator IDEiL has not read.
+  Stats page says schema exactly 8 (`Ideil.UI.SiteMarks.twoCheckerSchema`). Any other schema shows the frame line
+  "This site's marks come from the project's own generator (…); IDEiL has not checked them": a site of the
+  fork's Lean 4.35 revision (schema 7) as well as a later schema IDEiL has not read yet. The alternative,
+  schema 8 or later, would vouch for a generator IDEiL has not read; schema 7 or 8, for one whose Project Stats
+  page has one headline for one challenge, which the words of the shipped generator's bands do not describe.

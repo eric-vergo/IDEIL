@@ -412,12 +412,14 @@ The site of a blueprint, and the site IDEiL generates for a project without one
 ({ref "blueprint-generated-site"}[A Site for Any Project]), show a status for every node. *What
 this section says of a site's marks holds for the sites of the generator with the two-checker
 replay*: those IDEiL generates from code with its bundled generator, and written blueprints a
-project builds with the fork's VersoBlueprint at the revision IDEiL pins or a later one. A project
-that pins upstream verso-blueprint or an older revision builds its site with that generator, whose
+project builds with the fork's VersoBlueprint at the revision IDEiL pins. A project
+that pins upstream verso-blueprint or another revision (the fork's Lean 4.35 revision included)
+builds its site with that generator, whose
 *proved*, check marks and green fills follow its own rules: one checker behind them, or no replay
 at all. When IDEiL serves a site it reads which generator wrote it from the site's Project Stats
-page (its schema); for a site whose page does not have the two-checker generator's schema, or
-that has no such page, the row above the page in IDEiL's own window says *This site's marks come
+page (its schema, which must be exactly 8, the schema of the generator IDEiL ships); for a site
+whose page has another schema (a site of the fork's Lean 4.35 revision has schema 7), or that has no such
+page, the row above the page in IDEiL's own window says *This site's marks come
 from the project's own generator (…); IDEiL has not checked them*, with the reason. VS Code has
 no such row. The page is the generator's own record: a generator that writes a false one is not
 detected, and a page opened in the system browser has no row. The generator reads the status from
@@ -478,7 +480,7 @@ on are not checked.
 
 : *Lean statement proved* in the headline
 
-  The solution states the same Lean terms as the project's Comparator challenge, without `sorry`
+  The solution states the same Lean terms as the challenge the band is about, without `sorry`
   and without an axiom the challenge does not permit ({ref "blueprint-stats-headline"}[The
   Headline and the Comparator Challenge]), and both checkers of the kernel replay accepted the
   solution's theorem with every constant it depends on, in the project, in its dependencies and
@@ -588,7 +590,8 @@ own number, in a file `informal-claims.json` at its root:
 
 Only `declaration` is required. The site shows the claim under the caption *Author's claim* on the
 headline card, in the node's view and on its chapter page: the reference, the statement, and the
-unchecked sentence. The file is separate from `comparator.json` on purpose: that file configures a
+unchecked sentence. The file is separate from a challenge's `comparator.json` on purpose: that file
+configures a
 judgement a tool makes, and nothing in a claim is judged.
 
 An *attestation* records that a named person says they compared the claim with the Lean

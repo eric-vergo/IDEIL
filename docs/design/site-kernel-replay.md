@@ -9,7 +9,7 @@ describes what the replay reaches, why it runs two checkers, how it runs inside 
 it leaves trusted, and IDEiL's part in it.
 
 The replay is code of the verso-blueprint fork that builds IDEiL's sites, at the revision
-`generator/lake-manifest.json` pins (`VersoBlueprint` at `36f08811`).
+`generator/lake-manifest.json` pins (`VersoBlueprint` at `39675f22`).
 Paths written `fork:…` are in that package's sources at that revision, which Lake checks out under
 `generator/.lake/packages/VersoBlueprint/`: `fork:src/VersoBlueprint/Stats/RunReplay.lean` holds the two halves
 of a replay (`loadModules`, `restingAxioms`, `prepareExport` in the worker; `checkExport`, `parseAnswer`,
@@ -53,7 +53,7 @@ Comparator challenge accepts it. The requirements:
 ### What is reached
 
 The **roots** are the Lean declarations of the site's nodes (`ReplayRequest.targets`) and, when the project
-has a Comparator challenge, the theorems its headline judges. From each root the dependencies are followed
+has Comparator challenges, the theorems each headline band judges. From each root the dependencies are followed
 through its type and its value (statement and proof; for an inductive type its constructors and recursors), to
 the end: the project's modules, its dependencies (Mathlib included) and Lean's own library (`Init`, `Std`,
 `Lean`). Nothing is exempt as toolchain: each checker starts from nothing but its own built-in prelude (its
@@ -349,8 +349,8 @@ No theorem of `proofs/` covers the replay.
    build. The headline shows the challenge's source statement; the fork compares the challenge's source with
    Lake's build record of its compiled module (`<module>.trace`) and calls the challenge out of date when
    they differ. For a site from code IDEiL also builds the challenge from its current source before
-   generating (`CodeSite.buildChallenge`) and asks for a check of the site when the challenge's source is saved
-   (`CodeSite.challengeSource?`).
+   generating (`CodeSite.buildChallenges`) and asks for a check of the site when a challenge's source is saved
+   (`CodeSiteView.challengeSrcs`).
 5. **The checkers are the project toolchain's**, found in its installation under elan (`ELAN_HOME`, which the
    environment decides, as it decides IDEiL's own toolchain: `docs/SECURITY.md`, S-12); IDEiL pins neither of
    them for a site. The page names each program with its Lean version and the first digits of its file's

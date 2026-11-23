@@ -6,9 +6,9 @@ IDEiL can show a project's blueprint site: either the project's own Verso bluepr
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). The two are
 built differently. A site IDEiL generates is built by the bundled generator (`fork:` below, the project's fork of
 verso-blueprint) at the revision `generator/lake-manifest.json` pins
-(`36f08811`). A written blueprint is built by whatever VersoBlueprint the project
+(`39675f22`). A written blueprint is built by whatever VersoBlueprint the project
 pins (`MATRIX.md` names it per row), and **the two-checker statement below holds only for the fork at the pinned
-revision or later**: for any other generator IDEiL reads the site's own record of it and shows a frame line
+revision**: for any other generator IDEiL reads the site's own record of it and shows a frame line
 ("Whose rules the site's marks follow", below). The fork's changes are meant for upstream. The site reads everything from the compiled modules of one build, and
 **while it is generated the generator runs a kernel replay of what the site's declarations depend on**: the
 declarations of its nodes and the theorems its headline judges, each with every constant it depends on, in
@@ -27,17 +27,23 @@ in capitals stand for what a page fills in: ONE and OTHER for the two checkers, 
 
 ## The headline (Project Stats)
 
-A project with a Comparator challenge gets a headline card per judged theorem; without one the card reads "No
+A project with Comparator challenges gets one headline band per challenge (`ProjectStats.challenges`, each band
+titled by its challenge's name), with a card per judged theorem; without a challenge the card reads "No
 headline result: a Comparator challenge (a module that states the main theorems with sorry, and a solution
-module that proves them) would add one here."
+module that proves them) would add one here." A challenge is a folder `Comparator/<Name>/` with `Challenge.lean`,
+`Solution.lean` and `comparator.json`, the one layout the generator accepts (the fork manual's chapter
+"Comparator challenges" has its rules; a project off it fails generation, and the single-challenge layout
+`Comparator/Challenge.lean` with a `comparator.json` at the root is off it). Each band is judged on its own: one
+challenge can be proved while another is not compared. The site also has a "Comparator" index page and one page
+per challenge (`Comparator/<Name>/`: the band exactly as Project Stats shows it, both files in full, the
+`comparator.json`, links to Project Stats and to the challenge's neighbourhood in the graph, "What this means",
+the repository links), drawn from the same statistics, so the words and verdicts are those of the band.
 
 **What it computes** (`fork:src/VersoBlueprint/Stats/Comparator.lean` `Headline.compute`):
 
-1. Find the challenge configuration: `comparator.json` at the project root (`challenge_module`,
-   `solution_module`, `theorem_names`, `definition_names`, `permitted_axioms`; read by `ChallengeConfig.parse`,
-   which requires `permitted_axioms` as `lake comparator` does), else the modules `Comparator.Challenge` and
-   `Comparator.Solution` with every authored theorem of the challenge judged (`isAuthored`) and **Lean's
-   standard three as the permitted axioms**.
+1. Find the challenge configuration, for each challenge: the `comparator.json` in its folder (`challenge_module`,
+   `solution_module`, `theorem_names`, `definition_names`, `permitted_axioms`; the rules for the file are in the fork manual's chapter "Comparator challenges"),
+   naming the modules `Comparator.<Name>.Challenge` and `Comparator.<Name>.Solution`.
 2. Read the challenge's compiled module (`.olean`) **without importing it** (the two modules declare the same
    names). If it is not there: "Not compared: The challenge module has not been built." with the build's
    reason. If its theorems' name ranges do not spell their names in the current source (`matchesSource`):
@@ -92,7 +98,8 @@ any; below the cards "Definitions of the challenge: X (same in the solution)".
 
 When the compiled modules could not be loaded for the replay (a module name with two compiled files, the
 worker stopped at a limit), a site generated from code has no card: "Not compared: The compiled modules were
-not loaded for the comparison. (REASON)". A written blueprint keeps the comparison captured when its
+not loaded for the comparison. (REASON)". A band also reads "Not compared" when the solution's source is
+out of date or its provenance is unknown. A written blueprint keeps the comparison captured when its
 generator was compiled, with the neutral verdict.
 
 ## The kernel replay
@@ -231,7 +238,7 @@ generator was compiled, with the neutral verdict.
 |---|---|---|
 | Builds challenge and solution from source | yes, in a `bwrap` sandbox (Linux) | no: reads the `.olean` files the project's own build wrote |
 | Compares the terms | yes, on the two exports | yes, the same rule, on the loaded environment |
-| Checks the axioms | yes, against `permitted_axioms` | yes, the same; standard three when no list is given |
+| Checks the axioms | yes, against `permitted_axioms` | yes, the same, from the challenge's `comparator.json` |
 | Replays the solution in a kernel | yes, with its imports (with `--paranoid` in further checkers) | yes: the judged theorem with every constant it depends on, each checker from its own built-in prelude, by `con-leche` and `con-ron`, both of which must accept; a theorem resting on an axiom outside the standard three and constants it does not depend on are not checked |
 | Runs on macOS | no | yes |
 
@@ -269,18 +276,29 @@ real checkers still run and the site says proved). The fork carries its own test
 dependency, one module name with two files in both orders of the path with a symbolic and a hard link, an
 axiom, the record not reused for another export, and the limits), run in the fork's repository.
 
+**Several challenges** (`MATRIX.md` rows M14 to M19): the flow `challenges` of `tests/gui/app-flows.sh` generates, with the
+product's engine and the toolchain's real checkers, a project of two challenges (`Comparator/Main/` and a second one,
+`Comparator/Second/` or the forged `Comparator/Forged/`) in these states: `sound` (both bands proved), `forged` (the
+forged second: the build is rejected and no challenge is proved), `notbuilt` and `forgednotbuilt` (the second does not
+build: its band is not compared and the other keeps its verdict), `edited` and `forgededited` (the second's statement
+is edited after the build: IDEiL builds it again and the statement differs) and `namesake` (the forged solution beside
+a harmless compiled file of its module name in a dependency: no verdict at all). The verdict of each band is read from
+the Project Stats page, the Comparator page and the challenge's own page, which must agree; nothing on the site says
+"proved" of a challenge whose band is not proved. A project off the layout does not generate: the message line names
+the first rule broken (or, for the single-challenge layout, rule L1 and the fork's `comparator-migrate` command).
+
 **What follows from comparing the compiled challenge** while the card shows the *source* statement: an edit
 inside a challenge statement that moves no theorem name leaves the compiled module as it was (`matchesSource`'s
 own comment: "An edit that moves a theorem breaks this, one inside a statement may not: Lake decides when the
 module is rebuilt"). The fork therefore also compares the challenge's source with Lake's build record of its
 compiled module (`<module>.trace`): an edit made outside IDEiL and not rebuilt is out of date, and a challenge
 without such a record is "not compared". For a site from code IDEiL builds the challenge before generating
-(`CodeSite.buildChallenge`), and a save of the challenge in IDEiL asks for a check of the site, which then
+(`CodeSite.buildChallenges`), and a save of a challenge's `Challenge.lean` in IDEiL asks for a check of the site, which then
 reports it out of date (`LeanTests/CodeSiteUi.lean`; flow `replay`, state `challengeedit`). An edit made outside
 IDEiL and not rebuilt is not tested.
 
 **Axioms and "proved".** "Lean statement proved" needs every axiom under the theorem permitted: the list in
-`comparator.json`, or Lean's standard three without that file. A proof that rests on a project axiom gets the
+the challenge's `comparator.json`. A proof that rests on a project axiom gets the
 verdict `axioms`, never "proved" (`MATRIX.md` row M5): it is not exported and not checked, and this holds
 also when `comparator.json` permits that axiom.
 
@@ -425,7 +443,7 @@ headline card, in the node's view and on its chapter page, under "Author's claim
 headline does not judge, in a band "Author's claims". An attestation reads "Attested by A. Reader,
 2026-01-31: compared with v2", followed by "An attestation is a person's statement, not a check."; without one,
 "Nobody has recorded comparing it with the Lean statement." **Attestations are not signed**, and nothing checks
-who wrote them; no mark, colour or count changes because of one. The file is separate from `comparator.json` on
+who wrote them; no mark, colour or count changes because of one. The file is separate from a challenge's `comparator.json` on
 purpose: that file configures a judgement a tool makes.
 
 ## Whose rules the site's marks follow
@@ -443,19 +461,19 @@ a tag that the page's end cuts off is no tag.
 
 | The page | `SiteMarks` | The web tab's slim row |
 |---|---|---|
-| schema exactly 7 (the generator with the two-checker replay, whose replay record names its checkers) | `twoChecker` | no line |
-| another schema (an older generator, or a later one IDEiL does not know yet) | `unknown` | the frame line |
+| schema exactly 8 (the generator IDEiL ships: the two-checker replay, whose replay record names its checkers, and one headline band per Comparator challenge) | `twoChecker` | no line |
+| another schema (the fork's Lean 4.35 revision writes schema 7 and is not known, nor is an older generator or a later one IDEiL does not know yet) | `unknown` | the frame line |
 | a page that states no schema, or more than one; no page; a page that cannot be read | `unknown` | the frame line |
 
 The frame line is in IDEiL's own chrome, on the slim row of the web tab, in the warning colour: "This site's marks
 come from the project's own generator (WHY); IDEiL has not checked them", where WHY is "its Project Stats page
-has schema N, not the two-checker replay's 7", "its Project Stats page states no schema", "its Project Stats
+has schema N, not 8", "its Project Stats page states no schema", "its Project Stats
 page states more than one schema", "it has no Project
 Stats page" or "its Project Stats page could not be read". Where the whole line does not fit the row it reads
 "IDEiL has not checked this site's marks" (`SiteMarks.note?`, `siteNoteShort` in `Ideil/UI/State/Layout.lean`,
 `State.siteNote?`). Tests: `LeanTests/WebSlimRow.lean`, `LeanTests/TrustPrompt.lean` (a real serve reads the
 page), and the hidden flow `sitemarks` of `tests/gui/app-flows.sh` (a copy of a site built by the fork: no line;
-the same site with schema 6: the line; without a stats page: the line).
+the same site with schema 7: the line; without a stats page: the line).
 
 Limits. The record is the generator's own word: a generator that writes a false schema is not detected. The
 system browser, which IDEiL opens a site in on request, shows no row. The line says that IDEiL has not checked the

@@ -425,7 +425,7 @@ shows belong to the text it holds (`Ideil/UI/EngineBridge/Ops.lean`, `Poll.lean`
 ### The JSON nesting cap
 
 IDEiL reads JSON from projects and their build products (`.ilean` files, the Verso manifest and HTML
-cache, the built site's prelude, the code-site and blueprint caches, `comparator.json`,
+cache, the built site's prelude, the code-site and blueprint caches,
 `lake-manifest.json`, Lake's `setup-file` answer). `Ideil.Core.JsonDepth.depthWithin`
 (`Ideil/Core/JsonDepth.lean`) scans the bytes once before any parser runs, counting `[`/`{` up and
 `]`/`}` down outside strings (escapes honoured), and stops at the first level past `maxDepth` (512).

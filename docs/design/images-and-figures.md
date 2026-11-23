@@ -20,7 +20,7 @@ Where the parts live:
 - The manual's figures: `manual/Manual/Figures/` (`Pic.lean`, `Data.lean`, `Arch.lean`, `Shots.lean`,
   `Proofs.lean`, `Legend.lean`, `Style.lean`) and the chapter `manual/Manual/ProvedPictures.lean`.
 
-PILean is pinned in `lakefile.lean` (`require pilean … @ "c23ec7b7…"`) and, for the manual's Verso adapter, at the
+PILean is pinned in `lakefile.lean` (`require pilean … @ "9fd1cb63…"`) and, for the manual's Verso adapter, at the
 same revision in `manual/lakefile.lean` (`pilean-verso-manual`); `docs/THIRD-PARTY.md`, "PILean (build time
 only)". What a PILean figure's theorem does and does not establish is set out in
 `docs/proved/FIGURES.md`; the words IDEiL uses about proofs are in `docs/proved/VOCABULARY.md`.
@@ -80,6 +80,14 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   anything else is no record. Nothing is followed: control and invisible characters are shown marked, and a
   press on the row (or `g`) jumps to the declaration by name inside the open workspace, the same lookup a
   blueprint page's `lean:decl/` link takes. The recorded file, repository and commit are shown, never opened.
+  The row also gives the standing the file records (`ImageSource.Standing`): "recorded: proved by T, not checked
+  by IDEiL" or "recorded: illustration". It is the file's own claim, worded as a record so that the tab never
+  reads as IDEiL's check; a standing that is not well formed makes the record no record at all, and the
+  manifest's standing must equal the file's (otherwise the verdict is "source differs from its manifest"), so a
+  manifest cannot hold a figure to another claim than the file makes. When the workspace's built blueprint site
+  has the figure's page, `Figures/<slug>/index.html` (`figurePage?`, found by the declaration's name), the row
+  ends " · p: figure page" and the key `p` opens that page through Blueprint: Open; the page is the site's own
+  (standing, code, provenance), and IDEiL computes no verdict of its own on it.
   IDEiL does not depend on PILean for this; the reader is written from PILean's published description of the
   record.
 - **One read for the words and the picture.** The probe reads the file once, whole (`readUser`, at most 64 MiB):

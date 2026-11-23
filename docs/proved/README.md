@@ -30,7 +30,7 @@ the project toolchain's two checkers, `con-leche` and `con-ron`, each from its o
 "proved", a check mark and the success colour need that replay's acceptance by both, and a declaration that
 rests on an axiom outside Lean's standard three is not checked. The sites IDEiL generates are built by the
 bundled generator, the project's fork of verso-blueprint at the revision `generator/lake-manifest.json` pins
-(`36f08811`), whose changes are meant for upstream; a written blueprint is built by
+(`39675f22`), whose changes are meant for upstream; a written blueprint is built by
 the VersoBlueprint its project pins, and IDEiL shows a frame line when it cannot tell from the site's own record
 that the two-checker replay made it.
 
@@ -121,7 +121,13 @@ rebuild the port (this downloads the files and Mathlib):
 2. Write `lean-toolchain` (`leanprover/lean4:v4.36.0`) and a `lakefile.toml` with package `OAI`, default target
    `OAI`, `autoImplicit = false`, a `require` of `mathlib` at `v4.36.0`, a library `OAI` with globs
    `OAI.Algebra.Universal.+` and a library `ComparatorChallenges` with globs `ComparatorChallenges.+`.
-3. Copy the challenge's `.json` to `comparator.json` at the root (the file the site's headline reads).
+3. Put the challenge in the folder layout the generator IDEiL ships accepts (the fork manual's chapter
+   "Comparator challenges"): `Comparator/FiniteCongruenceGraph/Challenge.lean` (the challenge file, moved),
+   `Comparator/FiniteCongruenceGraph/Solution.lean` (the module that proves its theorems) and
+   `Comparator/FiniteCongruenceGraph/comparator.json` (the release's `.json` with `challenge_module` and
+   `solution_module` set to `Comparator.FiniteCongruenceGraph.Challenge` and `.Solution`), and a library
+   `Comparator` with globs `Comparator.+` in place of `ComparatorChallenges`. A port that keeps the release's
+   layout gets IDEiL's layout message and no site.
 4. `lake exe cache get` and `lake build` (the toolchain's `lake`), then open the folder in IDEiL, trust it, and
    choose Blueprint ▸ Open. `ideil-engine --code-site DIR` generates the same site from the command line; for
    the pictures, `PROVED_SHOTS_EXAMPLE` names this folder.
@@ -165,7 +171,7 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    code elaborates and then removes the record of is not found, so a file holding only such an item can show a
    double tick (`VOCABULARY.md`, item 3; `MARKS.md`, "The rule of the judged part";
    `docs/design/second-checker.md`, "What the tree cannot show"; Q7b, Q7c).
-9. **A site's marks follow the generator's own record** (the schema on its Project Stats page): a false record is
+9. **A site's marks follow the generator's own record** (the schema on its Project Stats page, exactly 8): a false record is
    not detected, and the system browser shows no frame line (`SITES.md`, "Whose rules the site's marks follow").
 10. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps
    modification time and size (Q8), two editor groups on one file (Q1).

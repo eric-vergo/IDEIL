@@ -256,7 +256,7 @@ build` writes:
   the root, a `srcDir` of the root lakefile, a `path` package directory or one of its `srcDir`s).
   Modules of git packages are covered by their manifest revision instead of their files. Headers are
   read by a small scanner (`parseImports`);
-- *the Project Stats page's inputs* (`statsInputs`: the README, the licence, `comparator.json` and
+- *the Project Stats page's inputs* (`statsInputs`: the README, the licence, every `comparator.json`, every file under `Comparator/` and
   every `.lean` file under the root, walked with links left out), when the generator does not turn
   the page off; they form one more chapter entry (`statsChapter`).
 
@@ -306,10 +306,11 @@ generator's identity (`generatorId`: its program and libraries with their stamps
 content hashes, because the check runs after every Lake build while the site is shown and the
 manifest and HTML cache can reach tens of megabytes. The project of a folder is decided in one place
 (`AutoBlueprint.projectRoot`: the enclosing Lake workspace's root for a path package, else the
-folder). The generated site's Project Stats headline compares the Comparator challenge as compiled,
-so `CodeSite.generate` first builds the challenge module with the project's own Lake (only in a
-trusted folder); when that fails, the generator is told why and the page says "Not compared" with
-the reason.
+folder). The generated site's Project Stats headline bands compare each Comparator challenge as compiled,
+so `CodeSite.generate` first builds each challenge module with the project's own Lake (only in a
+trusted folder); when none builds, the generator is told why and each band says "Not compared" with
+the reason; when some build, every challenge is compared and the generator reports an unbuilt one as not
+compared on its own band (`docs/design/blueprint.md`, "Several challenges and a challenge that does not build").
 
 ## Alternatives considered
 

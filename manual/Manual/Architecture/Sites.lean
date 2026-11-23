@@ -355,10 +355,15 @@ trusted to show and what it costs a build:
 
 : The headline
 
-  `vbp build` builds the challenge library before the site. The fork then reads the compiled
-  challenge with `readModuleDataParts`, without importing it (it declares the same names as the
-  solution the blueprint imports), and compares each theorem, and the definitions its type uses,
-  with the solution in the environment by `lake comparator`'s rule for the same statement. A
+  `vbp build` builds the challenge libraries before the site. For each challenge, a folder
+  `Comparator/<Name>/` of the one layout the fork accepts (its manual's chapter "Comparator
+  challenges"; the fork checks the layout before it builds anything), the fork then reads the
+  compiled challenge with `readModuleDataParts`, without importing it (it declares the same names
+  as the solution the blueprint imports), and compares each theorem, and the definitions its type
+  uses, with the solution in the environment by `lake comparator`'s rule for the same statement.
+  Each challenge has its own band on Project Stats (`ProjectStats.challenges`, schema 8), its own
+  page under `Comparator/<Name>/` and a row on the `Comparator` index page, all drawn from the
+  same statistics. A
   compiled challenge counts as current when each theorem's name range in it still spells the
   theorem's name in the source; Lake decides the rebuilds.
 
@@ -371,8 +376,9 @@ that recomputes the model, the resident session's chapter rebuilds included.
 
 Two consequences for IDEiL. The freshness fingerprint ({ref "arch-sites-fresh"}[Freshness])
 covers the generator's imports, not the files the generator reads by itself: the README, the
-licence, `comparator.json`, the challenge module and Lean files that nothing imports can change
-while the site stays `fresh`, and the page shows the change only after the next build. And a site
+licence, the `comparator.json` files, the challenge modules and Lean files that nothing imports
+can change while the site stays `fresh`, and the page shows the change only after the next build.
+And a site
 from an upstream verso-blueprint has neither the page nor the Axioms row; nothing in IDEiL depends
 on them.
 
@@ -420,11 +426,14 @@ type), and records its kind, ranges, signature, docstring, status, axioms (class
 verso-blueprint fork classifies them) and the declarations its type and value use, walking through
 auxiliary lemmas and matchers to the next declaration. {name}`Ideil.Project.AutoBlueprint.plan`
 chooses the modules (the root package's and its path packages'; a module that imports Verso is a
-document; of two modules that declare one name, the later is skipped, except that the project's
-Comparator challenge is the module left out of such a clash, also when its solution module is
-present: `challengeModuleOf`, `solutionModuleOf`, `comparatorModuleOf`) and lists the source modules
+document; of two modules that declare one name, the later is skipped, except that a Comparator
+challenge of the project is the module left out of such a clash, also when its solution module is
+present: {name}`Ideil.Project.ComparatorLayout.challenges` finds the challenges as real folders
+`Comparator/<Name>/` with a challenge's name holding a `Challenge.lean`, never reading
+`comparator.json`) and lists the source modules
 without build output; the `.ilean` files ({ref "arch-project-ilean"}[Built Modules]) add the uses of
-each declaration. The challenge's `sorry`s are there by design, so it is listed on the front page as
+each declaration. The challenges' `sorry`s are there by design, so each is listed on the front page
+as
 skipped, and its solution is counted.
 
 *The cache.* One JSON file per module, keyed by the `.hash` files Lake writes beside the module's
@@ -463,13 +472,23 @@ lock is answered through `withGenerationLock`'s `onBusy` as
 forced build) and Build: Cancel ends the wait. Names on the generated pages are shown with a word
 joiner after each `<` ({name Ideil.Project.CodeSite.shownName}`CodeSite.shownName`), so a
 declaration's name can never read as a tag, while
-ids and `lean:` targets keep the real name. It builds the Comparator challenge first
-({name}`Ideil.Project.CodeSite.buildChallenge`: `lake build` of its module, trusted folders only),
-then runs the extraction (trust first), writes the data in the fork's format beside the
+ids and `lean:` targets keep the real name. It first runs the generator's own layout check on the
+project's Comparator files ({name}`Ideil.Project.CodeSite.layoutProblems?`: `vbp comparator-check`,
+which reads the files only); a project off the layout stops there, with the message line from
+{name}`Ideil.UI.ComparatorText.layoutMessage` (the first rule broken and the count, or for the
+single-challenge layout rule L1 and the fork's `comparator-migrate` command as text; IDEiL moves
+nothing, and the generator's lines go to the Build panel). It then builds each Comparator challenge
+({name}`Ideil.Project.CodeSite.buildChallenges`: `lake build` of each challenge module, trusted
+folders only), and runs the extraction (trust first), writes the data in the fork's format beside
+the
 auto-blueprint's cache (`code-site.json`), runs the generator under the project's root at utility
-class into `<cache>/<project>/site/` (when the challenge did not build, the generator is told why
-with `--challenge-not-built` and the page's headline says it was not compared; a generator too old
-to know the option gets `--no-comparator`; {name}`Ideil.Project.CodeSite.Comparison`,
+class into `<cache>/<project>/site/` (when no challenge built, the generator is told why with
+`--challenge-not-built` and each band says
+it was not compared; when some built, every challenge is compared and the generator's own
+build-record check reports an unbuilt one as not compared on its band; a generator that does not
+know
+`--challenge-not-built` is run again with `--no-comparator`;
+{name}`Ideil.Project.CodeSite.comparisonOf`, {name}`Ideil.Project.CodeSite.Comparison`,
 {name}`Ideil.Project.CodeSite.generatorArgs`), and records the module keys it read, a fingerprint
 of the files the Project Stats page reads, the files the informal statements were read from with
 their stamps, and the generator's identity ({name}`Ideil.Project.CodeSite.generatorId`) in
@@ -569,9 +588,11 @@ project), `codeSiteCheck` (in process) and `serveCodeSite`, whose trust subject 
 the cache folder that holds the site; the server is the project's in-process one, so the web tab's
 toolbar, its `Lean` button and the `lean:` links work as on any site. Freshness follows the build:
 the end of a Lake build while the site is shown asks for a check, and so does a saved file of the
-project that is not a Lean file (a TeX statement, the README, the licence) or is its Comparator
-challenge (`challengeSource?`: no build of the default targets rebuilds it, and the headline's
-verdict comes from it), two seconds after the last save; a stale site is regenerated in the
+project that is not a Lean file (a TeX statement, the README, the licence) or is a Comparator
+challenge's `Challenge.lean` ({name}`Ideil.UI.CodeSiteView.challengeSrcs`, from
+{name}`Ideil.Project.CodeSite.challengeSources`: no build of the default targets rebuilds it, and
+the band's verdict comes from it), two seconds after the last save; a stale site is regenerated in
+the
 background under the freshness banner, and its tabs
 reload in place. When a blueprint build or a
 regeneration ends, the site's web tabs also forget the page declarations they read
@@ -583,9 +604,9 @@ old answer.
 
 The Verso blueprint's own fingerprint ({ref "arch-sites-fresh"}[Freshness]) also counts, when the
 site has the Project Stats page, the files the page reads and no chapter imports:
-{name}`Ideil.Project.BlueprintCache.statsInputs` (README, licence, `comparator.json`, every Lean
-file under the root, following no link, at most 20,000 files and 12 levels) as one more chapter
-entry, `statsChapter`.
+{name}`Ideil.Project.BlueprintCache.statsInputs` (README, licence, every `comparator.json`, every
+Lean file under the root and every file under `Comparator/`, following no link, at most 20,000
+files and 12 levels) as one more chapter entry, `statsChapter`.
 
 # The Viewer for the Terminal Editor
 %%%
@@ -836,8 +857,9 @@ tag := "arch-sites-modules"
 : {api}`Ideil.Project.SiteMarks`
 
   Whose rules a served blueprint site's marks follow: the site's Project Stats page read when it
-  is served ({name}`Ideil.UI.SiteMarks.ofStatsPage`: the two-checker generator's schema, or not
-  known), for the web tab's frame line ({name}`Ideil.UI.State.siteNote?`).
+  is served ({name}`Ideil.UI.SiteMarks.ofStatsPage`: schema exactly 8, the shipped generator's
+  ({name}`Ideil.UI.SiteMarks.twoCheckerSchema`), or not known: a site of the fork's Lean 4.35
+  revision, of schema 7, is not known), for the web tab's frame line ({name}`Ideil.UI.State.siteNote?`).
 
 : {api}`Ideil.Project.OwnSource`
 

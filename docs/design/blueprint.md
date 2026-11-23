@@ -201,9 +201,10 @@ is elaborated and nothing is written into the project.
 - **Which modules** (`AutoBlueprint.plan`): the built modules of the root package and of its `path`
   packages (manifest entries of type `path`). A module that imports a `Verso*` module, directly or
   through another such module, is a document and left out. Of two modules that declare one name (they
-  cannot be imported together) the later is skipped with the modules that import it, except that the
-  project's Comparator challenge (`challengeModuleOf`: `comparator.json`'s `challenge_module`, else
-  `Comparator.Challenge`) is always the one skipped, and it is skipped also when its solution module
+  cannot be imported together) the later is skipped with the modules that import it, except that a
+  Comparator challenge of the project (`ComparatorLayout.challenges`: a real folder `Comparator/<Name>/` with a
+  challenge's name holding `Challenge.lean`; the module `Comparator.<Name>.Challenge`; `comparator.json` is
+  never read) is always the one skipped, and it is skipped also when its solution module
   is one of the project's (the challenge's proofs are `sorry` by design; the `.ilean` files list no
   theorem proved by `sorry`, so a name clash cannot always be seen). Source modules of the packages'
   top-level folders without an `.ilean` are reported as *not built* (`Ilean.unbuilt`), never as failed.
@@ -313,12 +314,20 @@ names IDEiL, and any tool that reads a build can write the input format.
 - **Names** go into the generator's input through `CodeSite.shownName`: a word joiner (U+2060) after
   every `<` of the shown name, so no shown name holds a tag-like sequence; `name`, which ids, labels and
   `lean:` jumps use, is the declaration's own (`docs/SECURITY.md` S-24).
-- **The headline.** For a project with a Comparator challenge, `generate` first builds the challenge
-  module with the project's own Lake (`buildChallenge`), then the generator compares the solution
-  from the project's build, given the project's Lean installation as `LEAN_SYSROOT`. When the
-  challenge did not build, IDEiL passes `--challenge-not-built "<module>: <why>"` and the page says
-  "Not compared" with the reason; a generator that does not know the option is run again with
-  `--no-comparator`. The kernel replay behind the site's marks is `site-kernel-replay.md`.
+- **The headlines.** The generator accepts a project's Comparator challenges in one layout only, a folder
+  `Comparator/<Name>/` with `Challenge.lean`, `Solution.lean` and `comparator.json` per challenge (the fork
+  manual's chapter "Comparator challenges" has the rules); IDEiL does not check them again. For a project with
+  Comparator files, `generate` first runs the generator's own layout check (`vbp comparator-check`,
+  `CodeSite.layoutProblems?`, which reads files only) and stops when it refuses: the message line names the
+  first rule broken and the count (`ComparatorText.layoutMessage`), or for the single-challenge layout
+  the layout's first rule and the fork's command `lake exe vbp comparator-migrate --name Main --dry-run`
+  as text, since IDEiL moves nothing in a project; the generator's lines go to the Build panel. A written Verso blueprint whose `vbp build`
+  is refused gets the same message line. Then `generate` builds each challenge module with the project's own
+  Lake (`buildChallenges`), and the generator compares each solution from the project's build, given the
+  project's Lean installation as `LEAN_SYSROOT`, into one headline band per challenge. Which challenges are
+  compared when one did not build is the choice of "Several challenges and a challenge that does not build"
+  below. A generator that does not know `--challenge-not-built` is run again with `--no-comparator`. The kernel
+  replay behind the site's marks is `site-kernel-replay.md`.
 - **Informal statements** (`CodeSiteStatements.gather`), first found wins per declaration: a built
   Verso blueprint's manifest (its rendered statement read back from `blueprint-html-cache.json` to
   Markdown with math, `htmlToMarkdown`, keeping paragraphs, lists, emphasis, code, web links and
@@ -342,8 +351,8 @@ names IDEiL, and any tool that reads a build can write the input format.
   seen) and the generator's identity (`generatorId`). Stamps, not content hashes, because the check
   runs after every Lake build and a manifest can reach tens of megabytes. The site follows the build:
   a Lean edit counts once built; the check also runs when a Lake build ends while the site is shown, and
-  two seconds after a save of a non-Lean file of the project or of its Comparator challenge
-  (`codeSiteKick`, `BpAuto.debounceMs`). A stale shown site gets the blueprint banner, is regenerated in
+  two seconds after a save of a non-Lean file of the project or of any of its challenges' `Challenge.lean`
+  (`CodeSiteView.challengeSrcs`, `codeSiteKick`, `BpAuto.debounceMs`). A stale shown site gets the blueprint banner, is regenerated in
   the background, and its tabs reload where they were.
 - **The generation lock** (`withGenerationLock`): an exclusive file lock (`flock`, through
   `Handle.tryLock`) on `generation.lock` in the project's cache folder, with the holder written beside it
@@ -396,6 +405,23 @@ shared runtime passes the check; else a `vbp` beside the executable; else the pr
 kept the app's generator from running. The generator runs as a child process at utility class through
 the ordinary spawn path, only in trusted folders.
 
+### Several challenges and a challenge that does not build
+
+Project Stats has one headline band per Comparator challenge (schema 8), and a challenge's build can fail
+while another's succeeds. `comparisonOf` takes the challenges' builds and chooses what the generator is told:
+
+- **Chosen.** When at least one challenge built, every challenge is compared, and the generator holds each to
+  its source by its own check of the build record of the challenge's compiled module: a challenge that did not
+  build (its record is missing or does not match the source) is reported "not compared" on its own band. The
+  message line says "not built, so not compared on its band: <module>: <why>". Only when none built does IDEiL
+  pass `--challenge-not-built` with every reason, and no band is compared.
+- **Rejected.** Marking every band "not compared" whenever any challenge fails to build. It is never wrong, but
+  it hides the verdicts of the challenges that built, and its reason would name another challenge's failure on
+  a band whose own challenge built.
+
+IDEiL computes no verdict in either case: what a band says is the generator's, and the Comparator pages repeat
+it.
+
 ### The project statistics
 
 The Project Stats page is computed by the fork when the site is built, from the project's files and
@@ -403,7 +429,8 @@ the Lean environment the site is generated from; IDEiL computes none of its numb
 it to the document's top-level parts for the HTML outputs only (`statsPage := false` or
 `--no-stats-page` turn it off), and it is reached from the site's own table of contents; there is no
 IDEiL menu entry. IDEiL's part is freshness: the page's inputs (`BlueprintCache.statsInputs`: the
-README, the licence, `comparator.json` and every `.lean` file under the root, links not followed) are
+README, the licence, every `comparator.json`, every `.lean` file under the root and every file under
+`Comparator/`, links not followed) are
 one more chapter entry of a Verso blueprint's fingerprint (`statsChapter`) unless the generator turns
 the page off, and part of a generated site's record. The manual's "Project Stats" section lists what the
 page shows and what each figure counts.

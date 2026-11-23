@@ -165,7 +165,10 @@ the brand's teal, navy and gold (`IdeilArt.Brand`).
   renders the figures the document uses, writes them below `-verso-data/pilean-figures/` with a
   manifest (two builds write the same bytes, so the bundle's provenance hashes stay put), refuses
   an SVG that is not inert (no script, nothing loaded), and checks the folder after the site is
-  written.
+  written. Every figure also gets a page of its own below the figures page (its picture, standing,
+  code and provenance), and every figure the chapters link to a theorem (`proves :=`) has the
+  matching `figure_proves` command after that theorem
+  ({file}`manual/Manual/Figures/Proofs.lean`), which is what the page records as its standing.
 
 : Drawn from the code
 

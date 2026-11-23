@@ -291,11 +291,12 @@ dark appearance and fits a phone's width. It is plain HTML and CSS and runs no s
 tag := "blueprint-stats-headline"
 %%%
 
-The headline card shows the theorems of the project's *Comparator challenge*. A challenge is the
+The Project Stats page has one headline band for each of the project's *Comparator challenges*,
+each titled by its challenge's name. A challenge is the
 convention `lake comparator` checks: a *challenge module* states each main theorem with `sorry`,
 together with every definition its statement needs, and a *solution module* declares the same
 theorems with the same statements and proves them. A reader then has to read only the
-challenge's few lines to know which Lean statement was proved. For each theorem the card shows,
+challenge's few lines to know which Lean statement was proved. For each theorem a band shows,
 in this order: the verdict; the Lean statement as the challenge writes it; the axioms of the
 solution's proof; the challenge's docstring, under the caption "Docstring in the challenge (not
 checked against the Lean statement)"; and the author's claim about a paper, when the project has
@@ -306,8 +307,8 @@ blueprint's own. The verdicts:
 : Lean statement proved
 
   The solution has the same Lean statement; its proof uses no `sorry`, directly or through what
-  it uses; it uses no axiom the challenge does not permit (`permitted_axioms`; Lean's standard
-  three for a challenge without a `comparator.json`); and the kernel replay checked the theorem
+  it uses; it uses no axiom the challenge does not permit (the `permitted_axioms` of the
+  challenge's `comparator.json`); and the kernel replay checked the theorem
   with every constant it depends on, in the project, in its dependencies and in Lean's own
   library, and both of its checkers, `con-leche` and `con-ron`, accepted it. A line under the
   verdict names the two checkers.
@@ -364,10 +365,12 @@ blueprint's own. The verdicts:
 
 The definitions the challenge introduces are listed under the theorems, each marked as the same
 or not. When no comparison can be made, the card says why and lists the theorems without a
-verdict: the challenge has not been compiled or was compiled from another source, the site's
-environment lacks the solution, `comparator.json` is not valid, or the compiled modules were not
-loaded for the replay (a module whose compiled file is in two folders of the search path, or a
-replay stopped at a limit before it had loaded them).
+verdict: the challenge has not been compiled or was compiled from another source, the solution's
+source is out of date or its provenance is unknown, the site's environment lacks the solution,
+`comparator.json` is not valid, or the compiled modules were not loaded for the replay (a module
+whose compiled file is in two folders of the search path, or a replay stopped at a limit before
+it had loaded them). Each band judges its own challenge: one challenge can be proved while
+another is not compared.
 
 Under the cards the page says what the comparison is: "Compared by this site's generator from the
 compiled modules of this build, which it does not rebuild in a sandbox as lake comparator does.
@@ -405,34 +408,46 @@ run it before you rely on a result.
 And neither compares the Lean statement with a paper's theorem: that is for a reader
 ({ref "marks"}[What IDEiL's Marks Mean and Do Not Mean]).
 
-A project gets the card when it has three things:
+A project gets a band for each challenge it has in the one layout the generator accepts. Each
+challenge is a folder `Comparator/<Name>/` with three files, `Challenge.lean`, `Solution.lean` and
+`comparator.json`; the modules are `Comparator.<Name>.Challenge` and `Comparator.<Name>.Solution`.
+The rules of the layout (the name of a challenge, the files, the fields of `comparator.json`) are
+the fork manual's chapter "Comparator challenges"; the generator checks them before it builds
+anything and refuses a project that breaks one, and IDEiL does not parse `comparator.json` itself.
+A project in the single-challenge layout (`Comparator/Challenge.lean`,
+`Comparator/Solution.lean` and a `comparator.json` at the root) is refused, and IDEiL's message
+line names rule L1 and the fork's command `lake exe vbp comparator-migrate --name Main --dry-run`,
+which shows the moves it would make; IDEiL moves nothing itself. A project gets its bands when
+it has three things:
 
-* The two modules. Either a `comparator.json` at the project's root names them (the file
-  `lake comparator` reads: `challenge_module`, `solution_module`, `theorem_names` and
-  `permitted_axioms`, which the card checks the axioms against, and optionally
-  `definition_names`; a file without one of the four required fields is not valid), or the
-  sources have `Comparator/Challenge.lean`; then the modules are
-  `Comparator.Challenge` and `Comparator.Solution`, and every theorem of the challenge is shown.
-* A library of its own for the challenge in the lakefile. Nothing imports the challenge (it
+* The challenge folders, in that layout.
+* A library of its own for each challenge in the lakefile. Nothing imports the challenge (it
   declares the same names as the solution), so no other target builds it; `lake exe vbp build`,
   and with it every blueprint build in IDEiL, builds it before the site.
 * An import of the solution in the blueprint (a chapter that presents the main theorem can import
   it), so that the environment the site is generated from has its declarations. The challenge is
   read from its compiled module without being imported.
 
-The Rokicki project, for example, has `Comparator/Challenge.lean` and `Comparator/Solution.lean`,
-no `comparator.json`, and these libraries in its `lakefile.toml`; its card shows `rho_irrational`,
-*Lean statement proved*, on the standard three axioms:
+The Rokicki project, for example, has one challenge in `Comparator/Main/`, with these libraries in
+its `lakefile.toml`; its band shows `rho_irrational`, *Lean statement proved*, on the standard
+three axioms:
 
 ```
 [[lean_lib]]
 name = "Comparator"
-roots = ["Comparator.Solution"]
+roots = ["Comparator.Main.Solution"]
 
 [[lean_lib]]
 name = "ComparatorChallenge"
-roots = ["Comparator.Challenge"]
+roots = ["Comparator.Main.Challenge"]
 ```
+
+Besides Project Stats the site has a *Comparator* page, an index of the challenges, and one page
+for each challenge (`Comparator/<Name>/`): the band exactly as Project Stats shows it, both files
+in full, its `comparator.json`, links to Project Stats and to the challenge's neighbourhood in the
+graph, a section "What this means" and the repository links. Both are drawn from the same
+statistics as Project Stats. A "proved" about a challenge is only ever the site's own page:
+IDEiL computes no verdict of its own.
 
 ## Turning the Page Off or Moving It
 %%%
@@ -467,8 +482,8 @@ The page shows the project as it was at the last build. The generator reads the 
 licence file and the Lean files on disk every time it runs, so a rebuild picks up edits to them
 even when no Lean module imports them. IDEiL's freshness check
 ({ref "blueprint-freshness"}[Keeping the Blueprint Fresh]) counts them too when the site has the
-page: after an edit to the README, the licence, `comparator.json`, the challenge module or a Lean
-file that nothing imports, the site is *stale* and the status item names `Project Stats`.
+page: after an edit to the README, the licence, a `comparator.json`, a file under `Comparator/` or a
+Lean file that nothing imports, the site is *stale* and the status item names `Project Stats`.
 
 # Blueprints from Code
 %%%
@@ -538,17 +553,23 @@ with a Verso blueprint too.
   just the declaration, what it uses and what uses it, one to three hops (the *Hops* list).
 - The search box finds declarations by name, modules by name and words of the docstrings.
 - *Blueprint Summary* and *Project Stats* ({ref "blueprint-stats"}[Project Stats]) as on a Verso
-  blueprint. A project with a Comparator challenge gets the headline card compared as on a Verso
-  blueprint (generating then takes longer: the solution is loaded from the build). Before it
-  generates, IDEiL builds the challenge module (`lake build` of the module `comparator.json` names,
-  else `Comparator.Challenge`, when its source exists), so the card always compares a challenge
-  built from its current source. When that build fails or cannot run, the card reads "Not
-  compared: The challenge module has not been built. (<module>: <why>)", and the message line
-  after generating ends with "; the headline was not compared (…)". Without a challenge there is
-  no card, and when the comparison cannot be made the card says why. The challenge module itself
-  is left out of the site's chapters and counts (its `sorry`s are there by design) and its
-  solution is counted; the front page lists it as skipped, "the Comparator challenge, sorry by
-  design".
+  blueprint. A project with Comparator challenges gets a headline band for each, compared as on a
+  Verso blueprint (generating then takes longer: the solutions are loaded from the build). Before
+  it generates, IDEiL runs the generator's own layout check on the project's Comparator files. A
+  project off the layout stops there: the message line names the first rule broken and how many
+  problems there are (the generator's lines are in the Build panel), or, for the single-challenge
+  layout, rule L1 and the fork's migration command as text. A written Verso blueprint whose
+  `vbp build` the generator refuses for the same reason gets the same message line. Then IDEiL
+  builds each challenge module (`lake build` of `Comparator.<Name>.Challenge`), so a band always
+  compares a challenge built from its current source. When none builds, no band is compared and
+  each says "Not compared: The challenge module has not been built. (<module>: <why>)", and the
+  message line after generating ends with "; the headline was not compared (…)". When some build,
+  every challenge is compared, and the generator holds each to its source: a challenge that did
+  not build reads "not compared" on its own band, and the message line says "not built, so not
+  compared on its band: …". Without a challenge there is no band, and when the comparison cannot
+  be made the band says why. The challenge modules are left out of the site's chapters and counts
+  (their `sorry`s are there by design) and their solutions are counted; the front page lists each
+  as skipped, "a Comparator challenge, sorry by design".
 - The `lean:` links open the declaration in the editor, the toolbar's `Lean` button lists the
   page's declarations (read again whenever the site is rebuilt), and
   {cmd}[Blueprint: Reveal in Blueprint] goes from the cursor to the node.
@@ -560,7 +581,7 @@ modules, and the open pages reload where they were. The site is also out of date
 informal statements were read from changes (a leanblueprint TeX file, as soon as it is saved: a
 saved file of the project that is not a Lean file, such as a TeX statement, the README or the
 licence, is checked two seconds after the last save while the site is shown, and so is the
-project's Comparator challenge, which no build of the default targets rebuilds; a Verso blueprint's
+project's Comparator challenges, which no build of the default targets rebuilds; a Verso blueprint's
 manifest, HTML cache or front page) or when the generator changes (an update of
 the app, the project's VersoBlueprint rebuilt); the banner then says "the informal statements'
 source changed: <file>" or "the site generator changed". A stale site opened with

@@ -319,6 +319,15 @@ the row, or
 `g`, goes to the declaration in the open workspace; the file, repository and commit recorded in
 the image are only shown.
 
+The row also gives the figure's standing as the file records it: "recorded: proved by T, not
+checked by IDEiL" when the figure's build tied it to the theorem or theorems `T`, or "recorded:
+illustration" when no theorem ties it to its object. That is the file's own claim, and the
+manifest must record the same standing (a manifest that records another makes the verdict "source
+differs from its manifest"); IDEiL checks no theorem. A standing that is not well formed makes
+the record no record at all. When the workspace's built blueprint site has a page for the figure
+(`Figures/<name>/`), the row ends with " · p: figure page", and `p` on the image tab opens that
+page through {cmd}[Blueprint: Open]; without such a page the key says why not.
+
 An image tab opens at once and reads its file in the background: until then its bottom row says
 `a.png checking…` and no picture is drawn. When the file is not a picture IDEiL can show, the tab
 closes and the message line says why: "Not opened: x.png is not a readable image", "… is not a
