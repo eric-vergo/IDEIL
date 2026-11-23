@@ -507,19 +507,25 @@ private def reducer (check : Check) : IO Unit := do
       t3.codeSite.saveCheckAt?.isNone && l1.codeSite.saveCheckAt?.isNone &&
       o1.codeSite.saveCheckAt?.isNone && !shown.codeSiteTabs.isEmpty)
     s!"{repr t1.codeSite.saveCheckAt?} {repr ct3}"
-  -- the Comparator challenge's source is the exception: no build the user runs rebuilds it, and
-  -- the headline's verdict and statement come from it, so its save asks for a check too
+  -- the Comparator challenges' sources are the exception: no build the user runs rebuilds them,
+  -- and each headline's verdict and statement come from its challenge, so a save of either asks
+  -- for a check too
+  let chal := "/w/proj/Comparator/Main/Challenge.lean"
+  let chal2 := "/w/proj/Comparator/Second/Challenge.lean"
   let (cs, _) := evs shown [.app (.codeSiteChecked "/w/proj" false (some siteDir) none
-    (some "/w/proj/Comparator/Challenge.lean"))]
+    #[chal, chal2])]
   let withChallenge (p : System.FilePath) : State :=
     { docAt p with codeSite := cs.codeSite }
-  let (c1, _) := (withChallenge "/w/proj/Comparator/Challenge.lean").codeSiteKick (.tick 1) #[.save]
+  let (c1, _) := (withChallenge chal).codeSiteKick (.tick 1) #[.save]
   let (_, cc3) := { c1 with nowMs := 3100 }.codeSiteKick (.tick 3)
-  let (s1, _) := (withChallenge "/w/proj/Comparator/Solution.lean").codeSiteKick (.tick 1) #[.save]
-  check "codesite: a saved Comparator challenge while the site is shown asks for a check"
-    (cs.codeSite.challengeSrc == "/w/proj/Comparator/Challenge.lean" &&
+  let (c2, _) := (withChallenge chal2).codeSiteKick (.tick 1) #[.save]
+  let (s1, _) :=
+    (withChallenge "/w/proj/Comparator/Main/Solution.lean").codeSiteKick (.tick 1) #[.save]
+  check "codesite: a saved Comparator challenge, either of two, while the site is shown asks for a \
+      check"
+    (cs.codeSite.challengeSrcs == #[chal, chal2] &&
       c1.codeSite.saveCheckAt? == some 3000 && hasJob cc3 (· == .codeSiteCheck "/w/proj") &&
-      s1.codeSite.saveCheckAt?.isNone)
+      c2.codeSite.saveCheckAt? == some 3000 && s1.codeSite.saveCheckAt?.isNone)
     s!"{repr c1.codeSite.saveCheckAt?} {repr cc3}"
   -- Build / Rebuild (force) / Reveal
   let (_, cbld) := cmd shown .blueprintBuild

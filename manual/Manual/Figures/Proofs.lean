@@ -132,6 +132,7 @@ theorem splitFigure_spec : splitFigure = splitPic splitStart splitSizes ∧
     simp [splitStart, splitViews, SplitView.maximumSize, SplitView.Item.maximum] at hm
   refine ⟨layout_contentSize _ _ hs ?_ hmax, layout_inLimits _ _ hs⟩
   rcases hn with rfl | rfl | rfl <;> decide
+figure_proves splitFigure splitFigure_spec
 
 /-! ### The window's cells, split -/
 
@@ -191,6 +192,7 @@ theorem cellsFigure_spec : cellsFigure = cellsPic cells ∧ ∀ col row : Nat,
     cells.text.contains col row = true →
       cells.text2.contains col row = false ∧ cells.splitBorder.contains col row = false :=
   ⟨rfl, place_split_text_disjoint 120 40 22 26 30 1 1 8 0 5 5 false (by decide) (by decide)⟩
+figure_proves cellsFigure cellsFigure_spec
 
 /-! ### The mouse wheel -/
 
@@ -257,6 +259,7 @@ theorem wheelFigure_spec : wheelFigure = wheelPic wheelEvents ∧ ∀ e ∈ whee
     List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp_all <;>
     exact (distance_notch _ _ true rfl rfl rfl).1
+figure_proves wheelFigure wheelFigure_spec
 
 /-! ### Buffer edits -/
 
@@ -309,6 +312,7 @@ theorem backspaceFigure_spec : backspaceFigure =
     (buf.insertChar '2').backspace.lines = buf.lines ∧
       (buf.insertChar '2').backspace.cur = buf.cur :=
   ⟨rfl, insertChar_backspace buf '2' (by decide)⟩
+figure_proves backspaceFigure backspaceFigure_spec
 
 /-- Text inserted without a line break (`Buffer.insertInline`) and the range it filled deleted
 (`Buffer.deleteRange`, from the old cursor to the new one): the lines are as before. -/
@@ -329,6 +333,7 @@ theorem deleteRangeFigure_spec : deleteRangeFigure =
     ((buf.insertInline " + 41").deleteRange buf.cur (buf.insertInline " + 41").cur).lines =
       buf.lines :=
   ⟨rfl, insertInline_deleteRange buf " + 41" (by decide)⟩
+figure_proves deleteRangeFigure deleteRangeFigure_spec
 
 /-! ### Trust -/
 
@@ -382,6 +387,7 @@ theorem permitsFigure_spec : permitsFigure = permitsPic permitTrusts effects ∧
       #[("restricted", .restricted), ("trusted", .trusted), ("unchecked", .unchecked)] ∧
     ∀ e ∈ effects, Trust.permits .unchecked e.2.2 = Trust.permits .trusted e.2.2 :=
   ⟨rfl, rfl, fun e _ => by rw [permits_unchecked]⟩
+figure_proves permitsFigure permitsFigure_spec
 
 /-- Paths around the record `/a/b`. -/
 def coverPaths : Array String := #["/a", "/a/b", "/a/b/c", "/a/b/c/d", "/a/bc", "/a/b.txt"]
@@ -421,5 +427,6 @@ by `/a/b` exactly when it is `/a/b` or continues it after a `/` (`coversOne_iff`
 theorem coversFigure_spec : coversFigure = coversPic "/a/b" coverPaths ∧ ∀ p ∈ coverPaths,
     (TrustStore.coversOne "/a/b" p = true ↔ p = "/a/b" ∨ ∃ r, p = "/a/b" ++ "/" ++ r) :=
   ⟨rfl, fun _ _ => coversOne_iff _ _⟩
+figure_proves coversFigure coversFigure_spec
 
 end IdeilManual.Figures.Proofs

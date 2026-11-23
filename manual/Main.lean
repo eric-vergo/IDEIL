@@ -37,9 +37,11 @@ configuration:
 * the figures: every `:::figure` and `:::annotated` block's picture is drawn by PILean when the
   manual is generated (`PILeanVerso.Manual.withFigures` around `manualMain`, with the table of
   every `@[figure]` declaration the manual imports, `site_figures%`), written below
-  `-verso-data/pilean-figures/` with its manifest, and checked after the site is written; a
-  figure's source line links its declaration's file like the API reference's source locations
-  (`figureDeclStyle`);
+  `-verso-data/pilean-figures/` with its manifest, and checked after the site is written; every
+  figure gets a page of its own below the figures page (its picture, standing, code and
+  provenance), so the generator renders the document `withFigures` hands it, the manual with
+  those pages added; a figure's source line links its declaration's file like the API
+  reference's source locations (`figureDeclStyle`);
 * the footer's "Source" and "Issues" links, which point into the same repository
   (`repositoryUrl`). The repository is private: the links open for people with access to it, and
   the footer says so.
@@ -128,4 +130,4 @@ def main (args : List String) : IO UInt32 := do
     | none => some defaultSourceUrl
     | some u => if u.isEmpty then none else some u
   PILeanVerso.Manual.withFigures (%doc Manual) site_figures% args (declStyle := figureDeclStyle)
-    fun args => manualMain (%doc Manual) (options := args) (config := config logo url?)
+    fun doc args => manualMain doc (options := args) (config := config logo url?)

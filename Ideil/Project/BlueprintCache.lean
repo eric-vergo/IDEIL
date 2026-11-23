@@ -40,7 +40,8 @@ Definition of the fingerprint:
   imports) over the files of that module's closure. `global` = the global inputs alone.
 * **The Project Stats page** (the verso-blueprint fork's page on every site, unless the
   generator turns it off: `statsPageOn`) reads files no chapter imports: the README, the licence,
-  `comparator.json` and every `.lean` file under the root (`statsInputs`). They count towards
+  every `.lean` file and `comparator.json` under the root and every file under `Comparator/`
+  (`statsInputs`). They count towards
   `total` and form one more chapter entry, `statsChapter`, so an edit to them makes the site stale
   with the page named.
 * **mtime + size prefilter**: a file whose size and modification time (ns) are those of the last
@@ -302,11 +303,14 @@ def statsPageOn (ws : Workspace) (genText : String) (flags : Array String) : IO 
     Ideil.Rt.IO.fileExists (d / "src" / "VersoBlueprint" / "Commands" / "Stats.lean")
 
 /-- The files the Project Stats page reads beyond the blueprint's modules (relative to `root`,
-sorted): the README, licence and `comparator.json` at the root, and every `.lean` file under it
-outside hidden directories (the page counts the lines of each, imported or not, and the
-Comparator challenge module is one that nothing imports). The walk is `Tree.walkWith` with the
-page's own rules: hidden folders and every symbolic link left out (the page does not follow
-them), at most the workspace scan's 20000 files and 12 levels, so it ends on any tree. -/
+sorted): the README and licence at the root, every `.lean` file and every `comparator.json` under
+it outside hidden directories (the page counts the lines of each `.lean` file, imported or not,
+the Comparator challenge modules are ones that nothing imports, and a `comparator.json` outside a
+challenge's folder breaks the layout the generator checks), and every file under `Comparator/`
+(the challenges' folders, whose contents the generator's layout check and the Comparator pages
+read). The walks are `Tree.walkWith` with the page's own rules: hidden folders and every symbolic
+link left out (the page does not follow them), at most the workspace scan's 20000 files and 12
+levels, so they end on any tree. -/
 def statsInputs (root : System.FilePath) : IO (Array String) := do
   let names ← try Ideil.Rt.IO.listDir root catch _ => pure #[]
   let top := names.filter fun n =>
@@ -314,8 +318,16 @@ def statsInputs (root : System.FilePath) : IO (Array String) := do
     n == "comparator.json" || u.startsWith "README" || u.startsWith "LICENSE" ||
       u.startsWith "LICENCE" || u.startsWith "COPYING"
   let (lean, _) ← Tree.walkWith root
-    { skipName := (·.startsWith "."), keepFile := (·.endsWith ".lean"), links := .none }
-  return (top ++ lean).qsort (· < ·)
+    { skipName := (·.startsWith "."), links := .none,
+      keepFile := fun n => n.endsWith ".lean" || n == "comparator.json" }
+  let cmpDir := root / "Comparator"
+  let real ← try pure ((← Ideil.Rt.IO.lstat cmpDir).kind == .dir) catch _ => pure false
+  let (cmp, _) ← if real then
+      Tree.walkWith cmpDir { skipName := (·.startsWith "."), links := .none }
+    else pure (#[], false)
+  let cmp := cmp.map fun p => s!"Comparator/{p}"
+  let all := (top ++ lean ++ cmp).qsort (· < ·)
+  return all.foldl (init := #[]) fun acc p => if acc.back? == some p then acc else acc.push p
 
 /-- The stat cache of the last computation per root (memory). -/
 initialize lastFiles : IO.Ref (Std.HashMap String (Std.HashMap String FileEntry)) ← IO.mkRef {}

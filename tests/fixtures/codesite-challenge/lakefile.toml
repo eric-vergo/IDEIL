@@ -1,7 +1,9 @@
-# The Comparator challenge fixture of the generated blueprint site (LeanTests/AutoBlueprint.lean,
-# `challenge`): a library and the solution that are default targets and a challenge library that is
-# not one, as in the layout a Comparator project uses, so `lake build` alone does not build the
-# challenge; the solution declares the challenge's names. No dependencies; the test builds a copy.
+# The Comparator challenges fixture of the generated blueprint site (LeanTests/AutoBlueprint.lean,
+# `challenge`): a library and the solutions that are default targets and a challenge library that
+# is not one, in the layout the blueprint generator accepts (a folder Comparator/<Name>/ per
+# challenge with Challenge.lean, Solution.lean and comparator.json), so `lake build` alone does not
+# build the challenges; each solution declares its challenge's names. No dependencies; the test
+# builds a copy.
 name = "chalfix"
 defaultTargets = ["ChalFix", "ComparatorSolution"]
 
@@ -10,8 +12,8 @@ name = "ChalFix"
 
 [[lean_lib]]
 name = "ComparatorChallenge"
-roots = ["Comparator.Challenge"]
+roots = ["Comparator.Main.Challenge", "Comparator.Second.Challenge"]
 
 [[lean_lib]]
 name = "ComparatorSolution"
-roots = ["Comparator.Solution"]
+roots = ["Comparator.Main.Solution", "Comparator.Second.Solution"]

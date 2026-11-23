@@ -325,18 +325,18 @@ def store (check : Check) : IO Unit := withTempDir fun tmp => do
   -- the site's own record read from its Project Stats page when it is served
   IO.FS.createDirAll (out / "Project-Stats")
   IO.FS.writeFile (out / "Project-Stats" / "index.html")
-    "<div class=\"bp_project_stats\" data-bp-schema-version=\"7\"></div>\n"
+    "<div class=\"bp_project_stats\" data-bp-schema-version=\"8\"></div>\n"
   let two ← runJobs f #[.io (.serveSite out)]
   IO.FS.writeFile (out / "Project-Stats" / "index.html")
-    "<div class=\"bp_project_stats\" data-bp-schema-version=\"6\"></div>\n"
-  let six ← runJobs f #[.io (.serveSite out)]
-  check "runJob, trusted: a site's Project Stats page of schema 7 is the two-checker generator's, \
-      one of schema 6 is not known"
+    "<div class=\"bp_project_stats\" data-bp-schema-version=\"7\"></div>\n"
+  let seven ← runJobs f #[.io (.serveSite out)]
+  check "runJob, trusted: a site's Project Stats page of schema 8 is the shipped generator's, \
+      one of the earlier schema 7 is not known"
     ((match two with | #[.app (.siteServed _ (some _) _ m)] => m == .twoChecker | _ => false) &&
-      (match six with
-        | #[.app (.siteServed _ (some _) _ (.unknown why))] => (why.splitOn "schema 6").length > 1
+      (match seven with
+        | #[.app (.siteServed _ (some _) _ (.unknown why))] => (why.splitOn "schema 7").length > 1
         | _ => false))
-    s!"{repr two} {repr six}"
+    s!"{repr two} {repr seven}"
   discard <| runJobs f #[.io .stopSite]
 
 /-- The body names what runs after **Trust**: the three `afterTrust` lines follow the line about

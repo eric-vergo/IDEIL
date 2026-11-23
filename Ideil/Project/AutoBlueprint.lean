@@ -11,6 +11,7 @@ import Ideil.Engine.Worker
 import Ideil.Engine.SharedRuntime
 import Ideil.Project.Setup
 import Ideil.Project.JsonCap
+import Ideil.Project.ComparatorLayout
 
 /-!
 # Auto-blueprint: a project's declarations and their dependencies, from its build
@@ -28,10 +29,12 @@ root:
    (`lake-manifest.json` entries of type `path`); a module that imports Verso (`Verso*`), directly
    or through another such module, is a document, not code, and is left out; of two modules that
    declare the same name (they cannot be imported together) the later is skipped, with the
-   modules that import it, except that the project's Comparator challenge (`challengeModuleOf`)
-   is always the one skipped: its proofs are `sorry` by design and its solution declares the same
-   names (a challenge is skipped also when its solution module, `solutionModuleOf`, is one of the
-   project's: the `.ilean` file lists no theorem proved by `sorry`). Source modules without build
+   modules that import it, except that a Comparator challenge of the project
+   (`ComparatorLayout.challenges`, the module `Comparator.<Name>.Challenge` of each folder
+   `Comparator/<Name>/`) is always the one skipped: its proofs are `sorry` by design and its
+   solution declares the same names (a challenge is skipped also when its own solution module,
+   `Comparator.<Name>.Solution`, is one of the project's: the `.ilean` file lists no theorem
+   proved by `sorry`). Source modules without build
    output are reported (`Ilean.unbuilt`).
 3. **The cache** (`dir`, `IDEIL_AUTOBP`): one JSON per module under
    `<cache>/<hash of the root's real path>/modules/`, keyed by the `.hash` files Lake writes next to
@@ -154,28 +157,6 @@ def closeOver (mods : Array Mod) (seed : Name → Bool) : NameSet := Id.run do
     if !changed then break
   return out
 
-/-- The module `comparator.json`'s text `text?` names in the field `field`, else `dflt` when there
-is no such file; `none` when the file names no module there. -/
-def comparatorModuleOf (text? : Option String) (field : String) (dflt : Name) : Option Name :=
-  match text? with
-  | none => some dflt
-  | some text =>
-    match (JsonCap.parse text).toOption.bind (·.getObjValAs? String field |>.toOption) with
-    | some m => if m.toName.isAnonymous then none else some m.toName
-    | none => none
-
-/-- The Comparator challenge module that `comparator.json`'s text `text?` names
-(`challenge_module`), else `Comparator.Challenge` when there is no such file; `none` when the file
-names no module. -/
-def challengeModuleOf (text? : Option String) : Option Name :=
-  comparatorModuleOf text? "challenge_module" `Comparator.Challenge
-
-/-- The Comparator solution module that `comparator.json`'s text `text?` names
-(`solution_module`), else `Comparator.Solution` when there is no such file; `none` when the file
-names no module. -/
-def solutionModuleOf (text? : Option String) : Option Name :=
-  comparatorModuleOf text? "solution_module" `Comparator.Solution
-
 /-- The modules of the project at `root` (see the module docstring). -/
 def plan (root : FilePath) : IO Plan := do
   let manifest := (← ConfigDir.readText? (root / "lake-manifest.json")).getD ""
@@ -195,26 +176,24 @@ def plan (root : FilePath) : IO Plan := do
   let docs := closeOver mods fun n => isVersoModule n
   let code := mods.filter fun m => !docs.contains m.file.module
   -- two modules that declare one name cannot be imported together: the later one is skipped,
-  -- and the Comparator challenge always comes last (its solution declares the same names); the
-  -- `.ilean` file lists no theorem proved by `sorry`, so a challenge whose solution module is
-  -- there is left out even when no other name it declares is listed twice
-  let comparator ← ConfigDir.readText? (root / "comparator.json")
-  let challenge? := challengeModuleOf comparator
-  let solution? := (solutionModuleOf comparator).filter fun s =>
-    code.any (·.file.module == s) && challenge? != some s
-  let isChallenge (m : Mod) : Bool := challenge? == some m.file.module
+  -- and the Comparator challenges always come last (each solution declares its challenge's
+  -- names); the `.ilean` file lists no theorem proved by `sorry`, so a challenge whose solution
+  -- module is there is left out even when no other name it declares is listed twice
+  let challenges ← ComparatorLayout.challenges root
+  let solutionOf (m : Name) : Option Name :=
+    (challenges.find? (·.challengeModule == m)).map (·.solutionModule) |>.filter fun s =>
+      code.any (·.file.module == s)
+  let isChallenge (m : Mod) : Bool := challenges.any (·.challengeModule == m.file.module)
   let mut seen : Std.HashMap String Name := {}
   let mut clash : Array (Name × String) := #[]
   for m in code.filter (!isChallenge ·) ++ code.filter isChallenge do
-    let byDesign := "the Comparator challenge, sorry by design"
-    match m.declared.findSome? fun d => (seen.get? d).map (d, ·), solution? with
+    let byDesign := "a Comparator challenge, sorry by design"
+    match m.declared.findSome? fun d => (seen.get? d).map (d, ·),
+        if isChallenge m then solutionOf m.file.module else none with
     | some (d, other), _ =>
       let why := s!"declares {d} as {other} does"
       clash := clash.push (m.file.module, if isChallenge m then s!"{byDesign}: {why}" else why)
-    | none, some s =>
-      if isChallenge m then
-        clash := clash.push (m.file.module, s!"{byDesign}: {s} states its theorems")
-      else for d in m.declared do seen := seen.insert d m.file.module
+    | none, some s => clash := clash.push (m.file.module, s!"{byDesign}: {s} states its theorems")
     | none, none => for d in m.declared do seen := seen.insert d m.file.module
   let clashSet : NameSet := clash.foldl (·.insert ·.1) {}
   let dropped := closeOver code fun n => clashSet.contains n

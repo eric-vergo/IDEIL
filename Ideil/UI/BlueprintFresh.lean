@@ -198,14 +198,17 @@ def SiteStale.unserved : SiteStale → Bool
   | _ => false
 
 /-- Whose rules the marks of a served blueprint site follow, as the site's own record says
-(`ofStatsPage`): those of the generator with the two-checker replay, or not known. Read when the
-site is served, from the generator's Project Stats page (the `data-bp-schema-version` of its
-stats element, `schemaOf`), never from a sentence. A generator that writes a false record is not
-detected: the record is the generator's own word. -/
+(`ofStatsPage`): those of the generator IDEiL ships, whose "proved" rests on the two-checker
+replay and whose Project Stats page has one headline per Comparator challenge, or not known. Read
+when the site is served, from the generator's Project Stats page (the `data-bp-schema-version` of
+its stats element, `schemaOf`), never from a sentence: only exactly that generator's schema
+(`twoCheckerSchema`) counts, so a site of an earlier generator (schema 7, one headline for one
+challenge) or of a later one IDEiL has not read is not known. A generator that writes a false
+record is not detected: the record is the generator's own word. -/
 inductive SiteMarks where
-  /-- The Project Stats page has the schema of the generator with the two-checker replay (7,
-  whose replay record names its checkers): a "proved" of the site needs both `con-leche` and
-  `con-ron` to accept. -/
+  /-- The Project Stats page has the schema of the generator IDEiL ships (8: the replay record
+  names its checkers, and each Comparator challenge has its own headline): a "proved" of the site
+  needs both `con-leche` and `con-ron` to accept, and is about its own challenge only. -/
   | twoChecker
   /-- Not known (`why`: no Project Stats page, one that states no schema or more than one, another
   schema): the site's marks are its generator's own, possibly with one checker or none behind a
@@ -215,9 +218,9 @@ deriving Repr, BEq, Inhabited
 
 namespace SiteMarks
 
-/-- The schema of the Project Stats page that the generator with the two-checker replay
-writes. -/
-def twoCheckerSchema : Nat := 7
+/-- The schema of the Project Stats page that the generator IDEiL ships writes (the two-checker
+replay, one headline per Comparator challenge): the only schema whose marks IDEiL knows. -/
+def twoCheckerSchema : Nat := 8
 
 /-- One attribute of an HTML start tag as `startTags` reads it: the name in ASCII lower case,
 the value, and whether the value was written in double quotes (the generator's form). -/
@@ -362,8 +365,8 @@ def schemaOf (html : String) : Except String Nat :=
         else .error "its Project Stats page states no schema"
       | none => .error "its Project Stats page states no schema"
 
-/-- What the Project Stats page `html` (`none`: there is none) says of the site's marks: the
-schema of the generator with the two-checker replay (`schemaOf`), or why not known. -/
+/-- What the Project Stats page `html` (`none`: there is none) says of the site's marks: exactly
+the schema of the generator IDEiL ships (`schemaOf`, `twoCheckerSchema`), or why not known. -/
 def ofStatsPage (html? : Option String) : SiteMarks :=
   match html? with
   | none => .unknown "it has no Project Stats page"
@@ -372,8 +375,7 @@ def ofStatsPage (html? : Option String) : SiteMarks :=
     | .error why => .unknown why
     | .ok n =>
       if n == twoCheckerSchema then .twoChecker
-      else .unknown s!"its Project Stats page has schema {n}, not the two-checker replay's \
-        {twoCheckerSchema}"
+      else .unknown s!"its Project Stats page has schema {n}, not {twoCheckerSchema}"
 
 /-- The frame line of a web tab on a site with these marks (`none` for `twoChecker`). -/
 def note? : SiteMarks → Option String

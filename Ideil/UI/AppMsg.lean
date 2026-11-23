@@ -218,10 +218,10 @@ inductive AppMsg where
   | codeSiteDone (root : System.FilePath) (ok refused : Bool) (message : String)
       (dir? : Option System.FilePath)
   /-- `AppJob.codeSiteCheck root`: the project has a Verso blueprint (`verso`); its generated
-  site's pages when there is one, why it is out of date (`none`: up to date), and the source file
-  of the project's Comparator challenge when it has one (its save asks for a check). -/
+  site's pages when there is one, why it is out of date (`none`: up to date), and the source files
+  of the project's Comparator challenges (a save of one asks for a check). -/
   | codeSiteChecked (root : System.FilePath) (verso : Bool) (dir? : Option System.FilePath)
-      (stale? : Option SiteStale) (challenge? : Option System.FilePath := none)
+      (stale? : Option SiteStale) (challenges : Array System.FilePath := #[])
   /-- `AppJob.codeSite root`: another running generation of the project holds its generation lock
   (`who` names it); this one did not start (`Ideil.Project.CodeSite.withGenerationLock`). -/
   | codeSiteBusy (root : System.FilePath) (who : String)

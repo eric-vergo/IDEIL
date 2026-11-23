@@ -9,6 +9,7 @@ import Ideil.Project.SiteGenerator
 import Ideil.Project.Build
 import Ideil.Project.Docs
 import Ideil.Project.JsonCap
+import Ideil.Project.ComparatorLayout
 import Ideil.UI.State.Record
 
 /-!
@@ -40,9 +41,11 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   package with its own lakefile inside a workspace is the workspace's); generation, `folder?`,
   `existing?` and `check` all answer for it and for the cache folder named after it.
 * **Generation** (`generate`): trust first (the extraction runs the project's code, so
-  `AutoBlueprint.run` refuses in restricted mode), the Comparator challenge built from its
-  current source (`buildChallenge`), the data, the generator under the project's root at utility
-  class into an empty folder that then replaces the earlier site (`nextSite`, `replaceSite`), then
+  `AutoBlueprint.run` refuses in restricted mode), the generator's check of the Comparator layout
+  (`layoutProblems?`: a project off it stops here, and the message line names the rule, with the
+  fork's migration command for the single-challenge layout), each Comparator challenge built from
+  its current source (`buildChallenges`), the data, the generator under the project's root at
+  utility class into an empty folder that then replaces the earlier site (`nextSite`, `replaceSite`), then
   the record (`site.json`): the module keys the data was read with and the
   fingerprint of the files the stats page reads (`BlueprintCache.statsInputs`). The generator gets
   the project's Lean installation as `LEAN_SYSROOT` (`sysrootOf?`; none when it is not installed,
@@ -54,10 +57,10 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   accepted exports stays in the cache folder, the worker is the generator itself, the time limit
   is inside the generator's, and the environment IDEiL was started with names no checker;
   `docs/design/site-kernel-replay.md`).
-  For a project with a Comparator challenge the worker also compares the solution as a Verso
-  blueprint site does, and the replay covers the judged theorems too; when the challenge did not
-  build, the generator is told why (`--challenge-not-built`, `Comparison`), leaves the comparison
-  out and the page says why.
+  For a project with Comparator challenges the worker also compares each solution as a Verso
+  blueprint site does, and the replay covers the judged theorems too; when no challenge could be
+  built, the generator is told why (`--challenge-not-built`, `Comparison`, `comparisonOf`), leaves
+  the comparisons out and the page says why.
 * **Freshness** (`check`): the current module keys (the `.hash` files Lake writes, no import), the
   stats inputs, the files the informal statements were read from (a Verso blueprint's manifest,
   HTML cache and front page, a leanblueprint folder's TeX) and the generator's identity
@@ -400,55 +403,46 @@ partial def runGenerator {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     killTree child.pid.toNat
     return .error s!"the generator did not finish within {(← timeoutMs) / 1000} s"
 
-/-! ### The Comparator challenge
+/-! ### The Comparator challenges
 
-The Project Stats page's headline compares the project's Comparator challenge, compiled, with its
-solution, and shows each theorem's statement as the challenge's source states it now. A Lake
-build of the default targets does not build a challenge library that is not one of them, so before
-the generator runs the challenge is built from its current source; when that build fails or cannot
-run, the generator leaves the comparison out and the page says the headline was not compared and
-why (`Comparison.notBuilt`): a verdict is never shown beside a statement it was not computed for. -/
+The Project Stats page has a headline per Comparator challenge (`ComparatorLayout`: one folder
+`Comparator/<Name>/` each), which compares the challenge, compiled, with its solution, and shows
+each theorem's statement as the challenge's source states it now. A Lake build of the default
+targets does not build a challenge library that is not one of them, so before the generator runs
+each challenge is built from its current source (`buildChallenges`). When none of them could be
+built, the generator leaves every comparison out and each headline says it was not compared and
+why (`Comparison.notBuilt`); when some were built, the generator compares every challenge and
+holds each compiled challenge and solution to its source by Lake's build record, so one that
+failed to build is reported as not compared (out of date, or not built) on its own band while the
+others are compared: a verdict is never shown beside a statement it was not computed for, and one
+challenge never lends its verdict to another. -/
 
-/-- What building the project's Comparator challenge gave. -/
+/-- What building one of the project's Comparator challenges gave. -/
 inductive Challenge where
-  /-- The project has no Comparator challenge (no `comparator.json` and no
-  `Comparator/Challenge.lean`, or the module's source is missing). -/
-  | absent
   /-- The challenge module was built from its current source. -/
   | built (module : Name)
-  /-- It could not be built (why): the headline is not compared. -/
+  /-- It could not be built (why): its headline is not compared. -/
   | notBuilt (module : Name) (why : String)
   deriving Inhabited, Repr, BEq
 
-/-- The Comparator challenge module of the project at `root`, the module `comparator.json` names
-or `Comparator.Challenge` (`AutoBlueprint.challengeModuleOf`), with its source file, when that
-exists under the root or one of the lakefile's `srcDir`s. -/
-def challengeWithSource? (root : FilePath) : IO (Option (Name × FilePath)) := do
-  let some m := AutoBlueprint.challengeModuleOf (← ConfigDir.readText? (root / "comparator.json"))
-    | return none
-  let lakefile ← match ← (try find? root catch _ => pure none) with
-    | some ws => pure ((← ConfigDir.readText? ws.lakefile).getD "")
-    | none => pure ""
-  for dir in #["."] ++ BlueprintCache.srcDirs lakefile do
-    let p := modToFilePath (if dir == "." then root else root / dir) m "lean"
-    if ← fileExists p then return some (m, p)
-  return none
+/-- The challenge's module. -/
+def Challenge.module : Challenge → Name
+  | .built m | .notBuilt m _ => m
 
-/-- The Comparator challenge module of the project at `root` (`challengeWithSource?`). -/
-def challengeModule? (root : FilePath) : IO (Option Name) :=
-  return (← challengeWithSource? root).map (·.1)
+/-- The Comparator challenges of the project at `root` (`ComparatorLayout.challenges`). -/
+def challengesOf (root : FilePath) : IO (Array ComparatorLayout.Challenge) :=
+  ComparatorLayout.challenges root
 
-/-- The source file of the Comparator challenge of the project at `root`
-(`challengeWithSource?`). No build of the default targets rebuilds it, so the editor asks for a
-check of the generated site when that file is saved. -/
-def challengeSource? (root : FilePath) : IO (Option FilePath) :=
-  return (← challengeWithSource? root).map (·.2)
+/-- The source files of the Comparator challenges of the project at `root`
+(`ComparatorLayout.challenges`). No build of the default targets rebuilds them, so the editor
+asks for a check of the generated site when one of them is saved. -/
+def challengeSources (root : FilePath) : IO (Array FilePath) :=
+  return (← challengesOf root).map (·.challengeFile root)
 
-/-- Build the Comparator challenge of the project at `root` (`challengeModule?`) with the
-project's own Lake, `lake build <module>`, within `timeoutMs`. Only in a trusted folder (Lake
-elaborates the folder's lakefile): in a restricted one the answer is `notBuilt` without a build. -/
-def buildChallenge (root : FilePath) : IO Challenge := do
-  let some m ← challengeModule? root | return .absent
+/-- Build the Comparator challenge module `m` of the project at `root` with the project's own
+Lake, `lake build <m>`, within `timeoutMs`. Only in a trusted folder (Lake elaborates the folder's
+lakefile): in a restricted one the answer is `notBuilt` without a build. -/
+def buildChallenge (root : FilePath) (m : Name) : IO Challenge := do
   let some permit ← (try some <$> Ideil.Rt.Permit.ask .lake root catch _ => pure none)
     | return .notBuilt m (Ideil.UI.Trust.refusal .lake)
   let some ws ← (try find? root catch _ => pure none)
@@ -467,6 +461,59 @@ def buildChallenge (root : FilePath) : IO Challenge := do
     let why := (Ideil.Project.lastErrorLine? (← r.lines.get)).getD s!"exit {c}"
     return .notBuilt m s!"lake build failed: {why}"
   | none => return .notBuilt m "lake build did not finish"
+
+/-- Build every Comparator challenge of the project at `root` (`challengesOf`), one `lake build`
+each (`buildChallenge`), in name order. -/
+def buildChallenges (root : FilePath) : IO (Array Challenge) := do
+  (← challengesOf root).mapM fun c => buildChallenge root c.challengeModule
+
+/-- How the generator is asked to compare after the challenges' builds `built`, and the clause of
+the build message on the headlines: every challenge compared when at least one was built (one that
+was not is held to its source by the generator and reported as not compared on its own band); none
+compared, each headline saying why, when none could be built. -/
+def comparisonOf (built : Array Challenge) : Comparison × String :=
+  let failed := built.filterMap fun
+    | .notBuilt m why => some s!"{m.toString (escape := false)}: {why}"
+    | .built _ => none
+  if failed.isEmpty then (.compare, "")
+  else
+    let what := "; ".intercalate failed.toList
+    if built.all (· matches .notBuilt ..) then
+      (.notBuilt what, s!"; the headline was not compared ({what})")
+    else (.compare, s!"; not built, so not compared on its band: {what}")
+
+/-- The layout check of the Comparator files of the project at `root` by the generator `g`
+(`vbp comparator-check`, which reads the files only and runs nothing of the project), when the
+project has such files (`ComparatorLayout.present`): `none` when they follow the layout (or the
+generator has no such check), else the lines it printed, each line also given to `onLine`. -/
+def layoutProblems? {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (g : SiteGenerator.Generator) (root : FilePath)
+    (onLine : String → IO Unit := fun _ => pure ()) : IO (Option (Array String)) := do
+  unless ← ComparatorLayout.present root do return none
+  let out? ← permit.run {
+    cmd := g.cmd.toString, cwd := some root, stdin := .null
+    args := g.pre ++ #["comparator-check"]
+    env := ← Ideil.Engine.SharedRuntime.loaderEnv } (some 60000)
+  let some out := out? | return some #["vbp comparator-check did not finish within 60 s"]
+  if out.exitCode == 0 then return none
+  let lines := ((out.stderr ++ out.stdout).splitOn "\n").toArray.filter (!·.trimAscii.isEmpty)
+  -- a generator older than the layout knows no such command, and checks nothing
+  if lines.any (·.startsWith "unknown command 'comparator-check'") then return none
+  for l in lines do onLine l
+  return some lines
+
+/-- The message line of a generation the generator's layout check refused (`lines`: what it
+printed): the first rule broken and how many, and, for the single-challenge layout, the fork's
+migration command (`ComparatorLayout.legacyText`). -/
+def layoutMessage (lines : Array String) (legacy? : Option String) : String :=
+  let n := (lines.filter fun l => (l.splitOn ": rule ").length > 1).size
+  let first := (ComparatorLayout.firstViolation? lines).getD
+    ((lines.find? (!·.trimAscii.isEmpty)).getD "the layout check failed")
+  match legacy? with
+  | some file => ComparatorLayout.legacyText file
+  | none =>
+    s!"Blueprint: the project's Comparator files do not follow the layout \
+      ({n} {if n == 1 then "problem" else "problems"}; the Build panel lists them): {first}"
 
 /-- The Project Stats page of a generated site written to `out`. -/
 def statsPage (out : FilePath) : FilePath := out / "html-multi" / "Project-Stats" / "index.html"
@@ -604,7 +651,15 @@ where
   /-- `generate` once the lock is held. -/
   generateHeld (permit : Ideil.Rt.Permit .blueprint) (root : FilePath) (force : Bool)
       (gen? : Option SiteGenerator.Generator) (cache? : Option FilePath) : IO Result := do
-    let challenge ← buildChallenge root
+    let exe? ← match gen? with
+      | some e => pure (.ok e)
+      | none => generator? root
+    -- the generator refuses Comparator files off its layout: say so before anything is built
+    if let .ok exe := exe? then
+      if let some lines ← layoutProblems? permit exe root onLine then
+        return { ok := false,
+                 message := layoutMessage lines (← ComparatorLayout.legacy? root) }
+    let challenges ← buildChallenges root
     let (s, entries) ← AutoBlueprint.run root { force } (cache?.map some)
     if s.refused then return { ok := false, refused := true, message := s.message }
     if entries.isEmpty then return { ok := false, message := s.message }
@@ -617,18 +672,12 @@ where
     unless ← ConfigDir.writeText data (dataJson (← toolchainOf root) s entries g).compress do
       return { ok := false, counts := g.counts,
                message := s!"Blueprint: the generator's data could not be written to {data}" }
-    let exe ← match gen? with
-      | some e => pure e
-      | none => match ← generator? root with
-        | .ok e => pure e
-        | .error why => return { ok := false, counts := g.counts, message := why }
+    let exe ← match exe? with
+      | .ok e => pure e
+      | .error why => return { ok := false, counts := g.counts, message := why }
     let inputs ← inputsOf root
-    -- the headline without a comparison says why: the generator writes it
-    let (comparison, headline) := match challenge with
-      | .notBuilt m why =>
-        let what := s!"{m.toString (escape := false)}: {why}"
-        (Comparison.notBuilt what, s!"; the headline was not compared ({what})")
-      | _ => (.compare, "")
+    -- a headline without a comparison says why: the generator writes it
+    let (comparison, headline) := comparisonOf challenges
     let next := nextSite folder
     if ← isDir next then removeAll next
     match ← runGenerator permit exe root data next (comparison := comparison)

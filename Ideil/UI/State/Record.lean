@@ -192,9 +192,9 @@ structure CodeSiteView where
   /-- A saved file may be a source of the site's informal statements: the site is checked at
   this time (`State.nowMs`), unless another save comes first. -/
   saveCheckAt? : Option Nat := none
-  /-- The source file of the project's Comparator challenge, as the shell's last check named it
-  (`""`: none): its save asks for a check, since no build of the default targets rebuilds it. -/
-  challengeSrc : String := ""
+  /-- The source files of the project's Comparator challenges, as the shell's last check named
+  them: a save of one asks for a check, since no build of the default targets rebuilds it. -/
+  challengeSrcs : Array String := #[]
 deriving Repr, BEq, Inhabited
 
 /-- A tree operation that asks for a name first (`Explorer: New File… / New Folder… /
