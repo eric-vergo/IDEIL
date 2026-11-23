@@ -97,23 +97,23 @@ def run (check : Check) : IO Unit := do
   let el (attrs : String) := s!"<div class=\"bp_project_stats\" {attrs}>"
   let schema7 := "data-bp-schema-version=\"7\""
   let notSeven : List (String × String) := [
-    ("a comment", s!"<!-- {el schema7} --><body>stats</body>"),
-    ("prose", s!"<p>The page says {schema7} in a sentence</p>"),
-    ("a script", s!"<script>var s = '{el schema7}';</script>"),
-    ("another attribute's value", el s!"title='{schema7}'"),
-    ("an element without the stats class", s!"<div {schema7}>proved</div>"),
-    ("an attribute whose name ends in it", el s!"x-{schema7}"),
+    ("a 7 in a comment", s!"<!-- {el schema7} --><body>stats</body>"),
+    ("a 7 in prose", s!"<p>The page says {schema7} in a sentence</p>"),
+    ("a 7 in a script", s!"<script>var s = '{el schema7}';</script>"),
+    ("a 7 in another attribute's value", el s!"title='{schema7}'"),
+    ("a 7 on an element without the stats class", s!"<div {schema7}>proved</div>"),
+    ("a 7 in an attribute whose name ends in its name", el s!"x-{schema7}"),
     ("07", el "data-bp-schema-version=\"07\""), ("+7", el "data-bp-schema-version=\"+7\""),
     ("7 and a space", el "data-bp-schema-version=\"7 \""),
-    ("single quotes", el "data-bp-schema-version='7'"),
-    ("no quotes", el "data-bp-schema-version=7"),
-    ("a character reference", el "data-bp-schema-version=\"&#55;\""),
+    ("7 in single quotes", el "data-bp-schema-version='7'"),
+    ("7 without quotes", el "data-bp-schema-version=7"),
+    ("7 as a character reference", el "data-bp-schema-version=\"&#55;\""),
     ("7 then 6", el schema7 ++ el "data-bp-schema-version=\"6\""),
     ("6 then 7", el "data-bp-schema-version=\"6\"" ++ el schema7),
-    ("7 twice in one tag, in two cases", el s!"{schema7} DATA-BP-SCHEMA-VERSION=\"6\""),
-    ("two stats elements", el schema7 ++ el "")]
+    ("7 and 6 in one tag, the name in two cases", el s!"{schema7} DATA-BP-SCHEMA-VERSION=\"6\""),
+    ("7 on one of two stats elements", el schema7 ++ el "")]
   for (what, html) in notSeven do
-    check s!"site marks: a schema 7 in {what} is not the two-checker replay's"
+    check s!"site marks: {what} is not the two-checker replay's"
       (SiteMarks.ofStatsPage (some html) != .twoChecker) ""
   check "site marks: the stats element as the generator writes it is the two-checker replay's"
     (SiteMarks.ofStatsPage (some ("<h1>Project Stats</h1>\n<div class=\"bp_project_stats " ++
