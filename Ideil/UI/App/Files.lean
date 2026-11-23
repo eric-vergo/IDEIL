@@ -224,11 +224,11 @@ def figurePageSlug (decl : String) : String :=
 
 /-- The page of the figure `decl` on the built blueprint site in `site` (`Figures/<slug>/`,
 relative to it), when that site has it as a regular file (`Ideil.Rt.IO.readControl` of its
-first bytes: a link or a folder is no page). -/
+first bytes, never the whole page: a link or a folder is no page). -/
 def figurePage? (site : String) (decl : String) : IO (Option String) := do
   if site.isEmpty then return none
   let rel := s!"Figures/{figurePageSlug decl}/index.html"
-  match ← Ideil.Rt.IO.readControl (System.FilePath.mk site / rel) 64 with
+  match ← Ideil.Rt.IO.readControl (System.FilePath.mk site / rel) 64 (truncate := true) with
   | .ok _ => return some rel
   | _ => return none
 

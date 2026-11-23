@@ -57,6 +57,34 @@ bpproj() {
 # bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
 # embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
 bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_FAKE_SERVER_TAG=ideil-fakebp-$(basename "$1") IDEIL_FAKE_SERVER_PIDFILE=$1.pids"; }
+# figures_site <src> <flow> <w>: PILean's example blueprint as the figures flows use it: the checkout <src> copied
+# (APFS) into <w>, the copy's site built by its own generator (no Lake, nothing fetched), the example project copied
+# again by tests/gui/site-copy.sh (fresh site, trusted, <w>/proj), a fake toolchain in <w>/fake, and the content
+# policy's refusal recorder first in each page's head; returns 1 when the site did not build.
+figures_site() {
+  local src="$1" w="$3" gen="verso/example/.lake/build/bin/example-blueprint"
+  cp -c -R "$src" "$w/pilean"
+  if ! (cd "$w/pilean/verso/example" && "./${gen#verso/example/}" --output _out/site --omit-build-time \
+      --omit-git-metadata --relative-source-paths >"$w/site-build.log" 2>&1); then
+    echo "app-flows: FAIL ($2: the example site did not build; $w/site-build.log)"; fail=1; return 1; fi
+  bash tests/gui/site-copy.sh "$w/pilean/verso/example" "$w"
+  bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
+  # the policy recorder, first in each page's head (the server's policy admits the head's scripts by hash);
+  # the site's stamp touched again afterwards so the site stays newer than its inputs
+  python3 -I - "$w/proj/_out/site/html-multi" <<'PY'
+import pathlib, sys
+"""Put the content policy's refusal recorder first in the head of every page of the copied site."""
+rec = ("<script>window.__probePolicy=[];document.addEventListener('securitypolicyviolation',"
+       "function(e){window.__probePolicy.push(e.effectiveDirective+' '+e.blockedURI)});</script>")
+for p in pathlib.Path(sys.argv[1]).rglob("*.html"):
+    s = p.read_text(encoding="utf-8")
+    i = s.find("<head>")
+    if i >= 0:
+        p.write_text(s[:i + 6] + rec + s[i + 6:], encoding="utf-8")
+PY
+  touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"
+  rm -rf "$w/pilean"; mkdir -p "$w/work"
+}
 # flow_vbp: print the blueprint generator the site flows run by default: this checkout's own build of the
 # fork's `vbp` at the generator's pins (`lake build vbp` in generator/), else the Rokicki copy's VersoBlueprint build.
 flow_vbp() {
@@ -248,28 +276,20 @@ PY
       if [ -z "$src" ] || [ ! -x "$src/$gen" ]; then
         echo "app-flows: figures SKIP (APP_FLOWS_PILEAN names no PILean checkout with $gen built)"; continue; fi
       w="$(mktemp -d /tmp/ideil-app-figures.XXXXXX)"; w="$(cd "$w" && pwd -P)"
-      cp -c -R "$src" "$w/pilean"
-      if ! (cd "$w/pilean/verso/example" && "./${gen#verso/example/}" --output _out/site --omit-build-time \
-          --omit-git-metadata --relative-source-paths >"$w/site-build.log" 2>&1); then
-        echo "app-flows: FAIL (figures: the example site did not build; $w/site-build.log)"; fail=1; continue; fi
-      bash tests/gui/site-copy.sh "$w/pilean/verso/example" "$w"
-      bash tests/fixtures/blueprint/mkproj.sh "$w/fake" >/dev/null  # a fake toolchain, as for noper
-      # the policy recorder, first in each page's head (the server's policy admits the head's scripts by hash);
-      # the site's stamp touched again afterwards so the site stays newer than its inputs
-      python3 -I - "$w/proj/_out/site/html-multi" <<'PY'
-import pathlib, sys
-"""Put the content policy's refusal recorder first in the head of every page of the copied site."""
-rec = ("<script>window.__probePolicy=[];document.addEventListener('securitypolicyviolation',"
-       "function(e){window.__probePolicy.push(e.effectiveDirective+' '+e.blockedURI)});</script>")
-for p in pathlib.Path(sys.argv[1]).rglob("*.html"):
-    s = p.read_text(encoding="utf-8")
-    i = s.find("<head>")
-    if i >= 0:
-        p.write_text(s[:i + 6] + rec + s[i + 6:], encoding="utf-8")
-PY
-      touch "$w/proj/_out/site/html-multi/-verso-data/blueprint-manifest.json"
-      rm -rf "$w/pilean"; mkdir -p "$w/work"
+      figures_site "$src" figures "$w" || continue
       run web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
+    figurepage)  # a figure's own page on a blueprint site (WebKit): from the figure's source line ("Page") to its page,
+      # the standing in its words (tied by the theorem, or an illustration) beside the page's own standing attribute,
+      # the picture and its files, the code section with the figure's declaration, the content policy refusing
+      # nothing; then a generated PNG of a proved figure in an image tab: its source row says the standing the file
+      # records (the file's own claim, not checked by IDEiL), offers the page, and `p` opens it (web_figurepage).
+      # The site as for the figures flow (APP_FLOWS_PILEAN, figures_site).
+      src="${APP_FLOWS_PILEAN:-}"
+      if [ -z "$src" ] || [ ! -x "$src/verso/example/.lake/build/bin/example-blueprint" ]; then
+        echo "app-flows: figurepage SKIP (APP_FLOWS_PILEAN names no PILean checkout with its example generator built)"; continue; fi
+      w="$(mktemp -d /tmp/ideil-app-figurepage.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      figures_site "$src" figurepage "$w" || continue
+      run web_figurepage "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
     replay)  # the kernel replay behind a generated site's "proved" (WebKit): copies of tests/fixtures/replay-states,
       # built here with IDEiL's toolchain's own Lake, each trusted, its site generated from its code. "Proved" and
       # a check mark need both of the project toolchain's checkers, con-leche and con-ron, to accept an export of

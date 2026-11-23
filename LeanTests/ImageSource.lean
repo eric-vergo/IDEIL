@@ -337,7 +337,9 @@ def run (check : Check) : IO Unit := do
   IO.FS.writeBinFile (site / rel) png
   let bsite := tmp / "bsite"
   IO.FS.createDirAll (bsite / "Figures" / "Example.divisorGraph")
-  IO.FS.writeFile (bsite / "Figures" / "Example.divisorGraph" / "index.html") "<p>page</p>"
+  -- (a page longer than the bytes read, as a real one is)
+  IO.FS.writeFile (bsite / "Figures" / "Example.divisorGraph" / "index.html")
+    (String.ofList (List.replicate 4096 (Char.ofNat 120)))
   let withPage := (← readImage (site / rel) (site := bsite.toString)).toOption.bind (·.info.source)
   let noPage := (← readImage (site / rel) (site := (tmp / "none").toString)).toOption.bind
     (·.info.source)
