@@ -542,6 +542,22 @@ into an empty folder ({name Ideil.Project.CodeSite.nextSite}`CodeSite.nextSite`)
 earlier site once the generator succeeded; a failed generation leaves the earlier site as it
 was.
 
+The kernel replay that runs inside the generator checks the site's declarations with two
+checkers of the project's Lean toolchain, `con-leche` and `con-ron`, and accepts only when both
+accept (`docs/design/site-kernel-replay.md` is the design). IDEiL's part is what it hands the
+generator. The generator looks for the checkers in `LEAN_SYSROOT`'s `bin`: for a site from code
+{name Ideil.Project.CodeSite.sysrootOf?}`CodeSite.sysrootOf?` gives the project's own Lean
+installation and {name Ideil.Project.CodeSite.sysrootEnv}`CodeSite.sysrootEnv` sets it, or
+removes an inherited value when that installation is not there, so the replay finds no checker
+rather than another installation's. The three variables with which the generator would take
+other programs for the checkers, or switch the replay off, are removed from the environment of
+every generator IDEiL starts ({name Ideil.Project.replayCheckerEnv}`replayCheckerEnv`, which
+{name Ideil.Project.CodeSite.replayEnv}`CodeSite.replayEnv` and
+{name Ideil.Project.replayRecordEnv}`replayRecordEnv` add); only the test build takes them from
+test hooks, which the replay flow's stand-in checkers use. The record of exports both checkers
+accepted is a file named {name Ideil.Project.replayRecordName}`replayRecordName` beside the
+generated site, or in IDEiL's blueprint cache for a written blueprint, never in the project.
+
 {api}`Ideil.UI.RunCodeSite` takes Blueprint: Open, Build, Rebuild (force) and Reveal before the
 Verso blueprint's handlers when the workspace has none (no Verso blueprint detected, or the shell's
 check found that the detected one has no Verso generator), and Open Site Generated from

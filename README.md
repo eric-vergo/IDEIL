@@ -162,9 +162,9 @@ Not Mean* (`manual/Manual/Guide/Marks.lean`) defines them; in its words:
   it defines". Only the tab you are working in shows a tick: a tab that is not in front shows a dim
   dot where it had no errors or warnings when it last was, and is checked again when shown.
 - "A site says *proved*, and draws a check mark or a green fill, only for a declaration that replay
-  covers and accepted, and under which it found no axiom outside Lean's standard three." The replay
-  is the toolchain's `leanchecker` on an export the generator writes; the page says what that
-  leaves trusted.
+  covers and both checkers accepted, and under which it found no axiom outside Lean's standard three."
+  The replay is the project toolchain's `con-leche` and `con-ron` on an export the generator writes
+  (the two share their design); the page says what that leaves trusted.
 
 A mark of acceptance (the tick, *proved*) is never inferred from the absence of errors; the dim dash
 (`–`) is the one mark that says exactly that, "Lean's elaborator reported no errors", and it is not a

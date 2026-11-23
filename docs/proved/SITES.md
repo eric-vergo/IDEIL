@@ -3,15 +3,16 @@
 IDEiL can show a project's blueprint site: either the project's own Verso blueprint, or a site IDEiL
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). Both are
 built by the project's fork of verso-blueprint (`fork:` below): IDEiL's generator at the revision
-`generator/lake-manifest.json` pins (`9fa92b2bf1d3bf2071963157e077b011666c435d`), a project with its own
+`generator/lake-manifest.json` pins (`17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`), a project with its own
 blueprint with the VersoBlueprint revision that project pins (`MATRIX.md` names it per row). The fork's
 changes are meant for upstream. The site reads everything from the compiled modules of one build, and
 **while it is generated the generator runs a kernel replay of what the site's declarations depend on**: the
 declarations of its nodes and the theorems its headline judges, each with every constant it depends on, in
-the project, in its dependencies and in Lean's own library, exported in one file and checked from an empty
-environment by the toolchain's `leanchecker`, in a worker process with bounded time and memory ("The kernel
-replay" below). A site says "proved", draws a check mark and uses its success colour only for what that
-replay covers and accepted. The design is `docs/design/site-kernel-replay.md`.
+the project, in its dependencies and in Lean's own library, exported in one file and checked by **two**
+checkers that ship with the project's Lean toolchain, `con-leche` and `con-ron`, each starting from its own
+built-in prelude, in a worker process with bounded time and memory ("The kernel replay" below). A site says
+"proved", draws a check mark and uses its success colour only for what that replay covers and **both**
+checkers accepted; a declaration that rests on an axiom outside Lean's standard three is not checked at all. The design is `docs/design/site-kernel-replay.md`.
 
 The pages that carry the words are: the front page; the chapter pages (one card per node: the informal
 statement, if any, beside the Lean code); the dependency graph with its node view; the Blueprint Summary; and
@@ -53,21 +54,27 @@ module that proves them) would add one here."
 | Verdict token | Words | When |
 |---|---|---|
 | `proved` | "Lean statement proved" | the conditions hold **and** the replay accepted an export that holds the theorem with every constant it depends on, and found no axiom under it outside the permitted list |
-| `rejected` | "Not accepted: the kernel checker rejected this build" | the conditions hold and the replay rejected the export |
+| `rejected` | "Not accepted: a kernel checker rejected this build" (one or both checkers rejected and neither accepted), or "Not accepted: the two kernel checkers disagree on this build" (one accepted and the other rejected; counted as a rejection) | the conditions hold and the replay rejected the export, or the two checkers disagree |
 | `not-replayed` | "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report, with no verdict of a kernel replay" (a replay was started and stopped, at a limit or on an error), or "…, not replayed by a kernel" (no replay ran, it was switched off, no checker was found, the export went over its limit before the checker ran, or the replay accepted the build without covering the theorem) | the conditions hold and no replay gave a verdict that covers the theorem |
-| `axioms` | "Same Lean statement as the challenge; replayed and accepted by a kernel; it rests on an axiom outside Lean's standard three (NAME)" (or "… the challenge does not permit (NAME)"), "which a kernel accepts without a proof, so it is not shown as proved" | the conditions hold as the compiled files report, the replay accepted the theorem with everything it depends on, and found under it an axiom the verdict does not allow |
+| `axioms` | "Same Lean statement as the challenge; not checked by the kernel replay: it rests on an axiom outside Lean's standard three (NAME), and a replay checks only what rests on the standard three alone, so it is not shown as proved" | the conditions hold as the compiled files report, and the replay found under the theorem an axiom outside the standard three: the theorem is not exported and not checked, also when the challenge permits the axiom |
 | `sorry` | "Same Lean statement as the challenge; the proof uses sorry" | |
 | `axioms` | "Same Lean statement as the challenge; the proof rests on an axiom the challenge does not permit (NAME)" or "… an axiom outside Lean's standard three (NAME)" | |
 | `open` | "Same Lean statement as the challenge; not proved" | |
 | `differs` | "Lean statement differs from the challenge: WHY (DECLARATION)" | |
+| `not-theorem` | "Not a theorem in the challenge: the challenge declares a definition; only a theorem is judged as proved" | a judged name that the challenge declares as a definition |
 | `missing`, `hole`, `not-compared` | "Not in the solution", "Definition hole", "Not compared" | |
 
-Under a verdict that rests on the conditions stands one line (`replayNoteText`): "Kernel replay: leanchecker
-(Lean 4.35.0) accepted this theorem and every constant it depends on, in this project, in its dependencies and
-in Lean's own library, starting from an empty environment." (with "(in an earlier run, for an export identical
-to this build's)" when the record answered) / "Kernel replay: leanchecker (Lean 4.35.0) rejected this build:
-MESSAGE" (error colour) / "No kernel replay: REASON." / "No verdict of a kernel replay: the replay found an
-axiom under it that a kernel accepts without a proof (NAME)." Under the cards (`headlineMethodText`):
+A theorem that does not meet the conditions keeps its own verdict in every replay state, without a line under
+it. Under a verdict that rests on the conditions stands one line (`replayNoteText`): "Kernel replay:
+con-leche and con-ron (Lean 4.35.0) each checked this theorem and every constant it depends on, in this
+project, in its dependencies and in Lean's own library, starting from its own built-in prelude, and both
+accepted it." (when the record answered: "(in an earlier run, for an export identical to this build's)"; on a
+reproducible build, which is how IDEiL generates its sites, "(in this run, or in an earlier one for an export
+identical to this build's)") / "Kernel replay: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this
+build: MESSAGE" (error colour; for a disagreement "the two checkers disagree on this build: C1 accepted it and
+C2 rejected it" and the rejecting checker's words) / "No kernel replay: REASON." / "No verdict of a kernel
+replay: REASON." / "Kernel replay: not checked: it rests on an axiom outside Lean's standard three (NAME), and
+a replay checks only what rests on the standard three alone." Under the cards (`headlineMethodText`):
 "Comparator challenge X, solution Y. Compared by this site's generator from the compiled modules of this build,
 which it does not rebuild in a sandbox as lake comparator does. The comparison runs no kernel: a verdict says
 "proved" only when a kernel replay accepted the theorem with everything it depends on." (not shown when
@@ -93,11 +100,26 @@ generator was compiled, with the neutral verdict.
   (statement and proof; for an inductive type its constructors and recursors), to the end, wherever that leads:
   the project's modules, its dependencies (Mathlib included), and Lean's own library (`Init`, `Std`, `Lean`).
   **Nothing is exempt as toolchain.** Constants that no root depends on are not checked.
-- **How.** A worker process loads the compiled modules into one environment, takes the roots from it and writes
-  them, with everything they depend on, to a file in the export format of the Lean toolchain, using the
-  toolchain's own exporter (`LeanExport`, the code of `leanexport`). The toolchain's `leanchecker --from-export`
-  then adds every constant of the file to an **empty** environment through Lean's kernel. Only the checker's own
-  line "Lean default kernel accepts the solution" with exit status 0 counts as acceptance.
+- **How.** A worker process loads the compiled modules into one environment, takes the roots from it and
+  writes them, with everything they depend on, to a file in the export format of the Lean toolchain, using the
+  toolchain's own exporter (`LeanExport`, the code of `leanexport`). Then `con-leche` and `con-ron` each check
+  the whole file (`--verified --jobs=N FILE`, `N` half the machine's hardware threads, at most 8, at least 2),
+  each starting from its own built-in prelude (its `--help` lists it: `Eq`, `Nat`, `Empty`, `False`, `Quot`,
+  `Bool`, `And`), and not from an empty environment. An answer is read from the exit status first and the
+  words second: status 0 is an acceptance only with the checker's line "accepted N declarations" and `N` at
+  least the number of declaration records the generator counted in the file (both checkers accept an empty or
+  cut-off file with status 0); status 1 is a rejection only with "invalid: …" (`con-leche`) or "rejected: …"
+  (`con-ron`); status 2 is a decline; status 3, any other status, a signal or a limit is no answer. **The replay
+  accepts only when both accept.** One rejects and neither accepts: **rejected**. One accepts and the other
+  rejects: **the checkers disagree**, which counts as a rejection.
+- **Two checkers.** `con-leche` is written in Lean and built with the Lean compiler and runtime; `con-ron` is
+  written in Rust and built with the Rust compiler and the memory allocator its `--help` names. Its `--help`
+  calls it "con-leche's pure checker over an append-only DAG … with con-leche's command line and con-leche's
+  exit codes", and it uses con-leche's pinned data: **a second implementation of the same design** in another
+  language, compiler and runtime, not a checker of an independent design. The pair guards against a fault of one
+  implementation, its compiler or its runtime letting a bad export through; it does not guard against a flaw of
+  the shared design. Their `--help` texts state theorems about their verified mode; IDEiL does not check them
+  and a site cites them nowhere.
 - **One environment.** The comparison with the challenge, the axioms and the exported constants come from the
   same loaded modules ("The headline", step 6). The checker is given no module name and reads no compiled
   module, so it cannot be led to another file than the one the site reports on.
@@ -107,72 +129,94 @@ generator was compiled, with the neutral verdict.
   which of them a build means depends on the order of the path". Directories are compared by their real
   paths: a symbolic link to the same file counts once; a hard link counts as a second file; on a file system
   that ignores case, two names that differ by case are two files for one module.
-- **Axioms.** A kernel accepts an axiom without a proof. The worker walks the terms for the axioms under each
-  root. A root with an axiom outside Lean's standard three under it (`sorryAx` and the axioms `native_decide`
-  adds are such; for a judged theorem: outside the challenge's permitted list) is checked and is **not** shown
-  as proved.
+- **Axioms.** Both checkers decline an export that uses `sorryAx` or any axiom outside `propext`,
+  `Classical.choice` and `Quot.sound`. So the worker walks the terms under each root for the axioms they rest on
+  (`restingAxioms`) and splits the roots: a root that rests on the standard three at most is exported with
+  everything it depends on; a root that rests on another axiom (`sorry`, an axiom of the project, the axioms
+  `native_decide` adds) is **not exported and not checked**. The band lists it under "Declarations not checked:
+  each rests on an axiom outside Lean's standard three, as the replay found by walking the terms"; its node mark
+  is `⚠` (`A` for an axiom node), not `✓`. The rest of the project is exported and checked. A judged theorem
+  that rests on such an axiom is never shown as proved, also when the challenge permits the axiom.
 - **The worker.** The generator of a written blueprint runs under `lean --run` with the project's modules
   loaded, and a second copy of a compiled module in one process is read into memory again. So the loading and
   the export happen in a process of their own: `vbp`, which `vbp build` names to the generator
   (`--kernel-replay-with`); for IDEiL's bundled generator, the shared-runtime launcher with its paths, which
   IDEiL names (`VERSO_BLUEPRINT_KERNEL_REPLAY_WORKER`, `Ideil/Project/CodeSite.lean` `replayEnv`). A generator
   without a worker gives no verdict and says so.
-- **Which checker runs.** `VERSO_BLUEPRINT_KERNEL_CHECKER` names a program, or is `off`; otherwise `leanchecker`
-  is looked for in `LEAN_SYSROOT` and beside the running program. No toolchain is looked up by name on the
-  `PATH`. Lake sets `LEAN_SYSROOT` for `vbp build`; for a site from code IDEiL passes the project's own Lean
-  installation (`CodeSite.sysrootOf?`, `runGenerator`). So the site's checker is the **project toolchain's**
-  `leanchecker`, and IDEiL's checker pins (`Ideil/Kernel/CheckerPins.lean`, which hold for the editor's
-  re-check) are not applied to it (`OPEN-CHOICES.md`, item 9). The page names the program that ran. Without
-  one the result is "no kernel checker was found".
-- **The record.** The key of an accepted export is the SHA-256 of its bytes (hashed in 4 MiB pieces as it is
-  written, then the SHA-256 of the pieces' digests and the length) with the checker's path, size, modification
-  time and Lean version. An entry stands for that export and that checker and nothing else; the export is
-  written and hashed from the loaded environment on every build, and only the checker's run is saved. The
-  record is never read from the project: `vbp build` keeps it in the user's cache directory, IDEiL beside the
+- **Which checkers run.** `con-leche` and `con-ron` are looked for in `LEAN_SYSROOT`'s `bin` and beside the
+  running program; no toolchain is looked up by name on the `PATH`. Lake sets `LEAN_SYSROOT` for `vbp build`;
+  for a site from code IDEiL passes the project's own Lean installation (`CodeSite.sysrootOf?`, `runGenerator`)
+  and, when it is not installed, removes an inherited one (`CodeSite.sysrootEnv`), so the replay finds no checker
+  rather than another installation's. So the site's checkers are the **project toolchain's** programs, and
+  IDEiL's checker pins (`Ideil/Kernel/CheckerPins.lean`, which hold for the editor's re-check) are not applied
+  to them (`OPEN-CHOICES.md`, item 9). The page names each program with its Lean version and the first digits
+  of its file's SHA-256. A toolchain that ships neither gives nothing replayed: "this project's Lean (v4.35.0)
+  ships no con-leche or con-ron". The generator also reads `VERSO_BLUEPRINT_CON_LECHE`,
+  `VERSO_BLUEPRINT_CON_RON` (another program in place of a checker) and `VERSO_BLUEPRINT_KERNEL_CHECKER` (`off`
+  switches the replay off; anything else gives no verdict and says that the checkers are named by the two
+  variables). **IDEiL's product removes all three from the environment of every generator it starts**
+  (`Build.replayCheckerEnv`), so the environment IDEiL was started with cannot choose the programs whose
+  acceptance a site reports; the test build takes them from test hooks (`IDEIL_SITE_CON_LECHE`,
+  `IDEIL_SITE_CON_RON`, `IDEIL_SITE_KERNEL_CHECKER`), which the flow `replay` uses for its stand-in checkers
+  (`LeanTests/ProductBuild.lean`, `LeanTests/SiteGenerator.lean`).
+- **The record.** The key of an accepted export is the SHA-256 of the export's contents and its count of
+  declaration records, with both checkers, each by its name, the SHA-256 of its program file and its Lean
+  version. An entry stands for that export and those two programs and nothing else; the export is written and
+  hashed from the loaded environment on every build, and only the checkers' runs are saved. The record is never
+  read from the project: `vbp build` keeps it in the user's cache directory
+  (`verso-blueprint/kernel-replay-checkers.json`), IDEiL names the file `kernel-replay-checkers.json` beside the
   generated site (a site from code, `replayEnv`) and in its blueprint cache (a written blueprint,
-  `Ideil/Project/Build.lean` `replayRecordEnv`). So "accepted" can mean "accepted in an earlier build for the
-  identical export"; the band and the line under the verdict say so.
-- **The band "Kernel replay"** on the Project Stats page (`Replay.Result.summary`): "Accepted: leanchecker
-  (Lean 4.35.0) checked N declarations and everything they depend on, C constants in all (A of this project,
-  B of Mathlib, … and D of Lean's own library (Init)) again in Lean's kernel, starting from an empty
-  environment." (from the record: "Accepted: leanchecker (Lean 4.35.0) accepted an export identical to this
-  build's in an earlier run: N declarations and everything they depend on, …") / "Rejected: leanchecker (Lean
-  4.35.0) found a problem in what this site's declarations depend on. Nothing on this site counts as checked by
-  a kernel." with the checker's message / "Not replayed by a kernel: REASON. The marks on this site say what the
-  compiled files report."; then folded lists: the declarations checked; the declarations of the site that the
-  replay does not cover, each with its reason (not in the compiled modules that were loaded, in another module
-  there, unsafe code); the declarations that depend on an axiom outside the standard three, with the axioms;
-  the nodes not part of the replay; the nodes without `sorry` that rest on such an axiom. Then what a replay is
-  and what it leaves trusted (`Replay.trustedText`): "… It leaves trusted: the checker and Lean's kernel in it;
-  the export, which the generator writes from the modules it loaded with the exporter of the Lean toolchain;
-  and Lean's elaborator, for the step from the source text to the compiled module. A kernel accepts an axiom
-  without a proof, so the axioms a declaration depends on are found by walking the same terms, and a declaration
-  that depends on one outside Lean's standard three is not shown as checked. A replay says nothing about what a
+  `Ideil/Project/Build.lean` `replayRecordEnv`, `Build.replayRecordName`); a record path in IDEiL's own
+  environment is not used. So "accepted" can mean "accepted in an earlier build for the identical export"; the
+  line under the verdict says so (a reproducible build says "in this run, or in an earlier one").
+- **The band "Kernel replay"** on the Project Stats page (`Replay.Result.summary`): "Accepted: con-leche and
+  con-ron (Lean 4.35.0) each checked N declarations and everything they depend on, C constants in all (A of this
+  project, B of Mathlib, … and D of Lean's own library (Init)), starting from its own built-in prelude, and
+  both accepted them." (from the record: "Accepted: … both accepted an export identical to this build's in an
+  earlier run: …"; reproducible: "… both accepted this build's export, in this run or, for an identical export,
+  in an earlier one: …") / "Rejected: con-ron (Lean 4.35.0) rejected this build (the export of this site's
+  declarations and what they depend on). Nothing on this site counts as checked by a kernel." / "Rejected: the
+  two checkers disagree on this build: C1 accepted it and C2 rejected it. Nothing on this site counts as checked
+  by a kernel." / "No verdict of a kernel replay: REASON. The marks on this site say what the compiled files
+  report." / "Not replayed by a kernel: REASON. The marks on this site say what the compiled files report."
+  Below it each checker's answer: "con-leche (Lean 4.35.0) accepted the export (57,135 declaration records) (11
+  s, at most 461 MiB of memory); its file's SHA-256 begins 4dc91239adc0", "con-ron (Lean 4.35.0) rejected the
+  export: …" (no time and memory on a reproducible build). Then folded lists: the declarations checked; the
+  declarations of the site that the replay does not cover, each with its reason (not in the compiled modules
+  that were loaded, in another module there, unsafe code); the declarations not checked because each rests on an
+  axiom outside the standard three, with the axioms; the nodes not part of the replay; the nodes without `sorry`
+  that rest on such an axiom. Then what a replay is and what it leaves trusted (`Replay.trustedText`): "… It
+  leaves trusted: the export, which the generator writes from the modules it loaded with the toolchain's
+  exporter; con-leche, a checker written in Lean, with the Lean compiler and runtime it is built with; con-ron,
+  a checker written in Rust, with the Rust compiler and the memory allocator it is built with; and Lean's
+  elaborator, for the step from the source text to the compiled module. A replay says nothing about what a
   statement means."
-- **Reasons for no verdict** (`Replay.Result.whyNot`): "no kernel checker was found"; "the replay with
-  leanchecker (Lean V) did not finish within N s"; "the replay was stopped: WHO went over its memory limit of N
-  MiB"; "the replay was stopped: the export of what the site's declarations depend on went over its size limit
-  of N MiB"; "the replay could not run to a verdict: WHY" (a module with two files, modules that cannot be
-  loaded together, no worker program, a checker that did not say it accepted); "the kernel replay was switched
-  off for this build"; "this site was generated without a kernel replay".
-- **Limits.** Time: the whole replay (worker and checker) has 900 s in the generator; for a site IDEiL generates
+- **Reasons for no verdict or nothing replayed** (`Replay.Result.whyNot`): "this project's Lean (v4.35.0) ships
+  no con-leche or con-ron"; "C1 declined to check the export: …"; "the replay with con-leche and con-ron (Lean
+  V) did not finish within N s"; "the replay was stopped: WHO went over its memory limit of N MiB"; "the export
+  of what the site's declarations depend on went over its size limit of N MiB, so the checker was not run";
+  "the replay could not run to a verdict: WHY" (a module with two files, modules that cannot be loaded together,
+  no worker program, a checker variable that names no file, one that is set to anything but `off`, a checker
+  that gave no answer, ended with an error, or said it accepted fewer declaration records than the export
+  holds); "the kernel replay was switched off for this build"; "this site was generated without a kernel
+  replay".
+- **Limits.** Time: the whole replay (worker and both checkers) has 900 s in the generator; for a site IDEiL generates
   from code, the generator's limit less two minutes, 780 s with the default 900 s (`CodeSite.replaySeconds`,
   `IDEIL_CODE_SITE_TIMEOUT_MS`), so a replay that does not finish leaves time to write a site that says so.
-  Memory: the worker and the checker each have a cap (`VERSO_BLUEPRINT_KERNEL_REPLAY_MEMORY_MB`; by default a
+  Memory: the worker and each checker have a cap (`VERSO_BLUEPRINT_KERNEL_REPLAY_MEMORY_MB`; by default a
   quarter of the machine's physical memory each, 4 GiB when it cannot be read), sampled every 500 ms (the
-  physical footprint on macOS), so a process can overshoot between two samples. Size: the export has a cap of
+  physical footprint on macOS, the anonymous and swapped memory on Linux), so a process can overshoot between two samples. Size: the export has a cap of
   4 GiB (`VERSO_BLUEPRINT_KERNEL_REPLAY_EXPORT_MB`). Stopped at a limit, the outcome is no verdict with the
   limit named. IDEiL runs the generator in a process group of its own, so the generator, its worker and the
-  checker end at its time limit, at Build: Cancel and when IDEiL ends (`CodeSite.cancel`,
+  checkers end at its time limit, at Build: Cancel and when IDEiL ends (`CodeSite.cancel`,
   `LeanTests/SiteGenerator.lean`, `LeanTests/CodeSiteUi.lean`).
-- **Cost, measured** (Apple M2 Ultra, 64 GiB, 24 cores, under a load average of 2 to 7, November 2026; times
-  and peaks from the generator's own progress lines, memory sampled twice a second): the example port (site from
-  code), 51 roots and the judged theorem, 3,387 constants, export 11 MiB, worker 3 s, checker 1 s; Rokicki's
-  constant (`vbp build`), 82 roots and the judged theorem, 59,247 constants, 381 MiB, worker 36 s at most
-  1,062 MiB, checker 47 s at most 616 MiB; Noperthedron (`vbp build`), 126 roots, 34,357 constants, 240 MiB,
-  worker 13 s, checker 40 s at most 1,737 MiB; a copy of the Prime Number Theorem project (site from code), 2,866
-  roots, 84,978 constants, 675 MiB, worker 51 s, checker 92 s, each at most about 1 GiB. An unchanged project
-  pays the worker's time again on every build and skips the checker.
+- **Cost, measured** (Apple M2 Ultra, 64 GiB, 24 cores, under a load average of 7 to 24 from other work,
+  November 2026; times and peaks from the generator's own progress lines, memory sampled twice a second):
+  Rokicki's constant (`vbp build`), 82 declarations and the judged theorem, 59,247 constants, export 381 MiB,
+  57,135 declaration records; worker 32 s at most 1,055 MiB; `con-leche` 11 s at most 461 MiB; `con-ron` 6 s at
+  most 717 MiB. The whole build took 213 s the first time (it rebuilt VersoBlueprint) and 152 s unchanged (the
+  worker 51 s under load, the checkers skipped: "an identical export (381 MiB) was accepted by both checkers
+  before"). An unchanged project pays the worker's time again on every build and skips the checkers.
 
 **Against `lake comparator`.**
 
@@ -181,59 +225,69 @@ generator was compiled, with the neutral verdict.
 | Builds challenge and solution from source | yes, in a `bwrap` sandbox (Linux) | no: reads the `.olean` files the project's own build wrote |
 | Compares the terms | yes, on the two exports | yes, the same rule, on the loaded environment |
 | Checks the axioms | yes, against `permitted_axioms` | yes, the same; standard three when no list is given |
-| Replays the solution in a kernel | yes, with its imports (with `--paranoid` in further checkers) | yes: the judged theorem with every constant it depends on, from an empty environment, by `leanchecker`; constants it does not depend on are not checked |
+| Replays the solution in a kernel | yes, with its imports (with `--paranoid` in further checkers) | yes: the judged theorem with every constant it depends on, each checker from its own built-in prelude, by `con-leche` and `con-ron`, both of which must accept; a theorem resting on an axiom outside the standard three and constants it does not depend on are not checked |
 | Runs on macOS | no | yes |
 
 **A forged proof** (`MATRIX.md` row M10): a solution whose proof uses a constant added with the kernel switched
 off (`set_option debug.skipKernelTC true` with `Lean.addDecl`) has no `sorry` and no extra axiom, so step 4
-accepts it. The kernel replay rejects the export ("while replaying declaration 'sneaky': (kernel) declaration
-type mismatch, 'sneaky' has type True but it is expected to have type False"), and the badge reads "Proof
-rejected by the kernel checker". Neither the editor nor the fork flags `debug.skipKernelTC` in a source; the
+accepts it. Both checkers reject the export ("Kernel replay: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected
+this build: invalid: type mismatch in theorem Cmp.sneaky [at theorem Cmp.sneaky, fold position 79]
+(--verified)"), and the verdict reads "Not accepted: a kernel checker rejected this build". Neither the editor
+nor the fork flags `debug.skipKernelTC` in a source; the
 replay is what notices.
 
 **The same in a dependency** (`MATRIX.md` row M12, `tests/fixtures/replay-states/dependency`): the solution's
 own module is sound, and its proof rests on a constant of that kind in a dependency. The replay of what the
-theorem depends on rejects it, naming the dependency's constant ("while replaying declaration
-'Lemmas.helper': …").
+theorem depends on rejects it, naming the dependency's constant the same way ("invalid: type mismatch in
+theorem Lemmas.helper …").
 
 **One module name, two files** (`MATRIX.md` row M13, `tests/fixtures/replay-states/namesake`): the forged
 solution, and a harmless compiled file of the same module name in a dependency's build folder. Nothing is
 loaded, nothing is compared, no verdict is given, and the band says why.
 
-These states, with an honest solution, the honest solution without a checker, and a replay that gets no time,
-are a test: the flow `replay` of `tests/gui/app-flows.sh` builds six copies of `tests/fixtures/replay-states` with the
-toolchain's own Lake, generates each site in the app and reads the pages and their computed colours in a
-hidden web view. The fork carries its own tests of the replay
+These states are a test: the flow `replay` of `tests/gui/app-flows.sh` builds copies of
+`tests/fixtures/replay-states` with the toolchain's own Lake, generates each site in the app and reads the
+pages and their computed colours in a hidden web view. It has 15 states: an honest solution (`proved`), the
+forged one (`forged`, both checkers reject), the forged one with a stand-in `con-ron` that gives no answer
+(`rejectone`), the honest one with a stand-in `con-ron` that rejects (`disagreed`), declines (`declined`) or
+says it accepted fewer declaration records than the export holds (`noanswer`), a checker variable that names
+no file (`misnamed`), the replay's switch set to `leanchecker` (`checkervar`), a toolchain without the two
+checkers (`nocheckers`), a project with a `sorry`, a theorem that uses it and one on an axiom of the project
+(`mixed`), a challenge edited after the build (`challengeedit`), a judged name the challenge declares as a
+definition (`notheorem`), a replay that gets no time (`timeout`), a forged constant in a dependency
+(`forgeddep`) and one module name with two files (`namesake`). The fork carries its own tests of the replay
 (`tests/VersoBlueprintTests/BlueprintKernelReplay.lean` in the fork, among them a forged constant in a
 dependency, one module name with two files in both orders of the path with a symbolic and a hard link, an
 axiom, the record not reused for another export, and the limits), run in the fork's repository.
 
 **What follows from comparing the compiled challenge** while the card shows the *source* statement: an edit
-inside a challenge statement that moves no theorem name, made outside IDEiL and not rebuilt, leaves the
-comparison on the old compiled module while the card shows the new text (`matchesSource`'s own comment: "An
-edit that moves a theorem breaks this, one inside a statement may not: Lake decides when the module is
-rebuilt"). For a site from code IDEiL builds the challenge before generating (`CodeSite.buildChallenge`), and a
-save of the challenge in IDEiL asks for a check of the site, which then reports it out of date
-(`LeanTests/CodeSiteUi.lean`). An edit made outside IDEiL
-and not rebuilt is not tested.
+inside a challenge statement that moves no theorem name leaves the compiled module as it was (`matchesSource`'s
+own comment: "An edit that moves a theorem breaks this, one inside a statement may not: Lake decides when the
+module is rebuilt"). The fork therefore also compares the challenge's source with Lake's build record of its
+compiled module (`<module>.trace`): an edit made outside IDEiL and not rebuilt is out of date, and a challenge
+without such a record is "not compared". For a site from code IDEiL builds the challenge before generating
+(`CodeSite.buildChallenge`), and a save of the challenge in IDEiL asks for a check of the site, which then
+reports it out of date (`LeanTests/CodeSiteUi.lean`; flow `replay`, state `challengeedit`). An edit made outside
+IDEiL and not rebuilt is not tested.
 
 **Axioms and "proved".** "Lean statement proved" needs every axiom under the theorem permitted: the list in
 `comparator.json`, or Lean's standard three without that file. A proof that rests on a project axiom gets the
-verdict `axioms`, never "proved" (`MATRIX.md` row M5).
+verdict `axioms`, never "proved" (`MATRIX.md` row M5): it is not exported and not checked, and this holds
+also when `comparator.json` permits that axiom.
 
 ## Node marks
 
 `fork:src/VersoBlueprint/Informal/Block/Render.lean` `statusGlyph`, `StatusGlyphKind`. Every meaning is about
-the node's Lean code. "(Lean 4.35.0)" below is the checker's version as the page names it.
+the node's Lean code. "C" below is "con-leche and con-ron (Lean 4.35.0)", the checkers with the version as the page names them.
 
 | Mark | When | Words (tooltip, node view) |
 |---|---|---|
-| `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), no axiom outside the standard three, **and the kernel replay accepted every declaration of the node with everything it depends on, finding no axiom outside the standard three under them** | "Lean proof complete: no sorry in it or in what it uses; checked again in Lean's kernel by leanchecker (Lean 4.35.0), with everything it depends on" (theorem), "Lean definition complete: …" (definition) |
+| `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), no axiom outside the standard three, **and the kernel replay checked every declaration of the node with everything it depends on, found no axiom outside the standard three under them, and both checkers accepted** | "Lean proof complete: no sorry in it or in what it uses; checked again by con-leche and con-ron (Lean 4.35.0), with everything it depends on, and both accepted it" (theorem), "Lean definition complete: …" (definition) |
 | `◇` (neutral colour) | the same without an accepted replay that covers it: the replay accepted the build without covering the node (a declaration is not in the compiled modules that were loaded, is in another module there, is unsafe code, or its module is not known: a code block in a file that is never compiled), a replay was started and stopped, or nothing was replayed | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (not part of the replay: REASON)", "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
-| `⊘` (error colour) | the same, and the replay rejected the build: every such node, since the checker stops at its first problem | "Lean proof not accepted: leanchecker (Lean 4.35.0) rejected this build" |
-| `⚠` | free of `sorry`, covered by an accepted replay, and resting on an axiom outside the standard three or on compiled code | "Lean proof without sorry, as the compiled files report; replayed and accepted by leanchecker (Lean 4.35.0), with everything it depends on; it rests on an axiom outside Lean's standard three (NAME), which a kernel accepts without a proof, so it is not shown as proved" / "… it rests on the result of compiled code (NAME) …" |
+| `⊘` (error colour) | the same, and the replay rejected the build, or the checkers disagree: every such node, since a checker stops at its first problem | "Lean proof not accepted: C1 rejected this build" (both, when both did); when they disagree "Lean proof not accepted: the two checkers disagree on this build: C1 accepted it and C2 rejected it" |
+| `⚠` | free of `sorry` and resting on an axiom outside the standard three or on compiled code, the declaration not checked | "Lean proof without sorry, as the compiled files report; not checked by the kernel replay: it rests on an axiom outside Lean's standard three (NAME), and a replay checks only what rests on Lean's standard three axioms alone, so it is not shown as proved" / "… it rests on the result of compiled code (NAME) …" |
 | `⚠` | the same, where the compiled files report no axiom and the replay found one in the terms | the same, ending "(the replay found it in the terms; the compiled files report none)" |
-| `⚠` | free of `sorry` and resting on an axiom or compiled code the compiled files report, under a replay that rejected, stopped or did not run | "Lean proof without sorry, as the compiled files report, resting on NAME; not accepted: leanchecker (Lean 4.35.0) rejected this build", "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
+| `⚠` | free of `sorry` and resting on an axiom or compiled code the compiled files report, under a replay that rejected, disagreed, stopped or did not run | "Lean proof without sorry, as the compiled files report, resting on NAME; not accepted: C1 rejected this build" (or the disagreement), "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
 | `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
 | `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three), or code that could not be inspected" |
 | `◐` | a `sorry` in the proof or in what it uses | "Lean code incomplete: a sorry in the proof or in what it uses" |
@@ -259,18 +313,18 @@ only inside an element marked as accepted (the class `bp_replay_accepted`, or th
 |---|---|---|
 | A node: its fill and border in the dependency graph, its mark, the status chips of its Lean code | the check mark's rule: the accepted replay covers every Lean declaration of the node, each with everything it depends on, **and** found no axiom outside the standard three under them (`Replay.provedStanding`) | grey fill and border; `◇`, `⊘` or `⚠` |
 | The graph's darker fill, "dependencies too" | as above, for every node the node depends on as well, directly or not | the node is drawn as complete on its own (the lighter fill) |
-| Counts, bars, legends: the progress bar and its legend on Project Stats, the chapter table's bars, the cards "Fully closed" and "Lean complete, dependencies open" of the Blueprint Summary, the graph's legend | the replay accepted the build, no node with Lean code is left uncovered **and** no node without `sorry` rests on an axiom outside the standard three (`Replay.siteState`: `accepted`) | grey, in words that fit the state. After an accepted replay that leaves U nodes uncovered or R nodes resting on an axiom: each legend entry "(the kernel replay accepted the build; on this site U nodes with Lean code are not part of the replay, R nodes without sorry rest on the axiom NAME)", a Summary card "Counted as the compiled files report: the kernel replay accepted the build, and on this site …, which a kernel accepts without a proof, so it is not shown as proved.", the page once "The kernel replay accepted the build, and the counts are as the compiled files report: …"; Project Stats lists those nodes. After a stopped replay: "(as the compiled files report, with no verdict of a kernel replay)" and "The counts are as the compiled files report, with no verdict of a kernel replay: REASON." When nothing was replayed: "(as the compiled files report, not replayed by a kernel)" and "The counts are as the compiled files report, not replayed by a kernel: REASON." |
-| After a rejected replay | nothing | grey fills, bars and cards; the legend entries say "(this build was rejected by the kernel checker)", a Summary card adds "The kernel checker rejected this build."; the sentence "This build was rejected by the kernel checker: the counts say what the compiled files report, and nothing here counts as checked by a kernel." and the headline are in the error colour |
+| Counts, bars, legends: the progress bar and its legend on Project Stats, the chapter table's bars, the cards "Fully closed" and "Lean complete, dependencies open" of the Blueprint Summary, the graph's legend | the replay accepted the build, no node with Lean code is left uncovered **and** no node without `sorry` rests on an axiom outside the standard three (`Replay.siteState`: `accepted`) | grey, in words that fit the state. After an accepted replay that leaves U nodes uncovered or R nodes resting on an axiom: each legend entry "(the kernel replay accepted the build; on this site U nodes with Lean code are not part of the replay, R nodes without sorry rest on the axiom NAME)", a Summary card "Counted as the compiled files report: the kernel replay accepted the build, and on this site …, so it was not checked and is not shown as proved.", the page once "The kernel replay accepted the build, and the counts are as the compiled files report: …"; Project Stats lists those nodes. After a stopped replay: "(as the compiled files report, with no verdict of a kernel replay)" and "The counts are as the compiled files report, with no verdict of a kernel replay: REASON." When nothing was replayed: "(as the compiled files report, not replayed by a kernel)" and "The counts are as the compiled files report, not replayed by a kernel: REASON." |
+| After a rejected replay | nothing | grey fills, bars and cards; the legend entries say "(this build was rejected by a kernel checker)", a Summary card adds "A kernel checker rejected this build."; the sentence "This build was rejected by a kernel checker: the counts say what the compiled files report, and nothing here counts as checked by a kernel." and the headline are in the error colour; the same when the two checkers disagree |
 
 **No per-node green on a partly rejected project.** One export holds what every node depends on, and
-`leanchecker` stops at its first problem: what else it would have rejected is not known. So a rejection stands
-against every node. Per-node grey exists only under an accepted replay, for the nodes it does not cover or
+a checker names the first declaration it rejects: what else it would have rejected is not known. So a rejection
+stands against every node, and so does a disagreement of the two checkers. Per-node grey exists only under an accepted replay, for the nodes it does not cover or
 that rest on an axiom.
 
-**Every sentence about the replay fits its state.** The site's words come from four kinds of state
+**Every sentence about the replay fits its state.** The site's words come from five kinds of state
 (`fork:src/VersoBlueprint/Replay.lean` `SiteState.sentence`, pinned for every combination by
-`fork:tests/VersoBlueprintTests/BlueprintReplayWording.lean`): accepted, rejected, no verdict (a replay
-started and stopped) and nothing replayed. A site whose replay accepted the build while a node rests on an
+`fork:tests/VersoBlueprintTests/BlueprintReplayWording.lean`): accepted (both checkers), rejected, the checkers
+disagree (counted as a rejection), no verdict (a replay started and stopped) and nothing replayed. A site whose replay accepted the build while a node rests on an
 axiom outside the standard three (`MATRIX.md` row M5) says that the replay accepted the build and names the
 nodes and the axiom; "not replayed by a kernel" is said only when nothing was replayed. The Blueprint
 Summary's card "Missing informal statement or proof" counts the nodes with Lean code that lack an informal
@@ -368,15 +422,19 @@ purpose: that file configures a judgement a tool makes.
 ## What a site does not establish
 
 1. Anything by a kernel about constants that no node's declaration and no judged theorem depends on, in the
-   project or outside it; and nothing by a kernel at all where the band says "Not replayed".
+   project or outside it; anything about a declaration that rests on an axiom outside Lean's standard three
+   (it is not checked); and nothing by a kernel at all where the band says "Not replayed".
 2. That the export is the loaded modules: the generator writes it with the toolchain's exporter, and nothing
    reads it back against the environment.
 3. That the compiled modules are an honest build of the sources shown: they are the project's own build output;
    the replay checks the compiled modules, not that they came from the sources shown.
 4. That a build did not interfere: code that a project's build runs with the user's rights can write the
    replay's record, as it can write the site.
-5. That the checker is a particular program: the site's `leanchecker` is the project toolchain's, found through
-   `LEAN_SYSROOT`, and is not compared with a pin; the page names the program that ran.
+5. That the checkers are particular programs: the site's `con-leche` and `con-ron` are the project toolchain's,
+   found through `LEAN_SYSROOT` under the project's installation, and are not compared with a pin; the page
+   names each with its Lean version and the first digits of its SHA-256. The two share their design (`con-ron`
+   implements `con-leche`'s checker and reads its pinned data), so a flaw in that design is not caught by
+   running both.
 6. That a Lean statement says what its informal statement, docstring, claim or attestation says.
 7. That the release a site was ported from (another Lean, another Mathlib) checks.
 8. Anything about results of a paper that are not formalized: a site shows the theorems it has.

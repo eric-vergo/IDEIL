@@ -307,30 +307,42 @@ blueprint's own. The verdicts:
 
   The solution has the same Lean statement; its proof uses no `sorry`, directly or through what
   it uses; it uses no axiom the challenge does not permit (`permitted_axioms`; Lean's standard
-  three for a challenge without a `comparator.json`); and the kernel replay accepted the theorem
-  with every
-  constant it depends on, in the project, in its dependencies and in Lean's own library. A line
-  under the verdict names the checker.
+  three for a challenge without a `comparator.json`); and the kernel replay checked the theorem
+  with every constant it depends on, in the project, in its dependencies and in Lean's own
+  library, and both of its checkers, `con-leche` and `con-ron`, accepted it. A line under the
+  verdict names the two checkers.
 
-: Not accepted: the kernel checker rejected this build
+: Not accepted: a kernel checker rejected this build
 
-  The three conditions hold and the kernel replay rejected the build; the card shows the
-  checker's message, which names the declaration, in the error colour.
+  The three conditions hold and the kernel replay rejected the build: one checker or both
+  rejected it and neither accepted. The card shows the checkers' messages, which name the
+  declaration, in the error colour.
 
-: Same Lean statement as the challenge; replayed and accepted by a kernel; it rests on an axiom …
+: Not accepted: the two kernel checkers disagree on this build
 
-  The three conditions hold as the compiled files report, and the replay accepted the theorem
-  but found under it an axiom the verdict does not allow (outside Lean's standard three, or one
-  the challenge does not permit), named in the verdict, "which a kernel accepts without a proof,
-  so it is not shown as proved".
+  One checker accepted the build and the other rejected it. That counts as a rejection: the
+  card names which accepted and which rejected, and shows the rejecting checker's message.
+
+: Same Lean statement as the challenge; not checked by the kernel replay; it rests on an axiom …
+
+  The three conditions hold as the compiled files report, but the theorem rests on an axiom
+  outside Lean's standard three, named in the verdict. Both checkers decline an export that uses
+  such an axiom, so the theorem is not exported and not checked, and it is not shown as proved;
+  this holds also when the challenge permits the axiom. The rest of the project is still
+  checked.
 
 : Same Lean statement as the challenge; no sorry; permitted axioms …
 
   In full: "Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled
   files report, with no verdict of a kernel replay" when a replay was started and stopped (at a
   limit of time or memory, or on an error), and "…, not replayed by a kernel" when nothing was
-  replayed (no checker, an export over its size limit, switched off, a site built without a
-  replay, or a theorem the replay did not cover); the line under the verdict says which.
+  replayed (the project's Lean ships no `con-leche` or `con-ron`, an export over its size limit,
+  switched off, a site built without a replay, or a theorem the replay did not cover); the line
+  under the verdict says which.
+
+: Not a theorem in the challenge
+
+  The challenge declares a judged name as a definition; only a theorem is judged as proved.
 
 : Same Lean statement as the challenge; the proof uses sorry
 
@@ -361,20 +373,29 @@ Under the cards the page says what the comparison is: "Compared by this site's g
 compiled modules of this build, which it does not rebuild in a sandbox as lake comparator does.
 The comparison runs no kernel: a verdict says "proved" only when a kernel replay accepted the
 theorem with everything it depends on." The band *Kernel replay* below the headline gives the
-replay's result, the checker (`leanchecker`, with its Lean version), its message when it
-rejected the build, how many constants were checked and where they come from (the project, each
-dependency, Lean's own library), the declarations checked, those left out with the reason and
-those that rest on an axiom, and what a replay leaves trusted: the checker and the kernel in it,
-the export, which the generator writes from the modules it loaded, and Lean's elaborator for the
-step from the source to the compiled module. The replay runs while the site is generated, at a
-low priority: one process loads the compiled modules and writes the declarations with
-everything they depend on to a file, then the checker checks that file from an empty
-environment. Together they have a time limit, each a memory limit (a quarter of the Mac's
-memory), and the file a size limit; a replay stopped at a limit makes the site say so, with the
-limit, never "proved". A project that uses a broad part of Mathlib has tens of thousands of
-constants to check, which takes a minute or two. An unchanged project is not checked twice: the
-file is written again, and when it is byte for byte the one a checker accepted before, the
-checker is not run and the page says so. While IDEiL generates a site from code, the message
+replay's result, each checker's answer (`con-leche` and `con-ron`, each with its Lean version
+and the first digits of its program file's SHA-256), the message of one that rejected the build,
+how many constants were checked and where they come from (the project, each dependency, Lean's
+own library), the declarations checked, those left out with the reason, those that rest on an
+axiom and were therefore not checked, and what a replay leaves trusted: the export, which the
+generator writes from the modules it loaded; `con-leche`, a checker written in Lean, with the
+Lean compiler and runtime it is built with; `con-ron`, a checker written in Rust, with the Rust
+compiler and the memory allocator it is built with; and Lean's elaborator for the step from the
+source to the compiled module. The two checkers ship with the project's Lean, and `con-ron` is
+a second implementation of `con-leche`'s design, so the pair guards against a fault of one
+implementation or its tools, not against a flaw of the shared design. The replay runs while the
+site is generated, at a low priority: one process loads the compiled modules and writes the
+declarations with everything they depend on to a file, then each checker checks that file,
+starting from its own built-in prelude; the replay accepts only when both accept. Together they
+have a time limit, each a memory limit (a quarter of the Mac's memory), and the file a size
+limit; a replay stopped at a limit makes the site say so, with the limit, never "proved". A
+project that uses a broad part of Mathlib has tens of thousands of constants to check: for
+Rokicki's constant (59,247 constants) the checkers took 11 s and 6 s, and the worker that loads
+and exports about half a minute, on an M2 Ultra. An unchanged project is not checked twice: the
+file is written again, and when it is byte for byte the one both checkers accepted before, the
+checkers are not run and the page says so. IDEiL passes no checker setting from its own
+environment to the generator, so the environment IDEiL was started with cannot choose the
+programs whose acceptance a site reports. While IDEiL generates a site from code, the message
 line says what the replay is
 doing, and Build: Cancel stops the generation with its replay. For a site IDEiL generates from
 code the record of accepted checks is kept with the generated site, and for a blueprint IDEiL

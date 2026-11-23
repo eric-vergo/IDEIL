@@ -21,9 +21,11 @@ IDEiL also shows a project's blueprint site, and for a project without one it ge
 compiled code: one node per declaration, a dependency graph, and a Project Stats page with a *headline* that
 compares the project's Comparator challenge (a module stating the main theorems with `sorry`) with its
 solution. While a site is generated, everything its declarations depend on is exported and checked again by
-the toolchain's `leanchecker` from an empty environment; "proved", a check mark and the success colour need
-that replay's acceptance. The sites are built by the project's fork of verso-blueprint at the revision
-`generator/lake-manifest.json` pins (`9fa92b2bf1d3bf2071963157e077b011666c435d`), whose changes are meant for
+the project toolchain's two checkers, `con-leche` and `con-ron`, each from its own built-in prelude;
+"proved", a check mark and the success colour need that replay's acceptance by both, and a declaration that
+rests on an axiom outside Lean's standard three is not checked. The sites are built by the project's fork of
+verso-blueprint at the revision `generator/lake-manifest.json` pins (`17b967dffc12e7c0c6febcf5c479bd19f3ac02cd`),
+whose changes are meant for
 upstream.
 
 ## What you are asked to do
@@ -85,8 +87,10 @@ bash tests/gui/app-flows.sh <out-dir> trust hostile replay   # hidden GUI instan
 **Hidden GUI flows.** `bash tests/gui/app-flows.sh <out-dir> [flow…]` runs scripted flows on background instances
 that never take focus (`docs/QA-GUI.md`); the output folder must be a path with a slash. The flows that touch
 these documents: `trust`, `hostile` (workspace trust and the hostile project of `tests/gui/hostile-project.sh`),
-`replay` (the kernel replay's six states on sites generated in the app from `tests/fixtures/replay-states`:
-accepted, a forged proof rejected, no checker, no time, a forged constant in a dependency rejected, one module
+`replay` (the kernel replay's 15 states on sites generated in the app from `tests/fixtures/replay-states`:
+accepted, a forged proof rejected by both checkers or by one, the checkers disagreeing, one declining or
+giving no answer, a checker variable naming no file, a toolchain without the two checkers, a mixed project, a
+challenge edited or declared as a definition, no time, a forged constant in a dependency rejected, one module
 name with two compiled files not compared), `stats` and `nodeview` (the Project Stats page and the graph's node
 view), `policy`, `staticmath`, `scaffold` (Create from Code), and `codesite` (a site generated from a project's
 build; not in the default set, it needs built test projects). Single step scripts run with
@@ -144,8 +148,8 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    documentation at the pinned revision.
 6. **The fork's own tests** of the replay and the colours run in the fork's repository, not here; the flow
    `replay` of `tests/gui/app-flows.sh` is the test on this side.
-7. **The site's kernel checker is not pinned**: it is the project toolchain's `leanchecker` (`SITES.md`,
-   `OPEN-CHOICES.md` item 9), while the editor's re-check takes a verdict only from the program IDEiL's build
-   recorded.
+7. **The site's kernel checkers are not pinned**: they are the project toolchain's `con-leche` and `con-ron`
+   (`SITES.md`, `OPEN-CHOICES.md` item 9), while the editor's re-check takes a verdict only from the program
+   IDEiL's build recorded.
 8. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps
    modification time and size (Q8), two editor groups on one file (Q1).

@@ -131,11 +131,11 @@ reports what the gate says of a file compiled against the built tree.
 than by the kernel-off forgery of `MATRIX.md` rows M10, M12 and M13 (in the solution, in a dependency, behind a
 second file of the solution module's name), which the site's kernel replay rejects or refuses. The replay loads
 the `.olean` files the project's build wrote, in a worker process, exports the judged theorem and the nodes'
-declarations with every constant they depend on, and has `leanchecker --from-export` check the export from an
-empty environment; an export identical, byte for byte, to one a checker accepted is not checked again
+declarations with every constant they depend on, and has `con-leche` and `con-ron` each check the export from
+their own built-in prelude, both having to accept; an export identical, byte for byte, to one both accepted is not checked again
 (`SITES.md`, "The kernel replay"). Can you get "proved" past it: through the export (the generator writes it
 and nothing reads it back), through the record, through a constant the theorem does not depend on but its
-meaning does, through the worker, through the checker program (`SITES.md`: the project toolchain's, not
+meaning does, through the worker, through the checker programs (`SITES.md`: the project toolchain's, not
 pinned), through a declaration in the file that generates the site? Other starting points in
 `fork:src/VersoBlueprint/Stats/Comparator.lean`: a compiled challenge older than its source with an edit inside a
 statement (`matchesSource` compares only name ranges); a challenge import compiled against another version of a

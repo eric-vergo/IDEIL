@@ -8,22 +8,25 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
 ## 1. The verb "proved" in "Lean statement proved"
 
 - **Chosen.** The badge says "Lean statement proved" only when the comparison with the challenge holds and a
-  kernel replay (the toolchain's `leanchecker`, run while the site is generated) accepted the judged theorem
-  with every constant it depends on, in the project, in its dependencies and in Lean's own library, starting
-  from an empty environment, and found no axiom under it that the challenge does not permit. Otherwise it says
-  "Not accepted: the kernel checker rejected this build", "Same Lean statement as the challenge; no sorry;
+  kernel replay (the project toolchain's `con-leche` and `con-ron`, run while the site is generated, both of
+  which must accept) accepted the judged theorem with every constant it depends on, in the project, in its
+  dependencies and in Lean's own library, each starting from its own built-in prelude, and the theorem rests on
+  no axiom outside Lean's standard three. Otherwise it says "Not accepted: a kernel checker rejected this
+  build", "Not accepted: the two kernel checkers disagree on this build", "Not a theorem in the challenge: …",
+  "Same Lean statement as the challenge; no sorry;
   permitted axioms: as the compiled files report, with no verdict of a kernel replay" (a replay stopped),
-  "…, not replayed by a kernel" (nothing replayed), or, when the replay accepted the theorem and found under it
-  an axiom the verdict does not allow, "Same Lean statement as the challenge; replayed and accepted by a kernel;
-  it rests on an axiom … (NAME), which a kernel accepts without a proof, so it is not shown as proved"
+  "…, not replayed by a kernel" (nothing replayed), or, when the theorem rests on an axiom outside the standard three (also one the challenge permits), "Same Lean
+  statement as the challenge; not checked by the kernel replay: it rests on an axiom outside Lean's standard
+  three (NAME), and a replay checks only what rests on the standard three alone, so it is not shown as proved"
   (`SITES.md`; `MATRIX.md` rows M1, M10 to M13).
 - **Alternative.** Reserve "proved" for a result of `lake comparator` and say "Same Lean statement; kernel
   replay accepted" here.
-- **For "proved".** It is what the replay establishes for that theorem as a Lean statement: a kernel accepted
-  the theorem and everything it rests on, from nothing, and its axioms are the permitted ones. The line under the
+- **For "proved".** It is what the replay establishes for that theorem as a Lean statement: two kernel checkers
+  accepted the theorem and everything it rests on, each from its own built-in prelude, and it rests on no
+  axiom beyond Lean's standard three. The line under the
   badge says exactly what was checked, and the text under the cards says what the comparison does not do.
-- **Against.** The replay does not rebuild from source in a sandbox, its kernel is the same kernel the
-  elaborating `lean` runs, and it checks an export the generator itself writes; a badge is read before its
+- **Against.** The replay does not rebuild from source in a sandbox, the two checkers share their design (`con-ron` is a second implementation of `con-leche`'s checker, in
+  another language), and it checks an export the generator itself writes; a badge is read before its
   footnote.
 
 ## 2. "Lean complete" counts nodes that rest on an axiom
@@ -33,7 +36,7 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
   (`fork:src/VersoBlueprint/Stats/Collect.lean` `leanProgressOf`), while its mark is `⚠`, its fill is grey, and
   one such node keeps the site's counts, bars and legends grey with the reason ("The kernel replay accepted the
   build, and the counts are as the compiled files report: N nodes without sorry rest on the axiom NAME, which a
-  kernel accepts without a proof, so it is not shown as proved."; `MATRIX.md` row M5).
+  so it was not checked and is not shown as proved."; `MATRIX.md` row M5).
 - **Alternatives.** Say "sorry-free" or "no sorry" instead of "Lean complete"; take such nodes out of the count;
   show them as a segment of their own in the bar.
 - **For "complete" as it is.** Consistent with the bar's other states ("dependencies too", "a dependency is
@@ -114,19 +117,22 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
 - **Against.** Anyone who can edit the file can attest in anyone's name; a signature would at least bind a key to
   the statement as it was.
 
-## 9. The site's kernel checker is the project toolchain's program
+## 9. The site's kernel checkers are the project toolchain's programs
 
-- **Chosen.** The site's replay runs the `leanchecker` of the project's own Lean installation (IDEiL passes it
-  as `LEAN_SYSROOT`; `vbp build` gets it from Lake), and the page names the program that ran. IDEiL's checker
-  pins (`Ideil/Kernel/CheckerPins.lean`), which the editor's re-check requires, are not applied to it
-  (`SITES.md`, "The kernel replay").
+- **Chosen.** The site's replay runs the `con-leche` and `con-ron` of the project's own Lean installation (IDEiL
+  passes the installation as `LEAN_SYSROOT`; `vbp build` gets it from Lake), and the page names each program with
+  its Lean version and the first digits of its SHA-256. IDEiL's checker pins (`Ideil/Kernel/CheckerPins.lean`),
+  which the editor's re-check requires, are not applied to them (`SITES.md`, "The kernel replay"). The product
+  removes the generator's checker variables from the environment of every generator it starts, so the
+  environment IDEiL was started with cannot name other programs.
 - **Alternative.** Compare the site's checker with a recorded size and SHA-256 too, as the re-check does, and
   give no verdict from any other program.
 - **For the project's program.** The site reports on the project's build; its compiled modules were written by
   that toolchain, and a site built with `vbp build` outside IDEiL says the same as one IDEiL builds. A project on
   another Lean version has no pin IDEiL could know.
 - **Against.** A toolchain folder can hold any program under that name; the editor's strongest mark already
-  refuses that, and the site's strongest word could follow the same rule for IDEiL's own toolchain.
+  refuses that, and the site's strongest word could follow the same rule for IDEiL's own toolchain. The page
+  shows the first digits of each program's SHA-256, so a reader can compare them.
 
 ## 10. Without `comparator.json` the permitted axioms are the standard three
 

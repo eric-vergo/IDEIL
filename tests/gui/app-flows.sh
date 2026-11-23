@@ -276,7 +276,8 @@ PY
       # differs, not proved); a judged name that is a definition ("Not a theorem"); a replay that gets no time
       # (nothing loaded, nothing compared); a forged constant of a dependency (forgeddep); and the forged solution
       # beside a harmless compiled file of its module name in a dependency's build folder (namesake: no verdict,
-      # not compared). The stand-ins reach the generator through the test build's hooks (IDEIL_SITE_CON_LECHE,
+      # not compared); and the product's engine generating the honest site while the environment names stand-in
+      # checkers and switches the replay off (productenv: proved by the real pair, no page view). The stand-ins reach the generator through the test build's hooks (IDEIL_SITE_CON_LECHE,
       # IDEIL_SITE_CON_RON, IDEIL_SITE_KERNEL_CHECKER); the product passes no checker variable at all. The two
       # dependencies are git repositories made here and cloned by Lake from their folders (git limited to local
       # transports). The generator is IDEIL_BLUEPRINT_GENERATOR (default the Rokicki copy's VersoBlueprint build);
@@ -291,7 +292,7 @@ PY
         echo "app-flows: replay SKIP (the toolchain $tc ships no con-leche or con-ron)"; continue; fi
       # standin <dir> <name> <status> <words>: a stand-in checker that writes <words> and exits with <status>
       standin() { mkdir -p "$1"; printf '#!/bin/sh\necho "%s"\nexit %s\n' "$4" "$3" > "$1/$2"; chmod +x "$1/$2"; }
-      for st in ${APP_FLOWS_REPLAY_STATES:-proved forged rejectone disagreed declined noanswer misnamed checkervar nocheckers mixed challengeedit notheorem timeout forgeddep namesake}; do
+      for st in ${APP_FLOWS_REPLAY_STATES:-proved forged rejectone disagreed declined noanswer misnamed checkervar nocheckers mixed challengeedit notheorem timeout forgeddep namesake productenv}; do
         w="$(mktemp -d /tmp/ideil-app-replay.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
         case $st in forged|rejectone) cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/Solution.lean" "$w/proj/Comparator/" ;; esac
@@ -320,6 +321,33 @@ PY
         # the challenge edited after the build, inside its statement, and not built again (IDEiL builds it)
         [ $st = challengeedit ] && sed -i '' 's/∃ k, double n = 2 \* k/∃ k, double n = k + k/' "$w/proj/Comparator/Challenge.lean"
         mkdir -p "$w/work"; printf '%s\n' "$w/proj" > "$w/trust"
+        if [ $st = productenv ]; then
+          # the product's engine generates the honest site from its code (`ideil-engine --code-site`, in the
+          # app's layout with the bundled generator) while the environment names a rejecting stand-in for
+          # each checker and switches the replay off: the product passes none of it, so both real checkers
+          # run and the site says proved
+          a="$w/app"; mkdir -p "$a/bin" "$a/lib"
+          for f in ideil-engine ideil-engine-rt; do cp -c -p ".lake/build/bin/$f" "$a/bin/$f"; done
+          cp -c -p generator/.lake/build/lib/libideil_vbp.dylib .lake/build/lib/libideil_engine.dylib "$a/lib/" 2>/dev/null
+          standin "$w/standin" con-leche 1 "con-leche: invalid: stand-in"; standin "$w/standin" con-ron 1 "con-ron: rejected: stand-in"
+          mkdir -p "$w/ehome"; printf '%s\n' "$w/proj" > "$w/ehome/trust"  # the product's own trust record
+          if [ ! -f "$a/lib/libideil_vbp.dylib" ]; then echo "app-flows: replay productenv SKIP (no generator/.lake/build/lib/libideil_vbp.dylib)"; rm -rf "$w"; continue; fi
+          env -u IDEIL_TRUST HOME="$w/ehome" IDEIL_HOME="$w/ehome" IDEIL_AUTOBP="$w/autobp" \
+            VERSO_BLUEPRINT_CON_LECHE="$w/standin/con-leche" VERSO_BLUEPRINT_CON_RON="$w/standin/con-ron" \
+            VERSO_BLUEPRINT_KERNEL_CHECKER=off VERSO_BLUEPRINT_KERNEL_REPLAY_RECORD="$w/forged-record.json" \
+            "$a/bin/ideil-engine" --code-site "$w/proj" >"$w/gen.log" 2>&1
+          pg="$(ls "$w"/autobp/*/site/html-multi/Project-Stats/index.html 2>/dev/null | head -1)"
+          if [ -n "$pg" ] && python3 -I - "$pg" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+ok = ('data-bp-verdict="proved"' in s and 'data-bp-replay="accepted"' in s and "stand-in" not in s
+      and "con-leche (Lean" in s and "con-ron (Lean" in s)
+sys.exit(0 if ok else 1)
+PY
+          then summary="$summary productenv:ok"; rm -rf "$w"
+          else echo "app-flows: FAIL (replay productenv: the product's site is not the real checkers' acceptance; $w/gen.log)"; fail=1; fi
+          continue
+        fi
         extra=""; rejected=0; card=1; culprit="Cmp.sneaky"; why="-"; site=""; uniform=1; mixed=0
         leche="accepted the export"; ron="accepted the export"
         notproved="Same Lean statement as the challenge; no sorry; permitted axioms: as the compiled files report"

@@ -283,7 +283,14 @@ site_rows() {
   p="$(small axiom axiom)" && site M5 "$p"
   p="$(small demo demo)" && site M9 "$p"
   p="$(small forged forged)" && site M10 "$p"
-  p="$(small nochecker)" && site M11 "$p" VERSO_BLUEPRINT_KERNEL_CHECKER="$tmp/no-such-checker"
+  # an elan whose toolchain is the real one without con-leche and con-ron (links to every other file): the
+  # product's engine passes no checker variable, so a toolchain without the checkers is the state to show
+  local tc ft e; tc="$(basename "$IDEIL_SUITE_TOOLCHAIN_DIR")"; ft="$tmp/elan-nocheckers/toolchains/$tc"
+  mkdir -p "$ft/bin"
+  for e in "$IDEIL_SUITE_TOOLCHAIN_DIR"/*; do [ "$(basename "$e")" = bin ] || ln -sf "$e" "$ft/$(basename "$e")"; done
+  for e in "$IDEIL_SUITE_TOOLCHAIN_DIR"/bin/*; do
+    case "$(basename "$e")" in con-leche|con-ron) ;; *) ln -sf "$e" "$ft/bin/$(basename "$e")" ;; esac; done
+  p="$(small nochecker)" && site M11 "$p" ELAN_HOME="$tmp/elan-nocheckers"
   p="$(replay_state forgeddep forgeddep)" && site M12 "$p"
   p="$(replay_state namesake namesake)" && site M13 "$p"
   return 0

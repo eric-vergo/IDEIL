@@ -81,16 +81,16 @@ seen locally when this was written (no fetch was made to check them).
 | Repository | Local path | Visibility | Trunk | Head (origin, as known locally) | What it is |
 |---|---|---|---|---|---|
 | IDEiL | `/Users/eric/Github/IDEIL` | private | `claude/ideil-research-scope-az6yia` | `0d865a4a` + this batch | the IDE |
-| LeAnTeX | `LeAnTeX` | public | `main` | `1a4a3d93` | TeX renderer in Lean |
-| PILean | `PILean` | public | `main` | `3b6ae17c` | image library in Lean, with `verso/`, `verso/manual`, `leantex/`, `mathlib/` packages |
+| LeAnTeX | `LeAnTeX` | public | `main` | `c3fdbeec` | TeX renderer in Lean |
+| PILean | `PILean` | public | `main` | `795c7259` | image library in Lean, with `verso/`, `verso/manual`, `leantex/`, `mathlib/` packages |
 | verso (fork) | `verso` | public | `sbs` (held) | `9aa40617` (upstream's `v4.35.0-patch1` merged) | the documentation tool; its 4.36 copy `sbs-main` (`f37e8787`) is local only, held at the owner's decision |
 | subverso (fork) | `subverso` | public | `main` (4.36 line); `release/verso-v4.35.0` (4.35 line) | `a7c17e56` / `f53c070f` | Verso's code highlighting |
-| verso-blueprint (fork) | `verso-blueprint` | public | `v4.35.0` | trunk moved past IDEiL's pin by FX-V2 (pull request #10) | the blueprint genre and generator |
+| verso-blueprint (fork) | `verso-blueprint` | public | `v4.35.0` | `17b967df` (pull request #22, the two-checker replay; IDEiL's pin) | the blueprint genre and generator |
 | Rokicki's Constant | `Rokicki-s-Constant` | public | `main` | `12aced5` | the owner's project; its site at <https://eric-vergo.github.io/Rokicki-s-Constant/> |
 
 The local checkouts' own branches may lag their `origin` (agents work in worktrees and push from there): the
-LeAnTeX checkout's `main` is at `1a4a3d93` (its `origin/main`), PILean's at `6fa972f`, the parent of its
-`origin/main` `3b6ae17c`. Never
+LeAnTeX checkout's `main` is at `c3fdbeec` (its `origin/main`); PILean's `origin/main` is `795c7259`, with
+the checkout itself on a side branch with uncommitted work (read only). Never
 reset or move the owner's checkouts.
 
 ## Pins and how each package folder is obtained
@@ -98,10 +98,10 @@ reset or move the owner's checkouts.
 | Pin | Where | Revision |
 |---|---|---|
 | Lean | `lean-toolchain` | `v4.35.0` |
-| LeAnTeX | root, `manual/`, `proofs/`, `generator/` manifests | `1a4a3d93` |
-| PILean (`pilean`) | root, `manual/`, `proofs/`, `generator/` manifests and the test sites | `03a97d84` (lays out and draws the blueprint graph inside the generator) |
-| `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `03a97d84` |
-| VersoBlueprint | `generator/` manifest and the test sites | `9fa92b2b` (trunk `v4.35.0` with pull requests #5 to #21 (Verso at upstream's `v4.35.0-patch1`; the words of each kernel replay state; an open node view kept when the canvas only changes size): the graph laid out and drawn at generation time with PILean, no Graphviz, d3 or WebAssembly; a kernel replay behind every "proved" of a site, which checks what a site's declarations depend on, in dependencies too, from an export in a worker process; one divider per side-by-side node) |
+| LeAnTeX | root, `manual/`, `proofs/`, `generator/` manifests | `c3fdbeec` |
+| PILean (`pilean`) | root, `manual/`, `proofs/`, `generator/` manifests | `795c7259` (lays out and draws the blueprint graph inside the generator; the test sites keep the fork's own pin `03a97d84`) |
+| `pilean-verso-manual` (PILean's `verso/manual`) | `manual/` manifest | `795c7259` |
+| VersoBlueprint | `generator/` manifest and `/tmp/rok5` | `17b967df` (trunk `v4.35.0` with pull requests #5 to #22: the graph laid out and drawn at generation time with PILean; a kernel replay behind every "proved" of a site, in which the project toolchain's `con-leche` and `con-ron` must both accept an export of what the site's declarations resting on Lean's standard three axioms depend on, in dependencies too, written by a worker process; the record `kernel-replay-checkers.json`; Project Stats schema 7) |
 | verso | `manual/`, `generator/` | `9aa40617` (`sbs`: upstream's v4.35.0 patch release merged) |
 | subverso | `manual/`, `generator/` | `f53c070f` (`release/verso-v4.35.0`) |
 | Mathlib in the test projects | | `v4.35.0` (`56a00585`) |
@@ -134,7 +134,7 @@ the repository and not guaranteed to last).
    `.git` are incomplete and its site is from the old pins): the recipe in `docs/PLAN-6.md` "Test
    projects" (check each fork clone out at its pin before `lake update` and set its remote URL to the
    lakefile's, or Lake clones it again). After the pins of round 8, rebuild their sites offline at
-   verso `9aa40617`, VersoBlueprint `9fa92b2b` (with the `pilean` package at `03a97d84` cloned locally and its manifest entry) and
+   verso `9aa40617`, VersoBlueprint `17b967df` (with the `pilean` package at `03a97d84` cloned locally and its manifest entry) and
    LeAnTeX `9badbe4c`, into empty `_out` folders, or the `codesite` and `staticmath` flows fail on them.
 2. **`/tmp/pnt7`** (PrimeNumberTheoremAnd at `938912b`): `docs/research/round7/SCALE-PNT.md` §1; its three small
    package fetches (about 10 MB) need the owner's word first.
