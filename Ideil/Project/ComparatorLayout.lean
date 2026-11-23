@@ -15,8 +15,8 @@ one layout only: a folder `Comparator/<Name>/` per challenge, holding exactly `C
 `comparator.json`. Its rules (L1–L5, F1–F2, J1–J7, C1–C3, S1–S2, K1) are the fork manual's
 chapter "Comparator challenges"; the generator checks them before it builds anything and
 refuses a project that breaks one, naming the file, the rule and the change
-(`vbp comparator-check` prints the same messages and reads the files only). IDEiL does not check those rules again: it shows the
-generator's messages.
+(`vbp comparator-check` prints the same messages and reads the files only). IDEiL does not check
+those rules again: it shows the generator's messages.
 
 What IDEiL needs to know itself, before the generator runs, is which modules are challenges, so
 that it builds each challenge from its current source first (no build of the default targets
