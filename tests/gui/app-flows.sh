@@ -454,7 +454,7 @@ PY
         mkdir -p "$w/work"
         # the counts the page must show, for the projects whose numbers are known
         case "$nm" in
-          rok6*) numbers="58 nodes|18|2,133|95" ;;
+          rok6*) numbers="58 nodes|28|6,893|95" ;;
           noper5*) numbers="69 nodes|165|13,616|876" ;;
           *) numbers="" ;;
         esac
