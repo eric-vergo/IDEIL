@@ -198,9 +198,12 @@ nothing to read and is not one either.
 
 **What the tree cannot show, and stays a limit.** Code of a command elaborator (or of a tactic) that elaborates an
 `example` and then removes the record of it: switching information trees off around it (`withEnableInfoTree
-false`), putting its whole saved state back (`set s` after `get`), calling `elabCommandTopLevel` after it (which
-empties the trees gathered so far in that command), or adding a declaration with `addDecl` and no declaration
-syntax inside `withoutModifyingEnv`. Nothing Lean keeps tells such a file from one without the example, so it
+false`, or `enabled := false` set and put back by hand), emptying, replacing or putting back the information
+state (`modifyInfoState`, `setInfoState`), putting its whole saved state back (`set s` after `get`), calling
+`elabCommandTopLevel` after it (which empties the trees gathered so far in that command, and so also lowers the
+count of examples found when a second one follows), or adding a declaration with `addDecl` and no declaration
+syntax inside `withoutModifyingEnv`. The information state is the elaborator's own, open to any code a command
+runs, and nothing outside it records an `example`. Nothing Lean keeps tells such a file from one without the example, so it
 can show `✓✓`; what the tick covers then is exactly what it says, every declaration that stayed in the file's
 environment, not what such code checked and threw away. The alternative of a hook in the elaborator (an entry of
 IDEiL's in Lean's table of command elaborators for `declaration`, recording every example in a reference that no

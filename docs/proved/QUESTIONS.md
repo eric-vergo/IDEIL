@@ -92,8 +92,8 @@ around a declaration or an `example`, `mutual` blocks with a `partial` member, a
 structural or well-founded definition whose compiler copy `X._unsafe_rec` is left out (judged through `X`, not
 counted), and `@[implemented_by f] def g`. Examples are found in Lean's information trees, not in the text
 (`foundOf`), so the routes known to hide one remove the record: information trees switched off around it,
-the elaborator's saved state put back, `elabCommandTopLevel` after it, `addDecl` with the environment put
-back. Is there a route that elaborates an `example` and leaves its constant out of the environment while
+the information state or the elaborator's saved state emptied, replaced or put back, `elabCommandTopLevel`
+after it, `addDecl` with the environment put back. Is there a route that elaborates an `example` and leaves its constant out of the environment while
 keeping every record the tree would show, or one that uses none of the four?
 
 **Q7c.** Two judgements of the not-judged rule are open. A `partial def`'s opaque constant is judged (it is in

@@ -230,8 +230,8 @@ wants to make a mark say more than is true.
     from `run_cmd` or an `elab` command), and so are a declaration whose constant Lean did not
     keep (a `recall`) and a command of which Lean kept no record. Not found: an `example` that a
     command's own code elaborates and then removes the record of (information trees switched off
-    around it, its saved state put back, `elabCommandTopLevel` called after it, or `addDecl`
-    with the environment put back); such a file can show `✓✓`, which then covers every
+    around it, Lean's information state or its saved state emptied, replaced or put back,
+    `elabCommandTopLevel` called after it, or `addDecl` with the environment put back); such a file can show `✓✓`, which then covers every
     declaration that stayed in the file's environment. A declaration whose compiled code an
     `@[implemented_by]` or `@[extern]` replaces, an `opaque` constant and an `initialize`d
     reference are judged by their definitions in Lean's logic, not by the code that runs: such a

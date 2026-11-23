@@ -201,9 +201,10 @@ of the constant) after `addDecl`; one that is not in the command's resulting env
 elaborated and put back (`recall`, a command elaborator that runs `withoutModifyingEnv`).
 
 What the tree cannot show: a command elaborator that switches information trees off around the
-elaboration (`withEnableInfoTree false`), puts its whole saved state back (`set s`, which takes
-back the trees with the environment), calls `elabCommandTopLevel` after it (which empties the
-trees gathered so far), or adds a declaration with `addDecl` and no syntax at all. A command
+elaboration (`withEnableInfoTree false`), empties, replaces or puts back the information state,
+puts its whole saved state back (`set s`, which takes back the trees with the environment), calls
+`elabCommandTopLevel` after it (which empties the trees gathered so far), or adds a declaration
+with `addDecl` and no syntax at all. A command
 with no tree, or whose tree does not record the command itself (information trees switched off
 for the commands after it, `internal.cmdlineSnapshots`), is not seen (`CmdData.seen`). -/
 
@@ -284,8 +285,14 @@ elaborated (`foundOf`). -/
 def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
     (elabSnap : Language.Lean.CommandElaboratingSnapshot) : IO CmdData := do
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
-  let at? := stxRange text cmd
-  let (found, seen) := foundOf env cmd elabSnap.infoTreeSnap.get.infoTree?
+  let tree? := elabSnap.infoTreeSnap.get.infoTree?
+  -- a snapshot that dropped the command's syntax (`internal.cmdlineSnapshots`): the range of the
+  -- syntax its tree records
+  let rootStx? : Option Syntax := tree?.bind fun t => match infoRoot t with
+    | .node (.ofCommandInfo ci) _ => some ci.stx
+    | _ => none
+  let at? := stxRange text cmd <|> rootStx?.bind (stxRange text)
+  let (found, seen) := foundOf env cmd tree?
   -- the end of the input elaborates nothing (`elabEoi`)
   let seen := cmd.isOfKind ``Lean.Parser.Command.eoi ||
     (seen && elabSnap.resultSnap.get.cmdState.infoState.enabled)
@@ -324,11 +331,11 @@ def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := 
     else c
   return d
 
-/-- The declaration of `raws` (one command's) a constant `n` whose selection range starts at `sel?`
-belongs to: selection containment, else range containment (`where` helpers, generated
-instances), else the only declaration of the command that can own one; among several whose selection contains
-`sel?` (the declarations one macro call made share its range) the first whose name `n` ends in.
-An `example` owns no constant. -/
+/-- The declaration of `raws` (one command's) a constant `n` whose selection range starts at
+`sel?` belongs to: selection containment, else range containment (`where` helpers, generated
+instances), else the only declaration of the command that can own one; among several whose
+selection contains `sel?` (the declarations one macro call made share its range) the first whose
+name `n` ends in. An `example` owns no constant. -/
 def ownerIn (raws : Array RawDecl) (sel? : Option Pos) (n? : Option Name := none) :
     Option Nat :=
   let owns (i : Nat) : Bool := (raws[i]?.map (·.kind != .example)).getD false

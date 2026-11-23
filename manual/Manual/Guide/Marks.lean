@@ -139,9 +139,11 @@ tag := "marks-editor"
     something it never sees: an `unsafe` declaration, the body of a `partial` definition, an
     `example` (also one under `#guard_msgs in` or made by a macro: then `∅` is at the command
     that made it), a declaration Lean elaborated whose constant it did not keep (a `recall`), or
-    a command of which Lean kept no record of what it elaborated. A press says *not judged by con-leche: an `unsafe` declaration is not in the
-    export, so only Lean's own kernel can have checked it* (or the same of a `partial`
-    definition's body, or of an `example`)
+    a command of which Lean kept no record of what it elaborated. A press says *not judged by
+    con-leche: an `unsafe` declaration is not in the export, so only Lean's own kernel can have
+    checked it* (or the same of a `partial` definition's body, of an `example`, of a declaration
+    whose constant was not kept; of a command not seen it says *Lean kept no record of what this
+    command elaborated*)
   * that it was checked by a second checker, or that it is wrong. It is not a tick
 * * `?` beside a declaration
   * it uses `sorry`, itself or through something it uses
@@ -346,10 +348,11 @@ What the marks above leave out, and stays so:
   the environment back) and a command of which Lean kept no record (information trees switched
   off). It cannot see an `example` that a command's own code (a command elaborator, `run_cmd`, a
   tactic) elaborates and then removes the record of: by switching information trees off around
-  it (`withEnableInfoTree false`), by putting back its saved state, by calling
-  `elabCommandTopLevel` after it, or by adding the declaration with `addDecl` and putting the
-  environment back. A file that does this can show `✓✓`; the tick then covers every declaration
-  that stayed in the file's environment, not what that code checked and threw away.
+  it (`withEnableInfoTree false`, or the same done by hand), by emptying, replacing or putting
+  back Lean's information state or its whole saved state, by calling `elabCommandTopLevel` after
+  it, or by adding the declaration with `addDecl` and putting the environment back. A file that
+  does this can show `✓✓`; the tick then covers every declaration that stayed in the file's
+  environment, not what that code checked and threw away.
 * A project on another Lean version runs on that version's own language server: its strongest
   mark is the dash `–`, it has no gutter marks, and a build made outside IDEiL is not noticed
   there. One server serves every file of the project, so a hidden tab keeps its `·` when only its

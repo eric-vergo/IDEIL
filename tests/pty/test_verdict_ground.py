@@ -732,7 +732,7 @@ class VerdictGroundTest(unittest.TestCase):
                 pass
 
     def unjudged_file(self, name, text, second, counts=None):
-        """`name` holding `text`: a theorem `ok1` and `second` (the start of the line of a
+        """`name` holding `text`: a theorem and `second` (the start of the line of a
         declaration con-leche does not judge, or of the command Lean elaborated one for), shown
         with the real checker. At rest after the re-check: the tab shows `K∅` (never the double
         tick), the theorem the tick, the line of `second` `∅` (never a tick). With `counts`
