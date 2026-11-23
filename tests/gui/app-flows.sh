@@ -5,7 +5,7 @@
 # `expect` step in the script (the app exits 3 with the step and the value it saw when one fails), so this
 # runner only prepares the files, runs scripts/gui-drive.sh and reports. No GUI lock (background instances).
 # Usage: bash tests/gui/app-flows.sh [out-dir [flow…]]   flows: web lean gesture gate policy staticmath ownsrc noper nodeview figures stats replay fresh
-#        mailto infoview chrome search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
+#        mailto infoview chrome image-reopen search outline pixel-targets interrupt badtc guard termkeys tmpfiles holes recover trust hostile recover-off
 #        recover-nohome hotexit hotexit-quit bidi books library launch-elan scaffold (default: all); docs (not in the default:
 #        the built manual and books, APP_FLOWS_DOCS and APP_FLOWS_BOOKS); trust-fsmonitor (not in the default: its
 #        row in scripts/accept.sh); codesite (not in the default: it clones real built projects; its row in
@@ -569,6 +569,29 @@ PY
           pack.zip .gitignore LICENSE Makefile blueprint/Chapter.lean; do : > "$w/$f"; done
       mkdir -p "$w/in"; echo 'def a := 1' > "$w/in/a.lean"
       run file_icons "$w" "IDEIL_ENGINE=off" "$w/in/a.lean" && rm -rf "$w" ;;
+    image-reopen)  # an image tab draws the bytes its verdict is about: a PNG opened and closed, the file replaced by
+      # the figure the folder's manifest lists, opened again; the second shot must show that figure (mostly white,
+      # probed in the picture's area), not the first picture's texture, under "matches its manifest"; the first PNG
+      # put back while the tab is open, the verdict goes and the third shot shows that PNG
+      w="$(mktemp -d /tmp/ideil-app-image-reopen.XXXXXX)"; w="$(cd "$w" && pwd -P)"
+      sed 's#"path":"Example/Figures/#"path":"#' tests/fixtures/pilean/manifest.json > "$w/manifest.json"
+      cp tests/fixtures/img/a.png "$w/Example.divisorGraph.png"
+      rm -f "$out/image_reopen_first.png" "$out/image_reopen_second.png" "$out/image_reopen_third.png"
+      # the file is replaced once the first shot exists (the flow waits with its tab closed)
+      ( for i in $(seq 1 240); do [ -f "$out/image_reopen_first.png" ] && break; sleep 0.25; done
+        cp tests/fixtures/pilean/Example/Figures/Example.divisorGraph.png "$w/Example.divisorGraph.png"
+        for i in $(seq 1 240); do [ -f "$out/image_reopen_second.png" ] && break; sleep 0.25; done
+        cp tests/fixtures/img/a.png "$w/Example.divisorGraph.png" ) & swap=$!
+      run image_reopen "$w" "IDEIL_ENGINE=off IDEIL_INFOVIEW_AUTO=off" tests/fixtures/ok.lean; rr=$?
+      wait "$swap"
+      if [ "$rr" = 0 ]; then
+        # per mille of near-white pixels over the picture area (the editor's background is dark)
+        w1="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_first.png" 1440 380 120 1420 800 250 250 250 12)"
+        w2="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_second.png" 1440 380 120 1420 800 250 250 250 12)"
+        w3="$(python3 tests/gui/png_probe.py nearpt "$out/image_reopen_third.png" 1440 380 120 1420 800 250 250 250 12)"
+        if [ "${w2:-0}" -ge 120 ] && [ "${w1:-1000}" -le 40 ] && [ "${w3:-1000}" -le 40 ]; then summary="$summary image-reopen:white(${w1}->${w2}->${w3})"; rm -rf "$w"
+        else echo "app-flows: FAIL (image-reopen: near-white per mille first $w1 (want <= 40), second $w2 (want >= 120), third $w3 (want <= 40): a tab does not show its file's current picture; kept $w)"; fail=1; fi
+      fi ;;
     search)  # Find in Files, a press on a result row, Replace in Files
       w="$(mktemp -d /tmp/ideil-app-search.XXXXXX)"
       run search_in_files "$w" "IDEIL_ENGINE=off" tests/fixtures/split/a.lean tests/fixtures/split/b.lean && rm -rf "$w" ;;
