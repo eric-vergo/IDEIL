@@ -44,6 +44,8 @@ tag := "api-Ideil.UI.BlueprintFresh-types"
 
 {apiDecl Ideil.UI.SiteMarks}
 
+{apiDecl Ideil.UI.SiteMarks.Attr}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.BlueprintFresh-defs"
@@ -67,7 +69,11 @@ tag := "api-Ideil.UI.BlueprintFresh-defs"
 
 {apiDecl Ideil.UI.SiteMarks.twoCheckerSchema}
 
-{apiDecl Ideil.UI.SiteMarks.schemaOf?}
+{apiDecl Ideil.UI.SiteMarks.startTags}
+
+{apiDecl Ideil.UI.SiteMarks.isCanonicalNat}
+
+{apiDecl Ideil.UI.SiteMarks.schemaOf}
 
 {apiDecl Ideil.UI.SiteMarks.ofStatsPage}
 

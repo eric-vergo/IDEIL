@@ -53,6 +53,12 @@ tag := "api-Ideil.Engine.Embedded.Status-defs"
 
 {apiDecl Ideil.Engine.Embedded.stxRange}
 
+{apiDecl Ideil.Engine.Embedded.firstTokenPos?}
+
+{apiDecl Ideil.Engine.Embedded.lastTokenTailPos?}
+
+{apiDecl Ideil.Engine.Embedded.tokenRange}
+
 {apiDecl Ideil.Engine.Embedded.declsOfStx}
 
 {apiDecl Ideil.Engine.Embedded.classify}

@@ -81,6 +81,8 @@ tag := "api-Ideil.Kernel.Verify-defs"
 
 {apiDecl Ideil.Kernel.Verify.declineLine}
 
+{apiDecl Ideil.Kernel.Verify.eraseMacroScopesIn}
+
 {apiDecl Ideil.Kernel.Verify.reasonOf}
 
 {apiDecl Ideil.Kernel.Verify.parseReason}
