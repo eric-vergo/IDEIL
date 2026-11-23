@@ -39,7 +39,7 @@ fi
 section "toolchain"
 if have lean && have lake; then
   V="$(lean --version 2>&1)"; echo "  $V"
-  case "$V" in *"4.35.0"*) ok "lean 4.35.0";; *) bad "lean is not 4.35.0 (elan should pick lean-toolchain; run: elan toolchain install leanprover/lean4:v4.35.0)";; esac
+  case "$V" in *"4.36.0"*) ok "lean 4.36.0";; *) bad "lean is not 4.36.0 (elan should pick lean-toolchain; run: elan toolchain install leanprover/lean4:v4.36.0)";; esac
   PFX="$(lean --print-prefix 2>/dev/null)"; [ -n "$PFX" ] && ok "lean --print-prefix = $PFX" || bad "lean --print-prefix failed"
   for b in con-leche leanexport; do
     [ -x "$PFX/bin/$b" ] && ok "bundled $b" || warn "toolchain lacks bin/$b (check: ls $PFX/bin)"
@@ -112,18 +112,18 @@ defaultTargets = ["PreflightMathlib"]
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.35.0"
+rev = "v4.36.0"
 [[lean_lib]]
 name = "PreflightMathlib"
 EOF
-  echo "leanprover/lean4:v4.35.0" > lean-toolchain
-  # a small module of Mathlib at v4.35.0 to import.
+  echo "leanprover/lean4:v4.36.0" > lean-toolchain
+  # a small module of Mathlib at v4.36.0 to import.
   printf 'import Mathlib.Logic.Function.Basic\nexample (p : Prop) : p → p := id\n' > PreflightMathlib.lean
   if { [ -f lake-manifest.json ] || lake update >/tmp/ideil-preflight-ml.log 2>&1; } && lake exe cache get >>/tmp/ideil-preflight-ml.log 2>&1; then
-    ok "Mathlib v4.35.0 manifest + olean cache downloaded (kept at $T)"
+    ok "Mathlib v4.36.0 manifest + olean cache downloaded (kept at $T)"
     lake build >>/tmp/ideil-preflight-ml.log 2>&1 && ok "a Mathlib-importing file builds" || warn "Mathlib import build failed; see /tmp/ideil-preflight-ml.log"
   else
-    warn "Mathlib cache fetch failed (tag v4.35.0 may not exist; see /tmp/ideil-preflight-ml.log); the Mathlib checks need a Mathlib release that matches the toolchain"
+    warn "Mathlib cache fetch failed (tag v4.36.0 may not exist; see /tmp/ideil-preflight-ml.log); the Mathlib checks need a Mathlib release that matches the toolchain"
   fi
   cd "$HERE"
 else

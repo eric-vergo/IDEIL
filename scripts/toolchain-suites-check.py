@@ -485,7 +485,7 @@ def selftest():
     exactly the planted ones."""
     with tempfile.TemporaryDirectory(prefix="ideil-toolchain-selftest.") as d:
         files = {
-            "lean-toolchain": "leanprover/lean4:v4.35.0\n",
+            "lean-toolchain": "leanprover/lean4:v4.36.0\n",
             "scripts/env.sh": OLD_ENV_SH,                       # F: asks elan's proxy
             "scripts/home-isolate.sh": "export HOME=/tmp/x\n",    # F: does not source env.sh
             "tests/a_ok.sh": 'source scripts/home-isolate.sh\nlake build x\n(cd "$p" && lake build)\n',
@@ -508,10 +508,10 @@ def selftest():
             "tests/o_hint.sh": 'echo "to make it the default: elan default x"  # elan default\n',
             # G, in an exempt file: the planted bootstrap runs only the scratch `elan`
             "scripts/bootstrap.sh": 'set -e\n[ "$1" = --toolchain-only ]\n'
-                                    'elan toolchain install leanprover/lean4:v4.35.0\n'
-                                    'elan default leanprover/lean4:v4.35.0\n',
+                                    'elan toolchain install leanprover/lean4:v4.36.0\n'
+                                    'elan default leanprover/lean4:v4.36.0\n',
             "tests/fixtures/good/lakefile.toml": 'name = "g"\n',
-            "tests/fixtures/good/lean-toolchain": "leanprover/lean4:v4.35.0\n",
+            "tests/fixtures/good/lean-toolchain": "leanprover/lean4:v4.36.0\n",
             "tests/fixtures/other/lakefile.toml": 'name = "o"\n',
             "tests/fixtures/other/lean-toolchain": "leanprover/lean4:v4.36.0-rc2\n",
             "tests/fixtures/bad/lakefile.lean": "import Lake\n",                            # C
@@ -528,7 +528,7 @@ def selftest():
             "proofs/lake-manifest.json": ('{"packages": [{"name": "ideil", "type": "path", "dir": ".."},'
                                           ' {"name": "leantex", "type": "git", "rev": "aaa"}]}\n'),
             "manual/lakefile.lean": "import Lake\n",
-            "manual/lean-toolchain": "leanprover/lean4:v4.35.0\n",
+            "manual/lean-toolchain": "leanprover/lean4:v4.36.0\n",
             "manual/lake-manifest.json": ('{"packages": [{"name": "ideil", "type": "path", "dir": ".."},'
                                           ' {"name": "leantex", "type": "git", "rev": "bbb"},'
                                           ' {"name": "verso", "type": "git", "rev": "ccc"}]}\n'),

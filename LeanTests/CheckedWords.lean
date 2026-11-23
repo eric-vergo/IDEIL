@@ -89,7 +89,7 @@ def siteData : Json :=
 project root in the generator file. -/
 def scaffoldChecks (check : Check) : IO Unit := do
   let project : Project := { package := "proj", manifest := Json.mkObj [("name", "proj")],
-                             toolchain := "leanprover/lean4:v4.35.0\n", title := "Proj" }
+                             toolchain := "leanprover/lean4:v4.36.0\n", title := "Proj" }
   let .ok (mods, privates) := modulesOf siteData | check "create from code: data read" false ""
   let .ok (files, _) := plan project mods privates
     | check "create from code: the plan" false ""

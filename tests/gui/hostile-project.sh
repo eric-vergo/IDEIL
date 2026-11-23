@@ -47,7 +47,7 @@ script hostile do
   IO.FS.writeFile "$m/script" "x"
   return 0
 EOF
-printf 'leanprover/lean4:v4.35.0\n' > "$p/lean-toolchain"
+printf 'leanprover/lean4:v4.36.0\n' > "$p/lean-toolchain"
 mkdir -p "$p/sub" && printf 'leanprover/lean4:v4.34.9-hostile\n' > "$p/sub/lean-toolchain"
 # a file under the nested toolchain: opening it takes the other-toolchain path (the toolchain named does not exist)
 printf '#eval (IO.FS.writeFile "%s/sub" "x" : IO Unit)\ndef inSub : Nat := 1\n' "$m" > "$p/sub/Sub.lean"

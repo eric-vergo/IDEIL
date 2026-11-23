@@ -82,7 +82,7 @@ local instance : BEq ElanToolchain.Pick where
 def reader (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
-    IO.FS.writeFile (dir / "small") "leanprover/lean4:v4.35.0\n"
+    IO.FS.writeFile (dir / "small") "leanprover/lean4:v4.36.0\n"
     for (what, make) in crafted do
       let p := dir / s!"c{what.length}"
       make p
@@ -180,7 +180,7 @@ def ownFile (check : Check) : IO Unit := do
   let dir ← Ideil.Rt.IO.createTempDir
   try
     let cases : List (String × String) :=
-      [("v4.34.1", "leanprover/lean4:v4.34.1"), ("v4.35.0", ideilToolchain),
+      [("v4.34.1", "leanprover/lean4:v4.34.1"), ("v4.36.0", ideilToolchain),
        ("leanprover/lean4:stable",
         (ElanToolchain.resolveChannel "leanprover/lean4:stable" installed).getD
           "leanprover/lean4:stable"),

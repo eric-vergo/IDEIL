@@ -263,7 +263,7 @@ def libraryPage (check : Check) : IO Unit := do
     { it with id := s!"{it.id}{k}" }) #[]
   let s := PixelHitPath.run1 (PixelHitPath.scene 1440 700 #["/w/a.lean"]) .libraryOpen
   let s0 := PixelHitPath.runE s
-    [.app (.libraryScanned { items := many, dir := "/lib", lean := "4.35.0" })]
+    [.app (.libraryScanned { items := many, dir := "/lib", lean := "4.36.0" })]
   let some r := PxLibrary.area? s0 | check "points library: the page" false ""; return
   let (x, y) := (r.x + 200, r.y + r.h / 2)
   let h := (Library.area (layout s0)).h

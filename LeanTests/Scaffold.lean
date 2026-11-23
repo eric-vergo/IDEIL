@@ -200,7 +200,7 @@ def project (manifest : Json := Json.mkObj [("name", "proj-x"), ("packagesDir", 
     ("packages", Json.arr #[Json.mkObj [("type", "git"), ("name", "mathlib"),
       ("configFile", "lakefile.lean")], Json.mkObj [("type", "path"), ("name", "«Local»"),
       ("dir", "lib/local"), ("configFile", "lakefile.toml")]])]) : Project :=
-  { package := "proj-x", manifest, toolchain := "leanprover/lean4:v4.35.0\n",
+  { package := "proj-x", manifest, toolchain := "leanprover/lean4:v4.36.0\n",
     title := "Proj \"x\" {y}" }
 
 /-- Section 2: the plan of a project with hostile names and docstrings (modules left out and
@@ -275,7 +275,7 @@ def folderChecks (check : Check) : IO Unit := withTempDir fun tmp => do
   let proj := tmp / "proj"
   IO.FS.createDirAll (proj / "Proj")
   IO.FS.writeFile (proj / "lakefile.toml") "name = \"proj-x\"\n"
-  IO.FS.writeFile (proj / "lean-toolchain") "leanprover/lean4:v4.35.0\n"
+  IO.FS.writeFile (proj / "lean-toolchain") "leanprover/lean4:v4.36.0\n"
   IO.FS.writeFile (proj / "lake-manifest.json") (project.manifest.pretty ++ "\n")
   IO.FS.writeFile (proj / "Proj" / "Basic.lean") "def double (n : Nat) := n + n\n"
   let folder := tmp / "cache" / "site"

@@ -28,7 +28,7 @@ namespace Ideil.Lang.LeanDecl
 def declKeywords : Array String := #["def", "theorem", "lemma", "abbrev", "instance", "structure",
   "class", "inductive", "coinductive", "opaque", "axiom", "example", "irreducible_def"]
 
-/-- Modifiers that may precede a declaration keyword (Lean 4.35, with the module system's
+/-- Modifiers that may precede a declaration keyword (Lean 4.36, with the module system's
 `public` and `meta`). -/
 def modifiers : Array String := #["private", "protected", "public", "noncomputable", "unsafe",
   "partial", "nonrec", "meta", "scoped", "local"]

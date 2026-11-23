@@ -40,7 +40,7 @@ open LeanTests.Support (Check withTempDir)
 
 /-- The checks of the module docstring. -/
 def run (check : Check) : IO Unit := do
-  let own := "/e/toolchains/leanprover--lean4---v4.35.0/bin"
+  let own := "/e/toolchains/leanprover--lean4---v4.36.0/bin"
   let path := s!"{own}:/e/bin:/opt/homebrew/bin:/usr/bin:{own}/:/bin"
   check "terminal toolchain: the trusted PATH drops IDEiL's own toolchain, keeps the rest in order"
     (Ideil.UI.trustedPath path #[own] == "/e/bin:/opt/homebrew/bin:/usr/bin:/bin")
@@ -90,7 +90,7 @@ def run (check : Check) : IO Unit := do
       let lk := tmp / "lakeproj"
       IO.FS.createDirAll (lk / "inner")
       IO.FS.writeFile (lk / "lakefile.toml") "name = \"lk\"\n"
-      IO.FS.writeFile (lk / "lean-toolchain") "leanprover/lean4:v4.35.0\n"
+      IO.FS.writeFile (lk / "lean-toolchain") "leanprover/lean4:v4.36.0\n"
       IO.FS.writeFile f s!"{proj}\n{lk / "inner"}\n"
       check "terminal toolchain: a trusted folder inside a restricted Lake project stays restricted"
         (!(← t (lk / "inner")) && (← t proj)) ""

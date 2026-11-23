@@ -136,7 +136,7 @@ structure LibraryScan where
   /-- Why downloads are off when `dir` is `""`: `IDEIL_LIBRARY=off`, or no settings folder
   (`Project.Library.offWhy`). -/
   offWhy : String := "IDEIL_LIBRARY=off"
-  /-- IDEiL's Lean version (`4.35.0`), for **Update**'s tag. -/
+  /-- IDEiL's Lean version (`4.36.0`), for **Update**'s tag. -/
   lean : String := ""
   /-- Where the catalogue was read from (`""`: none was found). -/
   catalogue : String := ""

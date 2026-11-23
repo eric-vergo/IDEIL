@@ -56,7 +56,7 @@ def shipped : IO (Array LibraryItem × Array String) := do
 /-- Views of every state an item can be in: not read, nothing downloaded, downloads off,
 `it` downloaded, a download of `it` running, another download running. -/
 def views (it : LibraryItem) (items : Array LibraryItem) : Array LibraryView :=
-  let sc : LibraryScan := { items, dir := "/lib", lean := "4.35.0" }
+  let sc : LibraryScan := { items, dir := "/lib", lean := "4.36.0" }
   let inst : LibraryInstalled := { id := it.id, path := s!"/lib/{it.id}" }
   #[{}, { loaded := true, scan := sc }, { loaded := true, scan := { sc with dir := "" } },
     { loaded := true, scan := { sc with installed := #[inst] } },
@@ -151,9 +151,9 @@ def catalogue (check : Check) : IO Unit := do
       ((p.find? (·.id == "d")).map (·.title)) == some "D" && e.size == 7) s!"{e}"
   let eItem := (p.find? (·.id == "e")).getD default
   check "update tag: {lean} is IDEiL's version; none without a tag"
-    (Catalogue.updateRef? eItem "4.35.0" == some "v4.35.0" &&
-      Catalogue.updateRef? { eItem with updateTag := "" } "4.35.0" == none &&
-      Catalogue.updateRef? { eItem with updateTag := "-x{lean}" } "4.35.0" == none) ""
+    (Catalogue.updateRef? eItem "4.36.0" == some "v4.36.0" &&
+      Catalogue.updateRef? { eItem with updateTag := "" } "4.36.0" == none &&
+      Catalogue.updateRef? { eItem with updateTag := "-x{lean}" } "4.36.0" == none) ""
 
 /-- 2. Git's progress lines and the fetch's arguments. -/
 def gitSide (check : Check) : IO Unit := do
@@ -197,7 +197,7 @@ def page (items : Array LibraryItem) (dir : String := "/lib")
   let s : State := { docs := #[{}], cols := 140, rows := 60 }
   let (s, c1) := cmd s .libraryOpen
   let (s, c2) := evs s [.app (.libraryScanned
-    { items, dir, lean := "4.35.0", installed, books := #["reference"] })]
+    { items, dir, lean := "4.36.0", installed, books := #["reference"] })]
   (s, c1 ++ c2)
 
 /-- 4. The page in the reducer. -/
@@ -283,7 +283,7 @@ def reducer (check : Check) : IO Unit := do
   let (u2, cs) := pressButton u "Update"
   check "Update: asks first; then the toolchain's tag into a fresh copy"
     (u.dialog?.any (·.title == "Update Mathematics in Lean?") &&
-      hasJob cs (· == .libraryFetch mil "v4.35.0" true) &&
+      hasJob cs (· == .libraryFetch mil "v4.36.0" true) &&
       (u2.library.busy?.map (·.op)) == some .update) s!"{repr cs}"
   -- the dialogs say what happens to the copy: the Trash, or deleted for good without one
   let body (s : State) := (s.dialog?.map (·.body)).getD #[]
@@ -547,8 +547,8 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
   let tmp ← IO.FS.realPath tmp
   let c := String.ofList (List.replicate 40 'a')
   let i : LibraryInstalled :=
-    { id := "book", path := "/l/book", commit := c, ref := "v4.35.0",
-      toolchain := "leanprover/lean4:v4.35.0", bytes := 1234 }
+    { id := "book", path := "/l/book", commit := c, ref := "v4.36.0",
+      toolchain := "leanprover/lean4:v4.36.0", bytes := 1234 }
   let back := Ideil.Project.Library.parseRecord "book" "/l/book"
     (Ideil.Project.Library.recordText i)
   check "Library record: a valid record reads back as written" (back == i) s!"{repr back}"

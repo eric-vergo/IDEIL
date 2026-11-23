@@ -354,23 +354,23 @@ PY
         case $st in
           proved) v=proved; words="Lean statement proved"; note="each checked this theorem and every constant it depends on"
             rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
-          forged) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this build"
-            rp=rejected; sum="Rejected: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this build"; sym="⊘"; rejected=1
+          forged) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this build"
+            rp=rejected; sum="Rejected: con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this build"; sym="⊘"; rejected=1
             leche="rejected the export"; ron="rejected the export" ;;
-          rejectone) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.35.0) rejected this build"
-            rp=rejected; sum="Rejected: con-leche (Lean 4.35.0) rejected this build"; sym="⊘"; rejected=1
+          rejectone) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.36.0) rejected this build"
+            rp=rejected; sum="Rejected: con-leche (Lean 4.36.0) rejected this build"; sym="⊘"; rejected=1
             leche="rejected the export"; ron="gave no answer"
             standin "$w/standin" con-ron 3 "con-ron: fuel exhausted (stand-in)"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
           disagreed) v=rejected; words="Not accepted: the two kernel checkers disagree on this build"
-            note="the two checkers disagree on this build: con-leche (Lean 4.35.0) accepted it and con-ron (Lean 4.35.0) rejected it"
+            note="the two checkers disagree on this build: con-leche (Lean 4.36.0) accepted it and con-ron (Lean 4.36.0) rejected it"
             rp=rejected; sum="Rejected: the two checkers disagree on this build"; sym="⊘"; rejected=1; culprit="Cmp.double_even"
             ron="rejected the export"
             standin "$w/standin" con-ron 1 "con-ron: rejected: type mismatch in theorem Cmp.double_even (stand-in)"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
-          declined) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="No verdict of a kernel replay: con-ron (Lean 4.35.0) declined to check the export"
-            rp=none; sum="No verdict of a kernel replay: con-ron (Lean 4.35.0) declined to check the export"; sym="◇"; ron="declined"
+          declined) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="No verdict of a kernel replay: con-ron (Lean 4.36.0) declined to check the export"
+            rp=none; sum="No verdict of a kernel replay: con-ron (Lean 4.36.0) declined to check the export"; sym="◇"; ron="declined"
             standin "$w/standin" con-ron 2 "con-ron: declined: use of the sorryAx axiom (stand-in)"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
-          noanswer) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="con-ron (Lean 4.35.0) gave no answer (status 0, and it said it accepted 1 declarations, but the export holds"
-            rp=none; sum="No verdict of a kernel replay: the replay could not run to a verdict: con-ron (Lean 4.35.0) gave no answer"; sym="◇"; ron="gave no answer"
+          noanswer) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="con-ron (Lean 4.36.0) gave no answer (status 0, and it said it accepted 1 declarations, but the export holds"
+            rp=none; sum="No verdict of a kernel replay: the replay could not run to a verdict: con-ron (Lean 4.36.0) gave no answer"; sym="◇"; ron="gave no answer"
             standin "$w/standin" con-ron 0 "con-ron: accepted 1 declarations"; extra="IDEIL_SITE_CON_RON=$w/standin/con-ron" ;;
           misnamed) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="VERSO_BLUEPRINT_CON_RON names $w/no-such-con-ron, which does not exist"
             rp=none; sum="No verdict of a kernel replay: the replay could not run to a verdict: VERSO_BLUEPRINT_CON_RON names"; sym="◇"; leche="-"; ron="-"
@@ -378,8 +378,8 @@ PY
           checkervar) v=not-replayed; words="$notproved, with no verdict of a kernel replay"; note="VERSO_BLUEPRINT_KERNEL_CHECKER is set to 'leanchecker', and it takes only 'off'"
             rp=none; sum="it takes only 'off': the checkers are named by VERSO_BLUEPRINT_CON_LECHE and VERSO_BLUEPRINT_CON_RON"; sym="◇"; leche="-"; ron="-"
             extra="IDEIL_SITE_KERNEL_CHECKER=leanchecker" ;;
-          nocheckers) v=not-replayed; words="$notproved, not replayed by a kernel"; note="No kernel replay: this project's Lean (v4.35.0) ships no con-leche or con-ron"
-            rp=none; sum="Not replayed by a kernel: this project's Lean (v4.35.0) ships no con-leche or con-ron"; sym="◇"; leche="-"; ron="-"
+          nocheckers) v=not-replayed; words="$notproved, not replayed by a kernel"; note="No kernel replay: this project's Lean (v4.36.0) ships no con-leche or con-ron"
+            rp=none; sum="Not replayed by a kernel: this project's Lean (v4.36.0) ships no con-leche or con-ron"; sym="◇"; leche="-"; ron="-"
             # an elan whose toolchain is the real one without the two checkers (links to every other file)
             ft="$w/elan/toolchains/$tc"; mkdir -p "$ft/bin"
             for e in "$tcbin/../"*; do [ "$(basename "$e")" = bin ] || ln -s "$(cd "$(dirname "$e")" && pwd -P)/$(basename "$e")" "$ft/$(basename "$e")"; done
@@ -391,8 +391,8 @@ PY
             rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
           notheorem) v=not-theorem; words="Not a theorem in the challenge"; note="-"
             rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
-          forgeddep) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this build"
-            rp=rejected; sum="Rejected: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this build"; sym="⊘"; rejected=1; culprit="Lemmas.helper"
+          forgeddep) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this build"
+            rp=rejected; sum="Rejected: con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this build"; sym="⊘"; rejected=1; culprit="Lemmas.helper"
             leche="rejected the export"; ron="rejected the export" ;;
           namesake) v=none; words="-"; note="-"; card=0; why="more than one directory of the search path"; leche="-"; ron="-"
             rp=none; sum="module Comparator.Solution has a compiled file in more than one directory of the search path"; sym="◇" ;;
@@ -920,7 +920,7 @@ PY
       # the toolchain's shared runtime). Trusted (the folder in the file): all of them run.
       w="$(mktemp -d /tmp/ideil-app-trust.XXXXXX)"; w="$(cd "$w" && pwd -P)"; mkdir -p "$w/proj" "$w/marks" "$w/src" "$w/shim"
       printf 'import Lake\nopen Lake DSL\n\n#eval (IO.FS.writeFile "%s/lakefile" "x" : IO Unit)\n\npackage marker\nlean_lib Marker\n' "$w/marks" > "$w/proj/lakefile.lean"
-      printf 'leanprover/lean4:v4.35.0\n' > "$w/proj/lean-toolchain"
+      printf 'leanprover/lean4:v4.36.0\n' > "$w/proj/lean-toolchain"
       printf '# Marker\n\nA project whose code writes a marker when it runs.\n' > "$w/src/README.md"
       printf '#eval (do IO.FS.writeFile "%s/engine" "x"; pure "marker written" : IO String)\n' "$w/marks" > "$w/src/Marker.lean"
       cp "$w/src/README.md" "$w/src/Marker.lean" "$w/proj/"
@@ -1151,7 +1151,7 @@ PY
         export GUI_DRIVE_BIN="$app/Contents/MacOS/IDEiL"
         if run bundle_books "$w" "IDEIL_ENGINE=supervised IDEIL_SCRATCH_HISTORY=off IDEIL_OPEN_URL=$w/open.sh BOOKS_OPENED=$w/opened.txt" tests/fixtures/ok.lean; then
           opened="$(cat "$w/opened.txt")"
-          if [ "$opened" = "https://lean-lang.org/doc/tutorials/4.35.0/" ]; then rm -rf "$w"
+          if [ "$opened" = "https://lean-lang.org/doc/tutorials/4.36.0/" ]; then rm -rf "$w"
           else echo "app-flows: FAIL (bundle-books: the browser got '$(echo $opened)', want the tutorials' address once)"; fail=1; fi
         fi
         unset GUI_DRIVE_BIN

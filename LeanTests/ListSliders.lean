@@ -215,7 +215,7 @@ def pickSurface (check : Check) : IO Unit := do
 def librarySurface (check : Check) : IO Unit := do
   let (items, _) ← LeanTests.Library.shipped
   let s := PixelHitPath.run1 (PixelHitPath.scene 1440 900 #["/w/a.lean"]) .libraryOpen
-  let scan : LibraryScan := { items, dir := "/lib", lean := "4.35.0", books := #["reference"] }
+  let scan : LibraryScan := { items, dir := "/lib", lean := "4.36.0", books := #["reference"] }
   let s0 := PixelHitPath.settle (PixelHitPath.runE s [.app (.libraryScanned scan)])
   let posOf (s : State) : Nat := match PxLibrary.slider? s with | some sl => sl.pos | none => 0
   surface check "Library page" s0 .library (fun s => PxLibrary.slider? s)

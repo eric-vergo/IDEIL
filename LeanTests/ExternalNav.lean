@@ -95,7 +95,7 @@ def converters (check : Check) : IO Unit := do
   check "external nav: a completion list or a plain array"
     ((External.Nav.completionItemsOf (json% {isIncomplete: true, items: [{label: "a"}]})).2 &&
      (External.Nav.completionItemsOf (Json.arr #[json% {label: "a"}])).1.size == 1) ""
-  -- semantic tokens: a server legend in another order than 4.35's
+  -- semantic tokens: a server legend in another order than 4.36's
   let names := Lsp.SemanticTokenType.names
   let legend := #["function", "keyword", "noSuchType"]
   let data := External.Nav.remapTypes legend #[0, 0, 3, 1, 0, 0, 4, 3, 0, 0, 0, 2, 1, 2, 0]

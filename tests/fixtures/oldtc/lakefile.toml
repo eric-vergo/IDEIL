@@ -1,7 +1,7 @@
 name = "oldtc"
 defaultTargets = ["Oldtc"]
 
-# Fixture: pinned to a toolchain other than IDEiL's (4.34.1 vs 4.35.0), so the editor opens
+# Fixture: pinned to a toolchain other than IDEiL's (4.34.1 vs 4.36.0), so the editor opens
 # its files with the external engine (`guardEngine`); no dependencies, nothing to build first.
 [[lean_lib]]
 name = "Oldtc"

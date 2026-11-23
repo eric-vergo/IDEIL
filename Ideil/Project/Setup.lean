@@ -18,7 +18,7 @@ import Ideil.Project.JsonCap
 (`Ideil.Project.createEmbedded` and friends) and the Build panel. The lookup runs Lake in the
 workspace root (`lakeFor`: the workspace toolchain's `lake`):
 
-1. `lake --no-build setup-file <file>`. On Lake 5.0.0-src (Lean 4.35.0) it prints
+1. `lake --no-build setup-file <file>`. On Lake 5.0.0-src (Lean 4.36.0) it prints
    `{"importArts": {"<Mod>": [["/abs/.../Mod.olean", ...]]}, "dynlibs": [...], ...}`; the search
    path is the set of `lib/lean` roots of those oleans (the olean path minus the module's own path
    suffix). `--no-build` makes it exit at once (code 3) when an import is out of date, so a project

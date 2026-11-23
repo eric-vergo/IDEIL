@@ -149,10 +149,10 @@ def listing (check : Check) : IO Unit := do
   let p := Ideil.Project.Docs.indexPage Ideil.Project.Docs.books
   check "listing: the manual and the Reference, its authors, licence, licence text, source"
     (p.contains "href=\"manual/\"" && p.contains "href=\"reference/\"" &&
-      p.contains "The Lean Language Reference (4.35.0)" && p.contains "The Lean developers" &&
+      p.contains "The Lean Language Reference (4.36.0)" && p.contains "The Lean developers" &&
       p.contains "Apache License 2.0 at repository level; the prose is not licensed separately" &&
       p.contains "manual/licenses/Lean-Language-Reference-Apache-2.0.txt" &&
-      p.contains "leanprover/reference-manual/tree/v4.35.0") p
+      p.contains "leanprover/reference-manual/tree/v4.36.0") p
   check "listing: Lean books (community), never official, no Theorem Proving in Lean"
     (p.contains "Lean books (community)" && !p.toLower.contains "official" &&
       !p.contains "Theorem Proving") ""
@@ -167,7 +167,7 @@ def reducer (check : Check) : IO Unit := do
   let (items, _) ← LeanTests.Library.shipped
   let refIdx := (items.findIdx? (·.id == "reference")).getD 0
   let tpil := (items.find? (·.id == "tpil")).getD default
-  let scan : LibraryScan := { items, dir := "/lib", lean := "4.35.0", books := #["reference"] }
+  let scan : LibraryScan := { items, dir := "/lib", lean := "4.36.0", books := #["reference"] }
   let v : LibraryView := { loaded := true, scan }
   let ref := items[refIdx]!
   check "Library: the Reference included, Open first; its row says so"

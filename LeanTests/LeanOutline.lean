@@ -145,7 +145,7 @@ def run (check : Check) : IO Unit := do
      s!"{shape mu} {mu.map (fmtRange ·.range)}"
   -- 5b. merging the scanner's declarations into the engine's answer
   -- (the server lists nothing inside `mutual` and not Mathlib's `lemma`; the engine rows below
-  -- are what Lean 4.35's server answers for these texts)
+  -- are what Lean 4.36's server answers for these texts)
   let muEng := mu.filter fun x => x.name != "even" && x.name != "odd"
   let muM := Outline.mergeLean muEng mu
   check "merge: `mutual` declarations kept, in source order, depth from the enclosing namespace"

@@ -6,12 +6,13 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # What a project on another toolchain gets, and how IDEiL says so
 
-A project on a toolchain other than IDEiL's own (Lean 4.35.0) runs on the external engine: Lean's
-own language server of the project's toolchain, with lean-beam's plugin on 4.36 and newer
-(the *Beam route*) or plain `lean --server` on older toolchains (the *plain route*). It answers what
+A project on a toolchain other than IDEiL's own (Lean 4.36.0) runs on the external engine: Lean's
+own language server of the project's toolchain, with lean-beam's plugin on another toolchain of
+4.36 or newer that carries it (its release candidates, later releases: the *Beam route*) or plain
+`lean --server` on older toolchains (the *plain route*). It answers what
 that server answers. Every message about what such a project gets is worded here, so that they all
 say the same things the same way: which toolchain the project uses, what works, and what needs a
-project on Lean 4.35.0 (IDEiL's own engine) or lean-beam (Lean 4.36 and newer).
+project on Lean 4.36.0 (IDEiL's own engine) or lean-beam (another Lean of 4.36 or newer).
 
 * A request the project's server does not answer (an older server: "method not found") switches
   its feature off for that server (`serverLacks`); one that crashes the server's worker for the file
@@ -50,7 +51,7 @@ def unavailableText? (e : IO.Error) : Option String :=
   let s := toString e
   if s.startsWith unavailablePrefix then some (s.drop unavailablePrefix.length).toString else none
 
-/-- IDEiL's own Lean version (`4.35.0`), the one its own engines run. -/
+/-- IDEiL's own Lean version (`4.36.0`), the one its own engines run. -/
 def ownVersion : String := Lean.versionString
 
 /-- The first Lean version lean-beam's plugin exists for. -/
@@ -150,7 +151,7 @@ def originNote (elanReason : String) : String :=
   if elanReason.isEmpty then "" else s!" (no lean-toolchain: {elanReason})"
 
 /-- The message on the first open of a project on another toolchain (once per project and run):
-which toolchain, which server, and what needs a project on Lean 4.35.0 or lean-beam. `route` as in
+which toolchain, which server, and what needs a project on Lean 4.36.0 or lean-beam. `route` as in
 `routeTag`; `elanReason` as in `originNote`. Nothing for IDEiL's own toolchain and for a toolchain
 that is not installed (the project's warning says that). -/
 def banner (route toolchain : String) (elanReason : String := "") : Option String :=

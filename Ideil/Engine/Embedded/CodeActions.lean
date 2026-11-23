@@ -15,7 +15,7 @@ import Ideil.Engine.Embedded.GoTo
 `codeActionsAt st range` runs the toolchain's `handleCodeAction` (every registered provider:
 core's `Try this`, `#guard_msgs`, hole/command providers, and Mathlib/Batteries ones through the
 environment), resolves lazy actions with `handleCodeActionResolve` in the same request context,
-and appends IDEiL's own unused-variable fix (core 4.35 has none). Every LSP action is
+and appends IDEiL's own unused-variable fix (core 4.36 has none). Every LSP action is
 `normalise`d to this document's codepoint `TextEdit`s, sorted descending; actions that touch
 another file or carry overlapping edits stay in the list with `unavailable?` set. IDEiL also
 offers `Try exact? here` on every `sorry` (the section of that name below).

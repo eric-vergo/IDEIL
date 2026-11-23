@@ -38,7 +38,7 @@ def make_project(path, marks, tag):
         f.write('import Lake\nopen Lake DSL\n#eval (IO.FS.writeFile "%s/lakefile-%s" "x" : IO Unit)\n'
                 'package p\n' % (marks, tag))
     with open(os.path.join(path, "lean-toolchain"), "w") as f:
-        f.write("leanprover/lean4:v4.35.0\n")
+        f.write("leanprover/lean4:v4.36.0\n")
     with open(os.path.join(path, "A.lean"), "w") as f:
         f.write('#eval (do IO.FS.writeFile "%s/eval-%s" "x"; pure "ran %s" : IO String)\n'
                 % (marks, tag, tag))

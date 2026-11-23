@@ -3850,7 +3850,7 @@ def run (r : IO.Ref Result) : IO Unit := do
   let (sb2, _) := sb1.update (.tick 6)
   check r "cached answers finish at once" (sb2.comparator?.isNone && sb2.message.startsWith "✓")
   -- the external engine: the message, and the diff still opens
-  let refusal := "Comparator: Audit needs a project on Lean 4.35.0"
+  let refusal := "Comparator: Audit needs a project on Lean 4.36.0"
   let (se1, _) := Command.comparatorAudit.run
     { sa with engineLabel := "external idle", engineRefusals := #[("Comparator: Audit", refusal)] }
   let (se2, _) := se1.update (.tick 1)

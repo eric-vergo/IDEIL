@@ -4,8 +4,8 @@
 # sources it too, so every suite runs under the toolchain fixed here; scripts/home_isolate.py is
 # its Python twin (docs/design/testing.md).
 # macOS (elan): the toolchain is the one this checkout's lean-toolchain names, IDEIL_SUITE_TOOLCHAIN
-# (leanprover/lean4:v4.35.0), found in elan's folder by name: IDEIL_SUITE_TOOLCHAIN_DIR =
-# $ELAN_HOME/toolchains/leanprover--lean4---v4.35.0 (ELAN_HOME defaults to the real home's .elan:
+# (leanprover/lean4:v4.36.0), found in elan's folder by name: IDEIL_SUITE_TOOLCHAIN_DIR =
+# $ELAN_HOME/toolchains/leanprover--lean4---v4.36.0 (ELAN_HOME defaults to the real home's .elan:
 # IDEIL_REAL_HOME, else HOME). Its bin goes first on PATH, then elan's proxies ($ELAN_HOME/bin).
 # elan is never asked: neither its default toolchain nor the current directory's lean-toolchain
 # decides which `lean` and `lake` a suite runs, and the real bin also holds the checkers elan does
@@ -14,7 +14,7 @@
 # $ELAN_HOME/bin are taken off), so nothing is downloaded. A suite that
 # runs a fixture on another toolchain calls that toolchain by full path:
 # `ideil_toolchain_dir <name>` prints its folder, or fails when it is not installed (skip, naming it).
-# Linux (no elan): IDEIL_TOOLCHAIN (default /opt/lean/lean-4.35.0-linux) is put on PATH and exported
+# Linux (no elan): IDEIL_TOOLCHAIN (default /opt/lean/lean-4.36.0-linux) is put on PATH and exported
 # as LEAN_SYSROOT and IDEIL_SUITE_TOOLCHAIN_DIR, and PLAYWRIGHT_BROWSERS_PATH defaults to
 # /opt/pw-browsers.
 # Exit status (it is sourced: `source` returns it): 0, or 1 when the pinned toolchain is not
@@ -67,7 +67,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
     _ideil_env_status=1
   fi
 else
-  export IDEIL_TOOLCHAIN="${IDEIL_TOOLCHAIN:-/opt/lean/lean-4.35.0-linux}"
+  export IDEIL_TOOLCHAIN="${IDEIL_TOOLCHAIN:-/opt/lean/lean-4.36.0-linux}"
   export PATH="$IDEIL_TOOLCHAIN/bin:$PATH"
   export LEAN_SYSROOT="$IDEIL_TOOLCHAIN"
   export IDEIL_SUITE_TOOLCHAIN_DIR="$IDEIL_TOOLCHAIN"

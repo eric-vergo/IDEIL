@@ -95,7 +95,7 @@ private def data (check : Check) : IO Unit := do
     data := { module := `A, nodes := #[node] }, refs := #[] }
   let s : Ideil.Project.AutoBlueprint.Summary := {
     ok := true, message := "", root := "/w/proj", unbuilt := #[`B], skipped := #[(`C, "twin")] }
-  let j := Ideil.Project.CodeSite.dataJson "leanprover/lean4:v4.35.0" s #[e]
+  let j := Ideil.Project.CodeSite.dataJson "leanprover/lean4:v4.36.0" s #[e]
   let decl := (j.getObjValD "modules").getArrVal? 0 |>.toOption |>.map
     (fun m => ((m.getObjValD "declarations").getArrVal? 0).toOption.getD .null) |>.getD .null
   check "codesite data: the fork's format, a module's declarations, axioms as names"
@@ -113,7 +113,7 @@ private def data (check : Check) : IO Unit := do
   let e1 := { e with data := { module := `A, nodes := #[{ node with occurrences := #[occ] }],
                                 hovers := #[hov] } }
   let e2 := { e with module := `A2, data := { module := `A2, nodes := #[], hovers := #[hov] } }
-  let j2 := Ideil.Project.CodeSite.dataJson "leanprover/lean4:v4.35.0" s #[e1, e2]
+  let j2 := Ideil.Project.CodeSite.dataJson "leanprover/lean4:v4.36.0" s #[e1, e2]
   let decl2 := (j2.getObjValD "modules").getArrVal? 0 |>.toOption |>.map
     (fun m => ((m.getObjValD "declarations").getArrVal? 0).toOption.getD .null) |>.getD .null
   let hovers := (j2.getObjValAs? (Array Json) "hovers").toOption.getD #[]
@@ -133,7 +133,7 @@ private def statusAlways (check : Check) : IO Unit := do
     key := "k", module := `A, package := "", source := "A.lean",
     data := { module := `A, nodes := #[mk `A.p "proved", mk `A.s "sorry-here"] }, refs := #[] }
   let s : Ideil.Project.AutoBlueprint.Summary := { ok := true, message := "", root := "/w/proj" }
-  let j := Ideil.Project.CodeSite.dataJson "leanprover/lean4:v4.35.0" s #[e]
+  let j := Ideil.Project.CodeSite.dataJson "leanprover/lean4:v4.36.0" s #[e]
   let decls := ((j.getObjValD "modules").getArrVal? 0 |>.toOption |>.bind
     fun m => (m.getObjValAs? (Array Json) "declarations").toOption).getD #[]
   let statuses := decls.map fun d => (d.getObjValAs? String "status").toOption

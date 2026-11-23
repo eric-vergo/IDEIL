@@ -135,8 +135,8 @@ of the gutter (`^.  1  …` rather than `^   1  …`).
 
 Blueprint build / serve / cancel: `tests/pty/test_blueprint_commands.py` (a Python test, not a scenario: it
 checks processes). It fakes the toolchain: `tests/fixtures/blueprint/mkproj.sh <dir>` writes a Lake project
-with `BlueprintMain.lean` whose `lean-toolchain` is `leanprover/lean4:v4.35.0` and a fake elan tree
-`<dir>/elan/toolchains/leanprover--lean4---v4.35.0/bin/{lean,lake}`; the app runs with
+with `BlueprintMain.lean` whose `lean-toolchain` is `leanprover/lean4:v4.36.0` and a fake elan tree
+`<dir>/elan/toolchains/leanprover--lean4---v4.36.0/bin/{lean,lake}`; the app runs with
 `ELAN_HOME=<dir>/elan` (so `Ideil.Project.binDir` resolves the fake `lake`, `tests/fixtures/blueprint/fake-lake.sh`:
 progress lines, an `error: file:l:c:` line, a tagged python3 grandchild that sleeps on the first build, the
 `Preview URL: http://127.0.0.1:8123/` and a tagged server grandchild with `--serve`), `IDEIL_ENGINE=embedded`

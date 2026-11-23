@@ -7,7 +7,7 @@ import Ideil.Rt.IO
 /-!
 # IDEiL's own Lean toolchain
 
-The root of the toolchain this binary was built with (`Lean.versionStringCore`, 4.35.0): the
+The root of the toolchain this binary was built with (`Lean.versionStringCore`, 4.36.0): the
 embedded engine loads its `.olean` files, a loose file (no `lean-toolchain` governs it) runs its
 `lean`, the kernel checkers sit in its `bin/`. `sysroot` finds it without running a program in the
 current folder and within two seconds, and is the one lookup IDEiL uses:

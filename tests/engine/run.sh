@@ -58,6 +58,7 @@ if [ -z "${ENGINE_LANE:-}" ] && [ $update = 0 ] && [ $serial = 0 ]; then  # the 
   lanes+=(rename hovergoal symbols tokens status scratch misc lakeproj nested rok oldtc overflow watchdog)
   lanes+=(beam436 oldtclsp oldtc48)  # the external engine on lean-beam and on older toolchains
   lanes+=(oldtc43)  # a server that lacks a request (4.3.0 has no rename)
+  lanes+=(oldtc435)  # the plain server of the Lean release before IDEiL's own (4.35.0)
   lanes+=(elandefault oldtcstop)  # no lean-toolchain (elan's choice); a worker that stops
   lanes+=(plugins runtime)  # Lake's plugins in the shared-runtime worker; its check and fallback
   lanes+=(lakerule)  # Lake only under the project's toolchain; the environment of servers and workers
@@ -626,7 +627,7 @@ if lane nested; then
 # `lean` with LEAN_SYSROOT at it, so its workers' `lake setup-file` is the wrapper too; an inherited LAKE is not passed on).
 np="$(cd "$(mktemp -d /tmp/ideil-nested.XXXXXX)" && pwd -P)"; cp -R "$root/tests/fixtures/nestedpkg/." "$np/proj"
 (cd "$np/proj" && "$lake" build >"$out/nestedpkg-build.log" 2>&1)
-realbin="${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.35.0/bin"; mkdir -p "$tcb"
+realbin="${IDEIL_SUITE_TOOLCHAIN_DIR:-}/bin"; tcb="$np/elan/toolchains/leanprover--lean4---v4.36.0/bin"; mkdir -p "$tcb"
 ln -s "$realbin/lean" "$tcb/lean"; ln -s "$realbin/../lib" "$tcb/../lib"
 printf '#!/bin/sh\necho "$PWD|$*" >>"%s/lake.log"\nexec "%s/lake" "$@"\n' "$np" "$realbin" >"$tcb/lake"; chmod +x "$tcb/lake"
 for e in embedded supervised external; do
@@ -756,8 +757,9 @@ if lane beam436; then
   else echo "SKIP routes ($tcp or $tcb not installed)"; fi
 fi
 # The external engine's navigation requests against real servers (LeanTests/ExternalNav.lean), on both
-# routes: lean-beam on the 4.36 fixture, plain `lean --server` on 4.34.1 and 4.8.0, and 4.3.0 (made from
-# the 4.8.0 fixture), whose server has no rename: hover, definition, references (other files included:
+# routes: lean-beam on the 4.36 fixture, plain `lean --server` on 4.34.1, 4.8.0 and 4.35.0 (the release
+# before IDEiL's own, made from the 4.8.0 fixture), and 4.3.0 (made from the 4.8.0 fixture too), whose
+# server has no rename: hover, definition, references (other files included:
 # the copy is built first, as the server reads the other files' uses from their `.ilean`), completion,
 # rename, semantic tokens, code actions; on Beam also the removed goals, `Try exact? here` through
 # `runAt` and the scratchpad; on the plain route the scratchpad's and the goals' fallbacks. A fixture
@@ -794,9 +796,9 @@ if lane oldtclsp && d="$(nav_copy oldtclsp "$root/tests/fixtures/oldtc")"; then
     --no-goals 3:2 --no-scratch >"$out/oldtclsp.nav" 2>&1
   nav_rows oldtclsp-nav "$out/oldtclsp.nav"
 fi
-for l in oldtc48 oldtc43; do
+for l in oldtc48 oldtc43 oldtc435; do
   lane "$l" || continue
-  tc=""; [ "$l" = oldtc43 ] && tc="leanprover/lean4:v4.3.0"
+  tc=""; [ "$l" = oldtc43 ] && tc="leanprover/lean4:v4.3.0"; [ "$l" = oldtc435 ] && tc="leanprover/lean4:v4.35.0"
   d="$(nav_copy "$l" "$root/tests/fixtures/oldtc48" $tc)" || continue
   printf 'theorem e (n : Nat) (h : 0 < n) : 0 < n + n := by\n  exact?\n' >"$d/Oldtc48/Nav.lean"
   ren=(--rename 2:5 twice 3); [ "$l" = oldtc43 ] && ren=(--lacks-rename 2:5)
@@ -996,7 +998,7 @@ for mode in missing swapped; do
   esac
   env -u IDEIL_WORKER_RUNTIME LEAN_SYSROOT="$st/$mode" "$bin" --engine supervised --timeout 60000 --diags "$st/loose/type_error.lean" \
     >"$out/rt-$mode.diags" 2>"$out/rt-$mode.err"
-  if grep -qF "engine note: leanprover/lean4:v4.35.0 ($st/$mode/lib/lean): $want" "$out/rt-$mode.err" \
+  if grep -qF "engine note: leanprover/lean4:v4.36.0 ($st/$mode/lib/lean): $want" "$out/rt-$mode.err" \
       && grep -qF "using IDEiL's built-in engine: Lake's plugins are not loaded" "$out/rt-$mode.err" \
       && [ -s "$out/rt-$mode.diags" ] && cmp -s "$out/rt-default.diags" "$out/rt-$mode.diags"; then
     pass=$((pass+1)); else

@@ -5,7 +5,7 @@
 #
 #   scripts/mathlib-check.sh [--reuse-preflight] [--no-tui] [DIR]
 #
-# DIR (default /tmp/ideil-mathlib-check): a Lake project that requires mathlib at tag v4.35.0.
+# DIR (default /tmp/ideil-mathlib-check): a Lake project that requires mathlib at tag v4.36.0.
 # If DIR has no lake-manifest.json it is created (`lake update`, `lake exe cache get`, timed).
 # --reuse-preflight uses /tmp/ideil-preflight-mathlib (made by scripts/preflight.sh) and only
 # adds files to it (Check/*.lean, a `Check` lean_lib, `Check` in defaultTargets); it never
@@ -50,8 +50,8 @@ H=(node "$HERE/tests/harness/cli.mjs")
 OUT="$HERE/.lake/mathlib-check/shots"
 LOG="$HERE/.lake/mathlib-check"
 mkdir -p "$OUT" "$LOG"
-MATHLIB_REV=v4.35.0
-TOOLCHAIN=leanprover/lean4:v4.35.0
+MATHLIB_REV=v4.36.0
+TOOLCHAIN=leanprover/lean4:v4.36.0
 RSS_LIMIT_KB=$((8 * 1024 * 1024))
 
 # now: print the current time in seconds since the epoch, three decimals.

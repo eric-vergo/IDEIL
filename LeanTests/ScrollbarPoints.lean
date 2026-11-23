@@ -312,7 +312,7 @@ def libraryPress (check : Check) : IO Unit := do
   let (items, _) ← LeanTests.Library.shipped
   let s := PixelHitPath.run1 (PixelHitPath.scene 1440 900 #["/w/a.lean"]) .libraryOpen
   let s := PixelHitPath.runE s [.app (.libraryScanned
-    { items, dir := "/lib", lean := "4.35.0", books := #["reference"] })]
+    { items, dir := "/lib", lean := "4.36.0", books := #["reference"] })]
   let some r := PxLibrary.area? s | check "library press: the page in points" false ""
   let view (s : State) : Nat × Nat :=
     let h := (Library.area (layout s)).h

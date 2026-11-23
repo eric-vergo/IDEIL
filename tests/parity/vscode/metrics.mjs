@@ -1049,7 +1049,7 @@ async function main() {
         obsFixtures(o.project);
         o.extraSettings = { 'editor.smoothScrolling': true, 'workbench.list.smoothScrolling': true };
       }
-      fs.writeFileSync(path.join(o.project, 'lean-toolchain'), 'leanprover/lean4:v4.35.0\n');
+      fs.writeFileSync(path.join(o.project, 'lean-toolchain'), 'leanprover/lean4:v4.36.0\n');
       file = session === 'large' ? null : 'big5k.lean';
       args = [o.project, ...(file ? [path.join(o.project, file)] : [])];
     } else {

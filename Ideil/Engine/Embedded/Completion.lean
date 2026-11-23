@@ -14,7 +14,7 @@ import Ideil.Engine.Embedded.Requests
 `handleCompletionItemResolve` in the same request context, which fills `detail?` with
 the pretty-printed type.
 
-Two gaps of the 4.35 server are filled here: it sets no `sortText?` (ranking is left
+Two gaps of the 4.36 server are filled here: it sets no `sortText?` (ranking is left
 to the client), so items are ranked by how well the label matches the typed
 component; and only option and
 error-name completions carry a `textEdit?` (`insertReplaceSupport`, declared
@@ -74,7 +74,7 @@ def matchTier (typed label : String) : Nat :=
   else if (comp.splitOn typed).length > 1 then 2
   else 3
 
-/-- `items` ranked: Lean 4.35 sets no `sortText?` and leaves ranking to the client, so they are
+/-- `items` ranked: Lean 4.36 sets no `sortText?` and leaves ranking to the client, so they are
 sorted by `sortText?`, then match tier, then label length, then label. -/
 def sortCompletions (typed : String) (items : Array Lsp.ResolvableCompletionItem) :
     Array Lsp.ResolvableCompletionItem :=

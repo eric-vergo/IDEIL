@@ -59,7 +59,7 @@ private def write (p : System.FilePath) (t : String) : IO Unit := do
 def mkProject (root : System.FilePath) : IO Unit := do
   write (root / "lakefile.toml")
     "name = \"bp\"\n\n[[lean_lib]]\nname = \"Book\"\nsrcDir = \"blueprint\"\n"
-  write (root / "lean-toolchain") "leanprover/lean4:v4.35.0\n"
+  write (root / "lean-toolchain") "leanprover/lean4:v4.36.0\n"
   write (root / "lake-manifest.json")
     "{\"version\": \"1.1.0\", \"packages\": [{\"type\": \"path\", \"name\": \"pkg\", \"dir\": \
       \"./pkg\"}, {\"type\": \"git\", \"name\": \"VersoBlueprint\", \"rev\": \"aaa\"}]}\n"
@@ -242,7 +242,7 @@ private def project (check : Check) : IO Unit := do
       "{\"version\": \"1.1.0\", \"packages\": [{\"type\": \"path\", \"name\": \"pkg\", \"dir\": \
         \"./pkg\"}, {\"type\": \"git\", \"name\": \"VersoBlueprint\", \"rev\": \"aaa\"}]}\n") none
     flip "lean-toolchain" (write (root / "lean-toolchain") "leanprover/lean4:v4.36.0\n")
-      (write (root / "lean-toolchain") "leanprover/lean4:v4.35.0\n") none
+      (write (root / "lean-toolchain") "leanprover/lean4:v4.36.0\n") none
     flip "the lakefile"
       (write (root / "lakefile.toml")
       "name = \"bp\"\n\n[[lean_lib]]\nname = \"Book\"\nsrcDir = \"blueprint\"\n# x\n")

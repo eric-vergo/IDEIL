@@ -50,7 +50,7 @@ private def tui : State :=
 
 /-- A report of a check that found the other files changed. -/
 private def differs : Report :=
-  { app := "/A/IDEiL.app", identity := "0.0.1 (commit c, source s, inputs i, Lean 4.35.0, d)",
+  { app := "/A/IDEiL.app", identity := "0.0.1 (commit c, source s, inputs i, Lean 4.36.0, d)",
     groups := #[{ name := "Programs", verdict := .matches, detail := "5 files" },
       ({ name := "Other files", verdict := .matches, detail := "2,000 files" } : Group).add
         "Contents/Resources/other.css: changed" |>.add "Contents/Resources/b.css: changed"] }

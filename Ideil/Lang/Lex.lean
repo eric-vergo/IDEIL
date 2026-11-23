@@ -85,7 +85,7 @@ structure Span where
 
 /-! ## Identifier character classes
 
-Copied from the Lean 4.35.0 toolchain, `src/lean/Init/Meta/Defs.lean` (`Lean.isLetterLike`,
+Copied from the Lean 4.36.0 toolchain, `src/lean/Init/Meta/Defs.lean` (`Lean.isLetterLike`,
 `Lean.isNumericSubscript`, `Lean.isSubScriptAlnum`, `Lean.isIdFirst`, `Lean.isIdRest`), so this
 module does not depend on the `Lean` namespace's parser definitions. -/
 

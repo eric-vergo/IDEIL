@@ -473,7 +473,7 @@ def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
       out := out.push (Embedded.normalise d.uri d.text ca)
   return out
 
-/-- The server's semantic token types, in its legend's order (from `initialize`); Lean 4.35's own
+/-- The server's semantic token types, in its legend's order (from `initialize`); Lean 4.36's own
 list when the server sent none. -/
 def tokenLegend (st : State) : IO (Array String) := do
   let caps ← st.caps.get
@@ -482,8 +482,8 @@ def tokenLegend (st : State) : IO (Array String) := do
       |>.toOption)
   return types.getD SemanticTokenType.names
 
-/-- Token data re-numbered from the server's `legend` to Lean 4.35's type list (what
-`Embedded.decodeTokens` reads); a type 4.35 does not have becomes one past its list (`other`). -/
+/-- Token data re-numbered from the server's `legend` to Lean 4.36's type list (what
+`Embedded.decodeTokens` reads); a type 4.36 does not have becomes one past its list (`other`). -/
 def remapTypes (legend : Array String) (data : Array Nat) : Array Nat := Id.run do
   let names := SemanticTokenType.names
   let idx := legend.map fun t => (names.idxOf? t).getD names.size

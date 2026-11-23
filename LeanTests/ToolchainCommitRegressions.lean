@@ -28,13 +28,13 @@ open LeanTests.Support (Check withTempDir)
 private def toolchainTests (check : Check) : IO Unit := do
   let ok (t : String) := match Ideil.Project.parseToolchain t with | .ok _ => true | _ => false
   check "toolchain: parseToolchain accepts elan's forms"
-    (ok "leanprover/lean4:v4.35.0\n" && ok "v4.35.0" && ok "stable" && ok "nightly-2026-01-01" &&
-     ok "leanprover/lean4-pr-releases:pr-release-1234" && ok "my-linked" && ok "4.35.0") ""
+    (ok "leanprover/lean4:v4.36.0\n" && ok "v4.36.0" && ok "stable" && ok "nightly-2026-01-01" &&
+     ok "leanprover/lean4-pr-releases:pr-release-1234" && ok "my-linked" && ok "4.36.0") ""
   check "parseToolchain: empty, two lines, spaces, odd bytes are malformed"
-    (!ok "" && !ok "  \n" && !ok "leanprover/lean4:v4.35.0\nx" && !ok "theorem t : True" &&
+    (!ok "" && !ok "  \n" && !ok "leanprover/lean4:v4.36.0\nx" && !ok "theorem t : True" &&
      !ok "a\uFFFDb" && !ok (String.ofList (List.replicate 201 'a'))) ""
   check "parseToolchain: the trimmed name"
-    (match Ideil.Project.parseToolchain "  v4.35.0 \n" with | .ok t => t == "v4.35.0" | _ => false)
+    (match Ideil.Project.parseToolchain "  v4.36.0 \n" with | .ok t => t == "v4.36.0" | _ => false)
     ""
   let ws (t : Option String) : Ideil.Project.Workspace :=
     { root := "/w", lakefile := "/w/lakefile.toml", name := "w", toolchain? := t }

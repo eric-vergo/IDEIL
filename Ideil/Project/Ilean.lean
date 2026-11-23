@@ -15,7 +15,7 @@ Lake writes one `.ilean` file next to each `.olean` it builds: the module's name
 imports, every declaration with its ranges, and every identifier the module mentions with its
 definition and use sites. Lean's language server reads them to answer Find All References and
 workspace symbol search across a project without elaborating it; this module reads them for IDEiL.
-The format and its parser are Lean's own (`Lean.Server.Ilean`, version 5 on 4.35), so the reader
+The format and its parser are Lean's own (`Lean.Server.Ilean`, version 5 on 4.36), so the reader
 follows the toolchain rather than a copy of the format.
 
 The interface, for Find All References and every other reader (workspace symbols, the

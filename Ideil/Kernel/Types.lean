@@ -56,8 +56,9 @@ deriving BEq, Inhabited, Repr, Lean.ToJson, Lean.FromJson
 
 /-- How a checker run ended (`Ideil.Kernel.Verify.judge` is the rule). -/
 inductive Outcome where
-  /-- The checker exited 0, said it accepted at least as many declaration records as IDEiL
-  wrote, and the export held a record of every declaration of the file IDEiL meant to judge. -/
+  /-- The checker exited 0, said it accepted at least as many declarations as IDEiL wrote
+  (counted as it counts them: `Ideil.Kernel.Verify.Census.declarations`), and the export held a
+  record of every declaration of the file IDEiL meant to judge. -/
   | accepted
   /-- The checker exited 1 with its rejection wording (`invalid:`): it rejected a declaration. -/
   | rejected
@@ -117,9 +118,10 @@ structure Verdict where
   outcome : Outcome
   /-- Checker exit code; `none` for a timeout or when no checker ran. -/
   code : Option UInt32 := none
-  /-- The declaration records the checker said it accepted (`accepted N declarations`). -/
+  /-- The declarations the checker said it accepted (`accepted N declarations`). -/
   accepted : Nat := 0
-  /-- The declaration records IDEiL wrote into the export (with the dependency closure). -/
+  /-- The declarations IDEiL wrote into the export (with the dependency closure), counted as
+  con-leche counts them (`Ideil.Kernel.Verify.Census.declarations`). -/
   records : Nat := 0
   /-- Of the file's own constants, how many IDEiL meant to judge (the safe ones: the exporter
   writes no unsafe constant), each confirmed to have a record in the export. -/

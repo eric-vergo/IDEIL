@@ -61,7 +61,7 @@ CHECKOUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def toolchain_name():
-    """The toolchain this checkout's lean-toolchain names (`leanprover/lean4:v4.35.0`)."""
+    """The toolchain this checkout's lean-toolchain names (`leanprover/lean4:v4.36.0`)."""
     with open(os.path.join(CHECKOUT, "lean-toolchain"), encoding="utf-8") as f:
         return f.read().strip()
 

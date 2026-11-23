@@ -6,7 +6,7 @@
 
 * A copy of tests/fixtures/oldtc (Lean 4.34.1, plain `lean --server`): the status bar names the route
   and the toolchain (`[v4.34.1 · Lean server]`), the check item names the toolchain, and the
-  message on the first open says what works and what needs a project on Lean 4.35.0 or lean-beam.
+  message on the first open says what works and what needs a project on Lean 4.36.0 or lean-beam.
 * A Lake project with no `lean-toolchain` under a scratch elan home with no default toolchain: no
   engine starts, the status bar says why (`no toolchain`) and the message says what to do. The scratch
   home links IDEiL's own toolchain (the app runs on it); elan's real home is only read. The suite

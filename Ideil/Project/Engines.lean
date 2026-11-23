@@ -23,10 +23,10 @@ CLI so both resolve a Lake package's imports the same way:
 * **external**: Lean's own language server over LSP (`Ideil.Engine.External`), with `cwd :=` the
   workspace root. Which server is the workspace's *route* (`route`, from its `lean-toolchain`):
 
-  * IDEiL's 4.35.0 (`own`): IDEiL's own `lean --server` by full path (`ownLean`; IDEiL's engines
+  * IDEiL's 4.36.0 (`own`): IDEiL's own `lean --server` by full path (`ownLean`; IDEiL's engines
     are the default here);
-  * 4.36 or newer, with Beam's plugin (`beam`): that toolchain's `lean --server` with lean-beam's
-    plugin;
+  * another toolchain of 4.36 or newer with Beam's plugin (`beam`: a release candidate of 4.36.0,
+    a later release, a nightly): that toolchain's `lean --server` with lean-beam's plugin;
   * any other installed toolchain (`plain`): that toolchain's `lean --server`;
   * named by the project's `lean-toolchain` but not installed, or a `lean-toolchain` that is empty,
     malformed or not read (`missing`): IDEiL's own `lean`, run where no lakefile is (`/`), with a
@@ -94,11 +94,11 @@ namespace Ideil.Project
 /-- Which server the external engine runs for a workspace (`route`; the list in the module
 docstring). -/
 inductive Route where
-  /-- IDEiL's own toolchain (4.35.0, or none named): IDEiL's engines; the external engine runs
+  /-- IDEiL's own toolchain (4.36.0, or none named): IDEiL's engines; the external engine runs
   IDEiL's `lean` by full path (`ownLean`). -/
   | own
-  /-- A toolchain of 4.36 or newer that carries Beam's plugin: its `lean --server` with the plugin
-  (`bin` is the toolchain's `bin/`, `plugin` the plugin's path). -/
+  /-- A toolchain other than IDEiL's, of 4.36 or newer, that carries Beam's plugin: its
+  `lean --server` with the plugin (`bin` is the toolchain's `bin/`, `plugin` the plugin's path). -/
   | beam (bin plugin : System.FilePath)
   /-- Any other installed toolchain: its plain `lean --server`. -/
   | plain (bin : System.FilePath)

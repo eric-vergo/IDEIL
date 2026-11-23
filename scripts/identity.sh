@@ -29,7 +29,7 @@
 #              (BUILD-INPUTS.json, written by scripts/build-manifest.py inputs: the flavour F, the
 #              source, the toolchain, raylib, the compilers and SDK, the settings), so the line
 #              names every input of the build and not only its source
-#   Lean       the version in lean-toolchain (`leanprover/lean4:v4.35.0` → `4.35.0`)
+#   Lean       the version in lean-toolchain (`leanprover/lean4:v4.36.0` → `4.36.0`)
 #   date       the build date, UTC, from SOURCE_DATE_EPOCH when set, else today (date only)
 # The shipped source (`source`): the tracked and the untracked, not ignored files among the Lean
 # sources of Ideil/, IdeilGui/ and IdeilArt/ (the drawing of the app's pictures), the roots

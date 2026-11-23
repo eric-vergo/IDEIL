@@ -73,7 +73,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness_py import App  # noqa: E402
 
-TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
+TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 
 FORGED = ("open Lean Elab Command in\nset_option debug.skipKernelTC true in\nrun_cmd liftCoreM do\n"
           "  addDecl <| .thmDecl { name := `sneaky, levelParams := [], type := mkConst ``False, "

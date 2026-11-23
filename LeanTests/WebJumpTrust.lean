@@ -212,7 +212,7 @@ def restricted (check : Check) (root : System.FilePath) : IO Unit := do
 def siteCopy (check : Check) (tmp : System.FilePath) : IO Unit := do
   let src := tmp / "src"
   mkProject src
-  IO.FS.writeFile (src / "lean-toolchain") "leanprover/lean4:v4.35.0\n"
+  IO.FS.writeFile (src / "lean-toolchain") "leanprover/lean4:v4.36.0\n"
   IO.FS.writeFile (src / "BlueprintMain.lean")
     "-- blueprintMain\ndef main : IO Unit := pure ()\n"
   IO.sleep 20

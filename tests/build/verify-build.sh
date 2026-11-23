@@ -51,12 +51,12 @@ for f in sys.argv[1:]:
   cat >"$r/BUILD-INPUTS.json" <<J
 {
   "compiler": {}, "flavour": "test", "raylib": {"pinned": true}, "schema": "ideil-build-inputs/1",
-  "sdk": {}, "settings": {}, "toolchain": {"name": "leanprover/lean4:v4.35.0"}, "vendored": {},
+  "sdk": {}, "settings": {}, "toolchain": {"name": "leanprover/lean4:v4.36.0"}, "vendored": {},
   "source": {"commit": "0123456789abcdef0123456789abcdef01234567", "dirty": false, "manifest_sha256": "$sh"}
 }
 J
   ih="$(shasum -a 256 "$r/BUILD-INPUTS.json" | cut -c1-12)"
-  id="0.0.1 (commit 0123456789ab, source ${sh:0:12}, inputs $ih, Lean 4.35.0, 2026-11-13)"
+  id="0.0.1 (commit 0123456789ab, source ${sh:0:12}, inputs $ih, Lean 4.36.0, 2026-11-13)"
   { printf '# identity: %s\n' "$id"; printf '%s\n' "$body"; } >"$r/src/MANIFEST"
   cat >"$a/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>

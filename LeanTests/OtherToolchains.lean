@@ -17,7 +17,7 @@ import LeanTests.EngineClient
 The quick checks (`run`, in `ideil-engine-test`, also `--external`):
 
 * the messages (`Ideil.Engine.External.Limits`) name the project's toolchain, say what works and
-  what needs a project on Lean 4.35.0 or lean-beam; the status bar's tag names the route; the
+  what needs a project on Lean 4.36.0 or lean-beam; the status bar's tag names the route; the
   refusals the bridge hands the UI core are the ones the UI core asks for (the audit, the hover in
   the goals);
 * elan's toolchain for a Lake project without `lean-toolchain`
@@ -54,13 +54,13 @@ def has (s t : String) : Bool := (s.splitOn t).length > 1
 def messages (check : Check) : IO Unit := do
   let own := Limits.needsOwnEngine "Verify" "v4.34.1"
   check "limits: a feature of IDEiL's own engine names both versions"
-    (has own "Lean 4.35.0" && has own "Lean v4.34.1" && own.startsWith "Verify needs") own
+    (has own "Lean 4.36.0" && has own "Lean v4.34.1" && own.startsWith "Verify needs") own
   let own0 := Limits.needsOwnEngine "Verify"
   check "limits: on IDEiL's own toolchain it names the engines" (has own0 "supervised or embedded")
     own0
   let beam := Limits.needsBeam "The scratchpad" "v4.8.0"
-  check "limits: a feature of lean-beam names 4.36, 4.35.0 and the project's version"
-    (has beam "lean-beam" && has beam "4.36" && has beam "4.35.0" && has beam "Lean v4.8.0") beam
+  check "limits: a feature of lean-beam names 4.36, 4.36.0 and the project's version"
+    (has beam "lean-beam" && has beam "4.36" && has beam "4.36.0" && has beam "Lean v4.8.0") beam
   let lacks := Limits.serverLacks "Rename" "v4.3.0" "lean --server" "textDocument/rename"
   check "limits: a request the server lacks names the version and the request"
     (lacks == "Rename is not available on Lean v4.3.0: its server does not answer \
@@ -82,9 +82,9 @@ def messages (check : Check) : IO Unit := do
     (Limits.checkLabel "v4.34.1" == "check: n/a (Lean v4.34.1)" &&
      Limits.checkLabel "" == "check: n/a (external)") ""
   let plain := (Limits.banner "plain" "v4.34.1").getD ""
-  check "limits: the plain route's banner: the version, what needs 4.35.0 and lean-beam"
+  check "limits: the plain route's banner: the version, what needs 4.36.0 and lean-beam"
     (plain.startsWith "Lean v4.34.1 project, on its own Lean server. " && has plain "Verify" &&
-     has plain "4.35.0" &&
+     has plain "4.36.0" &&
      has plain "lean-beam") plain
   let beamB := (Limits.banner "beam" "v4.36.0-rc2" "elan's default").getD ""
   check "limits: the Beam route's banner says where the toolchain came from"
@@ -97,7 +97,7 @@ def messages (check : Check) : IO Unit := do
   let key (f : String) := (rs.find? (·.1 == f)).map (·.2)
   check "limits: the bridge hands the UI core the audit's and the goal hover's refusals"
     ((key "Comparator: Audit").any (has · "Lean v4.34.1") &&
-     (key "Hover in the goals").any (has · "4.35.0") &&
+     (key "Hover in the goals").any (has · "4.36.0") &&
      (Ideil.UI.EngineBridge.refusalsFor .supervised "").isEmpty) s!"{rs}"
   -- the UI core shows them
   let s0 : Ideil.UI.State :=
@@ -119,7 +119,7 @@ instance : BEq ElanToolchain.Pick where
 
 /-- The installed toolchain folders of the pure checks. -/
 def installed : Array String :=
-  #["leanprover--lean4---v4.8.0", "leanprover--lean4---v4.35.0", "leanprover--lean4---v4.34.1",
+  #["leanprover--lean4---v4.8.0", "leanprover--lean4---v4.36.0", "leanprover--lean4---v4.34.1",
     "leanprover--lean4---v4.36.0-rc2", "leanprover--lean4-nightly---nightly-2025-01-02",
     "leanprover--lean4-nightly---nightly-2025-03-01"]
 
@@ -141,7 +141,7 @@ def elanPure (check : Check) : IO Unit := do
      ElanToolchain.normalise "leanprover/lean4:v4.8.0" == "leanprover/lean4:v4.8.0") ""
   let rc (c : String) := ElanToolchain.resolveChannel (ElanToolchain.normalise c) installed
   check "elan: stable is the newest installed release, beta may be a candidate, nightly the newest"
-    (rc "stable" == some "leanprover/lean4:v4.35.0" &&
+    (rc "stable" == some "leanprover/lean4:v4.36.0" &&
      rc "beta" == some "leanprover/lean4:v4.36.0-rc2" &&
      rc "nightly" == some "leanprover/lean4-nightly:nightly-2025-03-01" &&
      rc "v4.8.0" == some "leanprover/lean4:v4.8.0" &&

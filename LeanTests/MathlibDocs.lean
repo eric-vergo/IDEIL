@@ -53,7 +53,7 @@ structure ScriptCells where
 
 private def mathlibSrc : String := "/w/.lake/packages/mathlib/Mathlib/Data/Nat/Defs.lean"
 private def initSrc : String :=
-  "/Users/u/.elan/toolchains/leanprover--lean4---v4.35.0/src/lean/Init/Data/Nat/Basic.lean"
+  "/Users/u/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/Init/Data/Nat/Basic.lean"
 private def natAddComm : String := "https://leanprover-community.github.io/mathlib4_docs/Init/Data/Nat/Basic.html#Nat.add_comm"
 
 /-- The Mathlib documentation lookup checks. -/
@@ -63,7 +63,7 @@ def run (check : Check) : IO Unit := do
     ("/w", mathlibSrc, some "Mathlib/Data/Nat/Defs"),
     ("/w", "/w/.lake/packages/batteries/Batteries/Data/List/Basic.lean",
       some "Batteries/Data/List/Basic"),
-    ("/w", "/Users/u/.elan/toolchains/leanprover--lean4---v4.35.0/src/lean/Init/Prelude.lean",
+    ("/w", "/Users/u/.elan/toolchains/leanprover--lean4---v4.36.0/src/lean/Init/Prelude.lean",
       some "Init/Prelude"),
     ("/w", "/opt/lean/src/lean/Std/Data/HashMap/Basic.lean", some "Std/Data/HashMap/Basic"),
     ("/w", "/opt/lean/src/lean/Lean/Elab/Command.lean", some "Lean/Elab/Command"),

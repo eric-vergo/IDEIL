@@ -11,7 +11,8 @@ import Ideil.Kernel.Verify
 `ideil-kernel-test`:
 
 * the rule of the verdict (`Ideil.Kernel.Verify.judge`) on the answers con-leche gives: an
-  acceptance needs exit 0, the verdict line and a count of at least the records written; exit 0
+  acceptance needs exit 0, the verdict line and a count of at least the declarations written
+  (`Census.declarations`: the quotient package's `quot` records are one); exit 0
   with `accepted 0`, a short count or no line, exit 1 without the rejection wording (an uncaught
   exception), exit 3 (usage, parse, fuel) and any other code are no acceptance; exit 1 with
   `invalid:` rejects, exit 2 declines, exit 3 is no answer, never a rejection;
@@ -135,6 +136,22 @@ def main : IO UInt32 := do
   report "a file cut inside a line is refused"
     (let cut := (oneThm.take (oneThm.length - 5)).toString
      (Verify.coverageProblem? (Verify.census cut) #[`t]).isSome)
+  report "con-leche's count: the quotient package once, Quot.sound and sorryAx not at all"
+    (let q (i : Nat) (k : String) :=
+        s!"\{\"quot\":\{\"kind\":\"{k}\",\"levelParams\":[],\"name\":{i},\"type\":0}}\n"
+     let names := String.join ((List.range 4).map fun i =>
+        s!"\{\"in\":{i + 2},\"str\":\{\"pre\":0,\"str\":\"q{i}\"}}\n")
+     let withQuot := oneThm ++ names ++ q 2 "type" ++ q 3 "ctor" ++ q 4 "lift" ++ q 5 "ind"
+     -- `sorryAx`'s axiom record: a name record and the axiom
+     let sorryAx := "{\"in\":6,\"str\":{\"pre\":0,\"str\":\"sorryAx\"}}\n" ++
+       "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":6,\"type\":0}}\n"
+     let cq := Verify.census withQuot
+     cq.complete && cq.records == 5 && cq.quotRecords == 4 && cq.declarations == 2 &&
+       c.declarations == 1 && (Verify.census (oneThm ++ names ++ q 2 "type")).declarations == 2 &&
+       -- without the record of `Quot` itself the others are dropped uncounted
+       (Verify.census (oneThm ++ names ++ q 3 "ctor")).declarations == 1 &&
+       (Verify.census (withQuot ++ sorryAx)).declarations == 2)
+    s!"records={(Verify.census oneThm).records}"
   report "a whole export covering the judged name passes"
     ((Verify.coverageProblem? c #[`t]).isNone && (Verify.coverageProblem? c #[`u]).isSome)
   -- 3. the worker count and the pin
@@ -179,6 +196,15 @@ def main : IO UInt32 := do
   let v ← Verify.check .conLeche (← addUnchecked (← addUnchecked env good) two)
   report "con-leche accepts well-typed declarations with every record counted"
     (v.outcome == .accepted && v.judged == 2 && v.accepted ≥ v.records && v.records > 0) v.line
+  -- a declaration whose closure holds the quotient package (`Quot.mk`): con-leche counts its
+  -- `quot` records as one declaration, and the count must still reach what was written
+  let nat := Expr.const ``Nat []
+  let le := Expr.const ``Nat.le []
+  let q := mkDefn `q (mkApp2 (.const ``Quot [Level.one]) nat le)
+      (mkApp3 (.const ``Quot.mk [Level.one]) nat le (.const ``Nat.zero []))
+  let v ← Verify.check .conLeche (← addUnchecked env q)
+  report "con-leche accepts a declaration that uses the quotient package, its count reached"
+    (v.outcome == .accepted && v.judged == 1 && v.accepted ≥ v.records && v.records > 0) v.line
   let v ← Verify.check .conLeche env
   report "a file that declares nothing is not re-checked" (v.outcome == .unavailable) v.line
   report "the C++ kernel also rejects the bad theorem"

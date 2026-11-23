@@ -68,8 +68,8 @@ menu Help Documentation
 expect kind = web 1
 web 1 eval location.href = location.href.split('/reference/')[0] + '/reference/The--grind--tactic/'
 expect 20000 page 1 title ~ grind
-web 1 click a[href="https://lean-lang.org/doc/tutorials/4.35.0/"]
-expect 5000 filecount $BOOKS_OPENED https://lean-lang.org/doc/tutorials/4.35.0/ = 1
+web 1 click a[href="https://lean-lang.org/doc/tutorials/4.36.0/"]
+expect 5000 filecount $BOOKS_OPENED https://lean-lang.org/doc/tutorials/4.36.0/ = 1
 wait 1000
 expect page 1 title ~ grind
 expect webtabs !~ lean-lang.org

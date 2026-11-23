@@ -44,7 +44,7 @@ compiled binary holds it as one run of bytes. -/
     ################################################################################"
 
 /-- The identity stamped into this binary (`0.0.1 (commit 1a2b3c4d5e6f, source 0123abcd4567,
-inputs 89ab0123cdef, Lean 4.35.0, 2026-11-11)`; `inputs` only when the stamp was given an input
+inputs 89ab0123cdef, Lean 4.36.0, 2026-11-23)`; `inputs` only when the stamp was given an input
 manifest, as a bundle's is), or `none` for an unstamped build. -/
 def identity? : Option String :=
   let s := ((identitySlot.drop 16).takeWhile (· != '#')).trimAscii.toString

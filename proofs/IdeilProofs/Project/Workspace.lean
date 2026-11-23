@@ -56,7 +56,7 @@ theorem parseToolchain_no_dot (text t : String) (h : parseToolchain text = .ok t
 
 -- The hypotheses can be met: elan's usual name maps to one directory (evaluated, since the
 -- kernel does not reduce `String.trimAscii`); `..` and `.x` are refused.
-#guard toolchainDir? "leanprover/lean4:v4.35.0\n" == some "leanprover--lean4---v4.35.0"
+#guard toolchainDir? "leanprover/lean4:v4.36.0\n" == some "leanprover--lean4---v4.36.0"
 #guard toolchainDir? ".." == none && toolchainDir? ".x" == none
 
 end IdeilProofs.Project.Workspace

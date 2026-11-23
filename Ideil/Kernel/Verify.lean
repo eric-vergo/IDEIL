@@ -21,11 +21,12 @@ never the whole import closure, see `docs/design/second-checker.md`) as NDJSON w
 decided by `judge`:
 
 * exit 0 is an acceptance only when the checker's output has its line
-  `con-leche: accepted N declarations` with `N` at least the number of declaration records IDEiL
-  wrote, and IDEiL confirmed before the run that the file read back holds a record of every
-  declaration of the file it means to judge and ends with a complete last line (con-leche accepts
-  an empty file, a file with only the metadata line and a file cut at a line boundary, with exit
-  0 and a smaller count);
+  `con-leche: accepted N declarations` with `N` at least the number of declarations IDEiL
+  wrote, counted as con-leche counts them (`Census.declarations`: one per declaration record, the
+  quotient package's `quot` records together one), and IDEiL confirmed before the run that the
+  file read back holds a record of every declaration of the file it means to judge and ends with
+  a complete last line (con-leche accepts an empty file, a file with only the metadata line and a
+  file cut at a line boundary, with exit 0 and a smaller count);
 * exit 1 is a rejection only with the checker's rejection wording (`invalid:`); exit 1 with
   anything else (an uncaught exception, such as a missing file) is an error;
 * exit 2 is a decline (a use of `sorryAx`, another axiom it does not take);
@@ -148,9 +149,15 @@ def exportNdjson (env : Environment) (names : Array Name) : IO String := do
 
 /-- What an export file holds, as IDEiL reads it back before the checker runs. -/
 structure Census where
-  /-- The declaration records (`def`, `thm`, `opaque`, `axiom`, `inductive`, `quot` lines): the
-  unit of con-leche's count. -/
+  /-- The declaration records (`def`, `thm`, `opaque`, `axiom`, `inductive`, `quot` lines). -/
   records : Nat := 0
+  /-- Of `records`, the `quot` records (the exporter writes one per constant of the quotient
+  package: `Quot`, `Quot.mk`, `Quot.lift`, `Quot.ind`). -/
+  quotRecords : Nat := 0
+  /-- Whether a `quot` record of kind `type` (the record of `Quot` itself) is among them. -/
+  quotType : Bool := false
+  /-- Of `records`, the `axiom` records of `Quot.sound` and `sorryAx`. -/
+  builtinAxioms : Nat := 0
   /-- The constants the declaration records name (an inductive record names its types,
   constructors and recursors). -/
   declared : Std.HashSet Name := {}
@@ -160,6 +167,21 @@ structure Census where
   a name record that refers to a name not yet given), if so. -/
   problem? : Option String := none
 deriving Inhabited
+
+/-- The declarations of the export as con-leche counts them in its verdict line ("the stream's
+accepted declaration records", its `--help` says, a copy of a record of its built-in prelude
+counted): one per declaration record, except that
+
+* the `quot` records are one declaration together, counted when the record of `Quot` itself is
+  among them: con-leche installs the quotient package as one block of its prelude and drops the
+  export's copy of it;
+* the `axiom` records of `Quot.sound` (part of that block) and `sorryAx` (which it tolerates and
+  never takes as a declaration of the file) are not counted.
+
+Each exception was measured on the con-leche and con-ron of Lean 4.36.0, on exports with and
+without each record (`docs/design/second-checker.md`, "The count"). -/
+def Census.declarations (c : Census) : Nat :=
+  c.records - c.quotRecords + (if c.quotType then 1 else 0) - c.builtinAxioms
 
 /-- The keys of a declaration record. -/
 def declKeys : Array String := #["def", "thm", "opaque", "axiom", "inductive", "quot"]
@@ -215,7 +237,14 @@ def census (nd : String) : Census := Id.run do
         | return { out with problem? := some s!"a {k} record has no body" }
       let some ns := declNames names k b
         | return { out with problem? := some s!"a {k} record names an unknown name" }
-      out := { out with records := out.records + 1, declared := ns.foldl (·.insert ·) out.declared }
+      let isQuot := k == "quot"
+      let quotType := isQuot && (b.getObjValAs? String "kind").toOption == some "type"
+      let builtin := k == "axiom" && ns.any fun n => n == ``Quot.sound || n == ``sorryAx
+      out := { out with records := out.records + 1,
+                        quotRecords := out.quotRecords + if isQuot then 1 else 0,
+                        quotType := out.quotType || quotType,
+                        builtinAxioms := out.builtinAxioms + if builtin then 1 else 0,
+                        declared := ns.foldl (·.insert ·) out.declared }
   -- the last line is a whole JSON object
   let lastOk := match body.getLast? with
     | some l => (Json.parse l).toOption.any fun | .obj _ => true | _ => false
@@ -327,9 +356,13 @@ def informational (l : String) : Bool :=
 /-- Whether line `l` carries the checker's rejection wording. -/
 def rejectionLine (l : String) : Bool := l.startsWith "con-leche: invalid: "
 
-/-- Whether line `l` carries the checker's decline wording. -/
+/-- Whether line `l` carries the checker's decline wording: `declined: REASON`, `not implemented
+yet: REASON`, or the summary of a run that skipped the declarations resting on an axiom it
+tolerates (`sorryAx`): `declined (N declarations checked, K skipped for tolerated axioms)
+(--verified): K via sorryAx; first skipped: NAMES`. -/
 def declineLine (l : String) : Bool :=
-  l.startsWith "con-leche: declined: " || l.startsWith "con-leche: not implemented yet: "
+  l.startsWith "con-leche: declined: " || l.startsWith "con-leche: declined (" ||
+    l.startsWith "con-leche: not implemented yet: "
 
 /-- `s` with the macro scopes of every name in it erased, as `Name.eraseMacroScopes` erases them:
 each `._@.` up to the end of the `._hyg.N` that follows it is dropped (`hid._@.M._hyg.3` ↦ `hid`;
@@ -355,10 +388,18 @@ partial def eraseMacroScopesIn (s : String) : String :=
 /-- The reason in line `l`: a `con-leche: ` prefix, its location and mode tail
 (` [at theorem bad, …] (--verified) t=0.1s`) and the verdict word (`declined: `, `invalid: `,
 `internal error: `) dropped, and every name in it shown with its macro scopes erased
-(`eraseMacroScopesIn`). -/
+(`eraseMacroScopesIn`). The summary of skipped declarations (`declineLine`) becomes its detail
+followed by its counts: `1 via sorryAx; first skipped: bad (295 declarations checked, 1 skipped
+for tolerated axioms)`. -/
 def reasonOf (l : String) : String :=
   let l := l.trimAscii.toString
   let l := if l.startsWith "con-leche: " then (l.drop "con-leche: ".length).toString else l
+  let l := match l.splitOn ") (--verified): " with
+    | [head, detail] =>
+      if head.startsWith "declined (" then
+        s!"{detail} ({(head.drop "declined (".length).toString})"
+      else l
+    | _ => l
   let l := match l.splitOn " [at " with
     | head :: _ :: _ => head
     | _ => l
@@ -381,11 +422,19 @@ def parseReason (code : UInt32) (out err : String) : String :=
   reasonOf ((wanted <|> any).getD "")
 
 /-- The declaration con-leche names in its location tag:
-`… [at theorem bad, fold position 302] …` ↦ `bad` (`Foo.bar` for a dotted name). -/
+`… [at theorem bad, fold position 302] …` ↦ `bad` (`Foo.bar` for a dotted name); without a tag,
+the first it names as skipped (`… first skipped: bad2, bad1` ↦ `bad2`). -/
 def parseFailingDecl? (out : String) : Option Name := do
   let rest ← match out.splitOn "[at " with
     | _ :: r :: _ => some r
-    | _ => none
+    | _ =>
+      match out.splitOn "first skipped: " with
+      | _ :: r :: _ =>
+        let w := ((r.splitOn "\n").head?.getD "").takeWhile fun c =>
+          !(c == ',' || c == ')' || c.isWhitespace)
+        let n := w.toString.toName
+        if n.isAnonymous then none else return n
+      | _ => none
   let tag := ((rest.splitOn ",").head?.getD "").splitOn "]" |>.head?.getD ""
   let words := (tag.splitOn " ").filter (!·.isEmpty)
   let w ← match words with
@@ -395,12 +444,12 @@ def parseFailingDecl? (out : String) : Option Name := do
   if n.isAnonymous then none else some n
 
 /-- **The rule of the re-check's verdict.** What a con-leche run on an export of `records`
-declaration records, covering the `judged` constants of the file (`coverageProblem?` found
-nothing), says: exit code `code?` (`none`: killed at the time limit), output `out` and standard
-error `err`. Decided by the exit code first and the wording second: 0 with the verdict line's
-count at least `records` accepts, 0 without it or with a rejection, decline or failure in its
-output is an error; 1 with the rejection wording rejects,
-1 without it is an error; 2 declines; 3 is no answer; anything else is an error. -/
+declarations (`Census.declarations`, con-leche's unit of count), covering the `judged` constants
+of the file (`coverageProblem?` found nothing), says: exit code `code?` (`none`: killed at the
+time limit), output `out` and standard error `err`. Decided by the exit code first and the
+wording second: 0 with the verdict line's count at least `records` accepts, 0 without it or
+with a rejection, decline or failure in its output is an error; 1 with the rejection wording
+rejects, 1 without it is an error; 2 declines; 3 is no answer; anything else is an error. -/
 def judge (records judged : Nat) (code? : Option UInt32) (out err : String) : Verdict :=
   let base : Verdict := { outcome := .error, code := code?, records, judged }
   match code? with
@@ -444,9 +493,9 @@ def runWithTimeout (cmd : String) (args : Array String) (timeoutMs : Nat) :
   return some (o.exitCode, o.stdout, o.stderr)
 
 /-- Runs `checker` on the NDJSON file `file` in the private folder `dir`, written with `records`
-declaration records covering `judged` constants, and judges the run (`judge`). No verdict is
-taken from a program that is not the one IDEiL was built with (`stageChecker`): the outcome is
-then `unavailable` with the reason. -/
+declarations (`Census.declarations`) covering `judged` constants, and judges the run (`judge`).
+No verdict is taken from a program that is not the one IDEiL was built with (`stageChecker`): the
+outcome is then `unavailable` with the reason. -/
 def runChecker (checker : Checker) (dir file : System.FilePath) (records judged : Nat)
     (timeoutMs : Nat := 30000) : IO Verdict := do
   let exe := checker.name
@@ -470,10 +519,10 @@ def checkExport (file : System.FilePath) (names : Array String) (timeoutMs : Nat
     let nd ← Ideil.Rt.IO.readFile file
     let c := census nd
     if let some why := coverageProblemNamed? c names then
-      return { outcome := .error, reason := why, records := c.records, judged := names.size,
+      return { outcome := .error, reason := why, records := c.declarations, judged := names.size,
                exportBytes := nd.utf8ByteSize }
     let dir ← Ideil.Rt.IO.createTempDir (mode := 0o700)
-    let v ← tryFinally (runChecker .conLeche dir file c.records names.size timeoutMs)
+    let v ← tryFinally (runChecker .conLeche dir file c.declarations names.size timeoutMs)
       (try Ideil.Rt.IO.removeAll dir catch _ => pure ())
     return { v with ms := (← Ideil.Rt.IO.monoMs) - t0, exportBytes := nd.utf8ByteSize }
   catch e =>
@@ -491,9 +540,9 @@ private def inDir (checker : Checker) (timeoutMs : Nat) (dir : System.FilePath) 
   let c := census (← Ideil.Rt.IO.readFile file)
   let t1 ← Ideil.Rt.IO.monoMs
   let v ← match coverageProblem? c names with
-    | some why => pure { outcome := .error, reason := why, checker, records := c.records,
+    | some why => pure { outcome := .error, reason := why, checker, records := c.declarations,
                          judged := names.size }
-    | none => runChecker checker dir file c.records names.size timeoutMs
+    | none => runChecker checker dir file c.declarations names.size timeoutMs
   return { v with exportBytes := nd.utf8ByteSize, exportMs := t1 - t0 }
 
 /-- Export the file's constants from `env` and check them: the export is written into a fresh

@@ -5,7 +5,7 @@
 #
 #   bash scripts/mac-smoke.sh
 #
-# Steps, each timed: environment check (elan, Lean 4.35.0, node, python deps, raylib),
+# Steps, each timed: environment check (elan, Lean 4.36.0, node, python deps, raylib),
 # `lake build --wfail`, the TUI for 3 s under the harness (prints its status bar),
 # scripts/gui-smoke.sh (raylib window), scripts/bundle-app.sh --test
 # (the test bundle dist/test/IDEiL.app opened on a file twice; it must also ship the supervised engine's worker
@@ -70,7 +70,7 @@ t0=$(now); envbad=(); envwarn=()
 have elan && echo "   elan: $(elan --version 2>&1 | head -1)" || envbad+=("elan missing (curl https://elan.lean-lang.org/elan-init.sh -sSf | sh)")
 if have lean; then
   v="$(lean --version 2>&1)"; echo "   lean: $v"
-  case "$v" in *"4.35.0"*) ;; *) envbad+=("lean is not 4.35.0 (elan toolchain install leanprover/lean4:v4.35.0)") ;; esac
+  case "$v" in *"4.36.0"*) ;; *) envbad+=("lean is not 4.36.0 (elan toolchain install leanprover/lean4:v4.36.0)") ;; esac
   pfx="$(lean --print-prefix 2>/dev/null)"
   [ -x "$pfx/bin/con-leche" ] || envwarn+=("toolchain lacks bin/con-leche (check badge reads unavailable)")
 else envbad+=("lean not on PATH"); fi

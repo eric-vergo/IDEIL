@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness_py import App  # noqa: E402
 
 LAKE = os.path.join(os.environ.get("IDEIL_SUITE_TOOLCHAIN_DIR", ""), "bin", "lake")
-TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
+TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 HIDE_BAR = "<F1>View: Toggle Status Bar Visibility<Enter>"
 
 SLOW_LAKEFILE = """import Lake

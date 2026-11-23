@@ -126,15 +126,15 @@ private def output (check : Check) : IO Unit := do
   let out := (List.range 25).foldl (fun o i => o.push s!"line {i}") ({} : Output)
   let replayed := (out.push
     "Kernel replay: checking 3 constants (1 MiB, 2 declaration records) with con-leche").push
-    "Kernel replay: con-leche (Lean 4.35.0) rejected this build: (A.B)"
+    "Kernel replay: con-leche (Lean 4.36.0) rejected this build: (A.B)"
   check "replay: the last kernel replay line, and its clause in the build message"
-    (replayed.replay? == some "con-leche (Lean 4.35.0) rejected this build: (A.B)" &&
+    (replayed.replay? == some "con-leche (Lean 4.36.0) rejected this build: (A.B)" &&
       out.replay?.isNone && replayNote out == "" && replayNote replayed ==
-        "; kernel replay: con-leche (Lean 4.35.0) rejected this build: (A.B)")
+        "; kernel replay: con-leche (Lean 4.36.0) rejected this build: (A.B)")
     s!"{replayed.replay?}"
   check "output: the last 20 lines are kept"
     (out.tail.size == 20 && out.tail[0]! == "line 5" && replayed.tail.back? ==
-      some "Kernel replay: con-leche (Lean 4.35.0) rejected this build: (A.B)") s!"{out.tail}"
+      some "Kernel replay: con-leche (Lean 4.36.0) rejected this build: (A.B)") s!"{out.tail}"
 
 /-- A stand-in generator: records its arguments, its `PATH` and its font folder, and writes a
 page. -/

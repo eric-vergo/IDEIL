@@ -240,7 +240,7 @@ def objcDepr : FetchM (Array String) := return (← objc) ++ #["-Wno-deprecated-
 /-- Objective-C with ARC and Lean's headers, deprecation warnings off. -/
 def objcDeprLean : FetchM (Array String) := return (← objcDepr) ++ (← leanInc)
 /-- `objcDepr` and the elan directory name of the toolchain IDEiL is built with
-(`IDEIL_TOOLCHAIN_DIR`, e.g. `leanprover--lean4---v4.35.0`): the app's start-up puts that
+(`IDEIL_TOOLCHAIN_DIR`, e.g. `leanprover--lean4---v4.36.0`): the app's start-up puts that
 toolchain on `PATH` and starts no program in the opened document's folder. -/
 def objcDeprToolchain : FetchM (Array String) :=
   let dir := s!"leanprover--lean4---v{Lean.versionStringCore}"
@@ -582,7 +582,7 @@ target ideil_gui_hooks_a pkg : System.FilePath := do
   buildStaticLib (pkg.buildDir / "c" / "libideil_gui_hooks.a") os
 
 /-- The macOS SDK the GUI links against: `xcrun --show-sdk-path` (honours `SDKROOT`), unless that
-SDK's TAPI stubs name a target Lean 4.35's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
+SDK's TAPI stubs name a target Lean 4.36's bundled `ld64.lld` rejects (`arm64e.x1-macos` since
 Command Line Tools 27: "could not load TAPI file ... unknown target"); then the newest sibling
 `MacOSX*.sdk` whose stubs it can read (CLT 27 keeps the 26.5 SDK installed next to 27.0). See
 `docs/design/mac-bundle.md`. -/

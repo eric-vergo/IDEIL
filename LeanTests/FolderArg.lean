@@ -54,7 +54,7 @@ def run (check : Check) : IO Unit := withTempDir fun t => do
   IO.FS.createDirAll plain
   IO.FS.createDirAll (lake / "Sub")
   IO.FS.writeFile (lake / "lakefile.toml") "name = \"x\"\n"
-  IO.FS.writeFile (lake / "lean-toolchain") "leanprover/lean4:v4.35.0\n"
+  IO.FS.writeFile (lake / "lean-toolchain") "leanprover/lean4:v4.36.0\n"
   for (what, d) in [("a plain folder", plain), ("a Lake workspace", lake)] do
     let base ← keysOf d.toString
     check s!"folder argument: {what} is taken as the folder" base.isSome s!"{base}"

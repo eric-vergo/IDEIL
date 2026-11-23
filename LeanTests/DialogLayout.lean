@@ -48,7 +48,7 @@ def report (differs : Bool) : VerifyBuild.Report :=
       g "Terminal editor" "ideil beside the app, its signature valid"
   { app := "/Applications/IDEiL.app",
     identity := "0.0.1 (commit 91db8396d5ef, source 42bbadc34835, inputs e9b2834a391a, \
-      Lean 4.35.0, 2026-11-14)",
+      Lean 4.36.0, 2026-11-14)",
     groups := #[g "Source" "1,234 files, source 42bbadc34835",
       g "Build record"
         "inputs e9b2834a391a, the test build of 91db8396d5ef, with uncommitted changes",
@@ -89,9 +89,9 @@ def dialogs (s : State) : IO (Array (String × State)) := do
     ("replace", s.openDialog replace),
     ("Library Get", s.openDialog (Library.getDialog mil
       "/Users/someone/Library/Caches/ideil/library")),
-    ("Library Update, Trash", s.openDialog (Library.updateDialog mil "v4.35.0" true
+    ("Library Update, Trash", s.openDialog (Library.updateDialog mil "v4.36.0" true
       #["S01_Calculating.lean", "S02_Proving_Identities_in_Algebraic_Structures.lean"])),
-    ("Library Update, no Trash", s.openDialog (Library.updateDialog mil "v4.35.0" false)),
+    ("Library Update, no Trash", s.openDialog (Library.updateDialog mil "v4.36.0" false)),
     ("Library Remove, Trash", s.openDialog (Library.removeDialog mil true)),
     ("Library Remove, no Trash", s.openDialog (Library.removeDialog mil false)),
     ("Verify running", s.openDialog (s.verifyRunningDialog prog)),
@@ -167,7 +167,7 @@ def run (check : Check) : IO Unit := do
     (((ink (texts "Library Update, Trash")).splitOn
       (ink "goes to the Trash; you can restore it")).length == 2) (texts "Library Update, Trash")
   check "Dialog Verify: the identity keeps its inputs hash and Lean version"
-    (((ink (texts "Verify matches")).splitOn (ink "inputs e9b2834a391a, Lean 4.35.0")).length
+    (((ink (texts "Verify matches")).splitOn (ink "inputs e9b2834a391a, Lean 4.36.0")).length
       == 2) (texts "Verify matches")
   match ds.find? (·.1 == "Verify matches") with
   | some (_, sd) =>

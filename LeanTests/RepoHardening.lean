@@ -139,7 +139,7 @@ def toolchainNames (check : Check) : IO Unit := do
   let refused (t : String) := match parseToolchain t with | .ok _ => false | .error _ => true
   check "parseToolchain: `.`, `..` and names starting with `.` are refused"
     (bad.all refused) s!"{bad.filter (!refused ·)}"
-  let good := ["leanprover/lean4:v4.35.0", "v4.35.0", "stable", "nightly-2026-01-01", "my.link"]
+  let good := ["leanprover/lean4:v4.36.0", "v4.36.0", "stable", "nightly-2026-01-01", "my.link"]
   check "parseToolchain: elan's forms still accepted" (good.all (!refused ·)) ""
   let ws (t : String) : Workspace :=
     { root := "/w", lakefile := "/w/lakefile.toml", name := "w", toolchain? := some t }
@@ -282,7 +282,7 @@ def gitArgs (check : Check) : IO Unit := do
 /-- `toolchainDir?`: one component under `toolchains/`, for elan's forms and random names. -/
 def toolchainDirs (check : Check) : IO Unit := do
   check "toolchainDir?: elan's directory names"
-    (toolchainDir? "leanprover/lean4:v4.35.0" == some "leanprover--lean4---v4.35.0" &&
+    (toolchainDir? "leanprover/lean4:v4.36.0" == some "leanprover--lean4---v4.36.0" &&
      toolchainDir? "stable" == some "stable" && toolchainDir? ".." == none &&
      toolchainDir? "." == none && toolchainDir? "" == none) ""
   let rs := randomStrings #['.', '/', ':', 'a', '-', '\n', ' '] 8 4000 0x2545F4914F6CDD1D

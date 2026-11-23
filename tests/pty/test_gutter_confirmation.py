@@ -35,8 +35,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from harness_py import App  # noqa: E402
 
-TOOLCHAIN = "leanprover/lean4:v4.35.0\n"
-TOOLCHAIN_DIR = "leanprover--lean4---v4.35.0"
+TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
+TOOLCHAIN_DIR = "leanprover--lean4---v4.36.0"
 # the marks of a tab in front whose engine stated a finished check of its text that the editor
 # confirmed (with or without a second check): only then may a positive mark stand in the gutter
 FINISHED = ("✓✓", "–", "K⟳", "K-", "K✗")

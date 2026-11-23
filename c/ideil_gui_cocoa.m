@@ -25,7 +25,7 @@ static void setupPath(void) {
 }
 /* No elan: the install hint on stderr and, for a Finder launch, in an alert; then exit 1. */
 static void __attribute__((noreturn)) noToolchain(void) {
-  NSString *msg = @"IDEiL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.35.0";
+  NSString *msg = @"IDEiL needs the Lean toolchain (elan) on this Mac.\n\ncurl https://elan.lean-lang.org/elan-init.sh -sSf | sh\nelan default leanprover/lean4:v4.36.0";
   fprintf(stderr, "%s\n", msg.UTF8String);
   if (!isatty(STDERR_FILENO)) {  /* Finder: stderr went to the log (c/ideil_gui_main.c) */
     [NSApplication sharedApplication];

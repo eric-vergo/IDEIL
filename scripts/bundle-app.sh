@@ -91,7 +91,7 @@
 # bundle is built from (`blob/<commit>`; `main` for a dirty tree: scripts/identity.sh srclinks);
 # the manual in manual/_out keeps `main`. raylib must be the build lakefile.lean pins
 # (`raylibPin`), or the GUI does not build.
-# The Lean toolchain is NOT bundled: the app needs elan with Lean 4.35.0 at ~/.elan, as the
+# The Lean toolchain is NOT bundled: the app needs elan with Lean 4.36.0 at ~/.elan, as the
 # terminal `ideil` does (the app explains this if elan is missing).
 # --flavour product|test   which build to bundle (default product; test: --out defaults to dist/test)
 # --test   the test build (--flavour test), then checks that the binaries, Info.plist, Credits.html (with

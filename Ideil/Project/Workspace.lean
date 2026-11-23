@@ -42,7 +42,7 @@ subprocess (`Ideil.Project.Setup`, `Ideil.Project.Build`).
 
 ## Toolchain
 
-The IDE is built against `leanprover/lean4:v4.35.0`. `toolchainBin` resolves a
+The IDE is built against `leanprover/lean4:v4.36.0`. `toolchainBin` resolves a
 project's toolchain to elan's toolchain directory
 (`~/.elan/toolchains/<name with "/" → "--" and ":" → "---">/bin`), so the
 external engine and `lake` run the project's own toolchain explicitly, by full path. When that
@@ -61,7 +61,7 @@ lookups and the builds refuse a workspace with a toolchain problem (`Ideil.Proje
 namespace Ideil.Project
 
 /-- The toolchain IDEiL is pinned to. -/
-def ideilToolchain : String := "leanprover/lean4:v4.35.0"
+def ideilToolchain : String := "leanprover/lean4:v4.36.0"
 
 /-- Where a workspace's toolchain (`Workspace.toolchain?`) comes from. -/
 inductive ToolchainOrigin where
@@ -152,7 +152,7 @@ def elanDirName (t : String) : String :=
   (t.replace "/" "--").replace ":" "---"
 
 /-- The toolchain a `lean-toolchain` file names (its text, trimmed), or why it names none: one
-line of letters, digits and `._:/+-` (elan's forms: `leanprover/lean4:v4.35.0`, `v4.35.0`,
+line of letters, digits and `._:/+-` (elan's forms: `leanprover/lean4:v4.36.0`, `v4.36.0`,
 `stable`, `nightly-2026-01-01`, a linked name), not starting with `.`: such a name (`.`, `..`)
 would make elan's directory for it a path out of `toolchains/` rather than a directory in it. -/
 def parseToolchain (text : String) : Except String String :=

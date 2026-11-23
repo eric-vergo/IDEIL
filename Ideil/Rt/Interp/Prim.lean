@@ -348,7 +348,7 @@ def subNat (n : String) (f : Substring.Raw → Nat → Value) : String × PrimFn
     | #[a, c] => (match sub? a, num c with | some x, some y => pure (f x y) | _, _ => bad n as)
     | _ => bad n as)
 
-/-- `String.Internal`, `Substring.Raw.Internal` and `String.Pos.Raw.Internal` (4.35's
+/-- `String.Internal`, `Substring.Raw.Internal` and `String.Pos.Raw.Internal` (4.36's
 bootstrap string API): delegated to the same toolchain functions. -/
 def stringInternalPrims : Array (String × PrimFn) := #[
   strNat "String.Internal.posOf" fun x c => .num (String.Internal.posOf x (charOf c)).byteIdx,
