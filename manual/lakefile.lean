@@ -18,8 +18,8 @@ open Lake DSL
 package «ideil-manual» where
   leanOptions := #[⟨`autoImplicit, false⟩]
 
-require subverso from git "https://github.com/eric-vergo/subverso" @ "release/verso-v4.35.0"
-require verso from git "https://github.com/eric-vergo/verso" @ "sbs"
+require subverso from git "https://github.com/eric-vergo/subverso" @ "release/verso-v4.36.0"
+require verso from git "https://github.com/eric-vergo/verso" @ "release/v4.36.0"
 require ideil from ".."
 -- the theorems about IDEiL's code, for the chapter "Proved Properties" (built by the docs, never
 -- by the app)
@@ -28,7 +28,7 @@ require «ideil-proofs» from "../proofs"
 -- page, the generator wrapper), in the folder `verso/manual` of PILean at the revision the root
 -- pins PILean at
 require «pilean-verso-manual» from git "https://github.com/eric-vergo/PILean.git" @
-  "795c7259c42f0e0bf201cec78c49a8ff1bbb498d" / "verso/manual"
+  "a3d961d432bdf17da516a42bbc1f7e0c5cd11f1f" / "verso/manual"
 
 lean_lib Manual where
   roots := #[`Manual]

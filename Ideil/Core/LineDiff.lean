@@ -28,10 +28,17 @@ versions that differ early are told apart early) only when they are not the same
   withPtrEq a b (fun _ => a.size == b.size && Nat.all a.size fun i _ => a[i] == b[i]!)
     (fun h => by subst h; simp [Nat.all_eq_finRange_all])
 
-/-- `a` and `b` are the same object, or equal: one pointer comparison when they are the same object
-(a cache keyed by a document's parts that a frame does not replace), a full comparison otherwise. -/
-@[inline] def sameOrEq {α : Type} [DecidableEq α] (a b : α) : Bool :=
-  withPtrEq a b (fun _ => decide (a = b)) (fun h => by subst h; simp)
+/-- The run-time `sameOrEq`: one pointer comparison, then the full one. -/
+private unsafe def sameOrEqImpl {α : Type} [DecidableEq α] (a b : α) : Bool :=
+  ptrAddrUnsafe a == ptrAddrUnsafe b || decide (a = b)
+
+/-- `a` and `b` are equal: in the logic `decide (a = b)`; at run time one pointer comparison when
+they are the same object (a cache keyed by a document's parts that a frame does not replace), a
+full comparison otherwise. Only for a type whose values hold no types or type formers (they are
+erased at run time, so two such values can share one object without being equal): every caller
+compares arrays of strings, positions and messages. -/
+@[implemented_by sameOrEqImpl] def sameOrEq {α : Type} [DecidableEq α] (a b : α) : Bool :=
+  decide (a = b)
 
 /-- The pointer comparison behind `samePtr`. -/
 private unsafe def samePtrImpl {α : Type} (a b : α) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b

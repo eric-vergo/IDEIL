@@ -31,9 +31,9 @@ open Lake DSL
 
 package «ideil-generator»
 
-require subverso from git "https://github.com/eric-vergo/subverso" @ "release/verso-v4.35.0"
-require verso from git "https://github.com/eric-vergo/verso" @ "sbs"
-require VersoBlueprint from git "https://github.com/eric-vergo/verso-blueprint.git" @ "v4.35.0"
+require subverso from git "https://github.com/eric-vergo/subverso" @ "release/verso-v4.36.0"
+require verso from git "https://github.com/eric-vergo/verso" @ "release/v4.36.0"
+require VersoBlueprint from git "https://github.com/eric-vergo/verso-blueprint.git" @ "v4.36.0"
 
 /-- The library's exported entry: IDEiL's `c/ideil_engine_entry.c`, which exports the hidden
 `main` that Lean compiles for an executable's root, compiled as IDEiL compiles its C objects
