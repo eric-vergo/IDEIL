@@ -633,7 +633,10 @@ def scheduleRecovery (sh : Shell) (now : Nat) : Shell :=
 modified one, keep the text of a tab whose file is gone as unsaved changes; `force` reloads the
 active tab even when modified (Revert File). A reloaded active tab is sent to the engine at
 once (so an audit that follows sees the new text); a reloaded tab that is not shown has a new
-text generation, so its check mark says "changed since its last check" until it is shown. -/
+text generation, so its check mark says "changed since its last check" until it is shown. A
+file that changed and can no longer be read leaves its tab with its text as unsaved changes
+(`RunDisk.failedDoc`) at a new generation, with the reason said once (`RunDisk.failedText`), so no
+mark of the text before stays. -/
 def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
   let mut st := sh.st
   let mut changedActive := false
@@ -656,10 +659,11 @@ def checkDisk (hooks : Hooks) (sh : Shell) (all force : Bool) : IO Shell := do
       notices := notices.push (RunDisk.goneText d)
       st := { st with docs := st.docs.set! i (RunDisk.goneDoc d) }
     | .reload =>
-      -- a read that fails keeps the tab's text, says why once, and makes the next save ask
+      -- a read that fails keeps the tab's text, says why once, and makes the next save ask; the
+      -- text is a new version (`EditorDoc.withText`), so no mark of the file's text stays on it
       let failed (why : String) : Array String × State :=
         (notices.push (RunDisk.failedText d why),
-          { st with docs := st.docs.set! i (RunDisk.failedDoc d now why) })
+          { st with docs := st.docs.set! i ((RunDisk.failedDoc d now why).withText d.buf) })
       try
         let (doc, buf) ← Document.load d.doc.path
         match doc.loadError with

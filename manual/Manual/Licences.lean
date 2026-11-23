@@ -30,7 +30,6 @@ what IDEiL uses it for.
   to.
 * [`mimalloc-MIT.txt`](licenses/mimalloc-MIT.txt): mimalloc (the Lean runtime's allocator).
 * [`libuv-MIT.txt`](licenses/libuv-MIT.txt): libuv (the Lean runtime's event loop).
-* [`lean4lean-Apache-2.0.txt`](licenses/lean4lean-Apache-2.0.txt): lean4lean.
 * [`raylib-zlib.txt`](licenses/raylib-zlib.txt): raylib 6.2.
 * [`GLFW-zlib.txt`](licenses/GLFW-zlib.txt): GLFW (in raylib).
 * [`stb-MIT-or-public-domain.txt`](licenses/stb-MIT-or-public-domain.txt): stb_image,

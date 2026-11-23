@@ -9,7 +9,7 @@
 # IDEIL_REAL_HOME, else HOME). Its bin goes first on PATH, then elan's proxies ($ELAN_HOME/bin).
 # elan is never asked: neither its default toolchain nor the current directory's lean-toolchain
 # decides which `lean` and `lake` a suite runs, and the real bin also holds the checkers elan does
-# not proxy (con-leche, leanchecker, leanexport, ...). When that toolchain is not installed it fails
+# not proxy (con-leche, leanexport, ...). When that toolchain is not installed it fails
 # closed: an error, status 1, and no elan proxy left on PATH (every folder holding an `elan` and
 # $ELAN_HOME/bin are taken off), so nothing is downloaded. A suite that
 # runs a fixture on another toolchain calls that toolchain by full path:

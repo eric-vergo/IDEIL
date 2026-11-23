@@ -9,8 +9,8 @@ import Ideil.UI.CodeActions
 # Status bar and message line
 
 The cell view's two bottom rows: the status bar's text (`statusText`: the plain bar,
-`statusPlain`, or the chrome bar, `statusChrome`, with the path shortened so the engine, kernel
-and check labels fit) and drawing (`drawStatus`), and the message line (`drawMessage`: a
+`statusPlain`, or the chrome bar, `statusChrome`, with the path shortened so the engine and check
+labels fit) and drawing (`drawStatus`), and the message line (`drawMessage`: a
 transient message, else the diagnostic at the cursor, wrapped onto up to `maxMessageRows`). Also
 the two diagnostic helpers the message line shares with the editor rows, `Diag.covers` and
 `severityMarker`.
@@ -53,38 +53,11 @@ def compactCheck (l : String) : String :=
     | a :: _ :: _ => (a.splitOn " ").take 3 |> " ".intercalate
     | _ => l
 
-/-- A kernel or re-check item without its tick: `<item>: - (no project settings)` for a label
-that holds a `✓`, any other label as it is. -/
+/-- A re-check item without its tick: `<item>: - (no project settings)` for a label that holds a
+`✓`, any other label as it is. -/
 def withoutTick (l : String) : String :=
   if (l.splitOn "✓").length ≤ 1 then l
   else s!"{(l.splitOn ":").headD l}: - (no project settings)"
-
-/-- A passed lean4lean replay's label in words, without a tick: `kernel: lean4lean ✓ 12` reads
-`kernel: lean4lean replayed 12 (imports as given)`. The replay covers the file's own
-declarations and takes the constants of imported modules as given, so it does not carry the mark
-of the re-check, which covers everything the file uses. Any other label as it is. -/
-def replayWords (l : String) : String :=
-  match l.splitOn "lean4lean ✓" with
-  | [a, b] => s!"{a}lean4lean replayed{b} (imports as given)"
-  | _ => l
-
-/-- What the kernel item reads in place of a passed replay's label while the replay's verdict is
-not of the tab's text as the engine finished it (`EditorDoc.replayPassed?`). -/
-def kernelNotConfirmed : String := "kernel: lean4lean - (not confirmed)"
-
-/-- The kernel label as shown: a passed replay in words (`replayWords`) only under the rule of the
-ring, else `kernelNotConfirmed`, and without its tick for a
-file checked without the project's settings (`EngineRun.noProject`): an acceptance of what was
-elaborated that way is not one of the project's file. -/
-def kernelShown (s : State) : String :=
-  match s.engineRun with
-  | .noProject _ => withoutTick s.kernelLabel
-  | _ =>
-    -- a passed replay is said only under the rule of the ring (`EditorDoc.replayPassed?`)
-    if (s.kernelLabel.splitOn "lean4lean ✓").length > 1 &&
-        (s.cur.replayPassed? (s.verdictOf s.cur)).isNone then
-      kernelNotConfirmed
-    else replayWords s.kernelLabel
 
 /-- What the check item reads in place of a `✓` label when the tab's text is no longer the text
 the re-check accepted (an edit and its Undo, a reload): the acceptance was of another version. -/
@@ -124,7 +97,7 @@ opens the palette as well (`RunChrome.StatusHit.help`). -/
 def f1Hint : String := "F1 commands"
 
 /-- Status bar. The path is shortened (from the left) so the cursor position and
-the engine, kernel and check labels always fit; `f1Hint` is appended
+the engine and check labels always fit; `f1Hint` is appended
 when there is room. -/
 def statusPlain (s : State) (slot? : Option (Nat × Bool) := none) : String :=
   -- several tabs: `[2/3]` after the name; one document: no counter. The counter is dropped
@@ -160,15 +133,15 @@ where
     let engShort := match engFull.splitOn " (pid " with
       | a :: _ :: _ => a
       | _ => engFull
-    let fullRight := s!"| {engFull} | {kernelShown s} | {checkShown s}"
+    let fullRight := s!"| {engFull} | {checkShown s}"
     let eng := if "IDEiL  ".length + s.doc.displayName.length + dirty.length + mid.length +
         fullRight.length ≤ s.cols then engFull else engShort
-    let right := s!"| {eng} | {kernelShown s} | {checkShown s}"
+    let right := s!"| {eng} | {checkShown s}"
     -- a long check verdict (`check: declined: <reason>`) is cut to its verdict when the bar
     -- would overflow; the full text goes to the message line when it arrives
     let right := if ("IDEiL  ".length + dirty.length + mid.length + right.length + 16 ≤ s.cols) then
       right
-      else s!"| {eng} | {kernelShown s} | {compactCheck (checkShown s)}"
+      else s!"| {eng} | {compactCheck (checkShown s)}"
     let fixed := "IDEiL  ".length + dirty.length + mid.length + right.length
     -- keep up to 15 characters of the file name; a too-narrow window cuts the labels instead
     let base := (System.FilePath.mk s.doc.displayName).fileName.getD s.doc.displayName
@@ -184,7 +157,7 @@ where
     -- ` | ⑂ main` only when the whole status fits with it (it is dropped first)
     let gitPart := if s.git.branch.isEmpty then "" else s!" | ⑂ {s.git.branch}"
     let base := if !gitPart.isEmpty && name == s.doc.displayName && eng == engFull &&
-        right == s!"| {eng} | {kernelShown s} | {checkShown s}" &&
+        right == s!"| {eng} | {checkShown s}" &&
           base.length + gitPart.length ≤ s.cols
       then base ++ gitPart else base
     -- ` | ? N sorries` after the git part when it fits (dropped before git)
@@ -212,7 +185,7 @@ def chromeEngineReserve : Nat := 36
 the name (and whether the tab counter is kept) as `statusPlain` shows them with every right
 item dropped and the engine label (without its ` (pid N) rss=NM` tail) given
 `chromeEngineReserve` cells. It depends on the window width, the left items, the tab counter,
-the cursor item and the kernel / check labels, not on the engine text, so the label
+the cursor item and the check label, not on the engine text, so the label
 (`…/Defs.lean` or `RokickiConstant/Defs.lean`) stays put across engine updates. -/
 def chromeNameSlot (s : State) (left : String) : Nat × Bool :=
   let dn := s.doc.displayName
@@ -406,11 +379,11 @@ def statusPieces (t : String) : Array (Nat × Nat × String) := Id.run do
 
 /-- The slot a status bar item `t` is drawn in when it is not an ordinary one (VS Code's
 `statusBarItem.error*`, `warning*` and `prominent*` items), decided from what the engine reports
-as data (`State.engineRun`, `kernelRun`, `checkRun`: the same facts the tabs' check state reads),
-the item told by its first word: the engine item of a restricted folder is prominent (VS Code's
-Restricted Mode item), a stopped engine's an error and one that finished without the project's
-settings a warning; a kernel replay that rejected is an error;
-a re-check that rejected is an error, one that declined or ended without a verdict a warning. -/
+as data (`State.engineRun`, `checkRun`: the same facts the tabs' check state reads), the item told
+by its first word: the engine item of a restricted folder is prominent (VS Code's Restricted Mode
+item), a stopped engine's an error and one that finished without the project's settings a
+warning; a re-check that rejected is an error, one that declined, gave no answer or ended without
+a verdict a warning. -/
 def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
   let word := (s.engineLabel.takeWhile (· != ' ')).toString
   if t.startsWith "engine:" || (!word.isEmpty && (t == word || t.startsWith s!"{word} ")) then
@@ -419,12 +392,10 @@ def statusItemSlot? (s : State) (t : String) : Option ThemeSlot :=
     | .stopped => some .statusItemError
     | .noProject _ => some .statusItemWarning
     | _ => none
-  else if t.startsWith "kernel:" then
-    if s.kernelRun.isRejected then some .statusItemError else none
   else if t.startsWith "check:" then
     match s.checkRun with
     | .rejected _ => some .statusItemError
-    | .declined _ | .failed _ => some .statusItemWarning
+    | .declined _ | .failed _ | .noAnswer _ => some .statusItemWarning
     | _ => none
   else none
 

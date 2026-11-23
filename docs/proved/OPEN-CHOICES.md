@@ -54,8 +54,8 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
   instead of the double one.
 - **For the dash.** A tick is read as "right" whatever its colour; the state establishes only that one program
   reported nothing bad, and a forged theorem is in exactly this state until it is saved. The dash differs from
-  the tick by shape, at every gutter width and without colour. The ring is the lean4lean replay's mark, the dot
-  the tab's unsaved mark, and "no mark" would not tell "finished without a report" from "not looked at yet".
+  the tick by shape, at every gutter width and without colour. The dot is the mark of a tab that is not in front,
+  and "no mark" would not tell "finished without a report" from "not looked at yet".
 - **Against.** Most of the time a user is in this state (typing; the re-check runs on save), and some will miss
   the tick beside a theorem Lean has just finished. The double tick, kept for the accepted state, could be a
   single tick, since no other state has a tick.
@@ -121,11 +121,11 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
 
 - **Chosen.** The site's replay runs the `con-leche` and `con-ron` of the project's own Lean installation (IDEiL
   passes the installation as `LEAN_SYSROOT`; `vbp build` gets it from Lake), and the page names each program with
-  its Lean version and the first digits of its SHA-256. IDEiL's checker pins (`Ideil/Kernel/CheckerPins.lean`),
-  which the editor's re-check requires, are not applied to them (`SITES.md`, "The kernel replay"). The product
-  removes the generator's checker variables from the environment of every generator it starts, so the
-  environment IDEiL was started with cannot name other programs.
-- **Alternative.** Compare the site's checker with a recorded size and SHA-256 too, as the re-check does, and
+  its Lean version and the first digits of its SHA-256. IDEiL's pin of con-leche (`Ideil/Kernel/CheckerPins.lean`:
+  size and SHA-256, which the editor's re-check compares before it runs a private copy of the program) does not
+  apply to them (`SITES.md`, "The kernel replay"). The product removes the generator's checker variables from the
+  environment of every generator it starts, so the environment IDEiL was started with cannot name other programs.
+- **Alternative.** Compare the site's checkers with a recorded size and SHA-256 too, as the editor's re-check does, and
   give no verdict from any other program.
 - **For the project's program.** The site reports on the project's build; its compiled modules were written by
   that toolchain, and a site built with `vbp build` outside IDEiL says the same as one IDEiL builds. A project on
@@ -155,6 +155,6 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
 | Gutter marks of declarations below an edit disappear until the next statuses | keep them | |
 | The claims file is `informal-claims.json` | fields in `comparator.json`; a blueprint option | the judge's file would make a claim read as judged |
 | The line under chapter-card statements on every card with both columns | only on cards without a claim | |
-| With Lean's own kernel switched off (`IDEIL_KERNEL=skip`) a saved file the re-check accepted gets `✓✓`; its hover names what was skipped | keep a warning mark as long as the kernel is off | the mark follows what was checked |
+| Lean's own kernel gets no status item and no mark in the editor: it stays on while a file is elaborated and IDEiL claims nothing from it; only con-leche's acceptance after a save gives a positive mark | a status item naming the kernel in use; a mark for the elaborating process's own check | a mark from the process that also ran the user's code would be the process's word about itself |
 | A rejected site replay takes the positive mark from every node | per-node verdicts | the checker stops at its first problem, so which other declarations are sound is not known |
 | An Undo back to text the checker accepted shows the dash until the next save | reuse the earlier acceptance of identical text | reuse would be a second route to the strongest mark, needing the accepted texts and their inputs kept and confirmed |

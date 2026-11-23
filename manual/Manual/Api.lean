@@ -52,7 +52,7 @@ a one-line summary.
   chrome (pure)
 * {ref "api-layer-rt"}[Runtime] — IDEiL's own runtime calls over C shims (the only raw IO), the IR
   interpreter
-* {ref "api-layer-kernel"}[Kernel] — kernel route and verified re-check
+* {ref "api-layer-kernel"}[Kernel] — the verified re-check
 * {ref "api-layer-engine"}[Engine] — the engine interface and its implementations
 * {ref "api-layer-project"}[Project] — workspaces, builds, files, search, git, settings and sessions
   on disk, sites

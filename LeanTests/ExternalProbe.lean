@@ -38,7 +38,7 @@ again without elaborating it; closing the second tab closes its document on the 
 ends) and keeps the server; the quit ends it.
 
 `ideil-engine-test --external-routes DIR_PLAIN DIR_BEAM` (`runRoutes`): the bridge on a file of a
-4.34.1 project and one of a 4.36 project in one window: each tab's route tag, kernel item and
+4.34.1 project and one of a 4.36 project in one window: each tab's route tag, check item and
 banner are its own project's, after every switch.
 -/
 
@@ -303,7 +303,7 @@ def runPool (args : List String) : IO UInt32 := do
 
 open Ideil.UI in
 /-- Polls `hk` with `s` every 50 ms until the engine label of `s`'s document starts with `mark` and
-ends with the route tag `tag`, or `ms` passed; the last engine and kernel labels and the messages
+ends with the route tag `tag`, or `ms` passed; the last engine and check labels and the messages
 seen. -/
 partial def pollLabels (hk : Hooks) (s : State) (mark tag : String) (ms : Nat) :
     IO (Bool × String × String × Array String) := do
@@ -315,7 +315,7 @@ partial def pollLabels (hk : Hooks) (s : State) (mark tag : String) (ms : Nat) :
     for u in ← hk.poll s do
       if u.path.any (· != s.doc.path) then continue
       if let some l := u.engineLabel then label := l
-      if let some k := u.kernelLabel then kernel := k
+      if let some k := u.checkLabel then kernel := k
       if let some m := u.message then msgs := msgs.push m
     if label.startsWith mark && (label.splitOn tag).length > 1 then
       return (true, label, kernel, msgs)
@@ -326,7 +326,7 @@ partial def pollLabels (hk : Hooks) (s : State) (mark tag : String) (ms : Nat) :
 open Ideil.UI in
 /-- `ideil-engine-test --external-routes DIR_PLAIN DIR_BEAM`: the editor's bridge with the
 external engine on a file of a 4.34.1 project copy (plain route) and one of a 4.36 project copy
-(lean-beam), switched between: each tab's route tag, kernel item and one-time banner are its own
+(lean-beam), switched between: each tab's route tag, check item and one-time banner are its own
 project's, after the first open and after every switch. Exit code 1 when a check failed. -/
 def runRoutes (args : List String) : IO UInt32 := do
   let [dirP, dirB] := args | IO.eprintln "external-routes: DIR_PLAIN DIR_BEAM"; return 2
@@ -346,34 +346,34 @@ def runRoutes (args : List String) : IO UInt32 := do
                       tree := { root := (← IO.FS.realPath dirP) } }
   let sB : State := { sP with active := 1 }
   Ideil.Project.Trust.override.set (some .off)
-  let br ← EngineBridge.new { kind := .external, checker := .off } fP
+  let br ← EngineBridge.new { kind := .external, checker := .conLeche } fP
   let hk := EngineBridge.hooks br
   let plainTag := " [v4.34.1 · Lean server]"
   let beamTag := " [v4.36.0-rc2 · lean-beam]"
   try
     hk.onOpen sP
     let (ok1, l1, k1, m1) ← pollLabels hk sP "external idle" plainTag 300000
-    check "routes: the plain project's tab: its tag and kernel item"
-      (ok1 && k1 == "kernel: cpp (Lean v4.34.1)") s!"{l1} / {k1}"
+    check "routes: the plain project's tab: its tag and check item"
+      (ok1 && k1 == "check: n/a (Lean v4.34.1)") s!"{l1} / {k1}"
     check "routes: the plain project's banner" (m1.any (·.startsWith "Lean v4.34.1 project"))
       s!"{m1}"
     hk.onDocSwitched sB
     let (ok2, l2, k2, m2) ← pollLabels hk sB "external idle" beamTag 300000
-    check "routes: switched to the lean-beam project: its own tag and kernel item, not the \
+    check "routes: switched to the lean-beam project: its own tag and check item, not the \
       previous project's"
-      (ok2 && k2 == "kernel: cpp (Lean v4.36.0-rc2)" && (l2.splitOn plainTag).length == 1)
+      (ok2 && k2 == "check: n/a (Lean v4.36.0-rc2)" && (l2.splitOn plainTag).length == 1)
       s!"{l2} / {k2}"
     check "routes: the lean-beam project's banner"
       (m2.any (·.startsWith "Lean v4.36.0-rc2 project") && !m2.any (·.startsWith "Lean v4.34.1"))
       s!"{m2}"
     hk.onDocSwitched sP
     let (ok3, l3, k3, _) ← pollLabels hk sP "external idle" plainTag 30000
-    check "routes: back on the plain project's tab: its own tag and kernel item again"
-      (ok3 && k3 == "kernel: cpp (Lean v4.34.1)") s!"{l3} / {k3}"
+    check "routes: back on the plain project's tab: its own tag and check item again"
+      (ok3 && k3 == "check: n/a (Lean v4.34.1)") s!"{l3} / {k3}"
     hk.onDocSwitched sB
     let (ok4, l4, k4, _) ← pollLabels hk sB "external idle" beamTag 30000
-    check "routes: back on the lean-beam project's tab: its own tag and kernel item again"
-      (ok4 && k4 == "kernel: cpp (Lean v4.36.0-rc2)") s!"{l4} / {k4}"
+    check "routes: back on the lean-beam project's tab: its own tag and check item again"
+      (ok4 && k4 == "check: n/a (Lean v4.36.0-rc2)") s!"{l4} / {k4}"
     hk.onQuit
   catch e =>
     hk.onQuit

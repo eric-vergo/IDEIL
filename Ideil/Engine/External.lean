@@ -465,18 +465,26 @@ def callDoc (st : State) (method : String) (params : DocInfo → Json) (timeoutM
     (recover : Bool := false) : IO Reply :=
   return (← callDocWith st method params timeoutMs recover).1
 
+/-- Document `d` after a progress notice of version `version?` (`none`: the document's own) whose
+first processed line is `first?`: busy while a line is processed, unchanged for a notice of
+another version than the one `d` holds. -/
+def progressOf (version? : Option Nat) (first? : Option Nat) (d : DocInfo) : DocInfo :=
+  if version?.getD d.version != d.version then d
+  else { d with busy := first?.isSome, progressLine := first? }
+
 /-- A `$/lean/fileProgress` notification by the fields IDEiL reads: the document, its version,
 whether a range has kind `fatalError`, and the first range's start line (`none`: nothing is being
 processed). A `fatalError` for the version last sent makes a running document `probing`
-(`probeStopped`, on a task of its own); one for an older version is late and dropped. -/
+(`probeStopped`, on a task of its own); one for an older version is late and dropped. The version
+is compared inside the one update of the document (`progressOf`): a notice of an older version
+that arrives while `updateText` hands over a newer one leaves the newer one's `busy` as it is. -/
 def handleProgressOf (st : State) (uri : String) (version? : Option Nat) (fatal : Bool)
     (first? : Option Nat) : IO Unit := do
   let some d := (← st.docs.get)[uri]? | return
   if fatal then
     reportStopped st uri (version?.getD d.version)
     return
-  if version?.getD d.version != d.version then return
-  modifyDoc st uri fun d => { d with busy := first?.isSome, progressLine := first? }
+  modifyDoc st uri (progressOf version? first?)
 
 /-- Folds a parsed `$/lean/fileProgress` into the state (`handleProgressOf`). -/
 def handleProgress (st : State) (p : LeanFileProgressParams) : IO Unit :=

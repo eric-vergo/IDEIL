@@ -24,7 +24,7 @@
 #    command line looks a file up to the end and applies its project's options.
 # 3. Every fast static and documentation check of `qa.sh --quick`, every time (STATIC_STAGES: the
 #    checks and their self-tests, the syncs, doc-check with the builds it reads, feature-coverage,
-#    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, the kernel replay
+#    the API pages, docs-coverage). The proofs (scripts/proofs-check.sh: the build, con-leche's check
 #    and the generated manual page) run when the branch changed `proofs/` or a module the proofs
 #    import, or with --proofs.
 # 4. --frames (the change alters what a frame draws): the stub units that guard the recorded digests

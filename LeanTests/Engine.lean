@@ -179,7 +179,7 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     .update 7 "x\r\ny", .goalsAt p, .waitIdle 60000, .shutdown, .hoverAt p,
     .definitionAt p, .completionsAt p 200 20, .semanticTokens, .symbols, .referencesAt p,
     .renameAt p "y'", .goalsStructuredAt p 80 true, .declStatus,
-    .auditDecls, .kernelCheck, .verify .conLeche 30000, .verify .leanchecker 0, .verify .off 5,
+    .auditDecls, .verify .conLeche 30000, .verify .off 5,
     .evalScratch "#eval two + two\n#check Nat.add_comm"]
   for q in reqs do
     check r s!"Req round trip: {repr q}" (roundTrip q) (encodeLine q)
@@ -207,9 +207,6 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
   let audit : AuditDecl := { name := `Foo.«bad name», kind := .«theorem», line := 4,
                              typeText := "∀ n, n = n", hasSorry := true,
                              axioms := #[``sorryAx, ``propext] }
-  let route : Ideil.Kernel.Route.Outcome :=
-    { checked := 7, commands := 3, ms := 40, okLines := #[0, 4],
-      errors := #[{ line := 9, message := "lean4lean: (kernel) \"bad\"" }] }
   let verdict : Ideil.Kernel.Verify.Verdict :=
     { outcome := .declined, code := some 4294967295, reason := "use of sorryAx", ms := 3,
       exportBytes := 1024, exportMs := 1, checker := .conLeche, failingDecl? := some `Foo.bad }
@@ -234,11 +231,12 @@ def protocolTests (r : IO.Ref Result) : IO Unit := do
     .declStatus none, .declStatus (some ds), .error "boom",
     .audit none, .audit (some #[]),
       .audit (some #[audit, { audit with hasSorry := false, axioms := #[] }]),
-    .kernel none, .kernel (some {}), .kernel (some route),
     .verdict none,
       .verdict (some { outcome := .accepted, code := some 0, accepted := 26, ms := 12 }),
     .verdict (some verdict),
-      .verdict (some { verdict with outcome := .timeout, code := none, checker := .leanchecker }),
+      .verdict (some { verdict with outcome := .timeout, code := none, checker := .off }),
+      .verdict (some { verdict with outcome := .noAnswer, code := some 3, records := 82,
+                                    judged := 8, reason := "fuel exhausted: whnfCore" }),
     .scratch #[], .scratch #[diag, Ideil.Engine.scratchError Ideil.Engine.scratchNotReadyMsg]]
   for (x, i) in resps.zipIdx do
     check r s!"Resp round trip {i}: {repr x}" (roundTrip x) (encodeLine x)

@@ -18,12 +18,12 @@ project on Lean 4.35.0 (IDEiL's own engine) or lean-beam (Lean 4.36 and newer).
   twice is switched off for that file until it is edited or the engine restarts (`crashedOn`). A
   worker that stopped is said once: alive with imports that do not build (`workerCrashed`), or
   crashing every time it starts (`workerCrashLoop`).
-* The features only IDEiL's own engine has (it elaborates in IDEiL's own process: kernel replay,
-  verification, declaration status, the Comparator audit, hovers inside the goals, spans of the
+* The features only IDEiL's own engine has (it elaborates in IDEiL's own process: the
+  re-check, declaration status, the Comparator audit, hovers inside the goals, spans of the
   printed goals): `ownEngineOnly`, `needsOwnEngine`; the ones that need lean-beam's requests:
   `needsBeam`.
-* The status bar's tag of the engine item (`routeTag`), the kernel and check items (`kernelLabel`,
-  `checkLabel`), the message on the first open of such a project (`banner`), the toolchain
+* The status bar's tag of the engine item (`routeTag`), the check item (`checkLabel`), the message
+on the first open of such a project (`banner`), the toolchain
   problems of a project without a `lean-toolchain` file (`noToolchain`, `elanNotInstalled`), and
   the warning when the project's toolchain cannot be used and the file is checked outside the
   project (`notInstalled`, `outsideProject`).
@@ -101,7 +101,7 @@ def workerCrashLoop (toolchain label : String) : String :=
 /-- The features only IDEiL's own engine has: each needs the elaborator's environments or info trees
 in IDEiL's own process, which Lean's language server keeps to itself. -/
 def ownEngineOnly : Array String :=
-  #["Kernel replay (lean4lean)", "Verify", "Declaration status", "Comparator: Audit",
+  #["Verify", "Declaration status", "Comparator: Audit",
     "Hover in the goals", "Goal spans"]
 
 /-- The message for a feature only IDEiL's own engine has, for a project on `toolchain` (empty: a
@@ -127,11 +127,6 @@ the UI core for a file on the external engine (its own refusals: the audit, the 
 goals). -/
 def ownEngineRefusals (toolchain : String) : Array (String × String) :=
   ownEngineOnly.map fun f => (f, needsOwnEngine f toolchain)
-
-/-- The status bar's kernel item on the external engine: the project's Lean checks the
-declarations itself (`cpp`), IDEiL does not replay them. -/
-def kernelLabel (toolchain : String) : String :=
-  if toolchain.isEmpty then "kernel: cpp (external)" else s!"kernel: cpp ({leanOf toolchain})"
 
 /-- The status bar's item for the on-save verified re-check on the external engine (it needs IDEiL's
 own engine). -/

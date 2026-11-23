@@ -279,15 +279,11 @@ structure State where
   engineRefusals : Array (String × String) := #[]
   /-- The engine workers kept for the open documents (`EngineUpdate.workers`). -/
   engineWorkers : Array EngineWorker := #[]
-  /-- The status bar's kernel item (`EngineUpdate.kernelLabel`). -/
-  kernelLabel : String := "kernel: -"
   /-- The status bar's verified re-check item (`EngineUpdate.checkLabel`). -/
   checkLabel : String := "check: -"
   /-- What the engine item says, as data (`EngineUpdate.engineRun`): what tabs and the status
   bar's colours read. -/
   engineRun : EngineRun := .none
-  /-- What the kernel item says, as data (`EngineUpdate.kernelRun`). -/
-  kernelRun : KernelRun := .unknown
   /-- What the check item says, as data (`EngineUpdate.checkRun`). -/
   checkRun : CheckRun := .none
   /-- What the engines say of the open documents, as the engine bridge last published it

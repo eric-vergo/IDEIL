@@ -8,12 +8,13 @@ import Lean.Elab.Term
 # The checker programs IDEiL was built with, pinned
 
 The re-check that gives a file its double tick runs a program of the Lean toolchain
-(`bin/con-leche`, `bin/leanchecker`) on an export of the file. Which toolchain is IDEiL's own is
+(`bin/con-leche`) on an export of the file. Which toolchain is IDEiL's own is
 decided at run time (`Ideil.Rt.sysroot`: `LEAN_SYSROOT`, else elan's folder for the version), so
 the folder could hold another program under the checker's name. A positive mark must come from
 the checker the mark names: the build records the size and sha256 of each checker here, as a
 constant of the program, and `Ideil.Kernel.Verify.runChecker` takes no verdict from a program
-that differs.
+that differs (it reads the program once, compares those bytes and runs a private copy of them:
+`Ideil.Kernel.Verify.stageChecker`).
 
 `checkerPins` is computed while this module is compiled, as the runtime libraries' pins are
 (`Ideil.Engine.SharedRuntime.buildPins`, a layer above this one, which is why the few lines that
@@ -31,7 +32,7 @@ checker gives no pin for it, and then no verdict is taken from any program of th
 namespace Ideil.Kernel
 
 /-- The checker programs IDEiL runs from its toolchain's `bin/`. -/
-def checkerNames : Array String := #["con-leche", "leanchecker"]
+def checkerNames : Array String := #["con-leche"]
 
 /-- One checker program as IDEiL's build saw it. -/
 structure CheckerPin where

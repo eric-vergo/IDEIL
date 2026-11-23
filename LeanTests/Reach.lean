@@ -39,7 +39,7 @@ lists: `LeanTests/Reach/Allow.lean`.
 
 The modules checked are the `.lean` files under `Ideil/` and `IdeilGui/` with `Ideil.lean`,
 `IdeilGui.lean` and the root `*Main.lean` files: both builds' programs and everything a module
-of the tree could import. The packages they import (LeAnTeX, PILean, lean4lean) are checked with
+of the tree could import. The packages they import (LeAnTeX, PILean) are checked with
 them, as they are linked with them. Every program root declares `main`, so each is imported in
 an environment of its own, in a child process (`--group`): an imported environment stays mapped
 until its process ends.

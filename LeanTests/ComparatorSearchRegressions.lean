@@ -227,7 +227,7 @@ def p3Tests (check : Check) : IO Unit := do
   let d0 := { d0 with buf := d0.buf.setCursor ⟨3, 2⟩, codeActions := some (3, 0, #[ca]) }
   let g : State := { (State.ofDoc d0 140 40) with isGui := true }
   let g :=
-    { g with engineLabel := "supervised idle (pid 60204) rss=5482M", kernelLabel := "kernel: cpp" }
+    { g with engineLabel := "supervised idle (pid 60204) rss=5482M" }
   let g := { g with checkLabel := "check: -" }
   let g :=
     { g with prefs := { g.prefs with chrome := { g.prefs.chrome with statusItems := true } } }

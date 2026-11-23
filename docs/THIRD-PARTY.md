@@ -11,7 +11,7 @@ What ships, checked against a built `dist/IDEiL.app` (`otool -L`, `nm`, `find Co
 - `Contents/MacOS/IDEiL` and `Contents/MacOS/ideil-engine`: system frameworks and `libc++` /
   `libSystem` only, no bundled dylib (raylib is linked statically; `Contents/Frameworks/` exists
   only for a build linked to raylib's dylib); the Lean runtime and libraries, mimalloc, libuv, GMP,
-  lean4lean, raylib with GLFW, stb, QOI, sdefl, sinfl and rprand are compiled in (sections below);
+  raylib with GLFW, stb, QOI, sdefl, sinfl and rprand are compiled in (sections below);
 - `Contents/Resources/`: `IDEiL.icns`, `logo.png` and `file-icons.bin` (IDEiL's own pictures, drawn at build time by PILean), `codicon.ttf` (Codicons),
   `Credits.html` (the About panel, IDEiL's text naming every component), `katex/` (KaTeX's fonts and its
   licence), `licenses/` (the licence texts: `vendor/licenses/`, see its `README.md`),
@@ -417,14 +417,6 @@ here.
     the toolchain's files; `vendor/licenses/` has them from the projects' repositories
     (2026-11-12; the exact versions the toolchain links are not pinned there).
 - Modifications: none. Ships in: both executables.
-
-## lean4lean (the in-process kernel route)
-
-- Files: not vendored in git; `scripts/bootstrap.sh` clones <https://github.com/digama0/lean4lean> into
-  `vendor/lean4lean` at upstream commit `67f63b0` and applies `vendor/patches/lean4lean.patch` (IDEiL's
-  changes: toolchain v4.35.0, the primitive recognizer, no Batteries; `vendor/README.md`).
-- Copyright: the lean4lean authors. Licence: Apache License 2.0 (its `LICENSE`).
-- Modifications: the patch above. Ships in: both executables (compiled Lean, `Lean4Lean.*`).
 
 ## raylib, with GLFW and its single-header libraries (statically linked)
 

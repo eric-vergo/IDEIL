@@ -37,8 +37,7 @@ def tui (bar : Bool) (engine : String := "supervised idle") : State :=
   let s : State := { docs := #[d], cols := 80, rows := 24 }
   -- the engine's report as the bridge sends it and records it
   let s := s.reported
-    { engineLabel := some engine, engineRun := some .ready, kernelRun := some .inline,
-      gen := some d.editGen }
+    { engineLabel := some engine, engineRun := some .ready, gen := some d.editGen }
   let s := { s with prefs := { s.prefs with statusBar := bar } }
   ((s.withBar none).withChrome none).ensureVisible
 
@@ -98,8 +97,7 @@ def tabStates (check : Check) : IO Unit := do
   let withLabel (l : String) (ds : Array Diag := #[]) : State :=
     -- a report as the bridge records it (`LeanTests.Support.report`)
     ((base.reported
-      { engineLabel := some l, engineRun := some (runOf l), kernelRun := some .inline,
-        gen := some base.docs[0]!.editGen }
+      { engineLabel := some l, engineRun := some (runOf l), gen := some base.docs[0]!.editGen }
       ).setDiagnostics ds)
   let st (s : State) (i : Nat := 0) : Option TabCheck := s.tabCheck? i
   -- Lean's inline kernel alone is the weaker positive state, never `passed`
@@ -142,11 +140,11 @@ def tabStates (check : Check) : IO Unit := do
   let w (s : State) := (List.range s.docs.size).map s.pxTabW
   check "tab check (GUI): a Lean tab keeps its width as its check goes on"
     (w (withLabel "supervised ⟳ L4") == w s && w s == w (withLabel "supervised idle")) ""
-  -- the hover of the active tab: the state and the engine, kernel and check items
-  let tip := PxTargets.tabCheckTip { s with kernelLabel := "kernel: cpp" } 0
+  -- the hover of the active tab: the state and the engine and check items
+  let tip := PxTargets.tabCheckTip { s with checkLabel := "check: running" } 0
   check "tab check (GUI): the hover says the state and what the hidden bar said"
     (tip.any fun t => (t.splitOn "2 errors, 1 warning").length > 1 &&
-      (t.splitOn "supervised idle").length > 1 && (t.splitOn "kernel: cpp").length > 1)
+      (t.splitOn "supervised idle").length > 1 && (t.splitOn "check: running").length > 1)
     s!"{tip}"
   check "tab check (GUI): the hover is the tab's named target"
     ((PxTargets.targets s).any (·.1 == "tab.check:0")) ""

@@ -122,8 +122,8 @@ The layers, with the number of modules in each and of imports along each allowed
 
 : `Ideil.Kernel`, {api}`Ideil.Engine`
 
-  The kernel route and the verified re-check; the engine interface and its three implementations,
-  which hand the kernel what they elaborated. {ref "arch-kernel"}[Kernel Checks],
+  The verified re-check by con-leche; the engine interface and its three implementations, which
+  hand the re-check what they elaborated. {ref "arch-kernel"}[Kernel Checks],
   {ref "arch-engine"}[The Engines].
 
 : `Ideil.Project`

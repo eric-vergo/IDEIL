@@ -42,7 +42,7 @@ The parts, bottom first:
 * `State/Frame.lean`: find and abbreviation decorations, enclosing symbols, `prepareFrame`.
 * `State/Problems.lean`: the Problems tab's rows, the outline's empty text.
 
-The engine fields (`engineLabel`, `kernelLabel`, `checkLabel`, `diagnostics`, `goalsText`) are
+The engine fields (`engineLabel`, `checkLabel`, `diagnostics`, `goalsText`) are
 owned by the engine integration (`Ideil.UI.EngineBridge`), which feeds them in through
 `State.applyEngineUpdate`.
 -/

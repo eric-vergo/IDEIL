@@ -9,8 +9,9 @@ import Lean
 
 Planted for the proofs check's self-test: with the kernel's type check switched off, a helper
 theorem with a false statement is added to the environment and a documented theorem rests on it.
-The build passes and the axioms are the standard ones (none), so only the kernel replay of the
-built module (`leanchecker`) and the source scan can refuse it.
+The build passes and the axioms are the standard ones (none), so only the second checker's check
+of an export of the module (con-leche, `scripts/proofs-check.sh`) and the source scan can refuse
+it.
 -/
 
 namespace ProofsPlanted.SkipKernel

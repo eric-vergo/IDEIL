@@ -381,11 +381,12 @@ def kernelReturn (check : Check) : IO Unit := withTempDir fun tmp => do
       version := 1, coveredThroughLine := 1, complete := true }
   let br ← EngineBridge.new { kind := .supervised, checker := .off } b
   let hk := EngineBridge.hooks br
-  -- A's kept engine, holding the text of its tab, with the view state of when it was left
+  -- A's kept engine, holding the text of its tab at its generation, with the view state of when it
+  -- was left
   let eng : Engine := { nullEngine with declStatus := pure (some ds) }
   LeanTests.Support.keptEngine br a.toString eng (some a) fun guard =>
     { kind := .supervised, root := none, text := EngineBridge.stateText sA,
-      snap := some (keptSnap a #[]), guard }
+      gen := some sA.docs[0]!.editGen, snap := some (keptSnap a #[]), guard }
   try
     hk.onOpen sB
     discard <| hk.poll sB

@@ -16,7 +16,7 @@ in its own process so that the parent (`Ideil.Engine.Supervised`) can reclaim it
 ending it, since imported environments are never freed inside a process.
 
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--plugin L]* [--options JSON]
-                         [--src-root R]* [--skip-kernel-tc] [--interp] [--goal-timeout MS]
+                         [--src-root R]* [--interp] [--goal-timeout MS]
 
 `--plugin` and `--options` carry what `lake setup-file` reports under `plugins` and `options`
 (the project's plugin libraries and its lakefile's `leanOptions`), which Lean's own file worker
@@ -64,8 +64,6 @@ structure Args where
   options : String := "{}"
   /-- Source roots for go to definition (`--src-root`, repeatable; `Ideil.Engine.SrcPath`). -/
   srcRoots : Array System.FilePath := #[]
-  /-- Skip the kernel's type check of declarations (`--skip-kernel-tc`). -/
-  skipKernelTC : Bool := false
   /-- Turn on the `#eval` display through IDEiL's IR interpreter (`--interp`,
   `Embedded.interpDisplay`). -/
   interp : Bool := false
@@ -84,7 +82,6 @@ def parseArgs (a : Args) : List String → Except String Args
     | .ok _ => parseArgs { a with options := j } rest
     | .error e => .error s!"bad --options ({e})"
   | "--src-root" :: p :: rest => parseArgs { a with srcRoots := a.srcRoots.push p } rest
-  | "--skip-kernel-tc" :: rest => parseArgs { a with skipKernelTC := true } rest
   | "--interp" :: rest => parseArgs { a with interp := true } rest
   | "--goal-timeout" :: t :: rest =>
     match t.toNat? with
@@ -100,7 +97,6 @@ def Args.toList (a : Args) : Array String := Id.run do
   for p in a.plugins do out := out ++ #["--plugin", p.toString]
   if a.options != "{}" then out := out ++ #["--options", a.options]
   for p in a.srcRoots do out := out ++ #["--src-root", p.toString]
-  if a.skipKernelTC then out := out.push "--skip-kernel-tc"
   if a.interp then out := out.push "--interp"
   out ++ #["--goal-timeout", toString a.goalTimeoutMs]
 
@@ -201,7 +197,6 @@ def query (eng : Engine) : Req → IO Resp
   | .goalsStructuredAt pos w spans => return .structured (← eng.goalsStructuredAt pos w spans)
   | .declStatus => return .declStatus (← eng.declStatus)
   | .auditDecls => return .audit (← eng.auditDecls)
-  | .kernelCheck => return .kernel (← eng.kernelCheck)
   | .verify checker t => return .verdict (← eng.verify checker t)
   | .hoverGoalTerm pos g part line col w =>
     return .goalHover (← eng.hoverGoalTerm pos g part line col w)
@@ -223,7 +218,7 @@ partial def serve (permit : Ideil.Rt.Permit .engine) (a : Args) (pid : Nat)
     (extra : Req → Option (IO Resp) := fun _ => none) : IO Unit := do
   if (← Ideil.Rt.TestHooks.get .fault) == some "worker-hang-hello" then
     IO.sleep (← Ideil.Rt.TestHooks.nat .faultHangMs 60000).toUInt32
-  let eng ← Embedded.create permit a.goalTimeoutMs a.skipKernelTC (searchPath := a.searchPath)
+  let eng ← Embedded.create permit a.goalTimeoutMs (searchPath := a.searchPath)
     (dynlibs := a.dynlibs) (srcRoots := a.srcRoots) (options := a.leanOptions)
     (plugins := a.plugins)
   Embedded.interpDisplay.set a.interp

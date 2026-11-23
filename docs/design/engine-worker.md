@@ -2,7 +2,7 @@
 
 An *engine* is what runs Lean for IDEiL: it elaborates one document and answers questions about it
 (diagnostics, goals, hovers, definitions, completions, semantic tokens, the outline, references,
-renames, declaration status, code actions, kernel checks). `Ideil.Engine.Engine`
+renames, declaration status, code actions, re-checks by the second checker). `Ideil.Engine.Engine`
 (`Ideil/Engine/Types.lean`) is one interface, a structure of `IO` closures; three implementations
 differ in where Lean runs:
 
@@ -134,7 +134,7 @@ retrying (`effKind`).
 and serves one request per line on standard input:
 
     ideil-engine --serve [--search-path P]* [--dynlib D]* [--plugin L]* [--options JSON]
-                         [--src-root R]* [--skip-kernel-tc] [--interp] [--goal-timeout MS]
+                         [--src-root R]* [--interp] [--goal-timeout MS]
 
 The parent resolves the project once and passes the result as arguments (`Worker.Args.toList`), so the
 worker never runs Lake. Mutations (`openDoc`, `update`) run inline on the reader thread, in order;
@@ -191,7 +191,7 @@ worker's output, resolves request promises and folds pushes into refs; one stder
 20 lines (and notes a stack-overflow report); one waiter task reaps the child. A request to a dead
 worker is refused at once (`no worker`), so the caller gets its default without waiting. Queries time
 out after `queryTimeout` = 2 × goal timeout + 2 s (the worker can wait once for the processor hand-off
-and once for the request); `waitIdle t` waits `t + 2 s`; the kernel check and `verify` wait
+and once for the request); `waitIdle t` waits `t + 2 s`; the re-check and `verify` wait
 `IDEIL_WORKER_KERNEL_TIMEOUT_MS` (default 600,000 ms; `verify` adds its own timeout). A timeout drops
 the promise, and a late answer is ignored. `mutLock` serialises every mutation and respawn, because the
 UI thread and the watchdog both respawn.

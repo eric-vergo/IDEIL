@@ -92,7 +92,7 @@ it shows.
   the toolchain (name, `lean --version`, the hashes of its key files, among them the runtime libraries the
   shared-runtime worker loads); the hash of `lake-manifest.json` and the revisions of the Lake packages pinned by
   git; the packages the bundled blueprint generator is built from (the revisions of
-  `generator/lake-manifest.json`); the vendored dependencies (lean4lean's commit and patch hash, and KaTeX,
+  `generator/lake-manifest.json`); the vendored dependencies (KaTeX,
   Codicons, the VS Code theme and the licence texts as tree hashes); raylib (version and the pinned files'
   hashes); the C compiler, the linkers and the SDK the GUI was linked against (read from its link response file,
   with the hash of its `SDKSettings.json`); the manual (the docs build's fingerprint and the manual's
@@ -180,7 +180,7 @@ of an app".
 ### Two builds compared
 
 `tests/build/rebuild-compare.sh` clones the checkout's commit into a scratch folder (local, no network) with
-copies of this checkout's Lake packages and lean4lean without their build folders, builds every binary the
+copies of this checkout's Lake packages without their build folders, builds every binary the
 bundle ships there under a scratch `HOME`, builds them here, and compares their normalised hashes, naming each
 difference. Identical binaries show that the build depends on neither the folder nor the account it ran in.
 `--compare A B` compares two build folders.

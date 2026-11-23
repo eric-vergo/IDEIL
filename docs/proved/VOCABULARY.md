@@ -38,47 +38,60 @@ the fork's changes are meant for upstream) or `pilean:` (the PILean image librar
   checked by a second checker: WHY" (`Ideil/UI/State/TabCheck.lean` `TabCheck.describe`); never "proved",
   "checked", "accepted" or a tick.
 
-## 2. Accepted by Lean's kernel while it was elaborated (`kernel: cpp`)
+## 2. Accepted by Lean's kernel while it was elaborated (no word)
 
 - **Claim.** When the declaration was added to the environment, Lean's own kernel (C++, in the elaborating
   process) type-checked it.
-- **Established by.** Elaboration with the kernel route `cpp`, the default (`IDEIL_KERNEL`; the label
-  `Ideil/UI/EngineBridge/Ops.lean` `initialKernelLabel`). Nothing in IDEiL repeats it.
+- **Established by.** Elaboration, as the language server elaborates: Lean's kernel is always on in IDEiL's
+  engines. Nothing in IDEiL repeats it, and IDEiL shows nothing of its own for it: no mark, no status item, no
+  hover.
 - **Trusts.** The kernel in the toolchain binary; the process it runs in, which also runs the project's
   metaprograms; the compiled modules (`.olean`) of every import, which are loaded and not checked again;
   the options in force.
 - **How it can be wrong.** A kernel bug; the kernel switched off for a declaration (item 1); an imported
   `.olean` that is not the honest build of its source.
-- **The word names a route, not a per-declaration fact.** IDEiL does not know, per declaration, whether the
-  kernel saw it. A file that uses `debug.skipKernelTC` for one declaration still shows `kernel: cpp`. No mark
-  and no hover words the route as a verdict.
-- **Words.** `kernel: cpp`; with `IDEIL_KERNEL=skip` the bar says `kernel: NONE`, and the tab shows `K-` until
-  the re-check accepted the saved text, then `✓✓` with a hover that names what was skipped
-  (`Ideil/UI/State/TabCheck.lean` `State.kernelOf`, `KernelSays.none?`).
+- **Not a per-declaration fact.** IDEiL does not know, per declaration, whether the kernel saw it: a file that
+  uses `debug.skipKernelTC` for one declaration shows nothing different while it is edited. Only the re-check
+  (item 3) notices, after a save.
+- **Words.** None.
 
 ## 3. Accepted by a second checker
 
-Two routes run inside IDEiL and have different marks; a third, stronger kind of check is named but not run.
+One check runs inside IDEiL, con-leche on an export after a save; a stronger kind of check is named but not
+run.
 
 | Route | What is checked | By what | Trusts | Does not cover |
 |---|---|---|---|---|
-| The re-check on save (on by default; `IDEIL_CHECKER` = `con-leche`, `leanchecker` or `off`; `Ideil/Kernel/Verify.lean` `check`) | the file's own constants **and their whole dependency closure** (imported constants of Mathlib and of Lean's own library included), exported from the engine's memory as NDJSON with the toolchain's exporter (`exportNdjson`, `LeanExport`) | `con-leche --verified --jobs=2 FILE` (default) or `leanchecker --from-export FILE`, programs of IDEiL's toolchain, in a separate process; the program must have the size and SHA-256 IDEiL's build recorded (below) | the exporter, which runs in the engine's process on the environment the elaborator built; the checker program | that the exported terms are what the source text means (that is the elaborator's work); declarations of the imports that the file does not use |
-| The lean4lean replay (`IDEIL_KERNEL=lean4lean`, `Ideil/Kernel/Route.lean` `check`, `checkKernelEnvs`) | the constants each command of the open file added, in order, into a mirror of the environment that **starts from the imported one** | lean4lean (Lean's kernel written in Lean), compiled into IDEiL from a pinned and patched source (`vendor/README.md`), inside the engine's process | that source and its port to Lean 4.35; the same process; the imports' compiled modules, from which the replay starts | **imported constants**: they are taken as given |
-| `leanchecker --fresh <module>`, `lake comparator` | a module with all its imports, from the compiled modules or from a sandboxed build | Lean's kernel in a fresh process; with `--paranoid` further checkers | those checkers; for `lake comparator` its sandbox (`bwrap`, Linux) | **not run by IDEiL**; the manual names them as the stronger checks |
+| The re-check on save (on by default; `IDEIL_CHECKER` = `con-leche` or `off`; `Ideil/Kernel/Verify.lean` `check`) | the file's own constants (without unsafe ones and `partial` definitions, which no safe declaration can use) **and their whole dependency closure** (imported constants of Mathlib and of Lean's own library included), exported from the engine's memory as NDJSON with the toolchain's exporter (`exportNdjson`, `LeanExport`), written to a private folder and read back (`census`) | `con-leche --verified --jobs=N FILE`, the toolchain's checker written in Lean, in a separate process; a private copy of the program's bytes, which must have the size and SHA-256 IDEiL's build recorded (below); its answer read by `judge` | the exporter, which runs in the engine's process on the environment the elaborator built; con-leche's build (compiler, runtime, arithmetic library), outside its theorem | that the exported terms are what the source text means (that is the elaborator's work); declarations of the imports that the file does not use |
+| `lake comparator` | a challenge and a solution from a sandboxed build | Lean's kernel in a fresh process; with `--paranoid` further checkers | those checkers; its sandbox (`bwrap`, Linux) | **not run by IDEiL**; the manual names it as the stronger check |
 
-- **The checker programs are pinned.** While IDEiL is compiled, `Ideil/Kernel/CheckerPins.lean` records the size
-  and SHA-256 of `con-leche` and `leanchecker` beside the `lean` that compiles it (`checkerPins`, the term
-  `build_checker_pins%`). Before a run `Ideil/Kernel/Verify.lean` `pinProblem?` compares the program it is about
-  to run with its pin (once per path, size and modification time). A missing checker, a toolchain whose build
-  recorded no pin, or a program that differs gives the outcome `unavailable` with the reason: the tab shows the
-  dash with "no second checker on this route (REASON)" (`CheckRun.notRun?`), never a tick. In the test build
-  only, a test hook names a folder of stand-in checkers, which are not compared.
-- **How it can be wrong.** A bug shared by the kernel and the second checker; an exporter that does not export
-  what the environment holds; for both routes inside IDEiL, anything that controls the engine's process (the
-  project's own metaprograms run in that process, item 1). `con-leche` declines (exit 2) a file that uses
-  `sorryAx`; a decline is "not re-checked", never a pass and never a failure (`Ideil/UI/EngineReport.lean`
-  `CheckRun.declined`, `CheckRun.qualifier?`). A kernel accepts an `axiom` without a proof, so an acceptance
-  says nothing about axioms (items 4 and 5).
+- **Why con-leche.** Its `--help` states the theorem its verified mode is about: "a file that declares a theorem
+  of type False is never accepted in this mode" (`ConLeche.no_False_declaration`, `ConLeche/MainTheorem.lean`,
+  the 4.35.0 program), proved through a model of the checked environment (`ConLeche.model_exists`). What the
+  theorem does not cover is in `docs/design/second-checker.md`, "Why con-leche".
+- **The rule of its answer** (`Ideil/Kernel/Verify.lean` `judge`, by the exit code first and the wording
+  second). Exit 0 is an acceptance only with con-leche's line "accepted N declarations" and N at least the
+  declaration records IDEiL wrote, after IDEiL read the export back and found a record of every judged
+  constant and a complete last line (con-leche itself exits 0 on an empty export, on one of only the metadata
+  line and on one cut at a line boundary); exit 1 is a rejection only with its wording `invalid:` (with an
+  uncaught exception, such as a missing file, it is an error); exit 2 is a decline; exit 3 is "no answer"
+  (a usage or parse error, or its fuel ran out on a proof Lean's kernel accepted), shown as "con-leche gave no
+  answer: …"; anything else is an error. Only an acceptance is positive.
+- **The checker program is pinned.** While IDEiL is compiled, `Ideil/Kernel/CheckerPins.lean` records the size
+  and SHA-256 of `con-leche` beside the `lean` that compiles it (`checkerPins`, the term
+  `build_checker_pins%`). Before each run `Ideil/Kernel/Verify.lean` `stageChecker` reads the program once,
+  compares those bytes with the pin, and runs a copy of exactly those bytes from the run's private folder
+  (mode 0700). A missing checker, a toolchain whose build recorded no pin, or a program that differs gives the
+  outcome `unavailable` with the reason: the tab shows the dash with "no second checker on this route
+  (REASON)" (`CheckRun.notRun?`), never a tick. What stays open: a process running as the same user could
+  replace the copy between its write and its start. In the test build only, a test hook names a folder of
+  stand-in checkers, which are not compared.
+- **How it can be wrong.** A bug in con-leche's build, which its theorem does not cover; an exporter that does
+  not export what the environment holds; anything that controls the engine's process (the project's own
+  metaprograms run in that process, item 1). con-leche declines (exit 2) a file that uses `sorryAx` or an axiom
+  outside its own basis (an `axiom` the file declares, the one `native_decide` adds); a decline is "not
+  re-checked", never a pass and never a failure (`Ideil/UI/EngineReport.lean` `CheckRun.declined`,
+  `CheckRun.qualifier?`); so is a missing answer (`CheckRun.noAnswer`).
 - **The re-check is asked for by a save, and by a new run of the engine.** It runs after a save from IDEiL,
   and whenever a file's check ends without errors for the first time after the file was opened or after its
   engine started again (Restart Engine, an import built again, a worker the engine replaced; with the
@@ -91,23 +104,18 @@ Two routes run inside IDEiL and have different marks; a third, stronger kind of 
 - **Words of the re-check.** `check: con-leche ✓ N (T ms)`; on a tab the double tick `✓✓` in the success
   colour; in a declaration's message "accepted by a second checker" (`Ideil/UI/RunMouse.lean`
   `declStatusText`). These belong to the re-check alone.
-- **Only the followed tab.** The tick, the ring and the dash are shown only for the followed tab: the
+- **Only the followed tab.** The tick and the dash are shown only for the followed tab: the
   active tab of the focused editor group, whose engine is read on every poll (`State.follows`,
   `State.verdictOf`). Every other tab, hidden or shown in the other group, reads its engine's finished check
   as `seen` (`EngineRun.seen`, `TabCheck.seen`): a dim dot `·`, never the success colour, with the words "No
   errors or warnings when this tab was last in front. A tab that is not in front is not confirmed: it is
   checked again when it is shown". Those words claim a past state and nothing about now. Errors, warnings
-  and a kernel's rejection are shown on any tab.
-- **Words of the lean4lean replay.** It does not cover imported constants, so a passed replay never shares
-  the re-check's words: `kernel: lean4lean replayed N (imports as given)` (`Ideil/UI/View/StatusBar.lean`
-  `replayWords`), `K+` or a ring on the tab (`TabCheck.replayed`), a ring beside the declaration
-  (`UIKernelState.replayed`), "replayed by lean4lean (constants from imported modules taken as given)" in its
-  message, none of them in the success colour. With the re-check also on and accepting, the tab shows `✓✓`:
-  that mark is the re-check's. Test: `tests/pty/test_verdict_currency.py`
-  `test_replay_of_own_declarations_is_not_the_double_tick` (a theorem proved from a forged constant of an
-  import, with the re-check off: `K+`, never `✓✓`).
+  and the re-check's rejection are shown on any tab.
+- **What the export covers.** A theorem proved from a constant an import forged with Lean's kernel switched
+  off for it is rejected: the export holds that constant (`tests/pty/test_verdict_currency.py`
+  `test_forged_import_is_rejected_by_the_recheck`: `K✗`, no tick anywhere).
 - **One word kept on purpose.** The feature is called "the verified re-check" in the manual and in some tab
-  hover lines ("Rejected by the kernel: the verified re-check: …"); "verified" names the checker's mode
+  hover lines ("Rejected by the re-check: the verified re-check: …"); "verified" names the checker's mode
   (`con-leche --verified`), and no label that states an outcome uses it alone (`OPEN-CHOICES.md`, item 11).
 
 ## 4. Free of `sorry`
@@ -205,8 +213,7 @@ item, from `ProjectInfo.warning?` and `ProjectInfo.check?`; design: `docs/design
   (`TabCheck.noProject`). The gutter shows errors, `sorry` and warnings, and neither the dash nor the tick, a
   second checker's acceptance included (`Ideil/UI/Chrome.lean` `declMark`). The status bar's engine item reads
   `idle [no project settings]` in the warning slot (or `⟳ [awaiting Lake]` while Lake's answer is to come), and
-  a kernel or check label that would carry `✓` reads `kernel: - (no project settings)` or
-  `check: - (no project settings)` (`StatusBar.lean` `withoutTick`). `ideil-engine` queries print two
+  a check label that would carry `✓` reads `check: - (no project settings)` (`StatusBar.lean` `withoutTick`). `ideil-engine` queries print two
   `project:` lines and exit with status 3; `--check` gives no verdict (exit 3).
 - **Tests.** `tests/pty/test_project_settings.py` (the real terminal UI: an import edited and not rebuilt in a
   project with `autoImplicit = false`, a slow lookup on both engines, a folder trusted while the editor runs,
@@ -230,11 +237,11 @@ outside the project.
 
 | Route | When | No errors (1) | Kernel inline (2) | Second checker (3) | Declaration marks in the gutter | Imports watched | Strongest tab mark |
 |---|---|---|---|---|---|---|---|
-| Supervised engine, shared-runtime worker (`ideil-engine-rt`; the default) | project on 4.35.0, the toolchain's runtime libraries match the ones IDEiL was built with (`Ideil/Engine/SharedRuntime.lean` `verify`) | yes | `cpp` (or `skip`) | the re-check on save; the lean4lean replay if chosen | yes | yes: the worker lists the `.olean` files it imported (`Engine.inputs`) | `✓✓` |
+| Supervised engine, shared-runtime worker (`ideil-engine-rt`; the default) | project on 4.35.0, the toolchain's runtime libraries match the ones IDEiL was built with (`Ideil/Engine/SharedRuntime.lean` `verify`) | yes | yes, no word | the re-check on save | yes | yes: the worker lists the `.olean` files it imported (`Engine.inputs`) | `✓✓` |
 | Supervised engine, built-in worker (`ideil-engine` as the worker process) | the same, when the runtime libraries differ (an automatic fallback, with a message) or `IDEIL_WORKER_RUNTIME=builtin` | yes | as above | as above | yes | yes | `✓✓` |
 | Embedded engine (Lean inside IDEiL's own process; `IDEIL_ENGINE=embedded`) | on request; refuses a file whose imports bring precompiled code it cannot load (`Ideil/UI/EngineBridge/Config.lean` `createEngine`) | yes | as above | as above | yes | yes (`Ideil/Engine/Embedded.lean` `inputs`) | `✓✓` |
-| External engine, plain `lean --server` (route `plain`) | project on another installed toolchain (for example 4.34.1) | yes | the project toolchain's own kernel, inline (`KernelRun.inline`) | none: `check: n/a (Lean v4.34.1)` (`Ideil/Engine/External/Limits.lean` `checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (v4.34.1)" |
-| External engine on IDEiL's own toolchain (`lean --server` of Lean 4.35.0) | project on 4.35.0 when the file has more than 10,000 lines (`IDEIL_EMBEDDED_MAX_LINES`), has an `#eval` under `IDEIL_EVAL_GUARD=external`, the embedded engine is past its import cap, or `IDEIL_ENGINE=external` (`Ideil/UI/EngineBridge/Config.lean` `guardEngine`) | yes | Lean's own kernel, inline (`KernelRun.inline`) | none: `check: n/a (external)` (`checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (external)" |
+| External engine, plain `lean --server` (route `plain`) | project on another installed toolchain (for example 4.34.1) | yes | the project toolchain's own kernel, no word | none: `check: n/a (Lean v4.34.1)` (`Ideil/Engine/External/Limits.lean` `checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (v4.34.1)" |
+| External engine on IDEiL's own toolchain (`lean --server` of Lean 4.35.0) | project on 4.35.0 when the file has more than 10,000 lines (`IDEIL_EMBEDDED_MAX_LINES`), has an `#eval` under `IDEIL_EVAL_GUARD=external`, the embedded engine is past its import cap, or `IDEIL_ENGINE=external` (`Ideil/UI/EngineBridge/Config.lean` `guardEngine`) | yes | Lean's own kernel, no word | none: `check: n/a (external)` (`checkLabel`; `CheckRun.unavailable`) | no (`Ideil/UI/EngineBridge/Poll.lean`: no declaration statuses on the external engine) | **no** (`InputsState.untracked`): its files are checked again only when a build IDEiL started ends | the dash `–`, "no second checker on this route (external)" |
 | External engine, lean-beam (route `beam`: `lean --server` with Beam's plugin) | project on Lean 4.36.0 or later whose toolchain carries the plugin (`Ideil/Engine/Beam.lean` `beamFrom`) | yes | as the plain server | none | no | no | the dash `–` |
 | External engine on IDEiL's own `lean` (route `missing`) | the project names a toolchain that is not installed, or its `lean-toolchain` cannot be read | yes, **with IDEiL's 4.35.0 Lean, outside the project** (run in `/`, so imports from the project are not found and Lake does not run) | inline | none | no | no | `L?`: the route's warning (`Ideil/Project/Engines.lean` `missingWarning`, `createExternal`) is the engine's `ProjectInfo.warning?`, so a clean finished check is `noProject` (the qualifier above); with errors, the errors |
 

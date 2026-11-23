@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # Released under Apache 2.0 license as described in the file LICENSE.
 # Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
-# Bootstrap IDEiL: the Lean toolchain, the test tooling and the vendored kernel checker.
+# Bootstrap IDEiL: the Lean toolchain and the test tooling.
 #   bash scripts/bootstrap.sh                   everything below
 #   bash scripts/bootstrap.sh --toolchain-only  only elan and the pinned toolchain
 # macOS: installs elan when missing, then the toolchain the checkout's lean-toolchain pins; elan's
 # default toolchain is left as it was (the checkout picks its own from lean-toolchain), and the
 # command that makes it the default is printed for those who want it. Installs the
 # Python test dependencies (pexpect, pyte). Linux x86_64 containers where lean-lang.org is blocked:
-# downloads the Lean tarball from GitHub into /opt/lean. Both: vendor/lean4lean cloned at a pinned
-# commit with vendor/patches/lean4lean.patch applied (the build needs it); and, when Node (`node` and
+# downloads the Lean tarball from GitHub into /opt/lean. Both: when Node (`node` and
 # `npm`, version 22) is on PATH, the npm packages of tests/harness (with the exec bit of node-pty's
 # spawn-helper) and Playwright with Chromium on macOS when missing. Without Node those two steps are
 # left out and said so: only the browser harness (tests/harness) and the comparison with VS Code
@@ -20,7 +19,7 @@
 # option; 1 when elan could not install the toolchain (said on stderr, and "Installed" is not
 # printed); otherwise the status of the first failing step (set -e).
 # Shell, not Lean: it runs before anything of IDEiL can be built and only orchestrates installers
-# (elan, pip, npm, curl, git).
+# (elan, pip, npm, curl).
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 TOOLCHAIN="$(tr -d '[:space:]' <"$HERE/lean-toolchain")"
@@ -90,13 +89,4 @@ else
   echo "Only the browser harness and the comparison with VS Code use them (brew install node@22, then run this again)."
 fi
 
-mkdir -p "$HERE/vendor"
-if [ ! -d "$HERE/vendor/lean4lean" ]; then
-  git clone --quiet https://github.com/digama0/lean4lean.git "$HERE/vendor/lean4lean"
-  # the patch is made against this commit
-  git -C "$HERE/vendor/lean4lean" checkout --quiet 67f63b0c818920dfaed2ad07ccff187a6a8fe1e3
-  if [ -s "$HERE/vendor/patches/lean4lean.patch" ]; then
-    (cd "$HERE/vendor/lean4lean" && git apply "$HERE/vendor/patches/lean4lean.patch")
-  fi
-fi
 echo "bootstrap done. On macOS elan provides lean/lake; on Linux: source scripts/env.sh"

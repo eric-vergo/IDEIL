@@ -57,7 +57,7 @@ def docIdentity (path : System.FilePath) : IO String := do
 structure Said where
   /-- The tab whose text the engine was handed (`EditorDoc.uid`). -/
   uid : Nat
-  /-- The engine, kernel and re-check items, each with the generation of that tab's text. -/
+  /-- The engine and re-check items, each with the generation of that tab's text. -/
   verdict : DocVerdict
   /-- The engine's own run number when this was said (`Engine.EngineStatus.run`): a statement
   of a process the engine has since replaced is none. -/

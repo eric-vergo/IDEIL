@@ -347,7 +347,7 @@ fi  # post
 if lane misc; then  # audit, comparator, unavailable modes, scenarios, failures
 # the usage text names every mode the module docstring lists
 "$bin" --no-such-flag >"$out/usage.out" 2>&1
-for m in --diags --watch --then --export --serve --header-cycles --kernel-check --hover-goal; do
+for m in --diags --watch --then --export --serve --header-cycles --check --hover-goal; do
   expect_line "usage names $m" "(^|[^-a-z])$m " "$out/usage.out"
 done
 # Comparator audit, <b>.audit.expected (embedded only; external prints unavailable)

@@ -192,17 +192,10 @@ editor_rows() {
     && r="$tmp/raw/off-checker" && {
     crop "$r/bar.png" "$dest/editor-10-checker-off-bar.png" $T $B
     crop "$r/hover.png" "$dest/editor-10-checker-off-hover.png" $T; }
-  p="$(project clean doubling)" && drive off-kernel "$p" "IDEIL_STATUS_BAR=on IDEIL_KERNEL=skip" \
-    && r="$tmp/raw/off-kernel" && {
-    crop "$r/bar.png" "$dest/editor-11-kernel-skip-bar.png" $T $B
-    crop "$r/hover.png" "$dest/editor-11-kernel-skip-hover.png" $T; }
-  p="$(project clean doubling)" && drive off-kernelwide "$p" "IDEIL_STATUS_BAR=on IDEIL_KERNEL=skip" \
-    && crop "$tmp/raw/off-kernelwide/hover.png" "$dest/editor-11-kernel-skip-hover-wide.png" 0,30,1600,330
-  p="$(project clean doubling)" && drive kernel-unsaved "$p" "IDEIL_STATUS_BAR=on IDEIL_KERNEL=skip" \
-    && crop "$tmp/raw/kernel-unsaved/unsaved_hover.png" "$dest/editor-11-kernel-skip-unsaved-hover.png" $T
-  p="$(project clean doubling)" \
-    && drive off-kernelchecker "$p" "IDEIL_STATUS_BAR=on IDEIL_KERNEL=skip IDEIL_CHECKER=off" \
-    && crop "$tmp/raw/off-kernelchecker/hover.png" "$dest/editor-11-kernel-skip-checker-off-hover.png" $T
+  p="$(project noanswer deep-decide)" && drive noanswer "$p" "IDEIL_STATUS_BAR=on" \
+    && r="$tmp/raw/noanswer" && {
+    crop "$r/bar.png" "$dest/editor-11-no-answer-bar.png" $T $B
+    crop "$r/hover.png" "$dest/editor-11-no-answer-hover.png" $T; }
   return 0
 }
 

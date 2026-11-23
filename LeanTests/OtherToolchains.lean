@@ -78,10 +78,8 @@ def messages (check : Check) : IO Unit := do
      Limits.routeTag "beam" "v4.36.0-rc2" == " [v4.36.0-rc2 · lean-beam]" &&
      Limits.routeTag "missing" "v4.99.0" == " [v4.99.0 not installed]" &&
      Limits.routeTag "own" "" == "") ""
-  check "limits: the kernel and check items name the toolchain, or say external"
-    (Limits.kernelLabel "v4.34.1" == "kernel: cpp (Lean v4.34.1)" &&
-     Limits.checkLabel "v4.34.1" == "check: n/a (Lean v4.34.1)" &&
-     Limits.kernelLabel "" == "kernel: cpp (external)" &&
+  check "limits: the check item names the toolchain, or says external"
+    (Limits.checkLabel "v4.34.1" == "check: n/a (Lean v4.34.1)" &&
      Limits.checkLabel "" == "check: n/a (external)") ""
   let plain := (Limits.banner "plain" "v4.34.1").getD ""
   check "limits: the plain route's banner: the version, what needs 4.35.0 and lean-beam"

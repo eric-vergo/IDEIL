@@ -180,8 +180,6 @@ structure Config where
   checker : Kernel.Verify.Checker := .conLeche
   /-- The verified re-check's time bound, in ms. -/
   checkTimeoutMs : Nat := 30000
-  /-- Who type-checks declarations in the embedded engine. -/
-  kernel : Kernel.Route.Mode := .cpp
   /-- The GUI shell (its key names in the bridge's messages, `KeyMap.keyName`). -/
   gui : Bool := false
   /-- What makes an engine of a kind for a path in place of `createEngine`'s own starts (`none`:
@@ -233,13 +231,13 @@ def embeddedRefusal? (info : Project.ProjectInfo) (precompiles : Bool := false) 
 
 /-- `createEngine` after its first check, whose permit (`permit`) the built-in engine and Lake's
 lookup of the file take; the worker and server starts get their gate here. -/
-private def createUngated (permit : Ideil.Rt.Permit .engine) (cfg : Config) (kind : EngineKind)
+private def createUngated (permit : Ideil.Rt.Permit .engine) (kind : EngineKind)
     (path : System.FilePath) : IO (Engine.Engine × Project.ProjectInfo) := do
   match kind with
   | .embedded =>
     -- show `#eval` results computed by `Ideil.Rt.Interp` (IDEIL_INTERP=off disables)
     Engine.Embedded.interpDisplay.set true
-    let (eng, info) ← Project.createEmbedded permit path (skipKernelTC := cfg.kernel.skipsCpp)
+    let (eng, info) ← Project.createEmbedded permit path
     let precompiles ← match info.ws? with
       | some ws => Project.workspacePrecompiles ws
       | none => pure false
@@ -252,7 +250,7 @@ private def createUngated (permit : Ideil.Rt.Permit .engine) (cfg : Config) (kin
   | .external => Project.createExternal permit path (gate := engineGate path)
   -- the worker shows `#eval` results the same way (`--interp`; it inherits IDEIL_INTERP)
   | .supervised =>
-    Project.createSupervised permit path (skipKernelTC := cfg.kernel.skipsCpp) (interp := true)
+    Project.createSupervised permit path (interp := true)
       (gate := engineGate path)
 
 /-- Create the engine of `kind` for `path`, Lake-project aware. Throws `Trust.refusal .engine`,
@@ -268,7 +266,7 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
   let permit ← engineGate path
   let (eng, info) ← match cfg.spawn? with
     | some f => f kind path
-    | none => createUngated permit cfg kind path
+    | none => createUngated permit kind path
   -- a text given to an engine is elaborated (in IDEiL's own process for the built-in engine): a
   -- file reloaded after its folder was replaced by a link to an untrusted one is refused too
   return ({ eng with

@@ -1,162 +1,179 @@
-# The second checker: re-check, replay, axioms and the Comparator audit
+# The second checker: con-leche after a save, axioms and the Comparator audit
 
-Elaborating a Lean file already runs Lean's kernel on every declaration, in the elaborating process. IDEiL adds
-checks that do not take that process's word: the **re-check on save**, which exports a file's declarations
-with everything they use and has a separate checker program check the export; the optional **lean4lean
-replay**, which replays a file's own declarations through a second kernel implementation; the **axioms per
-declaration**, read from the environment; and the **Comparator audit**, a drafting aid that compares a
-challenge file with a solution file. This note describes what each checks, by which program, from what input,
-and what stays trusted.
+Elaborating a Lean file already runs Lean's kernel on every declaration, in the elaborating process, as the
+language server does. IDEiL keeps that kernel on and claims nothing from it: no mark, no status item. It adds
+one check that does not take that process's word, the **re-check on save**: the file's declarations are
+exported with everything they use, and **con-leche**, a checker of the Lean toolchain, checks the export in a
+process of its own. Its acceptance is the only source of a positive mark in the editor (the double tick `✓✓`,
+the tick beside a declaration, `check: con-leche ✓ N`). Beside it IDEiL shows the **axioms per declaration**,
+read from the environment, and offers the **Comparator audit**, a drafting aid that compares a challenge file
+with a solution file. This note describes what each checks, by which program, from what input, and what stays
+trusted.
 
 The code:
 
-- `Ideil/Kernel/Types.lean`: the data (`ElabResult`, `Route.Mode`, `Route.Outcome`, `Verify.Checker`,
-  `Verify.Outcome`, `Verify.Verdict`), kept apart from the functions so that the engine interface and the
-  worker protocol can name and serialise them.
-- `Ideil/Kernel/Verify.lean`: the export and the checker run.
-- `Ideil/Kernel/CheckerPins.lean`: the size and SHA-256 of each checker program, recorded when IDEiL is built.
-- `Ideil/Kernel/Route.lean`: the kernel route and the lean4lean replay.
-- `Ideil/Engine/Types.lean` (`Engine.elabResult`, `Engine.kernelCheck`, `Engine.verify`, `Engine.declStatus`,
-  `Engine.auditDecls`) and `Ideil/Engine/Embedded/Status.lean`: what the engines hand the checks.
-- `Ideil/UI/EngineBridge/Kernel.lean`: the background tasks and the merge into the declaration marks.
+- `Ideil/Kernel/Types.lean`: the data (`ElabResult`, `Verify.Checker`, `Verify.Outcome`, `Verify.Verdict`),
+  kept apart from the functions so that the engine interface and the worker protocol can name and serialise
+  them.
+- `Ideil/Kernel/Verify.lean`: the export, the census of the export read back, the staged checker program, the
+  rule of the verdict (`judge`) and the labels.
+- `Ideil/Kernel/CheckerPins.lean`: the size and SHA-256 of con-leche, recorded when IDEiL is built.
+- `Ideil/Engine/Types.lean` (`Engine.elabResult`, `Engine.verify`, `Engine.declStatus`, `Engine.auditDecls`)
+  and `Ideil/Engine/Embedded/Status.lean`: what the engines hand the checks.
+- `Ideil/UI/EngineBridge/Kernel.lean`: the background task and the merge of its verdict into the declaration
+  marks.
 - `Ideil/UI/Diff.lean`, `Ideil/UI/RunDiff.lean`, `Ideil/Edit/Diff.lean`: the diff view and the audit.
-- `vendor/README.md`, `vendor/patches/lean4lean.patch`, `scripts/bootstrap.sh`: the pinned lean4lean.
 
-The manual's chapter `manual/Manual/Architecture/Kernel.lean` documents the modules; what each check
-establishes and trusts, for a reader of the marks, is `docs/proved/VOCABULARY.md` §3 and §5. How the results
-become marks, and how they are tied to one version of the text, is `proved-and-marks.md`.
+The manual's chapter `manual/Manual/Architecture/Kernel.lean` documents the modules; what the re-check
+establishes and trusts, for a reader of the marks, is `docs/proved/VOCABULARY.md` §3 and §5. How its verdict
+becomes marks, and how it is tied to one version of the text, is `proved-and-marks.md`.
 
 ## The problem
 
 Lean's kernel inside the elaborating process is the first check, and it is not independent of what it checks:
 the same process runs the project's macros, tactics and `initialize` blocks, and a file can keep a declaration
 from the kernel altogether (`set_option debug.skipKernelTC true` with `Lean.addDecl`). A user who wants more
-than one kernel's word needs a check that:
+than that process's word needs a check that:
 
 1. runs a different checker, in a different process, on a description of the declarations that does not
    depend on the elaborator's in-memory state being honest;
 2. covers what the declarations rest on, not only the declarations themselves, without re-checking a whole
    Mathlib import closure on every save;
 3. cannot be redirected to another program by the environment IDEiL runs in;
-4. says plainly when it did not run, declined, or ran out of time, and never turns any of those into an
-   acceptance.
+4. says plainly when it did not run, declined, gave no answer or ran out of time, and never turns any of those,
+   or an answer about less than the file, into an acceptance.
+
+## Why con-leche
+
+con-leche is a checker for Lean exports written in Lean and shipped in the toolchain's `bin/` (4.35.0 and
+4.36.0 alike). Its `--help` states the theorem its verified mode (`--verified`, the default, the mode IDEiL
+runs) is about: on the 4.35.0 program, "a file that declares a theorem of type False is never accepted in this
+mode" (`ConLeche.no_False_declaration`, `ConLeche/MainTheorem.lean`); the 4.36.0 program states it as "the
+environment env holds no constant whose type is False" for a stream the declaration fold accepts
+(`ConLeche.no_proof_of_False`). The help names the model the proof goes through (`ConLeche.model_exists`, about
+the fold `checkDecls`; "the graded model"), and says that a run with `--jobs` or `--progress` is covered as a
+run without them. Its unverified mode (`--trusted`) is outside the theorem, and IDEiL never runs it.
+
+What the theorem does not cover, and IDEiL therefore trusts when it shows an acceptance:
+
+- **the build of con-leche**: the theorem is about its Lean definitions; what runs is their compiled code, with
+  the Lean compiler, its runtime and the arbitrary-precision arithmetic library it links;
+- **the exporter**: `LeanExport` writes the export in the engine's process, on the environment the elaborator
+  built, beside the project's metaprograms; that the exported terms are what the source text means is the
+  elaborator's work;
+- **its prelude and pins**: every run installs con-leche's own prelude first (the help: "the five pinned basis
+  blocks (Eq, Nat, Empty, False, Quot) and the toolchain's Bool and And blocks"); a stream's copy that differs is
+  declined or rejected, as the help says.
+
+What it declines (exit 2, with its words): a **use** of `sorryAx` ("not implemented yet: use of the sorryAx
+axiom …"; a stream that only declares it is accepted, and installs nothing for it), any other axiom it does not
+take ("non-standard axiom", among them the one `native_decide` adds for each use and an `axiom` a file
+declares), a prelude declaration that differs from its own, and an inductive block whose shape its installer
+does not recognise.
+
+What it gives no answer to (exit 3): a usage error, an export it cannot parse (a file cut inside a line), and a
+proof its fuel cannot follow. Measured on both toolchains' programs: `theorem deep : build 100000 = 100000 :=
+by decide +kernel` (with `build` a structural recursion; `tests/fixtures/deep_decide.lean`), which Lean's
+kernel accepts, ends with "internal error: fuel exhausted: whnfCore … t=3.6s" (4.35.0) and exit 3. IDEiL says
+"con-leche gave no answer: fuel exhausted: whnfCore": no rejection, no acceptance.
+
+What stays with Lean's kernel only: the imported modules a project builds with `lake build` (their own
+declarations are checked when they are compiled; the re-check checks of them only what the open file uses), and
+every file of a project on another toolchain (the external engine: Lean's own server of that toolchain, which
+offers no in-process environment to export; the status bar says `check: n/a (Lean v4.34.1)`).
 
 ## The design
 
-### What the engines hand the checks
+### What the engines hand the check
 
 `Engine.elabResult` gives, once a version is fully elaborated, an `Ideil.Kernel.ElabResult`: the environment
-after the imports (`headerEnv`) and the environment after each command, with the command's line. The embedded
-engine reads it from its snapshot chain; the supervised engine runs both checks inside its worker process, so
-the environments never cross a process boundary (`Engine.kernelCheck`, `Engine.verify`). The external engine
-(`lean --server` of another toolchain) has no in-process environment and offers neither:
-`check: n/a (Lean v4.34.1)` and `kernel: cpp (Lean v4.34.1)` for a project on that toolchain, `check: n/a
-(external)` and `kernel: cpp (external)` on IDEiL's own (`Ideil/Engine/External/Limits.lean`).
+after the imports and the environment after each command. The embedded engine reads it from its snapshot
+chain; the supervised engine runs the re-check inside its worker process, so the environments never cross a
+process boundary (`Engine.verify`). The external engine offers no re-check (`check: n/a (external)` on IDEiL's
+own toolchain, `check: n/a (Lean v4.34.1)` for a project on that toolchain;
+`Ideil/Engine/External/Limits.lean`).
 
-### The re-check on save
+### The re-check
 
 `Ideil.Kernel.Verify.check` takes the environment after the last command and:
 
-1. names the file's own constants: every constant added after the imports (`localConstants`, stage 2 of the
-   constant map), auxiliary ones such as `match_1` and equation lemmas included;
+1. names the constants to judge (`judgedConstants`): every constant added after the imports, auxiliary ones
+   such as `match_1` and equation lemmas included, without the unsafe ones and the `partial` definitions
+   (`notJudged`; for instance the `_unsafe_rec` helper the compiler adds beside a structural recursion), which
+   Lean's kernel lets no safe declaration use. A file that declares none of them (only `example`s, say) is not
+   re-checked: `check: n/a (the file declares no constant for the re-check to check)`;
 2. exports them as NDJSON with the toolchain's own exporter (`LeanExport`, the code of `leanexport`):
    `dumpConstant` writes each constant together with every constant its type and value depend on, recursively,
    so the export holds the file's declarations **and their whole dependency closure**, imported constants of
    Mathlib and of Lean's own library included, and nothing else (`exportNdjson`). `dumpConstants` runs the same
-   steps as `LeanExport.dumpEnv` but starts from small hash maps, since `dumpEnv`'s default state is sized for
-   whole-library exports and costs about 0.4 s per call to allocate;
-3. writes the export to a fresh temporary directory and runs the checker on it (`runChecker`, 30 s by default,
-   `Config.checkTimeoutMs`; the child is killed at the limit):
-   - `con-leche --verified --jobs=2 FILE` (the default, `IDEIL_CHECKER=con-leche`): exit 0 accepts, 1 rejects,
-     2 declines (for instance a file whose proofs use `sorryAx`), anything else is an error;
-   - `leanchecker --from-export FILE` (`IDEIL_CHECKER=leanchecker`): Lean's C++ kernel on the same export, in a
-     new process starting from an empty environment; any non-zero exit is a rejection. Its verdict line carries
-     no count, so the badge shows the number of exported file constants;
-   - `IDEIL_CHECKER=off`: no check, `check: off`.
+   steps as `LeanExport.dumpEnv` but starts from small hash maps;
+3. writes the export into a fresh folder of mode 0700 (`Ideil.Rt.IO.createTempDir (mode := 0o700)`), reads the
+   file back and takes its census (`census`): the declaration records it holds (`def`, `thm`, `opaque`, `axiom`,
+   `inductive`, `quot` lines, con-leche's unit of count), the constants they name (an inductive record names its
+   types, constructors and recursors), and whether the file ends with a newline after a whole JSON line. It goes
+   on only when the export holds a record of every judged constant and is complete (`coverageProblem?`);
+   otherwise the verdict is an error, and no checker runs;
+4. stages the checker (below) and runs `con-leche --verified --jobs=N FILE` with every `DYLD_` variable of the
+   process unset, `N` half the machine's hardware threads, at most 8 and at least 2 (`jobsFor`), killed after
+   30 s (`Config.checkTimeoutMs`);
+5. judges the run (`judge`), by the exit code first and the wording second:
+   - **0** is an acceptance only when the output has con-leche's verdict line `con-leche: accepted N
+     declarations` with `N` at least the records IDEiL wrote. Measured on both programs: con-leche exits 0 on
+     an empty file, on a file of only the metadata line ("accepted 0 declarations") and on a file cut at a line
+     boundary (a smaller count). Exit 0 without the line, or with a smaller count, is an error, never a tick;
+   - **1** is a rejection only with con-leche's rejection wording (`con-leche: invalid: …`; the declaration it
+     names is read from its `[at theorem bad, …]` tag, `parseFailingDecl?`). Exit 1 with anything else, such
+     as "uncaught exception: no such file or directory", is an error;
+   - **2** is a decline: `check: skipped: the file uses sorry` for a use of `sorryAx` (`sorryLabel`), else
+     `check: declined: REASON`;
+   - **3** is no answer: `check: no answer: REASON`;
+   - anything else (for instance 134 when the runtime cannot create a thread) is an error, and the kill at the
+     time limit is a timeout.
 
-`check` never throws: every outcome, an exception while exporting included, is a `Verdict` with the outcome
-(`accepted`, `rejected`, `declined`, `error`, `timeout`, `unavailable`), the exit code, the count accepted, a
-one-line reason (`parseReason`), the declaration the checker names (`parseFailingDecl?`, from con-leche's
-`[at theorem bad, …]` tag), and the time spent exporting and checking. A decline for `sorryAx` is shown as
-`check: skipped: the file uses sorry` (`sorryLabel`): what the user needs to know is that nothing was
-re-checked. `ideil-engine --check FILE` prints the verdict line and exits with the checker's code (3 when no
-checker ran or the run gave no code, 4 for a timeout; `Verdict.exitCode`); `--export FILE` prints the NDJSON.
+   The reason is the first line that carries the wording the code calls for, else the first line that is not
+   one of con-leche's progress lines (`parseReason`, `informational`).
 
-The export runs in the engine's process (the worker, for the supervised engine), on the environment the
-elaborator built; the checker runs in a process of its own and reads only the file.
+`check` never throws: every outcome, an exception while exporting included, is a `Verdict` with the outcome,
+the exit code, the count accepted, the records written, the constants judged, a one-line reason and the times.
+`ideil-engine --check FILE` prints the verdict line and exits 0 accepted, 1 rejected, 2 declined, 3 no answer,
+an error or no checker, 4 a timeout (`Verdict.exitCode`); `--export FILE` prints the NDJSON; `--check-export
+EXPORT NAMES` judges an export another program wrote by the same rule (`checkExport`; the proofs gate's, below).
 
-### Which checker program counts
+### Which checker program runs
 
-The checkers are programs of the Lean toolchain's `bin/` (`con-leche`, `leanchecker`; the toolchain also ships
-`leanchecker-paranoid`, `con-ron`, `nanoda_bin`, `lean4lean` and `leanexport`, which IDEiL does not vendor).
 Which toolchain folder is IDEiL's own is decided at run time (`Ideil.Rt.sysroot`, which `LEAN_SYSROOT` can
-point elsewhere), so the folder could hold another program under the checker's name. IDEiL therefore records,
-while its own build compiles `Ideil/Kernel/CheckerPins.lean`, the size and SHA-256 of each checker beside the
+point elsewhere), so the folder could hold another program under con-leche's name. IDEiL therefore records,
+while its own build compiles `Ideil/Kernel/CheckerPins.lean`, the size and SHA-256 of the `con-leche` beside the
 `lean` that compiles it (the term elaborator `build_checker_pins%`, which hashes with `/usr/bin/shasum`), as a
-constant of the program (`Ideil.Kernel.checkerPins`). Before a run, `Verify.pinProblem?` compares the program
-about to run with its pin, once per file state (path, size, modification time); a missing checker, a toolchain
-whose build recorded no pin, and a program that differs all give `unavailable` with the reason, which the
-editor shows as "no second checker" and never as a tick. In the test build only, the hook `IDEIL_TOOLCHAIN`
-names a folder of stand-in checkers, which are not compared (`product-build.md`).
+constant of the program (`Ideil.Kernel.checkerPins`). Before each run `stageChecker` reads the program once
+(the bounded reader, one more byte than the pin's size at most), compares the bytes it read with the pin, writes
+those same bytes into the run's private folder, makes them executable for the user only, and runs that copy.
+A program that differs, a missing one and a build that recorded no pin give `unavailable` with the reason, which
+the editor shows as "no second checker" and never as a tick. In the test build only, the hook
+`IDEIL_TOOLCHAIN` names a folder of stand-in checkers, which are run where they are and not compared
+(`product-build.md`).
 
-### The kernel route and the lean4lean replay
+What remains open: between the write of the copy and its start, a process running as the same user could replace
+the file in the folder (mode 0700 keeps other users out, not the user's own processes, which `docs/SECURITY.md`
+does not defend against). Nothing between the comparison and the start reads the toolchain's file again.
 
-`Ideil.Kernel.Route.Mode` is chosen with `--kernel` or `IDEIL_KERNEL`:
-
-- `cpp` (default): Lean's C++ kernel checks each declaration as it is elaborated.
-- `lean4lean`: the elaborator runs with `debug.skipKernelTC := true`; once a version is elaborated, a
-  background task walks the per-command environments in order and replays the constants each command added
-  that the mirror lacks through lean4lean's `Lean4Lean.Replay.replay`, into a mirrored kernel environment that
-  starts from the imported one (`Route.check`, `checkKernelEnvs`). A rejected command is reported at its first
-  line, and the mirror then continues from the elaborator's environment after that command, so later commands
-  are still checked. lean4lean's own output is captured with `IO.FS.withIsolatedStreams`.
-- `skip`: `debug.skipKernelTC := true` and nothing else; the bar says `kernel: NONE`.
-
-The result, a `Route.Outcome`, counts the declarations replayed and the commands that added any, lists the
-rejected commands by line and records the lines whose constants were accepted (`okLines`), which the
-declaration marks use. Imported constants are **not** replayed: they come from the `.olean` files as loaded.
-That is why a passed replay is the state `K+` (a ring, dim, "imported constants taken as given") and never the
-double tick, which only the re-check gives (`TabCheck.replayed`, `UIKernelState.replayed`,
-`StatusBar.replayWords`).
-
-The replay runs after the whole version is elaborated rather than after each command's snapshot: it reuses the
-one `elabResult` hook and does not race the reporter.
-
-### lean4lean: pinned and patched
-
-lean4lean is a Lake path dependency (`require lean4lean from "vendor/lean4lean"`, `lakefile.lean`) on a clone
-that `scripts/bootstrap.sh` makes of `github.com/digama0/lean4lean` at commit
-`67f63b0c818920dfaed2ad07ccff187a6a8fe1e3` and patches with `vendor/patches/lean4lean.patch`. The clone is
-ignored by git; the patch is tracked, and `vendor/README.md` says how to regenerate it. The build manifests
-record the commit and the patch's hash (`build-manifests.md`). The patch:
-
-- sets the clone's toolchain to `leanprover/lean4:v4.35.0`;
-- adapts the primitive recognizer to Lean 4.35, where `Decidable` is a structure with the fields `decide` and
-  `reflects_decide`: the reflection of a decision procedure is `Bool.Reflects b p` with `Decidable.intro`, the
-  proofs of the `Nat.ble` and `Nat.beq` conditions are built by `Bool.casesOn` from lemmas that precede
-  `Nat.decLe` in the prelude, and `decide` is the structure projection `Decidable.decide`. Every check of the
-  recognizer is kept, and it stays structural;
-- removes the requirement on Batteries, replacing its `open private` command by a 40-line
-  `l4l_open private` (the module `Lean4Lean.Std.OpenPrivate`, which the patch adds) and its union-find by one
-  with fuel (`Lean4Lean.Std.UnionFind`). The `Lean4Lean` library and the `lean4lean` executable build;
-  `Lean4Lean.Theory`, `Lean4Lean.Verify` and the tests, which are proofs about lean4lean and not part of the
-  checker, do not build in this clone.
+The cost, measured on this machine (Apple M2 Ultra): the first start of a copy the system has not seen takes
+0.24 to 0.28 s, a second start of the same copy 0.00 to 0.01 s; the re-check of `tests/fixtures/ok.lean` (26
+records) takes about 0.3 s in all, most of it that first start.
 
 ### Axioms per declaration
 
 In the editor, each declaration's axioms come from `Lean.collectAxioms` on its constants, computed once per
 finished command (`Embedded.computeCmd`), carried in `UIDeclStatus.axioms` and used by the declaration's
 `sorry` status (`classify`) and by the audit. On Lean 4.35 `collectAxioms` answers for an imported declaration
-from the axiom table its module records when it is compiled, so the answer trusts the imported `.olean` files
-as Lean's inline kernel does. The class of an axiom is read from its name
-(`Ideil.Project.AutoBlueprintCore.axiomClass`: standard, sorry, compiler-trusted, other), which is also what
-IDEiL hands the site generator for each declaration of a site from code (`docs/proved/VOCABULARY.md` §5). On a
-generated site, the axioms behind a "proved" are walked from the terms of the loaded environment instead
-(`site-kernel-replay.md`).
+from the axiom table its module records when it is compiled, so the answer trusts the imported `.olean` files.
+The class of an axiom is read from its name (`Ideil.Project.AutoBlueprintCore.axiomClass`: standard, sorry,
+compiler-trusted, other), which is also what IDEiL hands the site generator for each declaration of a site from
+code (`docs/proved/VOCABULARY.md` §5). On a generated site, the axioms behind a "proved" are walked from the
+terms of the loaded environment instead (`site-kernel-replay.md`).
 
-The re-check's acceptance says nothing about axioms: a Lean kernel accepts an `axiom` without a proof, so an
-export holding `axiom evil : False` is accepted by `leanchecker`. The axioms are shown separately for that
-reason.
+con-leche declines any axiom outside its own pinned basis, so an export holding `axiom evil : False` is
+declined, not accepted (`tests/kernel/run.sh`, `axiom-not-acc`); the axioms are shown separately all the same.
 
 ### The Comparator audit and the diff view
 
@@ -179,34 +196,52 @@ being written; it is not the generated site's headline (`site-kernel-replay.md`)
   "printed" because two different terms can print alike.
 - **The diff view**: a read-only diff tab (`DocKind.diff`) with the challenge on the left, the solution on the
   right. The alignment (`Ideil.Edit.Diff.diffWith`) strips the common prefix and suffix and aligns the middle by
-  a longest common subsequence when the product of the two lengths is at most 4,000,000 (a `ByteArray`
-  direction table of that many bytes and one rolling row of lengths), else line by line, with the tab saying
-  "too large to align, compared line by line". The same tab serves "Git: Diff with HEAD" and "Compare: Active
-  File with…". A diff tab has no engine.
+  a longest common subsequence when the product of the two lengths is at most 4,000,000, else line by line, with
+  the tab saying "too large to align, compared line by line". The same tab serves "Git: Diff with HEAD" and
+  "Compare: Active File with…". A diff tab has no engine.
 
 The audit needs IDEiL's own engines (embedded or supervised); on the external engine, with the engine off or on
 a read-only file it says so and still opens the diff.
 
+### The proofs gate
+
+`scripts/proofs-check.sh` holds the theorems about IDEiL's code (`proofs/`) to the same checker: the constants
+the package's modules declare (`lake exe ideil-proofs-check --names`, without unsafe and `partial` ones) are
+exported with everything they use by the toolchain's `leanexport` (run by full path with `LEAN_SYSROOT` set, or
+it would start a `lean` from `PATH`; a panic of the exporter fails the step), and `ideil-engine --check-export`
+judges the export by the rule above. Its self-test requires the planted `ProofsPlanted.SkipKernel` (a theorem
+added with the kernel switched off) to be rejected and `ProofsPlanted.Clean` accepted. Measured on this
+machine: 1,855 constants judged, 12,972 records, a 111 MB export, accepted in 9.4 s at 8 workers.
+
 ### Stronger checks IDEiL does not run
 
-`leanchecker --fresh <module>` replays a module with its whole import closure in a fresh process, and
 `lake comparator` builds challenge and solution from source in a sandbox, compares their exports, checks the
-axioms and replays the solution (with `--paranoid` through further checkers). The second needs Linux
-(`bwrap`). IDEiL runs neither; the manual names them as the stronger checks.
+axioms and replays the solution; it needs Linux (`bwrap`). IDEiL does not run it; the manual names it as the
+stronger check.
 
 ## Alternatives considered
 
+- **A Lean-written replay of the file's own declarations in the editor's process**, as a second route beside
+  Lean's kernel. It takes the constants of imported modules as given, so a theorem proved from a forged
+  constant of an import passes it; the export to con-leche covers that constant, and a single checker gives one
+  meaning to the one tick. Rejected for con-leche alone.
+- **Lean's own `leanchecker` on the export as a choice of checker.** Its acceptance carries no count that could
+  be held against the records written, and it rests on the same C++ kernel as the elaborating process. Rejected:
+  con-leche is the one checker, with a theorem about its verified mode.
+- **Switching Lean's kernel off while editing** so that only the second checker checks. The language server
+  checks with it, the declaration marks and errors of a file come from it, and a file that sets
+  `debug.skipKernelTC` itself is still caught by the re-check. Rejected: the kernel stays on, and IDEiL shows
+  nothing of its own for it.
+- **Taking exit 0 as acceptance.** con-leche exits 0 on an empty export, on one of only the metadata line and on
+  one cut at a line boundary. Rejected for the count and the census.
+- **Running the checker by its path after comparing it** (a cache by path, size and modification time). A
+  program replaced after the comparison, or one that keeps its size and time, would be run. Rejected for the
+  staged copy of the compared bytes.
+- **A copy staged once per process and kept.** It saves the first start's 0.25 s per save, but leaves a 10 MB
+  copy in the temporary folder of every process that ran a re-check (each supervised worker), and needs a check
+  of the kept copy before every run. Rejected for a copy per run, removed with the run's folder.
 - **Exporting the whole import closure** for the re-check. Measured, it is a library-sized export per save (see
-  Measurements). Rejected for the file's constants with their dependency closure, which the exporter computes.
-- **A fallback for the external engine** that elaborates the file again in IDEiL's process
-  (`Lean.Elab.Frontend.process`) to get an environment. It would elaborate every file twice, with IDEiL's Lean
-  rather than the project's. Rejected: the external engine reports `n/a`.
-- **Replaying after each command's snapshot** rather than after the version. It would race the reporter and
-  need a second hook into the snapshot tree. Rejected for one replay per finished version.
-- **`Lean.Environment.replay` as the replaying kernel** (`kernel: cpp-replay`), kept in reserve in case
-  lean4lean could not be brought to Lean 4.35. The port works, so it is not built.
-- **Taking a checker from whatever toolchain folder is found.** A program under the checker's name would then
-  decide the strongest mark. Rejected for the pins.
+  Measurements). Rejected for the file's constants with their dependency closure.
 - **For the audit, comparing source text or terms.** Equal source text can mean different things; comparing
   terms needs both modules in one environment, which they cannot share (they declare the same names). The audit
   compares what the engines print and says so; the site's headline compares terms and replays them
@@ -214,54 +249,65 @@ axioms and replays the solution (with `--paranoid` through further checkers). Th
 
 ## Measurements
 
-Where a figure below names no machine or no date, it was not recorded.
+Where a figure below names no machine, it was not recorded.
 
-The size of an export, measured on the 4.35.0 toolchain in a Linux container with 4 cores, for a small test
-file: the whole import closure including `Init` was 57,921 declarations, 345 MB, checked by
-`con-leche --verified --jobs=2` in 52 s; the file's own constants with their dependency closure were 26
-declarations, 40 KB, checked in 0.02 s (writing that export with the toolchain's `leanexport` took 1.8 s).
+- The size of an export, measured on the 4.35.0 toolchain in a Linux container with 4 cores, for a small test
+  file: the whole import closure including `Init` was 57,921 declarations, 345 MB, checked by
+  `con-leche --verified --jobs=2` in 52 s; the file's own constants with their dependency closure were 26
+  declarations, 40 KB, checked in 0.02 s.
+- con-leche's answers to exports that hold nothing of a file, on this machine with both toolchains' programs:
+  an empty file and a file of only the metadata line, exit 0 and "accepted 0 declarations"; the first half of
+  the lines of an export of `tests/fixtures/ok.lean`, exit 0 and "accepted 10 declarations" of its 26; the first
+  half of its bytes, exit 3 and a parse error; a missing file, exit 1 and "uncaught exception: no such file or
+  directory" (`tests/kernel/run.sh`).
+- The staged copy and the proofs gate: above.
 
-## What is tested and what is proved
+## What is tested
 
-- `tests/kernel/run.sh`: `ideil-engine --check` with con-leche on fixtures (a correct file accepted; files with
-  `sorry` and with an axiom declined or rejected with their reasons), a hand-corrupted export (a theorem retyped
-  as `False`) fed to con-leche directly, which must not accept it; `--checker leanchecker` accepting the
-  correct file; and `--kernel-check` (the lean4lean replay) accepting it, with the embedded and the supervised
-  engine.
-- `LeanTests/Kernel.lean` (`ideil-kernel-test`): declarations built by hand against `Init`: an ill-typed theorem
-  is rejected by lean4lean (and, as a check of the test, by the C++ kernel), well-typed ones are accepted, and an
-  error in one command is reported at its line with the later commands still checked.
-- `tests/engine/run.sh`: the shipped engine gives no verdict from a checker that is not the build's; the
-  Comparator fixtures (`tests/engine/fixtures/comparator/`) audited under the embedded and supervised engines.
-- `tests/pty/test_kernel.py`: the kernel and check badges in the terminal UI, embedded and supervised.
-- `tests/pty/test_engine_ui.py`: the check badge after a save on each engine.
-- `tests/pty/test_verdict_currency.py`: a saved forgery is rejected by the re-check; the lean4lean replay of a
-  theorem resting on a forged constant of an import gives `K+`, never the double tick.
-- `LeanTests/Unit.lean`: the diff (empty sides, identical, all changed, insertions, pairing, over the cap), the
-  diff tab, the audit's verdicts (match, type mismatch, missing, renamed, extra axiom, `sorry`, helper, instance
-  key) and the audit flow with simulated engine answers; `tests/scenarios/69_diff_view.txt` and
-  `tests/scenarios/70_comparator_audit.txt` end to end.
-- `LeanTests/CheckedWords.lean`: the re-check's labels and the audit's verdict wording.
+- `tests/kernel/run.sh`: `ideil-engine --check` with con-leche on fixtures (a correct file accepted with its
+  count of records; files with `sorry` and with an axiom declined with their reasons; `deep_decide.lean` with no
+  answer, exit 3), through the embedded and the supervised engine; `--checker off`; an unknown checker refused;
+  a hand-corrupted export (a theorem retyped as `False`) fed to con-leche directly, which must not accept it;
+  con-leche's own answers to an empty, a metadata-only, a cut and a missing export; and `ideil-kernel-test`.
+- `LeanTests/Kernel.lean` (`ideil-kernel-test`): the rule on every answer above, the census of whole, empty and
+  cut exports, the worker count, the comparison with the pin, the staged copy (in the private folder, with the
+  pinned bytes; a program that is not the pinned one is not staged), and the real con-leche on hand-built
+  declarations: a theorem added without any check whose proof does not prove it is rejected, well-typed ones
+  are accepted with every record counted, a file that declares nothing is not re-checked.
+- `tests/engine/run.sh`: the shipped engine gives no verdict from a checker that is not the build's (a stand-in
+  of another size, a copy with one byte changed); the Comparator fixtures audited.
+- `tests/pty/test_kernel.py`: the check badge after open and after a save, `sorry`, no kernel item in the bar,
+  `IDEIL_KERNEL` without effect and `--kernel` refused as an unknown argument, con-leche's no answer, the external engine.
+- `tests/pty/test_verdict_currency.py`: a saved forgery is rejected; a theorem proved from a forged constant of
+  an import is rejected by the re-check (`K✗`), with no tick anywhere.
+- `LeanTests/VerdictOracle.lean`: the stand-in engines' re-check answers as con-leche does (an acceptance, a
+  rejection, accepted 0, a short count, exit 3, exit 1 with an exception), judged by `judge`; none but the first
+  gives a tick.
+- `LeanTests/Unit.lean`, `LeanTests/CheckedWords.lean`, `LeanTests/TabCheckStates.lean`: the diff, the audit,
+  the merge of the verdict into the declarations, the labels and the words of every state.
+- `scripts/verdict-plants.py`: the plants `accept-without-count`, `short-count`, `no-answer-rejects` and
+  `no-answer-accepts` put each wrong reading of con-leche's answer into a scratch copy, and a stub check must
+  fail on each.
 
-No theorem of `proofs/` is about the checkers. What is trusted when the re-check accepts is listed below; it is
-not checked by IDEiL.
+No theorem of `proofs/` is about the re-check's code. What is trusted when it accepts is listed above.
 
 ## Known limits
 
-1. **The exporter is trusted.** It runs in the engine's process, on the environment the elaborator built, in the
-   same process as the project's metaprograms. That the exported terms are what the source text means is the
-   elaborator's work and is not checked.
+1. **The exporter is trusted** (above).
 2. **The re-check covers the file's constants and what they use.** Imported declarations the file does not use
-   are not checked by it; they are as the `.olean` files give them.
-3. **A shared bug** of Lean's kernel and the second checker would pass both.
-4. **con-leche declines a file whose proofs use `sorryAx`**: such a file is "not re-checked", never accepted and
-   never rejected.
-5. **The lean4lean replay takes every imported constant as given** and does not exist on the external engine.
-6. **An exception of the replay task itself** is reported as a lean4lean error at line 0, which marks a
-   declaration starting there as failed.
+   are not checked by it; they are as the `.olean` files give them, checked by Lean's kernel when they were
+   built.
+3. **con-leche's build is trusted**: its compiler, runtime and arithmetic library are outside its theorem.
+4. **con-leche declines a use of `sorryAx`** and any axiom outside its basis: such a file is "not re-checked",
+   never accepted and never rejected.
+5. **Deep computations may get no answer**: a `decide +kernel` proof Lean's kernel accepts can exhaust
+   con-leche's fuel; the file then shows "con-leche gave no answer: fuel exhausted: …" and no tick.
+6. **Unsafe constants and `partial` definitions are not judged.** No safe declaration can use them.
 7. **`parseFailingDecl?` reads the name the checker reports with `String.toName`**, so a name with `«»` escapes
    is split at its dots and may not match the declaration it names; the file is still rejected.
-8. **The audit compares printed types**, so different terms that print alike pass; definition bodies are not
-   compared; one challenge/solution pair per directory is found.
-9. **The checker pins are taken from the toolchain IDEiL is compiled with**; a build on a toolchain without a
-   checker records no pin and then takes no verdict from any program of that name.
+8. **The staged copy's window**: a process of the same user can replace the copy between its write and its
+   start (above).
+9. **The checker pin is taken from the toolchain IDEiL is compiled with**; a build on a toolchain without
+   con-leche records no pin and then takes no verdict at all.
+10. **The audit compares printed types**, so different terms that print alike pass; definition bodies are not
+    compared; one challenge/solution pair per directory is found.

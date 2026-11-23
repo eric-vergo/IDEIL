@@ -40,17 +40,17 @@ def saidAt (s : State) (i : Nat) (f : EditorDoc → DocVerdict → DocVerdict) :
 def saidActive (s : State) (f : EditorDoc → DocVerdict → DocVerdict) : State :=
   saidAt s s.active f
 
-/-- `s` after the report `u`: the engine, kernel and re-check items it carries are recorded for
+/-- `s` after the report `u`: the engine and re-check items it carries are recorded for
 the tab it names (the active one without a path) as the engine bridge records them
 (`DocVerdict.record`, at the generation the report names), then the report is applied
 (`State.applyEngineUpdate`). -/
 def report (s : State) (u : EngineUpdate) : State :=
   let s := s.withUids
   let about := u.path.getD s.doc.path
-  let s := if u.engineRun.isNone && u.kernelRun.isNone && u.checkRun.isNone then s else
+  let s := if u.engineRun.isNone && u.checkRun.isNone then s else
     match s.allDocs.find? (fun d => d.doc.path == about && d.kind == .text) with
     | some d =>
-      said s about ((s.verdictOf d).record u.gen d.editGen u.engineRun u.kernelRun u.checkRun u.run)
+      said s about ((s.verdictOf d).record u.gen d.editGen u.engineRun u.checkRun u.run)
     | none => s
   s.applyEngineUpdate u
 

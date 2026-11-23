@@ -40,26 +40,25 @@ tag := "marks-kinds"
   * the elaborator and every program the file runs while it is elaborated; a `sorry` is a warning,
     not an error
 * * Lean's kernel while the file is elaborated
-  * the kernel type-checks each declaration it is given as the file is elaborated (the default,
-    `kernel: cpp`). IDEiL shows this as a route, never as a verdict on a declaration: it does
-    not know which declarations the kernel saw
+  * the kernel type-checks each declaration it is given as the file is elaborated; it is always
+    on. IDEiL shows nothing of its own for it, no mark and no status item: it does not know which
+    declarations the kernel saw
   * the kernel, the process it runs in, the file's own code, which can keep a declaration from
     the kernel, and the compiled files of every import, which are loaded and not checked again
 * * Accepted by a second checker
-  * the file's declarations, with everything they use, exported and checked by another program
-    (`check: con-leche ✓`). This re-check runs after every save, and once after a file is opened
-    or its engine starts again when the file has no errors, each time while its tab is shown and
-    its engine is at rest. lean4lean's replay (`IDEIL_KERNEL=lean4lean`) is not
-    this: it replays the declarations of the open file alone and takes what they use from
-    imported modules as given, so it has its own words and marks (below)
-  * the exporter, which runs inside the engine, and the second checker. On a generated site the
-    checkers are the `con-leche` and `con-ron` of the project's own toolchain (the programs
-    found there, in the elan folder the environment names, not compared with a recorded hash as
-    the editor's checker is): the generator
-    exports the declarations of the site's nodes and the judged theorems with everything they
-    use, in the project, in its dependencies and in Lean's own library, and each checks the
-    export from its own built-in prelude while the site is generated; both take on trust the
-    export, which the generator writes
+  * the file's declarations, with everything they use, exported and checked by con-leche, a
+    checker of the Lean toolchain written in Lean (`check: con-leche ✓`). This re-check runs after
+    every save, and once after a file is opened or its engine starts again when the file has no
+    errors, each time while its tab is shown and its engine is at rest. It counts as an acceptance
+    only when con-leche says it accepted every declaration IDEiL wrote into the export
+  * the exporter, which runs inside the engine, and con-leche's build (its compiler, runtime and
+    arithmetic library, which its own theorem does not cover). On a generated site the checkers
+    are the `con-leche` and `con-ron` of the project's own toolchain (the programs found there,
+    in the elan folder the environment names, not compared with a recorded hash as the editor's
+    checker is): the generator exports the declarations of the site's nodes and the judged
+    theorems with everything they use, in the project, in its dependencies and in Lean's own
+    library, and each checks the export from its own built-in prelude while the site is
+    generated; both take on trust the export, which the generator writes
 * * No `sorry`
   * `sorryAx` is not among the axioms the declaration depends on
   * the compiled files, as above
@@ -125,8 +124,8 @@ tag := "marks-editor"
   * that the file has no errors
 * * `–` (a dim dash) beside a theorem
   * Lean's elaborator finished its proof without errors or `sorry`
-  * that any kernel or second checker has accepted it: a file can keep a declaration from the
-    kernel. The dash is not a tick
+  * that con-leche has accepted it: a file can keep a declaration from Lean's kernel. The dash is
+    not a tick
 * * `✓✓` beside a theorem or a definition
   * a second checker accepted it in this version, with everything it uses (the re-check, which
     runs after each save, and when a file's check ends without errors after it was opened or its
@@ -134,13 +133,6 @@ tag := "marks-editor"
     this text; where the gutter is narrow it is drawn as a single tick. A definition without
     problems that no second checker has seen has no mark
   * anything about what its statement means, or what it defines
-* * `○` (a dim ring) beside a declaration, `K+` on a tab (a ring in the window),
-    `kernel: lean4lean replayed 12 (imports as given)`
-  * lean4lean, a second implementation of Lean's kernel, replayed the declarations of this file
-    (12 of them) and accepted each
-  * that what they use from imported modules was checked: those constants are taken as given, so
-    a false statement proved from a forged constant of an import is replayed without complaint.
-    It is not a tick; the re-check covers the imports' constants too
 * * `?` beside a declaration
   * it uses `sorry`, itself or through something it uses
   * that it is wrong
@@ -150,12 +142,11 @@ tag := "marks-editor"
 * * `check: skipped: the file uses sorry`
   * the checker gives no verdict on a file with a `sorry`, so nothing was re-checked
   * that the proofs without `sorry` in the file are wrong
-* * `kernel: NONE`
-  * Lean's own kernel, inside the process that elaborates the file, is switched off
-    (`--kernel skip`). The re-check still runs: a saved file it accepted has `✓✓`
-    on its tab and beside its declarations, and the tab's hover says both. Until then the tab
-    says *not checked by any kernel*
-  * that nothing checked a file with `✓✓`: the second checker did
+* * `check: no answer: fuel exhausted: whnfCore`, `K-` on a tab
+  * con-leche gave no answer: here its fuel ran out on a proof (a deep `decide +kernel`
+    computation) that Lean's kernel accepted. Also for a declined file (an axiom it does not
+    take) and a run that ended without a verdict
+  * that the file is wrong: it is neither accepted nor rejected
 * * *Goals accomplished*
   * no goals remain at this point of the proof, as Lean's elaborator sees it
   * that the theorem's declaration is finished
@@ -163,8 +154,8 @@ tag := "marks-editor"
   * Lean's elaborator reported no errors or warnings for the tab's text as it is now, with its
     imports as they were built when IDEiL last asked the file's engine
     ({ref "files"}[Files, Tabs and Editor Groups] lists the tab's states)
-  * that a kernel or a second checker accepted this version: an unsaved file, and a file checked
-    with the re-check switched off, never get more than this. It is not a tick
+  * that con-leche accepted this version: an unsaved file, and a file checked with the re-check
+    switched off, never get more than this. It is not a tick
 * * `✓✓` on a tab
   * no errors or warnings, the file is saved, and a second checker accepted this same version
     (the re-check). Only the tab you are working in can show it: the tab in front of the
@@ -173,12 +164,13 @@ tag := "marks-editor"
     (Lean itself would still use the built ones)
 * * `·` (a dim dot) on a tab
   * the tab is not in front, and it had no errors or warnings when it last was. That is all it
-    says: whatever the tab showed then (`✓✓`, `K+`, `–`, `K⟳`, `K-`) is this one mark, in the
+    says: whatever the tab showed then (`✓✓`, `–`, `K⟳`, `K-`) is this one mark, in the
     dim colour, because nothing confirms a file while you are not looking at it. The warning
-    colour of `K-` (not checked by any kernel) goes with it, as its claim of a clean check does;
-    it is back when the tab is shown. A rejection by a kernel (`K✗`), errors and warnings stay
-    on a hidden tab, as do `?`, `Δ`, `⊘` and `L?`. The dot sits right after the name; an unsaved
-    tab's larger dot is at the tab's right edge, where its close button goes. Show the tab and
+    colour of `K-` (the re-check gave no verdict) goes with it, as its claim of a clean check
+    does; it is back when the tab is shown. A rejection by the re-check (`K✗`), errors and
+    warnings stay on a hidden tab, as do `?`, `Δ`, `⊘` and `L?`. The dot sits right after the name;
+    an unsaved tab's larger dot is at the tab's right edge, where its close button goes. Show the
+    tab and
     its engine is asked again before any tick is drawn; when nothing changed the tick is back at
     once, without a new check of the file
   * that the file is checked now, or that a second checker accepted it: a hidden tab never
@@ -238,14 +230,14 @@ runs, and with unsaved edits.
 
 A mark is the word of an engine that still serves the tab, and no tab keeps one of its own:
 each time a mark is drawn it is taken from what the engine of the tab's file says then, of that
-tab and of the very lines the engine was given, and a positive mark (the tick, the ring, the
-dash) is drawn only for the tab you are working in, whose engine IDEiL reads all the time; in a
+tab and of the very lines the engine was given, and a positive mark (the tick, the dash) is drawn
+only for the tab you are working in, whose engine IDEiL reads all the time; in a
 split window that is the tab in front of the group that has the focus, and the tab shown in the
 other group shows `·` and no marks of that kind beside its declarations. Beside a declaration,
 such a mark also needs the engine to have confirmed a finished check since the tab was shown:
 from the moment you show a tab, restart its engine or stop trusting its folder, until its engine
 confirms again, the gutter shows only what was found wrong and the declarations still being
-elaborated, never a tick, ring or dash of the visit before. While a file you have edited is
+elaborated, never a tick or dash of the visit before. While a file you have edited is
 checked again, the dash beside a declaration above the edit stays: the engine confirmed this visit
 and the text up to it is unchanged. When that engine goes
 away or holds something else, the mark is gone with it: a tab whose file or folder you rename in the
@@ -327,24 +319,32 @@ What the marks above leave out, and stays so:
   counts as changed. The toolchain's own library (Lean's files, not Mathlib) is assumed not to
   change while IDEiL runs, and is not watched.
 * A file on disk is identified by its modification time. One replaced by another file with the
-  same time, to the nanosecond, is not noticed, and for up to two seconds after a change on disk
-  a tab still shows the mark from before.
+  same time, to the nanosecond, is not noticed, and until the next look at the disk (about every
+  two seconds) a tab still shows the mark from before. A file that changed and can no longer be
+  read (not UTF-8, too large) keeps its tab's text as unsaved changes, and the message line says
+  why.
 * The scan of a project's settings follows at most 64 package folders, reads at most 1 MiB of a
   file and 8 MiB in all, and compares a 64-bit hash of each file's text (not a cryptographic one:
   a pair of texts made to collide is not defended against) together with its time and size. A
   file that a Lean lakefile imports, a toolchain that elan picks for a project without a
   `lean-toolchain`, and a package required by a path the lakefile computes are not compared.
+  Lake's answers that IDEiL keeps for a project are used again only while those files are the
+  same, their texts included.
 * A file reloaded from disk is not checked again by the second checker: after a change made
   outside it stays at the dash until you save it here or its engine starts again. In a tab that
   is not in front, the new text is confirmed only when the tab is shown (it says `Δ` until then).
 * An earlier acceptance of identical text is not reused. After an Undo back to text the second
-  checker accepted, the tab shows the dash until the next save.
+  checker accepted, the tab shows the dash until the next save. A file written again on disk with
+  the very text its tab holds is a reload too: the tab shows the dash, and the tick returns after
+  the re-check (a save, or a new run of its engine).
 * The second checker checks the saved file and the imported declarations it uses, in the
   engine's own process, which runs the project's macros and `run_cmd`s; imported declarations the
   file does not use are not checked. A declaration forged with the kernel switched off is
   therefore caught only when the file is saved with the re-check on: unsaved, with the re-check
   off, or on another Lean version, the dash claims only that Lean's elaborator reported no
-  errors, which is true of that text. `kernel: cpp` is a route, not a verdict on a declaration.
+  errors, which is true of that text.
+* A deep computation can be beyond con-leche: a `decide +kernel` proof Lean's kernel accepts may
+  exhaust its fuel, and the file then says *con-leche gave no answer* and has no tick.
 * A declaration whose `sorry` follows an error elsewhere in the file shows no mark (a heuristic:
   the error makes the elaborator use `sorryAx`); the tab shows the file's errors either way.
 * Two tabs of one file can come to exist after both are open (a link created or given another

@@ -17,7 +17,6 @@ excerpt comes from when the text is a notice taken out of a source file.
 | `GNU-GPL-3.0.txt` | the GNU GPL v3, which the LGPL v3 (GMP) refers to | — | <https://www.gnu.org/licenses/gpl-3.0.txt>, 2026-11-12 |
 | `mimalloc-MIT.txt` | mimalloc (the Lean runtime's allocator) | `IDEiL`, `ideil-engine` | <https://github.com/microsoft/mimalloc> `LICENSE` (master), 2026-11-12 |
 | `libuv-MIT.txt` | libuv (the Lean runtime's event loop) | `IDEiL`, `ideil-engine` | <https://github.com/libuv/libuv> `LICENSE` (v1.x), 2026-11-12 |
-| `lean4lean-Apache-2.0.txt` | lean4lean | `IDEiL`, `ideil-engine` | `vendor/lean4lean/LICENSE` (checked identical when present) |
 | `raylib-zlib.txt` | raylib 6.2 | `IDEiL` | Homebrew's raylib 6.2 `LICENSE` |
 | `GLFW-zlib.txt` | GLFW (in raylib) | `IDEiL` | raylib 6.2 `src/external/glfw/LICENSE.md` |
 | `stb-MIT-or-public-domain.txt` | stb_image, stb_image_write, stb_image_resize, stb_rect_pack, stb_truetype (in raylib) | `IDEiL` | raylib 6.2 `src/external/stb_image.h`, its licence block |

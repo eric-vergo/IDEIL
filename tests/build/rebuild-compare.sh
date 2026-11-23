@@ -10,7 +10,7 @@
 # difference is named.
 #   bash tests/build/rebuild-compare.sh [--dir DIR] [--keep] [--no-generator]
 #       clone HEAD into DIR (default a new /tmp/ideil-rebuild.XXXXXX; local, no network), with copies
-#       of this checkout's Lake packages and lean4lean whose build folders are removed (so they are
+#       of this checkout's Lake packages whose build folders are removed (so they are
 #       built again there too), build the shipped targets there with HOME a scratch folder, build them
 #       here, compare; DIR is removed afterwards unless --keep. The generator (scripts/generator-build.sh,
 #       offline) is built here, then in DIR from the same package checkouts with their build folders
@@ -67,8 +67,6 @@ fi
 src="$dir/src"; home="$dir/home"; mkdir -p "$home"
 echo "== clone $(git rev-parse --short=12 HEAD) into $src"
 git clone --quiet --no-hardlinks "$root" "$src" && git -C "$src" checkout --quiet "$(git rev-parse HEAD)" || exit 1
-l4l="$(cd vendor/lean4lean && pwd -P)"
-cp -c -R "$l4l" "$src/vendor/lean4lean" && rm -rf "$src/vendor/lean4lean/.lake/build"
 mkdir -p "$src/.lake" && cp -c -R .lake/packages "$src/.lake/packages" || exit 1
 for p in "$src"/.lake/packages/*; do rm -rf "$p/.lake/build"; done
 source scripts/env.sh

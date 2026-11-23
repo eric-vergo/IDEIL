@@ -45,10 +45,10 @@ tag := "api-IdeilGui.Main-usage"
 ```
 IDEiL 0.0.1 (GUI)
 usage: ideil-gui [--engine embedded|supervised|external|off] [folder] [file.lean...]
-env: IDEIL_ENGINE, IDEIL_KERNEL, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, IDEIL_EVAL_GUARD
-    (warn|external|off, default warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), IDEIL_GUI_FONT
-    (.ttf/.ttc path, default Menlo), IDEIL_PX_CHROME=off (cell status bar), IDEIL_CODICONS (icon
-    font or off), IDEIL_LOGO (Welcome mark PNG or off), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),
+env: IDEIL_ENGINE, IDEIL_CHECKER, IDEIL_DEBOUNCE_MS, IDEIL_EVAL_GUARD (warn|external|off, default
+    warn), IDEIL_EMBEDDED_MAX_LINES (as for ideil), IDEIL_GUI_FONT (.ttf/.ttc path, default Menlo),
+    IDEIL_PX_CHROME=off (cell status bar), IDEIL_CODICONS (icon font or off), IDEIL_LOGO (Welcome
+    mark PNG or off), IDEIL_GUI_SIZE (COLSxROWS, default 140x40),
 IDEIL_GUI_STDERR=log (stderr to ideil-gui-stderr-<pid>.log in $TMPDIR, else the per-user temporary
     folder; unset: stderr as inherited)
 test build: IDEIL_GUI_SCRIPT (step file, docs/QA-GUI.md), IDEIL_GUI_DEMO=1 (built-in script),

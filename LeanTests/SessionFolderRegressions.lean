@@ -35,14 +35,14 @@ def rok (cols : Nat) (eng : String) : State :=
                                   displayName := "RokickiConstant/Defs.lean" },
                          buf := Buffer.ofString "def a := 1\n" }
   let s : State := { docs := #[d, d, d], cols, rows := 40, isGui := true }
-  let s := { s with engineLabel := eng, kernelLabel := "kernel: -", checkLabel := "check: -",
+  let s := { s with engineLabel := eng, checkLabel := "check: -",
                     git := { s.git with branch := "main" } }
   (s.withBar none).withChrome (some "on")
 
 /-- The status item under each column (`.` for none). -/
 def hitRow (s : State) : String := String.ofList ((List.range s.cols).map fun c =>
   match RunChrome.statusHit s c with
-  | some .engine => 'E' | some .file => 'F' | some .gotoLine => 'L' | some .kernel => 'K'
+  | some .engine => 'E' | some .file => 'F' | some .gotoLine => 'L'
   | some .check => 'C' | some .problems => 'P' | some .gitRefresh => 'G' | some .help => 'H'
   | some .lang => 'l' | some _ => '?' | none => '.')
 
@@ -155,10 +155,10 @@ def run (check : Check) : IO Unit := do
     check s!"{cols} cols: a click on `external idle` lands on the engine item in each frame"
       (rows.all fun r => (List.range "| external idle |".length).all fun j =>
         r.toList[engAt + j]? == some 'E') s!"{rows}"
-  check "120 cols: the short spelling, 160 cols: the whole path"
-    ((statusText (rok 120 "external idle")).contains "…/Defs.lean" &&
+  check "100 cols: the short spelling, 160 cols: the whole path"
+    ((statusText (rok 100 "external idle")).contains "…/Defs.lean" &&
      (statusText (rok 160 "external ◦ L1 [v4.34.1] (updating…)")).contains
        "RokickiConstant/Defs.lean")
-    s!"{statusText (rok 120 "external idle")}"
+    s!"{statusText (rok 100 "external idle")}"
 
 end SessionFolderRegressions

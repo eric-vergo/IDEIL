@@ -15,8 +15,8 @@
 #              (`2026-01-31T12:00:00+0000`, or `@<seconds> +0000`); also the build date of the identity
 #   --message  the commit's message (default: `IDEiL <version>`, the version of Ideil/Core/Version.lean)
 #   --packages-from   the checkout whose pinned package folders (`.lake/packages`,
-#              `manual/.lake/packages`, `proofs/.lake/packages`, `generator/.lake/packages`) and
-#              `vendor/lean4lean` are copied into the release checkout (APFS copies, `cp -c -R`), so
+#              `manual/.lake/packages`, `proofs/.lake/packages`, `generator/.lake/packages`) are
+#              copied into the release checkout (APFS copies, `cp -c -R`), so
 #              that Lake finds every pinned package on disk; default: this checkout. They are copied
 #              as they are, built files included; the commit holds none of them (git ignores them)
 #   --books    the built books (IDEIL_BOOKS_DIR of scripts/bundle-app.sh); default: its default
@@ -109,7 +109,7 @@ step "3. the release check on the commit's files"
 if [ "$commit_only" = 1 ]; then echo "release-build: COMMIT $commit (nothing built: --commit-only)"; exit 0; fi
 
 step "4. the pinned package folders, copied from $from"
-for d in .lake/packages manual/.lake/packages proofs/.lake/packages generator/.lake/packages vendor/lean4lean; do
+for d in .lake/packages manual/.lake/packages proofs/.lake/packages generator/.lake/packages; do
   [ -d "$from/$d" ] || { echo "release-build: no $d in $from (Lake will need it on disk)"; continue; }
   mkdir -p "$dest/$(dirname "$d")" && cp -c -R "$from/$d/" "$dest/$d" || fail "copying $d"
   echo "  $d"

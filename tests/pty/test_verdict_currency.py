@@ -28,10 +28,10 @@ must be a statement of a running engine about the text the tab holds and the bui
   edits the tab keeps them and never shows the double tick. The same for a file deleted, a file
   replaced by a rename over it, and a `git checkout` that changes several open files at once.
 
-* **lean4lean's replay is not the re-check** (`IDEIL_KERNEL=lean4lean`, `IDEIL_CHECKER=off`): a theorem
-  proved from a forged constant of an imported module. The replay covers the open file's own
-  declarations and takes the import's constants as given: the tab shows `K+`, the gutter a ring, the
-  kernel item "replayed N (imports as given)", and no tick anywhere.
+* **The re-check covers what the file imports**: a theorem proved from a constant an imported module
+  forged with Lean's kernel switched off for it. The export holds the file's declarations with
+  everything they use, so con-leche checks the forged constant and rejects it: the tab shows `K✗`, and
+  no tick anywhere.
 
 * **A re-check in flight after a restart.** The import is rebuilt with the file still true and the
   re-check's answer held: while the re-check of the new run runs, neither the tab nor the theorem's line
@@ -345,10 +345,10 @@ class VerdictCurrencyTest(unittest.TestCase):
         self.assertNotIn("✓✓", marks, "the re-checked mark without a re-check: %r" % marks)
         self.assertEqual(marks[-1], "–", "the file should end elaborated-only, a dash: %r" % marks)
 
-    def test_replay_of_own_declarations_is_not_the_double_tick(self):
-        """lean4lean's replay with the re-check switched off, over a forged constant in an import:
-        the replay covers the open file's own declarations and takes `key` as given, so the tab and
-        the gutter show the replay's own mark and words, never the double tick."""
+    def test_forged_import_is_rejected_by_the_recheck(self):
+        """A theorem proved from a constant its import forged with Lean's kernel switched off for
+        it: the re-check's export holds `key` with the file's own declarations, con-leche rejects
+        it, and neither the tab nor the gutter shows a tick."""
         lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")
         self.write("lean-toolchain", TOOLCHAIN)
         self.write("lakefile.toml",
@@ -363,16 +363,15 @@ class VerdictCurrencyTest(unittest.TestCase):
         c = self.write("P/C.lean", "theorem c : 1 = 1 := rfl\n")
         r = subprocess.run([lake, "build"], cwd=self.proj, capture_output=True, text=True, timeout=600)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        app = self.open([b, c], env={"IDEIL_KERNEL": "lean4lean", "IDEIL_CHECKER": "off"})
+        app = self.open([b, c])
         app.wait_for("supervised idle", timeout=180)
-        app.wait_for(r"kernel: lean4lean replayed \d+ \(imports as given\)", timeout=60)
-        self.assertNotIn("✓", app.text(), "a tick for a replay that took the forged import as given")
+        app.wait_for(r"check: rejected: .*key", timeout=60)
+        self.assertNotIn("✓", app.text(), "a tick for a file whose import holds a forged constant")
         app.send_keys(HIDE_BAR)
         marks = watch_marks(app, "B.lean", 8)
-        self.assertNotIn("✓✓", marks, "the double tick from a replay of the file's own declarations: %r" % marks)
-        self.assertEqual(marks[-1], "K+", "the replay's own mark: %r" % marks)
+        self.assertNotIn("✓✓", marks, "the double tick over a forged import: %r" % marks)
+        self.assertEqual(marks[-1], "K✗", "the re-check's rejection: %r" % marks)
         self.assertNotIn("✓", app.text(), "a tick on the screen: tab or gutter")
-        self.assertRegex(app.text(), r"○ +2  theorem t", "the gutter's ring beside the replayed theorem")
 
     def checked_tabs(self, names, texts=None):
         """The app on one file per name of `names` (each a true theorem, or its text of `texts`),
@@ -482,15 +481,16 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.wait_for(r"C\.lean ⊗\d ", timeout=40)
         self.assertNotRegex(app.row(0), r"\.lean\*? ✓", "a tab kept a tick after the checkout")
 
-    def test_kernel_off_marks_follow_what_was_checked(self):
-        """With Lean's own kernel switched off the tab and the gutter tell one story: the saved
-        file the re-check accepted has the double tick on its tab as beside its theorem; an
-        unsaved edit, which no second checker has seen, is `K-` and no line keeps a tick."""
+    def test_marks_follow_what_was_checked(self):
+        """The tab and the gutter tell one story: the saved file the re-check accepted has the
+        double tick on its tab as beside its theorem; an unsaved edit, which con-leche has not
+        seen, is the dash `–` and no line keeps a tick. `IDEIL_KERNEL` changes nothing."""
         self.write("lean-toolchain", TOOLCHAIN)
         k = self.write("K.lean", "theorem k1 : 1 = 1 := rfl\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
         app = self.open([k, c], env={"IDEIL_KERNEL": "skip"})
-        app.wait_for("kernel: NONE", timeout=120)
+        app.wait_for("supervised idle", timeout=120)
+        self.assertNotIn("kernel:", app.text())
         app.send_keys(HIDE_BAR)
         app.wait_for(r"K\.lean ✓✓ ", timeout=60)
         # (the declaration statuses are asked for once the engine's inputs are confirmed, so the
@@ -498,7 +498,7 @@ class VerdictCurrencyTest(unittest.TestCase):
         app.wait_for(r"(?m)^✓✓ +1  theorem k1", timeout=10)
         app.paste("\n")
         marks = watch_marks(app, "K.lean", 8)
-        self.assertEqual(marks[-1], "K-", "an unsaved text with the kernel off should end K-: %r" % marks)
+        self.assertEqual(marks[-1], "–", "an unsaved text should end at the dash: %r" % marks)
         self.assertNotIn("✓✓", marks[1:], "a tick without a second check of this text: %r" % marks)
 
     def two_checked_tabs(self, env=None, sub=""):
@@ -733,12 +733,13 @@ class VerdictCurrencyTest(unittest.TestCase):
     def recheck_against_undo(self, order, rounds):
         """The forgery `K.lean`, saved; per round: saved again (a re-check of it, held), saved once
         more while that runs (so another re-check is owed), edited into an accepted text (`/-` makes
-        the rest a comment), the first answer let go; the re-check then owed runs on the edited text
+        the forgery a comment; the theorem after it stays, so the edited text declares something for
+        the re-check to accept), the first answer let go; the re-check then owed runs on the edited text
         and is held; Undo, with that answer let go `order` it: "before" (a second earlier), "with"
         (as the text after the Undo is handed to the engine) or "after" (a second later). Every mark
         the tab showed."""
         self.write("lean-toolchain", TOOLCHAIN)
-        k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\n")
+        k = self.write("K.lean", "import Lean\n" + FORGED + "-- -/\ntheorem kept : 1 = 1 := rfl\n")
         c = self.write("C.lean", "theorem c2 : 1 = 1 := rfl\n")
         tc, ctl = self.held_checker()
         hooked = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".lake", "build", "bin", "ideil-engine-hooks")

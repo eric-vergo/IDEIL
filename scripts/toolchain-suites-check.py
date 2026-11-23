@@ -443,7 +443,7 @@ def gate_findings(root, d):
     if os.path.exists(gate):
         elan = os.path.join(d, "proxy-elan")
         log = os.path.join(d, "gate-proxy.log")
-        for name in ("elan", "lean", "lake", "leanchecker"):
+        for name in ("elan", "lean", "lake", "leanexport"):
             write(os.path.join(elan, "bin", name), f'#!/bin/sh\necho "{name} $*" >> "{log}"\n', 0o755)
         os.makedirs(os.path.join(elan, "toolchains"), exist_ok=True)
         env = {"HOME": os.path.join(d, "scratch-home"), "ELAN_HOME": elan,

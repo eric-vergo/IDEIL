@@ -246,10 +246,10 @@ Examples (the code is IDEiL's; the tags are made up):
   | ideil_gui_webview4_o "ideil_gui_webview4.m"
 
 -- before (Ideil/UI/EngineBridge.lean)
-  /-- fix pass 2: the supervised worker was replaced while a check / lean4lean replay ran
+  /-- fix pass 2: the supervised worker was replaced while a check / re-check ran
   (the request failed): `poll` runs it again on the new worker. -/
 -- after
-  /-- Set when the supervised worker was replaced while a check or a lean4lean replay ran (the
+  /-- Set when the supervised worker was replaced while a check or a re-check ran (the
   request failed): `poll` runs it again on the new worker. -/
 
 -- before (Ideil/UI/App.lean)
@@ -385,7 +385,7 @@ layer may import (transitively):
 | App | `Main`, `EngineMain`, `IdeilGui.Main`, `Ideil`, `IdeilGui` | Gui |
 
 The UI core — the UI layer and everything it imports — imports nothing of the `Lean` library
-(`Lean`, `Lean.*`, also `Lake`, `Lean4Lean`, `LeanExport`) and no runtime, kernel, engine or project
+(`Lean`, `Lean.*`, also `Lake`, `LeanExport`) and no runtime, kernel, engine or project
 module. A new module gets a row only when the directory's glob does not place it (as for the
 shell's three); a type two layers need goes down to the lower one, and an `allow` row (with its
 reason) is the last resort. Two names keep a namespace other than their module's: `Ideil.Term.Event`
@@ -439,15 +439,16 @@ theorems is one new file and nothing else:
   design change, made with its reason recorded;
 * no theorem about a definition the compiler replaces (`implemented_by`, `extern`, `csimp`): the
   proof would be about code that does not run;
-* lemmas several modules share live in `IdeilProofs.Support` (built, replayed and checked like every
+* lemmas several modules share live in `IdeilProofs.Support` (built, exported and checked like every
   module, not listed in the chapter); IDEiL's own modules hold no `theorem` (a proof a product
   definition needs is written inside that definition).
 
 `bash scripts/proofs-check.sh` is the gate (the `proofs` stage of `scripts/qa.sh`), with the pinned
-toolchain's `lake` and `leanchecker` by full path (it fails when the toolchain is missing, and never
-calls elan's proxies): it builds the package with warnings as errors, replays every built module
-through the kernel (`leanchecker`), runs its self-test on planted faults (`tests/fixtures/proofs/`:
-the replay must refuse a declaration the kernel never checked and pass a clean one), checks every
+toolchain's `lake` and `leanexport` by full path (it fails when the toolchain is missing, and never
+calls elan's proxies): it builds the package with warnings as errors, exports every constant the
+package declares and judges the export with the second checker's rule (`ideil-engine --check-export`),
+runs its self-test on planted faults (`tests/fixtures/proofs/`:
+the check must refuse a declaration the kernel never checked and accept a clean one), checks every
 declaration's axioms and every theorem's docstring, and scans the sources, examples included, for
 what the rule bans (`sorry`, `native_decide`, `bv_decide`, `warn.sorry`, `debug.` options, `addDecl`
 and the metaprogram commands). The chapter's theorems are chosen by kind and origin (a theorem

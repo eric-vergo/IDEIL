@@ -280,9 +280,6 @@ def inputs(args):
                 ("bin/lean", "bin/lake", "bin/clang", "bin/ld64.lld", "lib/lean/libleanrt.a",
                  "include/lean/lean.h") + RUNTIME_LIBS if tc and os.path.exists(os.path.join(tc, f))}
     vendored = {}
-    l4l = os.path.join(ROOT, "vendor", "lean4lean")
-    vendored["lean4lean"] = {"commit": run(["git", "-C", l4l, "rev-parse", "HEAD"]),
-                             "patch_sha256": sha256_file(os.path.join(ROOT, "vendor/patches/lean4lean.patch"))}
     for name in ("katex", "codicons", "vscode-theme", "licenses"):
         n, h = tree_hash(os.path.join(ROOT, "vendor", name))
         vendored[name] = {"files": n, "tree_sha256": h}

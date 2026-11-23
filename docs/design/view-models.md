@@ -208,7 +208,7 @@ column (Rt, Kernel, Engine). The reasons for the order:
   (namespace `Ideil.Term.Event` kept), with `Event.ofInput`.
 - Rt is beside the pure column, not above Term: nothing in Term or Edit needs the runtime, and placing
   Rt lower would let the pure layers do IO.
-- Kernel is below Engine: the engine creates kernel checks and hands them what it elaborated
+- Kernel is below Engine: the engine creates re-checks and hands them what it elaborated
   (`Ideil/Kernel/Types.lean` holds `ElabResult` and `CommandEnv`).
 - The UI core is below Project. The project services read and write the UI's own formats
   (`UIConfig`, `Session`, `ThemeSpec`, search hits, git status, tree ordering, the blueprint verdict)
@@ -226,7 +226,7 @@ runs the checker's self-test, then the check, and fails on:
 3. a production module that no row assigns, or a row that matches no module;
 4. an `allow` row for an import that does not exist or is not upward;
 5. a forbidden import in the UI core: the `pure-layer` (UI) and every module it imports,
-   transitively, must not import `Lean`, `Lean.*`, `Lake`, `Lake.*`, `Lean4Lean(.*)`,
+   transitively, must not import `Lean`, `Lean.*`, `Lake`, `Lake.*`,
    `LeanExport(.*)`, `Ideil.Rt.*`, `Ideil.Kernel.*`, `Ideil.Engine(.*)` or `Ideil.Project.*`. `Init`
    and `Std` are allowed. The whole `Lean` library is forbidden, not only its elaborator parts, so
    that the reducer stays buildable without the compiler; a later need is a table change with its

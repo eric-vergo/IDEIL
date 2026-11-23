@@ -71,8 +71,8 @@ interpreter for Lean's IR.
 *{ref "arch-engine"}[The Engines]* One interface, three engines: in process, in a supervised
 worker, and Lean's own server.
 
-*{ref "arch-kernel"}[Kernel Checks]* lean4lean as the kernel, and an independent re-check of a
-file's declarations.
+*{ref "arch-kernel"}[Kernel Checks]* The independent re-check of a file's declarations by
+con-leche.
 
 *{ref "arch-project"}[Project Services]* Workspaces and Lake, builds, search, git, settings files;
 and {ref "arch-sites"}[blueprints, sites and the viewer].

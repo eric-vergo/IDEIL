@@ -195,9 +195,10 @@ bytes. A frame is drawn only when something changed, as the difference from the 
 restored in a `finally`, before the engine is shut down, so a slow shutdown never leaves the user
 in raw mode.
 
-{api}`Main` parses the command line, picks the engine, the kernel route and the checker (flag, then
-environment variable, then default), creates the bridge and runs the editor; {api}`Ideil.UI.Launch`
-holds what both executables decide before the bridge exists: the default engine (the supervised
+{api}`Main` parses the command line, picks the engine and the checker (`con-leche` or `off`; flag,
+then environment variable, then default), creates the bridge and runs the editor;
+{api}`Ideil.UI.Launch` holds what both executables decide before the bridge exists: the default
+engine (the supervised
 worker, {ref "arch-engine"}[The Engines]), the start message of the first tab, and that a single
 unreadable path opens with no engine.
 
@@ -238,7 +239,7 @@ task of its own, and the hooks only record what is wanted and look at what the t
 
 : Requests, single-flight
 
-  Goals at the caret, semantic tokens, declaration statuses, navigation requests, kernel checks:
+  Goals at the caret, semantic tokens, declaration statuses, navigation requests, re-checks:
   each kind has a busy flag, so at most one of each is in flight, and leaves its answer in a slot
   with the epoch it was asked at. An answer that describes the text by position (tokens, statuses,
   goals, rename edits) is dropped if the epoch moved on — an edit, a restart or a tab switch
@@ -291,17 +292,17 @@ task of its own, and the hooks only record what is wanted and look at what the t
 
 `poll` does its steps in a fixed order, numbered in the code: open the active tab, a scheduled
 restart, the debounced edit, the status and the engine's label, the diagnostics, tokens,
-statuses and kernel checks, the answers the tasks left together with the build's output, the goals
+statuses and re-checks, the answers the tasks left together with the build's output, the goals
 at the caret, the navigation requests. The order is what keeps it correct: the switch and the
 restart must see no operation in flight before an edit may start one; the status decides whether
 the engine is busy, which the next steps need; goals and requests are asked only when the engine
 holds the current text.
 
-The bridge also carries the work that runs beside the engine. *Kernel checks*
-({ref "arch-kernel"}[Kernel Checks]): after a save, and once after open when the file has no
-errors, an idle poll starts a background export and re-check, and with the lean4lean route each
-idle transition replays the file's commands; both are merged purely into the declaration
-statuses, and a worker that was replaced mid-check is asked again. *Builds*: F7 starts `lake
+The bridge also carries the work that runs beside the engine. *Re-checks*
+({ref "arch-kernel"}[Kernel Checks]): after a save, and once after open or an engine restart when
+the file has no errors, an idle poll starts a background export and re-check by con-leche; its
+verdict is merged purely into the declaration statuses, and a worker that was replaced
+mid-check is asked again. *Builds*: F7 starts `lake
 build` in the workspace's root; its output becomes the Build panel's data while it changes, and
 when a build finishes and the open file had an import error, the engine restarts so that the fresh
 `.olean`s are imported. The *blueprint*'s builds and its `vbp` server share the build slot, and
@@ -368,5 +369,5 @@ tag := "arch-ui-shell-modules"
 : {api}`Ideil.UI.EngineBridge.Kernel`, {api}`Ideil.UI.EngineBridge.Build`,
   {api}`Ideil.UI.EngineBridge.Convert`
 
-  Kernel checks and declaration statuses; `lake build` and the blueprint; engine data to the user
+  Re-checks and declaration statuses; `lake build` and the blueprint; engine data to the user
   interface's mirrors.

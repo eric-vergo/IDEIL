@@ -12,10 +12,10 @@ import Ideil.Project.BuildVerify
 /-!
 # The `ideil` terminal editor
 
-The entry point of `ideil`, IDEiL's terminal UI: parses the command line, picks the engine,
-kernel route and checker (flag, then `IDEIL_ENGINE` / `IDEIL_KERNEL` / `IDEIL_CHECKER`, then the
-default), creates the engine bridge and runs the shared shell loop (`Ideil.UI.App`) on the
-terminal. `ideil --blueprint-status DIR` prints the blueprint's freshness without the editor, and
+The entry point of `ideil`, IDEiL's terminal UI: parses the command line, picks the engine
+and the checker (flag, then `IDEIL_ENGINE` / `IDEIL_CHECKER`, then the default), creates the engine
+bridge and runs the shared shell loop (`Ideil.UI.App`) on the terminal. `ideil --blueprint-status
+DIR` prints the blueprint's freshness without the editor, and
 `ideil --verify-build [APP]` checks the app this program belongs to (or `APP`) against its build
 manifests, as Help: Verify This Build does (`Ideil.Project.BuildVerify`).
 
@@ -31,9 +31,9 @@ open Ideil.UI
 /-- The usage text, with the version and the environment variables that matter at start. -/
 def usage : String :=
   s!"IDEiL {Ideil.version}\nusage: ideil [--engine embedded|supervised|external|off] \
-     [--kernel cpp|lean4lean|skip] [--checker con-leche|leanchecker|off] [folder] [file.lean...]\n\
+     [--checker con-leche|off] [folder] [file.lean...]\n\
      or: ideil --verify-build [IDEiL.app]  (Help: Verify This Build, printed)\n\
-     env: IDEIL_ENGINE (default supervised), IDEIL_KERNEL (default cpp), \
+     env: IDEIL_ENGINE (default supervised), \
      IDEIL_CHECKER (default con-leche), IDEIL_DEBOUNCE_MS (default 200),\n\
      IDEIL_EVAL_GUARD (warn|external|off, default warn), \
      IDEIL_EMBEDDED_MAX_LINES (default 10000, 0 = no limit)"
@@ -42,16 +42,13 @@ def usage : String :=
 structure Flags where
   /-- `--engine`: `embedded`, `supervised`, `external` or `off`. -/
   engine? : Option String := none
-  /-- `--kernel`: the kernel route, `cpp`, `lean4lean` or `skip`. -/
-  kernel? : Option String := none
-  /-- `--checker`: the external checker, `con-leche`, `leanchecker` or `off`. -/
+  /-- `--checker`: the second checker after a save, `con-leche` or `off`. -/
   checker? : Option String := none
 
 /-- Flags (in any order), then the paths (one tab each; none, or a folder first, see
 `Launch.splitArgs`); `none` fields mean the default. `none` overall: a flag after a path. -/
 def parseArgs (f : Flags := {}) : List String → Option (Flags × List String)
   | "--engine" :: e :: rest => parseArgs { f with engine? := some e } rest
-  | "--kernel" :: k :: rest => parseArgs { f with kernel? := some k } rest
   | "--checker" :: c :: rest => parseArgs { f with checker? := some c } rest
   | paths@(_ :: _) => if paths.any (·.startsWith "--") then none else some (f, paths)
   | [] => some (f, [])  -- no path: the Welcome tab
@@ -86,20 +83,17 @@ def main (args : List String) : IO UInt32 := do
   -- shared with ideil-gui: the first tab's guard message; no engine for a single unreadable
   -- file; the bridge guards every tab itself
   let (name, startMsg) ← Launch.chooseEngine requested paths
-  let kernelName := flags.kernel?.getD ((← IO.getEnv "IDEIL_KERNEL").getD "cpp")
   let checkerName := flags.checker?.getD ((← IO.getEnv "IDEIL_CHECKER").getD "con-leche")
-  let some kernel := Ideil.Kernel.Route.Mode.parse? kernelName
-    | IO.eprintln s!"unknown kernel '{kernelName}'\n{usage}"; return 2
   let some checker := Ideil.Kernel.Verify.Checker.parse? checkerName
     | IO.eprintln s!"unknown checker '{checkerName}'\n{usage}"; return 2
   let debounceMs := ((← IO.getEnv "IDEIL_DEBOUNCE_MS").bind String.toNat?).getD 200
   -- `off` has no engine but keeps the bridge's build and blueprint parts (`offHooks`)
   let hooks ← if name == "off" then
       pure (EngineBridge.offHooks
-        (← EngineBridge.new { debounceMs, kernel, checker } (paths.headD ""))) else
+        (← EngineBridge.new { debounceMs, checker } (paths.headD ""))) else
     match EngineKind.parse? name with
     | some kind =>
-      let br ← EngineBridge.new { kind, debounceMs, kernel, checker } (paths.headD "")
+      let br ← EngineBridge.new { kind, debounceMs, checker } (paths.headD "")
       pure (EngineBridge.hooks br)
     | none =>
       IO.eprintln s!"unknown engine '{name}'\n{usage}"

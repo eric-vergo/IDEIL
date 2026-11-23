@@ -47,6 +47,8 @@ APP = "Ideil/UI/App.lean"
 CONFIG = "Ideil/UI/EngineBridge/Config.lean"
 SETUP = "Ideil/Project/Setup.lean"
 CHROME = "Ideil/UI/Chrome.lean"
+VERIFY = "Ideil/Kernel/Verify.lean"
+FILES = "Ideil/UI/App/Files.lean"
 MARKER = ".verdict-plants"
 UNITS = "LeanTests.VerdictOracle.run,LeanTests.VerdictCurrency.run,LeanTests.ProjectSettings.run"
 
@@ -156,6 +158,41 @@ PLANTS = {
     "visit-kept": ("the confirmation of a visit outlives a stopped engine, an engine whose word was "
                    "taken back and Stop Trusting", [
                        (REPORT, "      | some _, _ => none }", "      | some _, _ => v.confirmed }")]),
+    "accept-without-count": ("the re-check's exit 0 is an acceptance without con-leche's verdict "
+                             "line", [
+                                 (VERIFY, "    | none => { base with reason := \"con-leche exited 0 "
+                                  "without its verdict line\" }",
+                                  "    | none => { base with outcome := .accepted }"),
+                                 (VERIFY, "      if n ≥ records then { base with outcome := .accepted, "
+                                  "accepted := n }", "      if true then { base with outcome := "
+                                  ".accepted, accepted := n }")]),
+    "short-count": ("the re-check's count is not held against the records written", [
+        (VERIFY, "      if n ≥ records then { base with outcome := .accepted, accepted := n }",
+         "      if n ≥ 0 then { base with outcome := .accepted, accepted := n }")]),
+    "no-answer-rejects": ("con-leche's exit 3 (no answer) is read as a rejection", [
+        (VERIFY, "  | some 3 => { base with outcome := .noAnswer, reason := parseReason 3 out err }",
+         "  | some 3 => { base with outcome := .rejected, reason := parseReason 3 out err }")]),
+    "no-answer-accepts": ("con-leche's exit 3 (no answer) is read as an acceptance", [
+        (VERIFY, "  | some 3 => { base with outcome := .noAnswer, reason := parseReason 3 out err }",
+         "  | some 3 => { base with outcome := .accepted, reason := parseReason 3 out err }")]),
+    "setup-stamp": ("Lake's cached answers and the project record are kept under the settings' "
+                    "times and sizes alone, not their text", [
+                        (SETUP, "def stampOf (root : System.FilePath) : IO (Array SettingsFile) :=\n"
+                         "  settingsScan root",
+                         "def stampOf (root : System.FilePath) : IO (Array SettingsFile) :=\n"
+                         "  return (← settingsScan root).map ({ · with text := 0 })")]),
+    "reload-same-text": ("a hidden tab reloaded with the text its engine holds keeps the re-check's "
+                         "verdict of the generation before", [
+                             (POLL, "    let text := textOf d.buf d.doc.finalNewline\n    let some sn "
+                              ":= m.state.snap | continue",
+                              "    let text := textOf d.buf d.doc.finalNewline\n    if text == "
+                              "m.state.text then\n      br.sh.pool.modify (·.modifyState k fun st => "
+                              "{ st with gen := some d.editGen })\n      continue\n    let some sn "
+                              ":= m.state.snap | continue")]),
+    "unreadable-kept": ("a reload that cannot read the file leaves the tab as it was: the tick stays", [
+        (FILES, "          { st with docs := st.docs.set! i "
+                "((RunDisk.failedDoc d now why).withText d.buf) })\n",
+         "          st)\n")]),
 }
 
 
@@ -173,8 +210,8 @@ def tracked():
 
 def make_copy(scratch):
     """The scratch copy: made when `scratch` does not exist, reused when it holds the marker, refused
-    otherwise. The tracked files are copied, `.lake` cloned (`cp -c -R`), and the two folders a
-    worktree links (`vendor/lean4lean`, `tests/harness/node_modules`) linked to this checkout's."""
+    otherwise. The tracked files are copied, `.lake` cloned (`cp -c -R`), and the
+    folder a worktree links (`tests/harness/node_modules`) linked to this checkout's."""
     if os.path.exists(scratch):
         if not os.path.isfile(os.path.join(scratch, MARKER)):
             fail("%s exists and was not made by this tool" % scratch, 2)
@@ -189,7 +226,7 @@ def make_copy(scratch):
         shutil.copy2(src, dst)
     subprocess.run(["cp", "-c", "-R", os.path.join(ROOT, ".lake"), os.path.join(scratch, ".lake")],
                    check=True)
-    for rel in ("vendor/lean4lean", "tests/harness/node_modules"):
+    for rel in ("tests/harness/node_modules",):
         src = os.path.join(ROOT, rel)
         if os.path.exists(src):
             os.makedirs(os.path.dirname(os.path.join(scratch, rel)), exist_ok=True)

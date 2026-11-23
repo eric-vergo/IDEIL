@@ -100,7 +100,7 @@ def record (check : Check) : IO Unit := withTempDir fun tmp => do
   check "record: a precompiled project serves no file"
     (!({ r with precompiled := true }).serves wb.root r.stamp (b / "F.lean")) ""
   check "record: another stamp serves no file"
-    (!r.serves wb.root #[none] (b / "F.lean")) ""
+    (!r.serves wb.root #[{ path := "x", stamp := none, text := 0 }] (b / "F.lean")) ""
   check "record: the fast setup is the project-wide path, no libraries"
     (r.setup.searchPath == fps #["/l/a"] && r.setup.dynlibs.isEmpty &&
       r.setup.source == "project") ""

@@ -44,7 +44,7 @@ htmlSplit := .never
 
 An *engine* is what runs Lean for IDEiL: it elaborates one document and answers questions about
 it — diagnostics, goals, hovers, definitions, completions, semantic tokens, the outline,
-references and renames, declaration status, code actions, kernel checks. {api}`Ideil.Engine` defines
+references and renames, declaration status, code actions, re-checks. {api}`Ideil.Engine` defines
 one interface for this and three implementations of it, and the editor talks to the interface
 only. The three differ in where Lean runs:
 
@@ -137,7 +137,7 @@ Every field other than the core eight has a default that answers "unsupported", 
 implements what it can and the editor degrades gracefully: the external engine answers every field
 Lean's language server has a request for ({ref "arch-engine-external-nav"}[Navigation over the
 Language Server]), and the features only IDEiL's own engines have — declaration status, audits,
-kernel checks, verification, goal hovers and goal spans, which need the elaborator's environments
+re-checks, verification, goal hovers and goal spans, which need the elaborator's environments
 and info trees in IDEiL's process — say that they need a project on Lean 4.35.0.
 The answer types — {name}`Ideil.Engine.Diagnostic`,
 {name}`Ideil.Engine.StructuredGoals`, {name}`Ideil.Engine.HoverInfo`,
@@ -202,8 +202,8 @@ in a module of its own:
 : Declaration status (`Embedded.Status`)
 
   Per declaration, worst first: pending, an error, a `sorry`, a warning, accomplished (the proof
-  carries Lean's goals-accomplished mark) or ok; its axioms; and the kernel's verdict when a
-  kernel check ran. The command chain is walked without blocking; a command counts
+  carries Lean's goals-accomplished mark) or ok; its axioms; and the re-check's verdict when a
+  re-check ran. The command chain is walked without blocking; a command counts
   as finished only when its whole subtree of tasks has, and each finished command is classified
   once per version.
 
@@ -834,7 +834,7 @@ the resident size of the server's whole process tree, read from one `/bin/ps -ax
 The editor's other words about such a project come from the same module: the status bar's tag
 after the engine item, naming the toolchain and the route
 ({name}`Ideil.Engine.External.Limits.routeTag`: `[v4.34.1 · Lean server]`,
-`[v4.36.0 · lean-beam]`), the kernel and check items, and the message on the first open of the
+`[v4.36.0 · lean-beam]`), the check item, and the message on the first open of the
 project in a run ({name}`Ideil.Engine.External.Limits.banner`). The UI core cannot import the engine
 layer, so the bridge hands it the refusals it shows itself (the Comparator audit, the hover inside
 the goals) in the UI state's `engineRefusals`.
@@ -926,7 +926,7 @@ the
 supervised engine's worker. Otherwise it runs one query against a file without any user interface —
 `--diags`, `--goals L:C`, `--hover`, `--goals-structured`, `--def`, `--refs`, `--rename`,
 `--symbols`, `--tokens`, `--complete`, `--decl-status`, `--audit`, `--code-actions`,
-`--scratch`, `--check`, `--kernel-check` — with `--engine embedded|supervised|external`, and
+`--scratch`, `--check` — with `--engine embedded|supervised|external`, and
 prints the answer in a stable text form (1-based positions, machine paths replaced by `$SYSROOT`,
 `$ROOT`, `$DIR`) that the engine suite diffs against expected output. Further modes exist for the
 memory tests: `--header-cycles N` toggles the first import N times and prints the parent's and the
@@ -1003,7 +1003,7 @@ engine suite fails when the suite's own toolchain is not installed. `ideil-engin
 --worker-stop` (`LeanTests/WorkerStop.lean`) drives a fake server's stopped documents, a server that
 stops reading, the process-table memory and IDEiL's own server on a missing toolchain;
 `--external-routes DIR DIR` (lane `beam436`) checks that each tab shows its own project's route,
-kernel item and banner; the lanes `oldtclsp`, `oldtc48` and `beam436` check that a killed file
+check item and banner; the lanes `oldtclsp`, `oldtc48` and `beam436` check that a killed file
 worker is started again (`recovered: …`), and the misc lane checks a dead server through a scratch
 toolchain. `ideil-engine-test --kept-engines` checks that a kept tab shows its own text's results,
 that a file renamed or deleted outside IDEiL keeps its worker and that Stop Trusting stops the

@@ -1,13 +1,11 @@
 .lake/
 vendor/*/
 !vendor/README.md
-!vendor/patches/
 !vendor/codicons/
 !vendor/katex/
 !vendor/vscode-theme/
 !vendor/licenses/
 vendor/*.log
-vendor/lean4lean
 tests/harness/node_modules/
 tests/harness/shots/
 tests/pty/shots/

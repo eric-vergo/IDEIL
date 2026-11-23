@@ -19,7 +19,7 @@ import Ideil.UI.Nav
 # Documents and engine updates
 
 `EngineUpdate`, the engine bridge's partial update of the UI (the fields for one document, the
-engine, kernel and check labels, build and blueprint data, navigation answers); `EditorDoc`, one
+engine and check labels, build and blueprint data, navigation answers); `EditorDoc`, one
 open tab (buffer, undo, the document on disk, scroll, diagnostics, goals, infoview and the tab's
 engine results); and `EditorGroup`, the tabs of the editor group that is not focused.
 
@@ -60,18 +60,14 @@ structure EngineUpdate where
   /-- The engine workers kept for the open documents, with their memory (the engine item's
   hover; `Lean: Show Engine Workers`). -/
   workers : Option (Array EngineWorker) := none
-  /-- The status bar's kernel item: who type-checks declarations, and a replay's progress. -/
-  kernelLabel : Option String := none
   /-- The status bar's item for the on-save verified re-check (`check: pending`, …). -/
   checkLabel : Option String := none
   /-- What `engineLabel` says, as data (sent with it). -/
   engineRun : Option EngineRun := none
-  /-- What `kernelLabel` says, as data (sent with it). -/
-  kernelRun : Option KernelRun := none
   /-- What `checkLabel` says, as data (sent with it). -/
   checkRun : Option CheckRun := none
-  /-- The `EditorDoc.editGen` of the text the engine holds, which `engineRun`, `kernelRun` and
-  `checkRun` describe (`none`: not known, so no item that asserts something of a version is
+  /-- The `EditorDoc.editGen` of the text the engine holds, which `engineRun` and `checkRun`
+  describe (`none`: not known, so no item that asserts something of a version is
   recorded: `DocVerdict.record`). The bridge names the generation it last handed to the engine
   and records the items with it in the engine's own record (`board` publishes them). -/
   gen : Option Nat := none
@@ -317,12 +313,6 @@ hovers. -/
 def EditorDoc.recheckAccepted (d : EditorDoc) (v : DocVerdict) : Bool :=
   d.progressLine.isNone && v.recheckAccepted d.editGen d.doc.dirty
 
-/-- How many of the file's own declarations lean4lean's replay of the text as it is now accepted
-under verdict `v` (`DocVerdict.replayPassedAt?`), with no line of a check in progress: the rule
-of the ring. -/
-def EditorDoc.replayPassed? (d : EditorDoc) (v : DocVerdict) : Option Nat :=
-  if d.progressLine.isSome then none else v.replayPassedAt? d.editGen
-
 /-- Whether the tab's declaration statuses are those of the engine run verdict `v` names
 (`UIDeclStatuses.run?` against `DocVerdict.run`, both known) and of the text as it is now
 (`UIDeclStatuses.gen?`). -/
@@ -335,19 +325,16 @@ def EditorDoc.declCurrent (d : EditorDoc) (v : DocVerdict) : Bool :=
 and a press on its mark show it. A rejection, and a run still in flight, are shown as the bridge
 merged them (`UIDeclStatus.kernel`). An acceptance is decided here, by the document's own rule and
 never by the merged state alone: `verified` exactly when the statuses are current (`declCurrent`),
-the declaration has constants and the document's re-check is accepted (`recheckAccepted`);
-`replayed` when the statuses are current, the bridge recorded its command as replayed and the
-replay's verdict is of this text (`replayPassed?`); else `notRun`. So the tab and the gutter
-cannot disagree about an acceptance. -/
+the declaration has constants and the document's re-check is accepted (`recheckAccepted`); else
+`notRun`. So the tab and the gutter cannot disagree about an acceptance. -/
 def EditorDoc.declKernel (d : EditorDoc) (v : DocVerdict) (x : UIDeclStatus) : UIKernelState :=
   match x.kernel with
   | .failed => .failed
   | .fileRejected => .fileRejected
   | .pending => .pending
-  | k =>
+  | _ =>
     if !d.declCurrent v then .notRun
     else if !x.constants.isEmpty && d.recheckAccepted v then .verified
-    else if k == .replayed && (d.replayPassed? v).isSome then .replayed
     else .notRun
 
 /-- A tab with no file behind it: File > New File's `untitled-N.lean`

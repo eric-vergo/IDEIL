@@ -191,7 +191,7 @@ instead. That is the reach gate's work.
 
 **What it reads.** The environment of every module under `Ideil/` and `IdeilGui/` with `Ideil.lean`,
 `IdeilGui.lean` and each program root (`*Main.lean`), imported without running an initializer; the
-packages linked into the programs (LeAnTeX, PILean, lean4lean) are checked with them. Each program
+packages linked into the programs (LeAnTeX, PILean) are checked with them. Each program
 root declares `main`, so each is imported in an environment of its own, in a child process
 (`--group`). In the environment a reference is a reference whatever its spelling: an `open`, a
 namespace, guillemets, a second binding of the same C symbol and a chain through helpers all reach

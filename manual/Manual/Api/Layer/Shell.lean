@@ -61,7 +61,7 @@ the title of each module's docstring:
   asks for the goals
 * {ref "api-Ideil.UI.EngineBridge.Guard"}[`Ideil.UI.EngineBridge.Guard`] — What an engine says of
   the documents it holds
-* {ref "api-Ideil.UI.EngineBridge.Kernel"}[`Ideil.UI.EngineBridge.Kernel`] — Kernel checks and
+* {ref "api-Ideil.UI.EngineBridge.Kernel"}[`Ideil.UI.EngineBridge.Kernel`] — The re-check and
   declaration status
 * {ref "api-Ideil.UI.EngineBridge.Ops"}[`Ideil.UI.EngineBridge.Ops`] — Engine operations
 * {ref "api-Ideil.UI.EngineBridge.Poll"}[`Ideil.UI.EngineBridge.Poll`] — Engine poll

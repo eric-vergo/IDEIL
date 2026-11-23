@@ -68,23 +68,23 @@ core. This section and the next are the one description of the lookup and the re
 side (why Lake is a subprocess, what an engine does with the answer, the routes by toolchain) is in
 `engine-pool-and-lake.md`.
 
-Answers are cached per (workspace root, file) in the app's process only, with the stamps
-(modification time in seconds and nanoseconds, and size) of the workspace's settings
-(`settingsScan`): `lakefile.lean`, `lakefile.toml`, `lake-manifest.json` and `lean-toolchain`
-(`watchedFiles`) in the root and in the folder of every package Lake has on local disk for the
+Answers are cached per (workspace root, file) in the app's process only, keyed on the workspace's
+settings as `settingsScan` read them: for each file its stamp (modification time in seconds and
+nanoseconds, and size) and a hash of its text, so a settings file rewritten with its size and
+time kept is a change for the cache too. The files are `lakefile.lean`, `lakefile.toml`,
+`lake-manifest.json` and `lean-toolchain` (`watchedFiles`) in the root and in the folder of every package Lake has on local disk for the
 workspace (each package of the root's manifest: a path package, a clone under `.lake/packages`; and
 each folder a lakefile requires by path, followed through those packages' lakefiles), each also when
 it is created or removed. The scan is bounded (64 folders, 1 MiB of a file, 8 MiB in all), reads
-with the bounded control-file reader and runs no Lake. A changed stamp runs Lake again; a finished
+with the bounded control-file reader and runs no Lake. A changed stamp or text runs Lake again; a finished
 build forgets the workspace (`invalidate`), and so does **Restart Engine**, which therefore always
 asks Lake again. An answer with a warning is not cached. The number an engine is created for
-(`settingsToken`, `proved-and-marks.md`) reads the same list and compares a hash of each text as
-well, so a file rewritten with its size and time kept is found there.
+(`settingsToken`, `proved-and-marks.md`) reads the same list.
 
 ### The project record
 
 The first full lookup in a workspace also fills its `ProjectRecord`, kept per root in the app's
-process (never on disk) and valid while the workspace's settings keep their stamps: the project-wide roots
+process (never on disk) and valid while the workspace's settings keep their stamps and texts: the project-wide roots
 (Lake's `LEAN_PATH` plus `projectLibDirs`), `LEAN_SRC_PATH`, the options of the file whose lookup
 made it, and whether the project has precompiled libraries. The record is made only from a
 successful `lake env`.
@@ -164,10 +164,10 @@ What each place then shows:
 | Tab (`TabCheck.noProject`, `TabCheck.mark`) | `L?` in the terminal, the question-mark icon in the window, dimmed; with errors, the errors as errors (`⊗N`) instead; hover "Not checked with the project's settings: WHY (Lean: Restart Engine asks Lake again)" |
 | Gutter (`Chrome.declMark`) | errors, `sorry` and warnings; no dash and no tick, a second checker's acceptance included |
 | Engine item | `idle [no project settings]`, in the warning slot |
-| Kernel and re-check items (`StatusBar.withoutTick`) | `kernel: - (no project settings)`, `check: - (no project settings)` where the label would hold a tick |
+| Check item (`StatusBar.withoutTick`) | `check: - (no project settings)` where the label would hold a tick |
 | Message line | Lake's reason, once (`project: …`) |
 | `ideil-engine` queries | the answer, two `project:` lines on standard error (`noProjectNote`), exit status 3 (`noProjectCode`) |
-| `ideil-engine --check`, `--kernel-check`, `--export` | no verdict; `--check` exits 3, the others 2 |
+| `ideil-engine --check`, `--export` | no verdict; `--check` exits 3, `--export` 2 |
 
 The state of a tab follows the text's generation: a progress line or another generation than the
 engine finished shows as checking or as changed since, before the no-project state applies
@@ -293,7 +293,7 @@ Tested:
   Lake run takes over a second, in a folder no trust record covers, checked from the command line;
   and a project whose import is not rebuilt: no verdict, exit 3), which `scripts/gate.sh` runs
   as a step of its own;
-- the marks: `LeanTests/TabCheckStates.lean` (every engine, kernel and check state of a tab against an
+- the marks: `LeanTests/TabCheckStates.lean` (every engine and check state of a tab against an
   independent statement of the rules), `LeanTests/VerdictOracle.lean` (a positive mark implies a
   running engine finished exactly the tab's text, with current inputs and the project's settings),
   `LeanTests/VerdictCurrency.lean`, `tests/pty/test_verdict_currency.py`;

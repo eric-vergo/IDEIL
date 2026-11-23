@@ -114,10 +114,10 @@ every tab's is derived, each time it is drawn, from what the engine of its file 
 ({name Ideil.UI.State.verdictOf}`State.verdictOf`: the row of
 {name Ideil.UI.State.board}`State.board` for the tab's path, when the row is of that very tab,
 {name Ideil.UI.EditorDoc.uid}`EditorDoc.uid`; a {name}`Ideil.UI.DocVerdict`: the items of
-{api}`Ideil.UI.EngineReport`, {name}`Ideil.UI.EngineRun`, {name}`Ideil.UI.KernelRun`,
+{api}`Ideil.UI.EngineReport`, {name}`Ideil.UI.EngineRun`,
 {name}`Ideil.UI.CheckRun`, never parsed from a label's text, each with the
 {name Ideil.UI.EditorDoc.editGen}`editGen` of the text it was said of: the generation the bridge
-last handed to the engine), its diagnostics and its declarations' kernel verdicts. No tab keeps a
+last handed to the engine), its diagnostics and its declarations' re-check verdicts. No tab keeps a
 verdict: the engine bridge keeps one record beside each engine and publishes them as the board
 ({name Ideil.UI.EngineUpdate.board}`EngineUpdate.board`, replaced as a whole;
 {ref "arch-engine"}[The Lean Engine]). A positive state is a statement of a running engine about
@@ -137,14 +137,13 @@ long or was stopped), the engine ran without the options the
 project sets, and its finished check is reported as
 {name Ideil.UI.EngineRun.noProject}`EngineRun.noProject`, never as ready: the tab shows the errors
 found or `L?`, the gutter no dash and no tick ({name}`Ideil.UI.Chrome.declMark`, which shows the
-tick only while the engine item is ready for the text's generation), and the kernel and check
-items no tick ({name}`Ideil.UI.kernelShown`, {name}`Ideil.UI.checkShown`). There
-are two positive states. `passed` needs, besides, a saved buffer and an independent acceptance of
-that same text (the verified re-check; a lean4lean replay, which covers the file's own
-declarations and takes the constants of imported modules as given, is the state `replayed`, a
-ring and never a tick); `elaborated` is the same statement
-with Lean's inline kernel only, drawn dimmed and never in the success colour. A rejection, a
-verdict still to come, no kernel verdict, a check no longer confirmed and a text changed since the
+tick only while the engine item is ready for the text's generation), and the check item no tick
+({name}`Ideil.UI.checkShown`). There
+is one positive state. `passed` needs, besides, a saved buffer and con-leche's acceptance of that
+same text (the verified re-check); `elaborated` is the statement that Lean's elaborator, whose
+own kernel stays on and has no mark, reported no errors, drawn dimmed and never in the success
+colour. A rejection by the re-check, a re-check still running, a re-check that gave no verdict
+(`noVerdict`, mark `K-`), a check no longer confirmed and a text changed since the
 report (`outdated`, or `checking` on the active tab) are their own states, so a tab never shows a
 positive mark for another document, an earlier version, other imports, or something the bar would
 have qualified. The generation moves inside the one function that changes a tab's lines
@@ -162,7 +161,7 @@ pixel tab draws it after the label in a room every Lean tab reserves
 ({name Ideil.UI.State.pxTabW}`State.pxTabW`, so a tab
 keeps its width as its check goes on); the terminal's tab bar appends its mark to the label, and
 with one file the message line shows it beside the {kbd}[F1] hint. The tab's hover target
-(`tab.check:<index>`) carries the engine, kernel and check items the bar showed.
+(`tab.check:<index>`) carries the engine and check items the bar showed.
 
 :::drawn IdeilManual.Figures.Arch.verdictPicture
 The states of {name}`Ideil.UI.TabCheck`, one per constructor in the type's order, with the mark

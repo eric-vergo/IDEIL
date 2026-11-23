@@ -161,8 +161,7 @@ def declStatusText (d : UIDeclStatus) : String :=
     | .accomplished => "no errors reported by Lean's elaborator" | .ok => "no errors reported"
   let k := match d.kernel with
     | .verified => ", accepted by a second checker"
-    | .replayed => ", replayed by lean4lean (constants from imported modules taken as given)"
-    | .failed => ", kernel check failed" | .pending => ", second check pending"
+    | .failed => ", rejected by the re-check" | .pending => ", second check pending"
     | .fileRejected => ", not accepted: the re-check rejected this file"
     | .notRun => match d.status with
       | .accomplished | .ok => "; not checked by a second checker"

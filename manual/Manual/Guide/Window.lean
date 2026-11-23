@@ -206,19 +206,16 @@ While the bar is hidden, nothing it showed is lost:
 
 * Each Lean file's tab shows its check state after its name: a count in the error colour (and the
   name in that colour) when it has errors, in the warning colour when it has only warnings, `✓✓`
-  in the success colour only when it checked clean, is saved, and an independent check of that
-  same text accepted it (the verified re-check), a ring (`K+` in the terminal UI, not a tick) when
-  lean4lean replayed the file's own declarations and no re-check accepted the saved text (what
-  they use from imports is taken as given), a dim dash (`–`, not a
-  tick) when Lean's elaborator reported no errors or warnings and no second checker has checked
+  in the success colour only when it checked clean, is saved, and con-leche accepted that
+  same text (the verified re-check), a dim dash (`–`, not a
+  tick) when Lean's elaborator reported no errors or warnings and con-leche has not accepted
   this text (unsaved changes, the re-check not run yet or switched off),
   `⟳` while it is checked (on the tab you are looking at also while IDEiL confirms what an
   ended check rests on; on another tab only while its engine itself says it is checking),
-  a clock while the second check (a lean4lean replay, the verified re-check) is
-  still running, an error mark (and the name in the error colour) when a kernel or the re-check
-  rejected it, an unverified mark in the warning colour when no kernel checked it (Lean's own
-  kernel switched off and no accepted re-check, or the re-check declined or ended without a
-  verdict), a slashed circle
+  a clock while the verified re-check is
+  still running, an error mark (and the name in the error colour) when the re-check
+  rejected it, an unverified mark in the warning colour when the re-check gave no verdict
+  (it declined the file, gave no answer, or ended without one), a slashed circle
   when its engine stopped, a shield in restricted mode, a changed mark (`Δ` in the terminal UI)
   when its text changed after its last check while it was not shown (Replace in Files, a reload
   from disk; it is checked when you show it), a question mark (`?`) when no running engine stands
@@ -229,11 +226,11 @@ While the bar is hidden, nothing it showed is lost:
   (`L?` in the terminal UI) when the file was checked without the project's settings because Lake
   gave no answer for it (its hover says why), and a lock on a
   read-only file. The double tick is the only tick, and only the tab you are working in shows
-  it (or the ring, or the dash): a tab that is not in front, and the tab shown in the editor
+  it (or the dash): a tab that is not in front, and the tab shown in the editor
   group without the focus, show a dim dot (`·`) after the name where they had no errors or
   warnings when they were last in front (an unsaved tab's larger dot is at its right edge, where
-  its close button goes). What such a tab keeps: its error and warning counts, a kernel's
-  rejection (`K✗`), `?`, `Δ`, `⊘` and `L?`; a tick, a ring, a dash, the clock of a second check
+  its close button goes). What such a tab keeps: its error and warning counts, the re-check's
+  rejection (`K✗`), `?`, `Δ`, `⊘` and `L?`; a tick, a dash, the clock of the re-check
   and the unverified mark (`K-`) all become the dot, and come back, once confirmed, when the tab is
   shown. Each tab says what
   its file's engine said of it and of its text as it is now when IDEiL last read the engines
@@ -241,9 +238,9 @@ While the bar is hidden, nothing it showed is lost:
   `✓✓` only for a check of its
   current text, never for another file's or an earlier version's, and never for something the bar
   would have qualified. Resting the pointer on the tab shows the
-  state in words with the engine, kernel and checker items and the engine's workers and their
+  state in words with the engine and check items and the engine's workers and their
   memory. In the terminal UI the tab bar shows the same marks (`⊗2`, `K✗`, `⚠1`, `K⟳`, `K-`, `–`,
-  `K+`, `✓✓`, `⟳`, `Δ`, `?`, `L?`, `✗`, `⊘`, `RO`), and with one file the message line shows the
+  `✓✓`, `⟳`, `Δ`, `?`, `L?`, `✗`, `⊘`, `RO`), and with one file the message line shows the
   mark beside the {kbd}[F1] hint.
 * Messages appear as notifications at the lower right (on the message line in the terminal UI). A
   build says when it starts and ends; a search in files that ends while its results are not shown
@@ -293,10 +290,10 @@ The bar shows the state of the file and of the tools that work on it. Every item
   checking, `✗` failed, `○` not responding. A click restarts it. See
   {ref "engine-status"}[Elaboration and the Engine].
 
-: The kernel and checker labels
+: The check label
 
-  Which kernel checks the file's declarations, and the independent checker's verdict after a
-  save. A click opens a menu with {menu}[Restart Engine] and {menu}[Build Project].
+  The second checker's verdict after a save (`check: con-leche ✓ N`, pending, declined, no
+  answer). A click opens a menu with {menu}[Restart Engine] and {menu}[Build Project].
 
 : `2 fixes`
 

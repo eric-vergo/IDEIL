@@ -616,19 +616,21 @@ def settingsScan (root : System.FilePath) : IO (Array SettingsFile) := do
         dirs := dirs.push f
   return out
 
-/-- The stamps of the settings of the workspace at `root` (`settingsScan`), in its order: what
-Lake's cached answers for the workspace are kept under. -/
-def stampOf (root : System.FilePath) : IO (Array FileStamp) :=
-  return (← settingsScan root).map (·.stamp)
+/-- The settings of the workspace at `root` as `settingsScan` finds them, in its order (each file's
+path, stamp and hash of its text): what Lake's cached answers for the workspace are kept under.
+A kept answer is used only while this is equal, so a settings file rewritten with its size and
+modification time kept (a copy with `cp -p`, `rsync -a`) is a change: its text hash differs. -/
+def stampOf (root : System.FilePath) : IO (Array SettingsFile) :=
+  settingsScan root
 
 /-- What a later file of a project needs to start its engine without asking Lake: kept per
 workspace root in the app's process (never on disk) and valid while the workspace's settings
-(`settingsScan`) keep their stamps. -/
+(`settingsScan`) are what they were, text included (`stampOf`). -/
 structure ProjectRecord where
   /-- The workspace root (the key). -/
   root : System.FilePath
   /-- `stampOf root` when Lake was asked. -/
-  stamp : Array FileStamp
+  stamp : Array SettingsFile
   /-- The project-wide `.olean` roots: Lake's `LEAN_PATH` (every package's library directory)
   and the existing `projectLibDirs`, plus roots late per-file answers added (`merge`). -/
   leanPath : Array System.FilePath
@@ -649,11 +651,11 @@ shared libraries. -/
 def setup (r : ProjectRecord) : SetupResult :=
   { searchPath := r.leanPath, srcPath := r.srcPath, options := r.options, source := "project" }
 
-/-- Whether `r` may serve `file` of the workspace at `root` whose settings stamp as `stamp`:
+/-- Whether `r` may serve `file` of the workspace at `root` whose settings are `stamp`:
 the same root, unchanged files, `file` inside the root, and no precompiled libraries unless
 `servePrecompiled` (an engine that cannot load Lake's plugins elaborates such a file the same way
 with or without its own answer). -/
-def serves (r : ProjectRecord) (root : System.FilePath) (stamp : Array FileStamp)
+def serves (r : ProjectRecord) (root : System.FilePath) (stamp : Array SettingsFile)
     (file : System.FilePath) (servePrecompiled : Bool := false) : Bool :=
   r.root == root && r.stamp == stamp && Ideil.Core.Path.isUnder file root &&
     (!r.precompiled || servePrecompiled)
@@ -667,37 +669,39 @@ def merge (r : ProjectRecord) (late : SetupResult) : ProjectRecord :=
 
 end ProjectRecord
 
-/-- A file's own answer, cached with the stamp of its workspace. -/
+/-- A file's own answer, cached with the settings of its workspace (`stampOf`). -/
 private structure CacheEntry where
   root : System.FilePath
   file : System.FilePath
-  stamp : Array FileStamp
+  stamp : Array SettingsFile
   result : SetupResult
 
 private builtin_initialize cache : IO.Ref (Array CacheEntry) ← IO.mkRef #[]
 
 private builtin_initialize records : IO.Ref (Array ProjectRecord) ← IO.mkRef #[]
 
-/-- The record for `ws` while its settings keep their stamps (`none` otherwise). -/
+/-- The record for `ws` while its settings are what they were, text included (`none`
+otherwise). -/
 def record? (ws : Workspace) : IO (Option ProjectRecord) := do
   let stamp ← stampOf ws.root
   return (← records.get).find? fun r => r.root == ws.root && r.stamp == stamp
 
 /-- Keep `r` as its workspace's record (replacing the previous one; a project once seen to be
-precompiled stays so while the stamps hold). -/
+precompiled stays so while the settings hold). -/
 def putRecord (r : ProjectRecord) : IO Unit :=
   records.modify fun rs =>
     let old? := rs.find? fun o => o.root == r.root && o.stamp == r.stamp
     let r := { r with precompiled := r.precompiled || (old?.map (·.precompiled)).getD false }
     (rs.filter (·.root != r.root)).push r
 
-/-- `file`'s own cached answer in `ws` while the stamps hold (`file` absolute). -/
+/-- `file`'s own cached answer in `ws` while the settings are what they were, text included
+(`file` absolute). -/
 def cached? (ws : Workspace) (file : System.FilePath) : IO (Option SetupResult) := do
   let stamp ← stampOf ws.root
   let e? := (← cache.get).find? fun e => e.root == ws.root && e.file == file && e.stamp == stamp
   return e?.map (·.result)
 
-private def putCache (root file : System.FilePath) (stamp : Array FileStamp)
+private def putCache (root file : System.FilePath) (stamp : Array SettingsFile)
     (r : SetupResult) : IO Unit :=
   cache.modify fun c => (c.filter (fun e => !(e.root == root && e.file == file))).push
     { root, file, stamp, result := r }
@@ -742,7 +746,7 @@ def computeSearchPath {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
   (·.1) <$> computeFull p ws file timeoutMs
 
 /-- The search path of `file` in `ws` from its own lookup (`computeFull`): cached per (workspace
-root, file) while the workspace's settings (`settingsScan`) keep their stamps; the lookup also
+root, file) while the workspace's settings (`stampOf`) are what they were; the lookup also
 fills the project record.
 A result with a warning (e.g. not built yet) is not cached. Runs Lake: call it from a background
 task, never the UI thread. -/

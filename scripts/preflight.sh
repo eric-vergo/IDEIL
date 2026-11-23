@@ -41,7 +41,7 @@ if have lean && have lake; then
   V="$(lean --version 2>&1)"; echo "  $V"
   case "$V" in *"4.35.0"*) ok "lean 4.35.0";; *) bad "lean is not 4.35.0 (elan should pick lean-toolchain; run: elan toolchain install leanprover/lean4:v4.35.0)";; esac
   PFX="$(lean --print-prefix 2>/dev/null)"; [ -n "$PFX" ] && ok "lean --print-prefix = $PFX" || bad "lean --print-prefix failed"
-  for b in con-leche leanchecker leanexport con-ron nanoda_bin; do
+  for b in con-leche leanexport; do
     [ -x "$PFX/bin/$b" ] && ok "bundled $b" || warn "toolchain lacks bin/$b (check: ls $PFX/bin)"
   done
 else
@@ -102,7 +102,6 @@ if git worktree add -q -b preflight-wt "$WT" >/dev/null 2>&1; then ok "git workt
 curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://github.com/leanprover/lean4/releases >/tmp/ideil-c1 2>/dev/null; grep -q 200 /tmp/ideil-c1 && ok "github.com reachable" || warn "github.com: HTTP $(cat /tmp/ideil-c1)"
 curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://lean-lang.org/ >/tmp/ideil-preflight-lean 2>/dev/null; grep -q 200 /tmp/ideil-preflight-lean && ok "lean-lang.org reachable (docs, elan)" || warn "lean-lang.org: HTTP $(cat /tmp/ideil-preflight-lean)"
 curl -sS -o /dev/null -I -L --max-time 20 -w '%{http_code}' https://registry.npmjs.org/node-pty >/tmp/ideil-preflight-npm 2>/dev/null; grep -q 200 /tmp/ideil-preflight-npm && ok "npm registry reachable" || warn "npm registry: HTTP $(cat /tmp/ideil-preflight-npm)"
-[ -d vendor/lean4lean ] && ok "vendor/lean4lean cloned" || warn "vendor/lean4lean missing (scripts/bootstrap.sh clones it)"
 
 section "mathlib cache (the test project the Mathlib checks use)"
 if [ "$OS" = "Darwin" ]; then

@@ -310,13 +310,12 @@ def ProjectInfo.lateVerdict? (info : ProjectInfo) (doc? : Option System.FilePath
   | .error e => return some (.warn s!"lake setup-file: {e}")
 
 /-- An engine that runs Lean inside this process for `file`, with the project's `.olean` roots on
-its search path, and the project's info. `goalTimeoutMs` as in `createExternal`; `skipKernelTC`
-turns off the kernel typechecking of the declarations. -/
+its search path, and the project's info. `goalTimeoutMs` as in `createExternal`. -/
 def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
-    (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false) :
+    (goalTimeoutMs : Nat := 5000) :
     IO (Engine.Engine × ProjectInfo) := do
   match ← engineWorkspace? file with
-  | none => return (← Engine.Embedded.create permit goalTimeoutMs skipKernelTC, {})
+  | none => return (← Engine.Embedded.create permit goalTimeoutMs, {})
   | some ws =>
     let hostsPlugins ← Engine.Embedded.hostsPlugins
     let (r, fast) ← startSetup permit ws file (servePrecompiled := !hostsPlugins)
@@ -328,7 +327,7 @@ def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
       | none => r.warning?
     -- go-to-definition sources: Lake's `LEAN_SRC_PATH`, else root + `.lake/packages/*`
     let srcRoots ← Engine.SrcPath.projectRoots ws.root r.srcPath
-    let eng ← Engine.Embedded.create permit goalTimeoutMs skipKernelTC
+    let eng ← Engine.Embedded.create permit goalTimeoutMs
       (searchPath := r.searchPath)
       (dynlibs := r.dynlibs) (srcRoots := srcRoots) (plugins := r.plugins)
       (options := ((Lean.Json.parse r.options >>= Lean.fromJson?).toOption).getD {})
@@ -359,14 +358,14 @@ the project record (default: only for a worker that cannot load plugins; see `st
 start of a worker (`Supervised.State.gate`). Throws when the worker executable is missing
 (`Supervised.findWorker`). -/
 def createSupervised (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
-    (goalTimeoutMs : Nat := 5000) (skipKernelTC : Bool := false) (interp : Bool := true)
+    (goalTimeoutMs : Nat := 5000) (interp : Bool := true)
     (servePrecompiled? : Option Bool := none)
     (worker? : Option Engine.SharedRuntime.WorkerCmd := none)
     (gate : IO (Ideil.Rt.Permit .engine) := pure permit) : IO (Engine.Engine × ProjectInfo) := do
   let cmd ← match worker? with
     | some w => pure w
     | none => Engine.SharedRuntime.workerCommand
-  let base : Engine.Worker.Args := { skipKernelTC, interp, goalTimeoutMs }
+  let base : Engine.Worker.Args := { interp, goalTimeoutMs }
   match ← engineWorkspace? file with
   | none =>
     return (← startWorker cmd base.toList goalTimeoutMs gate, {})

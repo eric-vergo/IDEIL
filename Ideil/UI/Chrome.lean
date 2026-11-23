@@ -44,32 +44,28 @@ namespace Chrome
 
 /-- What a gutter mark says (its colour comes from the theme). -/
 inductive MarkKind
-  /-- Accepted by an independent check of this version (the re-check, the lean4lean replay). -/
+  /-- Accepted by con-leche in this version (the re-check after a save). -/
   | proved
-  /-- No errors reported by Lean's elaborator, and no independent check of this version: a dash,
-  not a tick, and never in the success colour. -/
+  /-- No errors reported by Lean's elaborator, and no acceptance by con-leche of this version: a
+  dash, not a tick, and never in the success colour. -/
   | elaborated
-  /-- lean4lean replayed the declaration's command and accepted it; constants from imported
-  modules were taken as given. A ring, not a tick, and never in the success colour. -/
-  | replayed
   /-- Uses `sorry`. -/
   | sorry
   /-- Has a warning. -/
   | warning
-  /-- Has an error, or the kernel rejected it. -/
+  /-- Has an error, or the re-check rejected it. -/
   | failed
   /-- Still elaborating. -/
   | pending
 deriving Repr, BEq, Inhabited
 
-/-- The mark of a declaration, most severe first: `✗` an error or a kernel failure, `?` sorry,
-`!` a warning, `⟳` still elaborating, `✓✓` (`proved`, the only tick) accepted by a second checker
+/-- The mark of a declaration, most severe first: `✗` an error or a rejection by the re-check, `?`
+sorry, `!` a warning, `⟳` still elaborating, `✓✓` (`proved`, the only tick) accepted by con-leche
 in this version with everything it uses (the re-check after a save), a theorem and a definition
-alike, `○` (`replayed`, a ring, never the success colour) its command replayed and accepted by
-lean4lean, which takes the constants of imported modules as given, `–` (`elaborated`, a dash, never
-the success colour) a proof Lean's elaborator finished without an error that no second checker has
-checked; nothing for a plain `ok` declaration that no second checker has seen, and nothing positive
-for any declaration of a file the re-check rejected. -/
+alike, `–` (`elaborated`, a dash, never the success colour) a proof Lean's elaborator finished
+without an error that con-leche has not accepted; nothing for a plain `ok` declaration that no
+second checker has seen, and nothing positive for any declaration of a file the re-check rejected.
+-/
 def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   if d.status == .error || d.kernel == .failed then some ("✗", .failed)
   else if d.status == .sorry then some ("?", .sorry)
@@ -77,7 +73,6 @@ def declGlyph (d : UIDeclStatus) : Option (String × MarkKind) :=
   else if d.status == .pending then some ("⟳", .pending)
   else if d.kernel == .fileRejected then none
   else if d.kernel == .verified then some ("✓✓", .proved)
-  else if d.kernel == .replayed then some ("○", .replayed)
   else if d.status == .accomplished then some ("–", .elaborated)
   else none
 
@@ -112,10 +107,9 @@ def declShown (s : State) (line : Nat) : Option UIDeclStatus := do
   return { d with kernel := s.cur.declKernel (s.verdictOf s.cur) d }
 
 /-- The mark of buffer line `line` of the active document (`declShown`, `declGlyph`). The tick
-(`proved`) and the ring (`replayed`) are shown only under the document's rule
-(`EditorDoc.recheckAccepted`, `EditorDoc.replayPassed?`): the engine item `ready` for the text's
-present generation, the statuses those of that run, the re-check's or replay's verdict of that
-same generation, and for the tick a saved buffer; so not while the engine checks again after a
+(`proved`) is shown only under the document's rule (`EditorDoc.recheckAccepted`): the engine item
+`ready` for the text's present generation, the statuses those of that run, the re-check's verdict
+of that same generation, and a saved buffer; so not while the engine checks again after a
 restart, is stopped or no longer confirmed, not while a re-check is asked for or runs, and not for
 a document of which no engine says anything now. While the document is checked again after an
 edit, a declaration that ends above the edit keeps its dash (`EditorDoc.declFresh`): the engine
@@ -126,7 +120,7 @@ of a declaration still being elaborated is shown while the document's engine ite
 not confirmed, restricted or none, or nothing is said of the tab at all: no engine stands behind
 them then. Nor is any of them shown for a document that is not the followed one (the other
 editor group's shown tab, whose engine item reads `EngineRun.seen`): its engine is not being
-read. And no tick, ring or dash is shown from statuses that were not asked for in the run in which
+read. And no tick or dash is shown from statuses that were not asked for in the run in which
 the engine confirmed the tab's present visit or a later one (`DocVerdict.confirmsStatuses`):
 between a tab switch, a restart, Stop Trusting or an answer that took the engine's word back and
 the engine's next confirmed finished check, the gutter shows only what was found wrong and the
@@ -150,7 +144,7 @@ def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   -- a positive mark is the word of the engine that confirmed the tab's present visit: statuses of
   -- an earlier visit, or of an engine that has confirmed nothing since the tab was shown, draw none
   -- (while Lake's lookup runs, after Stop Trusting, while the engine is not confirmed)
-  if kind == .elaborated || kind == .proved || kind == .replayed then
+  if kind == .elaborated || kind == .proved then
     if !(s.verdictOf s.cur).confirmsStatuses (s.cur.declStatus.bind (·.run?)) then none
   return (g, kind)
 
@@ -160,7 +154,7 @@ def markStyle (th : Theme) : MarkKind → Style
   | .proved => { th.success with bold := true }
   | .sorry | .warning => { fg := (th.diag .warning).fg, bold := true }
   | .failed => { fg := (th.diag .error).fg, bold := true }
-  | .pending | .elaborated | .replayed => th.dim
+  | .pending | .elaborated => th.dim
 
 /-! ### Breadcrumbs -/
 

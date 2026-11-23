@@ -149,17 +149,16 @@ licence_problems() {
     fi
   done
   while read -r copy src; do
-    [ -f "$src" ] || continue  # vendor/lean4lean is cloned by bootstrap.sh
+    [ -f "$src" ] || continue
     cmp -s "vendor/licenses/$copy" "$src" || echo "vendor/licenses/$copy differs from $src"
   done <<'COPIES'
 IDEiL-Apache-2.0.txt LICENSE
-lean4lean-Apache-2.0.txt vendor/lean4lean/LICENSE
 Codicons-CC-BY-4.0.txt vendor/codicons/LICENSE
 Codicons-code-MIT.txt vendor/codicons/LICENSE-CODE
 KaTeX-MIT.txt vendor/katex/LICENSE
 VS-Code-MIT.txt vendor/vscode-theme/LICENSE
 COPIES
-  for n in "Lean 4" mimalloc libuv GMP lean4lean raylib GLFW stb QOI sdefl sinfl rprand Codicons \
+  for n in "Lean 4" mimalloc libuv GMP raylib GLFW stb QOI sdefl sinfl rprand Codicons \
       KaTeX "Visual Studio Code" vscode-lean4 Verso marked Popper Tippy elasticlunr fuzzysort \
       "Lean Language Reference" "Source Sans 3" "Source Serif" "Source Code Pro" "Noto Sans Mono"; do
     grep -qF -- "$n" "$r/Credits.html" || echo "Credits.html does not name $n"

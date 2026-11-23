@@ -620,16 +620,16 @@ def homeDir? : IO (Option String) := do
 
 private builtin_initialize tempCounter : IO.Ref Nat ← IO.mkRef 0
 
-/-- A fresh directory under `$TMPDIR` (or `/tmp`). Throws, naming the folder and the variable,
-when it cannot be made there (`TMPDIR` names a folder that does not exist or cannot be
-written). -/
-partial def createTempDir : IO System.FilePath := do
+/-- A fresh directory under `$TMPDIR` (or `/tmp`), made with `mode` (0o700: for this user
+only). Throws, naming the folder and the variable, when it cannot be made there (`TMPDIR` names a
+folder that does not exist or cannot be written). -/
+partial def createTempDir (mode : UInt32 := 0o755) : IO System.FilePath := do
   let base : System.FilePath := ((← getEnv "TMPDIR").filter (!·.isEmpty)).getD "/tmp"
   let n ← tempCounter.modifyGet fun n => (n, n + 1)
   let d := base / s!"ideil-{← monoNanos}-{n}"
-  try mkdir d; return d
+  try mkdir d mode; return d
   catch e =>
-    if ← fileExists d then createTempDir else
+    if ← fileExists d then createTempDir mode else
     throw <| IO.userError s!"cannot make a temporary folder in {base} (TMPDIR, else /tmp): {e}"
 
 /-! ## Processes -/
