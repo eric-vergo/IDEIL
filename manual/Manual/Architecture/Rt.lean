@@ -373,8 +373,9 @@ tag := "arch-rt-modules"
 
 : {api}`Ideil.Rt.CheckedWrite`
 
-  The one writer of a user's file: what is at the path (`observe`), and the create, the swap and
-  the write in place that follow the save decision (`writeChecked`, {file}`c/ideil_save.c`).
+  The one writer of a user's file: what is at the path ({name}`Ideil.Rt.IO.observe`), and the
+  create, the swap and the write in place that follow the save decision
+  ({name}`Ideil.Rt.IO.writeChecked`, {file}`c/ideil_save.c`).
 
 : {api}`Ideil.Rt.Pty`
 

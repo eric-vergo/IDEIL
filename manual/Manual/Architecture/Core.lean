@@ -427,7 +427,7 @@ tag := "arch-core-modules"
 : {api}`Ideil.Core.SaveCheck`
 
   What a save may do, from what the tab recorded of its file and what is at the path now
-  (`SaveStep.decide`).
+  ({name}`Ideil.Core.SaveStep.decide`).
 
 : {api}`Ideil.Project.Document` (a project service)
 
