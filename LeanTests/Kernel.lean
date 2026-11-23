@@ -99,6 +99,16 @@ def main : IO UInt32 := do
         "con-leche: not implemented yet: use of the sorryAx axiom in value of s [at theorem s, \
           fold position 302] (--verified) t=0.0s\n"
      v.outcome == .declined && Verify.declinedForSorry v.reason && v.failingDecl? == some `s)
+  report "exit 2 with the summary of skipped declarations declines for sorry, naming the first"
+    (let line := "con-leche: declined (295 declarations checked, 2 skipped for tolerated \
+          axioms) (--verified): 2 via sorryAx; first skipped: bad2, bad1\n"
+     let v := j (some 2) "" line
+     v.outcome == .declined && Verify.declinedForSorry v.reason && v.failingDecl? == some `bad2 &&
+       v.reason == "2 via sorryAx; first skipped: bad2, bad1 (295 declarations checked, 2 skipped \
+         for tolerated axioms)" &&
+       (j (some 0) "con-leche: accepted 24 declarations\n" line).outcome == .error)
+    (j (some 2) "" "con-leche: declined (1 declarations checked, 1 skipped for tolerated axioms) \
+      (--verified): 1 via sorryAx; first skipped: s\n").reason
   report "exit 3 is no answer (fuel, usage, parse), never a rejection or an acceptance"
     (let f := j (some 3) ""
         "con-leche: internal error: fuel exhausted: whnfCore [at theorem deep._proof_1_1, fold \
