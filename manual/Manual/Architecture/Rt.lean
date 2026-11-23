@@ -371,6 +371,11 @@ tag := "arch-rt-modules"
   Descriptors, files, directories, metadata, the environment, the clock, processes, pipes, line
   reading, process trees.
 
+: {api}`Ideil.Rt.CheckedWrite`
+
+  The one writer of a user's file: what is at the path (`observe`), and the create, the swap and
+  the write in place that follow the save decision (`writeChecked`, {file}`c/ideil_save.c`).
+
 : {api}`Ideil.Rt.Pty`
 
   Pseudo-terminals and `poll(2)`.

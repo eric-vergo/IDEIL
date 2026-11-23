@@ -424,6 +424,11 @@ tag := "arch-core-modules"
 
   The document record; the pure halves of the final-newline and CRLF rules.
 
+: {api}`Ideil.Core.SaveCheck`
+
+  What a save may do, from what the tab recorded of its file and what is at the path now
+  (`SaveStep.decide`).
+
 : {api}`Ideil.Project.Document` (a project service)
 
   Loading and saving with the final-newline, CRLF, changed-on-disk and unreadable-file rules.
