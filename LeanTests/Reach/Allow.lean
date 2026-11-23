@@ -239,7 +239,8 @@ def classes : Array Class := #[
         engine)"⟩] },
   { name := "read", what := "opens a file", permit := false
     prims := #[``IO.FS.Handle.mk]
-    syms := #["lean_io_prim_handle_mk", "ideil_sys_open"]
+    syms := #["lean_io_prim_handle_mk", "ideil_sys_open", "ideil_sys_open_excl",
+      "ideil_sys_open_in_place"]
     cuts := #[``IO.FS.writeFile, ``IO.FS.writeBinFile]
     allow := #[
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.sysOpen, .primitive, "the binding of open(2) (c/ideil_sys.c)"⟩,
@@ -258,8 +259,23 @@ def classes : Array Class := #[
         blocking, a size cap"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.spawnUngated, .own,
         "/dev/null for a child's standard input; the test build's record of starts (appended)"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.sysOpenExcl, .primitive,
+        "the binding of an exclusive create (c/ideil_save.c)"⟩,
+      ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.sysOpenInPlace, .primitive,
+        "the binding of an open for writing in place (c/ideil_save.c)"⟩,
       ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.writeDurable, .write,
+        "a temporary file of its own created exclusively (mode 0600) and written"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.flushDirOf, .write,
         "the folder opened to flush its entries to the disk; nothing is read"⟩,
+      ⟨`Ideil.Rt.IO, `Ideil.Rt.IO.createExclusive, .write,
+        "an empty file created exclusively (the Explorer's New File); nothing is read"⟩,
+      ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.createNew, .write,
+        "a save's exclusive create of the user's file; nothing is read"⟩,
+      ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.openBeside, .write,
+        "a save's new text beside the file, created exclusively (mode 0600); nothing is read"⟩,
+      ⟨`Ideil.Rt.CheckedWrite, `Ideil.Rt.IO.writeInPlace, .write,
+        "a save's open of the user's file for writing in place, checked by its descriptor; \
+        nothing is read"⟩,
       ⟨`Ideil.Project.CodeSite, `Ideil.Project.CodeSite.withGenerationLock, .write,
         "an append open of IDEiL's own lock file"⟩,
       ⟨`IdeilGui.Raylib, `IdeilGui.Raylib.backend, .test,
@@ -442,6 +458,9 @@ def cSites : Array CEntry := #[
   ⟨"ideil_engine_rt.o", "_dlsym",
     "the shared-runtime launcher: the engine library's entry, a fixed name"⟩,
   ⟨"ideil_sys.o", "_open", "`ideil_sys_open`, the C side of `sysOpen`"⟩,
+  ⟨"ideil_save.o", "_open",
+    "`ideil_sys_open_excl` and `ideil_sys_open_in_place` (the opens of a checked save, for \
+    writing); `ideil_fd_copy_meta` reads the old file's ACL and extended attributes, not its text"⟩,
   ⟨"ideil_sys.o", "_opendir", "`ideil_sys_list_dir`: one folder's names"⟩,
   ⟨"ideil_sys.o", "_readdir", "`ideil_sys_list_dir`: one folder's names"⟩,
   ⟨"ideil_rmtree.o", "_open",
