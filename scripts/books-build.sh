@@ -60,7 +60,7 @@ tpil_examples_toolchain="leanprover/lean4:v4.34.0"
 # pin BOOK: prints "<url> <ref> <revision>" of BOOK's pinned source.
 pin() {
   case "$1" in
-    reference) echo "https://github.com/leanprover/reference-manual.git v4.35.0 54e83e8e886c960ae86deb160e52c8f234290364" ;;
+    reference) echo "https://github.com/leanprover/reference-manual.git v4.36.0 496fa422a51fb9e721b34d08fa5f5c340f54767c" ;;
     tpil) echo "https://github.com/leanprover/theorem_proving_in_lean4.git master 4e28129fdd58037f8f5857548d5e99fe4fb0cc57" ;;
   esac
 }

@@ -326,13 +326,25 @@ def subjectsOf (env : Environment) (type : Expr) : Array Name :=
     | none => false
   (consts.foldl (fun acc c => if acc.contains c then acc else acc.push c) #[]).qsort Name.lt
 
+/-- Whether `impl` is how the compiler runs `c` because `c` is the constructor index `T.ctorIdx`
+Lean generates for an inductive type `T` (`Lean.mkCtorIdx`): its implementation `T.ctorIdx._impl`,
+an unsafe definition that reads the tag of the value's object (`getObjTagNat`). That is the
+compiler's own representation of constructors, trusted as its compilation of `T.casesOn` is, so a
+theorem that reaches `T.ctorIdx` is about what runs. -/
+def compilerCtorIdx (env : Environment) (c impl : Name) : Bool :=
+  (isCtorIdxCore? env c).isSome && impl == c.str "_impl" &&
+    (env.find? impl).any fun ci =>
+      ci.isUnsafe && ci.value?.any (·.getUsedConstants.contains ``getObjTagNat)
+
 /-- How compiled code replaces definition `c`, if it does: `@[implemented_by]`, `@[extern]` or a
 `@[csimp]` lemma that rewrites it. A theorem about such a definition is about its logical value,
 not about what runs. Only a definition with a body counts: an `opaque` (the IO primitives) cannot
-be unfolded by the kernel, so what is proved about it holds whatever runs in its place. -/
+be unfolded by the kernel, so what is proved about it holds whatever runs in its place. The
+constructor index Lean generates is not replaced in this sense (`compilerCtorIdx`). -/
 def replacedBy? (env : Environment) (c : Name) : Option String :=
   if !(env.find? c matches some (.defnInfo _)) then none
-  else if let some i := Compiler.getImplementedBy? env c then some s!"implemented_by {i}"
+  else if let some i := Compiler.getImplementedBy? env c then
+    if compilerCtorIdx env c i then none else some s!"implemented_by {i}"
   else if isExtern env c then some "extern"
   else if ((Compiler.CSimp.ext.getState env).map.find? c).isSome then some "csimp"
   else none
@@ -603,7 +615,8 @@ def planted : List (Name × Option String) :=
    (`ProofsPlanted.QuietSorry, some "warn.sorry"),
    (`ProofsPlanted.EqName, some "eq_two: a theorem without a docstring"),
    (`ProofsPlanted.PropInstance, none),
-   (`ProofsPlanted.Replaced, some "ProofsPlanted.Replaced.nice, which compiled code replaces")]
+   (`ProofsPlanted.Replaced, some "ProofsPlanted.Replaced.nice, which compiled code replaces"),
+   (`ProofsPlanted.CtorIdx, none)]
 
 /-- The theorems the chapter must list for some planted modules (last name components, in source
 order): a source theorem is listed whatever its name; an instance and generated lemmas are not. -/
