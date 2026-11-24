@@ -67,6 +67,12 @@ tag := "api-Ideil.Core.Invisible-defs"
 
 {apiDecl Ideil.Core.Invisible.lineCount}
 
+{apiDecl Ideil.Core.Invisible.countIn}
+
+{apiDecl Ideil.Core.Invisible.sharedEnds}
+
+{apiDecl Ideil.Core.Invisible.lineCountAfter}
+
 {apiDecl Ideil.Core.Invisible.firstIn?}
 
 {apiDecl Ideil.Core.Invisible.Scan.summarize}

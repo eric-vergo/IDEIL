@@ -33,4 +33,8 @@ tag := "api-Ideil.UI.Outline-defs"
 
 {apiDecl Ideil.UI.Outline.bigLines}
 
+{apiDecl Ideil.UI.Outline.bigBytes}
+
+{apiDecl Ideil.UI.Outline.isBig}
+
 {apiDecl Ideil.UI.Outline.engineMerge}

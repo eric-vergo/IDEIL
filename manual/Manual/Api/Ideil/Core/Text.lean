@@ -73,6 +73,10 @@ tag := "api-Ideil.Core.Text-defs"
 
 {apiDecl Ideil.Core.Text.splitAtCol}
 
+{apiDecl Ideil.Core.Text.takeCol}
+
+{apiDecl Ideil.Core.Text.dropCol}
+
 {apiDecl Ideil.Core.Text.renderLimit}
 
 {apiDecl Ideil.Core.Text.tokenLimit}
