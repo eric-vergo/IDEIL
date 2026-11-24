@@ -206,8 +206,8 @@ generator was compiled, with the neutral verdict.
   two checkers disagree on this build: ONE accepted it and OTHER rejected it. Nothing on this site counts as checked
   by a kernel." / "No verdict of a kernel replay: REASON. The marks on this site say what the compiled files
   report." / "Not replayed by a kernel: REASON. The marks on this site say what the compiled files report."
-  Below it each checker's answer: "con-leche (Lean 4.36.0) accepted the export (57,090 declaration records) (14
-  s, at most 601 MiB of memory); its file's SHA-256 begins 58dec62973c7", "con-ron (Lean 4.36.0) rejected the
+  Below it each checker's answer: "con-leche (Lean 4.36.0) accepted the export (57,090 declaration records) (17
+  s, at most 605 MiB of memory); its file's SHA-256 begins 58dec62973c7", "con-ron (Lean 4.36.0) rejected the
   export: …"; on a reproducible build, which is how IDEiL generates its sites, without the count, the time and
   the memory ("con-leche (Lean 4.36.0) accepted the export; its file's SHA-256 begins 58dec62973c7"). Then folded lists: the declarations checked; the
   declarations of the site that the replay does not cover, each with its reason (not in the compiled modules
@@ -240,8 +240,8 @@ generator was compiled, with the neutral verdict.
   `LeanTests/SiteGenerator.lean`, `LeanTests/CodeSiteUi.lean`).
 - **Cost, measured** (Apple M2 Ultra, 64 GiB, 24 cores, Lean 4.36.0, November 2026; times and peaks from the
   generator's own progress lines): Rokicki's constant (`vbp build`), 82 declarations and the judged theorem,
-  59,220 constants, export 382 MiB, 57,090 declaration records; worker 23 s at most 992 MiB; `con-leche` 14 s at
-  most 601 MiB; `con-ron` 17 s at most 1298 MiB. Built again unchanged, the worker took 28 s and the checkers were
+  59,220 constants, export 382 MiB, 57,090 declaration records; worker 26 s at most 994 MiB; `con-leche` 17 s at
+  most 605 MiB; `con-ron` 19 s at most 1301 MiB. Built again unchanged, the worker took 26 s and the checkers were
   skipped ("an identical export (382 MiB) was accepted by both checkers before"). An unchanged project pays the
   worker's time again on every build and skips the checkers.
 
