@@ -28,7 +28,7 @@ require «ideil-proofs» from "../proofs"
 -- page, the generator wrapper), in the folder `verso/manual` of PILean at the revision the root
 -- pins PILean at
 require «pilean-verso-manual» from git "https://github.com/eric-vergo/PILean.git" @
-  "2a4f9182595d9f7dc5f1fd69995f09119b10007f" / "verso/manual"
+  "8f903f22ae9f43954267378f8dba76c1b47e49dc" / "verso/manual"
 
 lean_lib Manual where
   roots := #[`Manual]

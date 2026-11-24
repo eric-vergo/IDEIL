@@ -100,7 +100,7 @@ require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "be3eb1be
 with it at build time (the app icon, the Welcome mark, the disk-image background, the file icons);
 no IDEiL executable links it. A git dependency at a pinned revision of its repository; Lake clones
 it into `.lake/packages/pilean` once, and builds with no network after that. -/
-require pilean from git "https://github.com/eric-vergo/PILean.git" @ "2a4f9182595d9f7dc5f1fd69995f09119b10007f"
+require pilean from git "https://github.com/eric-vergo/PILean.git" @ "8f903f22ae9f43954267378f8dba76c1b47e49dc"
 
 /-! ## C and Objective-C objects -/
 
