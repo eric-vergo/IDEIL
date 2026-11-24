@@ -117,20 +117,23 @@ rebuild the port (this downloads the files and Mathlib):
 
 1. Take from the release's `lean/` folder `OAI/Algebra/Universal/Congruence.lean`,
    `OAI/Algebra/Universal/GraphCriterion.lean`, `ComparatorChallenges/FiniteCongruenceGraph.lean` and its
-   `.json`, and the repository's `LICENSE` and `README.md`. Do not change any Lean file.
-2. Write `lean-toolchain` (`leanprover/lean4:v4.36.0`) and a `lakefile.toml` with package `OAI`, default target
-   `OAI`, `autoImplicit = false`, a `require` of `mathlib` at `v4.36.0`, a library `OAI` with globs
-   `OAI.Algebra.Universal.+` and a library `ComparatorChallenges` with globs `ComparatorChallenges.+`.
-3. Put the challenge in the folder layout the generator IDEiL ships accepts (the fork manual's chapter
-   "Comparator challenges"): `Comparator/FiniteCongruenceGraph/Challenge.lean` (the challenge file, moved),
-   `Comparator/FiniteCongruenceGraph/Solution.lean` (the module that proves its theorems) and
-   `Comparator/FiniteCongruenceGraph/comparator.json` (the release's `.json` with `challenge_module` and
-   `solution_module` set to `Comparator.FiniteCongruenceGraph.Challenge` and `.Solution`), and a library
-   `Comparator` with globs `Comparator.+` in place of `ComparatorChallenges`. A port that keeps the release's
-   layout gets IDEiL's layout message and no site.
-4. `lake exe cache get` and `lake build` (the toolchain's `lake`), then open the folder in IDEiL, trust it, and
-   choose Blueprint ▸ Open. `ideil-engine --code-site DIR` generates the same site from the command line; for
-   the pictures, `PROVED_SHOTS_EXAMPLE` names this folder.
+   `.json`, and the repository's `LICENSE` and `README.md`. Do not change the text of any Lean file.
+2. Write `lean-toolchain` (`leanprover/lean4:v4.36.0`) and a `lakefile.toml` with package `OAI`, default targets
+   `OAI` and `Comparator`, `autoImplicit = false`, a `require` of `mathlib` at `v4.36.0`, a library `OAI` with
+   globs `OAI.Algebra.Universal.+` and a library `Comparator` with globs `Comparator.+`.
+3. Put the challenge in the single-challenge layout: `Comparator/Challenge.lean` (the release's challenge file,
+   moved), `Comparator/Solution.lean` (the release's `GraphCriterion.lean`, moved: the module that proves the
+   judged theorem, which imports the library's `Congruence`), and `comparator.json` at the root (the release's
+   `.json` with `challenge_module` and `solution_module` set to `Comparator.Challenge` and
+   `Comparator.Solution`, and without the key `enable_nanoda`, which the layout does not allow). Then open the
+   folder in IDEiL, trust it, and choose **Blueprint: Migrate Comparator Layout…** and **Move Files**: the
+   generator's `vbp comparator-migrate` moves the three files into `Comparator/Main/` (the folder layout of the
+   fork manual's chapter "Comparator challenges", the only one the generator accepts) and rewrites the modules'
+   names. A port that keeps the release's layout gets IDEiL's layout message and no site.
+4. `lake exe cache get` and `lake build` (the toolchain's `lake`), then choose Blueprint ▸ Open.
+   `ideil-engine --code-site DIR` generates the same site from the command line; for the pictures,
+   `PROVED_SHOTS_EXAMPLE` names this folder. The pictures of rows M6 and M7 were taken on such a port, built
+   offline with the Mathlib packages of the Rokicki test copy at the same revision.
 
 The release itself is on Lean 4.34.1 with another Mathlib; the port is another build (`VOCABULARY.md`, "Which
 build").
