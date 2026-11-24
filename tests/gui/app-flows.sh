@@ -302,7 +302,9 @@ PY
       # are not checked, the rest is); a challenge edited after the build (IDEiL builds it again: the statement
       # differs, not proved); a judged name that is a definition (the generator's rule C3 refuses the generation, the
       # message line names it, no site); a source edited after the build, before the generator reads it (its
-      # nodes ◌, the words on Project Stats, no positive mark); a replay that gets no time
+      # nodes ◌, the words on Project Stats, no positive mark); a library module the solution imports edited after
+      # the build (importchanged: the headline not compared and named, every node ◌, no positive mark on the
+      # site, in the tabs, the gutter or the status line); a replay that gets no time
       # (nothing loaded, nothing compared); a forged constant of a dependency (forgeddep); and the forged solution
       # beside a harmless compiled file of its module name in a dependency's build folder (namesake: no verdict,
       # not compared); and the product's engine generating the honest site while the environment names stand-in
@@ -321,13 +323,14 @@ PY
         echo "app-flows: replay SKIP (the toolchain $tc ships no con-leche or con-ron)"; continue; fi
       # standin <dir> <name> <status> <words>: a stand-in checker that writes <words> and exits with <status>
       standin() { mkdir -p "$1"; printf '#!/bin/sh\necho "%s"\nexit %s\n' "$4" "$3" > "$1/$2"; chmod +x "$1/$2"; }
-      for st in ${APP_FLOWS_REPLAY_STATES:-proved forged rejectone disagreed declined noanswer misnamed checkervar nocheckers mixed challengeedit notheorem sourcechanged timeout forgeddep namesake productenv}; do
+      for st in ${APP_FLOWS_REPLAY_STATES:-proved forged rejectone disagreed declined noanswer misnamed checkervar nocheckers mixed challengeedit notheorem sourcechanged importchanged timeout forgeddep namesake productenv}; do
         w="$(mktemp -d /tmp/ideil-app-replay.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
         cm="$w/proj/Comparator/Main"
         case $st in forged|rejectone) cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/Solution.lean" "$w/proj/forged/comparator.json" "$cm/" ;; esac
         if [ $st = mixed ]; then cp "$w/proj/mixed/Mixed.lean" "$w/proj/Demo/Mixed.lean"; printf 'import Demo.Mixed\n' >> "$w/proj/Demo.lean"; fi
         [ $st = notheorem ] && cp "$w/proj/notheorem/comparator.json" "$cm/comparator.json"
+        [ $st = importchanged ] && cp "$w/proj/imported/Solution.lean" "$cm/Solution.lean"
         dep=""
         case $st in
           forgeddep) dep=dependency; cp "$w/proj/forged/Challenge.lean" "$w/proj/forged/comparator.json" "$w/proj/dependency/Solution.lean" "$cm/" ;;
@@ -344,7 +347,7 @@ PY
             git -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m dependency ) >"$w/dep.log" 2>&1
           printf '\n[[require]]\nname = "dep"\ngit = "%s"\nrev = "main"\n' "$w/depsrc" >> "$w/proj/lakefile.toml"
         fi
-        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second"
+        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second" "$w/proj/imported"
         ( cd "$w/proj" && GIT_ALLOW_PROTOCOL=file "$tcbin/lake" build >"$w/build.log" 2>&1 ) || true
         if [ ! -f "$w/proj/.lake/build/lib/lean/Comparator/Main/Solution.olean" ]; then
           echo "app-flows: FAIL (replay $st: the fixture did not build; $w/build.log)"; fail=1; continue; fi
@@ -457,6 +460,56 @@ FLOW
           GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$w/gen-edit.sh IDEIL_AUTOBP=$w/autobp" "$w/proj" && rm -rf "$w"
           continue
         fi
+        if [ $st = importchanged ]; then
+          # the library lemma the solution uses turned into sorry after the build, and not built again (IDEiL builds
+          # only the challenge, which does not import it): the compiled solution no longer says what the sources say,
+          # so the headline is not compared and names the module, every node is ◌ (Demo.Basic changed, the solution
+          # imports it), and nothing on the site or in IDEiL's tabs, gutter or status line is a positive mark
+          sed -i '' 's/double n = n + n := Nat.two_mul n$/double n = n + n := by sorry/' "$w/proj/Demo/Basic.lean"
+          grep -q ':= by sorry$' "$w/proj/Demo/Basic.lean" || { echo "app-flows: FAIL (replay importchanged: the edit was not made)"; fail=1; continue; }
+          cat > "$w/work/web_replay.txt" <<'FLOW'
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 240000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
+web 1 eval (location.href=new URL('Project-Stats/',document.baseURI).href,'stats')
+expect 20000 page 1 count .bp_project_stats = 1
+expect page 1 text .bp_stats_headline_unavailable ~ Not compared: a module the proof uses changed since the build (Demo.Basic in Demo/Basic.lean); build it again after an edit.
+expect page 1 attr data-bp-verdict .bp_stats_theorem = not-compared
+expect page 1 js [...document.querySelectorAll('.bp_stats_verdict')].some(e=>/statement proved/i.test(e.textContent)||getComputedStyle(e,'::before').content.includes('✓')) = false
+expect page 1 js document.querySelector('.bp_project_stats').textContent.includes('source changed since the build, in its module or a project module it imports') = true
+expect page 1 js [...document.querySelectorAll('.bp_project_stats *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+expect page 1 js document.querySelector('#toc').textContent.includes('✓') = false
+expect chrome !~ ✓
+expect chrome !~ proved
+shot replay_importchanged_stats.png
+web 1 eval (location.href=new URL('Comparator___Main___Solution/',document.baseURI).href,'solution')
+expect 20000 page 1 url ~ Comparator___Main___Solution
+expect 20000 page 1 js document.querySelectorAll('.bp_code_status_symbol').length>0&&[...document.querySelectorAll('.bp_code_status_symbol')].every(e=>e.textContent.includes('◌')) = true
+expect page 1 js document.querySelectorAll('[class*="bp_code_link_status_"]').length>0&&[...document.querySelectorAll('[class*="bp_code_link_status_"]')].every(e=>e.classList.contains('bp_code_link_status_changed')) = true
+expect page 1 js document.body.innerHTML.includes('imports Demo.Basic in Demo/Basic.lean, which changed since the build') = true
+shot replay_importchanged_chapter.png
+web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0 = true
+expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].every(n=>n.classList.contains('bp_graph_status_source_changed')&&!n.classList.contains('bp_replay_accepted')&&!(n.getAttribute('aria-label')||'').includes('✓')) = true
+expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node')].some(g=>{const c=getComputedStyle(g.querySelector('ellipse,polygon,path'));return [c.fill,c.stroke].some(v=>{const m=v.match(/\d+/g).map(Number);return m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+shot replay_importchanged_graph.png
+key C-p
+type Demo/Basic.lean
+expect 10000 picksel ~ Basic.lean
+key Enter
+expect 20000 tab = Basic.lean
+expect marks = none
+expect chrome !~ ✓
+expect chrome !~ proved
+shot replay_importchanged_editor.png
+quit
+FLOW
+          echo "app-flows: replay $st: generator $gen"
+          GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp" "$w/proj" && rm -rf "$w"
+          continue
+        fi
         if [ $st = notheorem ]; then
           # a judged name the challenge declares as a definition breaks the generator's rule C3: the
           # generation is refused before anything is built, the message line names the rule, no site
@@ -560,7 +613,7 @@ PY
           printf '\n[[require]]\nname = "dep"\ngit = "%s"\nrev = "main"\n' "$w/depsrc" >> "$w/proj/lakefile.toml"
           sed -i '' 's/^import Lean$/import Lean\nimport Filler/' "$cm/Forged/Solution.lean"
         fi
-        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second"
+        rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second" "$w/proj/imported"
         ( cd "$w/proj" && GIT_ALLOW_PROTOCOL=file "$tcbin/lake" build >"$w/build.log" 2>&1 ) || true
         if [ ! -f "$w/proj/.lake/build/lib/lean/Comparator/$two/Solution.olean" ]; then
           echo "app-flows: FAIL (challenges $st: the fixture did not build; $w/build.log)"; fail=1; continue; fi
@@ -698,7 +751,7 @@ PY
       w="$(mktemp -d /tmp/ideil-app-comparator2.XXXXXX)"; w="$(cd "$w" && pwd -P)"
       cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
       mkdir -p "$w/proj/Comparator/Forged"; cp "$w/proj/second/"* "$w/proj/Comparator/Forged/"
-      rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second"
+      rm -rf "$w/proj/forged" "$w/proj/dependency" "$w/proj/namesake" "$w/proj/mixed" "$w/proj/notheorem" "$w/proj/second" "$w/proj/imported"
       ( cd "$w/proj" && "$tcbin/lake" build >"$w/build.log" 2>&1 ) || true
       printf '%s\n' "$w/proj" > "$w/trust"
       open='key s-S-p

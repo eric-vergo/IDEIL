@@ -265,7 +265,7 @@ replay_state() {
   ( cd "$dep" && git init -q -b main . && git add -A -f \
     && git -c user.name=fixture -c user.email=fixture@example.invalid commit -q -m dependency ) >/dev/null 2>&1 || return 1
   printf '\n[[require]]\nname = "dep"\ngit = "%s"\nrev = "main"\n' "$dep" >>"$p/lakefile.toml"
-  rm -rf "$p/forged" "$p/dependency" "$p/namesake" "$p/mixed" "$p/notheorem" "$p/second"
+  rm -rf "$p/forged" "$p/dependency" "$p/namesake" "$p/mixed" "$p/notheorem" "$p/second" "$p/imported"
   printf '%s\n' "$p"
 }
 

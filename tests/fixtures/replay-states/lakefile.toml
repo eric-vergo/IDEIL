@@ -12,7 +12,8 @@
 # `sorry`, a theorem that uses it and one that rests on an axiom of the project),
 # `notheorem/comparator.json` judges a name the challenge declares as a definition, and `second/`
 # is a second challenge (`Comparator/Forged/`, namespace `Fgd`) whose solution is forged as
-# `forged/`'s is. The flows build a copy for each state and add the dependency to this file where
+# `forged/`'s is. `imported/Solution.lean` is a solution whose proof uses the library's
+# `Demo.double_eq`, for a library module edited after the build. The flows build a copy for each state and add the dependency to this file where
 # a state has one.
 name = "replaystates"
 defaultTargets = ["Demo", "Comparator"]
