@@ -59,11 +59,13 @@ Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file 
 Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_replace
 Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	decide_writes_iff
 Ideil.Core.SaveCheck	IdeilProofs.Core.SaveCheck	A save never writes over a file it has not seen	disk_keep_file
+Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	dropCol_eq
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfColWith_none_splits
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_eq
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_hint
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	posOfCol_splits
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	splitAtCol_eq
+Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	takeCol_eq
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	window_eq_of_not_ascii
 Ideil.Core.Text	IdeilProofs.Core.Text	Cutting a line at a column	window_hint
 Ideil.Core.Text	IdeilProofs.Edit.Indent	The editor's Enter and Backspace	cur_insertNewline

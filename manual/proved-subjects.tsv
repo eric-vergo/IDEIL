@@ -44,6 +44,7 @@ IdeilProofs.Core.SaveCheck.disk_keep_file	Ideil.Core.Document.recorded Ideil.Cor
 IdeilProofs.Core.Text.all_one_of_length	
 IdeilProofs.Core.Text.ascii_of	
 IdeilProofs.Core.Text.byteSize_ofList	
+IdeilProofs.Core.Text.dropCol_eq	Ideil.Core.Text.Hint Ideil.Core.Text.dropCol Ideil.Core.Text.Hint.none
 IdeilProofs.Core.Text.extract_prefix	
 IdeilProofs.Core.Text.extract_suffix	
 IdeilProofs.Core.Text.go₁_ascii	
@@ -53,6 +54,7 @@ IdeilProofs.Core.Text.posOfCol_eq	Ideil.Core.Text.Hint Ideil.Core.Text.posOfCol
 IdeilProofs.Core.Text.posOfCol_hint	Ideil.Core.Text.Hint Ideil.Core.Text.posOfCol Ideil.Core.Text.Hint.none
 IdeilProofs.Core.Text.posOfCol_splits	Ideil.Core.Text.Hint Ideil.Core.Text.posOfCol
 IdeilProofs.Core.Text.splitAtCol_eq	Ideil.Core.Text.Hint Ideil.Core.Text.splitAtCol Ideil.Core.Text.Hint.none
+IdeilProofs.Core.Text.takeCol_eq	Ideil.Core.Text.Hint Ideil.Core.Text.takeCol Ideil.Core.Text.Hint.none
 IdeilProofs.Core.Text.window_eq_of_not_ascii	Ideil.Core.Text.Hint Ideil.Core.Text.window
 IdeilProofs.Core.Text.window_hint	Ideil.Core.Text.Hint Ideil.Core.Text.window Ideil.Core.Text.Hint.none
 IdeilProofs.Core.Undo.applyAll_invertAll	Ideil.Core.LineChange.applyAll Ideil.Core.LineChange.invertAll
