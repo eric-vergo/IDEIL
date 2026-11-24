@@ -78,6 +78,7 @@ def jobTable : List (AppJob × Effect) :=
    (.revokeTrust #["/w"], .inProcess), (.rememberRestricted #["/w"], .inProcess),
    (.forgetRestricted #["/w"], .inProcess),
    (.autoBlueprint p, .blueprint), (.scaffold p none, .blueprint),
+   (.comparatorMigrate p false, .blueprint), (.comparatorMigrate p true, .blueprint),
    (.codeSite p false, .blueprint), (.codeSiteCheck p, .inProcess), (.serveCodeSite p p, .site),
    (.codeSiteCancel p, .inProcess),
    -- the Library: git and the Trash in IDEiL's own folder, its scan and Cancel in process
@@ -144,10 +145,11 @@ def predicate (check : Check) : IO Unit := do
   check "allowed: trusted and unchecked allow every command"
     (cmdTable.all fun (c, _) => allowed .trusted c && allowed .unchecked c) ""
   let refused := cmdTable.filter fun (c, _) => !allowed .restricted c
-  check "allowed: restricted refuses 16 of the table's commands (4 git jobs, build, restart, \
+  check "allowed: restricted refuses 18 of the table's commands (4 git jobs, build, restart, \
     5 blueprint operations, serving the folder's site, reading its declarations, creating a \
-    blueprint, generating and serving its generated site)"
-    (refused.length == 16)
+    blueprint, the Comparator migration's dry run and moves, generating and serving its \
+    generated site)"
+    (refused.length == 18)
     s!"{refused.map (repr ·.1)}"
   check "refusedAnswer: every refused job answers (the reducer never waits for it)"
     (jobTable.all fun (j, _) => allowed .restricted (.io j) || j.refusedAnswer.isSome) ""
