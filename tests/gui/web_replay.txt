@@ -61,7 +61,7 @@ expect page 1 attr data-bp-replay-state .bp_project_stats = @SITE@
 #SITENOTOK expect page 1 js (s=>{const c=getComputedStyle(document.querySelector(s)).backgroundColor.match(/\d+/g).map(Number);return c[1]>c[0]+25&&c[1]>c[2]+25})('.bp_stats_legend .bp_stats_status_fully-proved') = false
 #SITENOTOK expect page 1 text .bp_stats_legend ~ Lean complete, dependencies too (
 #SITENOTOK expect page 1 count .bp_stats_replay_counts = 1
-#REJECTED expect page 1 text .bp_stats_replay_counts ~ This build was rejected by a kernel checker
+#REJECTED expect page 1 text .bp_stats_replay_counts ~ A kernel checker rejected this build
 #REJECTED expect page 1 js (()=>{const c=getComputedStyle(document.querySelector('.bp_stats_replay_counts')).color.match(/\d+/g).map(Number);return c[0]>c[1]+60&&c[0]>c[2]+60})() = true
 #SITENOTOK #NOTPROVED expect page 1 js [...document.querySelectorAll('.bp_project_stats *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
 expect page 1 js document.scrollingElement.scrollWidth<=document.scrollingElement.clientWidth = true

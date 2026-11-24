@@ -301,7 +301,8 @@ PY
       # (nothing replayed); a mixed project (a sorry, a theorem that uses it and one on an axiom of the project
       # are not checked, the rest is); a challenge edited after the build (IDEiL builds it again: the statement
       # differs, not proved); a judged name that is a definition (the generator's rule C3 refuses the generation, the
-      # message line names it, no site); a replay that gets no time
+      # message line names it, no site); a source edited after the build, before the generator reads it (its
+      # nodes ◌, the words on Project Stats, no positive mark); a replay that gets no time
       # (nothing loaded, nothing compared); a forged constant of a dependency (forgeddep); and the forged solution
       # beside a harmless compiled file of its module name in a dependency's build folder (namesake: no verdict,
       # not compared); and the product's engine generating the honest site while the environment names stand-in
@@ -320,7 +321,7 @@ PY
         echo "app-flows: replay SKIP (the toolchain $tc ships no con-leche or con-ron)"; continue; fi
       # standin <dir> <name> <status> <words>: a stand-in checker that writes <words> and exits with <status>
       standin() { mkdir -p "$1"; printf '#!/bin/sh\necho "%s"\nexit %s\n' "$4" "$3" > "$1/$2"; chmod +x "$1/$2"; }
-      for st in ${APP_FLOWS_REPLAY_STATES:-proved forged rejectone disagreed declined noanswer misnamed checkervar nocheckers mixed challengeedit notheorem timeout forgeddep namesake productenv}; do
+      for st in ${APP_FLOWS_REPLAY_STATES:-proved forged rejectone disagreed declined noanswer misnamed checkervar nocheckers mixed challengeedit notheorem sourcechanged timeout forgeddep namesake productenv}; do
         w="$(mktemp -d /tmp/ideil-app-replay.XXXXXX)"; w="$(cd "$w" && pwd -P)"
         cp -R tests/fixtures/replay-states "$w/proj"; cp lean-toolchain "$w/proj/lean-toolchain"
         cm="$w/proj/Comparator/Main"
@@ -429,6 +430,33 @@ PY
             rp=none; sum="did not finish within 0 s"
             sym="◇"; extra="VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS=0" ;;
         esac
+        if [ $st = sourcechanged ]; then
+          # a source edited after the build, before the generator reads it: a stand-in generator appends a comment
+          # to Demo/Basic.lean and runs the real one, so the site's record of that module's source differs from
+          # what was compiled; its nodes show ◌ and the words, and none of them a positive mark
+          printf '#!/bin/sh\ncase "$1" in code-site) printf "\\n-- edited after the build\\n" >> "%s/Demo/Basic.lean" ;; esac\nexec "%s" "$@"\n' \
+            "$w/proj" "$gen" > "$w/gen-edit.sh"; chmod +x "$w/gen-edit.sh"
+          cat > "$w/work/web_replay.txt" <<'FLOW'
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 240000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Dependency-Graph"]').length>0 = true
+web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
+expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0 = true
+expect page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node.bp_graph_status_source_changed').length>0 = true
+expect page 1 js [...document.querySelectorAll('.bp_graph_canvas > svg g.node.bp_graph_status_source_changed')].every(n=>!n.classList.contains('bp_replay_accepted')&&!(n.getAttribute('aria-label')||'').includes('✓')) = true
+shot replay_sourcechanged_graph.png
+web 1 eval (location.href=new URL('Project-Stats/',document.baseURI).href,'stats')
+expect 20000 page 1 count .bp_project_stats = 1
+expect page 1 js document.querySelector('.bp_project_stats').textContent.includes('source changed since the build') = true
+shot replay_sourcechanged_stats.png
+quit
+FLOW
+          echo "app-flows: replay $st: generator $gen"
+          GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$w/gen-edit.sh IDEIL_AUTOBP=$w/autobp" "$w/proj" && rm -rf "$w"
+          continue
+        fi
         if [ $st = notheorem ]; then
           # a judged name the challenge declares as a definition breaks the generator's rule C3: the
           # generation is refused before anything is built, the message line names the rule, no site
