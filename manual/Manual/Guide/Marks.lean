@@ -417,8 +417,8 @@ that pins upstream verso-blueprint or another revision (the fork's Lean 4.35 rev
 builds its site with that generator, whose
 *proved*, check marks and green fills follow its own rules: one checker behind them, or no replay
 at all. When IDEiL serves a site it reads which generator wrote it from the site's Project Stats
-page (its schema, which must be exactly 8, the schema of the generator IDEiL ships); for a site
-whose page has another schema (a site of the fork's Lean 4.35 revision has schema 7), or that
+page (its schema, which must be exactly 9, the schema of the generator IDEiL ships); for a site
+whose page has another schema (a site of an earlier revision of the fork has schema 8), or that
 has no such page, the row above the page in IDEiL's own window says *This site's marks come
 from the project's own generator (…); IDEiL has not checked them*, with the reason. VS Code has
 no such row. The page is the generator's own record: a generator that writes a false one is not

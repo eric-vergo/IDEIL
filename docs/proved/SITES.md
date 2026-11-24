@@ -6,7 +6,7 @@ IDEiL can show a project's blueprint site: either the project's own Verso bluepr
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). The two are
 built differently. A site IDEiL generates is built by the bundled generator (`fork:` below, the project's fork of
 verso-blueprint) at the revision `generator/lake-manifest.json` pins
-(`8a5a5c5e`). A written blueprint is built by whatever VersoBlueprint the project
+(`e7f139b9`). A written blueprint is built by whatever VersoBlueprint the project
 pins (`MATRIX.md` names it per row), and **the two-checker statement below holds only for the fork at the pinned
 revision**: for any other generator IDEiL reads the site's own record of it and shows a frame line
 ("Whose rules the site's marks follow", below). The fork's changes are meant for upstream. The site reads everything from the compiled modules of one build, and
@@ -462,19 +462,19 @@ a tag that the page's end cuts off is no tag.
 
 | The page | `SiteMarks` | The web tab's slim row |
 |---|---|---|
-| schema exactly 8 (the generator IDEiL ships: the two-checker replay, whose replay record names its checkers, and one headline band per Comparator challenge) | `twoChecker` | no line |
-| another schema (the fork's Lean 4.35 revision writes schema 7 and is not known, nor is an older generator or a later one IDEiL does not know yet) | `unknown` | the frame line |
+| schema exactly 9 (the generator IDEiL ships: the two-checker replay, whose replay record names its checkers, one headline band per Comparator challenge, and no positive mark for a module whose source differs from the build) | `twoChecker` | no line |
+| another schema (earlier revisions of the fork write schema 8, its Lean 4.35 revision schema 7, and neither is known, nor is an older generator or a later one IDEiL does not know yet) | `unknown` | the frame line |
 | a page that states no schema, or more than one; no page; a page that cannot be read | `unknown` | the frame line |
 
 The frame line is in IDEiL's own chrome, on the slim row of the web tab, in the warning colour: "This site's marks
 come from the project's own generator (WHY); IDEiL has not checked them", where WHY is "its Project Stats page
-has schema N, not 8", "its Project Stats page states no schema", "its Project Stats
+has schema N, not 9", "its Project Stats page states no schema", "its Project Stats
 page states more than one schema", "it has no Project
 Stats page" or "its Project Stats page could not be read". Where the whole line does not fit the row it reads
 "IDEiL has not checked this site's marks" (`SiteMarks.note?`, `siteNoteShort` in `Ideil/UI/State/Layout.lean`,
 `State.siteNote?`). Tests: `LeanTests/WebSlimRow.lean`, `LeanTests/TrustPrompt.lean` (a real serve reads the
 page), and the hidden flow `sitemarks` of `tests/gui/app-flows.sh` (a copy of a site built by the fork: no line;
-the same site with schema 7: the line; without a stats page: the line).
+the same site with schema 8: the line; without a stats page: the line).
 
 Limits. The record is the generator's own word: a generator that writes a false schema is not detected. The
 system browser, which IDEiL opens a site in on request, shows no row. The line says that IDEiL has not checked the

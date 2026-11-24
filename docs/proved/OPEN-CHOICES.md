@@ -181,8 +181,9 @@ welcome. The design notes `docs/design/proved-and-marks.md`, `docs/design/site-k
   Lean's own kernel can have checked it". The alternative "is checked by Lean's own kernel only" would be false
   for a file that sets `debug.skipKernelTC`; "can have checked" claims no more than the export's absence.
 - **Chosen (sites).** A served blueprint site's marks are taken as the two-checker replay's only when its Project
-  Stats page says schema exactly 8 (`Ideil.UI.SiteMarks.twoCheckerSchema`). Any other schema shows the frame line
-  "This site's marks come from the project's own generator (…); IDEiL has not checked them": a site of the
-  fork's Lean 4.35 revision (schema 7) as well as a later schema IDEiL has not read yet. The alternative,
-  schema 8 or later, would vouch for a generator IDEiL has not read; schema 7 or 8, for one whose Project Stats
-  page has one headline for one challenge, which the words of the shipped generator's bands do not describe.
+  Stats page says schema exactly 9 (`Ideil.UI.SiteMarks.twoCheckerSchema`). Any other schema shows the frame line
+  "This site's marks come from the project's own generator (…); IDEiL has not checked them": a site of an
+  earlier revision of the fork (schema 8, whose marks do not depend on whether a module's source still matches
+  the build; schema 7, its Lean 4.35 revision) as well as a later schema IDEiL has not read yet. The alternative,
+  schema 9 or later, would vouch for a generator IDEiL has not read; schema 8 or 9, for one that can show a
+  positive mark beside a source changed since the build.

@@ -413,7 +413,7 @@ the ordinary spawn path, only in trusted folders.
 
 ### Several challenges and a challenge that does not build
 
-Project Stats has one headline band per Comparator challenge (schema 8), and a challenge's build can fail
+Project Stats has one headline band per Comparator challenge (schema 9), and a challenge's build can fail
 while another's succeeds. `comparisonOf` takes the challenges' builds and chooses what the generator is told:
 
 - **Chosen.** When at least one challenge built, every challenge is compared, and the generator holds each to

@@ -202,12 +202,14 @@ def SiteStale.unserved : SiteStale → Bool
 replay and whose Project Stats page has one headline per Comparator challenge, or not known. Read
 when the site is served, from the generator's Project Stats page (the `data-bp-schema-version` of
 its stats element, `schemaOf`), never from a sentence: only exactly that generator's schema
-(`twoCheckerSchema`) counts, so a site of an earlier generator (schema 7, one headline for one
-challenge) or of a later one IDEiL has not read is not known. A generator that writes a false
+(`twoCheckerSchema`) counts, so a site of an earlier generator (schema 8, without the record of
+which sources the build compiled; schema 7, one headline for one challenge) or of a later one IDEiL
+has not read is not known. A generator that writes a false
 record is not detected: the record is the generator's own word. -/
 inductive SiteMarks where
-  /-- The Project Stats page has the schema of the generator IDEiL ships (8: the replay record
-  names its checkers, and each Comparator challenge has its own headline): a "proved" of the site
+  /-- The Project Stats page has the schema of the generator IDEiL ships (9: the replay record
+  names its checkers, each Comparator challenge has its own headline, and a module whose source
+  differs from the build has no positive mark): a "proved" of the site
   needs both `con-leche` and `con-ron` to accept, and is about its own challenge only. -/
   | twoChecker
   /-- Not known (`why`: no Project Stats page, one that states no schema or more than one, another
@@ -220,7 +222,7 @@ namespace SiteMarks
 
 /-- The schema of the Project Stats page that the generator IDEiL ships writes (the two-checker
 replay, one headline per Comparator challenge): the only schema whose marks IDEiL knows. -/
-def twoCheckerSchema : Nat := 8
+def twoCheckerSchema : Nat := 9
 
 /-- One attribute of an HTML start tag as `startTags` reads it: the name in ASCII lower case,
 the value, and whether the value was written in double quotes (the generator's form). -/

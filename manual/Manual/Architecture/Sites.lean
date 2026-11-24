@@ -361,7 +361,7 @@ trusted to show and what it costs a build:
   compiled challenge with `readModuleDataParts`, without importing it (it declares the same names
   as the solution the blueprint imports), and compares each theorem, and the definitions its type
   uses, with the solution in the environment by `lake comparator`'s rule for the same statement.
-  Each challenge has its own band on Project Stats (`ProjectStats.challenges`, schema 8), its own
+  Each challenge has its own band on Project Stats (`ProjectStats.challenges`, schema 9), its own
   page under `Comparator/<Name>/` and a row on the `Comparator` index page, all drawn from the
   same statistics. A
   compiled challenge counts as current when each theorem's name range in it still spells the
@@ -863,9 +863,9 @@ tag := "arch-sites-modules"
 : {api}`Ideil.Project.SiteMarks`
 
   Whose rules a served blueprint site's marks follow: the site's Project Stats page read when it
-  is served ({name}`Ideil.UI.SiteMarks.ofStatsPage`: schema exactly 8, the shipped generator's
-  ({name}`Ideil.UI.SiteMarks.twoCheckerSchema`), or not known: a site of the fork's Lean 4.35
-  revision, of schema 7, is not known), for the web tab's frame line
+  is served ({name}`Ideil.UI.SiteMarks.ofStatsPage`: schema exactly 9, the shipped generator's
+  ({name}`Ideil.UI.SiteMarks.twoCheckerSchema`), or not known: a site of an earlier revision of the
+  fork, of schema 8 or 7, is not known), for the web tab's frame line
   ({name}`Ideil.UI.State.siteNote?`).
 
 : {api}`Ideil.Project.OwnSource`
