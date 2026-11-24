@@ -492,7 +492,9 @@ infoview and Problems quoting the line, a hover quoting it, and a typed characte
 itself (the ASCII line is cut by bytes: `Ideil.Core.Text.splitAtCol`), and a typed character, a
 Backspace and an Enter in the middle of a line that is not ASCII (the cut walks from the last
 edit's cut, `Ideil.Core.Text.ColHint`, not from an end of the line, and Enter reads the two parts
-from the line's bytes, `Ideil.Edit.Indent.insertNewline`). -/
+from the line's bytes, `Ideil.Edit.Indent.insertNewline`; the flagged characters are counted in the
+edited stretch only, `Ideil.Core.Invisible.lineCountAfter`, and the outline of a file this large is
+scanned in a task, `Ideil.UI.Outline.isBig`). -/
 def frameKinds : List (String × (Nat → IO (Array Phases))) := [
   ("a cursor move", fun n => framesOn (longState n) 12 fun i _ =>
     #[key (if i % 12 < 6 then .down else .up)]),
@@ -525,11 +527,11 @@ def frameKinds : List (String × (Nat → IO (Array Phases))) := [
 /-- Each frame kind (`frameKinds`) at 2,000, 200,000 and 2,000,000 characters, compiled: the
 median frame with the 2,000,000-character line within the keystroke budget (`budgetUs`) and at
 most 4 times the 2,000-character median plus 1 ms (8 times for the infoview's layout of the
-message, which scans its bytes for line breaks), for every kind. The timing stage reports a
-failure above load 8 as not comparable (`capTimingLoad`): the bound compares two medians of a few
-milliseconds, and the larger one moves by a millisecond at loads well below the core count, when
-frames land on the efficiency cores (a Backspace in a non-ASCII line measured 4.6 to 4.7 times
-beside other suites, and within the bound alone). -/
+message, which scans its bytes for line breaks; 2 times plus 1.5 ms for the three edits in the
+middle of a non-ASCII line, which copy the line about twice), for every kind. The timing stage
+reports a failure above load 8 as not comparable (`capTimingLoad`): the bound compares two medians
+of a few milliseconds, and the larger one moves by a millisecond at loads well below the core
+count, when frames land on the efficiency cores. -/
 def timing (check : Check) : IO Unit := do
   LeanTests.Support.capTimingLoad 8
   for (name, frames) in frameKinds do
@@ -545,12 +547,16 @@ def timing (check : Check) : IO Unit := do
       (big ≤ budgetUs) detail
     -- the infoview's layout of a message finds its line breaks by a byte scan of the whole
     -- message (a few ms at 2 MB), so that one may cost more against a short message
-    let k := if name == "the infoview and Problems quoting it" then 8 else 4
-    -- an edit inside a non-ASCII line copies the line's bytes once (about 4.5 ms at 2 MB on an
-    -- M2 Ultra, the same on Lean 4.35.0 and 4.36.0), a cost that does not shrink with the short
-    -- frame: 4.36.0's short frame is faster (1105 µs beside 4.35.0's 1399) and its long one too
-    -- (5669 µs beside 6049), so the edits keep a fixed allowance of 1.5 ms for that copy
-    let slack := if (name.splitOn "non-ASCII").length > 1 then 1500 else 1000
+    -- an edit inside a non-ASCII line builds the new line from the two parts around the caret
+    -- (each part copied, then joined: about two copies of the line's bytes) and compares it with
+    -- the line it replaced for flagged characters (`Invisible.lineCountAfter`, at memory speed),
+    -- a cost that does not shrink with the short frame: about 1.0 to 1.5 ms at 2 MB on an
+    -- M2 Ultra beside a short frame of about 1.3 ms. Those three are held to 2 × the short frame
+    -- plus 1.5 ms, so that a read of the whole line's characters (3 ms at 2,000,000 characters)
+    -- or a few more copies of it fails the check
+    let edit := (name.splitOn "non-ASCII").length > 1
+    let k := if name == "the infoview and Problems quoting it" then 8 else if edit then 2 else 4
+    let slack := if edit then 1500 else 1000
     check s!"long line: {name} with 2,000,000 characters at most {k} × the 2,000-character frame"
       (big ≤ k * small + slack && mid ≤ k * small + slack) detail
 

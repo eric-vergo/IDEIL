@@ -223,7 +223,8 @@ The outline (side bar OUTLINE, breadcrumbs, Go to Symbol in File) of a Lean tab 
   adds only declarations whose name the answer lacks (`reanchorLean` keeps it usable), so moved lines
   cannot duplicate rows. The rows the user saw stay when the answer arrives, and the engine's names,
   kinds and ranges win where both have a row.
-- **Large files**: above `Outline.bigLines` (10,000 lines) the syntactic scan and the merge run as jobs,
+- **Large files**: above `Outline.bigLines` (10,000 lines) or `Outline.bigBytes` (500,000 bytes, a file
+  with a very long code line; `Outline.isBig`) the syntactic scan and the merge run as jobs,
   one at a time, at most every 250 ms while typing; the rows shown stay until the answer
   (`editor-buffer.md`).
 - After the engine has answered, later edits keep its outline until its next answer, rather than

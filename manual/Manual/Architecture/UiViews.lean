@@ -404,7 +404,8 @@ the tab; the views only read it.
   Per line of every open text tab, how many such characters it holds and where the first is, and
   the document's summary, which the Problems tab's row for the file is made of. The lines the text
   shares with the last frame keep their counts (the common prefix and suffix, one pointer
-  comparison per line); only the lines between are read again. A tab's scan is skipped when it
+  comparison per line); only the lines between are read again, and of a line changed in place only
+  the stretch the edit changed. A tab's scan is skipped when it
   already holds the tab's very lines ({name Ideil.Core.Invisible.Scan.update}`Invisible.Scan.update`
   always ends with the lines it was
   brought to), so a background tab reloaded from disk is compared once.

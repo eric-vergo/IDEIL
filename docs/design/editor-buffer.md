@@ -37,6 +37,10 @@ new one that shares the unchanged line strings. Within a line, edits cut with `T
 finds the cut in constant time on an ASCII line (a line's codepoint length and byte size are stored, and
 equal exactly when it is ASCII) and otherwise walks from the last cut on that line (`Text.ColHint`) or
 from the nearer end, so typing in the middle of a very long line walks only as far as the caret moved.
+Backspace and Delete take the part before the deleted character and the part after it with
+`Text.takeCol` and `Text.dropCol`, so each part is copied once. An edit inside a line still copies the
+line about twice (each part, then their join: the `String` API has no way to build a string of a given
+capacity from two slices), about 1 ms on a line of 2,000,000 characters.
 `Buffer.ofString` splits a text into its lines in one pass (`Buffer.splitLines`); `Buffer.newlines`
 counts line endings without splitting.
 
@@ -168,7 +172,9 @@ proportional to the file runs in a task, and the frame shows a result that is ne
   adopted when it is for the tab's current text, and otherwise rebased through the change since its
   version and used as the seed of the next task, so typing during the catch-up does not restart it from
   the top. An answer nobody waits for is dropped; one lost for 30 s is given up.
-- **The outline of a large file.** Above `Outline.bigLines` (10,000 lines) the syntactic outline and its
+- **The outline of a large file.** Above `Outline.bigLines` (10,000 lines), or above `Outline.bigBytes`
+  (500,000 bytes, `Outline.isBig`: a file with a code line of a million characters takes milliseconds to
+  scan) the syntactic outline and its
   merge with the engine's symbols run as jobs, at most one at a time and at most every 250 ms while
   typing; the rows shown stay until the answer comes (`search-and-symbols.md`). The outline replaced by a
   new answer is released on a job thread (`AppJob.releaseSymbols`), and answers are marked shared between
@@ -224,7 +230,12 @@ and the tag characters; the module docstring lists them).
 - One warning per open text tab holding any is listed in Problems, at the first one, with the count and
   the first one's name (`State.invisibleMessage`); the status bar's warning count includes it. The scan
   is cached per tab (`EditorDoc.invisible`) and brought up to date by `prepareFrame` from the changed
-  lines only; a byte check with no allocation passes over a line before any character is decoded.
+  lines only; a byte check with no allocation passes over a line before any character is decoded. A
+  line changed in place (the line count unchanged) is counted from the line it replaced
+  (`Invisible.lineCountAfter`): the bytes the two share at their start and end are found by `memcmp`
+  in doubling then halving blocks, cut back to character boundaries, and only the stretch between is
+  read, so an edit in a line of 2,000,000 characters costs about 0.1 ms here instead of the 3 ms of a
+  read of the whole line.
 - A U+FEFF at the start of a file is flagged like any other: IDEiL keeps it in the buffer and writes it
   back, and Lean reads it.
 - The terminal panel's emulator drops these characters rather than showing markers (`terminal.md`).

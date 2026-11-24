@@ -90,7 +90,9 @@ The operations come in three groups:
   contain newlines), `insertNewline`, {name}`Ideil.Core.Buffer.backspace` and `delete` (both join
   lines at a line boundary), and {name}`Ideil.Core.Buffer.deleteRange`. Each leaves the cursor
   where an editor user expects it: after inserted text, at the start of a deleted range. Each cuts
-  the edited line with {name}`Ideil.Core.Text.splitAtCol`: on an ASCII line (its codepoint count,
+  the edited line with {name}`Ideil.Core.Text.splitAtCol` (Backspace and Delete with
+  {name}`Ideil.Core.Text.takeCol` and {name}`Ideil.Core.Text.dropCol`, the parts on either side
+  of the deleted character, each copied once): on an ASCII line (its codepoint count,
   a stored number, equals its byte count) the column is the byte offset, so an edit on a line of
   millions of characters costs the copies of its bytes; on another line the cut is found by a walk
   from the last edit's cut on that line, or from the nearer end of the line.
@@ -102,8 +104,9 @@ The operations come in three groups:
   The hint is held as a `Squash` (every two are equal in the logic), so no statement about a
   buffer sees it, and {name}`Ideil.Core.Text.posOfCol` reads it only through the proof that its
   answer does not depend on it. The theorems state the edits as the character lists compute them
-  (`IdeilProofs.Core.Text.splitAtCol_eq` shows the cut equals them on every path and with every
-  hint; `posOfCol_eq` and `window_hint` that a hint changes no position and no window).
+  (`IdeilProofs.Core.Text.splitAtCol_eq`, `takeCol_eq` and `dropCol_eq` show the cuts equal them
+  on every path and with every hint; `posOfCol_eq` and `window_hint` that a hint changes no
+  position and no window).
 
 : Ranges and words
 
@@ -345,10 +348,12 @@ including the places where two similar-looking functions must stay different.
   gives
   them one cell, U+034F, U+115F and U+3164 included), and {name}`Ideil.Core.Invisible.Scan` keeps a
   document's per-line counts, read again only for the lines that changed, for the Problems row of a
-  file that holds any. A byte check ({name}`Ideil.Core.Invisible.mayHold`, on the lead bytes `C2 CD
-  D8 E1 E2 E3 EF F3`) passes over lines without any at the cost of a copy. A C0 control or DEL is
-  shown as its glyph from Unicode's Control Pictures ({name}`Ideil.Core.Invisible.controlShown`; a
-  tab as a blank), as VS Code's `editor.renderControlCharacters` draws them;
+  file that holds any; a line changed in place is counted from the line it replaced
+  ({name}`Ideil.Core.Invisible.lineCountAfter`: the shared start and end compared at memory speed,
+  only the stretch between read). A byte check ({name}`Ideil.Core.Invisible.mayHold`, on the
+  lead bytes `C2 CD D8 E1 E2 E3 EF F3`) passes over lines without any with one read of their
+  bytes. A C0 control or DEL is shown as its glyph from Unicode's Control Pictures
+  ({name}`Ideil.Core.Invisible.controlShown`; a tab as a blank), as VS Code's `editor.renderControlCharacters` draws them;
   {name Ideil.Term.Screen.safeChar}`Screen.safeChar`
   combines the two for every cell and every text the app did not write.
 
