@@ -568,7 +568,7 @@ with a Verso blueprint too.
   `vbp build` the generator refuses for the same reason gets the same message line. Then IDEiL
   builds each challenge module (`lake build` of `Comparator.<Name>.Challenge`), so a band always
   compares a challenge built from its current source. When none builds, no band is compared and
-  each says "Not compared: The challenge module has not been built. (<module>: <why>)", and the
+  each says "Not compared: the challenge module has not been built (<module>: <why>).", and the
   message line after generating ends with "; the headline was not compared (…)". When some build,
   every challenge is compared, and the generator holds each to its source: a challenge that did
   not build reads "not compared" on its own band, and the message line says "not built, so not

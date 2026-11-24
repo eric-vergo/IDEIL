@@ -171,7 +171,7 @@ Stated as plainly as the rest. Each is also marked where it matters in the other
    code elaborates and then removes the record of is not found, so a file holding only such an item can show a
    double tick (`VOCABULARY.md`, item 3; `MARKS.md`, "The rule of the judged part";
    `docs/design/second-checker.md`, "What the tree cannot show"; Q7b, Q7c).
-9. **A site's marks follow the generator's own record** (the schema on its Project Stats page, exactly 8): a false record is
+9. **A site's marks follow the generator's own record** (the schema on its Project Stats page, exactly 9): a false record is
    not detected, and the system browser shows no frame line (`SITES.md`, "Whose rules the site's marks follow").
 10. Not attempted: a project on another toolchain with a rebuilt import (Q10), a rebuild that keeps
    modification time and size (Q8), two editor groups on one file (Q1).

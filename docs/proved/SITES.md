@@ -45,9 +45,9 @@ the repository links), drawn from the same statistics, so the words and verdicts
    `solution_module`, `theorem_names`, `definition_names`, `permitted_axioms`; the rules for the file are in the fork manual's chapter "Comparator challenges"),
    naming the modules `Comparator.<Name>.Challenge` and `Comparator.<Name>.Solution`.
 2. Read the challenge's compiled module (`.olean`) **without importing it** (the two modules declare the same
-   names). If it is not there: "Not compared: The challenge module has not been built." with the build's
-   reason. If its theorems' name ranges do not spell their names in the current source (`matchesSource`):
-   "Not compared: The compiled challenge module does not match its source."
+   names). If it is not there: "Not compared: the challenge module has not been built (REASON)." with the
+   build's reason. If its theorems' name ranges do not spell their names in the current source (`matchesSource`):
+   "Not compared: the compiled challenge module does not match its source; build it again after an edit."
 3. Check that the generator's environment imports everything the challenge imports and the solution module.
 4. For each judged theorem: the solution's constant of that name must be the same kind with the same universe
    parameters and type; every declaration of the challenge module that this type reaches must be the
@@ -97,8 +97,8 @@ docstring under "Docstring in the challenge (not checked against the Lean statem
 any; below the cards "Definitions of the challenge: X (same in the solution)".
 
 When the compiled modules could not be loaded for the replay (a module name with two compiled files, the
-worker stopped at a limit), a site generated from code has no card: "Not compared: The compiled modules were
-not loaded for the comparison. (REASON)". A band also reads "Not compared" when the solution's source is
+worker stopped at a limit), a site generated from code has no card: "Not compared: the compiled modules were
+not loaded for the comparison (REASON)." A band also reads "Not compared" when the solution's source is
 out of date or its provenance is unknown. A written blueprint keeps the comparison captured when its
 generator was compiled, with the neutral verdict.
 
@@ -192,8 +192,8 @@ generator was compiled, with the neutral verdict.
   two checkers disagree on this build: ONE accepted it and OTHER rejected it. Nothing on this site counts as checked
   by a kernel." / "No verdict of a kernel replay: REASON. The marks on this site say what the compiled files
   report." / "Not replayed by a kernel: REASON. The marks on this site say what the compiled files report."
-  Below it each checker's answer: "con-leche (Lean 4.36.0) accepted the export (57,090 declaration records) (15
-  s, at most 602 MiB of memory); its file's SHA-256 begins 58dec62973c7", "con-ron (Lean 4.36.0) rejected the
+  Below it each checker's answer: "con-leche (Lean 4.36.0) accepted the export (57,090 declaration records) (14
+  s, at most 601 MiB of memory); its file's SHA-256 begins 58dec62973c7", "con-ron (Lean 4.36.0) rejected the
   export: …"; on a reproducible build, which is how IDEiL generates its sites, without the count, the time and
   the memory ("con-leche (Lean 4.36.0) accepted the export; its file's SHA-256 begins 58dec62973c7"). Then folded lists: the declarations checked; the
   declarations of the site that the replay does not cover, each with its reason (not in the compiled modules
@@ -226,8 +226,8 @@ generator was compiled, with the neutral verdict.
   `LeanTests/SiteGenerator.lean`, `LeanTests/CodeSiteUi.lean`).
 - **Cost, measured** (Apple M2 Ultra, 64 GiB, 24 cores, Lean 4.36.0, November 2026; times and peaks from the
   generator's own progress lines): Rokicki's constant (`vbp build`), 82 declarations and the judged theorem,
-  59,220 constants, export 382 MiB, 57,090 declaration records; worker 30 s at most 994 MiB; `con-leche` 15 s at
-  most 602 MiB; `con-ron` 19 s at most 1274 MiB. Built again unchanged, the worker took 28 s and the checkers were
+  59,220 constants, export 382 MiB, 57,090 declaration records; worker 23 s at most 992 MiB; `con-leche` 14 s at
+  most 601 MiB; `con-ron` 17 s at most 1298 MiB. Built again unchanged, the worker took 28 s and the checkers were
   skipped ("an identical export (382 MiB) was accepted by both checkers before"). An unchanged project pays the
   worker's time again on every build and skips the checkers.
 
@@ -319,6 +319,7 @@ the node's Lean code. "C" below is "con-leche and con-ron (Lean 4.36.0)", the ch
 | `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
 | `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three), or code that could not be inspected" |
 | `◐` | a `sorry` in the proof or in what it uses | "Lean code incomplete: a sorry in the proof or in what it uses" |
+| `◌` | the Lean source of the node's module differs from the text that was compiled, or is not known to match it (Lake's build record decides) | the legend's "Lean source changed since the build, or not known to match it: nothing about it is shown as checked"; nothing about the node is shown as checked |
 | `✗` | the named declaration is not in the environment | "Lean declaration missing" |
 | `○` | no declaration attached | "No Lean declaration" |
 
@@ -342,7 +343,7 @@ only inside an element marked as accepted (the class `bp_replay_accepted`, or th
 | A node: its fill and border in the dependency graph, its mark, the status chips of its Lean code | the check mark's rule: the accepted replay covers every Lean declaration of the node, each with everything it depends on, **and** found no axiom outside the standard three under them (`Replay.provedStanding`) | grey fill and border; `◇`, `⊘` or `⚠` |
 | The graph's darker fill, "dependencies too" | as above, for every node the node depends on as well, directly or not | the node is drawn as complete on its own (the lighter fill) |
 | Counts, bars, legends: the progress bar and its legend on Project Stats, the chapter table's bars, the cards "Fully closed" and "Lean complete, dependencies open" of the Blueprint Summary, the graph's legend | the replay accepted the build, no node with Lean code is left uncovered **and** no node without `sorry` rests on an axiom outside the standard three (`Replay.siteState`: `accepted`) | grey, in words that fit the state. After an accepted replay that leaves U nodes uncovered or R nodes resting on an axiom: each legend entry "(the kernel replay accepted the build; on this site U nodes with Lean code are not part of the replay, R nodes without sorry rest on the axiom NAME)", a Summary card "Counted as the compiled files report: the kernel replay accepted the build, and on this site …, so it was not checked and is not shown as proved.", the page once "The kernel replay accepted the build, and the counts are as the compiled files report: …"; Project Stats lists those nodes. After a stopped replay: "(as the compiled files report, with no verdict of a kernel replay)" and "The counts are as the compiled files report, with no verdict of a kernel replay: REASON." When nothing was replayed: "(as the compiled files report, not replayed by a kernel)" and "The counts are as the compiled files report, not replayed by a kernel: REASON." |
-| After a rejected replay | nothing | grey fills, bars and cards; the legend entries say "(this build was rejected by a kernel checker)", a Summary card adds "A kernel checker rejected this build."; the sentence "This build was rejected by a kernel checker: the counts say what the compiled files report, and nothing here counts as checked by a kernel." and the headline are in the error colour; the same when the two checkers disagree |
+| After a rejected replay | nothing | grey fills, bars and cards; the legend entries say "(a kernel checker rejected this build)", a Summary card adds "A kernel checker rejected this build."; the sentence "A kernel checker rejected this build: the counts say what the compiled files report, and nothing here counts as checked by a kernel." and the headline are in the error colour; the same when the two checkers disagree |
 
 **No per-node green on a partly rejected project.** One export holds what every node depends on, and
 a checker names the first declaration it rejects: what else it would have rejected is not known. So a rejection
@@ -357,7 +358,7 @@ axiom outside the standard three (`MATRIX.md` row M5) says that the replay accep
 nodes and the axiom; "not replayed by a kernel" is said only when nothing was replayed. The Blueprint
 Summary's card "Missing informal statement or proof" counts the nodes with Lean code that lack an informal
 statement or, for a theorem-like node, an informal proof, and its description gives both parts ("Nodes with
-Lean code: 4 nodes without an informal statement, 5 nodes of the theorem-like ones without an informal proof;
+Lean code: 4 nodes without an informal statement, 3 nodes of the theorem-like ones without an informal proof;
 a node without either is counted once."); Project Stats' "Informal statements: 1 of 5 nodes has one." counts
 statements over every node, in the same terms (`m1-proved-summary.png`).
 
@@ -389,13 +390,15 @@ which counts `sorry`-freedom (`OPEN-CHOICES.md`, item 2).
   have one. No tool has checked any of them against the Lean statements." A node counts when its statement
   has a body (`Node.hasStatementBody`); Create from Code leaves a theorem without a docstring with an empty
   statement, never "Statement to be written." (`LeanTests/CheckedWords.lean`).
-- The bar's buckets "Lean complete, dependencies too" and "Lean complete, a dependency is not"; the chapter
+- The bar's buckets "Lean complete, dependencies too" and "Lean complete, a dependency is not", and, when a module's
+  source differs from the build, the bucket "Lean source changed since the build or not known to match it, not shown
+  as checked"; the chapter
   table's column "Lean complete" (nodes whose own Lean code has no `sorry`).
 - "What the Lean code rests on" (the ledger): rows "a sorry of its own", "sorry through a dependency", "axioms
   beyond Lean's standard three", "the result of compiled code (native_decide)", "Lean names not found",
   "references to no node"; when empty: "No node's Lean code uses sorry, an axiom outside Lean's standard three
   or the result of compiled code, as Lean reports the axioms of this build."
-- "Does it build": "3 of 3 Lean files compiled: …" (a compiled file exists; not that it is current), "No Lean
+- "Does it build": "4 of 4 Lean files compiled: 3 imported by the site, 1 built by another target." (a compiled file exists; not that it is current), "No Lean
   declaration of a node has a sorry of its own."
 - Identity: the site's title is the Lake package's name; then licence, Lean version, package revisions, and
   "This page reports on one build, made with Lean v4.36.0 and the package revisions above. No other toolchain

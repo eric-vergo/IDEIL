@@ -28,7 +28,7 @@ expect chrome !~ IDEiL has not checked
 # the compiled modules were not loaded (a module name with two compiled files, a replay without time): nothing
 # is compared, and the headline says why
 #NOCARD expect page 1 count .bp_stats_theorem = 0
-#NOCARD expect page 1 text .bp_stats_headline_unavailable ~ Not compared: The compiled modules were not loaded for the comparison.
+#NOCARD expect page 1 text .bp_stats_headline_unavailable ~ Not compared: the compiled modules were not loaded for the comparison
 #NOCARD expect page 1 text .bp_stats_headline_unavailable ~ @WHY@
 # the band: the result, each checker's answer, and what a replay leaves trusted
 expect page 1 count .bp_stats_band.bp_stats_replay = 1

@@ -162,7 +162,7 @@ are two candidates for one module.
   the reason, for example "this project's Lean (v4.36.0) ships no con-leche or con-ron". The words of every
   state are in the fork's manual, "What each state says", and its test `BlueprintReplayWording` renders each
   combination. When the worker stopped before it compared anything, a site from code has no headline card but
-  "Not compared: The compiled modules were not loaded for the comparison" with the reason.
+  "Not compared: the compiled modules were not loaded for the comparison" with the reason.
 - **The band "Kernel replay"** on the Project Stats page gives the outcome, each checker's answer ("con-leche
   (Lean 4.36.0) accepted the export (N declaration records)", "con-ron (Lean 4.36.0) rejected the export: …"),
   the number of declarations and constants checked, where the constants come from (this project, each
