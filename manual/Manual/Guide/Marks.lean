@@ -465,6 +465,16 @@ on are not checked.
   dependency: a proof that rests on a declaration the kernel never saw is rejected wherever that
   declaration is.
 
+: `◌` on a node
+
+  The node's Lean source, or the source of a module of the project that its module imports,
+  directly or not, changed since the build, or no build record says which source was compiled.
+  What the compiled files report, and what the replay checked, is about the modules as they
+  were built, not the sources as they read now, so nothing about the node is shown as checked;
+  the tooltip names the module that changed. When such a module is one the solution of a
+  Comparator challenge rests on, the headline is *Not compared* and names it: build the
+  project again after an edit.
+
 : *Lean complete* on the Project Stats page
 
   A count of nodes whose Lean code has no `sorry`, as the compiled files report it, with or

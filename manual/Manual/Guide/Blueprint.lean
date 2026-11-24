@@ -302,7 +302,11 @@ solution's proof; the challenge's docstring, under the caption "Docstring in the
 checked against the Lean statement)"; and the author's claim about a paper, when the project has
 one ({ref "marks-claims"}[Saying Which Result a Declaration Is Meant to State]). On a written
 blueprint a link "This site's Theorem 6.1" leads to the theorem's node: the number is the
-blueprint's own. The verdicts:
+blueprint's own. Beside "Lean statement proved" the axioms line reads "Axioms of the solution's
+proof", with "no axioms" or "the standard axioms of Lean's logic only"; beside any other verdict
+it reads "Axioms of the solution's proof, as the build reports them, not confirmed by the kernel
+checkers", with "none reported" or "only the standard axioms of Lean's logic reported", so that
+it is not read as a finding. The verdicts:
 
 : Lean statement proved
 
@@ -317,7 +321,9 @@ blueprint's own. The verdicts:
 
   The three conditions hold and the kernel replay rejected the build: one checker or both
   rejected it and neither accepted. The card shows the checkers' messages, which name the
-  declaration, in the error colour.
+  declaration, in the error colour, and says that the replay covers the whole build: a checker
+  stops at the first declaration it rejects, so the rejection stands against every theorem
+  judged on the site, also one whose proof does not use the rejected declaration.
 
 : Not accepted: the two kernel checkers disagree on this build
 
@@ -365,8 +371,11 @@ blueprint's own. The verdicts:
 
 The definitions the challenge introduces are listed under the theorems, each marked as the same
 or not. When no comparison can be made, the card says why and lists the theorems without a
-verdict: the challenge has not been compiled or was compiled from another source, the solution's
-source is out of date or its provenance is unknown, the site's environment lacks the solution,
+verdict: the challenge has not been compiled or was compiled from another source, a module the
+proof uses changed since the build or is not known to match it (the solution module or a module
+of the project that the challenge or the solution imports, directly or not: "Not compared: a
+module the proof uses changed since the build (Demo.Basic in Demo/Basic.lean); build it again
+after an edit."), the site's environment lacks the solution,
 `comparator.json` is not valid, or the compiled modules were not loaded for the replay (a module
 whose compiled file is in two folders of the search path, or a replay stopped at a limit before
 it had loaded them). Each band judges its own challenge: one challenge can be proved while

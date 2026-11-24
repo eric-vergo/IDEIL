@@ -348,9 +348,21 @@ No theorem of `proofs/` covers the replay.
    their verified mode, which IDEiL does not check.
 4. **The compiled modules are trusted to be an honest build of the sources shown.** The replay checks the
    `.olean` files; the step from source text to compiled module is Lean's elaborator, run by the project's own
-   build. The headline shows the challenge's source statement; the fork compares the challenge's source with
-   Lake's build record of its compiled module (`<module>.trace`) and calls the challenge out of date when
-   they differ. For a site from code IDEiL also builds the challenge from its current source before
+   build. The headline shows the challenge's source statement, and its verdict is about the compiled challenge
+   and solution and everything they rest on, so the fork holds the **import closure** to its sources: the
+   challenge module and the project modules it imports, then the solution module and the project modules it
+   imports, directly or not, are each compared with Lake's build record of their compiled module
+   (`<module>.trace`; `sourcesUnavailable?` in `fork:src/VersoBlueprint/Stats/Comparator.lean`). One that
+   changed since the build, or whose build record does not say which source was compiled, leaves the
+   challenge not compared, and the headline names it ("Not compared: a module the proof uses changed since
+   the build (M in F); build it again after an edit."): a library lemma the proof uses that was turned into
+   `sorry` after the build is not hidden behind a verdict about the compiled one. The check runs when the
+   headline is computed and once more just before the pages are written. A node's `◌` follows the same
+   closure: a module that imports a changed project module gets `◌` with the module named ("M (F) imports M2
+   in F2, which changed since the build"). The closure reads the imports from sources known to be the text
+   that was compiled and stops at a changed module; modules of the project's dependencies and of Lean are
+   not followed (their build is the package's, at the revision the manifest pins), which is a limit of this
+   check. For a site from code IDEiL also builds the challenge from its current source before
    generating (`CodeSite.buildChallenges`) and asks for a check of the site when a challenge's source is saved
    (`CodeSiteView.challengeSrcs`).
 5. **The checkers are the project toolchain's**, found in its installation under elan (`ELAN_HOME`, which the

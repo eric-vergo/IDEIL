@@ -83,8 +83,10 @@ project, in its dependencies and in Lean's own library, starting from its own bu
 accepted it." (when the record answered: "(in an earlier run, for an export identical to this build's)"; on a
 reproducible build, which is how IDEiL generates its sites, "(in this run, or in an earlier one for an export
 identical to this build's)") / "Kernel replay: con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this
-build: MESSAGE" (error colour; for a disagreement "the two checkers disagree on this build: ONE accepted it and
-OTHER rejected it" and the rejecting checker's words) / "No kernel replay: REASON." / "No verdict of a kernel
+build: MESSAGE. The replay covers the whole build, and a checker stops at the first declaration it rejects, so a
+rejection stands against every theorem judged on this site, also one whose proof does not use the rejected
+declaration." (error colour; for a disagreement "the two checkers disagree on this build: ONE accepted it and
+OTHER rejected it" and the rejecting checker's words, then the same sentence) / "No kernel replay: REASON." / "No verdict of a kernel
 replay: REASON." / "Kernel replay: not checked: it rests on an axiom outside Lean's standard three (NAME), and
 a replay checks only what rests on the standard three alone." Under the cards (`headlineMethodText`):
 "Comparator challenge X, solution Y. Compared by this site's generator from the compiled modules of this build,
@@ -92,14 +94,26 @@ which it does not rebuild in a sandbox as lake comparator does. The comparison r
 "proved" only when a kernel replay accepted the theorem with everything it depends on." (not shown when
 nothing was compared). The card's order: the verdict; the node link ("Its node on this site" on a site
 generated from code, "This site's Theorem N" on a written blueprint); the replay line; "Lean statement, from
-the challenge" (the statement's text from the challenge's **source**); "Axioms of the solution's proof"; the
+the challenge" (the statement's text from the challenge's **source**); "Axioms of the solution's proof" with "no
+axioms" or "the standard axioms of Lean's logic only" beside "Lean statement proved", and beside any other verdict
+"Axioms of the solution's proof, as the build reports them, not confirmed by the kernel checkers" with "none
+reported" or "only the standard axioms of Lean's logic reported" (`axiomsCaption`, `axiomsNoteText`); the
 docstring under "Docstring in the challenge (not checked against the Lean statement)"; the author's claim, if
 any; below the cards "Definitions of the challenge: X (same in the solution)".
 
 When the compiled modules could not be loaded for the replay (a module name with two compiled files, the
 worker stopped at a limit), a site generated from code has no card: "Not compared: the compiled modules were
-not loaded for the comparison (REASON)." A band also reads "Not compared" when the solution's source is
-out of date or its provenance is unknown. A written blueprint keeps the comparison captured when its
+not loaded for the comparison (REASON)." A band also reads "Not compared" when a module the comparison rests
+on is not known to match the build (`sourcesUnavailable?`): the challenge module and the project modules it
+imports, then the solution module and the project modules it imports, directly or not, must each be the text
+that was compiled, by Lake's build record. Otherwise the headline is "Not compared: a module the proof uses
+changed since the build (M in F); build it again after an edit.", "Not compared: a module the proof uses is not
+known to match the build (M in F: WHY).", or, for a module the challenge imports, "Not compared: the compiled
+challenge module does not match its source (it imports M in F, which changed since the build); …". Modules of
+the project's dependencies and of Lean are not followed. The check is made when the headline is computed and
+once more just before the pages are written (`withHeadlineSourcesNow`), so an edit while the site is generated
+takes the verdict back too. IDEiL's flow `replay`, state `importchanged`, edits a library lemma the solution
+uses after the build and requires this headline, `◌` on every node and no positive mark. A written blueprint keeps the comparison captured when its
 generator was compiled, with the neutral verdict.
 
 ## The kernel replay
@@ -319,9 +333,15 @@ the node's Lean code. "C" below is "con-leche and con-ron (Lean 4.36.0)", the ch
 | `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
 | `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three), or code that could not be inspected" |
 | `◐` | a `sorry` in the proof or in what it uses | "Lean code incomplete: a sorry in the proof or in what it uses" |
-| `◌` | the Lean source of the node's module differs from the text that was compiled, or is not known to match it (Lake's build record decides) | the legend's "Lean source changed since the build, or not known to match it: nothing about it is shown as checked"; nothing about the node is shown as checked |
+| `◌` | the Lean source of the node's module, or of a project module it imports (directly or not), differs from the text that was compiled, or is not known to match it (Lake's build record decides) | the legend's "Lean source changed since the build, in its module or a project module it imports, or not known to match it: nothing about it is shown as checked"; "Lean proof: the source of M (F) changed since the build, so nothing is shown as checked: what the compiled files report and what a kernel replay found are about the compiled modules as they were built, not the sources as they read now", or for an import "Lean proof: M (F) imports M2 in F2, which changed since the build, so nothing is shown as checked: …"; the code entry's class `bp_code_link_status_changed`; nothing about the node is shown as checked |
 | `✗` | the named declaration is not in the environment | "Lean declaration missing" |
 | `○` | no declaration attached | "No Lean declaration" |
+
+The code entry of a node (the Lean link in its header, `fork:src/VersoBlueprint/Informal/CodeSummary.lean`
+`codeEntryVisual`) carries the class of the mark it shows, so a style or a reader of the page never takes another
+mark for a proof: `bp_code_link_status_proved` only beside `✓`, `bp_code_link_status_rejected` beside `⊘`,
+`bp_code_link_status_reported` beside `◇`, `bp_code_link_status_warning` beside `⚠` and
+`bp_code_link_status_changed` beside `◌`.
 
 The status legend ends "A mark is about the Lean code only. No tool checks that an informal statement says
 the same as the Lean statement." The graph's legend: border "In Lean, no sorry", fill "Lean code without
@@ -391,8 +411,8 @@ which counts `sorry`-freedom (`OPEN-CHOICES.md`, item 2).
   has a body (`Node.hasStatementBody`); Create from Code leaves a theorem without a docstring with an empty
   statement, never "Statement to be written." (`LeanTests/CheckedWords.lean`).
 - The bar's buckets "Lean complete, dependencies too" and "Lean complete, a dependency is not", and, when a module's
-  source differs from the build, the bucket "Lean source changed since the build or not known to match it, not shown
-  as checked"; the chapter
+  source, or a project module it imports, differs from the build, the bucket "Lean source changed since the build,
+  in its module or a project module it imports, or not known to match it, not shown as checked"; the chapter
   table's column "Lean complete" (nodes whose own Lean code has no `sorry`).
 - "What the Lean code rests on" (the ledger): rows "a sorry of its own", "sorry through a dependency", "axioms
   beyond Lean's standard three", "the result of compiled code (native_decide)", "Lean names not found",
