@@ -194,7 +194,7 @@ generator was compiled, with the neutral verdict.
   (`verso-blueprint/kernel-replay-checkers.json`), IDEiL names the file `kernel-replay-checkers.json` beside the
   generated site (a site from code, `replayEnv`) and in its blueprint cache (a written blueprint,
   `Ideil/Project/Build.lean` `replayRecordEnv`, `Build.replayRecordName`); a record path in IDEiL's own
-  environment is not used. So "accepted" can mean "accepted in an earlier build for the identical export"; the
+  environment is not used. So "accepted" can mean that both accepted an export identical to this build's in an earlier run; the
   line under the verdict says so (a reproducible build says "in this run, or in an earlier one").
 - **The band "Kernel replay"** on the Project Stats page (`Replay.Result.summary`): "Accepted: con-leche and
   con-ron (Lean 4.36.0) each checked N declarations and everything they depend on, C constants in all (A of this
@@ -331,9 +331,9 @@ the node's Lean code. "C" below is "con-leche and con-ron (Lean 4.36.0)", the ch
 | `⚠` | the same, where the compiled files report no axiom and the replay found one in the terms | the same, ending "(the replay found it in the terms; the compiled files report none)" |
 | `⚠` | free of `sorry` and resting on an axiom or compiled code the compiled files report, under a replay that rejected, disagreed, stopped or did not run | "Lean proof without sorry, as the compiled files report, resting on NAME; not accepted: ONE rejected this build" (or the disagreement), "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
 | `⚠` | an axiom or opaque constant as the node's declaration | "Declared without a proof or a body (an axiom or an opaque constant): assumed, not proved" |
-| `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three), or code that could not be inspected" |
+| `⚠` | a `sorry` in the statement, or code that could not be inspected | "Lean code needs a look: a sorry in the statement, an axiom (declared, or used beyond Lean's standard three, which a kernel replay does not check), or code that could not be inspected" |
 | `◐` | a `sorry` in the proof or in what it uses | "Lean code incomplete: a sorry in the proof or in what it uses" |
-| `◌` | the Lean source of the node's module, or of a project module it imports (directly or not), differs from the text that was compiled, or is not known to match it (Lake's build record decides) | the legend's "Lean source changed since the build, in its module or a project module it imports, or not known to match it: nothing about it is shown as checked"; "Lean proof: the source of M (F) changed since the build, so nothing is shown as checked: what the compiled files report and what a kernel replay found are about the compiled modules as they were built, not the sources as they read now", or for an import "Lean proof: M (F) imports M2 in F2, which changed since the build, so nothing is shown as checked: …"; the code entry's class `bp_code_link_status_changed`; nothing about the node is shown as checked |
+| `◌` | the Lean source of the node's module, or of a project module it imports (directly or not), differs from the text that was compiled, or is not known to match it (Lake's build record decides) | the legend's "Lean source changed since the build, in its module or a project module it imports, or not known to match it: nothing about it is shown as checked"; "Lean proof: the source of M (F) changed since the build, so nothing is shown as checked: what the compiled files report and what a kernel replay found are about the compiled modules as they were built, not the sources as they read now", or for an import "Lean proof: M (F) imports MOD in FILE, which changed since the build, so nothing is shown as checked: …"; the code entry's class `bp_code_link_status_changed`; nothing about the node is shown as checked |
 | `✗` | the named declaration is not in the environment | "Lean declaration missing" |
 | `○` | no declaration attached | "No Lean declaration" |
 
@@ -393,8 +393,8 @@ they stay green on a site whose counts are grey because one node is uncovered or
 queue's "ready" stripe is the graph's blue for "ready", not a success colour.
 
 **A node that rests on an axiom** (a project axiom, or the result of compiled code): the mark `⚠`, a grey
-fill, and grey counts for the site with "N nodes with Lean code rest on an axiom outside Lean's standard
-three, which a kernel accepts without a proof" (`MATRIX.md` row M5). It is still counted under "Lean complete",
+fill, and grey counts for the site with "N nodes without sorry rest on the axioms NAMES, so they were not checked and are
+not shown as proved" (`MATRIX.md` row M5). It is still counted under "Lean complete",
 which counts `sorry`-freedom (`OPEN-CHOICES.md`, item 2).
 
 ## Counts ("How far along") and the ledger
@@ -464,7 +464,7 @@ Declaration Is Meant to State"; reader: `fork:src/VersoBlueprint/Stats/Claims.le
 `fork:src/VersoBlueprint/ClaimView.lean`): the source (title, authors, version, address) and per declaration the
 result's own number in the source, its informal statement and attestations (who, when, a note). Shown on the
 headline card, in the node's view and on its chapter page, under "Author's claim"; for declarations the
-headline does not judge, in a band "Author's claims". An attestation reads "Attested by A. Reader,
+headline does not judge, in a band "Author's claims". An attestation reads "Attested by R. Reader,
 2026-01-31: compared with v2", followed by "An attestation is a person's statement, not a check."; without one,
 "Nobody has recorded comparing it with the Lean statement." **Attestations are not signed**, and nothing checks
 who wrote them; no mark, colour or count changes because of one. The file is separate from a challenge's `comparator.json` on

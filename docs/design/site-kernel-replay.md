@@ -358,8 +358,8 @@ No theorem of `proofs/` covers the replay.
    the build (M in F); build it again after an edit."): a library lemma the proof uses that was turned into
    `sorry` after the build is not hidden behind a verdict about the compiled one. The check runs when the
    headline is computed and once more just before the pages are written. A node's `◌` follows the same
-   closure: a module that imports a changed project module gets `◌` with the module named ("M (F) imports M2
-   in F2, which changed since the build"). The closure reads the imports from sources known to be the text
+   closure: a module that imports a changed project module gets `◌` with the module named ("Lean proof: Comparator.Main.Solution (Comparator/Main/Solution.lean) imports
+   Demo.Basic in Demo/Basic.lean, which changed since the build"). The closure reads the imports from sources known to be the text
    that was compiled and stops at a changed module; modules of the project's dependencies and of Lean are
    not followed (their build is the package's, at the revision the manifest pins), which is a limit of this
    check. For a site from code IDEiL also builds the challenge from its current source before
