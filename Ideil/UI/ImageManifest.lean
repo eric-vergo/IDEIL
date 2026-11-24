@@ -9,7 +9,8 @@ import Std.Data.HashSet
 # The manifest beside a generated image
 
 Pure. PILean's site build writes `manifest.json` beside its figures (PILean's trust document, its
-section "The manifest"): one JSON object `{"format":"pilean-manifest-1","files":[ ... ]}` whose
+section "The manifest"): one JSON object `{"format":"pilean-manifest-2","files":[ ... ]}` (or
+`pilean-manifest-1`, its earlier format; `formatNames`) whose
 `files` are objects with the keys `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`,
 `decl`, `file`, `line`, `column`, `version` and optionally `repo`, `commit`, `standing` and
 `theorems` (`proves` in PILean's earlier releases; the figure's standing,
@@ -46,8 +47,11 @@ def maxString : Nat := 65536
 /-- The most files a manifest may list (PILean's `maxManifestFiles`). -/
 def maxFiles : Nat := 65536
 
-/-- The format a manifest names. -/
-def formatName : String := "pilean-manifest-1"
+/-- The formats a manifest may name: PILean's current one, which records the standing as
+`linked` with `theorems` (and, for a file a page can put inline, its theme's colour pairs,
+`darkColours` and `darkOpacities`, which IDEiL does not read), and its earlier one, which
+recorded `proved` with `proves`. -/
+def formatNames : List String := ["pilean-manifest-2", "pilean-manifest-1"]
 
 /-- A JSON value as the reader keeps it: strings, non-negative integers, arrays, objects (fields
 in their order), and `true`, `false`, `null` alike. -/
@@ -291,13 +295,13 @@ def Entry.ofFields (fs : Array (String × Value)) : Except String Entry := do
   if !isHash e.sha256 || !isHash e.fingerprint then throw "a hash that is not 64 hex digits"
   return e
 
-/-- A manifest's entries: its text must be one JSON object with `format` `formatName` and a
+/-- A manifest's entries: its text must be one JSON object with a `format` of `formatNames` and a
 `files` array of at most `maxFiles` objects that `Entry.ofFields` accepts, with no path twice;
 anything else is refused as a whole, with the reason. -/
 def parse (b : ByteArray) : Except String (Array Entry) := do
   let .obj top ← readValue b | throw "the manifest is not an object"
   match field? top "format" with
-  | some (.str f) => if f != formatName then throw s!"unknown manifest format {f}"
+  | some (.str f) => if !formatNames.contains f then throw s!"unknown manifest format {f}"
   | _ => throw "the manifest has no format"
   let some (.arr files) := field? top "files" | throw "the manifest has no files list"
   if files.size > maxFiles then throw "the manifest lists too many files"
@@ -330,8 +334,10 @@ text does not start as PILean writes one), `invalid` when it starts as PILean's 
 `ImageManifest.parse` refuses it. -/
 def ImageSource.manifestVerdict (m : ByteArray) (rel sha : String) (src : ImageSource) :
     ManifestVerdict :=
-  let head := s!"\{\"format\":\"{ImageManifest.formatName}\"".toUTF8
-  if m.size < head.size || (m.extract 0 head.size).toList != head.toList then .notListed
+  let named (f : String) : Bool :=
+    let head := s!"\{\"format\":\"{f}\"".toUTF8
+    m.size ≥ head.size && (m.extract 0 head.size).toList == head.toList
+  if !ImageManifest.formatNames.any named then .notListed
   else if !ImageManifest.safePath rel then .notListed
   else match ImageManifest.parse m with
     | .error _ => .invalid

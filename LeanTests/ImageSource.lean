@@ -105,6 +105,14 @@ def run (check : Check) : IO Unit := do
     s!"\{\"format\":\"pilean-manifest-1\",\"files\":[{",".intercalate es}]}"
   ck "manifest: the one entry alone is verified" (verdict (only [entry]) rel sha == .verified)
     entry
+  -- PILean's current format, with a theme's colour pairs IDEiL does not read
+  let two := (only [entry.replace "\"version\":"
+      "\"darkColours\":[[\"#ffffff\",\"#16181c\"]],\"darkOpacities\":[[\"0.122\",\"0.102\"]],\"version\":"]).replace
+    "pilean-manifest-1" "pilean-manifest-2"
+  ck "manifest: PILean's current format with its dark colour pairs is read (verified)"
+    ((two.splitOn "pilean-manifest-2").length == 2 && verdict two rel sha == .verified) two
+  ck "manifest: a format PILean never wrote is not a manifest"
+    (verdict ((only [entry]).replace "pilean-manifest-1" "pilean-manifest-9") rel sha == .notListed)
   ck "manifest: a path listed twice is invalid" (verdict (only [entry, entry]) rel sha == .invalid)
   ck "manifest: a repeated key is invalid"
     (verdict (only [entry.replace "{\"path\"" s!"\{\"sha256\":\"{sha}\",\"path\""]) rel sha
