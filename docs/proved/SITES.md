@@ -286,7 +286,8 @@ is edited after the build: IDEiL builds it again and the statement differs) and 
 a harmless compiled file of its module name in a dependency: no verdict at all). The verdict of each band is read from
 the Project Stats page, the Comparator page and the challenge's own page, which must agree; nothing on the site says
 "proved" of a challenge whose band is not proved. A project off the layout does not generate: the message line names
-the first rule broken (or, for the single-challenge layout, rule L1 and the fork's `comparator-migrate` command).
+the first rule broken (or, for the single-challenge layout, rule L1 and Blueprint: Migrate Comparator Layout…, which
+shows the fork's `comparator-migrate` moves and makes them only after Move Files).
 
 **What follows from comparing the compiled challenge** while the card shows the *source* statement: an edit
 inside a challenge statement that moves no theorem name leaves the compiled module as it was (`matchesSource`'s

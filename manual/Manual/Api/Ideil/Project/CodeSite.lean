@@ -122,6 +122,12 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.layoutProblems?}
 
+{apiDecl Ideil.Project.CodeSite.migrateLineLimit}
+
+{apiDecl Ideil.Project.CodeSite.migrateWith}
+
+{apiDecl Ideil.Project.CodeSite.migrate}
+
 {apiDecl Ideil.Project.CodeSite.statsPage}
 
 {apiDecl Ideil.Project.CodeSite.loadRecord}

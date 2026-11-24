@@ -30,6 +30,8 @@ tag := "api-Ideil.UI.ComparatorText-defs"
 
 {apiDecl Ideil.UI.ComparatorText.migrateCommand}
 
+{apiDecl Ideil.UI.ComparatorText.migratePaletteCommand}
+
 {apiDecl Ideil.UI.ComparatorText.legacyText}
 
 {apiDecl Ideil.UI.ComparatorText.firstViolation?}

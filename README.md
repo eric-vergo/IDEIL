@@ -248,6 +248,12 @@ wants to make a mark say more than is true.
     says "This site's marks come from the project's own generator (…); IDEiL has not checked
     them". The page is the generator's own record: a generator that writes a false one is not
     detected, and a page opened in the system browser has no such row.
+  - A project's Comparator challenges are read in the one layout the generator accepts, a folder
+    `Comparator/<Name>/` per challenge with its `Challenge.lean`, `Solution.lean` and
+    `comparator.json`; a project may have several, and each has its own verdict on the Project
+    Stats page and its own Comparator page. The generator refuses a project off that layout and
+    IDEiL's message line names the rule; for the older single-challenge layout, Blueprint: Migrate
+    Comparator Layout… shows the generator's moves and makes them only once you confirm.
   - The site's two checkers are the project toolchain's own `con-leche` and `con-ron`, found
     under `ELAN_HOME`; they are not pinned or compared with a recorded hash, as the editor's
     second checker is.

@@ -320,8 +320,14 @@ names IDEiL, and any tool that reads a build can write the input format.
   Comparator files, `generate` first runs the generator's own layout check (`vbp comparator-check`,
   `CodeSite.layoutProblems?`, which reads files only) and stops when it refuses: the message line names the
   first rule broken and the count (`ComparatorText.layoutMessage`), or for the single-challenge layout
-  the layout's first rule and the fork's command `lake exe vbp comparator-migrate --name Main --dry-run`
-  as text, since IDEiL moves nothing in a project; the generator's lines go to the Build panel. A written Verso blueprint whose `vbp build`
+  the layout's first rule and the palette command Blueprint: Migrate Comparator Layout… (with the fork's
+  command `lake exe vbp comparator-migrate --name Main --dry-run` as text); the generator's lines go to the
+  Build panel. The command (`Ideil/UI/RunComparatorMigrate.lean`, `CodeSite.migrate`) runs the fork's own
+  migration in two steps: its dry run, whose moves a dialog lists with `[Move Files] [Cancel]` and Cancel
+  selected, then, only after Move Files, the moves. Rejected: migrating as part of a generation (it edits the
+  project's files, a `lakefile.toml` among them, without being asked), and offering the command as text only
+  (the user has to find and run `lake exe` by hand, and a Lake run in a project whose packages are missing may
+  fetch them; the command runs the generator IDEiL already runs, which reads and moves files only). A written Verso blueprint whose `vbp build`
   is refused gets the same message line. Then `generate` builds each challenge module with the project's own
   Lake (`buildChallenges`), and the generator compares each solution from the project's build, given the
   project's Lean installation as `LEAN_SYSROOT`, into one headline band per challenge. Which challenges are
