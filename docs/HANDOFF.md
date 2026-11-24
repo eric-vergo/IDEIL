@@ -223,7 +223,7 @@ the screen.
 - `tests/gui/flicker_run.sh`, `tests/gui/flicker_measure.py` — the flicker runner and measure;
   `tests/gui/flicker_check.sh` — the permanent check (no default bundle: name it);
   `tests/gui/live_present_check.sh` — the hidden check of the live layer.
-- `scripts/fresh-binary.sh` — the drivers refuse a binary older than its sources.
+- `scripts/fresh-binary.sh` — the drivers refuse a binary that is not the content of a fresh build.
 
 ## Where everything is
 

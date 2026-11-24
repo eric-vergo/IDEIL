@@ -900,11 +900,12 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/fresh-binary.sh` (code)
 
   Stale-binary guard of the test drivers: a binary of the checkout's build is fresh when Lake's
-  trace says its target needs no rebuild; another (a bundle's) when it is not older than a fresh
-  GUI build; a fresh verdict cached by the binary's time, the commit and the diff;
+  trace says its target needs no rebuild; another (a copy, a bundle's) when it has the content of a
+  fresh GUI build (the same normalised sha256, whatever its time); a fresh verdict cached by the
+  binary's time, the commit and the diff, a binary's hash by its path, size and time;
   `GUI_DRIVE_STALE_OK`=1 runs a stale one on purpose. Why not Lean: Shell, not Lean: it runs before
   the app it checks, from the drivers that are shell scripts. Licence: Apache-2.0. Defines
-  `lake_fresh`, `verdict`, `key`, `check`, `selftest`.
+  `lake_fresh`, `normal`, `verdict`, `key`, `check`, `selftest`.
 
 : `scripts/gate-slot.py` (code)
 

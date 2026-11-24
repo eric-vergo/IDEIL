@@ -435,8 +435,9 @@ gui-drive: exit 0
 ```
 
 `gui-drive.sh` builds `ideil-gui` (not with `GUI_DRIVE_NOBUILD=1`), refuses a binary built from other sources
-than the checkout's (`scripts/fresh-binary.sh`: Lake's trace for a build's binary, its age against a fresh build
-for a bundle's; `GUI_DRIVE_STALE_OK=1` runs an older one on purpose), runs it as a background instance
+than the checkout's (`scripts/fresh-binary.sh`: Lake's trace for a build's binary; for a copy or a bundle's, the
+content of a fresh build, compared by normalised hash, so an identical copy passes whatever its time;
+`GUI_DRIVE_STALE_OK=1` runs an older one on purpose), runs it as a background instance
 (`IDEIL_GUI_BACKGROUND=1`, no lock needed; `GUI_FOREGROUND=1` for a visible window), copies the files
 into a temp dir (the app edits them; that dir also holds `gui.log`, the app's stderr, so the file tree
 shows `gui.log` then the files), runs the app with `IDEIL_GUI_SCRIPT`, `IDEIL_RECOVERY=off`,
