@@ -63,8 +63,9 @@ split-off right part (its leading spaces are replaced). With the cursor inside t
 whitespace the left part becomes empty and the right part keeps the line's indent. The cursor's
 place in the line is found as the buffer's edits find it (`Text.posOfCol` through the buffer's
 hint) and the two parts are read and copied from the line's bytes, so an Enter on a very long line
-builds no list of its characters. `IdeilProofs.Edit.Indent.insertNewline_def` states it on the
-line's characters. -/
+builds no list of its characters; without an indent the copied right part is the new line itself,
+not joined to an empty one (a join copies it again). `IdeilProofs.Edit.Indent.insertNewline_def`
+states it on the line's characters. -/
 def insertNewline (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
@@ -73,7 +74,8 @@ def insertNewline (b : Buffer) : Buffer :=
   let blankLeft := left.all (· == ' ')
   let n := if blankLeft then leadingSpaces line else indentAfter line left
   let l := if blankLeft then "" else left.copy
-  let r := spaces n ++ ((line.sliceFrom q).dropWhile (· == ' ')).copy
+  let rest := ((line.sliceFrom q).dropWhile (· == ' ')).copy
+  let r := if n = 0 then rest else spaces n ++ rest
   -- one copy of the line array at most (none when it is not shared), not three
   ({ b with lines := (b.lines.insertIdxIfInBounds (p.line + 1) r).set! p.line l }).setCursor
     ⟨p.line + 1, n⟩

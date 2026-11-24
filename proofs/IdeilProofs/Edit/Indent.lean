@@ -109,6 +109,12 @@ private theorem dropWhile_space (cs : List Char) (h : cs.head? ≠ some ' ') :
 /-- No spaces is the empty string. -/
 private theorem spaces_zero : Ideil.Core.Text.spaces 0 = "" := rfl
 
+/-- Enter's new line without an indent is its right part alone, which is that part joined to no
+spaces. -/
+private theorem ite_spaces_append (n : Nat) (x : String) :
+    (if n = 0 then x else Ideil.Core.Text.spaces n ++ x) = Ideil.Core.Text.spaces n ++ x := by
+  split <;> simp_all [spaces_zero]
+
 /-- Backspace as the character lists compute it: its test reads the part of the line before the
 position found through the buffer's hint (`Text.posOfCol`), which is the line's first `p.col`
 characters whatever the hint (`IdeilProofs.Core.Text.posOfCol_splits`). -/
@@ -215,7 +221,7 @@ theorem insertNewline_def (b : Buffer) :
     rw [IdeilProofs.Support.toList_copy_dropWhile, hs.copy_sliceFrom_eq, String.toList_ofList,
       String.toList_ofList]
   simp only [Indent.insertNewline, Indent.indentAfter, String.Slice.all_bool_eq,
-    sliceOpensBlock_copy, hs.copy_sliceTo_eq, hr, String.toList_ofList]
+    sliceOpensBlock_copy, hs.copy_sliceTo_eq, hr, String.toList_ofList, ite_spaces_append]
 
 /-- At column 0 the editor's Backspace is the buffer's (which joins the line to the one above). -/
 private theorem backspace_of_col_zero (b : Buffer) (h : b.cur.col = 0) :
