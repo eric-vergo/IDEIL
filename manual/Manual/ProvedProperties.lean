@@ -826,26 +826,26 @@ covered.
   lines and the cursor back, unless a space was typed in the leading spaces.
 ```
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 115}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 121}
 
 {docstring IdeilProofs.Edit.Indent.backspace_def}
 
 *About:* {ref "api-Ideil.Core.Buffer"}[`Ideil.Core.Buffer`],
 {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 129}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 135}
 
 {docstring IdeilProofs.Edit.Indent.sliceOpensBlock_eq}
 
 *About:* {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 163}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 169}
 
 {docstring IdeilProofs.Edit.Indent.opensBlock_def}
 
 *About:* {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 184}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 190}
 
 {docstring IdeilProofs.Edit.Indent.newlineIndent_def}
 
@@ -853,7 +853,7 @@ covered.
 {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`],
 {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 196}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 202}
 
 {docstring IdeilProofs.Edit.Indent.insertNewline_def}
 
@@ -861,26 +861,26 @@ covered.
 {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`],
 {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 228}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 234}
 
 {docstring IdeilProofs.Edit.Indent.valid_insertNewline}
 
 *About:* {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 239}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 245}
 
 {docstring IdeilProofs.Edit.Indent.lineCount_insertNewline}
 
 *About:* {ref "api-Ideil.Core.Buffer"}[`Ideil.Core.Buffer`],
 {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 251}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 257}
 
 {docstring IdeilProofs.Edit.Indent.valid_backspace}
 
 *About:* {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 280}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 286}
 
 {docstring IdeilProofs.Edit.Indent.cur_insertNewline}
 
@@ -888,7 +888,7 @@ covered.
 {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`],
 {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 295}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 301}
 
 {docstring IdeilProofs.Edit.Indent.insertNewline_eq}
 
@@ -896,7 +896,7 @@ covered.
 {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`],
 {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 323}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 329}
 
 {docstring IdeilProofs.Edit.Indent.insertNewline_backspace}
 
@@ -904,7 +904,7 @@ covered.
 {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`],
 {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`]
 
-{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 339}
+{apiSource "proofs/IdeilProofs/Edit/Indent.lean" 345}
 
 {docstring IdeilProofs.Edit.Indent.insertChar_backspace}
 
