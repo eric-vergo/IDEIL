@@ -65,8 +65,8 @@ def ManifestVerdict.text : ManifestVerdict → String
   | .invalid => "invalid manifest"
   | .notLooked => "manifest not read: the file is outside the folder"
 
-/-- A figure's standing as its build recorded it in the file (PILean's `standing` and `proves`
-keys): linked to theorems about its object, an illustration, or a value IDEiL does not know. It
+/-- A figure's standing as its build recorded it in the file (PILean's `standing` and `theorems`
+keys, `proves` in its earlier releases): linked to theorems about its object, an illustration, or a value IDEiL does not know. It
 is the file's own claim: IDEiL checks none of the theorems and draws no mark from it. -/
 inductive Standing where
   /-- Recorded as linked to the theorems named (full names) by a `figure_proves` link: the
@@ -74,7 +74,7 @@ inductive Standing where
   | linked (theorems : Array String)
   /-- Recorded as an illustration: no theorem is linked to it. -/
   | illustration
-  /-- Any other value of `standing`, with the `proves` text when the file has one: kept as the
+  /-- Any other value of `standing`, with the theorems' text when the file has one: kept as the
   file's text, never read as a claim. -/
   | other (value : String) (proves : Option String)
 deriving Repr, BEq, Inhabited
@@ -119,7 +119,7 @@ def maxField : Nat := 4096
 /-- The keys of the record. -/
 def keys : List String :=
   ["module", "decl", "file", "line", "column", "repo", "commit", "version", "fingerprint",
-    "standing", "proves"]
+    "standing", "theorems", "proves"]
 
 private def u8 (b : ByteArray) (i : Nat) : Nat := (b.get! i).toNat
 
@@ -153,13 +153,24 @@ def natField? (s : String) : Option Nat :=
 `proved`, PILean's name for it in its earlier releases. -/
 def linkedValue (v : String) : Bool := v == "linked" || v == "proved"
 
-/-- The standing of the fields `standing` and `proves`, as PILean's readers take the values IDEiL
-knows: neither (`some none`), `illustration` without `proves`, or `linked` (or `proved`) with a
-`proves` of one or more names separated by single spaces, none of them empty or holding white
-space. Any other value of `standing` is kept as the file's text (`Standing.other`), with or
-without `proves`. Anything else (a known value not well formed, `proves` without `standing`) is
-no record at all (`none`). -/
-def standingOf? (standing proves : Option String) : Option (Option Standing) :=
+/-- The theorems of a record from its fields `theorems` and `proves` (PILean's name for the field
+in its earlier releases): either one; both at once are no record at all (`none`), as PILean's
+readers refuse them. -/
+def theoremsOf? (theorems proves : Option String) : Option (Option String) :=
+  match theorems, proves with
+  | some _, some _ => none
+  | some t, none | none, some t => some (some t)
+  | none, none => some none
+
+/-- The standing of the fields `standing` and `theorems` (`proves`), as PILean's readers take the
+values IDEiL knows: neither (`some none`), `illustration` without theorems, or `linked` (or
+`proved`) with theorems of one or more names separated by single spaces, none of them empty or
+holding white space. Any other value of `standing` is kept as the file's text
+(`Standing.other`), with or without theorems. Anything else (a known value not well formed,
+theorems without `standing`, both `theorems` and `proves`) is no record at all (`none`). -/
+def standingOf? (standing theorems : Option String) (proves : Option String := none) :
+    Option (Option Standing) := do
+  let proves ← theoremsOf? theorems proves
   match standing, proves with
   | none, none => some none
   | none, some _ => none
@@ -187,7 +198,7 @@ def ofFields? (fields : Array (String × String)) : Option ImageSource := do
   let fp := get "fingerprint"
   if let some f := fp then
     if f.length != 64 || !f.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f')) then none
-  let standing ← standingOf? (get "standing") (get "proves")
+  let standing ← standingOf? (get "standing") (get "theorems") (get "proves")
   some { module := ← get "module", decl := ← get "decl", file := ← get "file",
          line := ← (get "line").bind natField?, column := ← (get "column").bind natField?,
          version := ← get "version", repo := get "repo", commit := get "commit",

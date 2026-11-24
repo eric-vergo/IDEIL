@@ -83,7 +83,8 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   The row also gives the standing the file records (`ImageSource.Standing`): "linked theorem: T (recorded in the
   file; not re-checked by IDEiL)" or "illustration (recorded in the file)". It is the file's own claim, worded as
   a record so that the tab never reads as IDEiL's check. The reader is tolerant of PILean's vocabulary: `linked`
-  and `proved` (its name for the same standing in earlier releases) are one standing, and any other value is
+  and `proved` (its name for the same standing in earlier releases) are one standing, the theorems are read from
+  `theorems` or the earlier `proves` (both at once is no record, as PILean's readers have it), and any other value is
   kept as text and shown quoted, "standing "V" (recorded in the file; a standing IDEiL does not know)", never as
   a claim (rejected: refusing an unknown value, which would hide the whole source row after a rename in PILean;
   showing it bare, which could put a word such as "verified" on the tab). A known value that is not well formed

@@ -12,7 +12,8 @@ Pure. PILean's site build writes `manifest.json` beside its figures (PILean's tr
 section "The manifest"): one JSON object `{"format":"pilean-manifest-1","files":[ ... ]}` whose
 `files` are objects with the keys `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`,
 `decl`, `file`, `line`, `column`, `version` and optionally `repo`, `commit`, `standing` and
-`proves` (the figure's standing, `ImageSource.standingOf?`). `parse` reads that
+`theorems` (`proves` in PILean's earlier releases; the figure's standing,
+`ImageSource.standingOf?`). `parse` reads that
 text as untrusted input, the way PILean's own `pilean-verify` does: a small bounded JSON reader
 (nesting at most `maxDepth`, strings at most `maxString` bytes, integers of at most 15 digits, no
 repeated key in an object, nothing after the value), then every entry checked (a safe relative path,
@@ -243,7 +244,7 @@ structure Entry where
   repo : Option String := none
   /-- The commit, if the build was given one. -/
   commit : Option String := none
-  /-- The standing recorded for the file (`standing`, `proves`), if any. -/
+  /-- The standing recorded for the file (`standing`, `theorems` or `proves`), if any. -/
   standing : Option Standing := none
 deriving Repr, BEq, Inhabited
 
@@ -281,7 +282,8 @@ def Entry.ofFields (fs : Array (String × Value)) : Except String Entry := do
     module := (← str "module"), decl := (← str "decl"), file := (← str "file"),
     line := (← num "line"), column := (← num "column"), version := (← str "version"),
     repo := (← opt "repo"), commit := (← opt "commit"),
-    standing := ← match ImageSource.standingOf? (← opt "standing") (← opt "proves") with
+    standing := ← match ImageSource.standingOf? (← opt "standing") (← opt "theorems")
+        (← opt "proves") with
       | some st => pure st
       | none => throw "a standing that is not well formed" }
   if !safePath e.path then throw "a path that is not a safe relative path"

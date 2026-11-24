@@ -20,8 +20,8 @@ a long number, a bad fingerprint, two SVG elements, an unknown entity, a missing
 carriage return in a GIF comment, a value over the cap, every truncation and many single-byte
 changes of the PNG), the marking of control and invisible characters, and the tab: the terminal's
 bottom row, `g` and a press on that row asking for the declaration, nothing for an image without
-a record; the standing the file records (linked to its theorems, recorded as `linked` or as
-PILean's earlier `proved`, an illustration, a value IDEiL does not know kept as text, none; every
+a record; the standing the file records (linked to its theorems, recorded as `linked` with
+`theorems` or as PILean's earlier `proved` and `proves`, both keys at once refused, an illustration, a value IDEiL does not know kept as text, none; every
 malformed form refused as no record), shown as the file's claim, held to the manifest's; the
 figure's page on the workspace's built blueprint site at PILean's address, and `p` opening it.
 -/
@@ -298,12 +298,14 @@ def run (check : Check) : IO Unit := do
   -- PILean's earlier `proved` are one standing, any other value is the file's text
   let rec_ (extra : List (String × String)) := ImageSource.read? (pngWith (good ++ extra))
   let proved := rec_ [("standing", "proved"), ("proves", "A.B.f_spec A.B.g_spec")]
-  let linked := rec_ [("standing", "linked"), ("proves", "A.B.f_spec")]
+  let linked := rec_ [("standing", "linked"), ("theorems", "A.B.f_spec")]
+  let linkedProves := rec_ [("standing", "linked"), ("proves", "A.B.f_spec")]
   let illus := rec_ [("standing", "illustration")]
   let odd := rec_ [("standing", "verified ✓"), ("proves", "A.B.f_spec")]
   ck "standing: linked (as linked or proved) with its theorems, an illustration, none"
     ((proved.bind (·.standing)) == some (.linked #["A.B.f_spec", "A.B.g_spec"]) &&
       (linked.bind (·.standing)) == some (.linked #["A.B.f_spec"]) &&
+      (linkedProves.bind (·.standing)) == some (.linked #["A.B.f_spec"]) &&
       (illus.bind (·.standing)) == some .illustration &&
       ((rec_ []).map (·.standing)) == some none) s!"{repr proved} {repr linked}"
   ck "standing: a value IDEiL does not know is kept as the file's text"
@@ -317,7 +319,9 @@ def run (check : Check) : IO Unit := do
     ("two spaces between names", [("standing", "linked"), ("proves", "a  b")]),
     ("a tab in a name", [("standing", "proved"), ("proves", "a\tb")]),
     ("an illustration with theorems", [("standing", "illustration"), ("proves", "a")]),
-    ("theorems without a standing", [("proves", "a")])]
+    ("theorems without a standing", [("proves", "a")]),
+    ("theorems and proves at once", [("standing", "linked"), ("theorems", "a"), ("proves", "a")]),
+    ("an illustration with theorems (theorems)", [("standing", "illustration"), ("theorems", "a")])]
   for (what, extra) in bad do
     ck s!"standing: not well formed, no record at all: {what}" (rec_ extra).isNone
   let some pr := proved | check "standing: the proved record" false ""
@@ -357,6 +361,10 @@ def run (check : Check) : IO Unit := do
   ck "manifest: a standing that is not well formed is invalid"
     (verdict (only [entry.replace "\"version\":" "\"standing\":\"proved\",\"version\":"]) rel sha
       == .invalid)
+  -- PILean's current words in the manifest: `linked` and `theorems`
+  ck "manifest: a linked standing with its theorems is read (it differs here: the file records none)"
+    (verdict (only [entry.replace "\"version\":"
+      "\"standing\":\"linked\",\"theorems\":\"X\",\"version\":"]) rel sha == .differs)
   ck "manifest: a standing value IDEiL does not know keeps the manifest valid (it differs here)"
     (verdict (only [entry.replace "\"version\":" "\"standing\":\"other\",\"version\":"]) rel sha
       == .differs)
