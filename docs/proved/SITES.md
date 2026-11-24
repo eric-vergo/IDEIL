@@ -1,6 +1,6 @@
 # The generated site: its wording, its counts and its headline
 
-The pictures below, and the words quoted from them, are of a build on Lean 4.35.0; they were not taken again on Lean 4.36.0.
+The pictures and the words quoted from them (`MATRIX.md`) are of a build on Lean 4.36.0, except rows M6 and M7, whose pictures and quotes are of a build on Lean 4.35.0 (the ported example project was not at hand when the others were taken).
 
 IDEiL can show a project's blueprint site: either the project's own Verso blueprint, or a site IDEiL
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). The two are
@@ -23,7 +23,7 @@ statement, if any, beside the Lean code); the dependency graph with its node vie
 the Project Stats page ("Headline result", "Kernel replay", "How far along", "Does it build", "What the Lean
 code rests on", "What this page reports, and what it does not"). Pictures: `MATRIX.md`. In the quotations below, words
 in capitals stand for what a page fills in: ONE and OTHER for the two checkers, each with its version (`con-ron
-(Lean 4.35.0)`), NAME for an axiom, REASON for a reason.
+(Lean 4.36.0)`), NAME for an axiom, REASON for a reason.
 
 ## The headline (Project Stats)
 
@@ -78,11 +78,11 @@ the repository links), drawn from the same statistics, so the words and verdicts
 
 A theorem that does not meet the conditions keeps its own verdict in every replay state, without a line under
 it. Under a verdict that rests on the conditions stands one line (`replayNoteText`): "Kernel replay:
-con-leche and con-ron (Lean 4.35.0) each checked this theorem and every constant it depends on, in this
+con-leche and con-ron (Lean 4.36.0) each checked this theorem and every constant it depends on, in this
 project, in its dependencies and in Lean's own library, starting from its own built-in prelude, and both
 accepted it." (when the record answered: "(in an earlier run, for an export identical to this build's)"; on a
 reproducible build, which is how IDEiL generates its sites, "(in this run, or in an earlier one for an export
-identical to this build's)") / "Kernel replay: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected this
+identical to this build's)") / "Kernel replay: con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this
 build: MESSAGE" (error colour; for a disagreement "the two checkers disagree on this build: ONE accepted it and
 OTHER rejected it" and the rejecting checker's words) / "No kernel replay: REASON." / "No verdict of a kernel
 replay: REASON." / "Kernel replay: not checked: it rests on an axiom outside Lean's standard three (NAME), and
@@ -163,7 +163,7 @@ generator was compiled, with the neutral verdict.
   rather than another installation's. So the site's checkers are the **project toolchain's** programs, and
   IDEiL's checker pins (`Ideil/Kernel/CheckerPins.lean`, which hold for the editor's re-check) are not applied
   to them (`OPEN-CHOICES.md`, item 9). The page names each program with its Lean version and the first digits
-  of its file's SHA-256. A toolchain that ships neither gives nothing replayed: "this project's Lean (v4.35.0)
+  of its file's SHA-256. A toolchain that ships neither gives nothing replayed: "this project's Lean (v4.36.0)
   ships no con-leche or con-ron". The generator also reads `VERSO_BLUEPRINT_CON_LECHE`,
   `VERSO_BLUEPRINT_CON_RON` (another program in place of a checker) and `VERSO_BLUEPRINT_KERNEL_CHECKER` (`off`
   switches the replay off; anything else gives no verdict and says that the checkers are named by the two
@@ -183,19 +183,19 @@ generator was compiled, with the neutral verdict.
   environment is not used. So "accepted" can mean "accepted in an earlier build for the identical export"; the
   line under the verdict says so (a reproducible build says "in this run, or in an earlier one").
 - **The band "Kernel replay"** on the Project Stats page (`Replay.Result.summary`): "Accepted: con-leche and
-  con-ron (Lean 4.35.0) each checked N declarations and everything they depend on, C constants in all (A of this
+  con-ron (Lean 4.36.0) each checked N declarations and everything they depend on, C constants in all (A of this
   project, B of Mathlib, … and D of Lean's own library (Init)), starting from its own built-in prelude, and
   both accepted them." (from the record: "Accepted: … both accepted an export identical to this build's in an
   earlier run: …"; reproducible: "… both accepted this build's export, in this run or, for an identical export,
-  in an earlier one: …") / "Rejected: con-ron (Lean 4.35.0) rejected this build (the export of this site's
+  in an earlier one: …") / "Rejected: con-ron (Lean 4.36.0) rejected this build (the export of this site's
   declarations and what they depend on). Nothing on this site counts as checked by a kernel." / "Rejected: the
   two checkers disagree on this build: ONE accepted it and OTHER rejected it. Nothing on this site counts as checked
   by a kernel." / "No verdict of a kernel replay: REASON. The marks on this site say what the compiled files
   report." / "Not replayed by a kernel: REASON. The marks on this site say what the compiled files report."
-  Below it each checker's answer: "con-leche (Lean 4.35.0) accepted the export (57,135 declaration records) (11
-  s, at most 461 MiB of memory); its file's SHA-256 begins 4dc91239adc0", "con-ron (Lean 4.35.0) rejected the
+  Below it each checker's answer: "con-leche (Lean 4.36.0) accepted the export (57,090 declaration records) (15
+  s, at most 602 MiB of memory); its file's SHA-256 begins 58dec62973c7", "con-ron (Lean 4.36.0) rejected the
   export: …"; on a reproducible build, which is how IDEiL generates its sites, without the count, the time and
-  the memory ("con-leche (Lean 4.35.0) accepted the export; its file's SHA-256 begins 4dc91239adc0"). Then folded lists: the declarations checked; the
+  the memory ("con-leche (Lean 4.36.0) accepted the export; its file's SHA-256 begins 58dec62973c7"). Then folded lists: the declarations checked; the
   declarations of the site that the replay does not cover, each with its reason (not in the compiled modules
   that were loaded, in another module there, unsafe code); the declarations not checked because each rests on an
   axiom outside the standard three, with the axioms; the nodes not part of the replay; the nodes without `sorry`
@@ -205,7 +205,7 @@ generator was compiled, with the neutral verdict.
   a checker written in Rust, with the Rust compiler and the memory allocator it is built with; and Lean's
   elaborator, for the step from the source text to the compiled module. A replay says nothing about what a
   statement means."
-- **Reasons for no verdict or nothing replayed** (`Replay.Result.whyNot`): "this project's Lean (v4.35.0) ships
+- **Reasons for no verdict or nothing replayed** (`Replay.Result.whyNot`): "this project's Lean (v4.36.0) ships
   no con-leche or con-ron"; "ONE declined to check the export: …"; "the replay with con-leche and con-ron (Lean
   V) did not finish within N s"; "the replay was stopped: WHO went over its memory limit of N MiB"; "the export
   of what the site's declarations depend on went over its size limit of N MiB, so the checker was not run";
@@ -224,13 +224,12 @@ generator was compiled, with the neutral verdict.
   limit named. IDEiL runs the generator in a process group of its own, so the generator, its worker and the
   checkers end at its time limit, at Build: Cancel and when IDEiL ends (`CodeSite.cancel`,
   `LeanTests/SiteGenerator.lean`, `LeanTests/CodeSiteUi.lean`).
-- **Cost, measured** (Apple M2 Ultra, 64 GiB, 24 cores, under a load average of 7 to 24 from other work,
-  November 2026; times and peaks from the generator's own progress lines, memory sampled twice a second):
-  Rokicki's constant (`vbp build`), 82 declarations and the judged theorem, 59,247 constants, export 381 MiB,
-  57,135 declaration records; worker 32 s at most 1,055 MiB; `con-leche` 11 s at most 461 MiB; `con-ron` 6 s at
-  most 717 MiB. The whole build took 213 s the first time (it rebuilt VersoBlueprint) and 152 s unchanged (the
-  worker 51 s under load, the checkers skipped: "an identical export (381 MiB) was accepted by both checkers
-  before"). An unchanged project pays the worker's time again on every build and skips the checkers.
+- **Cost, measured** (Apple M2 Ultra, 64 GiB, 24 cores, Lean 4.36.0, November 2026; times and peaks from the
+  generator's own progress lines): Rokicki's constant (`vbp build`), 82 declarations and the judged theorem,
+  59,220 constants, export 382 MiB, 57,090 declaration records; worker 30 s at most 994 MiB; `con-leche` 15 s at
+  most 602 MiB; `con-ron` 19 s at most 1274 MiB. Built again unchanged, the worker took 28 s and the checkers were
+  skipped ("an identical export (382 MiB) was accepted by both checkers before"). An unchanged project pays the
+  worker's time again on every build and skips the checkers.
 
 **Against `lake comparator`.**
 
@@ -244,8 +243,8 @@ generator was compiled, with the neutral verdict.
 
 **A forged proof** (`MATRIX.md` row M10): a solution whose proof uses a constant added with the kernel switched
 off (`set_option debug.skipKernelTC true` with `Lean.addDecl`) has no `sorry` and no extra axiom, so step 4
-accepts it. Both checkers reject the export ("Kernel replay: con-leche (Lean 4.35.0) and con-ron (Lean 4.35.0) rejected
-this build: invalid: type mismatch in theorem Cmp.sneaky [at theorem Cmp.sneaky, fold position 79]
+accepts it. Both checkers reject the export ("Kernel replay: con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected
+this build: invalid: type mismatch in theorem sneaky [at theorem sneaky, fold position 158]
 (--verified)"), and the verdict reads "Not accepted: a kernel checker rejected this build". Neither the editor
 nor the fork flags `debug.skipKernelTC` in a source; the
 replay is what notices.
@@ -268,7 +267,7 @@ says it accepted fewer declaration records than the export holds (`noanswer`), a
 no file (`misnamed`), the replay's switch set to `leanchecker` (`checkervar`), a toolchain without the two
 checkers (`nocheckers`), a project with a `sorry`, a theorem that uses it and one on an axiom of the project
 (`mixed`), a challenge edited after the build (`challengeedit`), a judged name the challenge declares as a
-definition (`notheorem`: the generator's rule C3 refuses the generation before anything is built, IDEiL's
+definition (`notheorem`: the generator's rule for judged theorems refuses the generation before anything is built, IDEiL's
 message line names the rule, and no site opens), a replay that gets no time (`timeout`), a forged constant in a dependency
 (`forgeddep`), one module name with two files (`namesake`), and the product's engine generating the honest
 site while the environment names stand-in checkers that accept and switches the replay off (`productenv`: both
@@ -307,11 +306,11 @@ also when `comparator.json` permits that axiom.
 ## Node marks
 
 `fork:src/VersoBlueprint/Informal/Block/Render.lean` `statusGlyph`, `StatusGlyphKind`. Every meaning is about
-the node's Lean code. "C" below is "con-leche and con-ron (Lean 4.35.0)", the checkers with the version as the page names them.
+the node's Lean code. "C" below is "con-leche and con-ron (Lean 4.36.0)", the checkers with the version as the page names them.
 
 | Mark | When | Words (tooltip, node view) |
 |---|---|---|
-| `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), no axiom outside the standard three, **and the kernel replay checked every declaration of the node with everything it depends on, found no axiom outside the standard three under them, and both checkers accepted** | "Lean proof complete: no sorry in it or in what it uses; checked again by con-leche and con-ron (Lean 4.35.0), with everything it depends on, and both accepted it" (theorem), "Lean definition complete: …" (definition) |
+| `✓` | every Lean declaration of the node, with everything it uses, is free of `sorry` (the inspection could read every body it reached), no axiom outside the standard three, **and the kernel replay checked every declaration of the node with everything it depends on, found no axiom outside the standard three under them, and both checkers accepted** | "Lean proof complete: no sorry in it or in what it uses; checked again by con-leche and con-ron (Lean 4.36.0), with everything it depends on, and both accepted it" (theorem), "Lean definition complete: …" (definition) |
 | `◇` (neutral colour) | the same without an accepted replay that covers it: the replay accepted the build without covering the node (a declaration is not in the compiled modules that were loaded, is in another module there, is unsafe code, or its module is not known: a code block in a file that is never compiled), a replay was started and stopped, or nothing was replayed | "Lean proof without sorry, as the compiled files report; not replayed by a kernel (not part of the replay: REASON)", "…; no verdict of a kernel replay (REASON)" or "…; not replayed by a kernel (REASON)" |
 | `⊘` (error colour) | the same, and the replay rejected the build, or the checkers disagree: every such node, since a checker names only the first declaration it rejects | "Lean proof not accepted: ONE rejected this build" (both, when both did); when they disagree "Lean proof not accepted: the two checkers disagree on this build: ONE accepted it and OTHER rejected it" |
 | `⚠` | free of `sorry` and resting on an axiom outside the standard three or on compiled code, the declaration not checked | "Lean proof without sorry, as the compiled files report; not checked by the kernel replay: it rests on an axiom outside Lean's standard three (NAME), and a replay checks only what rests on Lean's standard three axioms alone, so it is not shown as proved" / "… it rests on the result of compiled code (NAME) …" |
@@ -399,7 +398,7 @@ which counts `sorry`-freedom (`OPEN-CHOICES.md`, item 2).
 - "Does it build": "3 of 3 Lean files compiled: …" (a compiled file exists; not that it is current), "No Lean
   declaration of a node has a sorry of its own."
 - Identity: the site's title is the Lake package's name; then licence, Lean version, package revisions, and
-  "This page reports on one build, made with Lean v4.35.0 and the package revisions above. No other toolchain
+  "This page reports on one build, made with Lean v4.36.0 and the package revisions above. No other toolchain
   or revision was checked."
 - "What this page reports, and what it does not": entries "Lean complete", "Green", "Kernel replay, and the
   check mark on a node", "Axioms", "Lean statement proved, in the headline", "This build", "Not checked by any
