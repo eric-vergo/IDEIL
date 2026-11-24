@@ -43,7 +43,7 @@ tag := "api-Ideil.UI.ImageManifest-defs"
 
 {apiDecl Ideil.UI.ImageManifest.maxFiles}
 
-{apiDecl Ideil.UI.ImageManifest.formatName}
+{apiDecl Ideil.UI.ImageManifest.formatNames}
 
 {apiDecl Ideil.UI.ImageManifest.readValue}
 

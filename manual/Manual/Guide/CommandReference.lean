@@ -796,6 +796,11 @@ tag := "commands-blueprint"
   * —
   * —
   * {ref "blueprint-create-from-code"}[Creating a Blueprint from Code]
+* * {cmd}[Blueprint: Migrate Comparator Layout…]
+  * —
+  * —
+  * —
+  * {ref "blueprint-stats-headline"}[The Headline and the Comparator Challenge]
 * * {cmd}[View: Open Web Page in Browser]
   * {menu}[View ▸ Open Web Page in Browser]
   * —

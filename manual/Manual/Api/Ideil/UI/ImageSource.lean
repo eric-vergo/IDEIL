@@ -57,6 +57,8 @@ tag := "api-Ideil.UI.ImageSource-defs"
 
 {apiDecl Ideil.UI.ImageSource.linkedValue}
 
+{apiDecl Ideil.UI.ImageSource.theoremsOf?}
+
 {apiDecl Ideil.UI.ImageSource.standingOf?}
 
 {apiDecl Ideil.UI.ImageSource.ofFields?}

@@ -21,7 +21,8 @@ carriage return in a GIF comment, a value over the cap, every truncation and man
 changes of the PNG), the marking of control and invisible characters, and the tab: the terminal's
 bottom row, `g` and a press on that row asking for the declaration, nothing for an image without
 a record; the standing the file records (linked to its theorems, recorded as `linked` with
-`theorems` or as PILean's earlier `proved` and `proves`, both keys at once refused, an illustration, a value IDEiL does not know kept as text, none; every
+`theorems` or as PILean's earlier `proved` and `proves`, both keys at once refused, an
+illustration, a value IDEiL does not know kept as text, none; every
 malformed form refused as no record), shown as the file's claim, held to the manifest's; the
 figure's page on the workspace's built blueprint site at PILean's address, and `p` opening it.
 -/
@@ -106,8 +107,9 @@ def run (check : Check) : IO Unit := do
   ck "manifest: the one entry alone is verified" (verdict (only [entry]) rel sha == .verified)
     entry
   -- PILean's current format, with a theme's colour pairs IDEiL does not read
-  let two := (only [entry.replace "\"version\":"
-      "\"darkColours\":[[\"#ffffff\",\"#16181c\"]],\"darkOpacities\":[[\"0.122\",\"0.102\"]],\"version\":"]).replace
+  let dark := "\"darkColours\":[[\"#ffffff\",\"#16181c\"]]," ++
+    "\"darkOpacities\":[[\"0.122\",\"0.102\"]],\"version\":"
+  let two := (only [entry.replace "\"version\":" dark]).replace
     "pilean-manifest-1" "pilean-manifest-2"
   ck "manifest: PILean's current format with its dark colour pairs is read (verified)"
     ((two.splitOn "pilean-manifest-2").length == 2 && verdict two rel sha == .verified) two
@@ -349,8 +351,8 @@ def run (check : Check) : IO Unit := do
     let t := (r.replace "not re-checked by IDEiL" "").replace "\"verified ✓\"" ""
     ["proved", "checked", "verified", "✓"].any fun w => (t.splitOn w).length > 1
   ck "row: no standing is shown as a claim of IDEiL's (an unknown value quoted, said unknown)"
-    ((orow.splitOn
-        "standing \"verified ✓\" (recorded in the file; a standing IDEiL does not know)").length == 2 &&
+    ((orow.splitOn ("standing \"verified ✓\" (recorded in the file; " ++
+        "a standing IDEiL does not know)")).length == 2 &&
       !positive prow && !positive lrow && !positive irow && !positive orow)
     s!"{prow} / {orow}"
   -- the manifest's standing must be the file's
@@ -361,7 +363,8 @@ def run (check : Check) : IO Unit := do
       verdict (only [withStanding]) rel sha == .differs)
     withStanding
   -- PILean lists a figure's PDF beside its other files: the manifest stays valid
-  let pdfEntry := (entry.replace s!"\"path\":\"{rel}\"" "\"path\":\"Example/Figures/x.pdf\"").replace
+  let pdfEntry :=
+    (entry.replace s!"\"path\":\"{rel}\"" "\"path\":\"Example/Figures/x.pdf\"").replace
     "\"format\":\"png\"" "\"format\":\"pdf\""
   ck "manifest: a PDF listed beside the image keeps the manifest valid"
     ((pdfEntry.splitOn "\"format\":\"pdf\"").length == 2 &&
@@ -370,7 +373,7 @@ def run (check : Check) : IO Unit := do
     (verdict (only [entry.replace "\"version\":" "\"standing\":\"proved\",\"version\":"]) rel sha
       == .invalid)
   -- PILean's current words in the manifest: `linked` and `theorems`
-  ck "manifest: a linked standing with its theorems is read (it differs here: the file records none)"
+  ck "manifest: a linked standing with its theorems is read (it differs: the file records none)"
     (verdict (only [entry.replace "\"version\":"
       "\"standing\":\"linked\",\"theorems\":\"X\",\"version\":"]) rel sha == .differs)
   ck "manifest: a standing value IDEiL does not know keeps the manifest valid (it differs here)"

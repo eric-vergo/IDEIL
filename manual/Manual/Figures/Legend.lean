@@ -72,7 +72,7 @@ def annotated : DirectiveExpanderOf AnnotatedArgs
         throwErrorAt shot "screenshot {f} is missing (run bash scripts/docs-shots.sh)"
     let cfg : PILeanVerso.FigureConfig := {
       decl := shot, label := some s!"shot-{s.name}", alt := some s.alt, title := none,
-      format := none, width := none, proves := none,
+      format := none, width := none, links := none, proves := none,
       backdrop := some ⟨s!"shots/{s.name}-\{theme}.png", shot⟩, inline := none }
     let fig ← PILeanVerso.Manual.figure cfg contents
     ``(Verso.Doc.Block.concat #[$fig, $(← legendTerm s)])
@@ -107,7 +107,8 @@ def drawn : DirectiveExpanderOf DrawnArgs
     let last := match n with | .str _ s => s | _ => n.toString
     let cfg : PILeanVerso.FigureConfig := {
       decl := pic, label := some s!"fig-{last}", alt := some p.alt, title := none,
-      format := none, width := none, proves, backdrop := none, inline := none }
+      format := none, width := none, links := proves, proves := none, backdrop := none,
+      inline := none }
     PILeanVerso.Manual.figure cfg contents
 
 end IdeilManual

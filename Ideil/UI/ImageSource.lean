@@ -66,7 +66,8 @@ def ManifestVerdict.text : ManifestVerdict → String
   | .notLooked => "manifest not read: the file is outside the folder"
 
 /-- A figure's standing as its build recorded it in the file (PILean's `standing` and `theorems`
-keys, `proves` in its earlier releases): linked to theorems about its object, an illustration, or a value IDEiL does not know. It
+keys, `proves` in its earlier releases): linked to theorems about its object, an illustration,
+or a value IDEiL does not know. It
 is the file's own claim: IDEiL checks none of the theorems and draws no mark from it. -/
 inductive Standing where
   /-- Recorded as linked to the theorems named (full names) by a `figure_proves` link: the

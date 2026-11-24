@@ -479,7 +479,8 @@ which reads the files only); a project off the layout stops there, with the mess
 single-challenge layout rule L1 and {cmd}[Blueprint: Migrate Comparator Layout…], which runs the
 fork's `comparator-migrate` as a dry run, lists its moves in a dialog with Cancel selected and
 makes them only after Move Files ({name}`Ideil.Project.CodeSite.migrate`, the reducer
-{api}`Ideil.UI.RunComparatorMigrate`); the generator's lines go to the Build panel; the words are the pure module
+{api}`Ideil.UI.RunComparatorMigrate`); the generator's lines go to the Build panel; the words
+are the pure module
 {api}`Ideil.UI.ComparatorText`, which also words a refused `vbp build` of a written
 blueprint). Which modules are challenges {api}`Ideil.Project.ComparatorLayout` says from names
 and kinds alone (the real folders `Comparator/<Name>/` with a challenge's name holding

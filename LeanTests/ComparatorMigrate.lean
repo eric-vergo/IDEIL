@@ -48,7 +48,8 @@ def run (check : Check) : IO Unit := do
     "move comparator.json to Comparator/Main/comparator.json\x07"]
   let (a, _) := evs plain [.app (.comparatorMigrated "/w/proj" false true lines)]
   let d := a.dialog?
-  check "migrate comparator: the dry run's changes are listed, Move Files or Cancel, Cancel selected"
+  check "migrate comparator: the dry run's changes are listed, Move Files or Cancel, Cancel \
+      selected"
     (d.any fun d => d.buttons.map (·.1) == #["Move Files", "Cancel"] && d.sel == 1 &&
       d.body.contains lines[0]! && d.body.contains lines[1]! &&
       !d.body.any (·.any (· == Char.ofNat 7))) s!"{repr d}"
