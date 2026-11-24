@@ -268,7 +268,8 @@ says it accepted fewer declaration records than the export holds (`noanswer`), a
 no file (`misnamed`), the replay's switch set to `leanchecker` (`checkervar`), a toolchain without the two
 checkers (`nocheckers`), a project with a `sorry`, a theorem that uses it and one on an axiom of the project
 (`mixed`), a challenge edited after the build (`challengeedit`), a judged name the challenge declares as a
-definition (`notheorem`), a replay that gets no time (`timeout`), a forged constant in a dependency
+definition (`notheorem`: the generator's rule C3 refuses the generation before anything is built, IDEiL's
+message line names the rule, and no site opens), a replay that gets no time (`timeout`), a forged constant in a dependency
 (`forgeddep`), one module name with two files (`namesake`), and the product's engine generating the honest
 site while the environment names stand-in checkers that accept and switches the replay off (`productenv`: both
 real checkers still run and the site says proved). The fork carries its own tests of the replay

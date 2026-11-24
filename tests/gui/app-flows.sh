@@ -300,7 +300,8 @@ PY
       # replay's switch set to a checker's name (no verdict, the setting named); a toolchain without the checkers
       # (nothing replayed); a mixed project (a sorry, a theorem that uses it and one on an axiom of the project
       # are not checked, the rest is); a challenge edited after the build (IDEiL builds it again: the statement
-      # differs, not proved); a judged name that is a definition ("Not a theorem"); a replay that gets no time
+      # differs, not proved); a judged name that is a definition (the generator's rule C3 refuses the generation, the
+      # message line names it, no site); a replay that gets no time
       # (nothing loaded, nothing compared); a forged constant of a dependency (forgeddep); and the forged solution
       # beside a harmless compiled file of its module name in a dependency's build folder (namesake: no verdict,
       # not compared); and the product's engine generating the honest site while the environment names stand-in
@@ -419,8 +420,6 @@ PY
             rp=accepted; site=none; sum="Accepted: con-leche and con-ron (Lean"; sym="✓"; uniform=0; mixed=1 ;;
           challengeedit) v=differs; words="Lean statement differs from the challenge"; note="-"
             rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
-          notheorem) v=not-theorem; words="Not a theorem in the challenge"; note="-"
-            rp=accepted; sum="Accepted: con-leche and con-ron (Lean"; sym="✓" ;;
           forgeddep) v=rejected; words="Not accepted: a kernel checker rejected this build"; note="con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this build"
             rp=rejected; sum="Rejected: con-leche (Lean 4.36.0) and con-ron (Lean 4.36.0) rejected this build"; sym="⊘"; rejected=1; culprit="Lemmas.helper"
             leche="rejected the export"; ron="rejected the export" ;;
@@ -430,6 +429,29 @@ PY
             rp=none; sum="did not finish within 0 s"
             sym="◇"; extra="VERSO_BLUEPRINT_KERNEL_REPLAY_SECONDS=0" ;;
         esac
+        if [ $st = notheorem ]; then
+          # a judged name the challenge declares as a definition breaks the generator's rule C3: the
+          # generation is refused before anything is built, the message line names the rule, no site
+          # opens and nothing anywhere says proved
+          cat > "$w/work/web_replay.txt" <<'FLOW'
+resize 1440 900 pt
+wait 1500
+menu Blueprint Open
+expect 240000 message ~ do not follow the layout
+expect message ~ rule C3 (judged theorems declared)
+expect webtabs =
+expect chrome !~ proved
+shot replay_notheorem_refused.png
+quit
+FLOW
+          echo "app-flows: replay $st: generator $gen"
+          if GUI_SMOKE_TIMEOUT=${GUI_SMOKE_TIMEOUT:-600} run web_replay "$w/work" "IDEIL_ENGINE=off IDEIL_TRUST=$w/trust IDEIL_BLUEPRINT_GENERATOR=$gen IDEIL_AUTOBP=$w/autobp" "$w/proj"; then
+            if ls "$w"/autobp/*/site/html-multi/index.html >/dev/null 2>&1; then
+              echo "app-flows: FAIL (replay notheorem: a site was generated for a refused layout)"; fail=1
+            else rm -rf "$w"; fi
+          fi
+          continue
+        fi
         [ -n "$site" ] || site="$rp"
         python3 -I - tests/gui/web_replay.txt "$w/work/web_replay.txt" "$st" "$v" "$words" "$note" "$rp" "$sum" "$sym" "$rejected" "$card" "$culprit" "$why" "$site" "$leche" "$ron" "$uniform" "$mixed" <<'PY'
 import sys

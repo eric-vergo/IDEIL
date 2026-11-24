@@ -313,7 +313,9 @@ machine are damaged or not built.
   named); a toolchain without the two checkers (nothing replayed, the Lean version named); a mixed project (a
   `sorry`, a theorem that uses it and one on an axiom of the project are not checked, the rest is, and the
   site's counts stay grey); a challenge edited after the build (IDEiL builds it again: "Lean statement
-  differs"); a judged name that the challenge declares as a definition ("Not a theorem in the challenge"); a
+  differs"); a judged name that the challenge declares as a definition (the generator's layout rule C3 refuses the
+  generation, and IDEiL's message line names the rule; the verdict "Not a theorem in the challenge" stays in the
+  fork's vocabulary for a name its source check passes); a
   replay that gets no time (nothing loaded, nothing compared, with the reason); a solution resting on a forged
   constant of a dependency (rejected, naming the dependency's constant); and the forged solution beside a
   harmless compiled file of the same module name in a dependency's build folder (no verdict, not compared);
