@@ -5,8 +5,10 @@
 # neighbourhoods the site did not draw (PrimeNumberTheoremAnd)). The runner has put a copy of the graph page without
 # any script element beside it (`Dependency-Graph/first-drawing.html`): its first drawing is on screen with no script
 # run. On the graph page: no layout or drawing library, the keys `-`, `+`, an arrow and `0` zoom, pan and go back to
-# the first view; the probe's neighbourhood by its address; on the large project the notice for a neighbourhood the
-# site left out, and `#node=` opening the node's view from the group view the page starts on.
+# the first view; the first view's labels at least 9 px high and Show whole graph; the edges as bundled lanes (one
+# arrowhead per entry port, stems naming their node and port) or curves with the reason; the probe's neighbourhood
+# by its address; a node's routes traced with nothing else restyled; on the large project the notice for a
+# neighbourhood the site left out, and `#node=` opening the node's view from the group view the page starts on.
 resize 1440 900 pt
 wait 1500
 @OPEN@
@@ -38,12 +40,31 @@ web 1 eval (window.__t1=window.__gt(),window.__gk('ArrowLeft'))
 expect 5000 page 1 js window.__gt()!==window.__t1 = true
 web 1 eval window.__gk('0')
 expect 5000 page 1 js Math.abs(window.__gz()-window.__z0)<0.001*window.__z0&&window.__gt()===window.__t0 = true
+# the first view: every label on screen is at least 9 px high (the whole drawing when that fits, else its roots
+# at 9 px labels); while part of it is out of view, Show whole graph shows all of it
+expect page 1 js (()=>{const s=document.querySelector('.bp_graph_canvas > svg'),v=s.getBoundingClientRect();const t=[...s.querySelectorAll('g.node text')].map(e=>e.getBoundingClientRect()).filter(r=>r.height>0&&r.bottom>v.top&&r.top<v.bottom&&r.right>v.left&&r.left<v.right);return t.length>0&&t.every(r=>r.height>=8.5)})() = true
+web 1 eval (window.__wb=document.querySelector('.bp_graph_whole_button'),window.__wb&&!window.__wb.hidden&&window.__wb.offsetParent!==null?(window.__wb.click(),'whole'):'fits')
+expect 5000 page 1 js (()=>{const s=document.querySelector('.bp_graph_canvas > svg'),v=s.getBoundingClientRect(),g=s.querySelector('g.graph').getBoundingClientRect();return g.left>=v.left-2&&g.right<=v.right+2&&g.top>=v.top-2&&g.bottom<=v.bottom+2})() = true
+web 1 eval (document.querySelector('.bp_graph_canvas > svg').focus(),window.__gk('0'),'first')
+# the edges: bundled lanes, one arrowhead per entry port and the shared stems naming their node and port (none without
+# edges); or curves,
+# and then, when the limits chose them, the reason under the controls
+expect page 1 js (()=>{const s=document.querySelector('.bp_graph_canvas > svg'),r=s.getAttribute('data-bp-routing');if(r==='bundled'){const h=[...s.querySelectorAll('g.heads path[data-port="in"]')].map(p=>p.getAttribute('data-node'));return (h.length>0||!s.querySelector('g.edges > path.edge'))&&new Set(h).size===h.length&&[...s.querySelectorAll('g.edges > path.stem')].every(p=>p.hasAttribute('data-node')&&['in','out'].includes(p.getAttribute('data-port')))}return r==='spline'&&(!s.hasAttribute('data-bp-routing-note')||document.body.textContent.includes('curved edges'))})() = true
 # the probe's neighbourhood by its address: its own drawing, the probe at its centre, no notice
 web 1 eval (location.hash='#ego='+encodeURIComponent('@NODE@')+'&k=1','ego')
 expect 60000 page 1 js document.querySelector('.bp_graph_view_select').value = ego
 expect 60000 page 1 count .bp_graph_canvas > svg g.node.bp_graph_ego_center = 1
 expect page 1 js (()=>{const n=document.querySelector('p.bp_graph_notice');return !n||n.hidden})() = true
 shot graph_@NAME@_ego.png
+# following a route: pointing at a node draws the whole route of each of its edges in the trace colour, and nothing
+# else in the drawing changes (no other node or edge is dimmed or restyled); moving away clears it (a drawing without
+# edges has no route to follow)
+web 1 eval (window.__s=document.querySelector('.bp_graph_canvas > svg'),window.__snap=()=>new Map([...window.__s.querySelectorAll('g.node, g.edges > path, g.heads > path')].map(e=>{const c=getComputedStyle(e);return [e,c.opacity+'|'+c.stroke+'|'+c.fill+'|'+c.filter]})),window.__b=window.__snap(),window.__n=[...window.__s.querySelectorAll('g.node')].find(n=>n.id&&window.__s.querySelector('g.edges > path.edge[data-from="'+n.id+'"], g.edges > path.edge[data-to="'+n.id+'"]')),window.__n&&window.__n.dispatchEvent(new PointerEvent('pointerover',{bubbles:true})),'trace')
+expect 5000 page 1 js !window.__n||window.__s.querySelectorAll('g.edges > path.edge[data-bp-traced]').length>0 = true
+expect page 1 js (()=>{const a=window.__snap();return [...window.__b].every(([e,v])=>e.hasAttribute('data-bp-traced')||a.get(e)===v)})() = true
+shot graph_@NAME@_trace.png
+web 1 eval (window.__s.dispatchEvent(new PointerEvent('pointerleave')),'away')
+expect 5000 page 1 js window.__s.querySelectorAll('[data-bp-traced]').length = 0
 # a neighbourhood the site did not draw (more nodes than its limit): the page says so under the controls
 #GROUP web 1 eval (window.__big=(()=>{const c=document.querySelector('.bp_graph_canvas');const x=new XMLHttpRequest();x.open('GET',new URL('-verso-data/'+c.getAttribute('data-bp-graph-drawings')+'/index.json',document.baseURI).href,false);x.send();const d=JSON.parse(x.responseText);for(const [l,s] of Object.entries(d.nodes)){const id=s[2];if(d.sizes[id]>d.nodeLimit&&d.drawn[id]===0)return l}return ''})(),window.__big)
 #GROUP expect page 1 js window.__big.length>0 = true
