@@ -353,8 +353,8 @@ including the places where two similar-looking functions must stay different.
   only the stretch between read). A byte check ({name}`Ideil.Core.Invisible.mayHold`, on the
   lead bytes `C2 CD D8 E1 E2 E3 EF F3`) passes over lines without any with one read of their
   bytes. A C0 control or DEL is shown as its glyph from Unicode's Control Pictures
-  ({name}`Ideil.Core.Invisible.controlShown`; a tab as a blank), as VS Code's `editor.renderControlCharacters` draws them;
-  {name Ideil.Term.Screen.safeChar}`Screen.safeChar`
+  ({name}`Ideil.Core.Invisible.controlShown`; a tab as a blank), as VS Code's
+  `editor.renderControlCharacters` draws them; {name Ideil.Term.Screen.safeChar}`Screen.safeChar`
   combines the two for every cell and every text the app did not write.
 
 : {api}`Ideil.Core.Color` — colour science
