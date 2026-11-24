@@ -323,6 +323,12 @@ def run (check : Check) : IO Unit := do
     ((entry.splitOn "\"version\":").length == 2 &&
       verdict (only [withStanding]) rel sha == .differs)
     withStanding
+  -- PILean lists a figure's PDF beside its other files: the manifest stays valid
+  let pdfEntry := (entry.replace s!"\"path\":\"{rel}\"" "\"path\":\"Example/Figures/x.pdf\"").replace
+    "\"format\":\"png\"" "\"format\":\"pdf\""
+  ck "manifest: a PDF listed beside the image keeps the manifest valid"
+    ((pdfEntry.splitOn "\"format\":\"pdf\"").length == 2 &&
+      verdict (only [entry, pdfEntry]) rel sha == .verified) pdfEntry
   ck "manifest: a standing that is not well formed is invalid"
     (verdict (only [entry.replace "\"version\":" "\"standing\":\"proved\",\"version\":"]) rel sha
       == .invalid)

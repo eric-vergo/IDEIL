@@ -218,7 +218,8 @@ def readValue (b : ByteArray) : Except String Value := do
 structure Entry where
   /-- The file below the manifest's folder, `/` as separator. -/
   path : String
-  /-- `svg`, `png`, `apng` or `gif`. -/
+  /-- `svg`, `png`, `apng`, `gif` or `pdf` (PILean writes a PDF beside a figure's SVG and PNG;
+  the image tab shows none, but the manifest lists it with the others). -/
   format : String
   /-- The file's size in bytes. -/
   bytes : Nat
@@ -284,7 +285,7 @@ def Entry.ofFields (fs : Array (String × Value)) : Except String Entry := do
       | some st => pure st
       | none => throw "a standing that is not well formed" }
   if !safePath e.path then throw "a path that is not a safe relative path"
-  if !["svg", "png", "apng", "gif"].contains e.format then throw "an unknown format"
+  if !["svg", "png", "apng", "gif", "pdf"].contains e.format then throw "an unknown format"
   if !isHash e.sha256 || !isHash e.fingerprint then throw "a hash that is not 64 hex digits"
   return e
 
