@@ -466,7 +466,7 @@ here.
   exists, and nothing of it ships).
 - Source: <https://github.com/leanprover/reference-manual>, tag `v4.36.0` (commit
   `496fa422`), fetched shallow by `scripts/books-build.sh --fetch` and built
-  offline by it with the forks' Verso (`verso` `94cea086`, `subverso` `4e04c61d`, the manual's pins).
+  offline by it with the forks' Verso (`verso` `94cea086`, `subverso` `27c7e30e`, the manual's pins).
 - Licence: the repository's `LICENSE` is the Apache License 2.0, at repository level; the prose is not
   licensed separately, so the whole book is treated as Apache-2.0. The
   repository has no `NOTICE` file. Text: `vendor/licenses/Lean-Language-Reference-Apache-2.0.txt`

@@ -40,6 +40,13 @@ contact sheet for review). Nothing in IDEiL requires `manual/`, so the app's `la
 Updating the forks is a deliberate act (`lake update verso subverso` in `manual/`, a rebuild, a look at the
 site, the manifest committed); nothing follows a branch by itself.
 
+Because `ideil` comes from `..`, the repository root precedes `manual/` on the source search path, and on
+macOS's case-insensitive file system the root's folder `manual` is also a folder `Manual`. SubVerso's
+`subverso-extract-mod`, which writes the highlighted source of a module, therefore looks for a module in every
+root of the search path and takes the first that holds its file (the fork's `findModuleSource?`); a lookup that
+settled on the first root with a folder of the module's first name found no `Manual.*` module, and the figure
+pages then showed signatures. `scripts/docs-build.sh` fails on a figure page that shows signatures.
+
 The manual's executable imports every page, and so every IDEiL module a page documents, and links them. Lake
 links the `extern_lib`s of every package in the executable's dependency closure, so IDEiL's C library comes
 with `require ideil`. The GUI's `@[extern]` functions are not an `extern_lib`: their C is the
