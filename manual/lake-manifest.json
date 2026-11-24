@@ -41,7 +41,7 @@
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "4e04c61d96960d5a1461c6c870572ccb8b45a495",
+   "rev": "27c7e30ea5c25f3bbb7fad1badafd7a3d3eeb19f",
    "name": "subverso",
    "manifestFile": "lake-manifest.json",
    "inputRev": "release/verso-v4.36.0",

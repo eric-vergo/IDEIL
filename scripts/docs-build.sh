@@ -38,7 +38,8 @@
 #      theme (theme-toggle.js, the dark rules in book.css), that no page loads a script or a
 #      stylesheet from the network, that every screenshot a page shows is in the site, and that no
 #      Lean example shows a warning or an error (Verso keeps an example's messages out of the
-#      build log and only marks them on the page, so an unused variable would pass unseen);
+#      build log and only marks them on the page, so an unused variable would pass unseen), and
+#      that every figure's page shows its code as highlighted source, not signatures;
 #   5. runs scripts/docs-coverage.sh (every docs/FEATURES.md row documented, the generated Key and
 #      Command References current, every module of Ideil/ and IdeilGui/ described by an
 #      Architecture chapter; IDEIL_DOCS_COVERAGE=off skips it).
@@ -280,6 +281,14 @@ if [ -n "$ext" ]; then echo "   FAIL: pages load from the network:"; echo "$ext"
 for img in $(grep -rhoE 'src="shots/[^"]+"' "$site" --include='*.html' | sed 's/^src="//; s/"$//' | sort -u); do
   [ -s "$site/$img" ] || { echo "   FAIL: $img missing"; fail=1; }
 done
+# every figure's page shows its code as highlighted source: a page that fell back to signatures says
+# "Shown by its signature" (PILean's `signatureOnlyText`), as when SubVerso could not find a module's source
+figpages="$(find "$site/Figures" -mindepth 2 -name index.html 2>/dev/null | wc -l | tr -d ' ')"
+[ "$figpages" -gt 0 ] || { echo "   FAIL: no figure pages under Figures/"; fail=1; }
+sigpages="$(grep -rl 'Shown by its signature' "$site/Figures" --include=index.html 2>/dev/null || true)"
+if [ -n "$sigpages" ]; then
+  echo "   FAIL: figure pages that show signatures instead of highlighted source:"; echo "$sigpages" | sed 's/^/     /'; fail=1
+fi
 bad="$(example_messages "$site")"
 if [ -n "$bad" ]; then echo "   FAIL: Lean examples with a warning or an error:"; echo "$bad" | sed 's/^/     /'; fail=1; fi
 pages="$(find "$site" -name index.html | wc -l | tr -d ' ')"
