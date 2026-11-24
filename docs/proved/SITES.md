@@ -1,6 +1,6 @@
 # The generated site: its wording, its counts and its headline
 
-The pictures and the words quoted from them (`MATRIX.md`) are of a build on Lean 4.36.0, except rows M6 and M7, whose pictures and quotes are of a build on Lean 4.35.0 (the ported example project was not at hand when the others were taken).
+The pictures and the words quoted from them (`MATRIX.md`) are of a build on Lean 4.36.0.
 
 IDEiL can show a project's blueprint site: either the project's own Verso blueprint, or a site IDEiL
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). The two are
