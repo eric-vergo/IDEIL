@@ -419,7 +419,7 @@ A project in the single-challenge layout (`Comparator/Challenge.lean`,
 line names rule L1 and the palette command {cmd}[Blueprint: Migrate Comparator Layout…]. That
 command runs the generator's own migration (`lake exe vbp comparator-migrate --name Main`) in two
 steps: first its dry run, which changes nothing and whose list of moves a dialog shows, with
-`[Move Files] [Cancel]` and Cancel selected; then, only after **Move Files**, the moves
+`[Move Files] [Cancel]` and Cancel selected; then, only after *Move Files*, the moves
 themselves, which put the challenge into `Comparator/Main/` and the new module names into the
 project's Lean files and `lakefile.toml` (a {file}`lakefile.lean` is left for you to
 change). IDEiL moves nothing in a project without that confirmation, and the command is off in
