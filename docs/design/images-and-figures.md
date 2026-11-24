@@ -80,9 +80,14 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   anything else is no record. Nothing is followed: control and invisible characters are shown marked, and a
   press on the row (or `g`) jumps to the declaration by name inside the open workspace, the same lookup a
   blueprint page's `lean:decl/` link takes. The recorded file, repository and commit are shown, never opened.
-  The row also gives the standing the file records (`ImageSource.Standing`): "recorded: proved by T, not checked
-  by IDEiL" or "recorded: illustration". It is the file's own claim, worded as a record so that the tab never
-  reads as IDEiL's check; a standing that is not well formed makes the record no record at all, and the
+  The row also gives the standing the file records (`ImageSource.Standing`): "linked theorem: T (recorded in the
+  file; not re-checked by IDEiL)" or "illustration (recorded in the file)". It is the file's own claim, worded as
+  a record so that the tab never reads as IDEiL's check. The reader is tolerant of PILean's vocabulary: `linked`
+  and `proved` (its name for the same standing in earlier releases) are one standing, and any other value is
+  kept as text and shown quoted, "standing "V" (recorded in the file; a standing IDEiL does not know)", never as
+  a claim (rejected: refusing an unknown value, which would hide the whole source row after a rename in PILean;
+  showing it bare, which could put a word such as "verified" on the tab). A known value that is not well formed
+  (linked without theorems, an illustration with theorems) makes the record no record at all, and the
   manifest's standing must equal the file's (otherwise the verdict is "source differs from its manifest"), so a
   manifest cannot hold a figure to another claim than the file makes. When the workspace's built blueprint site
   has the figure's page, `Figures/<slug>/index.html` (`figurePage?`, found by the declaration's name), the row

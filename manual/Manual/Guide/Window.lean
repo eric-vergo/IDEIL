@@ -319,9 +319,11 @@ the row, or
 `g`, goes to the declaration in the open workspace; the file, repository and commit recorded in
 the image are only shown.
 
-The row also gives the figure's standing as the file records it: "recorded: proved by T, not
-checked by IDEiL" when the figure's build tied it to the theorem or theorems `T`, or "recorded:
-illustration" when no theorem ties it to its object. That is the file's own claim, and the
+The row also gives the figure's standing as the file records it: "linked theorem: T (recorded in
+the file; not re-checked by IDEiL)" when the figure's build linked it to the theorem or theorems
+`T` (the file says `linked`, or `proved` as PILean's earlier releases wrote it), or "illustration
+(recorded in the file)" when no theorem is linked to it; any other value is shown quoted, as a
+standing IDEiL does not know. That is the file's own claim, and the
 manifest must record the same standing (a manifest that records another makes the verdict "source
 differs from its manifest"); IDEiL checks no theorem. A standing that is not well formed makes
 the record no record at all. When the workspace's built blueprint site has a page for the figure

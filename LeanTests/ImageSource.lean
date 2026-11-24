@@ -20,7 +20,8 @@ a long number, a bad fingerprint, two SVG elements, an unknown entity, a missing
 carriage return in a GIF comment, a value over the cap, every truncation and many single-byte
 changes of the PNG), the marking of control and invisible characters, and the tab: the terminal's
 bottom row, `g` and a press on that row asking for the declaration, nothing for an image without
-a record; the standing the file records (proved with its theorems, an illustration, none; every
+a record; the standing the file records (linked to its theorems, recorded as `linked` or as
+PILean's earlier `proved`, an illustration, a value IDEiL does not know kept as text, none; every
 malformed form refused as no record), shown as the file's claim, held to the manifest's; the
 figure's page on the workspace's built blueprint site at PILean's address, and `p` opening it.
 -/
@@ -293,29 +294,53 @@ def run (check : Check) : IO Unit := do
   let (plain, _) := st0.openImageDoc (fig / "x.png") (some { info with source := none }) 10
   ck "tab: an image without a record keeps its info row and g does nothing"
     ((plain.imageSourceKey (.char 'g') {}).isNone)
-  -- 6. the standing the file records, as the file's own claim
+  -- 6. the standing the file records, as the file's own claim; read tolerantly: `linked` and
+  -- PILean's earlier `proved` are one standing, any other value is the file's text
   let rec_ (extra : List (String × String)) := ImageSource.read? (pngWith (good ++ extra))
   let proved := rec_ [("standing", "proved"), ("proves", "A.B.f_spec A.B.g_spec")]
+  let linked := rec_ [("standing", "linked"), ("proves", "A.B.f_spec")]
   let illus := rec_ [("standing", "illustration")]
-  ck "standing: proved with its theorems, an illustration, none"
-    ((proved.bind (·.standing)) == some (.proved #["A.B.f_spec", "A.B.g_spec"]) &&
+  let odd := rec_ [("standing", "verified ✓"), ("proves", "A.B.f_spec")]
+  ck "standing: linked (as linked or proved) with its theorems, an illustration, none"
+    ((proved.bind (·.standing)) == some (.linked #["A.B.f_spec", "A.B.g_spec"]) &&
+      (linked.bind (·.standing)) == some (.linked #["A.B.f_spec"]) &&
       (illus.bind (·.standing)) == some .illustration &&
-      ((rec_ []).map (·.standing)) == some none) s!"{repr proved}"
+      ((rec_ []).map (·.standing)) == some none) s!"{repr proved} {repr linked}"
+  ck "standing: a value IDEiL does not know is kept as the file's text"
+    ((odd.bind (·.standing)) == some (.other "verified ✓" (some "A.B.f_spec")) &&
+      ((rec_ [("standing", "checked")]).bind (·.standing)) == some (.other "checked" none))
+    s!"{repr odd}"
   let bad : List (String × List (String × String)) := [
     ("proved without theorems", [("standing", "proved")]),
+    ("linked without theorems", [("standing", "linked")]),
     ("proved with an empty list", [("standing", "proved"), ("proves", "")]),
-    ("two spaces between names", [("standing", "proved"), ("proves", "a  b")]),
+    ("two spaces between names", [("standing", "linked"), ("proves", "a  b")]),
     ("a tab in a name", [("standing", "proved"), ("proves", "a\tb")]),
     ("an illustration with theorems", [("standing", "illustration"), ("proves", "a")]),
-    ("theorems without a standing", [("proves", "a")]),
-    ("another standing", [("standing", "checked")])]
+    ("theorems without a standing", [("proves", "a")])]
   for (what, extra) in bad do
     ck s!"standing: not well formed, no record at all: {what}" (rec_ extra).isNone
   let some pr := proved | check "standing: the proved record" false ""
+  let some lr := linked | check "standing: the linked record" false ""
+  let some orr := odd | check "standing: the unknown record" false ""
   let prow := ImageSource.row pr
-  ck "row: a recorded proof is the file's claim, not IDEiL's check"
-    ((prow.splitOn "recorded: proved by A.B.f_spec A.B.g_spec, not checked by IDEiL").length == 2 &&
-      (ImageSource.row illus.get!).endsWith "recorded: illustration") prow
+  let lrow := ImageSource.row lr
+  let orow := ImageSource.row orr
+  let irow := ImageSource.row illus.get!
+  ck "row: a linked theorem is the file's record, not IDEiL's check (proved and linked alike)"
+    ((prow.splitOn ("linked theorems: A.B.f_spec A.B.g_spec (recorded in the file; " ++
+        "not re-checked by IDEiL)")).length == 2 &&
+      lrow.endsWith "linked theorem: A.B.f_spec (recorded in the file; not re-checked by IDEiL)" &&
+      irow.endsWith "illustration (recorded in the file)") s!"{prow} / {lrow} / {irow}"
+  -- no row says proved, checked or verified of its own: an unknown value is quoted and said unknown
+  let positive (r : String) : Bool :=
+    let t := (r.replace "not re-checked by IDEiL" "").replace "\"verified ✓\"" ""
+    ["proved", "checked", "verified", "✓"].any fun w => (t.splitOn w).length > 1
+  ck "row: no standing is shown as a claim of IDEiL's (an unknown value quoted, said unknown)"
+    ((orow.splitOn
+        "standing \"verified ✓\" (recorded in the file; a standing IDEiL does not know)").length == 2 &&
+      !positive prow && !positive lrow && !positive irow && !positive orow)
+    s!"{prow} / {orow}"
   -- the manifest's standing must be the file's
   let withStanding := entry.replace "\"version\":"
     "\"standing\":\"proved\",\"proves\":\"X\",\"version\":"
@@ -332,6 +357,9 @@ def run (check : Check) : IO Unit := do
   ck "manifest: a standing that is not well formed is invalid"
     (verdict (only [entry.replace "\"version\":" "\"standing\":\"proved\",\"version\":"]) rel sha
       == .invalid)
+  ck "manifest: a standing value IDEiL does not know keeps the manifest valid (it differs here)"
+    (verdict (only [entry.replace "\"version\":" "\"standing\":\"other\",\"version\":"]) rel sha
+      == .differs)
   -- the page of the figure on the workspace's built blueprint site, and `p`
   let slugOk := figurePageSlug "Example.divisorGraph" == "Example.divisorGraph" &&
     (figurePageSlug "A.«b c»").startsWith "A._b_c_-" &&
