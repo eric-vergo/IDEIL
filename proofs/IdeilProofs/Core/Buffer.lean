@@ -112,7 +112,7 @@ theorem insertInline_def (b : Buffer) (t : String) :
   exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
 
 /-- Backspace, as the character lists compute it (the definition cuts the line with
-`Text.splitAtCol`, `IdeilProofs.Core.Text.splitAtCol_eq`). -/
+`Text.takeCol` and `Text.dropCol`, `IdeilProofs.Core.Text.takeCol_eq`, `dropCol_eq`). -/
 theorem backspace_def (b : Buffer) :
     b.backspace =
       let p := b.cur
@@ -126,18 +126,14 @@ theorem backspace_def (b : Buffer) :
         ({ b with lines := (b.lines.eraseIdxIfInBounds p.line).set! (p.line - 1) joined }).setCursor
           ⟨p.line - 1, Buffer.lineLen prev⟩
       else b.setCursor p := by
-  simp only [Buffer.backspace, IdeilProofs.Core.Text.splitAtCol_eq, String.toList_ofList,
-    List.take_take, String.ofList_append]
+  simp only [Buffer.backspace, IdeilProofs.Core.Text.takeCol_eq,
+    IdeilProofs.Core.Text.dropCol_eq, String.ofList_append]
   split
-  · rename_i h
-    congr 3
-    · simp only [Text.ColHint.at]
-      rw [Nat.min_eq_left (by omega)]
-    · exact Subsingleton.elim _ _
+  · exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
   · rfl
 
-/-- Delete, as the character lists compute it (the definition cuts the line with
-`Text.splitAtCol`). -/
+/-- Delete, as the character lists compute it (the definition cuts the line with `Text.takeCol`
+and `Text.dropCol`). -/
 theorem delete_def (b : Buffer) :
     b.delete =
       let p := b.cur
@@ -151,8 +147,8 @@ theorem delete_def (b : Buffer) :
         ({ b with lines := (b.lines.eraseIdxIfInBounds (p.line + 1)).set! p.line joined }).setCursor
           p
       else b.setCursor p := by
-  simp only [Buffer.delete, IdeilProofs.Core.Text.splitAtCol_eq, String.toList_ofList,
-    List.drop_drop, String.ofList_append]
+  simp only [Buffer.delete, IdeilProofs.Core.Text.takeCol_eq, IdeilProofs.Core.Text.dropCol_eq,
+    String.ofList_append]
   split
   · exact congrArg (Buffer.setCursor · _) (IdeilProofs.Support.buffer_ext _ _ rfl rfl rfl)
   · rfl

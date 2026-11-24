@@ -57,17 +57,22 @@ def longText (n : Nat) (utf8 : Bool := false) : String := Id.run do
 def longLines (n : Nat) (utf8 : Bool := false) : Array String :=
   #[longText n utf8] ++ (Array.range 200).map fun i => s!"-- line {i + 2}"
 
-/-- The pixel GUI state (1500 × 900 pt, chrome and math preview on) on one Lean tab whose first
-line has `n` characters, the caret at `p`, drawn once. -/
-def longState (n : Nat) (p : Pos := ⟨0, 0⟩) (utf8 : Bool := false) : State :=
+/-- The pixel GUI state (1500 × 900 pt, chrome and math preview on) on one Lean tab of `lines`,
+the caret at `p`, drawn once. -/
+def stateOn (lines : Array String) (p : Pos := ⟨0, 0⟩) : State :=
   let s := PixelChromeBase.guiPx 1500 900 (m := { icons := true })
   let d : EditorDoc :=
-    ({ buf := (Buffer.ofLines (longLines n utf8)).setCursor p, doc := { path := "/w/long.lean" } } :
+    ({ buf := (Buffer.ofLines lines).setCursor p, doc := { path := "/w/long.lean" } } :
       EditorDoc).withLang
   let s := { s with docs := #[d], active := 0, mathPreview := State.mathPreviewDefault }
   let s := s.withChrome (some "on")
   let (cols, rows) := PxFrame.gridFor s s.pxGeom.get!
   ({ s with cols, rows }.ensureVisible).prepareFrame
+
+/-- The pixel GUI state (`stateOn`) on one Lean tab whose first line has `n` characters, the caret
+at `p`. -/
+def longState (n : Nat) (p : Pos := ⟨0, 0⟩) (utf8 : Bool := false) : State :=
+  stateOn (longLines n utf8) p
 
 /-- One frame of the GUI loop on `s` at clock `now` with the events `evs s` (the tick first): the
 new state and the phases' times (the reducer, `prepareFrame`, the composed screen, the hit map's
@@ -433,12 +438,47 @@ def quotes (check : Check) : IO Unit := do
     (chars ≤ renderLimit + 4 * rows.size && rows.size ≤ renderLimit / 40)
     s!"{rows.size} rows, {chars}"
 
+/-- The outline of a Lean tab with a code line of `n` characters (the words of `longText`, not a
+comment) between two declarations, after a character typed on the first line: the commands the
+tick and the key gave, and the tab's outline once the scan tasks among them answered. -/
+def outlineAfterKey (n : Nat) : IO (Array Cmd × Array String) := do
+  let code := String.ofList ((longText n).toList.drop 3)
+  let lines := #["def a := 1", code, "theorem b : True := trivial"] ++
+    (Array.range 200).map fun i => s!"-- line {i + 4}"
+  let s := stateOn lines ⟨0, 10⟩
+  let (s, c1) := update s (.tick (s.nowMs + 1000))
+  let (s, c2) := update s (key (.char 'x'))
+  let cmds := c1 ++ c2
+  let mut s := s
+  for c in cmds do
+    if let .io j@(.leanOutline ..) := c then
+      let sh ← runJob {} { st := State.ofDoc {} } j
+      for t in sh.jobs do
+        if let .ok ev := t.get then s := (update s ev).1
+  return (cmds, s.cur.symbols.map (·.name))
+
+/-- A file holding a code line of 2,000,000 characters gets its syntactic outline from a task
+(`Outline.isBig`: more than `Outline.bigBytes` bytes), as a file of many lines does, so a key
+there does not scan the line in its frame; the outline the task answers lists the declarations
+around it. A file of short lines gets it in the frame, as before. -/
+def outline (check : Check) : IO Unit := do
+  let isScan (c : Cmd) : Bool := match c with | .io (.leanOutline ..) => true | _ => false
+  let (cmds, names) ← outlineAfterKey 2000000
+  check "long line: a file with a code line of 2,000,000 characters is outlined in a task"
+    (cmds.any isScan) s!"{cmds.size} commands"
+  check "long line: the task's outline lists the declarations around the long line"
+    (names.contains "a" && names.contains "b") s!"{names}"
+  let (cmds, names) ← outlineAfterKey 2000
+  check "long line: a file with a code line of 2,000 characters is outlined in the frame"
+    (!cmds.any isScan && names.contains "a" && names.contains "b") s!"{names}"
+
 /-- Every correctness check of this module. -/
 def run (check : Check) : IO Unit := do
   drawn check
   edits check
   limits check
   quotes check
+  outline check
 
 /-! ### Timing -/
 

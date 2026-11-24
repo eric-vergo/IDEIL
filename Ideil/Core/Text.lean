@@ -197,6 +197,22 @@ def splitAtCol (s : String) (col : Nat) (h : Hint := .none) : String × String :
     let p := posOfCol s col h
     ((s.sliceTo p).copy, (s.sliceFrom p).copy)
 
+/-- The first `col` codepoints of line `s` (all of `s` when `col` is past its end): the first part
+of `splitAtCol s col h`, found as it finds it (the byte offset `col` on an ASCII line, else
+`posOfCol` from hint `h`) and copied alone, so an edit that keeps the part before one column and
+the part from another copies each once (`IdeilProofs.Core.Text.takeCol_eq`). -/
+def takeCol (s : String) (col : Nat) (h : Hint := .none) : String :=
+  if s.length == s.utf8ByteSize then String.Pos.Raw.extract s ⟨0⟩ ⟨col⟩
+  else (s.sliceTo (posOfCol s col h)).copy
+
+/-- Line `s` from codepoint `col` on (`""` when `col` is past its end): the second part of
+`splitAtCol s col h`, found as it finds it and copied alone
+(`IdeilProofs.Core.Text.dropCol_eq`). -/
+def dropCol (s : String) (col : Nat) (h : Hint := .none) : String :=
+  let n := s.length
+  if n == s.utf8ByteSize then String.Pos.Raw.extract s ⟨col⟩ ⟨n⟩
+  else (s.sliceFrom (posOfCol s col h)).copy
+
 /-! ### Very long lines
 
 The limits VS Code puts on a long line, so that showing one costs what showing its start costs:

@@ -7,11 +7,12 @@ import Ideil.Core.Text
 /-!
 # Cutting a line at a column
 
-Properties of `Ideil.Core.Text.splitAtCol`, the cut the buffer's edits make: whichever way it finds
-the cut (by bytes on an ASCII line, by a walk from a remembered cut, from the start or from the end
-otherwise), the two parts are the line's characters before the column and from the column on. The
-remembered cut (`Ideil.Core.Text.ColHint`) is an optimisation only: the position it leads to, and
-so every cut and window read through it, is the one found without it.
+Properties of `Ideil.Core.Text.splitAtCol` (and of its parts alone, `takeCol` and `dropCol`), the
+cut the buffer's edits make: whichever way it finds the cut (by bytes on an ASCII line, by a walk
+from a remembered cut, from the start or from the end otherwise), the two parts are the line's
+characters before the column and from the column on. The remembered cut
+(`Ideil.Core.Text.ColHint`) is an optimisation only: the position it leads to, and so every cut and
+window read through it, is the one found without it.
 
 ## Main statements
 
@@ -23,6 +24,8 @@ so every cut and window read through it, is the one found without it.
   characters `[a, a + n)`.
 * `IdeilProofs.Core.Text.splitAtCol_eq`: `splitAtCol s col h` is
   `(String.ofList (s.toList.take col), String.ofList (s.toList.drop col))`.
+* `IdeilProofs.Core.Text.takeCol_eq`, `dropCol_eq`: either part alone (`takeCol`, `dropCol`, which
+  Backspace and Delete cut with) is the same list of characters.
 * `IdeilProofs.Core.Text.ascii_of`: a string whose codepoint count equals its byte count has only
   one-byte characters.
 -/
@@ -212,6 +215,27 @@ theorem splitAtCol_eq (s : String) (col : Nat) (h : Text.Hint := .none) :
     rw [extract_prefix s ha, ← String.length_toList, extract_suffix s ha]
   · have hs := posOfCol_splits s col h
     rw [hs.copy_sliceTo_eq, hs.copy_sliceFrom_eq]
+
+/-- The part before column `col` alone is the line's characters before `col`, on both paths of
+`takeCol` and whatever the hint. -/
+theorem takeCol_eq (s : String) (col : Nat) (h : Text.Hint := .none) :
+    Text.takeCol s col h = String.ofList (s.toList.take col) := by
+  simp only [Text.takeCol]
+  split
+  · rename_i hA
+    exact extract_prefix s (ascii_of s hA) col
+  · exact (posOfCol_splits s col h).copy_sliceTo_eq
+
+/-- The part from column `col` on alone is the line's characters from `col` on, on both paths of
+`dropCol` and whatever the hint. -/
+theorem dropCol_eq (s : String) (col : Nat) (h : Text.Hint := .none) :
+    Text.dropCol s col h = String.ofList (s.toList.drop col) := by
+  simp only [Text.dropCol]
+  split
+  · rename_i hA
+    rw [← String.length_toList]
+    exact extract_suffix s (ascii_of s hA) col
+  · exact (posOfCol_splits s col h).copy_sliceFrom_eq
 
 /-- The hint an edit records at a join names the line it built and the join's column: an example
 with a non-ASCII line. -/

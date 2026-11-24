@@ -161,11 +161,12 @@ def moveDocEnd (b : Buffer) : Buffer :=
 
 /-! ## Editing -/
 
-/-! The edits cut a line with `Text.splitAtCol`: the cut found in constant time on an ASCII line
-and otherwise by a walk from the last edit's cut on that line (`hint`) or from the nearer end, the
-parts copied at memory speed. An edit within a line records its new cut at the caret
-(`Text.ColHint.at`), so typing in the middle of a very long line walks only as far as the caret
-moved. -/
+/-! The edits cut a line with `Text.splitAtCol` (Backspace and Delete with `Text.takeCol` and
+`Text.dropCol`, which keep the parts on either side of the deleted character, each copied once):
+the cut found in constant time on an ASCII line and otherwise by a walk from the last edit's cut on
+that line (`hint`) or from the nearer end, the parts copied at memory speed. An edit within a line
+records its new cut at the caret (`Text.ColHint.at`), so typing in the middle of a very long line
+walks only as far as the caret moved. -/
 
 /-- Insert a string that contains no newline at the cursor. -/
 def insertInline (b : Buffer) (t : String) : Buffer :=
@@ -213,8 +214,9 @@ def insertText (b : Buffer) (t : String) : Buffer :=
 def backspace (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col > 0 then
-    let (l, r) := Text.splitAtCol (b.getLine p.line) p.col b.hint
-    let h := Text.ColHint.at (Text.splitAtCol l (p.col - 1)).1 r
+    -- the part before the deleted character and the part after it, each copied once
+    let line := b.getLine p.line
+    let h := Text.ColHint.at (Text.takeCol line (p.col - 1) b.hint) (Text.dropCol line p.col b.hint)
     ({ b with lines := b.lines.set! p.line h.line, hint := Squash.mk h }).setCursor
       ⟨p.line, p.col - 1⟩
   else if p.line > 0 then
@@ -230,8 +232,7 @@ def delete (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
   if p.col < lineLen line then
-    let (l, r) := Text.splitAtCol line p.col b.hint
-    let h := Text.ColHint.at l (Text.splitAtCol r 1).2
+    let h := Text.ColHint.at (Text.takeCol line p.col b.hint) (Text.dropCol line (p.col + 1) b.hint)
     ({ b with lines := b.lines.set! p.line h.line, hint := Squash.mk h }).setCursor p
   else if p.line + 1 < b.lineCount then
     let joined := line ++ b.getLine (p.line + 1)

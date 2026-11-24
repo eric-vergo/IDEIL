@@ -185,6 +185,45 @@ def charChecks (check : Check) : IO Unit := do
   let row := String.ofList ((vt.grid.getD 0 #[]).toList.map (·.ch))
   check "Invisible: the terminal panel's emulator drops them" (row.startsWith "abc") row
 
+/-- Edits inside one line, as typing makes them: each counted from the line it replaced
+(`Invisible.lineCountAfter`, only the edited stretch read) and the scan after each the same as a
+scan from nothing, for characters typed, deleted and replaced next to flagged characters, inside
+a multi-byte character's neighbourhood (`α` and `β` share their first byte), and at both ends. -/
+def editsInLine (check : Check) : IO Unit := do
+  let alphabet : Array Char := #['a', 'α', 'β', '∀', '\u202E', '\u200B', '\uFEFF', ' ', '\u2066',
+    '𝒫', Char.ofNat 0xE0100]
+  let mut line := String.ofList ((List.range 400).map fun i => alphabet[(i * 7 + i / 5) % 11]!)
+  let mut lines : Array String := #["plain", line, "∀ x\u200B", "plain"]
+  let mut sc := Invisible.Scan.ofLines lines
+  let mut bad : Array String := #[]
+  let mut seed := 12345
+  for step in [0:600] do
+    seed := (seed * 1103515245 + 12345) % 2147483648
+    let cs := line.toList
+    let k := seed % (cs.length + 1)
+    let c := alphabet[(seed / 7) % alphabet.size]!
+    -- insert, delete, replace, by turns; at both ends now and then
+    let k := if step % 50 == 0 then 0 else if step % 50 == 25 then cs.length else k
+    let cs := match step % 3 with
+      | 0 => cs.take k ++ [c] ++ cs.drop k
+      | 1 => cs.take k ++ cs.drop (k + 1)
+      | _ => cs.take k ++ [c] ++ cs.drop (k + 1)
+    line := String.ofList cs
+    lines := lines.set! 1 line
+    sc := sc.update lines
+    let fresh := Invisible.Scan.ofLines lines
+    let counts := if fresh.counts.isEmpty then #[] else lines.map Invisible.lineCount
+    if !(sc.found == fresh.found && sc.counts == counts) then
+      bad := bad.push s!"step {step}: {repr sc.found} / {repr fresh.found}"
+  check "Scan: 600 edits inside a line with flagged characters, each as a scan from nothing"
+    bad.isEmpty (bad.extract 0 3).toList.toString
+  let pairs : List (String × String) := [("αa", "βa"), ("a\u202Eb", "ab"), ("ab", "a\u202Eb"),
+    ("\u200B", ""), ("", "\u200B"), ("x\u200By", "x\u200B\u200By"),
+    ("𝒫".push (Char.ofNat 0xE0100), "𝒫"), ("\u2066\u2066", "\u2066")]
+  check "Scan: a line counted from the line it replaced, at character boundaries"
+    (pairs.all fun (o, w) => Invisible.lineCountAfter o w (Invisible.lineCount o) ==
+      Invisible.lineCount w) ""
+
 /-- `Scan.update` reads only the lines that changed and keeps the summary right. -/
 def scanChecks (check : Check) : IO Unit := do
   let lines : Array String := #["plain", "a\u202Eb", "plain", "c\u200Bd\u200B", "plain"]
@@ -216,6 +255,7 @@ def scanChecks (check : Check) : IO Unit := do
   let cleaned := #["plain", "plain"]
   check "Scan: a clean document has no summary and keeps no counts"
     ((sc3.update cleaned).found == none && (sc3.update cleaned).counts.isEmpty) ""
+  editsInLine check
 
 /-- The cost of the scan on a 50,000-line document of Lean text with Unicode notation: ten first
 scans, then 100 frames of an unchanged document (CPU milliseconds, printed, not checked: the

@@ -36,8 +36,9 @@ def retryMs : Nat := 3000
 
 /-! ### The syntactic outline -/
 
-/-- Above this many lines the syntactic outline is recomputed at most every `synThrottleMs`, in a
-task (`synJob`): a scan of such a file takes longer than a frame. -/
+/-- Above this many lines (or `Outline.bigBytes` bytes: `Outline.isBig`) the syntactic outline is
+recomputed at most every `synThrottleMs`, in a task (`synJob`): a scan of such a file takes longer
+than a frame. -/
 def synBigLines : Nat := Outline.bigLines
 /-- The least time between two syntactic outlines of a big file (ms). -/
 def synThrottleMs : Nat := 250
@@ -57,16 +58,18 @@ def synJob (s : State) (g : Nat) : State × Array Cmd :=
 /-- The syntactic Lean outline for the current text, while no engine answer is shown
 (the tab's symbols are empty or syntactic). It does not touch `symbolsGot`/`symbolsAsk`, so the
 engine request below still goes out; a non-empty answer replaces it (`RunNav`). A file over
-`synBigLines` lines gets it from a task (`synJob`), at most every `synThrottleMs`. -/
+`synBigLines` lines or `Outline.bigBytes` bytes (`Outline.isBig`, asked only when the outline is
+older than the text) gets it from a task (`synJob`), at most every `synThrottleMs`. -/
 def synKick (s : State) (g : Nat) : State × Array Cmd :=
   let d := s.cur
   if d.lang != .lean then (s, #[]) else
-  let big := d.buf.lines.size > synBigLines
+  let big (_ : Unit) : Bool := Outline.isBig d.buf.lines
   -- engine rows for an older text follow the current one at once (deleted or
   -- undone declarations go, moved ones re-anchor), until the next answer replaces them
   if !(d.symbols.isEmpty || d.symbolsSyn) then
     if d.symbolsGot.isNone || d.symbolsGot == some g || (d.symbolsSynAt.map (·.1)) == some g then
       (s, #[]) else
+    let big := big ()
     if big && (d.symbolsSynAt.any fun (_, t) => s.nowMs < t + synThrottleMs) then (s, #[]) else
     if big then synJob s g else
     (s.modifyDoc fun d =>
@@ -75,10 +78,10 @@ def synKick (s : State) (g : Nat) : State × Array Cmd :=
                symbolsSynAt := some (g, s.nowMs) }, #[])
   else
   let due := match d.symbolsSynAt with
-    | some (sg, t) => sg != g && (!big || s.nowMs ≥ t + synThrottleMs)
+    | some (sg, t) => sg != g && (s.nowMs ≥ t + synThrottleMs || !big ())
     | none => true
   if !due then (s, #[]) else
-  if big then synJob s g else
+  if big () then synJob s g else
   (s.modifyDoc fun d =>
     { d with symbols := Outline.symbols .lean d.buf.lines, symbolsSyn := true,
              symbolsSynAt := some (g, s.nowMs) }, #[])

@@ -405,7 +405,7 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
     let d := s.cur
     -- a large Lean file's merge with the scanner's rows (a scan of the whole file) runs in a task
     -- (`AppJob.outlineMerge`); the rows shown stay until it answers
-    if mine && !ss.isEmpty && d.lang == .lean && d.buf.lines.size > Outline.bigLines then
+    if mine && !ss.isEmpty && d.lang == .lean && Outline.isBig d.buf.lines then
       let (syn?, current) := engineOutline.engineOutlineArgs d id
       let (s, job) := s.nextJob
       let s := s.modifyDoc fun d =>

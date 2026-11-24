@@ -193,12 +193,12 @@ read. -/
       (c == 0xB8 && 0x80 ≤ d && d ≤ 0x8F))) ||
     (b == 0xF3 && c == 0xA0 && (d == 0x80 || d == 0x81 || (0x84 ≤ d && d ≤ 0x87)))
 
-/-- Whether a flagged character starts at a byte of `s` from `i` on. A byte that cannot start one
-(`leadOf`) is passed over with one read. -/
-private def holdsFrom (s : String) (i : Nat) : Bool :=
-  if h : i < s.utf8ByteSize then
-    if !leadOf (s.getUTF8Byte ⟨i⟩ h) then holdsFrom s (i + 1)
-    else startsAt s i || holdsFrom s (i + 1)
+/-- Whether a flagged character starts at a byte of `s` from `i` on, before byte `stop`. A byte
+that cannot start one (`leadOf`) is passed over with one read. -/
+private def holdsIn (s : String) (i stop : Nat) : Bool :=
+  if h : i < s.utf8ByteSize ∧ i < stop then
+    if !leadOf (s.getUTF8Byte ⟨i⟩ h.1) then holdsIn s (i + 1) stop
+    else startsAt s i || holdsIn s (i + 1) stop
   else false
 termination_by s.utf8ByteSize - i
 
@@ -211,11 +211,74 @@ allocation, so a line
 without any (nearly every line, Unicode notation included) costs one pass over its bytes. Every
 flagged character is outside ASCII, so an ASCII line (its codepoint count, a stored number, equals
 its byte count) holds none and is not read at all. -/
-def mayHold (line : String) : Bool := line.length != line.utf8ByteSize && holdsFrom line 0
+def mayHold (line : String) : Bool :=
+  line.length != line.utf8ByteSize && holdsIn line 0 line.utf8ByteSize
 
 /-- How many flagged characters `line` holds. -/
 def lineCount (line : String) : Nat :=
   if !mayHold line then 0 else line.foldl (fun n c => if isFlagged c then n + 1 else n) 0
+
+/-- How many flagged characters bytes `[lo, hi)` of `s` hold (`lo` and `hi` at character
+boundaries; the whole of `s` when either is not one). The bytes are read first as `mayHold` reads
+them, and the characters only when one may be there. -/
+def countIn (s : String) (lo hi : Nat) : Nat :=
+  if !holdsIn s lo hi then 0 else
+  match s.pos? ⟨lo⟩, s.pos? ⟨hi⟩ with
+  | some p, some q => match s.slice? p q with
+    | some sl => sl.foldl (fun n c => if isFlagged c then n + 1 else n) 0
+    | none => lineCount s
+  | _, _ => lineCount s
+
+/-- Whether bytes `[i, i + n)` of `a` equal bytes `[j, j + n)` of `b` (one `memcmp`); false when
+either string is too short. -/
+@[inline] private def sameBytes (a : String) (i : Nat) (b : String) (j n : Nat) : Bool :=
+  if h : i + n ≤ a.utf8ByteSize ∧ j + n ≤ b.utf8ByteSize then
+    String.Slice.Pattern.Internal.memcmpStr a b ⟨i⟩ ⟨j⟩ ⟨n⟩
+      (by simp [String.Pos.Raw.le_iff, String.Pos.Raw.offsetBy]; omega)
+      (by simp [String.Pos.Raw.le_iff, String.Pos.Raw.offsetBy]; omega)
+  else false
+
+/-- Whether byte `i` of `s` continues a character (a UTF-8 continuation byte), so that `i` is not
+a character boundary. -/
+@[inline] private def contAt (s : String) (i : Nat) : Bool := byteAt s i &&& 0xC0 == 0x80
+
+/-- The longest `k ≤ m` such that `same i k` holds for blocks `[i, i + k)` read in doubling
+blocks, then halving ones (`same p n`: the `n` bytes after the first `p` agree): the length of a
+common prefix or suffix found with `O(log k)` comparisons of at most `2k` bytes in all. -/
+private def gallop (m : Nat) (same : Nat → Nat → Bool) : Nat := Id.run do
+  let mut k := 0
+  let mut step := 64
+  while k + step ≤ m && same k step do
+    k := k + step
+    step := 2 * step
+  while step > 1 do
+    step := step / 2
+    if k + step ≤ m && same k step then k := k + step
+  return k
+
+/-- The bytes line `o` and line `w` share at their start and at their end, as a cut of each into
+three parts at character boundaries: `(p, q)` where `o` and `w` agree on their first `p` bytes and
+on their last `q` bytes, and `p + q` is at most either's size. An edit inside a line leaves all but
+the edited stretch in these two parts. -/
+def sharedEnds (o w : String) : Nat × Nat := Id.run do
+  let m := min o.utf8ByteSize w.utf8ByteSize
+  let mut p := gallop m fun i n => sameBytes o i w i n
+  while p > 0 && (contAt o p || contAt w p) do p := p - 1
+  let (no, nw) := (o.utf8ByteSize, w.utf8ByteSize)
+  let mut q := gallop (m - p) fun i n => sameBytes o (no - i - n) w (nw - i - n) n
+  while q > 0 && contAt o (no - q) do q := q - 1
+  return (p, q)
+
+/-- How many flagged characters line `w` holds, from `co`, the number line `o` holds: the
+characters of the two lines' shared start and end (`sharedEnds`) count alike, so only the stretch
+between them is read in each (in `o` only when `co` is not 0). An edit of a long line then costs
+the comparison of its bytes at memory speed and a read of the edited stretch, not a read of every
+character. -/
+def lineCountAfter (o w : String) (co : Nat) : Nat :=
+  if w.length == w.utf8ByteSize then 0 else
+  let (p, q) := sharedEnds o w
+  let gone := if co == 0 then 0 else countIn o p (o.utf8ByteSize - q)
+  co - gone + countIn w p (w.utf8ByteSize - q)
 
 /-- The column (in codepoints) and the character of the first flagged character of `line`. -/
 def firstIn? (line : String) : Option (Nat × Char) := Id.run do
@@ -268,7 +331,9 @@ def summarize (lines : Array String) (counts : Array Nat) : Option Found := Id.r
 
 /-- `c` brought up to `lines`: the lines before the first changed one and after the last changed
 one are not read again (equal strings compare by pointer first, so an unchanged document costs
-one comparison per line); the lines between are. A document without any flagged character (nearly
+one comparison per line); the lines between are, each counted from the line it replaced when the
+number of lines is unchanged (`lineCountAfter`: an edit inside a very long line reads the edited
+stretch and compares the rest at memory speed). A document without any flagged character (nearly
 every one) keeps no per-line counts, so an edit costs the comparisons and the changed lines. With
 some, the counts of the changed lines are replaced and the summary updated from them, unless the
 first flagged character was among them or after them. `diff?`, when given, is the change from
@@ -283,7 +348,12 @@ def update (c : Scan) (lines : Array String) (diff? : Option LineDiff := none) :
   if diff?.isNone && sameLines old lines then return { c with snap := lines }
   let ⟨a, k⟩ := diff?.getD (LineDiff.of old lines)
   if a == on && a == nn then return { c with snap := lines }
-  let mid := (lines.extract a (nn - k)).map lineCount
+  -- the same number of lines: each changed line counted from the line it replaced
+  -- (`lineCountAfter`: only the edited stretch of a long line is read)
+  let mid := if on == nn then
+      (Array.range (nn - k - a)).map fun j =>
+        lineCountAfter (old.getD (a + j) "") (lines.getD (a + j) "") (c.counts.getD (a + j) 0)
+    else (lines.extract a (nn - k)).map lineCount
   let midTotal := mid.foldl (· + ·) 0
   let some f := c.found
     | if midTotal == 0 then return { snap := lines }
