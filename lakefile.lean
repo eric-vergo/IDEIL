@@ -94,7 +94,7 @@ package ideil where
 /-- LeAnTeX, the TeX math renderer in pure Lean (its parser, layout and display list): the math
 preview lays formulas out with it. A git dependency at a pinned revision of its repository;
 Lake clones it into `.lake/packages/leantex` once, and builds with no network after that. -/
-require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "be3eb1be7bc199d1649e5638bf700641b90a0fdb"
+require leantex from git "https://github.com/eric-vergo/LeAnTeX.git" @ "7af03d4b823b284c2cbb115bc57452b8f3ef139f"
 
 /-- PILean, the image library in pure Lean (Pillow's role): `ideil-art` draws IDEiL's own pictures
 with it at build time (the app icon, the Welcome mark, the disk-image background, the file icons);

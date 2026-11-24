@@ -505,8 +505,8 @@ here.
   `docs/design/blueprint.md`). IDEiL runs it as a child process to write the
   generated blueprint site of a project without a Verso blueprint; it is not linked into IDEiL.
 - Source: the `eric-vergo` forks at the revisions `generator/lake-manifest.json` pins (recorded in
-  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `e7f139b9`, verso `94cea086`, subverso
-  `4e04c61d`, and their dependencies LeAnTeX `be3eb1be` (the same library IDEiL links, section above),
+  `BUILD-INPUTS.json`, key `generator`): verso-blueprint `269878b1`, verso `94cea086`, subverso
+  `4e04c61d`, and their dependencies LeAnTeX `7af03d4b` (the same library IDEiL links, section above),
   PILean `542cdfd7` (section above), verso-slides `9b8020d8`, Illuminate `f77493ba`, MD4Lean `31907cc1`
   (plus ProofWidgets v0.0.120 `2f0f3520`, lean-vir `64497b98`, plausible and Cli, which the workspace needs and the library does not
   link). Modifications by IDEiL: none to any source; MD4Lean's C wrapper is compiled again with
