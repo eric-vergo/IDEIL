@@ -416,9 +416,14 @@ the fork manual's chapter "Comparator challenges"; the generator checks them bef
 anything and refuses a project that breaks one, and IDEiL does not parse `comparator.json` itself.
 A project in the single-challenge layout (`Comparator/Challenge.lean`,
 `Comparator/Solution.lean` and a `comparator.json` at the root) is refused, and IDEiL's message
-line names rule L1 and the fork's command `lake exe vbp comparator-migrate --name Main --dry-run`,
-which shows the moves it would make; IDEiL moves nothing itself. A project gets its bands when
-it has three things:
+line names rule L1 and the palette command {cmd}[Blueprint: Migrate Comparator Layout…]. That
+command runs the generator's own migration (`lake exe vbp comparator-migrate --name Main`) in two
+steps: first its dry run, which changes nothing and whose list of moves a dialog shows, with
+`[Move Files] [Cancel]` and Cancel selected; then, only after **Move Files**, the moves
+themselves, which put the challenge into `Comparator/Main/` and the new module names into the
+project's Lean files and `lakefile.toml` (a `lakefile.lean` is left for you to change). IDEiL
+moves nothing in a project without that confirmation, and the command is off in restricted mode.
+A project gets its bands when it has three things:
 
 * The challenge folders, in that layout.
 * A library of its own for each challenge in the lakefile. Nothing imports the challenge (it

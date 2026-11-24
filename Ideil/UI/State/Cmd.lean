@@ -217,6 +217,11 @@ inductive AppJob where
   folder that exists; refused in restricted mode; answer: `AppMsg.scaffoldDone`, or
   `AppMsg.scaffoldAsk` when the folder exists). -/
   | scaffold (root : System.FilePath) (folder? : Option String)
+  /-- Run the blueprint generator's migration of the single-challenge Comparator layout in the
+  Lake project at `root` (`Project.CodeSite.migrateComparator`): its dry run, which changes
+  nothing, or with `apply` the moves themselves (only from the dialog that showed the dry run;
+  refused in restricted mode; answer: `AppMsg.comparatorMigrated`). -/
+  | comparatorMigrate (root : System.FilePath) (apply : Bool)
   -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
   /-- Generate the blueprint site of the Lake project at `root` from its build
   (`Project.CodeSite.generate`: the auto-blueprint's extraction, which runs the project's code,

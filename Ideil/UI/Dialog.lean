@@ -70,6 +70,9 @@ inductive DialogAction where
   /-- Write the blueprint of the project at `root` into the new folder `folder`
   (`AppJob.scaffold`, Blueprint: Create from Code when its usual folder is taken). -/
   | createBlueprint (root : System.FilePath) (folder : String)
+  /-- Make the moves of the Comparator migration the dialog showed, in the project at `root`
+  (`AppJob.comparatorMigrate` with `apply`, Blueprint: Migrate Comparator Layout…). -/
+  | migrateComparator (root : System.FilePath)
 deriving Repr, BEq, Inhabited
 
 /-- A modal dialog: title, body lines, buttons `(label, action)`, the selected button. -/

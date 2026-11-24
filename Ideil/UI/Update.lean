@@ -600,6 +600,7 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.autoBlueprintDone r ok m) => s.autoBlueprintDoneMsg r ok m  -- Extract from Code
   | .app (.scaffoldDone _ d m) => s.scaffoldDoneMsg d m  -- Create from Code
   | .app (.scaffoldAsk r d f) => (s.scaffoldAskMsg r d f, #[.redraw])  -- Create from Code
+  | .app (.comparatorMigrated r a ok ls) => s.comparatorMigratedMsg r a ok ls  -- the migration
   -- the generated blueprint site
   | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d
   | .app (.codeSiteChecked r verso d stale chs) => s.codeSiteCheckedMsg r verso d stale chs

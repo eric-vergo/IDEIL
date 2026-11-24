@@ -502,6 +502,43 @@ def layoutProblems? {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   for l in lines do onLine l
   return some lines
 
+/-- The most lines of the generator's migration that IDEiL keeps (`migrate`). -/
+def migrateLineLimit : Nat := 200
+
+/-- The migration of the single-challenge Comparator layout of the project at `root` by the
+generator `g` (`vbp comparator-migrate --name Main`, `ComparatorLayout.migrateCommand`): with
+`apply` false its `--dry-run`, which prints the changes and makes none; with `apply` the changes
+themselves. The answer: whether it ended with exit code 0, and its non-empty lines (standard
+output, then standard error), at most `migrateLineLimit` of them. -/
+def migrateWith {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
+    (g : SiteGenerator.Generator) (root : FilePath) (apply : Bool) :
+    IO (Bool × Array String) := do
+  let out? ← permit.run {
+    cmd := g.cmd.toString, cwd := some root, stdin := .null
+    args := g.pre ++ #["comparator-migrate", "--name", "Main"] ++
+      (if apply then #[] else #["--dry-run"])
+    env := ← Ideil.Engine.SharedRuntime.loaderEnv } (some 120000)
+  let some out := out? | return (false, #["vbp comparator-migrate did not finish within 120 s"])
+  let lines := ((out.stdout ++ "\n" ++ out.stderr).splitOn "\n").toArray.filter
+    (!·.trimAscii.isEmpty)
+  return (out.exitCode == 0, lines.extract 0 migrateLineLimit)
+
+/-- Blueprint: Migrate Comparator Layout… for the project `root` belongs to
+(`AutoBlueprint.projectRoot`): trust first (the generator is the project's or the app's, and its
+moves change the project's files), then, when the project is in the single-challenge layout
+(`ComparatorLayout.legacy?`), the generator's migration (`migrateWith`; its dry run unless
+`apply`). Without that layout, or without a generator, nothing runs and the one line says why. -/
+def migrate (root : FilePath) (apply : Bool) : IO (Bool × Array String) := do
+  let root ← AutoBlueprint.projectRoot root
+  let some permit ← (try some <$> Ideil.Rt.Permit.ask .blueprint root catch _ => pure none)
+    | return (false, #[Ideil.UI.Trust.refusal .blueprint])
+  if (← ComparatorLayout.legacy? root).isNone then
+    return (false, #["Blueprint: the project has no single-challenge Comparator layout to migrate \
+      (its challenges are in folders Comparator/<Name>/, or it has none)"])
+  match ← generator? root with
+  | .error why => return (false, #[why])
+  | .ok g => migrateWith permit g root apply
+
 /-- The Project Stats page of a generated site written to `out`. -/
 def statsPage (out : FilePath) : FilePath := out / "html-multi" / "Project-Stats" / "index.html"
 

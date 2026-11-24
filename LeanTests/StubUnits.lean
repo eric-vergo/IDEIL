@@ -19,6 +19,7 @@ import LeanTests.ChromePolish
 import LeanTests.CodeSiteStatements
 import LeanTests.CodeSiteUi
 import LeanTests.CommandMru
+import LeanTests.ComparatorMigrate
 import LeanTests.ComparatorSearchRegressions
 import LeanTests.ConfigDirectory
 import LeanTests.Dark2026Theme
@@ -383,6 +384,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   LeanTests.CodeSiteUi.run ck  -- the generated blueprint site
   LeanTests.Scaffold.run ck  -- Blueprint: Create from Code
+  LeanTests.ComparatorMigrate.run ck  -- Blueprint: Migrate Comparator Layout…
   LeanTests.CheckedWords.run ck  -- what each mark says was checked: labels, audit, help link
   LeanTests.SiteGenerator.run ck  -- the generator IDEiL runs and what it printed
   LeanTests.Library.run ck  -- the Library: catalogue, page, Get / Update / Remove, trust on Get

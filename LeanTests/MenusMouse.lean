@@ -109,7 +109,8 @@ def exempt : Array (Command × String) := #[
   (.showEngineWorkers, "palette; the engine status item's hover shows the same list"),
   (.blueprintExtract, "palette; the generated site's entry point is Blueprint: Open"),
   (.blueprintCodeSite, "palette; Blueprint: Open opens it in a project without a Verso blueprint"),
-  (.blueprintScaffold, "palette; it writes a new folder, from the generated site it reads")]
+  (.blueprintScaffold, "palette; it writes a new folder, from the generated site it reads"),
+  (.blueprintMigrateComparator, "palette; a refused generation's message line names it")]
 
 private def part1 (check : Check) : IO Unit := do
   -- 1. the bar and the tree

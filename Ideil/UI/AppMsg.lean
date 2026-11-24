@@ -212,6 +212,9 @@ inductive AppMsg where
   /-- `AppJob.scaffold` found the folder `dir` taken and wrote nothing; `free` is a free name to
   ask the user about. -/
   | scaffoldAsk (root dir : System.FilePath) (free : String)
+  /-- `AppJob.comparatorMigrate root apply` ended: whether the generator's migration (its dry run
+  unless `apply`) succeeded, and its lines, or the one line that says why it did not run. -/
+  | comparatorMigrated (root : System.FilePath) (apply ok : Bool) (lines : Array String)
   -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
   /-- `AppJob.codeSite root` finished: `ok`, refused by workspace trust, the message line's text,
   and the site's pages when it was generated. -/

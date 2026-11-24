@@ -58,7 +58,9 @@ Run from `LeanTests/Engine.lean`'s `main` (`ideil-engine-test`):
    output line.
 7. **The real generator's layout check** (`realLayoutCheck`, in the same lane): the challenge
    fixture passes it; moved back to the single-challenge layout it is refused before anything is
-   built, the message naming rule L1 and the fork's migration command.
+   built, the message naming rule L1 and the fork's migration command; the fork's migration, run
+   as Blueprint: Migrate Comparator Layout… runs it, lists the moves in its dry run without
+   making them, then makes them, and the layout check passes.
 -/
 
 namespace LeanTests.AutoBlueprint
@@ -651,7 +653,9 @@ def realGenerator? : IO (Option Ideil.Project.SiteGenerator.Generator) := do
 none is built), on a copy of the challenge fixture moved back to the single-challenge layout: the
 generation stops before anything is built, the message line names rule L1 and the fork's
 migration command, and the Build panel gets the generator's own lines, which name the rule and
-its migration command too; on the fixture as it is the check passes. -/
+its migration command too; on the fixture as it is the check passes. Then the migration as
+Blueprint: Migrate Comparator Layout… runs it (`CodeSite.migrateWith`): the dry run lists the
+moves and changes nothing, the migration makes them, and the layout check passes after it. -/
 def realLayoutCheck (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do
   let some gen ← realGenerator?
     | ck check "comparator layout, real generator: SKIP (no generator built)" true
@@ -677,6 +681,22 @@ def realLayoutCheck (check : Check) : IO Unit := LeanTests.Support.withTempDir f
       (r.message.splitOn ComparatorLayout.migrateCommand).length == 2 &&
       has "rule L1 (one folder per challenge)" && has "comparator-migrate" &&
       !(← (proj / ".lake").pathExists)) s!"{repr r} {ls}"
+  -- the fork's migration, as Blueprint: Migrate Comparator Layout… runs it: the dry run lists
+  -- the moves and changes nothing; the migration makes them, and the layout check then passes
+  let legacyFiles := #[c / "Challenge.lean", c / "Solution.lean", proj / "comparator.json"]
+  let (dryOk, dry) ← CodeSite.migrateWith permit gen proj false
+  let unchanged ← legacyFiles.allM (·.pathExists)
+  let names (t : String) := dry.any fun l => (l.splitOn t).length > 1
+  ck check "comparator migration, real generator: the dry run lists the moves and changes nothing"
+    (dryOk && unchanged && names "Comparator/Main/Challenge.lean" &&
+      names "Comparator/Main/Solution.lean" && !(← (c / "Main").pathExists)) s!"{dry}"
+  let (applied, out) ← CodeSite.migrateWith permit gen proj true
+  let moved ← #[c / "Main" / "Challenge.lean", c / "Main" / "Solution.lean",
+    c / "Main" / "comparator.json"].allM (·.pathExists)
+  let gone ← legacyFiles.allM fun f => return !(← f.pathExists)
+  let after ← CodeSite.layoutProblems? permit gen proj
+  ck check "comparator migration, real generator: the moves are made and the layout check passes"
+    (applied && moved && gone && after.isNone) s!"{out} {after}"
 
 /-- The checks on a built copy of the module docstrings fixture (see the module docstring). -/
 def moduleDocs (check : Check) : IO Unit := LeanTests.Support.withTempDir fun tmp => do

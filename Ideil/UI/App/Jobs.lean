@@ -80,7 +80,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
     -- a site is the folder's that holds it (its Lake workspace's root, else the directory)
     | .serveSite dir => Ideil.Project.Trust.forWorkspace dir
     | .autoBlueprint root => Ideil.Project.Trust.forWorkspace root
-    | .scaffold root _ => Ideil.Project.Trust.forWorkspace root
+    | .scaffold root _ | .comparatorMigrate root _ => Ideil.Project.Trust.forWorkspace root
     -- the generated site's subject is the project it is generated from, not the cache folder
     | .codeSite root _ | .serveCodeSite root _ => Ideil.Project.Trust.forWorkspace root
     -- a job of another kind that ran the folder's code would need its own subject: until it has
@@ -552,6 +552,12 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         | .created d m => Event.app (.scaffoldDone root (some d) m)
         | .ask d free => Event.app (.scaffoldAsk root d free)
         | .refused m => Event.app (.scaffoldDone root none m)
+    sh := { sh with jobs := sh.jobs.push t }
+  | .comparatorMigrate root apply =>  -- Blueprint: Migrate Comparator Layout…, in a task
+    let t ← IO.asTask do
+      let (ok, lines) ← try Ideil.Project.CodeSite.migrate root apply
+        catch e => pure (false, #[s!"Blueprint: the Comparator migration failed: {e}"])
+      return Event.app (.comparatorMigrated root apply ok lines)
     sh := { sh with jobs := sh.jobs.push t }
   -- the generated blueprint site: generate (extract, then the generator), check, serve
   | .codeSite root force =>

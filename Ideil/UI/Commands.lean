@@ -282,6 +282,10 @@ inductive Command where
   /-- Blueprint: Create from Code (`RunScaffold`): a Verso blueprint written from the generated
   site into a new folder beside the project's library. -/
   | blueprintScaffold
+  /-- Blueprint: Migrate Comparator Layout… (`RunComparatorMigrate`): the generator's moves of a
+  single-challenge Comparator layout into `Comparator/Main/`, shown first and made only when the
+  user confirms them. -/
+  | blueprintMigrateComparator
   /-- Build: Cancel. -/
   | buildCancel
   /-- The hosted documentation page of the identifier at the cursor (`RunDocs`). -/
@@ -482,7 +486,7 @@ def all : Array Command := #[
   blueprintExtract,
   libraryOpen, libraryAccept,
   blueprintCodeSite,
-  blueprintScaffold,
+  blueprintScaffold, blueprintMigrateComparator,
   workspaceSymbols,
   toggleStatusBar, webOpenBrowser, panelTabsMore]
 
@@ -630,6 +634,7 @@ def title : Command → String
   | blueprintExtract => "Blueprint: Extract from Code"
   | blueprintCodeSite => "Blueprint: Open Site Generated from Code"
   | blueprintScaffold => "Blueprint: Create from Code"
+  | blueprintMigrateComparator => "Blueprint: Migrate Comparator Layout…"
   | libraryOpen => "Help: Library"
   | libraryAccept => "Library: Accept"
   | workspaceSymbols => "Go to Symbol in Workspace…"

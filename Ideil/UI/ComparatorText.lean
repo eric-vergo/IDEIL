@@ -10,8 +10,9 @@ Pure. The blueprint generator refuses a project whose Comparator challenges are 
 (one folder `Comparator/<Name>/` per challenge; `Ideil.Project.ComparatorLayout`), printing a
 sentence and one line per broken rule, `<file>: rule <code> (<title>): <change>`. These are the
 words IDEiL's message line gives such a refusal, read from those lines (`refused`,
-`firstViolation?`, `layoutMessage`), and the fork's migration command it offers as text for the
-single-challenge layout (`legacyText`): IDEiL moves nothing in a project by itself.
+`firstViolation?`, `layoutMessage`), and, for the single-challenge layout, the palette command
+that runs the fork's migration after showing its changes, with the fork's command as text
+(`legacyText`): IDEiL moves nothing in a project unless the user confirms it.
 -/
 
 namespace Ideil.UI.ComparatorText
@@ -20,14 +21,18 @@ namespace Ideil.UI.ComparatorText
 (`vbp comparator-migrate`); `--dry-run` prints the changes and makes none. -/
 def migrateCommand : String := "lake exe vbp comparator-migrate --name Main --dry-run"
 
+/-- The palette command that shows the migration's changes and makes them once confirmed. -/
+def migratePaletteCommand : String := "Blueprint: Migrate Comparator Layout…"
+
 /-- What the message line says of a project in the single-challenge layout (`file`: the entry
-`legacy?` found): the rule, and the fork's migration command as text. IDEiL changes nothing in
-the project by itself. -/
+`legacy?` found): the rule, the palette command that shows the moves and asks before making them
+(`migratePaletteCommand`), and the fork's migration command as text. IDEiL changes nothing in the
+project by itself. -/
 def legacyText (file : String) : String :=
   s!"Blueprint: {file} is in the single-challenge Comparator layout, which the blueprint \
     generator refuses (rule L1: one folder Comparator/<Name>/ per challenge, with \
-    Challenge.lean, Solution.lean and comparator.json); `{migrateCommand}` shows the moves, \
-    and without --dry-run makes them"
+    Challenge.lean, Solution.lean and comparator.json); {migratePaletteCommand} shows the \
+    moves and asks before making them (the generator's `{migrateCommand}`)"
 
 /-- The first line of the generator's layout check that names a broken rule (its lines read
 `<file>: rule <code> (<title>): <change>`), from the lines `lines` it printed. -/
