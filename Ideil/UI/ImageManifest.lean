@@ -47,11 +47,12 @@ def maxString : Nat := 65536
 /-- The most files a manifest may list (PILean's `maxManifestFiles`). -/
 def maxFiles : Nat := 65536
 
-/-- The formats a manifest may name: PILean's current one, which records the standing as
-`linked` with `theorems` (and, for a file a page can put inline, its theme's colour pairs,
-`darkColours` and `darkOpacities`, which IDEiL does not read), and its earlier one, which
-recorded `proved` with `proves`. -/
-def formatNames : List String := ["pilean-manifest-2", "pilean-manifest-1"]
+/-- The formats a manifest may name: PILean's current one, which records the standing as `linked`
+with `theorems` as a JSON array of names (and, for a file a page can put inline, its theme's colour
+pairs, `darkColours` and `darkOpacities`, which IDEiL does not read); the one before, with
+`theorems` one string of names separated by single spaces; and the first, which recorded `proved`
+with `proves`. -/
+def formatNames : List String := ["pilean-manifest-3", "pilean-manifest-2", "pilean-manifest-1"]
 
 /-- A JSON value as the reader keeps it: strings, non-negative integers, arrays, objects (fields
 in their order), and `true`, `false`, `null` alike. -/
@@ -269,7 +270,8 @@ def field? (fields : Array (String × Value)) (k : String) : Option Value :=
   (fields.find? (·.1 == k)).map (·.2)
 
 /-- The entry an object describes (see the module docstring), or why not. -/
-def Entry.ofFields (fs : Array (String × Value)) : Except String Entry := do
+def Entry.ofFields (fs : Array (String × Value)) (format : String := "pilean-manifest-3") :
+    Except String Entry := do
   let str (k : String) : Except String String := match field? fs k with
     | some (.str s) => pure s
     | _ => throw s!"the key {k} must be a string"
@@ -286,8 +288,23 @@ def Entry.ofFields (fs : Array (String × Value)) : Except String Entry := do
     module := (← str "module"), decl := (← str "decl"), file := (← str "file"),
     line := (← num "line"), column := (← num "column"), version := (← str "version"),
     repo := (← opt "repo"), commit := (← opt "commit"),
-    standing := ← match ImageSource.standingOf? (← opt "standing") (← opt "theorems")
-        (← opt "proves") with
+    standing := ← do
+      -- the theorems: a JSON array of strings in the current format (taken into the record's
+      -- list form, which reads back exactly), one string of names separated by single spaces in
+      -- the earlier ones (under `proves` in the first)
+      let current := format == "pilean-manifest-3"
+      let theorems ← if current then
+          match field? fs "theorems" with
+          | none => pure none
+          | some (.arr vs) =>
+            let names ← vs.mapM fun | .str n => pure n | _ => throw "a theorem that is not a string"
+            if names.any (·.isEmpty) then throw "an empty theorem name"
+            pure (some (ImageSource.encodeList names))
+          | _ => throw "the key theorems must be an array in this format"
+        else opt "theorems"
+      if current && (field? fs "proves").isSome then throw "the key proves in the current format"
+      match ImageSource.standingOf? (← opt "standing") theorems (← opt "proves")
+          (oldForm := !current) with
       | some st => pure st
       | none => throw "a standing that is not well formed" }
   if !safePath e.path then throw "a path that is not a safe relative path"
@@ -300,16 +317,17 @@ def Entry.ofFields (fs : Array (String × Value)) : Except String Entry := do
 anything else is refused as a whole, with the reason. -/
 def parse (b : ByteArray) : Except String (Array Entry) := do
   let .obj top ← readValue b | throw "the manifest is not an object"
-  match field? top "format" with
-  | some (.str f) => if !formatNames.contains f then throw s!"unknown manifest format {f}"
-  | _ => throw "the manifest has no format"
+  let format ← match field? top "format" with
+    | some (.str f) =>
+      if !formatNames.contains f then throw s!"unknown manifest format {f}" else pure f
+    | _ => throw "the manifest has no format"
   let some (.arr files) := field? top "files" | throw "the manifest has no files list"
   if files.size > maxFiles then throw "the manifest lists too many files"
   let mut out : Array Entry := #[]
   let mut seen : Std.HashSet String := {}
   for f in files do
     let .obj fs := f | throw "a file that is not an object"
-    let e ← Entry.ofFields fs
+    let e ← Entry.ofFields fs format
     if seen.contains e.path then throw s!"the path {e.path} is listed twice"
     seen := seen.insert e.path
     out := out.push e

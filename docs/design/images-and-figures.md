@@ -20,7 +20,7 @@ Where the parts live:
 - The manual's figures: `manual/Manual/Figures/` (`Pic.lean`, `Data.lean`, `Arch.lean`, `Shots.lean`,
   `Proofs.lean`, `Legend.lean`, `Style.lean`) and the chapter `manual/Manual/ProvedPictures.lean`.
 
-PILean is pinned in `lakefile.lean` (`require pilean … @ "bae01515…"`) and, for the manual's Verso adapter, at the
+PILean is pinned in `lakefile.lean` (`require pilean … @ "e2e6f177…"`) and, for the manual's Verso adapter, at the
 same revision in `manual/lakefile.lean` (`pilean-verso-manual`); `docs/THIRD-PARTY.md`, "PILean (build time
 only)". What a PILean figure's theorem does and does not establish is set out in
 `docs/proved/FIGURES.md`; the words IDEiL uses about proofs are in `docs/proved/VOCABULARY.md`.
@@ -84,7 +84,11 @@ centred `[image 2×3 PNG]` box; its zoom keys change only the indicator.
   file; not re-checked by IDEiL)" or "illustration (recorded in the file)". It is the file's own claim, worded as
   a record so that the tab never reads as IDEiL's check. The reader is tolerant of PILean's vocabulary: `linked`
   and `proved` (its name for the same standing in earlier releases) are one standing, the theorems are read from
-  `theorems` or the earlier `proves` (both at once is no record, as PILean's readers have it), and any other value is
+  `theorems` or the earlier `proves` (both at once is no record, as PILean's readers have it): in a file, PILean's
+  list form `[A.b,C.«d e»]` with `%XX` for `%`, `,`, `[`, `]`, the backslash and control characters (a malformed or
+  needless escape, an empty or repeated name is no record), or the older names separated by single spaces; in a
+  manifest, a JSON array of names (`pilean-manifest-3`) or the older string (`-2`, `-1`), held to the file's list
+  exactly; the row joins the names with `, `, and any other value is
   kept as text and shown quoted, "standing "V" (recorded in the file; a standing IDEiL does not know)", never as
   a claim (rejected: refusing an unknown value, which would hide the whole source row after a rename in PILean;
   showing it bare, which could put a word such as "verified" on the tab). A known value that is not well formed

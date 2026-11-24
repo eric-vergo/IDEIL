@@ -163,14 +163,76 @@ def theoremsOf? (theorems proves : Option String) : Option (Option String) :=
   | some t, none | none, some t => some (some t)
   | none, none => some none
 
+/-- Whether `c` is written `%XX` in a list of theorems (PILean's `theoremsText`): `%`, `,`, `[`,
+`]`, the backslash and the control characters. -/
+def listSpecial (c : Char) : Bool :=
+  c == '%' || c == ',' || c == '[' || c == ']' || c == '\\' || c.toNat < 0x20 || c.toNat == 0x7F
+
+/-- The value of an upper-case hexadecimal digit. -/
+private def upperHex? (c : Char) : Option Nat :=
+  if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat)
+  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10) else none
+
+/-- One name of a list of theorems with its escapes undone: each `%XX` (two upper-case
+hexadecimal digits) must stand for a character `listSpecial` names, and no such character may
+stand as it is; anything else (a malformed escape, one that is not needed, an empty name) is
+`none`. -/
+def decodeListName? (s : String) : Option String := do
+  let cs := s.toList.toArray
+  let mut out := ""
+  let mut i := 0
+  while i < cs.size do
+    let c := cs[i]!
+    if c == '%' then
+      let h ← (cs[i+1]?).bind upperHex?
+      let l ← (cs[i+2]?).bind upperHex?
+      let d := Char.ofNat (16 * h + l)
+      if !listSpecial d then none
+      out := out.push d
+      i := i + 3
+    else
+      if listSpecial c then none
+      out := out.push c
+      i := i + 1
+  if out.isEmpty then none
+  return out
+
+/-- The list `names` in PILean's list form: `[`, the names with their `listSpecial` characters
+written `%XX`, separated by `,`, `]` (`decodeListName?` reads each back). -/
+def encodeList (names : Array String) : String :=
+  let enc (n : String) : String := n.foldl (fun acc c =>
+    if listSpecial c then
+      let h := Nat.toDigits 16 c.toNat
+      let h := (if h.length < 2 then '0' :: h else h).map Char.toUpper
+      acc ++ "%" ++ String.ofList h
+    else acc.push c) ""
+  "[" ++ ",".intercalate (names.toList.map enc) ++ "]"
+
+/-- The theorems a record's text names: PILean's list form when it begins with `[` (unless
+`oldForm`: a manifest of an earlier format has only the older form), else the older form, names
+separated by single spaces, none empty or holding white space. Either way at least one name and no
+name twice; anything else is `none`. -/
+def theoremNames? (v : String) (oldForm : Bool := false) : Option (Array String) := do
+  let names ← if !oldForm && v.startsWith "[" then do
+      if !v.endsWith "]" || v.length < 2 then none
+      let inner := ((v.drop 1).dropEnd 1).toString
+      (inner.splitOn ",").toArray.mapM decodeListName?
+    else
+      let ns := v.splitOn " "
+      if ns.all (fun n => !n.isEmpty && !n.any Char.isWhitespace) then some ns.toArray else none
+  if names.isEmpty then none
+  for i in [0:names.size] do
+    if (names.extract 0 i).contains names[i]! then none
+  return names
+
 /-- The standing of the fields `standing` and `theorems` (`proves`), as PILean's readers take the
 values IDEiL knows: neither (`some none`), `illustration` without theorems, or `linked` (or
-`proved`) with theorems of one or more names separated by single spaces, none of them empty or
-holding white space. Any other value of `standing` is kept as the file's text
-(`Standing.other`), with or without theorems. Anything else (a known value not well formed,
-theorems without `standing`, both `theorems` and `proves`) is no record at all (`none`). -/
-def standingOf? (standing theorems : Option String) (proves : Option String := none) :
-    Option (Option Standing) := do
+`proved`) with theorems `theoremNames?` reads (`oldForm`: only the space-separated form). Any other
+value of `standing` is kept as the file's text (`Standing.other`), with or without theorems.
+Anything else (a known value not well formed, theorems without `standing`, both `theorems` and
+`proves`) is no record at all (`none`). -/
+def standingOf? (standing theorems : Option String) (proves : Option String := none)
+    (oldForm : Bool := false) : Option (Option Standing) := do
   let proves ← theoremsOf? theorems proves
   match standing, proves with
   | none, none => some none
@@ -180,11 +242,7 @@ def standingOf? (standing theorems : Option String) (proves : Option String := n
   | some v, p =>
     if linkedValue v then
       match p with
-      | some ps =>
-        let names := ps.splitOn " "
-        if names.all (fun n => !n.isEmpty && !n.any Char.isWhitespace) then
-          some (some (.linked names.toArray))
-        else none
+      | some ps => (theoremNames? ps oldForm).map fun ns => some (.linked ns)
       | none => none
     else some (some (.other v p))
 
@@ -358,13 +416,14 @@ def shown (s : String) (n : Nat := 120) : String :=
 def shortFingerprint (s : ImageSource) : Option String := s.fingerprint.map (·.take 12 |>.toString)
 
 /-- The words for the standing the file records, each said as the file's own record: for a
-linked one, the theorems and that IDEiL has not checked them; for a value IDEiL does not know,
+linked one, the theorems (separated by `, `, as `pilean-verify` prints them) and that IDEiL has
+not checked them; for a value IDEiL does not know,
 that value quoted (`shown`) and said to be unknown, so that no wording of the file's reads as a
 claim of IDEiL's. -/
 def _root_.Ideil.UI.Standing.text : Standing → String
   | .linked ts =>
     s!"linked {if ts.size == 1 then "theorem" else "theorems"}: \
-      {shown (" ".intercalate ts.toList) 80} (recorded in the file; not re-checked by IDEiL)"
+      {shown (", ".intercalate ts.toList) 80} (recorded in the file; not re-checked by IDEiL)"
   | .illustration => "illustration (recorded in the file)"
   | .other v _ => s!"standing \"{shown v 40}\" (recorded in the file; a standing IDEiL \
       does not know)"

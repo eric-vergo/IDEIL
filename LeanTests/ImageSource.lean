@@ -115,6 +115,27 @@ def run (check : Check) : IO Unit := do
     ((two.splitOn "pilean-manifest-2").length == 2 && verdict two rel sha == .verified) two
   ck "manifest: a format PILean never wrote is not a manifest"
     (verdict ((only [entry]).replace "pilean-manifest-1" "pilean-manifest-9") rel sha == .notListed)
+  -- the format after it: the theorems a JSON array of names, held to the record's list exactly
+  let three (fields : String) : String :=
+    (only [entry.replace "\"version\":" (fields ++ ",\"version\":")]).replace
+      "pilean-manifest-1" "pilean-manifest-3"
+  let names := #["A.b", "C.«d e»", "X.«a, b \"q\"»"]
+  let linkedSrc : ImageSource := { pngSrc with standing := some (.linked names) }
+  let arr := "\"standing\":\"linked\",\"theorems\":[\"A.b\",\"C.«d e»\",\"X.«a, b \\\"q\\\"»\"]"
+  let v3 (m : String) := ImageSource.manifestVerdict m.toUTF8 rel sha linkedSrc
+  ck "manifest: the current format's array of theorems (a space, a comma, quotes) agrees with the \
+      record's list"
+    (v3 (three arr) == .verified &&
+      ImageSource.manifestVerdict (three arr).toUTF8 rel sha
+        { pngSrc with standing := some (.linked (names.extract 0 2)) } == .differs) (three arr)
+  ck "manifest: the current format refuses a string of theorems or the key proves; the earlier \
+      one refuses an array"
+    (v3 (three "\"standing\":\"linked\",\"theorems\":\"A.b\"") == .invalid &&
+      v3 (three "\"standing\":\"linked\",\"proves\":\"A.b\"") == .invalid &&
+      v3 ((three arr).replace "pilean-manifest-3" "pilean-manifest-2") == .invalid &&
+      v3 (three "\"standing\":\"linked\",\"theorems\":[]") == .invalid &&
+      v3 (three "\"standing\":\"linked\",\"theorems\":[\"A.b\",\"A.b\"]") == .invalid)
+    ""
   ck "manifest: a path listed twice is invalid" (verdict (only [entry, entry]) rel sha == .invalid)
   ck "manifest: a repeated key is invalid"
     (verdict (only [entry.replace "{\"path\"" s!"\{\"sha256\":\"{sha}\",\"path\""]) rel sha
@@ -318,6 +339,24 @@ def run (check : Check) : IO Unit := do
       (linkedProves.bind (·.standing)) == some (.linked #["A.B.f_spec"]) &&
       (illus.bind (·.standing)) == some .illustration &&
       ((rec_ []).map (·.standing)) == some none) s!"{repr proved} {repr linked}"
+  -- PILean's list form of the theorems: `[`, names separated by `,`, `]`, `%XX` for `%`, `,`,
+  -- `[`, `]`, the backslash and control characters; a name may hold a space or a quote
+  let listed := rec_ [("standing", "linked"),
+    ("theorems", "[A.b,C.«d e»,X.«a%2C b \"q\"»,Y.«p%25%5B%5D»]")]
+  ck "standing: the list form, with a space, a comma, quotes and escapes in names"
+    ((listed.bind (·.standing)) ==
+      some (.linked #["A.b", "C.«d e»", "X.«a, b \"q\"»", "Y.«p%[]»"])) s!"{repr listed}"
+  ck "standing: the list form reads back what it writes"
+    (ImageSource.theoremNames? (ImageSource.encodeList #["A.b", "X.«a, b \"q\"»", "Y.«p%[]»"]) ==
+      some #["A.b", "X.«a, b \"q\"»", "Y.«p%[]»"]) ""
+  let badList : List (String × String) := [
+    ("an escape in lower case", "[a%2c]"), ("an escape that is not needed", "[a%41]"),
+    ("a cut escape", "[a%2]"), ("a percent sign as it is", "[a%]"),
+    ("a bracket as it is", "[a]b]"), ("no closing bracket", "[a,b"), ("an empty list", "[]"),
+    ("an empty name", "[a,,b]"), ("a name twice", "[a,a]")]
+  for (what, v) in badList do
+    ck s!"standing: a list that is not well formed, no record at all: {what}"
+      (rec_ [("standing", "linked"), ("theorems", v)]).isNone
   ck "standing: a value IDEiL does not know is kept as the file's text"
     ((odd.bind (·.standing)) == some (.other "verified ✓" (some "A.B.f_spec")) &&
       ((rec_ [("standing", "checked")]).bind (·.standing)) == some (.other "checked" none))
@@ -342,7 +381,7 @@ def run (check : Check) : IO Unit := do
   let orow := ImageSource.row orr
   let irow := ImageSource.row illus.get!
   ck "row: a linked theorem is the file's record, not IDEiL's check (proved and linked alike)"
-    ((prow.splitOn ("linked theorems: A.B.f_spec A.B.g_spec (recorded in the file; " ++
+    ((prow.splitOn ("linked theorems: A.B.f_spec, A.B.g_spec (recorded in the file; " ++
         "not re-checked by IDEiL)")).length == 2 &&
       lrow.endsWith "linked theorem: A.B.f_spec (recorded in the file; not re-checked by IDEiL)" &&
       irow.endsWith "illustration (recorded in the file)") s!"{prow} / {lrow} / {irow}"
