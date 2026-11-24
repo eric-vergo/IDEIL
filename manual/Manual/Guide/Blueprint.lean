@@ -421,7 +421,7 @@ command runs the generator's own migration (`lake exe vbp comparator-migrate --n
 steps: first its dry run, which changes nothing and whose list of moves a dialog shows, with
 `[Move Files] [Cancel]` and Cancel selected; then, only after **Move Files**, the moves
 themselves, which put the challenge into `Comparator/Main/` and the new module names into the
-project's Lean files and {file}`lakefile.toml` (a {file}`lakefile.lean` is left for you to
+project's Lean files and `lakefile.toml` (a {file}`lakefile.lean` is left for you to
 change). IDEiL moves nothing in a project without that confirmation, and the command is off in
 restricted mode.
 A project gets its bands when it has three things:
