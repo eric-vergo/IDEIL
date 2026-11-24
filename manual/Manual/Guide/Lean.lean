@@ -291,7 +291,10 @@ Left of a declaration's first line the gutter shows how that declaration stands:
   * Meaning
 * * `–` (a dim dash)
   * Lean's elaborator finished the proof without errors or `sorry`; con-leche has not
-    accepted this version. It is not a tick: it reports that nothing bad was reported
+    accepted this version. It is not a tick: it reports that nothing bad was reported. It is
+    shown once the file's engine has finished a check since the tab was shown: while the first
+    check of a file is still running (a slow `#eval` further down), a theorem above it has no
+    mark yet
 * * `✓✓` (green; a single tick where the gutter is narrow)
   * con-leche (below) accepted it, in this version: a theorem or a definition. It is the
     only tick, and it is shown only while the engine says it has finished this text: not while
