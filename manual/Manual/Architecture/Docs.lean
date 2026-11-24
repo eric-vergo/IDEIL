@@ -153,12 +153,12 @@ the brand's teal, navy and gold (`IdeilArt.Brand`).
   about `data`; PILean's check `#assert_figures_pinned`, run at the end of
   {file}`manual/Manual/Figures/Proofs.lean`, holds them to that (a statement that leaves a datum of
   the module open fails the build), with the drawing functions of
-  {file}`manual/Manual/Figures/ProofPics.lean` as their vocabulary, not stated and not proved. On the page the block shows the light and the dark
-  picture by the page's theme (stylesheet only, no script), a numbered caption, the declaration
-  with its file and line (a link that IDEiL's web tab opens read-only, like the API reference's
-  source locations; the figure modules ship with the app's source), the fingerprint, and
-  "Linked theorem" with the linked theorem when given. The link is a pointer to a statement about the
-  figure for the reader to read, not a certificate that the picture is correct: the rule checks
+  {file}`manual/Manual/Figures/ProofPics.lean` as their vocabulary, not stated and not proved.
+  On the page the block shows the light and the dark picture by the page's theme (stylesheet
+  only, no script), a numbered caption, the declaration with its file and line (a link that
+  IDEiL's web tab opens read-only, like the API reference's source locations; the figure modules
+  ship with the app's source), the fingerprint, and "Linked theorem" with the linked theorem when
+  given. The link is a pointer to a statement about the figure for the reader to read, not a certificate that the picture is correct: the rule checks
   which names the statement contains and the axioms of its proof, not what it says. `:::drawn`
   puts a diagram on a page and `:::annotated` a screenshot with its callouts and legend
   (`Manual.Figures.Legend`); the *Figures* page lists every figure with its files.

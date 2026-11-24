@@ -59,6 +59,14 @@ tag := "api-Ideil.UI.ImageSource-defs"
 
 {apiDecl Ideil.UI.ImageSource.theoremsOf?}
 
+{apiDecl Ideil.UI.ImageSource.listSpecial}
+
+{apiDecl Ideil.UI.ImageSource.decodeListName?}
+
+{apiDecl Ideil.UI.ImageSource.encodeList}
+
+{apiDecl Ideil.UI.ImageSource.theoremNames?}
+
 {apiDecl Ideil.UI.ImageSource.standingOf?}
 
 {apiDecl Ideil.UI.ImageSource.ofFields?}
