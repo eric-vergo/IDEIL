@@ -31,8 +31,10 @@ every place a formula is drawn and check the bounds:
 3. **places**: the editor, the Markdown preview, a hover and an infoview message with those
    formulas: masks within the caps, rows within `State.mathRowsMax`, the rejected formula's
    reason, the hover's formulas within `PxHover.opsMax` (a docstring whose formula expands to
-   270,000 glyphs, eight formulas of 6,000), and a frame through the stub shell within the
-   keystroke budget and a bounded growth of memory (both printed).
+   270,000 glyphs, eight formulas of 6,000); their wall times (the eviction scenarios, the
+   rejection of the 270,000-token macros, the hover's first frame, a frame through the stub shell
+   within the keystroke budget and a bounded growth of memory, `Laid.extent` against making the
+   ops) are the timing unit `costTiming`, under the timing lock.
 4. **per frame**: the panes' formulas on screen are laid out before the frame (after the formula
    cache starts over, and in a preview of more than half of `texKeep` formulas); equal
    diagnostics sent again are taken into the kept infoview layout; `Laid.extent` makes no ops;
@@ -50,6 +52,10 @@ private def has (s sub : String) : Bool := (s.splitOn sub).length > 1
 
 /-- `s` repeated `n` times. -/
 private def rep (s : String) (n : Nat) : String := String.join (List.replicate n s)
+
+/-- `a`, as a value the compiler cannot see through: a measured input made from it is computed
+when it is measured, not once as a constant of the program. -/
+@[noinline] private def keep {α : Type} (a : α) : IO α := pure a
 
 /-- The milliseconds `f` takes (its result's size kept so the work is done). -/
 private def ms (f : Unit → Nat) : IO (Nat × Nat) := do
@@ -111,6 +117,18 @@ private def cResults : Array (Nat × Nat × Nat × Nat × Nat) :=
     (4, 2048, 40960000, 2952, 0), (5, 1, 6912, 0, 1), (6, 1000, 40000000, 0, 0),
     (7, 2048, 67104000, 1, 0), (8, 2046, 67080000, 3, 0), (9, 4, 64000000, 6, 0)]
 
+/-- The eviction scenarios of `rs` (`cResults`) whose stats differ from the C store's or that leave
+the store past its caps. -/
+private def storeBad (rs : Array (Nat × Nat × Nat × Nat × Nat)) : Array String := Id.run do
+  let mut bad : Array String := #[]
+  for (n, ents, bytes, ev, refused) in rs do
+    let st := scenario n
+    let got := st.stats
+    if got != (ents, bytes, ev, refused) || st.bytes > MaskStore.capBytes ||
+        st.ents.size > MaskStore.entries then
+      bad := bad.push s!"{n}: {got}"
+  return bad
+
 private def storeChecks (check : Check) : IO Unit := do
   let defs := (← ThCompose.cDefine cFile "NENT", ← ThCompose.cDefine cFile "CAP",
     ← ThCompose.cDefine cFile "MASKMAX")
@@ -119,18 +137,10 @@ private def storeChecks (check : Check) : IO Unit := do
     (defs == (some MaskStore.entries, some MaskStore.capBytes, some MaskStore.maskMaxBytes) &&
       TexMath.maskMaxPx * 4 == MaskStore.maskMaxBytes &&
       MaskStore.maskMaxBytes < MaskStore.capBytes) s!"{defs}"
-  let t0 ← IO.monoMsNow
-  let mut bad : Array String := #[]
-  for (n, ents, bytes, ev, refused) in cResults do
-    let st := scenario n
-    let got := st.stats
-    if got != (ents, bytes, ev, refused) || st.bytes > MaskStore.capBytes ||
-        st.ents.size > MaskStore.entries then
-      bad := bad.push s!"{n}: {got}"
-  let ms := (← IO.monoMsNow) - t0
-  check s!"store: the review's nine eviction scenarios return within 10 s ({ms} ms), the store \
-      within its caps, the counts the C store's own put gave"
-    (bad.isEmpty && ms < 10000) s!"{bad}"
+  let bad := storeBad cResults
+  check "store: the review's nine eviction scenarios return, the store within its caps, the counts \
+      the C store's own put gave (their time: `costTiming`)"
+    bad.isEmpty s!"{bad}"
   -- a refused mask changes nothing but the count; a put over an old key replaces it
   let st := (({} : MaskStore.Store).put "a" 100).put "b" 0 (px := false)
   let st := st.put "a" 200
@@ -202,10 +212,9 @@ private def maskChecks (check : Check) : IO Unit := do
     (has (errOf long) "10,002 characters; at most 10,000") (errOf long)
   let bombTex := "\\def\\a{" ++ rep "x" 300 ++ "}\\def\\b{" ++ rep "\\a" 30 ++ "}\\def\\c{" ++
     rep "\\b" 30 ++ "}\\c"
-  let (tBomb, _) ← ms fun _ => (errOf bombTex).length
-  check s!"masks: macros expanding to 270,000 tokens are rejected with IDEiL's reason (LeAnTeX's \
-      maxTokens) in {tBomb} ms"
-    (has (errOf bombTex) "its macros expand past 20,000 tokens" && tBomb < 1000) (errOf bombTex)
+  check "masks: macros expanding to 270,000 tokens are rejected with IDEiL's reason (LeAnTeX's \
+      maxTokens; their time: `costTiming`)"
+    (has (errOf bombTex) "its macros expand past 20,000 tokens") (errOf bombTex)
   let deep := rep "{" 1001 ++ "x" ++ rep "}" 1001
   check "masks: groups nested 1,001 deep are rejected with IDEiL's reason (LeAnTeX's maxNesting), \
       not as KaTeX's error"
@@ -309,11 +318,6 @@ private def placeChecks (check : Check) : IO Unit := do
   let blocks := ((s.cur.math.on 2).filter (·.display)).map s.mathBlockRows
   check "editor: the display formula's block rows within the cap"
     (!blocks.isEmpty && blocks.all (· ≤ State.mathRowsMax)) s!"{blocks}"
-  let (first, key, mem) ← shellCost s 1440 900
-  IO.println s!"math cost: editor with the review's formulas: first frame {first} ms, keystroke \
-    frame {key} ms, resident set +{mem} MiB"
-  check "editor: through the stub shell a keystroke frame under 25 ms and under 200 MiB more memory"
-    (key < 25 && mem < 200) s!"{first} {key} {mem}"
   -- the Markdown preview
   let sp := LeanTests.TexBackend.lean mdDoc "/w/W.md"
   let (sp, _) := sp.openPreview false
@@ -328,12 +332,6 @@ private def placeChecks (check : Check) : IO Unit := do
     (masksBounded sp (frameMasks sp) && rows ≤ 3 * State.mathRowsMax && failed tooWide &&
       failed tooMany)
     s!"{rows} rows, {(frameMasks sp).map (fun m => (m.w, m.h))}"
-  let (first, key, mem) ← shellCost sp 1440 900
-  IO.println s!"math cost: preview with the review's formulas: first frame {first} ms, keystroke \
-    frame {key} ms, resident set +{mem} MiB"
-  check "preview: through the stub shell a keystroke frame under 25 ms and under 200 MiB more \
-      memory"
-    (key < 25 && mem < 200) s!"{first} {key} {mem}"
   -- a hover
   let doc := s!"Wide ${wide}$, tall $${tall}$$ and too wide ${tooWide}$."
   let sh := PaneMath.hoverScene doc
@@ -344,23 +342,12 @@ private def placeChecks (check : Check) : IO Unit := do
       (hm.flatMap (·.masks)).all fun m =>
         m.w * m.h ≤ TexMath.maskClipPx || (m.w ≤ viewDev && m.h ≤ viewDev))
     s!"{(hm.flatMap (·.masks)).map (fun m => (m.w, m.h))}"
-  let (first, key, mem) ← shellCost sh 1440 900
-  IO.println s!"math cost: hover with the review's formulas: first frame {first} ms, keystroke \
-    frame {key} ms, resident set +{mem} MiB"
-  check "hover: through the stub shell a keystroke frame under 25 ms and under 200 MiB more memory"
-    (key < 25 && mem < 200) s!"{first} {key} {mem}"
   -- an infoview message
   let si := PaneMath.infoState #[s!"wide ${wide}$ and\n$${tall}$$\nand ${tooWide}$"]
   let ib := Infoview.buildAll si.infoState si.theme si.infoWidth
   check "infoview: the masks within the caps, the rows within the formulas' cap"
     (masksBounded si (frameMasks si) && ib.rows.size ≤ 2 * State.mathRowsMax)
     s!"{ib.rows.size} {(frameMasks si).map (fun m => (m.w, m.h))}"
-  let (first, key, mem) ← shellCost si 1440 900
-  IO.println s!"math cost: infoview with the review's formulas: first frame {first} ms, keystroke \
-    frame {key} ms, resident set +{mem} MiB"
-  check "infoview: through the stub shell a keystroke frame under 25 ms and under 200 MiB more \
-      memory"
-    (key < 25 && mem < 200) s!"{first} {key} {mem}"
 
 /-- A docstring whose one formula expands (931 expansions) to `900 × leaf` letters. -/
 private def bombDoc (leaf : Nat) : String :=
@@ -370,26 +357,14 @@ private def bombDoc (leaf : Nat) : String :=
 private def hoverBudgetChecks (check : Check) : IO Unit := do
   -- the review's 462-character docstring: 270,000 glyphs, rejected (its macros expand past
   -- `maxTokens`); the hover's first frame (its flow laid out) timed
-  let t0 ← IO.monoMsNow
   let s := PaneMath.hoverScene (bombDoc 300)
-  let n0 := (PxHover.hoverOps s).size
-  let t1 ← IO.monoMsNow
-  IO.println s!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
-    {t1 - t0} ms to its first frame ({n0} ops)"
-  let bombTex := ((bombDoc 300).drop 10).dropEnd 6 |>.toString
-  let (tb, _) ← ms fun _ => match TexMath.layout bombTex false with | .ok _ => 1 | .error _ => 0
-  let (tp, _) ← ms fun _ =>
-    match (LeAnTeX.parse bombTex).result with | .ok t => t.size | .error _ => 0
-  let (t6, _) ← ms fun _ => match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
-  IO.println s!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb} ms, parsed \
-    in {tp} ms; a formula of 6,000 glyphs laid out in {t6} ms"
   let f := PxFrame.screen s (render s s.cols s.rows)
   let n := (PxHover.hoverOps s).size
-  check "hover: a docstring whose formula expands to 270,000 glyphs shows its source within 250 \
-      ms; the frame fits the op store whole"
+  check "hover: a docstring whose formula expands to 270,000 glyphs shows its source; the frame \
+      fits the op store whole (its time: `costTiming`)"
     ((bombDoc 300).length > 400 && n < 2000 && PxFrame.storeUse f.chrome ≤ PxFrame.opMax &&
-      f.formulasCut == 0 && t1 - t0 < 250)
-    s!"{t1 - t0} ms, {n} ops, {PxFrame.storeUse f.chrome} entries"
+      f.formulasCut == 0)
+    s!"{n} ops, {PxFrame.storeUse f.chrome} entries"
   -- eight formulas of 6,000 glyphs: drawn within the hover's budget, the rest their source
   let s := PaneMath.hoverScene (" ".intercalate ((List.range 8).map fun _ => s!"${sixThousand}$"))
   let ops := (PxHover.hoverOps s).size
@@ -399,6 +374,71 @@ private def hoverBudgetChecks (check : Check) : IO Unit := do
   check "hover: eight formulas of 6,000 glyphs: those within its budget drawn, the others their \
       source; its ops within the budget and its chrome"
     (drawn ≥ 1 && drawn < 8 && ops ≤ PxHover.opsMax + 200) s!"{drawn} drawn, {ops} ops"
+
+/-- The macros of the review that expand to `900 × leaf` tokens (270,000 at 300). -/
+private def bombTexOf (leaf : Nat) : String :=
+  "\\def\\a{" ++ rep "x" leaf ++ "}\\def\\b{" ++ rep "\\a" 30 ++ "}\\def\\c{" ++
+    rep "\\b" 30 ++ "}\\c"
+
+/-- The timing unit: the wall-time bounds of looking at a formula, measured under the timing
+lock (`LeanTests/Support/Units.lean`: one retry, not comparable above the load limit): the
+eviction scenarios within 10 s, the 270,000-token macros rejected within 1 s, the hover over the
+docstring of 270,000 glyphs at its first frame within 250 ms, `Laid.extent` at less than a fifth
+of the cost of making the ops, and a keystroke frame through the stub shell within 25 ms (with under 200 MiB more memory) in the editor, the preview, a hover and
+an infoview message with the review's formulas. Their functional halves are checks of `run`. -/
+def costTiming (check : Check) : IO Unit := do
+  -- the inputs are made from values read at run time, so that the work is done when measured
+  let rs ← keep cResults
+  let leaf ← keep 300
+  let (tStore, nBad) ← ms fun _ => (storeBad rs).size
+  check s!"store: the review's nine eviction scenarios return within 10 s ({tStore} ms)"
+    (nBad == 0 && tStore < 10000) ""
+  let bombTex := bombTexOf leaf
+  let (tBomb, n) ← ms fun _ => (errOf bombTex).length
+  check s!"masks: macros expanding to 270,000 tokens are rejected within 1 s ({tBomb} ms)"
+    (n > 0 && tBomb < 1000) ""
+  let t1 ← IO.monoMsNow
+  let sb := PaneMath.hoverScene (bombDoc leaf)
+  let n0 := (PxHover.hoverOps sb).size
+  let t2 ← IO.monoMsNow
+  IO.println s!"math cost: a hover over the 462-character docstring of 270,000 glyphs: \
+    {t2 - t1} ms to its first frame ({n0} ops)"
+  let hoverTex := ((bombDoc leaf).drop 10).dropEnd 6 |>.toString
+  let (tb, _) ← ms fun _ => match TexMath.layout hoverTex false with | .ok _ => 1 | .error _ => 0
+  let (tp, _) ← ms fun _ =>
+    match (LeAnTeX.parse hoverTex).result with | .ok t => t.size | .error _ => 0
+  let (t6, _) ← ms fun _ => match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
+  IO.println s!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb} ms, parsed \
+    in {tp} ms; a formula of 6,000 glyphs laid out in {t6} ms"
+  check s!"hover: a docstring whose formula expands to 270,000 glyphs reaches its first frame \
+      within 250 ms ({t2 - t1} ms)"
+    (n0 > 0 && t2 - t1 < 250) ""
+  -- `Laid.extent` makes no ops: 2,000 calls cost less than a fifth of making the ops 2,000 times
+  let .ok l := TexMath.layout (← keep "\\begin{pmatrix}a\\\\b\\\\c\\\\d\\end{pmatrix}") false
+    | check "per frame: matrix" false ""; return
+  let lo := l.ensure 900 200
+  let t3 ← IO.monoNanosNow
+  let mut acc := 0
+  for _ in [0:2000] do acc := acc + lo.extent 1452
+  let t4 ← IO.monoNanosNow
+  for _ in [0:2000] do acc := acc + (lo.at 1452 100).ops.size
+  let t5 ← IO.monoNanosNow
+  check s!"per frame: Laid.extent makes no ops (2,000 calls {(t4 - t3) / 1000} µs, making the ops \
+      {(t5 - t4) / 1000} µs)"
+    ((t4 - t3) * 5 < (t5 - t4) && acc > 0) ""
+  -- a keystroke frame through the stub shell in each place a formula is drawn
+  let ed := MathEdges.gui leanDoc "/w/W.lean" 1440 900 (fontPt := 14)
+  let (sp, _) := (LeanTests.TexBackend.lean mdDoc "/w/W.md").openPreview false
+  let sh := PaneMath.hoverScene s!"Wide ${wide}$, tall $${tall}$$ and too wide ${tooWide}$."
+  let si := PaneMath.infoState #[s!"wide ${wide}$ and\n$${tall}$$\nand ${tooWide}$"]
+  for (name, st) in [("editor", ed), ("preview", PixelHitPath.settle sp), ("hover", sh),
+      ("infoview", si)] do
+    let (first, key, mem) ← shellCost st 1440 900
+    IO.println s!"math cost: {name} with the review's formulas: first frame {first} ms, \
+      keystroke frame {key} ms, resident set +{mem} MiB"
+    check s!"{name}: through the stub shell a keystroke frame under 25 ms and under 200 MiB more \
+        memory ({key} ms, +{mem} MiB)"
+      (key < 25 && mem < 200) s!"{first} {key} {mem}"
 
 /-! ## 4. Per-frame work -/
 
@@ -456,18 +496,8 @@ private def frameChecks (check : Check) : IO Unit := do
       for em in [900, 1452, 2000] do
         let z := l.at em 100
         if l.extent em != z.ascent + z.descent then same := false
-  let .ok l := TexMath.layout "\\begin{pmatrix}a\\\\b\\\\c\\\\d\\end{pmatrix}" false
-    | check "per frame: matrix" false ""; return
-  let lo := l.ensure 900 200
-  let t0 ← IO.monoNanosNow
-  let mut acc := 0
-  for _ in [0:2000] do acc := acc + lo.extent 1452
-  let t1 ← IO.monoNanosNow
-  for _ in [0:2000] do acc := acc + (lo.at 1452 100).ops.size
-  let t2 ← IO.monoNanosNow
-  check s!"per frame: Laid.extent equals Laid.at's height plus depth and makes no ops (2,000 calls \
-      {(t1 - t0) / 1000} µs, making the ops {(t2 - t1) / 1000} µs)"
-    (same && (t1 - t0) * 5 < (t2 - t1) && acc > 0) ""
+  check "per frame: Laid.extent equals Laid.at's height plus depth (its cost against making the \
+      ops: `costTiming`)" same ""
 
 /-- `n` distinct CJK characters (none in KaTeX's faces) in rows of 20, so that the formula fits
 the limits. -/

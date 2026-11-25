@@ -11,6 +11,7 @@ import Ideil.Engine.Embedded.GoalHover
 import Ideil.Engine.Embedded.CodeActions
 import Ideil.UI.EngineBridge
 import LeanTests.Support.Check
+import LeanTests.Support.Units
 import LeanTests.Support.Permits
 import LeanTests.EngineClient
 import LeanTests.SpawnClass
@@ -1153,7 +1154,168 @@ def embeddedScratchGuardTests (r : IO.Ref Result) : IO Unit := do
   cli.shutdown
   IO.FS.removeFile f
 
-/-- Runs every engine test group and prints the totals; the exit code is 1 on any failure.
+/-- The run one of `main`'s flags selects (its exit code), or `none` for the whole suite. -/
+def selected? (args : List String) : IO (Option UInt32) := do
+  if let "--lake-reuse-probe" :: "--late" :: "--serve-precompiled" :: v :: files := args then
+    return some (← LeanTests.LakeReuseProbe.runLate (some (v == "true")) files)
+  if let "--lake-reuse-probe" :: "--late" :: files := args then
+    return some (← LeanTests.LakeReuseProbe.runLate none files)
+  if let "--lake-reuse-probe" :: files := args then
+    return some (← LeanTests.LakeReuseProbe.run files)
+  if let "--external-suite" :: rest := args then
+    return some (← LeanTests.ExternalProbe.run rest)
+  if let "--external-pool" :: rest := args then
+    return some (← LeanTests.ExternalProbe.runPool rest)
+  if let "--external-routes" :: rest := args then
+    return some (← LeanTests.ExternalProbe.runRoutes rest)
+  if let "--workspace-symbols" :: rest := args then
+    return some (← LeanTests.WorkspaceSymbolsEngine.probe rest)
+  if let "--fuzzy-score" :: rest := args then
+    return some (← LeanTests.WorkspaceSymbolsEngine.scoreProbe rest)
+  if let "--workspace-symbols-server" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return some (← LeanTests.WorkspaceSymbolsEngine.serverProbe rest)
+  if let "--toolchain-crash" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return some (← LeanTests.OtherToolchains.crashProbe rest)
+  if let "--toolchain-route" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return some (← LeanTests.OtherToolchains.probe rest)
+  if let "--external-nav" :: rest := args then
+    LeanTests.Support.trustFixtureRoots
+    return some (← LeanTests.ExternalNav.probe rest)
+  if args == ["--auto-blueprint"] then
+    -- the extractor's checks alone: they build Lake projects
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.disableHomeFiles
+    LeanTests.AutoBlueprint.pure' (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.fixture (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.plugins (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.statements (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.challenge (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.moduleDocs (fun n ok d => check r n ok d)
+    LeanTests.AutoBlueprint.realLayoutCheck (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"auto-blueprint: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--lake-setup"] then
+    -- what Lake's file setup gives the engines, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.LakeServerSetup.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"lake-setup: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--shared-runtime"] then
+    -- the shared-runtime worker, its check and its fallback, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"shared-runtime: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--scratch"] then
+    -- the scratchpad's checks alone (each in a fresh engine, as in the whole suite)
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    scratchTests r
+    scratchRunawayTests r
+    bigMessageTests r
+    scratchRssCapTests r
+    embeddedScratchGuardTests r
+    let res ← r.get
+    IO.println s!"scratch: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--goals-slow-tail"] then
+    -- goals while the rest of the file is checked alone (both engines)
+    Lean.initSearchPath (← Lean.findSysroot)
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.GoalsSlowTail.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"goals-slow-tail: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--header-diags"] then
+    -- the header's diagnostics across edits alone (the embedded engine imports)
+    Lean.initSearchPath (← Lean.findSysroot)
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"header-diags: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--embedded-refusal"] then
+    -- the embedded engine and precompiled code alone (builds the plugin fixture with Lake)
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.EmbeddedRefusal.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"embedded-refusal: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--spawn-class"] then
+    -- the scheduling classes of children and threads alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.SpawnClass.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"spawn-class: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--document-pool"] then
+    -- the document pool's checks alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.DocumentPool.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"document-pool: {res.passed} passed, {res.failed} failed\
+      {← LeanTests.Support.notComparableNote}"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--lake-reuse"] then
+    -- the Lake lookup reused across a project's files alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.LakeReuse.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"lake-reuse: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--kept-engines"] then
+    -- a kept tab's text, key, kind and trust alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.KeptEngines.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"kept-engines: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--project-toolchain"] then
+    -- which program runs for a project, and its control files read before trust, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"project-toolchain: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--worker-stop"] then
+    -- a worker the server reports stopped, alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.WorkerStop.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"worker-stop: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  if args == ["--external"] then
+    -- the external engine's quick checks alone
+    let r ← IO.mkRef ({} : Result)
+    LeanTests.Support.trustFixtureRoots
+    LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
+    LeanTests.EngineClient.run (fun n ok d => check r n ok d)
+    LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
+    LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)
+    LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)
+    LeanTests.WorkerStop.run (fun n ok d => check r n ok d)
+    LeanTests.ToolchainSources.run (fun n ok d => check r n ok d)
+    LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)
+    let res ← r.get
+    IO.println s!"external: {res.passed} passed, {res.failed} failed"
+    return some (if res.failed == 0 then 0 else 1)
+  return none
+
+/-- Runs every engine test group and prints the totals; the exit code is 1 on any failure. Each
+line `f … ck` / `f … r` of the whole suite is a test unit (`LeanTests/Support/Units.lean`):
+`IDEIL_TEST_UNITS` picks units by name and `IDEIL_TEST_UNIT_TIMES` prints each one's time, so a
+run that nears its stage's bound names the unit that took it.
 `--lake-reuse-probe FILE…` runs the open-to-engine probe instead (`LeanTests.LakeReuseProbe`);
 `--scratch` only the scratchpad's checks; `--spawn-class` only the scheduling classes'
 (`LeanTests.SpawnClass`); `--document-pool` only the document pool's checks
@@ -1177,163 +1339,15 @@ which program runs for a project and the bounded reads before trust (`LeanTests.
 (`LeanTests.AutoBlueprint`); `--workspace-symbols ROOT …` the workspace symbol index of a built
 project and `--workspace-symbols-server FILE …` the server's `workspace/symbol`, `--fuzzy-score
 FILE` the port of VS Code's fuzzy score (`LeanTests.WorkspaceSymbolsEngine`). -/
-def main (args : List String) : IO UInt32 := do
-  if let "--lake-reuse-probe" :: "--late" :: "--serve-precompiled" :: v :: files := args then
-    return ← LeanTests.LakeReuseProbe.runLate (some (v == "true")) files
-  if let "--lake-reuse-probe" :: "--late" :: files := args then
-    return ← LeanTests.LakeReuseProbe.runLate none files
-  if let "--lake-reuse-probe" :: files := args then return ← LeanTests.LakeReuseProbe.run files
-  if let "--external-suite" :: rest := args then return ← LeanTests.ExternalProbe.run rest
-  if let "--external-pool" :: rest := args then return ← LeanTests.ExternalProbe.runPool rest
-  if let "--external-routes" :: rest := args then return ← LeanTests.ExternalProbe.runRoutes rest
-  if let "--workspace-symbols" :: rest := args then
-    return ← LeanTests.WorkspaceSymbolsEngine.probe rest
-  if let "--fuzzy-score" :: rest := args then
-    return ← LeanTests.WorkspaceSymbolsEngine.scoreProbe rest
-  if let "--workspace-symbols-server" :: rest := args then
-    LeanTests.Support.trustFixtureRoots
-    return ← LeanTests.WorkspaceSymbolsEngine.serverProbe rest
-  if let "--toolchain-crash" :: rest := args then
-    LeanTests.Support.trustFixtureRoots
-    return ← LeanTests.OtherToolchains.crashProbe rest
-  if let "--toolchain-route" :: rest := args then
-    LeanTests.Support.trustFixtureRoots
-    return ← LeanTests.OtherToolchains.probe rest
-  if let "--external-nav" :: rest := args then
-    LeanTests.Support.trustFixtureRoots
-    return ← LeanTests.ExternalNav.probe rest
-  if args == ["--auto-blueprint"] then
-    -- the extractor's checks alone: they build Lake projects
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.Support.disableHomeFiles
-    LeanTests.AutoBlueprint.pure' (fun n ok d => check r n ok d)
-    LeanTests.AutoBlueprint.fixture (fun n ok d => check r n ok d)
-    LeanTests.AutoBlueprint.plugins (fun n ok d => check r n ok d)
-    LeanTests.AutoBlueprint.statements (fun n ok d => check r n ok d)
-    LeanTests.AutoBlueprint.challenge (fun n ok d => check r n ok d)
-    LeanTests.AutoBlueprint.moduleDocs (fun n ok d => check r n ok d)
-    LeanTests.AutoBlueprint.realLayoutCheck (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"auto-blueprint: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--lake-setup"] then
-    -- what Lake's file setup gives the engines, alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.Support.trustFixtureRoots
-    LeanTests.LakeServerSetup.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"lake-setup: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--shared-runtime"] then
-    -- the shared-runtime worker, its check and its fallback, alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"shared-runtime: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--scratch"] then
-    -- the scratchpad's checks alone (each in a fresh engine, as in the whole suite)
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.Support.trustFixtureRoots
-    scratchTests r
-    scratchRunawayTests r
-    bigMessageTests r
-    scratchRssCapTests r
-    embeddedScratchGuardTests r
-    let res ← r.get
-    IO.println s!"scratch: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--goals-slow-tail"] then
-    -- goals while the rest of the file is checked alone (both engines)
-    Lean.initSearchPath (← Lean.findSysroot)
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.GoalsSlowTail.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"goals-slow-tail: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--header-diags"] then
-    -- the header's diagnostics across edits alone (the embedded engine imports)
-    Lean.initSearchPath (← Lean.findSysroot)
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"header-diags: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--embedded-refusal"] then
-    -- the embedded engine and precompiled code alone (builds the plugin fixture with Lake)
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.EmbeddedRefusal.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"embedded-refusal: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--spawn-class"] then
-    -- the scheduling classes of children and threads alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.SpawnClass.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"spawn-class: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--document-pool"] then
-    -- the document pool's checks alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.DocumentPool.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"document-pool: {res.passed} passed, {res.failed} failed\
-      {← LeanTests.Support.notComparableNote}"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--lake-reuse"] then
-    -- the Lake lookup reused across a project's files alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.Support.trustFixtureRoots
-    LeanTests.LakeReuse.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"lake-reuse: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--kept-engines"] then
-    -- a kept tab's text, key, kind and trust alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.Support.trustFixtureRoots
-    LeanTests.KeptEngines.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"kept-engines: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--project-toolchain"] then
-    -- which program runs for a project, and its control files read before trust, alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.Support.trustFixtureRoots
-    LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"project-toolchain: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--worker-stop"] then
-    -- a worker the server reports stopped, alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.Support.trustFixtureRoots
-    LeanTests.WorkerStop.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"worker-stop: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
-  if args == ["--external"] then
-    -- the external engine's quick checks alone
-    let r ← IO.mkRef ({} : Result)
-    LeanTests.Support.trustFixtureRoots
-    LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)
-    LeanTests.EngineClient.run (fun n ok d => check r n ok d)
-    LeanTests.ExternalNav.run (fun n ok d => check r n ok d)
-    LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)
-    LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)
-    LeanTests.WorkerStop.run (fun n ok d => check r n ok d)
-    LeanTests.ToolchainSources.run (fun n ok d => check r n ok d)
-    LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)
-    let res ← r.get
-    IO.println s!"external: {res.passed} passed, {res.failed} failed"
-    return if res.failed == 0 then 0 else 1
+def main (args : List String) : IO UInt32 := units% do
+  if let some code ← selected? args then return code
   Lean.initSearchPath (← Lean.findSysroot)
   unsafe Lean.enableInitializersExecution
   let env ← importModules #[{ module := `Init }] {} (loadExts := true)
   let r ← IO.mkRef ({} : Result)
+  let ck : String → Bool → String → IO Unit := fun n ok d => check r n ok d
   LeanTests.Support.trustFixtureRoots  -- the engine bridge's trust: the fixture roots trusted
-  LeanTests.AutoBlueprint.pure' (fun n ok d => check r n ok d)
+  LeanTests.AutoBlueprint.pure' ck
   classifyTests r
   declsTests r env
   tagTests r
@@ -1355,25 +1369,26 @@ def main (args : List String) : IO UInt32 := do
   embeddedScratchGuardTests r
   importSerialTests r
   goalWidthTests r
-  LeanTests.EngineClient.run (fun n ok d => check r n ok d)  -- the engine client
-  LeanTests.SpawnClass.run (fun n ok d => check r n ok d)  -- the classes of builds and workers
-  LeanTests.LakeReuse.run (fun n ok d => check r n ok d)  -- the Lake lookup reused in a project
-  LeanTests.LakeServerSetup.run (fun n ok d => check r n ok d)  -- Lake's options, plugins
-  LeanTests.ExternalEngine.run (fun n ok d => check r n ok d)  -- routing, framing, Beam, trust
-  LeanTests.ExternalNav.run (fun n ok d => check r n ok d)  -- navigation over the LSP client
-  LeanTests.WorkspaceSymbolsEngine.run (fun n ok d => check r n ok d)  -- workspace/symbol
-  LeanTests.OtherToolchains.run (fun n ok d => check r n ok d)  -- other toolchains, elan, hardening
-  LeanTests.WorkerStop.run (fun n ok d => check r n ok d)  -- a worker reported stopped
-  LeanTests.ToolchainSources.run (fun n ok d => check r n ok d)  -- toolchain sources: no question
-  LeanTests.ProjectToolchain.run (fun n ok d => check r n ok d)  -- the project's toolchain only
-  LeanTests.DocumentPool.run (fun n ok d => check r n ok d)  -- a worker per open tab
-  LeanTests.KeptEngines.run (fun n ok d => check r n ok d)  -- a kept tab's text, key, kind, trust
-  LeanTests.HeaderDiags.run (fun n ok d => check r n ok d)  -- the header's diagnostics
-  LeanTests.GoalsSlowTail.run (fun n ok d => check r n ok d)  -- goals while the tail is checked
-  LeanTests.EmbeddedRefusal.run (fun n ok d => check r n ok d)  -- embedded and precompiled code
+  LeanTests.EngineClient.run ck  -- the engine client
+  LeanTests.SpawnClass.run ck  -- the classes of builds and workers
+  LeanTests.LakeReuse.run ck  -- the Lake lookup reused in a project
+  LeanTests.LakeServerSetup.run ck  -- Lake's options, plugins
+  LeanTests.ExternalEngine.run ck  -- routing, framing, Beam, trust
+  LeanTests.ExternalNav.run ck  -- navigation over the LSP client
+  LeanTests.WorkspaceSymbolsEngine.run ck  -- workspace/symbol
+  LeanTests.OtherToolchains.run ck  -- other toolchains, elan, hardening
+  LeanTests.WorkerStop.run ck  -- a worker reported stopped
+  LeanTests.ToolchainSources.run ck  -- toolchain sources: no question
+  LeanTests.ProjectToolchain.run ck  -- the project's toolchain only
+  LeanTests.DocumentPool.run ck  -- a worker per open tab
+  LeanTests.KeptEngines.run ck  -- a kept tab's text, key, kind, trust
+  LeanTests.HeaderDiags.run ck  -- the header's diagnostics
+  LeanTests.GoalsSlowTail.run ck  -- goals while the tail is checked
+  LeanTests.EmbeddedRefusal.run ck  -- embedded and precompiled code
   -- the shared-runtime worker (last: it switches the run's worker choice and restores it)
-  LeanTests.SharedRuntime.runAll (fun n ok d => check r n ok d)
+  LeanTests.SharedRuntime.runAll ck
   let res ← r.get
-  IO.println s!"engine-unit: {res.passed} passed, {res.failed} failed\
+  let failed := res.failed + (← LeanTests.Support.unitErrors.get)  -- the units that threw
+  IO.println s!"engine-unit: {res.passed} passed, {failed} failed\
     {← LeanTests.Support.notComparableNote}"
-  return if res.failed == 0 then 0 else 1
+  return if failed == 0 then 0 else 1
