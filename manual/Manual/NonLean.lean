@@ -1725,8 +1725,8 @@ file := "Test-suites-and-harness"
   drives the built app from outside through `scripts/gui-drive.sh`, runs the toolchain's lake on
   fixture projects, attaches the image with hdiutil and starts the headless browser. Licence:
   Apache-2.0. Defines `cleanup`, `wanted`, `fresh`, `crop`, `drive`, `project`, `editor_rows`,
-  `rebuilt`, `site`, `small`, `replay_state`, `site_rows`, `big`, `example_rows`, `created`,
-  `rokicki_rows`.
+  `rebuilt`, `site`, `small`, `replay_state`, `changed_state`, `site_rows`, `big`, `example_rows`,
+  `created`, `rokicki_rows`.
 
 : `tests/gui/proved-shots/shots.mjs` (code)
 

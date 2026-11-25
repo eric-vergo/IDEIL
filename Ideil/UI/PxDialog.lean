@@ -29,9 +29,9 @@ message); a body taller than that shows as many lines as fit, scrolls with the w
 **Messages**: the reducer's message line (`State.message`) becomes a notification toast at the
 bottom right (VS Code's toasts: 450 wide, 7 in from the right above the status bar,
 `notifications.background`, its border, radius 8, the shadow): the severity icon and the text,
-wrapped onto as many lines as fit above the status bar (a message
-that needs more ends with `…` and the toast's hover shows it whole). The message row has no band; a diagnostic at the cursor is not repeated there
-(the error lens and the Problems panel show it, as in VS Code).
+wrapped onto as many lines as fit above the status bar (a message that needs more ends with `…`
+and the toast's hover shows it whole). The message row has no band; a diagnostic at the cursor is
+not repeated there (the error lens and the Problems panel show it, as in VS Code).
 -/
 
 namespace Ideil.UI.PxDialog

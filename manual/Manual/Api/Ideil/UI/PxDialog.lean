@@ -78,6 +78,8 @@ tag := "api-Ideil.UI.PxDialog-defs"
 
 {apiDecl Ideil.UI.PxDialog.toasts}
 
+{apiDecl Ideil.UI.PxDialog.toastFull?}
+
 {apiDecl Ideil.UI.PxDialog.toast?}
 
 {apiDecl Ideil.UI.PxDialog.closeBox}
