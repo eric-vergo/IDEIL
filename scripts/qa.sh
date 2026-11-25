@@ -231,7 +231,10 @@ if [ $FAILED -eq 0 ]; then
   # its own, not queued: it runs lake on the root package's build as the build stages do.
   stage proofs 900 bash scripts/proofs-check.sh
   # proofs stage end
-  tstage engine-unit 360 ./.lake/build/bin/ideil-engine-test
+  # the engine suite, each of its units with its time in the log (LeanTests/Engine.lean). Its bound: about
+  # 105 s on an idle machine, its units starting real Lean workers and Lake; beside the other stages of
+  # this gate it ran past an earlier 360 s bound, so the bound is twice that
+  tstage engine-unit 720 env IDEIL_TEST_UNIT_TIMES=1 ./.lake/build/bin/ideil-engine-test
   # the auto-blueprint extractor on its fixture (it builds small Lake projects with
   # IDEiL's toolchain and, when installed, 4.34.1 and 4.36.0-rc2; LeanTests/AutoBlueprint.lean)
   tstage auto-blueprint 900 ./.lake/build/bin/ideil-engine-test --auto-blueprint
