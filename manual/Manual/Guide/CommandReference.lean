@@ -125,6 +125,11 @@ tag := "commands-window"
   * —
   * app only
   * {ref "smooth-scrolling"}[Smooth Scrolling]
+* * {cmd}[Notifications: Show Recent Messages]
+  * —
+  * —
+  * —
+  * {ref "notifications"}[Notifications and Dialogs]
 * * {cmd}[View: Toggle Status Bar Visibility]
   * {menu}[View ▸ Status Bar]
   * —
@@ -637,11 +642,6 @@ tag := "commands-lean"
   * —
   * —
   * {ref "engine-workers"}[A Worker per Open File]
-* * {cmd}[Notifications: Show Recent Messages]
-  * —
-  * —
-  * —
-  * {ref "notifications"}[Notifications and Dialogs]
 * * {cmd}[Help: Library]
   * {menu}[Help ▸ Library]
   * —
