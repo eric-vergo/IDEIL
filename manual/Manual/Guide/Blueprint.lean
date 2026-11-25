@@ -388,7 +388,8 @@ theorem with everything it depends on." The band *Kernel replay* below the headl
 replay's result (beside a source that changed since the build, or is not known to match it:
 "Accepted for the compiled build, not for the sources shown: …", with the mark ◌, no check mark
 and not in the success colour), each checker's answer (`con-leche` and `con-ron`, each with its
-Lean version and the first digits of its program file's SHA-256), the message of one that rejected the build,
+Lean version and the first digits of its program file's SHA-256), the message of one that
+rejected the build,
 how many constants were checked and where they come from (the project, each dependency, Lean's
 own library), the declarations checked, those left out with the reason, those that rest on an
 axiom and were therefore not checked, and what a replay leaves trusted: the export, which the
