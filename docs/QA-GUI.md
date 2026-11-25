@@ -671,6 +671,11 @@ is a path with a slash: the runner refuses a flow's name in that place, exit 2):
 - `policy` (the site server's content policy on a served page; its second part,
   `served_policy_site`, runs on a copy of a built blueprint site at `/tmp/rok6` and is skipped
   without one);
+- `figures`, `figurepage` (`web_figures`, `web_figurepage`: PILean's example blueprint, from the checkout
+  `APP_FLOWS_PILEAN`, default `/tmp/ideil-pilean-example`, at the revision the root manifest pins for
+  `pilean` with its example's site generator built; `tests/gui/pilean-example.sh <dir> <PILean clone>
+  [<packages>]` makes it offline; the flows fail and print that command when the checkout is missing, at
+  another revision or not built by it);
 - `books`, `library` (`library_local`, with `IDEIL_TRASH=off`: Remove's button is Delete), `codesite`
   (`web_codesite`, a generated site, its Comparator challenge left out);
 - `docs` (not in the default list: the built manual and books in web tabs under the policy;

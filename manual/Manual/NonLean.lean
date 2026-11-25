@@ -1682,6 +1682,13 @@ file := "Test-suites-and-harness"
   not Lean: it runs the built app from outside and compares its shots with a Python probe. Licence:
   Apache-2.0. Defines `shot`.
 
+: `tests/gui/pilean-example.sh` (code)
+
+  Build the PILean checkout the figures flows read (`tests/gui/app-flows.sh` flows `figures` and
+  `figurepage`, `APP_FLOWS_PILEAN`), offline, at the revision IDEiL pins (the `pilean` entry of
+  lake-manifest.json). Why not Lean: Shell, not Lean: it orchestrates git and lake over a
+  third-party checkout before a flow runs. Licence: Apache-2.0.
+
 : `tests/gui/site-copy.sh` (code)
 
   Copy a built blueprint project for a GUI flow on a real site (`tests/gui/app-flows.sh` flows

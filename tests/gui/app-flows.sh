@@ -57,6 +57,27 @@ bpproj() {
 # bpenv <dir>: print the app settings for a fake blueprint project made by mkproj.sh in <dir>: the
 # embedded engine, ELAN_HOME, the URL opener and the tag of the fake server.
 bpenv() { echo "IDEIL_ENGINE=embedded ELAN_HOME=$1/elan IDEIL_OPEN_URL=$1/open.sh IDEIL_FAKE_SERVER_TAG=ideil-fakebp-$(basename "$1") IDEIL_FAKE_SERVER_PIDFILE=$1.pids"; }
+# pilean_fixture <flow>: print the PILean checkout the figures flows read: APP_FLOWS_PILEAN, default
+# /tmp/ideil-pilean-example; it must be at the revision lake-manifest.json pins for `pilean`, with its example's
+# site generator built there (the record .ideil-fixture that tests/gui/pilean-example.sh writes names the pin).
+# Otherwise say what is wrong and how to build it, and return 1 (the flow fails: a checkout at another revision
+# draws other figures, and its failures would name the wrong cause).
+pilean_fixture() {
+  local src="${APP_FLOWS_PILEAN:-/tmp/ideil-pilean-example}" pin have why="" to
+  pin="$(python3 -I -c 'import json,sys
+print(next(p["rev"] for p in json.load(open(sys.argv[1]))["packages"] if p["name"] == "pilean"))' lake-manifest.json)"
+  have="$(git -C "$src" rev-parse HEAD 2>/dev/null)"
+  if [ ! -d "$src" ]; then why="the fixture $src is missing"
+  elif [ "$have" != "$pin" ]; then why="the fixture $src is at ${have:-no revision}, the pin is $pin"
+  elif [ "$(cat "$src/.ideil-fixture" 2>/dev/null)" != "$pin" ] ||
+       [ ! -x "$src/verso/example/.lake/build/bin/example-blueprint" ]; then
+    why="the fixture $src has no example generator built at the pin $pin"; fi
+  if [ -n "$why" ]; then
+    to="$src"; [ -n "$have" ] && [ "$have" != "$pin" ] && to="<a new folder>"  # the script keeps another revision
+    echo "app-flows: FAIL ($1: $why; build it with: bash tests/gui/pilean-example.sh $to <a local PILean clone> [<a folder of its example's packages>], and name it in APP_FLOWS_PILEAN unless it is /tmp/ideil-pilean-example)" >&2
+    return 1; fi
+  echo "$src"
+}
 # figures_site <src> <flow> <w>: PILean's example blueprint as the figures flows use it: the checkout <src> copied
 # (APFS) into <w>, the copy's site built by its own generator (no Lake, nothing fetched), the example project copied
 # again by tests/gui/site-copy.sh (fresh site, trusted, <w>/proj), a fake toolchain in <w>/fake, and the content
@@ -269,12 +290,10 @@ PY
       done ;;
     figures)  # PILean's figures on a blueprint site (WebKit): pictures in both themes, the content policy, the
       # Source and theorem links, the poster for reduced motion, the Figures page, a generated PNG's image tab.
-      # APP_FLOWS_PILEAN: a PILean checkout whose example generator is built (verso/example: `lake build
-      # example-blueprint`); the checkout is copied (APFS), the copy's site built by that generator (no Lake,
-      # nothing fetched), the example project copied again by tests/gui/site-copy.sh (fresh site, trusted)
-      src="${APP_FLOWS_PILEAN:-}"; gen="verso/example/.lake/build/bin/example-blueprint"
-      if [ -z "$src" ] || [ ! -x "$src/$gen" ]; then
-        echo "app-flows: figures SKIP (APP_FLOWS_PILEAN names no PILean checkout with $gen built)"; continue; fi
+      # The PILean checkout (pilean_fixture: APP_FLOWS_PILEAN, at the pin, its example generator built by
+      # tests/gui/pilean-example.sh) is copied (APFS), the copy's site built by that generator (no Lake, nothing
+      # fetched), the example project copied again by tests/gui/site-copy.sh (fresh site, trusted)
+      src="$(pilean_fixture figures)" || { fail=1; continue; }
       w="$(mktemp -d /tmp/ideil-app-figures.XXXXXX)"; w="$(cd "$w" && pwd -P)"
       figures_site "$src" figures "$w" || continue
       run web_figures "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
@@ -283,10 +302,8 @@ PY
       # the picture and its files, the code section with the figure's declaration, the content policy refusing
       # nothing; then a generated PNG of a proved figure in an image tab: its source row says the standing the file
       # records (the file's own claim, not checked by IDEiL), offers the page, and `p` opens it (web_figurepage).
-      # The site as for the figures flow (APP_FLOWS_PILEAN, figures_site).
-      src="${APP_FLOWS_PILEAN:-}"
-      if [ -z "$src" ] || [ ! -x "$src/verso/example/.lake/build/bin/example-blueprint" ]; then
-        echo "app-flows: figurepage SKIP (APP_FLOWS_PILEAN names no PILean checkout with its example generator built)"; continue; fi
+      # The site as for the figures flow (pilean_fixture, figures_site).
+      src="$(pilean_fixture figurepage)" || { fail=1; continue; }
       w="$(mktemp -d /tmp/ideil-app-figurepage.XXXXXX)"; w="$(cd "$w" && pwd -P)"
       figures_site "$src" figurepage "$w" || continue
       run web_figurepage "$w/work" "IDEIL_ENGINE=off IDEIL_QUICKOPEN_IGNORED=show ELAN_HOME=$w/fake/elan IDEIL_TRUST=$w/trust" "$w/proj" && rm -rf "$w" ;;
