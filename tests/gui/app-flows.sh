@@ -453,7 +453,8 @@ PY
         if [ $st = sourcechanged ]; then
           # a source edited after the build, before the generator reads it: a stand-in generator appends a comment
           # to Demo/Basic.lean and runs the real one, so the site's record of that module's source differs from
-          # what was compiled; its nodes show ◌ and the words, and none of them a positive mark
+          # what was compiled; its nodes show ◌ and the words, and none of them a positive mark; IDEiL's build
+          # message says the replay's acceptance is the compiled build's, never the bare "accepted by both checkers"
           printf '#!/bin/sh\ncase "$1" in code-site) printf "\\n-- edited after the build\\n" >> "%s/Demo/Basic.lean" ;; esac\nexec "%s" "$@"\n' \
             "$w/proj" "$gen" > "$w/gen-edit.sh"; chmod +x "$w/gen-edit.sh"
           cat > "$w/work/web_replay.txt" <<'FLOW'
@@ -461,6 +462,9 @@ resize 1440 900 pt
 wait 1500
 menu Blueprint Open
 expect 240000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 message ~ kernel replay: both checkers accepted the compiled build (
+expect message ~ , not the sources: they changed since that build
+expect message !~ accepted by both checkers
 expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Dependency-Graph"]').length>0 = true
 web 1 eval (location.href=new URL('Dependency-Graph/',document.baseURI).href,'graph')
 expect 60000 page 1 js document.querySelectorAll('.bp_graph_canvas > svg g.node').length>0 = true
@@ -481,7 +485,8 @@ FLOW
           # the library lemma the solution uses turned into sorry after the build, and not built again (IDEiL builds
           # only the challenge, which does not import it): the compiled solution no longer says what the sources say,
           # so the headline is not compared and names the module, every node is ◌ (Demo.Basic changed, the solution
-          # imports it), and nothing on the site or in IDEiL's tabs, gutter or status line is a positive mark
+          # imports it), and nothing on the site or in IDEiL's tabs, gutter or status line is a positive mark; the
+          # build message says the replay's acceptance is the compiled build's, not the sources'
           sed -i '' 's/double n = n + n := Nat.two_mul n$/double n = n + n := by sorry/' "$w/proj/Demo/Basic.lean"
           grep -q ':= by sorry$' "$w/proj/Demo/Basic.lean" || { echo "app-flows: FAIL (replay importchanged: the edit was not made)"; fail=1; continue; }
           cat > "$w/work/web_replay.txt" <<'FLOW'
@@ -489,6 +494,9 @@ resize 1440 900 pt
 wait 1500
 menu Blueprint Open
 expect 240000 webtabs ~ 1 http://127.0.0.1:
+expect 20000 message ~ kernel replay: both checkers accepted the compiled build (
+expect message ~ , not the sources: they changed since that build
+expect message !~ accepted by both checkers
 expect 20000 page 1 js document.querySelectorAll('#toc a[href*="Project-Stats"]').length>0 = true
 web 1 eval (location.href=new URL('Project-Stats/',document.baseURI).href,'stats')
 expect 20000 page 1 count .bp_project_stats = 1

@@ -35,4 +35,12 @@ def read (dir : System.FilePath) : IO Ideil.UI.SiteMarks := do
     | some html => return Ideil.UI.SiteMarks.ofStatsPage (some html)
     | none => return unread
 
+/-- Whether the Project Stats page of the site served from `dir` says that sources differ from
+the build its kernel replay checked (`Ideil.UI.SiteMarks.sourcesChanged`); a page that is missing,
+too large or unreadable says nothing of it. -/
+def sourcesChanged (dir : System.FilePath) : IO Bool := do
+  match ← (try Ideil.Rt.IO.readUser (statsPage dir) pageMax catch _ => pure (.refused .dir)) with
+  | .ok b _ => return (String.fromUTF8? b).any Ideil.UI.SiteMarks.sourcesChanged
+  | _ => return false
+
 end Ideil.Project.SiteMarks

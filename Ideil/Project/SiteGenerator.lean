@@ -207,4 +207,23 @@ def replayNote (out : Output) : String :=
   match out.replay? with
   | some r => s!"; kernel replay: {r}"
   | none => ""
+
+/-- The start of the build message's clause (`replayNote`) when the generator's last line about
+its kernel replay is an acceptance in the form that says nothing of the sources ("accepted by both
+checkers, N constants"). -/
+def bareAcceptance : String := "; kernel replay: accepted by both checkers"
+
+/-- The build message's clause on the kernel replay (`replayNote`) as the generated site says it:
+when the site's Project Stats page says that sources differ from the build the checkers accepted
+(`sourcesChanged`, `Ideil.UI.SiteMarks.sourcesChanged`), an acceptance in the bare form
+(`bareAcceptance`) is said as the site says it: "both checkers accepted the compiled build (N
+constants), not the sources: they changed since that build or are not known to match it; build it
+again after an edit". Every other clause (a generator that qualifies its line itself, a rejection,
+no verdict) and every clause beside sources as built is kept as the generator wrote it. -/
+def qualifyReplay (note : String) (sourcesChanged : Bool) : String :=
+  if !sourcesChanged || !note.startsWith bareAcceptance then note else
+  let rest := ((note.drop bareAcceptance.length).copy.dropWhile (· == ',')).trimAscii.copy
+  let count := if rest.isEmpty then "" else s!" ({rest})"
+  s!"; kernel replay: both checkers accepted the compiled build{count}, not the sources: they \
+    changed since that build or are not known to match it; build it again after an edit"
 end Ideil.Project.SiteGenerator

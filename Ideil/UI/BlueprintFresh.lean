@@ -379,6 +379,20 @@ def ofStatsPage (html? : Option String) : SiteMarks :=
       if n == twoCheckerSchema then .twoChecker
       else .unknown s!"its Project Stats page has schema {n}, not {twoCheckerSchema}"
 
+/-- Whether the Project Stats page `html` says that sources differ from the build its kernel
+replay checked: its replay band lists modules whose source changed since the build or is not known
+to match it (an element of class `bp_stats_replay_source_changed`), or its replay summary marks
+its acceptance as the compiled build's (a `data-bp-replay-sources` attribute, or the value
+`changed` of `data-bp-replay`). Read from the page's start tags (`startTags`), never from a
+sentence; a page that says none of this is not read as changed. -/
+def sourcesChanged (html : String) : Bool :=
+  (startTags html).any fun (_, attrs) => attrs.any fun a =>
+    (a.name == "class" &&
+      (a.value.splitToList (fun c => c == ' ' || c == '\t' || c == '\n' || c == '\r' ||
+        c == '\x0c')).contains "bp_stats_replay_source_changed") ||
+    a.name == "data-bp-replay-sources" ||
+    (a.name == "data-bp-replay" && a.value == "changed")
+
 /-- The frame line of a web tab on a site with these marks (`none` for `twoChecker`). -/
 def note? : SiteMarks → Option String
   | .twoChecker => none

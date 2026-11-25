@@ -22,7 +22,9 @@ computed in the loaded environment (`ReplayRequest.run`, `ProjectStats.withKerne
 - `Ideil/Project/Build.lean`: a written blueprint's build, and what every generator IDEiL starts is given
   (`replayRecordEnv`, `replayCheckerEnv`, `replayRecordName`, `startWith`);
 - `Ideil/Project/SiteGenerator.lean`: the generator's progress lines and the build message's clause on the
-  replay (`replayPrefix`, `replayNote`).
+  replay (`replayPrefix`, `replayNote`, `qualifyReplay`);
+- `Ideil/Project/SiteMarks.lean`: what a generated site's Project Stats page says of its marks and of
+  sources that changed since the build (`read`, `sourcesChanged`).
 
 Every word a site shows, with the condition behind it, is in the review packet's `docs/proved/SITES.md`
 (headline verdicts, the band "Kernel replay", node marks, colours, counts). This note gives the design behind
@@ -242,7 +244,13 @@ limit, at Build: Cancel (`CodeSite.cancel`) and when IDEiL ends. While a site fr
 message line shows each of the generator's replay lines ("checking 59,247 constants (381 MiB, 57,135
 declaration records) with con-leche", "con-leche ran for 11 s, at most 461 MiB of memory", the same for
 `con-ron`, "accepted by both checkers, 59,247 constants"), and the build message ends with the last of them
-(`SiteGenerator.replayNote`).
+(`SiteGenerator.replayNote`). An acceptance is of the export of the compiled build: when the generated
+site's Project Stats page says that a source changed since that build or is not known to match it (its
+start tags: the band's list of such modules, `bp_stats_replay_source_changed`, or the summary's
+`data-bp-replay-sources`; `Ideil.UI.SiteMarks.sourcesChanged`), a last line in the bare form is said as
+the site says it: "both checkers accepted the compiled build (N constants), not the sources: they changed
+since that build or are not known to match it; build it again after an edit"
+(`SiteGenerator.qualifyReplay`). A generator that qualifies its own line is quoted as it wrote it.
 
 ## Alternatives considered
 

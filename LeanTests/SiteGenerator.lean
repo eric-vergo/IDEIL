@@ -132,6 +132,34 @@ private def output (check : Check) : IO Unit := do
       out.replay?.isNone && replayNote out == "" && replayNote replayed ==
         "; kernel replay: con-leche (Lean 4.36.0) rejected this build: (A.B)")
     s!"{replayed.replay?}"
+  -- an acceptance beside sources that changed since the build is the compiled build's: the build
+  -- message says so as the site does, never in the bare form; other clauses stay as written
+  let bare := "; kernel replay: accepted by both checkers, 9 constants"
+  let own := "; kernel replay: both checkers accepted the compiled build (9 constants), not the \
+    sources: they changed since that build (Demo.Basic in Demo/Basic.lean); build it again after \
+    an edit"
+  let rejected := "; kernel replay: con-leche (Lean 4.36.0) rejected this build: (A.B)"
+  check "replay: an acceptance beside changed sources is the compiled build's, not the bare form"
+    (qualifyReplay bare true == "; kernel replay: both checkers accepted the compiled build \
+      (9 constants), not the sources: they changed since that build or are not known to match \
+      it; build it again after an edit" &&
+      qualifyReplay bare false == bare && qualifyReplay own true == own &&
+      qualifyReplay rejected true == rejected && qualifyReplay "" true == "")
+    (qualifyReplay bare true)
+  -- the page's own record of changed sources, from its tags, never from a sentence
+  let band (attrs : String) : String :=
+    s!"<div class=\"bp_project_stats\" data-bp-schema-version=\"9\"><p class=\"bp_stats_lead\" \
+      data-bp-replay=\"accepted\">Accepted</p>{attrs}</div>"
+  check "replay: the stats page's record of sources that changed since the build"
+    (Ideil.UI.SiteMarks.sourcesChanged
+        (band "<div class=\"bp_stats_replay_source_changed\"><p>2 modules</p></div>") &&
+      Ideil.UI.SiteMarks.sourcesChanged (band "<p data-bp-replay=\"changed\">x</p>") &&
+      Ideil.UI.SiteMarks.sourcesChanged (band "<p data-bp-replay-sources=\"changed\">x</p>") &&
+      !Ideil.UI.SiteMarks.sourcesChanged (band "") &&
+      !Ideil.UI.SiteMarks.sourcesChanged
+        (band "<p>class=\"bp_stats_replay_source_changed\"</p>\
+          <!-- <div class=\"bp_stats_replay_source_changed\"> -->"))
+    ""
   check "output: the last 20 lines are kept"
     (out.tail.size == 20 && out.tail[0]! == "line 5" && replayed.tail.back? ==
       some "Kernel replay: con-leche (Lean 4.36.0) rejected this build: (A.B)") s!"{out.tail}"

@@ -6,6 +6,7 @@ import Ideil.Project.AutoBlueprint
 import Ideil.Project.CodeSiteStatements
 import Ideil.Project.BlueprintCache
 import Ideil.Project.SiteGenerator
+import Ideil.Project.SiteMarks
 import Ideil.Project.Build
 import Ideil.Project.Docs
 import Ideil.Project.JsonCap
@@ -36,7 +37,8 @@ folder for the project, `<AutoBlueprint.dir>/<projectDir>/`.
   `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`. It must know `code-site`; an older one is
   reported as such. The generator lays out and draws the dependency graph itself while it writes
   the site; the build message ends with the outcome of its kernel replay
-  (`SiteGenerator.replayNote`).
+  (`SiteGenerator.replayNote`), an acceptance said as the site says it when the site's Project
+  Stats page says that sources changed since the build (`SiteGenerator.qualifyReplay`).
 * **The project** (`AutoBlueprint.projectRoot`): the folder's Lake workspace root (a path
   package with its own lakefile inside a workspace is the workspace's); generation, `folder?`,
   `existing?` and `check` all answer for it and for the cache folder named after it.
@@ -715,6 +717,8 @@ where
       try replaceSite folder catch e =>
         return { ok := false, counts := g.counts,
                  message := s!"Blueprint: the new site could not replace the earlier one: {e}" }
+      -- an acceptance of a build whose sources changed since is said as the site says it
+      let replay := SiteGenerator.qualifyReplay replay (← SiteMarks.sourcesChanged (siteDir folder))
       let statements ← g.read.mapM fun p => return (p.toString, ← stampOf p)
       let rec_ : Record := { keys := entries.map fun e => (e.module.toString, e.key), inputs,
                              statements, generator := ← generatorId exe }
