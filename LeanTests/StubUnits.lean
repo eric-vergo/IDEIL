@@ -262,6 +262,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   PixelChrome.menus ck
   PixelChrome.find ck
   PixelChrome.overlays ck
+  PixelChrome.toastWrap ck  -- a long build message's toast at every width
   ChromePolish.run ck
   CellPagesPixel.run ck
   CellPagesPixel.infoTiming ck  -- a timing unit

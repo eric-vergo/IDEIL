@@ -344,9 +344,11 @@ tag := "notifications"
 %%%
 
 Messages — a file saved, a build finished, a command that cannot run here — appear as a
-notification at the bottom right of the window, with an icon for their kind. A notification stays
-until a newer one replaces it, {kbd}[Esc] in the editor clears it, or you press its close button;
-several can stack. The diagnostic at the cursor is not
+notification at the bottom right of the window, with an icon for their kind. A long message wraps
+onto as many lines as the window has room for above the status bar; in a window too short for all
+of it the last line ends with `…` and the notification's hover shows the whole message. A
+notification stays until a newer one replaces it, {kbd}[Esc] in the editor clears it, or you press
+its close button; several can stack. The diagnostic at the cursor is not
 repeated there: the error lens and the Problems tab show it.
 
 A question that needs an answer opens a dialog in the middle of the window: closing a tab with

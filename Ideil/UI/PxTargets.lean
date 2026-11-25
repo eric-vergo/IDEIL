@@ -233,12 +233,15 @@ def tooltip? (s : State) (l : Layout := layout s) : Option (String × PxRect) :=
   return ((tipOf s n).getD "", r)
 where
   /-- `tooltipText`, the status bar's engine item (its kept workers and their memory,
-  `EngineWorkers.hoverText`, several lines) and a tab's check state (`tabCheckTip`). -/
+  `EngineWorkers.hoverText`, several lines), a tab's check state (`tabCheckTip`) and a toast
+  whose lines do not hold its whole message (`PxDialog.toastFull?`). -/
   tipOf (s : State) (n : String) : Option String :=
     if n == "status:engine" then EngineWorkers.hoverText s
     else if n.startsWith "tab.check:2:" then
       (n.drop 12).toString.toNat?.bind (tabCheckTip s.inactiveLook)
     else if n.startsWith "tab.check:" then (n.drop 10).toString.toNat?.bind (tabCheckTip s)
+    -- a toast too long for the room it has: the whole message
+    else if n == "toast" || n.startsWith "toast:" then PxDialog.toastFull? s n
     -- the branch, which the hidden status bar showed
     else if n == "activity:scm" && !s.git.branch.isEmpty then
       some s!"Source Control\n⑂ {s.git.branch}"

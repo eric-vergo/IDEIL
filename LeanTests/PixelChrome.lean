@@ -8,6 +8,7 @@ import IdeilGui.Script
 import LeanTests.Support.Check
 import LeanTests.Support.Events
 import Ideil.UI.Panel
+import Ideil.Project.SiteGenerator  -- the build message's replay clause, for the toast
 
 /-!
 # Pixel chrome tests
@@ -531,6 +532,45 @@ def find (check : Check) : IO Unit := do
     ((PxFind.frame? s2).any fun (_, hs) =>
         (hs.get? .box).any (·.h == 64) && (hs.get? .replaceInput).isSome &&
           (hs.get? (.button .replaceAll)).isSome) ""
+
+/-- The build message with the replay clause beside changed sources (`qualifyReplay`, the longest
+message a blueprint build gives) as a toast at every window width: inside the window, wrapped,
+and whole where the window is tall enough; in a window too short for it, its last line ends with
+`…` and the toast's hover shows the whole message, inside the window. -/
+def toastWrap (check : Check) : IO Unit := do
+  let msg := "Blueprint generated from the code: 12 declarations in 3 modules; 10 Lean complete, \
+    2 with sorry" ++ Ideil.Project.SiteGenerator.qualifyReplay
+      "; kernel replay: accepted by both checkers, 1,509 constants" true
+  let words (t : String) : List String := (t.splitOn " ").filter (!·.isEmpty)
+  for (ww, wh) in [(1440, 900), (1100, 800), (800, 700), (600, 700), (420, 700), (1100, 160)] do
+    let s := { guiDocs ww wh #["/w/a.lean"] with message := msg }
+    let m := s.uiMetrics
+    let right : ChromeOp → Nat
+      | .rect x _ w .. | .stroke x _ w .. | .shadow x _ w .. => x + w
+      | .text x _ t sz .. => x + m.widthPt sz 400 t
+      | .icon _ x _ sz .. => x + sz
+      | _ => 0
+    let ops := PxDialog.toastOps s
+    let texts := ops.filterMap fun | .text _ _ t .. => some t | _ => none
+    let some (b, ls) := PxDialog.toast? s
+      | check s!"toast: the replay message's toast at {ww} × {wh}" false ""
+    let inside := ops.all (right · ≤ ww) && b.x + b.w ≤ ww && b.y + b.h ≤ wh
+    if wh ≥ 700 then
+      check s!"toast: the replay message at {ww} × {wh} is inside the window and shown whole, \
+          its qualification included (\"not the sources\")"
+        (inside && words (" ".intercalate texts.toList) == words msg &&
+          texts.all (!·.endsWith "…") && PxDialog.toastFull? s "toast" == none)
+        s!"{ops.map right} {texts}"
+    else
+      let s1 := { s with hoverPt := some (b.x + 40, b.y + b.h / 2), hoverSince := 0, nowMs := 2000 }
+      let tip := PxTargets.tooltipOps s1
+      let tipTexts := tip.filterMap fun | .text _ _ t .. => some t | _ => none
+      check s!"toast: the replay message in a {ww} × {wh} window: inside it, its last line ends \
+          with …, and its hover shows it whole, inside the window"
+        (inside && ls.size ≥ 1 && (ls.back?.any (·.endsWith "…")) &&
+          PxDialog.toastFull? s "toast" == some msg &&
+          words (" ".intercalate tipTexts.toList) == words msg && tip.all (right · ≤ ww))
+        s!"{ls} {tipTexts}"
 
 /-- The title bar, dialogs, the toast (element 11). -/
 def overlays (check : Check) : IO Unit := do

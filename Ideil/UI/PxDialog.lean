@@ -29,7 +29,8 @@ message); a body taller than that shows as many lines as fit, scrolls with the w
 **Messages**: the reducer's message line (`State.message`) becomes a notification toast at the
 bottom right (VS Code's toasts: 450 wide, 7 in from the right above the status bar,
 `notifications.background`, its border, radius 8, the shadow): the severity icon and the text,
-wrapped to 3 lines. The message row has no band; a diagnostic at the cursor is not repeated there
+wrapped onto as many lines as fit above the status bar (a message
+that needs more ends with `…` and the toast's hover shows it whole). The message row has no band; a diagnostic at the cursor is not repeated there
 (the error lens and the Problems panel show it, as in VS Code).
 -/
 
@@ -264,22 +265,20 @@ def severityOf (msg : String) : Severity :=
   if t.startsWith "error" || (t.splitOn "failed").length > 1 then .error
   else if t.startsWith "warning" then .warning else .info
 
-/-- The lines of a toast's message (greedy wrap by measured width, 3 lines at most). -/
-def toastLines (s : State) (msg : String) (tw : Nat) : Array String := Id.run do
+/-- The lines of a toast's message, each at most `tw` points wide: wrapped between words, a word
+wider than a line between its characters (`wrapPt`), `maxLines` lines at most (at least one). A
+message that needs more ends its last line with `…` (the toast's hover then shows it whole,
+`toastFull?`). Reads at most `maxLines × 400` characters of the message. -/
+def toastLines (s : State) (msg : String) (tw : Nat) (maxLines : Nat := 3) : Array String :=
   let m := s.uiMetrics
-  let words := (msg.map fun c => if c == '\n' then ' ' else c).splitOn " "
-  let mut lines : Array String := #[]
-  let mut cur := ""
-  for wd in words do
-    let t := if cur.isEmpty then wd else cur ++ " " ++ wd
-    if m.widthPt font 400 t ≤ tw || cur.isEmpty then cur := t
-    else
-      lines := lines.push cur
-      cur := wd
-  lines := lines.push cur
-  return if lines.size > 3 then
-    (lines.extract 0 2).push
-      (m.ellipsize font 400 (" ".intercalate (lines.extract 2 lines.size).toList) tw) else lines
+  let cap := max 1 maxLines
+  let head := (msg.take (cap * 400)).copy
+  let cut := head.length < msg.length
+  let ls := wrapPt m (head.map fun c => if c == '\n' then ' ' else c) tw
+  if ls.size ≤ cap && !cut then ls else
+  let rest := (" ".intercalate (ls.extract (cap - 1) ls.size).toList).trimAscii.copy
+  let last := m.ellipsize font 400 rest (tw - min tw (m.widthPt font 400 "…"))
+  (ls.extract 0 (cap - 1)).push (if last.endsWith "…" then last else last ++ "…")
 
 /-- How long an older (stacked) toast stays (VS Code purges toasts after a while). -/
 def stackMs : Nat := 10_000
@@ -291,7 +290,8 @@ def stackMinShown : Nat := 2000
 
 /-- Every toast, bottom up: the current message's (`none`) and the stacked older ones (`some i`, the
 newest first), each with its box, lines and message: 8 points apart, a close button
-each. -/
+each. The current message is wrapped onto as many lines as the room above the status bar holds
+(VS Code shows a notification's whole message); an older one onto 3 at most. -/
 def toasts (s : State) (l : Layout := layout s) :
     Array (PxRect × Array String × String × Option Nat) := Id.run do
   if s.dialog?.isSome then return #[]
@@ -307,13 +307,24 @@ def toasts (s : State) (l : Layout := layout s) :
     let (msg, t0) := s.toastStack[i]!
     if s.nowMs < t0 + stackMs then items := items.push (msg, some i)
   for (msg, i) in items do
-    let lines := toastLines s msg tw
+    -- the lines that fit between the title bar's 40 points and `bottom`
+    let room := (bottom - min bottom (40 + 22)) / 20
+    if room == 0 then break
+    let lines := toastLines s msg tw (if i.isNone then room else min 3 room)
     let h := max 42 (22 + lines.size * 20)
     if bottom < h + 40 then break
     out :=
       out.push ((⟨p.window.w - min p.window.w (w + 7), bottom - h, w, h⟩ : PxRect), lines, msg, i)
     bottom := bottom - h - 8
   return out
+
+/-- The whole message of the toast named `name` (`toast`, `toast:<i>`, as `targets` names them)
+when its lines do not show all of it (`toastLines` ended them with `…`): the toast's hover. -/
+def toastFull? (s : State) (name : String) (l : Layout := layout s) : Option String := do
+  let (_, lines, msg, _) ← (toasts s l).find? fun (_, _, _, i) =>
+    name == (match i with | none => "toast" | some i => s!"toast:{i}")
+  let shown := " ".intercalate lines.toList
+  if lines.back?.any (·.endsWith "…") && shown.length ≤ msg.length then some msg else none
 
 /-- The current message's toast: its box and lines (`none`: no message). -/
 def toast? (s : State) : Option (PxRect × Array String) :=
