@@ -332,12 +332,6 @@ opaque rlImagePut (key ext : @& String) (bytes : @& ByteArray) : IO Unit
 
 /-! ### The backend's state -/
 
-/-- The web views shown in the main window (id, then x y w h in points), for the scripted shots'
-composite. -/
-initialize webShown : IO.Ref (Array (Nat × Nat × Nat × Nat × Nat)) ← IO.mkRef #[]
-/-- The holes each docked web view's mask was last given (id, then x y w h in points, flattened),
-for the scripted shots' composite: the window shows through them, as on screen. -/
-initialize webHoles : IO.Ref (Array (Nat × Array Nat)) ← IO.mkRef #[]
 /-- A full-window shot requested this frame, by path; the shown web pages are drawn into it after
 `endFrame`. -/
 initialize shotPending : IO.Ref (Option String) ← IO.mkRef none
@@ -570,8 +564,8 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
       let px (v : Nat) : UInt32 := (v * k / 100).toUInt32
       -- the window shot as drawn, for the pages' holes (an overlay's box: the window shows there)
       let gl := s!"{p}.gl.png"
-      let holes ← webHoles.get
-      let shown ← webShown.get
+      let holes ← Probe.webHoles.get
+      let shown ← Probe.webShown.get
       let anyHole := holes.any fun (i, hs) => !hs.isEmpty && shown.any (·.1 == i)
       if anyHole then try IO.FS.writeBinFile gl (← IO.FS.readBinFile p) catch _ => pure ()
       for (i, x, y, w, h) in shown do
@@ -670,20 +664,22 @@ def backend (font : String := "") (chrome : Bool := true) : Backend where
   mathFonts := mathFontsDir
   webViewShow i url x y w h := do
     webTrace s!"show\t{i}\t{url}\t{x} {y} {w} {h}"
-    webShown.modify fun a => (a.filter (·.1 != i)).push (i, x, y, w, h)
+    Probe.webShown.modify fun a => (a.filter (·.1 != i)).push (i, x, y, w, h)
     rlWvShow i.toUInt32 url x.toUInt32 y.toUInt32 w.toUInt32 h.toUInt32
   webViewHide i :=
-    do webTrace s!"hide\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvHide i.toUInt32
+    do webTrace s!"hide\t{i}"; Probe.webShown.modify (·.filter (·.1 != i)); rlWvHide i.toUInt32
   webViewHoles i hs m := do
-    webHoles.modify fun a => (a.filter (·.1 != i)).push (i, hs)
+    Probe.webHoles.modify fun a => (a.filter (·.1 != i)).push (i, hs)
     rlWvHoles i.toUInt32 hs (if m then 1 else 0)
   webViewClose i := do
-    webTrace s!"close\t{i}"; webShown.modify (·.filter (·.1 != i))
-    webHoles.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
+    webTrace s!"close\t{i}"; Probe.webShown.modify (·.filter (·.1 != i))
+    Probe.webHoles.modify (·.filter (·.1 != i)); rlWvClose i.toUInt32
   webViewLoad i url := do webTrace s!"load\t{i}\t{url}"; rlWvLoad i.toUInt32 url
   webViewGo i v := do webTrace s!"go\t{i}\t{v}"; rlWvGo i.toUInt32 v
   webViewDetach i t url :=
-    do webTrace s!"detach\t{i}"; webShown.modify (·.filter (·.1 != i)); rlWvDetach i.toUInt32 t url
+    do
+      webTrace s!"detach\t{i}"; Probe.webShown.modify (·.filter (·.1 != i))
+      rlWvDetach i.toUInt32 t url
   webViewDock i := do webTrace s!"dock\t{i}"; rlWvDock i.toUInt32
   webViewEval i tag js := do webTrace s!"eval\t{i}\t{tag}"; rlWvEval i.toUInt32 js
   webViewSnapshot i p := rlWvSnapshot i.toUInt32 p

@@ -380,6 +380,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.PaneMath.scrollTiming ck  -- a timing unit: a scrolled frame's cost and the length
   LeanTests.MathEdges.run ck  -- the math preview at its edges (formulas where they meet the window)
   LeanTests.MathCost.run ck  -- what looking at a formula may cost
+  LeanTests.MathCost.linearTiming ck  -- a timing unit: work linear in its input
   DocsButton.run ck  -- the activity bar's Documentation item
   LeanTests.AutoBlueprintUi.run ck  -- Blueprint: Extract from Code
   LeanTests.CodeSiteUi.run ck  -- the generated blueprint site

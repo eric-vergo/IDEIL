@@ -643,7 +643,7 @@ the formulas laid out and rejected, and the ones drawn in the frame), `masks` (`
 refused R within caps`: the formula mask store), `store` (`ops N pool B dropped D cut C`: the frame's
 pixel-chrome store, ops dropped for want of room, formulas left out), `themeslot` (the theme designer's
 selection, as its probe line names it), `target <name>`, `filecount <path|$VAR> <text>`, `log <text>` (a
-web event line seen), `page <id> url|title|scrolly|win|findcount`, `page <id> text <css>`, `count <css>`,
+web event line seen), `webholes <id>` (the holes web view `id`'s mask was last given), `page <id> url|title|scrolly|win|findcount`, `page <id> text <css>`, `count <css>`,
 `attr <name> <css>`, `js <expr>`. `expect` reads the frame after the steps before it (it waits for a
 frame without injected events), so most `wait` guesses can go: write `menu Blueprint Open` then `expect
 20000 page 1 title = …`.

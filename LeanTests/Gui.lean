@@ -209,6 +209,7 @@ def fxFe1bOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option U
   ThDraw.runAll ck
   MathPreviewModel.run ck
   LeanTests.MathCost.run ck
+  LeanTests.MathCost.linearTiming ck
   LeanTests.MathEdges.run ck
   LeanTests.PaneMath.run ck
   LeanTests.MessageCaret.run ck
@@ -300,6 +301,7 @@ math back end's checks, alone, with the exit code; `none` otherwise. -/
 def mathCostOnly (r : IO.Ref Result) (ck : LeanTests.Support.Check) : IO (Option UInt32) := do
   if (← IO.getEnv "IDEIL_MATH_COST_ONLY").isNone then return none
   LeanTests.MathCost.run ck
+  LeanTests.MathCost.linearTiming ck
   LeanTests.MathEdges.run ck
   LeanTests.TexBackend.run ck
   LeanTests.PaneMath.run ck

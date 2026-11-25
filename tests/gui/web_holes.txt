@@ -15,6 +15,8 @@ menu View Dark 2026 Theme
 expect 5000 message ~ Color theme
 wait 300
 probe target toast
+# the toast's box is a hole in the page's mask
+expect 10000 webholes 1 != 0
 shot web_holes_toast.png
 # the page hidden behind the file's tab; the toast cleared there
 key C-1
@@ -23,6 +25,9 @@ key Esc
 expect 5000 message =
 key C-2
 expect 10000 kind = web 1
-wait 800
+# the page's mask given again without the toast's hole (a frame after the page was shown: under load
+# the frames come later than any fixed wait)
+expect 10000 webholes 1 = 0
+wait 300
 shot web_holes_after.png
 quit

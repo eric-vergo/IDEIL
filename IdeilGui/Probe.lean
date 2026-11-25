@@ -100,6 +100,8 @@ the text on screen, the named targets) instead of on pixels.
   `$NAME` takes that variable from the environment, the rest appended: `$IDEIL_TRUST.restricted`;
   `0` when missing).
 * `log <text>`: `true` once a web event line containing `text` was seen.
+* `webholes <id>`: how many holes web view `id`'s mask was last given (`0`: none; a scripted
+  shot shows the window through each).
 
 Script targets read here too: `mouse <kind> @text:<s>` / `@chrome:<s>` is the first cell showing
 `s` / the first chrome label containing it (`_` = space; `Loop.textTargets`).
@@ -127,6 +129,13 @@ initialize epoch : IO.Ref Nat ← IO.mkRef 0
 def bump : IO Unit := epoch.modify (· + 1)
 /-- The web event lines seen (`webViewPoll`), for `log`; the last 400. -/
 initialize webLines : IO.Ref (Array String) ← IO.mkRef #[]
+/-- The web views shown in the main window (id, then x y w h in points), for the scripted shots'
+composite. -/
+initialize webShown : IO.Ref (Array (Nat × Nat × Nat × Nat × Nat)) ← IO.mkRef #[]
+/-- The holes each docked web view's mask was last given (id, then x y w h in points, flattened),
+for the scripted shots' composite (the window shows through them, as on screen) and the
+`webholes <id>` probe. -/
+initialize webHoles : IO.Ref (Array (Nat × Array Nat)) ← IO.mkRef #[]
 
 /-- The window's appearance last set (`some true`: light; `Loop.present`): the title bar's and the
 web tabs'. -/
@@ -385,6 +394,10 @@ def probe (ask : Nat → String → String → IO Unit) (key : String) : IO Stri
     let t := " ".intercalate words
     let text ← try IO.FS.readFile path catch _ => pure ""
     return toString ((text.splitOn "\n").filter (·.contains t)).length
+  | ["webholes", id] =>
+    -- the holes web view `id`'s mask was last given (what a scripted shot punches through it)
+    let hs := (((← webHoles.get).find? (·.1 == id.toNat?.getD 0)).map (·.2)).getD #[]
+    return toString (hs.size / 4)
   | "log" :: words =>
     let t := " ".intercalate words
     return b2s ((← webLines.get).any (·.contains t))

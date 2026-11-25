@@ -518,13 +518,6 @@ private partial def wrapRef {α : Type} (w : Nat) (pad : α) (isSpace : α → B
   go #[] cs true
 
 private def linearChecks (check : Check) : IO Unit := do
-  -- the missing-advance bookkeeping
-  let (t2, _) ← ms fun _ => match TexMath.layout (cjk 1500) false with
-    | .ok l => l.missing.size | .error _ => 0
-  let (t8, n8) ← ms fun _ => match TexMath.layout (cjk 6000) false with
-    | .ok l => l.missing.size | .error _ => 0
-  check s!"linear: 6,000 distinct characters without an advance take about four times 1,500's \
-      ({t8} ms against {t2} ms)" (n8 == 6000 && t8 ≤ 8 * t2 + 40) s!"{n8}"
   -- the pane wrap: the same pieces as before, in time linear in the line
   let mut r := 12345
   let mut diff : Array Nat := #[]
@@ -541,6 +534,22 @@ private def linearChecks (check : Check) : IO Unit := do
         wrapRef w ' ' (· == ' ') s.toList 4 joined brk then diff := diff.push k
   check "linear: the pane wrap gives the pieces it gave before (300 generated lines with spaces, \
       joined runs and break places)" diff.isEmpty s!"{diff.extract 0 5}"
+  check "linear: the approximation of an ordinary root index is unchanged"
+    (Ideil.Lang.TexUnicode.approx "\\sqrt[3]{x} + \\sqrt[n]{y}" == "∛x + ⁿ√y")
+    (Ideil.Lang.TexUnicode.approx "\\sqrt[3]{x} + \\sqrt[n]{y}")
+
+/-- The timing unit: work that must stay linear in its input, measured as the time of an input four
+times as large against the time of the smaller one (at most 8 × plus 40 ms): the missing-advance
+bookkeeping of a formula, the wrap of a long line, the TeX approximation of nested root indices.
+Wall times, so it runs in the timing stage, under the timing lock. -/
+def linearTiming (check : Check) : IO Unit := do
+  -- the missing-advance bookkeeping
+  let (t2, _) ← ms fun _ => match TexMath.layout (cjk 1500) false with
+    | .ok l => l.missing.size | .error _ => 0
+  let (t8, n8) ← ms fun _ => match TexMath.layout (cjk 6000) false with
+    | .ok l => l.missing.size | .error _ => 0
+  check s!"linear: 6,000 distinct characters without an advance take about four times 1,500's \
+      ({t8} ms against {t2} ms)" (n8 == 6000 && t8 ≤ 8 * t2 + 40) s!"{n8}"
   let evalLine (n : Nat) : String := "[" ++ ", ".intercalate ((List.range n).map toString) ++ "]"
   let (w1, _) ← ms fun _ => (wrapLine 80 (evalLine 20000)).size
   let (w4, _) ← ms fun _ => (wrapLine 80 (evalLine 80000)).size
@@ -554,9 +563,6 @@ private def linearChecks (check : Check) : IO Unit := do
   check s!"linear: the TeX approximation of 40,000 nested root indices takes about four times \
       10,000's ({a4} ms against {a1} ms), of 40,000 nested `\\sqrt` {c4} ms"
     (a4 ≤ 8 * a1 + 40 && c4 < 2000) ""
-  check "linear: the approximation of an ordinary root index is unchanged"
-    (Ideil.Lang.TexUnicode.approx "\\sqrt[3]{x} + \\sqrt[n]{y}" == "∛x + ⁿ√y")
-    (Ideil.Lang.TexUnicode.approx "\\sqrt[3]{x} + \\sqrt[n]{y}")
 
 /-! ## 5. The layout cache follows a zoom -/
 
