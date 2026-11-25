@@ -9,7 +9,7 @@ documents' description of it, and try to break the claims rather than read them.
 here is why" is as useful as a counterexample.
 
 **Which tree.** This brief was checked against the tree whose git tree hash is
-`edbdbc457392eaa8bb6d7b71909c675870fc7796` (2,612 files). In the folder, `git rev-parse 'HEAD^{tree}'`
+`b6b774b7a2f147efea315721250602344f8b26d0` (2,615 files). In the folder, `git rev-parse 'HEAD^{tree}'`
 must print exactly that; if it prints anything else, say so at the top of your answer and review what
 you have. The commit id itself depends on the author and date given to the one commit and is named
 in the message that hands you the folder; the tree hash depends only on the files.
