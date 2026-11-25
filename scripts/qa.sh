@@ -163,8 +163,8 @@ if [ $FAILED -eq 0 ]; then
   # (scripts/home-leak-check.sh); its timing units in one stage, one after the other, each under the
   # machine-wide timing lock, a failure above load IDEIL_TIMING_MAX_LOAD (the core count) reported not comparable
   # a shard's bound: the costliest unit, the verdict oracle (LeanTests/VerdictOracle.lean: the real loop
-  # against stand-in engines, whose waits are real time), takes about 120 s alone on an idle machine and
-  # did not finish within 240 s beside the other 44 stages; the shard that claims it gets twice that
+  # against stand-in engines, whose waits are real time), takes about 120 s on an idle machine, half of
+  # an earlier 240 s bound that cut a shard off beside the other stages; the bound is twice that
   rm -rf "$GUI_CLAIMS"
   for k in $(seq 1 "$GUI_SHARDS"); do
     tstage "gui-$k" 480 bash scripts/home-leak-check.sh env IDEIL_TEST_SHARD="$k/$GUI_SHARDS" \
