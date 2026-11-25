@@ -102,7 +102,13 @@ update`.
    .lake/packages/VersoBlueprint fetch /Users/eric/Github/verso-blueprint <rev>` and check it out (`origin`
    stays the manifest's URL), set the revision in `lakefile.toml` and in `lake-manifest.json` (`rev` and
    `inputRev`), commit, then `lake build`, `lake build vbp` and `lake exe vbp build` (the site, with its kernel
-   replay). Nothing is fetched when every package is present.
+   replay). Nothing is fetched when every package is present. Check first that every folder of
+   `.lake/packages` is at the revision `/tmp/rok6/lake-manifest.json` names (`git -C .lake/packages/<name>
+   rev-parse HEAD` against each package's `rev`; the folder of `«verso-slides»` is `verso-slides`). Those
+   revisions are VersoBlueprint's own pins, not IDEiL's root ones: `pilean` `542cdfd7`, `leantex`
+   `be3eb1be`, `subverso` `4e04c61d` (IDEiL's `generator/` takes `pilean` and `subverso` at the same
+   revisions and `leantex` one commit later, `7af03d4b`), so a comparison with the root manifest shows
+   differences that are not a fault. Checked on 2026-11-25: every folder at its manifest revision.
 2. **`/tmp/ideil-pilean-example`**: the PILean checkout the `figures` and `figurepage` flows read
    (`APP_FLOWS_PILEAN`, whose default it is), at the root manifest's `pilean` revision, with its example's
    site generator built (`verso/example/.lake/build/bin/example-blueprint`; the example package's default
