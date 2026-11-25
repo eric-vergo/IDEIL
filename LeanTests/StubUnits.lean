@@ -83,6 +83,7 @@ import LeanTests.MathlibDocs
 import LeanTests.MenuTerminalRegressions
 import LeanTests.MenusMouse
 import LeanTests.MessageCaret
+import LeanTests.MessageCut
 import LeanTests.NoSettingsFolder
 import LeanTests.OutlineHelpScratch
 import LeanTests.OutlineSash
@@ -439,6 +440,7 @@ def all (r : IO.Ref Result) (ck : Check) (coreChecks : IO.Ref Result → IO Unit
   LeanTests.SymbolTiming.run ck  -- when Go to Symbol in Workspace asks and shows
   BuildVerifyTests.run ck  -- Help: Verify This Build: the command, the dialog, the check
   LeanTests.MessageCaret.run ck  -- the message and the caret drawn once
+  LeanTests.MessageCut.run ck  -- a message cut to its rows never leaves its positive half alone
   LeanTests.EngineStartMessages.run ck  -- what an engine says while it starts
   LeanTests.LookupPermit.run ck  -- a running Lake lookup asks its own permit
   LeanTests.NoSettingsFolder.run ck  -- a launch without a settings folder

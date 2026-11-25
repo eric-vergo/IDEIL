@@ -316,6 +316,7 @@ structure Toast where
   stack? : Option Nat
   /-- The lines are the whole message, wrapped (not its short form, not cut). -/
   whole : Bool
+  deriving Inhabited, Repr
 
 /-- Every toast, bottom up: the current message's (`none`) and the stacked older ones (`some i`, the
 newest first), each with its box, lines and message: 8 points apart, a close button

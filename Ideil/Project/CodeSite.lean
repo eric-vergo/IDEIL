@@ -241,6 +241,16 @@ structure Result where
   busy? : Option String := none
   deriving Inhabited, Repr
 
+/-- The message after a generation and its short form (`Result.message`, `Result.short`): the
+`note` (empty, or ending in "; "), "Blueprint generated from the code: " with `counts` (the
+declarations, modules and statements), the kernel replay's clause `replay` (`qualifyReplay`'s)
+and the comparison's `headline`; the short form, when the replay clause has one
+(`SiteGenerator.replayShort?`), is the note, "Blueprint generated; " and that clause's short
+form, which says its qualification first. -/
+def generatedMessage (counts replay headline : String) (note : String := "") : String × String :=
+  (s!"{note}Blueprint generated from the code: {counts}{replay}{headline}",
+    ((SiteGenerator.replayShort? replay).map (s!"{note}Blueprint generated; " ++ ·)).getD "")
+
 /-- How long the generator may run (`IDEIL_CODE_SITE_TIMEOUT_MS`, default fifteen minutes: the
 generator draws every view of the dependency graph and the neighbourhoods while it writes the
 site, which with the kernel replay took 497 s on PrimeNumberTheoremAnd's 2,866 declarations;
@@ -728,12 +738,9 @@ where
       discard <| ConfigDir.writeText (folder / "site.json") (toJson rec_).compress
       let unbuilt := if s.unbuilt.isEmpty then "" else s!", {s.unbuilt.size} modules not built"
       let note := (s.note?.map (· ++ "; ")).getD ""
-      return { ok := true, dir? := some (siteDir folder), counts := g.counts,
-               message := s!"{note}Blueprint generated from the code: {s.declarations} \
-                 declarations in {entries.size} modules{unbuilt}; {g.counts.line}\
-                 {replay}{headline}"
-               short := ((SiteGenerator.replayShort? replay).map
-                 (s!"{note}Blueprint generated; " ++ ·)).getD "" }
+      let (message, short) := generatedMessage s!"{s.declarations} declarations in \
+        {entries.size} modules{unbuilt}; {g.counts.line}" replay headline note
+      return { ok := true, dir? := some (siteDir folder), counts := g.counts, message, short }
 
 /-- Freshness of the generated site of the project `root` belongs to
 (`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not, as data

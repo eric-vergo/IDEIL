@@ -107,6 +107,7 @@ def exempt : Array (Command × String) := #[
   (.trustGrant, "hidden: the trust prompt's Trust button"),
   (.libraryAccept, "hidden: the Library dialogs' accept button"),
   (.showEngineWorkers, "palette; the engine status item's hover shows the same list"),
+  (.showLastMessage, "palette; a press on the terminal's message line; the toast's hover"),
   (.blueprintExtract, "palette; the generated site's entry point is Blueprint: Open"),
   (.blueprintCodeSite, "palette; Blueprint: Open opens it in a project without a Verso blueprint"),
   (.blueprintScaffold, "palette; it writes a new folder, from the generated site it reads"),
