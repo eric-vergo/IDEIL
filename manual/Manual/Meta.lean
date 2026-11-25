@@ -212,7 +212,8 @@ meta def buildIdentity : BlockCommandOf Unit
 
 /-- The HTML of a screenshot: a figure with one picture, or a dark and a light one of which the
 stylesheet shows the one that matches the page's theme (`shots/<name>-dark.png`,
-`shots/<name>-light.png`), and the caption. -/
+`shots/<name>-light.png`), and the caption. Every picture is loaded lazily: the variant of the
+other theme, hidden, is fetched only once its theme is on (the flow `docs` checks both themes). -/
 def shotHtml (name : String) (pair : Bool) (alt : String) (caption : Verso.Output.Html) :
     Verso.Output.Html :=
   open Verso.Output.Html in
