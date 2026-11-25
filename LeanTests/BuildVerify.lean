@@ -157,7 +157,8 @@ private def pure_ (check : Check) : IO Unit := do
   let nc : Report := { okReport with groups := okReport.groups.push sig }
   check "Verify: a match with a group not checked names it; never a plain \"matches\""
     (nc.ok && nc.headline == "This build matches its build manifests in what was checked; \
-      not checked here: Signature." && nc.short == "Verify This Build: 1 not checked, the rest matches" &&
+      not checked here: Signature." &&
+      nc.short == "Verify This Build: 1 not checked, the rest matches" &&
       okReport.short == "Verify This Build: matches") s!"{nc.headline} | {nc.short}"
   let slot := marker ++ ByteArray.mk (List.replicate slotBytes 35).toArray
   let code := "code".toUTF8 ++ slot ++ "tail".toUTF8

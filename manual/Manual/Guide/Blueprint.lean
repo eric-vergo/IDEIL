@@ -573,8 +573,8 @@ with a Verso blueprint too.
   script); a declaration's docstring in the formal column of the node
   view is left as TeX for the site's own KaTeX script, which renders it in the page from the site's
   folder (nothing is fetched from elsewhere). A theorem whose docstring is also its informal
-  statement therefore shows its formulas twice in the node view. The project's text is shown as text: HTML in it is
-  not run, and links go only to web and mail addresses.
+  statement therefore shows its formulas twice in the node view. The project's text is shown as
+  text: HTML in it is not run, and links go only to web and mail addresses.
 - *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint, laid out and
   drawn when the site is generated ({ref "blueprint-navigation"}[From the dependency graph]); a
   click opens the node view with the

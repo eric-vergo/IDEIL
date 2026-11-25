@@ -384,8 +384,9 @@ private def bombTexOf (leaf : Nat) : String :=
 lock (`LeanTests/Support/Units.lean`: one retry, not comparable above the load limit): the
 eviction scenarios within 10 s, the 270,000-token macros rejected within 1 s, the hover over the
 docstring of 270,000 glyphs at its first frame within 250 ms, `Laid.extent` at less than a fifth
-of the cost of making the ops, and a keystroke frame through the stub shell within 25 ms (with under 200 MiB more memory) in the editor, the preview, a hover and
-an infoview message with the review's formulas. Their functional halves are checks of `run`. -/
+of the cost of making the ops, and a keystroke frame through the stub shell within 25 ms (with
+under 200 MiB more memory) in the editor, the preview, a hover and an infoview message with the
+review's formulas. Their functional halves are checks of `run`. -/
 def costTiming (check : Check) : IO Unit := do
   -- the inputs are made from values read at run time, so that the work is done when measured
   let rs ← keep cResults
@@ -407,7 +408,8 @@ def costTiming (check : Check) : IO Unit := do
   let (tb, _) ← ms fun _ => match TexMath.layout hoverTex false with | .ok _ => 1 | .error _ => 0
   let (tp, _) ← ms fun _ =>
     match (LeAnTeX.parse hoverTex).result with | .ok t => t.size | .error _ => 0
-  let (t6, _) ← ms fun _ => match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
+  let (t6, _) ← ms fun _ =>
+    match TexMath.layout sixThousand false with | .ok _ => 1 | .error _ => 0
   IO.println s!"math cost: the 270,000-glyph formula laid out (and rejected) in {tb} ms, parsed \
     in {tp} ms; a formula of 6,000 glyphs laid out in {t6} ms"
   check s!"hover: a docstring whose formula expands to 270,000 glyphs reaches its first frame \

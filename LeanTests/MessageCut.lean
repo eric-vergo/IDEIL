@@ -206,7 +206,8 @@ private def recent (check : Check) : IO Unit := do
   -- a press on the message line opens it as well, the message on the line first
   let s5 := { s0 with cols := 80, rows := 24 }
   let l := layout s5
-  let (s6, _) := update s5 (.mouse { kind := .press, button := .left, col := 3, row := l.message.y })
+  let (s6, _) := update s5
+    (.mouse { kind := .press, button := .left, col := 3, row := l.message.y })
   check "recent messages: a press on the terminal's message line shows its message whole first"
     ((s6.dialog?.map (·.title)) == some "Recent Messages" &&
       (s6.dialog?.any fun d => has (flat (d.body.extract 0 12)) msg)) s!"{s6.dialog?.map (·.body)}"
@@ -227,7 +228,8 @@ private def others (check : Check) : IO Unit := do
       start := ⟨0, 0⟩, sel := ⟨0, 0⟩, stop := ⟨0, 1⟩ }
   check "others: a declaration's press with no second check: the short form says so first"
     (State.declStatusShort? d ==
-        some "theorem t: not checked by a second checker; no errors reported by Lean's elaborator" &&
+        some "theorem t: not checked by a second checker; no errors reported by Lean's \
+          elaborator" &&
       State.declStatusShort? { d with kernel := .verified } == none)
     s!"{State.declStatusShort? d}"
 

@@ -2082,7 +2082,8 @@ file := "Test-suites-and-harness"
   build: the message line says the checkers accepted the compiled build, not the sources, never the
   bare acceptance. Why not Lean: Python because it drives the real `ideil` binary through a
   pseudo-terminal from outside the process under test; that stack has no Lean equivalent in this
-  repository. Licence: Apache-2.0. Defines `generator`, `flat`, `ReplayMessageTest`.
+  repository. Licence: Apache-2.0. Defines `generator`, `flat`, `qualified`, `boxed`, `palette`,
+  `ReplayMessageTest`.
 
 : `tests/pty/test_folder_prompts.py` (code)
 
