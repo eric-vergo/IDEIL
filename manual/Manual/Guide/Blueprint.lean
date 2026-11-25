@@ -405,7 +405,7 @@ starting from its own built-in prelude; the replay accepts only when both accept
 have a time limit, each a memory limit (a quarter of the Mac's memory), and the file a size
 limit; a replay stopped at a limit makes the site say so, with the limit, never "proved". A
 project that uses a broad part of Mathlib has tens of thousands of constants to check: for
-Rokicki's constant (59,220 constants) the checkers took 17 s and 19 s, and the worker that loads
+Rokicki's constant (59,220 constants) the checkers took 14 s and 17 s, and the worker that loads
 and exports about half a minute, on an M2 Ultra. An unchanged project is not checked twice: the
 file is written again, and when it is byte for byte the one both checkers accepted before, the
 checkers are not run and the page says so. IDEiL passes no checker setting from its own
