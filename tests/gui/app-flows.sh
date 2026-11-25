@@ -483,6 +483,9 @@ expect page 1 js document.querySelectorAll('.bp_stats_replay .bp_stats_replay_ac
 expect page 1 js getComputedStyle(document.querySelector('.bp_stats_replay_summary'),'::before').content.includes('◌') = true
 expect page 1 js [...document.querySelectorAll('.bp_stats_replay, .bp_stats_replay *')].some(e=>getComputedStyle(e,'::before').content.includes('✓')||[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.includes('✓'))) = false
 expect page 1 js [...document.querySelectorAll('.bp_stats_replay, .bp_stats_replay *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
+# the band in view for the picture
+web 1 eval (document.querySelector('.bp_stats_replay').scrollIntoView({block:'start'}),'band')
+expect 5000 page 1 js (()=>{const r=document.querySelector('.bp_stats_replay_summary').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})() = true
 shot replay_sourcechanged_stats.png
 quit
 FLOW

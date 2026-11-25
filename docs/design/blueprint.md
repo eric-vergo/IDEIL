@@ -644,6 +644,12 @@ proved.
 - The extractor's statuses come from the imported data; they are not a kernel check (see
   `site-kernel-replay.md` for what is checked).
 - Of two modules declaring one name, the later is left out of the generated site with its importers.
+- Formulas typeset when the site is built (the generator's math fonts) replace the script renderer in the
+  informal statements, but not in a declaration's docstring shown in the formal column of a node view: the
+  generator leaves those as TeX for the site's own KaTeX script, which renders them in the page. A
+  theorem whose docstring is also its informal statement therefore shows its formulas twice in the node
+  view, once as the stored pictures and once rendered by KaTeX (from the site's own folder; nothing is
+  fetched from elsewhere). The flow `bundle-codesite` pins this as it is.
 - Create from Code leaves out private declarations and the project's TeX prelude; formulas using project
   macros need the prelude added by hand.
 - The sorry tracker is textual: a `sorry` produced by a macro is found only through the engine's report on

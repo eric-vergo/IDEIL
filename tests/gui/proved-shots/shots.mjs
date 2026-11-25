@@ -66,6 +66,8 @@ const ROWS = {
         ['m11-nochecker-graph.png', 'graph', 'graph'], ['m11-nochecker-summary.png', 'summary', 'summary']],
   M12: [['m12-forgeddep-headline.png', 'stats', 'headline'], ['m12-forgeddep-replay.png', 'stats', 'replay']],
   M13: [['m13-namesake-headline.png', 'stats', 'headline'], ['m13-namesake-replay.png', 'stats', 'replay']],
+  M20: [['m20-sourcechanged-headline.png', 'stats', 'headline'],
+        ['m20-sourcechanged-replay.png', 'stats', 'replay']],
 };
 const PAGES = { stats: 'Project-Stats/', graph: 'Dependency-Graph/', summary: 'Blueprint-Summary/' };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
