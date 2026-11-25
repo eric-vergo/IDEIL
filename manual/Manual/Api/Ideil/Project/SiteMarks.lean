@@ -34,3 +34,5 @@ tag := "api-Ideil.Project.SiteMarks-defs"
 {apiDecl Ideil.Project.SiteMarks.pageMax}
 
 {apiDecl Ideil.Project.SiteMarks.read}
+
+{apiDecl Ideil.Project.SiteMarks.sourcesChanged}

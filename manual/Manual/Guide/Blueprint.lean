@@ -532,8 +532,10 @@ In a project without a Verso blueprint, {cmd}[Blueprint: Open] opens a blueprint
 from the project's build: the declarations above, drawn by the verso-blueprint generator. The first
 open reads the build and generates the site (the message line says so, and while the generator's
 kernel replay runs it says what the replay is doing); later opens show it at once. The
-message line after generating ends with the replay's outcome, and {cmd}[Build: Cancel] stops a
-running generation together with its replay. {cmd}[Blueprint: Open Site Generated from Code]
+message line after generating ends with the replay's outcome; an acceptance beside a source that
+changed since the build, or is not known to match it, is said as the site says it: "both checkers
+accepted the compiled build (N constants), not the sources", never as a bare acceptance.
+{cmd}[Build: Cancel] stops a running generation together with its replay. {cmd}[Blueprint: Open Site Generated from Code]
 opens the generated site in any project, one
 with a Verso blueprint too.
 

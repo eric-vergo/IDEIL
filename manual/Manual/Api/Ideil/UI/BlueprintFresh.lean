@@ -77,4 +77,6 @@ tag := "api-Ideil.UI.BlueprintFresh-defs"
 
 {apiDecl Ideil.UI.SiteMarks.ofStatsPage}
 
+{apiDecl Ideil.UI.SiteMarks.sourcesChanged}
+
 {apiDecl Ideil.UI.SiteMarks.note?}
