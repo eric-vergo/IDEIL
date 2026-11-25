@@ -87,7 +87,8 @@ def dialogRun (run : Command → State → State × Array Cmd) (s : State) (a : 
       #[.io (.comparatorMigrate r true)])
 
 /-- Keys while a dialog is up: Left / Right / Tab (Shift-Tab) move the selection, Enter runs the
-selected button, Esc the cancel one, the dialog's own keys their button; everything else is
+selected button, Esc the cancel one, the dialog's own keys their button, Page Up / Page Down
+scroll a terminal body taller than the box (`Dialog.cellScrollMax`); everything else is
 swallowed (the dialog is modal). -/
 def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : Dialog) (k : Key)
     (m : Mods) : State × Array Cmd :=
@@ -99,12 +100,20 @@ def dialogKey (run : Command → State → State × Array Cmd) (s : State) (d : 
   | .left | .up => put (d.moveSel (-1))
   | .right | .down => put (d.moveSel 1)
   | .tab => put (d.moveSel (if m.shift then -1 else 1))
+  -- a terminal body taller than the box scrolls by its rows
+  | .pageDown | .pageUp =>
+    if s.isGui then (s, #[]) else
+    let mx := d.cellScrollMax s.cols s.rows
+    let page := max 1 ((d.rect s.cols s.rows).h - min (d.rect s.cols s.rows).h 3)
+    let t := if k == .pageDown then min mx (d.scroll + page) else d.scroll - min d.scroll page
+    put { d with scroll := t }
   | .enter | .char ' ' => s.dialogRun run d.selected
   | .esc => s.dialogRun run .cancel
   | _ => (s, #[])
 
 /-- The mouse while a dialog is up: a left press on a button runs it; the wheel scrolls a body
-taller than the box (the GUI, `PxDialog.scrollMax`) by its lines; everything else is swallowed,
+taller than the box (the GUI's `PxDialog.scrollMax`, the terminal's `Dialog.cellScrollMax`) by its
+lines; everything else is swallowed,
 except a press on the `×` of the very tab a close dialog is about, which closes it. Motion inside
 moves the selection to the button under the pointer. -/
 def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
@@ -130,7 +139,7 @@ def dialogMouse (run : Command → State → State × Array Cmd) (s : State) (m 
       | some i => some (s.openDialog { d with sel := i }, #[])
       | none => some (s, #[])
     | .wheelUp | .wheelDown =>
-      let mx := PxDialog.scrollMax s
+      let mx := if s.pxGeom.isSome then PxDialog.scrollMax s else d.cellScrollMax s.cols s.rows
       if mx == 0 then some (s, #[]) else
       let (n, s) := s.wheelRows .dialog m (s.wheelUnit (some PxDialog.lineH))
       some (s.openDialog { d with scroll := wheelTo (min d.scroll mx) n mx }, #[])

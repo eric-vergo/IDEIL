@@ -602,10 +602,10 @@ def updateCore (s : State) (e : Event) (fuel : Nat := 1) : State × Array Cmd :=
   | .app (.scaffoldAsk r d f) => (s.scaffoldAskMsg r d f, #[.redraw])  -- Create from Code
   | .app (.comparatorMigrated r a ok ls) => s.comparatorMigratedMsg r a ok ls  -- the migration
   -- the generated blueprint site
-  | .app (.codeSiteDone r ok refused m d) => s.codeSiteDoneMsg r ok refused m d
+  | .app (.codeSiteDone r ok refused m d sh) => s.codeSiteDoneMsg r ok refused m d sh
   | .app (.codeSiteChecked r verso d stale chs) => s.codeSiteCheckedMsg r verso d stale chs
   | .app (.codeSiteBusy r who) => s.codeSiteBusyMsg r who
-  | .app (.codeSiteProgress r l) => s.codeSiteProgressMsg r l
+  | .app (.codeSiteProgress r l sh) => s.codeSiteProgressMsg r l sh
   | .app (.treeScanned ps) => s.scanArrived ps  -- the workspace scan; a pending Go to File Enter
   | .app (.imageProbed id p info? why) => s.imageProbedMsg id p info? why  -- an image tab's file
   | .app (.imagesChanged cs) => s.imagesChangedMsg cs  -- image files changed on disk
@@ -685,6 +685,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := ThemePreview.kick s'; (s'', cmds ++ c)
   -- the designer's Check page: its report, the colour depth's job and view
   let (s', cmds) := let (s'', c) := ThemeCheck.kick s'; (s'', cmds ++ c)
+  -- the last message stays for Notifications: Show Last Message after the line is cleared
+  let s' := s'.noteLastMessage
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 /-- The step after a batch of events has been through `update` (both shells call it once per batch,

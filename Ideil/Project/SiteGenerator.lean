@@ -226,4 +226,26 @@ def qualifyReplay (note : String) (sourcesChanged : Bool) : String :=
   let count := if rest.isEmpty then "" else s!" ({rest})"
   s!"; kernel replay: both checkers accepted the compiled build{count}, not the sources: they \
     changed since that build or are not known to match it; build it again after an edit"
+
+/-- The short form of a clause on the kernel replay (`qualifyReplay`'s, or a line the generator
+printed, with or without `replayPrefix`) whose acceptance is the compiled build's: what qualifies
+it first, then the acceptance and its count ("kernel replay: sources changed since the build —
+only the compiled build was accepted (1,509 constants)"), so that no cut of it shows the
+acceptance without its qualification. `none` for every other clause: a bare acceptance beside
+sources as built, a rejection, a disagreement, no verdict, a progress line. -/
+def replayShort? (clause : String) : Option String := do
+  let has (pat : String) : Bool := (clause.splitOn pat).length > 1
+  let lead := "both checkers accepted the compiled build"
+  let body ← ["; kernel replay: ", replayPrefix, ""].findSome? fun p =>
+    if clause.startsWith (p ++ lead) then some (clause.drop (p.length + lead.length)).copy
+    else none
+  let count := if body.startsWith " (" then
+      s!" ({((body.drop 2).copy.takeWhile (· != ')')).copy})" else ""
+  let why :=
+    if has "they changed since that build or are not known to match it" then
+      "sources changed or not known to match the build — "
+    else if has "not the sources: they changed" then "sources changed since the build — "
+    else if has "not known to match" then "sources not known to match the build — "
+    else ""
+  return s!"kernel replay: {why}only the compiled build was accepted{count}"
 end Ideil.Project.SiteGenerator

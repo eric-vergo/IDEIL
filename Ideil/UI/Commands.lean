@@ -396,6 +396,9 @@ inductive Command where
   /-- Lean: Show Engine Workers: the workers kept for the open documents and their memory, on the
   message line (the engine item's hover in the GUI). -/
   | showEngineWorkers
+  /-- Notifications: Show Last Message: the last message the message line or a toast showed,
+  whole, in a dialog (a message too long for its rows is shown cut there). -/
+  | showLastMessage
   -- IDEiL's own presets, derived from its theme recipe (`ThemeRecipe.ideil`).
   /-- Preferences: IDEiL Dark Theme. -/
   | themeIdeilDark
@@ -480,7 +483,7 @@ def all : Array Command := #[
   helpDocs, helpAbout, helpVerifyBuild,
   copyLineUp, indentLines, outdentLines,
   trustManage, trustGrant,
-  showEngineWorkers,
+  showEngineWorkers, showLastMessage,
   themeIdeilDark, themeIdeilLight, themeFollowMac,
   importVsCodeTheme, exportVsCodeTheme,
   blueprintExtract,
@@ -684,6 +687,7 @@ def title : Command → String
   | trustManage => "Workspace: Manage Trust…"
   | trustGrant => "Workspace: Trust"
   | showEngineWorkers => "Lean: Show Engine Workers"
+  | showLastMessage => "Notifications: Show Last Message"
   | themeIdeilDark => "Preferences: IDEiL Dark Theme"
   | themeIdeilLight => "Preferences: IDEiL Light Theme"
   | themeFollowMac => "Preferences: Follow macOS Appearance"

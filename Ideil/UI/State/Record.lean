@@ -249,6 +249,13 @@ structure State where
   mode : Mode := .normal
   /-- Transient message for the message line (overrides the diagnostic). -/
   message : String := ""
+  /-- The short forms of recent messages, `(message, short form)`, the newest last, at most
+  `State.shortsMax`: the form a message whose meaning rests on a qualification is shown in when
+  it does not fit whole, the qualification first (`State.withMessageShort`, `State.shortOf?`). -/
+  messageShorts : Array (String × String) := #[]
+  /-- The last message that was not empty, kept after the message line is cleared, for
+  Notifications: Show Last Message (`State.noteLastMessage`). -/
+  lastMessage : String := ""
   /-- Pane visibility and sizes (the goals pane is `prefs.infoview`). -/
   prefs : LayoutPrefs := {}
   /-- Which pane gets the keys. -/

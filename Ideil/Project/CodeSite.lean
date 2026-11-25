@@ -229,6 +229,9 @@ structure Result where
   refused : Bool := false
   /-- One line for the message line. -/
   message : String
+  /-- The message's short form, its qualification first, when its kernel replay clause has one
+  (`SiteGenerator.replayShort?`); empty otherwise. -/
+  short : String := ""
   /-- The site's pages when there is a site. -/
   dir? : Option FilePath := none
   /-- How many declarations got an informal statement from each source. -/
@@ -728,7 +731,9 @@ where
       return { ok := true, dir? := some (siteDir folder), counts := g.counts,
                message := s!"{note}Blueprint generated from the code: {s.declarations} \
                  declarations in {entries.size} modules{unbuilt}; {g.counts.line}\
-                 {replay}{headline}" }
+                 {replay}{headline}"
+               short := ((SiteGenerator.replayShort? replay).map
+                 (s!"{note}Blueprint generated; " ++ ·)).getD "" }
 
 /-- Freshness of the generated site of the project `root` belongs to
 (`AutoBlueprint.projectRoot`): `none` when it is up to date, else why not, as data

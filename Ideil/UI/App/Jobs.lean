@@ -566,7 +566,8 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
       -- the generator's lines about its kernel replay, as they come
       let onLine (l : String) : IO Unit := do
         if l.startsWith Ideil.Project.SiteGenerator.replayPrefix then
-          pushStreamed (.app (.codeSiteProgress root l))
+          pushStreamed (.app (.codeSiteProgress root l
+            ((Ideil.Project.SiteGenerator.replayShort? l).getD "")))
       -- another running generation of the project: answered at once, the reducer asks again
       let gen := Ideil.Project.CodeSite.generate root force (onBusy := fun _ => pure false)
         (onLine := onLine)
@@ -574,7 +575,7 @@ def runJob (pf : Platform) (sh : Shell) (job : AppJob) : IO Shell := do
         catch e => pure { ok := false, message := s!"Blueprint: generating the site failed: {e}" }
       match r.busy? with
       | some who => return Event.app (.codeSiteBusy root who)
-      | none => return Event.app (.codeSiteDone root r.ok r.refused r.message r.dir?)
+      | none => return Event.app (.codeSiteDone root r.ok r.refused r.message r.dir? r.short)
     sh := { sh with jobs := sh.jobs.push t }
   | .codeSiteCancel root => try Ideil.Project.CodeSite.cancel root catch _ => pure ()
   | .codeSiteCheck root =>

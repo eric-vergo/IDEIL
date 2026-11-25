@@ -153,34 +153,54 @@ def gutterClickable (s : State) (col row : Nat) : Bool :=
         match s.gutterMarker? line with | some .progress => false | some _ => true | none => false)
   | none => false
 
-/-- The words of a declaration's status for the message line. An entry of kind `other` (what the
-engine found at a command that is no declaration: a constant no declaration owns, a command not
-seen) is named by its name alone (`declaration` when it has none). -/
-def declStatusText (d : UIDeclStatus) : String :=
+/-- A declaration's status in words: its name (an entry of kind `other`, what the engine found at a
+command that is no declaration, by its name alone, `declaration` when it has none), the
+elaborator's words, and the second check's words with the separator they follow (`none`: it adds
+nothing). -/
+def declStatusParts (d : UIDeclStatus) : String × String × Option (String × String) :=
   let st := match d.status with
     | .pending =>
       "elaborating" | .error => "error" | .sorry => "contains sorry" | .warning => "warning"
     | .accomplished => "no errors reported by Lean's elaborator" | .ok => "no errors reported"
   let k := match d.kernel with
-    | .verified => ", accepted by a second checker"
-    | .failed => ", rejected by the re-check" | .pending => ", second check pending"
-    | .fileRejected => ", not accepted: the re-check rejected this file"
+    | .verified => some (", ", "accepted by a second checker")
+    | .failed => some (", ", "rejected by the re-check")
+    | .pending => some (", ", "second check pending")
+    | .fileRejected => some (", ", "not accepted: the re-check rejected this file")
     | .notJudged =>
       let why := "; ".intercalate (d.unjudged.map UnjudgedKind.words).toList
-      s!"; not judged by con-leche: {why}, so only Lean's own kernel can have checked it"
+      some ("; ", s!"not judged by con-leche: {why}, so only Lean's own kernel can have checked it")
     | .notRun => match d.status with
-      | .accomplished | .ok => "; not checked by a second checker"
-      | _ => ""
+      | .accomplished | .ok => some ("; ", "not checked by a second checker")
+      | _ => none
   let head := if d.kind != "other" then s!"{d.kind} {d.name}"
     else if d.name.isEmpty then "declaration" else d.name
-  s!"{head}: {st}{k}"
+  (head, st, k)
 
-/-- A press on a declaration mark: its status; for `✗ ? !` also the Problems tab on its row. -/
+/-- The words of a declaration's status for the message line (`declStatusParts`): its name, the
+elaborator's words, then the second check's. -/
+def declStatusText (d : UIDeclStatus) : String :=
+  let (head, st, k) := declStatusParts d
+  s!"{head}: {st}{(k.map fun (sep, w) => sep ++ w).getD ""}"
+
+/-- The short form of `declStatusText d` (`State.withMessageShort`) when the second check
+qualifies or contradicts what the elaborator reported: the declaration, then the second check's
+words, then the elaborator's ("theorem t: not checked by a second checker; no errors reported by
+Lean's elaborator"), so a cut never shows the elaborator's words alone. `none` when a second
+checker accepted the declaration, or when the second check adds nothing. -/
+def declStatusShort? (d : UIDeclStatus) : Option String := do
+  if d.kernel == .verified then none
+  let (head, st, k) := declStatusParts d
+  let (_, w) ← k
+  return s!"{head}: {w}; {st}"
+
+/-- A press on a declaration mark: its status (with `declStatusShort?` as its short form); for
+`✗ ? !` also the Problems tab on its row. -/
 def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
   match Chrome.declShown s line with
   | none => (s, #[])
   | some d =>
-    let s := s.withMessage (declStatusText d)
+    let s := s.withMessageShort (declStatusText d) ((declStatusShort? d).getD "")
     if d.status == .error || d.status == .sorry || d.status == .warning || d.kernel == .failed then
       let s :=
         { s with build := { s.build with visible := true },

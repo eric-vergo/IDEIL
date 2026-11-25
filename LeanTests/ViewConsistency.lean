@@ -499,10 +499,10 @@ def pointPass (check : Check) : IO Unit := do
       s!"{d1.tabScrollPx?} {d0.tabScrollPx?}"
   -- a toast's close button
   let m0 := PixelHitPath.settle { PaneScroll.base with message := "Saved a.lean" }
-  match (PxDialog.toasts m0).find? (·.2.2.2.isNone) with
+  match (PxDialog.toasts m0).find? (·.stack?.isNone) with
   | none => check "view consistency point pass: the toast is shown" false ""
-  | some (box, _, _, _) =>
-    let (x, y) := (PxDialog.closeBox box).centre
+  | some t =>
+    let (x, y) := (PxDialog.closeBox t.box).centre
     let some m1 ← shellStep m0 (click x y) | check "view consistency point pass: a step" false ""
     check "view consistency point pass: a toast closed through the shell's step is gone"
       (m1.message.isEmpty && (PxDialog.toasts m1).isEmpty) s!"{m1.message}"

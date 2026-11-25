@@ -118,6 +118,12 @@ def rect (d : Dialog) (cols rows : Nat) : Rect :=
   let h := min (d.body.size + 3) rows
   ⟨(cols - w) / 2, (rows - h) / 2, w, h⟩
 
+/-- How far the terminal's dialog body scrolls (`scroll`): the body lines below the rows the box
+has for them (`rect`), 0 when it fits. -/
+def cellScrollMax (d : Dialog) (cols rows : Nat) : Nat :=
+  let h := (d.rect cols rows).h
+  d.body.size - min d.body.size (h - min h 3)
+
 /-- The buttons' cells on the last inner row, right-aligned: `(index, x, width)`. -/
 def buttonCells (d : Dialog) (rc : Rect) : Array (Nat × Nat × Nat) := Id.run do
   let ls := d.buttonLabels
@@ -160,7 +166,8 @@ def keyButton? (d : Dialog) (k : Key) : Option Nat :=
 
 /-- Draw the dialog into `rc`: the frame (`┌─┐│└┘` in the terminal; blank in the GUI, whose
 rounded outline is a `Deco.box`), the title on the top edge, the body, the buttons (the selected
-one in `popupSel`, the others in `accent`). -/
+one in `popupSel`, the others in `accent`). In the terminal a body taller than the box shows its
+lines from `scroll` on, and the last row shown ends with `…` while lines follow it. -/
 def draw (scr : Screen) (d : Dialog) (rc : Rect) (th : Theme) (gui : Bool) : Screen := Id.run do
   if rc.w < 6 || rc.h < 3 then return scr
   let mut scr := scr
@@ -176,8 +183,14 @@ def draw (scr : Screen) (d : Dialog) (rc : Rect) (th : Theme) (gui : Bool) : Scr
       scr := scr.set (rc.y + i) rc.x { ch := '│', style := border }
       scr := scr.set (rc.y + i) (rc.x + rc.w - 1) { ch := '│', style := border }
   scr := scr.putStr rc.y (rc.x + 2) s!" {d.title} " border (rc.w - 4)
+  let top := if gui then 0 else min d.scroll (d.body.size - min d.body.size (rc.h - 3))
   for i in [0:rc.h - 3] do
-    scr := scr.putStr (rc.y + 1 + i) (rc.x + 2) (d.body.getD i "") th.popup (rc.w - 4)
+    let ln := d.body.getD (top + i) ""
+    -- a body line below the last row shown: that row says so
+    let ln := if !gui && i + 1 == rc.h - 3 && top + i + 1 < d.body.size then
+        (if listWidth ln.toList + 1 ≤ rc.w - 4 then ln ++ "…" else ellipsize ln (rc.w - 5))
+      else ln
+    scr := scr.putStr (rc.y + 1 + i) (rc.x + 2) ln th.popup (rc.w - 4)
   let ls := d.buttonLabels
   for (i, x, w) in d.buttonCells rc do
     let st : Style :=

@@ -237,13 +237,13 @@ private def toasts (check : Check) : IO Unit := do
   let s2 := PxDialog.noteMessage { s1 with message := "Error: second", nowMs := 4000 }
   let ts := PxDialog.toasts s2
   check "toasts: a replaced message stays as a toast above the new one (stacked 8 apart)"
-    (ts.size == 2 && ts[0]!.2.2.2.isNone && ts[1]!.2.2.1 == "First message" &&
-     ts[1]!.1.y + ts[1]!.1.h + 8 == ts[0]!.1.y) s!"{ts.size}"
+    (ts.size == 2 && ts[0]!.stack?.isNone && ts[1]!.msg == "First message" &&
+     ts[1]!.box.y + ts[1]!.box.h + 8 == ts[0]!.box.y) s!"{ts.size}"
   check "toasts: each has a close codicon and targets toast.close / toast.close:0"
     (((PxDialog.toastOps s2).filter fun | .icon c _ _ 16 _ _ =>
                                           c == Codicon.cp "close" | _ => false).size == 2 &&
      (PxTargets.find? s2 "toast.close").isSome && (PxTargets.find? s2 "toast.close:0").isSome) ""
-  let cb := PxDialog.closeBox ts[0]!.1
+  let cb := PxDialog.closeBox ts[0]!.box
   let (s3, kept) :=
       PxDialog.toastEvents s2
       #[{ kind := .press, button := .left, col := 0, row := 0, pt := some cb.centre }]

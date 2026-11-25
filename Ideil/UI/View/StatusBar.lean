@@ -300,18 +300,50 @@ def maxMessageRows : Nat := 3
 /-- Message-line text colour (`Theme.dark`'s; kept for callers). -/
 def messageFg : Severity → Color := Theme.messageFgDefault
 
+/-- The rows the message line shows of a message whose text on one line is `full` (`more`: `full`
+is only the start of a longer message) in at most `cap` rows of `cols` cells, and the column they
+start at: right of column `x0` (a side bar on the left) once they take more than one row and
+`cols - x0 ≥ 20`, else 0. A message that fits is shown whole. One that does not is shown in its
+short form `short?` (`State.shortOf?`, which says its qualification first) when it has one; a
+text that still does not fit ends its last row with `…` (Notifications: Show Last Message shows
+the whole message). -/
+def messageRows (full : String) (more : Bool) (short? : Option String) (cols cap x0 : Nat) :
+    Nat × Array String :=
+  let cap := max 1 cap
+  let lay (t : String) : Nat × Array String :=
+    let ps := wrapLine cols t
+    if cap > 1 && ps.size > 1 && x0 > 0 && cols - min cols x0 ≥ 20 then
+      (x0, wrapLine (cols - x0) t)
+    else (0, ps)
+  let (x, ps) := lay full
+  if !more && ps.size ≤ cap then (x, ps) else
+  let (more, (x, ps)) := match short? with
+    | some sh => (false, lay (oneLine sh))
+    | none => (more, (x, ps))
+  if !more && ps.size ≤ cap then (x, ps) else
+  let n := min ps.size cap
+  let w := cols - min cols x
+  let tail := (ps.getD (n - 1) "").trimAsciiEnd.copy
+  let last := if Ideil.Term.listWidth tail.toList + 1 ≤ w then tail ++ "…"
+    else ellipsize tail (w - min w 1)
+  (x, (ps.extract 0 (n - 1)).push last)
+
 /-- Message line: a transient message, else the diagnostic at the cursor. A long message
 wraps onto up to 3 rows, growing upwards over the editor but never over the cursor's row, nor over
-a side bar on the left (it then wraps right of it). -/
+a side bar on the left (it then wraps right of it); one that does not fit is shown as
+`messageRows` says (its short form, else cut with `…`). -/
 def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let th := s.theme
   let cols := l.message.w
   let msgRow := l.message.y
   let mut scr := scr
-  let msg? : Option (String × Style) :=
+  -- the rows shown never take more than this much of a long message
+  let take := cols * (maxMessageRows + 2)
+  let msg? : Option (String × Bool × Option String × Style) :=
     if !s.message.isEmpty then
       let confirming := match s.mode with | .confirmQuit | .confirmClose _ => true | _ => false
-      some (oneLine (prefixOf s.message (cols * (maxMessageRows + 2))),
+      let t := prefixOf s.message take
+      some (oneLine t, t.utf8ByteSize < s.message.utf8ByteSize, s.shortOf? s.message,
         if confirming then th.confirm else {})
     else
       let cur := s.buf.cur
@@ -321,8 +353,8 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       let under (d : Diag) := d.covers cur.line cur.col ||
         (cur.col > 0 && d.covers cur.line (cur.col - 1))
       (ds.find? under <|> ds[0]?).map fun (d : Diag) =>
-        -- the rows shown never take more than this much of a long message
-        (s!"{d.severity.word}: {oneLine (prefixOf d.message (cols * (maxMessageRows + 2)))}",
+        let t := prefixOf d.message take
+        (s!"{d.severity.word}: {oneLine t}", t.utf8ByteSize < d.message.utf8ByteSize, none,
           ({ fg := th.messageFg d.severity } : Style))
   -- nothing to say and no room for `| F1 commands` in the status bar (or no status bar): a dim
   -- hint on the right of the message line, so the palette is discoverable at 80 columns; with
@@ -339,20 +371,18 @@ def drawMessage (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
       if let some c := s.tabCheckShown? s.active then
         if let some st := c.style? th then
           scr := scr.putStr msgRow (cols - min cols (w + 1)) c.mark st
-  if let some (text, st) := msg? then
-    let pieces := wrapLine cols text
+  if let some (text, more, short?, st) := msg? then
     let curRow := s.buf.cur.line - s.scrollLine
     -- with the find bar open the message keeps to its own row (the bar sits above it)
     -- and the editor keeps at least as many rows as the message covers
-    let rowsFor (ps : Array String) : Nat := if l.find.h > 0 then 1 else
-      max 1 (min (min (min ps.size maxMessageRows) (l.text.h - curRow)) ((l.text.h + 1) / 2))
+    let cap := if l.find.h > 0 then 1 else
+      max 1 (min (min maxMessageRows (l.text.h - curRow)) ((l.text.h + 1) / 2))
     -- a message on more than one row grows over the editor only: right of the side bar, whose
     -- last rows (the OUTLINE section's last symbols) it would hide
     let x0 := if l.sidebar.w > 0 && l.sidebar.x == 0 then min (l.sidebar.x + l.sidebar.w) cols
       else 0
-    let (x0, pieces) := if rowsFor pieces > 1 && x0 > 0 && cols - x0 ≥ 20 then
-        (x0, wrapLine (cols - x0) text) else (0, pieces)
-    let n := rowsFor pieces
+    let (x0, pieces) := messageRows text more short? cols cap x0
+    let n := max 1 (min pieces.size cap)
     for i in [0:n] do
       let row := msgRow + 1 + i - n
       if row == msgRow then scr := scr.fill row 0 cols Cell.blank

@@ -30,6 +30,19 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
+/-- Notifications: Show Last Message: the last message that was shown (`State.lastMessage`), whole,
+in a dialog with a Close button. In the GUI it is one body line, which the dialog wraps to its
+width; in the terminal it is wrapped here to the dialog's width (at most 76 columns), and a body
+taller than the terminal scrolls with Page Up / Page Down and the wheel (`Dialog.cellScrollMax`).
+-/
+def showLastMessage (s : State) : State × Array Cmd :=
+  let m := if s.message.isEmpty then s.lastMessage else s.message
+  if m.isEmpty then s.say "No message has been shown yet" else
+  let w := max 20 (min 76 (s.cols - min s.cols 6))
+  let body := if s.isGui then #[Ideil.Core.Text.oneLine m]
+    else wrapLine w (Ideil.Core.Text.oneLine m)
+  (s.openDialog { title := "Last Message", body, buttons := #[("Close", .cancel)] }, #[])
+
 /-- Quick-open items for the open documents: the tab name (with `*` when dirty) and the path. -/
 def openFileItems (s : State) : Array PickItem :=
   s.docs.zipIdx.map fun (d, i) =>
@@ -164,6 +177,7 @@ def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
     let s := s.modifyDoc fun d => { d with declStatus := none, declFresh := none }
     some (s.withMessage "Restarting engine", #[.restartEngine] ++ again)
   | .showEngineWorkers => some (s.withMessage (EngineWorkers.message s), #[])
+  | .showLastMessage => some s.showLastMessage
   | .build => some (s.withMessage "Building (lake build)", #[.build])
   | .cut => some (s.copySel true)
   | .copy => some (s.copySel false)

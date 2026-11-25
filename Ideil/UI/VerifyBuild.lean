@@ -193,12 +193,13 @@ def headline (r : Report) : String :=
     else s!"This build differs from its build manifests: {commas n} problem\
       {if n == 1 then "" else "s"}."
 
-/-- The message line's short form of the verdict. -/
+/-- The message line's short form of the verdict. A match with groups not checked here says that
+first ("1 not checked, the rest matches"), so a cut never leaves "matches" alone. -/
 def short (r : Report) : String :=
   if r.cancelled then "Verify This Build: cancelled"
   else if r.error?.isSome then "Verify This Build: could not verify"
   else if r.ok && !r.unchecked.isEmpty then
-    s!"Verify This Build: matches, {commas r.unchecked.size} not checked"
+    s!"Verify This Build: {commas r.unchecked.size} not checked, the rest matches"
   else if r.ok then "Verify This Build: matches"
   else s!"Verify This Build: differs ({commas r.problemCount})"
 

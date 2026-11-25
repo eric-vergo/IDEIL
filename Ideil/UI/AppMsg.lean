@@ -217,9 +217,10 @@ inductive AppMsg where
   | comparatorMigrated (root : System.FilePath) (apply ok : Bool) (lines : Array String)
   -- the generated blueprint site (`Ideil/UI/RunCodeSite.lean`)
   /-- `AppJob.codeSite root` finished: `ok`, refused by workspace trust, the message line's text,
-  and the site's pages when it was generated. -/
+  the site's pages when it was generated, and the message's short form (empty: none;
+  `Project.SiteGenerator.replayShort?`, `State.withMessageShort`). -/
   | codeSiteDone (root : System.FilePath) (ok refused : Bool) (message : String)
-      (dir? : Option System.FilePath)
+      (dir? : Option System.FilePath) (short : String := "")
   /-- `AppJob.codeSiteCheck root`: the project has a Verso blueprint (`verso`); its generated
   site's pages when there is one, why it is out of date (`none`: up to date), and the source files
   of the project's Comparator challenges (a save of one asks for a check). -/
@@ -229,8 +230,9 @@ inductive AppMsg where
   (`who` names it); this one did not start (`Ideil.Project.CodeSite.withGenerationLock`). -/
   | codeSiteBusy (root : System.FilePath) (who : String)
   /-- `AppJob.codeSite root`: a line the generator printed about its kernel replay while it runs
-  (`Project.SiteGenerator.replayPrefix`: its start, a module, its end). -/
-  | codeSiteProgress (root : System.FilePath) (line : String)
+  (`Project.SiteGenerator.replayPrefix`: its start, a module, its end), and the short form of
+  its clause when it has one (empty: none; `Project.SiteGenerator.replayShort?`). -/
+  | codeSiteProgress (root : System.FilePath) (line : String) (short : String := "")
   -- the theme designer's preview (`Ideil/UI/ThemePreview/Kick.lean`)
   /-- `AppJob.themeOwner`: the owner column of the visible scene `scene`, made for owner key
   `ownerKey`, with the real frame's shape digest `shape` (merged only into a map of that shape). -/

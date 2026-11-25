@@ -228,15 +228,19 @@ def codeSiteCancelRunning (s : State) : State × Array Cmd :=
     #[.io (.codeSiteCancel s.codeRoot), .redraw])
 
 /-- `AppMsg.codeSiteProgress`: while the site is generated, the message line says what the
-generator's kernel replay is doing (its start, each module, its end). -/
-def codeSiteProgressMsg (s : State) (root : System.FilePath) (line : String) :
-    State × Array Cmd :=
+generator's kernel replay is doing (its start, each module, its end); a line whose acceptance is
+the compiled build's comes with its short form (`short`), the qualification first. -/
+def codeSiteProgressMsg (s : State) (root : System.FilePath) (line : String)
+    (short : String := "") : State × Array Cmd :=
   if root.toString != s.codeRoot.toString || !s.codeView.generating then (s, #[]) else
-  (s.withMessage s!"Blueprint: generating the site from the compiled code; {line}", #[.redraw])
+  let pre := "Blueprint: generating the site"
+  (s.withMessageShort s!"{pre} from the compiled code; {line}"
+    (if short.isEmpty then "" else s!"{pre}; {short}"), #[.redraw])
 
-/-- `AppMsg.codeSiteDone`. -/
+/-- `AppMsg.codeSiteDone`: the message line says `message`, with its short form `short` (empty:
+none; `State.withMessageShort`). -/
 def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (message : String)
-    (dir? : Option System.FilePath) : State × Array Cmd :=
+    (dir? : Option System.FilePath) (short : String := "") : State × Array Cmd :=
   if root.toString != s.codeRoot.toString then (s, #[]) else
   let v := { s.codeView with generating := false, waiting? := none }
   if refused then s.withCode v |>.codeSiteTrustRefused (v.pending?.getD {}) else
@@ -251,7 +255,7 @@ def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (me
   else
   let dir := (dir?.map (·.toString)).getD v.dir
   let v := { v with dir, stale? := none }
-  let s := (s.withCode v).withMessage message
+  let s := (s.withCode v).withMessageShort message short
   -- a check found it stale, or a Build or Rebuild (force) came, while this ran: once more
   if v.again then s.generateCodeSite v.againForce message else
   match v.pending? with

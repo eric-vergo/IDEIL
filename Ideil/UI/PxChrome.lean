@@ -267,7 +267,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
 /-- The pixel overlays' boxes (find widget, toast, quick pick, menus, dialog): a native
 web view gets a hole there (`Backend.webViewHoles`), so no overlay is ever hidden under a page. -/
 def overlayRects (s : State) (l : Layout := layout s) : Array PxRect :=
-  ((PxFind.frame? s l).bind (·.2.get? .box)).toArray ++ (PxDialog.toasts s l).map (·.1) ++
+  ((PxFind.frame? s l).bind (·.2.get? .box)).toArray ++ (PxDialog.toasts s l).map (·.box) ++
   (PxPick.geo? s l).toArray.map (·.box) ++ (PxMenu.boxes s l).map (·.box) ++
     (PxDialog.geo? s l).toArray.map (·.box) ++
   PxHover.boxes s l ++ ((PxHelp.frame? s l).bind (·.2.get? .box)).toArray

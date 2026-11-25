@@ -119,6 +119,28 @@ def withMessage (s : State) (m : String) : State := { s with message := m }
 /-- A reducer step that only sets the message (no commands). -/
 def say (s : State) (m : String) : State × Array Cmd := (s.withMessage m, #[])
 
+/-- How many short forms `State.messageShorts` keeps (the current toast and the stacked ones). -/
+def shortsMax : Nat := 4
+
+/-- `s` with the message `m` and its short form `short`: the form the message line and a toast
+show when `m` does not fit whole in their rows (`shortOf?`). A message whose meaning rests on a
+qualification supplies one that says the qualification first, so a cut of the short form never
+leaves the positive half alone. An empty `short` sets the message only. -/
+def withMessageShort (s : State) (m short : String) : State :=
+  if short.isEmpty || m.isEmpty then s.withMessage m else
+  let ks := s.messageShorts.filter (·.1 != m) |>.push (m, short)
+  { s with message := m, messageShorts := ks.extract (ks.size - min ks.size shortsMax) ks.size }
+
+/-- The short form supplied with the message `m` (`withMessageShort`), if any. The text is
+compared only with entries of its byte length, and at most `shortsMax` of them. -/
+def shortOf? (s : State) (m : String) : Option String :=
+  (s.messageShorts.findRev? fun (f, _) => f.utf8ByteSize == m.utf8ByteSize && f == m).map (·.2)
+
+/-- `s` with `lastMessage` following a message that is not empty (`update` calls it after every
+event): what Notifications: Show Last Message shows after the message line was cleared. -/
+def noteLastMessage (s : State) : State :=
+  if s.message.isEmpty then s else { s with lastMessage := s.message }
+
 /-- With no settings folder (`settingsNote` says why), the note that `what` is kept only until
 IDEiL quits, once per run for each `what`: the note and `s` marked as having said it; `none` with a
 settings folder or once said. -/

@@ -297,7 +297,8 @@ def togglePause (s : State) : State :=
   let s := s.modifyDoc fun d => { d with info := { d.info with paused } }
   s.withMessage (if paused then "Infoview paused (‖ resumes)" else "Infoview resumed")
 
-/-- A left press on a chrome part; `none`: not on one. -/
+/-- A left press on a chrome part; `none`: not on one. A press on the terminal's message line while
+it shows a message shows that message whole (Notifications: Show Last Message). -/
 def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left ||
@@ -352,6 +353,9 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
           m.row .status, #[])
     | some .sorries => some (run .sorryTracker s)
     | none => none
+  -- the terminal's message line: its message whole (a long one is cut on the line)
+  | some .message =>
+    if s.isGui || s.message.isEmpty then none else some (run .showLastMessage s)
   | some .infoview =>
     if !c.infoButtons then none else
     match RunInfoview.rowUnder s m.col m.row m.nextRow with
