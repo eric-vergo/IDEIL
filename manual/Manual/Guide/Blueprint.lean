@@ -535,8 +535,8 @@ kernel replay runs it says what the replay is doing); later opens show it at onc
 message line after generating ends with the replay's outcome; an acceptance beside a source that
 changed since the build, or is not known to match it, is said as the site says it: "both checkers
 accepted the compiled build (N constants), not the sources", never as a bare acceptance.
-{cmd}[Build: Cancel] stops a running generation together with its replay. {cmd}[Blueprint: Open Site Generated from Code]
-opens the generated site in any project, one
+{cmd}[Build: Cancel] stops a running generation together with its replay.
+{cmd}[Blueprint: Open Site Generated from Code] opens the generated site in any project, one
 with a Verso blueprint too.
 
 - *Home* says what the site covers and lists the modules that are not built yet.

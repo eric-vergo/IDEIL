@@ -35,7 +35,7 @@ seen locally (from the last fetch each checkout made; no fetch was made to write
 
 | Repository | Local path | Trunk | Head (origin, as known locally) | What it is |
 |---|---|---|---|---|
-| IDEiL | `IDEIL` | `claude/ideil-research-scope-az6yia` | the commit of this file | the IDE (private) |
+| IDEiL | the main checkout | `claude/ideil-research-scope-az6yia` | the commit of this file | the IDE (private) |
 | LeAnTeX | `LeAnTeX` | `main` | `be3eb1be`; IDEiL pins `7af03d4b`, one commit on top of it, held in the package folders | TeX renderer in Lean |
 | PILean | `PILean` | `main` | `e2e6f177` (IDEiL's pin) | image library in Lean, with `verso/` (the Verso adapters), `verso/manual`, `verso/example`, `leantex/`, `mathlib/` |
 | verso (fork) | `verso` | `release/v4.36.0` | `94cea086` (IDEiL's pin) | the documentation tool |
