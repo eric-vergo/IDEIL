@@ -284,7 +284,9 @@ tag := "blueprint-stats-sections"
 
 The bars use the dependency graph's status colours, and each status also has its own pattern and
 its count written out, so colour is never the only signal. The page follows the site's light or
-dark appearance and fits a phone's width. It is plain HTML and CSS and runs no script.
+dark appearance and fits a phone's width. Its bars, patterns and counts are plain HTML and CSS
+and need no script; the page carries the site's common scripts (search, the theme switch) like
+every other page.
 
 ## The Headline and the Comparator Challenge
 %%%
@@ -566,7 +568,12 @@ with a Verso blueprint too.
   with math (`$…$`). Under the statement a line names that source and says that nothing compared
   it with the Lean statement ("Informal statement from the docstring · not checked against the
   Lean statement"). A declaration without one shows Lean at full width. The message line after
-  generating counts the statements per source. The project's text is shown as text: HTML in it is
+  generating counts the statements per source. The informal statement's formulas are typeset by
+  the generator when the site is built (one it does not accept is left to the page's KaTeX
+  script); a declaration's docstring in the formal column of the node
+  view is left as TeX for the site's own KaTeX script, which renders it in the page from the site's
+  folder (nothing is fetched from elsewhere). A theorem whose docstring is also its informal
+  statement therefore shows its formulas twice in the node view. The project's text is shown as text: HTML in it is
   not run, and links go only to web and mail addresses.
 - *Dependency Graph*: the nodes in a box per module, coloured as on any blueprint, laid out and
   drawn when the site is generated ({ref "blueprint-navigation"}[From the dependency graph]); a
