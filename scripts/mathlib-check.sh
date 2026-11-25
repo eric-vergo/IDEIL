@@ -86,14 +86,14 @@ name = "Check"
 globs = ["Check.+"]
 EOF
   t0=$(now)
-  (cd "$DIR" && lake update 2>&1 | tail -5) || { echo "mathlib-check: lake update failed" >&2; exit 1; }
+  (cd "$DIR" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" update 2>&1 | tail -5) || { echo "mathlib-check: lake update failed" >&2; exit 1; }
   SETUP_ROWS+=("lake update: $(since "$t0") s")
   say "lake update: $(since "$t0") s"
 fi
 if [ ! -f "$DIR/.lake/packages/mathlib/.lake/build/lib/lean/Mathlib/Logic/Function/Basic.olean" ] ||
    [ ${#SETUP_ROWS[@]} -gt 0 ]; then
   t0=$(now)
-  (cd "$DIR" && lake exe cache get 2>&1 | tail -5) || { echo "mathlib-check: cache get failed" >&2; exit 1; }
+  (cd "$DIR" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe cache get 2>&1 | tail -5) || { echo "mathlib-check: cache get failed" >&2; exit 1; }
   SETUP_ROWS+=("lake exe cache get: $(since "$t0") s")
   say "lake exe cache get: $(since "$t0") s"
 fi

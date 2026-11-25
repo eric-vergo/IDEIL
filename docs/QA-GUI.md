@@ -257,9 +257,11 @@ No suite depends on the toolchain `elan default` names (`docs/design/testing.md`
 - `scripts/env.sh`, which `scripts/home-isolate.sh` sources (Python: `home_isolate.pin_toolchain`,
   called by `isolate()`), reads the checkout's `lean-toolchain` and puts that toolchain's `bin` (in
   `ELAN_HOME`, by default the real home's `.elan`, `IDEIL_REAL_HOME`; exported as
-  `IDEIL_SUITE_TOOLCHAIN_DIR`) first on PATH, elan's proxies after it. elan is not asked, so a bare
-  `lean` or `lake` in a suite is IDEiL's toolchain wherever it runs. **A new test needs nothing** as
-  long as its script goes through that set-up.
+  `IDEIL_SUITE_TOOLCHAIN_DIR`) first on PATH, elan's proxies after it. elan is not asked. A script
+  that runs under a scratch HOME (it sources `home-isolate.sh`, imports `home_isolate` or the pty
+  harness, or sets `HOME=` on a command) still runs no bare `lean` or `lake`: it names the pinned
+  toolchain's own, `"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake"` (Python:
+  `os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"]`), also in a stage runner's or `bash -c`'s command.
 - **The set-up fails closed**: when the pinned toolchain is not installed, `env.sh` returns status 1
   and its Python twin raises `RuntimeError`, with elan's proxies taken off PATH, so a missing toolchain
   stops the suite instead of being downloaded.

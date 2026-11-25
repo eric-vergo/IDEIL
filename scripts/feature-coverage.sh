@@ -17,8 +17,7 @@ set -u
 source "$(dirname "${BASH_SOURCE[0]}")/home-isolate.sh"  # HOME is a scratch directory
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
-lake="${LAKE:-${ELAN_HOME:-$HOME/.elan}/bin/lake}"
-command -v "$lake" >/dev/null 2>&1 || lake=lake
+lake="${LAKE:-$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake}"  # the pinned toolchain's own (scripts/env.sh)
 "$lake" build --wfail ideil-features >/dev/null 2>&1 || { "$lake" build --wfail ideil-features 2>&1 | tail -20; echo "feature-coverage: FAIL (build)"; exit 1; }
 dump="$(mktemp /tmp/ideil-features.XXXXXX)"
 trap 'rm -f "$dump"' EXIT

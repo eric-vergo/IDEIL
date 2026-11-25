@@ -249,7 +249,7 @@ generator_problems() {
        "$(python3 -I scripts/build-manifest.py normal generator/.lake/build/lib/libideil_vbp.dylib)" ]; then
     echo "libideil_vbp.dylib differs from generator/.lake/build/lib/libideil_vbp.dylib"
   fi
-  "$1/Contents/MacOS/ideil-engine-rt" "$(lean --print-prefix)/lib/lean" "$lib" --help 2>&1 | grep -q 'vbp code-site' \
+  "$1/Contents/MacOS/ideil-engine-rt" "$("$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --print-prefix)/lib/lean" "$lib" --help 2>&1 | grep -q 'vbp code-site' \
     || echo "ideil-engine-rt does not run libideil_vbp.dylib's code-site on the installed toolchain"
   for f in SubVerso-Apache-2.0.txt=subverso/LICENSE Verso-Slides-Apache-2.0.txt=verso-slides/LICENSE \
       Illuminate-Apache-2.0.txt=illuminate/LICENSE MD4Lean-MIT.txt=MD4Lean/LICENSE md4c-MIT.txt=MD4Lean/md4c/LICENSE.md \
@@ -365,7 +365,7 @@ sign="${CODESIGN_IDENTITY:-${IDEIL_SIGN_IDENTITY:--}}"  # a stable identity keep
 
 if [ "$only" = 0 ]; then
 echo "== lake build $gui_exe $tui_exe (the $flavour build)"
-lake build "$gui_exe" "$tui_exe"
+"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "$gui_exe" "$tui_exe"
 dylib="$(otool -L ".lake/build/bin/$gui_exe" | awk '/libraylib/ { print $1 }')"
 base=""
 if [ -n "$dylib" ]; then
@@ -388,7 +388,7 @@ printf 'APPL????' >"$app/Contents/PkgInfo"
 # IDEiL's pictures, drawn by PILean at build time (ideil-art): the iconset packed by iconutil, the
 # Welcome mark and the drawn file icons from the build folder (lake targets ideil-art-logo, -icons)
 echo "== lake build ideil-art ideil-art-logo ideil-art-icons (the pictures, drawn by PILean)"
-lake build ideil-art ideil-art-logo ideil-art-icons || { echo "FAIL: ideil-art"; exit 1; }
+"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-art ideil-art-logo ideil-art-icons || { echo "FAIL: ideil-art"; exit 1; }
 art_tmp="$(mktemp -d /tmp/ideil-bundle-art.XXXXXX)"
 .lake/build/bin/ideil-art iconset "$art_tmp/IDEiL.iconset" || { echo "FAIL: ideil-art iconset"; exit 1; }
 iconutil -c icns "$art_tmp/IDEiL.iconset" -o "$app/Contents/Resources/IDEiL.icns" \
@@ -440,7 +440,7 @@ fi
 # running program first (Contents/MacOS); without it the editor falls back to the embedded
 # engine with a message.
 echo "== lake build ideil-engine (worker)"
-lake build ideil-engine
+"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine
 cp .lake/build/bin/ideil-engine "$macos/ideil-engine"
 bash scripts/identity.sh stamp "$macos/ideil-engine" "$id"
 if otool -L "$macos/ideil-engine" | grep -q /opt/homebrew; then
@@ -450,7 +450,7 @@ codesign --force --sign "$sign" "$macos/ideil-engine"
 # the shared-runtime worker (the supervised engine's default): its launcher and the
 # engine library, stamped with the identity (`ideil-engine-rt <lib dir> <library> --version`)
 echo "== lake build ideil-engine-rt ideil-engine-lib (the shared-runtime worker)"
-lake build ideil-engine-rt ideil-engine-lib
+"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine-rt ideil-engine-lib
 cp .lake/build/bin/ideil-engine-rt "$macos/ideil-engine-rt"
 cp .lake/build/lib/libideil_engine.dylib "$fw/libideil_engine.dylib"
 bash scripts/identity.sh stamp "$fw/libideil_engine.dylib" "$id"
@@ -532,7 +532,7 @@ if [ "$test" = 1 ]; then
     ids+=("$(basename "$b")")
   done
   # the shared-runtime worker on the installed toolchain's runtime
-  rtlib="$(lean --print-prefix)/lib/lean"
+  rtlib="$("$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --print-prefix)/lib/lean"
   v="$("$macos/ideil-engine-rt" "$rtlib" "$fw/libideil_engine.dylib" --version 2>/dev/null || true)"
   [ "$v" = "IDEiL $id" ] || { echo "   FAIL: ideil-engine-rt + libideil_engine.dylib --version: '$v'"; exit 1; }
   ids+=("libideil_engine.dylib")

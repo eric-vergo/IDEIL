@@ -60,7 +60,8 @@ def lake_build(root):
     """Run `lake build` in `root` (up to 120 s) and return the completed process; a non-zero exit is
     expected.
     """
-    return subprocess.run(["lake", "build"], cwd=root, capture_output=True, text=True, timeout=120)
+    lake = os.path.join(os.environ["IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake")  # the pinned toolchain's
+    return subprocess.run([lake, "build"], cwd=root, capture_output=True, text=True, timeout=120)
 
 
 class _Project:

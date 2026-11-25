@@ -81,7 +81,7 @@ if [ "$gen" = 1 ]; then
   for p in "$src"/generator/.lake/packages/*; do rm -rf "$p/.lake/build"; done
 fi
 echo "== build in $src (HOME=$home)"
-(cd "$src" && HOME="$home" LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" lake build "${TARGETS[@]}" 2>&1 | tail -1)
+(cd "$src" && HOME="$home" LEAN_NUM_THREADS="${LEAN_NUM_THREADS:-8}" "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build "${TARGETS[@]}" 2>&1 | tail -1)
 if [ "$gen" = 1 ]; then
   echo "== the generator in $src (HOME=$home)"
   (cd "$src" && IDEIL_REAL_HOME="${IDEIL_REAL_HOME:-$HOME}" HOME="$home" bash scripts/generator-build.sh 2>&1 | tail -1)

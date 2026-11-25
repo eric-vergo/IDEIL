@@ -69,9 +69,9 @@ section "environment"
 t0=$(now); envbad=(); envwarn=()
 have elan && echo "   elan: $(elan --version 2>&1 | head -1)" || envbad+=("elan missing (curl https://elan.lean-lang.org/elan-init.sh -sSf | sh)")
 if have lean; then
-  v="$(lean --version 2>&1)"; echo "   lean: $v"
+  v="$("$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --version 2>&1)"; echo "   lean: $v"
   case "$v" in *"4.36.0"*) ;; *) envbad+=("lean is not 4.36.0 (elan toolchain install leanprover/lean4:v4.36.0)") ;; esac
-  pfx="$(lean --print-prefix 2>/dev/null)"
+  pfx="$("$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --print-prefix 2>/dev/null)"
   [ -x "$pfx/bin/con-leche" ] || envwarn+=("toolchain lacks bin/con-leche (check badge reads unavailable)")
 else envbad+=("lean not on PATH"); fi
 have lake || envbad+=("lake not on PATH")
@@ -93,7 +93,7 @@ else record environment FAIL "$(elapsed "$t0")" "${#envbad[@]} missing"; fi
 # ------------------------------------------------------------------ 2. build
 section "lake build --wfail"
 t0=$(now)
-if lake build --wfail >"$LOG/build.log" 2>&1 && lake build --wfail ideil-engine >>"$LOG/build.log" 2>&1; then
+if "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail >"$LOG/build.log" 2>&1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-engine >>"$LOG/build.log" 2>&1; then
   record "lake build --wfail" PASS "$(elapsed "$t0")" "$(grep 'Build completed' "$LOG/build.log" | head -1)"
 else
   tail -20 "$LOG/build.log"

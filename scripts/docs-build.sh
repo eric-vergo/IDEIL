@@ -227,7 +227,7 @@ else
   highlight || { echo "docs-build: FAIL (highlighted sources)"; exit 1; }
   # the logo the manual shows, drawn by PILean into the root's build folder (IdeilArt)
   echo "== lake build ideil-art-logo (the manual's logo)"
-  lake build ideil-art-logo >/dev/null || { echo "docs-build: FAIL (lake build ideil-art-logo)"; exit 1; }
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-art-logo >/dev/null || { echo "docs-build: FAIL (lake build ideil-art-logo)"; exit 1; }
   echo "== lake build (manual/)"
   log="$(mktemp /tmp/ideil-docs-build.XXXXXX)"
   if ! (cd manual && "${ELAN_HOME:-$HOME/.elan}/bin/lake" build) >"$log" 2>&1; then

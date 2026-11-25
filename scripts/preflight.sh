@@ -38,9 +38,9 @@ fi
 
 section "toolchain"
 if have lean && have lake; then
-  V="$(lean --version 2>&1)"; echo "  $V"
+  V="$("$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --version 2>&1)"; echo "  $V"
   case "$V" in *"4.36.0"*) ok "lean 4.36.0";; *) bad "lean is not 4.36.0 (elan should pick lean-toolchain; run: elan toolchain install leanprover/lean4:v4.36.0)";; esac
-  PFX="$(lean --print-prefix 2>/dev/null)"; [ -n "$PFX" ] && ok "lean --print-prefix = $PFX" || bad "lean --print-prefix failed"
+  PFX="$("$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lean" --print-prefix 2>/dev/null)"; [ -n "$PFX" ] && ok "lean --print-prefix = $PFX" || bad "lean --print-prefix failed"
   for b in con-leche leanexport; do
     [ -x "$PFX/bin/$b" ] && ok "bundled $b" || warn "toolchain lacks bin/$b (check: ls $PFX/bin)"
   done
@@ -55,8 +55,8 @@ have tmux && ok "tmux" || warn "tmux missing (brew install tmux)"
 if have timeout || have gtimeout; then ok "timeout/gtimeout"; else warn "no timeout binary: brew install coreutils (qa.sh runs unbounded without it)"; fi
 
 section "build (lake)"
-if lake build --wfail >/tmp/ideil-preflight-build.log 2>&1; then ok "lake build --wfail"; else bad "lake build failed; see /tmp/ideil-preflight-build.log"; tail -20 /tmp/ideil-preflight-build.log; fi
-if lake build --wfail ideil-engine ideil-test >>/tmp/ideil-preflight-build.log 2>&1; then ok "lake build ideil-engine ideil-test"; else bad "exe build failed"; fi
+if "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail >/tmp/ideil-preflight-build.log 2>&1; then ok "lake build --wfail"; else bad "lake build failed; see /tmp/ideil-preflight-build.log"; tail -20 /tmp/ideil-preflight-build.log; fi
+if "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-engine ideil-test >>/tmp/ideil-preflight-build.log 2>&1; then ok "lake build ideil-engine ideil-test"; else bad "exe build failed"; fi
 [ -x .lake/build/bin/ideil ] && ok "ideil binary" || bad "no ideil binary"
 ./.lake/build/bin/ideil-test >/tmp/ideil-preflight-unit.log 2>&1 && ok "unit tests: $(tail -1 /tmp/ideil-preflight-unit.log)" || bad "unit tests failed"
 nm .lake/build/c/ideil_term.o 2>/dev/null | grep -q ideil_term_enable_raw && ok "C shim compiled" || warn "could not verify C shim object"
@@ -119,9 +119,9 @@ EOF
   echo "leanprover/lean4:v4.36.0" > lean-toolchain
   # a small module of Mathlib at v4.36.0 to import.
   printf 'import Mathlib.Logic.Function.Basic\nexample (p : Prop) : p → p := id\n' > PreflightMathlib.lean
-  if { [ -f lake-manifest.json ] || lake update >/tmp/ideil-preflight-ml.log 2>&1; } && lake exe cache get >>/tmp/ideil-preflight-ml.log 2>&1; then
+  if { [ -f lake-manifest.json ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" update >/tmp/ideil-preflight-ml.log 2>&1; } && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe cache get >>/tmp/ideil-preflight-ml.log 2>&1; then
     ok "Mathlib v4.36.0 manifest + olean cache downloaded (kept at $T)"
-    lake build >>/tmp/ideil-preflight-ml.log 2>&1 && ok "a Mathlib-importing file builds" || warn "Mathlib import build failed; see /tmp/ideil-preflight-ml.log"
+    "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build >>/tmp/ideil-preflight-ml.log 2>&1 && ok "a Mathlib-importing file builds" || warn "Mathlib import build failed; see /tmp/ideil-preflight-ml.log"
   else
     warn "Mathlib cache fetch failed (tag v4.36.0 may not exist; see /tmp/ideil-preflight-ml.log); the Mathlib checks need a Mathlib release that matches the toolchain"
   fi

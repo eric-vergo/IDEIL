@@ -579,7 +579,7 @@ if [ "$list" = 1 ]; then echo "$all" | tr ' ' '\n'; exit 0; fi
 if [ "$fg" = 1 ] && [ -z "${IDEIL_GUI_LOCK_TOKEN:-}" ]; then
   exec bash scripts/gui-lock.sh run --why "gui-smoke --foreground ($root)" bash "$0" "$out" --foreground
 fi
-lake build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-smoke: FAIL (build)"; exit 1; }
+"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "gui-smoke: FAIL (build)"; exit 1; }
 stamp="$(bash scripts/tree-stamp.sh key)"  # a pass is stamped for this tree state (mac-smoke reuses it)
 export GUI_DRIVE_NOBUILD=1
 [ "$fg" = 1 ] && export GUI_FOREGROUND=1

@@ -35,7 +35,7 @@ for a in "$@"; do [ "$a" = --update-goldens ] && update=1; done
 [ "$out" = --update-goldens ] && out="/tmp/ideil-golden-out.$(basename "$root")"
 mkdir -p "$out"; rm -f "$out"/*.png
 gold="$root/tests/gui/golden"
-[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui ideil-art-logo ideil-art-icons >/dev/null || { echo "golden: FAIL (build)"; exit 1; }
 bg=1; [ "${GUI_FOREGROUND:-0}" = 1 ] && bg=0
 [ "${IDEIL_GUI_WATCH:-0}" = 1 ] && bg=watch  # a watched run (scripts/watch.sh): shown, one run at a time, paced
 # base <n>: a fresh, empty `<checkout>.<n>/ideil-golden` directory for run n (printed)

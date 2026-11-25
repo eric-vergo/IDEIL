@@ -12,7 +12,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/home-isolate.sh"  # HOME is
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root" || exit 2
 [ "$(uname -s)" = Darwin ] || { echo "mac_typing_check: SKIP (not macOS)"; exit 0; }
-lake build ideil-gui >/dev/null || exit 1
+"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui >/dev/null || exit 1
 dir="$(mktemp -d /tmp/ideil-typing.XXXXXX)"
 cp tests/fixtures/ok.lean "$dir/"
 text='abcdefghijklmnopqrstuvwxyz0123456789 example (a b : Nat) : a = a'

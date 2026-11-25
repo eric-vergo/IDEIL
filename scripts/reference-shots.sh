@@ -25,7 +25,7 @@ out="${2:-/tmp/ideil-reference-shots.$(basename "$root")}"
 mkdir -p "$out"
 cd "$root" || exit 2
 [ "$(uname -s)" = "Darwin" ] || { echo "reference-shots: SKIP (not macOS)"; exit 0; }
-[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || lake build ideil-gui >/dev/null || { echo "reference-shots: FAIL (build)"; exit 1; }
+[ "${GUI_DRIVE_NOBUILD:-0}" = 1 ] || "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-gui >/dev/null || { echo "reference-shots: FAIL (build)"; exit 1; }
 work="$(mktemp -d /tmp/ideil-reference-review.XXXXXX)"
 cp -R tests/fixtures/review "$work/review"
 cfg="$work/ui.conf"

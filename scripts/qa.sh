@@ -138,9 +138,9 @@ stage() {  # stage <name> <timeout-seconds> <cmd...>
   fi
 }
 
-stage build 600 lake build --wfail
+stage build 600 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail
 if [ $FAILED -eq 0 ]; then
-  stage unit-build 600 lake build --wfail ideil-test
+  stage unit-build 600 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-test
 fi
 # first_failures LOG...: the names of the failed checks in a test binary's logs (its `FAIL: <name>` lines),
 # at most three, `; `-separated, each cut to 70 characters ("" when none is named).
@@ -156,7 +156,7 @@ if [ $FAILED -eq 0 ]; then
   # unit-timing, one after the other under the machine-wide timing lock, not comparable above IDEIL_TIMING_MAX_LOAD
   tstage unit 120 env IDEIL_TEST_SHARD=1/1 ./.lake/build/bin/ideil-test
   tstage unit-timing 120 env IDEIL_TEST_SHARD=timing ./.lake/build/bin/ideil-test
-  stage gui-test-build 600 lake build --wfail ideil-gui-test
+  stage gui-test-build 600 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-gui-test
   # the stub suite (docs/design/gates.md): GUI_SHARDS shards that share out its untimed units
   # as they go (LeanTests/Support/Units.lean: each unit runs in the shard that claims it first, the costliest
   # first by the last run's unit times), each under a throwaway HOME that must stay empty
@@ -187,8 +187,8 @@ if [ $FAILED -eq 0 ]; then
   # the one tree walk, except the declarations its lists name. Every program of both builds first (built by the
   # prebuild below when the stages run at once; the default targets by the build stage); then its
   # plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check
-  tstage reach 900 bash -c 'lake build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks &&
-    lake exe ideil-reach selftest && lake exe ideil-reach plants && lake exe ideil-reach check'
+  tstage reach 900 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-reach ideil ideil-gui ideil-product ideil-gui-product ideil-engine ideil-engine-hooks &&
+    "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check'
   # the product honours no test hook, and every IDEIL_ variable it reads is a documented one: on the sources (a
   # new raw read fails until it is documented or made a hook) and on the three product programs just built
   # (its limit guards against a hang: the work is about a quarter of a minute of one core, and a loaded
@@ -221,7 +221,7 @@ if [ $FAILED -eq 0 ]; then
   tstage par-selftest 60 bash tests/build/par_groups.sh  # par.py ends each job's process group with the job
   tstage docs-selftest 60 bash scripts/docs-build.sh --selftest  # an unresolved {ref}, an example's warning
   tstage accept-selftest 60 bash scripts/accept.sh --selftest  # the acceptance's skip rows and verdict line
-  stage engine-unit-build 600 lake build --wfail ideil-engine-test ideil-engine-hooks
+  stage engine-unit-build 600 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-engine-test ideil-engine-hooks
   # proofs stage begin: the theorems about IDEiL's code (proofs/, its own Lake package): built with
   # warnings as errors, the check's self-test on planted faults, every declaration's axioms against
   # the allow-list, the generated chapter and index current (scripts/proofs-check.sh). A stage of
@@ -235,18 +235,18 @@ if [ $FAILED -eq 0 ]; then
   # the fuzz stage (LeanTests/FuzzMain.lean): the stored cases of tests/fixtures/fuzz replayed, the
   # harness's self-test on planted bugs, the extreme inputs, every target at a fixed seed and count;
   # a failing input is shrunk and written under the log folder (fuzz-found/), never into the tree
-  stage fuzz-build 600 lake build --wfail ideil-fuzz
+  stage fuzz-build 600 "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-fuzz
   tstage fuzz 300 ./.lake/build/bin/ideil-fuzz --seed 7 --count 2000 --found "$LOG_DIR/fuzz-found"
   # the style gate (docs/STYLE.md): self-tests, then counts per rule / module in the logs; each
   # fails only for the paths listed in scripts/style-enforced.txt
   tstage style 60 bash -c 'bash scripts/style-check.sh --selftest && bash scripts/style-check.sh'
-  tstage doc-check 600 bash -c 'lake build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-reach +Ideil.UI.Layout +IdeilGui +LeanTests.Support && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check'
+  tstage doc-check 600 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-doc-check ideil-features ideil-kernel-test ideil-rt-test ideil-interp-test ideil-product ideil-gui-product ideil-reach +Ideil.UI.Layout +IdeilGui +LeanTests.Support && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-doc-check --selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-doc-check'
   tstage abbrev-sync 30 python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean
   tstage casefold-sync 30 python3 -I scripts/gen-casefold.py --check  # Ideil/Core/CaseFold.lean against the Unicode data
   tstage theme-sync 60 python3 -I scripts/gen-theme-vscode.py --check --self-test  # against vendor/vscode-theme, no installed VS Code needed
   # the pictures ideil-art draws with PILean (icon, Welcome mark, disk-image art, file icons) against
   # tests/art/hashes.txt, label plates >= 4.5:1, glyph coverage; its self-test plants changes
-  tstage art-sync 600 bash -c 'lake build ideil-art && .lake/build/bin/ideil-art check --selftest && .lake/build/bin/ideil-art check'
+  tstage art-sync 600 bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-art && .lake/build/bin/ideil-art check --selftest && .lake/build/bin/ideil-art check'
   # the disk image's window layout (writer read back by its independent reader; a scratch HFS+ image
   # under /tmp) and the designed image built around a small stand-in app by the code path of bundle-app.sh --dmg,
   # with planted faults (both attach under /tmp with -nobrowse -noautoopen; Finder is never involved)
@@ -277,7 +277,7 @@ fi
 # api stage's `lake build IdeilGui` would rewrite IdeilGui/Main.olean while doc-check reads it.
 if [ ${#T[@]} -gt 0 ]; then
   echo "== prebuild: lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-reach"
-  lake build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-reach >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail ideil-features ideil-doc-check ideil-kernel-test ideil-rt-test ideil-interp-test ideil-gui ideil-product ideil-gui-product ideil ideil-engine ideil-engine-hooks ideil-reach >"$LOG_DIR/prebuild.log" 2>&1 || tail -n 5 "$LOG_DIR/prebuild.log"
   jobs="$LOG_DIR/stages.tsv"; : >"$jobs"; names=()
   for t in "${T[@]}"; do
     eval "set -- $t"; n=$1 secs=$2; shift 2; names+=("$n")

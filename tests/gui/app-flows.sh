@@ -1638,11 +1638,11 @@ PY
         cp -c -R tests/fixtures/autobp "$w/proj"; rm -rf "$w/proj/.lake"; printf '%s\n' "$w/proj" > "$w/trust"
         # one more theorem, with formulas in its docstring: its statement, typeset by the bundle's generator
         printf '\n/-- For every $n$ we have $$n + 0 = n.$$ -/\ntheorem with_math (n : Nat) : n + 0 = n := rfl\n' >> "$w/proj/AutoBpFix/Sorry.lean"
-        (cd "$w/proj" && lake build >"$w/build.log" 2>&1) || { echo "app-flows: FAIL (bundle-codesite: the fixture did not build; $w/build.log)"; fail=1; }
+        (cd "$w/proj" && GIT_ALLOW_PROTOCOL=file "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build >"$w/build.log" 2>&1) || { echo "app-flows: FAIL (bundle-codesite: the fixture did not build; $w/build.log)"; fail=1; }
         mkdir -p "$w/standin" "$w/work"
         printf '#!/bin/sh\necho "$*" >> "%s/dot.log"\nexit 1\n' "$w" > "$w/standin/dot"
         chmod +x "$w/standin/dot"; : > "$w/dot.log"
-        path_="$w/standin:$(dirname "$(command -v lean)"):/usr/bin:/bin:/usr/sbin:/sbin"
+        path_="$w/standin:$IDEIL_SUITE_TOOLCHAIN_DIR/bin:/usr/bin:/bin:/usr/sbin:/sbin"
         cp -c -R "$app" "$w/plain"
         export GUI_DRIVE_UNSET="IDEIL_BLUEPRINT_GENERATOR" GUI_DRIVE_BIN="$w/plain/Contents/MacOS/IDEiL"
         ok=1

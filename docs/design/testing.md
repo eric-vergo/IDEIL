@@ -216,7 +216,9 @@ it would override every fixture's own `lean-toolchain`. The product resolves too
 (`Ideil.Rt.sysroot`, `Ideil.Project.binDir`) and is not affected.
 
 `scripts/toolchain-suites-check.py` (stage `toolchain-suites`) fails, statically over `tests/` and
-`scripts/`, on a bare `lean` or `lake` in a file that does not go through the set-up, a bare `elan`
+`scripts/`, on a bare `lean` or `lake` in a file that does not go through the set-up or that runs under
+a scratch HOME (such a file runs `"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake"` by its full path, a stage
+runner's or `bash -c`'s command included), a bare `elan`
 other than `elan --version`, elan's proxies put ahead of the pinned toolchain, a fixture Lake project
 without a `lean-toolchain`, and a script that writes a lakefile but no `lean-toolchain`; it probes the
 set-up under a fake elan whose default is another toolchain. `scripts/elan-default-check.sh` (an

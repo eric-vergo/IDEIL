@@ -189,7 +189,7 @@ export LEAN_NUM_THREADS=8
 case " $targets " in *" ideil-gui-test "*) ;; *) targets="$targets ideil-gui-test" ;; esac
 if [ "$build" = 1 ]; then
   # shellcheck disable=SC2086
-  step build lake build --wfail $targets
+  step build "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $targets
   cover build
   for t in $targets; do
     case "$t" in
@@ -204,7 +204,7 @@ step stub-units bash -c 'source scripts/home-isolate.sh >/dev/null && IDEIL_TEST
 # trust record covers and the project's options apply; a file Lake gives no answer for gets no verdict
 # (the engine suite's `lookup` lane, well under a minute: the whole engine suite is the full run's, and a
 # change that broke every command-line lookup once landed between two of its runs)
-step engine-lookup bash -c 'lake build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null &&
+step engine-lookup bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-engine ideil-engine-lib ideil-engine-rt >/dev/null &&
   ENGINE_LANE=lookup bash tests/engine/run.sh'
 n=0
 for t in "${tests[@]+"${tests[@]}"}"; do
@@ -218,8 +218,8 @@ step headers bash -c 'bash tests/build/local_headers.sh && bash tests/build/mani
 # the reach gate on what the build produced (LeanTests/Reach.lean): every program and C object built first, then
 # its plants (each must be reported), the trust checks removed one at a time (each must fail to compile), the check
 # shellcheck disable=SC2086
-step reach bash -c 'lake build --wfail && lake build --wfail $1 && lake exe ideil-reach selftest &&
-  lake exe ideil-reach plants && lake exe ideil-reach check' _ "$(echo $REACH_TARGETS)"
+step reach bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach selftest &&
+  "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach plants && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-reach check' _ "$(echo $REACH_TARGETS)"
 step product-names bash -c 'bash scripts/product-check.sh names --selftest && bash scripts/product-check.sh names &&
   bash scripts/product-check.sh static --selftest &&
   bash scripts/product-check.sh static .lake/build/bin/ideil-product .lake/build/bin/ideil-gui-product .lake/build/bin/ideil-engine'
@@ -236,11 +236,11 @@ step selftests bash -c 'bash scripts/gate.sh --selftest && python3 -I scripts/ga
   bash tests/build/par_groups.sh && bash scripts/docs-build.sh --selftest && bash scripts/accept.sh --selftest &&
   bash tests/gui/menu_check_guard.sh && bash tests/gui/flicker_check.sh --selftest'
 step syncs bash -c 'python3 -I scripts/gen-abbrev.py --check vendor/vscode-lean4-abbreviations.json Ideil/Lang/AbbrevTable.lean &&
-  python3 -I scripts/gen-theme-vscode.py --check --self-test && lake build ideil-art &&
+  python3 -I scripts/gen-theme-vscode.py --check --self-test && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build ideil-art &&
   .lake/build/bin/ideil-art check --selftest && .lake/build/bin/ideil-art check &&
   python3 -I tests/build/dmg_layout_test.py'
 # shellcheck disable=SC2086
-step doc-check bash -c 'lake build --wfail $1 && lake exe ideil-doc-check --selftest && lake exe ideil-doc-check' _ "$(echo $DOC_TARGETS)"
+step doc-check bash -c '"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build --wfail $1 && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-doc-check --selftest && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" exe ideil-doc-check' _ "$(echo $DOC_TARGETS)"
 # the site generator the bundle ships, built when its inputs changed (a library built at other pins says
 # "proved" by other rules: a stale one once passed every other check)
 step generator bash scripts/generator-build.sh --fresh

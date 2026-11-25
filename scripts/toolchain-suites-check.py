@@ -38,6 +38,12 @@ elan. This check fails, naming the file and line, when a suite could still reach
      toolchain, never run `elan default`, and print the `elan default <toolchain>` command for those
      who want it; and once more with an `elan` whose install fails: it must exit non-zero and not
      say that the toolchain was installed.
+  I. a bare `lean` or `lake` in a script that runs under a scratch HOME (it sources
+     home-isolate.sh, imports home_isolate or the pty harness, or sets `HOME=` on the command):
+     even with the set-up's PATH first it is a name that elan's proxies answer once PATH changes, so
+     such a script runs the pinned toolchain's own by its full path
+     (`"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake"`); a command given to a stage runner (`stage <name>
+     <seconds> lake …`, `step <name> lake …`) or to `bash -c '…'` counts as a call;
   H. the checkout's nested Lake packages (a folder with a lakefile whose manifest requires the
      checkout by the path `..`: proofs/, manual/) pin what the checkout pins: their lean-toolchain
      equals the checkout's, and every git package their manifest shares with the checkout's
@@ -86,6 +92,17 @@ SH_CMD = re.compile(
     r"(lean|lake|elan)(?=\s|$|[;&>])(\s+--version\b)?")
 # A variable set to a bare program name (`lake=lake`), run later as "$lake".
 SH_ASSIGN = re.compile(r"\b[A-Za-z_]\w*=(lean|lake|elan)(?=\s|$|[;&])()")
+# The same with a variable whose name says it holds the program (`lake=lake`): rule I reads only
+# these (`layout=lean` is a word, not a program).
+SH_ASSIGN_PROG = re.compile(r"\b\w*(?:lake|lean)\w*=(lean|lake)(?=\s|$|[;&])()")
+# A command given to a stage runner of the gates (`stage build 600 lake build`, `step reach lake …`)
+# or to `bash -c '…'`.
+SH_WRAPPED = re.compile(r"\b(?:stage|tstage|step)\s+[\w-]+\s+(?:\d+\s+)?(lean|lake)(?=\s|$)()")
+SH_BASH_C = re.compile(r"\bbash\s+-c\s+['\"]\s*(lean|lake)(?=\s|$)()")
+# A bare call with `HOME=` set on its own command line.
+SH_INLINE_HOME = re.compile(r"(?:^|[;&|(\s])HOME=\S*\s+(?:[A-Za-z_]\w*=\S*\s+)*(lean|lake)(?=\s|$)")
+# Running under a scratch HOME.
+SCRATCH_HOME = re.compile(r"home-isolate\.sh|\bhome_isolate\b|\bharness_py\b")
 # A process call whose program is a bare name (Python subprocess, Node child_process, which()).
 PY_CALL = re.compile(
     r"\b(?:run|Popen|call|check_call|check_output|spawn|spawnSync|execFile|execFileSync|execSync|"
@@ -150,17 +167,42 @@ def code_lines(text, shell):
     return out
 
 
-def bare_calls(rel, text):
+def bare_calls(rel, text, scratch=False):
     """[(line, program, is `--version`)] of the bare program calls in file `rel` (a here-document's
-    lines are read as a Python program)."""
+    lines are read as a Python program); a command given to a stage runner or to `bash -c` counts.
+    `scratch`: the calls rule I reads (an assignment only to a variable named for the program)."""
     shell = rel.endswith(".sh")
     found = []
     for n, code, words in code_lines(text, shell):
-        rxs = (SH_CMD, SH_ASSIGN) if shell and words is not None else (PY_CALL,)
-        for rx in rxs:
-            for m in rx.finditer(code if words is None else words):
+        if shell and words is not None:
+            rxs = ((SH_CMD, words), (SH_ASSIGN_PROG if scratch else SH_ASSIGN, words),
+                   (SH_WRAPPED, words), (SH_BASH_C, code))
+        else:
+            rxs = ((PY_CALL, code),)
+        for rx, txt in rxs:
+            for m in rx.finditer(txt):
                 found.append((n, m.group(1), bool(m.group(2))))
     return found
+
+
+def scratch_findings(rel, text):
+    """The findings of rule I in file `rel`: bare `lean` / `lake` calls when the file runs under a
+    scratch HOME, and any with `HOME=` set on the same command."""
+    shell = rel.endswith(".sh")
+    lines = code_lines(text, shell)
+    code = "\n".join(c for _, c, _ in lines)
+    bad = []
+    why = ("under a scratch HOME (run the pinned toolchain's own by its full path, "
+           "\"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/{0}\")")
+    if SCRATCH_HOME.search(code):
+        for n, prog, _ in bare_calls(rel, text, scratch=True):
+            if prog != "elan":
+                bad.append(f"{rel}:{n}: bare `{prog}` " + why.format(prog))
+    elif shell:
+        for n, _, words in lines:
+            for m in SH_INLINE_HOME.finditer(words or ""):
+                bad.append(f"{rel}:{n}: bare `{m.group(1)}` with HOME= set " + why.format(m.group(1)))
+    return sorted(set(bad))
 
 
 def scripts(root):
@@ -178,7 +220,8 @@ def scripts(root):
 
 
 def script_findings(root):
-    """(the findings of rules A, B, D and E as `path:line: reason`, number of files with a bare call)."""
+    """(the findings of rules A, B, D, E and I as `path:line: reason`, number of files with a bare
+    call)."""
     bad, callers = [], 0
     for rel, text in scripts(root).items():
         if rel in CENTRAL or rel in EXEMPT:
@@ -199,6 +242,7 @@ def script_findings(root):
             m = ELAN_PATH.search(ln)
             if m and "IDEIL_SUITE_TOOLCHAIN_DIR" not in ln[:m.end()]:
                 bad.append(f"{rel}:{n}: elan's proxies ahead of the pinned toolchain on PATH")
+        bad += scratch_findings(rel, text)
         writes = LAKEFILE_WRITE if shell else PY_LAKEFILE_WRITE
         if any(writes.search(ln) for _, ln, _ in lines) and "lean-toolchain" not in code:
             bad.append(f"{rel}: writes a lakefile but no lean-toolchain")
@@ -488,7 +532,15 @@ def selftest():
             "lean-toolchain": "leanprover/lean4:v4.36.0\n",
             "scripts/env.sh": OLD_ENV_SH,                       # F: asks elan's proxy
             "scripts/home-isolate.sh": "export HOME=/tmp/x\n",    # F: does not source env.sh
-            "tests/a_ok.sh": 'source scripts/home-isolate.sh\nlake build x\n(cd "$p" && lake build)\n',
+            "tests/a_ok.sh": ('source scripts/home-isolate.sh\n"$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build x\n'
+                              '(cd "$p" && "$IDEIL_SUITE_TOOLCHAIN_DIR/bin/lake" build)\n'
+                              'case $k in a) layout=lean ;; esac\n'),
+            "tests/a_env.sh": 'source scripts/env.sh\nlake build x\n(cd "$p" && lake build)\n',
+            "tests/p_scratch.sh": 'source scripts/home-isolate.sh\n(cd "$p" && lake build)\n',       # I
+            "tests/q_scratch.py": 'import harness_py\nsubprocess.run(["lake", "build"], cwd=r)\n',   # I
+            "tests/r_inline.sh": 'source scripts/env.sh\n(cd "$s" && HOME="$h" lake build)\n',      # I
+            "tests/s_stage.sh": ("source scripts/home-isolate.sh\nstage build 600 lake build --wfail\n"
+                                 "step reach bash -c 'lake build && x'\n"),                     # I
             "tests/b_bare.sh": 'cd /tmp && lake build\n',                                   # A
             "tests/c_elan.sh": 'source scripts/env.sh\nif elan toolchain list | grep -q v4; then :; fi\n',  # B
             "tests/d_version.sh": 'source scripts/env.sh\nelan --version\n',
@@ -498,7 +550,8 @@ def selftest():
             "tests/g_path.sh": 'source scripts/env.sh\nexport PATH="${ELAN_HOME:-$HOME/.elan}/bin:$PATH"\n',  # E
             "tests/h_path_ok.sh": 'source scripts/env.sh\nP="PATH=$w:$IDEIL_SUITE_TOOLCHAIN_DIR/bin:$ELAN_HOME/bin"\n',
             "tests/i_test.py": 'import subprocess\nsubprocess.run(["lean", "--print-prefix"])\n',  # A
-            "tests/j_test.py": 'import harness_py\nsubprocess.run(["lake", "build"], cwd=r)\n',
+            "tests/j_test.py": ('import harness_py, os\nsubprocess.run([os.path.join(os.environ['
+                                '"IDEIL_SUITE_TOOLCHAIN_DIR"], "bin", "lake"), "build"], cwd=r)\n'),
             "tests/k_mk.sh": 'source scripts/env.sh\nprintf \'name = "x"\\n\' > "$d/lakefile.toml"\n',  # D
             "tests/l_mk.sh": ('source scripts/env.sh\nprintf \'name = "x"\\n\' > "$d/lakefile.toml"\n'
                               'cp lean-toolchain "$d/lean-toolchain"\n'),
@@ -540,6 +593,8 @@ def selftest():
         got = sorted({f.split(":")[0] for f in found})
         want = sorted(["tests/b_bare.sh", "tests/c_elan.sh", "tests/g_path.sh", "tests/i_test.py",
                        "tests/k_mk.sh", "tests/m_assign.sh", "tests/n_default.py",
+                       "tests/p_scratch.sh", "tests/q_scratch.py", "tests/r_inline.sh",
+                       "tests/s_stage.sh",
                        "scripts/bootstrap.sh", "tests/fixtures/bad",
                        "tests/fixtures/garbage/lean-toolchain", "scripts/env.sh",
                        "scripts/home-isolate.sh", "scripts/proofs-check.sh", "scripts/qa.sh",
