@@ -912,7 +912,7 @@ class Scenario:
             raise AssertionError("%s\ncell is %s" % (e, self._describe(a.cell(row(a), c)))) from None
 
     def do_expect_cell_re(self, arg):
-        """expect_cell_re <row> <regex> <attr>=<value> [...]: the cell where the first match
+        r"""expect_cell_re <row> <regex> <attr>=<value> [...]: the cell where the first match
         of <regex> in the row starts (the regex is one word: use \s for spaces)"""
         parts = arg.split()
         r, pat, preds = int(parts[0]), re.compile(parts[1]), self._cell_preds(parts[2:])
