@@ -1015,17 +1015,18 @@ file := "Build-bundle-and-gate-scripts"
 : `scripts/toolchain-suites-check.py` (code)
 
   Toolchain gate: no suite can pick up the toolchain `elan default` names: bare `lean` / `lake`
-  outside the toolchain set-up (env.sh, home-isolate.sh, `home_isolate.py`), bare `elan`, elan's
-  proxies ahead of the pinned toolchain on PATH, a fixture or a script-made project without a
+  outside the toolchain set-up (env.sh, home-isolate.sh, `home_isolate.py`) or in a script under a
+  scratch HOME (a stage runner's or `bash -c`'s command included), bare `elan`, elan's proxies
+  ahead of the pinned toolchain on PATH, a fixture or a script-made project without a
   lean-toolchain, a probe of the set-up under a fake elan whose default is another toolchain,
   `elan default` in any script (the bootstrap's toolchain step run under a scratch `ELAN_HOME`),
   the proofs gate run under recording elan proxies with the toolchain missing, qa.sh stopping when
   env.sh fails, and the nested Lake packages (proofs/, manual/) pinning the checkout's toolchain
   and shared git revisions. Why not Lean: Python, not Lean: a gate over plain source text and four
   shell probes that must run without a build. Licence: Apache-2.0. Defines `strip_comment`,
-  `code_lines`, `bare_calls`, `scripts`, `script_findings`, `fixture_findings`, `nested_findings`,
-  `default_findings`, `write`, `setup_findings`, `fail_closed_findings`, `gate_findings`, `check`,
-  `selftest`, `main`.
+  `code_lines`, `bare_calls`, `scratch_findings`, `scripts`, `script_findings`, `fixture_findings`,
+  `nested_findings`, `default_findings`, `write`, `setup_findings`, `fail_closed_findings`,
+  `gate_findings`, `check`, `selftest`, `main`.
 
 : `scripts/elan-default-check.sh` (code)
 
@@ -2074,6 +2075,14 @@ file := "Test-suites-and-harness"
   not Lean: Python because the tests drive the real `ideil` binary through a pseudo-terminal from
   outside the process under test, and Python's `pty/pexpect/pyte/unittest` stack has no Lean
   equivalent in this repository. Licence: Apache-2.0. Defines `F12EngineOffBlueprintTest`.
+
+: `tests/pty/test_replay_message.py` (code)
+
+  Terminal test of the build message's kernel-replay clause beside a source that changed since the
+  build: the message line says the checkers accepted the compiled build, not the sources, never the
+  bare acceptance. Why not Lean: Python because it drives the real `ideil` binary through a
+  pseudo-terminal from outside the process under test; that stack has no Lean equivalent in this
+  repository. Licence: Apache-2.0. Defines `generator`, `flat`, `ReplayMessageTest`.
 
 : `tests/pty/test_folder_prompts.py` (code)
 
