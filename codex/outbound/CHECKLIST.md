@@ -12,7 +12,7 @@ is public.
 | 1 | LeAnTeX (library and its manual) | `https://github.com/eric-vergo/LeAnTeX`, `main` at `16dc570a2ebd65c4f30baab8a1caa6b846bae438` | `BRIEF-LeAnTeX.md` |
 | 2 | PILean (library and its manual) | `https://github.com/eric-vergo/PILean`, `main` at `b1bb2ae20f33877ce6909a73cf914bd3c6467e45` | `BRIEF-PILean.md` |
 | 3 | verso-blueprint fork | `https://github.com/eric-vergo/verso-blueprint`, branch `v4.35.0` at `9fa92b2bf1d3bf2071963157e077b011666c435d` | `BRIEF-verso-blueprint.md` |
-| 4 | IDEiL | the **exported tree** only (step 4), from `claude/ideil-research-scope-az6yia` at source commit `10ec88fca6304dce05d8fe718a32350b41610195`; the export's git tree `b6b774b7a2f147efea315721250602344f8b26d0` (2,615 files) | `BRIEF-IDEiL.md` |
+| 4 | IDEiL | the **exported tree** only (step 4), from `claude/ideil-research-scope-az6yia` at source commit `58d6fdc213c245ec5e42068b19a2dfc717c86ca5`; the export's git tree `9f3ca30602ff04238b88102b5e9118af0dcaf640` (2,616 files) | `BRIEF-IDEiL.md` |
 
 ## Checklist
 
@@ -22,14 +22,14 @@ is public.
    git -C <LeAnTeX checkout> rev-parse origin/main            # 16dc570a2ebd...
    git -C <PILean checkout> rev-parse origin/main             # b1bb2ae20f33...
    git -C <verso-blueprint checkout> rev-parse origin/v4.35.0 # 9fa92b2bf1d3...
-   git -C <IDEiL checkout> rev-parse HEAD                     # 10ec88fca630... or a later head (below)
+   git -C <IDEiL checkout> rev-parse HEAD                     # 58d6fdc213c2... or a later head (below)
    ```
 
    If one moved, either review the new head (and change the commit in its brief) or give Codex the
    commit in the brief, not the branch. For IDEiL what counts is the exported tree, not the head:
    commits that change only `codex/` or other unpublished files leave it as it is, so a later head is
    fine when step 4 prints the tree hash the brief names. If it prints another one, the brief was not
-   checked against that tree: export `10ec88fc` itself (a worktree at that commit, step 4 from there),
+   checked against that tree: export `58d6fdc2` itself (a worktree at that commit, step 4 from there),
    or have the brief checked again.
 
 2. **LeAnTeX and PILean: at once, in two sessions.** Give each its URL and commit, and paste its brief.
@@ -52,12 +52,12 @@ is public.
 
    ```sh
    cd <IDEiL checkout>
-   git rev-parse HEAD                       # 10ec88fca630..., or a later head (step 1)
+   git rev-parse HEAD                       # 58d6fdc213c2..., or a later head (step 1)
    bash scripts/release-build.sh <EXPORT> --name "IDEiL export" --email export@example.com \
      --date "<now, e.g. 2026-11-20T12:00:00+0000>" --message "IDEiL source tree for review" --commit-only
-   #   prints "release-build: commit <C> (2615 files; tree b6b774b7a2f147efea315721250602344f8b26d0)",
+   #   prints "release-build: commit <C> (2616 files; tree 9f3ca30602ff04238b88102b5e9118af0dcaf640)",
    #   "release-check: 2611 files, 0 finding(s): PASS" and "release-build: COMMIT <C> (nothing built: --commit-only)"
-   git -C <EXPORT> rev-parse 'HEAD^{tree}'  # must print b6b774b7a2f147efea315721250602344f8b26d0
+   git -C <EXPORT> rev-parse 'HEAD^{tree}'  # must print 9f3ca30602ff04238b88102b5e9118af0dcaf640
    ```
 
    `release-build.sh --commit-only` runs `release-tree.sh`, makes the one commit with no setting of
@@ -87,7 +87,7 @@ is public.
 
 ## Before you send anything from the private repository
 
-1. `git -C <EXPORT> rev-parse 'HEAD^{tree}'` printed `b6b774b7a2f147efea315721250602344f8b26d0`, the
+1. `git -C <EXPORT> rev-parse 'HEAD^{tree}'` printed `9f3ca30602ff04238b88102b5e9118af0dcaf640`, the
    tree the brief names, and the commit id is filled in above.
 2. The release check of step 4 printed `PASS` with 0 findings (`bash scripts/release-check.sh .` in
    `<EXPORT>` prints the same). What Codex gets is exactly what passed; do not add, edit or copy
