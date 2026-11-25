@@ -9,8 +9,11 @@ uses: generator/'s build, else the Rokicki copy's), through a stand-in that appe
 Demo/Basic.lean before it runs, so the site's record of that module's source differs from what was
 compiled. Both checkers accept the export; the terminal's message line must say that the acceptance
 is the compiled build's, not the sources' ("not the sources", "changed since that build"), and never
-the bare "accepted by both checkers". The tab's name and the site's pages are not read here (the GUI
-flow `replay`, state `sourcechanged`, reads them).
+the bare "accepted by both checkers". At 80, 60 and 40 columns the message does not fit its three
+rows: the line shows its short form, the qualification first ("sources changed since the build"),
+and no acceptance is visible without it; Notifications: Show Recent Messages shows it whole. The tab's
+name and the site's pages are not read here (the GUI flow `replay`, state `sourcechanged`, reads
+them).
 
 Skipped, naming what is missing, without such a generator or without con-leche and con-ron in the
 pinned toolchain.
@@ -55,6 +58,30 @@ def generator():
 def flat(text):
     """The screen's text as one line: its rows joined by a space, runs of blanks as one."""
     return re.sub(r"\s+", " ", text)
+
+
+def qualified(text):
+    """Whether every acceptance the text shows has its qualification beside it: no "accep"
+    without "sources changed since the build" or "not the sources"."""
+    return "accep" not in text or "sources changed since the build" in text or \
+        "not the sources" in text
+
+
+def boxed(text):
+    """The text inside a dialog's frame (between the first two `│` of each row that has them),
+    as one line."""
+    rows = [r.split("│")[1] for r in text.split("\n") if r.count("│") >= 2]
+    return flat(" ".join(rows))
+
+
+def palette(a, name):
+    """Run the command `name` from the command palette (F1)."""
+    a.send_keys("<F1>")
+    a.wait_for(r"IDEiL commands")
+    a.send_keys(name)
+    a.wait_for(re.escape(name))
+    time.sleep(0.15)
+    a.send_keys("<Enter>")
 
 
 class ReplayMessageTest(unittest.TestCase):
@@ -102,7 +129,8 @@ class ReplayMessageTest(unittest.TestCase):
     def test_changed_source_replay_message(self):
         """Blueprint: Open on a project whose source changed after the build: the message line
         says the checkers accepted the compiled build, not the sources, and never the bare form; at
-        80 columns too."""
+        80, 60 and 40 columns (after Blueprint: Build, whose message stays) its short form, the
+        qualification first; the whole message on Notifications: Show Recent Messages."""
         env = {"IDEIL_ENGINE": "off", "IDEIL_TRUST": self.trust, "IDEIL_VIEWER": "off",
                "IDEIL_BLUEPRINT_GENERATOR": self.edit, "IDEIL_OPEN_URL": self.opener,
                "IDEIL_AUTOBP": os.path.join(self.tmp, "autobp")}
@@ -122,11 +150,28 @@ class ReplayMessageTest(unittest.TestCase):
         self.assertIn("both checkers accepted the compiled build (", shown)
         self.assertIn("not the sources: they changed since that build", shown)
         self.assertNotIn("accepted by both checkers", shown)
-        # at 80 columns the message takes its three rows: the qualification is among them
-        a.resize(80, 24)
-        a.wait_until(lambda x: "not the sources" in flat(x.text()), "the qualification at 80 columns")
-        self.assertNotIn("accepted by both checkers", flat(a.text()))
-
+        # Blueprint: Build generates it again in the background: its message stays on the line
+        # (Blueprint: Open's is replaced by the viewer's at once), so it can be read at each width
+        a.wait_for(r"opening in the browser", timeout=30)
+        palette(a, "Blueprint: Build")
+        a.wait_until(lambda x: "build it again after an edit" in flat(x.text()),
+                     "the build message after Blueprint: Build", timeout=600)
+        # narrower, the message does not fit its three rows: the line shows its short form, which
+        # says the qualification first, and never an acceptance without it
+        for cols in (80, 60, 40):
+            a.resize(cols, 24)
+            a.wait_until(lambda x: "sources changed since the build" in flat(x.text()),
+                         f"the short form at {cols} columns")
+            shown = flat(a.text())
+            self.assertTrue(qualified(shown), f"{cols} columns: {shown}")
+            self.assertNotIn("accepted by both checkers", shown)
+            self.assertNotIn("build it again after an edit", shown)
+        # the whole message is one command away
+        palette(a, "Show Recent Messages")
+        a.wait_until(lambda x: "Recent Messages" in flat(x.text()) and
+                     "not the sources: they changed since that build" in boxed(x.text()),
+                     "the whole message")
+        self.assertTrue(qualified(boxed(a.text())))
 
 if __name__ == "__main__":
     unittest.main()

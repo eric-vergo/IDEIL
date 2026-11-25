@@ -27,10 +27,10 @@ a text still too long ends with `…`. The checks:
    message exactly when the toast does not show it whole.
 3. **The hover's rule** (`toastFull?`): a message holding a word longer than a line, cut by one
    character, has a hover; a message shown whole has none.
-4. **The last message** (Notifications: Show Last Message): after the message line was cleared, the
-   command opens a dialog holding the whole message; in the terminal its body is wrapped to the
-   dialog and scrolls with Page Down when taller than the terminal; a press on the terminal's
-   message line opens it too.
+4. **The recent messages** (Notifications: Show Recent Messages): after the build message was
+   replaced and the line cleared, the command opens a dialog holding the newest first and the whole
+   build message; in the terminal its body is wrapped to the dialog and scrolls with Page Down when
+   taller than the terminal; a press on the terminal's message line opens it too.
 5. **The other qualified messages**: Verify This Build's short verdict and a declaration mark's
    press say their qualification first.
 -/
@@ -175,39 +175,45 @@ private def hoverRule (check : Check) : IO Unit := do
   check "hover: a message shown whole has no hover"
     (PxDialog.toastFull? sw "toast" == none) ""
 
-private def lastMessage (check : Check) : IO Unit := do
+private def recent (check : Check) : IO Unit := do
   let (msg, short) := Ideil.Project.CodeSite.generatedMessage counts generatorClause ""
   let s0 := { opened plain msg short with isGui := false, cols := 40, rows := 12 }
-  -- a key clears the message line; the last message stays for the command
-  let (s1, _) := update s0 (.key .esc {})
-  check "last message: Esc clears the message line, the last message is kept"
-    (s1.message.isEmpty && s1.lastMessage == msg) s1.lastMessage
-  let (s2, _) := update s1 (.app (.command .showLastMessage))
+  -- the next message replaces it at once (the terminal's viewer turned off says so), and a key
+  -- clears the line: the recent messages keep it
+  let (sv, _) := update s0 (.app (.webEvent "viewerOff" 0 "http://127.0.0.1:8200/"))
+  let (s1, _) := update sv (.key .esc {})
+  check "recent messages: the build message is kept after it was replaced and cleared"
+    (sv.message == RunWeb.viewerOffMsg && s1.message.isEmpty && s1.recentMessages.contains msg &&
+      s1.recentMessages.back? == some RunWeb.viewerOffMsg) s!"{s1.recentMessages}"
+  let (s2, _) := update s1 (.app (.command .showRecentMessages))
   match s2.dialog? with
-  | none => check "last message: the command opens a dialog" false ""
+  | none => check "recent messages: the command opens a dialog" false ""
   | some d =>
-    check "last message: the dialog holds the whole message, wrapped to the terminal"
-      (flat d.body == flat #[msg] && d.body.all (·.length ≤ 34)) s!"{d.body}"
+    check "recent messages: the dialog holds the newest first, then the whole build message, \
+        wrapped to the terminal"
+      (d.title == "Recent Messages" && has (flat (d.body.extract 0 3)) "Viewer disabled" &&
+        has (flat d.body) msg && d.body.all (·.length ≤ 34)) s!"{d.body}"
     let scr := render s2 s2.cols s2.rows
     let rc := d.rect s2.cols s2.rows
     let last := scr.rowText (rc.y + rc.h - 3)
-    check "last message: a body taller than the terminal ends its last row shown with …"
+    check "recent messages: a body taller than the terminal ends its last row shown with …"
       (d.cellScrollMax s2.cols s2.rows > 0 && has last "…") last
     let (s3, _) := update s2 (.key .pageDown {})
-    check "last message: Page Down scrolls the body"
+    check "recent messages: Page Down scrolls the body"
       ((s3.dialog?.map (·.scroll)).any (· > 0)) ""
     let (s4, _) := update s3 (.key .esc {})
-    check "last message: Esc closes it" s4.dialog?.isNone ""
-  -- a press on the message line opens it as well
+    check "recent messages: Esc closes it" s4.dialog?.isNone ""
+  -- a press on the message line opens it as well, the message on the line first
   let s5 := { s0 with cols := 80, rows := 24 }
   let l := layout s5
   let (s6, _) := update s5 (.mouse { kind := .press, button := .left, col := 3, row := l.message.y })
-  check "last message: a press on the terminal's message line shows the message whole"
-    ((s6.dialog?.map (·.title)) == some "Last Message") s!"{s6.dialog?.map (·.title)}"
-  -- in the window the body is one line, which the dialog wraps
-  let g := { PixelChrome.guiDocs 1100 800 #["/w/a.lean"] with lastMessage := msg }
-  let (g, _) := update g (.app (.command .showLastMessage))
-  check "last message: in the window the dialog's body is the message on one line"
+  check "recent messages: a press on the terminal's message line shows its message whole first"
+    ((s6.dialog?.map (·.title)) == some "Recent Messages" &&
+      (s6.dialog?.any fun d => has (flat (d.body.extract 0 12)) msg)) s!"{s6.dialog?.map (·.body)}"
+  -- in the window each message is one body line, which the dialog wraps
+  let g := { PixelChrome.guiDocs 1100 800 #["/w/a.lean"] with recentMessages := #[msg] }
+  let (g, _) := update g (.app (.command .showRecentMessages))
+  check "recent messages: in the window the dialog's body is the message on one line"
     ((g.dialog?.map (·.body)) == some #[msg]) ""
 
 private def others (check : Check) : IO Unit := do
@@ -230,7 +236,7 @@ def run (check : Check) : IO Unit := do
   terminal check
   window check
   hoverRule check
-  lastMessage check
+  recent check
   others check
 
 end LeanTests.MessageCut

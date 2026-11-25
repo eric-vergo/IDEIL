@@ -685,8 +685,8 @@ def update (s : State) (e : Event) : State × Array Cmd :=
   let (s', cmds) := let (s'', c) := ThemePreview.kick s'; (s'', cmds ++ c)
   -- the designer's Check page: its report, the colour depth's job and view
   let (s', cmds) := let (s'', c) := ThemeCheck.kick s'; (s'', cmds ++ c)
-  -- the last message stays for Notifications: Show Last Message after the line is cleared
-  let s' := s'.noteLastMessage
+  -- the recent messages stay for Notifications: Show Recent Messages after the line is cleared
+  let s' := s'.noteRecentMessage
   if s'.title != s.title then (s', cmds.push (.setTitle s'.title)) else (s', cmds)
 
 /-- The step after a batch of events has been through `update` (both shells call it once per batch,

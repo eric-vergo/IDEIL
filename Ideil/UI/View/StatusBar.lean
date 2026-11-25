@@ -305,8 +305,8 @@ is only the start of a longer message) in at most `cap` rows of `cols` cells, an
 start at: right of column `x0` (a side bar on the left) once they take more than one row and
 `cols - x0 ≥ 20`, else 0. A message that fits is shown whole. One that does not is shown in its
 short form `short?` (`State.shortOf?`, which says its qualification first) when it has one; a
-text that still does not fit ends its last row with `…` (Notifications: Show Last Message shows
-the whole message). -/
+text that still does not fit ends its last row with `…` (Notifications: Show Recent
+Messages shows the whole message). -/
 def messageRows (full : String) (more : Bool) (short? : Option String) (cols cap x0 : Nat) :
     Nat × Array String :=
   let cap := max 1 cap

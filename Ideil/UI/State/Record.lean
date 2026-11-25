@@ -253,9 +253,10 @@ structure State where
   `State.shortsMax`: the form a message whose meaning rests on a qualification is shown in when
   it does not fit whole, the qualification first (`State.withMessageShort`, `State.shortOf?`). -/
   messageShorts : Array (String × String) := #[]
-  /-- The last message that was not empty, kept after the message line is cleared, for
-  Notifications: Show Last Message (`State.noteLastMessage`). -/
-  lastMessage : String := ""
+  /-- The recent messages that were not empty, the newest last, at most `State.recentMax`, kept
+  after the message line is cleared or replaced, for Notifications: Show Recent Messages
+  (`State.noteRecentMessage`). -/
+  recentMessages : Array String := #[]
   /-- Pane visibility and sizes (the goals pane is `prefs.infoview`). -/
   prefs : LayoutPrefs := {}
   /-- Which pane gets the keys. -/

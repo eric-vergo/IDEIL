@@ -136,10 +136,23 @@ compared only with entries of its byte length, and at most `shortsMax` of them. 
 def shortOf? (s : State) (m : String) : Option String :=
   (s.messageShorts.findRev? fun (f, _) => f.utf8ByteSize == m.utf8ByteSize && f == m).map (·.2)
 
-/-- `s` with `lastMessage` following a message that is not empty (`update` calls it after every
-event): what Notifications: Show Last Message shows after the message line was cleared. -/
-def noteLastMessage (s : State) : State :=
-  if s.message.isEmpty then s else { s with lastMessage := s.message }
+/-- How many messages `State.recentMessages` keeps. -/
+def recentMax : Nat := 6
+
+/-- `s` with its message, when it is not empty and not the newest of `recentMessages`, added to
+them (`update` calls it after every event): what Notifications: Show Recent Messages shows after
+the message line was cleared or replaced, a message replaced at once included. -/
+def noteRecentMessage (s : State) : State :=
+  let m := s.message
+  if m.isEmpty then s else
+  match s.recentMessages.back? with
+  | some l => if l.utf8ByteSize == m.utf8ByteSize && l == m then s else add s m
+  | none => add s m
+where
+  /-- `s` with `m` the newest of at most `recentMax` recent messages. -/
+  add (s : State) (m : String) : State :=
+    let rs := s.recentMessages.push m
+    { s with recentMessages := rs.extract (rs.size - min rs.size recentMax) rs.size }
 
 /-- With no settings folder (`settingsNote` says why), the note that `what` is kept only until
 IDEiL quits, once per run for each `what`: the note and `s` marked as having said it; `none` with a
