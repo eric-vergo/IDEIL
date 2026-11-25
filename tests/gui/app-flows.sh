@@ -475,7 +475,7 @@ shot replay_sourcechanged_graph.png
 web 1 eval (location.href=new URL('Project-Stats/',document.baseURI).href,'stats')
 expect 20000 page 1 count .bp_project_stats = 1
 expect page 1 js document.querySelector('.bp_project_stats').textContent.includes('source changed since the build') = true
-# the headline: proved, since neither the challenge nor the solution imports the edited Demo.Basic (MATRIX.md M20)
+# the headline: proved, since neither the challenge nor the solution imports the edited Demo.Basic (docs/proved/MATRIX.md)
 expect page 1 js document.querySelector('section.bp_stats_headline').textContent.includes('Lean statement proved') = true
 expect page 1 attr data-bp-replay .bp_stats_replay_summary = changed
 expect page 1 attr data-bp-replay-sources .bp_stats_replay_summary = changed
