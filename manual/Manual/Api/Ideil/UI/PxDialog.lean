@@ -31,6 +31,8 @@ tag := "api-Ideil.UI.PxDialog-types"
 
 {apiDecl Ideil.UI.PxDialog.Geo}
 
+{apiDecl Ideil.UI.PxDialog.Toast}
+
 # Definitions
 %%%
 tag := "api-Ideil.UI.PxDialog-defs"
@@ -67,6 +69,8 @@ tag := "api-Ideil.UI.PxDialog-defs"
 {apiDecl Ideil.UI.PxDialog.cellAt?}
 
 {apiDecl Ideil.UI.PxDialog.severityOf}
+
+{apiDecl Ideil.UI.PxDialog.toastFit}
 
 {apiDecl Ideil.UI.PxDialog.toastLines}
 

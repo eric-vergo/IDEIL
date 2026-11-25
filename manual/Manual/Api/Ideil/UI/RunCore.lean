@@ -29,6 +29,8 @@ shortTitle := "UI.RunCore"
 tag := "api-Ideil.UI.RunCore-defs"
 %%%
 
+{apiDecl Ideil.UI.State.showRecentMessages}
+
 {apiDecl Ideil.UI.State.openFileItems}
 
 {apiDecl Ideil.UI.State.openQuickPick}

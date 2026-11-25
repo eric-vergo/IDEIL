@@ -78,6 +78,8 @@ tag := "api-Ideil.Project.CodeSite-defs"
 
 {apiDecl Ideil.Project.CodeSite.currentGenerator}
 
+{apiDecl Ideil.Project.CodeSite.generatedMessage}
+
 {apiDecl Ideil.Project.CodeSite.timeoutMs}
 
 {apiDecl Ideil.Project.CodeSite.replaySecondsVar}

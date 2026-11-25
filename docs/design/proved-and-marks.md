@@ -536,6 +536,23 @@ element the generator marks as covered by an accepted replay. A page or element 
 green. The rule per node, per count and after a rejection is in `site-kernel-replay.md` and
 `docs/proved/SITES.md`, "Colour".
 
+### A message cut to its rows
+
+A message whose meaning rests on a qualification says a positive thing and then what limits it ("both
+checkers accepted the compiled build (N constants), not the sources: …"); a cut after the first half would
+show the positive half alone. So the message line (`messageRows`, `Ideil/UI/View/StatusBar.lean`) and the toast (`PxDialog.toastFit`)
+show a message whole only where it fits; otherwise the short form supplied with it
+(`State.withMessageShort`, looked up by its text with `State.shortOf?`), which says the qualification first
+("kernel replay: sources changed since the build — only the compiled build was accepted (N constants)"), and a
+text that still does not fit ends with `…`. Any cut of a short form keeps the qualification in front of the
+acceptance. The whole text stays reachable: the toast's hover whenever the toast does not show it whole
+(`PxDialog.toastFull?`), and Notifications: Show Recent Messages (`State.recentMessages`), also for a message
+the next one replaced at once (the terminal's viewer replaces Blueprint: Open's build message as it opens).
+The messages that supply a short form: the generated site's build message and the replay lines shown while
+it runs (`CodeSite.generatedMessage`, `SiteGenerator.replayShort?`), a declaration mark's press
+(`State.declStatusShort?`); Verify This Build's short verdict says what was not checked first ("1 not
+checked, the rest matches").
+
 ## Alternatives considered
 
 - **Reading the status bar's label text to decide a tab's mark.** The labels are prose for people; every new
@@ -583,8 +600,22 @@ green. The rule per node, per count and after a rejection is in `site-kernel-rep
 - **Keeping a warning mark whenever Lean's kernel is switched off**, whatever the re-check says. Rejected: the
   mark follows what was checked, and the hover names what was skipped.
 
+- **For a message cut to its rows: words picked out of the message when it is drawn.** A view that finds the
+  qualification inside any message by its words would act on text it does not own (the generator's line,
+  a message composed from several clauses). Rejected for a short form supplied by the code that composes the
+  message, which knows what qualifies it. **Reordering every such message so the qualification comes first**
+  was rejected as the only measure: the generator writes its own line, which IDEiL quotes as written, and the
+  short form also keeps the outcome visible where the whole message would be cut before it.
+
 ## What is tested and what is proved
 
+- `LeanTests/MessageCut.lean`: the generated site's build message, in IDEiL's wording and the generator's, at
+  widths from 20 to 200 columns and heights from one row to three, and as a toast in windows from 1440 × 900
+  down to 240 × 100: wherever "accep" is visible the qualification is too, a cut ends with `…`, and the
+  toast's hover gives the whole message exactly when the toast does not show it whole (also where the breaks
+  of an over-long word make the shown text longer than the message). `tests/pty/test_replay_message.py`: the
+  same in the real terminal at 80, 60 and 40 columns with the real generator, and the whole message in
+  Notifications: Show Recent Messages.
 - `LeanTests/VerdictOracle.lean`: the property itself, against an oracle that shares none of the product's
   bookkeeping. The real application loop and engine bridge run over a stub window with stand-in engines that
   keep the ground truth; random operations (typing, Undo, Redo, Save, tab switches, files changed or deleted on

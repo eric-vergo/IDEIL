@@ -44,6 +44,8 @@ tag := "api-Ideil.UI.Dialog-defs"
 
 {apiDecl Ideil.UI.Dialog.rect}
 
+{apiDecl Ideil.UI.Dialog.cellScrollMax}
+
 {apiDecl Ideil.UI.Dialog.buttonCells}
 
 {apiDecl Ideil.UI.Dialog.buttonRow}

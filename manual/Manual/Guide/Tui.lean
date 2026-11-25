@@ -90,7 +90,13 @@ tag := "tui-differences"
   panes are drawn with box characters, the status bar shows its items as text. All panes still
   work, and {kbd}[Ctrl-B], {kbd}[F9], {kbd}[F10] and {kbd}[Alt-\`] show them. A long message
   wraps onto up to three rows over the editor, right of the side bar, so the side bar's last rows
-  stay visible.
+  stay visible. A message that needs more rows than it has ends with `…`; one whose meaning rests
+  on a qualification (an acceptance of the compiled build beside sources that changed, a
+  declaration's second check) is shown instead in a short form that says the qualification first
+  ("kernel replay: sources changed since the build — only the compiled build was accepted"), so a
+  cut never leaves the positive half alone. {cmd}[Notifications: Show Recent Messages], or a click
+  on the message line, shows the recent messages whole, the newest first, also one that the next
+  message replaced at once; {kbd}[Page Down] and {kbd}[Page Up] scroll a long list.
 
 : Mouse
 

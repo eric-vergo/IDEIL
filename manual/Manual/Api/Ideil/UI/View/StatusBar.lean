@@ -62,6 +62,8 @@ tag := "api-Ideil.UI.View.StatusBar-defs"
 
 {apiDecl Ideil.UI.messageFg}
 
+{apiDecl Ideil.UI.messageRows}
+
 {apiDecl Ideil.UI.drawMessage}
 
 {apiDecl Ideil.UI.statusPieces}

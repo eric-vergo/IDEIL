@@ -223,6 +223,9 @@ generator was compiled, with the neutral verdict.
   beside such a page (its band's list of changed modules, `bp_stats_replay_source_changed`, or the attributes
   above), IDEiL says "both checkers accepted the compiled build (N constants), not the sources: they changed
   since that build or are not known to match it; build it again after an edit" (`SiteGenerator.qualifyReplay`).
+  Where the message does not fit its rows, the message line and the notification show its short form, the
+  qualification first ("kernel replay: sources changed since the build — only the compiled build was accepted
+  (N constants)", `SiteGenerator.replayShort?`), never a cut that ends before the qualification.
   Below it each checker's answer: "con-leche (Lean 4.36.0) accepted the export (57,090 declaration records) (14
   s, at most 606 MiB of memory); its file's SHA-256 begins 58dec62973c7", "con-ron (Lean 4.36.0) rejected the
   export: …"; on a reproducible build, which is how IDEiL generates its sites, without the count, the time and

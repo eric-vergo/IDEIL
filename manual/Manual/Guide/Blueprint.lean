@@ -537,7 +537,10 @@ open reads the build and generates the site (the message line says so, and while
 kernel replay runs it says what the replay is doing); later opens show it at once. The
 message line after generating ends with the replay's outcome; an acceptance beside a source that
 changed since the build, or is not known to match it, is said as the site says it: "both checkers
-accepted the compiled build (N constants), not the sources", never as a bare acceptance.
+accepted the compiled build (N constants), not the sources", never as a bare acceptance. Where the
+message does not fit (a narrow terminal, a short window) it is shown as "Blueprint generated; kernel
+replay: sources changed since the build — only the compiled build was accepted (N constants)",
+the qualification first; {cmd}[Notifications: Show Recent Messages] shows it whole.
 {cmd}[Build: Cancel] stops a running generation together with its replay.
 {cmd}[Blueprint: Open Site Generated from Code] opens the generated site in any project, one
 with a Verso blueprint too.

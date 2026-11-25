@@ -539,6 +539,8 @@ behaviour	Module docstrings with HTML-like text	blueprint-generated-site
 behaviour	Verify This Build checks the terminal editor	verify-this-build
 behaviour	The printed Verify This Build report	verify-this-build
 behaviour	Dialogs wrap their text	notifications
+behaviour	A message that does not fit its rows	notifications
+command	showRecentMessages	notifications
 behaviour	The Library shows a catalogue	library
 behaviour	Library Update names	library
 behaviour	The stand-in Trash	env-files

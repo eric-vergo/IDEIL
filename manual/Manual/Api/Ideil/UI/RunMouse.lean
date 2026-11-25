@@ -48,7 +48,11 @@ tag := "api-Ideil.UI.RunMouse-defs"
 
 {apiDecl Ideil.UI.State.gutterClickable}
 
+{apiDecl Ideil.UI.State.declStatusParts}
+
 {apiDecl Ideil.UI.State.declStatusText}
+
+{apiDecl Ideil.UI.State.declStatusShort?}
 
 {apiDecl Ideil.UI.State.declMarkPress}
 

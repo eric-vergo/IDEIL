@@ -71,3 +71,5 @@ tag := "api-Ideil.Project.SiteGenerator-defs"
 {apiDecl Ideil.Project.SiteGenerator.bareAcceptance}
 
 {apiDecl Ideil.Project.SiteGenerator.qualifyReplay}
+
+{apiDecl Ideil.Project.SiteGenerator.replayShort?}

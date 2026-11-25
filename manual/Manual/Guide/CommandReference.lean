@@ -637,6 +637,11 @@ tag := "commands-lean"
   * —
   * —
   * {ref "engine-workers"}[A Worker per Open File]
+* * {cmd}[Notifications: Show Recent Messages]
+  * —
+  * —
+  * —
+  * {ref "notifications"}[Notifications and Dialogs]
 * * {cmd}[Help: Library]
   * {menu}[Help ▸ Library]
   * —

@@ -346,7 +346,10 @@ tag := "notifications"
 Messages — a file saved, a build finished, a command that cannot run here — appear as a
 notification at the bottom right of the window, with an icon for their kind. A long message wraps
 onto as many lines as the window has room for above the status bar; in a window too short for all
-of it the last line ends with `…` and the notification's hover shows the whole message. A
+of it a message whose meaning rests on a qualification shows a short form that says the
+qualification first, any other ends its last line with `…`, and the notification's hover shows the
+whole message whenever the notification does not. {cmd}[Notifications: Show Recent Messages]
+lists the recent messages whole, the newest first. A
 notification stays until a newer one replaces it, {kbd}[Esc] in the editor clears it, or you press
 its close button; several can stack. The diagnostic at the cursor is not
 repeated there: the error lens and the Problems tab show it.

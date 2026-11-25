@@ -250,7 +250,10 @@ start tags: the band's list of such modules, `bp_stats_replay_source_changed`, o
 `data-bp-replay-sources`; `Ideil.UI.SiteMarks.sourcesChanged`), a last line in the bare form is said as
 the site says it: "both checkers accepted the compiled build (N constants), not the sources: they changed
 since that build or are not known to match it; build it again after an edit"
-(`SiteGenerator.qualifyReplay`). A generator that qualifies its own line is quoted as it wrote it.
+(`SiteGenerator.qualifyReplay`). A generator that qualifies its own line is quoted as it wrote it. Either
+qualified form comes with a short form that says the qualification first (`SiteGenerator.replayShort?`,
+`CodeSite.generatedMessage`), which the message line and the toast show where the message does not fit
+(`proved-and-marks.md`, "A message cut to its rows").
 
 ## Alternatives considered
 
