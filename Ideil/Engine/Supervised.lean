@@ -851,14 +851,18 @@ def create (exe : System.FilePath) (args : Array String) (goalTimeoutMs : Nat :=
       | _ => return none
     waitIdle := fun t => do
       -- while a launch may still fail over to the fallback (no worker said `hello` yet) or the
-      -- switch is under way, a failed answer is not the end: ask the next worker
+      -- switch is under way, a failed answer is not the end: ask the next worker; also when the
+      -- switch was made and its worker started while this call was failing (a slow caller)
       let t0 ← IO.monoMsNow
       repeat
         let left := t - min t ((← IO.monoMsNow) - t0)
+        let pending ← (·.isSome) <$> st.fallback.get
+        let gen ← st.client.genCounter.get
         match ← call st (.waitIdle left) (left + 2000) with
         | some (.bool b) => return b
         | _ =>
-          let launching := (← st.fallback.get).isSome || (← st.switching.get)
+          let switched := pending && (← st.client.genCounter.get) != gen
+          let launching := (← st.fallback.get).isSome || (← st.switching.get) || switched
           if !launching || left == 0 then return false
           IO.sleep 50
       return false

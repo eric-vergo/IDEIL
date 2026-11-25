@@ -230,8 +230,11 @@ stages: `unit` and `unit-timing` (the unit suite's untimed and timing units), th
   the load rule described in `testing.md`: above the core count a failure that repeats is reported
   `gui-timing=ok(not comparable: <checks>)`, at or below it a failure fails.
 - **Limits.** Every stage's limit is at least 1.5 times the longest run seen beside other gates
-  (for example `gui-<k>` 240 s, `gui-timing` 300 s, `engine-unit` 360 s, `pty` 900 s, `docs`
-  1800 s), so a stage does not pass only on its retry, and `ok(retried)` means a check failed the
+  (for example `gui-<k>` 480 s, `gui-timing` 300 s, `engine-unit` 720 s, `pty` 900 s, `docs`
+  1800 s): the shard that takes the verdict oracle (`LeanTests/VerdictOracle.lean`, about 141 s of a
+  173 s shard, the other shards about 33 s each, measured with the units' times) and the engine
+  suite (about 105 s idle and beside the other stages, once past 360 s under a heavier load) are
+  bounded at twice what was seen, so a stage does not pass only on its retry, and `ok(retried)` means a check failed the
   first time; the retry names the failed checks. Splitting the stub suite into stages by selectors was
   rejected: it needs a selector per half and a check that the halves equal the suite.
 - **Every entry point is run.** `LeanTests/TestEntryPoints.lean`, a unit of the stub suite, reads the
