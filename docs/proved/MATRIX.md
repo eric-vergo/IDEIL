@@ -30,13 +30,16 @@ environment it reads):
   the marks are therefore the same in the product is read from the build, not shown by a picture.
 
 The pins: Lean 4.36.0 (`lean-toolchain`); IDEiL's generator at VersoBlueprint
-`269878b13eeca3abfdc2f1fefd7aaf30ad05f0e5` (`generator/lake-manifest.json`), whose replay runs the two checkers
+`5170bcf2aa10844dbdec717ffb4c2e343d9b95ea` (`generator/lake-manifest.json`), whose replay runs the two checkers
 `con-leche` and `con-ron` of the project's toolchain. The rows M1 to M5 and M9 to M11 are
 small projects (a definition `Cmp.double` / `Demo.double`, lemmas, a challenge stating `Cmp.double_even` with
 `sorry`, its solution); their counts are those of these projects. The pictures of M1–M5 and M8–M13 show sites of the
-generator IDEiL ships, and those of M6 and M7 sites of the same revision (Project Stats schema 9, folder layout
+generator IDEiL ships, taken at VersoBlueprint `269878b1`, and those of M6 and M7 sites of the same revision (the
+pinned `5170bcf2` adds to it only the replay band's words beside sources that changed since the build, M20, which
+no picture shows, and a check of the moved challenge before Blueprint: Migrate Comparator Layout… moves it; its pages
+of the other states have the same bodies) (Project Stats schema 9, folder layout
 `Comparator/Main/`; the example project was moved into it by IDEiL's Blueprint: Migrate Comparator Layout…).
-The rows M14 to M19 are read from the pages by the flows `comparator` and `challenges` and have no picture. M9 is a project
+The rows M14 to M19 are read from the pages by the flows `comparator` and `challenges`, M20 by the flow `replay`, and they have no picture. M9 is a project
 with statements from TeX, a docstring and an author's claim.
 
 The states of M1 and M10 to M13, and the other states of the flow `replay` (the checkers that disagree, one that
@@ -78,6 +81,7 @@ E4 are absences, true of the pages pictured, not a search of every page):
 | M17 | `challenges`, states `notbuilt` and `forgednotbuilt` | the second challenge does not build (its solution sound, or forged) | the first challenge's band keeps its verdict (proved, or rejected for the forged one); the second's band is not compared; the build message says "not built, so not compared on its band: Comparator.<Name>.Challenge" | a verdict on the band that was not built | none |
 | M18 | `challenges`, states `edited` and `forgededited` | the second challenge's statement is edited after the build | IDEiL builds the challenge again before generating; the second's statement differs from its solution's (the first keeps its verdict) | a "proved" for the edited challenge | none |
 | M19 | `challenges`, state `namesake` | the forged solution beside a harmless compiled file of the same module name in a dependency's build folder | no verdict on either band | a verdict of any kind | none |
+| M20 | `replay`, states `sourcechanged` and `importchanged` (a source of the project, or a library module the solution imports, edited after the build) | both checkers accepted the export of the compiled build; the sources shown are not its text | the band "Kernel replay": "Accepted for the compiled build, not for the sources shown: con-leche and con-ron (Lean 4.36.0) each checked … and both accepted them. The sources changed since that build (Demo.Basic in Demo/Basic.lean); build it again after an edit.", with the neutral mark `◌` (class `bp_stats_replay_changed`, `data-bp-replay="changed"`, `data-bp-replay-sources="changed"`), outside the success colour; the declarations listed as "Declarations checked in the compiled build"; IDEiL's build message "kernel replay: both checkers accepted the compiled build (N constants), not the sources: they changed since that build …" | a band that begins "Accepted:"; a `✓`, the class `bp_stats_replay_accepted` or the success colour on the band; the build message's bare "accepted by both checkers" | none |
 
 On M10 and M12 the toolchain's `con-leche` and `con-ron` themselves give the messages the pages show (exit
 status 1); the site runs them and quotes them. On M5 the replay accepted the build, and the site is still grey: two nodes

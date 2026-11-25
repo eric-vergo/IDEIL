@@ -6,7 +6,7 @@ IDEiL can show a project's blueprint site: either the project's own Verso bluepr
 generates from the compiled code of a project that has none ("Blueprint: Open" on such a project). The two are
 built differently. A site IDEiL generates is built by the bundled generator (`fork:` below, the project's fork of
 verso-blueprint) at the revision `generator/lake-manifest.json` pins
-(`269878b1`). A written blueprint is built by whatever VersoBlueprint the project
+(`5170bcf2`). A written blueprint is built by whatever VersoBlueprint the project
 pins (`MATRIX.md` names it per row), and **the two-checker statement below holds only for the fork at the pinned
 revision**: for any other generator IDEiL reads the site's own record of it and shows a frame line
 ("Whose rules the site's marks follow", below). The fork's changes are meant for upstream. The site reads everything from the compiled modules of one build, and
@@ -206,6 +206,23 @@ generator was compiled, with the neutral verdict.
   two checkers disagree on this build: ONE accepted it and OTHER rejected it. Nothing on this site counts as checked
   by a kernel." / "No verdict of a kernel replay: REASON. The marks on this site say what the compiled files
   report." / "Not replayed by a kernel: REASON. The marks on this site say what the compiled files report."
+  An acceptance is of the compiled build's export. When a project module the site's marks or a headline rest on
+  changed since the build, or is not known to be the text that was compiled (`fork:` `ProjectStats.buildSources`,
+  `replaySummaryText`), the band does not begin "Accepted:", has no check mark and is never in the success
+  colour: "Accepted for the compiled build, not for the sources shown: con-leche and con-ron (Lean 4.36.0) each
+  checked … and both accepted them. The sources changed since that build (M in F); build it again after an
+  edit." / "Accepted for the compiled build, which is not known to match the sources shown: … The sources shown
+  are not known to be the text that was compiled (M in F, which is not known to match the build: WHY); build it
+  again to compare them." (at most three modules, or challenges not compared for that reason, then "and N
+  more"); its element has the class `bp_stats_replay_changed` with the mark `◌` in place of
+  `bp_stats_replay_accepted`, `data-bp-replay="changed"` and `data-bp-replay-sources` (`changed` or
+  `unknown`), and the declarations are listed as "Declarations checked in the compiled build, each with
+  everything it depends on". The generator's last line about the replay says the same ("both checkers accepted
+  the compiled build (N constants), not the sources: they changed since that build (…); build it again after an
+  edit"), and IDEiL's build message quotes it; given an older generator's bare "accepted by both checkers"
+  beside such a page (its band's list of changed modules, `bp_stats_replay_source_changed`, or the attributes
+  above), IDEiL says "both checkers accepted the compiled build (N constants), not the sources: they changed
+  since that build or are not known to match it; build it again after an edit" (`SiteGenerator.qualifyReplay`).
   Below it each checker's answer: "con-leche (Lean 4.36.0) accepted the export (57,090 declaration records) (17
   s, at most 605 MiB of memory); its file's SHA-256 begins 58dec62973c7", "con-ron (Lean 4.36.0) rejected the
   export: …"; on a reproducible build, which is how IDEiL generates its sites, without the count, the time and

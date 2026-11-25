@@ -454,7 +454,8 @@ PY
           # a source edited after the build, before the generator reads it: a stand-in generator appends a comment
           # to Demo/Basic.lean and runs the real one, so the site's record of that module's source differs from
           # what was compiled; its nodes show ◌ and the words, and none of them a positive mark; IDEiL's build
-          # message says the replay's acceptance is the compiled build's, never the bare "accepted by both checkers"
+          # message says the replay's acceptance is the compiled build's, never the bare "accepted by both checkers";
+          # the band "Kernel replay" says so too: not green, no ✓, the mark ◌ and the generator's sentence
           printf '#!/bin/sh\ncase "$1" in code-site) printf "\\n-- edited after the build\\n" >> "%s/Demo/Basic.lean" ;; esac\nexec "%s" "$@"\n' \
             "$w/proj" "$gen" > "$w/gen-edit.sh"; chmod +x "$w/gen-edit.sh"
           cat > "$w/work/web_replay.txt" <<'FLOW'
@@ -474,6 +475,14 @@ shot replay_sourcechanged_graph.png
 web 1 eval (location.href=new URL('Project-Stats/',document.baseURI).href,'stats')
 expect 20000 page 1 count .bp_project_stats = 1
 expect page 1 js document.querySelector('.bp_project_stats').textContent.includes('source changed since the build') = true
+expect page 1 attr data-bp-replay .bp_stats_replay_summary = changed
+expect page 1 attr data-bp-replay-sources .bp_stats_replay_summary = changed
+expect page 1 js document.querySelector('.bp_stats_replay_summary').textContent.trim().startsWith('Accepted for the compiled build, not for the sources shown: con-leche and con-ron') = true
+expect page 1 js document.querySelector('.bp_stats_replay_summary').textContent.includes('The sources changed since that build (Demo.Basic in Demo/Basic.lean); build it again after an edit.') = true
+expect page 1 js document.querySelectorAll('.bp_stats_replay .bp_stats_replay_accepted, .bp_stats_replay .bp_replay_accepted, .bp_stats_replay[data-bp-replay-scope="accepted"], .bp_stats_replay [data-bp-replay-scope="accepted"]').length = 0
+expect page 1 js getComputedStyle(document.querySelector('.bp_stats_replay_summary'),'::before').content.includes('◌') = true
+expect page 1 js [...document.querySelectorAll('.bp_stats_replay, .bp_stats_replay *')].some(e=>getComputedStyle(e,'::before').content.includes('✓')||[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.includes('✓'))) = false
+expect page 1 js [...document.querySelectorAll('.bp_stats_replay, .bp_stats_replay *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
 shot replay_sourcechanged_stats.png
 quit
 FLOW
@@ -486,7 +495,8 @@ FLOW
           # only the challenge, which does not import it): the compiled solution no longer says what the sources say,
           # so the headline is not compared and names the module, every node is ◌ (Demo.Basic changed, the solution
           # imports it), and nothing on the site or in IDEiL's tabs, gutter or status line is a positive mark; the
-          # build message says the replay's acceptance is the compiled build's, not the sources'
+          # build message and the band "Kernel replay" say the replay's acceptance is the compiled build's, not the
+          # sources' (the band not green, no ✓)
           sed -i '' 's/double n = n + n := Nat.two_mul n$/double n = n + n := by sorry/' "$w/proj/Demo/Basic.lean"
           grep -q ':= by sorry$' "$w/proj/Demo/Basic.lean" || { echo "app-flows: FAIL (replay importchanged: the edit was not made)"; fail=1; continue; }
           cat > "$w/work/web_replay.txt" <<'FLOW'
@@ -506,6 +516,14 @@ expect page 1 js [...document.querySelectorAll('.bp_stats_verdict')].some(e=>/st
 expect page 1 js document.querySelector('.bp_project_stats').textContent.includes('source changed since the build, in its module or a project module it imports') = true
 expect page 1 js [...document.querySelectorAll('.bp_project_stats *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
 expect page 1 js document.querySelector('#toc').textContent.includes('✓') = false
+expect page 1 attr data-bp-replay .bp_stats_replay_summary = changed
+expect page 1 attr data-bp-replay-sources .bp_stats_replay_summary = changed
+expect page 1 js document.querySelector('.bp_stats_replay_summary').textContent.trim().startsWith('Accepted for the compiled build, not for the sources shown: con-leche and con-ron') = true
+expect page 1 js document.querySelector('.bp_stats_replay_summary').textContent.includes('The sources changed since that build (Demo.Basic in Demo/Basic.lean); build it again after an edit.') = true
+expect page 1 js document.querySelectorAll('.bp_stats_replay .bp_stats_replay_accepted, .bp_stats_replay .bp_replay_accepted, .bp_stats_replay[data-bp-replay-scope="accepted"], .bp_stats_replay [data-bp-replay-scope="accepted"]').length = 0
+expect page 1 js getComputedStyle(document.querySelector('.bp_stats_replay_summary'),'::before').content.includes('◌') = true
+expect page 1 js [...document.querySelectorAll('.bp_stats_replay, .bp_stats_replay *')].some(e=>getComputedStyle(e,'::before').content.includes('✓')||[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.includes('✓'))) = false
+expect page 1 js [...document.querySelectorAll('.bp_stats_replay, .bp_stats_replay *')].some(e=>{if(e.closest('code,pre'))return false;const c=getComputedStyle(e);return [c.backgroundColor,c.borderLeftColor,c.color].some(v=>{const m=v.match(/[\d.]+/g).map(Number);return (m[3]===undefined||m[3]>0)&&m[1]>m[0]+25&&m[1]>m[2]+25})}) = false
 expect chrome !~ ✓
 expect chrome !~ proved
 shot replay_importchanged_stats.png

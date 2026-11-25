@@ -40,7 +40,7 @@ seen locally (from the last fetch each checkout made; no fetch was made to write
 | PILean | `PILean` | `main` | `e2e6f177` (IDEiL's pin) | image library in Lean, with `verso/` (the Verso adapters), `verso/manual`, `verso/example`, `leantex/`, `mathlib/` |
 | verso (fork) | `verso` | `release/v4.36.0` | `94cea086` (IDEiL's pin) | the documentation tool |
 | subverso (fork) | `subverso` | `release/verso-v4.36.0` | `27c7e30e` (the manual's pin) | Verso's code highlighting |
-| verso-blueprint (fork) | `verso-blueprint` | `v4.36.0` | `269878b1` (IDEiL's pin) | the blueprint genre and site generator (`vbp`) |
+| verso-blueprint (fork) | `verso-blueprint` | `v4.36.0` | `5170bcf2` (IDEiL's pin) | the blueprint genre and site generator (`vbp`) |
 | Rokicki's Constant | `Rokicki-s-Constant` | `main` | `f9cb266` | the owner's project; its site at <https://eric-vergo.github.io/Rokicki-s-Constant/> |
 
 The owner's checkouts may lag their `origin` and may sit on side branches with uncommitted work (PILean's
@@ -58,7 +58,7 @@ does): read only; never reset or move them. Agents work in worktrees or in clone
 | verso | `manual/`, `generator/` | `94cea086` |
 | subverso | `manual/` | `27c7e30e` (a module's source looked up in every root of the search path, so PILean's figure pages show highlighted code) |
 | subverso | `generator/` | `4e04c61d` (VersoBlueprint's pin) |
-| VersoBlueprint | `generator/` manifest and `/tmp/rok6` | `269878b1` (trunk `v4.36.0`: the graph laid out and drawn at generation time with PILean; a kernel replay behind every "proved" of a site, in which the project toolchain's `con-leche` and `con-ron` must both accept an export of what the site's declarations rest on; verdicts held to the sources of the modules they rest on; Project Stats schema 9) |
+| VersoBlueprint | `generator/` manifest and `/tmp/rok6` | `5170bcf2` (trunk `v4.36.0`: the graph laid out and drawn at generation time with PILean; a kernel replay behind every "proved" of a site, in which the project toolchain's `con-leche` and `con-ron` must both accept an export of what the site's declarations rest on; verdicts held to the sources of the modules they rest on, and the replay band beside sources that changed since the build says the acceptance is the compiled build's, without a check mark; Project Stats schema 9) |
 | The Language Reference | `scripts/books-build.sh` | `leanprover/reference-manual` `v4.36.0` (`496fa422`) |
 
 **Never fetch a pinned package; clone it locally.** The folders a worktree needs:
