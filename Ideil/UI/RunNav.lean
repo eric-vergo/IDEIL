@@ -14,23 +14,37 @@ import Ideil.UI.FileTree
 import Ideil.UI.Panel
 
 /-!
-# Engine-backed navigation
+# Navigation through the engine
 
-The reducer side of go to definition (F12, Ctrl-], Ctrl-click), hover peek (F4, Ctrl-K Ctrl-I,
-the GUI's mouse rest), references (Shift-F12), rename (F2), outline (Ctrl-T, `@` in quick open)
-and the completion popup (Ctrl-Space, auto trigger). Back / forward are in `RunPanel`.
+The reducer side of these features:
 
-Flow: a command puts a `NavRequest` (fresh id) into `State.navReq?`; the bridge sees it in its
-next `poll`, runs it on the engine in a background task and returns the answer in an
-`EngineUpdate` field; `applyEngineUpdate` queues it in `navInbox`, and the next `.tick`
-(`navTick`) handles it, so it can emit commands (`Cmd.openFile`). An answer whose id is not the
-latest request's is dropped. A request the engine cannot answer (the external engine: a feature
-the project's language server lacks, or one only IDEiL's own engine has) gets an empty answer and
-the engine's message.
+* go to definition (F12, Ctrl-], Ctrl-click);
+* hover peek (F4, Ctrl-K Ctrl-I, the mouse at rest in the GUI);
+* references (Shift-F12) and rename (F2);
+* the outline (Ctrl-T, `@` in quick open);
+* the completion popup (Ctrl-Space, automatic start).
 
-Hooks in `Ideil/UI/Update.lean`: `navPopupKey` (completion / hover keys, first in the Esc stack),
-`navAfterKey` (popups follow edits and movements; auto completion), `navMouse` (Ctrl-click, mouse
-rest), `navTick`, `kickSymbols` (quick open's `@`), and `pickAccepted?` for rename's input box.
+Back and forward are in `RunPanel`.
+
+The flow:
+
+1. A command puts a `NavRequest` (with a new id) into `State.navReq?`.
+2. The bridge sees it in its next `poll`, runs it on the engine in a background task, and returns
+   the answer in an `EngineUpdate` field.
+3. `applyEngineUpdate` puts the answer in the queue `navInbox`.
+4. The next `.tick` (`navTick`) handles it, so it can emit commands (`Cmd.openFile`).
+
+An answer whose id is not the id of the latest request is removed. A request that the engine cannot
+answer gets an empty answer and the message of the engine. This occurs with the external engine. The
+feature is one that the language server of the project does not have, or that only the own engine of
+IDEiL has.
+
+The hooks in `Ideil/UI/Update.lean` are these:
+
+* `navPopupKey` (completion and hover keys, first in the Esc stack);
+* `navAfterKey` (popups follow edits and movements; automatic completion);
+* `navMouse` (Ctrl-click, the mouse at rest) and `navTick`;
+* `kickSymbols` (the `@` of quick open), and `pickAccepted?` for the input box of rename.
 -/
 
 namespace Ideil.UI
@@ -41,22 +55,23 @@ namespace State
 
 /-! ### Requests -/
 
-/-- Put a new request for the engine (the bridge starts it on its next poll). -/
+/-- Puts a new request for the engine (the bridge starts it on its next poll). -/
 def navRequest (s : State) (kind : NavKind) (pos : Pos := s.buf.cur) (auto : Bool := false) :
     State :=
   { s with navReq? := some { id := s.navNextId, kind, pos, path := s.doc.path, auto },
            navNextId := s.navNextId + 1 }
 
-/-- The id of the latest request (0: none). -/
+/-- The id of the latest request (0 if there is none). -/
 def navReqId (s : State) : Nat := (s.navReq?.map (·.id)).getD 0
 
-/-- Ask for completions at the cursor (`auto`: typed, not Ctrl-Space). -/
+/-- Asks for completions at the cursor. `auto` means that the request comes from typed text, not
+from Ctrl-Space. -/
 def requestCompletion (s : State) (auto : Bool) : State :=
   let start := Completion.prefixStartAt s.buf s.buf.cur
   let id := s.navNextId
   { s.navRequest .completion (auto := auto) with completionPending? := some (id, start) }
 
-/-- The character before `p` lies in a comment, docstring, string or char literal (lexer). -/
+/-- The character before `p` is in a comment, docstring, string or char literal (from the lexer). -/
 def inCommentOrString (s : State) (p : Pos) : Bool :=
   if p.col == 0 then false else
   let hl := s.cur.hl.near s.buf.lines p.line
@@ -75,8 +90,8 @@ def identAt (s : State) (p : Pos) : Bool :=
   | none => false
 
 where
-  /-- A keyword (`def`, `by`) or, with the engine's semantic tokens, a tactic
-  (`constructor`, `exact`) is not a symbol: no Go to Definition / Hover / Rename for it. -/
+  /-- A keyword (`def`, `by`), or a tactic (`constructor`, `exact`) with the semantic tokens of the
+  engine, is not a symbol. Go to Definition, Hover and Rename do not apply to it. -/
   keywordAt (s : State) (line col : Nat) (text : String) : Bool :=
     let hl := s.cur.hl.near s.buf.lines line
     let sp := (Ideil.Lang.Lex.scanLine (hl.startOfLean line) text).1
@@ -86,12 +101,13 @@ where
     let k := Ideil.Lang.Lex.kindAt sp col
     k == .keyword || k == .sorry
 
-/-- Auto completion is allowed: a writable file, not in a comment/string. -/
+/-- Automatic completion is permitted: a writable file, not in a comment or string. -/
 def autoCompleteOk (s : State) : Bool :=
   !s.readOnly && !s.inCommentOrString s.buf.cur
 
-/-- After a typed character: `.` right after an identifier, or the second character of an
-identifier component, asks for completions (unless a popup or request is already there). -/
+/-- After a typed character, a `.` immediately after an identifier, or the second character of an
+identifier component, asks for completions. This does not occur when a popup or request is already
+there. -/
 def autoTrigger (s : State) (ch : Char) : State :=
   if s.completion?.isSome || s.completionPending?.isSome || !s.autoCompleteOk then s else
   let p := s.buf.cur
@@ -109,25 +125,26 @@ def autoTrigger (s : State) (ch : Char) : State :=
 
 /-! ### Outline -/
 
-/-- The quick pick rows of the outline: one per symbol, indented by depth. -/
+/-- The quick pick rows of the outline: one for each symbol, indented by depth. -/
 def symbolItems (ss : Array UISymbol) : Array PickItem :=
   ss.map fun x =>
     { label := String.ofList (List.replicate (2 * x.depth) ' ') ++ x.name,
       detail := if x.kind == "declaration" then "" else x.kind, action := .jump x.selection.1 }
 
-/-- What a tab shows for a non-empty engine outline `ss` (answer `id`). For a Lean tab,
-the engine's rows plus the declarations only the syntactic scanner finds (`Outline.mergeLean`:
-inside `mutual`, Mathlib's `lemma`), so nothing the user already saw disappears. The scanner
-rows are the shown syntactic outline when it is for the current text, otherwise a fresh scan.
-An answer to a request for an older text (`symbolsAsk`) is matched by name only. -/
+/-- What a tab shows for a non-empty engine outline `ss` (answer `id`). For a Lean tab, these are
+the rows of the engine, and the declarations that only the syntactic scanner finds
+(`Outline.mergeLean`). Examples are declarations inside `mutual`, and the `lemma` of Mathlib. Thus
+nothing that the user already saw goes away. The scanner rows are the shown syntactic outline when
+it is for the current text, and otherwise a new scan. An answer to a request for an older text
+(`symbolsAsk`) is matched by name only. -/
 def engineOutline (d : EditorDoc) (id : Nat) (ss : Array UISymbol) : Array UISymbol :=
   if d.lang != .lean then ss else
   let (syn?, current) := engineOutlineArgs d id
   Outline.engineMerge ss syn? current d.buf.lines
 
 where
-  /-- The scanner rows when the shown outline is the syntactic one of this text, and whether answer
-  `id` is for this text (an answer to a request for an older text is matched by name only). -/
+  /-- The scanner rows when the shown outline is the syntactic outline of this text, and `true` if
+  answer `id` is for this text. An answer to a request for an older text is matched by name only. -/
   engineOutlineArgs (d : EditorDoc) (id : Nat) : Option (Array UISymbol) × Bool :=
     let syn? := if d.symbolsSyn && (d.symbolsSynAt.map (·.1)) == some d.editGen then some d.symbols
       else none
@@ -136,9 +153,11 @@ where
       | none => true
     (syn?, current)
 
-/-- The quick pick's outline rows after the outline of the active tab changed to `syms`
-(`ss`: the engine's answer, empty when it had none): an empty answer keeps the syntactic outline
-the box opened with; the same rows again keep the selection (the breadcrumb's preselection). -/
+/-- The outline rows of the quick pick after the outline of the active tab changed to `syms`. `ss`
+is the answer of the engine, which is empty when it had none.
+
+* An empty answer keeps the syntactic outline with which the box opened.
+* The same rows again keep the selection (the preselection of the breadcrumb). -/
 def outlinePick (s : State) (ss syms : Array UISymbol) : State :=
   match s.overlay with
   | some (.quickPick q) =>
@@ -151,11 +170,16 @@ def outlinePick (s : State) (ss syms : Array UISymbol) : State :=
     { s with overlay := some (.quickPick q') }
   | _ => s
 
-/-- A large file's merged outline `syms` for job `job` arrived (`AppMsg.outlineMerge`, asked for
-by the tab of `path`): shown by the tab that asked for it as that job, whatever its path is now
-(never another tab of the same path: a job number is never given twice; an answer for an older
-text is shown as an older engine answer is: the next kick re-anchors it), and by the quick pick
-when it lists the outline of that tab. An answer nobody waits for is dropped. -/
+/-- The merged outline `syms` of a large file arrived for job `job` (`AppMsg.outlineMerge`, asked
+for by the tab of `path`).
+
+* The tab that asked for it with that job shows it, whatever its path is now. Another tab of the
+  same path never shows it, because a job number is never given two times.
+* An answer for an older text is shown as an older engine answer is, and the next kick anchors it
+  again.
+* The quick pick also shows it, when it lists the outline of that tab.
+
+An answer that nothing waits for is removed. -/
 def outlineMergeAnswer (s : State) (_path : System.FilePath) (job : Nat)
     (syms : Array UISymbol) : State :=
   let waits (d : EditorDoc) := d.outlineMerge? == some job
@@ -165,7 +189,7 @@ def outlineMergeAnswer (s : State) (_path : System.FilePath) (job : Nat)
     { d with symbols := syms, symbolsSyn := false, outlineMerge? := none }
   if active then s.outlinePick syms syms else s
 
-/-- The open quick pick shows symbols that were not asked for yet: ask. -/
+/-- The open quick pick shows symbols that were not asked for yet: this asks for them. -/
 def kickSymbols (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
@@ -186,28 +210,28 @@ def kickSymbols (s : State) : State :=
     else s
   | _ => s
 
-/-- Ctrl-T: quick open in `@` mode, symbols requested. -/
+/-- Ctrl-T: quick open in `@` mode, with the symbols requested. -/
 def openOutline (s : State) : State := (s.openQuickPick .files true "@").kickSymbols
 
 /-! ### Rename -/
 
-/-- Rename only edits this file, and says so. -/
+/-- The prompt says that rename only edits this file. -/
 def renamePrompt : String := "Rename in this file to (Enter renames, Esc cancels)"
 
-/-- Rename Symbol on a keyword, a number, a comment or a string. -/
+/-- The message for Rename Symbol on a keyword, a number, a comment or a string. -/
 def renameNothingMsg : String := "Nothing to rename here"
 
-/-- The tail of a references / rename message while the other files are counted. -/
+/-- The end of a references or rename message when IDEiL counts the other files. -/
 def mentionsPending : String := "other files: counting…"
 
-/-- The job that completes message `msg` with the other files mentioning `name`
-(none without a workspace root or a name). -/
+/-- The job that completes message `msg` with the other files that mention `name`. There is no job
+without a workspace root or a name. -/
 def mentionsJob (s : State) (name msg : String) : Array Cmd :=
   if s.tree.root.toString.isEmpty || name.isEmpty then #[]
   else #[.io (.countMentions s.tree.root name (Path.absOf s.doc.path s.tree.cwd) msg)]
 
-/-- The message once the count is in: `… in this file; 2 other files mention chi4: Find in
-Files` / `…; no other file mentions it`. -/
+/-- The message after the count is in: `… in this file; 2 other files mention chi4: Find in Files`
+or `…; no other file mentions it`. -/
 def mentionsText (msg name : String) (n : Nat) : String :=
   let tail := if n == 0 then "no other file mentions it"
     else
@@ -219,10 +243,11 @@ def mentionsText (msg name : String) (n : Nat) : String :=
 def countOf (n : Nat) (noun : String) : String :=
   s!"{n} {noun}{if n == 1 then "" else "s"}"
 
-/-- The message of a references answer with `n` rows in this file and the built modules' rows
-`o` (`o.indexed`): `12 references in 4 files (Enter jumps)`, or `3 references in this file (Enter
-jumps); no other built module uses Foo.bar`; then the other files edited since their build and the
-workspace's modules that are not built, when there are any. -/
+/-- The message of a references answer with `n` rows in this file, and the rows `o` of the built
+modules (`o.indexed`). This is `12 references in 4 files (Enter jumps)`, or
+`3 references in this file (Enter jumps); no other built module uses Foo.bar`. Then come the other
+files edited after their build, and the modules of the workspace that are not built, if there are
+any. -/
 def projectRefsText (n : Nat) (o : UIProjectRefs) : String :=
   let files := (o.rows.foldl (init := (#[] : Array System.FilePath)) fun acc r =>
     if acc.contains r.path then acc else acc.push r.path)
@@ -239,8 +264,8 @@ def projectRefsText (n : Nat) (o : UIProjectRefs) : String :=
     else s!"; {countOf o.unbuilt "module"} not built (their uses are missing)"
   base ++ stale ++ unbuilt
 
-/-- Open the input box pre-filled with the identifier under the cursor; on Enter
-(`pickAccepted?`), ask the engine for the edits. -/
+/-- Opens the input box, pre-filled with the identifier under the cursor. On Enter
+(`pickAccepted?`), it asks the engine for the edits. -/
 def renameCmd (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | some name =>
@@ -265,8 +290,8 @@ def renameCmd (s : State) : State × Array Cmd :=
 
 /-! ### Answers -/
 
-/-- Jump to a definition target: in this file, or `Cmd.openFile` (read-only outside the
-workspace) at the name. Records the place for Go Back. -/
+/-- Jumps to a definition target: in this file, or `Cmd.openFile` at the name (read-only outside the
+workspace). Records the place for Go Back. -/
 def gotoLocation (s : State) (l : UILocation) : State × Array Cmd :=
   if l.path.toString.isEmpty then
     s.say s!"Definition is in module {l.module?.getD "?"} (source not found)"
@@ -275,8 +300,8 @@ def gotoLocation (s : State) (l : UILocation) : State × Array Cmd :=
     if l.path == s.doc.path then ({ s.setCursorAt l.selection.1 with focus := .editor }, #[])
     else ({ s with focus := .editor }, #[.openFile l.path l.readOnly (some l.selection.1)])
 
-/-- A goal-term hover as the hover box shows it: `name : type` (bold), `(kind)` and where a
-constant is defined, then the docstring. -/
+/-- A goal-term hover as the hover box shows it: `name : type` (bold), `(kind)` and where a constant
+is defined, then the docstring. -/
 def goalTermHoverText (h : UIGoalTermHover) : UIHover :=
   let sig := match h.name? with
     | some n => if h.typeText.isEmpty then n else s!"{n} : {h.typeText}"
@@ -292,7 +317,7 @@ def goalTermHoverText (h : UIGoalTermHover) : UIHover :=
     | none => defLine
   { signature := sig, doc }
 
-/-- Handle one engine answer (dropped when it is not for the latest request). -/
+/-- Handles one engine answer. An answer that is not for the latest request is removed. -/
 def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
   let req := s.navReq?
   let latest (id : Nat) := req.any (·.id == id)
@@ -425,10 +450,14 @@ def handleAnswer (s : State) (a : NavAnswer) : State × Array Cmd :=
 
 /-! ### Mouse (GUI) -/
 
-/-- How long the mouse has to rest on an identifier before the GUI asks for its hover.
-Policy: only motion events (`.drag` with no button) start the clock, a moved
-mouse closes a mouse-opened hover and restarts it, any press cancels it; the terminal reports
-no motion without a button, so this never fires in the TUI. -/
+/-- How long the mouse must rest on an identifier before the GUI asks for its hover. This is the
+rule:
+
+* only motion events (`.drag` with no button) start the clock;
+* a moved mouse closes a hover that the mouse opened, and starts the clock again;
+* any press cancels it.
+
+The terminal reports no motion without a button, so this never occurs in the TUI. -/
 def hoverRestMs : Nat := 600
 
 /-- The buffer position under screen cell (col, row), when it is on text. -/
@@ -445,14 +474,14 @@ def bufPosAt (s : State) (col row : Nat) : Option Pos :=
 
 /-! ### The popups' rectangles and their mouse -/
 
-/-- Screen cell of buffer position `p` in the text area, when it is visible. -/
+/-- The screen cell of buffer position `p` in the text area, when it is visible. -/
 def _root_.Ideil.UI.cellOf (s : State) (l : Layout) (p : Pos) : Option (Nat × Nat) :=
   match s.editorCellOff? l.text.h p with
   | some (cx, ry) => if cx ≥ l.text.w then none else some (l.text.x + cx, l.text.y + ry)
   | none => none
 
-/-- The hover box's rectangle (empty when its anchor is not visible), with one more row for the
-`Go to Definition` link when there is one. -/
+/-- The rectangle of the hover box (empty when its anchor is not visible). It has one more row for
+the `Go to Definition` link when there is one. -/
 def _root_.Ideil.UI.hoverRect (s : State) (l : Layout) (h : HoverState) : Rect :=
   let rows := max h.lines.size 1 + (if h.hasLink then 1 else 0)
   -- the link row needs its width
@@ -477,14 +506,14 @@ def _root_.Ideil.UI.hoverRect (s : State) (l : Layout) (h : HoverState) : Rect :
   | some (x, y) => Hover.place l.text x y bw rows
   | none => {}
 
-/-- The completion popup's rectangle: anchored at the start of the word being completed. -/
+/-- The rectangle of the completion popup, anchored at the start of the word for the completion. -/
 def _root_.Ideil.UI.completionRect (s : State) (l : Layout) (c : CompletionState) : Rect :=
   match cellOf s l c.prefixStart with
   | some (x, y) => Hover.place l.text x y Completion.width (max c.rows 1)
   | none => {}
 
-/-- The hover box's link row runs: a known location is jumped to, else the definition of
-the identifier at the anchor is asked for. -/
+/-- The link row of the hover box runs. IDEiL jumps to a known location, or otherwise asks for the
+definition of the identifier at the anchor. -/
 def hoverLinkRun (s : State) (h : HoverState) : State × Array Cmd :=
   let s := { s with hover? := none, mouseRest? := none }
   match h.defOf? with
@@ -492,16 +521,19 @@ def hoverLinkRun (s : State) (h : HoverState) : State × Array Cmd :=
   | none =>
     ({ (s.setCursorAt h.anchor).navRequest .definition with focus := .editor }.ensureVisible, #[])
 
-/-- Accept completion row `k` (the row's item is selected first), as Tab does. -/
+/-- Accepts completion row `k` (it first selects the item of the row), as Tab does. -/
 def completionAcceptRow (s : State) (c : CompletionState) (k : Nat) : State × Array Cmd :=
   let c := { c with sel := min k (c.filtered.size - min c.filtered.size 1), navigated := true }
   match c.accept s.buf with
   | some b => { s with completion? := none }.edit (fun _ => b) .other
   | none => ({ s with completion? := none }, #[])
 
-/-- The mouse on the completion popup (a left press on a row accepts it, the wheel scrolls)
-and on the hover box (the wheel scrolls long docs, a press on `Go to Definition` runs it; other
-presses inside are swallowed); `none` elsewhere. Hooked before `navMouseClose`. -/
+/-- The mouse on the popups. The value is `none` in other places. This is hooked before
+`navMouseClose`.
+
+* On the completion popup, a left press on a row accepts it, and the wheel scrolls.
+* On the hover box, the wheel scrolls long docs, and a press on `Go to Definition` runs it. The box
+  takes other presses inside it. -/
 def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
@@ -553,8 +585,8 @@ def popupMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     | _, _ => some (s, #[])
   | none => none
 
-/-- The GUI pointer over the popups: `some true` (a hand) over a completion row or the hover
-link, `some false` elsewhere inside a box, `none` outside. -/
+/-- The GUI pointer over the popups. `some true` (a hand) is over a completion row or the hover
+link. `some false` is in other places inside a box. `none` is outside. -/
 def popupPointer? (s : State) (col row : Nat) : Option Bool :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
@@ -567,12 +599,12 @@ def popupPointer? (s : State) (col row : Nat) : Option Bool :=
     if !r.contains col row then none else some (h.hasLink && row == r.y + r.h - 1)
   | none => none
 
-/-- Every press closes the popups. -/
+/-- Each press closes the popups. -/
 def navMouseClose (s : State) (m : Mouse) : State :=
   if m.kind == .press then { s with hover? := none, completion? := none, mouseRest? := none } else s
 
-/-- Ctrl-click: go to the definition of what is under the mouse. Motion: remember where the
-mouse rests (`navTick` asks for the hover). `none`: the usual handling. -/
+/-- Ctrl-click goes to the definition of what is under the mouse. Motion records where the mouse
+rests (`navTick` asks for the hover). `none` means the usual handler. -/
 def navMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   if m.kind == .drag && m.button == .none then
@@ -596,7 +628,8 @@ def navMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 
 /-! ### Tick -/
 
-/-- Each tick: handle the queued answers; ask for the hover under a resting mouse (GUI). -/
+/-- On each tick, this handles the queued answers, and asks for the hover under a mouse at rest
+(GUI). -/
 def navTick (s : State) : State × Array Cmd := Id.run do
   let inbox := s.navInbox
   let s0 := s
@@ -630,8 +663,8 @@ def navTick (s : State) : State × Array Cmd := Id.run do
 
 /-! ### Keys -/
 
-/-- Keys for an open completion popup (Up/Down/Tab/Enter/Esc) or hover box (Esc), first in the
-Esc stack; `none`: the usual dispatch. -/
+/-- The keys for an open completion popup (Up, Down, Tab, Enter, Esc) or hover box (Esc), first in
+the Esc stack. `none` means the usual dispatch. -/
 def navPopupKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   match s.completion? with
   | some c =>
@@ -659,9 +692,12 @@ def navPopupKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :
     | some _ => if k == .esc then some ({ s with hover? := none }, #[]) else none
     | none => none
 
-/-- After every key: the hover box closes (the hover command reopens it through the engine);
-the completion popup follows the prefix (closes when the cursor leaves the word, when nothing
-matches, or when Backspace empties the prefix); a typed character may trigger completion. -/
+/-- After each key:
+
+* The hover box closes (the hover command opens it again through the engine).
+* The completion popup follows the prefix. It closes when the cursor leaves the word, when nothing
+  matches, or when Backspace empties the prefix.
+* A typed character can start a completion. -/
 def navAfterKey (s0 s : State) (k : Key) (m : Mods) (cmds : Array Cmd) : State :=
   let s := { s with hover? := none }
   let changed := cmds.contains .docChanged
@@ -696,8 +732,8 @@ end State
 
 namespace RunNav
 
-/-- The commands of this module (definition, hover, references, completion and the like); `none`
-for the rest. -/
+/-- The commands of this module (definition, hover, references, completion and similar commands), or
+`none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .gotoDefinition => some (s.navRequest .definition, #[])

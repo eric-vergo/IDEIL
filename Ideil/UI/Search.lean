@@ -8,33 +8,35 @@ import Ideil.UI.FileTree
 import Ideil.Lang.LeanDecl
 
 /-!
-# Project-wide search and replace: the pure side
+# Search and replace in the whole project: the pure side
 
-The search runs on the shell's job thread (`Ideil/Project/Search.lean`, job
-`AppJob.searchFiles`) over the files on disk; its answer (`AppMsg.searchDone`) is merged here with
-the open buffers (`Search.merge`: an open file's unsaved text wins over its disk copy). The
-matching is the find bar's (`Find.search` on a `SearchQuery`: literal or regular expression,
-single line, smart case, whole word on request). The panel's Search
-tab lists the hits as `relPath:line:col  text`; the reducer side is `Ideil/UI/RunSearch.lean`.
+The search runs on the job thread of the shell (`Ideil/Project/Search.lean`, job
+`AppJob.searchFiles`) over the files on disk. Its answer (`AppMsg.searchDone`) is merged here with
+the open buffers (`Search.merge`). The unsaved text of an open file wins over its disk copy.
 
-The module also finds where a file declares a name (`Search.declLine?`), for the blueprint's
-`lean:decl` jumps and `Project.Search.findDecl`.
+The match is the match of the find bar (`Find.search` on a `SearchQuery`). It is literal or a
+regular expression, single line, smart case, and whole word on request. The Search tab of the panel
+lists the hits as `relPath:line:col  text`. The reducer side is `Ideil/UI/RunSearch.lean`.
+
+The module also finds where a file declares a name (`Search.declLine?`), for the `lean:decl` jumps
+of the blueprint and `Project.Search.findDecl`.
 
 ## References
 
-* `docs/design/search-and-symbols.md`: project-wide search.
+* `docs/design/search-and-symbols.md`: search in the whole project.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
-/-- Where the Find / Replace in Files prompts are (`RunSearch`): the next accepted prompt text is
-the query (`thenReplace`: Replace in Files asked for it), the replacement, or the confirmation. -/
+/-- Where the Find and Replace in Files prompts are (`RunSearch`). The next accepted prompt text is
+the query, the replacement or the confirmation. `thenReplace` means that Replace in Files asked for
+the query. -/
 inductive SearchPhase where
   /-- No prompt of the search is open. -/
   | idle
-  /-- The prompt asks for the query; `thenReplace`: the replacement is asked next. -/
+  /-- The prompt asks for the query. With `thenReplace`, the replacement is asked next. -/
   | askQuery (thenReplace : Bool)
   /-- The prompt asks for the replacement. -/
   | askReplacement
@@ -42,57 +44,58 @@ inductive SearchPhase where
   | confirm
 deriving Repr, BEq, Inhabited
 
-/-- The project search: the last query and replacement, its hits, the job in flight, the
-prompts' phase and the Search tab's options. -/
+/-- The search of the project: the last query and replacement, its hits and the job in flight. Also
+the phase of the prompts and the options of the Search tab. -/
 structure SearchState where
   /-- The last query. -/
   query : String := ""
   /-- The last replacement text. -/
   replacement : String := ""
-  /-- Sorted by path, then position; at most `Search.cap`. While the search runs, the hits of the
-  files searched so far (`addBatch`). -/
+  /-- Sorted by path, then by position, and at most `Search.cap`. When the search runs, these are
+  the hits of the files searched so far (`addBatch`). -/
   hits : Array SearchHit := #[]
   /-- The cap cut the search (the tab reads `Search (20000+)`). -/
   truncated : Bool := false
-  /-- The open documents of the running search: their disk hits are dropped, their buffers' hits
-  come from `pendingOpen`. -/
+  /-- The open documents of the running search. Their disk hits are removed, and the hits of their
+  buffers come from `pendingOpen`. -/
   openPaths : Array System.FilePath := #[]
-  /-- The open documents' hits (sorted) that the running search has not reached yet: each joins
-  the list when a batch passes its path. -/
+  /-- The hits of the open documents (sorted) that the running search has not reached yet. Each
+  joins the list when a batch passes its path. -/
   pendingOpen : Array SearchHit := #[]
-  /-- Files searched so far, of `filesTotal` (the last batch's figures). -/
+  /-- The files searched so far, of `filesTotal` (the figures of the last batch). -/
   filesDone : Nat := 0
-  /-- The files the running search looks at. -/
+  /-- The files that the running search examines. -/
   filesTotal : Nat := 0
-  /-- The id of the search job in flight; answers with another id are stale and dropped. -/
+  /-- The id of the search job in flight. Answers with another id are stale, and are removed. -/
   running : Option Nat := none
-  /-- The id the next search job gets. -/
+  /-- The id that the next search job gets. -/
   nextId : Nat := 1
   /-- The directory searched (rows show paths relative to it). -/
   root : System.FilePath := ""
   /-- Where the Find / Replace in Files prompts are. -/
   phase : SearchPhase := .idle
-  /-- A disk replace in flight: its job id and the matches / files already replaced in buffers. -/
+  /-- A disk replace in flight: its job id, and the matches and files already replaced in buffers.
+  -/
   pendingReplace : Option (Nat × Nat × Nat) := none
-  /-- The Search tab's `Aa`: match case (`none`: smart case). -/
+  /-- The `Aa` of the Search tab: match case (`none` is smart case). -/
   matchCase : Option Bool := none
-  /-- The Search tab's `ab`: whole word. -/
+  /-- The `ab` of the Search tab: whole word. -/
   wholeWord : Bool := false
-  /-- The Search tab's `.*`: regular expression. -/
+  /-- The `.*` of the Search tab: regular expression. -/
   regex : Bool := false
 deriving Repr, Inhabited
 
-/-- The search's query with the tab's options. -/
+/-- The query of the search with the options of the tab. -/
 def SearchState.toQuery (st : SearchState) : SearchQuery :=
   { text := st.query, matchCase := st.matchCase, wholeWord := st.wholeWord, regex := st.regex }
 
 namespace Search
 
-/-- At most this many hits are listed: VS Code's `search.maxResults` default. -/
+/-- At most this many hits are listed: the default of `search.maxResults` of VS Code. -/
 def cap : Nat := 20000
 
-/-- Find in Files searches this long (ms) after the last key typed in its query box: VS Code's
-`search.searchOnTypeDebounce` default. -/
+/-- Find in Files searches this long (ms) after the last key typed in its query box: the default of
+`search.searchOnTypeDebounce` of VS Code. -/
 def typeDelayMs : Nat := 300
 
 /-- `n` with a comma between groups of three digits (`20,000`). -/
@@ -106,8 +109,8 @@ def grouped (n : Nat) : String :=
 /-- The row after the hits of a search the cap cut. -/
 def cutText : String := s!"Results cut at {grouped cap}: refine the query to see the rest"
 
-/-- Whether `name` occurs in `line` as a whole identifier component (`X.name` and
-`name.foo` count, `myname` and `name₂` do not). -/
+/-- `name` occurs in `line` as a whole identifier component. `X.name` and `name.foo` count, and
+`myname` and `name₂` do not. -/
 def mentionsWord (line name : String) : Bool := Id.run do
   if name.isEmpty then return false
   let parts := (line.splitOn name).toArray
@@ -117,10 +120,10 @@ def mentionsWord (line name : String) : Bool := Id.run do
     if !(before.any Ideil.Core.isIdentChar) && !(after.any Ideil.Core.isIdentChar) then return true
   return false
 
-/-- The matches of `q` in `lines` (the find bar's search, `Find.searchCut`), at most `cap`, with
-whether the cap cut them and whether a regular expression's step budget stopped a line early
-(matches there may be missing). `compiled`: `q.compiled?`, passed when one query searches many
-files. -/
+/-- The matches of `q` in `lines` (the search of the find bar, `Find.searchCut`), at most `cap`.
+Also `true` if the cap cut them. Also `true` if the step budget of a regular expression stopped a
+line early (it is possible that matches are missing there). `compiled` is `q.compiled?`, passed when
+one query searches many files. -/
 def inLinesCut (path : System.FilePath) (lines : Array String) (q : SearchQuery)
     (cap : Nat := cap) (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) :
     Array SearchHit × Bool × Bool :=
@@ -129,22 +132,22 @@ def inLinesCut (path : System.FilePath) (lines : Array String) (q : SearchQuery)
     { path, pos := a, len := b.col - a.col, text := lines.getD a.line "" }, f.capped,
     f.cutLines > 0)
 
-/-- `inLinesCut` without the step budget's flag: the hits and whether the cap cut them. -/
+/-- `inLinesCut` without the flag of the step budget: the hits, and `true` if the cap cut them. -/
 def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (cap : Nat := cap)
     (compiled : Option (Except String Ideil.Core.Regex) := q.compiled?) : Array SearchHit × Bool :=
   let (hs, capped, _) := inLinesCut path lines q cap compiled
   (hs, capped)
 
-/-- The hits' order: by path, then position. -/
+/-- The order of the hits: by path, then by position. -/
 def hitLt (a b : SearchHit) : Bool :=
   a.path.toString < b.path.toString || (a.path == b.path && decide (a.pos < b.pos))
 
-/-- Hits ordered by path, then position. -/
+/-- The hits ordered by path, then by position. -/
 def sortHits (hs : Array SearchHit) : Array SearchHit :=
   hs.qsort hitLt
 
-/-- Two arrays in `hitLt` order merged into one in that order (`fuel` bounds the steps: their
-sizes' sum). -/
+/-- Two arrays in `hitLt` order merged into one in that order. `fuel` is a limit on the steps: the
+sum of their sizes. -/
 def mergeSorted (a b : Array SearchHit) : Array SearchHit :=
   let rec go (i j : Nat) (acc : Array SearchHit) : Nat → Array SearchHit
     | 0 => acc
@@ -157,9 +160,9 @@ def mergeSorted (a b : Array SearchHit) : Array SearchHit :=
       | none, none => acc
   go 0 0 (Array.mkEmpty (a.size + b.size)) (a.size + b.size)
 
-/-- The disk hits with every open buffer's own matches in place of its file's disk hits
-(`openDocs`: absolute path and the buffer's lines). Sorted; at most `cap`, the flag set when
-cut. -/
+/-- The disk hits, with the own matches of each open buffer instead of the disk hits of its file.
+`openDocs` has the absolute path and the lines of the buffer. The result is sorted, with at most
+`cap` hits, and the flag set when the cap cut it. -/
 def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array String))
     (q : SearchQuery) (cap : Nat := cap) : Array SearchHit × Bool := Id.run do
   let isOpen (p : System.FilePath) := openDocs.any (·.1 == p)
@@ -173,10 +176,12 @@ def merge (disk : Array SearchHit) (openDocs : Array (System.FilePath × Array S
   if sorted.size > cap then return (sorted.extract 0 cap, true)
   return (sorted, cut)
 
-/-- A running search's batch: the disk hits `hs` of the files up to `upTo` (in the walk's order,
-which is `hitLt`'s), `done` of `total` files searched. The hits of the open documents
-(`openPaths`) are dropped, the buffers' own hits up to `upTo` (`pendingOpen`) take their place;
-the list stays sorted and at most `cap` long (the flag set when cut). -/
+/-- A batch of a running search: the disk hits `hs` of the files up to `upTo`, with `done` of
+`total` files searched. The order of the walk is the order of `hitLt`.
+
+* The hits of the open documents (`openPaths`) are removed. The own hits of the buffers up to `upTo`
+  (`pendingOpen`) take their place.
+* The list stays sorted, and at most `cap` long (with the flag set when the cap cut it). -/
 def addBatch (st : SearchState) (hs : Array SearchHit) (upTo : System.FilePath) (done total : Nat)
     (cap : Nat := cap) : SearchState :=
   let disk := hs.filter fun h => !st.openPaths.contains h.path
@@ -202,9 +207,9 @@ def byFile (hs : Array SearchHit) : Array (System.FilePath × Array SearchHit) :
     | none => out := out.push (h.path, #[h])
   return out
 
-/-- `lines` with the hits (of one file) replaced by `r` (with `$1` / `$&` expanded when `q` is
-a regular expression). A hit whose line no longer reads `text` (the file changed since the
-search) is skipped. Returns the new lines and the count. -/
+/-- `lines`, with the hits (of one file) replaced by `r` (with `$1` and `$&` expanded when `q` is a
+regular expression). A hit whose line no longer reads `text` (the file changed after the search) is
+skipped. Returns the new lines and the count. -/
 def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String)
     (q : SearchQuery := {}) : Array String × Nat :=
   let ok := (sortHits hs).filter fun h =>
@@ -212,15 +217,19 @@ def replaceHits (lines : Array String) (hs : Array SearchHit) (r : String)
   let ms := ok.map fun h => (h.pos, ({ h.pos with col := h.pos.col + h.len } : Pos))
   (Find.replaceAllWith lines (ms.zip (Find.replacements lines ms q r)), ok.size)
 
-/-- The characters a row keeps after its match: VS Code's search preview
+/-- The characters that a row keeps after its match: the search preview of VS Code
 (`MAX_PREVIEW_CHARS`, 250). -/
 def previewAfter : Nat := 250
 
-/-- The panel row of `h`: `relPath:line:col  text` (1-based, the line's leading blanks dropped,
-long lines start a little before the match and end `previewAfter` characters after it, a match
-longer than `Ideil.Core.Text.renderLimit` cut there), and the cell range of the match in it. Only
-those characters of the line are read, so a row from a line of millions of characters costs what
-a short row costs. -/
+/-- The panel row of `h`, and the cell range of the match in it. The row is `relPath:line:col  text`
+(1-based):
+
+* The blanks at the start of the line are removed.
+* A long line starts a little before the match, and ends `previewAfter` characters after it.
+* A match longer than `Ideil.Core.Text.renderLimit` is cut there.
+
+Only those characters of the line are read. Thus a row from a line of millions of characters costs
+the same as a short row. -/
 def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
   let rel := Path.relToOr h.path root
   let pre := s!"{rel}:{h.pos.line + 1}:{h.pos.col + 1}  "
@@ -235,15 +244,15 @@ def row (root : System.FilePath) (h : SearchHit) : String × Nat × Nat :=
   let at0 := pre.length + (h.pos.col - skip) + (if skip > lead then 1 else 0)
   (pre ++ body, at0, at0 + min h.len Text.renderLimit)
 
-/-- The tab label: `Search (12)`, `Search (20000+)`; while running the count of the hits so far
-(`Search` before the first). -/
+/-- The tab label: `Search (12)` or `Search (20000+)`. When the search runs, it shows the count of
+the hits so far (`Search` before the first hit). -/
 def label (st : SearchState) : String :=
   if st.running.isSome && st.hits.isEmpty then "Search"
   else s!"Search ({st.hits.size}{if st.truncated then "+" else ""})"
 
 /-! ### Where a file declares a name -/
 
-/-- The identifier declared by `line` (`theorem foo.bar ...` → `foo.bar`), if it declares one and
+/-- The identifier that `line` declares (`theorem foo.bar ...` → `foo.bar`), if it declares one and
 names it (`Ideil.Lang.LeanDecl.head?`: one table with Sorries and the outline). -/
 def declaredName? (line : String) : Option String :=
   (Ideil.Lang.LeanDecl.head? line).bind (·.2)
@@ -256,10 +265,14 @@ private def nsChange (line : String) : Option (Bool × String) :=
   | ["end", n] => some (false, n)
   | _ => none
 
-/-- Where `lines` (one file) declare `name` (fully qualified): a line declaring `name` itself, or
-its last components inside the matching `namespace` nesting (`(line, true)`); failing that, the
-first line declaring its last component (`(line, false)`). Pure: `Project.Search.findDecl` on the
-files on disk, the blueprint's `lean:decl` jump on an open buffer. -/
+/-- Where `lines` (one file) declare `name` (fully qualified):
+
+* a line that declares `name` itself, or its last components inside the matching `namespace` nesting
+  (`(line, true)`);
+* if there is no such line, the first line that declares its last component (`(line, false)`).
+
+Pure. `Project.Search.findDecl` uses it on the files on disk, and the `lean:decl` jump of the
+blueprint on an open buffer. -/
 def declLine? (lines : Array String) (name : String) : Option (Nat × Bool) := Id.run do
   if name.isEmpty then return none
   let last := (name.splitOn ".").getLast!

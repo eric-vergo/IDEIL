@@ -11,20 +11,22 @@ import Ideil.UI.Panel
 import Ideil.UI.Search
 
 /-!
-# Find bar, panel tabs, diagnostics navigation, back / forward
+# Find bar, panel tabs, diagnostics navigation, back and forward
 
-The reducer side of `Ideil/UI/Find.lean`, `Ideil/UI/Panel.lean` and `Ideil/UI/Nav.lean`, and
-`RunPanel.handle`, the command handler `Command.run` asks before `RunCore.handle`; it owns
-`nextDiag` / `prevDiag` (by diagnostic position; in a file without diagnostics, the next build
-error; in a diff tab, the next change).
+The reducer side of `Ideil/UI/Find.lean`, `Ideil/UI/Panel.lean` and `Ideil/UI/Nav.lean`. It also has
+`RunPanel.handle`, the command handler that `Command.run` asks before `RunCore.handle`. This handler
+makes `nextDiag` and `prevDiag`, by diagnostic position. In a file without diagnostics, they go to
+the next build error, and in a diff tab to the next change.
 
-- Find: `findOpen` (Ctrl-F; again: the replace row), the bar's keys (`findKey`, dispatched by
-  `Update.dispatchKey` while the bar has the focus), `findRefresh` after every event (matches
-  follow edits, undo and tab switches), `replaceCurrent`, `replaceAllMatches` (one undo step).
-- Diagnostics: `diagNav` (F8 / Shift-F8 / Ctrl-E) by position from the cursor, wrapping.
-- Panel: F10 toggles the Problems tab; Left/Right switch tabs and Up/Down/Enter work the
-  lists when the panel has the focus (`panelKey`); clicks on tabs and rows (`findPanelMouse`).
-- Nav: `pushNav` before go-to-line / Problems / References jumps; `back` / `forward`.
+- Find: `findOpen` (Ctrl-F; again, the replace row) and the keys of the bar (`findKey`, which
+  `Update.dispatchKey` dispatches when the bar has the focus). `findRefresh` runs after each event,
+  so the matches follow edits, undo and tab switches. Also `replaceCurrent` and `replaceAllMatches`
+  (one undo step).
+- Diagnostics: `diagNav` (F8, Shift-F8, Ctrl-E) by position from the cursor. After the last
+  diagnostic, it goes back to the first.
+- Panel: F10 toggles the Problems tab. When the panel has the focus, Left and Right switch tabs, and
+  Up, Down and Enter work the lists (`panelKey`). Clicks on tabs and rows go to `findPanelMouse`.
+- Nav: `pushNav` before go-to-line, Problems and References jumps; `back` and `forward`.
 -/
 
 namespace Ideil.UI
@@ -35,23 +37,23 @@ namespace State
 
 /-! ### Navigation stack -/
 
-/-- The active document's path and cursor, as a navigation stack entry. -/
+/-- The path and cursor of the active document, as a navigation stack entry. -/
 def curLoc (s : State) : NavLoc := ⟨s.doc.path, s.buf.cur⟩
 
-/-- Remember the current place before a jump. -/
+/-- Keeps the current place before a jump. -/
 def pushNav (s : State) : State := { s with nav := s.nav.push s.curLoc, centerJump := true }
 
-/-- Put the cursor on `p` in the active document (no selection, closes the undo group). -/
+/-- Puts the cursor on `p` in the active document (no selection; closes the undo group). -/
 def setCursorAt (s : State) (p : Pos) : State :=
   s.modifyDoc fun d =>
     { d with buf := d.buf.setCursor p, anchor := none, undo := d.undo.breakGroup }
 
-/-- Jump to `p` in the active document: Go Back returns (`pushNav`), the jump is centred, the
-editor takes the focus (`RunChrome` and `RunInfoview` jump through it too). -/
+/-- Jumps to `p` in the active document. Go Back returns (`pushNav`), the jump is centered, and the
+editor takes the focus. `RunChrome` and `RunInfoview` also jump through it. -/
 def jumpTo (s : State) (p : Pos) : State × Array Cmd :=
   ({ s.pushNav.setCursorAt p with focus := .editor, centerJump := true }.ensureVisible, #[])
 
-/-- Go to a place: its tab when open, else the shell opens the file there. -/
+/-- Goes to a place: its tab when it is open, or otherwise the shell opens the file there. -/
 def jumpToLoc (s : State) (l : NavLoc) : State × Array Cmd :=
   let s := { s with centerJump := true }  -- back / forward centre too
   let (s, c0) := s.toGroupWith (·.doc.path == l.path)  -- in the group that has it
@@ -78,9 +80,9 @@ def navForward (s : State) : State × Array Cmd :=
 /-- `s` with the find bar open on state `f`. -/
 def setFind (s : State) (f : FindState) : State := { s with find? := some f }
 
-/-- The matches recomputed when the query or the document changed since they were computed. In a
-large document an edit's change is followed without a new search when it is small
-(`FindState.followEdit`); otherwise the search starts again (in a task, `FindState.recompute`). -/
+/-- Calculates the matches again when the query or the document changed after the last calculation.
+In a large document, IDEiL follows the change of a small edit without a new search
+(`FindState.followEdit`). Otherwise, the search starts again (in a task, `FindState.recompute`). -/
 def findRefresh (s : State) : State :=
   match s.find? with
   | some f =>
@@ -98,9 +100,9 @@ def findRefresh (s : State) : State :=
     else s
   | none => s
 
-/-- Start the search a large document's find bar wants (`FindState.searchWanted`) in a task
-(`AppJob.findSearch`, a new job number); stop the running one when the bar closed or a newer
-search replaced it (`AppJob.findCancel`). Run after every event (`update`). -/
+/-- Starts the search that the find bar of a large document wants (`FindState.searchWanted`), in a
+task (`AppJob.findSearch`, a new job number). It stops the running search when the bar closed or a
+newer search replaced it (`AppJob.findCancel`). This runs after each event (`update`). -/
 def findKick (s : State) : State × Array Cmd :=
   match s.find? with
   | some f =>
@@ -115,8 +117,9 @@ def findKick (s : State) : State × Array Cmd :=
   | none =>
     if s.findTask.isSome then ({ s with findTask := none }, #[.io .findCancel]) else (s, #[])
 
-/-- Show the current match: the cursor goes to its start and the view to the cursor (to `origin`
-when there is none; nowhere when `keep`), and the message line shows `3/12`. -/
+/-- Shows the current match. The cursor goes to its start, and the view goes to the cursor. When
+there is no match, the view goes to `origin`, and with `keep` it does not move. The message line
+shows `3/12`. -/
 def findShow (s : State) (f : FindState) (keep : Bool := false) : State :=
   let s := s.setFind f
   let s := match f.currentMatch? with
@@ -128,9 +131,13 @@ def findShow (s : State) (f : FindState) (keep : Bool := false) : State :=
   -- too narrow for it
   s.withMessage (if CellFind.showsCount f.countText s.cols then "" else f.countText)
 
-/-- Ctrl-F / Ctrl-H. Closed: open the bar with the selection (one line) or the last query.
-Open and focused: Ctrl-F shows the replace row, then switches between the fields. Open and
-unfocused: focus it. `replace` (Ctrl-H, palette "Replace") opens on the replace field. -/
+/-- Ctrl-F and Ctrl-H:
+
+* When the bar is closed, they open it with the selection (one line) or the last query.
+* When it is open and focused, Ctrl-F shows the replace row, then switches between the fields.
+* When it is open and not focused, they focus it.
+
+`replace` (Ctrl-H, the palette "Replace") opens it on the replace field. -/
 def findOpen (s : State) (replace : Bool) : State :=
   match s.find? with
   | some f =>
@@ -158,8 +165,8 @@ def findOpen (s : State) (replace : Bool) : State :=
     let s := { s with overlay := none, focus := .editor }
     if query.isEmpty then s.setFind f else s.findShow f
 
-/-- Esc in the bar: close it; the cursor goes back to where it was unless Enter (or F3, or
-a replace) was used. -/
+/-- Esc in the bar closes it. The cursor goes back to where it was, unless Enter (or F3, or a
+replace) was used. -/
 def findClose (s : State) : State :=
   match s.find? with
   | some f =>
@@ -168,9 +175,10 @@ def findClose (s : State) : State :=
     (s.setCursorAt f.origin).setScroll f.originScroll.1 f.originScroll.2
   | none => s
 
-/-- Next (`fwd`) or previous match while a large document's search runs (`f.searchJob`): among the
-matches found so far, the first after the cursor or the last before it when the search has passed
-it; otherwise the step waits for the batch that brings it (`FindState.pendingStep`). -/
+/-- The next (`fwd`) or previous match when the search of a large document runs (`f.searchJob`).
+Among the matches found so far, this is the first after the cursor, or the last before it when the
+search passed it. Otherwise, the step waits for the batch that brings it (`FindState.pendingStep`).
+-/
 def findStepRunning (s : State) (f : FindState) (fwd : Bool) : State × Array Cmd :=
   let cur := s.buf.cur
   let i? := if fwd then Find.firstFrom? f.hits ⟨cur.line, cur.col + 1⟩
@@ -179,8 +187,8 @@ def findStepRunning (s : State) (f : FindState) (fwd : Bool) : State × Array Cm
   | some i => (s.findShow { f with current := some i, navigated := true, pendingStep := none }, #[])
   | none => (s.setFind { f with pendingStep := some fwd, navigated := true }, #[])
 
-/-- Next (`fwd`) or previous match, wrapping. With the bar closed: reopen it on the last
-query. -/
+/-- The next (`fwd`) or previous match. After the last match, it goes back to the first. When the
+bar is closed, it opens it again on the last query. -/
 def findStep (s : State) (fwd : Bool) : State × Array Cmd :=
   let s := if s.find?.isNone then { (s.findOpen false) with message := "" } else s.findRefresh
   match s.find? with
@@ -201,7 +209,7 @@ def findStep (s : State) (fwd : Bool) : State × Array Cmd :=
       | none => if fwd then 0 else n - 1
     (s.findShow { f with current := some i, navigated := true }, #[])
 
-/-- Enter in the replace field: replace the current match, go to the next one. -/
+/-- Enter in the replace field: replaces the current match, and goes to the next one. -/
 def replaceCurrent (s : State) : State × Array Cmd :=
   let s := s.findRefresh
   match s.find? with
@@ -223,8 +231,9 @@ def replaceCurrent (s : State) : State × Array Cmd :=
       let s3 := s2.findShow { f with navigated := true } (keep := f.current.isNone)
       (s3, cs)
 
-/-- Alt-Enter: replace every match, as one undo step: every match of the document, not only the
-`Find.cap` the bar keeps (`Find.replaceEvery`, as VS Code replaces a whole model's matches). -/
+/-- Alt-Enter: replaces each match, as one undo step. This includes each match of the document, not
+only the `Find.cap` matches that the bar keeps (`Find.replaceEvery`). VS Code also replaces the
+matches of a whole model. -/
 def replaceAllMatches (s : State) : State × Array Cmd :=
   let s := s.findRefresh
   match s.find? with
@@ -248,11 +257,16 @@ def replaceAllMatches (s : State) : State × Array Cmd :=
     ({ (s2.setFind { f with navigated := true }) with
        message := s!"Replaced {n} occurrence{if n == 1 then "" else "s"}{more}" }, cs)
 
-/-- A batch of the running search `id` (`AppMsg.findBatch`): its matches (lines up to `upTo`)
-added; the current match set when the batch brings the one the search was started for (the first
-at or after `searchNear`, shown when `showWhenFound`) or the one a waiting step asked for; at the
-end, a current match still missing wraps to the first (or the last, for a previous step). A batch
-of another search (an older query, a closed bar) is dropped. -/
+/-- A batch of the running search `id` (`AppMsg.findBatch`):
+
+* Its matches (lines up to `upTo`) are added.
+* The current match is set when the batch brings the match for which the search started, or the
+  match that a waiting step asked for. The first is the first match at or after `searchNear`, shown
+  when `showWhenFound`.
+* At the end, if the current match is still missing, it becomes the first match (or the last, for a
+  previous step).
+
+A batch of another search (an older query, a closed bar) is removed. -/
 def findBatch (s : State) (id : Nat) (hits : Array (Pos × Pos)) (upTo : Nat) (done capped : Bool)
     (cut : Nat) : State :=
   let s := if done && s.findTask == some id then { s with findTask := none } else s
@@ -290,10 +304,10 @@ def findBatch (s : State) (id : Nat) (hits : Array (Pos × Pos)) (upTo : Nat) (d
         if done && !CellFind.showsCount f.countText s.cols then s.findShow f (keep := true)
         else s.setFind f
 
-/-! ### The bar's buttons `[↑] [↓] [Aa] [×]` / `[Replace] [All]` -/
+/-! ### The buttons of the bar `[↑] [↓] [Aa] [×]` and `[Replace] [All]` -/
 
-/-- `[Aa]` / Alt-C / `Find: Toggle Match Case`: smart → on → off → smart. With the
-bar closed it opens it first. -/
+/-- `[Aa]`, Alt-C or `Find: Toggle Match Case`: smart → on → off → smart. When the bar is closed,
+this opens it first. -/
 def findToggleCase (s : State) : State :=
   let s := if s.find?.isNone then { (s.findOpen false) with message := "" } else s
   match s.find? with
@@ -312,8 +326,8 @@ def findToggleCase (s : State) : State :=
 
 /-! ### Whole word and regex toggles -/
 
-/-- `[ab]` / Alt-W / `Find: Toggle Whole Word` (`word := true`) and `[.*]` / Alt-R /
-`Find: Toggle Regular Expression`. With the bar closed it opens it first. -/
+/-- `[ab]`, Alt-W or `Find: Toggle Whole Word` (`word := true`), and `[.*]`, Alt-R or
+`Find: Toggle Regular Expression`. When the bar is closed, this opens it first. -/
 def findToggleOpt (s : State) (word : Bool) : State :=
   let s := if s.find?.isNone then { (s.findOpen false) with message := "" } else s
   match s.find? with
@@ -339,13 +353,13 @@ def findButtonRun (s : State) (b : FindButton) : State × Array Cmd :=
   | .replaceOne => s.replaceCurrent
   | .replaceAll => s.replaceAllMatches
 
-/-- The bar button under a cell (the GUI pointer is a hand there). -/
+/-- The bar button under a cell (there the GUI pointer is a hand). -/
 def findButtonAt (s : State) (col row : Nat) : Option FindButton :=
   match (VM.CellHit.CellMap.of s).targetAt? col row with
   | some (.find (.button b)) => some b
   | _ => none
 
-/-- Text-field keys of the find bar; `fallback` for the others. -/
+/-- The text-field keys of the find bar. `fallback` gets the other keys. -/
 def findEdit (s : State) (f : FindState) (k : Key) (m : Mods)
     (fallback : State → Key → Mods → State × Array Cmd) : State × Array Cmd :=
   -- the macOS field keys first (Cmd-Left would move the editor's caret otherwise)
@@ -358,8 +372,8 @@ def findEdit (s : State) (f : FindState) (k : Key) (m : Mods)
     else (s.setFind f', #[])
   | none => fallback s k m
 
-/-- Keys while the find bar has the focus. Unhandled keys (Ctrl-*, F-keys, ...) go to
-`fallback` (the normal command dispatch). -/
+/-- The keys when the find bar has the focus. Keys that it does not handle (Ctrl-*, F-keys and
+others) go to `fallback` (the normal command dispatch). -/
 def findKey (fallback : State → Key → Mods → State × Array Cmd) (s : State) (f : FindState)
     (k : Key) (m : Mods) : State × Array Cmd :=
   match k with
@@ -396,12 +410,12 @@ def findKey (fallback : State → Key → Mods → State × Array Cmd) (s : Stat
   | .char _ => if m.alt || m.ctrl then fallback s k m else s.findEdit f k m fallback
   | _ => s.findEdit f k m fallback
 
-/-! ### Diagnostics navigation -/
+/-! ### Navigation through diagnostics -/
 
-/-- F8 (`fwd`) / Shift-F8 / Ctrl-E: the next / previous diagnostic of the active document by
-position from the cursor, wrapping; the message reads `error 2/5: …`. A file without
-diagnostics falls back to the next build error (other files' build errors stay reachable,
-also through the Problems tab). -/
+/-- F8 (`fwd`), Shift-F8 or Ctrl-E: the next or previous diagnostic of the active document, by
+position from the cursor. After the last diagnostic, it goes back to the first. The message reads
+`error 2/5: …`. A file without diagnostics uses the next build error instead. The build errors of
+other files stay reachable, also through the Problems tab. -/
 def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
   -- in a diff tab F8 / Shift-F8 go to the next / previous change
   match s.cur.kind.diff? with
@@ -435,11 +449,11 @@ def diagNav (s : State) (fwd : Bool) : State × Array Cmd :=
 
 /-! ### Bottom panel -/
 
-/-- Body rows of the panel (minus the button row). -/
+/-- The body rows of the panel (less the button row). -/
 def panelBody (s : State) : Nat :=
     (layout s).panel.h - 1 - Panel.buttonRows s.panel.tab s.build.data.running
 
-/-- Rows of the active list tab. -/
+/-- The rows of the active list tab. -/
 def panelListSize (s : State) : Nat :=
   match s.panel.tab with
   | .problems => s.problems.size
@@ -450,7 +464,7 @@ def panelListSize (s : State) : Nat :=
   | .sorries => s.panel.sorryRows.size
   | .build | .terminal | .scratch => 0
 
-/-- Show the Problems tab, or hide the panel when it is already showing it. -/
+/-- Shows the Problems tab, or hides the panel when the panel already shows that tab. -/
 def toggleProblems (s : State) : State × Array Cmd :=
   if s.build.visible && s.panel.tab == .problems then
     ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
@@ -461,7 +475,7 @@ def toggleProblems (s : State) : State × Array Cmd :=
     let message := if (layout s).panel.h == 0 then s.panelTooSmallMsg else ""
     ({ s with message }, #[])
 
-/-- Jump to Problems row `i` (records the place for Go Back). -/
+/-- Jumps to Problems row `i` (records the place for Go Back). -/
 def problemJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.problems[i]? with
   | none => (s, #[])
@@ -471,8 +485,8 @@ def problemJump (s : State) (i : Nat) : State × Array Cmd :=
     let (s', cs) := s.pushNav.jumpToLoc ⟨p.path, p.pos⟩
     (s'.withMessage p.row, cs)
 
-/-- Jump to References row `i` (an open tab of another file is used, else the shell opens it;
-a package's file read-only, as Go to Definition opens it). -/
+/-- Jumps to References row `i`. IDEiL uses an open tab of another file, or otherwise the shell
+opens the file. A file of a package opens read-only, as Go to Definition opens it. -/
 def referenceJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.panel.refs[i]? with
   | none => (s, #[])
@@ -487,8 +501,8 @@ def referenceJump (s : State) (i : Nat) : State × Array Cmd :=
           #[.openFile r.path true (some r.pos)])
       else s.pushNav.jumpToLoc ⟨r.path, r.pos⟩
 
-/-- Jump to Search row `i` (records the place for Go Back; an open tab of the file is
-used, else the shell opens it). -/
+/-- Jumps to Search row `i` (records the place for Go Back). IDEiL uses an open tab of the file, or
+otherwise the shell opens it. -/
 def searchJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.panel.search.hits[i]? with
   | none => (s, #[])
@@ -500,7 +514,7 @@ def searchJump (s : State) (i : Nat) : State × Array Cmd :=
     let (s', cs) := s.pushNav.jumpToLoc ⟨path, h.pos⟩
     (s'.withMessage ((Search.row s.panel.search.root h).1), cs)
 
-/-- Jump to Audit row `i` (in the Solution). -/
+/-- Jumps to Audit row `i` (in the Solution). -/
 def auditJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.panel.auditRows[i]? with
   | none => (s, #[])
@@ -514,14 +528,14 @@ def auditJump (s : State) (i : Nat) : State × Array Cmd :=
           (·.doc.path)).getD r.path
       s.pushNav.jumpToLoc ⟨path, pos⟩
 
-/-- Jump to the absolute path `abs` at `pos` (an open tab of the file is used, else the
-shell opens it; Go Back returns). -/
+/-- Jumps to the absolute path `abs` at `pos`. IDEiL uses an open tab of the file, or otherwise the
+shell opens it. Go Back returns. -/
 def jumpAbs (s : State) (abs : System.FilePath) (pos : Pos) : State × Array Cmd :=
   let path :=
     ((s.allDocs.find? fun d => Path.absOf d.doc.path s.tree.cwd == abs).map (·.doc.path)).getD abs
   s.pushNav.jumpToLoc ⟨path, pos⟩
 
-/-- Jump to Sorries row `i`. -/
+/-- Jumps to Sorries row `i`. -/
 def sorryJump (s : State) (i : Nat) : State × Array Cmd :=
   match s.panel.sorryRows[i]? with
   | none => (s, #[])
@@ -542,19 +556,20 @@ def panelListEnter (s : State) : State × Array Cmd :=
   | .build => s.panelEnter
   | .terminal | .scratch => (s, #[])  -- `scratchKey` takes Enter first
 
-/-- The panel's tab ring, in Left/Right order: Build, Problems, References, the terminal, Search,
-Audit, Sorries, the Scratchpad. -/
+/-- The tab ring of the panel, in Left and Right order: Build, Problems, References, the terminal,
+Search, Audit, Sorries and the Scratchpad. -/
 def _root_.Ideil.UI.PanelTab.ring : Array PanelTab :=
   #[.build, .problems, .references, .terminal, .search, .audit, .sorries, .scratch]
 
-/-- The tab after (`fwd`) or before `t` on the ring (`PanelState.nextTab` skips the unused ones). -/
+/-- The tab after (`fwd`) or before `t` on the ring (`PanelState.nextTab` skips the tabs that are
+not used). -/
 def _root_.Ideil.UI.PanelTab.step (t : PanelTab) (fwd : Bool) : PanelTab :=
   let r := PanelTab.ring
   let i := (r.idxOf? t).getD 0
   r[(if fwd then i + 1 else i + r.size - 1) % r.size]!
 
-/-- The next tab, skipping the Search tab until a search was made (and the
-Audit tab until an audit was made). -/
+/-- The next tab. It skips the Search tab until a search was made, and the Audit tab until an audit
+was made. -/
 def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab := Id.run do
   let skip (t : PanelTab) : Bool :=
     (t == .search && p.search.query.isEmpty) || (t == .audit && p.auditRows.isEmpty) ||
@@ -565,8 +580,9 @@ def _root_.Ideil.UI.PanelState.nextTab (p : PanelState) (fwd : Bool) : PanelTab 
     if skip t then t := t.step fwd
   return t
 
-/-- Keys while the panel has the focus: Left/Right switch tabs; in the list tabs Up/Down/PgUp/
-PgDn/Home/End select and Enter jumps. `none`: the build panel's own keys (`paneKey`). -/
+/-- The keys when the panel has the focus. Left and Right switch tabs. In the list tabs, Up, Down,
+PgUp, PgDn, Home and End select, and Enter jumps. `none` means the own keys of the build panel
+(`paneKey`). -/
 def panelKey (s : State) (k : Key) : Option (State × Array Cmd) :=
   if s.focus != .panel then none else
   match k with
@@ -590,8 +606,8 @@ def panelKey (s : State) (k : Key) : Option (State × Array Cmd) :=
       | .enter => some (let (s', c) := s.panelListEnter; ({ s' with focus := .editor }, c))
       | _ => none
 
-/-- A press in the text while the bar has the focus leaves the bar open but gives the keys
-back to the editor. -/
+/-- A press in the text when the bar has the focus leaves the bar open, but gives the keys back to
+the editor. -/
 def findBlur (s : State) (m : Mouse) : State :=
   match s.find? with
   | some f =>
@@ -602,7 +618,8 @@ def findBlur (s : State) (m : Mouse) : State :=
     else s
   | none => s
 
-/-- Mouse on the find bar and on the panel's tabs and list rows; `none`: the usual handling. -/
+/-- The mouse on the find bar, and on the tabs and list rows of the panel. `none` means the usual
+handler. -/
 def findPanelMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
@@ -662,8 +679,8 @@ end State
 
 namespace RunPanel
 
-/-- The commands of this module (find and replace, the diagnostics, the panel); `none` for the
-rest. -/
+/-- The commands of this module (find and replace, the diagnostics, the panel), or `none` for the
+other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .find => some (s.findOpen false, #[])

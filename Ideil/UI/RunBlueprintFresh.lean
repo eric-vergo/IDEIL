@@ -10,31 +10,44 @@ import Ideil.UI.ComparatorText
 /-!
 # Blueprint freshness in the reducer
 
-The site shown by Blueprint: Open is compared with its sources (`AppJob.blueprintCheck`, the
-fingerprint of `Ideil/Project/BlueprintCache.lean`; design `docs/design/site-server.md`):
+IDEiL compares the site that Blueprint: Open shows with its sources (`AppJob.blueprintCheck`, the
+fingerprint of `Ideil/Project/BlueprintCache.lean`; design in `docs/design/site-server.md`).
 
-* **Open** (`openSite`, every way the site opens) serves and shows the existing site at once and
-  asks for a check (`CheckWhy.opened`). `fresh` → nothing else happens: no `vbp`, no `lake`.
-  `stale` → the status item says `stale: Cayley, Main`, the page gets a small banner (injected by
-  the viewer, `bannerJs`, not by the site) and a **background rebuild** starts (no Build panel
-  pop-up). `missing` → Blueprint: Open builds first.
-* **Build end** (`BlueprintUpdate.finished?`, once per run): exit 0 → `fresh`; every blueprint
-  web tab whose page changed (the bridge compares the site's page hashes before / after) reloads
-  keeping its page and scroll position (`keepReloadJs` stores `scrollX/Y` in the page's
-  `sessionStorage`, `restoreJs` puts them back on its next `done`); unchanged pages are left alone.
-  Failure → the old site stays with `rebuild failed (exit N)`; when the generator refused the
-  project's Comparator files (`ComparatorText.refused`), the message line names the rule broken
-  and, for the single-challenge layout, the fork's migration command. Build: Cancel → stale
-  again, the queue dropped (as Build: Cancel does for any build).
-* **Rebuild on save** (`blueprintAutoRebuild`, default on; Blueprint: Toggle Rebuild on Save): a
-  save of a `.lean` / Lake file while the site is served schedules a check 2 s later
-  (`BpAuto.noteSave`, the debounce restarts with every save); stale → rebuild. Saves during a build
-  queue one check for its end (`BpAuto.tick` / `buildEnded`): builds never overlap.
-* **Blueprint: Build** goes through the bridge, which skips `vbp` when the fingerprint matches;
-  **Blueprint: Rebuild (force)** (`BlueprintOp.buildForce`) always builds (queued when one runs).
-* The status item (`Chrome.blueprintItem` + `BlueprintState.freshLabel`) and, while stale or
-  building, its click menu (`statusMenu`): the stale chapters, Rebuild Now, Rebuild (force),
-  Cancel Build, Open, the rebuild-on-save switch.
+**Open** (`openSite`, for each way the site opens) serves and shows the existing site at once, and
+asks for a check (`CheckWhy.opened`):
+
+* `fresh`: nothing else occurs (no `vbp`, no `lake`).
+* `stale`: the status item says `stale: Cayley, Main`. The page gets a small banner, which the
+  viewer injects (`bannerJs`), not the site. A **background rebuild** starts, with no Build panel
+  pop-up.
+* `missing`: Blueprint: Open builds first.
+
+**Build end** (`BlueprintUpdate.finished?`, one time for each run):
+
+* Exit 0 gives `fresh`. Each blueprint web tab whose page changed reloads, and keeps its page and
+  scroll position. The bridge compares the page hashes of the site before and after. `keepReloadJs`
+  stores `scrollX/Y` in the `sessionStorage` of the page, and `restoreJs` puts them back on its next
+  `done`. Unchanged pages stay as they are.
+* A failure keeps the old site, with `rebuild failed (exit N)`. When the generator refused the
+  Comparator files of the project (`ComparatorText.refused`), the message line names the broken
+  rule. For the single-challenge layout, it also names the migration command of the fork.
+* Build: Cancel makes the site stale again, and removes the queue (as Build: Cancel does for any
+  build).
+
+**Rebuild on save** (`blueprintAutoRebuild`, default on; Blueprint: Toggle Rebuild on Save):
+
+* A save of a `.lean` or Lake file when the site is served schedules a check 2 s later
+  (`BpAuto.noteSave`). Each save starts the debounce again. A stale result causes a rebuild.
+* Saves during a build put one check in the queue for its end (`BpAuto.tick`, `buildEnded`). Builds
+  never overlap.
+
+**Blueprint: Build** goes through the bridge, which skips `vbp` when the fingerprint matches.
+**Blueprint: Rebuild (force)** (`BlueprintOp.buildForce`) always builds (it goes in the queue when a
+build runs).
+
+The status item is `Chrome.blueprintItem` + `BlueprintState.freshLabel`. When the site is stale or a
+build runs, a click on it opens its menu (`bpStatusMenu`). The menu has the stale chapters, Rebuild
+Now, Rebuild (force), Cancel Build, Open, and the rebuild-on-save switch.
 -/
 
 namespace Ideil.UI
@@ -53,12 +66,12 @@ def jsStr (s : String) : String := Id.run do
       | c => out.push c
   return out ++ "\""
 
-/-- The banner element's id (also what a test looks for in a page). -/
+/-- The id of the banner element (also what a test looks for in a page). -/
 def bannerId : String := "ideil-bp-banner"
 
-/-- The freshness banner: a small fixed pill at the bottom right of the page (`kind`: `stale`,
-`building`, `failed`, `unknown`), replaced when it is there. Clicking it hides it until the next
-load. -/
+/-- The freshness banner: a small fixed pill at the bottom right of the page (`kind` is `stale`,
+`building`, `failed` or `unknown`). If the banner is there, this replaces it. A click on it hides it
+until the next load. -/
 def bannerJs (kind text : String) : String :=
   "(function(){var d=document,b=d.getElementById('" ++ bannerId ++ "');" ++
   "if(!b){b=d.createElement('div');b.id='" ++ bannerId ++ "';b.setAttribute('role','status');" ++
@@ -74,19 +87,19 @@ def bannerJs (kind text : String) : String :=
     "==='failed'?'#5a1d1d':'#3a3d41')+';color:#f0f0f0;opacity:.92'" ++
   ";return 1})()"
 
-/-- Remove the banner. -/
+/-- Removes the banner. -/
 def bannerOffJs : String :=
   "(function(){var b=document.getElementById('" ++ bannerId ++ "');if(b)b.remove();return 1})()"
 
-/-- Reload the page, keeping where it is: its URL (with the anchor) and scroll position are put
-in the page's `sessionStorage` (the same tab and origin after the reload). -/
+/-- Reloads the page, and keeps its place. Its URL (with the anchor) and scroll position go in the
+`sessionStorage` of the page (the same tab and origin after the reload). -/
 def keepReloadJs : String :=
   "(function(){try{sessionStorage.setItem('ideil-keep',\
     JSON.stringify({u:location.href,x:scrollX,y:scrollY}))}catch(e){}" ++
   "location.reload();return 1})()"
 
-/-- After a reload: back to the kept scroll position (again once fonts and the page's own
-layout scripts settled). -/
+/-- After a reload, goes back to the kept scroll position. It does this again after the fonts and
+the own layout scripts of the page settled. -/
 def restoreJs : String :=
   "(function(){var k;try{k=sessionStorage.getItem('ideil-keep');\
     sessionStorage.removeItem('ideil-keep')}catch(e){}" ++
@@ -94,7 +107,8 @@ def restoreJs : String :=
   "var go=function(){window.scrollTo(o.x,o.y)};go();setTimeout(go,60);setTimeout(go,300);" ++
   "if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);return 1})()"
 
-/-- The site page (`Ch/index.html`) a URL of the site at `base` shows; `none` for another site. -/
+/-- The site page (`Ch/index.html`) that a URL of the site at `base` shows, or `none` for another
+site. -/
 def pageOf (base url : String) : Option String :=
   let base := Path.withSlash base
   if !(url.startsWith base || url ++ "/" == base) then none else
@@ -104,16 +118,16 @@ def pageOf (base url : String) : Option String :=
   let rest := RunWebJump.pctDecode rest
   some (if rest.isEmpty || rest.endsWith "/" then rest ++ "index.html" else rest)
 
-/-- The freshness text while no check has answered (none yet, the check failed, no site built):
+/-- The freshness text when no check answered (none yet, the check failed, no site built). It is
 never shown as up to date. -/
 def unknownLabel : String := "freshness unknown"
 
-/-- The banner while no check has answered. -/
+/-- The banner when no check answered. -/
 def unknownBanner : String :=
   "Whether this page is up to date is not known: no check of its sources has answered"
 
-/-- The status item's freshness text: empty only while the site is known to be built from the
-current inputs. -/
+/-- The freshness text of the status item. It is empty only when the site is known to be built from
+the current inputs. -/
 def label (fr : Freshness) (a : BpAuto) : String :=
   match fr with
   | .stale cs =>
@@ -127,8 +141,8 @@ def label (fr : Freshness) (a : BpAuto) : String :=
   -- no verdict is not a verdict of "up to date": said in words
   | .unknown => unknownLabel
 
-/-- The banner text for a freshness (`none`: no banner, only while the site is known to be up to
-date). -/
+/-- The banner text for a freshness. The value is `none` (no banner) only when the site is known to
+be up to date. -/
 def bannerText (fr : Freshness) (a : BpAuto) : Option (String × String) :=
   match fr with
   | .stale cs =>
@@ -150,8 +164,9 @@ end RunBlueprintFresh
 
 namespace State
 
-/-- The blueprint web tabs (those showing the served site, when it is the Verso blueprint's: the
-server may show a site generated from code instead, `Ideil/UI/RunCodeSite.lean`). -/
+/-- The blueprint web tabs. These are the tabs that show the served site, when it is the site of the
+Verso blueprint. It is possible that the server shows a site generated from code instead
+(`Ideil/UI/RunCodeSite.lean`). -/
 def bpTabs (s : State) : Array WebTab :=
   match s.site.url? with
   | some base =>
@@ -159,13 +174,13 @@ def bpTabs (s : State) : Array WebTab :=
     s.webTabs.filter fun w => (RunBlueprintFresh.pageOf base w.url).isSome
   | none => #[]
 
-/-- Set the freshness (and the status item's label from it). -/
+/-- Sets the freshness, and the label of the status item from it. -/
 def setFreshness (s : State) (fr : Freshness) : State :=
   { s with blueprint :=
              { s.blueprint with freshness := fr,
                                 freshLabel := RunBlueprintFresh.label fr s.bpAuto } }
 
-/-- The banner on every blueprint tab, as the freshness says (on, updated, or off). -/
+/-- The banner on each blueprint tab, as the freshness says (on, updated or off). -/
 def bpBanners (s : State) : Array Cmd :=
   let fr := s.blueprint.freshness
   s.bpTabs.map fun w =>
@@ -173,7 +188,7 @@ def bpBanners (s : State) : Array Cmd :=
     | some (k, t) => .io (.webTabEval w.id s!"banner-{k}" (RunBlueprintFresh.bannerJs k t))
     | none => .io (.webTabEval w.id "banner-off" RunBlueprintFresh.bannerOffJs)
 
-/-- Start a rebuild in the background: the state says building at once, no Build panel; IDEiL
+/-- Starts a rebuild in the background. The state says building at once, with no Build panel. IDEiL
 started it, so it runs clamped at utility (`BlueprintOp.buildAuto`). -/
 def bpBackgroundBuild (s : State) : State × Array Cmd :=
   let s := { s with blueprint := { s.blueprint with building := true, lastExit? := none },
@@ -223,7 +238,7 @@ def bpCheckedMsg (s : State) (why : CheckWhy) (v : BlueprintVerdict) : State × 
       (s, c)
   | .missing | .failed _ => (s.setFreshness .unknown, #[])
 
-/-- Toggle rebuild on save (the `blueprintAutoRebuild` setting, saved with the UI config). -/
+/-- Toggles rebuild on save (the `blueprintAutoRebuild` setting, saved with the UI config). -/
 def bpToggleAuto (s : State) : State × Array Cmd :=
   let on := !s.bpAuto.enabled
   ({ s with bpAuto := { s.bpAuto with enabled := on, due? := none },
@@ -234,7 +249,8 @@ def bpToggleAuto (s : State) : State × Array Cmd :=
                 "Blueprint: rebuild on save is off \
                   (Blueprint: Open still checks the fingerprint)" }, #[])
 
-/-- A blueprint build ended (`finished`, seen once): freshness, reloads, the queue. -/
+/-- A blueprint build ended (`finished`, seen one time): the freshness, the reloads and the queue.
+-/
 def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.run do
   let cancelled := f.exit == 130
   -- the hint goes again for the active document (the build may have started a session)
@@ -291,8 +307,8 @@ def bpBuildEnded (s : State) (f : BlueprintFinished) : State × Array Cmd := Id.
   | .force => let (s', c) := s.bpForce; return (s', cs ++ c)
   | .nothing => return (s, cs)
 
-/-- A save is coming (`.save` / `.saveAll` among the reducer's commands): a `.lean` or Lake file
-of a served blueprint schedules the debounced check. -/
+/-- A save will occur (`.save` or `.saveAll` among the commands of the reducer). A `.lean` or Lake
+file of a served blueprint schedules the debounced check. -/
 def bpSaveSeen (s : State) (cmds : Array Cmd) : State :=
   if !(cmds.any fun c => c matches .save | .saveAs .. | .saveAll) then s else
   if !s.blueprint.detected || s.site.url?.isNone then s else
@@ -304,8 +320,8 @@ def bpSaveSeen (s : State) (cmds : Array Cmd) : State :=
     else leanish s.doc.path.toString
   { s with bpAuto := s.bpAuto.noteSave s.nowMs relevant }
 
-/-- A blueprint tab finished loading: put its scroll back after a keep-reload, show the banner
-while the site is stale or rebuilding. -/
+/-- A blueprint tab finished its load. This puts its scroll back after a keep-reload, and shows the
+banner when the site is stale or a rebuild runs. -/
 def bpPageLoaded (s : State) (id : Nat) : State × Array Cmd :=
   if !(s.bpTabs.any (·.id == id)) then (s, #[]) else
   let (s, cs) : State × Array Cmd :=
@@ -318,8 +334,9 @@ def bpPageLoaded (s : State) (id : Nat) : State × Array Cmd :=
     (s, cs.push (.io (.webTabEval id s!"banner-{k}" (RunBlueprintFresh.bannerJs k t))))
   | none => (s, cs)
 
-/-- The active document is a `.lean` file and the blueprint is served: a `prepare`
-hint for it, once per switch (the bridge sends it only to a resident session that is idle). -/
+/-- The active document is a `.lean` file, and the blueprint is served. This gives a `prepare` hint
+for the document, one time for each switch. The bridge sends it only to an idle session that stays
+in memory. -/
 def bpPrepareHint (s : State) : State × Array Cmd :=
   let p := s.doc.path.toString
   if !s.blueprint.detected || s.site.url?.isNone || !p.endsWith ".lean" || p ==
@@ -327,7 +344,7 @@ def bpPrepareHint (s : State) : State × Array Cmd :=
     (s, #[])
   else ({ s with bpAuto := { s.bpAuto with preparedPath := p } }, #[.blueprint (.prepare p)])
 
-/-- The update hook (`Update.update`): a finished build, the save debounce, page loads. -/
+/-- The update hook (`Update.update`): a finished build, the save debounce and page loads. -/
 def bpKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
   let before := (s.blueprint.freshLabel, s.message)
   let mut s := s.bpSaveSeen cmds
@@ -357,7 +374,7 @@ def bpKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id
   if e matches .tick _ && (s.blueprint.freshLabel, s.message) != before then out := out.push .redraw
   return (s, out)
 
-/-- The status item's menu while the site is stale or rebuilding. -/
+/-- The menu of the status item when the site is stale or a rebuild runs. -/
 def bpStatusMenu (s : State) : Array MenuItem :=
   let a := s.bpAuto
   let ch : Array MenuItem :=
@@ -376,7 +393,8 @@ def bpStatusMenu (s : State) : Array MenuItem :=
       ContextMenu.cmdItem s.isGui .blueprintAutoRebuildToggle
         (if a.enabled then "Rebuild on Save: on" else "Rebuild on Save: off")]
 
-/-- A click on the status item: the menu while stale / rebuilding, else Blueprint: Open. -/
+/-- A click on the status item. When the site is stale or a rebuild runs, this opens the menu.
+Otherwise, it runs Blueprint: Open. -/
 def bpStatusClick? (s : State) (col row : Nat) : Option State :=
   match s.blueprint.freshness with
   | .stale _ | .building => some (s.showMenu s.bpStatusMenu col row .status)
@@ -386,7 +404,7 @@ end State
 
 namespace RunBlueprintFresh
 
-/-- Blueprint: Rebuild (force) and Toggle Rebuild on Save; `none` for the rest. -/
+/-- Blueprint: Rebuild (force) and Toggle Rebuild on Save, or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .blueprintRebuildForce, s => some s.bpForce

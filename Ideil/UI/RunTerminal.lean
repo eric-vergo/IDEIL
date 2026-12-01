@@ -10,18 +10,22 @@ import Ideil.UI.Panel
 /-!
 # Integrated terminal: reducer
 
-The reducer side of `Ideil/UI/Terminal.lean`. While the terminal tab is shown and the panel has
-the focus (`termCaptures`), keys go to the shell (`termKey`, called by `Update.dispatchKey`
-before the overlays' Esc stack and the key map), except the pass-through set: any Cmd chord in
-the GUI, F6 / Shift-F6, Ctrl-Q, the toggle itself and zoom. Shell output (`termMsg`) feeds the
-emulator; the emulator's replies (DSR, DA) go straight back as `ptyInput`. `termSync` runs
-after every `update` and resizes the pty when the body size changed (window resize, header
-drag, zoom, sidebar). `toggleTerminal` (Alt-` / Ctrl-`) shows, focuses and spawns; pressed
-again while the terminal has the keys, it hides the panel.
+The reducer side of `Ideil/UI/Terminal.lean`.
+
+* When the terminal tab is shown and the panel has the focus (`termCaptures`), keys go to the shell
+  (`termKey`). `Update.dispatchKey` calls it before the Esc stack of the overlays and the key map.
+  The exception is the pass-through set: any Cmd chord in the GUI, F6 and Shift-F6, Ctrl-Q, the
+  toggle itself and zoom.
+* Shell output (`termMsg`) goes to the emulator. The replies of the emulator (DSR, DA) go directly
+  back as `ptyInput`.
+* `termSync` runs after each `update`. It resizes the pty when the body size changed (window resize,
+  header drag, zoom, sidebar).
+* `toggleTerminal` (Alt-` or Ctrl-`) shows, focuses and starts the shell. When the terminal has the
+  keys, the same key hides the panel.
 
 ## References
 
-* `docs/design/terminal.md`: the terminal panel's design.
+* `docs/design/terminal.md`: the design of the terminal panel.
 -/
 
 namespace Ideil.UI
@@ -33,33 +37,38 @@ namespace State
 /-- `s` with the terminal state `t`. -/
 def setTerm (s : State) (t : TerminalState) : State := { s with term := t }
 
-/-- The terminal tab is on screen. -/
+/-- The terminal tab is on the screen. -/
 def termVisible (s : State) : Bool :=
   s.build.visible && s.panel.tab == .terminal && (layout s).panel.h > 1
 
-/-- Keys go to the shell. -/
+/-- The keys go to the shell. -/
 def termCaptures (s : State) : Bool :=
   s.mode == .normal && s.overlay.isNone && s.focus == .panel && s.termVisible
 
-/-- Keys the IDE keeps while the terminal has the focus: every Cmd chord (the macOS app's own
-keys, and a key the menu bar took, `IdeilGui.Menu.eventOf`), and the keys of the pane moves,
-quit, the terminal toggle, zoom and the command palette (F1: VS Code's terminal leaves it to the
-app as well); everything else, Control chords included, goes to the shell. -/
+/-- The keys that the IDE keeps when the terminal has the focus:
+
+* each Cmd chord (the own keys of the macOS app, and a key that the menu bar took,
+  `IdeilGui.Menu.eventOf`);
+* the keys of the pane moves, quit, the terminal toggle and zoom;
+* the command palette (F1). The terminal of VS Code also leaves it to the app.
+
+All other keys, Control chords included, go to the shell. -/
 def termPassThrough (s : State) (k : Key) (m : Mods) : Bool :=
   m.cmd || (match KeyMap.lookup .panel (.key k m) (KeyMap.macGui s.isGui) with
     | some c => [Command.focusNext, .focusPrev, .quit, .toggleTerminal, .zoomIn, .zoomOut,
         .zoomReset, .palette].contains c
     | none => false)
 
-/-- The working directory for a new shell: the tree's root, else the active file's directory. -/
+/-- The working directory for a new shell: the root of the tree, or otherwise the directory of the
+active file. -/
 def termCwd (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let p := s.doc.path
   if p.toString.isEmpty || s.doc.path.toString == "untitled.lean" then "" else
   ((Path.absOf p s.tree.cwd).parent).getD ""
 
-/-- Start a shell sized to the panel body. With the panel too small to show (fewer than 12
-rows) only a message; `termSync` starts it once the panel appears. -/
+/-- Starts a shell sized to the panel body. When the panel is too small to show (fewer than 12
+rows), this shows only a message. `termSync` starts the shell when the panel comes into view. -/
 def spawnTerminal (s : State) : State × Array Cmd :=
   let b := Terminal.bodyRect (layout s)
   if b.h == 0 || b.w == 0 then
@@ -71,8 +80,8 @@ def spawnTerminal (s : State) : State × Array Cmd :=
                       spawnRequested := true, exit? := none, cwd }
     (s.setTerm t, #[.io (.spawnShell t.id cwd b.w b.h)])
 
-/-- Show the terminal tab and give it the focus (spawn when no shell is running); hide the
-panel when the terminal already has the keys. -/
+/-- Shows the terminal tab and gives it the focus. If no shell runs, it starts one. When the
+terminal already has the keys, it hides the panel. -/
 def toggleTerminal (s : State) : State × Array Cmd :=
   if s.termCaptures then
     ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
@@ -92,8 +101,9 @@ def killTerminal (s : State) : State × Array Cmd :=
     (s.withMessage "Shell killed", #[.io (.ptyKill s.term.id)])
   else s.say "No shell is running"
 
-/-- A key for the shell while `termCaptures` (`none` for the pass-through set). Live: back to
-the bottom and the bytes to the pty; ended: Enter starts a new shell, other keys do nothing. -/
+/-- A key for the shell when `termCaptures` (`none` for the pass-through set). When the shell is
+live, the view goes back to the bottom, and the bytes go to the pty. When the shell ended, Enter
+starts a new shell, and other keys do nothing. -/
 def termKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if !s.termCaptures || s.termPassThrough k m then none else
   let t := s.term
@@ -104,7 +114,7 @@ def termKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   else if k == .enter then some s.spawnTerminal
   else some (s, #[])
 
-/-- Shell answers. -/
+/-- The answers of the shell. -/
 def termMsg (s : State) (msg : AppMsg) : Option (State × Array Cmd) :=
   let t := s.term
   match msg with
@@ -128,11 +138,14 @@ def termMsg (s : State) (msg : AppMsg) : Option (State × Array Cmd) :=
     if id != t.id then some (s, #[]) else some (s.setTerm { t with busy := b }, #[])
   | _ => none
 
-/-- Mouse over the terminal body: the wheel scrolls the scrollback by its distance in rows
-(`State.wheelRows`; three a notch in the terminal UI, Option five times as many; in the alternate
-screen it sends that many Up / Down keys, as xterm's alternateScroll), a left press focuses it and
-starts a selection, which a drag extends (also past the body's edges, clamped)
-and the release ends. A drag that did not start in the body (the header's resize drag) goes on. -/
+/-- The mouse over the terminal body:
+
+* The wheel scrolls the scrollback by its distance in rows (`State.wheelRows`). In the terminal UI,
+  this is three rows for each notch, and Option gives five times as many. In the alternate screen,
+  the wheel sends that many Up or Down keys, as the alternateScroll of xterm does.
+* A left press focuses the terminal and starts a selection. A drag extends the selection (also past
+  the edges of the body, clamped), and the release ends it.
+* A drag that did not start in the body (the resize drag of the header) continues. -/
 def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || !s.termVisible then none else
   let b := Terminal.bodyRect (layout s)
@@ -172,9 +185,9 @@ def termMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .drag | .release => none
   | .wheelLeft | .wheelRight => none
 
-/-- After every update: the pty follows the body size; a shown terminal tab without a shell
-(clicked in the header, the panel grew past 12 rows) starts one, unless the last one ended
-(then Enter does). -/
+/-- After each update, the pty follows the body size. A shown terminal tab without a shell starts
+one (clicked in the header, or the panel grew past 12 rows). This does not occur when the last shell
+ended. Then Enter starts the shell. -/
 def termSync (s : State) : State × Array Cmd :=
   if !s.termVisible then (s, #[]) else
   let t := s.term
@@ -190,8 +203,8 @@ end State
 
 namespace RunTerminal
 
-/-- The terminal commands (toggle, Kill Shell, New Shell, and Copy / Paste while the terminal has
-the focus); `none` for the rest. -/
+/-- The terminal commands (toggle, Kill Shell, New Shell, and Copy and Paste when the terminal has
+the focus), or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .toggleTerminal => some s.toggleTerminal

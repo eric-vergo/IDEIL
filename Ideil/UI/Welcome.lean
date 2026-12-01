@@ -8,17 +8,19 @@ import Ideil.UI.RunTree
 # The Welcome tab
 
 What IDEiL shows when it starts with no file (both shells, `initialState`), after
-`File: Close Folder`, and on `View: Welcome`: a read-only tab of kind `DocKind.welcome` labelled
-`Welcome`. Its buffer holds one line per selectable row (`items`): the actions `Open Folder…`,
-`Open File…`, `New File`, then the recent projects (`State.recentProjects`) and the recent
-files (`State.recent`). So Up/Down, PgUp/PgDn and `Ln N` move the selection for free (the
-cursor line is the selected row, the ThemeEditor idiom); Enter activates it, Esc closes the tab
-(when another one exists). Every recent row ends in a ` ×` cell that forgets the entry.
+`File: Close Folder`, and on `View: Welcome`. This is a read-only tab of kind `DocKind.welcome`,
+labeled `Welcome`.
 
-The cell drawing (`draw`) is the whole editor area (gutter and text): the product line, a `Start`
-header with the actions, the two recent lists under their headers, a hint row; the GUI's pixel
-page is `Ideil/UI/PxWelcome.lean`. The reducer side
-(activation, keys, mouse, `setWorkspace`) is `Ideil/UI/RunWorkspace.lean`.
+Its buffer holds one line for each row that can be selected (`items`). These are the actions
+`Open Folder…`, `Open File…` and `New File`, then the recent projects (`State.recentProjects`) and
+files (`State.recent`). Thus Up, Down, PgUp, PgDn and `Ln N` move the selection with no more work
+(the cursor line is the selected row, as in ThemeEditor). Enter activates the row, and Esc closes
+the tab (when another tab exists). Each recent row ends in a ` ×` cell that forgets the entry.
+
+The cell drawing (`draw`) fills the whole editor area (gutter and text). It has the product line, a
+`Start` header with the actions, the two recent lists under their headers, and a hint row. The pixel
+page of the GUI is `Ideil/UI/PxWelcome.lean`. The reducer side (activation, keys, mouse,
+`setWorkspace`) is `Ideil/UI/RunWorkspace.lean`.
 -/
 
 namespace Ideil.UI
@@ -58,7 +60,7 @@ def actionLabel : Command → String
   | .newFile => "New File"
   | c => c.title
 
-/-- Whether a row can be selected (an action or a recent entry). -/
+/-- A row can be selected (an action or a recent entry). -/
 def selectable : Row → Bool
   | .action _ | .project _ | .file _ => true
   | _ => false
@@ -77,7 +79,7 @@ def rows (s : State) : Array Row := Id.run do
   return out ++
     #[.blank, .note "Up/Down select, Enter opens, × forgets a recent entry, Esc closes"]
 
-/-- The selectable rows in order; buffer line `i` is `items[i]`. -/
+/-- The rows that can be selected, in order. Buffer line `i` is `items[i]`. -/
 def items (s : State) : Array Row := (rows s).filter selectable
 
 /-- A recent entry's shown name: the last path component. -/
@@ -118,8 +120,9 @@ def rowOfItem (rs : Array Row) (i : Nat) : Nat := Id.run do
       k := k + 1
   return 0
 
-/-- The points a row takes on the pixel page, down to the next row's top: the title 36 and its
-subtitle 28, a blank 12, a heading 34, the other rows 24 (`PxWelcome.placed`). -/
+/-- The points that a row takes on the pixel page, down to the top of the next row
+(`PxWelcome.placed`). The title takes 36 and its subtitle 28, a blank 12, a heading 34, and the
+other rows 24. -/
 def advancePt : Row → Nat
   | .title => 64
   | .blank => 12
@@ -129,11 +132,13 @@ def advancePt : Row → Nat
 /-- The points the logo mark moves the title and the rows under it down by (`PxWelcome`). -/
 def logoShiftPt : Nat := 68
 
-/-- The largest first row: in the terminal (and without pixel geometry) the rows past a page of
-`h` rows; with pixel chrome the row the page shows first at its deepest position (the page
-scrolls as one, its 40 point top margin above the first row, and the logo's shift when a logo is
-known; the last row at the page's bottom: `RowScroll.maxOf`; the page is drawn in points, its rows
-taller than cells). -/
+/-- The largest first row.
+
+* In the terminal (and without pixel geometry), this is the rows past a page of `h` rows.
+* With pixel chrome, this is the row that the page shows first at its deepest position. The page
+  scrolls as one, with its 40 point top margin above the first row. It also has the shift of the
+  logo when a logo is known. The last row is at the bottom of the page (`RowScroll.maxOf`). The page
+  is drawn in points, and its rows are taller than cells. -/
 def maxTop (s : State) (h : Nat) : Nat := Id.run do
   let rs := rows s
   let cellMax := rs.size - min rs.size h
@@ -146,9 +151,9 @@ def maxTop (s : State) (h : Nat) : Nat := Id.run do
   let hs (j : Nat) : Nat := advancePt (rs.getD j .blank) + (if j == 0 then 40 + drop else 0)
   return (RowScroll.maxOf hs rs.size (bot - min bot y)).1
 
-/-- The first row shown: where the wheel left it (`State.welcomeTop?`) while the item selected
-then stays selected or the selected row is in that view; otherwise 0 while the selected row (and
-the one under it) fit. -/
+/-- The first shown row. This is where the wheel left it (`State.welcomeTop?`), when the item
+selected then stays selected, or the selected row is in that view. Otherwise, it is 0 when the
+selected row (and the row under it) fit. -/
 def top (s : State) (h : Nat) : Nat :=
   let rs := rows s
   let r := rowOfItem rs (selected s)
@@ -160,8 +165,9 @@ def top (s : State) (h : Nat) : Nat :=
     min (if r + 2 > h then r + 2 - h else 0) mx
   | none => min (if r + 2 > h then r + 2 - h else 0) mx
 
-/-- The points the pixel page's first row is scrolled out by (`State.welcomeSub`, while the wheel's
-first row is the page's: `top`); 0 otherwise. -/
+/-- The points by which the first row of the pixel page is scrolled out (`State.welcomeSub`). This
+applies when the first row of the wheel is the first row of the page (`top`). Otherwise, the value
+is 0. -/
 def subShown (s : State) (h : Nat) : Nat :=
   match s.welcomeTop? with
   | some (t, _) => if s.pxGeom.isSome && top s h == t then s.welcomeSub else 0
@@ -193,7 +199,7 @@ def onClose (s : State) (l : Layout) (col row : Nat) : Bool :=
     | some (.project _) | some (.file _) => true
     | _ => false)
 
-/-- A click target (the GUI's pointing hand): a selectable row or its `×`. -/
+/-- A click target (the pointing hand of the GUI): a row that can be selected, or its `×`. -/
 def clickable (s : State) (col row : Nat) : Bool :=
   if s.cur.kind != .welcome || s.overlay.isSome then false else
   let l := layout s

@@ -7,16 +7,16 @@ import Ideil.UI.RunWebTab
 /-!
 # Open URL in Web View
 
-Every page opens in a web tab of the main window (`Ideil/UI/RunWebTab.lean`), which can be moved
-into its own window and docked back.
+Each page opens in a web tab of the main window (`Ideil/UI/RunWebTab.lean`). The user can move the
+tab into its own window and dock it back.
 
-* `openUrlInWebView` ("View: Open URL in Web View…"): an input prompt for a URL (prefilled
-  `https://`, or `IDEIL_WEB_TEST_URL` in tests) with a clickable `Open in Web View` row; the URL
-  (`normalize`: a path becomes `file://`, a bare host gets `https://`) opens in a new web tab
-  (`State.openWebTab`; the terminal opens the browser).
+* `openUrlInWebView` ("View: Open URL in Web View…"): an input prompt for a URL, with a clickable
+  `Open in Web View` row. The prompt is prefilled with `https://`, or `IDEIL_WEB_TEST_URL` in tests.
+  The URL (`normalize`: a path becomes `file://`, and a bare host gets `https://`) opens in a new
+  web tab (`State.openWebTab`). The terminal opens the browser.
 * `closeWebView` ("View: Close Web View"): closes the active web tab.
-* `AppMsg.webEvent "unsupported" 0 url` (`webMsg`, id 0: not a tab): the terminal had no viewer,
-  so the browser opens. A `jump` event goes to the web tab's handler whatever its id
+* `AppMsg.webEvent "unsupported" 0 url` (`webMsg`, id 0 is not a tab): the terminal had no viewer,
+  so the browser opens. A `jump` event goes to the handler of the web tab, for any id
   (`State.webTabEvent`, `Ideil/UI/RunWebJump.lean`).
 -/
 
@@ -26,7 +26,7 @@ open Ideil.Core Ideil.Term
 
 namespace RunWeb
 
-/-- The prompt's title. -/
+/-- The title of the prompt. -/
 def prompt : String := "URL to open in the web view (Enter or the row opens it, Esc cancels)"
 
 /-- The status message when the terminal has no viewer: the page opens in the browser. -/
@@ -35,8 +35,8 @@ def unsupportedMsg : String := "No window server for the viewer; opening in the 
 browser. -/
 def viewerOffMsg : String := "Viewer disabled (IDEIL_VIEWER=off); opening in the browser"
 
-/-- A typed URL as WebKit takes it: a path becomes `file://`, a bare host gets `https://`;
-`none` when nothing was typed. -/
+/-- A typed URL as WebKit takes it: a path becomes `file://`, and a bare host gets `https://`. The
+value is `none` when nothing was typed. -/
 def normalize (u : String) : Option String :=
   let u := u.trimAscii.toString
   if u.isEmpty || u == "https://" || u == "http://" then none
@@ -45,7 +45,7 @@ def normalize (u : String) : Option String :=
     u.startsWith "ideil:" then some u
   else some ("https://" ++ u)
 
-/-- Open URL in Web View: the URL prompt, then (its accept: `pickAccepted?`) the web tab. -/
+/-- Open URL in Web View: the URL prompt, then the web tab (on its accept, `pickAccepted?`). -/
 def openPrompt (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | some typed =>
@@ -64,7 +64,7 @@ def openPrompt (s : State) : State × Array Cmd :=
                     #[])
     | _ => (s, #[])
 
-/-- Open URL in Web View and Close Web View; `none` for the other commands. -/
+/-- Open URL in Web View and Close Web View, or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .openUrlInWebView, s => some (openPrompt s)

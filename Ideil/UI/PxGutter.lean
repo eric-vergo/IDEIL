@@ -6,23 +6,26 @@ import Ideil.UI.View
 import Ideil.UI.Codicon
 
 /-!
-# The gutter's marks in pixels
+# The marks of the gutter in pixels
 
-The cell gutter's marker column shows `E` / `W` / `I` and `✦` right before the text, which in the
-pixel GUI would read as part of the code (`Wtheorem`). With pixel chrome the cell is left blank
-(`View.drawEditorRow`) and the mark is a 9 point codicon starting 3 points into the spacer cell
-before it (clear of the digits and of the text): `error` / `warning` / `info` in
-`editorError/Warning/Info.foreground` (VS Code's glyph-margin icons), `light-bulb` in
-`editorLightBulb.foreground` (#FFCC00). A press on the cell keeps its cell rule (the fixes, the
-message).
+The marker column of the cell gutter shows `E`, `W`, `I` and `✦` immediately before the text. In the
+pixel GUI, such a mark will read as part of the code (`Wtheorem`). Thus with pixel chrome, the cell
+stays blank (`View.drawEditorRow`). The mark is a 9 point codicon, 3 points into the spacer cell
+before the cell, clear of the digits and of the text:
+
+* `error`, `warning` and `info` in `editorError/Warning/Info.foreground` (the glyph-margin icons of
+  VS Code);
+* `light-bulb` in `editorLightBulb.foreground` (#FFCC00).
+
+A press on the cell keeps its cell rule (the fixes, the message).
 -/
 
 namespace Ideil.UI.PxGutter
 
 open Ideil.Term
 
-/-- One group's marks: `st` the state that draws it (the other group: `inactiveLook`); `l?` another
-layout than `st`'s (the theme editor's sample). -/
+/-- The marks of one group. `st` is the state that draws the group (for the other group,
+`inactiveLook`). `l?` is a layout other than the layout of `st` (the sample of the theme editor). -/
 def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array ChromeOp := Id.run do
   let l := l?.getD (layout st)
   if l.gutter.isEmpty || st.cur.kind != .text then return #[]
@@ -82,7 +85,7 @@ def groupOps (st : State) (p : PxLayout) (l? : Option Layout := none) : Array Ch
     return #[.clip r.x r.y r.w r.h] ++ out ++ #[.unclip]
   | none => return out
 
-/-- The painter of the gutter marks in points: a codicon per marked line of each group; empty
+/-- The painter of the gutter marks, in points: a codicon for each marked line of each group. Empty
 without pixel geometry or icons. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match l.px with
@@ -91,9 +94,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
     if !s.uiMetrics.icons then #[] else
     groupOps s p ++ (if l.splitBorder.isEmpty then #[] else groupOps s.inactiveLook p)
 
-/-- The named targets of the focused group's diagnostic marks: `gutter.mark:<line>` (1-based) on the
-marker cell of each shown line with a diagnostic, where a press puts the cursor on its first
-diagnostic. -/
+/-- The named targets of the diagnostic marks of the focused group: `gutter.mark:<line>` (1-based).
+Each is on the marker cell of a shown line with a diagnostic. A press there puts the cursor on the
+first diagnostic of the line. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   if l.gutter.isEmpty || s.cur.kind != .text then return #[]

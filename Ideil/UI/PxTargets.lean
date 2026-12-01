@@ -13,23 +13,29 @@ import Ideil.UI.PxDialog  -- `wrapPt`, a long tooltip's lines
 /-!
 # Named mouse targets
 
-Every clickable chrome item's rectangle in window points, by name, computed from the same placement
-functions the drawing uses (`docs/design/chrome.md`, "Named targets"). Scripts address
-items by name (`mouse press @status:gotoLine`, `move @tab:ok.lean`, `IdeilGui.Script`), the GUI
-shell resolves a name to its rectangle's centre and sends a real point event (so the point → cell
-path is the one tested), `scripts/mac-drive.sh target <name>` clicks it with real input (the targets
-file next to the geometry file), and unit tests look items up with `find?`.
+The rectangle of each clickable chrome item in window points, by name (`docs/design/chrome.md`,
+"Named targets"). It comes from the same placement functions that the drawing uses. These parts use
+the names:
 
-Names are `kind:key`; the kinds so far:
-- `card:<title|activity|sidebar|editor|panel|status>`, `tile:<tile name>`;
-- `status:<item>`: the status items by what a click does (`RunChrome.StatusHit`: `gotoLine`,
-  `problems`, `gitRefresh`, `lang`, `blueprint`, `engine`, `check`, `fixes`, `help`,
-  `file`, `sorries`), others `status:<n>` (their index);
-- `split.sash`, `math:<i>` (the drawn formulas in screen order).
+* Scripts address items by name (`mouse press @status:gotoLine`, `move @tab:ok.lean`,
+  `IdeilGui.Script`).
+* The GUI shell finds the rectangle of a name and sends a real point event at its center. Thus the
+  test uses the real path from point to cell.
+* `scripts/mac-drive.sh target <name>` clicks a target with real input (the targets file is next to
+  the geometry file).
+* Unit tests find items with `find?`.
 
-These frame-level targets are semantic (`FrameTarget`); every surface's targets follow them, in the
-order of `targets` (later entries on top). `targets` and `lines` take the frame's layout when the
-caller has it (`VM.Hit.Map`).
+Names are `kind:key`. These are the kinds:
+
+- `card:<title|activity|sidebar|editor|panel|status>` and `tile:<tile name>`;
+- `status:<item>`: the status items, named by what a click does (`RunChrome.StatusHit`: `gotoLine`,
+  `problems`, `gitRefresh`, `lang`, `blueprint`, `engine`, `check`, `fixes`, `help`, `file`,
+  `sorries`). Other items are `status:<n>` (their index).
+- `split.sash`, and `math:<i>` (the drawn formulas in screen order).
+
+These targets of the frame are semantic (`FrameTarget`). The targets of each surface follow them, in
+the order of `targets` (later entries are on top). `targets` and `lines` take the layout of the
+frame when the caller has it (`VM.Hit.Map`).
 -/
 
 namespace Ideil.UI.PxTargets
@@ -59,16 +65,17 @@ inductive Card
   | status
 deriving Repr, BEq, Inhabited
 
-/-- The cards in the targets' order. -/
+/-- The cards in the order of the targets. -/
 def Card.all : Array Card := #[.title, .activity, .sidebar, .editor, .panel, .status]
 
-/-- A card's rectangle. -/
+/-- The rectangle of a card. -/
 def Card.rect (p : PxLayout) : Card → PxRect
   | .title => p.title | .activity => p.activity | .sidebar => p.sidebar | .editor => p.editor
   | .panel => p.panel | .status => p.status
 
-/-- A frame-level target: a card, a tile of the canvas, the split's sash, a status item (what a
-click does, else its index), a drawn formula (its index in screen order). -/
+/-- A target of the frame: a card, a tile of the canvas, the sash of the split, a status item, or a
+drawn formula. A status item is named by what a click does, or otherwise by its index. A formula has
+its index in screen order. -/
 inductive FrameTarget
   /-- A card `c` of the window. -/
   | card (c : Card)
@@ -76,7 +83,7 @@ inductive FrameTarget
   | tile (name : String)
   /-- The sash between the two editor groups. -/
   | splitSash
-  /-- A status item: what a click does (`hit`), else its index `i`. -/
+  /-- A status item: what a click does (`hit`), or otherwise its index `i`. -/
   | status (hit : Option RunChrome.StatusHit) (i : Nat)
   /-- The drawn formula with index `i` in screen order. -/
   | math (i : Nat)
@@ -93,7 +100,8 @@ instance : VM.Named FrameTarget where
     | .status none i => s!"status:{i}"
     | .math i => s!"math:{i}"
 
-/-- The cards, the named tiles and the split's sash (4 points around the border's point). -/
+/-- The cards, the named tiles and the sash of the split (4 points around the point of the border).
+-/
 def frameHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
   let mut out : VM.Hits FrameTarget := #[]
   for c in Card.all do
@@ -106,8 +114,8 @@ def frameHits (s : State) (l : Layout) (p : PxLayout) : VM.Hits FrameTarget := I
     out := out.push (.splitSash, ⟨p.splitX - min p.splitX 2, p.editor.y, 4, p.editor.h⟩)
   return out
 
-/-- The status items (the status text and the items' ranges computed once for all of them); none
-while the status bar is hidden. -/
+/-- The status items. The status text and the ranges of the items are calculated one time for all of
+them. There are none when the status bar is hidden. -/
 def statusHits (s : State) (p : PxLayout) : VM.Hits FrameTarget := Id.run do
   if p.statusItems.h == 0 then return #[]
   let text := statusText s
@@ -166,20 +174,22 @@ def findIn? (ts : Array (String × PxRect)) (name : String) : Option PxRect :=
 /-- The rectangle of target `name` (the last one of that name). -/
 def find? (s : State) (name : String) : Option PxRect := findIn? (targets s) name
 
-/-! ### Tooltips for the icon-only controls
+/-!
+### Tooltips for the controls that have only an icon
 
-VS Code shows an action's title in a hover after `workbench.hover.delay` (1500 ms on macOS) of the
-pointer resting on it: the hover widget (`editorHoverWidget.*`, r4, `shadow-lg`, 13 point text,
-padded 4 / 8) under the item (right of it in the activity bar). `tooltipText` names the controls
-that have no label of their own. The shell draws a frame when the delay has passed (a check per
-idle tick; no frames otherwise, `Loop.present`). -/
+VS Code shows the title of an action in a hover after the pointer rests on it for
+`workbench.hover.delay` (1500 ms on macOS). The hover widget (`editorHoverWidget.*`, r4,
+`shadow-lg`, 13 point text, padding 4 / 8) is under the item (to its right in the activity bar).
+`tooltipText` names the controls that have no label of their own. The shell draws a frame when the
+delay is over. It does a check on each idle tick, and draws no frames otherwise (`Loop.present`).
+-/
 
 /-- `workbench.hover.delay` on macOS. -/
 def tooltipDelay : Nat := 1500
 
-/-- The tooltip text of the target called `name` (`tooltipDelay` after the pointer rests on it);
-`none` for a target without one. The other group's web toolbar (`web:2:<action>`) has the same
-tooltips as the focused group's. -/
+/-- The tooltip text of the target called `name`, shown `tooltipDelay` after the pointer rests on
+it. The value is `none` for a target without a tooltip. The web toolbar of the other group
+(`web:2:<action>`) has the same tooltips as the web toolbar of the focused group. -/
 def tooltipText (name : String) : Option String :=
   let name := if name.startsWith "web:2:" then "web:" ++ (name.drop 6).toString else name
   match name with
@@ -210,10 +220,13 @@ def tooltipText (name : String) : Option String :=
       some (n.drop 13).toString
     else none
 
-/-- The hover of document `i`'s tab while it shows its check state (status bar hidden): the state
-(`TabCheck.describe`), and for the active tab what the hidden status bar said of it: the engine item
-(the engine, its state, the toolchain), the check item, the kept workers with their
-memory (`EngineWorkers.hoverText`). -/
+/-- The hover of the tab of document `i` when the tab shows its check state (the status bar is
+hidden). It has these parts:
+
+* the state (`TabCheck.describe`);
+* for the active tab, what the hidden status bar told about it. That is the engine item (the engine,
+  its state, the toolchain), the check item, and the kept workers with their memory
+  (`EngineWorkers.hoverText`). -/
 def tabCheckTip (s : State) (i : Nat) : Option String := do
   let c ← s.tabCheckShown? i
   if i != s.active || s.drawingOther then return c.describe
@@ -224,17 +237,21 @@ def tabCheckTip (s : State) (i : Nat) : Option String := do
     (t.splitOn "\n").filter (· != "Click: Restart Engine")).getD []
   return "\n".intercalate (c.describe :: items ++ ws)
 
-/-- The tooltip under the resting pointer: its text and its control's box (`none` before the delay).
--/
+/-- The tooltip under the pointer at rest: its text and the box of its control (`none` before the
+delay). -/
 def tooltip? (s : State) (l : Layout := layout s) : Option (String × PxRect) := do
   let (x, y) ← s.hoverPt
   if s.nowMs < s.hoverSince + tooltipDelay || s.drag.isSome || s.overlay.isSome then none
   let (n, r) ← (targets s l).reverse.find? fun (n, r) => r.contains x y && (tipOf s n).isSome
   return ((tipOf s n).getD "", r)
 where
-  /-- `tooltipText`, the status bar's engine item (its kept workers and their memory,
-  `EngineWorkers.hoverText`, several lines), a tab's check state (`tabCheckTip`) and a toast
-  whose lines do not hold its whole message (`PxDialog.toastFull?`). -/
+  /-- The tooltip text of a target. These targets have one:
+
+  * the targets of `tooltipText`;
+  * the engine item of the status bar (its kept workers and their memory, `EngineWorkers.hoverText`,
+    on more than one line);
+  * the check state of a tab (`tabCheckTip`);
+  * a toast whose lines do not hold its whole message (`PxDialog.toastFull?`). -/
   tipOf (s : State) (n : String) : Option String :=
     if n == "status:engine" then EngineWorkers.hoverText s
     else if n.startsWith "tab.check:2:" then
@@ -250,9 +267,10 @@ where
       some s!"Blueprint\n{s.blueprint.freshLabel}"
     else tooltipText n
 
-/-- The tooltip's box and ops. The box stays inside the window: a line wider than the room it
-has (the window less 4 points each side; right of the activity bar, the room right of the control)
-is wrapped between words (`PxDialog.wrapPt`, a word wider than the room between its characters). -/
+/-- The box and ops of the tooltip. The box stays inside the window. A line wider than its room
+wraps between words (`PxDialog.wrapPt`), and a word wider than the room wraps between its
+characters. The room is the window less 4 points on each side. To the right of the activity bar, the
+room is the space to the right of the control. -/
 def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some (t, r) := tooltip? s l | return #[]
   let some p := l.px | return #[]
@@ -281,8 +299,8 @@ def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
     #[.shadow bx by0 w h (.rgb 0 0 0) 4 8 36, .rect bx by0 w h bg 4, .stroke bx by0 w h bd 1 4]
   box ++ (ls.zipIdx.map fun (ln, i) => .text (bx + 8) (by0 + 4 + i * m.lineBox 13) ln 13 fg)
 
-/-- The targets file's lines: `name x y w h` (points; names have no spaces) for the targets `ts` of
-state `s` (by default its own). -/
+/-- The lines of the targets file: `name x y w h` (points; names have no spaces) for the targets
+`ts` of state `s` (by default its own targets). -/
 def lines (s : State) (l : Layout := layout s) (ts : Array (String × PxRect) := targets s l) :
     Array String := Id.run do
   let some p := l.px | return #[]

@@ -11,22 +11,27 @@ import Ideil.UI.Infoview
 /-!
 # Scratchpad: the pure state and its drawing
 
-The scratchpad is a panel tab (`PanelTab.scratch`) that evaluates `#eval` / `#check` commands in
-the active Lean file's context: the engine elaborates the typed text after the file's last
-command (`Engine.evalScratch`, the bridge's `NavKind.scratch` request, tag 10) and the messages
-come back as `Diag`s. The body shows, under the `[Run] [Clear] [History]` button row, the output
-rows oldest first (`›` before a command, `✓` before its results, `✗` before an error, following
-lines of a message indented) and the input line `λ> …` last, with the screen cursor in it while
-the panel has the focus. `scroll` counts rows scrolled up from the bottom (0: the newest rows).
+The scratchpad is a panel tab (`PanelTab.scratch`) that evaluates `#eval` and `#check` commands in
+the context of the active Lean file. The engine elaborates the typed text after the last command of
+the file (`Engine.evalScratch`, the `NavKind.scratch` request of the bridge, tag 10). The messages
+come back as `Diag`s.
 
-The input may hold several lines: a page's `lean:scratch/` link (`Scratch.linkPrefix`, the
-"Open in Scratchpad" links of the bundled books, `Ideil.Project.BookLinks`) puts a whole code
-block there, newlines kept, and Enter sends it as it is; the input line and the command rows draw
+The body shows these items, under the `[Run] [Clear] [History]` button row:
+
+* the output rows, oldest first: `›` before a command, `✓` before its results, `✗` before an error,
+  and the next lines of a message indented;
+* the input line `λ> …` last, with the screen cursor in it when the panel has the focus.
+
+`scroll` counts the rows scrolled up from the bottom (0 shows the newest rows).
+
+The input can hold more than one line. A `lean:scratch/` link of a page (`Scratch.linkPrefix`) puts
+a whole code block there, with its newlines. These are the "Open in Scratchpad" links of the bundled
+books (`Ideil.Project.BookLinks`). Enter sends it as it is. The input line and the command rows draw
 a newline as `⏎` (`Scratch.shown`). Typed and pasted text stays one line.
 
-The reducer (keys, mouse, the request / answer flow, the history file) is
-`Ideil/UI/RunScratch.lean`; the history itself is kept here (`pushHistory`, `histUp` / `histDown`
-with the typed draft restored past the newest entry), capped at `histMax` entries.
+The reducer (keys, mouse, the flow of request and answer, the history file) is
+`Ideil/UI/RunScratch.lean`. The history itself is kept here (`pushHistory`, and `histUp` and
+`histDown`, with the typed draft restored after the newest entry). It has at most `histMax` entries.
 -/
 
 namespace Ideil.UI
@@ -47,7 +52,7 @@ deriving Repr, BEq, Inhabited
 
 /-- One output row. -/
 structure ScratchRow where
-  /-- The row's text, without its mark. -/
+  /-- The text of the row, without its mark. -/
   text : String
   /-- What the row is. -/
   kind : ScratchKind
@@ -56,69 +61,75 @@ deriving Repr, BEq, Inhabited
 /-- The number of history entries kept (`Ideil.Project.ScratchFile.histMax` agrees). -/
 def Scratch.histMax : Nat := 200
 
-/-- The prefix of a link that puts code into the scratchpad's input:
-`lean:scratch/<percent-encoded code>`. Written by a book's build (`Ideil.Project.BookLinks`),
-read by `RunWebJump.parse?`. -/
+/-- The prefix of a link that puts code into the input of the scratchpad:
+`lean:scratch/<percent-encoded code>`. The build of a book writes it (`Ideil.Project.BookLinks`),
+and `RunWebJump.parse?` reads it. -/
 def Scratch.linkPrefix : String := "lean:scratch/"
 
-/-- The largest code (UTF-8 bytes) such a link carries: a longer code block gets no link, and a
-longer link is not acted on. -/
+/-- The largest code (UTF-8 bytes) that such a link carries. A longer code block gets no link, and
+IDEiL does not act on a longer link. -/
 def Scratch.linkMaxBytes : Nat := 65536
 
-/-- Text of the input or of a command as drawn on one row: a newline as `⏎`, a tab or a carriage
-return as a space; one character for one, so columns and the cursor stay where they were. -/
+/-- The text of the input or of a command as drawn on one row. A newline shows as `⏎`, and a tab or
+a carriage return as a space. Each character stays one character, so the columns and the cursor stay
+where they were. -/
 def Scratch.shown (t : String) : String :=
   t.map fun c => if c == '\n' then '⏎' else if c == '\t' || c == '\r' then ' ' else c
 
-/-- The scratchpad's state. -/
+/-- The state of the scratchpad. -/
 structure ScratchState where
-  /-- The input line's text. -/
+  /-- The text of the input line. -/
   input : String := ""
-  /-- Codepoint index into `input`. -/
+  /-- The codepoint index into `input`. -/
   cursor : Nat := 0
-  /-- Commands run, oldest first, no duplicates, at most `Scratch.histMax`. -/
+  /-- The commands that ran, oldest first, with no duplicates, at most `Scratch.histMax`. -/
   history : Array String := #[]
-  /-- Browsing the history with Up / Down: the entry shown (`none`: the draft). -/
+  /-- The shown entry when Up and Down go through the history (`none` is the draft). -/
   histIdx : Option Nat := none
-  /-- The input as typed before Up was pressed (Down past the newest entry restores it). -/
+  /-- The input as typed before Up was pressed. Down after the newest entry puts it back. -/
   draft : String := ""
   /-- The output rows, oldest first. -/
   rows : Array ScratchRow := #[]
   /-- The command in flight: its request id and text. -/
   pending? : Option (Nat × String) := none
-  /-- Rows scrolled up from the bottom. -/
+  /-- The rows scrolled up from the bottom. -/
   scroll : Nat := 0
-  /-- (GUI) The hundredths of a point scrolled further up than `scroll` rows (below a row's
-  height), read through `subShown`: with pixel chrome the wheel scrolls the rows by points, so the
-  window is moved down by this much, the row above it shown in part at the top and its last row
-  cut by the input line. 0 in the terminal and after a key, a run or a clear. -/
+  /-- (GUI) The hundredths of a point scrolled further up than `scroll` rows (less than the height
+  of a row), read through `subShown`.
+
+  * With pixel chrome, the wheel scrolls the rows by points. Thus the window moves down by this
+    much.
+  * The row above the window is shown in part at the top, and the input line cuts its last row.
+  * The value is 0 in the terminal, and after a key, a run or a clear. -/
   scrollSub : Nat := 0
-  /-- The history file is in use (`IDEIL_SCRATCH_HISTORY` not `off`; off in the tests). -/
+  /-- The history file is in use (`IDEIL_SCRATCH_HISTORY` is not `off`). It is off in the tests. -/
   on : Bool := false
   /-- The history file was read (`AppJob.loadScratchHistory` answered). -/
   loaded : Bool := false
-  /-- The input came from a page's link (`setPageInput`) and was not edited since: Enter does not
-  run it (the Run button does), the body shows its lines, and no recovery copy keeps it. -/
+  /-- The input came from the link of a page (`setPageInput`), and nobody edited it after that.
+  Enter does not run it (the Run button does). The body shows its lines, and no recovery copy keeps
+  it. -/
   fromPage : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace ScratchState
 
-/-- The input line's prompt. -/
+/-- The prompt of the input line. -/
 def prompt : String := "λ> "
 
-/-! ### Editing the input -/
+/-! ### Edits of the input -/
 
-/-- The input set to `t`, the cursor at its end (out of the history). -/
+/-- The input set to `t`, with the cursor at its end (out of the history). -/
 def setInput (st : ScratchState) (t : String) : ScratchState :=
   { st with input := t, cursor := t.length, histIdx := none, fromPage := false }
 
-/-- The input set to code `t` from a page's link: the cursor at its start, so the input row shows
-how it begins, and marked as the page's (`fromPage`). -/
+/-- The input set to code `t` from the link of a page. The cursor is at its start, so the input row
+shows how the code begins. The input is marked as the input of the page (`fromPage`). -/
 def setPageInput (st : ScratchState) (t : String) : ScratchState :=
   { st with input := t, cursor := 0, histIdx := none, fromPage := true }
 
-/-- `st'`, an edit of `st`: the input stays the page's only while its text is unchanged. -/
+/-- `st'`, an edit of `st`. The input stays the input of the page only when its text is unchanged.
+-/
 def edited (st st' : ScratchState) : ScratchState :=
   { st' with fromPage := st.fromPage && st'.fromPage && st'.input == st.input }
 
@@ -147,12 +158,12 @@ def left (st : ScratchState) : ScratchState := { st with cursor := st.cursor - m
 /-- The cursor one character right. -/
 def right (st : ScratchState) : ScratchState :=
   { st with cursor := min (st.cursor + 1) st.input.length }
-/-- The cursor at the input's start. -/
+/-- The cursor at the start of the input. -/
 def home (st : ScratchState) : ScratchState := { st with cursor := 0 }
-/-- The cursor at the input's end. -/
+/-- The cursor at the end of the input. -/
 def «end» (st : ScratchState) : ScratchState := { st with cursor := st.input.length }
 
-/-- Delete the word before the cursor (Ctrl-W / Alt-Backspace). -/
+/-- Deletes the word before the cursor (Ctrl-W or Alt-Backspace). -/
 def deleteWordLeft (st : ScratchState) : ScratchState :=
   let cs := st.input.toList
   let before := cs.take st.cursor
@@ -164,14 +175,15 @@ def deleteWordLeft (st : ScratchState) : ScratchState :=
 
 /-! ### History -/
 
-/-- Record `cmd` as the newest entry (an older equal entry is dropped; `histMax` kept). -/
+/-- Records `cmd` as the newest entry. An older equal entry is removed, and at most `histMax`
+entries are kept. -/
 def pushHistory (st : ScratchState) (cmd : String) : ScratchState :=
   let c := cmd.trimAscii.toString
   if c.isEmpty then st else
   let h := (st.history.filter (· != c)).push c
   { st with history := h.extract (h.size - min h.size Scratch.histMax) h.size }
 
-/-- Replace the history (the file was read): the file's entries first, then what this session
+/-- Replaces the history (the file was read): first the entries of the file, then what this session
 ran. -/
 def mergeHistory (st : ScratchState) (lines : Array String) : ScratchState :=
   let merged :=
@@ -179,7 +191,7 @@ def mergeHistory (st : ScratchState) (lines : Array String) : ScratchState :=
   let merged := st.history.foldl (fun acc l => acc.pushHistory l) merged
   { merged with loaded := true }
 
-/-- Up: the previous (older) entry; from the draft, the newest. -/
+/-- Up: the previous (older) entry. From the draft, this is the newest entry. -/
 def histUp (st : ScratchState) : ScratchState :=
   if st.history.isEmpty then st else
   match st.histIdx with
@@ -192,7 +204,7 @@ def histUp (st : ScratchState) : ScratchState :=
     let i := i - 1
     { st with histIdx := some i, input := st.history[i]!, cursor := st.history[i]!.length }
 
-/-- Down: the next (newer) entry; past the newest, the draft again. -/
+/-- Down: the next (newer) entry. After the newest entry, the draft again. -/
 def histDown (st : ScratchState) : ScratchState :=
   match st.histIdx with
   | none => st
@@ -202,10 +214,10 @@ def histDown (st : ScratchState) : ScratchState :=
                 cursor := st.history[i + 1]!.length }
     else { st with histIdx := none, input := st.draft, cursor := st.draft.length }
 
-/-! ### Running and answers -/
+/-! ### Runs and answers -/
 
-/-- Enter / `[Run]`: the command row, the request in flight, the input cleared, the history
-updated, the view at the bottom. -/
+/-- Enter or `[Run]`: the command row, the request in flight, the input cleared, the history updated
+and the view at the bottom. -/
 def submit (st : ScratchState) (id : Nat) : ScratchState :=
   let cmd := st.input.trimAscii.toString
   -- a run while another is in flight supersedes it (its answer is dropped by the id)
@@ -217,7 +229,8 @@ def submit (st : ScratchState) (id : Nat) : ScratchState :=
     input := "", cursor := 0, histIdx := none, draft := "", scroll := 0, scrollSub := 0,
     fromPage := false }
 
-/-- The rows of one message: the first line with the mark's kind, the rest as plain lines. -/
+/-- The rows of one message: the first line with the kind of the mark, and the rest as plain lines.
+-/
 def rowsOfDiag (d : Diag) : Array ScratchRow :=
   let kind := match d.severity with
     | .error => ScratchKind.err
@@ -227,7 +240,8 @@ def rowsOfDiag (d : Diag) : Array ScratchRow :=
   let ls := if ls.isEmpty then #[""] else ls
   ls.mapIdx fun i l => { text := l, kind := if i == 0 then kind else .info }
 
-/-- The engine's answer to request `id` (another id: dropped). No message: `✓ (no output)`. -/
+/-- The answer of the engine to request `id`. An answer with another id is removed. With no message,
+the row is `✓ (no output)`. -/
 def answer (st : ScratchState) (id : Nat) (ds : Array Diag) : ScratchState :=
   match st.pending? with
   | some (pid, _) =>
@@ -237,7 +251,7 @@ def answer (st : ScratchState) (id : Nat) (ds : Array Diag) : ScratchState :=
     { st with rows := st.rows ++ rows, pending? := none, scroll := 0, scrollSub := 0 }
   | none => st
 
-/-- Ctrl-L / `[Clear]`. -/
+/-- Ctrl-L or `[Clear]`. -/
 def clear (st : ScratchState) : ScratchState :=
   { st with rows := #[], scroll := 0, scrollSub := 0 }
 
@@ -259,8 +273,8 @@ def mark (th : Theme) : ScratchKind → String × Style
   | .err => ("✗ ", { fg := (th.diag .error).fg })
   | .info => ("  ", {})
 
-/-- The rows drawn (oldest first) in a body of `n` output rows: the newest `n` unless scrolled
-up; a pending command adds an `evaluating…` row at the end. -/
+/-- The drawn rows (oldest first) in a body of `n` output rows. These are the newest `n` rows,
+unless the view is scrolled up. A pending command adds an `evaluating…` row at the end. -/
 def visibleRows (st : ScratchState) (n : Nat) : Array ScratchRow :=
   let all := match st.pending? with
     | some _ => st.rows.push { text := "evaluating…", kind := .info }
@@ -274,27 +288,28 @@ def maxScroll (st : ScratchState) (n : Nat) : Nat :=
   let total := st.rows.size + (if st.pending?.isSome then 1 else 0)
   total - min total n
 
-/-- Scroll by `d` rows (positive: up, to older rows), clamped, in a body of `n` output rows; whole
-rows after it. -/
+/-- Scrolls by `d` rows (positive is up, to older rows), clamped, in a body of `n` output rows.
+After this, the rows are whole. -/
 def scrollBy (st : ScratchState) (d : Int) (n : Nat) : ScratchState :=
   let s := Int.toNat (max 0 (Int.ofNat st.scroll + d))
   { st with scroll := min s (st.maxScroll n), scrollSub := 0 }
 
-/-- The hundredths of a point the window is moved down by in a body of `n` output rows:
-`scrollSub` short of the oldest position (where the rows are whole), 0 otherwise. -/
+/-- The hundredths of a point by which the window moves down, in a body of `n` output rows. This is
+`scrollSub` before the oldest position (where the rows are whole), and otherwise 0. -/
 def subShown (st : ScratchState) (n : Nat) : Nat :=
   if st.scroll < st.maxScroll n then st.scrollSub else 0
 
-/-- Scroll by `d` hundredths of a point (positive: up, to older rows) over rows `ch` hundredths
-high, in a body of `n` output rows: the position counted up from the newest rows (`scroll` rows
-and `scrollSub`), kept between the newest rows and the oldest whole page. -/
+/-- Scrolls by `d` hundredths of a point (positive is up, to older rows) over rows `ch` hundredths
+high, in a body of `n` output rows. The position counts up from the newest rows (`scroll` rows and
+`scrollSub`). It stays between the newest rows and the oldest whole page. -/
 def scrollByHund (st : ScratchState) (d : Int) (n ch : Nat) : ScratchState :=
   let ch := max ch 1
   let mx := st.maxScroll n * ch
   let p := min mx (Int.toNat (max 0 (Int.ofNat (st.scroll * ch + st.subShown n) + d)))
   { st with scroll := p / ch, scrollSub := p % ch }
 
-/-- Columns the input is scrolled by so that the cursor fits in `w` columns after the prompt. -/
+/-- The columns by which the input is scrolled, so that the cursor fits in `w` columns after the
+prompt. -/
 def inputScroll (st : ScratchState) (w : Nat) : Nat :=
   let avail := w - min w (prompt.length + 1)
   if avail == 0 then st.cursor else
@@ -309,9 +324,13 @@ def bodyRect (rc : Rect) (bRows : Nat) : Rect :=
 def pageHead : String :=
   "Code from a page: press Run to run it (Enter does not; once edited it is yours)"
 
-/-- The body rows (`n` of them) over a page's code `code` (`fromPage`): `pageHead`, then the code's
-lines from the first, a tab or a carriage return as a space; when they do not all fit, the last
-row says how many more follow. Each row with whether it is drawn dim. -/
+/-- The body rows (`n` of them) over the code `code` of a page (`fromPage`):
+
+* `pageHead`;
+* then the lines of the code from the first, with a tab or a carriage return as a space;
+* when they do not all fit, the last row tells how many more follow.
+
+Each row comes with `true` if it is drawn dim. -/
 def pageRows (code : String) (n : Nat) : Array (String × Bool) :=
   if n == 0 then #[] else
   let ls := (code.splitOn "\n").map fun l => Scratch.shown l
@@ -323,10 +342,12 @@ def pageRows (code : String) (n : Nat) : Array (String × Bool) :=
       true)]
   ((pageHead, false) :: (shown.map ((·, false)) ++ tail)).toArray
 
-/-- Draw the scratchpad into the panel rectangle `rc` (its header and button row were drawn by
-`Panel.draw`; `bRows`: the button row's height): the output rows under their marks (a hint when
-there are none), or the lines of a page's code (`pageRows`), then the input line with its
-prompt. -/
+/-- Draws the scratchpad into the panel rectangle `rc`. `Panel.draw` drew its header and button row,
+and `bRows` is the height of the button row. It draws these items:
+
+* the output rows under their marks (a hint when there are none), or the lines of the code of a page
+  (`pageRows`);
+* then the input line with its prompt. -/
 def draw (scr : Screen) (st : ScratchState) (rc : Rect) (th : Theme) (bRows : Nat) : Screen :=
     Id.run do
   let b := bodyRect rc bRows
@@ -376,11 +397,15 @@ def cursor? (st : ScratchState) (rc : Rect) (bRows : Nat) : Option (Nat × Nat) 
       listWidth ((Scratch.shown st.input).toList.drop sc |>.take (st.cursor - min st.cursor sc))
   if cx < b.w then some (b.y + b.h - 1, b.x + cx) else none
 
-/-- What screen row `row` of the body is: `some (some i)` the output row with absolute index `i`
-(into `rows`, the pending row excluded), `some none` the input line, `none` outside. With the
-window moved down by part of a row (`subShown`, pixel chrome) the rows drawn start one row earlier,
-and `next` (`Mouse.nextRow`) says the point is on the row after the one `row` stands for (the
-window's last row, shown in part over the input line). -/
+/-- What screen row `row` of the body is:
+
+* `some (some i)` is the output row with absolute index `i` (into `rows`, without the pending row);
+* `some none` is the input line;
+* `none` is outside.
+
+When the window is moved down by part of a row (`subShown`, pixel chrome), the drawn rows start one
+row earlier. Then `next` (`Mouse.nextRow`) tells that the point is on the row after the row for
+which `row` stands. That is the last row of the window, shown in part over the input line. -/
 def rowAt (st : ScratchState) (rc : Rect) (bRows : Nat) (row : Nat) (next : Nat := 0) :
     Option (Option Nat) :=
   let b := bodyRect rc bRows

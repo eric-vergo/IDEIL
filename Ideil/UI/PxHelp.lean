@@ -9,20 +9,29 @@ import Ideil.UI.PxPick
 /-!
 # The key reference in pixels
 
-The key reference (`Mode.help`, F1) is a cell box in the reducer; here it is an IDEiL page in the
-chrome's style (`docs/design/chrome.md`): a centred widget like the quick pick
-(`quickInput` background, a 1 point `widget.border`, radius 8, `shadow-xl`), a 35 point header (the
-title 13 semibold, a 22 point `close` action), 22 point rows in the UI font: each command's title on
-the left, its keys as VS Code's key caps (`PxPick`'s `.monaco-keybinding-key`) on the right; the
-legend rows at the end dim. The reducer keeps the page's position in points (`helpScroll` rows of
-22 points and `helpSub` points, `VM.Help.pxMax` its end): the wheel and the trackpad move it by
-their distance, as VS Code's Keyboard Shortcuts list scrolls by pixels; the keys by whole rows. The
-rows are drawn moved up by it, cut at the list's view, the slider at its exact share; the row under
-the pointer (`rowAt?`) is the hovered one.
+The key reference (`Mode.help`, F1) is a cell box in the reducer. Here it is an IDEiL page in the
+style of the chrome (`docs/design/chrome.md`):
 
-The pixel painter of `VM.Help.HelpVM`: `hits` places the box and the close action, `ops` draws over
-them. The layer is modal (`hitOf`): a press on the close action is the cell box's `[×]`, a press
-inside the widget stays inside the cell box, outside it closes.
+* a centered widget like the quick pick (`quickInput` background, a 1 point `widget.border`, radius
+  8, `shadow-xl`);
+* a 35 point header (the title 13 semibold, a 22 point `close` action);
+* 22 point rows in the UI font. Each row has the title of a command on the left, and its keys on the
+  right. The keys are the key caps of VS Code (`.monaco-keybinding-key` of `PxPick`). The legend
+  rows at the end are dim.
+
+The reducer keeps the position of the page in points: `helpScroll` rows of 22 points and `helpSub`
+points, with `VM.Help.pxMax` as its end. The wheel and the trackpad move it by their distance, as
+the Keyboard Shortcuts list of VS Code scrolls by pixels. The keys move it by whole rows.
+
+The rows are drawn moved up by this position, and cut at the view of the list. The slider is at its
+exact share. The row under the pointer (`rowAt?`) is the hovered row.
+
+This module is the pixel painter of `VM.Help.HelpVM`. `hits` places the box and the close action,
+and `ops` draws over them. The layer is modal (`hitOf`):
+
+* a press on the close action is the `[×]` of the cell box;
+* a press inside the widget stays inside the cell box;
+* a press outside the widget closes it.
 -/
 
 namespace Ideil.UI.PxHelp
@@ -36,8 +45,8 @@ def headH : Nat := VM.Help.pxHeadH
 /-- The width of the key reference box (points). -/
 def width : Nat := VM.Help.pxWidth
 
-/-- The page's targets in points (the close action on top of the box); empty while the reference is
-closed or without pixel geometry. -/
+/-- The targets of the page in points (the close action on top of the box). Empty when the reference
+is closed, or without pixel geometry. -/
 def hits (vm : HelpVM) (l : Layout) : Hits Target := Id.run do
   let some p := l.px | return #[]
   let box := VM.Help.pxBox p vm.rows.size
@@ -45,20 +54,22 @@ def hits (vm : HelpVM) (l : Layout) : Hits Target := Id.run do
     ⟨box.x + box.w - min (box.x + box.w) (8 + 22), box.y + (headH - 22) / 2 + 1, 22, 22⟩
   return #[(.box, box), (.close, close)]
 
-/-- The rows' viewport of a page in `box`. -/
+/-- The viewport of the rows of a page in `box`. -/
 private def viewOf (box : PxRect) : PxRect := VM.Help.pxView box
 
-/-- The list's position in points (`HelpVM.scroll` rows and `HelpVM.sub` points) and its largest
-value for a page in `box`: the last row ends at the view's bottom. -/
+/-- The position of the list in points (`HelpVM.scroll` rows and `HelpVM.sub` points), and its
+largest value for a page in `box`. At the largest value, the last row ends at the bottom of the
+view. -/
 def offsets (vm : HelpVM) (box : PxRect) : Nat × Nat :=
   let v := viewOf box
   let total := VM.Help.pxPad + vm.rows.size * rowH
   let maxOff := total - min total v.h
   (min maxOff (vm.scroll * rowH + vm.sub), maxOff)
 
-/-- The page's slider in `box` while its rows are longer than the view: its band (the view's height
-at the box's right edge, 8 points wide) and its thumb (at least 20 high) at the exact share of the
-list's position (`offsets`), which follows the part of a row; `none` while every row fits. -/
+/-- The slider of the page in `box`, when its rows are longer than the view. It has its band and its
+thumb (at least 20 high). The band is the height of the view at the right edge of the box, 8 points
+wide. The thumb is at the exact share of the position of the list (`offsets`), which follows the
+part of a row. The value is `none` when all rows fit. -/
 def slider? (vm : HelpVM) (box : PxRect) : Option (PxRect × PxRect) := do
   let v := viewOf box
   let (off, maxOff) := offsets vm box
@@ -68,8 +79,9 @@ def slider? (vm : HelpVM) (box : PxRect) : Option (PxRect × PxRect) := do
   let x := box.x + box.w - min (box.x + box.w) 10
   return (⟨x, v.y, 8, v.h⟩, ⟨x, v.y + (v.h - min v.h sh) * off / maxOff, 8, sh⟩)
 
-/-- The drawn row under point `y` of a page in `box` (its index into `HelpVM.rows`): the rows moved
-up by the list's position (`offsets`); `none` outside the view or past the last row. -/
+/-- The drawn row under point `y` of a page in `box` (its index into `HelpVM.rows`). The rows are
+moved up by the position of the list (`offsets`). The value is `none` outside the view or after the
+last row. -/
 def rowAt? (vm : HelpVM) (box : PxRect) (x y : Nat) : Option Nat :=
   let v := viewOf box
   let off := (offsets vm box).1
@@ -77,7 +89,7 @@ def rowAt? (vm : HelpVM) (box : PxRect) (x y : Nat) : Option Nat :=
   let i := (y + off - (v.y + VM.Help.pxPad)) / rowH
   if i < vm.rows.size then some i else none
 
-/-- The page's ops over its targets `hs` (`hits`). -/
+/-- The ops of the page over its targets `hs` (`hits`). -/
 def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run do
   let some b := hs.get? .box | return #[]
   let some c := hs.get? .close | return #[]
@@ -136,28 +148,28 @@ def ops (vm : HelpVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   return out
 
-/-- What a target stands for in the reducer's grid (`cols × rows`): the close action the cell box's
-`[×]`, the box a cell inside the cell box (swallowed). -/
+/-- What a target stands for in the grid of the reducer (`cols × rows`). The close action stands for
+the `[×]` of the cell box. The box stands for a cell inside the cell box, which takes the press. -/
 def hitOf (vm : HelpVM) (cols rows : Nat) : Target → PointHit :=
   let ch := CellHelp.cellHits (CellHelp.rect vm cols rows)
   fun t => match ch.get? t with
     | some r => if t == .box then .cell (r.x + 1) (r.y + 2) else .cell r.x r.y
     | none => .offGrid
 
-/-- The page's layer of the GUI hit map: modal while open (a point outside the page stands for no
-cell: a press there closes the reference). -/
+/-- The layer of the page in the GUI hit map. It is modal when open. A point outside the page stands
+for no cell, and a press there closes the reference. -/
 def layer (vm : HelpVM) (s : State) (hs : Hits Target) : Layer :=
   Layer.modal .help hs (hitOf vm s.cols s.rows)
 
-/-- The page's frame parts for state `s` (layout `l`): its view model and targets, `none` while
-closed. -/
+/-- The frame parts of the page for state `s` (layout `l`): its view model and targets. The value is
+`none` when the page is closed. -/
 def frame? (s : State) (l : Layout := layout s) : Option (HelpVM × Hits Target) := do
   let vm ← VM.Help.compute s
   let hs := hits vm l
   if hs.isEmpty then none
   return (vm, hs)
 
-/-- The reference's named targets in points; empty while it is closed. -/
+/-- The named targets of the reference in points. Empty when the reference is closed. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
   ((frame? s l).map (·.2.named)).getD #[]
 

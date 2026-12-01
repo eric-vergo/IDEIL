@@ -9,33 +9,40 @@ import Ideil.UI.Panel
 /-!
 # Scratchpad: reducer
 
-`Lean: Scratchpad` (`Command.scratchpad`; the palette, the Blueprint menu) shows the panel's
-Scratchpad tab (`PanelTab.scratch`, body drawn by `ScratchState.draw`) and gives it the focus;
-chosen again while it has the keys, it hides the panel (as the terminal's toggle does). While
-the tab has the focus (`scratchCaptures`) the keys edit the input line (`scratchKey`, hooked in
-`Update.dispatchKey` after the terminal's `termKey`, with the terminal's pass-through set plus
-every other Ctrl chord the input does not use, so Ctrl-R still restarts the engine):
+`Lean: Scratchpad` (`Command.scratchpad`; the palette, the Blueprint menu) shows the Scratchpad tab
+of the panel (`PanelTab.scratch`, with the body drawn by `ScratchState.draw`), and gives it the
+focus. If the command comes again when the tab has the keys, it hides the panel (as the toggle of
+the terminal does).
 
-* Enter / `[Run]` (`Command.scratchRun`): the input becomes a `›` row and a `NavKind.scratch`
-  request (tag 10); the bridge answers `EngineUpdate.scratch (id, diags)` →
-  `RunNav.handleAnswer` → `State.scratchAnswer` → `✓` / `✗` rows (`ScratchState.answer`);
-* Up / Down browse the history, Ctrl-L / `[Clear]` clears the rows, Esc gives the keys back to
-  the editor, PgUp / PgDn and the wheel scroll the rows (with pixel chrome the wheel by points,
-  `ScratchState.scrollByHund`; PgUp / PgDn by whole rows);
-* `[History]` (`Command.scratchHistory`) opens a quick pick of the past commands, newest first;
-  a row (`Command.scratchFill t`) fills the input; a click on an output row runs its command
-  again; a click on the input row focuses the panel.
+When the tab has the focus (`scratchCaptures`), the keys edit the input line (`scratchKey`). This is
+hooked in `Update.dispatchKey` after `termKey` of the terminal. The keys that pass through are the
+set of the terminal, and each other Ctrl chord that the input does not use. Thus Ctrl-R still
+restarts the engine.
 
-The engine must hold the active file: with no engine (`IDEIL_ENGINE=off`) or a tab without one
-(read-only, not Lean) the run is refused with a message; the external engine runs the commands
-through lean-beam's `runAt` and, on a server without Beam, answers what it needs. The engine's own
-answers for a file still elaborating (`scratchNotReadyMsg`) or a runaway `#eval`
-(`scratchTimeoutMsg`: the task keeps running; the supervised worker's stuck rule or Ctrl-R end
-it) arrive as `✗` rows.
+* Enter or `[Run]` (`Command.scratchRun`): the input becomes a `›` row and a `NavKind.scratch`
+  request (tag 10). The bridge answers `EngineUpdate.scratch (id, diags)` → `RunNav.handleAnswer` →
+  `State.scratchAnswer` → `✓` or `✗` rows (`ScratchState.answer`).
+* Up and Down go through the history. Ctrl-L or `[Clear]` clears the rows. Esc gives the keys back
+  to the editor.
+* PgUp, PgDn and the wheel scroll the rows. With pixel chrome, the wheel scrolls by points
+  (`ScratchState.scrollByHund`), and PgUp and PgDn by whole rows.
+* `[History]` (`Command.scratchHistory`) opens a quick pick of the past commands, newest first. A
+  row (`Command.scratchFill t`) fills the input.
+* A click on an output row runs its command again. A click on the input row focuses the panel.
 
-History: `~/.config/ideil/scratch` (`Ideil/Project/ScratchFile.lean`; `IDEIL_SCRATCH_HISTORY=
-path|off`), read once when the tab first opens (`AppJob.loadScratchHistory`) and written after
-every run (`AppJob.saveScratchHistory`), last 200 commands.
+The engine must hold the active file:
+
+* With no engine (`IDEIL_ENGINE=off`), or a tab without one (read-only, not Lean), IDEiL refuses the
+  run with a message.
+* The external engine runs the commands through `runAt` of lean-beam. On a server without Beam, it
+  answers what it must have.
+* The own answers of the engine come as `✗` rows. These are for a file that is still in elaboration
+  (`scratchNotReadyMsg`), or for an `#eval` that does not stop (`scratchTimeoutMsg`). In that case,
+  the task continues to run, and the stuck rule of the supervised worker or Ctrl-R ends it.
+
+History: `~/.config/ideil/scratch` (`Ideil/Project/ScratchFile.lean`;
+`IDEIL_SCRATCH_HISTORY= path|off`), with the last 200 commands. It is read one time when the tab
+first opens (`AppJob.loadScratchHistory`), and written after each run (`AppJob.saveScratchHistory`).
 -/
 
 namespace Ideil.UI
@@ -54,15 +61,15 @@ def needsLeanTabMsg : String :=
 def emptyMsg : String := "Type a command first (#eval 2 + 2, #check Nat.add_comm)"
 /-- The message of `[History]` with no past commands. -/
 def noHistoryMsg : String := "No scratchpad history yet"
-/-- The history pick's title. -/
+/-- The title of the history pick. -/
 def historyTitle : String := "Scratchpad history (Enter fills the input, Esc closes)"
-/-- The message of `[Clear]` / Ctrl-L. -/
+/-- The message of `[Clear]` or Ctrl-L. -/
 def clearedMsg : String := "Scratchpad cleared"
-/-- The answer to Enter on code a page put into the input (`ScratchState.fromPage`). -/
+/-- The answer to Enter on code that a page put into the input (`ScratchState.fromPage`). -/
 def pageEnterMsg : String :=
   "This code came from a page: press Run in the Scratchpad to run it (or edit it first)"
 
-/-- Body rows of the panel the scratchpad gets (under the header and its button row). -/
+/-- The body rows of the panel that the scratchpad gets (under the header and its button row). -/
 def bodyRect (s : State) : Rect :=
   ScratchState.bodyRect (layout s).panel (Panel.buttonRows .scratch)
 
@@ -70,17 +77,17 @@ end RunScratch
 
 namespace State
 
-/-- The Scratchpad tab is on screen. -/
+/-- The Scratchpad tab is on the screen. -/
 def scratchVisible (s : State) : Bool :=
   s.build.visible && s.panel.tab == .scratch && (layout s).panel.h > 1
 
-/-- Keys go to the scratchpad's input. -/
+/-- The keys go to the input of the scratchpad. -/
 def scratchCaptures (s : State) : Bool :=
   s.mode == .normal && s.overlay.isNone && s.focus == .panel && s.scratchVisible
 
-/-- Why a run is refused (`none`: the engine holds the active Lean file). `label`: the status
-bar's engine label speaks for the active tab (not just after a switch of group, before the
-bridge's next poll). -/
+/-- The reason that IDEiL refuses a run (`none`: the engine holds the active Lean file). With
+`label`, the engine label of the status bar speaks for the active tab. That is not so immediately
+after a switch of group, before the next poll of the bridge. -/
 def scratchBlocked? (s : State) (label : Bool := true) : Option String :=
   -- a tab without an engine (TOML, Markdown, read-only…) shows `engine: -`
   -- although the project's worker may be alive: the hint is to switch tabs, not "engine off"
@@ -89,7 +96,8 @@ def scratchBlocked? (s : State) (label : Bool := true) : Option String :=
   else if label && s.engineLabel.startsWith "engine:" then some RunScratch.engineOffMsg
   else none
 
-/-- Show the Scratchpad tab without moving the focus; the history file is read the first time. -/
+/-- Shows the Scratchpad tab, and does not move the focus. The first time, IDEiL reads the history
+file. -/
 def showScratchPanel (s : State) : State × Array Cmd :=
   let s := { s with build := { s.build with visible := true },
                     panel := { s.panel with tab := .scratch, scratchUsed := true } }
@@ -97,24 +105,26 @@ def showScratchPanel (s : State) : State × Array Cmd :=
     #[.io .loadScratchHistory] else #[]
   if (layout s).panel.h ≤ 1 then (s.withMessage s.panelTooSmallMsg, load) else (s, load)
 
-/-- Show the Scratchpad tab and give it the focus; the history file is read the first time. -/
+/-- Shows the Scratchpad tab, and gives it the focus. The first time, IDEiL reads the history file.
+-/
 def showScratch (s : State) : State × Array Cmd :=
   let (s, load) := s.showScratchPanel
   if (layout s).panel.h ≤ 1 then (s, load) else ({ s with focus := .panel }, load)
 
-/-- `Lean: Scratchpad`: show and focus the tab; hide the panel when it already has the keys. -/
+/-- `Lean: Scratchpad`: shows and focuses the tab. When the tab already has the keys, it hides the
+panel. -/
 def toggleScratch (s : State) : State × Array Cmd :=
   if s.scratchCaptures then
     ({ s with build := { s.build with visible := false } }.normalizeFocus, #[])
   else s.showScratch
 
-/-- The history file write after a run (none while the file is off). -/
+/-- The write of the history file after a run (none when the file is off). -/
 def scratchSave (s : State) : Array Cmd :=
   if s.scratch.on then #[.io (.saveScratchHistory s.scratch.history)] else #[]
 
-/-- Enter / `[Run]`: the input becomes a request for the engine. With two groups and a web tab
-active (a book's code beside a Lean file), the other group's file is the one it runs in, and that
-group gets the focus. -/
+/-- Enter or `[Run]`: the input becomes a request for the engine. With two groups and a web tab
+active, the request runs in the file of the other group. An example is the code of a book next to a
+Lean file. That group gets the focus. -/
 def scratchRun (s : State) : State × Array Cmd :=
   let (s, c0, switched) :=
     if s.isSplit && s.cur.kind.isWeb then
@@ -133,16 +143,17 @@ def scratchRun (s : State) : State × Array Cmd :=
                         { id, kind := .scratch cmd, pos := s.buf.cur, path := s.doc.path } }
     (s, cs ++ s.scratchSave)
 
-/-- The engine's answer (`NavAnswer.scratch`; a stale id is dropped by `ScratchState.answer`). -/
+/-- The answer of the engine (`NavAnswer.scratch`). `ScratchState.answer` removes an answer with a
+stale id. -/
 def scratchAnswer (s : State) (id : Nat) (diags : Array Diag) : State × Array Cmd :=
   ({ s with scratch := s.scratch.answer id diags }, #[])
 
-/-- `[Clear]` / Ctrl-L. -/
+/-- `[Clear]` or Ctrl-L. -/
 def scratchClear (s : State) : State × Array Cmd :=
   let (s, cs) := s.showScratch
   ({ s with scratch := s.scratch.clear, message := RunScratch.clearedMsg }, cs)
 
-/-- `[History]`: a quick pick of the past commands, newest first; a row fills the input. -/
+/-- `[History]`: a quick pick of the past commands, newest first. A row fills the input. -/
 def scratchHistoryPick (s : State) : State × Array Cmd :=
   let (s, cs) := s.showScratch
   if s.scratch.history.isEmpty then (s.withMessage RunScratch.noHistoryMsg, cs) else
@@ -153,20 +164,21 @@ def scratchHistoryPick (s : State) : State × Array Cmd :=
   ({ s with overlay := some (.quickPick q), hover? := none, completion? := none, chord? := none },
     cs)
 
-/-- The history pick's accept: `t` in the input, the cursor at its end. -/
+/-- The accept of the history pick: `t` in the input, with the cursor at its end. -/
 def scratchFill (s : State) (t : String) : State × Array Cmd :=
   let (s, cs) := s.showScratch
   ({ s with scratch := s.scratch.setInput t, message := "" }, cs)
 
-/-- A page's `lean:scratch/` link (already allowed: `WebSource.allows`): code `t` in the input,
-shown from its start (`ScratchState.setPageInput`), the Scratchpad tab shown; the focus stays where
-it is and nothing runs. -/
+/-- A `lean:scratch/` link of a page (already permitted: `WebSource.allows`). The code `t` goes in
+the input, shown from its start (`ScratchState.setPageInput`), and the Scratchpad tab shows. The
+focus stays where it is, and nothing runs. -/
 def scratchFillFromPage (s : State) (t : String) : State × Array Cmd :=
   let (s, cs) := s.showScratchPanel
   ({ s with scratch := s.scratch.setPageInput t }, cs)
 
-/-- Keys while the scratchpad has the focus (`none`: the pass-through set, and keys the input
-does not use, which act as usual). Enter does not run code a page put there (`fromPage`). -/
+/-- The keys when the scratchpad has the focus. `none` is for the keys that pass through, and keys
+that the input does not use, which act as usual. Enter does not run code that a page put there
+(`fromPage`). -/
 def scratchKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if !s.scratchCaptures || s.termPassThrough k m then none else
   let st := s.scratch
@@ -209,8 +221,9 @@ def scratchRerun (s : State) (i : Nat) : State × Array Cmd :=
   | some c => { s with scratch := s.scratch.setInput c }.scratchRun
   | none => ({ s with focus := .panel }, #[])
 
-/-- Mouse in the scratchpad's body (the button row is `RunChrome.mouse`'s): the wheel scrolls the
-rows, a left press on the input row focuses the panel, on an output row runs its command again. -/
+/-- The mouse in the body of the scratchpad (the button row goes to `RunChrome.mouse`). The wheel
+scrolls the rows. A left press on the input row focuses the panel. A left press on an output row
+runs its command again. -/
 def scratchMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || !s.scratchVisible then none else
   let b := RunScratch.bodyRect s
@@ -244,7 +257,7 @@ def scratchClickable (s : State) (col row : Nat) : Bool :=
   | some (some i) => (s.scratch.commandAt i).isSome
   | none => false
 
-/-- Shell answers: the history file read / written. -/
+/-- The answers of the shell: the history file was read or written. -/
 def scratchMsg (s : State) (msg : AppMsg) : Option (State × Array Cmd) :=
   match msg with
   | .scratchHistoryLoaded lines => some ({ s with scratch := s.scratch.mergeHistory lines }, #[])
@@ -256,8 +269,8 @@ end State
 
 namespace RunScratch
 
-/-- The scratchpad's commands (Lean: Scratchpad, Run, Clear, History, the history pick's fill);
-`none` for the rest. -/
+/-- The commands of the scratchpad (Lean: Scratchpad, Run, Clear, History, the fill of the history
+pick), or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .scratchpad => some s.toggleScratch

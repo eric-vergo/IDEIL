@@ -14,8 +14,8 @@ import Ideil.UI.Panel
 /-!
 # View
 
-`render` draws the state into a fresh `Screen`, every pane in the rectangle `layout s` gives
-it (`Ideil.UI.Layout`), every style from `s.theme`:
+`render` draws the state into a new `Screen`. Each pane goes in the rectangle that `layout s` gives
+it (`Ideil.UI.Layout`), and each style comes from `s.theme`:
 
 ```
 | sidebar | gutter(5) | marker(1) | text ...          | goals pane (40, F9) |
@@ -24,22 +24,25 @@ it (`Ideil.UI.Layout`), every style from `s.theme`:
 | status bar                                                                    |
 ```
 
-Then the overlays: the key reference (`Mode.help`), a quick pick, a prompt or a popup.
+Then come the overlays: the key reference (`Mode.help`), a quick pick, a prompt or a popup.
 
 ## Modules
 
-The cell painters live in the parts this module imports (importing it imports them all; every
-name stays in the namespace `Ideil.UI`):
+The cell painters are in the parts that this module imports. An import of this module imports them
+all, and each name stays in the namespace `Ideil.UI`:
 
-* `View/StatusBar.lean`: the status bar's text and drawing, the message line.
-* `View/Editor.lean`: the editor area per tab kind (text rows, math rows, diff, image, Markdown).
-* `View/Bars.lean`: the tab bar, the breadcrumbs, the command bar.
-* `View/Panes.lean`: the infoview, the side bar, the bottom panel, the split editor.
-* `View/Overlays.lean`: the find bar, dialogs, popups, hover, completion, the context menu.
+* `View/StatusBar.lean`: the text and drawing of the status bar, and the message line.
+* `View/Editor.lean`: the editor area for each tab kind (text rows, math rows, diff, image,
+  Markdown).
+* `View/Bars.lean`: the tab bar, the breadcrumbs and the command bar.
+* `View/Panes.lean`: the infoview, the side bar, the bottom panel and the split editor.
+* `View/Overlays.lean`: the find bar, dialogs, popups, hover, completion and the context menu.
 
-This module composes them: `renderCells` paints every pane and overlay in order, `decorations`
-gives the GUI's lines in points (`tabDecos` for one tab bar), and `render` returns the screen
-with both.
+This module composes them:
+
+* `renderCells` paints each pane and overlay in order;
+* `decorations` gives the lines of the GUI in points (`tabDecos` for one tab bar);
+* `render` returns the screen with both.
 -/
 
 namespace Ideil.UI
@@ -48,9 +51,9 @@ open Ideil.Core Ideil.Term
 
 open Ideil.Core.Text (padLeft oneLine)
 
-/-- The tab bar `r`'s lines: its bottom line split around the active tab, which is lifted
-(a box with rounded top corners and an accent line on top). Separate from `decorations` so the
-split editor's other group gets its own. -/
+/-- The lines of the tab bar `r`: its bottom line, split around the active tab, which is lifted. The
+active tab is a box with rounded top corners and an accent line on top. This is separate from
+`decorations`, so that the other group of the split editor gets its own lines. -/
 def tabDecos (s : State) (r : Rect) : Array Deco := Id.run do
   let th := s.theme
   let mut out : Array Deco := #[]
@@ -73,11 +76,15 @@ def tabDecos (s : State) (r : Rect) : Array Deco := Id.run do
     | none => out := out.push (.hline r.y r.x r.w .bottom th.borderLine)
   return out
 
-/-- The GUI's decorations for `l` (the terminal gets none): the sidebar's and the
-infoview's border lines, the tab bar's bottom line split around the active tab, which is lifted
-(a box with rounded top corners and an accent line on top), the panel's and the find bar's top
-edges. None under the help box or a modal overlay (prompt, popup, quick pick); the hover box
-and the completion popup stay inside the text area, which no line crosses. -/
+/-- The decorations of the GUI for `l` (the terminal gets none):
+
+* the border lines of the sidebar and of the infoview;
+* the bottom line of the tab bar, split around the active tab, which is lifted. The active tab is a
+  box with rounded top corners and an accent line on top.
+* the top edges of the panel and of the find bar.
+
+There are none under the help box or a modal overlay (prompt, popup, quick pick). The hover box and
+the completion popup stay inside the text area, which no line crosses. -/
 def decorations (s : State) (l : Layout) : Array Deco := Id.run do
   -- the help box and the modal overlays are drawn in cells over the panes: no lines through
   -- them; the context menu, the quick pick and the dialog are rounded boxes over the panes,
@@ -168,16 +175,16 @@ def decorations (s : State) (l : Layout) : Array Deco := Id.run do
       out := (clipDecos out r).push (.box r.x r.y r.w r.h th.borderLine th.radiusPx .all)
   return out
 
-/-- The canvas rows that hold the cells of the rows after an area whose bottom is canvas row `y`
-(the rows a tile shows in part under its whole rows, `PxTile.rowsAfter`): the first is `y` (the
-find, panel header or message row, which the pixel window draws in points), the second the
-status row `status` (drawn in points too). -/
+/-- The canvas rows that hold the cells of the rows after an area whose bottom is canvas row `y`.
+These are the rows that a tile shows in part under its whole rows (`PxTile.rowsAfter`). The first is
+`y` (the find, panel header or message row, which the pixel window draws in points). The second is
+the status row `status` (also drawn in points). -/
 def afterRows (y status n : Nat) : Array Nat := (#[y, status]).extract 0 n
 
 /-- `draw` applied to `scr`, which also writes canvas rows `y` to `y + n - 1` from column `x0` to
-`x1` (the rows after an area that shows rows in part): those cells taken out as `Screen.extra`
-entries at the canvas rows `afterRows` names (filled with the editor's colours) and the rows put
-back as they were. -/
+`x1`. These are the rows after an area that shows rows in part. Those cells are taken out as
+`Screen.extra` entries at the canvas rows that `afterRows` names (filled with the colors of the
+editor). Then the rows are put back as they were. -/
 def withRowsAfter (scr : Screen) (y n x0 x1 : Nat) (draw : Screen → Screen) : Screen := Id.run do
   if y + n > scr.rows then return draw scr
   let saved := (List.range n).map fun i => scr.cells.getD (y + i) #[]
@@ -204,8 +211,8 @@ def panelRowsAfter (l : Layout) : Nat :=
   | some p => ((p.tiles.find? (·.name == "panel")).map (·.rowsAfter p.geom.cellH)).getD 0
   | none => 0
 
-/-- The hundredths of a point the scratchpad's window is moved down by (`ScratchState.subShown`)
-while its tab shows in the panel; 0 otherwise. -/
+/-- The hundredths of a point by which the window of the scratchpad moves down
+(`ScratchState.subShown`), when its tab shows in the panel. Otherwise, the value is 0. -/
 def scratchSub (s : State) (l : Layout) : Nat :=
   if s.panel.tab != .scratch || !s.build.visible || l.panel.h ≤ 1 then 0 else
   let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
@@ -311,12 +318,17 @@ private def renderCells (s : State) (cols rows : Nat) : Screen := Id.run do
     if s.pxGeom.isSome then return { drawNavPopups scr s l with cursor }
     return { drawContextMenu (drawNavPopups scr s l) s m with cursor }
 
-/-- The rows after an editor group's text area while its tile shows them in part (with pixel
-chrome: scrolled by part of a row, `EditorDoc.scrollSub`, or a pane taller than its whole rows,
-`PxTile.tail`): `drawEditorAfter`'s gutter and text cells from the gutter's column, each at the
-canvas row `afterRows` names, with the formulas LeAnTeX draws and the decorations drawn on those
-rows (at the screen rows under the text area); none otherwise. `s`
-draws the group (the other group: `inactiveLook`), `l` is its layout. -/
+/-- The rows after the text area of an editor group, when its tile shows them in part. With pixel
+chrome, this is a group scrolled by part of a row (`EditorDoc.scrollSub`), or a pane taller than its
+whole rows (`PxTile.tail`). The value has these items:
+
+* the gutter and text cells of `drawEditorAfter`, from the column of the gutter, each at the canvas
+  row that `afterRows` names;
+* the formulas that LeAnTeX draws, and the decorations drawn on those rows (at the screen rows under
+  the text area).
+
+Otherwise, there are none. `s` draws the group (for the other group, `inactiveLook`), and `l` is its
+layout. -/
 def afterText? (s : State) (l : Layout) (others : Bool := true) :
     Option (Array (Nat × Nat × Array Cell) × Array FormulaDraw × Array Deco) := do
   let n := s.textRowsAfter l
@@ -343,8 +355,9 @@ def afterText? (s : State) (l : Layout) (others : Bool := true) :
     (dest.getD i y, l.gutter.x, row)
   return (rows, scr.formulas, scr.decos)
 
-/-- The caret on a row after the text area (`afterText?`), when the focused group's tab is
-scrolled by part of a row and the caret's line is the one shown there: its cell (row, column). -/
+/-- The cell (row, column) of the caret on a row after the text area (`afterText?`). This applies
+when the tab of the focused group is scrolled by part of a row. The line of the caret must be the
+line shown there. -/
 def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
   let n := s.textRowsAfter l
   if s.pxGeom.isNone || n == 0 || s.overlay.isSome || s.mode != .normal then none
@@ -354,9 +367,9 @@ def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
   if ry < t.h || cx > t.w then none
   return (t.y + ry, t.x + cx)
 
-/-- Draw the whole UI for a terminal of `cols × rows`; every cell is placed by `layout`; in the
-GUI the screen also carries `decorations`. An editor group scrolled by part of a row (pixel chrome)
-adds the row after its text (`afterText?`) as `Screen.extra`, its formulas and decorations, and the
+/-- Draws the whole UI for a terminal of `cols × rows`. `layout` places each cell. In the GUI, the
+screen also carries `decorations`. An editor group scrolled by part of a row (pixel chrome) adds the
+row after its text (`afterText?`) as `Screen.extra`. It adds its formulas and decorations, and the
 caret there. -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }

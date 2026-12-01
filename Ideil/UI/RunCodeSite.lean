@@ -8,50 +8,68 @@ import Ideil.UI.RunBlueprintFresh
 # The generated blueprint site in the reducer
 
 A project without a Verso blueprint gets a blueprint site generated from its compiled code
-(`Ideil.Project.CodeSite`): **Blueprint: Open** (and Open in Web View / in Browser) opens it,
-**Blueprint: Open Site Generated from Code** opens it in any project (one with a Verso blueprint
-too; the in-process server then serves the generated site until the blueprint is opened again),
-generating it first when there is none; **Blueprint: Build** generates it again from the modules
-whose build changed, **Blueprint: Rebuild (force)** from every module; **Reveal in Blueprint**
-finds the declaration's node in it. While the site is generated the message line says what the
-generator's kernel replay is doing (`AppMsg.codeSiteProgress`), and **Build: Cancel** stops the
-generation with its replay (`AppJob.codeSiteCancel`). The handler comes before
-`RunWebJump.handle`, and it takes these commands only when the workspace has no Verso blueprint: no
-blueprint was detected, or the
-shell answered that the detected one is not a Verso blueprint (`AppJob.codeSiteCheck`, sent once
-per root while no site of the detected blueprint exists). A LaTeX blueprint (leanblueprint's
-`blueprint/` folder, `Ideil.Project.Workspace.latexBlueprint?`) is not a Verso blueprint: its
-workspace takes these commands, and they say first that IDEiL does not build it
-(`BlueprintState.latexMsg`, `codeSiteSay`), also in the trust prompt of a restricted folder.
-**Build and Serve** serves the generated site in process (generated first when there is none).
+(`Ideil.Project.CodeSite`). These commands use it:
 
-* **Open**: the shell is asked first (`codeSiteCheck`): a site generated before is served at once
-  (`AppJob.serveCodeSite`, the in-process server; `AppMsg.siteServed` opens it as for any site) and,
-  when the check found it stale, generated again in the background; with no site the open waits
-  for the generation (`AppJob.codeSite`).
-* **Freshness**: the site follows the build. When a Lake build ends while the site is shown, the
-  shell checks it (`codeSiteKick`), and so does a save of one of the project's Comparator
-  challenges (no build of the default targets rebuilds them, and each headline's verdict comes
-  from its challenge); out of date →
-  the pages get the blueprint banner
-  (`RunBlueprintFresh.bannerJs`, also on a page of it that loads while it is generated again) and
-  the site is generated again; when that ends the site's tabs reload where they were
-  (`RunBlueprintFresh.keepReloadJs`). A check's answer regenerates in the background only while the
-  site is shown. A Build or Rebuild (force) during a generation runs once it ends (forced if any of
-  them was), also when it failed.
-* **Workspace trust**: generating reads the project's environment, which runs its code, and no site
-  of a restricted folder is served or shown: in a folder known to be restricted the open waits for
-  the trust prompt (`CodeSiteView.afterTrust?`, resumed by `codeSiteAfterTrust` from
-  `State.trustGrantedMsg`); with no answer yet the shell's chokepoint refuses the jobs and their
-  refusal (`AppMsg.codeSiteDone` with `refused`, `AppMsg.siteServed` with the refusal) leads to the
-  same prompt.
+* **Blueprint: Open** (and Open in Web View and Open in Browser) opens it.
+* **Blueprint: Open Site Generated from Code** opens it in any project, also in a project with a
+  Verso blueprint. The in-process server then serves the generated site until the blueprint is
+  opened again.
+* Both generate the site first when there is none.
+* **Blueprint: Build** generates it again from the modules whose build changed, and **Blueprint:
+  Rebuild (force)** from all modules.
+* **Reveal in Blueprint** finds the node of the declaration in it.
+* **Build and Serve** serves the generated site in process (and first generates it when there is
+  none).
+
+When the site is generated, the message line tells what the kernel replay of the generator does
+(`AppMsg.codeSiteProgress`). **Build: Cancel** stops the generation and its replay
+(`AppJob.codeSiteCancel`).
+
+The handler comes before `RunWebJump.handle`. It takes these commands only when the workspace has no
+Verso blueprint. That is, no blueprint was detected, or the shell answered that the detected
+blueprint is not a Verso blueprint (`AppJob.codeSiteCheck`). That check is sent one time for each
+root, when no site of the detected blueprint exists.
+
+A LaTeX blueprint (the `blueprint/` folder of leanblueprint,
+`Ideil.Project.Workspace.latexBlueprint?`) is not a Verso blueprint. Its workspace takes these
+commands. They first tell that IDEiL does not build it (`BlueprintState.latexMsg`, `codeSiteSay`),
+also in the trust prompt of a restricted folder.
+
+**Open**: IDEiL first asks the shell (`codeSiteCheck`).
+
+* A site generated before is served at once (`AppJob.serveCodeSite`, the in-process server;
+  `AppMsg.siteServed` opens it as for any site). When the check found it stale, it is also generated
+  again in the background.
+* With no site, the open waits for the generation (`AppJob.codeSite`).
+
+**Freshness**: the site follows the build.
+
+* When a Lake build ends and the site is shown, the shell checks the site (`codeSiteKick`). A save
+  of one of the Comparator challenges of the project also causes a check. No build of the default
+  targets rebuilds the challenges, and the verdict of each headline comes from its challenge.
+* If the site is out of date, the pages get the blueprint banner (`RunBlueprintFresh.bannerJs`). A
+  page of the site that loads during the new generation also gets it. Then the site is generated
+  again. When that ends, the tabs of the site reload where they were
+  (`RunBlueprintFresh.keepReloadJs`).
+* The answer of a check causes a new generation in the background only when the site is shown.
+* A Build or Rebuild (force) during a generation runs after it ends, also when it failed. If any of
+  them was forced, the run is forced.
+
+**Workspace trust**: the generation reads the environment of the project, which runs its code. No
+site of a restricted folder is served or shown.
+
+* In a folder that is known to be restricted, the open waits for the trust prompt
+  (`CodeSiteView.afterTrust?`). `codeSiteAfterTrust` continues it from `State.trustGrantedMsg`.
+* With no answer yet, the chokepoint of the shell refuses the jobs. Their refusal
+  (`AppMsg.codeSiteDone` with `refused`, `AppMsg.siteServed` with the refusal) leads to the same
+  prompt.
 -/
 
 namespace Ideil.UI
 
 namespace State
 
-/-- The project the generated site is of: the workspace root. -/
+/-- The project of the generated site: the workspace root. -/
 def codeRoot (s : State) : System.FilePath := s.bpRoot
 
 /-- The workspace has no Verso blueprint: none was detected, or the detected folder is not one. -/
@@ -61,24 +79,25 @@ def noVersoBlueprint (s : State) : Bool :=
       (s.codeSite.root == s.codeRoot.toString && s.codeSite.verso? == some false &&
         !s.blueprint.outExists))
 
-/-- `msg` led by what a LaTeX blueprint is to IDEiL (`BlueprintState.latexMsg`), when the workspace
-has one: the Blueprint commands then say why they take the generated site. -/
+/-- `msg`, with first what a LaTeX blueprint is to IDEiL (`BlueprintState.latexMsg`), when the
+workspace has one. Then the Blueprint commands tell why they take the generated site. -/
 def codeSiteSay (s : State) (msg : String) : String :=
   if s.blueprint.latex then s!"{BlueprintState.latexMsg}. {msg}" else msg
 
-/-- The generated site is refused by workspace trust: the Lake project is known to be restricted. -/
+/-- Workspace trust refuses the generated site: the Lake project is known to be restricted. -/
 def codeSiteRefused (s : State) : Bool :=
   match s.trust.lakeLevel? with
   | some t => s.trust.enabled && !allowed t (.io (.codeSite s.codeRoot false))
   | none => false
 
-/-- The first lines of the prompt a refused generated site opens. -/
+/-- The first lines of the prompt that a refused generated site opens. -/
 def codeSiteWhy : Array String :=
   #["IDEiL generates this folder's blueprint site from its build,",
     "which runs the project's code,",
     "only once you trust the folder."]
 
-/-- `s` with the generated site's view for the current root (a new root starts afresh). -/
+/-- `s` with the view of the generated site for the current root (a new root starts again from the
+start). -/
 def codeView (s : State) : CodeSiteView :=
   if s.codeSite.root == s.codeRoot.toString then s.codeSite
   else { root := s.codeRoot.toString, buildSeen := s.codeSite.buildSeen }
@@ -94,13 +113,13 @@ def codeSiteTabs (s : State) : Array WebTab :=
     else s.webTabs.filter (·.url.startsWith base)
   | none => #[]
 
-/-- The banner on the generated site's tabs. -/
+/-- The banner on the tabs of the generated site. -/
 def codeSiteBanner (s : State) (kind text : String) : Array Cmd :=
   s.codeSiteTabs.map fun w =>
     .io (.webTabEval w.id s!"banner-{kind}" (RunBlueprintFresh.bannerJs kind text))
 
-/-- A refused open: it waits for the folder's trust and the prompt opens (on a workspace with a
-LaTeX blueprint, the prompt's first line says that IDEiL does not build it). -/
+/-- A refused open. It waits for the trust of the folder, and the prompt opens. On a workspace with
+a LaTeX blueprint, the first line of the prompt tells that IDEiL does not build it. -/
 def codeSiteTrustRefused (s : State) (o : SiteOpen) : State × Array Cmd :=
   let s := s.withCode
     { s.codeView with pending? := none, afterTrust? := some o, generating := false }
@@ -110,7 +129,7 @@ def codeSiteTrustRefused (s : State) (o : SiteOpen) : State × Array Cmd :=
   | some s => (s, #[])
   | none => s.say (s.codeSiteSay (Trust.refusal .blueprint))
 
-/-- Serve the generated site `dir` and open it then (`o`). -/
+/-- Serves the generated site `dir`, and then opens it (`o`). -/
 def serveCodeSite (s : State) (dir : String) (o : SiteOpen) : State × Array Cmd :=
   match s.site.url? with
   | some base =>
@@ -124,8 +143,8 @@ def serveCodeSite (s : State) (dir : String) (o : SiteOpen) : State × Array Cmd
               message := "Serving the generated blueprint…" },
       #[.io (.serveCodeSite s.codeRoot dir)])
 
-/-- Generate the site (`force`: every module read again); while a generation runs, the request
-is kept (a forced one stays forced) and runs once that one ends. -/
+/-- Generates the site (with `force`, each module is read again). When a generation runs, the
+request is kept (a forced request stays forced), and runs after that generation ends. -/
 def generateCodeSite (s : State) (force : Bool) (msg : String) : State × Array Cmd :=
   let v := s.codeView
   if v.generating then
@@ -155,7 +174,7 @@ def openCodeSite (s : State) (o : SiteOpen) (forced : Bool := false) : State × 
         else "No Verso blueprint: looking for a site generated from the compiled code…"),
       #[.io (.codeSiteCheck s.codeRoot), .redraw])
 
-/-- `AppMsg.codeSiteChecked`; `challenges` is kept as `CodeSiteView.challengeSrcs`. -/
+/-- `AppMsg.codeSiteChecked`. `challenges` is kept as `CodeSiteView.challengeSrcs`. -/
 def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
     (dir? : Option System.FilePath) (stale? : Option SiteStale)
     (challenges : Array System.FilePath := #[]) : State × Array Cmd :=
@@ -199,37 +218,38 @@ def codeSiteCheckedMsg (s : State) (root : System.FilePath) (verso : Bool)
         s!"⟳ Regenerating the blueprint ({why.text}): the pages reload when it is done")
     | _, _, _ => (s, #[])
 
-/-- How long a generation that waits for another one waits before it is asked again (ms). -/
+/-- How long a generation that waits for another generation waits before IDEiL asks again (ms). -/
 def codeSiteRetryMs : Nat := 1000
 
-/-- `AppMsg.codeSiteBusy`: another running generation of the project holds its lock; this one
-stays wanted (`generating`) and is asked again every `codeSiteRetryMs` until it starts, the
-message line saying for whom it waits and how to stop waiting. -/
+/-- `AppMsg.codeSiteBusy`: another generation of the project runs and holds its lock. This
+generation stays wanted (`generating`). IDEiL asks again every `codeSiteRetryMs` until it starts.
+The message line tells for whom it waits, and how to stop the wait. -/
 def codeSiteBusyMsg (s : State) (root : System.FilePath) (who : String) : State × Array Cmd :=
   if root.toString != s.codeRoot.toString || !s.codeView.generating then (s, #[]) else
   ((s.withCode { s.codeView with waiting? := some who, retryAt := s.nowMs + codeSiteRetryMs })
       |>.withMessage s!"Blueprint: waiting for another generation of this site ({who}); \
         Build: Cancel stops waiting", #[.redraw])
 
-/-- Build: Cancel while a generation waits for another one: it stops waiting and does not run
-(an open that waited for it is dropped). -/
+/-- Build: Cancel when a generation waits for another generation. The wait stops, and the generation
+does not run. An open that waited for it is removed. -/
 def codeSiteStopWaiting (s : State) : State × Array Cmd :=
   ((s.withCode { s.codeView with waiting? := none, generating := false, again := false,
                                  againForce := false, pending? := none }).withMessage
       "Blueprint: stopped waiting for the other generation; this site was not generated",
     #[.redraw])
 
-/-- Build: Cancel while the site is generated: the generation is stopped (`AppJob.codeSiteCancel`:
-the generator and its kernel replay end) and its answer says so; a Build or Rebuild (force) asked
-for while it ran does not run. -/
+/-- Build: Cancel when the site is generated. The generation stops (`AppJob.codeSiteCancel`: the
+generator and its kernel replay end), and its answer says so. A Build or Rebuild (force) asked for
+during that run does not run. -/
 def codeSiteCancelRunning (s : State) : State × Array Cmd :=
   ((s.withCode { s.codeView with again := false, againForce := false }).withMessage
       "Blueprint: cancelling the generation of the site…",
     #[.io (.codeSiteCancel s.codeRoot), .redraw])
 
-/-- `AppMsg.codeSiteProgress`: while the site is generated, the message line says what the
-generator's kernel replay is doing (its start, each module, its end); a line whose acceptance is
-the compiled build's comes with its short form (`short`), the qualification first. -/
+/-- `AppMsg.codeSiteProgress`: when the site is generated, the message line tells what the kernel
+replay of the generator does (its start, each module, its end). A line whose acceptance is the
+acceptance of the compiled build comes with its short form (`short`), with the qualification first.
+-/
 def codeSiteProgressMsg (s : State) (root : System.FilePath) (line : String)
     (short : String := "") : State × Array Cmd :=
   if root.toString != s.codeRoot.toString || !s.codeView.generating then (s, #[]) else
@@ -237,8 +257,8 @@ def codeSiteProgressMsg (s : State) (root : System.FilePath) (line : String)
   (s.withMessageShort s!"{pre} from the compiled code; {line}"
     (if short.isEmpty then "" else s!"{pre}; {short}"), #[.redraw])
 
-/-- `AppMsg.codeSiteDone`: the message line says `message`, with its short form `short` (empty:
-none; `State.withMessageShort`). -/
+/-- `AppMsg.codeSiteDone`: the message line shows `message`, with its short form `short` (empty
+means none; `State.withMessageShort`). -/
 def codeSiteDoneMsg (s : State) (root : System.FilePath) (ok refused : Bool) (message : String)
     (dir? : Option System.FilePath) (short : String := "") : State × Array Cmd :=
   if root.toString != s.codeRoot.toString then (s, #[]) else
@@ -283,7 +303,7 @@ def revealCodeSite (s : State) : State × Array Cmd :=
   ((s.withCode { v with revealing := true }).withMessage s!"Looking for {name} in the blueprint…",
     #[.io (.findNode v.dir name)])
 
-/-- `AppMsg.revealFound` for the generated site (`none`: not ours). -/
+/-- `AppMsg.revealFound` for the generated site (`none` if the answer is not for this handler). -/
 def codeSiteRevealFound? (s : State) (name : String) (loc? : Option (String × String)) :
     Option (State × Array Cmd) :=
   if !s.codeSite.revealing then none else
@@ -292,16 +312,18 @@ def codeSiteRevealFound? (s : State) (name : String) (loc? : Option (String × S
     | some l => s.openCodeSite { reveal? := some l }
     | none => s.say s!"{name} has no node in the generated blueprint"
 
-/-- After **Trust**: a kept open of the generated site runs. -/
+/-- After **Trust**, a kept open of the generated site runs. -/
 def codeSiteAfterTrust (s : State) : State × Array Cmd :=
   match s.codeSite.afterTrust? with
   | some o => (s.withCode { s.codeSite with afterTrust? := none }).openCodeSite o
   | none => (s, #[])
 
-/-- Whether the reducer's commands `cmds` save a file of the project at `root` that is not a Lean
-file (a Lean edit counts once it is built): a leanblueprint TeX file, a README, … ; or the
-project's Comparator challenges (`CodeSiteView.challengeSrcs`), which no build of the default
-targets rebuilds and whose statements and verdicts the headlines show. -/
+/-- The commands `cmds` of the reducer save one of these files of the project at `root`:
+
+* a file that is not a Lean file (a Lean edit counts after it is built), for example a leanblueprint
+  TeX file or a README;
+* the Comparator challenges of the project (`CodeSiteView.challengeSrcs`). No build of the default
+  targets rebuilds them, and the headlines show their statements and verdicts. -/
 def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool :=
   let challenges := s.codeView.challengeSrcs
   let counts (p : String) : Bool :=
@@ -312,13 +334,16 @@ def savesStatementsSource (s : State) (cmds : Array Cmd) (root : String) : Bool 
   else (cmds.any (· matches .save) && counts s.doc.path.toString) ||
     cmds.any fun | .saveAs p _ => counts p.toString | _ => false
 
-/-- Update hook: a root with a detected blueprint but no site is asked whether it is a Verso
-one (once, on a tick: the blueprint mirror is applied there); the end of a Lake build while the
-generated site is shown asks whether it is stale, and so does a save of a file of the project
-that is not a Lean file or is one of its Comparator challenges (`savesStatementsSource`: the
-informal statements' sources and the headline's), with the same
-debounce as a Verso blueprint's rebuild on save (`BpAuto.debounceMs`); a generation that waits for
-another one is asked again (`codeSiteRetryMs`). -/
+/-- The update hook:
+
+* A root with a detected blueprint but no site is asked if it is a Verso blueprint. This occurs one
+  time, on a tick, because the blueprint mirror is applied there.
+* The end of a Lake build when the generated site is shown asks if the site is stale.
+* A save of a file of the project that is not a Lean file, or is one of its Comparator challenges,
+  also asks. These are the sources of the informal statements and of the headline
+  (`savesStatementsSource`). This uses the same debounce as the rebuild on save of a Verso blueprint
+  (`BpAuto.debounceMs`).
+* A generation that waits for another generation is asked again (`codeSiteRetryMs`). -/
 def codeSiteKick (s : State) (e : Ideil.Term.Event) (cmds : Array Cmd := #[]) :
     State × Array Cmd := Id.run do
   let running := s.build.data.running && s.build.data.kind == .lake
@@ -371,9 +396,9 @@ end State
 
 namespace RunCodeSite
 
-/-- Blueprint: Open / Open in Web View / Open in Browser, Build, Rebuild (force), Build and Serve
-and Reveal on a project without a Verso blueprint; `none` otherwise (the Verso blueprint's
-handlers take them). -/
+/-- Blueprint: Open, Open in Web View, Open in Browser, Build, Rebuild (force), Build and Serve and
+Reveal, on a project without a Verso blueprint. Otherwise the value is `none`, and the handlers of
+the Verso blueprint take these commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   if c == .buildCancel && s.codeView.waiting?.isSome then some s.codeSiteStopWaiting else
   -- a running generation is cancelled unless a Lake build runs, which Build: Cancel stops first

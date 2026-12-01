@@ -13,15 +13,19 @@ import Ideil.UI.Markdown
 /-!
 # Rendered math: hovers, targets and counts
 
-Pure. What the editor's drawn formulas answer outside the frame itself: the formula under a
-screen cell and the hover a resting mouse shows over it, the cell rectangles of the drawn
-formulas (the scripted GUI's `math:<i>` targets) and the counts of the formulas LeAnTeX laid out
-and rejected (its `math` probe).
+Pure. This module gives the answers of the drawn formulas of the editor outside the frame itself:
 
-* `mathSpanAtCell?` / `mathHover?`: the formula under a screen cell, and the hover a resting mouse
-  shows over it (its source; KaTeX's message for a formula LeAnTeX rejects).
-* `mathCellRects`: the drawn formulas' cell rectangles.
-* `mathCounts`: laid out / rejected.
+* the formula under a screen cell, and the hover that a mouse at rest shows over it;
+* the cell rectangles of the drawn formulas (the `math:<i>` targets of the scripted GUI);
+* the counts of the formulas that LeAnTeX laid out and rejected (its `math` probe).
+
+## Main definitions
+
+* `mathSpanAtCell?` and `mathHover?`: the formula under a screen cell, and the hover that a mouse at
+  rest shows over it. The hover shows the source, and the message of KaTeX for a formula that
+  LeAnTeX rejects.
+* `mathCellRects`: the cell rectangles of the drawn formulas.
+* `mathCounts`: the formulas laid out and the formulas rejected.
 
 ## References
 
@@ -35,8 +39,8 @@ open Ideil.Lang.MathScan (MathSpan)
 
 namespace State
 
-/-- The formula under screen cell (`col`, `row`) of the editor: a concealed one, one LeAnTeX
-rejects (its source), or the display block a block row shows. -/
+/-- The formula under screen cell (`col`, `row`) of the editor. This is a concealed formula, a
+formula that LeAnTeX rejects (its source), or the display block that a block row shows. -/
 def mathSpanAtCell? (s : State) (col row : Nat) : Option MathSpan := do
   if !s.mathActive then none
   let t := (layout s).text
@@ -70,8 +74,8 @@ def mathSource (s : State) (sp : MathSpan) : String :=
     let last := String.ofList ((s.buf.getLine sp.stopLine).toList.take sp.stop)
     "\n".intercalate (first :: mid ++ [last])
 
-/-- The hover a resting mouse shows over the formula at (`col`, `row`): its source, and KaTeX's
-message for a formula LeAnTeX rejects. -/
+/-- The hover that a mouse at rest shows over the formula at (`col`, `row`). It has the source, and
+the message of KaTeX for a formula that LeAnTeX rejects. -/
 def mathHover? (s : State) (col row : Nat) : Option HoverState := do
   let sp ← s.mathSpanAtCell? col row
   let doc := match s.mathError? sp with
@@ -80,13 +84,14 @@ def mathHover? (s : State) (col row : Nat) : Option HoverState := do
   let h : UIHover := { signature := s.mathSource sp, doc }
   return Hover.ofAnswer h ⟨sp.line, sp.start⟩ (byMouse := true) (layout s).text.w
 
-/-- The Markdown preview's formulas (`Markdown.render`): `none` with the math preview off; else how
-each is drawn (`mathLook?`: LeAnTeX's layout, its message, or in the terminal the
-approximation). -/
+/-- The formulas of the Markdown preview (`Markdown.render`). The value is `none` when the math
+preview is off. Otherwise it tells how each formula is drawn (`mathLook?`): the layout of LeAnTeX,
+its message, or in the terminal the approximation. -/
 def mdLook (s : State) : Option Markdown.MathLook := s.mathLook?
 
-/-- The cell rectangles (x, y, w, h) of the drawn formulas of the editor, in screen order:
-concealed inline spans, then display blocks (the scripted GUI's `math:<i>` targets). -/
+/-- The cell rectangles (x, y, w, h) of the drawn formulas of the editor, in screen order. First
+come the concealed inline spans, then the display blocks. These are the `math:<i>` targets of the
+scripted GUI. -/
 def mathCellRects (s : State) : Array (Nat × Nat × Nat × Nat) := Id.run do
   if !s.mathActive then return #[]
   let t := (layout s).text
@@ -112,8 +117,8 @@ def mathCellRects (s : State) : Array (Nat × Nat × Nat × Nat) := Id.run do
           (t.x + lead - s.scrollCol, t.y + r, t.w - (lead - s.scrollCol), s.mathBlockRows sp)
   return out
 
-/-- The formulas LeAnTeX knows in the GUI (`texCache`): laid out and rejected (the scripted GUI's
-`math` probe); none in the terminal. -/
+/-- The formulas that LeAnTeX knows in the GUI (`texCache`): the number laid out and the number
+rejected (the `math` probe of the scripted GUI). In the terminal, both are zero. -/
 def mathCounts (s : State) : Nat × Nat :=
   if !s.mathLeanOn then (0, 0) else
   s.texCache.fold (init := (0, 0)) fun (r, f) _ e => match e with

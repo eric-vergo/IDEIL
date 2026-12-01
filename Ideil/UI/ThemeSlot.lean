@@ -6,44 +6,50 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Theme slots
 
-Every named colour role of the design, grouped as the theme editor lists them (`group`). A
-`ThemeSpec` (`Ideil/UI/ThemeSpec.lean`) gives each slot a `Style`; `Theme.ofSpec` turns it into
-the `Theme` the views and the pixel painters draw with. Slots that only carry a colour use one
-component: the `bg` of `*Bg` slots, `sidebar`, `tabActiveBg`, `tabInactiveBg` (`bgOnly`); the `fg`
-of the line / edge colours (`borderLine`, `tabUnderline`, `panelEdge`, `findEdge`, `abbrevFg`,
-`msg*`). Each constructor's docstring says where its colour is drawn; a few VS Code roles are kept
-for a complete theme file although nothing draws them yet ("Not drawn yet.").
+Each named color role of the design, grouped as the theme editor lists them (`group`). A `ThemeSpec`
+(`Ideil/UI/ThemeSpec.lean`) gives each slot a `Style`. `Theme.ofSpec` turns it into the `Theme` with
+which the views and the pixel painters draw.
 
-The constructor order is `all`'s order, so `index` is the constructor index; a slot is appended at
-the end of its group. The VS Code key behind every slot is in `Ideil/UI/ThemeVsCode.lean`; `key`
-is the text-format key (`docs/THEMES.md`).
+Slots that only carry a color use one component:
+
+* the `bg` of `*Bg` slots, `sidebar`, `tabActiveBg` and `tabInactiveBg` (`bgOnly`);
+* the `fg` of the line and edge colors (`borderLine`, `tabUnderline`, `panelEdge`, `findEdge`,
+  `abbrevFg`, `msg*`).
+
+The docstring of each constructor tells where its color is drawn. Some VS Code roles are kept for a
+complete theme file, although nothing draws them yet ("Not drawn yet.").
+
+The constructor order is the order of `all`, so `index` is the constructor index. A new slot goes at
+the end of its group. The VS Code key behind each slot is in `Ideil/UI/ThemeVsCode.lean`. `key` is
+the key of the text format (`docs/THEMES.md`).
 
 ## Main definitions
 
 * `ThemeSlot`: the slots.
-* `ThemeSlot.all`, `group`, `key`, `ofKey?`, `index`: the editor's order, its headings, the
-  theme file's keys.
+* `ThemeSlot.all`, `group`, `key`, `ofKey?`, `index`: the order of the editor, its headings, and the
+  keys of the theme file.
 * `ThemeSlot.bgOnly`: the slots whose picker edits the background.
-* `ThemeSlot.info` and its parts `tab`, `heading`, `paints`, `surfaces`, `drawnIn`: the theme
-  designer's metadata, read off the painters; `drawn`, `guiOnly`, `terminalOnly` from them.
+* `ThemeSlot.info` and its parts `tab`, `heading`, `paints`, `surfaces`, `drawnIn`: the metadata of
+  the theme designer, read from the painters. `drawn`, `guiOnly` and `terminalOnly` come from them.
 -/
 
 namespace Ideil.UI
 
-/-- A named colour role of the design (see the module doc). -/
+/-- A named color role of the design (see the module doc). -/
 inductive ThemeSlot where
   -- Editor
-  /-- The editor's text and background; the GUI's default cell colours and clear colour. -/
+  /-- The text and background of the editor. These are also the default cell colors and the clear
+  color of the GUI. -/
   | editor
   /-- The line numbers in the editor's gutter. -/
   | gutter
   /-- The current line's number in the gutter. -/
   | gutterCurrent
-  /-- The background of the current line; the GUI's code blocks in hovers use it too. -/
+  /-- The background of the current line. The code blocks of the GUI in hovers also use it. -/
   | currentLineBg
   /-- The background of selected text, in the editor and in the GUI's text fields. -/
   | selection
-  /-- The background of trailing whitespace (not on the current line). -/
+  /-- The background of whitespace at the end of a line (not on the current line). -/
   | trailingWsBg
   /-- The background of the bracket pair around the cursor. -/
   | bracketMatchBg
@@ -51,11 +57,12 @@ inductive ThemeSlot where
   | findMatchBg
   /-- The background of the current find match. -/
   | findCurrentBg
-  /-- A pending unicode abbreviation (`\abc`); links in hovers, the welcome page and web tabs. -/
+  /-- A pending unicode abbreviation (`\abc`). Also links in hovers, the welcome page and web tabs.
+  -/
   | abbrevFg
   /-- The indent guides (`│`) in the editor and the file tree. -/
   | indentGuide
-  /-- The outline of the current line in the GUI while nothing is selected, when the theme gives the
+  /-- The outline of the current line in the GUI when nothing is selected, and the theme gives the
   line no background (`editor.lineHighlightBorder`). -/
   | currentLineBorder
   /-- The indent guide of the block around the cursor (`editorIndentGuide.activeBackground1`). -/
@@ -91,7 +98,7 @@ inductive ThemeSlot where
   | tokComment
   /-- Doc comments (`/-- … -/`, `/-! … -/`). -/
   | tokDocComment
-  /-- String literals; also inline code in the Markdown preview. -/
+  /-- String literals, and also inline code in the Markdown preview. -/
   | tokString
   /-- Interpolation braces inside a string (`s!"…{x}…"`). -/
   | tokInterp
@@ -99,15 +106,16 @@ inductive ThemeSlot where
   | tokChar
   /-- Numeric literals. -/
   | tokNumber
-  /-- Attributes and modifiers (`@[simp]`, `private`, …); emphasis in the Markdown preview. -/
+  /-- Attributes and modifiers (`@[simp]`, `private`, …), and also emphasis in the Markdown preview.
+  -/
   | tokAttribute
   /-- `sorry`. -/
   | tokSorry
-  /-- Operators and punctuation (the editor's own colours unless the theme sets it). -/
+  /-- Operators and punctuation (the own colors of the editor, unless the theme sets it). -/
   | tokSymbol
-  /-- Identifiers (the editor's own colours unless the theme sets it). -/
+  /-- Identifiers (the own colors of the editor, unless the theme sets it). -/
   | tokIdent
-  /-- Plain text the lexer does not classify (the editor's own colours unless set). -/
+  /-- Plain text that the lexer does not classify (the own colors of the editor, unless set). -/
   | tokText
   -- Semantic
   /-- Functions and constants, from the semantic overlay and the infoview's goals. -/
@@ -121,7 +129,8 @@ inductive ThemeSlot where
   | tabBar
   /-- The active tab: its text and background. -/
   | tabActive
-  /-- The background of the active tab; the fallback surface of GUI widgets without a colour. -/
+  /-- The background of the active tab. It is also the fallback surface of GUI widgets without a
+  color. -/
   | tabActiveBg
   /-- The background of the inactive tabs and the tab strip. -/
   | tabInactiveBg
@@ -131,7 +140,7 @@ inductive ThemeSlot where
   | border
   /-- The edge lines between panes in the GUI, and the fallback of every border without a slot. -/
   | borderLine
-  /-- A border being dragged, in the terminal. -/
+  /-- A border that the user drags, in the terminal. -/
   | borderActive
   /-- Pane headings: infoview section titles, welcome page and theme editor headings. -/
   | header
@@ -139,7 +148,7 @@ inductive ThemeSlot where
   | dim
   /-- The status bar: its text and background. -/
   | status
-  /-- The message line while a confirmation is pending. -/
+  /-- The message line when a confirmation is pending. -/
   | confirm
   /-- Popups: completion, menus, quick pick and dialog text and background. -/
   | popup
@@ -149,9 +158,9 @@ inductive ThemeSlot where
   | promptBorder
   /-- The border of the help box in the terminal. -/
   | helpBorder
-  /-- The command bar's centre box, and its active layout glyphs. -/
+  /-- The center box of the command bar, and its active layout glyphs. -/
   | commandBar
-  /-- The accent colour: dragged borders, active glyphs, links and fallbacks of focus colours. -/
+  /-- The accent color: dragged borders, active glyphs, links and fallbacks of focus colors. -/
   | accent
   /-- The text of the breadcrumbs row. -/
   | breadcrumbFg
@@ -173,7 +182,8 @@ inductive ThemeSlot where
   | activityBarInactiveFg
   /-- The marker beside the active activity bar icon (`activityBar.activeBorder`). Not drawn yet. -/
   | activityBarActiveBorder
-  /-- The background of an active item: the activity bar's icon and enabled toggle buttons. -/
+  /-- The background of an active item: the icon of the activity bar, and toggle buttons that are
+  on. -/
   | activityBarActiveBg
   /-- The border between the activity bar, the sidebar and the editor, in the GUI. -/
   | activityBarBorder
@@ -200,7 +210,7 @@ inductive ThemeSlot where
   /-- A prominent status bar item: a restricted folder's engine label
   (`statusBarItem.prominent*`). -/
   | statusItemProminent
-  /-- An error status bar item: an engine or check label reporting a failure
+  /-- An error status bar item: an engine or check label that reports a failure
   (`statusBarItem.error*`). -/
   | statusItemError
   /-- A warning status bar item: a check that declined (`statusBarItem.warning*`). -/
@@ -209,22 +219,22 @@ inductive ThemeSlot where
   | scrollbarSliderBg
   /-- The scrollbar slider under the pointer, in the GUI. -/
   | scrollbarSliderHoverBg
-  /-- The scrollbar slider while dragged, in the GUI. -/
+  /-- The scrollbar slider when it is dragged, in the GUI. -/
   | scrollbarSliderActiveBg
-  /-- The shadow under the editor's top edge while it is scrolled down, in the GUI
+  /-- The shadow under the top edge of the editor when it is scrolled down, in the GUI
   (`scrollbar.shadow`). -/
   | scrollbarShadow
   /-- The border of the focused control (find field, quick pick, dialog), in the GUI. -/
   | focusBorder
-  /-- The background of floating widgets (find bar, dialogs, help, colour picker), in the GUI. -/
+  /-- The background of floating widgets (find bar, dialogs, help, color picker), in the GUI. -/
   | widget
-  /-- The border of floating widgets (find bar, dialogs, help, quick pick) in the GUI. -/
+  /-- The border of floating widgets (find bar, dialogs, help, quick pick), in the GUI. -/
   | widgetBorder
   /-- The shadow under the find bar and the quick pick, in the GUI. -/
   | widgetShadow
   /-- Text fields: the find bar's field background and the text caret, in the GUI. -/
   | input
-  /-- The border of text fields (find bar, dialogs, web address bar, colour picker), in the GUI. -/
+  /-- The border of text fields (find bar, dialogs, web address bar, color picker), in the GUI. -/
   | inputBorder
   /-- The placeholder text of the quick pick's input, in the GUI. -/
   | inputPlaceholder
@@ -290,11 +300,11 @@ inductive ThemeSlot where
   | titleBar
   /-- The border below the title bar (`titleBar.border`). Not drawn yet. -/
   | titleBarBorder
-  /-- The border of the command bar's centre box, in the GUI. -/
+  /-- The border of the center box of the command bar, in the GUI. -/
   | commandBarBorder
   /-- The border around the editor group, in the GUI. -/
   | editorGroupBorder
-  /-- The colour of toolbar and widget icons (close, infoview and panel buttons), in the GUI. -/
+  /-- The color of toolbar and widget icons (close, infoview and panel buttons), in the GUI. -/
   | iconFg
   /-- The background of a toolbar button under the pointer, in the GUI. -/
   | toolbarHoverBg
@@ -305,10 +315,10 @@ inductive ThemeSlot where
   /-- The separator line between the groups of a quick pick, in the GUI. -/
   | pickerGroupBorder
   /-- The restricted-mode banner: its text, its button and its fill (`banner.foreground`,
-  `banner.background`); default, the list's active selection. -/
+  `banner.background`). The default is the active selection of the list. -/
   | banner
-  /-- The restricted-mode banner's shield icon (`banner.iconForeground`); default, the banner's
-  text colour. -/
+  /-- The shield icon of the restricted-mode banner (`banner.iconForeground`). The default is the
+  text color of the banner. -/
   | bannerIcon
   -- Infoview
   /-- The goal text in the infoview. -/
@@ -365,11 +375,11 @@ inductive ThemeSlot where
   /-- Added lines: the gutter mark (the tree's added and untracked files when `git.treeAdded` and
   `git.treeUntracked` are default). -/
   | gitAdded
-  /-- Modified lines: the gutter mark, the diff tab's changed rows (the tree's modified files when
-  `git.treeModified` is default). -/
+  /-- Modified lines: the gutter mark and the changed rows of the diff tab. Also the modified files
+  of the tree when `git.treeModified` is default. -/
   | gitModified
-  /-- Deleted lines: the gutter mark (the tree's deleted and conflicting files when
-  `git.treeDeleted` and `git.treeConflict` are default). -/
+  /-- Deleted lines: the gutter mark. Also the deleted files and the files with conflicts of the
+  tree, when `git.treeDeleted` and `git.treeConflict` are default. -/
   | gitDeleted
   /-- The background of added (and changed) lines of the right side of a diff tab. -/
   | diffAddedBg
@@ -381,7 +391,7 @@ inductive ThemeSlot where
   | diffRemovedTextBg
   /-- An added file's name and letter in the tree (`gitDecoration.addedResourceForeground`). -/
   | gitTreeAdded
-  /-- A modified file's name and letter, and a folder holding changes, in the tree
+  /-- The name and letter of a modified file, and a folder that holds changes, in the tree
   (`gitDecoration.modifiedResourceForeground`). -/
   | gitTreeModified
   /-- A deleted file's name and letter in the tree (`gitDecoration.deletedResourceForeground`). -/
@@ -391,11 +401,11 @@ inductive ThemeSlot where
   | gitTreeUntracked
   /-- An ignored file in the tree (`gitDecoration.ignoredResourceForeground`). Not drawn yet. -/
   | gitTreeIgnored
-  /-- A conflicting file's name and letter in the tree
+  /-- The name and letter of a file with conflicts in the tree
   (`gitDecoration.conflictingResourceForeground`). -/
   | gitTreeConflict
   -- Terminal
-  /-- The terminal panel's text and background where the program leaves the default colours
+  /-- The text and background of the terminal panel where the program leaves the default colors
   (`terminal.foreground`, `terminal.background`). -/
   | terminal
   /-- The focused terminal panel's block cursor, in the GUI with its pixel chrome
@@ -403,37 +413,37 @@ inductive ThemeSlot where
   | terminalCursor
   /-- The terminal panel's selection (`terminal.selectionBackground`). -/
   | terminalSelectionBg
-  /-- ANSI colour 0 (black) of the GUI's cells (`terminal.ansiBlack`). -/
+  /-- ANSI color 0 (black) of the cells of the GUI (`terminal.ansiBlack`). -/
   | ansiBlack
-  /-- ANSI colour 1 (red) of the GUI's cells (`terminal.ansiRed`). -/
+  /-- ANSI color 1 (red) of the cells of the GUI (`terminal.ansiRed`). -/
   | ansiRed
-  /-- ANSI colour 2 (green) of the GUI's cells (`terminal.ansiGreen`). -/
+  /-- ANSI color 2 (green) of the cells of the GUI (`terminal.ansiGreen`). -/
   | ansiGreen
-  /-- ANSI colour 3 (yellow) of the GUI's cells (`terminal.ansiYellow`). -/
+  /-- ANSI color 3 (yellow) of the cells of the GUI (`terminal.ansiYellow`). -/
   | ansiYellow
-  /-- ANSI colour 4 (blue) of the GUI's cells (`terminal.ansiBlue`). -/
+  /-- ANSI color 4 (blue) of the cells of the GUI (`terminal.ansiBlue`). -/
   | ansiBlue
-  /-- ANSI colour 5 (magenta) of the GUI's cells (`terminal.ansiMagenta`). -/
+  /-- ANSI color 5 (magenta) of the cells of the GUI (`terminal.ansiMagenta`). -/
   | ansiMagenta
-  /-- ANSI colour 6 (cyan) of the GUI's cells (`terminal.ansiCyan`). -/
+  /-- ANSI color 6 (cyan) of the cells of the GUI (`terminal.ansiCyan`). -/
   | ansiCyan
-  /-- ANSI colour 7 (white) of the GUI's cells (`terminal.ansiWhite`). -/
+  /-- ANSI color 7 (white) of the cells of the GUI (`terminal.ansiWhite`). -/
   | ansiWhite
-  /-- ANSI colour 8 (bright black) of the GUI's cells (`terminal.ansiBrightBlack`). -/
+  /-- ANSI color 8 (bright black) of the cells of the GUI (`terminal.ansiBrightBlack`). -/
   | ansiBrightBlack
-  /-- ANSI colour 9 (bright red) of the GUI's cells (`terminal.ansiBrightRed`). -/
+  /-- ANSI color 9 (bright red) of the cells of the GUI (`terminal.ansiBrightRed`). -/
   | ansiBrightRed
-  /-- ANSI colour 10 (bright green) of the GUI's cells (`terminal.ansiBrightGreen`). -/
+  /-- ANSI color 10 (bright green) of the cells of the GUI (`terminal.ansiBrightGreen`). -/
   | ansiBrightGreen
-  /-- ANSI colour 11 (bright yellow) of the GUI's cells (`terminal.ansiBrightYellow`). -/
+  /-- ANSI color 11 (bright yellow) of the cells of the GUI (`terminal.ansiBrightYellow`). -/
   | ansiBrightYellow
-  /-- ANSI colour 12 (bright blue) of the GUI's cells (`terminal.ansiBrightBlue`). -/
+  /-- ANSI color 12 (bright blue) of the cells of the GUI (`terminal.ansiBrightBlue`). -/
   | ansiBrightBlue
-  /-- ANSI colour 13 (bright magenta) of the GUI's cells (`terminal.ansiBrightMagenta`). -/
+  /-- ANSI color 13 (bright magenta) of the cells of the GUI (`terminal.ansiBrightMagenta`). -/
   | ansiBrightMagenta
-  /-- ANSI colour 14 (bright cyan) of the GUI's cells (`terminal.ansiBrightCyan`). -/
+  /-- ANSI color 14 (bright cyan) of the cells of the GUI (`terminal.ansiBrightCyan`). -/
   | ansiBrightCyan
-  /-- ANSI colour 15 (bright white) of the GUI's cells (`terminal.ansiBrightWhite`). -/
+  /-- ANSI color 15 (bright white) of the cells of the GUI (`terminal.ansiBrightWhite`). -/
   | ansiBrightWhite
 deriving Repr, BEq, Inhabited
 
@@ -863,8 +873,8 @@ def key : ThemeSlot → String
   | .gitTreeIgnored => "git.treeIgnored"
   | .gitTreeConflict => "git.treeConflict"
 
-/-- Whether the slot only uses its background colour (`*Bg`, `sidebar`): the theme editor's
-Enter opens the picker on the background for it. -/
+/-- The slot uses only its background color (`*Bg`, `sidebar`). For it, Enter in the theme editor
+opens the picker on the background. -/
 def bgOnly (sl : ThemeSlot) : Bool := sl.key.endsWith "Bg" || sl == .sidebar
 
 /-- The slot of a text-format key. -/
@@ -874,32 +884,38 @@ def ofKey? (k : String) : Option ThemeSlot := all.find? (·.key == k)
 unit test checks). -/
 def index (sl : ThemeSlot) : Nat := sl.ctorIdx
 
-/-! ### The theme designer's metadata
+/-!
+### The metadata of the theme designer
 
-What each slot paints, read off the painters (the cell views, the pixel painters `Px*` and the GUI
-backend's palette): the designer's tab and the subheading inside it, whether the slot colours text,
-a mark or a surface, the surfaces its foreground is drawn on, and the front ends that draw it. -/
+What each slot paints, read from the painters (the cell views, the pixel painters `Px*` and the
+palette of the GUI back end):
 
-/-- A tab of the theme designer. `palette` (the seeds) and `check` (the audit) hold no slot; every
-slot is on exactly one of the others, by what it paints. -/
+* the tab of the designer, and the subheading inside it;
+* if the slot gives a color to text, a mark or a surface;
+* the surfaces on which its foreground is drawn;
+* the front ends that draw it.
+-/
+
+/-- A tab of the theme designer. `palette` (the seeds) and `check` (the audit) hold no slot. Each
+slot is on exactly one of the other tabs, by what it paints. -/
 inductive Tab where
-  /-- The seeds and the controls; no slot. -/
+  /-- The seeds and the controls. No slot. -/
   | palette
   /-- The editor's text area: text, gutter, current line, selection, highlights, guides. -/
   | editor
-  /-- Token and semantic colours. -/
+  /-- Token and semantic colors. -/
   | syntax
   /-- The window's structure: title and command bar, activity bar, side bar, tabs, lists. -/
   | workbench
-  /-- Floating widgets and controls: popups, quick pick, menus, hovers, inputs, buttons. -/
+  /-- Floating widgets and controls: popups, quick pick, menus, hovers, inputs and buttons. -/
   | widgets
   /-- The status bar, the severities (diagnostics, messages, lens) and git. -/
   | statusGit
   /-- The infoview and the panel. -/
   | infoPanel
-  /-- The terminal panel and the sixteen ANSI colours. -/
+  /-- The terminal panel and the sixteen ANSI colors. -/
   | terminal
-  /-- The contrast audit; no slot. -/
+  /-- The contrast audit. No slot. -/
   | check
 deriving Repr, BEq, Inhabited, DecidableEq
 
@@ -919,37 +935,40 @@ def Tab.label : Tab → String
   | .terminal => "Terminal"
   | .check => "Check"
 
-/-- Whether the tab holds no slot of its own (`palette`, `check`). -/
+/-- The tab holds no slot of its own (`palette`, `check`). -/
 def Tab.isVirtual : Tab → Bool
   | .palette | .check => true
   | _ => false
 
-/-- What a slot's colours paint. A text colour needs 4.5:1 against its surface (3:1 for large
-text), a mark (a line, a border, a guide, an icon, a caret) 3:1; a fill is a surface. -/
+/-- What the colors of a slot paint.
+
+* A text color must have 4.5:1 against its surface (3:1 for large text).
+* A mark (a line, a border, a guide, an icon, a caret) must have 3:1.
+* A fill is a surface. -/
 inductive Paints where
-  /-- The foreground colours text on other slots' surfaces. -/
+  /-- The foreground gives a color to text on the surfaces of other slots. -/
   | text
-  /-- The foreground colours a non-text mark on other slots' surfaces. -/
+  /-- The foreground gives a color to a mark that is not text, on the surfaces of other slots. -/
   | mark
-  /-- The background is a surface; the foreground is not used. -/
+  /-- The background is a surface. The foreground is not used. -/
   | fill
-  /-- Text on the slot's own surface (both colours used). -/
+  /-- Text on the own surface of the slot (both colors used). -/
   | textFill
-  /-- A mark on the slot's own surface (both colours used). -/
+  /-- A mark on the own surface of the slot (both colors used). -/
   | markFill
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- Whether the foreground is drawn. -/
+/-- The foreground is drawn. -/
 def Paints.usesFg : Paints → Bool
   | .fill => false
   | _ => true
 
-/-- Whether the background is drawn (the slot is a surface). -/
+/-- The background is drawn (the slot is a surface). -/
 def Paints.usesBg : Paints → Bool
   | .fill | .textFill | .markFill => true
   | _ => false
 
-/-- Whether the foreground is text (rather than a mark). -/
+/-- The foreground is text (not a mark). -/
 def Paints.isText : Paints → Bool
   | .text | .textFill => true
   | _ => false
@@ -967,8 +986,8 @@ deriving Repr, BEq, Inhabited, DecidableEq
 /-- Every front end. -/
 def FrontEnd.all : Array FrontEnd := #[.gui, .guiCells, .terminal]
 
-/-- The front ends a slot is drawn in: some painter of that front end reads the slot, also as
-the fallback of another slot that a theme leaves `default`. -/
+/-- The front ends in which a slot is drawn. A painter of that front end reads the slot, also as the
+fallback of another slot that a theme leaves `default`. -/
 structure Reach where
   /-- Drawn by the GUI with pixel chrome. -/
   gui : Bool
@@ -978,7 +997,7 @@ structure Reach where
   terminal : Bool
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- Whether the reach includes the front end `fe`. -/
+/-- The reach includes the front end `fe`. -/
 def Reach.has (r : Reach) : FrontEnd → Bool
   | .gui => r.gui
   | .guiCells => r.guiCells
@@ -990,11 +1009,11 @@ structure Info where
   tab : Tab
   /-- The role subheading inside the tab. -/
   heading : String
-  /-- What the colours paint. -/
+  /-- What the colors paint. -/
   paints : Paints
-  /-- The surfaces the foreground is drawn on, the usual one first; a slot with its own surface
-  lists itself first (its foreground falls back to the next ones when its background is
-  `default`). Empty for a fill. -/
+  /-- The surfaces on which the foreground is drawn, the usual one first. A slot with its own
+  surface lists itself first. Its foreground falls back to the next surfaces when its background is
+  `default`. Empty for a fill. -/
   surfaces : List ThemeSlot
   /-- The front ends that draw the slot. -/
   reach : Reach
@@ -1027,7 +1046,7 @@ private def panes : List ThemeSlot := [.editor, .sidebar, .panel, .popup, .widge
 /-- The surfaces of the file tree's labels: the side bar, its selected and hovered rows. -/
 private def tree : List ThemeSlot := [.sidebar, .listActiveSel, .listHover]
 
-/-- The surfaces of the GUI's sixteen ANSI cell colours: the terminal panel, the panel, the
+/-- The surfaces of the sixteen ANSI cell colors of the GUI: the terminal panel, the panel and the
 editor. -/
 private def ansi : List ThemeSlot := [.terminal, .panel, .editor]
 
@@ -1240,10 +1259,10 @@ def info : ThemeSlot → Info
 /-- The designer's tab the slot is on (never a virtual one). -/
 def tab (sl : ThemeSlot) : Tab := sl.info.tab
 
-/-- The role subheading inside the slot's tab. -/
+/-- The role subheading inside the tab of the slot. -/
 def heading (sl : ThemeSlot) : String := sl.info.heading
 
-/-- What the slot's colours paint. -/
+/-- What the colors of the slot paint. -/
 def paints (sl : ThemeSlot) : Paints := sl.info.paints
 
 /-- The surfaces the slot's foreground is drawn on, the usual one first (`Info.surfaces`). -/
@@ -1253,16 +1272,16 @@ def surfaces (sl : ThemeSlot) : List ThemeSlot := sl.info.surfaces
 fill. -/
 def surface (sl : ThemeSlot) : Option ThemeSlot := sl.surfaces.head?
 
-/-- Whether front end `fe` draws the slot. -/
+/-- Front end `fe` draws the slot. -/
 def drawnIn (sl : ThemeSlot) (fe : FrontEnd) : Bool := sl.info.reach.has fe
 
-/-- Whether any front end draws the slot (the rest are kept for a complete theme file). -/
+/-- Any front end draws the slot (the others are kept for a complete theme file). -/
 def drawn (sl : ThemeSlot) : Bool := FrontEnd.all.any sl.drawnIn
 
-/-- Whether only the GUI draws the slot (with or without its pixel chrome). -/
+/-- Only the GUI draws the slot (with or without its pixel chrome). -/
 def guiOnly (sl : ThemeSlot) : Bool := sl.drawn && !sl.drawnIn .terminal
 
-/-- Whether only the terminal draws the slot. -/
+/-- Only the terminal draws the slot. -/
 def terminalOnly (sl : ThemeSlot) : Bool :=
   sl.drawnIn .terminal && !sl.drawnIn .gui && !sl.drawnIn .guiCells
 

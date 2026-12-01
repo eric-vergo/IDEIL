@@ -9,16 +9,17 @@ import Ideil.UI.Debounce
 /-!
 # Boundaries, command bar, UI config
 
-* **Borders**: a left press on the sidebar's or the infoview's border starts a resize drag
-  (`State.hitAt`: in the GUI the hit takes a cell more on each side, `Layout.hit … wide`); the
-  motion and the release go to `mouseEvent`'s drag handling, which also serves the panel
-  header. A double click on a border (or the panel header) resets that size: sidebar 28,
-  infoview 40, panel rows the panel's own rule. Keyboard resizing is unchanged.
-* **Command bar** (`RunCore.commandBarMouse`): `◀` / `▶` go back / forward, the centre box opens
-  quick open, the glyphs toggle the sidebar, the panel and the infoview.
-* **UI config** (`~/.config/ideil/config`, `Ideil/Project/Config.lean`): `State.uiConfig` is
-  what would be saved; `configKick` (after every event, `State.update`) sends
-  `Cmd.io (.saveConfig cfg)` 2 s after the last change (at once when the app quits).
+* **Borders**: a left press on the border of the sidebar or the infoview starts a resize drag
+  (`State.hitAt`). In the GUI, the hit takes one more cell on each side (`Layout.hit … wide`). The
+  motion and the release go to the drag code of `mouseEvent`, which also serves the panel header. A
+  double click on a border (or the panel header) resets that size. The sizes are sidebar 28,
+  infoview 40, and for the panel rows the own rule of the panel. This module does not change the
+  resize by keys.
+* **Command bar** (`RunCore.commandBarMouse`): `◀` and `▶` go back and forward, the center box opens
+  quick open, and the glyphs toggle the sidebar, the panel and the infoview.
+* **UI config** (`~/.config/ideil/config`, `Ideil/Project/Config.lean`): `State.uiConfig` is what
+  IDEiL will save. `configKick` (after each event, `State.update`) sends `Cmd.io (.saveConfig cfg)`
+  2 s after the last change, or at once when the app quits.
 -/
 
 namespace Ideil.UI
@@ -32,7 +33,7 @@ def defaultSidebarWidth : Nat := 28
 /-- The infoview width a double click on its border restores (columns). -/
 def defaultInfoWidth : Nat := 40
 
-/-- The config the state would save. -/
+/-- The config that the state will save. -/
 def uiConfig (s : State) : UIConfig :=
   let (sp, pts) := s.savedPanes
   { s.configSaved with
@@ -71,9 +72,10 @@ def uiConfig (s : State) : UIConfig :=
       (ThemeFollow.choiceName? s.themeFollow.light .light s.themeCustom?).orElse
         fun _ => s.configSaved.preferredLightColorTheme }
 
-/-- Following the macOS appearance at launch: the theme file's own (`#@ follow = on`, a pair)
-when it follows, else the config's switch with the remembered theme for each appearance (a name
-that stands for no theme keeps the default, Dark 2026 or Light 2026). -/
+/-- The rule to follow the macOS appearance at start-up. If the theme file follows the appearance
+(`#@ follow = on`, a pair), this is its own rule. Otherwise, it is the switch of the config, with
+the remembered theme for each appearance. A name that stands for no theme keeps the default, Dark
+2026 or Light 2026. -/
 def followOfConfig (s : State) (c : UIConfig) : ThemeFollow :=
   if s.themeFollow.on then s.themeFollow else
   let pick (n? : Option String) (d : ThemeChoice) : ThemeChoice :=
@@ -82,8 +84,8 @@ def followOfConfig (s : State) (c : UIConfig) : ThemeFollow :=
     dark := pick c.preferredDarkColorTheme s.themeFollow.dark,
     light := pick c.preferredLightColorTheme s.themeFollow.light }
 
-/-- Start from a config read at launch (`none`: `IDEIL_CONFIG=off`, nothing is saved;
-`some none`: no file yet). -/
+/-- Starts from a config read at start-up. `none` means `IDEIL_CONFIG=off`, and nothing is saved.
+`some none` means that there is no file yet. -/
 def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
   match cfg? with
   | none => s
@@ -107,21 +109,21 @@ def withConfig (s : State) (cfg? : Option (Option UIConfig)) : State :=
              smoothScroll := raw.smoothScrolling.getD false,
              themeFollow := s.followOfConfig raw }
 
-/-- Whether the status bar shows at launch: the settings file's `statusBarVisible`, else the
-default `dflt` (`none`, the product: hidden; the test build's `IDEIL_STATUS_BAR=on|off` hook, which
-the suites set to `on`). -/
+/-- The status bar shows at start-up. This is the `statusBarVisible` of the settings file, or
+otherwise the default `dflt`. With `none` (the product), the status bar is hidden. The test build
+has the `IDEIL_STATUS_BAR=on|off` hook, which the suites set to `on`. -/
 def statusBarAtLaunch (cfg : Option Bool) (dflt : Option String) : Bool :=
   cfg.getD (dflt == some "on")
 
-/-- `s` with the status bar as it shows at launch (`statusBarAtLaunch`), remembered as the value
-`uiConfig` compares with. -/
+/-- `s` with the status bar as it shows at start-up (`statusBarAtLaunch`), kept as the value with
+which `uiConfig` compares. -/
 def withStatusBar (s : State) (dflt : Option String) : State :=
   let on := statusBarAtLaunch s.configSaved.statusBarVisible dflt
   { s with prefs := { s.prefs with statusBar := on }, statusBarStart := on }
 
-/-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (`on`/`off` override) and the
-shell: on in the GUI; in the terminal on in windows of 100 columns or more (whatever
-`IDEIL_CHROME` says). -/
+/-- `(commandBar, commandBarMinCols)` for `IDEIL_COMMAND_BAR` (an `on`/`off` override) and the
+shell. The bar is on in the GUI. In the terminal, it is on in windows of 100 columns or more, for
+any value of `IDEIL_CHROME`. -/
 def barPrefs (bar : Option String) (gui : Bool) : Bool × Nat :=
   match bar with
   | some "on" => (true, 0)
@@ -133,35 +135,34 @@ def withBar (s : State) (bar : Option String) : State :=
   let (on, n) := barPrefs bar s.isGui
   { s with prefs := { s.prefs with commandBar := on, commandBarMinCols := n } }
 
-/-- Whether the VS Code chrome is on: `IDEIL_CHROME=on|off` forces it, else the UI
-config's `chrome`, else the shell (on in the GUI, off in the terminal). -/
+/-- The VS Code chrome is on. `IDEIL_CHROME=on|off` forces it. Otherwise, the `chrome` of the UI
+config decides, and otherwise the shell (on in the GUI, off in the terminal). -/
 def chromeOn (env : Option String) (cfg : Option Bool) (gui : Bool) : Bool :=
   match env with
   | some "on" => true
   | some "off" => false
   | _ => cfg.getD gui
 
-/-- `prefs.chrome` from `chromeOn` (every part on or off). -/
+/-- `prefs.chrome` from `chromeOn` (each part on or off). -/
 def withChrome (s : State) (env : Option String) : State :=
   { s with prefs :=
              { s.prefs with chrome := ChromePrefs.all
                               (chromeOn env s.configSaved.chrome s.isGui) } }
 
-/-- The settings of `c` a user switches (the side bar, the infoview, the blueprint's automatic
-rebuild, the math preview, smooth scrolling, following the macOS appearance, the status bar),
-without the pane
-sizes, which follow the window. -/
+/-- The settings of `c` that a user switches, without the pane sizes, which follow the window. These
+are the side bar, the infoview, the automatic rebuild of the blueprint and the math preview. Also
+smooth scroll, the macOS appearance rule and the status bar. -/
 def switched (c : UIConfig) : List (Option Bool) :=
   [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling,
     c.autoDetectColorScheme, c.statusBarVisible]
 
-/-- Milliseconds between the last change and the save. -/
+/-- The milliseconds between the last change and the save. -/
 def configDebounceMs : Nat := 2000
 
-/-- The debounced save of the UI config: a changed config is remembered with the time it was
-first seen in that shape; once it stayed so for `configDebounceMs` (or the app quits) it is
-saved. With no config file because there is no settings folder, the first change says once
-that settings are kept only until IDEiL quits. -/
+/-- The debounced save of the UI config. A changed config is kept with the time when it was first
+seen in that shape. When it stays the same for `configDebounceMs` (or the app quits), it is saved.
+Without a settings folder, there is no config file. Then the first change tells one time that IDEiL
+keeps settings only until it quits. -/
 def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   if !s.configOn then
     -- no settings folder: the first change of a setting says, once, that it lasts for this run
@@ -184,7 +185,7 @@ def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   | .wait p => ({ s with configPending? := some p }, #[])
   | .save => ({ s with configSaved := cfg, configPending? := none }, #[.io (.saveConfig cfg)])
 
-/-- `AppMsg.configSaved`: quiet when it worked. -/
+/-- `AppMsg.configSaved`: no message when the save worked. -/
 def configSavedMsg (s : State) (ok : Bool) (path : String := "~/.config/ideil/config") :
     State × Array Cmd :=
   if ok then (s, #[]) else
@@ -201,9 +202,9 @@ def resizing (s : State) : Bool :=
   | some .sidebarBorder | some .infoBorder | some .panelHeader => true
   | _ => false
 
-/-- Presses on the borders (wide in the GUI), double-click resets, and the motion / release of
-a resize drag; `none`: the usual handling. The terminal panel's body selection never starts
-here: only the header row and the two border columns do. -/
+/-- Presses on the borders (wide in the GUI), double-click resets, and the motion and release of a
+resize drag. The value `none` means the usual handler. The body selection of the terminal panel
+never starts here, only the header row and the two border columns. -/
 def boundaryMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   match m.kind with
@@ -228,9 +229,9 @@ end State
 
 namespace RunCore
 
-/-- A left press on the command bar (`run` is `Command.run`); `none` elsewhere. With the
-quick pick open in the bar a press on the centre box keeps it; elsewhere on the bar it closes
-first. -/
+/-- A left press on the command bar (`run` is `Command.run`), or `none` in other places. When the
+quick pick is open in the bar, a press on the center box keeps it. In other places on the bar, the
+press first closes it. -/
 def commandBarMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || m.kind != .press || m.button != .left then none else

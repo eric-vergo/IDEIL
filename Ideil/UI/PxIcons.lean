@@ -12,38 +12,44 @@ import Ideil.UI.FileIcons
 /-!
 # File and symbol icons
 
-VS Code's default file icon theme (Seti) draws coloured glyphs of its own font; IDEiL draws Codicons
-(the vendored font, `docs/THIRD-PARTY.md`) in Seti's colours: a small mapping by extension
-(`docs/design/chrome.md`, "Icons"). Folders: `folder` / `folder-opened` in the icon
-colour.
+The default file icon theme of VS Code (Seti) draws colored glyphs of its own font. IDEiL draws
+Codicons (the vendored font, `docs/THIRD-PARTY.md`) in the colors of Seti, with a small mapping by
+extension (`docs/design/chrome.md`, "Icons"). Folders use `folder` and `folder-opened` in the icon
+color.
 
-IDEiL's own drawn file icons (`Ideil.UI.FileIcon`, drawn by PILean at build time) replace those
-glyphs where the shell has stored them (`UiMetrics.fileIcons`), the `fileIcons` setting is not
-`glyph`, and the backing scale is one they were drawn for: `iconOp` draws the bitmap
-(`ChromeOp.bitmap`) and otherwise the glyph. A name the mapping does not know keeps its glyph. -/
+The file icons that IDEiL draws itself (`Ideil.UI.FileIcon`, drawn by PILean at build time) replace
+those glyphs when these three conditions are true:
+
+* the shell stored them (`UiMetrics.fileIcons`);
+* the `fileIcons` setting is not `glyph`;
+* the backing scale is one for which they were drawn.
+
+`iconOp` draws the bitmap (`ChromeOp.bitmap`), and otherwise the glyph. A name that the mapping does
+not know keeps its glyph.
+-/
 
 namespace Ideil.UI.PxIcons
 
 open Ideil.Term
 
-/-- The colour with the 24-bit value `v` as `0xRRGGBB`. -/
+/-- The color with the 24-bit value `v` as `0xRRGGBB`. -/
 def rgb (v : Nat) : Color :=
     .rgb (v / 65536 % 256).toUInt8 (v / 256 % 256).toUInt8 (v % 256).toUInt8
 
 -- Seti's palette (vscode/extensions/theme-seti: blue, yellow, purple, grey, green, orange, red)
-/-- Seti's blue (`519ABA`), the file icons' colour. -/
+/-- The blue of Seti (`519ABA`), a color of the file icons. -/
 def blue : Color := rgb 0x519ABA
-/-- Seti's yellow (`CBCB41`), the file icons' colour. -/
+/-- The yellow of Seti (`CBCB41`), a color of the file icons. -/
 def yellow : Color := rgb 0xCBCB41
-/-- Seti's purple (`A074C4`), the file icons' colour. -/
+/-- The purple of Seti (`A074C4`), a color of the file icons. -/
 def purple : Color := rgb 0xA074C4
-/-- Seti's grey (`6D8086`), the file icons' colour. -/
+/-- The gray of Seti (`6D8086`), a color of the file icons. -/
 def grey : Color := rgb 0x6D8086
-/-- Seti's green (`8DC149`), the file icons' colour. -/
+/-- The green of Seti (`8DC149`), a color of the file icons. -/
 def green : Color := rgb 0x8DC149
-/-- Seti's orange (`E37933`), the file icons' colour. -/
+/-- The orange of Seti (`E37933`), a color of the file icons. -/
 def orange : Color := rgb 0xE37933
-/-- Seti's red (`CC3E44`), the file icons' colour. -/
+/-- The red of Seti (`CC3E44`), a color of the file icons. -/
 def red : Color := rgb 0xCC3E44
 
 /-- The code point of the `file` codicon. -/
@@ -69,7 +75,7 @@ def cpDiff : Nat := Codicon.cp "diff"
 /-- The code point of the `open-preview` codicon. -/
 def cpPreview : Nat := Codicon.cp "open-preview"
 
-/-! ### Shared by the pixel painters -/
+/-! ### Used by more than one pixel painter -/
 
 /-- The code point of the `close` codicon. -/
 def cpClose : Nat := Codicon.cp "close"
@@ -83,14 +89,15 @@ def cpRefresh : Nat := Codicon.cp "refresh"
 /-- The pointer (`State.hoverPt`) is over `r`. -/
 def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
 
-/-- The scroll sliders' fade-out after the last scroll (ms). -/
+/-- The fade-out of the scroll sliders after the last scroll (ms). -/
 def sliderFadeMs : Nat := 800
 
-/-- The alpha the sliders are drawn at (VS Code's `#A8A9AA85`: 133 of 255). -/
+/-- The alpha of the sliders (`#A8A9AA85` of VS Code: 133 of 255). -/
 def sliderAlpha : Nat := 133
 
-/-- A slider colour `c` blended onto the editor background `bg` at VS Code's alpha
-(`#A8A9AA85`: 133) back to its raw colour, so it is drawn translucent over the text (alpha 133). -/
+/-- Changes a slider color `c`, blended onto the editor background `bg` at the alpha of VS Code
+(`#A8A9AA85`: 133), back to its raw color. Thus the slider is drawn translucent over the text (alpha
+133). -/
 def sliderUnblend (c bg : Color) : Color :=
   match c, bg with
   | .rgb r g b, .rgb r0 g0 b0 =>
@@ -106,13 +113,13 @@ def cpHome : Nat := Codicon.cp "home"
 /-- The code point of the `terminal` codicon. -/
 def cpTerminal : Nat := Codicon.cp "terminal"
 
-/-- The lower-cased extension of a file name (`""`: none). -/
+/-- The extension of a file name in lower case (`""` if there is none). -/
 def ext (name : String) : String :=
   match (name.splitOn ".").getLast? with
   | some e => if (name.splitOn ".").length > 1 then e.toLower else ""
   | none => ""
 
-/-- The icon and its colour for a file name. -/
+/-- The icon and its color for a file name. -/
 def ofName (name : String) : Nat × Color :=
   match ext name with
   | "lean" => (cpFileCode, blue)
@@ -130,20 +137,20 @@ def ofName (name : String) : Nat × Color :=
   | _ =>
     if name == "lakefile.lean" || name == "lean-toolchain" then (cpGear, grey) else (cpFile, grey)
 
-/-- A folder's icon (open / closed), in the icon colour `c`. -/
+/-- The icon of a folder (open or closed), in the icon color `c`. -/
 def folder (open_ : Bool) : Nat := if open_ then cpFolderOpen else cpFolder
 
-/-- Whether the drawn file icons are shown: the shell stored them and the `fileIcons` setting is
-not `glyph`. -/
+/-- The drawn file icons are shown: the shell stored them, and the `fileIcons` setting is not
+`glyph`. -/
 def drawnOn (s : State) : Bool := s.uiMetrics.fileIcons && s.configSaved.fileIcons != some "glyph"
 
-/-- Whether the drawn icons for a light theme are used (the editor background is light). -/
+/-- The drawn icons for a light theme are used (the editor background is light). -/
 def drawnLight (s : State) : Bool :=
   match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
 
-/-- The op drawing a file's or folder's icon, 16 points square with its top-left at (x, y): the
-drawn icon `fi` when it is shown (`drawnOn`, a backing scale of `FileIcon.scales`), else the glyph
-`cp` in colour `c`. -/
+/-- The op that draws the icon of a file or folder, 16 points square, with its top-left corner at
+(x, y). This is the drawn icon `fi` when it is shown (`drawnOn`, a backing scale of
+`FileIcon.scales`). Otherwise, it is the glyph `cp` in color `c`. -/
 def iconOp (s : State) (fi : Option FileIcon) (cp : Nat) (c : Color) (x y : Nat) : ChromeOp :=
   let dpi := (s.pxGeom.map (·.dpi)).getD 100
   let key := if drawnOn s then fi.bind fun i => FileIcon.key? i (drawnLight s) dpi else none

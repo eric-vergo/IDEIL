@@ -8,41 +8,49 @@ import Ideil.UI.ThemeSpec
 /-!
 # Theme rules
 
-The written rule behind every one of the 190 theme slots: how its foreground and background follow
-from a few seed colours and controls, and which contrast target each colour is solved for. A recipe
-(`Ideil/UI/ThemeRecipe.lean`) holds the seeds; `ThemeRecipe.derive` evaluates these rules into a
-full `ThemeSpec`, in the dark or the light mode.
+The written rule behind each of the 190 theme slots. It tells how the foreground and background of
+the slot follow from some seed colors and controls. It also tells for which contrast target IDEiL
+solves each color. A recipe (`Ideil/UI/ThemeRecipe.lean`) holds the seeds. `ThemeRecipe.derive`
+evaluates these rules into a full `ThemeSpec`, in the dark or the light mode.
 
-* **Seeds** (`Seed`): the background (one per mode) and eleven hues: the accent, the four statuses
-  and six syntax colours.
-* **Ladder steps** (`Step`): the neutral surfaces, each a WCAG contrast ratio against the editor
+* **Seeds** (`Seed`): the background (one for each mode), and eleven hues: the accent, the four
+  statuses and six syntax colors.
+* **Ladder steps** (`Step`): the neutral surfaces. Each is a WCAG contrast ratio against the editor
   background `S0`, away from it (lighter in a dark theme, darker in a light one).
-* **Tiers** (`Tier`): what a foreground is solved for. Each has a design ratio (what the rule aims
-  at) and a minimum (the WCAG 2 target the Check page holds it to: 4.5 for text, 3 for marks; 7 and
-  4.5 under the high contrast control).
-* **Rules** (`Rule`): a ladder step, a neutral text tier solved on the slot's surfaces, a seed in a
-  tier (kept as it is where it meets its target in the mode it was picked in, else its lightness is
-  solved), a solid fill that carries white text, a tint of a seed at a ladder step, a link to
-  another slot's colour, a fixed colour, the default colour, or one rule per mode.
-* **The table** (`rule`): a `SlotRule` per slot (foreground rule, background rule, flags).
+* **Tiers** (`Tier`): what a foreground is solved for. Each has a design ratio (the aim of the rule)
+  and a minimum. The minimum is the WCAG 2 target to which the Check page holds it. This is 4.5 for
+  text and 3 for marks, or 7 and 4.5 under the high contrast control.
+* **The table** (`rule`): a `SlotRule` for each slot (foreground rule, background rule, flags).
 
-It also has the declared contrast pairs of a spec (`declaredPairs`: each foreground against every
-surface `ThemeSlot.surfaces` lists) and the per-page count of those below their target
-(`failuresOnTab`).
+A rule (`Rule`) is one of these:
+
+* a ladder step;
+* a neutral text tier, solved on the surfaces of the slot;
+* a seed in a tier. It stays as it is where it meets its target in the mode in which it was picked.
+  Otherwise, its lightness is solved.
+* a solid fill that carries white text;
+* a tint of a seed at a ladder step;
+* a link to the color of another slot;
+* a fixed color, or the default color;
+* one rule for each mode.
+
+The module also has the declared contrast pairs of a spec (`declaredPairs`: each foreground against
+each surface that `ThemeSlot.surfaces` lists). It also counts for each page the pairs below their
+target (`failuresOnTab`).
 
 ## Main definitions
 
 * `ThemeMode`, `Seed`, `Contrast`, `Step`, `Tier`, `Ch`, `Rule`, `SlotRule`.
-* `rule`: the 190-row table. `Seed.anchor`: the slot that shows a seed as it is.
-* `Rule.carries`, `Rule.seedsVia`, `chanSeeds`, `linkDepth`: what a rule reads.
+* `rule`: the table with 190 rows. `Seed.anchor`: the slot that shows a seed as it is.
+* `Rule.carriesWith`, `carries`, `Rule.seedsWith`, `chanSeeds`, `linkDepth`: what a rule reads.
 * `Pair`, `declaredPairs`, `failures`, `failuresOnTab`.
 
 ## Implementation notes
 
-Everything is pure and loop-free apart from the colour core's solver; the recursive walks over the
+All is pure, and has no loops, apart from the solver of the color core. The recursive walks over the
 table take a fuel argument (`fuelSlots`, more than the number of slots), so they are structural.
-Every link in the table points at a slot earlier in `ThemeSlot.all` and no background rule reads a
-foreground, which a unit test checks; derive evaluates backgrounds first, then foregrounds.
+Each link in the table refers to a slot earlier in `ThemeSlot.all`, and no background rule reads a
+foreground. A unit test checks this. The derive evaluates backgrounds first, then foregrounds.
 -/
 
 namespace Ideil.UI.ThemeRules
@@ -52,7 +60,7 @@ open Ideil.Core.Color (Rgb)
 
 /-! ### Modes, seeds, controls -/
 
-/-- A theme's mode: one recipe derives both. -/
+/-- The mode of a theme. One recipe derives both modes. -/
 inductive ThemeMode where
   /-- Light text on a dark background. -/
   | dark
@@ -63,7 +71,7 @@ deriving Repr, BEq, Inhabited, DecidableEq
 /-- Both modes, dark first. -/
 def ThemeMode.all : Array ThemeMode := #[.dark, .light]
 
-/-- The mode's word in the recipe lines. -/
+/-- The word of the mode in the recipe lines. -/
 def ThemeMode.key : ThemeMode → String
   | .dark => "dark"
   | .light => "light"
@@ -79,10 +87,10 @@ def ThemeMode.other : ThemeMode → ThemeMode
   | .dark => .light
   | .light => .dark
 
-/-- A seed colour of a recipe. The background has one value per mode; the other seeds give a hue and
-a chroma (and the lightness they keep in the mode they were picked in). -/
+/-- A seed color of a recipe. The background has one value for each mode. The other seeds give a hue
+and a chroma (and the lightness that they keep in the mode in which they were picked). -/
 inductive Seed where
-  /-- The editor background, `S0` of the ladder; the neutrals take its hue. -/
+  /-- The editor background, the `S0` of the ladder. The neutrals take its hue. -/
   | background
   /-- The accent: selection, focus, buttons, links, badges. -/
   | accent
@@ -90,9 +98,9 @@ inductive Seed where
   | error
   /-- Warnings. -/
   | warning
-  /-- Information; also git's "modified". -/
+  /-- Information, and also the "modified" of git. -/
   | info
-  /-- Success; also git's "added". -/
+  /-- Success, and also the "added" of git. -/
   | success
   /-- Keywords and commands. -/
   | keyword
@@ -102,18 +110,18 @@ inductive Seed where
   | number
   /-- Function names. -/
   | function
-  /-- Attributes and modifiers; the infoview's turnstile. -/
+  /-- Attributes and modifiers, and the turnstile of the infoview. -/
   | attribute
   /-- Variables and properties. -/
   | variable
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- Every seed, in the Palette page's order. -/
+/-- Each seed, in the order of the Palette page. -/
 def Seed.all : Array Seed :=
   #[.background, .accent, .error, .warning, .info, .success, .keyword, .string, .number, .function,
     .attribute, .variable]
 
-/-- The seed's word in the recipe lines. -/
+/-- The word of the seed in the recipe lines. -/
 def Seed.key : Seed → String
   | .background => "background"
   | .accent => "accent"
@@ -128,7 +136,7 @@ def Seed.key : Seed → String
   | .attribute => "attribute"
   | .variable => "variable"
 
-/-- The seed's label on the Palette page. -/
+/-- The label of the seed on the Palette page. -/
 def Seed.label : Seed → String
   | .background => "Background"
   | .accent => "Accent"
@@ -146,7 +154,7 @@ def Seed.label : Seed → String
 /-- The seed of a word of the recipe lines. -/
 def Seed.ofKey? (k : String) : Option Seed := Seed.all.find? (·.key == k)
 
-/-- The contrast control: the targets text and marks are solved for. -/
+/-- The contrast control: the targets for which IDEiL solves text and marks. -/
 inductive Contrast where
   /-- WCAG AA: text 4.5, marks 3. -/
   | normal
@@ -154,7 +162,7 @@ inductive Contrast where
   | high
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- The control's word in the recipe lines. -/
+/-- The word of the control in the recipe lines. -/
 def Contrast.key : Contrast → String
   | .normal => "normal"
   | .high => "high"
@@ -167,14 +175,14 @@ def Contrast.ofKey? : String → Option Contrast
 
 /-! ### The neutral ladder -/
 
-/-- A step of the neutral ladder: a surface at a contrast ratio from the editor background `S0`,
-on the side away from it (`shadow` on the other side). -/
+/-- A step of the neutral ladder: a surface at a contrast ratio from the editor background `S0`, on
+the side away from it. `shadow` is on the other side. -/
 inductive Step where
   /-- The editor background itself. -/
   | s0
   /-- Chrome: side bar, panel, status bar, title bar, inactive tabs. -/
   | s1
-  /-- Raised: popups, menus, hovers, widgets. -/
+  /-- Raised surfaces: popups, menus, hovers and widgets. -/
   | s2
   /-- The current line, headers inside widgets. -/
   | s3
@@ -188,17 +196,17 @@ inductive Step where
   | slider
   /-- The scrollbar slider under the pointer. -/
   | sliderHover
-  /-- The scrollbar slider while dragged. -/
+  /-- The scrollbar slider when it is dragged. -/
   | sliderActive
   /-- Shadows, on the dark side of the background. -/
   | shadow
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- Every step, in ladder order. -/
+/-- Each step, in ladder order. -/
 def Step.all : Array Step :=
   #[.s0, .s1, .s2, .s3, .s4, .s5, .s6, .slider, .sliderHover, .sliderActive, .shadow]
 
-/-- The step's contrast ratio against `S0` at spread 100. -/
+/-- The contrast ratio of the step against `S0` at spread 100. -/
 def Step.ratio : Step → Float
   | .s0 => 1
   | .s1 => 1.06
@@ -212,7 +220,7 @@ def Step.ratio : Step → Float
   | .sliderActive => 3
   | .shadow => 1.12
 
-/-- The step's short name on the ladder. -/
+/-- The short name of the step on the ladder. -/
 def Step.label : Step → String
   | .s0 => "S0"
   | .s1 => "S1"
@@ -226,7 +234,7 @@ def Step.label : Step → String
   | .sliderActive => "K3"
   | .shadow => "SH"
 
-/-- Whether the step lies on the background's own side (darker in a dark theme). -/
+/-- The step is on the own side of the background (darker in a dark theme). -/
 def Step.below : Step → Bool
   | .shadow => true
   | _ => false
@@ -245,18 +253,18 @@ inductive Tier where
   | comment
   /-- Marks that are not text: borders, guides, icons, focus lines. -/
   | mark
-  /-- A seed's colour as text (syntax, statuses, links). -/
+  /-- The color of a seed as text (syntax, statuses, links). -/
   | syntax
-  /-- A seed's brighter variant (the bright ANSI colours). -/
+  /-- A brighter variant of a seed (the bright ANSI colors). -/
   | bright
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- Whether the tier's foreground is text (its minimum is the text target), not a mark. -/
+/-- The foreground of the tier is text (its minimum is the text target), not a mark. -/
 def Tier.isText : Tier → Bool
   | .mark => false
   | _ => true
 
-/-- The WCAG 2 target the tier is checked against: text 4.5 (high 7), marks 3 (high 4.5). -/
+/-- The WCAG 2 target against which the tier is checked: text 4.5 (high 7), marks 3 (high 4.5). -/
 def Tier.minimum (c : Contrast) (t : Tier) : Float :=
   match c, t.isText with
   | .normal, true => 4.5
@@ -264,7 +272,7 @@ def Tier.minimum (c : Contrast) (t : Tier) : Float :=
   | .high, true => 7
   | .high, false => 4.5
 
-/-- The ratio the tier's rule aims at (never below its minimum). -/
+/-- The ratio at which the rule of the tier aims (never below its minimum). -/
 def Tier.design (c : Contrast) : Tier → Float
   | .text => if c == .high then 13 else 9
   | .strong => if c == .high then 16 else 12
@@ -274,19 +282,19 @@ def Tier.design (c : Contrast) : Tier → Float
   | .syntax => Tier.minimum c .syntax
   | .bright => Tier.minimum c .bright
 
-/-- The factor a seed's own contrast is raised by in this tier (the bright ANSI colours sit above
-the plain ones). -/
+/-- The factor by which this tier raises the own contrast of a seed (the bright ANSI colors are
+above the plain ones). -/
 def Tier.gain : Tier → Float
   | .bright => 1.25
   | _ => 1
 
-/-- Whether a seed in this tier is kept exactly as picked where it meets the target (`syntax` and
-`mark`); the other tiers always solve the lightness. -/
+/-- A seed in this tier is kept exactly as picked where it meets the target (`syntax` and `mark`).
+The other tiers always solve the lightness. -/
 def Tier.asIs : Tier → Bool
   | .syntax | .mark => true
   | _ => false
 
-/-- The tier's label in the designer's source column. -/
+/-- The label of the tier in the source column of the designer. -/
 def Tier.label : Tier → String
   | .text => "text"
   | .strong => "strong text"
@@ -298,7 +306,7 @@ def Tier.label : Tier → String
 
 /-! ### Rules -/
 
-/-- A colour channel of a slot. -/
+/-- A color channel of a slot. -/
 inductive Ch where
   /-- The foreground. -/
   | fg
@@ -306,27 +314,27 @@ inductive Ch where
   | bg
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- How one colour of a slot is computed. -/
+/-- How IDEiL calculates one color of a slot. -/
 inductive Rule where
-  /-- The default colour (the editor's, or the terminal's own). -/
+  /-- The default color (the color of the editor, or the own color of the terminal). -/
   | none
-  /-- A fixed colour. -/
+  /-- A fixed color. -/
   | fixed (c : Rgb)
   /-- A neutral ladder step. -/
   | step (s : Step)
-  /-- A neutral (the background's hue, chroma by the tint control) solved for the tier on every
-  surface the slot is drawn on. -/
+  /-- A neutral, solved for the tier on each surface on which the slot is drawn. It has the hue of
+  the background, with the chroma from the tint control. -/
   | text (t : Tier)
-  /-- A seed in a tier: the seed itself in the mode it was picked in where it meets the tier on
-  every surface; otherwise its hue and chroma at the lightness that reaches its own contrast (and at
-  least the tier's) on the slot's surfaces. -/
+  /-- A seed in a tier. Where it meets the tier on each surface, this is the seed itself in the mode
+  in which it was picked. Otherwise, it is its hue and chroma at the lightness that reaches its own
+  contrast on the surfaces of the slot. That contrast is at least the contrast of the tier. -/
   | seed (s : Seed) (t : Tier)
-  /-- A fill that carries white text: the seed, darkened until white on it reaches the text target
-  (more for `hover`). -/
+  /-- A fill that carries white text: the seed, made darker until white on it reaches the text
+  target (more for `hover`). -/
   | solid (s : Seed) (hover : Bool)
-  /-- A seed's hue at `pct` per cent of its chroma, at the lightness of a ladder step. -/
+  /-- The hue of a seed at `pct` percent of its chroma, at the lightness of a ladder step. -/
   | tint (s : Seed) (pct : Nat) (st : Step)
-  /-- Another slot's colour. -/
+  /-- The color of another slot. -/
   | link (sl : ThemeSlot) (ch : Ch)
   /-- One rule in the dark mode, another in the light mode. -/
   | dual (dark light : Rule)
@@ -337,11 +345,11 @@ def Rule.inMode (m : ThemeMode) : Rule → Rule
   | .dual d l => if m == .dark then d.inMode m else l.inMode m
   | r => r
 
-/-- A slot's rules: one per colour, and its flags. -/
+/-- The rules of a slot: one for each color, and its flags. -/
 structure SlotRule where
-  /-- The foreground's rule. -/
+  /-- The rule of the foreground. -/
   fg : Rule := .none
-  /-- The background's rule. -/
+  /-- The rule of the background. -/
   bg : Rule := .none
   /-- Bold. -/
   bold : Bool := false
@@ -358,11 +366,11 @@ def SlotRule.get (r : SlotRule) : Ch → Rule
   | .fg => r.fg
   | .bg => r.bg
 
-/-- The rule's flags on a style with the given colours. -/
+/-- The flags of the rule on a style with the given colors. -/
 def SlotRule.style (r : SlotRule) (fg bg : Color) : Style :=
   { fg, bg, bold := r.bold, italic := r.italic, underline := r.underline, reverse := r.reverse }
 
-/-- Whether a style has the rule's flags. -/
+/-- A style has the flags of the rule. -/
 def SlotRule.flagsOf (r : SlotRule) (st : Style) : Bool :=
   st.bold == r.bold && st.italic == r.italic && st.underline == r.underline &&
     st.reverse == r.reverse
@@ -377,20 +385,20 @@ private def tx (t : Tier) : SlotRule := { fg := .text t }
 private def fl (s : Step) : SlotRule := { bg := .step s }
 /-- Text of a tier on a ladder step. -/
 private def tf (t : Tier) (s : Step) : SlotRule := { fg := .text t, bg := .step s }
-/-- A ladder step as a line colour. -/
+/-- A ladder step as a line color. -/
 private def ln (s : Step) : SlotRule := { fg := .step s }
-/-- A seed's colour in a tier. -/
+/-- The color of a seed in a tier. -/
 private def sd (s : Seed) (t : Tier) : SlotRule := { fg := .seed s t }
-/-- Another slot's foreground. -/
+/-- The foreground of another slot. -/
 private def fgOf (sl : ThemeSlot) : SlotRule := { fg := .link sl .fg }
-/-- A seed's tint as the background. -/
+/-- The tint of a seed as the background. -/
 private def tn (s : Seed) (pct : Nat) (st : Step) : SlotRule := { bg := .tint s pct st }
 /-- White text on a solid fill of a seed (the fill is solved for it). -/
 private def sol (s : Seed) : SlotRule := { fg := .fixed Rgb.white, bg := .solid s false }
-/-- A mark solved on the slot's surfaces. -/
+/-- A mark solved on the surfaces of the slot. -/
 private def mk : SlotRule := tx .mark
 
-/-- The rule table: every slot's foreground rule, background rule and flags. -/
+/-- The rule table: the foreground rule, background rule and flags of each slot. -/
 def rule : ThemeSlot → SlotRule
   -- Editor
   | .editor => tf .text .s0
@@ -595,8 +603,8 @@ def rule : ThemeSlot → SlotRule
 
 end Table
 
-/-- The slot that shows the seed exactly as picked, and its channel: `Fit` reads the seed back
-from it. Its rule keeps the seed as it is where it meets its target. -/
+/-- The slot that shows the seed exactly as picked, and its channel. `Fit` reads the seed back from
+it. Its rule keeps the seed as it is where it meets its target. -/
 def Seed.anchor : Seed → ThemeSlot × Ch
   | .background => (.editor, .bg)
   | .accent => (.accent, .fg)
@@ -616,8 +624,8 @@ def Seed.anchor : Seed → ThemeSlot × Ch
 /-- More than the number of slots: the fuel of the walks along links. -/
 def fuelSlots : Nat := 200
 
-/-- The seeds whose colour the rule's value carries (the hue of a seed rule, the background's hue
-and lightness for the neutrals and tints), following links through `via`. -/
+/-- The seeds whose color the value of the rule carries. This is the hue of a seed rule, and the hue
+and lightness of the background for the neutrals and tints. It follows links through `via`. -/
 def Rule.carriesWith (via : ThemeSlot → Ch → List Seed) : Rule → List Seed
   | .none | .fixed _ => []
   | .step _ | .text _ => [.background]
@@ -626,13 +634,14 @@ def Rule.carriesWith (via : ThemeSlot → Ch → List Seed) : Rule → List Seed
   | .link sl ch => via sl ch
   | .dual d l => d.carriesWith via ++ l.carriesWith via
 
-/-- The seeds a channel carries (`Rule.carriesWith` along the table's links). -/
+/-- The seeds that a channel carries (`Rule.carriesWith` along the links of the table). -/
 def carries : Nat → ThemeSlot → Ch → List Seed
   | 0, _, _ => []
   | n + 1, sl, ch => ((rule sl).get ch).carriesWith (carries n)
 
-/-- Every seed the rule's value can depend on: what it carries, the surfaces it is solved on
-(`surf`), and for a seed rule the background its own contrast is measured on. -/
+/-- Each seed on which the value of the rule can depend: what it carries, and the surfaces on which
+it is solved (`surf`). For a seed rule, also the background on which its own contrast is measured.
+-/
 def Rule.seedsWith (via : ThemeSlot → Ch → List Seed) (surf : List Seed) : Rule → List Seed
   | .none | .fixed _ => []
   | .step _ => [.background]
@@ -643,7 +652,8 @@ def Rule.seedsWith (via : ThemeSlot → Ch → List Seed) (surf : List Seed) : R
   | .link sl ch => via sl ch
   | .dual d l => d.seedsWith via surf ++ l.seedsWith via surf
 
-/-- Every seed a channel can depend on, through links and the surfaces it is solved on. -/
+/-- Each seed on which a channel can depend, through links and the surfaces on which it is solved.
+-/
 def chanSeeds : Nat → ThemeSlot → Ch → List Seed
   | 0, _, _ => []
   | n + 1, sl, ch =>
@@ -656,8 +666,8 @@ def Rule.links : Rule → List (ThemeSlot × Ch)
   | .dual d l => d.links ++ l.links
   | _ => []
 
-/-- The length of the longest chain of the table's links from a channel; `none` when it is longer
-than the fuel (a cycle, given fuel above the number of slots). -/
+/-- The length of the longest chain of the links of the table from a channel. The value is `none`
+when it is longer than the fuel (a cycle, with fuel above the number of slots). -/
 def linkDepth : Nat → ThemeSlot → Ch → Option Nat
   | 0, _, _ => none
   | n + 1, sl, ch =>
@@ -666,7 +676,7 @@ def linkDepth : Nat → ThemeSlot → Ch → Option Nat
       let d ← linkDepth n t c
       return max a (d + 1)
 
-/-- A short description of the rule for the designer's source column. -/
+/-- A short description of the rule for the source column of the designer. -/
 def Rule.describe : Rule → String
   | .none => "default"
   | .fixed c => c.hex
@@ -680,62 +690,64 @@ def Rule.describe : Rule → String
 
 /-! ### Declared contrast pairs -/
 
-/-- The 8-bit colour of an explicit colour (`none` for the default and the ANSI colours). -/
+/-- The 8-bit color of an explicit color (`none` for the default and the ANSI colors). -/
 def rgbOf? : Color → Option Rgb
   | .rgb r g b => some ⟨r, g, b⟩
   | _ => none
 
-/-- An 8-bit colour as a screen colour. -/
+/-- An 8-bit color as a screen color. -/
 def ofRgb (c : Rgb) : Color := .rgb c.r c.g c.b
 
-/-- The WCAG target of a slot's foreground: 4.5 for text, 3 for marks (`ThemeSlot.paints`); with
-`high`, 7 and 4.5. -/
+/-- The WCAG target of the foreground of a slot: 4.5 for text and 3 for marks (`ThemeSlot.paints`).
+With `high`, 7 and 4.5. -/
 def target (sl : ThemeSlot) (high : Bool := false) : Float :=
   if sl.paints.isText then (if high then 7 else 4.5) else (if high then 4.5 else 3)
 
 /-- A foreground drawn on a surface, with its ratio and target. -/
 structure Pair where
-  /-- The foreground's slot. -/
+  /-- The slot of the foreground. -/
   fg : ThemeSlot
-  /-- The surface's slot. -/
+  /-- The slot of the surface. -/
   surface : ThemeSlot
-  /-- The ratio of the two colours. -/
+  /-- The ratio of the two colors. -/
   ratio : Float
   /-- The target (`target fg`). -/
   target : Float
 deriving Repr, Inhabited
 
-/-- Whether the pair is below its target. -/
+/-- The pair is below its target. -/
 def Pair.fails (p : Pair) : Bool := p.ratio < p.target
 
-/-- The colour a slot's foreground is drawn in: its own, or the editor's for a default one;
-`none` when that is not an explicit colour. -/
+/-- The color in which the foreground of a slot is drawn: its own, or the color of the editor for a
+default foreground. The value is `none` when that is not an explicit color. -/
 def drawnFg? (sp : ThemeSpec) (sl : ThemeSlot) : Option Rgb :=
   match rgbOf? (sp.get sl).fg with
   | some c => some c
   | none => if (sp.get sl).fg == .default then rgbOf? (sp.get .editor).fg else none
 
-/-- The surfaces a slot's foreground is drawn on, given the slots' backgrounds: a slot with its own
-surface is drawn on that alone while its background is set; the next ones in
-`ThemeSlot.surfaces` take over when it is the default colour. The editor's text is the exception:
-its list is every code surface (the current line, the selection, the matches), all drawn under
-it. -/
+/-- The surfaces on which the foreground of a slot is drawn, from the backgrounds of the slots.
+
+* A slot with its own surface is drawn on that surface alone, when its background is set.
+* The next surfaces in `ThemeSlot.surfaces` take over when the background is the default color.
+* The text of the editor is the exception. Its list is each code surface (the current line, the
+  selection, the matches), all drawn under it. -/
 def drawnOn (bgOf : ThemeSlot → Color) (sl : ThemeSlot) : List ThemeSlot :=
   match sl.surfaces with
   | su :: rest => if sl.paints.usesBg && su == sl && sl != .editor then
       (if bgOf sl == .default then rest else [su]) else su :: rest
   | [] => []
 
-/-- `drawnFg?` read from the spec's `ThemeSpec.table` (the same colour). -/
+/-- `drawnFg?` read from the `ThemeSpec.table` of the spec (the same color). -/
 private def drawnFgIn? (t : Array Style) (sl : ThemeSlot) : Option Rgb :=
   match rgbOf? (ThemeSpec.Table.get t sl).fg with
   | some c => some c
   | none => if (ThemeSpec.Table.get t sl).fg == .default then
       rgbOf? (ThemeSpec.Table.get t .editor).fg else none
 
-/-- Every declared pair of a spec: each slot that draws a foreground, against each surface it is
-drawn on (`drawnOn`) whose background is an explicit colour. The slots' styles are read from the
-spec's `ThemeSpec.table`, built once, not looked up by a scan each. -/
+/-- Each declared pair of a spec: each slot that draws a foreground, against each surface on which
+it is drawn (`drawnOn`). The background of the surface must be an explicit color. The styles of the
+slots are read from the `ThemeSpec.table` of the spec, built one time, not found by a scan for each
+slot. -/
 def declaredPairs (sp : ThemeSpec) (high : Bool := false) : Array Pair :=
   let t := sp.table
   ThemeSlot.all.flatMap fun sl =>
@@ -751,8 +763,8 @@ def declaredPairs (sp : ThemeSpec) (high : Bool := false) : Array Pair :=
 def failures (sp : ThemeSpec) (high : Bool := false) : Array Pair :=
   (declaredPairs sp high).filter (·.fails)
 
-/-- The number of declared pairs below their target whose foreground is on page `tb` (the page
-where Fix acts): the count on the designer's page tab. -/
+/-- The number of declared pairs below their target whose foreground is on page `tb` (the page where
+Fix acts). This is the count on the page tab of the designer. -/
 def failuresOnTab (sp : ThemeSpec) (tb : ThemeSlot.Tab) : Nat :=
   ((failures sp).filter (·.fg.tab == tb)).size
 

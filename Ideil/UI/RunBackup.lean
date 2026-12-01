@@ -7,38 +7,52 @@ import Ideil.UI.BackupText
 import Ideil.UI.FileTree
 
 /-!
-# Restoring unsaved buffers, and quitting without the save prompt
+# The restore of unsaved buffers, and a quit without the save prompt
 
-The reducer's side of hot exit, as VS Code's `files.hotExit` default (`onExit`) has it: the shell
-keeps a recovery copy of every unsaved buffer (`Ideil.Project.Recovery`; files, File ▸ New File
-tabs never saved, the scratchpad's input line), a quit keeps them instead of asking to save, and
-the next start (or an Open Folder of that root) brings every one back.
+The reducer side of hot exit, as the `files.hotExit` default (`onExit`) of VS Code has it:
 
-* **Restore** (`State.applyBackups`): the copies of the workspace root, each with its file as it
-  is on disk now (`RestoreItem`). A copy of a file whose tab is open (the session reopened it)
-  becomes that tab's text; else a tab is opened at the copy's place (group, index): the file as it
-  is on disk, or, when it is gone, an empty tab of that path; an untitled copy opens an untitled tab
-  of its name. The text comes in as one undoable edit, so the tab is modified and Undo brings back
-  the file's text. The tab's notice (`EditorDoc.restored`, `restoreNotice`) says when the copy was
-  written and whether the file changed on disk since (the tab then keeps the copy's text and the
-  modification time the copy was made against, so a save asks before overwriting the newer file,
-  as VS Code reports the conflict on save) or is gone (a save writes it again). A tab that already
-  shows the file or name with unsaved changes keeps them (it is this session's own buffer). The
-  scratchpad's copy fills its input line when that is empty. The copies restored are handed to the
-  shell (`restoredCopies`), which owns them from then on: a save, a revert, closing the tab or a
-  quit that discards removes them.
-* **Quit** (`State.quitAsks`, `State.quitCommand` in `Ideil/UI/RunCore.lean`): while copies can
-  be written (`backupsOn`, which the shell keeps current) a quit asks only when the setting
-  `askToSaveOnQuit` is on (or a command runs in the terminal); otherwise it quits keeping the
-  copies (`quitKeeps`). The shell then writes every unsaved buffer's copy, waits for the writes and
-  reads each back; a tab whose current text is in no such copy (the write failed, its name cannot
-  name a copy, its text is too large, its file could not be read) stops the quit, and the quit
-  dialog names those tabs (`State.uncopiedQuit`; the shell's `quitKeeping`). When copies cannot be
-  written (no recovery folder, `IDEIL_RECOVERY=off`, a folder that cannot be written) the quit asks
-  as before. So unsaved text is never lost without a word. The window's close button and a quit
-  request from the system (`Event.closeRequest`, which the system also sends at log-out and
-  restart) quit the same way, without the setting's question (`closeRequestQuit`). Closing one
-  tab with unsaved changes still asks.
+* The shell keeps a recovery copy of each unsaved buffer (`Ideil.Project.Recovery`). These are
+  files, File ▸ New File tabs that were never saved, and the input line of the scratchpad.
+* A quit keeps the copies, instead of a question about the save.
+* The next start (or an Open Folder of that root) brings each copy back.
+
+**Restore** (`State.applyBackups`) uses the copies of the workspace root, each with its file as it
+is on disk now (`RestoreItem`):
+
+* A copy of a file whose tab is open (the session opened it again) becomes the text of that tab.
+* Otherwise, a tab opens at the place (group, index) of the copy. It shows the file as it is on
+  disk, or an empty tab of that path when the file is gone. An untitled copy opens an untitled tab
+  of its name.
+* The text comes in as one edit that can be undone. Thus the tab is modified, and Undo brings back
+  the text of the file.
+* The notice of the tab (`EditorDoc.restored`, `restoreNotice`) tells when the copy was written. It
+  also tells if the file changed on disk after that, or is gone.
+* If the file changed on disk, the tab keeps the text of the copy. It also keeps the modification
+  time of the file when the copy was made. Thus a save asks before it overwrites the newer file, as
+  VS Code reports the conflict on save. If the file is gone, a save writes it again.
+* A tab that already shows the file or name with unsaved changes keeps them, because it is the own
+  buffer of this session.
+* The copy of the scratchpad fills its input line when that line is empty.
+
+The restored copies go to the shell (`restoredCopies`), which manages them from then on. A save, a
+revert, a close of the tab, or a quit that discards removes them.
+
+**Quit** (`State.quitAsks`, `State.quitCommand` in `Ideil/UI/RunCore.lean`):
+
+* When IDEiL can write copies (`backupsOn`, which the shell keeps current), a quit asks only in two
+  cases. The setting `askToSaveOnQuit` is on, or a command runs in the terminal. Otherwise, it quits
+  and keeps the copies (`quitKeeps`).
+* The shell then writes the copy of each unsaved buffer, waits for the writes, and reads each copy
+  back. A tab whose current text is in no such copy stops the quit. The causes are a failed write, a
+  name that cannot name a copy, a text that is too large, or an unread file. The quit dialog names
+  those tabs (`State.uncopiedQuit`; `quitKeeping` of the shell).
+* When IDEiL cannot write copies (no recovery folder, `IDEIL_RECOVERY=off`, a folder that IDEiL
+  cannot write), the quit asks about the unsaved buffers.
+
+Thus unsaved text is never lost without a word. The close button of the window and a quit request
+from the system quit in the same way, without the question of the setting (`closeRequestQuit`). The
+system also sends such a request (`Event.closeRequest`) at log-out and restart. A close of one tab
+with unsaved changes still asks.
 -/
 
 namespace Ideil.UI
@@ -47,7 +61,8 @@ open Ideil.Core
 
 namespace State
 
-/-- The restored tab's notice: when its copy was written, and what happened to the file since. -/
+/-- The notice of the restored tab: when its copy was written, and what occurred to the file after
+that. -/
 def restoreNotice (it : RestoreItem) : String :=
   let b := it.backup
   let base := match b.kind with
@@ -64,18 +79,21 @@ def restoreNotice (it : RestoreItem) : String :=
   let temp := if it.temp then " (the copy was in the temporary folder)" else ""
   base ++ disk ++ temp
 
-/-- The tabs a copy restores into: a file's tab of its path, an untitled tab of its name. -/
+/-- The tabs into which a copy restores: the tab of the path of a file, or an untitled tab of its
+name. -/
 def restoreTarget (s : State) (b : Backup) (d : EditorDoc) : Bool :=
   match b.kind with
   | .file => d.kind == .text && !d.untitled && (s.absPath d.doc.path).toString == b.path
   | .untitled => d.untitled && d.doc.path.toString == b.path
   | .scratch => false
 
-/-- The tab a copy opens when no tab shows it: the file as it is on disk now (empty, with that
-path, when it is gone), or an untitled tab of the copy's name. A file that is on disk but no
-longer reads as text (`disk` none, `diskMtime` some) gives an empty tab that knows the file exists
-and has no modification time of it, so a save always asks before overwriting it
-(`Document.save` reports it changed on disk: Overwrite / Revert / Cancel). -/
+/-- The tab that a copy opens when no tab shows it. This is the file as it is on disk now, or an
+untitled tab of the name of the copy. When the file is gone, the tab is empty, with that path.
+
+A file that is on disk but is no longer text (`disk` none, `diskMtime` some) gives an empty tab.
+That tab knows that the file exists, and has no modification time of it. Thus a save always asks
+before it overwrites the file (`Document.save` reports it changed on disk: Overwrite, Revert or
+Cancel). -/
 def restoreFresh (s : State) (it : RestoreItem) : EditorDoc :=
   let b := it.backup
   match b.kind with
@@ -92,7 +110,7 @@ def restoreFresh (s : State) (it : RestoreItem) : EditorDoc :=
         EditorDoc).withLang
   | _ => ({ doc := { path := b.path }, untitled := true } : EditorDoc).withLang
 
-/-- `d` in the focused group at index `i` (at most its size); it becomes the active tab. A lone
+/-- `d` in the focused group at index `i` (at most its size). It becomes the active tab. A lone
 Welcome tab, or a lone blank untitled placeholder, gives its place. -/
 def insertTabAt (s : State) (i : Nat) (d : EditorDoc) : State :=
   if s.docs.size == 1 && (s.cur.kind == .welcome || (s.cur.isBlank && !s.cur.doc.dirty)) then
@@ -101,13 +119,13 @@ def insertTabAt (s : State) (i : Nat) (d : EditorDoc) : State :=
     let i := min i s.docs.size
     { s with docs := s.docs.insertIdxIfInBounds i d, active := i }
 
-/-- Whether a tab that shows the copy's file failed to load it (a start argument that is no
-longer text): the copy is not applied to it, since that tab can never be saved. -/
+/-- A tab that shows the file of the copy did not load it (a start argument that is no longer text).
+The copy is not applied to it, because that tab can never be saved. -/
 def restoreBlocked (s : State) (b : Backup) : Bool :=
   s.allDocs.any fun d => s.restoreTarget b d && d.doc.loadError.isSome
 
-/-- Restore one copy of a tab (module doc); `true` when the tab now holds the copy's text. Never
-into a tab that failed to load its file (`restoreBlocked`). -/
+/-- Restores one copy into a tab (see the module doc). The value is `true` when the tab now holds
+the text of the copy. Never restores into a tab that did not load its file (`restoreBlocked`). -/
 def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
   let b := it.backup
   let p := s.restoreTarget b
@@ -131,9 +149,12 @@ def restoreTab (s : State) (it : RestoreItem) : State × Bool :=
                                    else d.doc.mtime } }
   (s, true)
 
-/-- The message of a start that restored `n` buffers, refused `bad` copies (`name: reason`), kept
-the copies of the files `kept` without restoring them (their tabs could not load the file), and
-the active tab's notice `act`. -/
+/-- The message of a start. It has these parts:
+
+* the number `n` of restored buffers;
+* the refused copies `bad` (`name: reason`);
+* the copies of the files `kept` that were kept but not restored (their tabs did not load the file);
+* the notice `act` of the active tab. -/
 def restoredMessage (n : Nat) (bad : Array String) (act : Option String)
     (kept : Array String := #[]) : String :=
   let parts := (if n == 0 then #[] else
@@ -150,8 +171,8 @@ def restoredMessage (n : Nat) (bad : Array String) (act : Option String)
         (if bad.size > 1 then ", …)" else ")")])
   "; ".intercalate parts.toList
 
-/-- Restore the copies `items` and report the refused ones `bad` (module doc). The active tab stays
-active when it is still open; the copies of the scratchpad come last. -/
+/-- Restores the copies `items`, and reports the refused copies `bad` (see the module doc). The
+active tab stays active when it is still open. The copies of the scratchpad come last. -/
 def applyBackups (s : State) (items : Array RestoreItem) (bad : Array String) : State :=
   let actPath := s.cur.doc.path
   let actKind := s.cur.kind
@@ -191,30 +212,36 @@ def applyBackups (s : State) (items : Array RestoreItem) (bad : Array String) : 
   let msg := restoredMessage n bad (s.cur.restored.filter fun _ => s.cur.doc.dirty) kept
   if msg.isEmpty then s else s.addMessage msg
 
-/-- `AppMsg.backupsLoaded`: the copies of the current root are restored (`applyBackups`); an
-answer for another root is dropped. -/
+/-- `AppMsg.backupsLoaded`: restores the copies of the current root (`applyBackups`). An answer for
+another root is removed. -/
 def backupsLoadedMsg (s : State) (root : System.FilePath) (items : Array RestoreItem)
     (bad : Array String) : State × Array Cmd :=
   if Path.normPath root != Path.normPath s.tree.root then (s, #[]) else
   if items.isEmpty && bad.isEmpty then (s, #[]) else
   (s.applyBackups items bad, #[.docSwitched, .docChanged, .redraw])
 
-/-! ## Quitting -/
+/-! ## Quit -/
 
-/-- `Event.closeRequest` (the window's close button; a quit request from the system, at log-out or
-restart too): while copies can be written it quits keeping them, without the setting's question
-(the shell still asks about tabs that got no copy: `uncopiedQuit`); otherwise it is the quit key
-(`Ctrl-Q`: asks when there are unsaved buffers). `none`: the latter. -/
+/-- `Event.closeRequest`: the close button of the window, or a quit request from the system (also at
+log-out or restart).
+
+* When IDEiL can write copies, it quits and keeps them, without the question of the setting. The
+  shell still asks about tabs that got no copy (`uncopiedQuit`).
+* Otherwise, it is the quit key (`Ctrl-Q`, which asks when there are unsaved buffers). Then the
+  value is `none`. -/
 def closeRequestQuit (s : State) : Option (State × Array Cmd) :=
   if s.backupsOn then
     some ({ s with quitKeeps := true, quitUncopiedAsked := false, mode := .normal,
                    overlay := none }, #[.quit])
   else none
 
-/-- What a close request does to an open dialog before the quit key runs: the quit question keeps
-its own `Ctrl-Q` (it then quits without saving); any other dialog (the trust prompt, a delete or
-tab-close question) closes without an answer, as a menu command closes it, so the request is never
-swallowed by a dialog that has no answer for `Ctrl-Q`. -/
+/-- What a close request does to an open dialog before the quit key runs:
+
+* The quit question keeps its own `Ctrl-Q`, which then quits without a save.
+* Any other dialog (the trust prompt, a question about a delete or a tab close) closes without an
+  answer, as a menu command closes it.
+
+Thus a dialog that has no answer for `Ctrl-Q` never takes the request. -/
 def closeRequestDialog (s : State) : State :=
   match s.dialog? with
   | some d =>

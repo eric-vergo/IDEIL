@@ -7,12 +7,16 @@ import Ideil.Core.Buffer
 /-!
 # Go to Symbol in Workspace: the request and its answer
 
-The records the reducer and the engine bridge exchange for VS Code's workspace symbol search
-(`#` in quick open, *Go to Symbol in Workspace…*): the reducer puts a `WsRequest` in
-`State.wsSymReq?` whenever the query changes (`Ideil.UI.RunSymbols`); the bridge answers it off the
-main thread, from the language server's `workspace/symbol` on the external engine or from the
-built modules' `.ilean` files (`Ideil.Project.WorkspaceSymbols`), merged with the open documents'
-outlines (`WsLive`), and hands back a `WsAnswer` through `EngineUpdate.wsSymbols`.
+The records that the reducer and the engine bridge exchange for the workspace symbol search of VS
+Code. This is `#` in quick open, *Go to Symbol in Workspace…*:
+
+* The reducer puts a `WsRequest` in `State.wsSymReq?` when the query changes
+  (`Ideil.UI.RunSymbols`).
+* The bridge answers it off the main thread. On the external engine, the answer comes from
+  `workspace/symbol` of the language server. Otherwise, it comes from the `.ilean` files of the
+  built modules (`Ideil.Project.WorkspaceSymbols`). It is merged with the outlines of the open
+  documents (`WsLive`).
+* The bridge gives back a `WsAnswer` through `EngineUpdate.wsSymbols`.
 -/
 
 namespace Ideil.UI
@@ -31,18 +35,18 @@ deriving Repr, BEq, Inhabited
 
 /-- A workspace symbol search (`State.wsSymReq?`). -/
 structure WsRequest where
-  /-- Increases with every request; the answer carries it. -/
+  /-- It increases with each request, and the answer carries it. -/
   id : Nat
   /-- The workspace root. -/
   root : System.FilePath
   /-- The query as typed (without quick open's `#`). -/
   query : String
-  /-- The first request since the picker opened: the index looks at the built modules again. -/
+  /-- The first request after the picker opened. The index examines the built modules again. -/
   refresh : Bool := false
-  /-- The open documents whose outline replaces the index's declarations of their file. -/
+  /-- The open documents whose outline replaces the declarations of their file in the index. -/
   live : Array WsLive := #[]
-  /-- The open Lean documents with unsaved changes: the index's rows of their files are marked as
-  edited since their build. -/
+  /-- The open Lean documents with unsaved changes. The rows of their files in the index are marked
+  as edited after their build. -/
   edited : Array System.FilePath := #[]
 deriving Repr, BEq, Inhabited
 
@@ -52,13 +56,13 @@ structure WsRow where
   name : String
   /-- Its source file. -/
   path : System.FilePath
-  /-- Shown on the right of the row: the file relative to the workspace, or the package's or the
-  toolchain's module (VS Code shows the relative path of the symbol's file). -/
+  /-- Shown on the right of the row: the file relative to the workspace, or the module of the
+  package or of the toolchain. VS Code shows the relative path of the file of the symbol. -/
   detail : String
   /-- 0-based line of the name. -/
   line : Nat
-  /-- Column of the name: UTF-16 code units when `utf16` (the `.ilean` files', the server's), else
-  codepoints (a live outline's). -/
+  /-- The column of the name: UTF-16 code units when `utf16` (the `.ilean` files, the server),
+  otherwise codepoints (a live outline). -/
   col : Nat
   /-- `col` counts UTF-16 code units. -/
   utf16 : Bool := true
@@ -72,14 +76,14 @@ structure WsAnswer where
   id : Nat
   /-- The declarations found, best first. -/
   rows : Array WsRow := #[]
-  /-- The workspace's own source modules that are not built (their declarations are missing);
-  0 when the language server answered. -/
+  /-- The own source modules of the workspace that are not built (their declarations are missing).
+  The value is 0 when the language server answered. -/
   unbuilt : Nat := 0
   /-- Built modules and declarations indexed (0 when the language server answered). -/
   modules : Nat := 0
   /-- Declarations indexed. -/
   symbols : Nat := 0
-  /-- How long reading the index took when this request read it (ms). -/
+  /-- How long the read of the index took, when this request read it (ms). -/
   loadMs? : Option Nat := none
   /-- How long the query took (ms). -/
   queryMs : Nat := 0

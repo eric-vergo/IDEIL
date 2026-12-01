@@ -8,23 +8,26 @@ import Ideil.UI.Panel
 import Ideil.UI.Search
 
 /-!
-# The panel lists' display rows
+# The shown rows of the panel lists
 
-The panel's list tabs in the GUI (`PxPanel`, `PxPanelList`) show a window of display rows: on Search
-and References a file head over its matches, on Problems, Sorries and Audit one row per item. The
-rows and the window's first row live here, below the reducer, because the wheel walks them: with
-pixel chrome a list scrolls by points over its display rows (`PanelState.listView`: the first row
-shown and the points of it scrolled out above the list), as VS Code's lists do, and the cell list's
-first item follows (the press and Enter keep their cell rules).
+In the GUI, the list tabs of the panel (`PxPanel`, `PxPanelList`) show a window of rows. On Search
+and References, a file head is over its matches. On Problems, Sorries and Audit, there is one row
+for each item.
+
+The rows and the first row of the window are in this module, below the reducer, because the wheel
+moves over them. With pixel chrome, a list scrolls by points over its rows, as the lists of VS Code
+do. `PanelState.listView` holds the first shown row and the points of that row scrolled out above
+the list. The first item of the cell list follows. The press and Enter keep their cell rules.
 
 ## Main definitions
 
-* `PxPanel.header`, `PxPanel.bodyRect`: the panel card's header and body in points.
-* `DRow`, `drows`, `itemCount`, `isList`: the display rows of the shown tab.
-* `windowStart`, `problemStart`: the first display row of a window of `n` rows.
+* `PxPanel.header`, `PxPanel.bodyRect`: the header and the body of the panel card, in points.
+* `DRow`, `drows`, `itemCount`, `isList`: the shown rows of the shown tab.
+* `windowStart`, `problemStart`: the first shown row of a window of `n` rows.
 * `State.panelWheelPt`: the wheel by points.
-* `State.panelViewNorm`: the wheel's view brought back within the list shown (`State.prepareFrame`).
-* `State.panelSelect`: a selection that keeps the wheel's view while its row is drawn.
+* `State.panelViewNorm`: the view of the wheel brought back inside the shown list
+  (`State.prepareFrame`).
+* `State.panelSelect`: a selection that keeps the view of the wheel when its row is drawn.
 -/
 
 namespace Ideil.UI.PxPanel
@@ -50,11 +53,11 @@ inductive DRow
   | file (path : System.FilePath) (n first : Nat)
   /-- An item of the tab's list, by index `i`. -/
   | item (i : Nat)
-  /-- The row after the hits of a truncated search; `n` is its index in the list. -/
+  /-- The row after the hits of a truncated search. `n` is its index in the list. -/
   | more (n : Nat)
 deriving Inhabited, BEq
 
-/-- The tab's items as display rows (files grouped for Search / References). -/
+/-- The items of the tab as shown rows (files grouped for Search and References). -/
 def drows (s : State) : Array DRow := Id.run do
   let pn := s.panel
   let paths : Array System.FilePath := match pn.tab with
@@ -82,35 +85,39 @@ def drows (s : State) : Array DRow := Id.run do
   if pn.tab == .search && pn.search.truncated then out := out.push (.more paths.size)
   return out
 
-/-- The number of items in the current panel tab's list (a truncated search counts one extra); 0
-for a tab without a list. -/
+/-- The number of items in the list of the current panel tab. A truncated search counts one more
+item. A tab without a list gives 0. -/
 def itemCount (s : State) : Nat := match s.panel.tab with
   | .search => s.panel.search.hits.size + (if s.panel.search.truncated then 1 else 0)
   | .references =>
     s.panel.refs.size | .sorries => s.panel.sorryRows.size | .audit => s.panel.auditRows.size
   | _ => 0
 
-/-- Whether the current panel tab is drawn as a list (Search once it has a hit, also while it
-runs; References, Sorries, Audit). -/
+/-- The current panel tab is drawn as a list. These tabs are lists:
+
+* Search, when it has a hit, also when it runs;
+* References, Sorries and Audit. -/
 def isList (s : State) : Bool :=
   [PanelTab.search, .references, .sorries, .audit].contains s.panel.tab &&
     !(s.panel.tab == .search && s.panel.search.running.isSome && s.panel.search.hits.isEmpty)
 
-/-- The item a display row stands for. -/
+/-- The item that a shown row stands for. -/
 def DRow.item? : DRow → Option Nat
   | .file _ _ f => some f | .item i => some i | .more n => some n
 
-/-- The view the wheel set on the shown tab (`PanelState.listView`): its first display row and the
-points of it scrolled out; `none` after a selection change or on another tab. -/
+/-- The view that the wheel set on the shown tab (`PanelState.listView`): its first shown row, and
+the points of that row scrolled out. The value is `none` after a change of the selection, or on
+another tab. -/
 def view? (s : State) : Option (Nat × Nat) :=
   if !s.panel.listWheel || s.pxGeom.isNone then none else
   match s.panel.listView with
   | some (t, st, sub) => if t == s.panel.tab then some (st, sub) else none
   | none => none
 
-/-- The first display row of a window of `n` rows over `ds`: the wheel's (`view?`), else the cell
-scroll's item (its file row when it is the file's first), moved on to hold the selection unless the
-wheel moved the view last (`PanelState.listWheel`). -/
+/-- The first shown row of a window of `n` rows over `ds`. This is the row of the wheel (`view?`).
+Otherwise, it is the item of the cell scroll (its file row when it is the first item of the file).
+The row moves on to hold the selection, unless the wheel moved the view last
+(`PanelState.listWheel`). -/
 def windowStart (s : State) (n : Nat) (ds : Array DRow) : Nat :=
   match view? s with
   | some (st, _) => min st (ds.size - min ds.size n)
@@ -123,8 +130,9 @@ def windowStart (s : State) (n : Nat) (ds : Array DRow) : Nat :=
   -- after the wheel the view is the wheel's, wherever the selection is
   if sd ≥ st0 + n && !s.panel.listWheel then sd + 1 - n else st0
 
-/-- The first problem a window of `n` rows shows: the wheel's (`view?`), else the cell scroll's,
-moved on to hold the selection unless the wheel moved the view last. -/
+/-- The first problem that a window of `n` rows shows. This is the problem of the wheel (`view?`),
+otherwise the problem of the cell scroll. It moves on to hold the selection, unless the wheel moved
+the view last. -/
 def problemStart (s : State) (n : Nat) : Nat :=
   match view? s with
   | some (st, _) => min st (s.problems.size - min s.problems.size n)
@@ -132,8 +140,8 @@ def problemStart (s : State) (n : Nat) : Nat :=
   let (sel, sc) := s.panel.listPos.getD (0, 0)
   if s.panel.listWheel then sc else max sc (sel + 1 - min (sel + 1) n)
 
-/-- The points of the window's first row scrolled out above the list (the wheel's, `view?`); 0 at
-rest. -/
+/-- The points of the first row of the window scrolled out above the list (from the wheel, `view?`).
+The value is 0 at rest. -/
 def viewSub (s : State) : Nat := ((view? s).map (·.2)).getD 0
 
 end Ideil.UI.PxPanelList
@@ -141,11 +149,11 @@ end Ideil.UI.PxPanelList
 namespace Ideil.UI.State
 
 open PxPanelList in
-/-- The wheel over a list tab with pixel chrome: the window of `n` rows of 22 points moved by `d`
-points over the tab's display rows (`RowScroll.move`), kept between the top and the first row of the
-last window (with `view`, the body's height in points: the last row at its bottom); the cell list's
-first item follows (the item of the first row shown), the selection
-stays where it is. -/
+/-- The wheel over a list tab with pixel chrome. The window of `n` rows of 22 points moves by `d`
+points over the shown rows of the tab (`RowScroll.move`). It stays between the top and the first row
+of the last window. With `view`, the height of the body in points, the last row is at its bottom.
+The first item of the cell list follows (the item of the first shown row). The selection stays where
+it is. -/
 def panelWheelPt (s : State) (d : Int) (n : Nat) (view : Nat := 0) : PanelState :=
   let pn := s.panel
   let probs := pn.tab == .problems
@@ -165,12 +173,16 @@ def panelWheelPt (s : State) (d : Int) (n : Nat) (view : Nat := 0) : PanelState 
   pn.withListScroll sc
 
 open PxPanelList in
-/-- The list tab's selection moved to item `k` (of `n`; a body of `body` cell rows): with the
-wheel's view (`view?`) and the item's row drawn in it, any part of it with `part` (a press, which
-may also be on the row of the item's file) or the whole row otherwise (a key), only the selection
-moves and the list stays where it is drawn, as VS Code's lists keep their scroll position when a
-row in view is selected; otherwise `PanelState.select` (the window moved to hold it, the view
-dropped). -/
+/-- Moves the selection of the list tab to item `k` (of `n`, in a body of `body` cell rows).
+
+Only the selection moves, and the list stays where it is drawn, when these two conditions are true:
+
+* there is a view of the wheel (`view?`);
+* the row of the item is drawn in it. With `part` (a press, which can also be on the row of the file
+  of the item), any part of the row is sufficient. Otherwise (a key), the whole row must be drawn.
+
+This is how the lists of VS Code keep their scroll position when a row in view is selected.
+Otherwise, `PanelState.select` moves the window to hold the item, and removes the view. -/
 def panelSelect (s : State) (k n body : Nat) (part : Bool := true) : PanelState :=
   match view? s, (layout s).px with
   | some (st, sub), some p =>
@@ -192,13 +204,18 @@ def panelSelect (s : State) (k n body : Nat) (part : Bool := true) : PanelState 
   | _, _ => s.panel.select k n body
 
 open PxPanelList in
-/-- The wheel's view of the shown list tab (`PxPanelList.view?`) in its normal form against the
-list as it is now: kept between the top and the deepest position of the body (the last row at its
-bottom, `RowScroll.maxOf`), and the tab's cell scroll at the item of its first row, so that the
-rows drawn and the rows a press selects (`PxPanel.cellAt?`, the cell list from the cell scroll)
-are the same. A list that shrinks under a scrolled view (problems fixed, references answered
-again) is shown from a whole row; one that only grows keeps its view. `s` itself when there is no
-such view or nothing changes. Run before every frame (`State.prepareFrame`). -/
+/-- The view of the wheel on the shown list tab (`PxPanelList.view?`), in its normal form for the
+current list:
+
+* The view stays between the top and the deepest position of the body, with the last row at its
+  bottom (`RowScroll.maxOf`).
+* The cell scroll of the tab is at the item of its first row. Thus the drawn rows and the rows that
+  a press selects (`PxPanel.cellAt?`, the cell list from the cell scroll) are the same.
+
+A list that becomes shorter under a scrolled view (problems fixed, references answered again) is
+shown from a whole row. A list that only grows keeps its view. The value is `s` itself when there is
+no such view, or when nothing changes. This function runs before each frame (`State.prepareFrame`).
+-/
 def panelViewNorm (s : State) : State :=
   match view? s with
   | none => s

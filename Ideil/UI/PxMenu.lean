@@ -10,49 +10,57 @@ import Ideil.UI.Panel
 /-!
 # Context menus in pixels
 
-VS Code's custom menu (`docs/design/chrome.md`, "Menus"; the `.monaco-menu` styles in the
-workbench bundle): `menu.background`, a 1 point `menu.border`, `cornerRadius.large` 8, the widget
-shadow, 4 points of padding top and bottom; items 24 high with a 4 point margin each side (the
-selected one on `menu.selectionBackground`, radius 6), the title 13 points from 24 in, the key hint
-right-aligned 24 from the edge in the dim colour, a group's first row under a 1 point separator in
-`menu.separatorBackground`; a submenu's parent drawn beside it with its row
-selected, the submenu at the parent's row, overlapping its right edge by 4. A menu taller than the
-window keeps the reducer's `▲` / `▼` rows.
+The custom menu of VS Code (`docs/design/chrome.md`, "Menus"; the `.monaco-menu` styles in the
+workbench bundle):
 
-The menu opens at the cell's point the reducer anchored it to (`ContextMenu.rect`), moved left / up
-to stay in the window. Rows map to the cells of the reducer's rows (`cellAt?`); outside the boxes a
-point keeps its cell unless that cell is under a cell box (then: no cell).
+* The box has `menu.background`, a 1 point `menu.border`, `cornerRadius.large` 8, the widget shadow,
+  and 4 points of padding at the top and bottom.
+* Items are 24 high, with a 4 point margin on each side. The selected item is on
+  `menu.selectionBackground`, radius 6.
+* The title is 13 points, from 24 in. The key hint is right-aligned, 24 from the edge, in the dim
+  color.
+* The first row of a group is under a 1 point separator in `menu.separatorBackground`.
+* The parent of a submenu is drawn next to it, with its row selected. The submenu is at the row of
+  the parent, and goes 4 over its right edge.
+
+A menu that is taller than the window keeps the `▲` and `▼` rows of the reducer.
+
+The menu opens at the point of the cell to which the reducer anchored it (`ContextMenu.rect`). It
+moves left or up to stay in the window. Rows map to the cells of the rows of the reducer
+(`cellAt?`). Outside the boxes, a point keeps its cell, unless that cell is under a cell box. Then
+it has no cell.
 -/
 
 namespace Ideil.UI.PxMenu
 
 open Ideil.Term
 
-/-- The menu text size (points). -/
+/-- The text size of the menu (points). -/
 def font : Nat := 13
-/-- The height of a menu row (points), VS Code's 24. -/
+/-- The height of a menu row (points), 24 as in VS Code. -/
 def rowH : Nat := 24
-/-- The menu's padding above and below its rows and beside them (points), VS Code's 4. -/
+/-- The padding of the menu above, below and next to its rows (points), 4 as in VS Code. -/
 def pad : Nat := 4
 
-/-- One menu level as placed: the menu, its cell box, its box in points. -/
+/-- One menu level as placed: the menu, its cell box and its box in points. -/
 structure Box where
   /-- The menu this level shows. -/
   m : ContextMenu
-  /-- The level's box in cells. -/
+  /-- The box of the level in cells. -/
   cells : Rect
-  /-- The level's box in points. -/
+  /-- The box of the level in points. -/
   box : PxRect
 deriving Inhabited
 
-/-- The box's width for its items: 4 + 24 + title + 32 + keys + 24 + 4, at least 160. -/
+/-- The width of the box for its items: 4 + 24 + title + 32 + keys + 24 + 4, at least 160. -/
 def widthOf (s : State) (m : ContextMenu) : Nat :=
   let mm := s.uiMetrics
   let tw := m.items.foldl (fun a it => max a (mm.widthPt font 400 it.title)) 0
   let kw := m.items.foldl (fun a it => max a (mm.widthPt 12 400 (PxPick.macKeys it.keys))) 0
   max 160 (2 * pad + 24 + tw + (if kw > 0 then 32 + kw else 0) + 24)
 
-/-- A level's box in points from its anchor point, kept inside the window above the status area. -/
+/-- The box of a level in points, from its anchor point. It stays inside the window, above the
+status area. -/
 def place (s : State) (p : PxLayout) (m : ContextMenu) (cells : Rect) (ax ay : Nat) : Box :=
   let w := widthOf s m
   let h := 2 * pad + cells.h * rowH
@@ -60,7 +68,7 @@ def place (s : State) (p : PxLayout) (m : ContextMenu) (cells : Rect) (ax ay : N
   let maxY := p.status.y - min p.status.y (h + 2)
   { m, cells, box := ⟨min ax maxX, min ay maxY, w, h⟩ }
 
-/-- The open menu's levels: the parent (if any), then the menu. -/
+/-- The levels of the open menu: the parent (if there is one), then the menu. -/
 def boxes (s : State) (l : Layout := layout s) : Array Box := Id.run do
   let some (.contextMenu m) := s.overlay | return #[]
   let some p := l.px | return #[]
@@ -80,12 +88,12 @@ def boxes (s : State) (l : Layout := layout s) : Array Box := Id.run do
     let (ax, ay) := anchor rc
     return #[place s p m rc ax ay]
 
-/-- The point rectangle of a level's row `i` (0: the box's first row). -/
+/-- The point rectangle of row `i` of a level (0 is the first row of the box). -/
 def rowRect (b : Box) (i : Nat) : PxRect :=
     ⟨b.box.x + pad, b.box.y + pad + i * rowH, b.box.w - min b.box.w (2 * pad), rowH⟩
 
-/-- The painter of one menu level `b` in points: shadow, box, border, its rows with title and key
-hint, and the selected row (`selected`: whether this level's selection is shown). -/
+/-- The painter of one menu level `b`, in points: shadow, box, border, its rows with title and key
+hint, and the selected row. `selected` is `true` if the selection of this level is shown. -/
 def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run do
   let mm := s.uiMetrics
   let th := s.theme
@@ -144,11 +152,11 @@ def levelOps (s : State) (b : Box) (selected : Bool) : Array ChromeOp := Id.run 
         (.icon (Codicon.cp "chevron-right") (r.x + r.w - min (r.x + r.w) 20) (r.y + 4) 16 rowFg)
   return out
 
-/-- The painter of the open menu: every level's ops, parents first; empty without a menu. -/
+/-- The painter of the open menu: the ops of each level, parents first. Empty without a menu. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
     ((boxes s l).map fun b => levelOps s b true).flatten
 
-/-- The cell a point stands for while a menu is open (`none`: no menu). -/
+/-- The cell that a point stands for when a menu is open (`none` if there is no menu). -/
 def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout := layout s)
     (bs : Array Box := boxes s l) : Option (Nat × Nat) := do
   if bs.isEmpty then none
@@ -162,8 +170,8 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
     | some c => if underBox c then (s.cols, s.rows) else c
     | none => (s.cols, s.rows)
 
-/-- The named targets in points: `menu` (`menu.parent` for a parent level), and
-`menu.item:<title>` per row (with the same prefix). -/
+/-- The named targets in points: `menu` (`menu.parent` for a parent level), and `menu.item:<title>`
+for each row (with the same prefix). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let bs := boxes s l
   let mut out := #[]

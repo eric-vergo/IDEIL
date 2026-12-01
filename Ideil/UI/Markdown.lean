@@ -14,35 +14,51 @@ import Ideil.Core.Text
 /-!
 # Markdown rendering
 
-Pure. `parse` turns the lines of a Markdown file into `Block`s (ATX and setext headings,
-paragraphs, fenced and indented code, bullet / ordered lists with nesting, block quotes, rules,
-GFM tables, a paragraph that is a lone image, HTML comments skipped); the inline Markdown of a
-block is `MarkdownLex.inlines` (the highlighter's tokenizer, which also drops backslash escapes).
+Pure. `parse` turns the lines of a Markdown file into `Block`s. It knows these blocks:
 
-`render` lays the blocks out as `Infoview.Line`s (the infoview's collapsible-line model, so
-`Infoview.layoutLines` wraps them and gives the toggles and link spans per row):
+* ATX and setext headings;
+* paragraphs;
+* fenced and indented code;
+* bullet and ordered lists, with nested lists;
+* block quotes and rules;
+* GFM tables;
+* a paragraph that is a lone image.
 
-* headings: `▾ ` / `▸ ` + text in `mdHeading`, `toggle := some (.mdHeading i)` (`i` the block
-  index); a folded heading (`collapsed`) hides the blocks up to the next heading of the same or
-  a higher level;
-* paragraphs wrap at spaces (no continuation indent); lists `  • ` / `  1. ` (nested `◦`, `▪`)
-  with the marker width as continuation indent; quotes `│ ` in `mdQuote`; a rule is a row of
-  `─` in `mdRule`; fenced `lean` code goes through `Lex.scanLine` and `th.token`, other code is
-  `dim`, both indented by 2 cells; tables are aligned with `│` borders and a bold header;
-* inline: code spans in `mdCode`, `**bold**`, `*em*` (`mdEmph`: italic + its colour), links in
-  `mdLink` with a `spans` entry `kind := "link", name? := some url`; images `[image: alt]`;
-  HTML tags stripped (`<img alt=…>` shows `[image: alt]`); entities decoded.
+`parse` skips HTML comments. The inline Markdown of a block is `MarkdownLex.inlines`, the tokenizer
+of the highlighter, which also removes backslash escapes.
 
-Math: with a `MathLook` (the math preview on) the formulas `MathScan` finds (outside code spans
-and fences) are taken out before parsing, each replaced by one private-use character
-(`markMath`), and drawn back as `MathInl`s: a drawn formula as that many no-break spaces with a
-`math` span (key, the GUI lays the formula over them) and the places it may break
-(`Infoview.Line.breaks`), a rejected one as its source in the error colour, underlined, else the
-Unicode approximation (`TexUnicode.approx`); a paragraph that is one display formula is a block of
-its rows (`mathBlock`).
+`render` lays out the blocks as `Infoview.Line`s. These are the collapsible lines of the infoview,
+so `Infoview.layoutLines` wraps them and gives the toggles and link spans of each row:
 
-Blocks are separated by one blank row. `renderPlain` is the text of the wrapped rows (tests,
-the preview tab's buffer, the hover box).
+* Headings are `▾ ` or `▸ ` and the text in `mdHeading`, with `toggle := some (.mdHeading i)` (`i`
+  is the block index). A folded heading (`collapsed`) hides the blocks up to the next heading of the
+  same or a higher level.
+* Paragraphs wrap at spaces, with no continuation indent.
+* Lists use `  • ` or `  1. ` (nested lists use `◦` and `▪`), with the marker width as continuation
+  indent.
+* Quotes are `│ ` in `mdQuote`. A rule is a row of `─` in `mdRule`.
+* Fenced `lean` code goes through `Lex.scanLine` and `th.token`, and other code is `dim`. Both are
+  indented by 2 cells.
+* Tables are aligned with `│` borders and a bold header.
+* Inline, code spans are in `mdCode`, and there are `**bold**` and `*em*` (`mdEmph`: italic and its
+  color). Links are in `mdLink`, with a `spans` entry `kind := "link", name? := some url`.
+* Images show as `[image: alt]`. HTML tags are removed (`<img alt=…>` shows `[image: alt]`), and
+  entities are decoded.
+
+Math: with a `MathLook` (the math preview is on), `MathScan` finds the formulas outside code spans
+and fences. These formulas are taken out before the parse, and one private-use character replaces
+each formula (`markMath`). Each formula then comes back as a `MathInl`:
+
+* A drawn formula is that many no-break spaces with a `math` span. The span has the key, and the GUI
+  lays the formula over the spaces. The formula also has the places where it can break
+  (`Infoview.Line.breaks`).
+* A rejected formula is its source in the error color, underlined.
+* Any other formula is its Unicode approximation (`TexUnicode.approx`).
+
+A paragraph that is one display formula is a block of the rows of the formula (`mathBlock`).
+
+One blank row separates two blocks. `renderPlain` is the text of the wrapped rows, for tests, the
+buffer of the preview tab and the hover box.
 
 ## References
 
@@ -61,15 +77,17 @@ inductive Block where
   | heading (level : Nat) (inl : Array Inline)
   /-- A paragraph. -/
   | para (inl : Array Inline)
-  /-- A fenced or indented code block; `info`: the fence's first word (`lean`), `""` if none. -/
+  /-- A fenced or indented code block. `info` is the first word of the fence (`lean`), or `""` if
+  there is no word. -/
   | code (info : String) (lines : Array String)
-  /-- `items`: (nesting level, inlines). -/
+  /-- A list. `items` holds (nesting level, inlines) for each item. -/
   | list (ordered : Bool) (start : Nat) (items : Array (Nat × Array Inline))
   /-- A block quote: its paragraphs. -/
   | quote (paras : Array (Array Inline))
   /-- A horizontal rule. -/
   | rule
-  /-- A GFM table: the header cells, each column's alignment (`l`, `c`, `r` or ` `), the rows. -/
+  /-- A GFM table: the header cells, the alignment of each column (`l`, `c`, `r` or ` `) and the
+  rows. -/
   | table (header : Array (Array Inline)) (aligns : Array Char)
       (rows : Array (Array (Array Inline)))
   /-- A paragraph that is a lone image. -/
@@ -95,8 +113,8 @@ private def entity? (name : String) : Option String :=
       if n == 0 || n > 0x10FFFF then none else some (String.singleton (Char.ofNat n))
     | _ => none
 
-/-- `&amp;` `&lt;` `&gt;` `&quot;` `&apos;` `&nbsp;` (and a few more) and `&#NN;` / `&#xHH;`;
-anything else stays as written. -/
+/-- Decodes `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;` (and some more), `&#NN;` and
+`&#xHH;`. All other text stays as written. -/
 def decodeEntities (s : String) : String := Id.run do
   if !s.contains '&' then return s
   let cs := s.toList.toArray
@@ -126,7 +144,7 @@ private def isBlank (l : String) : Bool := l.toList.all fun c => c == ' ' || c =
 
 private def trimS (l : String) : String := l.trimAscii.toString
 
-/-- `#`…`######` heading: (level, text without the closing `#`s). -/
+/-- A `#`…`######` heading: (level, text without the closing `#` characters). -/
 private def atx? (l : String) : Option (Nat × String) :=
   if leadSpaces l ≥ 4 then none else
   let t := l.toList.dropWhile (fun c => c == ' ' || c == '\t')
@@ -224,7 +242,7 @@ private def alignOf (cell : String) : Char :=
   let r := t.endsWith ":"
   if l && r then 'c' else if r then 'r' else if l then 'l' else ' '
 
-/-- A paragraph's lines as a block (a lone image is an `image` block). -/
+/-- The lines of a paragraph as a block (a lone image is an `image` block). -/
 private def paraBlock (ls : Array String) : Block :=
   let text := " ".intercalate (ls.map trimS).toList
   match MarkdownLex.inlines text with
@@ -363,8 +381,8 @@ def parse (lines : Array String) : Array Block := Id.run do
 
 /-! ### Math -/
 
-/-- How the GUI draws a formula (`Infoview.MathAns`): its key, cells and rows, or the renderer's
-message. -/
+/-- How the GUI draws a formula (`Infoview.MathAns`): its key, cells and rows, or the message of the
+renderer. -/
 abbrev MathLook := Infoview.MathLook
 
 /-- One formula taken out of the text: its TeX, display or inline, its source with its delimiters,
@@ -372,7 +390,7 @@ and how the GUI draws it. -/
 structure MathInl where
   /-- The TeX source, without delimiters. -/
   tex : String
-  /-- Display math (`true`) or inline. -/
+  /-- Display math (`true`) or inline math. -/
   display : Bool
   /-- The source as written, delimiters included (a rejected formula shows it). -/
   src : String := ""
@@ -380,7 +398,7 @@ structure MathInl where
   ans : Infoview.MathAns := .pending
 deriving Inhabited
 
-/-- The first private-use code point marking formula 0 (formula `i` is `U+E000 + i`). -/
+/-- The first private-use code point, which marks formula 0. Formula `i` is `U+E000 + i`. -/
 def mathMark0 : Nat := 0xE000
 
 /-- Formula `i` of a marked line. -/
@@ -392,8 +410,8 @@ def formulas (lines : Array String) : Array Ideil.Lang.MathScan.MathSpan :=
   (Ideil.Lang.MathScan.scanLines .markdown lines).flatten.qsort fun a b =>
     a.line < b.line || (a.line == b.line && a.start < b.start)
 
-/-- Formula `sp`'s source in `lines` as written, delimiters included (the lines it spans joined
-by spaces). -/
+/-- The source of formula `sp` in `lines` as written, delimiters included. The lines that the
+formula spans are joined by spaces. -/
 def sourceOf (lines : Array String) (sp : Ideil.Lang.MathScan.MathSpan) : String :=
   let cs (i : Nat) : Array Char := (lines.getD i "").toList.toArray
   if sp.stopLine == sp.line then String.ofList ((cs sp.line).extract sp.start sp.stop).toList
@@ -403,8 +421,8 @@ def sourceOf (lines : Array String) (sp : Ideil.Lang.MathScan.MathSpan) : String
     let last := String.ofList ((cs sp.stopLine).extract 0 sp.stop).toList
     " ".intercalate (first :: mid ++ [last])
 
-/-- `lines` with formula `i` of `fs` replaced by the mark `U+E000 + i` (a formula over lines joins
-them: its first line keeps the text after its end). -/
+/-- `lines`, with the mark `U+E000 + i` in place of formula `i` of `fs`. A formula over more than
+one line joins the lines: its first line keeps the text after its end. -/
 def markMath (lines : Array String) (fs : Array Ideil.Lang.MathScan.MathSpan) :
     Array String := Id.run do
   let mut out : Array String := #[]
@@ -444,7 +462,7 @@ structure LB where
   spans : Array (Nat × Nat × SpanRef) := #[]
   /-- The codepoints so far. -/
   off : Nat := 0
-  /-- The places inside formula spans before which a formula may break (`Infoview.Line.breaks`). -/
+  /-- The places inside formula spans before which a formula can break (`Infoview.Line.breaks`). -/
   breaks : Array Nat := #[]
 deriving Inhabited
 
@@ -462,9 +480,12 @@ private def imgAlt? (h : String) : Option String :=
   | _ :: rest :: _ => some ((rest.splitOn "\"").headD "")
   | _ => some ""
 
-/-- Formula `m` inline: its cells as no-break spaces under a `math` span once drawn (with the
-places it may break), its source in `fail`'s colour, underlined, when it was rejected, else its
-approximation. -/
+/-- Formula `m` inline. These are the cases:
+
+* A drawn formula: its cells as no-break spaces under a `math` span, with the places where it can
+  break.
+* A rejected formula: its source in the color of `fail`, underlined.
+* Any other formula: its approximation. -/
 def LB.math (b : LB) (m : MathInl) (base fail : Style) : LB :=
   match m.ans with
   | .drawn key n _ br =>
@@ -477,8 +498,8 @@ def LB.math (b : LB) (m : MathInl) (base fail : Style) : LB :=
   | .failed _ => b.add m.src { base with fg := fail.fg, underline := true }
   | .pending => b.add (Ideil.Lang.TexUnicode.approx m.tex) { base with italic := false }
 
-/-- Text that may hold formula marks (`markMath`); a rejected formula's source in `fail`'s colour,
-underlined. -/
+/-- Text that can hold formula marks (`markMath`). The source of a rejected formula is in the color
+of `fail`, underlined. -/
 def LB.textMath (b : LB) (s : String) (base : Style) (fm : Array MathInl) (fail : Style := {}) :
     LB := Id.run do
   if fm.isEmpty || !s.any (mathIdx? · |>.isSome) then return b.add (decodeEntities s) base
@@ -493,8 +514,8 @@ def LB.textMath (b : LB) (s : String) (base : Style) (fm : Array MathInl) (fail 
     | none => run := run.push c
   return b.add (decodeEntities run) base
 
-/-- Append the inlines `xs` on `base` (block index `blk` for the link spans; `fm` the formulas the
-marks stand for). -/
+/-- Appends the inlines `xs` on `base`. The link spans use the block index `blk`, and `fm` holds the
+formulas that the marks stand for. -/
 partial def LB.inl (b : LB) (th : Theme) (base : Style) (blk : Nat) (xs : Array Inline)
     (fm : Array MathInl := #[]) : LB :=
   xs.foldl (init := b) fun b x =>
@@ -560,7 +581,8 @@ def leanSegs (th : Theme) (st : Lex.State) (line : String) : Array (String × St
 
 private abbrev pad := Ideil.Core.Text.spaces
 
-/-- The lines of block `b` (index `bi`; `folded`: a collapsed heading). -/
+/-- The lines of block `b`, with block index `bi`. `folded` means that `b` is a collapsed heading.
+-/
 def blockLines (th : Theme) (width : Nat) (bi : Nat) (b : Block) (folded : Bool)
     (fm : Array MathInl := #[]) : Array Infoview.Line :=
   match b with
@@ -682,7 +704,7 @@ def render (text : String) (width : Nat) (th : Theme) (collapsed : Array Nat := 
       if folded then hide := some lv
   return out
 
-/-- The rows of `render` as text (trailing blanks trimmed). -/
+/-- The rows of `render` as text, with the blanks at the end of each row removed. -/
 def renderPlain (text : String) (width : Nat) : Array String :=
   Infoview.rowStrings (Infoview.layoutLines (render text width {}) width).rows
 
@@ -697,7 +719,7 @@ def rowLines (ls : Array Infoview.Line) (width : Nat) : Array Nat := Id.run do
     out := out ++ Array.replicate (Infoview.wrapLineCellsSpans ls[j] width).1.size j
   return out
 
-/-- The block index of the heading whose anchor (`slug`) is `anchor` (without `#`). -/
+/-- The block index of the heading with the anchor (`slug`) `anchor`, without `#`. -/
 def anchorBlock? (text anchor : String) : Option Nat :=
   let blocks := parse (text.splitOn "\n").toArray
   (Array.range blocks.size).find? fun i =>
@@ -705,7 +727,8 @@ def anchorBlock? (text anchor : String) : Option Nat :=
     | .heading _ inl => slug (plainOf inl) == anchor.toLower
     | _ => false
 
-/-- (block index, level) of every heading of `text` (the GUI's lines under H1 / H2). -/
+/-- (block index, level) of each heading of `text`, for the lines that the GUI draws under H1 and
+H2. -/
 def headingLevels (text : String) : Array (Nat × Nat) :=
   let blocks := parse (text.splitOn "\n").toArray
   (Array.range blocks.size).filterMap fun i =>

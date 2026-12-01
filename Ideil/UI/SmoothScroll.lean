@@ -5,29 +5,36 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.Wheel
 
 /-!
-# Smooth scrolling: the ease of a scroll to its target
+# Smooth scroll: the ease of a scroll to its target
 
-With the `smoothScrolling` setting on (VS Code's `editor.smoothScrolling`; off by default), a
-mouse-wheel notch, and in the editor a key or a jump that scrolls (Page Up / Page Down, a caret
-moved off the view, Go to Line, a search hit), move the view to its target over 125 ms instead of
-at once, as VS Code's `Scrollable` with `smoothScrollDuration` 125 does; a trackpad's precise
-deltas, a press on the scroll bar, a thumb drag and a resize are not eased. The figures were
-observed in the pinned VS Code (`docs/design/scrolling.md`).
+The setting `smoothScrolling` is the `editor.smoothScrolling` of VS Code, off by default. When it is
+on, these move the view to its target over 125 ms, not at once:
 
-**The curve** is VS Code's `easeOutCubic`: at a fraction `f` of the duration the view has gone
-`1 - (1 - f)³` of the way, so it starts fast and settles. A distance of more than two and a half
-views (a jump) is composed of two such eases (`createComposed`): the first third of the time
-covers three quarters of a view from the start, the rest the last three quarters of a view into
-the target, and the middle is skipped. The positions are whole points (VS Code's integer scroll
-positions), cut toward the start; the end is the target exactly (proved:
-`IdeilProofs.UI.SmoothScroll.pos_done`).
+* a mouse-wheel notch;
+* in the editor, a key or a jump that scrolls. Examples are Page Up, Page Down, a caret moved off
+  the view, Go to Line and a search hit.
 
-**A second notch during an ease** starts a new ease from where the view is to the old target plus
-the notch, again over 125 ms (VS Code's `combine`: the wheel adds to the future position).
+This is what the `Scrollable` of VS Code does with `smoothScrollDuration` 125. IDEiL does not ease
+the precise deltas of a trackpad, a press on the scroll bar, a thumb drag and a resize. The figures
+were observed in VS Code at a fixed revision (`docs/design/scrolling.md`).
 
-The positions here are plain integers in any unit (the editor's are hundredths of a point, rounded
-to whole points by `step`); the reducer keeps the eases (`SmoothState`) and the shell's tick
-advances them (`Ideil.UI.RunSmooth`).
+**The curve** is the `easeOutCubic` of VS Code. At a fraction `f` of the duration, the view went
+`1 - (1 - f)³` of the way, so it starts fast and settles.
+
+A distance of more than two and a half views (a jump) is made of two such eases (`createComposed`).
+The first third of the time covers three quarters of a view from the start. The rest covers the last
+three quarters of a view into the target. The middle is skipped.
+
+The positions are whole points (the integer scroll positions of VS Code), cut toward the start. The
+end is exactly the target (proved: `IdeilProofs.UI.SmoothScroll.pos_done`).
+
+**A second notch during an ease** starts a new ease, from where the view is to the old target plus
+the notch. It again takes 125 ms. This is the `combine` of VS Code: the wheel adds to the future
+position.
+
+The positions here are plain integers in any unit. The positions of the editor are hundredths of a
+point, rounded to whole points by `step`. The reducer keeps the eases (`SmoothState`), and the tick
+of the shell advances them (`Ideil.UI.RunSmooth`).
 
 ## Main definitions
 
@@ -38,25 +45,26 @@ advances them (`Ideil.UI.RunSmooth`).
 
 ## References
 
-The duration, the curve and the composition are ported (logic, not text) from Code-OSS,
+The duration, the curve and the composition are ported (the logic, not the text) from Code-OSS:
 `src/vs/base/common/scrollable.ts` (`SmoothScrollingOperation`, `createEaseOutCubic`,
 `createComposed`) and `src/vs/base/browser/ui/scrollbar/scrollableElement.ts`
-(`mouseWheelSmoothScroll`, `isPhysicalMouseWheel`); Copyright (c) 2015 - present Microsoft
-Corporation, MIT licence (`docs/THIRD-PARTY.md`, "VS Code layout and scrolling logic (ported)").
+(`mouseWheelSmoothScroll`, `isPhysicalMouseWheel`). Copyright (c) 2015 - present Microsoft
+Corporation, MIT license (`docs/THIRD-PARTY.md`, "VS Code layout and scrolling logic (ported)").
 -/
 
 namespace Ideil.UI.SmoothScroll
 
 open Ideil.Term
 
-/-- An ease's duration in milliseconds: VS Code's `smoothScrollDuration` with smooth scrolling
-on. -/
+/-- The duration of an ease in milliseconds: the `smoothScrollDuration` of VS Code with smooth
+scroll on. -/
 def durationMs : Nat := 125
 
 /-- A distance of more than this many views, in tenths, eases as two parts (VS Code: 2.5). -/
 def composeViews : Nat := 25
 
-/-- The share of the time the first part of a composed ease takes, in hundredths (VS Code: 0.33). -/
+/-- The share of the time that the first part of a composed ease takes, in hundredths (VS Code:
+0.33). -/
 def cutPct : Nat := 33
 
 /-- The cubic ease-out at `t` of `d` (clamped to `d`), as a fraction in parts of `d³`:
@@ -81,22 +89,22 @@ structure Ease where
   t0 : Nat
   /-- How long it takes (ms). -/
   dur : Nat := durationMs
-  /-- The view's height in the positions' unit (0: never composed). -/
+  /-- The height of the view in the unit of the positions (0: never composed). -/
   view : Nat := 0
 deriving Repr, BEq, Inhabited
 
 namespace Ease
 
-/-- Whether the ease is over at `now`. -/
+/-- The ease is over at `now`. -/
 def over (e : Ease) (now : Nat) : Bool := now ≥ e.t0 + e.dur
 
 /-- One cubic ease-out from `a` to `b` at `t` of `d`. -/
 def part (a b : Int) (t d : Nat) : Int := lerp a b (outCubic t d) (max d 1 ^ 3)
 
-/-- The position at `now`: the target once the ease is over; before, the cubic ease-out of the
-time gone, or, over more than `composeViews` tenths of a view, the composed ease (three quarters
-of a view from the start in the first `cutPct` of the time, then from three quarters of a view
-before the target to it). -/
+/-- The position at `now`. When the ease is over, this is the target. Before that, it is the cubic
+ease-out of the time gone. Over more than `composeViews` tenths of a view, it is the composed ease.
+This is three quarters of a view from the start in the first `cutPct` of the time. Then it is from
+three quarters of a view before the target to the target. -/
 def pos (e : Ease) (now : Nat) : Int :=
   if e.over now then e.target else
   let t := now - min now e.t0
@@ -111,62 +119,69 @@ def pos (e : Ease) (now : Nat) : Int :=
   if t < cut then part e.start stop1 t cut
   else part stop2 e.target (t - cut) (e.dur - min e.dur cut)
 
-/-- A new ease from the position `cur` to `target`, starting at `now` with the same duration and
-view (VS Code's `combine`: a notch during an ease adds to its target and starts again from where
-the view is). -/
+/-- A new ease from the position `cur` to `target`, which starts at `now` with the same duration and
+view. This is the `combine` of VS Code: a notch during an ease adds to its target, and starts again
+from where the view is. -/
 def retarget (e : Ease) (cur target : Int) (now : Nat) : Ease :=
   { e with start := cur, target, t0 := now }
 
 end Ease
 
-/-- An eased wheel scroll of a surface other than the focused editor: the shell posts its distance
-frame by frame as wheel events of `easedPt` points through the surface's own wheel arm (`m`, the
-notch that started it), so every surface keeps its own clamp and row rules. -/
+/-- An eased wheel scroll of a surface other than the focused editor. The shell posts its distance
+frame by frame, as wheel events of `easedPt` points. They go through the own wheel arm of the
+surface (`m`, the notch that started it). Thus each surface keeps its own clamp and row rules. -/
 structure WheelRun where
   /-- The surface that took the notch. -/
   sf : Wheel.Surface
-  /-- The notch's event (its point, its modifiers): the template of the posted events. -/
+  /-- The event of the notch (its point, its modifiers): the template of the posted events. -/
   m : Mouse
-  /-- The ease of the distance from 0 to the run's whole distance, in points. -/
+  /-- The ease of the distance from 0 to the whole distance of the run, in points. -/
   ease : Ease
   /-- The points posted so far. -/
   posted : Int := 0
-  /-- What the surface showed when the notch came (`State.surfaceOwner`: the document of an
-  editor or of the infoview, the panel's tab): the run ends when the surface shows another. -/
+  /-- What the surface showed when the notch came (`State.surfaceOwner`: the document of an editor
+  or of the infoview, or the tab of the panel). The run ends when the surface shows something else.
+  -/
   owner : String := ""
 deriving Repr, Inhabited
 
-/-- The focused editor's ease: its scroll position in hundredths of a point, set frame by frame;
-`group` and `path` name the document it belongs to (a tab closed before it moves the tab's index,
-not the ease), `last` the position the ease set last (another change of the position, a press or a
-resize, ends the ease). -/
+/-- The ease of the focused editor: its scroll position in hundredths of a point, set frame by
+frame.
+
+* `group` and `path` name the document to which it belongs. A tab closed before it moves the index
+  of the tab, not the ease.
+* `last` is the position that the ease set last. Another change of the position, a press or a
+  resize, ends the ease. -/
 structure EditorRun where
-  /-- The ease of the scroll position (hundredths of a point; whole points between the ends). -/
+  /-- The ease of the scroll position (hundredths of a point, with whole points between the ends).
+  -/
   ease : Ease
   /-- The editor group. -/
   group : Nat
-  /-- The document's path (one tab per path in a group). -/
+  /-- The path of the document (one tab for each path in a group). -/
   path : System.FilePath
   /-- The position the ease set last. -/
   last : Nat
 deriving Repr, Inhabited
 
-/-- The eases in progress: the focused editor's, and the wheel runs of the other surfaces. -/
+/-- The eases in progress: the ease of the focused editor, and the wheel runs of the other surfaces.
+-/
 structure SmoothState where
-  /-- The focused editor's ease. -/
+  /-- The ease of the focused editor. -/
   editor? : Option EditorRun := none
-  /-- The other surfaces' wheel runs, one per surface. -/
+  /-- The wheel runs of the other surfaces, one for each surface. -/
   runs : Array WheelRun := #[]
-  /-- The clock of the tick that began the shell's batch of events, while the eases wait to be
-  advanced after the batch (`State.easeFrame`): the batch's presses meet what was drawn. -/
+  /-- The clock of the tick that began the batch of events of the shell, when the eases wait to be
+  advanced after the batch (`State.easeFrame`). Thus the presses of the batch meet what was drawn.
+  -/
   due : Option Nat := none
 deriving Repr, Inhabited
 
-/-- Whether an ease is in progress (the shell then draws every refresh). -/
+/-- An ease is in progress (the shell then draws each refresh). -/
 def SmoothState.active (st : SmoothState) : Bool := st.editor?.isSome || !st.runs.isEmpty
 
-/-- The editor's position at `now` from an ease in hundredths of a point: the target once over,
-else the eased distance cut to whole points from the start. -/
+/-- The position of the editor at `now` from an ease, in hundredths of a point. When the ease is
+over, this is the target. Otherwise, it is the eased distance cut to whole points from the start. -/
 def step (e : Ease) (now : Nat) : Int :=
   if e.over now then e.target else
   let p := e.pos now

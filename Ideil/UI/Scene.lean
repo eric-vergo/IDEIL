@@ -16,52 +16,56 @@ import Ideil.UI.Paint.Types
 import Ideil.UI.Panel
 
 /-!
-# The theme designer's sample scenes
+# The sample scenes of the theme designer
 
-Ten built-in whole-app states that the theme designer previews and measures: built without IO from
-the `State` record defaults, the same for everyone, frozen in time (no clock, no pointer, no fades),
-and independent of the theme. A scene is built and prepared once per (scene, size, UI metrics) and
-themed with `themed` (`State.setTheme`): re-theming a prepared scene gives the frame preparing it
-again would.
+Ten built-in states of the whole app that the theme designer previews and measures. IDEiL builds
+them without IO from the defaults of the `State` record. They are the same for each user, frozen in
+time (no clock, no pointer, no fades), and independent of the theme.
 
-- `Scene`: a scene's id, title, minimum sizes, region table and builder; `all` in `Id` order;
-- `regionsOf`: the named regions of a laid-out state (panes, overlays, editor lines), in points
-  in the GUI and in cells otherwise; `regionAt?` names a place;
-- `refSize`, `refPreview`: the size every scene is measured at, per front end, from the
-  designer's layout constants;
-- `fits`: whether the regions a scene exists for are all shown at a size (the minimum sizes are
-  where this starts to hold);
-- `notDrawn`: the slots a front end does not draw, by their position in `ThemeSlot.all`.
+A scene is built and prepared one time for each (scene, size, UI metrics), and themed with `themed`
+(`State.setTheme`). A new theme on a prepared scene gives the same frame as a new preparation.
 
-This module imports the state and the reducer's commands; the designer's state refers to scenes
-only through `Ideil/UI/Scene/Id.lean`.
+- `Scene`: the id, title, minimum sizes, region table and builder of a scene; `all` in `Id` order.
+- `regionsOf`: the named regions of a laid-out state (panes, overlays, editor lines), in points in
+  the GUI and in cells otherwise. `regionAt?` names a place.
+- `refSize`, `refPreview`: the size at which each scene is measured, for each front end, from the
+  layout constants of the designer.
+- `fits`: all the regions for which a scene exists are shown at a size. The minimum sizes are where
+  this starts to be true.
+- `notDrawn`: the slots that a front end does not draw, by their position in `ThemeSlot.all`.
+
+This module imports the state and the commands of the reducer. The state of the designer refers to
+scenes only through `Ideil/UI/Scene/Id.lean`.
 
 ## References
 
-* `docs/design/theme-designer.md`: the scene library, the reference size and the measured
-  minimum sizes.
+* `docs/design/theme-designer.md`: the scene library, the reference size and the measured minimum
+  sizes.
 -/
 
 namespace Ideil.UI.Scene
 
 open Ideil.Term
 
-/-- A built-in scene. `build` is pure, independent of the theme, and returns a state that has been
-through `prepareFrame` with the clock, the pointer, the hover delay, the fades and the caret
-frozen. -/
+/-- A built-in scene. `build` is pure and independent of the theme. It returns a state that went
+through `prepareFrame` with the clock, the pointer, the hover delay, the fades and the caret frozen.
+-/
 structure Scene where
   /-- Which scene. -/
   id : Id
   /-- The name the designer shows. -/
   title : String
-  /-- The smallest GUI window in points at which every region the scene exists for is shown under
-  the app's own layout (`fits`), per axis: the width from which the scene fits at every width up to
-  1440 at a height of 900, and the height from which it fits at every height up to 900 at a width
-  of 1440 (the default cell metrics). -/
+  /-- The smallest GUI window in points, for each axis, at which each region for which the scene
+  exists is shown. This uses the own layout of the app (`fits`).
+
+  * The width is the width from which the scene fits at each width up to 1440, at a height of 900.
+  * The height is the height from which it fits at each height up to 900, at a width of 1440.
+
+  Both use the default cell metrics. -/
   minPt : Nat × Nat
-  /-- The same in terminal cells, per axis against a 136 × 36 terminal. -/
+  /-- The same in terminal cells, for each axis, against a 136 × 36 terminal. -/
   minCells : Nat × Nat
-  /-- The region names that must be shown for the scene to show what it is for. -/
+  /-- The region names that must be shown so that the scene shows what it is for. -/
   needs : Array String
   /-- The scene at a size. -/
   build : UiMetrics → Size → State
@@ -72,19 +76,21 @@ instance : Inhabited Scene :=
 
 /-! ## Regions -/
 
-/-- The panel's region name: its active tab. -/
+/-- The region name of the panel: its active tab. -/
 def panelName (s : State) : String :=
   match s.panel.tab with
   | .build => "build" | .problems => "problems" | .references => "references"
   | .terminal => "terminal" | .search => "search" | .audit => "audit" | .scratch => "scratchpad"
   | .sorries => "sorries"
 
-/-- The named regions of a laid-out state, largest first, so that the last region containing a
-place is the most specific one (`regionAt?`). With pixel chrome the boxes are in window points:
-the cards, the panes, the editor's lines, then the overlays (find widget, completion list, hover,
-quick pick, context menu, dialog, the notification toast). Without it they are in cells: the panes,
-the editor's lines and the same overlays (the notification is the message line while it shows a
-message). -/
+/-- The named regions of a laid-out state, largest first. Thus the last region that contains a place
+is the most specific one (`regionAt?`).
+
+* With pixel chrome, the boxes are in window points: the cards, the panes, the lines of the editor,
+  then the overlays. The overlays are the find widget, completion list, hover, quick pick, context
+  menu, dialog and notification toast.
+* Without it, they are in cells: the panes, the lines of the editor and the same overlays. The
+  notification is the message line when it shows a message. -/
 def regionsOf (s : State) : Array (Paint.Box × String) := Id.run do
   let l := layout s
   let mut out : Array (Paint.Box × String) := #[]
@@ -149,7 +155,7 @@ def regionsOf (s : State) : Array (Paint.Box × String) := Id.run do
     if !s.message.isEmpty then out := add l.message "notification" out
   return out
 
-/-- The name of the most specific region containing the place `(x, y)` (points in the GUI, cells
+/-- The name of the most specific region that contains the place `(x, y)` (points in the GUI, cells
 otherwise). -/
 def regionAt? (rs : Array (Paint.Box × String)) (x y : Nat) : Option String :=
   (rs.reverse.find? fun (b, _) => b.x ≤ x && x < b.x + b.w && b.y ≤ y && y < b.y + b.h).map (·.2)
@@ -171,13 +177,13 @@ def Scene.regions (sc : Scene) (m : UiMetrics) (sz : Size) : Array (Paint.Box ×
 
 /-! ## The scenes -/
 
-/-- The GUI's default cell metrics (Menlo 12) and DPI at a window size. -/
+/-- The default cell metrics of the GUI (Menlo 12) and DPI at a window size. -/
 def defaultGeom (w h : Nat) : PxGeom :=
   { winW := w, winH := h, cellW := 722, cellH := 1800, dpi := 200 }
 
-/-- Every scene, in `Id` order. The minimum sizes are measured with `fits` on the default cell
-metrics (`defaultGeom`) and the UI metrics with icons (`LeanTests/ThScenes.lean` checks each one
-against its neighbour below). -/
+/-- Each scene, in `Id` order. The minimum sizes are measured with `fits` on the default cell
+metrics (`defaultGeom`) and the UI metrics with icons. `LeanTests/ThScenes.lean` checks each one
+against the next smaller size. -/
 def all : Array Scene := #[
   { id := .workbench, title := "Workbench", minPt := (613, 183), minCells := (100, 13),
     needs := #["explorer", "editor", "infoview", "problems", "status bar"],
@@ -207,15 +213,15 @@ def get (i : Id) : Scene := (all.find? (·.id == i)).getD all[0]!
 
 /-! ## The reference size -/
 
-/-- The designer's layout constants the preview's size is derived from: the list column's width
-in cells, and the rows of the header, the tray, the hint and the probe line under or over the
-preview. -/
+/-- The layout constants of the designer from which the size of the preview comes. These are the
+width of the list column in cells, and the rows of the header, the tray and the hint. Also the probe
+line under or over the preview. -/
 structure DesignerFrame where
-  /-- The list column, in cells (the divider beside it included). -/
+  /-- The list column, in cells (with the divider next to it). -/
   listCols : Nat := 40
-  /-- The header's rows (the toolbar and the page pills). -/
+  /-- The rows of the header (the toolbar and the page pills). -/
   headerRows : Nat := 2
-  /-- The tray's rows (seeds and the ladder). -/
+  /-- The rows of the tray (seeds and the ladder). -/
   trayRows : Nat := 4
   /-- The hint row. -/
   hintRows : Nat := 1
@@ -223,15 +229,16 @@ structure DesignerFrame where
   probeRows : Nat := 1
 deriving Repr, BEq
 
-/-- The reference window the GUI's reference size is derived in (points). -/
+/-- The reference window in which the reference size of the GUI is derived (points). -/
 def refWindow : Nat × Nat := (1440, 900)
 
-/-- The terminal's reference size: the preview of a 136 × 36 terminal. -/
+/-- The reference size of the terminal: the preview of a 136 × 36 terminal. -/
 def refCells : Nat × Nat := (96, 28)
 
-/-- The preview rectangle in window points that the designer's layout gives in the window `g`:
-the theme editor tab's area (`ThemeEditor.area`: gutter and text; the side bar shown, no infoview,
-no panel) less the list column on the left and the header, tray, hint and probe rows. -/
+/-- The preview rectangle in window points that the layout of the designer gives in the window `g`.
+This is the area of the theme editor tab, less the list column on the left and the header, tray,
+hint and probe rows. The area is `ThemeEditor.area`: gutter and text, with the side bar shown, no
+infoview and no panel. -/
 def refPreview (g : PxGeom) (f : DesignerFrame := {}) : PxRect :=
   let host := Build.start #[Build.doc "Sample.lean" ""] true
   let host := Build.atSize host { icons := true } (.px g)
@@ -246,13 +253,15 @@ def refPreview (g : PxGeom) (f : DesignerFrame := {}) : PxRect :=
     let bottom := (f.trayRows + f.hintRows + f.probeRows) * g.cellH / 100
     ⟨t.x + dx, t.y + top, t.w - min t.w dx, t.h - min t.h (top + bottom)⟩
 
-/-- The host cells the preview rectangle `r` covers whole (columns, rows) in the window `g`. -/
+/-- The host cells that the preview rectangle `r` fully covers (columns, rows) in the window `g`. -/
 def hostCells (g : PxGeom) (r : PxRect) : Nat × Nat :=
   (r.w * 100 / max g.cellW 1, r.h * 100 / max g.cellH 1)
 
-/-- The size every scene is measured at: in the GUI (`gui` the host window's geometry, its cell
-metrics kept) the preview rectangle the designer gives in a 1440 × 900 window; in the terminal
-and the GUI drawn in cells, 96 × 28 cells. -/
+/-- The size at which each scene is measured:
+
+* In the GUI, this is the preview rectangle that the designer gives in a 1440 × 900 window. `gui` is
+  the geometry of the host window, with its cell metrics kept.
+* In the terminal and in the GUI drawn in cells, this is 96 × 28 cells. -/
 def refSize (gui : Option PxGeom) : Size :=
   match gui with
   | some g =>
@@ -261,14 +270,14 @@ def refSize (gui : Option PxGeom) : Size :=
     .px { g with winW := r.w, winH := r.h }
   | none => .cells refCells.1 refCells.2
 
-/-- The scene grid: the cells scene `i` laid out at `sz` has (its own window's grid). -/
+/-- The scene grid: the cells that scene `i`, laid out at `sz`, has (the grid of its own window). -/
 def sceneGrid (i : Id) (m : UiMetrics) (sz : Size) : Nat × Nat :=
   let s := (get i).build m sz
   (s.cols, s.rows)
 
-/-- Whether every region the scene needs is shown at `sz`: present, not empty and inside the window
-(or the grid). The app places its overlays inside the window and clips them to the terminal's
-screen, so an overlay counts once it is drawn. -/
+/-- Each region that the scene must show is shown at `sz`: present, not empty and inside the window
+(or the grid). The app places its overlays inside the window, and clips them to the screen of the
+terminal. Thus an overlay counts after it is drawn. -/
 def Scene.fits (sc : Scene) (m : UiMetrics) (sz : Size) : Bool :=
   let rs := sc.regions m sz
   let (w, h) := sz.area
@@ -276,8 +285,8 @@ def Scene.fits (sc : Scene) (m : UiMetrics) (sz : Size) : Bool :=
 
 /-! ## Themes -/
 
-/-- The scene themed: `setTheme` with the colour depth `caps` on a built scene; no rebuild, no
-relex. -/
+/-- The scene themed: `setTheme` with the color depth `caps` on a built scene. There is no rebuild
+and no new lexer pass. -/
 def themed (st : State) (sp : ThemeSpec) (caps : Ansi.Caps) : State :=
   { st with caps }.setTheme sp
 

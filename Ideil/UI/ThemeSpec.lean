@@ -12,34 +12,45 @@ import Ideil.Core.KeyValue
 /-!
 # Theme specs
 
-A `ThemeSpec` is a theme as data: a `Style` per `ThemeSlot`, a name and the GUI corner radius.
-`Theme.ofSpec sp caps` builds the `Theme` structure the views draw with (the function-valued
-fields `token`, `diag`, `messageFg` become lookups; colours are quantised with `Ansi.quantize`
-for 16/256-colour terminals).
+A `ThemeSpec` is a theme as data: a `Style` for each `ThemeSlot`, a name and the GUI corner radius.
+`Theme.ofSpec sp caps` builds the `Theme` structure with which the views draw. The fields with
+function values (`token`, `diag`, `messageFg`) become lookups. Colors are quantized with
+`Ansi.quantize` for terminals with 16 or 256 colors.
 
-Presets: `darkPlus` (the terminal default; it is *projected* from `Theme.dark` by `ofTheme`, so
-`Theme.ofSpec .darkPlus {}` equals `Theme.dark` field for field), `darkPlusGui` (`Theme.gui`,
-the GUI's Dark+ chrome = `darkPlus` plus `guiOverlay`), `dark16` (`Theme.dark16`), `light`
-(VS Code Light+). Slots `Theme` has no field for take their dark values from `darkExtras`.
+The presets:
 
-`dark2026` (VS Code's **Dark 2026**, the GUI default), `darkModern` and `light2026`
-are built from the generated VS Code tables (`Ideil/UI/ThemeVsCode.lean`, `ofRows`): every slot
-has the colour VS Code shows for that role, alpha colours pre-blended onto the slot's base
-(`ThemeVsCode.blend`). `dark2026Term` is the terminal's variant (truecolour default): Dark 2026's
-token, semantic and editor-overlay colours on `darkPlus`'s structure (the terminal's own editor
-colours, reverse-video bars, the 16 ANSI colours for diagnostics). The older presets' slots
-outside the original 74 (`ThemeVsCode.Row.new`) come from VS Code's Dark+ / Light+
-(`darkPlusVsRows` / `lightPlusVsRows`), except `editor.cursor` and `terminal.ansi*`, which keep
-the GUI's own constants (`legacyGui`), so Dark+, Light+ and the 16-colour theme keep their
-colours.
+* `darkPlus`, the terminal default. It is *projected* from `Theme.dark` by `ofTheme`, so
+  `Theme.ofSpec .darkPlus {}` equals `Theme.dark` field for field.
+* `darkPlusGui` (`Theme.gui`, the Dark+ chrome of the GUI = `darkPlus` plus `guiOverlay`).
+* `dark16` (`Theme.dark16`).
+* `light` (Light+ of VS Code).
 
-Text format (`toLines` / `ofLines`, `docs/THEMES.md`): one `key = value` per line, `#` starts a
-comment line; `name = Dark+`, `radius = 6`, and per slot a style:
-`token.keyword = #569CD6 bold`, `editor.selection = fg:default bg:#264F78`,
-`chrome.status = reverse`. Colours: `#rrggbb`, `idx:N`, `std:N`, `bright:N`, `default`; a bare
-colour is the foreground; flags `bold italic underline reverse`. Unknown keys and words are
-ignored, missing slots keep the base spec's style (`darkPlus`). `ofLines (toLines sp) == sp`
-for every complete spec.
+Slots for which `Theme` has no field take their dark values from `darkExtras`.
+
+`dark2026` (the **Dark 2026** of VS Code, the GUI default), `darkModern` and `light2026` are built
+from the generated VS Code tables (`Ideil/UI/ThemeVsCode.lean`, `ofRows`). Each slot has the color
+that VS Code shows for that role. Alpha colors are blended in advance onto the base of the slot
+(`ThemeVsCode.blend`).
+
+`dark2026Term` is the variant for the terminal (the truecolor default). It puts the token, semantic
+and editor-overlay colors of Dark 2026 on the structure of `darkPlus`. That structure has the own
+editor colors of the terminal, reverse-video bars, and the 16 ANSI colors for diagnostics.
+
+For the older presets, the slots outside the original 74 (`ThemeVsCode.Row.new`) come from Dark+ and
+Light+ of VS Code (`darkPlusVsRows`, `lightPlusVsRows`). The exceptions are `editor.cursor` and
+`terminal.ansi*`, which keep the own constants of the GUI (`legacyGui`). Thus Dark+, Light+ and the
+16-color theme keep their colors.
+
+The text format (`toLines`, `ofLines`, `docs/THEMES.md`):
+
+* one `key = value` on each line, and `#` starts a comment line;
+* `name = Dark+`, `radius = 6`, and a style for each slot: `token.keyword = #569CD6 bold`,
+  `editor.selection = fg:default bg:#264F78`, `chrome.status = reverse`;
+* colors are `#rrggbb`, `idx:N`, `std:N`, `bright:N` and `default`. A bare color is the foreground.
+  The flags are `bold italic underline reverse`.
+
+Unknown keys and words are ignored. Missing slots keep the style of the base spec (`darkPlus`).
+`ofLines (toLines sp) == sp` for each complete spec.
 -/
 
 namespace Ideil.UI
@@ -50,7 +61,7 @@ open Ideil.Term
 structure ThemeSpec where
   /-- The theme's name (the Color Theme list, `name =` in the file). -/
   name : String := "Dark+"
-  /-- The slots' styles; a slot not listed has the default style. -/
+  /-- The styles of the slots. A slot that is not listed has the default style. -/
   styles : Array (ThemeSlot × Style) := #[]
   /-- The GUI decorations' corner radius in points (`radius =` in the file). -/
   radiusPx : Nat := 6
@@ -76,7 +87,8 @@ def overlay (sp : ThemeSpec) (xs : Array (ThemeSlot × Style)) : ThemeSpec :=
 def isComplete (sp : ThemeSpec) : Bool :=
   sp.styles.map (·.1) == ThemeSlot.all
 
-/-- What `Theme` (the structure) holds for a slot; `none` for the slots it has no field for. -/
+/-- What `Theme` (the structure) holds for a slot, or `none` for the slots for which it has no
+field. -/
 def themeSlot? (t : Theme) : ThemeSlot → Option Style
   | .editor => t.editor
   | .gutter => t.gutter
@@ -146,7 +158,7 @@ private def hex (v : Nat) : Color :=
 
 -- VS Code tables -> styles --------------------------------------------------------
 
-/-- The bytes of `#RRGGBB` / `#RRGGBBAA` (`none` otherwise). -/
+/-- The bytes of `#RRGGBB` or `#RRGGBBAA`, or otherwise `none`. -/
 def hexBytes? (t : String) : Option (Array Nat) :=
   match t.toList with
   | '#' :: cs =>
@@ -160,10 +172,10 @@ def hexBytes? (t : String) : Option (Array Nat) :=
     (go cs).map (·.toArray)
   | _ => none
 
-/-- A VS Code colour pre-blended onto `base` (`#RRGGBB`): with the alpha byte `a`,
-each channel is `(c·a + b·(255 − a) + 127) / 255`; an opaque colour is returned unchanged
-(upper case). The same function as `scripts/gen-theme-vscode.py`'s `blend_hex` (the generated
-`fgOut`/`bgOut` are unit-checked against it). -/
+/-- A VS Code color blended in advance onto `base` (`#RRGGBB`). With the alpha byte `a`, each
+channel is `(c·a + b·(255 − a) + 127) / 255`. An opaque color stays as it is (upper case). This is
+the same function as the `blend_hex` of `scripts/gen-theme-vscode.py` (a unit test checks the
+generated `fgOut` and `bgOut` against it). -/
 def _root_.Ideil.UI.ThemeVsCode.blend (c base : String) : String :=
   match hexBytes? c, hexBytes? base with
   | some #[r, g, b, a], some bs =>
@@ -172,7 +184,7 @@ def _root_.Ideil.UI.ThemeVsCode.blend (c base : String) : String :=
   | some #[r, g, b], _ => Ideil.Core.Hex.rgbHexUpper r g b
   | _, _ => c
 
-/-- A row's style: the blended colours (`""`: the default) and the flags. -/
+/-- The style of a row: the blended colors (`""` means the default) and the flags. -/
 def _root_.Ideil.UI.ThemeVsCode.Row.style (r : ThemeVsCode.Row) : Style :=
   let col (h : String) : Color := match hexBytes? h with
     | some #[x, y, z] => .rgb x.toUInt8 y.toUInt8 z.toUInt8
@@ -187,14 +199,14 @@ def _root_.Ideil.UI.ThemeVsCode.rowOf? (rows : Array ThemeVsCode.Row) (sl : Them
     Option ThemeVsCode.Row :=
   rows.find? (·.slot == sl)
 
-/-- One colour of a table row for the docs: `—` (none), `#RRGGBB`, or `#RRGGBBAA →
-#RRGGBB` (the blended value the preset uses). -/
+/-- One color of a table row for the docs: `—` (none), `#RRGGBB`, or `#RRGGBBAA → #RRGGBB` (the
+blended value that the preset uses). -/
 def _root_.Ideil.UI.ThemeVsCode.colorCell (raw out : String) : String :=
   if raw.isEmpty then "—" else if raw.length == 9 then s!"`{raw}` → `{out}`" else s!"`{raw}`"
 
-/-- `docs/THEMES.md`'s table of a preset (one row per slot: key, VS Code keys,
-values, sources, flags); the docs hold it between `<!-- <name> table begin/end -->` markers and a
-unit test compares them, so the docs cannot drift from the presets. -/
+/-- The table of a preset in `docs/THEMES.md`, with one row for each slot: key, VS Code keys,
+values, sources and flags. The docs hold it between `<!-- <name> table begin/end -->` markers, and a
+unit test compares them. Thus the docs cannot drift from the presets. -/
 def _root_.Ideil.UI.ThemeVsCode.markdown (rows : Array ThemeVsCode.Row) : String :=
   let k (s : String) := if s.isEmpty then "—" else s!"`{s}`"
   let src (a b : String) := if a.isEmpty && b.isEmpty then "—" else
@@ -206,8 +218,9 @@ def _root_.Ideil.UI.ThemeVsCode.markdown (rows : Array ThemeVsCode.Row) : String
     s!"{ThemeVsCode.colorCell r.fg r.fgOut} | {ThemeVsCode.colorCell r.bg r.bgOut} | " ++
     s!"{if r.flags.isEmpty then "—" else r.flags} | {src r.fgSrc r.bgSrc} |\n")
 
-/-- The GUI's own constants, kept by the older presets for the slots outside the original 74
-that the backend reads: the yellow cursor and the xterm-like palette (`IdeilGui.Raylib`'s table). -/
+/-- The own constants of the GUI, which the older presets keep for the slots outside the original 74
+that the back end reads. These are the yellow cursor and the palette similar to xterm (the table of
+`IdeilGui.Raylib`). -/
 def legacyGui : ThemeSlot → Option Style
   | .cursor => some { fg := hex 0xFFC800 }
   | .ansiBlack => some { fg := hex 0x1E1E1E } | .ansiRed => some { fg := hex 0xCD3131 }
@@ -222,13 +235,14 @@ def legacyGui : ThemeSlot → Option Style
   | .ansiBrightCyan => some { fg := hex 0x29B8DB } | .ansiBrightWhite => some { fg := hex 0xFFFFFF }
   | _ => none
 
-/-- An older preset's style for a slot outside the original 74: `legacyGui`, else VS Code's
-row. -/
+/-- The style of an older preset for a slot outside the original 74: `legacyGui`, or otherwise the
+row of VS Code. -/
 def extraSlotStyle (rows : Array ThemeVsCode.Row) (sl : ThemeSlot) : Style :=
   (legacyGui sl).getD ((ThemeVsCode.rowOf? rows sl).map (·.style) |>.getD {})
 
-/-- The dark values of the slots `ofTheme` does not read off a `Theme` (`themeSlot?` gives
-`none`): VS Code Dark+'s, except the terminal panel's, which follow the panel. -/
+/-- The dark values of the slots that `ofTheme` does not read from a `Theme` (`themeSlot?` gives
+`none`). These are the values of Dark+ of VS Code, except the values of the terminal panel, which
+follow the panel. -/
 def darkExtras : ThemeSlot → Style
   | .indentGuide => { fg := hex 0x404040 }
   | .currentLineBorder => { fg := hex 0x282828 }
@@ -253,7 +267,7 @@ def darkExtras : ThemeSlot → Style
   | .sectionHeader => {}
   | sl => extraSlotStyle ThemeVsCode.darkPlusVsRows sl
 
-/-- The same for a 16-colour terminal. -/
+/-- The same for a 16-color terminal. -/
 def extras16 : ThemeSlot → Style
   | .indentGuide | .currentLineBorder | .breadcrumbFg | .infoStale => { fg := Color.gray }
   | .borderActive | .accent => { fg := Color.blue }
@@ -276,8 +290,8 @@ def ofTheme (t : Theme) (name : String) (extras : ThemeSlot → Style := darkExt
   { name, radiusPx := t.radiusPx,
     styles := ThemeSlot.all.map fun sl => (sl, (themeSlot? t sl).getD (extras sl)) }
 
-/-- The terminal's Dark+ (`Theme.dark`: the terminal's own editor colours, the 16 ANSI
-colours for diagnostics, reverse-video bars). -/
+/-- The Dark+ of the terminal (`Theme.dark`: the own editor colors of the terminal, the 16 ANSI
+colors for diagnostics, reverse-video bars). -/
 def darkPlus : ThemeSpec := ofTheme Theme.dark "Dark+"
 
 /-- The GUI's Dark+ (`Theme.gui`): `darkPlus` with the GUI chrome (`guiOverlay`). -/
@@ -287,11 +301,11 @@ def darkPlusGui : ThemeSpec := ofTheme Theme.gui "Dark+"
 def guiOverlay : Array (ThemeSlot × Style) :=
   darkPlusGui.styles.filter fun (sl, st) => darkPlus.get? sl != some st
 
-/-- `Theme.dark16`: hand-picked ANSI token colours. -/
+/-- `Theme.dark16`: ANSI token colors picked by hand. -/
 def dark16 : ThemeSpec := ofTheme Theme.dark16 "Dark (16 colours)" extras16
 
-/-- VS Code Light+. Every slot is explicit (no terminal-default colours), so the theme reads
-the same on any terminal background. -/
+/-- Light+ of VS Code. Each slot is explicit (no terminal-default colors), so the theme reads the
+same on any terminal background. -/
 def light : ThemeSpec := { (darkPlus.overlay #[
     (.editor, { fg := hex 0x000000, bg := hex 0xFFFFFF }),
     (.gutter, { fg := hex 0x237893 }),
@@ -368,33 +382,34 @@ def light : ThemeSpec := { (darkPlus.overlay #[
     (ThemeSlot.all.filter (fun sl => ThemeVsCode.lightPlusVsRows.any fun r => r.slot == sl && r.new)
       |>.map fun sl => (sl, extraSlotStyle ThemeVsCode.lightPlusVsRows sl))) with name := "Light+" }
 
-/-- Whether VS Code draws the current line's border with the table `rows`: when the theme gives
-the line no background (or a transparent one) or defines the border itself (VS Code's
-`!lineHighlight || lineHighlight.isTransparent() || theme.defines(lineHighlightBorder)`). -/
+/-- VS Code draws the border of the current line with the table `rows`. That is, the theme gives the
+line no background (or a transparent one), or defines the border itself
+(`!lineHighlight || lineHighlight.isTransparent() || theme.defines(lineHighlightBorder)` of VS
+Code). -/
 def _root_.Ideil.UI.ThemeVsCode.drawsLineBorder (rows : Array ThemeVsCode.Row) : Bool :=
   let bg := ((ThemeVsCode.rowOf? rows .currentLineBg).map (·.bg)).getD ""
   let src := ((ThemeVsCode.rowOf? rows .currentLineBorder).map (·.fgSrc)).getD ""
   bg.isEmpty || bg.length == 9 && bg.endsWith "00" || src != "reg"
 
-/-- A complete spec from a generated VS Code table (a slot without a row: `{}`); the current
-line's border unset where VS Code does not draw it (`ThemeVsCode.drawsLineBorder`). -/
+/-- A complete spec from a generated VS Code table (a slot without a row gets `{}`). The border of
+the current line is unset where VS Code does not draw it (`ThemeVsCode.drawsLineBorder`). -/
 def ofRows (name : String) (rows : Array ThemeVsCode.Row) : ThemeSpec :=
   { name, radiusPx := 6,
     styles := ThemeSlot.all.map fun sl =>
       if sl == .currentLineBorder && !ThemeVsCode.drawsLineBorder rows then (sl, {}) else
       (sl, ((ThemeVsCode.rowOf? rows sl).map (·.style)).getD {}) }
 
-/-- VS Code's Dark 2026 (`2026-dark.json`), the GUI default. -/
+/-- The Dark 2026 of VS Code (`2026-dark.json`), the GUI default. -/
 def dark2026 : ThemeSpec := ofRows "Dark 2026" ThemeVsCode.dark2026Rows
 
-/-- VS Code's Dark Modern (`dark_modern.json`). -/
+/-- The Dark Modern of VS Code (`dark_modern.json`). -/
 def darkModern : ThemeSpec := ofRows "Dark Modern" ThemeVsCode.darkModernRows
 
-/-- VS Code's Light 2026 (`2026-light.json`). -/
+/-- The Light 2026 of VS Code (`2026-light.json`). -/
 def light2026 : ThemeSpec := ofRows "Light 2026" ThemeVsCode.light2026Rows
 
-/-- The slots the terminal's Dark 2026 takes from `dark2026` (colours that sit on
-the editor text; the bars, borders, popups and diagnostics keep `darkPlus`'s terminal styles). -/
+/-- The slots that the Dark 2026 of the terminal takes from `dark2026`: the colors on the editor
+text. The bars, borders, popups and diagnostics keep the terminal styles of `darkPlus`. -/
 def termOverlaySlots : Array ThemeSlot := #[
   .selection, .trailingWsBg, .bracketMatchBg, .findMatchBg, .findCurrentBg, .abbrevFg, .indentGuide,
   .tokKeyword, .tokHashCommand, .tokComment, .tokDocComment, .tokString, .tokInterp, .tokChar,
@@ -408,19 +423,21 @@ def dark2026Term : ThemeSpec :=
   { darkPlus.overlay (termOverlaySlots.map fun sl => (sl, dark2026.get? sl |>.getD {})) with
     name := "Dark 2026" }
 
-/-- The slot's style; `darkPlus`'s when the spec has none. -/
+/-- The style of the slot, or the style of `darkPlus` when the spec has none. -/
 def get (sp : ThemeSpec) (sl : ThemeSlot) : Style :=
   (sp.get? sl).getD ((darkPlus.get? sl).getD {})
 
-/-- `darkPlus`'s style of each slot, at the slot's `ThemeSlot.index` (computed once). -/
+/-- The style of each slot of `darkPlus`, at the `ThemeSlot.index` of the slot (calculated one
+time). -/
 def darkPlusTable : Array Style :=
   let n := ThemeSlot.all.foldl (fun m sl => max m (sl.index + 1)) 0
   ThemeSlot.all.foldl (init := Array.replicate n {}) fun t sl =>
     t.set! sl.index ((darkPlus.get? sl).getD {})
 
-/-- Every slot's style at its `ThemeSlot.index` (`table sp` at `sl.index` is `sp.get sl`): built in
-one pass over the spec's styles, so that a pass asking many slots costs one lookup each instead of
-a scan of the styles each. The first style a slot has wins, as `get?` finds it. -/
+/-- The style of each slot at its `ThemeSlot.index` (`table sp` at `sl.index` is `sp.get sl`). It is
+built in one pass over the styles of the spec. Thus a pass that asks for many slots costs one lookup
+each, instead of one scan of the styles each. The first style that a slot has wins, as `get?` finds
+it. -/
 def table (sp : ThemeSpec) : Array Style :=
   sp.styles.foldr (init := darkPlusTable) fun (sl, st) t => t.set! sl.index st
 
@@ -433,7 +450,7 @@ def complete (sp : ThemeSpec) : ThemeSpec :=
 
 -- Text format -------------------------------------------------------------------------------
 
-/-- A colour in the text format (`#rrggbb`, `idx:N`, `std:N`, `bright:N`, `default`). -/
+/-- A color in the text format (`#rrggbb`, `idx:N`, `std:N`, `bright:N`, `default`). -/
 def colorStr : Color → String
   | .default => "default"
   | .std n => s!"std:{n}"
@@ -457,7 +474,7 @@ def parseColor? (t : String) : Option Color :=
     | ["idx", n] => (n.toNat?.filter (· < 256)).map .idx
     | _ => none
 
-/-- `#569CD6 bold`, `fg:default bg:#264F78`, `reverse`; `default` for the empty style. -/
+/-- `#569CD6 bold`, `fg:default bg:#264F78` or `reverse`, and `default` for the empty style. -/
 def styleStr (st : Style) : String :=
   let fg := if st.fg != .default then [colorStr st.fg]
     else if st.bg != .default then ["fg:default"] else []
@@ -467,7 +484,7 @@ def styleStr (st : Style) : String :=
   let parts := fg ++ bg ++ flags
   if parts.isEmpty then "default" else " ".intercalate parts
 
-/-- Inverse of `styleStr`; unknown words are ignored. -/
+/-- The inverse of `styleStr`. Unknown words are ignored. -/
 def parseStyle (t : String) : Style :=
   (t.splitOn " ").foldl (init := {}) fun st w =>
     match w with
@@ -486,8 +503,8 @@ def parseStyle (t : String) : Style :=
       else match parseColor? w with
         | some c => { st with fg := c } | none => st
 
-/-- `parseStyle` that refuses the whole value when a word is not a flag or a
-valid colour (the slot then keeps its old style). -/
+/-- `parseStyle` that refuses the whole value when a word is not a flag or a valid color. Then the
+slot keeps its old style. -/
 def parseStyle? (t : String) : Option Style :=
   (t.splitOn " ").foldlM (init := ({} : Style)) fun st w =>
     match w with
@@ -526,9 +543,9 @@ def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
         | none => sp
     | none => sp
 
-/-- `ofLines` that also returns the (1-based) numbers of the lines it ignored:
-no `=`, an unknown key, a bad `radius`, a style with an unknown word or a bad colour (that slot
-keeps `base`'s style). -/
+/-- `ofLines` that also returns the (1-based) numbers of the lines that it ignored. These are lines
+with no `=`, an unknown key, a bad `radius`, or a style with an unknown word or a bad color. Such a
+slot keeps the style of `base`. -/
 def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
   (Ideil.Core.KeyValue.dropBom ls).zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad)
     (l, i) =>
@@ -548,7 +565,7 @@ def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec
 def ofTextReport (t : String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
   ofLinesReport (Ideil.Core.KeyValue.lines t) base
 
-/-- `toLines` as one string (the file's contents), newline-terminated. -/
+/-- `toLines` as one string (the contents of the file), with a newline at the end. -/
 def toText (sp : ThemeSpec) : String := Ideil.Core.KeyValue.render (toLines sp)
 
 /-- The spec of a theme file's text (a line with a bad value is ignored as a whole). -/
@@ -564,7 +581,7 @@ end ThemeSpec
 
 namespace Theme
 
-/-- The `Theme` for a spec on a terminal with `caps` (truecolour `{}`: colours unchanged). -/
+/-- The `Theme` for a spec on a terminal with `caps` (truecolor `{}`: the colors do not change). -/
 def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
   let q (st : Style) : Style :=
     if caps.full then
@@ -658,9 +675,9 @@ def ofSpec (sp : ThemeSpec) (caps : Ansi.Caps := {}) : Theme :=
 
 end Theme
 
-/-- A theme with explicit editor colours (`light`) paints them into every cell left at the
-terminal default, so no pane shows the terminal's (or the GUI's dark) background. A no-op for
-`editor := {}` (the Dark+ presets). -/
+/-- A theme with explicit editor colors (`light`) paints them into each cell left at the terminal
+default. Thus no pane shows the background of the terminal (or the dark background of the GUI). For
+`editor := {}` (the Dark+ presets), this does nothing. -/
 def _root_.Ideil.Term.Screen.fillDefaults (scr : Screen) (base : Style) : Screen :=
   if base.fg == .default && base.bg == .default then scr else
   { scr with cells := scr.cells.map fun row => row.map fun c =>
@@ -670,9 +687,9 @@ def _root_.Ideil.Term.Screen.fillDefaults (scr : Screen) (base : Style) : Screen
           fg := if st.fg == .default then base.fg else st.fg
           bg := if st.bg == .default then base.bg else st.bg } } }
 
-/-- The slot a lexer / semantic kind is drawn with: the inverse of `ThemeSpec.themeSlot?`'s
-`t.token kind` rows (unit-checked against `Theme.token`). Exhaustive, no wildcard: a new
-`Lex.Kind` must name its slot here. -/
+/-- The slot with which a lexer or semantic kind is drawn: the inverse of the `t.token kind` rows of
+`ThemeSpec.themeSlot?`. A unit test checks it against `Theme.token`. It is exhaustive, with no
+wildcard. A new `Lex.Kind` must name its slot here. -/
 def ThemeSlot.ofToken : Ideil.Lang.Lex.Kind → ThemeSlot
   | .text => .tokText
   | .comment => .tokComment

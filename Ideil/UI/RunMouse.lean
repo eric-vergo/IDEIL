@@ -13,25 +13,26 @@ import Ideil.UI.Panel
 /-!
 # Mouse on scrollbars, gutter, tab strip, breadcrumbs, panel and outline
 
-`State.barsMouse` is hooked in `Update.updateCore`'s mouse chain before the split editor's handler:
+`State.barsMouse` is hooked in the mouse chain of `Update.updateCore`, before the handler of the
+split editor:
 
-* **scrollbars** (`Ideil/UI/Scrollbar.lean`): a press on a thumb starts `Drag.scrollbar`, a drag
-  moves the pane (`Scrollbar.topFor`), a press in the track above / below jumps there and holds
-  the thumb (`Scrollbar.jump`, VS Code's default);
-* **gutter**: a left press on the marker cell: a diagnostic mark shows its message (and the Quick
-  Fix list when the line has fixes), the lightbulb runs Quick Fix…, a git bar opens the hunk menu
-  (`Show diff / Revert hunk / Diff with HEAD`); on a declaration mark: its status in the message
-  line, and the Problems tab on its row for `✗ ? !`;
-* **tab strip**: the wheel scrolls it, a middle press closes the tab, `‹` / `›` scroll it;
-* **breadcrumbs**: the file segment opens a menu with Reveal in Sidebar / Copy Path and the files
-  next to it;
-* **panel**: the header's `[+]` / `[⟳]` (`Panel.headerButtons`), a press on a Build row with an
-  entry jumps to it;
-* **outline**: the wheel scrolls the OUTLINE section (`State.outlineScroll?`).
+* **Scrollbars** (`Ideil/UI/Scrollbar.lean`): a press on a thumb starts `Drag.scrollbar`, and a drag
+  moves the pane (`Scrollbar.topFor`). A press in the track above or below the thumb jumps there and
+  holds the thumb (`Scrollbar.jump`, the default of VS Code).
+* **Gutter**: a left press on the marker cell. A diagnostic mark shows its message (and the Quick
+  Fix list when the line has fixes). The lightbulb runs Quick Fix…. A git bar opens the hunk menu
+  (`Show diff / Revert hunk / Diff with HEAD`). On a declaration mark, the press shows its status in
+  the message line. For `✗ ? !`, it also opens the Problems tab on its row.
+* **Tab strip**: the wheel scrolls it, a middle press closes the tab, and `‹` and `›` scroll it.
+* **Breadcrumbs**: the file segment opens a menu with Reveal in Sidebar, Copy Path and the files
+  next to it.
+* **Panel**: the `[+]` and `[⟳]` of the header (`Panel.headerButtons`). A press on a Build row with
+  an entry jumps to the entry.
+* **Outline**: the wheel scrolls the OUTLINE section (`State.outlineScroll?`).
 
-`State.hunkTreeMsg` (the `.app` chain) applies `Revert hunk` once the HEAD text arrived and takes
-the tree operations' answers (`RunTreeOps.treeMsg`). `State.barsPointer?` is the GUI pointer rule
-(`IdeilGui.Loop.shapeAt`), `State.scrollbarDecosView` the thumbs (`View.decorations`).
+`State.hunkTreeMsg` (the `.app` chain) applies `Revert hunk` after the HEAD text arrived, and takes
+the answers of the tree operations (`RunTreeOps.treeMsg`). `State.barsPointer?` is the GUI pointer
+rule (`IdeilGui.Loop.shapeAt`). `State.scrollbarDecosView` gives the thumbs (`View.decorations`).
 -/
 
 namespace Ideil.UI
@@ -46,10 +47,13 @@ namespace State
 def sbDrag? (s : State) : Option Layout.ScrollPane :=
   match s.drag with | some (.scrollbar p) => some p | _ => none
 
-/-- Scrollbar presses and drags in points, with pixel chrome and an event that carries its point:
-a press on a slider's thumb grabs it at that point, a press in its track off the thumb centres the
-thumb there and holds it (`PxScroll.press`), a drag keeps the grabbed point of the thumb under the
-pointer (`PxScroll.dragTo`), as VS Code's scroll bars do; `none`: not such an event. -/
+/-- Scrollbar presses and drags in points, with pixel chrome and an event that carries its point.
+The value `none` means that this is not such an event.
+
+* A press on the thumb of a slider grabs it at that point.
+* A press in its track outside the thumb centers the thumb there and holds it (`PxScroll.press`).
+* A drag keeps the grabbed point of the thumb under the pointer (`PxScroll.dragTo`), as the scroll
+  bars of VS Code do. -/
 def scrollbarMousePt (s : State) (m : Mouse) : Option (State × Array Cmd) := do
   let (_, y) ← m.pt
   let l := layout s
@@ -69,9 +73,9 @@ def scrollbarMousePt (s : State) (m : Mouse) : Option (State × Array Cmd) := do
     return ({ s with drag := some (.scrollbar p), sbGrab? := none, sbGrabPt? := some grab }, #[])
   | _, _, _ => none
 
-/-- Scrollbar presses and drags; `none`: not on a scrollbar. In cells (the terminal UI, a scripted
-cell event): the thumb by track rows (`Scrollbar.topFor`, `Scrollbar.jump`); with pixel chrome and
-a point, by points (`scrollbarMousePt`). -/
+/-- Scrollbar presses and drags, or `none` if the event is not on a scrollbar. In cells (the
+terminal UI, a scripted cell event), the thumb moves by track rows (`Scrollbar.topFor`,
+`Scrollbar.jump`). With pixel chrome and a point, it moves by points (`scrollbarMousePt`). -/
 def scrollbarMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || !s.scrollbarsOn then none else
   s.scrollbarMousePt m <|>
@@ -102,21 +106,21 @@ def scrollbarMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 
 /-! ### Gutter -/
 
-/-- What the gutter's marker cell of buffer `line` shows (the precedence of `View.drawEditorRow`).
--/
+/-- What the marker cell of the gutter shows for buffer `line` (with the precedence of
+`View.drawEditorRow`). -/
 inductive GutterMarker
-  /-- A diagnostic's mark (the first diagnostic on the line). -/
+  /-- The mark of a diagnostic (the first diagnostic on the line). -/
   | diag (d : Diag)
   /-- The Quick Fix lightbulb. -/
   | bulb
-  /-- The elaboration progress bar (from the line still being elaborated to the end of the
-  file; a press on it does nothing). -/
+  /-- The elaboration progress bar, from the line that Lean still elaborates to the end of the file.
+  A press on it does nothing. -/
   | progress
-  /-- A git change bar (added, modified or deleted lines; a press opens the hunk menu). -/
+  /-- A git change bar (added, modified or deleted lines). A press opens the hunk menu. -/
   | git
 deriving Repr, BEq, Inhabited
 
-/-- The marker the gutter shows on buffer `line`, `none` for a blank marker cell. -/
+/-- The marker that the gutter shows on buffer `line`, or `none` for a blank marker cell. -/
 def gutterMarker? (s : State) (line : Nat) : Option GutterMarker :=
   let diags := s.diagsOnLine line
   let bulb := s.lightbulbLine? == some line
@@ -129,8 +133,8 @@ def gutterMarker? (s : State) (line : Nat) : Option GutterMarker :=
     else if (s.cur.gitHunks.bind (Git.gutterMark · line s.buf.lineCount)).isSome then some .git
     else none
 
-/-- The gutter cell under (col, row): `(line, onMarker, onDeclMark)`; `none` off the gutter or
-below the text. -/
+/-- The gutter cell under (col, row): `(line, onMarker, onDeclMark)`. The value is `none` outside
+the gutter or below the text. -/
 def gutterCell? (s : State) (col row : Nat) : Option (Nat × Bool × Bool) :=
   let l := layout s
   if l.gutter.isEmpty || !l.gutter.contains col row || s.cur.kind != .text then none else
@@ -144,7 +148,7 @@ def gutterCell? (s : State) (col row : Nat) : Option (Nat × Bool × Bool) :=
     some (line, onMarker, onDecl)
   | _ => none
 
-/-- Whether a press at (col, row) in the gutter does something (the GUI pointer is a hand there). -/
+/-- A press at (col, row) in the gutter does something (there the GUI pointer is a hand). -/
 def gutterClickable (s : State) (col row : Nat) : Bool :=
   match s.gutterCell? col row with
   | some (line, onMarker, onDecl) =>
@@ -153,10 +157,13 @@ def gutterClickable (s : State) (col row : Nat) : Bool :=
         match s.gutterMarker? line with | some .progress => false | some _ => true | none => false)
   | none => false
 
-/-- A declaration's status in words: its name (an entry of kind `other`, what the engine found at a
-command that is no declaration, by its name alone, `declaration` when it has none), the
-elaborator's words, and the second check's words with the separator they follow (`none`: it adds
-nothing). -/
+/-- The status of a declaration in words. It has these parts:
+
+* its name. An entry of kind `other` is what the engine found at a command that is not a
+  declaration, by its name alone. Without a name, the word is `declaration`.
+* the words of the elaborator;
+* the words of the second check, with the separator before them (`none` when the second check adds
+  nothing). -/
 def declStatusParts (d : UIDeclStatus) : String × String × Option (String × String) :=
   let st := match d.status with
     | .pending =>
@@ -177,25 +184,27 @@ def declStatusParts (d : UIDeclStatus) : String × String × Option (String × S
     else if d.name.isEmpty then "declaration" else d.name
   (head, st, k)
 
-/-- The words of a declaration's status for the message line (`declStatusParts`): its name, the
-elaborator's words, then the second check's. -/
+/-- The words of the status of a declaration for the message line (`declStatusParts`). These are its
+name, the words of the elaborator, then the words of the second check. -/
 def declStatusText (d : UIDeclStatus) : String :=
   let (head, st, k) := declStatusParts d
   s!"{head}: {st}{(k.map fun (sep, w) => sep ++ w).getD ""}"
 
-/-- The short form of `declStatusText d` (`State.withMessageShort`) when the second check
-qualifies or contradicts what the elaborator reported: the declaration, then the second check's
-words, then the elaborator's ("theorem t: not checked by a second checker; no errors reported by
-Lean's elaborator"), so a cut never shows the elaborator's words alone. `none` when a second
-checker accepted the declaration, or when the second check adds nothing. -/
+/-- The short form of `declStatusText d` (`State.withMessageShort`), when the second check qualifies
+or contradicts what the elaborator reported. It gives the declaration, then the words of the second
+check, then the words of the elaborator. An example is "theorem t: not checked by a second checker;
+no errors reported by Lean's elaborator". Thus a cut never shows the words of the elaborator alone.
+
+The value is `none` when a second checker accepted the declaration, or when the second check adds
+nothing. -/
 def declStatusShort? (d : UIDeclStatus) : Option String := do
   if d.kernel == .verified then none
   let (head, st, k) := declStatusParts d
   let (_, w) ← k
   return s!"{head}: {w}; {st}"
 
-/-- A press on a declaration mark: its status (with `declStatusShort?` as its short form); for
-`✗ ? !` also the Problems tab on its row. -/
+/-- A press on a declaration mark shows its status (with `declStatusShort?` as its short form). For
+`✗ ? !`, it also opens the Problems tab on its row. -/
 def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
   match Chrome.declShown s line with
   | none => (s, #[])
@@ -214,7 +223,8 @@ def declMarkPress (s : State) (line : Nat) : State × Array Cmd :=
       | none => (s, #[])
     else (s, #[])
 
-/-- Left presses on the gutter's marks; `none`: a plain gutter press (the cursor goes there). -/
+/-- Left presses on the marks of the gutter. `none` means a plain gutter press (the cursor goes
+there). -/
 def gutterMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left ||
@@ -241,19 +251,19 @@ def gutterMouse (run : Command → State → State × Array Cmd) (s : State) (m 
 
 /-! ### Tab strip -/
 
-/-- The first tab the strip shows. -/
+/-- The first tab that the strip shows. -/
 def tabFirstShown (s : State) : Nat :=
   let (_, _, items) := s.tabBarItems (layout s).tabBar.w
   (items[0]?.map (·.1)).getD 0
 
-/-- Scroll the strip by `d` tabs (the active tab may leave the view). -/
+/-- Scrolls the strip by `d` tabs. It is possible that the active tab leaves the view. -/
 def tabStripScroll (s : State) (d : Int) : State :=
   let n := s.docs.size
   if n ≤ 1 then s else
   let f := Int.toNat (max 0 (min (Int.ofNat (n - 1)) (Int.ofNat s.tabFirstShown + d)))
   { s with tabFirst? := some (f, s.active) }
 
-/-- The strip's `‹` / `›` cells under column `col` (`some true`: `‹`). -/
+/-- The `‹` or `›` cells of the strip under column `col` (`some true` is `‹`). -/
 def tabArrowAt (s : State) (col row : Nat) : Option Bool :=
   let r := (layout s).tabBar
   if r.isEmpty || row != r.y then none else
@@ -262,11 +272,11 @@ def tabArrowAt (s : State) (col row : Nat) : Option Bool :=
   else if more && col + 1 == r.x + r.w then some false
   else none
 
-/-- Move tab `i` to position `j` in the focused group (`RunSplit.reorderTabRaw`; the drag's release
-does it). -/
+/-- Moves tab `i` to position `j` in the focused group (`RunSplit.reorderTabRaw`). The release of
+the drag does this. -/
 def reorderTab (s : State) (i j : Nat) : State := s.reorderTabRaw i j
 
-/-- The wheel, a middle press and `‹` / `›` on the focused group's tab strip. -/
+/-- The wheel, a middle press, and `‹` and `›` on the tab strip of the focused group. -/
 def tabStripMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
@@ -290,12 +300,13 @@ def tabStripMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 
 /-! ### Breadcrumbs -/
 
-/-- The files next to `p` in the tree's listing of its directory (`none`: not listed yet). -/
+/-- The files next to `p` in the listing of its directory in the tree (`none` if the directory is
+not listed yet). -/
 def siblingFiles? (s : State) (p : System.FilePath) : Option (Array System.FilePath) :=
   (p.parent.bind fun d => s.tree.node? (Path.normPath d)).bind fun n =>
     n.children.map fun cs => (cs.filter (!·.isDir)).map (·.path)
 
-/-- A left press on the breadcrumbs' file segment: the file menu. -/
+/-- A left press on the file segment of the breadcrumbs: the file menu. -/
 def crumbMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left ||
     m.mods.ctrl || m.mods.shift then none else
@@ -316,7 +327,7 @@ def crumbMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 
 /-! ### Panel -/
 
-/-- The header's `[+]` / `[⟳]` under column `col` (with the chrome's panel buttons). -/
+/-- The `[+]` or `[⟳]` of the header under column `col` (with the panel buttons of the chrome). -/
 def panelHeaderButtonAt (s : State) (col row : Nat) : Option Command :=
   let l := layout s
   if !s.prefs.chrome.panelButtons || l.panel.isEmpty || row != l.panel.y || col < l.panel.x then
@@ -343,10 +354,12 @@ def panelHeaderMouse (run : Command → State → State × Array Cmd) (s : State
 
 /-! ### Outline -/
 
-/-- The wheel over the OUTLINE section scrolls it: with pixel chrome by points over its 22 point
-rows (VS Code's Outline view scrolls by pixels; `State.outlineSub`), kept between the top and the
-first row of the last page (the section is a whole number of rows high); in the terminal by rows.
--/
+/-- The wheel over the OUTLINE section scrolls it.
+
+* With pixel chrome, it scrolls by points over its 22 point rows, as the Outline view of VS Code
+  scrolls by pixels (`State.outlineSub`). It stays between the top and the first row of the last
+  page, because the section is a whole number of rows high.
+* In the terminal, it scrolls by rows. -/
 def outlineMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
   let l := layout s
@@ -370,15 +383,15 @@ def outlineMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
 /-! ### The hooks -/
 
 /-- The mouse on the scrollbars, the gutter, the tab strip, the breadcrumbs, the panel header and
-the outline (see the module doc; hooked in `Update.updateCore` before the split editor's
-handler); `none`: not one of them. -/
+the outline (see the module doc). It is hooked in `Update.updateCore`, before the handler of the
+split editor. `none` means that the event is not on one of them. -/
 def barsMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   s.scrollbarMouse m <|> s.tabStripMouse m <|> s.gutterMouse run m <|> s.crumbMouse m <|>
     s.panelHeaderMouse run m <|> s.outlineMouse m
 
-/-- The shell answers handled here: the HEAD text of a pending `Revert hunk`, the tree operations.
--/
+/-- The answers of the shell that this module handles: the HEAD text of a pending `Revert hunk`, and
+the tree operations. -/
 def hunkTreeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m, s.revertHunk? with
   | .gitShown p t?, some (q, line) =>
@@ -402,8 +415,9 @@ def hunkTreeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
               s!"Hunk reverted ({s.keyOf .save} saves, {s.keyOf .undo} undoes)", cs)
   | _, _ => s.treeMsg m
 
-/-- The GUI pointer rule of this module's targets: a hand over a thumb, a gutter mark, `‹` / `›`, a
-panel header button (`some true`); `none`: not ours. -/
+/-- The GUI pointer rule for the targets of this module. A hand (`some true`) shows over a thumb, a
+gutter mark, `‹` or `›`, and a panel header button. `none` means that the point is not on one of
+these targets. -/
 def barsPointer? (s : State) (col row : Nat) : Option Bool :=
   if s.mode != .normal || s.overlay.isSome then none else
   match s.scrollbarAt col row with

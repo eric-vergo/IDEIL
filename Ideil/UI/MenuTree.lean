@@ -7,15 +7,18 @@ import Ideil.UI.ContextMenu
 /-!
 # The menu tree
 
-One table of the command menus, shared by the macOS menu bar (`IdeilGui/Menu.lean` adds the
-native `IDEiL` and `Window` menus around it) and by the terminal's `≡` button on the command
-bar, which opens the same tree as a two-level context menu (`RunMenu.openMenuBar`: the top level
-lists the menu names, a row opens its items beside it).
+One table of the command menus. Two places use it:
 
-An entry is a titled command or a separator (`""`); `tuiOnly` entries (Quit, Redraw Screen) are
-left out of the macOS bar (its app menu has Quit), GUI-only commands (`Command.guiOnly`: zoom,
-the web window) are left out of the terminal's menu, and the terminal's menu drops the
-separators (a context menu has no separator rows).
+* the macOS menu bar (`IdeilGui/Menu.lean` adds the native `IDEiL` and `Window` menus around it);
+* the `≡` button of the terminal on the command bar. This button opens the same tree as a context
+  menu with two levels (`RunMenu.openMenuBar`). The top level lists the menu names, and a row opens
+  its items next to it.
+
+An entry is a titled command or a separator (`""`). These entries are left out:
+
+* `tuiOnly` entries (Quit, Redraw Screen) are not in the macOS bar, because its app menu has Quit;
+* GUI-only commands (`Command.guiOnly`: zoom, the web window) are not in the menu of the terminal;
+* the menu of the terminal has no separators, because a context menu has no separator rows.
 
 ## References
 
@@ -26,12 +29,12 @@ namespace Ideil.UI
 
 /-- One entry of the menu tree: a titled command, or a separator (`title = ""`). -/
 structure MenuDef where
-  /-- The entry's title; `""` for a separator. -/
+  /-- The title of the entry, or `""` for a separator. -/
   title : String
-  /-- The command it runs; `none` for a separator. -/
+  /-- The command that the entry runs, or `none` for a separator. -/
   cmd : Option Command := none
-  /-- Only in the terminal's `≡` menu (the macOS app menu has Quit; Redraw Screen is a terminal
-  command). -/
+  /-- The entry is only in the `≡` menu of the terminal. The macOS app menu has Quit, and Redraw
+  Screen is a terminal command. -/
   tuiOnly : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -133,11 +136,11 @@ def names : Array String := menus.map (·.1)
 def entries (name : String) : Array MenuDef :=
   ((menus.find? (·.1 == name)).map (·.2)).getD #[]
 
-/-- The macOS bar's entries of menu `name`: without the `tuiOnly` ones. -/
+/-- The entries of menu `name` in the macOS bar, without the `tuiOnly` entries. -/
 def guiEntries (name : String) : Array MenuDef := (entries name).filter (!·.tuiOnly)
 
-/-- The terminal's (`≡`) rows of menu `name`: the separators and, in the terminal, the GUI-only
-commands dropped; in the GUI (`isGui`) the `tuiOnly` entries dropped. -/
+/-- The rows of menu `name` in the `≡` menu. The separators are removed. In the terminal, the
+GUI-only commands are also removed. In the GUI (`isGui`), the `tuiOnly` entries are removed. -/
 def items (isGui : Bool) (name : String) : Array MenuItem :=
   (entries name).filterMap fun e =>
     match e.cmd with
@@ -146,10 +149,10 @@ def items (isGui : Bool) (name : String) : Array MenuItem :=
       else some (ContextMenu.cmdItem isGui cmd e.title)
     | none => none
 
-/-- The `≡` menu's top level: one row per menu, opening it as a submenu. -/
+/-- The top level of the `≡` menu: one row for each menu, which opens that menu as a submenu. -/
 def topItems : Array MenuItem := names.map fun n => { title := n, action := .submenu n }
 
-/-- Every command in the tree (the coverage test's menu side). -/
+/-- Each command in the tree (the menu side of the coverage test). -/
 def commands : Array Command := menus.foldl (fun acc (_, es) => acc ++ es.filterMap (·.cmd)) #[]
 
 end MenuTree

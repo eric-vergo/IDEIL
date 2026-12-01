@@ -7,40 +7,56 @@ import Ideil.UI.Codicon
 import Ideil.UI.PxIcons
 
 /-!
-# The find / replace widget in pixels
+# The find and replace widget in pixels
 
-VS Code's find widget (`docs/design/chrome.md`, "Find widget"): an overlay at the top
-right of the editor (14 points in from the right: the scrollbar, 4 below its top), 419 wide, 34
-high (64 with the replace row), `editorWidget.background`, the widget shadow, radius 8
-(`.find-widget`); the replace chevron (18 wide) at the left, the find input
-(24 high, `input.background`, the focus border on the focused field) with the match-case toggle
-inside it, the match count (`1/3`), then ↑ ↓ × as 20 point icon buttons; the replace row: its input,
-Replace and Replace All. The find input holds VS Code's three toggles at its right,
-`case-sensitive`, `whole-word` and `regex`.
+The find widget of VS Code (`docs/design/chrome.md`, "Find widget"). It is an overlay at the top
+right of the editor:
 
-In a narrow editor the widget follows VS Code's `FindWidget._tryUpdateWidgetWidth` (`fit`): at
-most the editor's width less 43; the match count goes when the editor is at most 447 wide, the
-widget is 257 wide at most 378, and 170 at most 328, where ↑ ↓, the option toggles and the replace
-row's buttons go too. The find input takes what the parts right of it leave (`flex: 1`), so the
-buttons stay inside the box and the box inside its editor group.
+* The overlay is 14 points in from the right (the scrollbar), and 4 below the top of the editor.
+* It is 419 wide and 34 high (64 with the replace row), with `editorWidget.background`, the widget
+  shadow and radius 8 (`.find-widget`).
+* The replace chevron (18 wide) is at the left.
+* The find input is 24 high, with `input.background` and the focus border on the focused field. The
+  match-case toggle is inside it.
+* Then come the match count (`1/3`), and ↑ ↓ × as 20 point icon buttons.
+* The replace row has its input, Replace and Replace All.
 
-The pixel painter of `VM.Find.FindVM`: `hits` places the widget's targets, `ops` draws over them.
-The reducer's find bar stays (`Layout.find`, rows without a band): every field and button stands for
-its cell of the cell bar (`hitOf`, from `CellFind.cellHits`), the chevron is Replace
-(`toggleAction?`). -/
+The find input holds the three toggles of VS Code at its right: `case-sensitive`, `whole-word` and
+`regex`.
+
+In a narrow editor, the widget follows `FindWidget._tryUpdateWidgetWidth` of VS Code (`fit`):
+
+* The widget is at most the width of the editor less 43.
+* The match count goes away when the editor is at most 447 wide.
+* The widget is 257 wide when the editor is at most 378 wide.
+* The widget is 170 wide when the editor is at most 328 wide. Then ↑ ↓, the option toggles and the
+  buttons of the replace row also go away.
+
+The find input takes the width that the parts to its right leave (`flex: 1`). Thus the buttons stay
+inside the box, and the box stays inside its editor group.
+
+This module is the pixel painter of `VM.Find.FindVM`. `hits` places the targets of the widget, and
+`ops` draws over them. The find bar of the reducer stays (`Layout.find`, rows without a band). Each
+field and button stands for its cell of the cell bar (`hitOf`, from `CellFind.cellHits`). The
+chevron is Replace (`toggleAction?`).
+-/
 
 namespace Ideil.UI.PxFind
 
 open Ideil.Term Ideil.UI.VM Ideil.UI.VM.Find
 
-/-- The widget's text size (points). -/
+/-- The text size of the widget (points). -/
 def font : Nat := 13
 
-/-- How the widget fits an editor `edW` points wide (VS Code's `_tryUpdateWidgetWidth` without a
-minimap): its width, whether the match count is shown, and whether ↑ ↓, the option toggles and the
-replace row's buttons are (not in the collapsed widget). -/
+/-- How the widget fits an editor `edW` points wide (`_tryUpdateWidgetWidth` of VS Code, without a
+minimap). It has these values:
+
+* the width of the widget;
+* `true` if the match count is shown;
+* `true` if ↑ ↓, the option toggles and the buttons of the replace row are shown (they are not in
+  the collapsed widget). -/
 structure Fit where
-  /-- The widget's width in points. -/
+  /-- The width of the widget in points. -/
   w : Nat
   /-- The match count is shown (not in the reduced widget). -/
   count : Bool
@@ -48,16 +64,21 @@ structure Fit where
   controls : Bool
 deriving Repr, BEq
 
-/-- The widget's fit in an editor `edW` points wide: 419 wide (`FIND_WIDGET_INITIAL_WIDTH`) and at
-most `edW - 43`; without the match count (69 wide) at `edW ≤ 447`; 257 wide at `edW ≤ 378`
-(`narrow-find-widget`); 170 wide without ↑ ↓, the toggles and the replace buttons at `edW ≤ 328`
-(`collapsed-find-widget`). In an editor narrower than the widget and its 14 points from the right
-the widget runs past the editor's left edge and is cut there, as VS Code's (`editorTile`). -/
+/-- The fit of the widget in an editor `edW` points wide:
+
+* 419 wide (`FIND_WIDGET_INITIAL_WIDTH`), and at most `edW - 43`;
+* without the match count (69 wide) at `edW ≤ 447`;
+* 257 wide at `edW ≤ 378` (`narrow-find-widget`);
+* 170 wide, without ↑ ↓, the toggles and the replace buttons, at `edW ≤ 328`
+  (`collapsed-find-widget`).
+
+An editor can be narrower than the widget and its 14 points from the right. Then the widget goes
+past the left edge of the editor, and is cut there, as in VS Code (`editorTile`). -/
 def fit (edW : Nat) : Fit :=
   let w := if edW + 50 ≤ 378 then 170 else if edW ≤ 378 then 257 else min 419 (edW - min edW 43)
   { w, count := edW > 447, controls := edW + 50 > 378 }
 
-/-- The editor tile the widget sits in and is cut by (`none` without pixel geometry). -/
+/-- The editor tile that holds the widget and cuts it (`none` without pixel geometry). -/
 def editorTile (l : Layout) : Option PxRect := do
   let p ← l.px
   return p.tiles.find? (·.name == "editor") |>.map p.tileRect |>.getD p.editor
@@ -70,10 +91,11 @@ def cutTo (c r : PxRect) : Option PxRect :=
   let y2 := min (c.y + c.h) (r.y + r.h)
   if x < x2 && y < y2 then some ⟨x, y, x2 - x, y2 - y⟩ else none
 
-/-- The widget's targets in points (later entries on top): the box, the find input, the chevron, the
-replace input, then the buttons (↑ ↓ ×, the option toggles inside the find input, Replace and
-Replace All), each inside the box (`fit`: the buttons from the box's right, the find input taking
-the rest). Empty while the bar is closed or without pixel geometry. -/
+/-- The targets of the widget in points (later entries are on top). These are the box, the find
+input, the chevron, the replace input, then the buttons. The buttons are ↑ ↓ ×, the option toggles
+inside the find input, Replace and Replace All. Each target is inside the box (`fit`). The buttons
+go from the right of the box, and the find input takes the rest. Empty when the bar is closed, or
+without pixel geometry. -/
 def hits (vm : FindVM) (l : Layout) : Hits Target := Id.run do
   let some p := l.px | return #[]
   if l.find.isEmpty then return #[]
@@ -104,7 +126,7 @@ def hits (vm : FindVM) (l : Layout) : Hits Target := Id.run do
       out := out.push (.button b.button, ⟨input.x + input.w + dx, y + 33 + 6, 20, 20⟩)
   return out
 
-/-- The widget's ops over its targets `hs` (`hits`). -/
+/-- The ops of the widget over its targets `hs` (`hits`). -/
 def ops (vm : FindVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run do
   let some b := hs.get? .box | return #[]
   let some input := hs.get? .input | return #[]
@@ -166,7 +188,7 @@ def ops (vm : FindVM) (s : State) (hs : Hits Target) : Array ChromeOp := Id.run 
       out := out.push (.icon bv.icon (r.x + 2) (r.y + 2) 16 fg)
   return out.push .unclip
 
-/-- The focused field's text cursor. -/
+/-- The text cursor of the focused field. -/
 def cursor? (vm : FindVM) (s : State) (hs : Hits Target) : Option (Nat × Nat) := do
   if !vm.focused then none
   let (r, fv) ← if vm.find.active then (hs.get? .input).map (·, vm.find)
@@ -174,9 +196,12 @@ def cursor? (vm : FindVM) (s : State) (hs : Hits Target) : Option (Nat × Nat) :
   let pre := String.ofList (fv.text.toList.take fv.cursor)
   return (r.x + 4 + s.uiMetrics.widthPt font 400 pre, r.y + (r.h - min r.h 18) / 2)
 
-/-- What a target stands for in the reducer's grid: a button its cell of the cell bar (an option
-toggle on a bar too narrow for the cell buttons: the find field, which holds it), a field its first
-cell, the box and the chevron no cell. -/
+/-- What a target stands for in the grid of the reducer:
+
+* A button stands for its cell of the cell bar. On a bar too narrow for the cell buttons, an option
+  toggle stands for the find field, which holds it.
+* A field stands for its first cell.
+* The box and the chevron stand for no cell. -/
 def hitOf (vm : FindVM) (l : Layout) : Target → PointHit :=
   let ch := CellFind.cellHits vm l.find
   let rc := l.find
@@ -190,8 +215,9 @@ def hitOf (vm : FindVM) (l : Layout) : Target → PointHit :=
   | .replaceInput => .cell (rc.x + CellFind.labelW + 1) (rc.y + 1)
   | .box | .toggle => .offGrid
 
-/-- The widget's layer of the GUI hit map (`none` while closed): its targets cut to the editor
-(`cutTo`), so a press beside a very narrow editor never lands on the part of the widget cut off. -/
+/-- The layer of the widget in the GUI hit map (`none` when closed). Its targets are cut to the
+editor (`cutTo`). Thus a press next to a very narrow editor never goes to the part of the widget
+that is cut off. -/
 def layer (vm : FindVM) (l : Layout) (hs : Hits Target) : Option Layer := do
   let hs := match editorTile l with
     | some ed => hs.filterMap fun (t, r) => (cutTo ed r).map (t, ·)
@@ -199,19 +225,19 @@ def layer (vm : FindVM) (l : Layout) (hs : Hits Target) : Option Layer := do
   let box ← hs.get? .box
   return Layer.ofHits .find box hs (hitOf vm l)
 
-/-- The chevron: Replace (opens the replace row) while the replace row is closed. -/
+/-- The chevron: Replace (which opens the replace row) when the replace row is closed. -/
 def toggleAction? (vm : FindVM) (hs : Hits Target) (x y : Nat) : Option Action :=
   if !vm.showReplace && hs.at? x y == some .toggle then some (.cmd .findReplace) else none
 
-/-- The widget's frame parts for state `s` (layout `l`): its view model and targets, `none` while
-closed. -/
+/-- The frame parts of the widget for state `s` (layout `l`): its view model and targets. The value
+is `none` when the widget is closed. -/
 def frame? (s : State) (l : Layout := layout s) : Option (FindVM × Hits Target) := do
   let vm ← VM.Find.compute s
   let hs := hits vm l
   if hs.isEmpty then none
   return (vm, hs)
 
-/-- The widget's named targets in points (empty while closed). -/
+/-- The named targets of the widget in points (empty when the widget is closed). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
   ((frame? s l).map (·.2.named)).getD #[]
 

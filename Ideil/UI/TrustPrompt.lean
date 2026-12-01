@@ -13,33 +13,42 @@ import Ideil.UI.TrustPolicy
 /-!
 # The trust prompt and the restricted-mode banner
 
-The surfaces of workspace trust, drawn by IDEiL in both front ends (no native dialog):
+The surfaces of workspace trust, drawn by IDEiL in both front ends (no native dialog).
 
-* **The prompt** (`trustDialog`, `State.openTrustPrompt`): a modal `Dialog` titled
-  "Trust this folder?" whose body says that the folder can run code when IDEiL checks it and names
-  each subject (`TrustSubject`: the Lake project, the Git repository, or the Lean file, by path),
-  with **Trust** (`Command.trustGrant`: the shell records exactly those subjects) and **Stay
-  restricted**. The message line says the same in one line, so the terminal UI's message line asks
-  as well. **Stay restricted** is remembered on disk for exactly those subjects
-  (`AppJob.rememberRestricted`, `Ideil.Project.Trust.rememberRestricted`): the prompt is not shown
-  for them again, in this session or the next, while the banner still is. Esc closes the prompt for
-  this session only (`TrustView.asked`). When a subject's choice is remembered, the prompt (opened
-  by `Workspace: Manage Trust…`, the banner's **Trust…** or a refused action) says so and offers
-  **Forget Choice** (`AppJob.forgetRestricted`).
-* **The banner** (`Banner`): a row under the command bar, across the window, while a subject of
-  the workspace root or of the active Lean file is in restricted mode (`TrustView.bannerShown`):
-  the restricted-mode notice, a **Trust…** button that opens the prompt, and a `×` that closes
-  the banner for those subjects for this session (the command `Workspace: Manage Trust…` still
-  opens the prompt). The cells are drawn here (`Banner.draw`); the GUI draws the same row in
-  pixels (`Ideil.UI.PxTrust`), each control over its cells, so one mouse rule (`Banner.hitAt`)
-  serves both.
+**The prompt** (`trustDialog`, `State.openTrustPrompt?`) is a modal `Dialog` titled "Trust this
+folder?".
+
+* Its body says that the folder can run code when IDEiL checks it. It names each subject
+  (`TrustSubject`: the Lake project, the Git repository, or the Lean file, by path).
+* It has **Trust** (`Command.trustGrant`: the shell records exactly those subjects) and **Stay
+  restricted**.
+* The message line says the same in one line, so the message line of the terminal UI also asks.
+* **Stay restricted** is remembered on disk for exactly those subjects (`AppJob.rememberRestricted`,
+  `Ideil.Project.Trust.rememberRestricted`). The prompt does not show for them again, in this
+  session or the next, but the banner still shows.
+* Esc closes the prompt for this session only (`TrustView.asked`).
+* When the choice for a subject is remembered, the prompt says so, and offers **Forget Choice**
+  (`AppJob.forgetRestricted`). The prompt then opens from `Workspace: Manage Trust…`, the **Trust…**
+  of the banner, or a refused action.
+
+**The banner** (`Banner`) is a row under the command bar, across the window. It shows when a subject
+of the workspace root or of the active Lean file is in restricted mode (`TrustView.bannerShown`). It
+has these items:
+
+* the restricted-mode notice;
+* a **Trust…** button that opens the prompt;
+* a `×` that closes the banner for those subjects for this session (the command
+  `Workspace: Manage Trust…` still opens the prompt).
+
+The cells are drawn here (`Banner.draw`). The GUI draws the same row in pixels (`Ideil.UI.PxTrust`),
+with each control over its cells, so one mouse rule (`Banner.hitAt`) serves both.
 
 The reducer side (the checks, the answers, the grant) is `Ideil/UI/RunTrust.lean`.
 
 ## References
 
-* `docs/design/workspace-trust.md`; VS Code's workspace trust dialog and its
-  restricted-mode banner (`src/vs/workbench/contrib/workspace/browser/workspace.contribution.ts`).
+* `docs/design/workspace-trust.md`; the workspace trust dialog of VS Code and its restricted-mode
+  banner (`src/vs/workbench/contrib/workspace/browser/workspace.contribution.ts`).
 -/
 
 namespace Ideil.UI
@@ -60,27 +69,31 @@ def stayLabel : String := "Stay restricted"
 /-- The **Forget Choice** button's label: forget a remembered **Stay restricted**. -/
 def forgetLabel : String := "Forget Choice"
 
-/-- The subjects among `ts` whose **Stay restricted** is remembered. -/
+/-- The subjects among `ts` for which **Stay restricted** is remembered. -/
 def remembered (ts : Array TrustSubject) : Array TrustSubject := ts.filter (·.remembered)
 
 /-- What `ts` are called in one line: the names, joined (`proj`, `proj, notes.lean`). -/
 def names (ts : Array TrustSubject) : String := ", ".intercalate (ts.map (·.name)).toList
 
-/-- What the prompt says will run once the folder is trusted, beyond checking a file: Lake
-elaborates the lakefile, runs the project's `post_update` hooks when it first resolves the
-dependencies and may fetch them from the network; a file's own commands (`#eval`, `run_cmd`) and
-the `initialize` blocks of the modules it imports run as it is checked, and the project's native
-libraries and plugins are loaded; and the user's commit and stash from IDEiL run the repository's
-git hooks, as `git` in a terminal would. -/
+/-- What the prompt says will run after the folder is trusted, in addition to the check of a file:
+
+* Lake elaborates the lakefile. It runs the `post_update` hooks of the project when it first
+  resolves the dependencies, and it can download them from the network.
+* The own commands of a file (`#eval`, `run_cmd`) and the `initialize` blocks of the modules that it
+  imports run when it is checked. The native libraries and plugins of the project are loaded.
+* A commit and a stash of the user from IDEiL run the git hooks of the repository, as `git` in a
+  terminal does. -/
 def afterTrust : Array String :=
   #["After Trust, IDEiL runs its lakefile and Lean files;",
     "Lake may run its update hooks and fetch dependencies;",
     "your commits and stashes run its git hooks."]
 
-/-- The body of the prompt for subjects `ts`; `why` are optional first lines (what was refused).
-Each line fits the GUI's dialog (480 points); a subject's kind comes before its path, so a long path
-loses its end, not its kind. For a folder the body says that its trust covers every folder inside
-it (a record covers everything below it, `TrustStore.covers`). -/
+/-- The body of the prompt for subjects `ts`. `why` is optional first lines (what was refused).
+
+* Each line fits the dialog of the GUI (480 points).
+* The kind of a subject comes before its path, so a long path loses its end, not its kind.
+* For a folder, the body says that its trust covers each folder inside it (a record covers all below
+  it, `TrustStore.covers`). -/
 def body (ts : Array TrustSubject) (why : Array String := #[]) : Array String :=
   let one := ts.size == 1
   let what := if ts.all (·.kind == .file) then (if one then "This file" else "These files")
@@ -98,10 +111,14 @@ def body (ts : Array TrustSubject) (why : Array String := #[]) : Array String :=
      else #["", s!"You chose {stayLabel} for {names (remembered ts)}:",
        "IDEiL does not ask again until you forget the choice."])
 
-/-- The prompt for subjects `ts` (`why`: see `body`): **Trust**, **Forget Choice** when a
-subject's **Stay restricted** is remembered, and **Stay restricted**, which remembers the choice
-for every subject named. The selection starts on **Stay restricted**, so Enter alone never trusts;
-Esc closes the prompt for this session only. -/
+/-- The prompt for subjects `ts` (`why`: see `body`). It has these buttons:
+
+* **Trust**;
+* **Forget Choice**, when the **Stay restricted** of a subject is remembered;
+* **Stay restricted**, which remembers the choice for each named subject.
+
+The selection starts on **Stay restricted**, so Enter alone never trusts. Esc closes the prompt for
+this session only. -/
 def trustDialog (ts : Array TrustSubject) (why : Array String := #[]) : Dialog :=
   let ps := ts.map (·.path)
   let forget := (remembered ts).map (·.path)
@@ -113,16 +130,16 @@ def trustDialog (ts : Array TrustSubject) (why : Array String := #[]) : Dialog :
 /-- The title of `Workspace: Manage Trust…`'s dialog for a trusted folder. -/
 def manageTitle : String := "Workspace Trust"
 
-/-- The **Stop Trusting** button's label. -/
+/-- The label of the **Stop Trusting** button. -/
 def stopLabel : String := "Stop Trusting"
 
-/-- The trust records that cover subjects `ts`, each once, in order. -/
+/-- The trust records that cover subjects `ts`, each one time, in order. -/
 def records (ts : Array TrustSubject) : Array String :=
   ts.foldl (fun acc t => t.records.foldl (fun a r => if a.contains r then a else a.push r) acc) #[]
 
-/-- The body of `Workspace: Manage Trust…` for trusted subjects `ts`: their state, the trusted
-folders that cover them (VS Code's Manage Workspace Trust lists the trusted folders), and what
-**Stop Trusting** does. A record shown is a folder `/` stands for every folder. -/
+/-- The body of `Workspace: Manage Trust…` for trusted subjects `ts`. It gives their state, the
+trusted folders that cover them, and what **Stop Trusting** does. The Manage Workspace Trust of VS
+Code also lists the trusted folders. A shown record is a folder. `/` stands for each folder. -/
 def manageBody (ts : Array TrustSubject) : Array String :=
   let rs := records ts
   #["Trusted: Lean, Lake, Git and the blueprint site are on for"] ++
@@ -134,12 +151,13 @@ def manageBody (ts : Array TrustSubject) : Array String :=
       "builds and sites stop, and it is in restricted mode."]
 
 /-- `Workspace: Manage Trust…` for trusted subjects `ts`: their state and records, with **Stop
-Trusting** (it removes `records ts`) and **Close**, selected, so Enter alone changes nothing. -/
+Trusting** (which removes `records ts`) and **Close**. **Close** is selected, so Enter alone changes
+nothing. -/
 def manageDialog (ts : Array TrustSubject) : Dialog :=
   { title := manageTitle, body := manageBody ts, sel := 1,
     buttons := #[(stopLabel, .revokeTrust (records ts)), ("Close", .cancel)] }
 
-/-- The message line while the prompt is up (the terminal UI reads it as the question). -/
+/-- The message line when the prompt is open (the terminal UI reads it as the question). -/
 def question (ts : Array TrustSubject) : String :=
   s!"Trust {names ts}? Its code runs when IDEiL checks it ({trustLabel} / {stayLabel})"
 
@@ -147,18 +165,18 @@ end TrustPrompt
 
 namespace State
 
-/-- Open the prompt for subjects `ts`, whatever asked (`why`: its first lines). They count as
-asked, and the prompt's **Trust** records exactly them (`TrustView.prompting`). Another surface
-that needs a folder trusted (a Library download, an automatic blueprint) asks for its subjects
-(`AppJob.checkTrust`) and calls this with the restricted ones; the answer comes back as
+/-- Opens the prompt for subjects `ts`, for any caller (`why`: its first lines). They count as
+asked, and the **Trust** of the prompt records exactly them (`TrustView.prompting`). Another surface
+that must have a trusted folder (a Library download, an automatic blueprint) asks for its subjects
+(`AppJob.checkTrust`). It then calls this with the restricted subjects. The answer comes back as
 `AppMsg.trustGranted` with their paths. -/
 def openTrustPromptFor (s : State) (ts : Array TrustSubject) (why : Array String := #[]) : State :=
   let fresh := (ts.map fun (t : TrustSubject) => t.path).filter (!s.trust.asked.contains ·)
   let s := { s with trust := { s.trust with asked := s.trust.asked ++ fresh, prompting := ts } }
   { s.openDialog (TrustPrompt.trustDialog ts why) with message := TrustPrompt.question ts }
 
-/-- Open the trust prompt for the restricted subjects of the root and the active file (`why`: first
-lines saying what was refused). `none` when nothing is restricted. -/
+/-- Opens the trust prompt for the restricted subjects of the root and the active file (`why`: first
+lines that say what was refused). The value is `none` when nothing is restricted. -/
 def openTrustPrompt? (s : State) (why : Array String := #[]) : Option State :=
   let ts := s.trust.restricted
   if !s.trust.enabled || ts.isEmpty then none else some (s.openTrustPromptFor ts why)
@@ -175,9 +193,9 @@ def siteRefused (s : State) : Bool :=
 def siteWhy : Array String :=
   #["IDEiL shows this folder's blueprint site", "only once you trust the folder."]
 
-/-- A blueprint open (`o`) refused by workspace trust: it waits for the folder's trust
-(`SiteState.afterTrust?`) and the prompt opens, so the refusal is one press away from the site;
-with nothing to ask (the prompt was answered by another window) the refusal is said. -/
+/-- A blueprint open (`o`) that workspace trust refused. It waits for the trust of the folder
+(`SiteState.afterTrust?`), and the prompt opens. Thus the refusal is one press away from the site.
+When there is nothing to ask (another window answered the prompt), IDEiL says the refusal. -/
 def trustSiteRefused (s : State) (o : SiteOpen) : State × Array Cmd :=
   let s := { s with site := { s.site with pending? := none, afterTrust? := some o } }
   match s.openTrustPrompt? siteWhy with
@@ -188,22 +206,26 @@ end State
 
 namespace Banner
 
-/-- An explicit colour's 8-bit value (`none` for the default and the ANSI colours). -/
+/-- The 8-bit value of an explicit color (`none` for the default and the ANSI colors). -/
 private def rgb? : Color → Option Core.Color.Rgb
   | .rgb r g b => some ⟨r, g, b⟩
   | _ => none
 
-/-- The contrast the banner's text needs on its background: WCAG's 4.5:1 for text. -/
+/-- The contrast that the text of the banner must have on its background: the 4.5:1 of WCAG for
+text. -/
 def minContrast : Float := 4.5
 
-/-- The contrast the banner's icon needs on its background: WCAG's 3:1 for a graphical object. -/
+/-- The contrast that the icon of the banner must have on its background: the 3:1 of WCAG for a
+graphical object. -/
 def minIconContrast : Float := 3.0
 
-/-- The banner's background and foreground in theme `th`: the theme's `banner` slot
-(`banner.background`, `banner.foreground`), each of its colours defaulting to the list's active
-selection as VS Code's banner does (a theme that leaves that background default gets the accent).
-The foreground is kept when it reaches `minContrast` on the background, else white or black,
-whichever contrasts more, so the text stays readable in any theme. -/
+/-- The background and foreground of the banner in theme `th`. These come from the `banner` slot of
+the theme (`banner.background`, `banner.foreground`). Each of its colors has the active selection of
+the list as its default, as the banner of VS Code has. A theme that leaves that background default
+gets the accent.
+
+The foreground is kept when it reaches `minContrast` on the background. Otherwise, it is white or
+black, whichever has more contrast. Thus the text stays readable in any theme. -/
 def colors (th : Theme) : Color × Color :=
   let accent := match th.accent.fg with | .default => th.tabUnderline | c => c
   let bg := th.bgOr .banner (th.bgOr .listActiveSel accent)
@@ -217,9 +239,9 @@ def colors (th : Theme) : Color × Color :=
       (bg, .rgb 255 255 255)
     else (bg, .rgb 0 0 0)
 
-/-- The shield's colour in theme `th`: the `bannerIcon` slot (`banner.iconForeground`) when it
-is an explicit colour that reaches `minIconContrast` on the banner's background, else the
-banner's text colour. -/
+/-- The color of the shield in theme `th`. This is the `bannerIcon` slot (`banner.iconForeground`)
+when it is an explicit color that reaches `minIconContrast` on the background of the banner.
+Otherwise, it is the text color of the banner. -/
 def iconColor (th : Theme) : Color :=
   let (bg, fg) := colors th
   match (th.get .bannerIcon).fg, rgb? bg with
@@ -227,8 +249,8 @@ def iconColor (th : Theme) : Color :=
     if Core.Color.contrast ⟨r, g, b⟩ bb ≥ minIconContrast then c else fg
   | _, _ => fg
 
-/-- The banner's terminal style: the banner slot's colours when the theme sets its background
-(readable by `colors`), else the panel header's style. -/
+/-- The terminal style of the banner: the colors of the banner slot when the theme sets its
+background (readable by `colors`). Otherwise, it is the style of the panel header. -/
 def style (th : Theme) : Style :=
   match (th.get .banner).bg with
   | .default => th.panelHeader
@@ -264,8 +286,8 @@ def hitAt (l : Layout) (col row : Nat) : Option Hit :=
   if tx ≤ col && col < tx + tw then some .trust
   else if cx ≤ col && col < cx + 2 then some .close else none
 
-/-- Draw the banner of state `s` into its row of layout `l`: the notice on the left, ` Trust… `
-and `×` at the right, in the panel header's style. -/
+/-- Draws the banner of state `s` into its row of layout `l`, in the style of the panel header. The
+notice is on the left, and ` Trust… ` and `×` are at the right. -/
 def draw (scr : Screen) (s : State) (l : Layout) : Screen := Id.run do
   let r := l.banner
   if r.isEmpty then return scr

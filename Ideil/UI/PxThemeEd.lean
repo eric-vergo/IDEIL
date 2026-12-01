@@ -9,52 +9,63 @@ import Ideil.UI.ListSlider
 /-!
 # The theme designer on the pixel layer
 
-The designer is laid out and driven in cells (`Ideil/UI/ThemeEditor.lean`) in every front end;
-with pixel chrome this painter draws its parts in the UI font over the cells they stand for, the
-mock-up's "Preview first" look: the toolbar's buttons (VS Code's primary and secondary buttons,
-`button`), the theme's name with its counts, the Mode switch as a segmented control and Follow
-macOS as a button; the page pills, each with its `●N` (changed by the
-last edit) and `✗N` (contrast problems; `✗…` while the scenes are measured), the current one on
-`list.inactiveSelectionBackground` with the tab underline; the list column on the side bar's
-background: headings, and per row its marker, key, colour chips, source and ratio (a failing one in
-the error colour), the selected row on `list.activeSelectionBackground` with the focus outline,
-the hovered one on `list.hoverBackground`; the card under the selected row as a widget (r6,
-`shadow-lg`) with its value, pair lines and the controls of its last row as small buttons (the
-OKLCH strips are `PxPicker`'s); the tray's seed chips, the ladder with each step's ratio against
-`S0` and the Pair control; the hint row. The preview's probe line and outlines are
-`PxThemeSample`'s.
+Each front end lays out and drives the designer in cells (`Ideil/UI/ThemeEditor.lean`). With pixel
+chrome, this painter draws its parts in the UI font over the cells that they stand for. This is the
+"Preview first" look of the mock-up:
 
-Every part is drawn over exactly the cells it stands for, so presses, the wheel and the pointing
-hand keep the cell rules (`cellAt?` answers `none`: the canvas layer gives the cell under the
-point). The wheel scrolls the list by points (`RowScroll`, as every list of the app): its rows and
-the card under the selected one are drawn moved up by the part of a row scrolled out
-(`ThemeEditor.listSub`), clipped to the list, the next row shown in part; a press there stands for
-the drawn row (`ThemeEditor/Keys.lean` reads it from the event's point).
+* The toolbar has the buttons (the primary and secondary buttons of VS Code, `button`) and the name
+  of the theme with its counts. It also has the Mode switch as a segmented control, and Follow macOS
+  as a button.
+* Each page pill has its `●N` (changed by the last edit) and `✗N` (contrast problems; `✗…` when the
+  scenes are measured). The current pill is on `list.inactiveSelectionBackground`, with the tab
+  underline.
+* The list column is on the background of the side bar. It has headings, and each row has its
+  marker, key, color chips, source and ratio (a failed ratio in the error color). The selected row
+  is on `list.activeSelectionBackground` with the focus outline. The hovered row is on
+  `list.hoverBackground`.
+* The card under the selected row is a widget (r6, `shadow-lg`). It has its value, pair lines, and
+  the controls of its last row as small buttons. The OKLCH strips are in `PxPicker`.
+* The tray has the seed chips, the ladder with the ratio of each step against `S0`, and the Pair
+  control.
+* The hint row.
+
+The probe line and outlines of the preview are in `PxThemeSample`.
+
+Each part is drawn over exactly the cells that it stands for. Thus presses, the wheel and the
+pointing hand keep the cell rules (`cellAt?` gives `none`, and the canvas layer gives the cell under
+the point).
+
+The wheel scrolls the list by points (`RowScroll`, as for each list of the app). The rows and the
+card under the selected row are drawn moved up by the part of a row scrolled out
+(`ThemeEditor.listSub`). They are clipped to the list. The next row is shown in part. A press there
+stands for the drawn row (`ThemeEditor/Keys.lean` reads it from the point of the event).
 
 ## References
 
-* `docs/design/pixel-chrome.md`: the designer's pixel chrome.
+* `docs/design/pixel-chrome.md`: the pixel chrome of the designer.
 -/
 
 namespace Ideil.UI.PxThemeEd
 
 open Ideil.Term ThemeEditor ThemePreview
 
-/-- The height of a list row of the designer in points (the wheel's unit over its list). -/
+/-- The height of a list row of the designer in points (the unit of the wheel over its list). -/
 def rowH : Nat := 22
 
-/-- The designer's geometry: its regions in cells and the pixel layout that places them. -/
+/-- The geometry of the designer: its regions in cells, and the pixel layout that places them. -/
 structure Geo where
-  /-- The designer's regions in cells. -/
+  /-- The regions of the designer in cells. -/
   rg : Regions
   /-- The pixel layout. -/
   px : PxLayout
-  /-- The points the list column's rows (and the card under the selected one) are drawn moved up:
-  the list scrolled by part of a row (`ThemeEditor.listSub`). -/
+  /-- The points by which the rows of the list column (and the card under the selected row) are
+  drawn moved up. This is the part of a row by which the list is scrolled (`ThemeEditor.listSub`).
+  -/
   up : Nat := 0
 deriving Inhabited
 
-/-- The designer's geometry; `none` outside the designer's tab or without pixel geometry. -/
+/-- The geometry of the designer, or `none` outside the tab of the designer or without pixel
+geometry. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   if s.cur.kind != .themeEditor then none
   let px ← l.px
@@ -62,8 +73,8 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   if rg.area.isEmpty then none
   return { rg, px, up := listSub s rg }
 
-/-- The cell rectangle `r` in points: from its first cell's corner to its last cell's, plus one
-cell's whole points, so that every point of it stands for one of its cells. -/
+/-- The cell rectangle `r` in points. It goes from the corner of its first cell to the corner of its
+last cell, plus the whole points of one cell. Thus each point of it stands for one of its cells. -/
 def Geo.pt (G : Geo) (r : Rect) : PxRect := ThemeEditor.rectPt G.px r
 
 /-- The cell rectangle `r` of the list column in points, moved up as its rows are drawn. -/
@@ -71,9 +82,12 @@ def Geo.ptL (G : Geo) (r : Rect) : PxRect :=
   let q := G.pt r
   { q with y := q.y - min q.y G.up }
 
-/-- The list's slider (`ListSlider`) while its page has more rows than the list shows: the list's
-rows are `listRowPt` points high, the position is its first row and the points of it scrolled out
-(`listTop`, `listSub`), the view the list's cells in points; `none` when every row fits. -/
+/-- The slider of the list (`ListSlider`), when its page has more rows than the list shows. The
+value is `none` when all rows fit.
+
+* The rows of the list are `listRowPt` points high.
+* The position is the first row and the points of that row scrolled out (`listTop`, `listSub`).
+* The view is the cells of the list, in points. -/
 def slider? (s : State) (G : Geo) : Option ListSlider := do
   let lr := G.rg.list
   if lr.isEmpty then none
@@ -81,9 +95,14 @@ def slider? (s : State) (G : Geo) : Option ListSlider := do
   let n := (pageRows s.cur.themeEd s.cur.themeEd.page).size
   ListSlider.of? { G.pt lr with h := lr.h * rp } (n * rp) (listTop s G.rg * rp + G.up)
 
-/-- The ops of a button in `r` labelled `t` in points: `primary` the primary style, else
-secondary; `dim` greys it, `on` marks a set flag, `size` is the text size. A primary button's text
-is `ThemePalette.controlText`: readable on its fill when the theme sets no button text. -/
+/-- The ops of a button in `r` with the label `t`, in points.
+
+* `primary` gives the primary style, and otherwise the secondary style.
+* `dim` makes it gray, and `on` marks a set flag.
+* `size` is the text size.
+
+The text of a primary button is `ThemePalette.controlText`, which is readable on its fill when the
+theme sets no button text. -/
 def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat := 13)
     (dim : Bool := false) (on : Bool := false) : Array ChromeOp :=
   let th := s.theme
@@ -113,7 +132,7 @@ def button (s : State) (r : PxRect) (t : String) (primary : Bool) (size : Nat :=
                 400) t)) / 2) (r.y + (r.h - min r.h (m.lineBox size)) / 2) t size fg
                   (if on then 700 else 400)]
 
-/-- The y of text of `size` and `weight` centred in `r`. -/
+/-- The y of text of `size` and `weight`, centered in `r`. -/
 def mid (s : State) (r : PxRect) (size : Nat) (weight : Nat := 400) : Nat :=
   r.y + (r.h - min r.h (s.uiMetrics.lineBox size weight)) / 2
 
@@ -121,11 +140,11 @@ def mid (s : State) (r : PxRect) (size : Nat) (weight : Nat := 400) : Nat :=
 def inset (r : PxRect) (dx dy : Nat) : PxRect :=
   ⟨r.x + dx, r.y + dy, r.w - min r.w (2 * dx), r.h - min r.h (2 * dy)⟩
 
-/-- Whether the pointer is over `r`. -/
+/-- The pointer is over `r`. -/
 def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
 
-/-- A colour chip in `r`: the colour with a 1 point border, or for the default colour an outline
-crossed by a diagonal (the cell list's `·`). -/
+/-- A color chip in `r`: the color with a 1 point border. For the default color, it is an outline
+with a diagonal line across it (the `·` of the cell list). -/
 def chip (s : State) (r : PxRect) (c : Color) (radius : Nat := 2) : Array ChromeOp :=
   let line := s.theme.borderLine
   if c == .default then
@@ -134,10 +153,10 @@ def chip (s : State) (r : PxRect) (c : Color) (radius : Nat := 2) : Array Chrome
         s.theme.dim.fg]
   else #[.rect r.x r.y r.w r.h c radius, .stroke r.x r.y r.w r.h line 1 radius]
 
-/-- The error colour of a failing ratio. -/
+/-- The error color of a failed ratio. -/
 def errFg (s : State) : Color := s.theme.messageFg .error
 
-/-- The list's text colour on a selected row. -/
+/-- The text color of the list on a selected row. -/
 def selFg (s : State) : Color := s.theme.fgOr .listActiveSel s.theme.editor.fg
 
 /-- The toolbar and the page pills. -/
@@ -238,21 +257,24 @@ def headerOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
         out := out.push (.text x ty bad 11 (if bad == "✗…" then th.dim.fg else errFg s) 600)
   return out
 
-/-- What the list's ratio column needs of the measured pairs, per slot (`ThemeSlot.index`): the
-worst measurable ratio and its target of the slot's foreground and of its background, and whether
-any pair draws or is owned by the slot. One pass over the pairs per frame (`ratioCol` scans them
-per row). -/
+/-- What the ratio column of the list must have from the measured pairs, for each slot
+(`ThemeSlot.index`):
+
+* the worst measurable ratio and its target, for the foreground of the slot and for its background;
+* `true` if any pair draws the slot or is owned by the slot.
+
+This makes one pass over the pairs for each frame (`ratioCol` scans them for each row). -/
 structure RatioTable where
-  /-- The worst ratio and its target of each slot's foreground. -/
+  /-- The worst ratio and its target for the foreground of each slot. -/
   fg : Array (Option (Float × Float))
-  /-- The same of each slot's background. -/
+  /-- The same for the background of each slot. -/
   bg : Array (Option (Float × Float))
-  /-- Whether a measured pair draws the slot or is owned by it. -/
+  /-- A measured pair draws the slot, or is owned by it. -/
   drawn : Array Bool
 deriving Inhabited
 
-/-- The ratio table of the measured pairs (`none` while the scenes are measured); `high`: the
-targets of the Contrast control at High. -/
+/-- The ratio table of the measured pairs (`none` when the scenes are measured). With `high`, the
+table uses the targets of the Contrast control at High. -/
 def ratioTable (c : Cache) (high : Bool := false) : Option RatioTable := do
   let ps ← c.pairs
   let n := ThemeSlot.all.size
@@ -279,8 +301,9 @@ def ratioTable (c : Cache) (high : Bool := false) : Option RatioTable := do
       t := { t with bg := lower t.bg k.index r (p.role.target high) }
   return t
 
-/-- The ratio column of slot `k` from the table: `ratioCol`'s text (`…` while measuring, `—` for a
-slot no scene draws, the worst ratio with its verdict, empty without a measurable pair). -/
+/-- The ratio column of slot `k` from the table. This is the text of `ratioCol`: `…` during the
+measurement, `—` for a slot that no scene draws, the worst ratio with its verdict, or empty without
+a measurable pair. -/
 def ratioText? (t? : Option RatioTable) (k : ThemeSlot) : String :=
   match t? with
   | none => "…"
@@ -290,7 +313,7 @@ def ratioText? (t? : Option RatioTable) (k : ThemeSlot) : String :=
     | some (r, target) => verdict r target
     | none => ""
 
-/-- One row of the list column at cell row `y` (`rt?`: the ratio table). -/
+/-- One row of the list column at cell row `y` (`rt?` is the ratio table). -/
 def rowOps (s : State) (G : Geo) (y : Nat) (row : Row) (rt? : Option RatioTable := none) :
     Array ChromeOp := Id.run do
   let th := s.theme
@@ -400,8 +423,8 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
       .rect (db.x + db.w / 2) db.y 1 db.h th.borderLine]
   return out
 
-/-- The card under the selected row: the widget, the title with its close button, the value, the
-pair lines below the strips (GUI) and the controls of its last row. -/
+/-- The card under the selected row: the widget, the title with its close button, and the value.
+Also the pair lines below the strips (GUI) and the controls of its last row. -/
 def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let some cr := cardRect? s G.rg | return #[]
   let th := s.theme
@@ -458,7 +481,7 @@ def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
       out := out ++ button s r a.texts.2 (a == .colour) 11
   return out
 
-/-- The tray: the seed chips, the ladder with each step's ratio against `S0`. -/
+/-- The tray: the seed chips, and the ladder with the ratio of each step against `S0`. -/
 def trayOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let tr := G.rg.tray
   if tr.isEmpty then return #[]
@@ -505,7 +528,7 @@ def trayOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
     out := out ++ button s r "Pair  P" false 12 (on := te.pairView)
   return out
 
-/-- The hint row: the designer's message, else the keys. -/
+/-- The hint row: the message of the designer, or otherwise the keys. -/
 def hintOps (s : State) (G : Geo) : Array ChromeOp :=
   let hr := G.rg.hint
   if hr.isEmpty then #[] else
@@ -517,7 +540,7 @@ def hintOps (s : State) (G : Geo) : Array ChromeOp :=
   #[.rect b.x b.y b.w b.h th.editor.bg,
     .text (b.x + 6) (mid s b 11 wt) (s.uiMetrics.ellipsize 11 wt t (b.w - min b.w 12)) 11 c wt]
 
-/-- The designer's ops in points: toolbar, pills, list, card, tray and hint row; empty outside
+/-- The ops of the designer in points: toolbar, pills, list, card, tray and hint row. Empty outside
 the designer. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match geo? s l with
@@ -529,27 +552,30 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
       | none => #[]
     headerOps s G ++ listOps s G ++ cardOps s G ++ sl ++ trayOps s G ++ hintOps s G
 
-/-- The cell a point on the designer stands for: none (its parts are drawn over their cells,
-which take the presses). -/
+/-- The cell that a point on the designer stands for: none. Its parts are drawn over their cells,
+which take the presses. -/
 def cellAt? (_s : State) (_x _y : Nat) (_l : Layout := layout _s) (_G? : Option Geo := none) :
     Option (Nat × Nat) := none
 
-/-- A region's name as a target: without ` bar`, lower case, a space or comma as `-`
-(`status bar` → `status`, `editor, line 3` → `editor-line-3`). -/
+/-- The name of a region as a target: without ` bar`, in lower case, with a space or comma as `-`.
+Examples: `status bar` → `status`, `editor, line 3` → `editor-line-3`. -/
 def regionSlug (n : String) : String :=
   let n := if n.endsWith " bar" then (n.dropEnd 4).toString else n
   (n.replace ", " " ").map fun c => if c == ' ' || c == ',' then '-' else c.toLower
 
-/-- A channel's word in target names. -/
+/-- The word of a channel in target names. -/
 def chWord : Paint.Channel → String
   | .fg => "fg"
   | .bg => "bg"
 
-/-- The preview's regions as targets, `theme.preview:<region>` (the visible scene's region table,
-`Scene.regionsOf`, never the decode), each cut to the part of the scene the preview shows: in
-scene points moved to the preview's origin for the composed scene, else in scene cells. With
-them, `theme.preview.slot:<key>.<fg|bg>` for each slot channel of the visible page that the scene
-draws: a one-point target where a click names it (`clickPlace?`, from the decode). -/
+/-- The regions of the preview as targets, `theme.preview:<region>`. They come from the region table
+of the visible scene (`Scene.regionsOf`), never from the decode. Each is cut to the part of the
+scene that the preview shows. For the composed scene, they are in scene points moved to the origin
+of the preview. Otherwise, they are in scene cells.
+
+There is also `theme.preview.slot:<key>.<fg|bg>` for each slot channel of the visible page that the
+scene draws. This is a one-point target where a click names the channel (`clickPlace?`, from the
+decode). -/
 def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
   let pr := G.rg.preview
   let some c := cache? s | return #[]
@@ -586,15 +612,19 @@ def previewTargets (s : State) (G : Geo) : Array (String × PxRect) := Id.run do
             out.push (s!"theme.preview.slot:{k.key}.{chWord ch}", G.pt ⟨pr.x + x, pr.y + y, 1, 1⟩)
   return out
 
-/-- The designer's named targets in points: `theme.button:<label>`, `theme.tab:<n>` (narrow:
-`theme.tab:prev` and `theme.tab:next` too), `theme.list`, `theme.slot:<key>` and
-`theme.row:seed:<key>` per drawn row, on the Check page `theme.check:<i>` per failure's first line,
-`theme.check.fix:<i>` its Fix button and `theme.check.button:<depth|fixall|fit>`, `theme.card`,
-`theme.card.close`,
-`theme.card.button:<label>`, `theme.strip:<L|C|h>` with `.minus` and `.plus` (GUI),
-`theme.seed:<key>`, `theme.ladder:<step>`, `theme.probe`, `theme.hint`, the Mode switch's sides
-`theme.mode:dark` and `theme.mode:light`, `theme.follow`, the tray's `theme.pair`, the Pair view's
-second preview `theme.preview.other`, and the preview's regions (`previewTargets`). -/
+/-- The named targets of the designer, in points:
+
+* `theme.button:<label>` and `theme.tab:<n>` (when narrow, also `theme.tab:prev` and
+  `theme.tab:next`);
+* `theme.list`, and `theme.slot:<key>` and `theme.row:seed:<key>` for each drawn row;
+* on the Check page, `theme.check:<i>` for the first line of each failure, `theme.check.fix:<i>` for
+  its Fix button, and `theme.check.button:<depth|fixall|fit>`;
+* `theme.card`, `theme.card.close` and `theme.card.button:<label>`;
+* `theme.strip:<L|C|h>` with `.minus` and `.plus` (GUI);
+* `theme.seed:<key>`, `theme.ladder:<step>`, `theme.probe` and `theme.hint`;
+* the sides of the Mode switch, `theme.mode:dark` and `theme.mode:light`, and `theme.follow`;
+* `theme.pair` of the tray, and `theme.preview.other`, the second preview of the Pair view;
+* the regions of the preview (`previewTargets`). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
   let rg := G.rg

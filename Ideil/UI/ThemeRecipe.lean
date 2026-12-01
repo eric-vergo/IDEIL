@@ -9,53 +9,65 @@ import Std.Data.HashSet
 /-!
 # Theme recipes
 
-A `ThemeRecipe` is a theme as a design: the seed colours, three controls (contrast, tint, spread),
-per-mode overrides, pinned slots and links between slots. `derive` evaluates the rule table
-(`Ideil/UI/ThemeRules.lean`) into a full `ThemeSpec`, in the dark or the light mode, so one recipe
-gives both. `fit` goes the other way: any spec (a VS Code preset, a user's theme file) becomes seeds
-plus the fewest overrides that make `derive` reproduce it exactly.
+A `ThemeRecipe` is a theme as a design. It has the seed colors, three controls (contrast, tint,
+spread), overrides for each mode, pinned slots, and links between slots.
 
-* **Seeds** (`Seeds`): the background per mode, and eleven hues picked in the recipe's `native`
-  mode.
-  In that mode a seed is used exactly as picked wherever it meets its target; in the other mode its
-  hue and chroma are kept and its lightness is solved so that it keeps its own contrast.
-* **Controls**: `contrast` (normal or high targets), `tint` (per cent of the background's chroma the
-  neutrals carry), `spread` (per cent of the ladder's distances from the background).
-* **Overrides** (one list per mode): a slot's whole style, which wins over its rule. **Pins**: slots
-  whose value is frozen (they always have an override in both modes; Fix never moves them, and the
-  pair re-solve copies them). **Links**: a slot whose colours follow another slot's.
+* `derive` evaluates the rule table (`Ideil/UI/ThemeRules.lean`) into a full `ThemeSpec`, in the
+  dark or the light mode. Thus one recipe gives both modes.
+* `fit` goes the other way. Any spec (a VS Code preset, the theme file of a user) becomes seeds plus
+  the fewest overrides that make `derive` give it again exactly.
+
+The parts of a recipe:
+
+* **Seeds** (`Seeds`): the background for each mode, and eleven hues picked in the `native` mode of
+  the recipe. In that mode, IDEiL uses a seed exactly as picked wherever it meets its target. In the
+  other mode, IDEiL keeps its hue and chroma, and solves its lightness so that it keeps its own
+  contrast.
+* **Controls**: `contrast` (normal or high targets) and `tint` (the percent of the chroma of the
+  background that the neutrals carry). Also `spread` (the percent of the distances of the ladder
+  from the background).
+* **Overrides** (one list for each mode): the whole style of a slot, which wins over its rule.
+* **Pins**: slots whose value is frozen. They always have an override in both modes, Fix never moves
+  them, and the new solve of the pair copies them.
+* **Links**: a slot whose colors follow the colors of another slot.
 
 ## Main definitions
 
 * `Seeds`, `ThemeRecipe`, `ThemeRecipe.ideil` (the default recipe).
 * `ThemeRecipe.derive`: the spec of a recipe in a mode.
-* `ThemeRecipe.fit`: a spec to a recipe; `derive (fit sp m) m == sp.complete` for every spec.
+* `ThemeRecipe.fit`: a spec to a recipe; `derive (fit sp m) m == sp.complete` for each spec.
 * `ThemeRecipe.setOverride`, `reset`, `pin`, `unpin`, `link?`, `unlink`, `setSeed`: edits.
-* `ThemeRecipe.fixOn`: the designer's Fix of one measured pair, lightness only, on either side of
-  the surface, on the channel that draws the ink; `ThemeRecipe.fixJointOn`: every measured pair of
-  one ink fixed together (Fix all); `ThemeRecipe.fixJointIn`: every declared pair of one foreground
-  fixed together (generating the other mode).
-* `ThemeRecipe.pair`: the other mode's overrides re-solved from this mode's;
-  `ThemeRecipe.pairUp`: the other mode generated (re-solved, then every contrast target this mode
-  meets met there too), making the recipe a pair.
+* `ThemeRecipe.fixOn`: the Fix of the designer for one measured pair. It changes the lightness only,
+  on either side of the surface, on the channel that draws the ink.
+* `ThemeRecipe.fixJointOn`: each measured pair of one ink fixed together (Fix all).
+  `ThemeRecipe.fixJointIn`: each declared pair of one foreground fixed together (when IDEiL
+  generates the other mode).
+* `ThemeRecipe.pair`: the overrides of the other mode solved again from the overrides of this mode.
+  `ThemeRecipe.pairUp`: the other mode generated (solved again, then each contrast target that this
+  mode meets is also met there). This makes the recipe a pair.
 * `ThemeRecipe.toLines`, `ThemeRecipe.ofLines`: the `#@` lines of `theme.conf`.
-* `ThemeRules.feeds`, `ThemeRules.affects`: the slots a seed colours, and those it can change.
+* `ThemeRules.feeds`, `ThemeRules.affects`: the slots to which a seed gives a color, and the slots
+  that it can change.
 * `ThemeSpec.ideilDark`, `ThemeSpec.ideilLight`, `ThemeSpec.presets`.
-* `ThemeFollow`, `ThemeChoice`: following the macOS appearance, and the theme for each.
+* `ThemeFollow`, `ThemeChoice`: the rule to follow the macOS appearance, and the theme for each
+  appearance.
 
 ## Implementation notes
 
-`derive` evaluates every background first (no background rule reads a foreground), then every
-foreground; links are followed with fuel. Lists in a recipe are kept sorted by slot (`index`) and
-free of duplicates by the edit functions, so two recipes that mean the same are equal (`==`).
+`derive` first evaluates each background (no background rule reads a foreground), then each
+foreground. It follows links with fuel. The edit functions keep the lists in a recipe sorted by slot
+(`index`) and free of duplicates. Thus two recipes that mean the same are equal (`==`).
 
-`fit` takes the seeds from their anchor slots (`Seed.anchor`), chooses the controls by a coordinate
-search over a grid (fewest slots that differ; ties keep the base recipe's value), then adds
-overrides: first for every slot whose background differs, then, along the links, for every slot
-whose foreground or flags differ, unless a link to an equal slot reproduces it.
+`fit` takes the seeds from their anchor slots (`Seed.anchor`). It chooses the controls by a
+coordinate search over a grid (fewest slots that are different; ties keep the value of the base
+recipe). Then it adds overrides:
 
-For a recipe `r` in normal form (its seeds meet their targets on their anchors in `r.native`, no
-override on an anchor, no override that a rule or a link already gives),
+* first for each slot whose background is different;
+* then, along the links, for each slot whose foreground or flags are different, unless a link to an
+  equal slot gives it again.
+
+Take a recipe `r` in normal form. Its seeds meet their targets on their anchors in `r.native`. There
+is no override on an anchor, and no override that a rule or a link already gives. Then
 `fit (derive r r.native) r.native r == r`.
 -/
 
@@ -65,7 +77,7 @@ open Ideil.Term (Color Style)
 open Ideil.Core.Color (Rgb Dir solveL Solved relLum)
 open ThemeRules
 
-/-- The seed colours of a recipe. -/
+/-- The seed colors of a recipe. -/
 structure Seeds where
   /-- The background in the dark mode. -/
   bgDark : Rgb
@@ -97,19 +109,19 @@ deriving Repr, BEq, Inhabited
 
 namespace Seeds
 
-/-- `#RRGGBB` as a colour (only for the literal table below). -/
+/-- `#RRGGBB` as a color (only for the literal table below). -/
 private def h (v : Nat) : Rgb :=
   ⟨(v / 65536 % 256).toUInt8, (v / 256 % 256).toUInt8, (v % 256).toUInt8⟩
 
-/-- IDEiL's seeds: the hues of VS Code's Dark 2026, picked for the dark mode (the error and the
-attribute a little lighter, so that they keep 4.5 on the selection). -/
+/-- The seeds of IDEiL: the hues of the Dark 2026 of VS Code, picked for the dark mode. The error
+and the attribute are a little lighter, so that they keep 4.5 on the selection. -/
 def ideil : Seeds :=
   { bgDark := h 0x14161A, bgLight := h 0xFCFCFD, accent := h 0x3994BC, error := h 0xFF6E69,
     warning := h 0xCCA700, info := h 0x59A4F9, success := h 0x73C991, keyword := h 0xFF7B72,
     string := h 0xA5D6FF, number := h 0xB5CEA8, function := h 0xD2A8FF, attr := h 0x70B7F2,
     var := h 0xC9D1D9 }
 
-/-- The seed's colour; the background's in mode `m`. -/
+/-- The color of the seed. For the background, this is the background in mode `m`. -/
 def get (ss : Seeds) (s : Seed) (m : ThemeMode) : Rgb :=
   match s with
   | .background => if m == .dark then ss.bgDark else ss.bgLight
@@ -143,79 +155,80 @@ def set (ss : Seeds) (s : Seed) (m : ThemeMode) (c : Rgb) : Seeds :=
 
 end Seeds
 
-/-- A theme as a design: seeds, controls, overrides per mode, pins and links (module doc). -/
+/-- A theme as a design: seeds, controls, overrides for each mode, pins and links (see the module
+doc). -/
 structure ThemeRecipe where
-  /-- The theme's name in the dark mode. -/
+  /-- The name of the theme in the dark mode. -/
   nameDark : String := "IDEiL Dark"
-  /-- The theme's name in the light mode. -/
+  /-- The name of the theme in the light mode. -/
   nameLight : String := "IDEiL Light"
   /-- The GUI corner radius in points. -/
   radiusPx : Nat := 6
-  /-- The mode the seeds were picked in. -/
+  /-- The mode in which the seeds were picked. -/
   native : ThemeMode := .dark
-  /-- The mode shown and edited. -/
+  /-- The mode that is shown and edited. -/
   mode : ThemeMode := .dark
-  /-- The seed colours. -/
+  /-- The seed colors. -/
   seeds : Seeds := Seeds.ideil
   /-- The contrast control. -/
   contrast : Contrast := .normal
-  /-- Per cent of the background's chroma the neutrals carry. -/
+  /-- The percent of the chroma of the background that the neutrals carry. -/
   tint : Nat := 100
-  /-- Per cent of the ladder's contrast distances from the background. -/
+  /-- The percent of the contrast distances of the ladder from the background. -/
   spread : Nat := 100
-  /-- The dark mode's overrides, sorted by slot. -/
+  /-- The overrides of the dark mode, sorted by slot. -/
   overDark : Array (ThemeSlot × Style) := #[]
-  /-- The light mode's overrides, sorted by slot. -/
+  /-- The overrides of the light mode, sorted by slot. -/
   overLight : Array (ThemeSlot × Style) := #[]
   /-- The pinned slots, sorted. -/
   pins : Array ThemeSlot := #[]
-  /-- The links: a slot and the slot whose colours it follows, sorted by the first. -/
+  /-- The links: a slot, and the slot whose colors it follows, sorted by the first. -/
   links : Array (ThemeSlot × ThemeSlot) := #[]
-  /-- Whether the recipe is a light and dark pair: its other mode was generated from the shown one
-  (`pairUp`) or edited, so switching the mode never generates it again. -/
+  /-- The recipe is a light and dark pair. Its other mode was generated from the shown mode
+  (`pairUp`), or edited. Thus a switch of the mode never generates it again. -/
   paired : Bool := false
-  /-- Whether the theme follows the macOS appearance: the dark mode while the system is dark, the
-  light mode while it is light. -/
+  /-- The theme follows the macOS appearance: the dark mode when the system is dark, and the light
+  mode when it is light. -/
   follow : Bool := false
 deriving Repr, BEq, Inhabited
 
 namespace ThemeRecipe
 
-/-- IDEiL's own recipe: the default seeds and controls, nothing overridden. -/
+/-- The own recipe of IDEiL: the default seeds and controls, with nothing overridden. -/
 def ideil : ThemeRecipe := {}
 
-/-- The theme's name in mode `m`. -/
+/-- The name of the theme in mode `m`. -/
 def name (r : ThemeRecipe) (m : ThemeMode) : String :=
   if m == .dark then r.nameDark else r.nameLight
 
-/-- The recipe with mode `m`'s name set. -/
+/-- The recipe with the name of mode `m` set. -/
 def setName (r : ThemeRecipe) (m : ThemeMode) (n : String) : ThemeRecipe :=
   if m == .dark then { r with nameDark := n } else { r with nameLight := n }
 
-/-- ThemeMode `m`'s overrides. -/
+/-- The overrides of mode `m`. -/
 def overrides (r : ThemeRecipe) (m : ThemeMode) : Array (ThemeSlot × Style) :=
   if m == .dark then r.overDark else r.overLight
 
-/-- The recipe with mode `m`'s overrides replaced. -/
+/-- The recipe with the overrides of mode `m` replaced. -/
 def withOverrides (r : ThemeRecipe) (m : ThemeMode) (xs : Array (ThemeSlot × Style)) :
     ThemeRecipe :=
   if m == .dark then { r with overDark := xs } else { r with overLight := xs }
 
-/-- The slot's override in mode `m`. -/
+/-- The override of the slot in mode `m`. -/
 def override? (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Option Style :=
   ((r.overrides m).find? (·.1 == sl)).map (·.2)
 
-/-- The slot a slot follows, if linked. -/
+/-- The slot that a slot follows, if it is linked. -/
 def linkOf? (r : ThemeRecipe) (sl : ThemeSlot) : Option ThemeSlot :=
   (r.links.find? (·.1 == sl)).map (·.2)
 
-/-- Whether the slot is pinned. -/
+/-- The slot is pinned. -/
 def isPinned (r : ThemeRecipe) (sl : ThemeSlot) : Bool := r.pins.contains sl
 
 /-- The number of overrides in mode `m`. -/
 def overrideCount (r : ThemeRecipe) (m : ThemeMode) : Nat := (r.overrides m).size
 
-/-- `xs` with `sl`'s entry replaced by `v` (or added), sorted by slot. -/
+/-- `xs` with the entry of `sl` replaced by `v` (or added), sorted by slot. -/
 def putSorted {α : Type} (xs : Array (ThemeSlot × α)) (sl : ThemeSlot) (v : α) :
     Array (ThemeSlot × α) :=
   let rest := xs.filter (·.1 != sl)
@@ -224,29 +237,30 @@ def putSorted {α : Type} (xs : Array (ThemeSlot × α)) (sl : ThemeSlot) (v : �
 
 /-! ### Evaluation -/
 
-/-- What `derive` evaluates in: the recipe, the mode, the ladder's colours and the tinted surfaces.
--/
+/-- What `derive` evaluates in: the recipe, the mode, the colors of the ladder and the tinted
+surfaces. -/
 structure Env where
   /-- The recipe. -/
   r : ThemeRecipe
   /-- The mode. -/
   m : ThemeMode
-  /-- The ladder's colours, by `Step.all`'s order. -/
+  /-- The colors of the ladder, in the order of `Step.all`. -/
   steps : Array Rgb
-  /-- For each slot whose background rule is a tint (by `index`): that tint, and the neutral text
-  is solved against while the slot shows it (`solveSurface`). -/
+  /-- For each slot whose background rule is a tint (by `index`): that tint, and a neutral. IDEiL
+  solves text against that neutral when the slot shows the tint (`solveSurface`). -/
   tints : Array (Option (Rgb × Rgb))
 deriving Repr, BEq, Inhabited
 
 /-- The background of the mode (`S0`). -/
 def Env.s0 (e : Env) : Rgb := e.r.seeds.get .background e.m
 
-/-- The neutrals' hue and chroma: the background's hue, `tint` per cent of its chroma. -/
+/-- The hue and chroma of the neutrals: the hue of the background, and `tint` percent of its chroma.
+-/
 def neutral (r : ThemeRecipe) (m : ThemeMode) : Float × Float :=
   let c := (r.seeds.get .background m).toOkLch
   (c.h, c.c * r.tint.toFloat / 100)
 
-/-- A step's ratio from `S0` under the spread control. -/
+/-- The ratio of a step from `S0` under the spread control. -/
 def ladderRatio (r : ThemeRecipe) (st : Step) : Float :=
   1 + (st.ratio - 1) * r.spread.toFloat / 100
 
@@ -255,36 +269,36 @@ def flip : Dir → Dir
   | .lighter => .darker
   | .darker => .lighter
 
-/-- `solveL`'s colour, or the extreme on that side when the target is out of reach. -/
+/-- The color of `solveL`, or the extreme on that side when the target is out of reach. -/
 def solveOrExtreme (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) : Rgb :=
   match solveL h c bg target dir with
   | .ok _ x => x
   | .unreachable best _ => best
 
-/-- A colour of hue `h` and chroma `c` at ratio `ratio` from `s0`, away from it (`below`: on its own
+/-- A color of hue `h` and chroma `c` at ratio `ratio` from `s0`, away from it (`below`: on its own
 side). -/
 def atRatio (s0 : Rgb) (h c ratio : Float) (below : Bool) : Rgb :=
   if ratio ≤ 1 then s0 else
   let dir := if below then flip (Dir.toward s0) else Dir.toward s0
   solveOrExtreme h c s0 ratio dir
 
-/-- A ladder step's colour. -/
+/-- The color of a ladder step. -/
 def stepRgb (r : ThemeRecipe) (m : ThemeMode) (st : Step) : Rgb :=
   let s0 := r.seeds.get .background m
   if st == .s0 then s0 else
   let (h, c) := neutral r m
   atRatio s0 h c (ladderRatio r st) st.below
 
-/-- A seed's tint at a ladder step (`Rule.tint`). -/
+/-- The tint of a seed at a ladder step (`Rule.tint`). -/
 def tintRgb (r : ThemeRecipe) (m : ThemeMode) (s : Seed) (pct : Nat) (st : Step) : Rgb :=
   let lch := (r.seeds.get s m).toOkLch
   atRatio (r.seeds.get .background m) lch.h (lch.c * pct.toFloat / 100) (ladderRatio r st) st.below
 
-/-- How much harder than its ladder step a tinted surface is taken to be: a tint is solved to the
-step's ratio from `S0` and lands within an 8-bit step above it, well inside this margin. -/
+/-- How much harder than its ladder step IDEiL takes a tinted surface to be. A tint is solved to the
+ratio of the step from `S0`, and lands inside an 8-bit step above it, well inside this margin. -/
 def tintMargin : Float := 1.05
 
-/-- A slot's tint and its stand-in for solving text, when its background rule is a tint. -/
+/-- The tint of a slot, and its stand-in to solve text, when its background rule is a tint. -/
 def tintOf? (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Option (Rgb × Rgb) :=
   match (rule sl).bg.inMode m with
   | .tint s p st =>
@@ -297,16 +311,19 @@ def tintOf? (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Option (Rgb × 
 def env (r : ThemeRecipe) (m : ThemeMode) : Env :=
   ⟨r, m, Step.all.map (stepRgb r m), ThemeSlot.all.map (tintOf? r m)⟩
 
-/-- A step's colour from the environment. -/
+/-- The color of a step from the environment. -/
 def Env.step (e : Env) (st : Step) : Rgb := e.steps.getD st.ctorIdx e.s0
 
-/-- The share of the extreme's ratio a colour solved short of white or black aims at. -/
+/-- The share of the ratio of the extreme at which a color solved short of white or black aims. -/
 def nearExtreme : Float := 0.97
 
-/-- The colour of hue `h` and chroma `c` that meets `design` on every surface, on the side of the
-first surface with more room; where `design` is out of reach but white (or black) meets `minimum`,
-the colour just short of it (`nearExtreme`, never below `minimum`); else the same on the other side;
-else the roomier side's extreme. -/
+/-- The color of hue `h` and chroma `c` that meets `design` on each surface, on the side of the
+first surface with more room.
+
+* Where `design` is out of reach but white (or black) meets `minimum`, this is the color immediately
+  short of it (`nearExtreme`, never below `minimum`).
+* Otherwise, the same on the other side.
+* Otherwise, the extreme of the side with more room. -/
 def solveOn (h c : Float) (surfaces : List Rgb) (design minimum : Float) : Rgb :=
   let first := surfaces.headD Rgb.black
   let dir := Dir.toward first
@@ -347,9 +364,9 @@ def solidRgb (r : ThemeRecipe) (m : ThemeMode) (s : Seed) (hover : Bool) : Rgb :
   let lch := c.toOkLch
   solveOrExtreme lch.h lch.c Rgb.white t .darker
 
-/-- A background rule's colour; `rec` reads another slot's background; `tint?` is the slot's tint
-when the environment holds it (`Env.tints`, the same colour as `tintRgb`). Foreground-only rules
-give the default colour (the table has none as a background). -/
+/-- The color of a background rule. `rec` reads the background of another slot. `tint?` is the tint
+of the slot when the environment holds it (`Env.tints`, the same color as `tintRgb`). Rules for the
+foreground only give the default color (the table has none as a background). -/
 def bgRule (e : Env) (rec : ThemeSlot → Color) (tint? : Option Rgb := none) : Rule → Color
   | .none => .default
   | .fixed c => ofRgb c
@@ -362,8 +379,8 @@ def bgRule (e : Env) (rec : ThemeSlot → Color) (tint? : Option Rgb := none) : 
   | .dual d l => if e.m == .dark then bgRule e rec tint? d else bgRule e rec tint? l
   | _ => .default
 
-/-- A slot's background in the environment (override, link, rule), with fuel for links; a tint
-rule reads the slot's tint from the environment (`Env.tints`). -/
+/-- The background of a slot in the environment (override, link, rule), with fuel for links. A tint
+rule reads the tint of the slot from the environment (`Env.tints`). -/
 def bgCh (e : Env) : Nat → ThemeSlot → Color
   | 0, _ => .default
   | n + 1, sl =>
@@ -376,47 +393,47 @@ def bgCh (e : Env) : Nat → ThemeSlot → Color
         if sl.paints.usesBg then bgCh e n t else bgRule e (bgCh e n) tint? (rule sl).bg
       | none => bgRule e (bgCh e n) tint? (rule sl).bg
 
-/-- Every slot's background, by `index`. -/
+/-- The background of each slot, by `index`. -/
 def bgTable (e : Env) : Array Color := ThemeSlot.all.map (bgCh e fuelSlots)
 
-/-- The colour text is solved against for surface `su`: its background, except that while it
-shows its rule's tint it is replaced by the neutral at the tint's step ratio times `tintMargin` (at
-least as hard as any tint of that step), so that text does not move when only the tint's hue does;
-a default background counts as `S0`. -/
+/-- The color against which IDEiL solves text for surface `su`: its background. When the surface
+shows the tint of its rule, the neutral at the step ratio of the tint times `tintMargin` replaces
+it. That neutral is at least as hard as any tint of that step. Thus text does not move when only the
+hue of the tint moves. A default background counts as `S0`. -/
 def solveSurface (e : Env) (bgs : Array Color) (su : ThemeSlot) : Rgb :=
   let actual := (rgbOf? (bgs.getD su.index .default)).getD e.s0
   match e.tints.getD su.index none with
   | some (t, stand) => if actual == t then stand else actual
   | none => actual
 
-/-- The colours text is solved against for slot `sl`: those of the surfaces it is drawn on
-(`ThemeRules.drawnOn`, `solveSurface`). -/
+/-- The colors against which IDEiL solves text for slot `sl`: the colors of the surfaces on which it
+is drawn (`ThemeRules.drawnOn`, `solveSurface`). -/
 def surfacesOf (e : Env) (bgs : Array Color) (sl : ThemeSlot) : List Rgb :=
   match drawnOn (fun su => bgs.getD su.index .default) sl with
   | [] => [e.s0]
   | xs => xs.map (solveSurface e bgs)
 
-/-- The colour a `.text t` foreground rule solves for on `surfaces`. -/
+/-- The color for which a `.text t` foreground rule solves on `surfaces`. -/
 def textRgb (e : Env) (t : Tier) (surfaces : List Rgb) : Rgb :=
   let (h, c) := neutral e.r e.m
   solveOn h c surfaces (t.design e.r.contrast) (t.minimum e.r.contrast)
 
-/-- The solved foreground colours of one derive (`memoOf`): what a `.text` or `.seed` rule gives
-on a list of surfaces, keyed by the rule's code (`solveCode?`) and the surfaces. Many slots solve
-the same rule on the same surfaces; the memo solves each once. -/
+/-- The solved foreground colors of one derive (`memoOf`). This is what a `.text` or `.seed` rule
+gives on a list of surfaces, by the code of the rule (`solveCode?`) and the surfaces. Many slots
+solve the same rule on the same surfaces, and the memo solves each one time. -/
 abbrev Memo := Std.HashMap (Nat × List Rgb) Rgb
 
-/-- The number of tasks `memoOf` shares the solves of a derive out over. -/
+/-- The number of tasks over which `memoOf` shares the solves of a derive. -/
 def memoTasks : Nat := 4
 
-/-- The memo key's code of a foreground rule that solves (`.text`, `.seed`). -/
+/-- The code in the memo key of a foreground rule that solves (`.text`, `.seed`). -/
 def solveCode? : Rule → Option Nat
   | .text t => some t.ctorIdx
   | .seed s t => some (64 + s.ctorIdx * 8 + t.ctorIdx)
   | _ => none
 
-/-- A foreground rule's colour for slot `sl`; `rec` reads another slot's foreground; a solved
-colour is read from `memo` when it holds it (the same colour, computed once). -/
+/-- The color of a foreground rule for slot `sl`. `rec` reads the foreground of another slot. IDEiL
+reads a solved color from `memo` when the memo holds it (the same color, calculated one time). -/
 def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → Color)
     (memo : Memo := {}) : Rule → Color
   | .none => .default
@@ -438,10 +455,10 @@ def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → C
   | .link t .bg => bgs.getD t.index .default
   | .dual d l => if e.m == .dark then fgRule e bgs sl rec memo d else fgRule e bgs sl rec memo l
 
-/-- The memo of the solved foregrounds of the slots `want` holds (every slot by default) that
-follow their own rule (no override; no link that carries the foreground). The distinct solves are
-independent pure computations; from `memoTasks` of them on they are shared out over that many
-tasks, which run on the runtime's thread pool (the result is the same). -/
+/-- The memo of the solved foregrounds of the slots that `want` holds (by default each slot). Only
+slots that follow their own rule count: no override, and no link that carries the foreground. The
+distinct solves are independent pure calculations. From `memoTasks` of them on, they are shared over
+that many tasks, which run on the thread pool of the runtime. The result is the same. -/
 def memoOf (e : Env) (bgs : Array Color) (want : ThemeSlot → Bool := fun _ => true) : Memo :=
   Id.run do
   -- the distinct solves, in slot order
@@ -474,8 +491,8 @@ def memoOf (e : Env) (bgs : Array Color) (want : ThemeSlot → Bool := fun _ => 
   for (j, c) in jobs.zip solved do m := m.insert j.1 c
   return m
 
-/-- A slot's foreground in the environment (override, link, rule), with fuel for links; solved
-colours from `memo` where it holds them. -/
+/-- The foreground of a slot in the environment (override, link, rule), with fuel for links. Solved
+colors come from `memo` where it holds them. -/
 def fgCh (e : Env) (bgs : Array Color) (memo : Memo := {}) : Nat → ThemeSlot → Color
   | 0, _ => .default
   | n + 1, sl =>
@@ -488,15 +505,15 @@ def fgCh (e : Env) (bgs : Array Color) (memo : Memo := {}) : Nat → ThemeSlot �
         else fgRule e bgs sl (fgCh e bgs memo n) memo (rule sl).fg
       | none => fgRule e bgs sl (fgCh e bgs memo n) memo (rule sl).fg
 
-/-- A slot's style in the environment; solved colours from `memo` where it holds them. -/
+/-- The style of a slot in the environment. Solved colors come from `memo` where it holds them. -/
 def styleIn (e : Env) (bgs : Array Color) (sl : ThemeSlot) (memo : Memo := {}) : Style :=
   match e.r.override? e.m sl with
   | some st => st
   | none =>
     (rule sl).style (fgCh e bgs memo fuelSlots sl) (bgs.getD sl.index .default)
 
-/-- The spec of the recipe in mode `m` (the recipe's own mode by default): every slot's style by
-its override, its link or its rule. -/
+/-- The spec of the recipe in mode `m` (by default the own mode of the recipe). Each slot gets its
+style by its override, its link or its rule. -/
 def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   let e := env r m
   let bgs := bgTable e
@@ -504,7 +521,8 @@ def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   { name := r.name m, radiusPx := r.radiusPx,
     styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl memo) }
 
-/-- The spec of the recipe in its mode (`derive`) with the environment it was evaluated in. -/
+/-- The spec of the recipe in its mode (`derive`), with the environment in which it was evaluated.
+-/
 def deriveEnv (r : ThemeRecipe) : ThemeSpec × Env :=
   let e := env r r.mode
   let bgs := bgTable e
@@ -512,8 +530,8 @@ def deriveEnv (r : ThemeRecipe) : ThemeSpec × Env :=
   ({ name := r.name r.mode, radiusPx := r.radiusPx,
      styles := ThemeSlot.all.map fun sl => (sl, styleIn e bgs sl memo) }, e)
 
-/-- The rule's style of a slot in mode `m`, ignoring its own override and link (what reset gives,
-with the other slots as they are). -/
+/-- The style that the rule gives a slot in mode `m`, with its own override and link ignored. This
+is what reset gives, with the other slots as they are. -/
 def ruleStyle (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
   let r' := { r with links := r.links.filter (·.1 != sl) }
   let r' := r'.withOverrides m ((r'.overrides m).filter (·.1 != sl))
@@ -521,17 +539,17 @@ def ruleStyle (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
 
 /-! ### Edits -/
 
-/-- Set slot `sl`'s style in mode `m` (an override). -/
+/-- Sets the style of slot `sl` in mode `m` (an override). -/
 def setOverride (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) (st : Style) : ThemeRecipe :=
   r.withOverrides m (putSorted (r.overrides m) sl st)
 
-/-- Reset slot `sl` to its rule in mode `m`: its override goes, and so does its pin. The rule may
-give the default colour. -/
+/-- Resets slot `sl` to its rule in mode `m`. Its override goes away, and so does its pin. It is
+possible that the rule gives the default color. -/
 def reset (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : ThemeRecipe :=
   let r := r.withOverrides m ((r.overrides m).filter (·.1 != sl))
   { r with pins := r.pins.filter (· != sl) }
 
-/-- Pin slot `sl`: its present value in each mode becomes an override, and it stays there. -/
+/-- Pins slot `sl`. Its current value in each mode becomes an override, and stays there. -/
 def pin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
   if r.isPinned sl then r else
   let keep (r : ThemeRecipe) (m : ThemeMode) : ThemeRecipe :=
@@ -540,12 +558,13 @@ def pin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
   let i := (r.pins.findIdx? (·.index > sl.index)).getD r.pins.size
   { r with pins := r.pins.insertIdxIfInBounds i sl }
 
-/-- The slots a slot's value is read from: its link, its rules' links and the surfaces its text is
-solved on. -/
+/-- The slots from which the value of a slot is read. These are its link, the links of its rules and
+the surfaces on which its text is solved. -/
 def readsOf (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
   (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1) ++ sl.surfaces
 
-/-- The slots slot `sl`'s value can depend on (`readsOf`, followed), by `index`, `sl` included. -/
+/-- The slots on which the value of slot `sl` can depend (`readsOf`, followed), by `index`, with
+`sl` included. -/
 def dependsOn (r : ThemeRecipe) (sl : ThemeSlot) : Array Bool := Id.run do
   let mut set := ThemeSlot.all.map (· == sl)
   let mut todo := [sl]
@@ -561,9 +580,9 @@ def dependsOn (r : ThemeRecipe) (sl : ThemeSlot) : Array Bool := Id.run do
           todo := y :: todo
   return set
 
-/-- Slot `sl`'s style in mode `m`, as `derive` gives it, without deriving the rest: the
-environment's tints and the backgrounds only of the slots it depends on (`dependsOn`), and its own
-style. -/
+/-- The style of slot `sl` in mode `m`, as `derive` gives it, without the derive of the rest. It
+uses the tints of the environment, the backgrounds only of the slots on which it depends
+(`dependsOn`), and its own style. -/
 def styleAt (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
   let need := r.dependsOn sl
   let e : Env :=
@@ -573,8 +592,8 @@ def styleAt (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Style :=
     if need.getD s.index false then bgCh e fuelSlots s else .default
   styleIn e bgs sl
 
-/-- `pin r sl`, for a recipe whose shown mode derives `sp`: the shown mode's value is read from
-`sp` instead of a whole `derive`, the other mode's from `styleAt`. -/
+/-- `pin r sl`, for a recipe whose shown mode derives `sp`. The value of the shown mode is read from
+`sp` instead of a whole `derive`, and the value of the other mode from `styleAt`. -/
 def pinWith (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) : ThemeRecipe :=
   if r.isPinned sl then r else
   let keep (r : ThemeRecipe) (m : ThemeMode) : ThemeRecipe :=
@@ -584,18 +603,18 @@ def pinWith (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) : ThemeRecipe :=
   let i := (r.pins.findIdx? (·.index > sl.index)).getD r.pins.size
   { r with pins := r.pins.insertIdxIfInBounds i sl }
 
-/-- Unpin slot `sl` (its overrides stay). -/
+/-- Unpins slot `sl` (its overrides stay). -/
 def unpin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
   { r with pins := r.pins.filter (· != sl) }
 
-/-- The slots slot `sl`'s colours are read from: its link, or the links of its rules. -/
+/-- The slots from which the colors of slot `sl` are read: its link, or the links of its rules. -/
 def follows (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
   (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1)
 
-/-- The slot channel that channel `c` of slot `t` takes its value from in mode `m`, as `derive`
-follows it: the slot it is linked to (on the same channel, when `t` draws that channel), else the
-channel its rule links to; `none` when `t` has an override in `m` or its rule reads no other
-channel. -/
+/-- The slot channel from which channel `c` of slot `t` takes its value in mode `m`, as `derive`
+follows it. This is the slot to which it is linked (on the same channel, when `t` draws that
+channel). Otherwise, it is the channel to which its rule links. The value is `none` when `t` has an
+override in `m`, or its rule reads no other channel. -/
 def readsCh (r : ThemeRecipe) (m : ThemeMode) (t : ThemeSlot) (c : Ch) : Option (ThemeSlot × Ch) :=
   if (r.override? m t).isSome then none else
   let uses := if c == .fg then t.paints.usesFg else t.paints.usesBg
@@ -607,9 +626,10 @@ def readsCh (r : ThemeRecipe) (m : ThemeMode) (t : ThemeSlot) (c : Ch) : Option 
   | some u => if uses then some (u, c) else ruleLink
   | none => ruleLink
 
-/-- The slot channels whose value in mode `m` follows one of `start`'s, through recipe links and
-the rules' links (`readsCh`), transitively, `start` included; in slot order, the foreground before
-the background. An edit of a channel in `start` changes these with it. -/
+/-- The slot channels whose value in mode `m` follows the value of one of `start`, with `start`
+included. This goes through recipe links and the links of the rules (`readsCh`), transitively. They
+are in slot order, with the foreground before the background. An edit of a channel in `start`
+changes these with it. -/
 def followers (r : ThemeRecipe) (m : ThemeMode) (start : Array (ThemeSlot × Ch)) :
     Array (ThemeSlot × Ch) := Id.run do
   -- channel `i` is slot `i / 2`'s foreground (even) or background (odd)
@@ -629,25 +649,26 @@ def followers (r : ThemeRecipe) (m : ThemeMode) (start : Array (ThemeSlot × Ch)
     if !more then break
   return (chs.zip set).filterMap fun (p, b) => if b then some p else none
 
-/-- Whether following links (the recipe's and the rules') from `x` reaches `target`. -/
+/-- The links (of the recipe and of the rules), followed from `x`, reach `target`. -/
 def reaches (r : ThemeRecipe) (target : ThemeSlot) : Nat → ThemeSlot → Bool
   | 0, _ => true  -- out of fuel: treat as a cycle
   | n + 1, x => x == target || (r.follows x).any (reaches r target n)
 
-/-- Link slot `s` to slot `t` (its colours follow `t`'s); `none` when that would make a cycle. -/
+/-- Links slot `s` to slot `t` (its colors follow the colors of `t`). The value is `none` when that
+will make a cycle. -/
 def link? (r : ThemeRecipe) (s t : ThemeSlot) : Option ThemeRecipe :=
   if s == t || reaches r s fuelSlots t then none
   else some { r with links := putSorted r.links s t }
 
-/-- Remove slot `s`'s link. -/
+/-- Removes the link of slot `s`. -/
 def unlink (r : ThemeRecipe) (s : ThemeSlot) : ThemeRecipe :=
   { r with links := r.links.filter (·.1 != s) }
 
-/-- Set a seed (the background of mode `m`). -/
+/-- Sets a seed (the background of mode `m`). -/
 def setSeed (r : ThemeRecipe) (s : Seed) (m : ThemeMode) (c : Rgb) : ThemeRecipe :=
   { r with seeds := r.seeds.set s m c }
 
-/-- Where slot `sl`'s value comes from in mode `m`, for the designer's source column. -/
+/-- Where the value of slot `sl` comes from in mode `m`, for the source column of the designer. -/
 def source (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : String :=
   if r.isPinned sl then "pinned" else
   if (r.override? m sl).isSome then "override" else
@@ -659,38 +680,44 @@ def source (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : String :=
 
 /-! ### Fix -/
 
-/-- What Fix did to a pair, or why it left it alone (`fixOn`, `fixJointOn`, `fixJointIn`). -/
+/-- What Fix did to a pair, or why it left it as it is (`fixOn`, `fixJointOn`, `fixJointIn`). -/
 inductive FixResult where
-  /-- The foreground was moved to lightness `l` (hue and chroma kept: the colour is the 8-bit,
-  gamut-mapped colour of the old hue and chroma at `l`); `flipped`: to the other side of the
-  surface, because its own side could not reach the target. -/
+  /-- The foreground moved to lightness `l`, with hue and chroma kept. The color is the 8-bit,
+  gamut-mapped color of the old hue and chroma at `l`. `flipped` means that it moved to the other
+  side of the surface, because its own side cannot reach the target. -/
   | fixed (r : ThemeRecipe) (l : Float) (flipped : Bool)
   /-- The pair already meets its target. -/
   | meets
-  /-- The foreground's slot is pinned: Fix never moves a pin. -/
+  /-- The slot of the foreground is pinned. Fix never moves a pin. -/
   | pinned
-  /-- The foreground or the surface has no explicit colour to measure. -/
+  /-- The foreground or the surface has no explicit color to measure. -/
   | notExplicit
-  /-- No lightness of the foreground's hue reaches the target on that surface: white reaches
-  `white`, black reaches `black`, both below it. -/
+  /-- No lightness of the hue of the foreground reaches the target on that surface. White reaches
+  `white`, black reaches `black`, and both are below it. -/
   | unreachable (white black : Float)
 deriving Repr, BEq, Inhabited
 
-/-- The surface a pair is drawn on, in `sp`: slot `bg`'s background (the editor's when that is not
-an explicit colour), or, with `onFg`, slot `bg`'s drawn foreground (a cell whose surface is a
-slot's foreground colour, as a colour swatch is drawn). -/
+/-- The surface on which a pair is drawn, in `sp`. This is the background of slot `bg` (the
+background of the editor when that is not an explicit color). With `onFg`, it is the drawn
+foreground of slot `bg`. This is a cell whose surface is the foreground color of a slot, as a color
+swatch is drawn. -/
 def surfaceIn (sp : ThemeSpec) (bg : ThemeSlot) (onFg : Bool := false) : Option Rgb :=
   if onFg then drawnFg? sp bg
   else (rgbOf? (sp.get bg).bg).orElse fun _ => rgbOf? (sp.get .editor).bg
 
-/-- Fix every pair of slot `fg`'s foreground at once (`surfaces`: each pair's surface slot,
-whether the surface is that slot's foreground, and its target), in lightness only: the lightness
-nearest the foreground's own that meets every target together, on whichever side of each surface.
-The candidates are the lightnesses `solveL` finds for each surface on each side (the edges of the
-lightnesses that meet it), so the nearest common one is among them. `flipped` when the new colour
-is on the other side of the worst surface. A pinned slot, pairs that all meet their targets already
-and pairs no one lightness can fix together are left alone; for those, `unreachable` gives what
-white and black reach on the worst surface. -/
+/-- Fixes each pair of the foreground of slot `fg` at one time, in lightness only. `surfaces` has,
+for each pair, its surface slot, `true` if the surface is the foreground of that slot, and its
+target.
+
+* The result is the lightness nearest to the own lightness of the foreground that meets all targets
+  together, on any side of each surface.
+* The candidates are the lightnesses that `solveL` finds for each surface on each side (the edges of
+  the lightnesses that meet it). Thus the nearest common lightness is among them.
+* `flipped` means that the new color is on the other side of the worst surface.
+
+A pinned slot, pairs that all meet their targets already, and pairs that no one lightness can fix
+together are left as they are. For those, `unreachable` gives what white and black reach on the
+worst surface. -/
 def fixJointIn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot)
     (surfaces : Array (ThemeSlot × Bool × Float)) : FixResult :=
   if r.isPinned fg then .pinned else
@@ -724,28 +751,33 @@ def fixJointIn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot)
         (Ideil.Core.Color.contrast Rgb.black worst.1)
   | _, _ => .notExplicit
 
-/-- The colour slot `sl` draws as ink in `sp`: its foreground (`drawnFg?`), or with `inkBg` its
-background (a reversed cell draws the background as the ink; the editor's background when it is
-the default colour); `none` when that is not an explicit colour. -/
+/-- The color that slot `sl` draws as ink in `sp`. This is its foreground (`drawnFg?`). With
+`inkBg`, it is its background, because a reversed cell draws the background as the ink. When that is
+the default color, it is the background of the editor. The value is `none` when that is not an
+explicit color. -/
 def inkIn (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool := false) : Option Rgb :=
   if !inkBg then drawnFg? sp sl else
   match rgbOf? (sp.get sl).bg with
   | some c => some c
   | none => if (sp.get sl).bg == .default then rgbOf? (sp.get .editor).bg else none
 
-/-- The recipe with slot `sl`'s ink channel (its foreground, or with `inkBg` its background) set
-to `x` as an override; the rest of its style as in `sp`. -/
+/-- The recipe with the ink channel of slot `sl` (its foreground, or with `inkBg` its background)
+set to `x` as an override. The rest of its style is as in `sp`. -/
 def setInk (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool) (x : Rgb) :
     ThemeRecipe :=
   let st := sp.get sl
   r.setOverride r.mode sl (if inkBg then { st with bg := ofRgb x } else { st with fg := ofRgb x })
 
-/-- Fix one measured pair: slot `fg`'s ink channel, drawn as `f` on the surface colour `b`, moved
-in lightness only (hue and chroma of `f`) to the lightness nearest the surface that meets
-`target`, on the side of the surface it is on, else on the other side; the new value becomes an
-override of that channel (also when the slot's own value was the default colour and `f` is the
-colour it fell back to). A pinned slot, a pair that already meets the target and one no lightness
-can fix are left alone, and the answer says which. -/
+/-- Fixes one measured pair. The ink channel of slot `fg`, drawn as `f` on the surface color `b`,
+moves in lightness only (with the hue and chroma of `f`).
+
+* It moves to the lightness nearest the surface that meets `target`. This is on the side of the
+  surface on which it is, and otherwise on the other side.
+* The new value becomes an override of that channel. This is also so when the own value of the slot
+  was the default color, and `f` is the color to which it fell back.
+
+A pinned slot, a pair that already meets the target, and a pair that no lightness can fix are left
+as they are. The answer tells which. -/
 def fixOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f b : Rgb)
     (target : Float) : FixResult :=
   if r.isPinned fg then .pinned else
@@ -760,14 +792,19 @@ def fixOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f 
     | .unreachable .. =>
       .unreachable (Ideil.Core.Color.contrast Rgb.white b) (Ideil.Core.Color.contrast Rgb.black b)
 
-/-- Fix every measured pair of one ink at once: slot `fg`'s ink channel (`inkBg`: its
-background), drawn as `f`, against each surface colour with its target (`surfaces`), in lightness
-only: the lightness nearest `f`'s own that meets every target together, on whichever side of each
-surface (the candidates are the edges `solveL` finds per surface and side). `flipped` when the new
-colour is on the other side of the worst surface. A pinned slot, surfaces that all meet their
-targets already and surfaces no one lightness meets together are left alone; for those,
-`unreachable` gives what white and black reach on the worst surface. `fixJointIn` is this on the
-slots' own colours, for declared pairs. -/
+/-- Fixes each measured pair of one ink at one time. The ink channel of slot `fg` (`inkBg`: its
+background), drawn as `f`, moves against each surface color with its target (`surfaces`), in
+lightness only.
+
+* The result is the lightness nearest to the own lightness of `f` that meets all targets together,
+  on any side of each surface. The candidates are the edges that `solveL` finds for each surface and
+  side.
+* `flipped` means that the new color is on the other side of the worst surface.
+
+A pinned slot, surfaces that all meet their targets already, and surfaces that no one lightness
+meets together are left as they are. For those, `unreachable` gives what white and black reach on
+the worst surface. `fixJointIn` is this function on the own colors of the slots, for declared pairs.
+-/
 def fixJointOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool) (f : Rgb)
     (surfaces : Array (Rgb × Float)) : FixResult :=
   if r.isPinned fg then .pinned else
@@ -798,19 +835,19 @@ def fixJointOn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (inkBg : Bool
 
 /-! ### Fit -/
 
-/-- The grid `fit` searches for the tint control. -/
+/-- The grid that `fit` searches for the tint control. -/
 def tintGrid : List Nat := [0, 50, 100, 150, 200]
 
-/-- The grid `fit` searches for the spread control. -/
+/-- The grid that `fit` searches for the spread control. -/
 def spreadGrid : List Nat := [50, 75, 100, 125, 150, 175, 200]
 
-/-- The number of slots whose style in `derive r m` differs from `sp`'s. -/
+/-- The number of slots whose style in `derive r m` is different from the style in `sp`. -/
 def mismatches (r : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode) : Nat :=
   let d := r.derive m
   (ThemeSlot.all.filter fun sl => d.get sl != sp.get sl).size
 
-/-- The value of `vals` whose candidate has the fewest mismatches; among equals `prefer` if it is
-one of them, else the first. -/
+/-- The value of `vals` whose candidate has the fewest mismatches. Among equal values, this is
+`prefer` if it is one of them, and otherwise the first. -/
 def best {α : Type} [BEq α] (sp : ThemeSpec) (m : ThemeMode) (prefer : α) (vals : List α)
     (cand : α → ThemeRecipe) : α :=
   let scored := vals.map fun v => (v, mismatches (cand v) sp m)
@@ -818,9 +855,9 @@ def best {α : Type} [BEq α] (sp : ThemeSpec) (m : ThemeMode) (prefer : α) (va
   let ties := (scored.filter (·.2 == low)).map (·.1)
   if ties.contains prefer then prefer else ties.headD prefer
 
-/-- The controls `fit` settles on, by a coordinate search from the defaults (spread, then tint,
-then contrast), each the grid value with the fewest mismatches, `base`'s value among equals. The
-search reads no link, so it depends only on the seeds, the pins and `sp`. -/
+/-- The controls on which `fit` settles, by a coordinate search from the defaults (spread, then
+tint, then contrast). Each is the grid value with the fewest mismatches, with the value of `base`
+among equal values. The search reads no link, so it depends only on the seeds, the pins and `sp`. -/
 def fitControls (r : ThemeRecipe) (base : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode)
     (keepContrast : Bool := false) : ThemeRecipe :=
   let r := { r with links := #[], spread := 100, tint := 100, contrast := .normal }
@@ -830,8 +867,9 @@ def fitControls (r : ThemeRecipe) (base : ThemeRecipe) (sp : ThemeSpec) (m : The
     [Contrast.normal, .high]) fun v => { r with contrast := v }
   { r with contrast := c, links := base.links }
 
-/-- A link that reproduces slot `sl` of `sp` in mode `m`: an earlier slot with the same colours on
-the channels `sl` uses, when `sl`'s flags are its rule's and the link makes no cycle. -/
+/-- A link that gives slot `sl` of `sp` again in mode `m`. This is an earlier slot with the same
+colors on the channels that `sl` uses. The flags of `sl` must be the flags of its rule, and the link
+must make no cycle. -/
 def linkFor? (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) : Option ThemeRecipe :=
   let st := sp.get sl
   let p := sl.paints
@@ -841,8 +879,8 @@ def linkFor? (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) : Option ThemeR
       (!p.usesBg || (t.paints.usesBg && (sp.get t).bg == st.bg))
   (ThemeSlot.all.find? same).bind fun t => r.link? sl t
 
-/-- The fuel-bounded depth of a slot along the links of channel `ch` (the recipe's and the rules').
--/
+/-- The depth of a slot along the links of channel `ch` (of the recipe and of the rules), with a
+limit by fuel. -/
 def depth (r : ThemeRecipe) (ch : Ch) : Nat → ThemeSlot → Nat
   | 0, _ => 0
   | n + 1, sl =>
@@ -853,14 +891,15 @@ def depth (r : ThemeRecipe) (ch : Ch) : Nat → ThemeSlot → Nat
       | none => (ruleLinks.filter fun p => p.2 == ch).map (·.1)
     next.foldl (fun a t => max a (depth r ch n t + 1)) 0
 
-/-- The slots in the order of their depth along channel `ch`'s links, then by `index`. -/
+/-- The slots in the order of their depth along the links of channel `ch`, then by `index`. -/
 def linkOrder (r : ThemeRecipe) (ch : Ch) : Array ThemeSlot :=
   ThemeSlot.all.qsort fun a b =>
     let (da, db) := (depth r ch fuelSlots a, depth r ch fuelSlots b)
     da < db || (da == db && a.index < b.index)
 
-/-- Overrides (and, with `inferLinks`, links) that make mode `m` reproduce `sp`: backgrounds first,
-then foregrounds along the links, then any slot still different (none, unless a surface moved). -/
+/-- Overrides (and, with `inferLinks`, links) that make mode `m` give `sp` again. First come
+backgrounds, then foregrounds along the links, then any slot that is still different (none, unless a
+surface moved). -/
 def exactify (r : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode) (inferLinks : Bool) : ThemeRecipe :=
   let e := env r m
   let r := (linkOrder r .bg).foldl (init := r) fun r sl =>
@@ -877,11 +916,15 @@ def exactify (r : ThemeRecipe) (sp : ThemeSpec) (m : ThemeMode) (inferLinks : Bo
   ThemeSlot.all.foldl (init := r) fun r sl =>
     if d.get sl != sp.get sl then r.setOverride m sl (sp.get sl) else r
 
-/-- **Fit to theme**: a recipe whose mode `m` reproduces `sp` exactly. The seeds come from their
-anchor slots where those are explicit colours (else `base`'s), picked in mode `m`; the controls
-from a grid search; then the fewest overrides, with links where an equal slot reproduces a slot
-(`inferLinks`). The other mode's background and overrides, the names of the other mode, the pins and
-the links come from `base`; a pinned slot keeps an override. -/
+/-- **Fit to theme**: a recipe whose mode `m` gives `sp` again exactly.
+
+* The seeds come from their anchor slots where those are explicit colors (otherwise from `base`),
+  picked in mode `m`.
+* The controls come from a grid search.
+* Then come the fewest overrides, with links where an equal slot gives a slot again (`inferLinks`).
+
+The background and overrides of the other mode, the names of the other mode, the pins and the links
+come from `base`. A pinned slot keeps an override. -/
 def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLinks : Bool := true)
     (keepContrast : Bool := false) : ThemeRecipe :=
   let sp := sp.complete
@@ -896,9 +939,10 @@ def fit (sp : ThemeSpec) (m : ThemeMode) (base : ThemeRecipe := ideil) (inferLin
     (base.pins.map fun sl => (sl, sp.get sl))
   exactify (fitControls r base sp m keepContrast) sp m inferLinks
 
-/-- Links that would reproduce slots of `sp` to within `tol` in ΔE OK: each slot (that draws a
-foreground) with the first earlier slot whose explicit colours on the channels it uses are all that
-close. For an imported theme, where near-equal colours mean the same role. -/
+/-- Links that will give slots of `sp` again to inside `tol` in ΔE OK. Each slot (that draws a
+foreground) links to the first earlier slot whose explicit colors on the channels that it uses are
+all that close. This is for an imported theme, where colors that are almost equal mean the same
+role. -/
 def inferLinks (sp : ThemeSpec) (tol : Float := 0.02) : Array (ThemeSlot × ThemeSlot) :=
   let near (a b : Color) : Bool :=
     match rgbOf? a, rgbOf? b with
@@ -915,10 +959,13 @@ def inferLinks (sp : ThemeSpec) (tol : Float := 0.02) : Array (ThemeSlot × Them
 
 /-! ### The other mode -/
 
-/-- The other mode's overrides re-solved from mode `src`'s: a pinned slot is copied as it is; an
-explicit background keeps its hue and chroma at the ratio it had from `src`'s background, now from
-the other background; an explicit foreground keeps its hue and chroma at the ratio it had on its
-surface, now on that surface in the other mode. -/
+/-- The overrides of the other mode, solved again from the overrides of mode `src`:
+
+* A pinned slot is copied as it is.
+* An explicit background keeps its hue and chroma, at the ratio that it had from the background of
+  `src`, now from the other background.
+* An explicit foreground keeps its hue and chroma, at the ratio that it had on its surface, now on
+  that surface in the other mode. -/
 def pair (r : ThemeRecipe) (src : ThemeMode) : ThemeRecipe :=
   let dst := src.other
   let sSrc := r.derive src
@@ -955,21 +1002,25 @@ def pair (r : ThemeRecipe) (src : ThemeMode) : ThemeRecipe :=
 def metPairs (sp : ThemeSpec) : Array (ThemeSlot × ThemeSlot) :=
   (declaredPairs sp).filterMap fun p => if p.fails then none else some (p.fg, p.surface)
 
-/-- The name the other mode of a theme named `n` in mode `src` gets when it is generated: `Dark`
-and `Light` swapped in the name, unless that gives a name in `taken` (a built-in theme's) or the
-name has neither word; then the other mode's word in parentheses after it. -/
+/-- The name that the other mode of a theme named `n` in mode `src` gets when it is generated. This
+is the name with `Dark` and `Light` swapped. That name can be in `taken` (the name of a built-in
+theme), or the name can have neither word. Then the word of the other mode goes after the name in
+parentheses. -/
 def otherName (n : String) (src : ThemeMode) (taken : Array String := #[]) : String :=
   let (a, b) := if src == .dark then ("Dark", "Light") else ("Light", "Dark")
   let swapped := b.intercalate (n.splitOn a)
   if (n.splitOn a).length > 1 && !taken.contains swapped then swapped
   else s!"{n} ({b.toLower})"
 
-/-- **Generate the other mode** from mode `src`: its overrides re-solved (`pair`; pinned slots
-copied as they are), then, in lightness only, every unpinned foreground of a declared pair that
-meets its target in `src` but not in the other mode moved until all its such pairs meet theirs
-together (`fixJointIn`, a few passes, since a moved foreground can carry slots linked to it). The
-recipe becomes a pair (`paired`); the other mode's name is made from `src`'s (`otherName`) while it
-is still the default one, never to a name in `taken`. -/
+/-- **Generate the other mode** from mode `src`:
+
+1. The overrides are solved again (`pair`). Pinned slots are copied as they are.
+2. Then each unpinned foreground of a declared pair that meets its target in `src`, but not in the
+   other mode, moves in lightness only. It moves until all such pairs meet their targets together
+   (`fixJointIn`). This takes some passes, because a moved foreground can carry slots linked to it.
+
+The recipe becomes a pair (`paired`). When the name of the other mode is still the default name, it
+is made from the name of `src` (`otherName`). It is never a name in `taken`. -/
 def pairUp (r : ThemeRecipe) (src : ThemeMode) (taken : Array String := #[]) : ThemeRecipe :=
     Id.run do
   let dst := src.other
@@ -997,11 +1048,11 @@ def pairUp (r : ThemeRecipe) (src : ThemeMode) (taken : Array String := #[]) : T
 
 /-! ### The `#@` lines -/
 
-/-- The first recipe line; a file without it has no recipe. -/
+/-- The first recipe line. A file without it has no recipe. -/
 def header : String := "#@ recipe 1"
 
-/-- The recipe as `#@` lines (after the slot lines of `theme.conf`; older builds skip them as
-comments). -/
+/-- The recipe as `#@` lines, after the slot lines of `theme.conf`. A build that does not read
+recipes skips them as comments. -/
 def toLines (r : ThemeRecipe) : Array String :=
   let kv (k v : String) := s!"#@ {k} = {v}"
   #[header, kv "native" r.native.key, kv "mode" r.mode.key, kv "name.dark" r.nameDark,
@@ -1018,7 +1069,7 @@ def toLines (r : ThemeRecipe) : Array String :=
   r.pins.map (fun sl => kv "pin" sl.key) ++
   r.links.map fun (s, t) => kv s!"link.{s.key}" t.key
 
-/-- An explicit `#RRGGBB` colour. -/
+/-- An explicit `#RRGGBB` color. -/
 def rgb? (v : String) : Option Rgb :=
   match ThemeSpec.parseColor? v with
   | some (.rgb a b c) => some ⟨a, b, c⟩
@@ -1030,7 +1081,8 @@ def onOff? : String → Option Bool
   | "off" => some false
   | _ => none
 
-/-- One recipe line's `key = value` applied to `r`; `none` when the line is not understood. -/
+/-- The `key = value` of one recipe line, applied to `r`. The value is `none` when the line is not
+understood. -/
 def applyLine (r : ThemeRecipe) (k v : String) : Option ThemeRecipe :=
   match k.splitOn "." with
   | ["native"] => (ThemeMode.ofKey? v).map fun m => { r with native := m }
@@ -1056,8 +1108,9 @@ def applyLine (r : ThemeRecipe) (k v : String) : Option ThemeRecipe :=
   | "link" :: rest => do r.link? (← ThemeSlot.ofKey? (".".intercalate rest)) (← ThemeSlot.ofKey? v)
   | _ => none
 
-/-- The recipe of a theme file's lines (only the `#@` lines are read), over `base`, with the
-(1-based) numbers of the `#@` lines it did not understand; `none` without the header line. -/
+/-- The recipe of the lines of a theme file (only the `#@` lines are read), over `base`. Also the
+(1-based) numbers of the `#@` lines that it did not understand. The value is `none` without the
+header line. -/
 def ofLines (ls : Array String) (base : ThemeRecipe := ideil) :
     Option ThemeRecipe × Array Nat :=
   let (r, seen, bad) := ls.zipIdx.foldl (init := (base, false, (#[] : Array Nat)))
@@ -1074,32 +1127,33 @@ def ofLines (ls : Array String) (base : ThemeRecipe := ideil) :
         | none => (r, seen, bad.push (i + 1))
   (if seen then some r else none, bad)
 
-/-! ### The designer's recipe of a theme, and its edits as data -/
+/-! ### The recipe of a theme in the designer, and its edits as data -/
 
 /-- The mode of a spec without a recipe: light when the editor background is an explicit light
-colour. -/
+color. -/
 def modeOfSpec (sp : ThemeSpec) : ThemeMode :=
   match (sp.get .editor).bg with
   | .rgb r g b => if r.toNat + g.toNat + b.toNat > 384 then .light else .dark
   | _ => .dark
 
-/-- An edit of the designer as data, so that one made before the designer's recipe arrives can be
-kept and applied, in order, when it does. -/
+/-- An edit of the designer as data. Thus an edit made before the recipe of the designer arrives can
+be kept, and applied in order when the recipe arrives. -/
 inductive Edit where
   /-- Slot `sl` gets style `st` (an override). -/
   | override (sl : ThemeSlot) (st : Style)
-  /-- Seed `sd` gets colour `c` in the recipe's mode. -/
+  /-- Seed `sd` gets color `c` in the mode of the recipe. -/
   | seed (sd : Seed) (c : Rgb)
   /-- Slot `sl` goes back to its rule. -/
   | reset (sl : ThemeSlot)
-  /-- Slot `sl` is pinned, or unpinned when it is. -/
+  /-- Slot `sl` is pinned, or unpinned when it is pinned. -/
   | togglePin (sl : ThemeSlot)
-  /-- Slot `sl` is unlinked when it is linked, else linked to `to?` (the value it was seen to
-  follow when the key was pressed), else to the first value its rule reads. -/
+  /-- Slot `sl` is unlinked when it is linked. Otherwise, it is linked to `to?` (the value that it
+  followed when the key was pressed). Otherwise, it is linked to the first value that its rule
+  reads. -/
   | toggleLink (sl : ThemeSlot) (to? : Option ThemeSlot)
-  /-- Fix measured pairs of slot `fg`'s ink channel (`inkBg`: its background, as a reversed cell
-  draws it), drawn as `ink`, on the surface colours with their targets: one surface with `fixOn`,
-  several together with `fixJointOn`. -/
+  /-- Fixes measured pairs of the ink channel of slot `fg`, drawn as `ink`, on the surface colors
+  with their targets. `inkBg` means its background, as a reversed cell draws it. One surface uses
+  `fixOn`, and more than one together use `fixJointOn`. -/
   | fixOn (fg : ThemeSlot) (inkBg : Bool) (ink : Rgb) (surfaces : Array (Rgb × Float))
   /-- Show and edit mode `m` (the Mode switch), the other mode generated first when the recipe is
   not a pair yet (`pairUp`). -/
@@ -1108,13 +1162,13 @@ inductive Edit where
   | generate
   /-- Follow the macOS appearance, or stop. -/
   | follow (on : Bool)
-  /-- The contrast control (`ThemeRecipe.contrast`): the targets the rules solve for and the
-  designer checks and fixes against. -/
+  /-- The contrast control (`ThemeRecipe.contrast`): the targets for which the rules solve, and
+  against which the designer checks and fixes. -/
   | contrast (c : Contrast)
 deriving Repr, BEq, Inhabited
 
-/-- Whether edit `b` replaces edit `a` when it comes straight after it (a colour dragged in the
-picker): the same slot's style, or the same seed's colour. -/
+/-- Edit `b` replaces edit `a` when it comes immediately after it (a color dragged in the picker).
+That is, both set the style of the same slot, or the color of the same seed. -/
 def Edit.supersedes : Edit → Edit → Bool
   | .override a _, .override b _ => a == b
   | .seed a _, .seed b _ => a == b
@@ -1123,17 +1177,19 @@ def Edit.supersedes : Edit → Edit → Bool
 
 end ThemeRecipe
 
-/-! ### Features of the rule table that need a recipe -/
+/-! ### Features of the rule table that use a recipe -/
 
 namespace ThemeRules
 
-/-- The slots whose colour carries seed `s` by the rule table (its hue for a seed rule; the
-neutrals and tints for the background): the outlines of "what this seed feeds". -/
+/-- The slots whose color carries seed `s` by the rule table. For a seed rule, this is its hue. For
+the background, these are the neutrals and tints. These are the outlines of "what this seed feeds".
+-/
 def feeds (s : Seed) : Array ThemeSlot :=
   ThemeSlot.all.filter fun sl =>
     (carries fuelSlots sl .fg).contains s || (carries fuelSlots sl .bg).contains s
 
-/-- The slots seed `s` can change: `feeds s` and the slots solved on surfaces it feeds. -/
+/-- The slots that seed `s` can change: `feeds s`, and the slots solved on surfaces that it feeds.
+-/
 def affects (s : Seed) : Array ThemeSlot :=
   ThemeSlot.all.filter fun sl =>
     (chanSeeds fuelSlots sl .fg).contains s || (chanSeeds fuelSlots sl .bg).contains s
@@ -1142,27 +1198,29 @@ end ThemeRules
 
 namespace ThemeSpec
 
-/-- IDEiL Dark: IDEiL's own recipe in the dark mode. -/
+/-- IDEiL Dark: the own recipe of IDEiL in the dark mode. -/
 def ideilDark : ThemeSpec := ThemeRecipe.ideil.derive .dark
 
 /-- IDEiL Light: the same recipe in the light mode. -/
 def ideilLight : ThemeSpec := ThemeRecipe.ideil.derive .light
 
-/-- The built-in presets, Dark 2026 first: VS Code's, exact, then IDEiL's own. -/
+/-- The built-in presets, Dark 2026 first: the exact presets of VS Code, then the own presets of
+IDEiL. -/
 def presets : Array ThemeSpec :=
   #[dark2026, darkModern, darkPlusGui, dark16, light, light2026, ideilDark, ideilLight]
 
-/-- The recipe and mode of a recipe-native preset (`none` for the others, which `fit` turns into
+/-- The recipe and mode of a preset that has a recipe (`none` for the others, which `fit` turns into
 recipes). -/
 def recipe? (sp : ThemeSpec) : Option (ThemeRecipe × ThemeMode) :=
   if sp == ideilDark then some (ThemeRecipe.ideil, .dark)
   else if sp == ideilLight then some ({ ThemeRecipe.ideil with mode := .light }, .light)
   else none
 
-/-- The recipe the theme designer edits for `sp`: a recipe-native preset's own (`recipe?`), else
-`sp` fitted to seeds in its mode (`ThemeRecipe.fit`, exact: the recipe derives `sp`), named as `sp`.
-A `fit` costs about 150 ms, so the designer runs this in a job. With `contrast?` the recipe has
-that contrast control (fitted with it kept, unless the preset's own has it). -/
+/-- The recipe that the theme designer edits for `sp`, named as `sp`. This is the own recipe of a
+preset that has one (`recipe?`). Otherwise, it is `sp` fitted to seeds in its mode
+(`ThemeRecipe.fit`, exact: the recipe derives `sp`). A `fit` costs about 150 ms, so the designer
+runs this in a job. With `contrast?`, the recipe has that contrast control. It is fitted with that
+control kept, unless the own recipe of the preset has it. -/
 def designRecipe (sp : ThemeSpec) (contrast? : Option Contrast := none) : ThemeRecipe :=
   let fitted (c? : Option Contrast) : ThemeRecipe :=
     let m := ThemeRecipe.modeOfSpec sp
@@ -1178,14 +1236,14 @@ def designRecipe (sp : ThemeSpec) (contrast? : Option Contrast := none) : ThemeR
 
 end ThemeSpec
 
-/-! ### Following the macOS appearance -/
+/-! ### The rule to follow the macOS appearance -/
 
-/-- The theme for one appearance while following the macOS appearance: a theme as it is, or a
-recipe shown in that appearance's mode (a light and dark pair). -/
+/-- The theme for one appearance when the theme follows the macOS appearance. This is a theme as it
+is, or a recipe shown in the mode of that appearance (a light and dark pair). -/
 inductive ThemeChoice where
   /-- This theme. -/
   | spec (sp : ThemeSpec)
-  /-- The recipe in the appearance's mode. -/
+  /-- The recipe in the mode of the appearance. -/
   | recipe (r : ThemeRecipe)
 deriving BEq, Inhabited
 
@@ -1194,15 +1252,16 @@ def ThemeChoice.specIn : ThemeChoice → ThemeMode → ThemeSpec
   | .spec sp, _ => sp
   | .recipe r, m => r.derive m
 
-/-- Following the macOS appearance (VS Code's `window.autoDetectColorScheme`): whether it is on,
-and the theme for each appearance (`workbench.preferredDarkColorTheme` and
-`workbench.preferredLightColorTheme`, Dark 2026 and Light 2026 until one is picked). -/
+/-- The rule to follow the macOS appearance (the `window.autoDetectColorScheme` of VS Code). It
+tells if the rule is on, and gives the theme for each appearance. These are
+`workbench.preferredDarkColorTheme` and `workbench.preferredLightColorTheme`, Dark 2026 and Light
+2026 until the user picks one. -/
 structure ThemeFollow where
-  /-- Whether the theme follows the system's appearance. -/
+  /-- The theme follows the appearance of the system. -/
   on : Bool := false
-  /-- The theme while the system is dark. -/
+  /-- The theme when the system is dark. -/
   dark : ThemeChoice := .spec .dark2026
-  /-- The theme while the system is light. -/
+  /-- The theme when the system is light. -/
   light : ThemeChoice := .spec .light2026
 deriving BEq, Inhabited
 
@@ -1213,38 +1272,44 @@ def get (f : ThemeFollow) : ThemeMode → ThemeChoice
   | .dark => f.dark
   | .light => f.light
 
-/-- The follow with mode `m`'s choice set to `c`. -/
+/-- The follow with the choice of mode `m` set to `c`. -/
 def set (f : ThemeFollow) (m : ThemeMode) (c : ThemeChoice) : ThemeFollow :=
   match m with
   | .dark => { f with dark := c }
   | .light => { f with light := c }
 
-/-- Following on with recipe `r`'s two modes for the two appearances. -/
+/-- The follow, on, with the two modes of recipe `r` for the two appearances. -/
 def ofPair (r : ThemeRecipe) : ThemeFollow := { on := true, dark := .recipe r, light := .recipe r }
 
-/-- The follow with every recipe choice replaced by recipe `r` (an edit of the pair). -/
+/-- The follow with each recipe choice replaced by recipe `r` (an edit of the pair). -/
 def withRecipe (f : ThemeFollow) (r : ThemeRecipe) : ThemeFollow :=
   let up : ThemeChoice → ThemeChoice
     | .recipe _ => .recipe r
     | c => c
   { f with dark := up f.dark, light := up f.light }
 
-/-- Whether a choice of the follow is a recipe (the pair the designer edits). -/
+/-- A choice of the follow is a recipe (the pair that the designer edits). -/
 def ofRecipe (f : ThemeFollow) : Bool :=
   (f.dark matches .recipe _) || (f.light matches .recipe _)
 
-/-- The themes a choice is remembered by in the settings (`preferredDarkColorTheme`,
-`preferredLightColorTheme`), by name: the Color Theme list's presets as the GUI shows them. -/
+/-- The themes by which a choice is remembered in the settings (`preferredDarkColorTheme`,
+`preferredLightColorTheme`), by name. These are the presets of the Color Theme list as the GUI shows
+them. -/
 def named : Array ThemeSpec :=
   #[.dark2026, .darkModern, .darkPlusGui, .dark16, .light, .light2026, ThemeSpec.ideilDark,
     ThemeSpec.ideilLight]
 
-/-- The name the theme file's theme ("Custom (theme.conf)") is remembered by. -/
+/-- The name by which the theme of the theme file ("Custom (theme.conf)") is remembered. -/
 def customName : String := "Custom (theme.conf)"
 
-/-- The name choice `c` for mode `m` is remembered by: a preset's name (`named`; IDEiL's own pair
-by the mode's theme), `customName` for the theme file's spec `custom?`; `none` for any other theme
-(an edited one, a designer's pair not saved), which is then not remembered. No recipe is derived. -/
+/-- The name by which choice `c` for mode `m` is remembered:
+
+* the name of a preset (`named`; the own pair of IDEiL by the theme of the mode);
+* `customName` for the spec `custom?` of the theme file;
+* `none` for any other theme (an edited theme, a pair of the designer that is not saved), which is
+  then not remembered.
+
+No recipe is derived. -/
 def choiceName? (c : ThemeChoice) (m : ThemeMode) (custom? : Option ThemeSpec) : Option String :=
   match c with
   | .spec sp =>
@@ -1255,30 +1320,36 @@ def choiceName? (c : ThemeChoice) (m : ThemeMode) (custom? : Option ThemeSpec) :
       some (if m == .light then ThemeSpec.ideilLight.name else ThemeSpec.ideilDark.name)
     else none
 
-/-- The choice a remembered name stands for (`choiceName?`); `none` for a name that is not one,
-or `customName` without a theme file. -/
+/-- The choice for which a remembered name stands (`choiceName?`). The value is `none` for a name
+that is not one, or for `customName` without a theme file. -/
 def choiceOfName? (n : String) (custom? : Option ThemeSpec) : Option ThemeChoice :=
   if n == customName then custom?.map .spec else (named.find? (·.name == n)).map .spec
 
 end ThemeFollow
 
-/-! ### The designer's heavier edits, worked off the main thread -/
+/-! ### The heavier edits of the designer, done off the main thread -/
 
 namespace ThemeRecipe
 
-/-- What the recipe job's work gives for one of the designer's heavier edits (`work`). -/
+/-- What the work of the recipe job gives for one of the heavier edits of the designer (`work`). -/
 structure Work where
-  /-- The recipe after the work (made a pair, following or not), in the mode it was shown in. -/
+  /-- The recipe after the work (made a pair, following or not), in the mode in which it was shown.
+  -/
   recipe : ThemeRecipe
-  /-- When the theme shown changes: the recipe the edited theme's name is made from, the recipe
-  shown, and its spec and environment, derived whole. -/
+  /-- When the shown theme changes: the recipe from which the name of the edited theme is made, and
+  the shown recipe. Also its spec and environment, derived whole. -/
   shown? : Option (ThemeRecipe × ThemeRecipe × ThemeSpec × Env) := none
 deriving Repr, BEq, Inhabited
 
-/-- Whether edit `ed` of recipe `r` is one of the heavier edits the recipe job works (`work`): a
-mode switch, the other mode generated, following the macOS appearance (`light?`: the system is
-light) when that generates the other mode or switches it, and a contrast level; each derives the
-whole theme or generates the other mode (several derives). -/
+/-- Edit `ed` of recipe `r` is one of the heavier edits that the recipe job does (`work`). Each one
+derives the whole theme, or generates the other mode (more than one derive). These are the heavier
+edits:
+
+* a mode switch;
+* the other mode generated;
+* the rule to follow the macOS appearance (`light?`: the system is light), when that generates the
+  other mode or switches it;
+* a contrast level. -/
 def heavy (r : ThemeRecipe) (light? : Option Bool) : Edit → Bool
   | .mode m => r.mode != m
   | .generate => true
@@ -1287,11 +1358,15 @@ def heavy (r : ThemeRecipe) (light? : Option Bool) : Edit → Bool
   | .contrast c => r.contrast != c
   | _ => false
 
-/-- The work of edit `ed` of recipe `r`, pure, as the recipe job does it: the other mode generated
-when the edit needs a pair (`pairUp`, its name never one of `taken`), and the theme then shown
-derived whole (`deriveEnv`). A mode switch shows the other mode; following the macOS appearance
-(`light?`: the system is light) shows the system's mode; a contrast level derives the theme for
-its targets. Other edits give the recipe back. -/
+/-- The work of edit `ed` of recipe `r`, pure, as the recipe job does it. The other mode is
+generated when the edit must have a pair (`pairUp`, with its name never one of `taken`). Then the
+shown theme is derived whole (`deriveEnv`).
+
+* A mode switch shows the other mode.
+* The rule to follow the macOS appearance (`light?`: the system is light) shows the mode of the
+  system.
+* A contrast level derives the theme for its targets.
+* Other edits give the recipe back. -/
 def work (r : ThemeRecipe) (light? : Option Bool) (taken : Array String) : Edit → Work
   | .mode m =>
     if r.mode == m then { recipe := r } else

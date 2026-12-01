@@ -8,47 +8,59 @@ import Ideil.UI.PxPick
 import Ideil.UI.HoverFlow
 
 /-!
-# The editor's popups in pixels
+# The popups of the editor in pixels
 
-VS Code 1.145.2's editor widgets, drawn over the editor (`docs/design/chrome.md`); the
-reducer keeps its cell boxes (`hoverRect`, `completionRect`: the keys, the wheel, the presses, the
-hand pointer), and a point in a pixel box stands for a cell of the reducer's box (`cellAt?`).
+The editor widgets of VS Code 1.145.2, drawn over the editor (`docs/design/chrome.md`). The reducer
+keeps its cell boxes (`hoverRect`, `completionRect`) for the keys, the wheel, the presses and the
+hand pointer. A point in a pixel box stands for a cell of the box of the reducer (`cellAt?`).
 
-**Hover** (`.monaco-editor .monaco-hover`): `editorHoverWidget.background`, a 1 point
-`editorHoverWidget.border`, `cornerRadius.large` 8, `shadow-lg`; contents padded 4 / 8, at most 500
-wide (`--vscode-hover-maxWidth`); the signature a code block in the editor font (its line height,
-Lean's token colours), a rule between it and the docstring (`hr`: the border colour across the
-widget, margins 4 / −4), the docstring's Markdown in the UI font at 13 on 19 point lines (code spans
-in the editor font on `textCodeBlock.background` r3, bold, links in `textLink.foreground`, bullets
-20 in), blocks 8 apart; IDEiL's `Go to Definition` link in VS Code's hover status bar (22 high, 12
-point, `editorHoverWidget.statusBarBackground`, a border line above). The box is at most its room
-and at most half the editor (at least 250 points high); taller contents scroll (the wheel, as in
-the cells) with a slider while the pointer is over the box.
+**Hover** (`.monaco-editor .monaco-hover`):
 
-**Suggest widget** (`.monaco-editor .suggest-widget`): 430 wide, rows of the editor's line height
-in the editor font (`suggestFontSize` / `suggestLineHeight` 0 = the editor's), the kind's codicon
-(16, VS Code's `symbolIcon.*Foreground`) 4 in, the label 24 in, the typed characters in
-`editorSuggestWidget.focusHighlightForeground` (focused row) / `highlightForeground`; the focused
-row on `editorSuggestWidget.selectedBackground` with the `focusOutline`; the box aligned so the
-labels start under the word. The focused item's type (`detail`) in the details panel at the right
-(VS Code's `suggest-details` with the docs expanded: Lean's labels are plain strings, whose type is
-shown only there), else right-aligned dim in the focused row. A list longer than its rows: a slider.
+* The box has `editorHoverWidget.background`, a 1 point `editorHoverWidget.border`,
+  `cornerRadius.large` 8 and `shadow-lg`.
+* The contents have a padding of 4 / 8, and are at most 500 wide (`--vscode-hover-maxWidth`).
+* The signature is a code block in the editor font, with its line height and the token colors of
+  Lean.
+* A rule is between the signature and the docstring (`hr`: the border color across the widget,
+  margins 4 / −4).
+* The Markdown of the docstring is in the UI font at 13, on 19 point lines. Code spans are in the
+  editor font on `textCodeBlock.background` r3. There are bold text, links in `textLink.foreground`,
+  and bullets 20 in. Blocks are 8 apart.
+* The `Go to Definition` link of IDEiL is in the hover status bar of VS Code (22 high, 12 point,
+  `editorHoverWidget.statusBarBackground`, a border line above).
 
-The suggest widget opens below its line when it fits there or has the more room, else above; the
-hover opens above its line first (VS Code's `editor.hover.above`, on by default) and below when it
-does not fit above and below has the more room (`place`). Both are kept inside the editor card,
-moved left to stay inside and cut to the room.
+The box is at most its room, and at most half the editor (at least 250 points high). Taller contents
+scroll (with the wheel, as in the cells), with a slider when the pointer is over the box.
+
+**Suggest widget** (`.monaco-editor .suggest-widget`):
+
+* The widget is 430 wide. The rows have the line height of the editor, in the editor font
+  (`suggestFontSize` and `suggestLineHeight` 0 mean the value of the editor).
+* The codicon of the kind (16, `symbolIcon.*Foreground` of VS Code) is 4 in, and the label is 24 in.
+* The typed characters are in `editorSuggestWidget.focusHighlightForeground` (focused row) or
+  `highlightForeground`.
+* The focused row is on `editorSuggestWidget.selectedBackground`, with the `focusOutline`.
+* The box is aligned so that the labels start under the word.
+* The type (`detail`) of the focused item is in the details panel at the right. This is the
+  `suggest-details` of VS Code with the docs expanded. The labels of Lean are plain strings, and
+  only that panel shows their type. Otherwise, the type is right-aligned and dim in the focused row.
+* A list longer than its rows has a slider.
+
+The suggest widget opens below its line when it fits there or has more room there. Otherwise, it
+opens above. The hover first tries to open above its line (`editor.hover.above` of VS Code, on by
+default). It opens below when it does not fit above and there is more room below (`place`). Both
+stay inside the editor card. They move left to stay inside, and are cut to the room.
 -/
 
 namespace Ideil.UI.PxHover
 
 open Ideil.Term Ideil.Lang
 
-/-- The height of the hover's status row (points), VS Code's 22. -/
+/-- The height of the status row of the hover (points), 22 as in VS Code. -/
 def statusRowH : Nat := 22
 
-/-- `color` lightened by 20 % (VS Code's `Color.lighten(0.2)` on these dark greys: each channel
-× 1.2): `editorHoverWidget.statusBarBackground`'s default. -/
+/-- `color` made 20 % lighter (`Color.lighten(0.2)` of VS Code on these dark grays: each channel ×
+1.2). This is the default of `editorHoverWidget.statusBarBackground`. -/
 def lighten20 : Color → Color
   | .rgb r g b =>
     .rgb (min 255 (r.toNat * 6 / 5)).toUInt8 (min 255 (g.toNat * 6 / 5)).toUInt8
@@ -57,7 +69,7 @@ def lighten20 : Color → Color
 
 /-! ### Placement -/
 
-/-- The grid cell the hover hangs from (the reducer's `hoverRect` anchor). -/
+/-- The grid cell from which the hover hangs (the `hoverRect` anchor of the reducer). -/
 def anchorCell? (s : State) (l : Layout) (h : HoverState) : Option (Nat × Nat) :=
   match h.infoAt? with
   | some (_, c) =>
@@ -70,10 +82,12 @@ def anchorCell? (s : State) (l : Layout) (h : HoverState) : Option (Nat × Nat) 
         if rc.y > 0 && rc.y + rc.h ≤ inf.y + inf.h && rc.y ≥ 1 then rc.y - 1 else rc.y)
   | none => cellOf s l h.anchor
 
-/-- A `w × h` box for an anchor line at `(ax, ay)` (its height `lh`) inside `a`: below the line
-when it fits there or has the more room, else above; moved left to stay inside; the height cut to
-the room. `preferAbove` (the hover: VS Code's `editor.hover.above`, default on) tries
-above first, and goes below when it does not fit above and below has the more room. -/
+/-- A `w × h` box for an anchor line at `(ax, ay)` with height `lh`, inside `a`.
+
+* The box goes below the line when it fits there or has more room there. Otherwise, it goes above.
+* The box moves left to stay inside, and its height is cut to the room.
+* With `preferAbove` (the hover: `editor.hover.above` of VS Code, on by default), the box first
+  tries above. It goes below when it does not fit above and there is more room below. -/
 def place (a : PxRect) (ax ay lh w h : Nat) (preferAbove : Bool := false) : PxRect :=
   let w := min w a.w
   let x := max a.x (min ax (a.x + a.w - w))
@@ -83,12 +97,12 @@ def place (a : PxRect) (ax ay lh w h : Nat) (preferAbove : Bool := false) : PxRe
   if goBelow then ⟨x, ay + lh, w, min h below⟩
   else ⟨x, ay - min ay (min h above), w, min h above⟩
 
-/-- The open hover's geometry in points: its box, the contents' viewport and scroll, the status
-row and the reducer's cell box. -/
+/-- The geometry of the open hover in points. It has its box, the viewport and scroll of the
+contents, the status row and the cell box of the reducer. -/
 structure HoverGeo where
-  /-- The hover's box in points. -/
+  /-- The box of the hover in points. -/
   box : PxRect
-  /-- The contents' viewport (inside the padding). -/
+  /-- The viewport of the contents (inside the padding). -/
   view : PxRect
   /-- The laid-out contents. -/
   flow : Flow
@@ -96,12 +110,12 @@ structure HoverGeo where
   off : Nat
   /-- The `Go to Definition` status row. -/
   status? : Option PxRect
-  /-- The reducer's box (cells). -/
+  /-- The box of the reducer (cells). -/
   cells : Rect
 deriving Inhabited
 
-/-- The open hover's geometry; `none` without a hover, while an overlay or a mode covers the
-editor, or without pixel geometry. -/
+/-- The geometry of the open hover. The value is `none` without a hover, when an overlay or a mode
+covers the editor, or without pixel geometry. -/
 def hoverGeo? (s : State) (l : Layout := layout s) : Option HoverGeo := do
   if s.overlay.isSome || s.mode != .normal then none
   let h ← s.hover?
@@ -135,9 +149,9 @@ def hoverGeo? (s : State) (l : Layout := layout s) : Option HoverGeo := do
         statusRowH⟩ else none
   return { box, view, flow := f, off, status?, cells := rc }
 
-/-- The hover's formulas on screen: each one's ops at its place in the contents' view (a formula
-out of view: none), in the ink `fg`, cut to the view with the masks they draw
-(`TexMath.fitShown`: a large mask cut to what is shown). -/
+/-- The formulas of the hover on the screen. For each formula, these are its ops at its place in the
+view of the contents, in the ink `fg`. A formula out of view has no ops. They are cut to the view,
+with the masks that they draw (`TexMath.fitShown`: a large mask is cut to what is shown). -/
 def formulasShown (s : State) (hg : HoverGeo) (fg : Color) : Array ChromeOp × Array MaskSpec :=
   Id.run do
   let v := hg.view
@@ -159,9 +173,10 @@ def formulasShown (s : State) (hg : HoverGeo) (fg : Color) : Array ChromeOp × A
   let dev (n : Nat) : Int := (n * dpi / 100 : Nat)
   return TexMath.fitShown ops masks dpi (dev v.x, dev v.y, dev (v.x + v.w), dev (v.y + v.h))
 
-/-- The hover's slider while its contents are taller than its view: the band (the view's height at
-the box's right edge, 8 points wide) and the thumb (at least 20 high) at the share of the contents'
-position (`HoverGeo.off`); `none` while the contents fit. -/
+/-- The slider of the hover, when its contents are taller than its view. It has the band and the
+thumb (at least 20 high). The band is the height of the view at the right edge of the box, 8 points
+wide. The thumb is at the share of the position of the contents (`HoverGeo.off`). The value is
+`none` when the contents fit. -/
 def hoverSlider? (hg : HoverGeo) : Option (PxRect × PxRect) := do
   let v := hg.view
   let b := hg.box
@@ -171,8 +186,8 @@ def hoverSlider? (hg : HoverGeo) : Option (PxRect × PxRect) := do
   let x := b.x + b.w - min (b.x + b.w) 10
   return (⟨x, v.y, 8, v.h⟩, ⟨x, v.y + (v.h - min v.h sh) * hg.off / (total - v.h), 8, sh⟩)
 
-/-- The painter of the hover: shadow, box, border, the scrolled contents, the slider and the
-status row, in points; empty without a hover. -/
+/-- The painter of the hover, in points: shadow, box, border, the scrolled contents, the slider and
+the status row. Empty without a hover. -/
 def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some hg := hoverGeo? s l | return #[]
   let th := s.theme
@@ -216,9 +231,9 @@ def hoverOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   out := out.push (.stroke b.x b.y b.w b.h border 1 VsM.radius)
   return out
 
-/-- The masks the hover's formulas draw (`ChromeOp.bitmap`) and the characters whose advance they
-still want measured, as one `FormulaDraw` without ops for the shell (`IdeilGui.Render.fillMasks`,
-`State.texWants`); none without formulas. -/
+/-- The masks that the formulas of the hover draw (`ChromeOp.bitmap`), and the characters that still
+must have their advance measured. These are one `FormulaDraw` without ops, for the shell
+(`IdeilGui.Render.fillMasks`, `State.texWants`). Nothing without formulas. -/
 def formulaMasks (s : State) (l : Layout := layout s) : Array FormulaDraw :=
   match hoverGeo? s l with
   | some hg =>
@@ -232,7 +247,7 @@ def formulaMasks (s : State) (l : Layout := layout s) : Array FormulaDraw :=
 
 /-! ### The suggest widget -/
 
-/-- VS Code's codicon and colour for a completion kind (`CompletionItemKinds.toIcon`,
+/-- The codicon and color of VS Code for a completion kind (`CompletionItemKinds.toIcon`,
 `symbolIcon.*Foreground`). -/
 def kindIcon (s : State) (k : String) : Nat × Color :=
   let fg := s.theme.fgOr .suggest s.theme.popup.fg
@@ -250,29 +265,29 @@ def kindIcon (s : State) (k : String) : Nat × Color :=
   | "constant" => (Codicon.cp "symbol-constant", fg)
   | _ => (Codicon.cp "symbol-text", fg)
 
-/-- The width of the suggest widget (points), VS Code's 430. -/
+/-- The width of the suggest widget (points), 430 as in VS Code. -/
 def suggestW : Nat := 430
-/-- The width of the suggest widget's details panel (points). -/
+/-- The width of the details panel of the suggest widget (points). -/
 def detailsW : Nat := 330
 
-/-- The open suggest widget's geometry in points: its box, row height and count, the details
-panel and the reducer's cell box. -/
+/-- The geometry of the open suggest widget in points: its box, row height and count, the details
+panel and the cell box of the reducer. -/
 structure SuggestGeo where
-  /-- The list's box in points. -/
+  /-- The box of the list in points. -/
   box : PxRect
-  /-- A row's height in points: row `i` starts `1 + i * itemH` below the box's top. -/
+  /-- The height of a row in points. Row `i` starts `1 + i * itemH` below the top of the box. -/
   itemH : Nat
   /-- The number of visible rows. -/
   rows : Nat
-  /-- The details panel's box at the right of the list; `none` when there is no room or no
+  /-- The box of the details panel at the right of the list, or `none` when there is no room or no
   detail. -/
   details? : Option PxRect
-  /-- The reducer's cell box of the widget. -/
+  /-- The cell box of the widget in the reducer. -/
   cells : Rect
 deriving Inhabited
 
-/-- The open suggest widget's geometry; `none` without a completion, while an overlay or a mode
-covers the editor, or without pixel geometry. -/
+/-- The geometry of the open suggest widget. The value is `none` without a completion, when an
+overlay or a mode covers the editor, or without pixel geometry. -/
 def suggestGeo? (s : State) (l : Layout := layout s) : Option SuggestGeo := do
   if s.overlay.isSome || s.mode != .normal then none
   let c ← s.completion?
@@ -295,11 +310,15 @@ def suggestGeo? (s : State) (l : Layout := layout s) : Option SuggestGeo := do
     if box.x + box.w + detailsW ≤ a.x + a.w then some ⟨box.x + box.w, box.y, detailsW, 0⟩ else none
   return { box, itemH := ih, rows, details?, cells := rc }
 
-/-- The suggest list's slider while the list is longer than its rows: the band (inside the box's
-border at its right edge, 6 points wide), the thumb (at least 16 high) at the share of the list's
-position in points (its first row and the part of it scrolled out, `CompletionState.scrollSub`),
-that position and the deepest (the first row of the last page), in points; `none` while every row
-fits. -/
+/-- The slider of the suggest list, when the list is longer than its rows. It has these values:
+
+* the band (inside the border of the box at its right edge, 6 points wide);
+* the thumb (at least 16 high), at the share of the position of the list in points;
+* that position, from its first row and the part of that row scrolled out
+  (`CompletionState.scrollSub`);
+* the deepest position (the first row of the last page), in points.
+
+The value is `none` when all rows fit. -/
 def suggestSlider? (sg : SuggestGeo) (c : CompletionState) : Option (PxRect × PxRect × Nat × Nat) :=
   do
   let n := c.filtered.size
@@ -312,26 +331,27 @@ def suggestSlider? (sg : SuggestGeo) (c : CompletionState) : Option (PxRect × P
   let x := b.x + b.w - min (b.x + b.w) 9
   return (⟨x, b.y + 1, 6, ih⟩, ⟨x, b.y + 1 + (ih - min ih sh) * pos / max 1 mx, 6, sh⟩, pos, mx)
 
-/-- The positions of `pre`'s characters in `label`: a prefix match (ignoring case), else the fuzzy
-match's (`PxPick.matchIdx`, contiguous first). -/
+/-- The positions of the characters of `pre` in `label`. This is a prefix match (case is ignored).
+Otherwise, it is the fuzzy match (`PxPick.matchIdx`, contiguous first). -/
 def matchPositions (label pre : String) : Array Nat :=
   if pre.isEmpty then #[] else
   if label.toLower.startsWith pre.toLower then Array.range pre.length else PxPick.matchIdx pre label
 
-/-- The box in points of row `i` of the suggest list `sg`, the rows moved up by `sub` points (the
-part of a row the wheel scrolled out, `CompletionState.scrollSub`). -/
+/-- The box in points of row `i` of the suggest list `sg`. The rows are moved up by `sub` points,
+the part of a row that the wheel scrolled out (`CompletionState.scrollSub`). -/
 def rowRect (sg : SuggestGeo) (i : Nat) (sub : Nat := 0) : PxRect :=
   ⟨sg.box.x + 1, RowScroll.rowY (sg.box.y + 1) sg.itemH sub i, sg.box.w - min sg.box.w 2, sg.itemH⟩
 
-/-- The details panel's contents: the type in the editor font, wrapped (`suggest-details`:
-padded 4 / 8 inside a 1 point border). -/
+/-- The contents of the details panel. This is the type in the editor font, wrapped
+(`suggest-details`: padding 4 / 8 inside a 1 point border). -/
 def detailsFlow (s : State) (g : PxGeom) (d : String) : Flow :=
   let (its, hh, ww) := codeItems s g (d.trimAscii.toString.splitOn "\n").toArray true
     (detailsW - 2 * padX - 2) 0 (s.theme.fgOr .suggest s.theme.popup.fg)
   Flow.add {} its hh ww
 
-/-- The painter of the suggest widget: shadow, box, rows with kind icon, label, highlighted
-characters and detail, the focused row, the slider and the details panel, in points. -/
+/-- The painter of the suggest widget, in points. It draws the shadow, the box, the rows, the
+focused row, the slider and the details panel. Each row has a kind icon, a label, highlighted
+characters and a detail. -/
 def suggestOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some sg := suggestGeo? s l | return #[]
   let some c := s.completion? | return #[]
@@ -429,7 +449,8 @@ def suggestOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
 
 /-! ### Hooks -/
 
-/-- The painters of the popups: the hover's, then the suggest widget's. -/
+/-- The painters of the popups: first the painter of the hover, then the painter of the suggest
+widget. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := hoverOps s l ++ suggestOps s l
 
 /-- The boxes (web views get holes there). -/
@@ -437,22 +458,26 @@ def boxes (s : State) (l : Layout := layout s) : Array PxRect :=
   (hoverGeo? s l).toArray.map (·.box) ++ (suggestGeo? s l).toArray.flatMap fun sg =>
     #[sg.box] ++ (sg.details?.map fun d => { d with h := max d.h sg.box.h }).toArray
 
-/-- The suggest list's drawn row under point `y` (from 0, the first shown; the rows moved up by the
-part of a row the wheel scrolled out; `sg.rows` for the row shown in part under them). -/
+/-- The drawn row of the suggest list under point `y`. Rows count from 0, the first shown row. The
+rows are moved up by the part of a row that the wheel scrolled out. The value `sg.rows` stands for
+the row shown in part under them. -/
 def suggestRowAt (s : State) (sg : SuggestGeo) (y : Nat) : Nat :=
   let sub := (s.completion?.map (·.scrollSub)).getD 0
   RowScroll.rowAt (sg.box.y + 1) sg.itemH sub y
 
-/-- Whether a point is on the suggest list's row shown in part under its whole rows while it is
-scrolled by part of a row (the event stands for the row after the cell `cellAt?` gives). -/
+/-- A point is on the row of the suggest list that is shown in part under its whole rows. This
+applies when the list is scrolled by part of a row. Then the event stands for the row after the cell
+that `cellAt?` gives. -/
 def suggestNextRow (s : State) (x y : Nat) (l : Layout := layout s) : Nat :=
   match suggestGeo? s l with
   | some sg => if sg.box.contains x y && suggestRowAt s sg y ≥ sg.rows then 1 else 0
   | none => 0
 
-/-- The cell a point stands for while a popup is shown: in the suggest widget its row's cell of
-the reducer's box, in the hover the reducer's box (its last row on the status row); outside the
-boxes a point whose cell is under the reducer's box stands for no cell. -/
+/-- The cell that a point stands for when a popup is shown:
+
+* In the suggest widget, the cell of its row in the box of the reducer.
+* In the hover, the box of the reducer (its last row on the status row).
+* Outside the boxes, a point whose cell is under the box of the reducer stands for no cell. -/
 def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout := layout s)
     (sg? : Option SuggestGeo := suggestGeo? s l) (hg? : Option HoverGeo := hoverGeo? s l) : Option
       (Nat × Nat) := do
@@ -474,9 +499,9 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
   | some c => if under c then return (s.cols, s.rows) else none
   | none => none
 
-/-- The wheel over the pixel hover's box: the hover's largest scroll in points
-(`HoverState.maxPt`: its contents' height less the view's) is set before the reducer scrolls it.
-Taken in the GUI shell (`IdeilGui.Loop.pxEvents`); the events are kept. -/
+/-- The wheel over the box of the pixel hover. The largest scroll of the hover in points is set
+before the reducer scrolls it. This is `HoverState.maxPt`, the height of the contents less the
+height of the view. The GUI shell takes the events (`IdeilGui.Loop.pxEvents`), and keeps them. -/
 def wheelEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   let s := ms.foldl (init := s) fun s m =>
     if m.kind != .wheelUp && m.kind != .wheelDown then s else
@@ -488,7 +513,7 @@ def wheelEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil
   (s, ms)
 
 /-- The named targets in points: `hover`, `hover.link`, `suggest`, `suggest.details`, and
-`suggest.row:<i>` and `suggest.item:<label>` per visible row. -/
+`suggest.row:<i>` and `suggest.item:<label>` for each visible row. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let mut out : Array (String × PxRect) := #[]
   if let some hg := hoverGeo? s l then

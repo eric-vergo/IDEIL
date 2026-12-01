@@ -12,22 +12,27 @@ import Ideil.UI.KeyMap
 /-!
 # Bottom panel with tabs
 
-The pane under the editor has tabs: Build (`BuildPanel`, which owns the output, the visibility
-and the height rule), Problems (every open document's diagnostics plus the build entries for
-files that are not open), References (filled through `PanelState.setReferences`; an empty list
-with a placeholder until then), Terminal, and, once used, Search, Audit, Sorries and Scratchpad.
+The pane under the editor has these tabs:
+
+* Build (`BuildPanel`, which holds the output, the visibility and the height rule);
+* Problems (the diagnostics of each open document, and the build entries for files that are not
+  open);
+* References (filled through `PanelState.setReferences`; until then, an empty list with a
+  placeholder);
+* Terminal;
+* Search, Audit, Sorries and Scratchpad, after their first use.
 
 ```
 | [Build: exit 1 in 0.9 s, 1 error] Problems (2) References  (F8 next, Esc hides) |
 | error: Lakeproj/Bad.lean:6:8: Unknown identifier ...                           |
 ```
 
-The header names the tabs, the active one in brackets (`[Build] Problems (3) References`;
-the Build tab shows its run summary inside the brackets). Each list tab keeps its own selection
-and scroll. The problem rows are computed from the state (`State.problems`, in `State.lean`)
-and handed to `Panel.draw`; the reducer side is in `Ideil/UI/RunPanel.lean`.
+The header names the tabs, and the active tab is in brackets (`[Build] Problems (3) References`).
+The Build tab shows its run summary inside the brackets. Each list tab keeps its own selection and
+scroll. The problem rows are calculated from the state (`State.problems`, in `State.lean`) and given
+to `Panel.draw`. The reducer side is in `Ideil/UI/RunPanel.lean`.
 
-A tab may show a row of buttons as its first body row (`Panel.buttons`), and the header a few
+A tab can show a row of buttons as its first body row (`Panel.buttons`). The header can show some
 buttons on its right (`Panel.headerButtons`).
 -/
 
@@ -60,9 +65,10 @@ deriving Repr, BEq, Inhabited
 structure Problem where
   /-- Error, warning or information. -/
   severity : Severity
-  /-- The file (an open tab's `doc.path`, or a build entry's resolved path; `""` unknown). -/
+  /-- The file: the `doc.path` of an open tab, or the resolved path of a build entry. `""` means
+  unknown. -/
   path : System.FilePath
-  /-- Display name (`Lakeproj/Bad.lean`). -/
+  /-- The name that IDEiL shows (`Lakeproj/Bad.lean`). -/
   label : String
   /-- Where the message starts (0-based). -/
   pos : Pos
@@ -78,7 +84,7 @@ structure RefEntry where
   pos : Pos
   /-- The line's text. -/
   text : String
-  /-- Another file that changed after its build: the position may have moved. -/
+  /-- Another file that changed after its build: it is possible that the position moved. -/
   stale : Bool := false
   /-- A file outside the workspace's own sources (a package): opened read-only. -/
   readOnly : Bool := false
@@ -120,30 +126,33 @@ structure PanelState where
   sorryScroll : Nat := 0
   /-- The Sorries tab was opened (listed in the header from then on). -/
   sorriesUsed : Bool := false
-  /-- The wheel set the list tab's first row last: the pixel list starts there even when the
-  selection is outside it (a selection change clears it, `select`). -/
+  /-- The wheel was the last to set the first row of the list tab. The pixel list starts there, also
+  when the selection is outside it. A change of the selection clears this flag (`select`). -/
   listWheel : Bool := false
-  /-- (GUI) The view the wheel set with pixel chrome: the tab, its first display row and the
-  points of it scrolled out above the list (below the 22 point row height); read while
-  `listWheel` holds for that tab (`PxPanelList.view?`). -/
+  /-- (GUI) The view that the wheel set with pixel chrome. This is the tab, its first shown row, and
+  the points of that row scrolled out above the list. These points are less than the row height of
+  22 points. It is read when `listWheel` is true for that tab (`PxPanelList.view?`). -/
   listView : Option (PanelTab × Nat × Nat) := none
 deriving Repr, Inhabited
 
-/-- The row text: `file:line:col severity: message`, the file relative to the workspace (the
-`label`), line and column 1-based like the status bar, then the message's first line (the
-panel cuts it with `…`). The place comes first so it always fits. Only the message's first
-`Ideil.Core.Text.renderLimit` codepoints are read, so a message quoting a very long line costs
-what a short one costs. -/
+/-- The row text: `file:line:col severity: message`.
+
+* The file is relative to the workspace (the `label`).
+* The line and the column are 1-based, as in the status bar.
+* Then comes the first line of the message, which the panel cuts with `…`.
+
+The place comes first, so it always fits. Only the first `Ideil.Core.Text.renderLimit` codepoints of
+the message are read. Thus a message that quotes a very long line costs the same as a short one. -/
 def Problem.row (p : Problem) : String :=
   let msg := (((Text.shownPart p.message).splitOn "\n").headD "").trimAscii.toString
   s!"{p.label}:{p.pos.line + 1}:{p.pos.col + 1} {p.severity.word}: {msg}"
 
-/-- What a reference row of a file edited since its build says after its place. -/
+/-- What a reference row of a file edited after its build shows after its place. -/
 def RefEntry.staleMark : String := "(edited since its build)"
 
-/-- The row text: `name:line:col text` (the file name; 1-based line and column, as the status
-bar and the Problems tab); a file edited since its build adds `RefEntry.staleMark` after the
-place. The line is read in its drawn part only (`Ideil.Core.Text.shownPart`). -/
+/-- The row text: `name:line:col text`. This is the file name, then the 1-based line and column, as
+in the status bar and the Problems tab. A file edited after its build adds `RefEntry.staleMark`
+after the place. Only the drawn part of the line is read (`Ideil.Core.Text.shownPart`). -/
 def RefEntry.row (r : RefEntry) : String :=
   let name := (r.path.fileName).getD r.path.toString
   let mark := if r.stale then s!" {RefEntry.staleMark}" else ""
@@ -151,7 +160,7 @@ def RefEntry.row (r : RefEntry) : String :=
 
 namespace PanelState
 
-/-- The list tab's first row shown (its cell scroll) set to `sc`; the selection stays. -/
+/-- Sets the first shown row of the list tab (its cell scroll) to `sc`. The selection stays. -/
 def withListScroll (p : PanelState) (sc : Nat) : PanelState :=
   match p.tab with
   | .problems => { p with probScroll := sc }
@@ -161,20 +170,20 @@ def withListScroll (p : PanelState) (sc : Nat) : PanelState :=
   | .sorries => { p with sorryScroll := sc }
   | .build | .terminal | .scratch => p
 
-/-- `p` without the wheel's view of list tab `t` (`listView`): a list replaced by a new one is
-shown from its top, as VS Code shows new results. -/
+/-- `p` without the view of the wheel on list tab `t` (`listView`). A list that a new list replaces
+is shown from its top, as VS Code shows new results. -/
 def dropView (p : PanelState) (t : PanelTab) : PanelState :=
   if p.listView.any (·.1 == t) then { p with listView := none } else p
 
-/-- Show a references list (Shift-F12) in the References tab: this file's rows `refs`, then the
-other files' rows `others`. -/
+/-- Shows a references list (Shift-F12) in the References tab: the rows `refs` of this file, then
+the rows `others` of the other files. -/
 def setReferences (p : PanelState) (refs : Array (System.FilePath × Pos × String))
     (others : Array RefEntry := #[]) : PanelState :=
   let p := p.dropView .references
   { p with tab := .references, refSel := 0, refScroll := 0,
            refs := refs.map (fun (path, pos, text) => { path, pos, text }) ++ others }
 
-/-- Show a list in a list tab (the Audit tab; a generalisation of `setReferences`). -/
+/-- Shows a list in a list tab (the Audit tab). This is a general form of `setReferences`. -/
 def setList (p : PanelState) (t : PanelTab) (rows : Array AuditRow) : PanelState :=
   match t with
   | .audit =>
@@ -188,10 +197,10 @@ def setList (p : PanelState) (t : PanelTab) (rows : Array AuditRow) : PanelState
              sorryScroll := 0, sorriesUsed := true }
   | _ => p
 
-/-- Whether an audit was made (or the tab is shown): the header lists the Audit tab. -/
+/-- An audit was made, or the tab is shown. Then the header lists the Audit tab. -/
 def auditUsed (p : PanelState) : Bool := p.tab == .audit || !p.auditRows.isEmpty
 
-/-- Whether a search was made (or the tab is shown): the header lists the Search tab. -/
+/-- A search was made, or the tab is shown. Then the header lists the Search tab. -/
 def searchUsed (p : PanelState) : Bool :=
   p.tab == .search || !p.search.query.isEmpty
 
@@ -233,8 +242,9 @@ def listPos (p : PanelState) : Option (Nat × Nat) :=
   | .sorries => some (p.sorrySel, p.sorryScroll)
   | .build | .terminal | .scratch => none  -- the scratchpad has no list
 
-/-- Move the list tab's selection to `sel` (clamped to `n` rows), keeping it inside a body
-of `body` rows (the wheel's view is dropped; `State.panelSelect` keeps it for a row in view). -/
+/-- Moves the selection of the list tab to `sel` (clamped to `n` rows), and keeps it inside a body
+of `body` rows. The view of the wheel is removed. `State.panelSelect` keeps that view for a row in
+view. -/
 def select (p : PanelState) (sel n body : Nat) : PanelState :=
   let sel := min sel (n - 1)
   let (_, sc) := p.listPos.getD (0, 0)
@@ -249,8 +259,8 @@ def select (p : PanelState) (sel n body : Nat) : PanelState :=
   | .sorries => { p with sorrySel := sel, sorryScroll := sc }
   | .build | .terminal | .scratch => p
 
-/-- Only the list tab's selection moved to `sel` (clamped to `n` rows): its first row shown and the
-wheel's view stay (the row is in view; `State.panelSelect`). -/
+/-- Moves only the selection of the list tab to `sel` (clamped to `n` rows). Its first shown row and
+the view of the wheel stay, because the row is in view (`State.panelSelect`). -/
 def setSel (p : PanelState) (sel n : Nat) : PanelState :=
   let sel := min sel (n - 1)
   match p.tab with
@@ -261,8 +271,8 @@ def setSel (p : PanelState) (sel n : Nat) : PanelState :=
   | .sorries => { p with sorrySel := sel }
   | .build | .terminal | .scratch => p
 
-/-- The wheel: the list tab's first row moved by `d` rows (clamped to `n` rows in a body of
-`body` rows); the selection stays where it is, also outside the view. -/
+/-- The wheel moves the first row of the list tab by `d` rows (clamped to `n` rows in a body of
+`body` rows). The selection stays where it is, also outside the view. -/
 def scrollList (p : PanelState) (d : Int) (n body : Nat) : PanelState :=
   let (_, sc) := p.listPos.getD (0, 0)
   let sc := min (n - min n (max body 1)) (Int.toNat (Int.ofNat sc + d))
@@ -279,13 +289,17 @@ end PanelState
 
 namespace Panel
 
-/-! ### The panel button row
+/-!
+### The panel button row
 
-A tab may show a row of buttons as its first body row (`[Cancel]` on the Build tab while a run
-is in progress, `[Refresh]` on Sorries, `[Run] [Clear] [History]` on the Scratchpad). The labels
-start at column 1 with two spaces between them; `buttonAt` maps a column to the button's
-command, `findPanelMouse` / `RunChrome.mouse` run it on a left press and the GUI shows a hand
-over it. -/
+A tab can show a row of buttons as its first body row. Examples are `[Cancel]` on the Build tab when
+a run is in progress, `[Refresh]` on Sorries, and `[Run] [Clear] [History]` on the Scratchpad. The
+labels start at column 1, with two spaces between them.
+
+* `buttonAt` maps a column to the command of the button.
+* `findPanelMouse` and `RunChrome.mouse` run the command on a left press.
+* The GUI shows a hand over a button.
+-/
 
 /-- A button of the panel: its label (drawn in brackets) and the command a press runs. -/
 structure PanelButton where
@@ -295,7 +309,7 @@ structure PanelButton where
   cmd : Command
 deriving Repr, BEq, Inhabited
 
-/-- The buttons of a tab; `running`: the Build tab's run is in progress. -/
+/-- The buttons of a tab. `running` means that the run of the Build tab is in progress. -/
 def buttons (t : PanelTab) (running : Bool := false) : Array PanelButton :=
   match t with
   | .build => if running then #[{ label := "Cancel", cmd := .buildCancel }] else #[]
@@ -307,10 +321,10 @@ def buttons (t : PanelTab) (running : Bool := false) : Array PanelButton :=
   | .sorries => #[{ label := "Refresh", cmd := .sorryTracker }]
   | _ => #[]
 
-/-- Body rows the button row takes (0 or 1). -/
+/-- The body rows that the button row takes (0 or 1). -/
 def buttonRows (t : PanelTab) (running : Bool := false) : Nat := min (buttons t running).size 1
 
-/-- The button row's text and each button's `(first column, width)`. -/
+/-- The text of the button row, and the `(first column, width)` of each button. -/
 def buttonCells (t : PanelTab) (running : Bool := false) :
     String × Array (Nat × Nat × Command) := Id.run do
   let mut text := " "
@@ -325,12 +339,14 @@ def buttonCells (t : PanelTab) (running : Bool := false) :
 def buttonAt (t : PanelTab) (running : Bool) (col : Nat) : Option Command :=
   ((buttonCells t running).2.find? fun (a, w, _) => a ≤ col && col < a + w).map (·.2.2)
 
-/-! ### The header's buttons -/
+/-! ### The buttons of the header -/
 
-/-- The header's buttons, drawn right-aligned before ` ⤢ ×` (`prefs.chrome.panelButtons`): `[+]`
-on the Terminal tab (a fresh shell), `[⟳]` on the Build tab (build again, not while running), the
-Search tab (the last search again, after its `Aa` / `ab` / `.*` toggles) and the Audit tab (audit
-again). -/
+/-- The buttons of the header, drawn right-aligned before ` ⤢ ×` (`prefs.chrome.panelButtons`):
+
+* `[+]` on the Terminal tab (a new shell);
+* `[⟳]` on the Build tab (build again, but not when a build runs);
+* `[⟳]` on the Search tab (the last search again, after its `Aa`, `ab` and `.*` toggles);
+* `[⟳]` on the Audit tab (audit again). -/
 def headerButtons (t : PanelTab) (running : Bool := false) : Array PanelButton :=
   match t with
   | .terminal => #[{ label := "+", cmd := .newTerminal }]
@@ -342,8 +358,9 @@ def headerButtons (t : PanelTab) (running : Bool := false) : Array PanelButton :
   | .audit => #[{ label := "⟳", cmd := .comparatorAudit }]
   | _ => #[]
 
-/-- The header buttons' text (` [+]`), ending 4 cells before the panel's right edge
-(the ` ⤢ ×` cells), and each button's `(first column, width, command)` relative to the panel's x. -/
+/-- The text of the header buttons (` [+]`), which ends 4 cells before the right edge of the panel
+(the ` ⤢ ×` cells). Also the `(first column, width, command)` of each button, relative to the x of
+the panel. -/
 def headerButtonCells (t : PanelTab) (running : Bool) (panelW : Nat) :
     String × Array (Nat × Nat × Command) := Id.run do
   let bs := headerButtons t running
@@ -359,8 +376,8 @@ def headerButtonCells (t : PanelTab) (running : Bool) (panelW : Nat) :
     x := x + Ideil.Term.listWidth label.toList
   return (text, cells)
 
-/-- Whether the Search tab's toggle `c` (`searchToggleCase` / `Word` / `Regex`) is on (match
-case: forced on). -/
+/-- The toggle `c` of the Search tab (`searchToggleCase`, `Word` or `Regex`) is on. Match case is
+on only when it is forced on. -/
 def searchToggleOn (st : SearchState) (c : Command) : Bool :=
   match c with
   | .searchToggleCase => st.matchCase == some true
@@ -373,8 +390,8 @@ def headerButtonAt (t : PanelTab) (running : Bool) (panelW col : Nat) : Option C
   ((headerButtonCells t running panelW).2.find? fun (a, w, _) =>
     a ≤ col && col < a + w).map (·.2.2)
 
-/-- The Search tab's body: `Searching…` until the first hit, a placeholder, or the hit rows with
-the match in the find bar's match colour (growing while the search runs). -/
+/-- The body of the Search tab. This is `Searching…` until the first hit, a placeholder, or the hit
+rows. The match has the match color of the find bar. The rows grow when the search runs. -/
 def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : Bool := false) :
     Screen := Id.run do
   let mut scr := scr
@@ -424,15 +441,16 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : B
               { cell with style := { cell.style with bold := true, underline := true } }
   return scr
 
-/-- The style of a Sorries row by its leading glyph: `?` (a sorry) in
-the warning colour, `○` (not started) dim, `✓` in the "added" colour. -/
+/-- The style of a Sorries row by its first glyph: `?` (a sorry) in the warning color, `○` (not
+started) dim, and `✓` in the "added" color. -/
 def glyphStyle (th : Theme) (text : String) : Style :=
   if text.startsWith "?" then { fg := (th.diag .warning).fg }
   else if text.startsWith "○" then th.dim
   else if text.startsWith "✓" then { fg := th.gitAdded.fg }
   else {}
 
-/-- The fewest cells a header hint is drawn in (else it is dropped). -/
+/-- The smallest number of cells in which a header hint is drawn. In fewer cells, the hint is
+removed. -/
 def minHintCells : Nat := 8
 
 /-- The header hint `keys` in `room` cells: whole, cut to `…`, or `""` when the
@@ -440,9 +458,9 @@ room is under `minHintCells`. -/
 def fitHint (keys : String) (room : Nat) : String :=
   if room < minHintCells then "" else ellipsize keys room
 
-/-- Draw the panel into `rc` (header row, then the active tab's body). `reserveRight`: header
-cells on the right the shell draws over afterwards (` ⤢ ×` and the ` [⟳]` / ` [+]` buttons): the
-key hint stops before them. -/
+/-- Draws the panel into `rc`: the header row, then the body of the active tab. `reserveRight` is
+the number of header cells on the right that the shell draws over after this (` ⤢ ×` and the ` [⟳]`
+or ` [+]` buttons). The key hint stops before them. -/
 def draw (scr : Screen) (p : PanelState) (b : BuildPanel) (problems : Array Problem) (rc : Rect)
     (th : Theme) (reserveRight : Nat := 0) (gui : Bool := false)
     (sorryEmpty : String := "No sorry in the project's .lean files (Refresh or F5 scans again)")

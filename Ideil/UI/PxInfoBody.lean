@@ -5,52 +5,58 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.PxThemeEd
 
 /-!
-# The infoview's body in pixels
+# The body of the infoview in pixels
 
-The model is the Lean 4 extension's infoview (vscode-lean4
-0.0.240, `lean4-infoview/index.css` and its React tree): the code (hypotheses, the turnstile, the
-goal, the messages' text) in the editor font with the extension's colours, the prose in the
-workbench's UI font: the `<summary>` heads ("Tactic state", "Messages (n)", "All Messages (n)") at
-13 points with a disclosure twistie, the goal count in `lean4.infoView.goalCount`, the messages'
-severity codicons, "Restart File" as a button (`vscode-button`, primary).
+The model is the infoview of the Lean 4 extension (vscode-lean4 0.0.240, `lean4-infoview/index.css`
+and its React tree):
 
-The body keeps its cells (`Infoview.render`: every row, its toggle, its jump target, its spans,
-so a press, a double press, the wheel, the span hover and the copy keep their cell rules): the
-code rows are the cell tile itself (Menlo 12/18 is the editor font; the colours come from
-`InfoviewState.gui`), and this module draws over the rows that are prose or controls, each over
-its own row band, so every point still stands for the cell under it, except the button, which
-reaches into the blank row above its own (`cellAt?`).
+* The code (hypotheses, the turnstile, the goal, the text of the messages) is in the editor font,
+  with the colors of the extension.
+* The prose is in the UI font of the workbench.
+* The `<summary>` heads ("Tactic state", "Messages (n)", "All Messages (n)") are 13 points, with a
+  disclosure twistie.
+* The goal count is in `lean4.infoView.goalCount`, and the messages have their severity codicons.
+* "Restart File" is a button (`vscode-button`, primary).
+
+The body keeps its cells (`Infoview.render`). Each row keeps its toggle, its jump target and its
+spans. Thus a press, a double press, the wheel, the span hover and the copy keep their cell rules.
+
+The code rows are the cell tile itself. Menlo 12/18 is the editor font, and the colors come from
+`InfoviewState.gui`. This module draws over the rows that are prose or controls, each over its own
+row band. Thus each point still stands for the cell under it. The exception is the button, which
+goes into the blank row above its own row (`cellAt?`).
 
 ## References
 
-* `docs/design/lean-features.md`: the infoview body's design.
+* `docs/design/lean-features.md`: the design of the infoview body.
 -/
 
 namespace Ideil.UI.PxInfoBody
 
 open Ideil.Term Infoview
 
-/-- The infoview prose text size (points). -/
+/-- The text size of the prose of the infoview (points). -/
 def font : Nat := 13
-/-- The height of the infoview's `Restart File` button (points). -/
+/-- The height of the `Restart File` button of the infoview (points). -/
 def btnH : Nat := 26
 
-/-- A drawn body row: its `render` index, its band in points (from the first body cell to the
-pane's right edge), its role and its toggle. -/
+/-- A drawn body row: its `render` index, its band in points, its role and its toggle. The band goes
+from the first body cell to the right edge of the pane. -/
 structure Row where
-  /-- The row's index among the rows of `Infoview.render`. -/
+  /-- The index of the row among the rows of `Infoview.render`. -/
   k : Nat
-  /-- The row's band in points, from the first body cell to the pane's right edge. -/
+  /-- The band of the row in points, from the first body cell to the right edge of the pane. -/
   box : PxRect
-  /-- The row's role in the infoview. -/
+  /-- The role of the row in the infoview. -/
   role : LineRole
-  /-- The disclosure toggle the row carries, if any. -/
+  /-- The disclosure toggle of the row, if there is one. -/
   toggle : Option Toggle
-  /-- The row starts with three blank cells and text in the fourth (a message head's first row). -/
+  /-- The row starts with three blank cells and has text in the fourth (the first row of a message
+  head). -/
   lead : Bool := false
 deriving Inhabited
 
-/-- The body rows on screen (pixel chrome, the infoview shown). -/
+/-- The body rows on the screen (with pixel chrome, when the infoview is shown). -/
 def rows? (s : State) (l : Layout := layout s) : Option (InfoviewState × Array Row) := do
   let p ← l.px
   let rc := l.infoview
@@ -85,7 +91,7 @@ def rows? (s : State) (l : Layout := layout s) : Option (InfoviewState × Array 
         toggle := b.toggles.getD k none, lead }
   return (st, out)
 
-/-- A section head's text: the label and the count after it (`""` none). -/
+/-- The text of a section head: the label and the count after it (`""` if there is none). -/
 def sectionText (st : InfoviewState) : Toggle → String × String
   | .section .tacticState =>
     let n := st.goals.goals.size
@@ -95,7 +101,7 @@ def sectionText (st : InfoviewState) : Toggle → String × String
   | .section .allMessages => (s!"All Messages ({st.allMessages.size})", "")
   | _ => ("", "")
 
-/-- The restart button's box (over its row and the blank row above it). -/
+/-- The box of the restart button (over its row and the blank row above it). -/
 def buttonBox (s : State) (r : Row) : PxRect :=
   let w := s.uiMetrics.widthPt font 400 "Restart File" + 2 * 11
   ⟨r.box.x + 4, r.box.y + r.box.h - min (r.box.y + r.box.h) btnH, w, btnH⟩
@@ -103,8 +109,9 @@ def buttonBox (s : State) (r : Row) : PxRect :=
 /-- The width of a cell in whole points (10 without pixel geometry). -/
 def cellW (s : State) (l : Layout := layout s) : Nat := (l.px.map (·.geom.cellW)).getD 1000 / 100
 
-/-- The prose / control rows' ops for rows `rs` of the infoview state `st` (the pane's, or the theme
-editor's live sample: `PxThemeSample`, so the sample is this drawing). -/
+/-- The ops of the prose and control rows for rows `rs` of the infoview state `st`. The state is the
+state of the pane, or the live sample of the theme editor (`PxThemeSample`). Thus the sample is this
+drawing. -/
 def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layout s) :
     Array ChromeOp := Id.run do
   let th := s.theme
@@ -152,7 +159,7 @@ def rowOps (s : State) (st : InfoviewState) (rs : Array Row) (l : Layout := layo
   let _ := cw
   return out
 
-/-- The painter of the infoview body's prose and control rows in points; empty without pixel
+/-- The painter of the prose and control rows of the infoview body, in points. Empty without pixel
 chrome or an infoview. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match rows? s l with
@@ -169,7 +176,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
     | none => ops
   | none => #[]
 
-/-- The restart button stands for its row's button cell (also over the blank row above). -/
+/-- The restart button stands for the button cell of its row (also over the blank row above). -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
     (rows : Option (InfoviewState × Array Row) := rows? s l) : Option (Nat × Nat) := do
   let (_, rs) ← rows
@@ -178,8 +185,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
   let i := rs.findIdx? (·.k == r.k) |>.getD 0
   return (l.infoview.x + 2, l.infoview.y + 1 + i)
 
-/-- Named targets: `infoview.restart`, `infoview.section:<label>` (spaces as `_`, without the
-count), `infoview.goal:<n>` (a goal head). -/
+/-- The named targets: `infoview.restart`, `infoview.section:<label>` (spaces as `_`, without the
+count) and `infoview.goal:<n>` (a goal head). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some (st, rs) := rows? s l | return #[]
   let mut out := #[]

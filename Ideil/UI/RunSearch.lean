@@ -12,24 +12,29 @@ import Ideil.UI.Panel
 import Ideil.UI.Search
 
 /-!
-# Find / Replace in Files: reducer
+# Find and Replace in Files: reducer
 
-`findInFiles` (Alt-Shift-F, Ctrl-K Ctrl-F; GUI Ctrl-Shift-F) asks for the query in a QuickPick
-input (pre-filled with a one-line selection, else the last search or find query), then emits
-`AppJob.searchFiles` with a fresh id and shows the panel's Search tab (`Searching…` until the
-first hit). The job hands its hits on in batches while it runs (`AppMsg.searchBatch`,
-`Search.addBatch`: the list and the tab's count grow, the open documents' buffer hits take the
-place of their disk hits); `searchMsg` takes the batches and `AppMsg.searchDone` for the running id
-only (an older search's answers are dropped), merging the open buffers in as they are at the end
-(`Search.merge`). At most `Search.cap` (20,000, VS Code's `search.maxResults`) hits are listed.
+`findInFiles` (Alt-Shift-F, Ctrl-K Ctrl-F; Ctrl-Shift-F in the GUI) asks for the query in a
+QuickPick input. The input is pre-filled with a one-line selection, or otherwise the last search or
+find query. Then the command emits `AppJob.searchFiles` with a new id, and shows the Search tab of
+the panel (`Searching…` until the first hit).
 
-`replaceInFiles` (palette, GUI Ctrl-Shift-H) asks for the query when there is none, then for the
-replacement, then `Replace N matches in M files? (Enter confirms, Esc cancels)`. Open documents
-are changed through `State.edit` (one undo step each); the other files go to the shell as
-`AppJob.replaceInFiles`, whose answer (`replacedOnDisk`) gives the message
-`Replaced N matches in M files`, after which the search runs again. The prompt steps are kept in
-`SearchState.phase`; each step is a QuickPick input whose Enter runs the command again with
-`pickAccepted?` set (as rename does).
+* The job gives its hits in batches when it runs (`AppMsg.searchBatch`, `Search.addBatch`). The list
+  and the count of the tab grow. The buffer hits of the open documents take the place of their disk
+  hits.
+* `searchMsg` takes the batches and `AppMsg.searchDone` for the running id only, and removes the
+  answers of an older search. At the end, it merges in the open buffers as they are then
+  (`Search.merge`).
+* The list has at most `Search.cap` hits (20,000, the `search.maxResults` of VS Code).
+
+`replaceInFiles` (the palette; Ctrl-Shift-H in the GUI) asks for the query when there is none, then
+for the replacement, then `Replace N matches in M files? (Enter confirms, Esc cancels)`.
+
+* Open documents change through `State.edit` (one undo step each).
+* The other files go to the shell as `AppJob.replaceInFiles`. Its answer (`replacedOnDisk`) gives
+  the message `Replaced N matches in M files`, and then the search runs again.
+* `SearchState.phase` keeps the prompt steps. Each step is a QuickPick input whose Enter runs the
+  command again with `pickAccepted?` set (as rename does).
 -/
 
 namespace Ideil.UI
@@ -38,10 +43,10 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- The Search tab's state. -/
+/-- The state of the Search tab. -/
 def search (s : State) : SearchState := s.panel.search
 
-/-- `s` with `f` applied to the Search tab's state. -/
+/-- `s` with `f` applied to the state of the Search tab. -/
 def setSearch (s : State) (f : SearchState → SearchState) : State :=
   { s with panel := { s.panel with search := f s.panel.search } }
 
@@ -53,15 +58,15 @@ def openSearchDocs (s : State) (root : System.FilePath) :
     if d.doc.loadError.isNone && Path.isStrictlyUnder abs root then
       some (abs, d.buf.lines, i) else none
 
-/-- Show the panel's Search tab. -/
+/-- Shows the Search tab of the panel. -/
 def showSearchTab (s : State) : State :=
   let s :=
     { s with build := { s.build with visible := true }, panel := { s.panel with tab := .search } }
   if (layout s).panel.h == 0 then s.withMessage s.panelTooSmallMsg
   else { s with focus := .panel }
 
-/-- Start a search for `q` with the Search tab's options (the previous one's answer will be
-dropped). An invalid regular expression is reported and not searched. -/
+/-- Starts a search for `q` with the options of the Search tab. IDEiL will remove the answer of the
+previous search. IDEiL reports an invalid regular expression, and does not search for it. -/
 def startSearch (s : State) (q : String) : State × Array Cmd :=
   if q.isEmpty then s.say "Nothing to search for" else
   let sq := { s.search.toQuery with text := q }
@@ -84,10 +89,11 @@ def startSearch (s : State) (q : String) : State × Array Cmd :=
   let s := { s with panel := { pn with searchSel := 0, searchScroll := 0 } }
   (s.showSearchTab, #[.io (.searchFiles id root sq)])
 
-/-! ### The Search tab's toggles -/
+/-! ### The toggles of the Search tab -/
 
-/-- `Search: Toggle Match Case` (smart → on → off → smart), `… Whole Word`, `… Regular
-Expression` (the Search tab's `Aa` `ab` `.*`); the last search runs again with the new options. -/
+/-- `Search: Toggle Match Case` (smart → on → off → smart), `… Whole Word` and
+`… Regular Expression` (the `Aa`, `ab` and `.*` of the Search tab). The last search runs again with
+the new options. -/
 def searchToggle (s : State) (c : Command) : State × Array Cmd :=
   let st := s.search
   let st := match c with
@@ -106,12 +112,13 @@ def searchToggle (s : State) (c : Command) : State × Array Cmd :=
   let (s, cs) := s.startSearch st.query
   (if s.message.isEmpty || s.message.startsWith "Invalid" then s else s.withMessage msg, cs)
 
-/-- The query step's title of Find in Files. -/
+/-- The title of the query step of Find in Files. -/
 def findInFilesPrompt : String := "Find in Files (Enter searches, Esc cancels)"
-/-- The query step's title of Replace in Files, which says what the query is for. -/
+/-- The title of the query step of Replace in Files, which tells what the query is for. -/
 def replaceInFilesPrompt : String := "Replace in Files: find (Enter continues, Esc cancels)"
 
-/-- The query box: a one-line selection, else the last search, else the find bar's last query. -/
+/-- The query box: a one-line selection, otherwise the last search, otherwise the last query of the
+find bar. -/
 def openSearchQuery (s : State) (thenReplace : Bool) : State :=
   let sel := match s.selection? with
     | some (a, b) => if a.line == b.line then some (s.buf.textRange a b) else none
@@ -125,8 +132,8 @@ def openSearchQuery (s : State) (thenReplace : Bool) : State :=
         replaceInFilesPrompt else findInFilesPrompt) fun _ => some c) (query := q)).withInputRow
     (if thenReplace then "[Replace]" else "[Search]")
 
-/-- Find in Files' query step is open: its text, else `none` (Replace in Files' steps never
-search by themselves). -/
+/-- The query step of Find in Files is open: its text, or otherwise `none`. The steps of Replace in
+Files never search by themselves. -/
 def findQueryBox? (s : State) : Option String :=
   match s.overlay with
   | some (.quickPick q) =>
@@ -135,9 +142,13 @@ def findQueryBox? (s : State) : Option String :=
     | _, _ => none
   | _ => none
 
-/-- Search as you type (VS Code's `search.searchOnType`), run on every tick and after each key:
-the query box's text is searched `Search.typeDelayMs` after it last changed, the older search
-stopped by the newer; an empty box stops the search and clears the list. Focus stays in the box. -/
+/-- Search as you type (the `search.searchOnType` of VS Code). This runs on each tick and after each
+key:
+
+* IDEiL searches for the text of the query box `Search.typeDelayMs` after its last change. The newer
+  search stops the older one.
+* An empty box stops the search, and clears the list.
+* The focus stays in the box. -/
 def searchTypeTick (s : State) : State × Array Cmd :=
   match s.findQueryBox? with
   | none => ({ s with searchTyped? := none }, #[])
@@ -158,9 +169,9 @@ def searchTypeTick (s : State) : State × Array Cmd :=
       let (s', cs) := { s with searchTyped? := none }.startSearch cur
       ({ s' with focus := s.focus }, cs)
 
-/-- Alt-Shift-F: ask for the query; on Enter, search at once (the pending wait of a typed search
-dropped; a search already running, typed or not, is replaced by the newer one, as VS Code's Enter
-searches again). -/
+/-- Alt-Shift-F: asks for the query. On Enter, it searches at once. The pending wait of a typed
+search is removed. A newer search replaces a search that already runs, typed or not, as the Enter of
+VS Code searches again. -/
 def findInFilesCmd (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | some q =>
@@ -169,8 +180,8 @@ def findInFilesCmd (s : State) : State × Array Cmd :=
     s.startSearch q
   | none => (s.openSearchQuery false, #[])
 
-/-- What a replace changes: the open documents' hits (from their buffers, tab index with each)
-and the hits in files that are not open (from the last search). -/
+/-- What a replace changes. These are the hits of the open documents (from their buffers, each with
+its tab index). Also the hits in files that are not open (from the last search). -/
 def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit :=
   let st := s.search
   let docs := s.openSearchDocs st.root
@@ -183,7 +194,7 @@ def replacePlan (s : State) : Array (Nat × Array SearchHit) × Array SearchHit 
   let disk := st.hits.filter fun h => !docs.any (·.1 == h.path) && !others.contains h.path
   (bufs, disk)
 
-/-- The other editor group's buffer hits (its tab indices). -/
+/-- The buffer hits of the other editor group (its tab indices). -/
 def otherPlan (s : State) : Array (Nat × Array SearchHit) :=
   if s.isSplit then s.swapped.replacePlan.1 else #[]
 
@@ -203,9 +214,9 @@ def replaceConfirmText (s : State) : Except String (String × Nat) :=
     (s!"Replace \"{s.search.query}\" → \"{s.search.replacement}\": \
       {plural n "match" "matches"} in {plural m "file" "files"}?", n)
 
-/-- The buffer part of a replace: tabs `bufs` of the focused group (one undo step each, the hits
-replaced once per buffer); the state, the active tab's commands, the matches and the files
-replaced. -/
+/-- The buffer part of a replace: tabs `bufs` of the focused group (one undo step each, with the
+hits replaced one time for each buffer). The value is the state, the commands of the active tab, the
+matches and the replaced files. -/
 def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : String) :
     State × Array Cmd × Nat × Nat := Id.run do
   let active := s.active
@@ -229,7 +240,7 @@ def replaceInBufs (s : State) (bufs : Array (Nat × Array SearchHit)) (r : Strin
     fb := fb + 1
   return ({ s with active }, cmds, nb, fb)
 
-/-- Replace in the open documents (one undo step each) and send the rest to the shell. -/
+/-- Replaces in the open documents (one undo step each), and sends the rest to the shell. -/
 def doReplace (s : State) : State × Array Cmd := Id.run do
   let r := s.search.replacement
   let (bufs, disk) := s.replacePlan
@@ -251,7 +262,8 @@ def doReplace (s : State) : State × Array Cmd := Id.run do
   return (s.withMessage "Replacing in files…",
     cmds.push (.io (.replaceInFiles id s.search.root disk r s.search.toQuery)))
 
-/-- Replace in Files: the query (when none), the replacement, the confirmation, then replace. -/
+/-- Replace in Files: the query (when there is none), the replacement, the confirmation, and then
+the replace. -/
 def replaceInFilesCmd (s : State) : State × Array Cmd :=
   match s.pickAccepted? with
   | none =>
@@ -281,7 +293,8 @@ def replaceInFilesCmd (s : State) : State × Array Cmd :=
     | .confirm =>
       (s.setSearch fun st => { st with phase := .idle }).doReplace
 
-/-- The search and replace jobs' answers; `none` for other messages. Stale ids are dropped. -/
+/-- The answers of the search and replace jobs, or `none` for other messages. Stale ids are removed.
+-/
 def searchMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .mentions msg name n =>  -- completes the references / rename message
@@ -322,8 +335,8 @@ end State
 
 namespace RunSearch
 
-/-- Find / Replace in Files, Search: Run Last Search Again and the Search tab's toggles; `none`
-for the rest. -/
+/-- Find and Replace in Files, Search: Run Last Search Again, and the toggles of the Search tab. The
+value is `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .searchAgain =>

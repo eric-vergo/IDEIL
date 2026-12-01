@@ -8,23 +8,24 @@ import Ideil.UI.Image
 /-!
 # Image tabs: open, zoom, keys and mouse
 
-* `openImageChecking` opens a read-only tab of kind `DocKind.image info` (buffer: one empty line,
-  no engine, no git marks) that shows "checking…" while the shell reads the file's header in a
-  task (`App.Files.syncImageProbes`, for a command, the command line and the session alike);
-  `imageProbedMsg` takes the answer: the picture, or the tab closes and the message line says why
-  (an unknown header, a FIFO, a device, a directory, a link loop). `openImageDoc` opens a tab from
-  a header already read (the tests).
+* `openImageChecking` opens a read-only tab of kind `DocKind.image info` (buffer: one empty line, no
+  engine, no git marks). The tab shows "checking…" when the shell reads the header of the file in a
+  task. This is `App.Files.syncImageProbes`, for a command, the command line and the session.
+  `imageProbedMsg` takes the answer: the picture, or the tab closes and the message line tells why.
+  The causes are an unknown header, a FIFO, a device, a directory or a link loop. `openImageDoc`
+  opens a tab from a header that was already read (for the tests).
 * The editor area (gutter and text, `area`) has a toolbar on its first row (`buttons`:
-  `[Fit] [1:1] [+] [−]` and the `fit`/`150%` indicator), the status line `a.png 2×3 PNG 75 B`
-  on its last row, and the image in between (`imageRect`; the GUI draws the texture there,
-  `View.images`; the terminal a centred `[image 2×3 PNG]` box, `View.drawImage`).
-* Zoom: `zoomIn`/`zoomOut`/`zoomReset` (Cmd-=/−/0 in the GUI: `IdeilGui.Loop.zoomEvents` leaves
-  them to the reducer on an image tab), `imageFit`, `imageActual`, the toolbar, the wheel over
-  the image, and the keys `+`/`=` `-` `1` `f` (Esc closes the tab). Steps: `Image.steps`.
+  `[Fit] [1:1] [+] [−]` and the `fit`/`150%` indicator). The status line `a.png 2×3 PNG 75 B` is on
+  its last row, and the image is between them (`imageRect`). The GUI draws the texture there
+  (`View.images`). The terminal draws a centered `[image 2×3 PNG]` box (`View.drawImage`).
+* Zoom: `zoomIn`, `zoomOut` and `zoomReset` (Cmd-=, Cmd-− and Cmd-0 in the GUI). On an image tab,
+  `IdeilGui.Loop.zoomEvents` leaves these keys to the reducer. Also `imageFit`, `imageActual`, the
+  toolbar, the wheel over the image, and the keys `+`/`=`, `-`, `1` and `f` (Esc closes the tab).
+  The steps are `Image.steps`.
 
 ## References
 
-* `docs/design/images-and-figures.md`: the image tab's design.
+* `docs/design/images-and-figures.md`: the design of the image tab.
 -/
 
 namespace Ideil.UI
@@ -78,7 +79,7 @@ end RunImage
 
 namespace State
 
-/-- A read-only image tab for `path` (`displayName`: what the status bar shows). -/
+/-- A read-only image tab for `path` (`displayName` is what the status bar shows). -/
 def imageDoc (path : System.FilePath) (info : ImageInfo) (displayName : String := path.toString) :
     EditorDoc :=
   { buf := Buffer.ofLines #[""], doc := { path, displayName, existed := true },
@@ -88,8 +89,8 @@ def imageDoc (path : System.FilePath) (info : ImageInfo) (displayName : String :
 def imageMessage (path : System.FilePath) (info : ImageInfo) : String :=
   s!"{path.fileName.getD path.toString} {info.sizeText}"
 
-/-- Open the image `path` (header `info?`, `bytes` on disk) in a read-only tab, or focus the tab
-that has it; `none` (an unreadable header) opens nothing and says so. -/
+/-- Opens the image `path` (header `info?`, `bytes` on disk) in a read-only tab, or focuses the tab
+that has it. `none` (a header that IDEiL cannot read) opens nothing, and says so. -/
 def openImageDoc (s : State) (path : System.FilePath) (info? : Option ImageInfo) (bytes : Nat)
     (displayName : String := path.toString) : State × Array Cmd :=
   let name := path.fileName.getD path.toString
@@ -111,17 +112,18 @@ def openImageDoc (s : State) (path : System.FilePath) (info? : Option ImageInfo)
       ({ s with docs := s.docs.push (imageDoc path info displayName), active := s.docs.size,
                 focus := .editor, message }, #[.docSwitched])
 
-/-- A read-only image tab for `path` whose file is still being read by the probe `id`
-(`ImageInfo.checking`): it shows "checking…" and no picture until the probe's answer. -/
+/-- A read-only image tab for `path`, whose file the probe `id` still reads (`ImageInfo.checking`).
+It shows "checking…" and no picture until the answer of the probe. -/
 def checkingImageDoc (path : System.FilePath) (id : Nat) (displayName : String := path.toString) :
     EditorDoc :=
   imageDoc path { w := 0, h := 0, format := "", checking := some id } displayName
 
-/-- Open the image `path` in a read-only tab that waits for the probe `id` (`checkingImageDoc`;
-the shell starts the probe, `App.Files.syncImageProbes`), or focus the tab that has it and read
-its file again with that probe. Nothing is
-read here: the file may be anything (a FIFO, a device, a huge file), and its answer comes back as
-`AppMsg.imageProbed` (`imageProbedMsg`). -/
+/-- Opens the image `path` in a read-only tab that waits for the probe `id` (`checkingImageDoc`; the
+shell starts the probe, `App.Files.syncImageProbes`). If a tab has the image, this focuses that tab,
+and reads its file again with that probe.
+
+This function reads nothing. The file can be anything (a FIFO, a device, a very large file). Its
+answer comes back as `AppMsg.imageProbed` (`imageProbedMsg`). -/
 def openImageChecking (s : State) (path : System.FilePath) (id : Nat)
     (displayName : String := path.toString) : State × Array Cmd :=
   let name := path.fileName.getD path.toString
@@ -152,11 +154,14 @@ def checkingIndex (docs : Array EditorDoc) (id : Nat) : Option Nat :=
     | .image i => i.checking == some id
     | _ => false
 
-/-- The answer of the image probe `id` of `path` (`AppMsg.imageProbed`). Only the tab that waits
-for that probe takes it (in either editor group); an answer for a tab that was closed, or for an
-older probe of a reopened one, is dropped. With the header's information the tab shows the picture
-(and, when it is the active tab, the message line says its size); without, the tab closes and the
-message line says why (`why`: "x.png is not a readable image", "x.png is not a regular file …"). -/
+/-- The answer of the image probe `id` of `path` (`AppMsg.imageProbed`). Only the tab that waits for
+that probe takes it (in either editor group). An answer for a tab that was closed, or for an older
+probe of a tab that was opened again, is removed.
+
+* With the information of the header, the tab shows the picture. When it is the active tab, the
+  message line gives its size.
+* Without it, the tab closes, and the message line tells why (`why`: "x.png is not a readable
+  image", "x.png is not a regular file …"). -/
 def imageProbedMsg (s : State) (id : Nat) (path : System.FilePath) (info? : Option ImageInfo)
     (why : String) : State × Array Cmd :=
   let inOther := (checkingIndex s.docs id).isNone &&
@@ -188,9 +193,9 @@ def imageProbedMsg (s : State) (id : Nat) (path : System.FilePath) (info? : Opti
         (s.withMessage s!"Not opened: {why}", cs ++ #[Cmd.redraw])
     (if inOther then s.swapped else s, cs)
 
-/-- Image files changed on disk (`AppMsg.imagesChanged`): the first shown tab of each path (in
-either group) waits for the new probe (`ImageInfo.checking`), so its picture, source line and
-verdict go until the file is read again; the shell starts the probe. -/
+/-- Image files changed on disk (`AppMsg.imagesChanged`). The first shown tab of each path (in
+either group) waits for the new probe (`ImageInfo.checking`). Thus its picture, source line and
+verdict go away until the file is read again. The shell starts the probe. -/
 def imagesChangedMsg (s : State) (changes : Array (System.FilePath × Nat)) :
     State × Array Cmd := Id.run do
   if changes.isEmpty then return (s, #[])
@@ -210,13 +215,14 @@ def imagesChangedMsg (s : State) (changes : Array (System.FilePath × Nat)) :
         if let some docs := mark g.docs p id then s := { s with other? := some { g with docs } }
   return (s, #[Cmd.redraw])
 
-/-- Set the active image tab's zoom. -/
+/-- Sets the zoom of the active image tab. -/
 def imageAct (s : State) (a : RunImage.Action) : State × Array Cmd :=
   (s.modifyDoc fun d =>
     { d with img := { d.img with scalePct := RunImage.scaleAfter a d.img.scalePct } }, #[])
 
-/-- Keys on an image tab: `+`/`=` zoom in, `-` out, `1` actual size, `f` fit, Esc closes the
-tab. `none`: not an image tab, or a key left to the usual handling. -/
+/-- Keys on an image tab: `+`/`=` zoom in, `-` zooms out, `1` gives the actual size, `f` fits, and
+Esc closes the tab. `none` means that this is not an image tab, or that the key goes to the usual
+handler. -/
 def imageKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   if s.focus != .editor || !s.cur.kind.isImage || s.overlay.isSome || s.mode != .normal then
     none else
@@ -229,8 +235,8 @@ def imageKey (s : State) (k : Key) (m : Mods) : Option (State × Array Cmd) :=
   | .char 'f' => some (s.imageAct .fit)
   | _ => none
 
-/-- The mouse on an image tab: the toolbar buttons, the wheel over the image (one zoom step);
-any other press, drag or release in the area only focuses the editor. -/
+/-- The mouse on an image tab: the toolbar buttons, and the wheel over the image (one zoom step).
+Any other press, drag or release in the area only focuses the editor. -/
 def imageMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if !s.cur.kind.isImage || s.overlay.isSome || s.mode != .normal then none else
   let l := layout s
@@ -250,8 +256,8 @@ def imageMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     | none => some (s, #[])
   | _ => some (s, #[])
 
-/-- The pointer over an image tab: `some true` over a toolbar button (a hand), `some false`
-elsewhere in its area (the default arrow), `none` outside or on another tab. -/
+/-- The pointer over an image tab. `some true` is over a toolbar button (a hand). `some false` is in
+other places in its area (the default arrow). `none` is outside, or on another tab. -/
 def imagePointer? (s : State) (col row : Nat) : Option Bool :=
   if !s.cur.kind.isImage || s.overlay.isSome || s.mode != .normal then none else
   let l := layout s
@@ -262,7 +268,8 @@ end State
 
 namespace RunImage
 
-/-- Zoom commands on an image tab; `imageFit`/`imageActual` elsewhere say why nothing happens. -/
+/-- The zoom commands on an image tab. In other places, `imageFit` and `imageActual` tell why
+nothing occurs. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .zoomIn, s => if s.cur.kind.isImage then some (s.imageAct .zoomIn) else none

@@ -9,15 +9,18 @@ import Ideil.UI.FileTree
 /-!
 # Git marks and commands: the reducer
 
-`gitKick` runs after every event (`State.update`, next to `treeKick`). It sends
-`AppJob.gitStatus` when a status is wanted (first frame, save / save all, the window regaining
-the focus, F5 / "Sidebar: Refresh", "Git: Refresh", after a commit or stash) and none is in
-flight; a status wanted while one is in flight is asked once more when it answers, so bursts
-coalesce. Typing never wants one. Once the status is known it asks for the active document's
-`git diff -U0 HEAD` when the file is modified / added / renamed and its hunks are not cached
-(a tab switch thus diffs the new tab once); other files get empty hunks without a job.
-`gitMsg` takes the answers (stale ids dropped). Commands: `gitCommit` (a prompt for the message,
-then a commit of the active file only), `gitStash`, `gitRefresh`.
+`gitKick` runs after each event (`State.update`, next to `treeKick`). It sends `AppJob.gitStatus`
+when a status is wanted and none is in flight. A status is wanted in these cases: the first frame, a
+save or save all, the window gets the focus again, F5 or "Sidebar: Refresh", "Git: Refresh", and
+after a commit or stash. A status wanted when one is in flight is asked one more time when that one
+answers, so bursts become one request. Typed text never wants a status.
+
+When the status is known, `gitKick` asks for `git diff -U0 HEAD` of the active document. It does
+this when the file is modified, added or renamed, and its hunks are not cached. Thus a tab switch
+makes one diff of the new tab. Other files get empty hunks without a job.
+
+`gitMsg` takes the answers, and removes the answers with stale ids. The commands are `gitCommit` (a
+prompt for the message, then a commit of the active file only), `gitStash` and `gitRefresh`.
 
 ## References
 
@@ -33,17 +36,17 @@ namespace State
 /-- `s` with `f` applied to its git state. -/
 def setGit (s : State) (f : GitState → GitState) : State := { s with git := f s.git }
 
-/-- Ask for a new status (sent by the next `gitKick`). -/
+/-- Asks for a new status (the next `gitKick` sends it). -/
 def gitWant (s : State) : State := s.setGit fun g => { g with want := true }
 
-/-- The documents' hunks after a status: files git has a diff for are asked again (`none`), the
-others have none. -/
+/-- The hunks of the documents after a status. IDEiL asks again (`none`) for the files for which git
+has a diff. The other files have no hunks. -/
 def gitResetHunks (s : State) : State :=
   s.mapAllDocs fun d =>  -- both editor groups
       let m := s.git.markOf (s.absPath d.doc.path)
       { d with gitHunks := if m.any (·.diffable) then none else some #[] }
 
-/-- The status / diff jobs this state asks for; run after every event. -/
+/-- The status and diff jobs for which this state asks. This runs after each event. -/
 def gitKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
   if !s.git.enabled || s.tree.root.toString.isEmpty then return (s, #[])
   let mut s := s
@@ -79,8 +82,8 @@ def gitKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := I
 def firstLine (out : String) : String :=
   ((out.splitOn "\n").find? (!·.trimAscii.isEmpty)).getD "" |>.trimAscii.toString
 
-/-- `git commit`'s first line `[main c170035] subject` (also `[main (root-commit)
-c170035] subject`) as `c170035 subject`; other text unchanged. -/
+/-- The first line `[main c170035] subject` of `git commit` (also
+`[main (root-commit) c170035] subject`) as `c170035 subject`. Other text does not change. -/
 def commitSummary (line : String) : String :=
   if !line.startsWith "[" then line else
   match line.splitOn "] " with
@@ -89,7 +92,7 @@ def commitSummary (line : String) : String :=
     s!"{sha} {"] ".intercalate rest}".trimAscii.toString
   | [] => line
 
-/-- The git jobs' answers; `none` for other messages. -/
+/-- The answers of the git jobs, or `none` for other messages. -/
 def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .gitStatus id ans =>
@@ -150,25 +153,25 @@ def gitMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     some ({ s.gitWant with message := msg }, #[])
   | _ => none
 
-/-- The commit prompt's title, naming the one file that is committed. -/
+/-- The title of the commit prompt. It names the one file that is committed. -/
 def gitCommitPrompt (name : String) : String :=
   s!"Commit message for {name} (Enter commits this file only, Esc cancels)"
 
-/-- The file "Git: Commit…" commits: the active tab's, when it is a text tab of a file that
-exists. -/
+/-- The file that "Git: Commit…" commits. This is the file of the active tab, when it is a text tab
+of a file that exists. -/
 def commitFile? (s : State) : Option System.FilePath :=
   if s.cur.kind != .text || !s.cur.doc.existed || s.cur.readOnly then none
   else some (s.absPath s.doc.path)
 
-/-- `git` is on and the tree root is a repository; else the message why not. -/
+/-- `git` is on, and the tree root is a repository. Otherwise, the message tells why not. -/
 def gitRoot? (s : State) : Except String System.FilePath :=
   if !s.git.enabled then .error "Git is off (IDEIL_GIT=off, or git was not found)"
   else match s.git.root? with
     | some r => .ok r
     | none => .error "Not a git repository"
 
-/-- "Git: Commit…": ask for the message, then commit the active file only (see the comments in
-the body). -/
+/-- "Git: Commit…". This asks for the message, then commits the active file only (see the comments
+in the body). -/
 def gitCommitCmd (s : State) : State × Array Cmd :=
   match s.gitRoot? with
   | .error e => ({ s with message := e, pickAccepted? := none }, #[])
@@ -206,7 +209,8 @@ end State
 
 namespace RunGit
 
-/-- Git: Commit…, Git: Stash, Git: Refresh, and the git refresh of F5; `none` for the rest. -/
+/-- Git: Commit…, Git: Stash, Git: Refresh, and the git refresh of F5. The value is `none` for the
+other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .gitCommit => some s.gitCommitCmd

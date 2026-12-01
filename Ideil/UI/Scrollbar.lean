@@ -10,17 +10,22 @@ import Ideil.UI.Panel
 /-!
 # Scrollbars
 
-GUI only, with the chrome on (`ChromePrefs.scrollbars`): a 1-cell track at the right edge of the
-editor's text, the file tree (the column left of the sidebar's border), the infoview's body and the
-panel's body (`Layout.scrollbars`, trimmed here: the tree's track stops above the OUTLINE section,
-the panel's starts under its button row). The thumb is a `Deco.boxFill` over the cells (the terminal
-draws none: the wheel and the keys scroll there). A press on the thumb starts a drag
-(`Drag.scrollbar`), a press in the track above / below it pages; the GUI pointer is a hand over the
-thumb.
+GUI only, with the chrome on (`ChromePrefs.scrollbars`). A track 1 cell wide is at the right edge of
+these panes (`Layout.scrollbars`, trimmed here):
 
-The geometry (`Scrollbar.thumb`, `topFor`, `hit`) is pure and tested at several sizes; the state
-side (`State.scrollInfo`, `setScrollTop`, `scrollTracks`, `scrollThumbs`) maps each pane's scroll
-position to a thumb and back. The mouse side is `Ideil/UI/RunMouse.lean`.
+* the text of the editor;
+* the file tree (the column to the left of the border of the sidebar). Its track stops above the
+  OUTLINE section.
+* the body of the infoview;
+* the body of the panel. Its track starts under its button row.
+
+The thumb is a `Deco.boxFill` over the cells. The terminal draws none, because the wheel and the
+keys scroll there. A press on the thumb starts a drag (`Drag.scrollbar`), and a press in the track
+above or below it moves by a page. The GUI pointer is a hand over the thumb.
+
+The geometry (`Scrollbar.thumb`, `topFor`, `hit`) is pure and tested at different sizes. The state
+side (`State.scrollInfo`, `setScrollTop`, `scrollTracks`, `scrollThumbs`) maps the scroll position
+of each pane to a thumb and back. The mouse side is `Ideil/UI/RunMouse.lean`.
 -/
 
 namespace Ideil.UI
@@ -29,9 +34,9 @@ open Ideil.Core
 
 namespace Scrollbar
 
-/-- The thumb of a track `height` rows tall showing `visible` of `total` rows from `top`: its
-offset in the track and its length (at least 1 row; the whole track when everything fits is
-`none`: no thumb). The thumb reaches the bottom exactly when `top` is the last position
+/-- The thumb of a track `height` rows tall, which shows `visible` of `total` rows from `top`. The
+value is its offset in the track and its length (at least 1 row). When all fits, the value is `none`
+(no thumb). The thumb goes exactly to the bottom when `top` is the last position
 (`total - visible`). -/
 def thumb (total visible top height : Nat) : Option (Nat × Nat) :=
   if total ≤ visible || height == 0 || visible == 0 then none else
@@ -41,8 +46,8 @@ def thumb (total visible top height : Nat) : Option (Nat × Nat) :=
   let off := top * (height - len) / maxTop
   some (off, len)
 
-/-- The scroll position whose thumb starts at track row `off` (the inverse of `thumb`, rounded to
-the nearest position; clamped). -/
+/-- The scroll position whose thumb starts at track row `off`. This is the inverse of `thumb`,
+rounded to the nearest position, and clamped. -/
 def topFor (total visible height off : Nat) : Nat :=
   if total ≤ visible || height == 0 || visible == 0 then 0 else
   let len := min height (max 1 (visible * height / total))
@@ -51,7 +56,7 @@ def topFor (total visible height off : Nat) : Nat :=
   if room == 0 then 0 else
   min maxTop (((min off room) * maxTop + room / 2) / room)
 
-/-- Where a press at track row `row` landed. -/
+/-- Where a press at track row `row` went. -/
 inductive Hit
   /-- Above the thumb (a press jumps there, `jump`). -/
   | above
@@ -61,7 +66,7 @@ inductive Hit
   | below
 deriving Repr, BEq, Inhabited
 
-/-- The part of the track under row `row` (0-based inside the track); `none` without a thumb. -/
+/-- The part of the track under row `row` (0-based inside the track), or `none` without a thumb. -/
 def hit (total visible top height row : Nat) : Option Hit :=
   match thumb total visible top height with
   | none => none
@@ -69,11 +74,11 @@ def hit (total visible top height row : Nat) : Option Hit :=
     if row < off then some .above
     else if row < off + len then some (.thumb (row - off)) else some .below
 
-/-- A press at track row `row` off the thumb, as VS Code's scroll bars take it by default
-(`editor.scrollbar.scrollByPage` off, `AbstractScrollbar._onPointerDown`): the position whose thumb
-is centred on the row (`ScrollbarState.getDesiredScrollPositionFromOffset`, clamped), and the row
-inside the thumb the pointer then holds, so that a drag goes on from there (`_sliderPointerDown`).
--/
+/-- A press at track row `row` outside the thumb, as the scroll bars of VS Code take it by default
+(`editor.scrollbar.scrollByPage` off, `AbstractScrollbar._onPointerDown`). The value is the position
+whose thumb is centered on the row (`ScrollbarState.getDesiredScrollPositionFromOffset`, clamped).
+It also has the row inside the thumb that the pointer then holds, so that a drag continues from
+there (`_sliderPointerDown`). -/
 def jump (total visible height row : Nat) : Nat × Nat :=
   if total ≤ visible || height == 0 || visible == 0 then (0, 0) else
   let len := min height (max 1 (visible * height / total))
@@ -90,23 +95,23 @@ end Scrollbar
 
 /-- What a pane shows: `total` rows of content, `visible` of them, from `top`. -/
 structure ScrollInfo where
-  /-- The content's rows. -/
+  /-- The rows of the content. -/
   total : Nat
-  /-- The rows the pane shows. -/
+  /-- The rows that the pane shows. -/
   visible : Nat
-  /-- The first row shown (0-based). -/
+  /-- The first shown row (0-based). -/
   top : Nat
 deriving Repr, BEq, Inhabited
 
 namespace State
 
-/-- The panel's body rows (under the header and the button row), as the lists and the terminal
+/-- The body rows of the panel (under the header and the button row), as the lists and the terminal
 see them. -/
 private def panelBodyRows (s : State) : Nat := s.panelBody
 
-/-- The rows display-math blocks add before line `l`, over the lines the math cache has scanned
-(the lines up to the bottom of the view, or further once seen): the editor's scrollbar counts
-screen rows, not lines. -/
+/-- The rows that display-math blocks add before line `l`, over the lines that the math cache
+scanned. These are the lines up to the bottom of the view, or further after they were seen. The
+scrollbar of the editor counts screen rows, not lines. -/
 def mathRowsBefore (s : State) (l : Nat) : Nat := Id.run do
   if !s.mathActive then return 0
   let m := s.cur.math
@@ -118,8 +123,8 @@ def mathRowsBefore (s : State) (l : Nat) : Nat := Id.run do
     n := n + s.mathExtraRows i
   return n
 
-/-- The first line whose rows reach screen row `row` (counted from the document's top, blocks
-included; past the scanned lines one row per line). -/
+/-- The first line whose rows reach screen row `row`, counted from the top of the document with
+blocks included. After the scanned lines, each line counts as one row. -/
 def lineAtRow (s : State) (row : Nat) : Nat := Id.run do
   if !s.mathActive then return row
   let m := s.cur.math
@@ -139,8 +144,9 @@ def lineAtRow (s : State) (row : Nat) : Nat := Id.run do
   if row < r + (v - i) then return i + (row - r)
   return v + (row - (r + (v - i)))
 
-/-- The scroll state of pane `p`; `none` when the pane is hidden or has nothing to scroll (the
-Scratchpad tab, an empty list, the theme designer's tab, whose list scrolls itself). -/
+/-- The scroll state of pane `p`. The value is `none` when the pane is hidden or has nothing to
+scroll. Examples are the Scratchpad tab, an empty list, and the tab of the theme designer, whose
+list scrolls itself. -/
 def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
   let l := layout s
   match p with
@@ -183,7 +189,7 @@ def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
       | some (_, sc) => some { total := s.panelListSize, visible := body, top := sc }
       | none => none
 
-/-- Scroll pane `p` so that `top` is its first shown row (clamped by each pane's own rule). -/
+/-- Scrolls pane `p` so that `top` is its first shown row (clamped by the own rule of each pane). -/
 def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
   match p with
   | .editor =>
@@ -224,11 +230,12 @@ def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
         | _ => s.panel
       { s with panel := pn }
 
-/-- Whether the scrollbars are shown: the GUI with the chrome part on. -/
+/-- The scrollbars are shown: the GUI, with the chrome part on. -/
 def scrollbarsOn (s : State) : Bool := s.isGui && s.prefs.chrome.scrollbars
 
-/-- The tracks (`Layout.scrollbars`) with the state's trims: the tree's stops above the OUTLINE
-section, the panel's starts under its button row. Empty when the scrollbars are off. -/
+/-- The tracks (`Layout.scrollbars`) with the trims of the state. The track of the tree stops above
+the OUTLINE section, and the track of the panel starts under its button row. Empty when the
+scrollbars are off. -/
 def scrollTracks (s : State) : Array (Layout.ScrollPane × Rect) :=
   if !s.scrollbarsOn then #[] else
   let l := layout s
@@ -242,12 +249,12 @@ def scrollTracks (s : State) : Array (Layout.ScrollPane × Rect) :=
       if r.h ≤ b then none else some (p, { r with y := r.y + b, h := r.h - b })
     | _ => some (p, r)
 
-/-- The track of pane `p`, if shown. -/
+/-- The track of pane `p`, if it is shown. -/
 def scrollTrack? (s : State) (p : Layout.ScrollPane) : Option Rect :=
   (s.scrollTracks.find? (·.1 == p)).map (·.2)
 
-/-- The thumbs to draw: `(pane, track, thumb offset, thumb length)` for every pane whose content
-overflows. -/
+/-- The thumbs to draw: `(pane, track, thumb offset, thumb length)` for each pane whose content does
+not fit. -/
 def scrollThumbs (s : State) : Array (Layout.ScrollPane × Rect × Nat × Nat) :=
   s.scrollTracks.filterMap fun (p, r) =>
     match s.scrollInfo p with
@@ -255,14 +262,15 @@ def scrollThumbs (s : State) : Array (Layout.ScrollPane × Rect × Nat × Nat) :
       (Scrollbar.thumb i.total i.visible i.top r.h).map fun (off, len) => (p, r, off, len)
     | none => none
 
-/-- The thumbs as filled rounded boxes over the cells (GUI; `View.decorations`). -/
+/-- The thumbs as filled rounded boxes over the cells (GUI, `View.decorations`). -/
 def scrollbarDecosView (s : State) : Array Ideil.Term.Deco :=
   -- the dim text colour (a mid grey in both presets), the pane lines' colour as the fallback
   let col := if s.theme.dim.fg == .default then s.theme.borderLine else s.theme.dim.fg
   s.scrollThumbs.map fun (_, r, off, len) => .boxFill r.x (r.y + off) 1 len col s.theme.radiusPx
 
-/-- The scrollbar part under screen cell (col, row): the pane and what was hit; `none` off the
-tracks (or on a track without a thumb, which lets the press fall through to the pane). -/
+/-- The scrollbar part under screen cell (col, row): the pane, and what the press hit. The value is
+`none` outside the tracks, or on a track without a thumb, which lets the press go through to the
+pane. -/
 def scrollbarAt (s : State) (col row : Nat) :
     Option (Layout.ScrollPane × Rect × Scrollbar.Hit) :=
   s.scrollTracks.findSome? fun (p, r) =>

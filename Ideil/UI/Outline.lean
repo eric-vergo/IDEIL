@@ -9,17 +9,17 @@ import Ideil.UI.OutlineLean
 /-!
 # Outline of a file without an engine
 
-`Outline.symbols lang lines` computes the OUTLINE / breadcrumbs symbols purely for languages
-that have no engine (`RunChrome.kick` fills `EditorDoc.symbols` with them):
+`Outline.symbols lang lines` calculates the OUTLINE and breadcrumbs symbols for languages that have
+no engine. It is pure. `RunChrome.kick` fills `EditorDoc.symbols` with them:
 
-* Markdown: ATX headings outside fenced blocks (`kind := "heading"`, `depth := level - 1`, range
-  to the line before the next heading of the same or a higher level);
-* TOML: `[a.b]` / `[[require]]` tables (`kind := "table"`, depth = number of dots);
-* Python: `def` / `class` (depth by indentation);
-* Shell: `name()` and `function name` (`kind := "function"`);
-* YAML: top-level keys (`kind := "key"`);
-* Lean (`Ideil/UI/OutlineLean.lean`): namespaces, sections and declarations, shown until
-  the engine's answer replaces them.
+* Markdown: ATX headings outside fenced blocks (`kind := "heading"`, `depth := level - 1`). The
+  range goes to the line before the next heading of the same or a higher level.
+* TOML: `[a.b]` and `[[require]]` tables (`kind := "table"`, the depth is the number of dots).
+* Python: `def` and `class` (the depth comes from the indentation).
+* Shell: `name()` and `function name` (`kind := "function"`).
+* YAML: top-level keys (`kind := "key"`).
+* Lean (`Ideil/UI/OutlineLean.lean`): namespaces, sections and declarations. IDEiL shows them until
+  the answer of the engine replaces them.
 
 JSON and plain text give `#[]`.
 -/
@@ -34,8 +34,8 @@ private def lineEnd (lines : Array String) (l : Nat) : Pos := ⟨l, (lines.getD 
 
 private def indentOf (s : String) : Nat := skipWs (chars s) 0
 
-/-- Close the ranges: symbol `i` ends before the first later symbol `j` with `stop i j`, or at
-the last line. -/
+/-- Closes the ranges. Symbol `i` ends before the first later symbol `j` with `stop i j`, or at the
+last line. -/
 private def closeRanges (lines : Array String) (xs : Array UISymbol)
     (stop : UISymbol → UISymbol → Bool) : Array UISymbol := Id.run do
   let last := lines.size - min lines.size 1
@@ -186,19 +186,19 @@ def symbols (lang : Lang) (lines : Array String) : Array UISymbol :=
   | .lean => leanSymbols lines
   | _ => #[]
 
-/-- Above this many lines a Lean file's syntactic outline, and its merge with the engine's, are
-computed in a task: a scan of such a file takes longer than a frame. -/
+/-- Above this many lines, IDEiL calculates the syntactic outline of a Lean file, and its merge with
+the outline of the engine, in a task. A scan of such a file takes longer than a frame. -/
 def bigLines : Nat := 10000
 
-/-- Above this many bytes of text a Lean file's syntactic outline, and its merge with the
-engine's, are computed in a task too, whatever its line count: the scan reads every byte of a line
-that holds code (a code line of a million characters takes a few milliseconds), about what
-`bigLines` lines of ordinary length hold. -/
+/-- Above this many bytes of text, IDEiL also calculates the syntactic outline of a Lean file and
+its merge in a task. This applies for all line counts. The scan reads each byte of a line that holds
+code. A code line of a million characters takes some milliseconds. This limit is about what
+`bigLines` lines of usual length hold. -/
 def bigBytes : Nat := 500000
 
-/-- Whether a Lean file of `lines` gets its syntactic outline and its merge from a task: more than
-`bigLines` lines, or more than `bigBytes` bytes (the byte count stops once it passes the limit, so
-it reads at most `bigLines` stored sizes). -/
+/-- A Lean file of `lines` gets its syntactic outline and its merge from a task. This is so when it
+has more than `bigLines` lines, or more than `bigBytes` bytes. The byte count stops when it passes
+the limit, so it reads at most `bigLines` stored sizes. -/
 def isBig (lines : Array String) : Bool := Id.run do
   if lines.size > bigLines then return true
   let mut n := 0
@@ -207,10 +207,11 @@ def isBig (lines : Array String) : Bool := Id.run do
     if n > bigBytes then return true
   return false
 
-/-- What a Lean tab shows for a non-empty engine outline `eng`: the engine's rows plus the
-declarations only the syntactic scanner finds (`mergeLean`), the scanner's rows being `syn?` (the
-shown syntactic outline, when it is for this text) or a scan of `lines`; for an answer to an older
-text (`current = false`) only the rows the current text still has (`reanchorLean`). -/
+/-- What a Lean tab shows for a non-empty outline `eng` of the engine. These are the rows of the
+engine, and the declarations that only the syntactic scanner finds (`mergeLean`). The rows of the
+scanner are `syn?` (the syntactic outline on the screen, when it is for this text), or a scan of
+`lines`. For an answer to an older text (`current = false`), the tab shows only the rows that the
+current text still has (`reanchorLean`). -/
 def engineMerge (eng : Array UISymbol) (syn? : Option (Array UISymbol)) (current : Bool)
     (lines : Array String) : Array UISymbol :=
   let syn := syn?.getD (leanSymbols lines)

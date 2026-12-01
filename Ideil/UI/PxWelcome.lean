@@ -8,25 +8,36 @@ import Ideil.UI.PxIcons
 /-!
 # The Welcome tab in pixels
 
-VS Code's Welcome page (the getting-started editor: a large product title with a dim subtitle,
-`Start` and `Recent` headings, the actions as links with their codicons, the recent entries as a
-link and its folder dim), drawn over the Welcome tab's cell page (`Welcome.draw` stays: the TUI's
-and the cells' rules). Each drawn row stands for its cell row (`cellAt?`), so a press, the hand
-pointer and `×` (forget a recent entry) keep their cell rules; the keyboard selection (Up / Down)
-is the focused row: a rounded `list.hoverBackground` with the focus border.
+The Welcome page of VS Code (the getting-started editor), drawn over the cell page of the Welcome
+tab. `Welcome.draw` stays, for the rules of the TUI and of the cells. The page has these items:
 
-Metrics (VS Code 1.145.2's `gettingStarted` CSS, scaled to the editor card): content 48 in and 40
-down; title 26 (`fontSize.heading1`) regular, subtitle 15 dim; headings 18 (`fontSize.heading2`)
-regular, 34 high; rows 24 high with a 16 codicon and 6, labels 13 in `textLink.foreground`.
+* a large product title with a dim subtitle;
+* `Start` and `Recent` headings;
+* the actions as links with their codicons;
+* the recent entries, each as a link with its folder dim.
 
-The logo mark (the app icon, `UiMetrics.logo`, drawn by PILean: `IdeilArt.Icon`) above the title,
-`logoPt` square; the icon's tile (it has a transparent margin of `logoPad` for the shadow) starts on
-the rows' left edge at the content's top, and the title and every row under it move down by
-`logoShift`
-(`showsLogo`). The rows keep their heights and `cellAt?` maps a point through the same placement, so
-a press still lands on the row drawn under it. The title stands alone without a logo, on a page
-narrower than `logoMinW`, when the page is scrolled past the title, and when the mark would push a
-row off the page.
+Each drawn row stands for its cell row (`cellAt?`). Thus a press, the hand pointer and `×` (forget a
+recent entry) keep their cell rules. The keyboard selection (Up and Down) is the focused row: a
+rounded `list.hoverBackground` with the focus border.
+
+The metrics come from the `gettingStarted` CSS of VS Code 1.145.2, scaled to the editor card:
+
+* the content is 48 in and 40 down;
+* the title is 26 (`fontSize.heading1`) regular, and the subtitle is 15 dim;
+* the headings are 18 (`fontSize.heading2`) regular, 34 high;
+* the rows are 24 high, with a 16 codicon and 6, and labels 13 in `textLink.foreground`.
+
+The logo mark (the app icon, `UiMetrics.logo`, drawn by PILean: `IdeilArt.Icon`) is above the title,
+`logoPt` square. The tile of the icon has a transparent margin of `logoPad` for the shadow. It
+starts on the left edge of the rows at the top of the content. The title and each row under it move
+down by `logoShift` (`showsLogo`). The rows keep their heights, and `cellAt?` maps a point through
+the same placement. Thus a press still goes to the row drawn under it.
+
+The title has no logo in these cases:
+
+* on a page narrower than `logoMinW`;
+* when the page is scrolled past the title;
+* when the mark will push a row off the page.
 -/
 
 namespace Ideil.UI.PxWelcome
@@ -36,27 +47,28 @@ open Ideil.Term
 /-- The height of a Welcome row (points). -/
 def rowH : Nat := 24
 
-/-- The logo mark's size in points (64: the 256 px `logo.png` is exactly 2× and 4×
-its pixels at 2× and 1×, so the mipmapped picture stays sharp). -/
+/-- The size of the logo mark in points. At 64, the 256 px `logo.png` has exactly 2× and 4× its
+pixels at 2× and 1×, so the mipmapped picture stays sharp. -/
 def logoPt : Nat := 64
-/-- The transparent margin of the logo's icon (100 of 1024: 6 points). -/
+/-- The transparent margin of the icon of the logo (100 of 1024: 6 points). -/
 def logoPad : Nat := 6
-/-- How far the title and the rows under it move down for the logo (points): the tile's 52 points
-and a 16 point gap. -/
+/-- How far the title and the rows under it move down for the logo (points). This is the 52 points
+of the tile and a 16 point gap. -/
 def logoShift : Nat := Welcome.logoShiftPt
 /-- The narrowest page that shows the logo (points). -/
 def logoMinW : Nat := 240
 
-/-- A drawn row: its row index in `Welcome.rows`, its rectangle, the row. -/
+/-- A drawn row: its row index in `Welcome.rows`, its rectangle and the row. -/
 structure Placed where
-  /-- The row's index in `Welcome.rows`. -/
+  /-- The index of the row in `Welcome.rows`. -/
   j : Nat
-  /-- The row's box in points. -/
+  /-- The box of the row in points. -/
   box : PxRect
   /-- The row. -/
   row : Welcome.Row
 
-/-- The page's rectangle (the editor's gutter and text) in points, `none` when not shown. -/
+/-- The rectangle of the page (the gutter and text of the editor) in points, or `none` when it is
+not shown. -/
 def area? (s : State) (l : Layout := layout s) : Option PxRect := do
   if s.cur.kind != .welcome || s.overlay.isSome then none
   let p ← l.px
@@ -67,21 +79,23 @@ def area? (s : State) (l : Layout := layout s) : Option PxRect := do
   let bot := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
   return ⟨x, y, right - min right x, bot - min bot y⟩
 
-/-- The points a placed row takes down to the next row's top (`Welcome.advancePt`: the title
-with its subtitle). -/
+/-- The points from the top of a placed row down to the top of the next row (`Welcome.advancePt`:
+the title with its subtitle). -/
 def advanceOf (row : Welcome.Row) : Nat := Welcome.advancePt row
 
-/-- The heights the page scrolls over, row `j` from 0: `Welcome.advancePt`, the first row with the
-page's top margin above it (40 points, and `drop` for the logo), as VS Code's Welcome page
-scrolls as one. -/
+/-- The heights over which the page scrolls, for row `j` from 0. Each height is `Welcome.advancePt`,
+and the first row has the top margin of the page above it (40 points, and `drop` for the logo). The
+Welcome page of VS Code also scrolls as one. -/
 def scrollH (rs : Array Welcome.Row) (drop j : Nat) : Nat :=
   Welcome.advancePt (rs.getD j .blank) + (if j == 0 then 40 + drop else 0)
 
-/-- The rows from the cell page's first shown row, placed while their top is on the page (the
-last one in part, as VS Code's page is cut by the editor), starting `drop` points below the
-content's top. The page scrolls as one, as VS Code's Welcome page: the 40 point top margin (and
-`drop`) is above the first row only and moves up with it; from any later first row the rows start
-at the page's top. Rows wholly above the page are left out. -/
+/-- The rows from the first shown row of the cell page, placed when their top is on the page. The
+last row can be shown in part, as the editor cuts the page of VS Code. The rows start `drop` points
+below the top of the content.
+
+The page scrolls as one, as the Welcome page of VS Code does. The 40 point top margin (and `drop`)
+is above the first row only, and moves up with it. From any later first row, the rows start at the
+top of the page. Rows that are fully above the page are left out. -/
 def placedFrom (s : State) (r : PxRect) (l : Layout) (drop : Nat) : Array Placed := Id.run do
   let rs := Welcome.rows s
   let t0 := Welcome.top s (Welcome.area l).h
@@ -101,14 +115,18 @@ def placedFrom (s : State) (r : PxRect) (l : Layout) (drop : Nat) : Array Placed
     y := y + Int.ofNat (advanceOf row)
   return out
 
-/-- Whether the page shows the logo mark above the title: a logo file, rows at least `logoMinW`
-wide, the title on the page, and every row placed without the mark still placed with it. -/
+/-- The page shows the logo mark above the title. These conditions must be true:
+
+* there is a logo file;
+* the rows are at least `logoMinW` wide;
+* the title is on the page;
+* each row placed without the mark is still placed with it. -/
 def showsLogo (s : State) (r : PxRect) (l : Layout := layout s) : Bool :=
   let p0 := placedFrom s r l 0
   !s.uiMetrics.logo.isEmpty && p0.any (fun pl => pl.row == .title && pl.box.w ≥ logoMinW) &&
     (placedFrom s r l logoShift).size == p0.size
 
-/-- The rows as drawn: moved down by `logoShift` when the page shows the logo (`showsLogo`). -/
+/-- The rows as drawn. They move down by `logoShift` when the page shows the logo (`showsLogo`). -/
 def placed (s : State) (r : PxRect) (l : Layout := layout s) : Array Placed :=
   placedFrom s r l (if showsLogo s r l then logoShift else 0)
 
@@ -119,9 +137,9 @@ def iconOf : Command → Nat
   | .openFileDialog => Codicon.cp "go-to-file"
   | _ => Codicon.cp "new-file"
 
-/-- The painter of the Welcome page in points: the logo above the title, the title and subtitle, the
-headings, and the action and recent rows with their icons and the focused row; empty when the page
-is not shown. -/
+/-- The painter of the Welcome page, in points. It draws the logo above the title, the title and
+subtitle and the headings. It also draws the action and recent rows with their icons, and the
+focused row. Empty when the page is not shown. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some r := area? s l | return #[]
   let m := s.uiMetrics
@@ -181,8 +199,9 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   out := out.push .unclip
   return out
 
-/-- The cell a point on the page stands for: a row's cell (its `×` cell over the close icon),
-elsewhere on the page no cell. `none`: not the Welcome page. -/
+/-- The cell that a point on the page stands for. On a row, this is the cell of the row (its `×`
+cell over the close icon). In other places on the page, there is no cell. The value `none` means
+that this is not the Welcome page. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (r? : Option PxRect := area? s l) :
     Option (Nat × Nat) := do
   let r ← r?

@@ -8,28 +8,36 @@ import Ideil.Edit.Words
 import Ideil.Edit.LineOps
 
 /-!
-# Editing command handlers
+# Command handlers for edits
 
-The command handler of the editing operations of `Ideil.Edit`, on the editor's `State`:
-`RunEdit.handle` implements toggle comment, duplicate line (copy line down) and copy line up,
-move line up/down, indent / outdent line, delete word left/right and the abbreviation toggle. It
-sits before `RunCore.handle` in
-`Command.handlers` (`Ideil/UI/Run.lean`), so its `deleteWordLeft/Right` take precedence.
-Line operations keep the selection (mapped along with the text) and are one undo step each.
+The command handler of the edit operations of `Ideil.Edit`, on the `State` of the editor.
+`RunEdit.handle` makes these commands:
+
+* toggle comment;
+* duplicate line (copy line down) and copy line up;
+* move line up and down;
+* indent and outdent line;
+* delete word left and right;
+* the abbreviation toggle.
+
+It is before `RunCore.handle` in `Command.handlers` (`Ideil/UI/Run.lean`), so its
+`deleteWordLeft/Right` have precedence. Line operations keep the selection (mapped with the text),
+and each is one undo step.
 -/
 
 namespace Ideil.UI.RunEdit
 
 open Ideil.Core Ideil.Edit
 
-/-- The lines a line operation works on: those the selection touches, or the cursor line. -/
+/-- The lines on which a line operation works: the lines that the selection touches, or the cursor
+line. -/
 def targetLines (s : State) : Nat × Nat :=
   match s.selection? with
   | some (a, c) => LineOps.selLines a c
   | none => (s.buf.cur.line, s.buf.cur.line)
 
-/-- Apply a line operation as one undo step, mapping the selection anchor with the text. A
-`none` result (moving the first line up) does nothing. -/
+/-- Applies a line operation as one undo step, and maps the selection anchor with the text. A `none`
+result (a move of the first line up) does nothing. -/
 def lineEdit (s : State) (f : Buffer → Nat → Nat → Option (Buffer × (Pos → Pos))) :
     State × Array Cmd :=
   let (lo, hi) := targetLines s
@@ -40,13 +48,13 @@ def lineEdit (s : State) (f : Buffer → Nat → Nat → Option (Buffer × (Pos 
     let (s', cs) := s.edit (fun _ => b) .other
     (if s'.buf.lines == b.lines then s'.setAnchor anchor else s', cs)
 
-/-- Delete the selection, or apply the word deletion `f` (own undo step). -/
+/-- Deletes the selection, or applies the word deletion `f` (its own undo step). -/
 def deleteWord (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
   match s.selection? with
   | some (a, c) => s.edit (·.deleteRange a c) .other
   | none => s.edit f .other
 
-/-- The editing commands; `none` for the others. -/
+/-- The edit commands, or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .toggleComment =>  -- the file's own line comment

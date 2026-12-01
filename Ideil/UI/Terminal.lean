@@ -10,11 +10,15 @@ import Ideil.Term.Encode
 /-!
 # Integrated terminal: state and drawing
 
-The pure half of the terminal panel (`PanelTab.terminal`): `TerminalState` holds the emulator
-(`Ideil.Term.Vt.VtScreen`, fed by `AppMsg.ptyOutput`), the scrollback offset and the shell's
-life cycle; `draw` puts the emulator's rows into the panel body and `cursor?` places the
-screen cursor. The reducer (keys, messages, mouse, resize, spawn) is `Ideil/UI/RunTerminal.lean`;
-the pty itself lives in the shell (`App.lean`, `Shell.term?`).
+The pure half of the terminal panel (`PanelTab.terminal`):
+
+* `TerminalState` holds the emulator (`Ideil.Term.Vt.VtScreen`, which gets `AppMsg.ptyOutput`), the
+  scrollback offset and the life cycle of the shell.
+* `draw` puts the rows of the emulator into the panel body.
+* `cursor?` places the screen cursor.
+
+The reducer (keys, messages, mouse, resize, the start of the shell) is `Ideil/UI/RunTerminal.lean`.
+The pty itself is in the shell (`App.lean`, `Shell.term?`).
 
 ```
 | Build  Problems (0)  References [Terminal] (F6 leaves, Alt-` hides)       [-9] |
@@ -22,36 +26,39 @@ the pty itself lives in the shell (`App.lean`, `Shell.term?`).
 | 31                                                                             |
 ```
 
-One terminal (`id = 1`); the id is threaded through every job and message, so more terminals
-need no new messages.
+There is one terminal (`id = 1`). The id goes through each job and message, so more terminals will
+not make new messages necessary.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Term
 
-/-- The terminal panel's state. `alive`: the shell answered `ptySpawned ok`; `spawnRequested`:
-a `spawnShell` job is out and not answered yet; `exit?`: the last shell's exit status (the panel
-shows the exit line and Enter starts a new one). -/
+/-- The state of the terminal panel.
+
+* `alive`: the shell answered `ptySpawned ok`.
+* `spawnRequested`: a `spawnShell` job is out and not answered yet.
+* `exit?`: the exit status of the last shell. The panel shows the exit line, and Enter starts a new
+  shell. -/
 structure TerminalState where
-  /-- The terminal's id in the pty jobs and messages. -/
+  /-- The id of the terminal in the pty jobs and messages. -/
   id : Nat := 1
   /-- The emulator: screen, scrollback and modes. -/
   vt : Vt.VtScreen := Vt.VtScreen.new 80 7
-  /-- Rows scrolled back into the scrollback (0 = live screen). -/
+  /-- The rows scrolled back into the scrollback (0 = live screen). -/
   scroll : Nat := 0
   /-- The shell answered `ptySpawned ok` and has not exited. -/
   alive : Bool := false
   /-- A `spawnShell` job is out and not answered yet. -/
   spawnRequested : Bool := false
-  /-- The last shell's exit status. -/
+  /-- The exit status of the last shell. -/
   exit? : Option UInt32 := none
-  /-- The directory the shell was started in. -/
+  /-- The directory in which the shell started. -/
   cwd : System.FilePath := ""
-  /-- A mouse selection's anchor: the (row, col) cell of the body as drawn (at `scroll`) where
-  the press was; `none` without a selection. Cleared by keys, output and scrolling. -/
+  /-- The anchor of a mouse selection: the (row, col) cell of the body as drawn (at `scroll`) where
+  the press was. The value is `none` without a selection. Keys, output and the scroll clear it. -/
   selAnchor? : Option (Nat × Nat) := none
-  /-- The selection's other end: the (row, col) cell under the pointer. -/
+  /-- The other end of the selection: the (row, col) cell under the pointer. -/
   selHead : Nat × Nat := (0, 0)
   /-- The left button went down in the body and is still held. -/
   selecting : Bool := false
@@ -77,16 +84,17 @@ the shell. -/
 def keyBytes (t : TerminalState) (k : Key) (m : Mods) : ByteArray :=
   Encode.key k { m with cmd := false } t.vt.termModes
 
-/-- The line shown under the output once the shell exited with `code`. -/
+/-- The line shown under the output after the shell exited with `code`. -/
 def exitLine (code : UInt32) : String := s!"[process exited {code}] press Enter to restart"
 
 /-- The scrollback marker at the right of the header (`[-9]`), empty when live. -/
 def scrollMarker (t : TerminalState) : String :=
   if t.scroll == 0 then "" else s!"[-{t.scroll}]"
 
-/-- The selection as an ordered (first, last) pair of cells, both included;
-`none` without one (a click without a drag selects nothing). Stream order, as in a terminal:
-the first row from the first cell, the rows between whole, the last row up to the last cell. -/
+/-- The selection as an ordered (first, last) pair of cells, with both included. The value is `none`
+without a selection (a click without a drag selects nothing). The order is the stream order, as in a
+terminal. The first row goes from the first cell, the rows between are whole, and the last row goes
+up to the last cell. -/
 def selRange (t : TerminalState) : Option ((Nat × Nat) × (Nat × Nat)) :=
   match t.selAnchor? with
   | none => none
@@ -96,7 +104,7 @@ def selRange (t : TerminalState) : Option ((Nat × Nat) × (Nat × Nat)) :=
     let lt (x y : Nat × Nat) := x.1 < y.1 || (x.1 == y.1 && x.2 < y.2)
     some (if lt h a then (h, a) else (a, h))
 
-/-- Whether body cell (`r`, `c`) lies in the selection `sel` (`selRange`'s pair, both ends
+/-- Body cell (`r`, `c`) is in the selection `sel` (the pair of `selRange`, with both ends
 included). -/
 def inSel (sel : Option ((Nat × Nat) × (Nat × Nat))) (r c : Nat) : Bool :=
   match sel with
@@ -108,7 +116,8 @@ def inSel (sel : Option ((Nat × Nat) × (Nat × Nat))) (r c : Nat) : Bool :=
 def clearSel (t : TerminalState) : TerminalState :=
   { t with selAnchor? := none, selecting := false }
 
-/-- The selected text: one line per row, trailing blanks trimmed, `\n` between rows. -/
+/-- The selected text: one line for each row, with the blanks at the end trimmed, and `\n` between
+rows. -/
 def selText (t : TerminalState) : String :=
   match selRange t with
   | none => ""
@@ -122,7 +131,7 @@ def selText (t : TerminalState) : String :=
       String.ofList (s.toList.reverse.dropWhile (· == ' ')).reverse
     "\n".intercalate ((List.range (r1 + 1 - r0)).map (line <| r0 + ·))
 
-/-- `row` padded / cut to `w` cells; a wide glyph cut at the edge becomes a blank. -/
+/-- `row`, padded or cut to `w` cells. A wide glyph cut at the edge becomes a blank. -/
 private def fitCells (row : Array Cell) (w : Nat) : Array Cell := Id.run do
   let mut r :=
     if row.size ≥ w then row.extract 0 w else row ++ Array.replicate (w - row.size) Cell.blank
@@ -131,12 +140,17 @@ private def fitCells (row : Array Cell) (w : Nat) : Array Cell := Id.run do
     r := r.set! (w - 1) { ch := ' ', style := r[w - 1]!.style }
   return r
 
-/-- Draw the terminal into the panel rectangle `rc` (its header row was drawn by `Panel.draw`):
-the emulator's rows at the scroll offset, the text the program leaves in the default colours in
-`terminal.text`, the selection in `terminal.selectionBg` (else the editor's selection colour),
-the `[-N]` marker on the header when scrolled back, the exit line once the shell ended. With
-`block` (the focused terminal with pixel chrome) the cursor is a block in `terminal.cursor` (else
-the editor's cursor colour) over its glyph in the terminal's background. -/
+/-- Draws the terminal into the panel rectangle `rc` (`Panel.draw` drew its header row):
+
+* the rows of the emulator at the scroll offset;
+* the text that the program leaves in the default colors in `terminal.text`;
+* the selection in `terminal.selectionBg` (otherwise the selection color of the editor);
+* the `[-N]` marker on the header when scrolled back;
+* the exit line after the shell ended.
+
+With `block` (the focused terminal with pixel chrome), the cursor is a block in `terminal.cursor`
+(otherwise the cursor color of the editor). The block is over its glyph in the background of the
+terminal. -/
 def draw (scr : Screen) (t : TerminalState) (rc : Rect) (th : Theme) (block : Bool := false) :
     Screen := Id.run do
   if rc.h < 2 || rc.w == 0 then return scr
@@ -182,8 +196,8 @@ def draw (scr : Screen) (t : TerminalState) (rc : Rect) (th : Theme) (block : Bo
       scr := scr.putStr y body.x (exitLine code) th.dim body.w
   return scr
 
-/-- The screen cursor (row, col) inside the body `rc`; `none` when scrolled back, hidden
-(DECTCEM), outside the body, or no shell is running. -/
+/-- The screen cursor (row, col) inside the body `rc`. The value is `none` when scrolled back,
+hidden (DECTCEM), outside the body, or when no shell runs. -/
 def cursor? (t : TerminalState) (rc : Rect) : Option (Nat × Nat) :=
   if !(t.alive || t.spawnRequested) then none else
   match t.vt.cursorPos? t.scroll with

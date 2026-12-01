@@ -10,65 +10,75 @@ import Ideil.UI.ListSlider
 /-!
 # The quick pick in pixels
 
-VS Code's quick input widget (`docs/design/chrome.md`, "Quick pick"): 600 points wide
-(`QuickInputController.MAX_WIDTH`, at most the window less 2 × 20), centred, its top on the title
-bar's bottom edge; `quickInput.background`, a 1 point `widget.border`, `cornerRadius.large` 8
-(`.modern-ui`'s, not the base `xLarge` 12),
-the `widget.shadow`; the header (padding 6 6 4) holds the input box (26 high, `cornerRadius.medium`
-6, `input.background`, its border in `focusBorder`: it has the focus), the list rows are 22
-(`ITEM_HEIGHT`), radius 3, padding 4, the label 13 with the matched characters in
-`list.highlightForeground` bold, the keys right-aligned as key caps (11 points, 1 point border,
-radius 3, padding 5), the focused row in `quickInputList.focusBackground`. The mode's title is the
-input's placeholder; an input prompt's title gets a 22 point title row over the input.
+The quick input widget of VS Code (`docs/design/chrome.md`, "Quick pick"):
 
-The rows are the reducer's (`QuickPickState.geometry`, `rowAt`): a point on row `k` stands for the
-cell of item row `k` (its `×` for the row's close button), on the input for the input row; a point
-outside the widget keeps its own cell unless that cell is inside the cell box (then: no cell).
+* The widget is 600 points wide (`QuickInputController.MAX_WIDTH`, at most the window less 2 × 20)
+  and centered. Its top is on the bottom edge of the title bar.
+* It has `quickInput.background`, a 1 point `widget.border`, `cornerRadius.large` 8 (the value of
+  `.modern-ui`, not the base `xLarge` 12) and the `widget.shadow`.
+* The header (padding 6 6 4) holds the input box: 26 high, `cornerRadius.medium` 6,
+  `input.background`. Its border is in `focusBorder`, because it has the focus.
+* The list rows are 22 high (`ITEM_HEIGHT`), with radius 3 and padding 4.
+* The label is 13, with the matched characters in `list.highlightForeground` bold.
+* The keys are right-aligned as key caps (11 points, 1 point border, radius 3, padding 5).
+* The focused row is in `quickInputList.focusBackground`.
+
+The title of the mode is the placeholder of the input. The title of an input prompt gets a 22 point
+title row over the input.
+
+The rows are the rows of the reducer (`QuickPickState.geometry`, `rowAt`):
+
+* A point on row `k` stands for the cell of item row `k` (on its `×`, for the close button of the
+  row).
+* A point on the input stands for the input row.
+* A point outside the widget keeps its own cell, unless that cell is inside the cell box. Then it
+  has no cell.
 -/
 
 namespace Ideil.UI.PxPick
 
 open Ideil.Term
 
-/-- The quick pick text size (points). -/
+/-- The text size of the quick pick (points). -/
 def font : Nat := 13
-/-- The height of a quick pick row (points), VS Code's `ITEM_HEIGHT` 22. -/
+/-- The height of a quick pick row (points), `ITEM_HEIGHT` 22 as in VS Code. -/
 def rowH : Nat := 22
-/-- The height of the input box (points), VS Code's 26. -/
+/-- The height of the input box (points), 26 as in VS Code. -/
 def inputH : Nat := 26
 
-/-- The open pick, its cell geometry, and the widget's parts in points. -/
+/-- The open pick, its cell geometry, and the parts of the widget in points. -/
 structure Geo where
   /-- The open quick pick. -/
   q : QuickPickState
-  /-- The pick's cell geometry. -/
+  /-- The cell geometry of the pick. -/
   g : PickGeo
-  /-- The widget's box in points. -/
+  /-- The box of the widget in points. -/
   box : PxRect
-  /-- The title row over the input (input prompts, an override title); `none` otherwise. -/
+  /-- The title row over the input (input prompts, an override title), or `none` if there is no such
+  row. -/
   titleRow : Option PxRect
   /-- The input box in points. -/
   input : PxRect
-  /-- The boxes of the drawn list rows in points, top to bottom: the window's rows, moved up by
-  `sub`, and while `sub > 0` the row after them, shown in part. -/
+  /-- The boxes of the drawn list rows in points, from top to bottom. These are the rows of the
+  window, moved up by `sub`. When `sub > 0`, they also include the row after them, shown in part. -/
   rows : Array PxRect
-  /-- The list's whole rows in points: the drawn rows are clipped to it. -/
+  /-- The whole rows of the list in points. The drawn rows are clipped to it. -/
   list : PxRect := {}
   /-- The points of the first row scrolled out above the list (`QuickPickState.scrollSub`). -/
   sub : Nat := 0
 deriving Inhabited
 
-/-- The list's slider (`ListSlider`) while the pick has more rows than the list shows: the rows are
-`rowH` points high and the position is the first row shown and the points of it scrolled out;
-`none` when every row fits. -/
+/-- The slider of the list (`ListSlider`), when the pick has more rows than the list shows. The rows
+are `rowH` points high. The position is the first shown row and the points of that row scrolled out.
+The value is `none` when all rows fit. -/
 def Geo.slider? (G : Geo) : Option ListSlider :=
   ListSlider.of? G.list (G.q.filtered.size * rowH) (G.q.scroll * rowH + G.sub)
 
-/-- Whether the mode's title goes on its own row (input prompts, an override title). -/
+/-- The title of the mode goes on its own row (input prompts, an override title). -/
 def ownTitle (q : QuickPickState) : Bool :=
   q.titleOverride?.isSome || (match q.effMode with | .input _ _ => true | _ => false)
 
-/-- The open quick pick's geometry in points; `none` without a pick or pixel geometry. -/
+/-- The geometry of the open quick pick in points, or `none` without a pick or pixel geometry. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   let (q, g) ← s.pickGeo?
   let p ← l.px
@@ -90,8 +100,8 @@ def geo? (s : State) (l : Layout := layout s) : Option Geo := do
            titleRow := if th > 0 then some ⟨x + 6, y + 4, w - 12, rowH⟩ else none, input, rows,
            list := ⟨x + 6, ry, w - 12, g.nRows * rowH⟩, sub }
 
-/-- The indices of `cand`'s characters a fuzzy `query` matches (the first occurrence of each query
-character in order, case-insensitive): what the list highlights. -/
+/-- The indices of the characters of `cand` that a fuzzy `query` matches: the first occurrence of
+each query character in order, with case ignored. The list highlights these characters. -/
 def matchIdx (query cand : String) : Array Nat := Id.run do
   let q := query.toList.map Char.toLower
   -- a contiguous occurrence first (VS Code's `matchesContiguousSubString`: `theme` in
@@ -114,8 +124,8 @@ def matchIdx (query cand : String) : Array Nat := Id.run do
     i := i + 1
   return if rest.isEmpty then out else #[]
 
-/-- `Ctrl-Shift-P` → the caps `⌃ ⇧ P` (macOS's modifier glyphs, as VS Code labels keys), the
-modifiers in macOS's order `⌃ ⌥ ⇧ ⌘` (`Cmd-Shift-M` is `⇧ ⌘ M`, as VS Code shows it). -/
+/-- `Ctrl-Shift-P` → the caps `⌃ ⇧ P`: the modifier glyphs of macOS, as VS Code labels keys. The
+modifiers are in the order of macOS, `⌃ ⌥ ⇧ ⌘` (`Cmd-Shift-M` is `⇧ ⌘ M`, as VS Code shows it). -/
 def caps (keys : String) : Array String :=
   -- the first of the alternatives (`Cmd-Shift-M, F10`), its parts
   let first := ((keys.splitOn ", ").head?.getD keys).trimAscii.toString
@@ -126,7 +136,7 @@ def caps (keys : String) : Array String :=
   let mods := #["⌃", "⌥", "⇧", "⌘"].filter cs.contains
   mods ++ cs.filter (!mods.contains ·)
 
-/-- A detail that is key names (`Cmd-P`, `F7`, `Cmd-Shift-Z, Cmd-Y`) rather than a tag. -/
+/-- A detail that is key names (`Cmd-P`, `F7`, `Cmd-Shift-Z, Cmd-Y`), not a tag. -/
 def isKeys (d : String) : Bool :=
   (d.splitOn ", ").all fun k => let k := k.trimAscii.toString
     !k.isEmpty && !k.contains ' ' &&
@@ -139,8 +149,8 @@ def macKeys (keys : String) : String :=
   let mods := ["⌃", "⌥", "⇧", "⌘"].filter cs.contains
   String.join mods ++ String.join (cs.toList.filter (!mods.contains ·))
 
-/-- The key caps of `keys` (VS Code's `.monaco-keybinding-key`) right-aligned at `right`
-in a 22 point row at `y`: the ops and the caps' left edge. -/
+/-- The key caps of `keys` (`.monaco-keybinding-key` of VS Code), right-aligned at `right` in a 22
+point row at `y`. The value is the ops and the left edge of the caps. -/
 def keyCapOps (s : State) (keys : String) (right y : Nat) (sel : Bool) :
     Array ChromeOp × Nat := Id.run do
   let m := s.uiMetrics
@@ -188,20 +198,22 @@ def runs (label : String) (hl : Array Nat) : Array (String × Bool) := Id.run do
   if !cur.isEmpty then out := out.push (cur, curHl)
   return out
 
-/-- A light theme (the editor background's brightness): VS Code's registry defaults differ. -/
+/-- A light theme (from the brightness of the editor background). The registry defaults of VS Code
+are different for a light theme. -/
 def lightTheme (s : State) : Bool :=
   match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
 
-/-- A row's detail as (keys, group tag): `"Cmd-P  recently used"`, `"Cmd-P"`, `"other commands"`. -/
+/-- The detail of a row as (keys, group tag): `"Cmd-P  recently used"`, `"Cmd-P"`,
+`"other commands"`. -/
 def splitDetail (d : String) : String × String :=
   match d.splitOn "  " with
   | [k, t] => (k, t)
   | [k] => if isKeys k then (k, "") else ("", k)
   | _ => ("", d)
 
-/-- The painter of the quick pick in points: shadow, box, border, the title row, the input box,
-and the rows with their icons, highlighted labels, key caps and close buttons; empty without a
-pick. -/
+/-- The painter of the quick pick, in points. It draws the shadow, box, border, the title row, the
+input box, and the rows. The rows have their icons, highlighted labels, key caps and close buttons.
+Empty without a pick. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some G := geo? s l | return #[]
   let m := s.uiMetrics
@@ -338,7 +350,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if let some sl := G.slider? then out := out ++ ListSlider.ops s sl .pick G.list bg
   return out
 
-/-- The input's text cursor (its point), the pick open. -/
+/-- The text cursor of the input (its point), when the pick is open. -/
 def cursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   let G ← geo? s l
   let m := s.uiMetrics
@@ -347,7 +359,7 @@ def cursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   let x := if tw + 12 > ib.w then ib.x + ib.w - min (ib.x + ib.w) 8 else ib.x + 6 + tw
   return (x, ib.y + (ib.h - min ib.h 18) / 2)
 
-/-- The cell a point stands for while the pick is open (`none`: no pick). -/
+/-- The cell that a point stands for when the pick is open (`none`: no pick). -/
 def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout := layout s)
     (G? : Option Geo := geo? s l) : Option (Nat × Nat) := do
   let G ← G?
@@ -366,8 +378,9 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
     return (if onClose then g.closeCol else g.x0 + 1, g.firstItem + min k (g.nRows - min g.nRows 1))
   | none => return (g.x0 + 1, g.box.y)
 
-/-- Whether a point is on the row the list shows in part under its last whole row while it is
-scrolled by part of a row (the event stands for the row after the cell `cellAt?` gives). -/
+/-- A point is on the row that the list shows in part under its last whole row. This applies when
+the list is scrolled by part of a row. Then the event stands for the row after the cell that
+`cellAt?` gives. -/
 def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
     Bool :=
   match G? with
@@ -375,10 +388,13 @@ def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo :
     G.sub > 0 && G.list.contains x y && (G.rows[G.g.nRows]?).any (·.contains x y)
   | none => false
 
-/-- The named targets in points: `pick`, `pick.input`, and `pick.row:<k>` and `pick.item:<label>`
-per visible row, `pick.close:<k>` for the close button `×` of a row that has one (drawn on the
-focused or hovered row, pressed anywhere in its last 22 points, `cellAt?`), and `pick.slider` (the
-thumb) and `pick.slider.track` (the band) while the list scrolls. -/
+/-- The named targets in points:
+
+* `pick` and `pick.input`;
+* `pick.row:<k>` and `pick.item:<label>` for each visible row;
+* `pick.close:<k>` for the close button `×` of a row that has one. It is drawn on the focused or
+  hovered row, and a press anywhere in its last 22 points uses it (`cellAt?`).
+* `pick.slider` (the thumb) and `pick.slider.track` (the band), when the list scrolls. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some G := geo? s l | return #[]
   let mut out := #[("pick", G.box), ("pick.input", G.input)]

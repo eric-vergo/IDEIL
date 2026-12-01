@@ -7,32 +7,36 @@ import Ideil.Core.Hex
 import Ideil.Core.Color
 
 /-!
-# The GUI's palette from the theme
+# The palette of the GUI from the theme
 
-The colours the raylib backend draws with, taken from the theme as 20 `0xRRGGBBAA` words: the
-default text and background colour of a cell (`.default`; the background is also the window's
-clear colour) from `editor.text`, the text cursor from `editor.cursor`, a decoration line left at
-`default` from `chrome.borderLine`, and the 16 ANSI colours (`std:N` / `bright:N`, `idx:0..15`)
-from `terminal.ansi*` (VS Code's `terminal.ansi*`). A role the theme leaves at `default` (Dark+'s
-`editor.text`, the hand-built `Theme.gui`) takes the built-in constant (`legacy`), the colours
-Dark+ is drawn with. `Backend.setPalette` takes the words; `IdeilGui.Loop.present` sends them when
-they change.
+The colors with which the raylib back end draws, taken from the theme as 20 `0xRRGGBBAA` words:
 
-The palette lives in the UI core so that the theme designer can resolve a frame's colours as the
-backend draws them (`Screen.resolve`); `IdeilGui/Palette.lean` re-exports it for the GUI shell.
+* the default text and background color of a cell (`.default`; the background is also the clear
+  color of the window) from `editor.text`;
+* the text cursor from `editor.cursor`;
+* a decoration line left at `default` from `chrome.borderLine`;
+* the 16 ANSI colors (`std:N` and `bright:N`, `idx:0..15`) from `terminal.ansi*` (the
+  `terminal.ansi*` of VS Code).
+
+A role that the theme leaves at `default` takes the built-in constant (`legacy`), the colors with
+which Dark+ is drawn. Examples are the `editor.text` of Dark+ and the hand-built `Theme.gui`.
+`Backend.setPalette` takes the words. `IdeilGui.Loop.present` sends them when they change.
+
+The palette is in the UI core. Thus the theme designer can resolve the colors of a frame as the back
+end draws them (`Screen.resolve`). `IdeilGui/Palette.lean` exports it again for the GUI shell.
 -/
 
 namespace Ideil.UI.ThemePalette
 
 open Ideil.Term
 
-/-- The built-in colours: Dark+'s `#D4D4D4` on `#1E1E1E`, the yellow cursor, the `#474747`
-decoration line, the xterm-like 16 colours. -/
+/-- The built-in colors: the `#D4D4D4` on `#1E1E1E` of Dark+, the yellow cursor, the `#474747`
+decoration line, and the 16 colors similar to xterm. -/
 def legacy : Array UInt32 := #[0xD4D4D4FF, 0x1E1E1EFF, 0xFFC800FF, 0x474747FF,
   0x1E1E1EFF, 0xCD3131FF, 0x0DBC79FF, 0xE5E510FF, 0x2472C8FF, 0xBC3FBCFF, 0x11A8CDFF, 0xE5E5E5FF,
   0x767676FF, 0xF14C4CFF, 0x23D18BFF, 0xF5F543FF, 0x3B8EEAFF, 0xD670D6FF, 0x29B8DBFF, 0xFFFFFFFF]
 
-/-- The theme slots of the 16 ANSI colours, in palette order. -/
+/-- The theme slots of the 16 ANSI colors, in palette order. -/
 def ansiSlots : Array ThemeSlot := #[.ansiBlack, .ansiRed, .ansiGreen, .ansiYellow, .ansiBlue,
   .ansiMagenta, .ansiCyan, .ansiWhite, .ansiBrightBlack, .ansiBrightRed, .ansiBrightGreen,
   .ansiBrightYellow, .ansiBrightBlue, .ansiBrightMagenta, .ansiBrightCyan, .ansiBrightWhite]
@@ -40,8 +44,8 @@ def ansiSlots : Array ThemeSlot := #[.ansiBlack, .ansiRed, .ansiGreen, .ansiYell
 private def pack (r g b : Nat) : UInt32 :=
   (r.toUInt32 <<< 24) ||| (g.toUInt32 <<< 16) ||| (b.toUInt32 <<< 8) ||| 0xFF
 
-/-- A palette word for a theme colour: `rgb` as is, the 16 colours through `ansi`, `idx` above 15
-through the xterm cube; `default` → `dflt`. -/
+/-- A palette word for a theme color. `rgb` stays as it is, the 16 colors go through `ansi`, and
+`idx` above 15 goes through the xterm cube. `default` → `dflt`. -/
 def word (ansi : Array UInt32) (c : Color) (dflt : UInt32) : UInt32 :=
   match c with
   | .default => dflt
@@ -51,7 +55,7 @@ def word (ansi : Array UInt32) (c : Color) (dflt : UInt32) : UInt32 :=
       let (r, g, b) := Ansi.idxRgb (n % 256); pack r g b
   | .rgb r g b => pack r.toNat g.toNat b.toNat
 
-/-- The palette of a theme (20 words, `legacy`'s layout). -/
+/-- The palette of a theme (20 words, with the layout of `legacy`). -/
 def ofTheme (t : Theme) : Array UInt32 :=
   let leg := legacy.extract 4 20
   -- the ANSI colours first (an `std:N` elsewhere resolves through them; one given as `std:N`
@@ -60,24 +64,24 @@ def ofTheme (t : Theme) : Array UInt32 :=
   let w (c : Color) (i : Nat) := word ansi c (legacy.getD i 0)
   #[w t.editor.fg 0, w t.editor.bg 1, w (t.get .cursor).fg 2, w t.borderLine 3] ++ ansi
 
-/-- `#RRGGBB` of a word (logs, tests). -/
+/-- The `#RRGGBB` of a word (logs, tests). -/
 def hexOf (w : UInt32) : String :=
   Ideil.Core.Hex.rgbHexUpper (w >>> 24).toNat ((w >>> 16) &&& 0xFF).toNat ((w >>> 8) &&& 0xFF).toNat
 
-/-! ### Resolving a frame -/
+/-! ### Resolve a frame -/
 
-/-- The palette's slot of its default for a role: 0 the text, 1 the background, 3 a decoration
+/-- The slot of the palette for its default for a role: 0 the text, 1 the background, 3 a decoration
 line. -/
 def defaultFg : Nat := 0
 /-- The palette index of the default background. -/
 def defaultBg : Nat := 1
-/-- The palette index of the text cursor's colour. -/
+/-- The palette index of the color of the text cursor. -/
 def defaultCursor : Nat := 2
-/-- The palette index of a decoration line's default. -/
+/-- The palette index of the default of a decoration line. -/
 def defaultLine : Nat := 3
 
-/-- Colour `c` as palette `pal` draws it for a role whose default is entry `dflt`: `word` over
-the palette's 16 colours (entries 4 to 19), read in place. -/
+/-- Color `c` as palette `pal` draws it, for a role whose default is entry `dflt`. This is `word`
+over the 16 colors of the palette (entries 4 to 19), read in place. -/
 def wordIn (pal : Array UInt32) (c : Color) (dflt : Nat) : UInt32 :=
   let d := pal.getD dflt (legacy.getD dflt 0)
   match c with
@@ -88,48 +92,51 @@ def wordIn (pal : Array UInt32) (c : Color) (dflt : Nat) : UInt32 :=
       let (r, g, b) := Ansi.idxRgb (n % 256); pack r g b
   | .rgb r g b => pack r.toNat g.toNat b.toNat
 
-/-- A word as an 8-bit colour (its alpha byte dropped). -/
+/-- A word as an 8-bit color (without its alpha byte). -/
 def rgbOf (w : UInt32) : Ideil.Core.Color.Rgb :=
   ⟨(w >>> 24).toUInt8, ((w >>> 16) &&& 0xFF).toUInt8, ((w >>> 8) &&& 0xFF).toUInt8⟩
 
-/-- An 8-bit colour as a theme colour. -/
+/-- An 8-bit color as a theme color. -/
 def colorOf (c : Ideil.Core.Color.Rgb) : Color := .rgb c.r c.g c.b
 
 /-! ### Controls on a themed fill -/
 
-/-- The contrast a control's text needs on its fill: WCAG's 4.5 : 1 for text. -/
+/-- The contrast that the text of a control must have on its fill: the 4.5 : 1 of WCAG for text. -/
 def controlMin : Float := 4.5
 
-/-- Whichever of white and black contrasts more with colour `fill` as the GUI draws it with theme
-`t` (`ofTheme`: a default fill is the window's background, an ANSI colour the theme's). -/
+/-- White or black, whichever has more contrast with color `fill` as the GUI draws it with theme
+`t`. In `ofTheme`, a default fill is the background of the window, and an ANSI color is the color of
+the theme. -/
 def readableOn (t : Theme) (fill : Color) : Color :=
   let f := rgbOf (wordIn (ofTheme t) fill defaultBg)
   let c := Ideil.Core.Color.contrast
   if c Ideil.Core.Color.Rgb.white f ≥ c Ideil.Core.Color.Rgb.black f then .rgb 255 255 255
   else .rgb 0 0 0
 
-/-- The text colour of a control whose text slot `sl` sits on colour `fill`: the slot's own
-foreground when the theme sets one, else (where the drawing code would fall back to a fixed white)
-white or black, whichever reads on the fill (`readableOn`). Every control drawn on a themed fill
-with a fixed fallback for its text (the primary buttons, the Mode switch's lit segment, badges, the
-selected row of a list of choices) takes its text colour from here, so that a theme that leaves the
-control's colours unset (an imported light theme, a mid-grey one) never gets white text on a light
-fill. The choice never depends on the slot's own value, so paint provenance still names the slot
-wherever the theme sets it. -/
+/-- The text color of a control whose text slot `sl` is on color `fill`. This is the own foreground
+of the slot when the theme sets one. Otherwise (where the drawing code falls back to a fixed white),
+it is white or black, whichever is readable on the fill (`readableOn`).
+
+Each control drawn on a themed fill with a fixed fallback for its text takes its text color from
+here. These are the primary buttons, the lit segment of the Mode switch, badges, and the selected
+row of a list of choices. Thus a theme that leaves the colors of the control unset never gets white
+text on a light fill. Examples are an imported light theme and a theme of middle gray. The choice
+never depends on the own value of the slot, so paint provenance still names the slot wherever the
+theme sets it. -/
 def controlText (t : Theme) (sl : ThemeSlot) (fill : Color) : Color :=
   match (t.get sl).fg with
   | .default => readableOn t fill
   | c => c
 
-/-- The contrast of text colour `text` on fill `fill` as the GUI draws them with theme `t`. -/
+/-- The contrast of text color `text` on fill `fill`, as the GUI draws them with theme `t`. -/
 def controlRatio (t : Theme) (fill text : Color) : Float :=
   let pal := ofTheme t
   Ideil.Core.Color.contrast (rgbOf (wordIn pal text defaultFg)) (rgbOf (wordIn pal fill defaultBg))
 
-/-- Background `c` as theme `t`'s palette draws it, never `.default`: `.default` becomes the
-palette's background (`editor.bg`, else the built-in `#1E1E1E`) as `.rgb`; any other colour is
-returned unchanged. A decoration left at `.default` is drawn in the decoration line's colour, so a
-decoration meant to take a cell's background colour passes it through this first. -/
+/-- Background `c` as the palette of theme `t` draws it, never `.default`. `.default` becomes the
+background of the palette (`editor.bg`, otherwise the built-in `#1E1E1E`) as `.rgb`. Any other color
+stays as it is. A decoration left at `.default` is drawn in the color of the decoration line. Thus a
+decoration that must take the background color of a cell first passes it through this function. -/
 def solidBg (t : Theme) (c : Color) : Color :=
   match c with
   | .default => colorOf (rgbOf ((ofTheme t).getD defaultBg (legacy.getD defaultBg 0)))
@@ -140,8 +147,8 @@ def resolveColor (pal : Array UInt32) (f : Ideil.Core.Color.Rgb → Ideil.Core.C
     (c : Color) (dflt : Nat) : Color :=
   colorOf (f (rgbOf (wordIn pal c dflt)))
 
-/-- An op with its colour resolved: text, icon and glyph ops take the foreground default, every
-other op the background default. -/
+/-- An op with its color resolved. Text, icon and glyph ops take the foreground default, and each
+other op takes the background default. -/
 def resolveOp (pal : Array UInt32) (f : Ideil.Core.Color.Rgb → Ideil.Core.Color.Rgb) :
     ChromeOp → ChromeOp
   | .rect x y w h c r a => .rect x y w h (resolveColor pal f c defaultBg) r a
@@ -155,8 +162,8 @@ def resolveOp (pal : Array UInt32) (f : Ideil.Core.Color.Rgb → Ideil.Core.Colo
   | .shift dx dy op => .shift dx dy (resolveOp pal f op)
   | op => op
 
-/-- A decoration with its colour resolved: lines and outlines take the decoration line's default,
-a filled box the background's. -/
+/-- A decoration with its color resolved. Lines and outlines take the default of the decoration
+line, and a filled box takes the default of the background. -/
 def resolveDeco (pal : Array UInt32) (f : Ideil.Core.Color.Rgb → Ideil.Core.Color.Rgb) :
     Deco → Deco
   | .hline r c n e col t => .hline r c n e (resolveColor pal f col defaultLine) t
@@ -169,12 +176,16 @@ end Ideil.UI.ThemePalette
 namespace Ideil.Term.Screen
 
 open Ideil.UI.ThemePalette in
-/-- Every palette-relative colour of the frame's cells, decorations and ops made `.rgb` under the
-GUI palette `pal` (cell foregrounds and text, icon and glyph ops take the foreground default,
-decoration lines theirs, everything else the background default; a reversed cell's colours are
-swapped after resolving and its `reverse` cleared), then mapped by `f?` when it is given. Without
-`f?` a cell whose colours are already `.rgb` and that is not reversed is kept as it is. GUI only:
-the terminal draws palette-relative colours with its own palette and never resolves. -/
+/-- Each color of the cells, decorations and ops of the frame that is relative to the palette, made
+`.rgb` under the GUI palette `pal`. Then it is mapped by `f?` when it is given.
+
+* Cell foregrounds, and text, icon and glyph ops, take the foreground default.
+* Decoration lines take their own default.
+* All other items take the background default.
+* The colors of a reversed cell are swapped after the resolve, and its `reverse` is cleared.
+
+Without `f?`, a cell whose colors are already `.rgb` and that is not reversed stays as it is. GUI
+only: the terminal draws colors relative to the palette with its own palette, and never resolves. -/
 def resolve (scr : Screen) (pal : Array UInt32)
     (f? : Option (Ideil.Core.Color.Rgb → Ideil.Core.Color.Rgb) := none) : Screen :=
   let f := f?.getD id

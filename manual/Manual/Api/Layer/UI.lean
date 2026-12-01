@@ -326,47 +326,48 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Paint.Probe"}[`Ideil.UI.Paint.Probe`] — Paint provenance: the probe specs
 * {ref "api-Ideil.UI.Paint.Types"}[`Ideil.UI.Paint.Types`] — Paint provenance: the types
 * {ref "api-Ideil.UI.Panel"}[`Ideil.UI.Panel`] — Bottom panel with tabs
-* {ref "api-Ideil.UI.PanelRows"}[`Ideil.UI.PanelRows`] — The panel lists' display rows
+* {ref "api-Ideil.UI.PanelRows"}[`Ideil.UI.PanelRows`] — The shown rows of the panel lists
 * {ref "api-Ideil.UI.PickKind"}[`Ideil.UI.PickKind`] — Path pick kinds
-  (Open Folder, Open File, a colour theme to import or export)
-* {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome: the status bar and the frame's
-  chrome
+  (Open Folder, Open File, a color theme to import or export)
+* {ref "api-Ideil.UI.PxChrome"}[`Ideil.UI.PxChrome`] — Pixel chrome: the status bar and the chrome
+  of the frame
 * {ref "api-Ideil.UI.PxCrumbs"}[`Ideil.UI.PxCrumbs`] — The breadcrumbs in pixels
 * {ref "api-Ideil.UI.PxDialog"}[`Ideil.UI.PxDialog`] — Dialogs and the message toast in pixels
-* {ref "api-Ideil.UI.PxDiff"}[`Ideil.UI.PxDiff`] — The diff tab's chrome in pixels
-* {ref "api-Ideil.UI.PxFind"}[`Ideil.UI.PxFind`] — The find / replace widget in pixels
+* {ref "api-Ideil.UI.PxDiff"}[`Ideil.UI.PxDiff`] — The chrome of the diff tab in pixels
+* {ref "api-Ideil.UI.PxFind"}[`Ideil.UI.PxFind`] — The find and replace widget in pixels
 * {ref "api-Ideil.UI.PxFrame"}[`Ideil.UI.PxFrame`] — The composed GUI frame
-* {ref "api-Ideil.UI.PxGutter"}[`Ideil.UI.PxGutter`] — The gutter's marks in pixels
+* {ref "api-Ideil.UI.PxGutter"}[`Ideil.UI.PxGutter`] — The marks of the gutter in pixels
 * {ref "api-Ideil.UI.PxHelp"}[`Ideil.UI.PxHelp`] — The key reference in pixels
-* {ref "api-Ideil.UI.PxHover"}[`Ideil.UI.PxHover`] — The editor's popups in pixels
+* {ref "api-Ideil.UI.PxHover"}[`Ideil.UI.PxHover`] — The popups of the editor in pixels
 * {ref "api-Ideil.UI.PxIcons"}[`Ideil.UI.PxIcons`] — File and symbol icons
-* {ref "api-Ideil.UI.PxImage"}[`Ideil.UI.PxImage`] — The image tab's chrome in pixels
-* {ref "api-Ideil.UI.PxInfo"}[`Ideil.UI.PxInfo`] — The infoview's header in pixels
-* {ref "api-Ideil.UI.PxInfoBody"}[`Ideil.UI.PxInfoBody`] — The infoview's body in pixels
+* {ref "api-Ideil.UI.PxImage"}[`Ideil.UI.PxImage`] — The chrome of the image tab in pixels
+* {ref "api-Ideil.UI.PxInfo"}[`Ideil.UI.PxInfo`] — The header of the infoview in pixels
+* {ref "api-Ideil.UI.PxInfoBody"}[`Ideil.UI.PxInfoBody`] — The body of the infoview in pixels
 * {ref "api-Ideil.UI.PxLibrary"}[`Ideil.UI.PxLibrary`] — The Library tab in pixels
 * {ref "api-Ideil.UI.PxMenu"}[`Ideil.UI.PxMenu`] — Context menus in pixels
 * {ref "api-Ideil.UI.PxPanel"}[`Ideil.UI.PxPanel`] — The panel header and the Problems list in
   pixels
-* {ref "api-Ideil.UI.PxPanelList"}[`Ideil.UI.PxPanelList`] — The panel's list tabs in pixels
+* {ref "api-Ideil.UI.PxPanelList"}[`Ideil.UI.PxPanelList`] — The list tabs of the panel in pixels
 * {ref "api-Ideil.UI.PxPick"}[`Ideil.UI.PxPick`] — The quick pick in pixels
-* {ref "api-Ideil.UI.PxPicker"}[`Ideil.UI.PxPicker`] — The theme editor's colour picker in pixels
+* {ref "api-Ideil.UI.PxPicker"}[`Ideil.UI.PxPicker`] — The color picker of the theme editor in
+  pixels
 * {ref "api-Ideil.UI.PxScroll"}[`Ideil.UI.PxScroll`] — Overlay scrollbars and sashes in pixels
 * {ref "api-Ideil.UI.PxSide"}[`Ideil.UI.PxSide`] — The activity bar and the side bar in pixels
 * {ref "api-Ideil.UI.PxTabs"}[`Ideil.UI.PxTabs`] — The editor tab strips in pixels
 * {ref "api-Ideil.UI.PxTargets"}[`Ideil.UI.PxTargets`] — Named mouse targets
 * {ref "api-Ideil.UI.PxThemeEd"}[`Ideil.UI.PxThemeEd`] — The theme designer on the pixel layer
-* {ref "api-Ideil.UI.PxThemeSample"}[`Ideil.UI.PxThemeSample`] — The theme designer's preview on the
-  pixel layer
+* {ref "api-Ideil.UI.PxThemeSample"}[`Ideil.UI.PxThemeSample`] — The preview of the theme designer
+  on the pixel layer
 * {ref "api-Ideil.UI.PxTitle"}[`Ideil.UI.PxTitle`] — The title bar (the command bar row) in pixels
 * {ref "api-Ideil.UI.PxTrust"}[`Ideil.UI.PxTrust`] — The restricted-mode banner in pixels
-* {ref "api-Ideil.UI.PxWeb"}[`Ideil.UI.PxWeb`] — The web tab's toolbar in pixels
+* {ref "api-Ideil.UI.PxWeb"}[`Ideil.UI.PxWeb`] — The toolbar of the web tab in pixels
 * {ref "api-Ideil.UI.PxWelcome"}[`Ideil.UI.PxWelcome`] — The Welcome tab in pixels
 * {ref "api-Ideil.UI.QuickPick"}[`Ideil.UI.QuickPick`] — QuickPick
 * {ref "api-Ideil.UI.Reduce"}[`Ideil.UI.Reduce`] — Reducer building blocks
 * {ref "api-Ideil.UI.RowScroll"}[`Ideil.UI.RowScroll`] — Scroll positions by points over rows
-* {ref "api-Ideil.UI.Run"}[`Ideil.UI.Run`] — Running a command
+* {ref "api-Ideil.UI.Run"}[`Ideil.UI.Run`] — How a command runs
 * {ref "api-Ideil.UI.RunAutoBlueprint"}[`Ideil.UI.RunAutoBlueprint`] — Blueprint: Extract from Code
-* {ref "api-Ideil.UI.RunBackup"}[`Ideil.UI.RunBackup`] — Restoring unsaved buffers, and quitting
+* {ref "api-Ideil.UI.RunBackup"}[`Ideil.UI.RunBackup`] — The restore of unsaved buffers, and a quit
   without the save prompt
 * {ref "api-Ideil.UI.RunBlueprint"}[`Ideil.UI.RunBlueprint`] — Blueprint build, serve and cancel
 * {ref "api-Ideil.UI.RunBlueprintFresh"}[`Ideil.UI.RunBlueprintFresh`] — Blueprint freshness in the
@@ -383,54 +384,54 @@ modules, with the title of each module's docstring:
   by mouse
 * {ref "api-Ideil.UI.RunDiff"}[`Ideil.UI.RunDiff`] — Diff tabs and the Comparator audit: the reducer
 * {ref "api-Ideil.UI.RunDisk"}[`Ideil.UI.RunDisk`] — Files changed on disk, New File, Save As
-* {ref "api-Ideil.UI.RunDocs"}[`Ideil.UI.RunDocs`] — Mathlib docs lookup
-* {ref "api-Ideil.UI.RunEdit"}[`Ideil.UI.RunEdit`] — Editing command handlers
+* {ref "api-Ideil.UI.RunDocs"}[`Ideil.UI.RunDocs`] — Find the Mathlib docs
+* {ref "api-Ideil.UI.RunEdit"}[`Ideil.UI.RunEdit`] — Command handlers for edits
 * {ref "api-Ideil.UI.RunGit"}[`Ideil.UI.RunGit`] — Git marks and commands: the reducer
 * {ref "api-Ideil.UI.RunHelp"}[`Ideil.UI.RunHelp`] — The Help menu: the manual, the key reference,
   About
 * {ref "api-Ideil.UI.RunImage"}[`Ideil.UI.RunImage`] — Image tabs: open, zoom, keys and mouse
-* {ref "api-Ideil.UI.RunImageSource"}[`Ideil.UI.RunImageSource`] — The image tab's source line
+* {ref "api-Ideil.UI.RunImageSource"}[`Ideil.UI.RunImageSource`] — The source line of the image tab
 * {ref "api-Ideil.UI.RunInfoview"}[`Ideil.UI.RunInfoview`] — Infoview commands, mouse and keys
 * {ref "api-Ideil.UI.RunLang"}[`Ideil.UI.RunLang`] — Change Language Mode
-* {ref "api-Ideil.UI.RunLexAhead"}[`Ideil.UI.RunLexAhead`] — Asking for the lexer's catch-up and
-  adopting it
-* {ref "api-Ideil.UI.RunLibrary"}[`Ideil.UI.RunLibrary`] — The Library tab: opening it, its buttons,
-  the dialogs and the shell's answers
+* {ref "api-Ideil.UI.RunLexAhead"}[`Ideil.UI.RunLexAhead`] — Ask for the catch-up of the lexer and
+  use it
+* {ref "api-Ideil.UI.RunLibrary"}[`Ideil.UI.RunLibrary`] — The Library tab: how it opens, its
+  buttons, the dialogs and the answers of the shell
 * {ref "api-Ideil.UI.RunMarkdown"}[`Ideil.UI.RunMarkdown`] — Markdown preview tabs: open, live
   refresh, keys and mouse
 * {ref "api-Ideil.UI.RunMenu"}[`Ideil.UI.RunMenu`] — Context menus: the reducer side
 * {ref "api-Ideil.UI.RunMouse"}[`Ideil.UI.RunMouse`] — Mouse on scrollbars, gutter, tab strip,
   breadcrumbs, panel and outline
 * {ref "api-Ideil.UI.RunMru"}[`Ideil.UI.RunMru`] — Recently used commands in the palette
-* {ref "api-Ideil.UI.RunNav"}[`Ideil.UI.RunNav`] — Engine-backed navigation
+* {ref "api-Ideil.UI.RunNav"}[`Ideil.UI.RunNav`] — Navigation through the engine
 * {ref "api-Ideil.UI.RunPanel"}[`Ideil.UI.RunPanel`] — Find bar, panel tabs, diagnostics navigation,
-  back / forward
+  back and forward
 * {ref "api-Ideil.UI.RunPick"}[`Ideil.UI.RunPick`] — The quick pick and the mouse
 * {ref "api-Ideil.UI.RunScaffold"}[`Ideil.UI.RunScaffold`] — Blueprint: Create from Code
 * {ref "api-Ideil.UI.RunScratch"}[`Ideil.UI.RunScratch`] — Scratchpad: reducer
-* {ref "api-Ideil.UI.RunSearch"}[`Ideil.UI.RunSearch`] — Find / Replace in Files: reducer
-* {ref "api-Ideil.UI.RunSmooth"}[`Ideil.UI.RunSmooth`] — Smooth scrolling in the reducer
+* {ref "api-Ideil.UI.RunSearch"}[`Ideil.UI.RunSearch`] — Find and Replace in Files: reducer
+* {ref "api-Ideil.UI.RunSmooth"}[`Ideil.UI.RunSmooth`] — Smooth scroll in the reducer
 * {ref "api-Ideil.UI.RunSorries"}[`Ideil.UI.RunSorries`] — Sorry tracker: the reducer side
 * {ref "api-Ideil.UI.RunSplit"}[`Ideil.UI.RunSplit`] — Split editor
 * {ref "api-Ideil.UI.RunSymbols"}[`Ideil.UI.RunSymbols`] — Go to Symbol in Workspace
 * {ref "api-Ideil.UI.RunTerminal"}[`Ideil.UI.RunTerminal`] — Integrated terminal: reducer
-* {ref "api-Ideil.UI.RunTexMacros"}[`Ideil.UI.RunTexMacros`] — A project's TeX macros: the reducer
-  side
+* {ref "api-Ideil.UI.RunTexMacros"}[`Ideil.UI.RunTexMacros`] — The TeX macros of a project: the
+  reducer side
 * {ref "api-Ideil.UI.RunTheme"}[`Ideil.UI.RunTheme`] — Theme commands
 * {ref "api-Ideil.UI.RunTree"}[`Ideil.UI.RunTree`] — Sidebar file tree and quick open: the reducer
   side
-* {ref "api-Ideil.UI.RunTreeOps"}[`Ideil.UI.RunTreeOps`] — Explorer: New File… / New Folder… /
-  Rename… / Delete…
-* {ref "api-Ideil.UI.RunTrust"}[`Ideil.UI.RunTrust`] — Workspace trust: the checks, the prompt's
-  answers, the banner's mouse
-* {ref "api-Ideil.UI.RunVerify"}[`Ideil.UI.RunVerify`] — Help: Verify This Build, the reducer's side
+* {ref "api-Ideil.UI.RunTreeOps"}[`Ideil.UI.RunTreeOps`] — Explorer: New File…, New Folder…, Rename…
+  and Delete…
+* {ref "api-Ideil.UI.RunTrust"}[`Ideil.UI.RunTrust`] — Workspace trust: the checks, the answers of
+  the prompt, the mouse of the banner
+* {ref "api-Ideil.UI.RunVerify"}[`Ideil.UI.RunVerify`] — Help: Verify This Build, the reducer side
 * {ref "api-Ideil.UI.RunWeb"}[`Ideil.UI.RunWeb`] — Open URL in Web View
 * {ref "api-Ideil.UI.RunWebJump"}[`Ideil.UI.RunWebJump`] — Web tab jumps, the blueprint in a web
   tab, Reveal in Blueprint
 * {ref "api-Ideil.UI.RunWebTab"}[`Ideil.UI.RunWebTab`] — Web tabs
-* {ref "api-Ideil.UI.RunWorkspace"}[`Ideil.UI.RunWorkspace`] — Open Folder / Open File / Open Recent
+* {ref "api-Ideil.UI.RunWorkspace"}[`Ideil.UI.RunWorkspace`] — Open Folder, Open File, Open Recent
   and the workspace switch
-* {ref "api-Ideil.UI.Scene"}[`Ideil.UI.Scene`] — The theme designer's sample scenes
+* {ref "api-Ideil.UI.Scene"}[`Ideil.UI.Scene`] — The sample scenes of the theme designer
 * {ref "api-Ideil.UI.Scene.Build"}[`Ideil.UI.Scene.Build`] — Building sample scenes
 * {ref "api-Ideil.UI.Scene.Completion"}[`Ideil.UI.Scene.Completion`] — The completion scene
 * {ref "api-Ideil.UI.Scene.Dialog"}[`Ideil.UI.Scene.Dialog`] — The dialog scene
@@ -445,13 +446,16 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Scene.Workbench"}[`Ideil.UI.Scene.Workbench`] — The workbench scene
 * {ref "api-Ideil.UI.Scratch"}[`Ideil.UI.Scratch`] — Scratchpad: the pure state and its drawing
 * {ref "api-Ideil.UI.Scrollbar"}[`Ideil.UI.Scrollbar`] — Scrollbars
-* {ref "api-Ideil.UI.Search"}[`Ideil.UI.Search`] — Project-wide search and replace: the pure side
-* {ref "api-Ideil.UI.SearchHit"}[`Ideil.UI.SearchHit`] — Project-wide search and sorry hits
-* {ref "api-Ideil.UI.Session"}[`Ideil.UI.Session`] — Session restore per project, the reducer side
+* {ref "api-Ideil.UI.Search"}[`Ideil.UI.Search`] — Search and replace in the whole project: the pure
+  side
+* {ref "api-Ideil.UI.SearchHit"}[`Ideil.UI.SearchHit`] — Hits of the project search and sorry hits
+* {ref "api-Ideil.UI.Session"}[`Ideil.UI.Session`] — Session restore for each project, the reducer
+  side
 * {ref "api-Ideil.UI.SessionText"}[`Ideil.UI.SessionText`] — Session file text
-* {ref "api-Ideil.UI.SmoothScroll"}[`Ideil.UI.SmoothScroll`] — Smooth scrolling: the ease of a
-  scroll to its target
-* {ref "api-Ideil.UI.Sorries"}[`Ideil.UI.Sorries`] — Project-wide sorry tracker: the pure side
+* {ref "api-Ideil.UI.SmoothScroll"}[`Ideil.UI.SmoothScroll`] — Smooth scroll: the ease of a scroll
+  to its target
+* {ref "api-Ideil.UI.Sorries"}[`Ideil.UI.Sorries`] — Sorry tracker for the whole project: the pure
+  side
 * {ref "api-Ideil.UI.State"}[`Ideil.UI.State`] — Editor state (re-export)
 * {ref "api-Ideil.UI.State.Access"}[`Ideil.UI.State.Access`] — State accessors
 * {ref "api-Ideil.UI.State.Blueprint"}[`Ideil.UI.State.Blueprint`] — Blueprint mirror
@@ -495,8 +499,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.ThemeEditor.Tray"}[`Ideil.UI.ThemeEditor.Tray`] — The theme designer's tray and
   hint row
 * {ref "api-Ideil.UI.ThemeImportReport"}[`Ideil.UI.ThemeImportReport`] — What an imported VS Code
-  colour theme gave
-* {ref "api-Ideil.UI.ThemePalette"}[`Ideil.UI.ThemePalette`] — The GUI's palette from the theme
+  color theme gave
+* {ref "api-Ideil.UI.ThemePalette"}[`Ideil.UI.ThemePalette`] — The palette of the GUI from the theme
 * {ref "api-Ideil.UI.ThemePreview.Cache"}[`Ideil.UI.ThemePreview.Cache`] — The theme designer's
   preview cache
 * {ref "api-Ideil.UI.ThemePreview.Kick"}[`Ideil.UI.ThemePreview.Kick`] — Filling the theme
@@ -505,13 +509,13 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.ThemeRules"}[`Ideil.UI.ThemeRules`] — Theme rules
 * {ref "api-Ideil.UI.ThemeSlot"}[`Ideil.UI.ThemeSlot`] — Theme slots
 * {ref "api-Ideil.UI.ThemeSpec"}[`Ideil.UI.ThemeSpec`] — Theme specs
-* {ref "api-Ideil.UI.ThemeVsCode"}[`Ideil.UI.ThemeVsCode`] — VS Code colours of the theme slots
+* {ref "api-Ideil.UI.ThemeVsCode"}[`Ideil.UI.ThemeVsCode`] — VS Code colors of the theme slots
 * {ref "api-Ideil.UI.TrustPolicy"}[`Ideil.UI.TrustPolicy`] — Workspace trust: what an opened folder
-  may make IDEiL run
+  can make IDEiL run
 * {ref "api-Ideil.UI.TrustPrompt"}[`Ideil.UI.TrustPrompt`] — The trust prompt and the
   restricted-mode banner
 * {ref "api-Ideil.UI.TrustState"}[`Ideil.UI.TrustState`] — Workspace trust: the levels, the subjects
-  of a check and the reducer's view of them
+  of a check and the view of the reducer
 * {ref "api-Ideil.UI.UiText"}[`Ideil.UI.UiText`] — UI font metrics
 * {ref "api-Ideil.UI.Update"}[`Ideil.UI.Update`] — Reducer
 * {ref "api-Ideil.UI.VM.CellHit"}[`Ideil.UI.VM.CellHit`] — The cell front end's hit map
@@ -527,8 +531,8 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.View.Overlays"}[`Ideil.UI.View.Overlays`] — Overlays
 * {ref "api-Ideil.UI.View.Panes"}[`Ideil.UI.View.Panes`] — Side panes and the split editor
 * {ref "api-Ideil.UI.View.StatusBar"}[`Ideil.UI.View.StatusBar`] — Status bar and message line
-* {ref "api-Ideil.UI.WebPolicy"}[`Ideil.UI.WebPolicy`] — What a web tab's page may make IDEiL do,
-  and how its location is shown
+* {ref "api-Ideil.UI.WebPolicy"}[`Ideil.UI.WebPolicy`] — What the page of a web tab can make IDEiL
+  do, and how its location is shown
 * {ref "api-Ideil.UI.Welcome"}[`Ideil.UI.Welcome`] — The Welcome tab
 * {ref "api-Ideil.UI.Wheel"}[`Ideil.UI.Wheel`] — The wheel: one path from a scroll event to a scroll
   distance

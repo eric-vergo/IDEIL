@@ -9,12 +9,16 @@ import Ideil.UI.PxIcons
 /-!
 # The breadcrumbs in pixels
 
-VS Code's breadcrumbs bar (`BreadcrumbsControl.HEIGHT` 22, `docs/design/chrome.md`,
-"Breadcrumbs"): from 20 points in, the segments of `Chrome.breadcrumbLayout` in 13 point text
-(`breadcrumb.foreground`; the hovered one `breadcrumb.focusForeground`), the file with its icon,
-symbols with their kind icons, `chevron-right` (16) between them. A point on a segment stands for
-the segment's first cell (`cellAt?`), so the cell rules (quick open in a folder, the file menu, the
-outline pick) apply.
+The breadcrumbs bar of VS Code (`BreadcrumbsControl.HEIGHT` 22; `docs/design/chrome.md`,
+"Breadcrumbs"). From 20 points in, the bar shows the segments of `Chrome.breadcrumbLayout`:
+
+* the text is 13 points, in `breadcrumb.foreground` (the hovered segment in
+  `breadcrumb.focusForeground`);
+* the file has its icon, and symbols have their kind icons;
+* a `chevron-right` (16) is between two segments.
+
+A point on a segment stands for the first cell of the segment (`cellAt?`). Thus the cell rules
+apply: quick open in a folder, the file menu and the outline pick.
 -/
 
 namespace Ideil.UI.PxCrumbs
@@ -32,34 +36,34 @@ def cpSymbol : Nat := Codicon.cp "symbol-method"
 structure Seg where
   /-- The first cell column of the segment in the row. -/
   a : Nat
-  /-- The cell column after the segment's last cell. -/
+  /-- The cell column after the last cell of the segment. -/
   b : Nat
   /-- What the segment names: the file, a directory or a symbol. -/
   crumb : Chrome.Crumb
-  /-- The segment's name. -/
+  /-- The name of the segment. -/
   text : String
-  /-- The segment's codicon and its colour; `none` for a directory. -/
+  /-- The codicon of the segment and its color, or `none` for a directory. -/
   icon : Option (Nat × Color)
   /-- The left edge of the segment in points (its icon, if any, comes first). -/
   x : Nat
-  /-- The width of the segment in points, the icon's lead included. -/
+  /-- The width of the segment in points, with the lead of the icon. -/
   w : Nat
 deriving Inhabited
 
-/-- One group's bar: its state, cells, rectangle and segments. -/
+/-- The bar of one group: its state, cells, rectangle and segments. -/
 structure Bar where
-  /-- The state whose file and symbols the bar shows. -/
+  /-- The state of the file and symbols that the bar shows. -/
   st : State
-  /-- The bar's row in cells. -/
+  /-- The row of the bar in cells. -/
   cells : Rect
-  /-- The bar's box in points. -/
+  /-- The box of the bar in points. -/
   rect : PxRect
   /-- The placed segments, left to right. -/
   segs : Array Seg
 deriving Inhabited
 
-/-- The segments' names (`Chrome.breadcrumbParts`) laid out from `x0`: icon 16 + 3, the text, a
-16 point separator between segments. -/
+/-- The names of the segments (`Chrome.breadcrumbParts`), laid out from `x0`: the icon 16 + 3, the
+text, and a 16 point separator between segments. -/
 def place (st : State) (x0 : Nat) : Array Seg := Id.run do
   let m := st.uiMetrics
   let (_, cells) := Chrome.breadcrumbLayout st
@@ -81,8 +85,8 @@ def place (st : State) (x0 : Nat) : Array Seg := Id.run do
     x := x + w
   return out
 
-/-- The breadcrumb bars of the layout, one per group (the second only in a split); empty without
-pixel geometry. -/
+/-- The breadcrumb bars of the layout, one for each group (the second only in a split). Empty
+without pixel geometry. -/
 def bars (s : State) (l : Layout := layout s) : Array Bar := Id.run do
   let some p := l.px | return #[]
   let one (st : State) (r : Rect) : Option Bar :=
@@ -97,8 +101,8 @@ def bars (s : State) (l : Layout := layout s) : Array Bar := Id.run do
     if let some b := one s2 (layout s2).breadcrumbs then out := out.push b
   return out
 
-/-- The painter of the breadcrumb bars: each bar's background, its segments' icons and text (the
-hovered one in the focus colour) and the separators, in points. -/
+/-- The painter of the breadcrumb bars, in points. For each bar, it draws the background, the icons
+and text of its segments (the hovered segment in the focus color) and the separators. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
@@ -129,7 +133,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
     out := out.push .unclip
   return out
 
-/-- The cell a point on a bar stands for: the segment's first cell; between segments no cell. -/
+/-- The cell that a point on a bar stands for: the first cell of the segment. Between segments,
+there is no cell. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (bs : Array Bar := bars s l) :
     Option (Nat × Nat) := do
   let b ← bs.find? (·.rect.contains x y)
@@ -137,7 +142,7 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (bs : Array Bar := 
   | some g => return (b.cells.x + g.a, b.cells.y)
   | none => return (s.cols, s.rows)
 
-/-- The named targets: `crumb:<i>` (0-based; the other group's `crumb:2:<i>`). -/
+/-- The named targets: `crumb:<i>` (0-based). The targets of the other group are `crumb:2:<i>`. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let bs := bars s l
   let mut out := #[]

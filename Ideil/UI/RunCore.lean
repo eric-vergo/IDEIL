@@ -9,17 +9,22 @@ import Ideil.UI.EngineWorkers
 /-!
 # Core command handlers
 
-`RunCore.handle c s` runs the basic commands: save, quit, undo / redo, the clipboard, build,
-restart, the tabs, the goals pane, the sidebar width, focus cycling, the recovery copy, the error
-lens, the math preview and the quick-pick boxes (palette, Go to Line, Quick Open, outline). It is
-the last handler `Command.run` (`Ideil/UI/Run.lean`) asks, so a command family that overrides one
-of these comes before it in `Command.handlers`.
+`RunCore.handle c s` runs the basic commands:
+
+* save, quit, undo and redo, and the clipboard;
+* build and restart;
+* the tabs, the goals pane and the sidebar width;
+* the focus cycle, the recovery copy, the error lens and the math preview;
+* the quick-pick boxes (palette, Go to Line, Quick Open, outline).
+
+It is the last handler that `Command.run` (`Ideil/UI/Run.lean`) asks. Thus a command family that
+overrides one of these commands comes before it in `Command.handlers`.
 
 ## Main definitions
 
 * `RunCore.handle`: the dispatcher.
-* `State.openQuickPick`, `State.withInputRow`: open a quick-pick box, give an input prompt its
-  accept row (used by many families).
+* `State.openQuickPick`, `State.withInputRow`: open a quick-pick box, and give an input prompt its
+  accept row (many families use them).
 * `State.toggleInfoview`, `State.sidebarWidthBy`, `State.deleteWord`: the core commands with more
   than one line of logic.
 -/
@@ -30,11 +35,14 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- Notifications: Show Recent Messages: the recent messages (`State.recentMessages`, the message
-on the line among them), the newest first, each whole, a blank line between them, in a dialog
-with a Close button. In the GUI each is one body line, which the dialog wraps to its width; in the
-terminal each is wrapped here to the dialog's width (at most 76 columns), and a body taller than
-the terminal scrolls with Page Up / Page Down and the wheel (`Dialog.cellScrollMax`). -/
+/-- Notifications: Show Recent Messages. It shows the recent messages in a dialog with a Close
+button (`State.recentMessages`, with the message on the line among them). The newest comes first.
+Each message is whole, with a blank line between messages.
+
+* In the GUI, each message is one body line, which the dialog wraps to its width.
+* In the terminal, each message is wrapped here to the width of the dialog (at most 76 columns). A
+  body taller than the terminal scrolls with Page Up, Page Down and the wheel
+  (`Dialog.cellScrollMax`). -/
 def showRecentMessages (s : State) : State × Array Cmd :=
   let ms := s.noteRecentMessage.recentMessages.reverse
   if ms.isEmpty then s.say "No message has been shown yet" else
@@ -52,8 +60,8 @@ def openFileItems (s : State) : Array PickItem :=
     { label := d.tabName ++ (if d.doc.dirty then "*" else ""), detail := d.doc.displayName,
       action := .tab i }
 
-/-- `s` with a quick pick open in `mode` (`quickOpen`: Ctrl-P's prefix switching) on `query`; Go
-to Line and Quick Open preview their target as the selection moves. -/
+/-- `s` with a quick pick open in `mode` on `query`. `quickOpen` lets the prefix of Ctrl-P switch
+the mode. Go to Line and Quick Open show a preview of their target as the selection moves. -/
 def openQuickPick (s : State) (mode : QuickPick.Mode) (quickOpen : Bool := false)
     (query : String := "") : State :=
   let preview := match mode with | .line => true | _ => quickOpen
@@ -67,18 +75,18 @@ def openQuickPick (s : State) (mode : QuickPick.Mode) (quickOpen : Bool := false
   { s with overlay := some (.quickPick q.refresh), mode := .normal, chord? := none }
 
 /-- `s` with the open `.input` prompt given its clickable accept row `label` (`[Search]`,
-`[Replace]`, `[Rename]`, `[Commit]`, `[Save]`: a press on it accepts the query as Enter does,
-`QuickPickState.inputRow?`), like the Explorer prompts' `[Create]` / `[Rename]` rows. Unchanged
-when no quick pick is open. -/
+`[Replace]`, `[Rename]`, `[Commit]`, `[Save]`). A press on it accepts the query as Enter does
+(`QuickPickState.inputRow?`), as the `[Create]` and `[Rename]` rows of the Explorer prompts do. If
+no quick pick is open, `s` does not change. -/
 def withInputRow (s : State) (label : String) : State :=
   match s.overlay with
   | some (.quickPick q) =>
     { s with overlay := some (.quickPick { q with inputRow? := some label }.refresh) }
   | _ => s
 
-/-- Show or hide the goals pane (F9). The status line says why a shown pane is not visible (the
-tab kind hides it, or the window or the split leaves no room); the choice turns the automatic
-showing off. -/
+/-- Shows or hides the goals pane (F9). The status line tells why a shown pane is not visible: the
+tab kind hides it, or the window or the split leaves no room. The choice sets the automatic show to
+off. -/
 def toggleInfoview (s : State) : State × Array Cmd :=
   let s' := s.setShowGoals !s.showGoals
   let message := if s'.showGoals && s.cur.kind == .themeEditor then
@@ -98,8 +106,8 @@ def toggleInfoview (s : State) : State × Array Cmd :=
   -- a user's choice: from then on the infoview does not open or close by itself
   ({ s' with message, infoAuto := false }, #[.redraw])
 
-/-- Change the sidebar width by `d` columns (never below the minimum); with the sidebar hidden,
-Ctrl-Shift-Left/Right keep their word selection (`word`) instead. -/
+/-- Changes the sidebar width by `d` columns (never below the minimum). When the sidebar is hidden,
+Ctrl-Shift-Left and Ctrl-Shift-Right keep their word selection (`word`) instead. -/
 def sidebarWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × Array Cmd :=
   if (layout s).sidebar.w == 0 then
     if s.focus == .editor then s.moveSel true word else (s, #[])
@@ -111,20 +119,24 @@ def sidebarWidthBy (s : State) (d : Int) (word : Buffer → Buffer) : State × A
     let w := max lo (Int.toNat (Int.ofNat s.prefs.sidebarWidth + d))
     ({ s with prefs := { s.prefs with sidebarWidth := w } }, #[.redraw])
 
-/-- Delete from the cursor to the word boundary `f` gives (Alt-Backspace / Alt-D), or the
-selection. -/
+/-- Deletes from the cursor to the word boundary that `f` gives (Alt-Backspace, Alt-D), or deletes
+the selection. -/
 def deleteWord (s : State) (f : Buffer → Buffer) : State × Array Cmd :=
   s.editDelete fun b => b.deleteRange (f b).cur b.cur
 
-/-- Whether a quit asks first: a command runs in the terminal panel, or there are unsaved buffers
-and either no copies are kept (`backupsOn` off) or the setting `askToSaveOnQuit` is on, or the
-quit would lose the Scratchpad's input (`scratchUnkept`: copies are on but cannot be written). -/
+/-- A quit asks first. This occurs in these cases:
+
+* a command runs in the terminal panel;
+* there are unsaved buffers, and no copies are kept (`backupsOn` off) or the setting
+  `askToSaveOnQuit` is on;
+* the quit will lose the input of the Scratchpad (`scratchUnkept`: copies are on, but IDEiL cannot
+  write them). -/
 def quitAsks (s : State) : Bool :=
   (s.term.busy && s.term.alive) || s.scratchUnkept ||
     (s.anyDirty && (!s.backupsOn || s.configSaved.askToSaveOnQuit.getD false))
 
-/-- The quit command (`Command.quit`, the menu, the key): ask first when `quitAsks`, else quit,
-keeping the unsaved buffers' copies when copies are kept. -/
+/-- The quit command (`Command.quit`, the menu, the key). It asks first when `quitAsks`. Otherwise
+it quits, and keeps the copies of the unsaved buffers when copies are kept. -/
 def quitCommand (s : State) : State × Array Cmd :=
   -- the unsaved buffers are kept for the next start: a dialog (for the terminal's command) only
   -- names that command, and its Quit keeps them
@@ -135,12 +147,18 @@ def quitCommand (s : State) : State × Array Cmd :=
               quitKeeps := keeps }.openDialog (s.quitDialog (unsaved := !keeps)), #[])
   else ({ s with quitKeeps := s.backupsOn }, #[.quit])
 
-/-- The quit that keeps the unsaved buffers found tabs whose current text is in no recovery copy
-(`missing`: each tab's name and why; the shell's `quitKeeping`): it does not quit, and asks about
-those tabs only, as VS Code does when a backup fails at quit. The dialog is the quit dialog's
-`[Save All] [Discard] [Cancel]`: Save All saves every unsaved tab and stays; Discard (or the quit
-key again) quits, keeping the other tabs' copies and discarding these tabs' changes; Cancel stays.
-`quitUncopiedAsked` lets the quit from it go on without checking again. -/
+/-- The quit that keeps the unsaved buffers found tabs whose current text is in no recovery copy.
+`missing` has the name of each tab and the reason (`quitKeeping` of the shell). IDEiL does not quit,
+and asks only about those tabs, as VS Code does when a backup fails at quit.
+
+The dialog has the `[Save All] [Discard] [Cancel]` of the quit dialog:
+
+* Save All saves each unsaved tab, and IDEiL stays open.
+* Discard (or the quit key again) quits. It keeps the copies of the other tabs, and discards the
+  changes of these tabs.
+* Cancel stays open.
+
+`quitUncopiedAsked` lets the quit from this dialog continue without a new check. -/
 def uncopiedQuit (s : State) (missing : Array (String × String)) : State :=
   let names := missing.map (·.1)
   let shown := ", ".intercalate (names.toList.take 2)
@@ -160,7 +178,8 @@ end State
 
 namespace RunCore
 
-/-- The core commands' state change and effects; `none` for a command not handled here. -/
+/-- The state change and effects of the core commands, or `none` for a command that this handler
+does not handle. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .save => some (if s.readOnly then s.say State.readOnlyMessage else (s, #[.save]))

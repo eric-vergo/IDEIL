@@ -6,25 +6,26 @@ import Ideil.UI.RunCore
 import Ideil.UI.FileTree
 
 /-!
-# A project's TeX macros: the reducer side
+# The TeX macros of a project: the reducer side
 
-A blueprint's formulas use the macros the project defines (a Verso blueprint's `tex_prelude`, a
-leanblueprint folder's `\newcommand`s); the editor lays every formula out with them
-(`State.texMacros`, handed to LeAnTeX by `TexMath.layout`), so a formula that uses them draws in
-the editor, the Markdown preview, hovers and the infoview, as it does on the generated site. A
-formula that still fails shows its source, marked as rejected, as before.
+The formulas of a blueprint use the macros that the project defines. These are the `tex_prelude` of
+a Verso blueprint, or the `\newcommand`s of a leanblueprint folder. The editor lays out each formula
+with them (`State.texMacros`, given to LeAnTeX by `TexMath.layout`). Thus a formula that uses them
+draws in the editor, the Markdown preview, hovers and the infoview, as it does on the generated
+site. A formula that still fails shows its source, marked as rejected.
 
-* `texMacrosKick` (an update hook, after the trust checks): with LeAnTeX drawing the formulas (the
-  GUI), the workspace root's macros are asked for (`AppJob.readTexMacros root stamp`) when the root
-  changes or its trust becomes known, and again after a save and when the window gains the focus,
-  so that a macro file changed in IDEiL or elsewhere takes effect without a restart. One read runs
-  at a time; one asked for meanwhile follows it.
-* `texMacrosMsg` (`AppMsg.texMacrosRead`): the definitions replace the old ones; when they differ,
-  the laid-out formulas are dropped (`texCache`) and the panes lay theirs out again (`mathGen`).
-  An answer for another root is dropped; `none` (the files' stamp unchanged) keeps them.
+* `texMacrosKick` (an update hook, after the trust checks): when LeAnTeX draws the formulas (the
+  GUI), IDEiL asks for the macros of the workspace root (`AppJob.readTexMacros root stamp`). It asks
+  when the root changes or its trust becomes known, and again after a save and when the window gets
+  the focus. Thus a macro file changed in IDEiL or elsewhere takes effect without a restart. One
+  read runs at a time. A read asked for during that read follows it.
+* `texMacrosMsg` (`AppMsg.texMacrosRead`): the definitions replace the old ones. When they are
+  different, the laid-out formulas are removed (`texCache`), and the panes lay out their formulas
+  again (`mathGen`). An answer for another root is removed. `none` (the stamp of the files did not
+  change) keeps the definitions.
 
 A folder in restricted mode reads nothing (`texMacrosRoot` is empty for it, and the job itself
-checks again): its formulas are laid out without the project's macros until it is trusted.
+checks again). Its formulas are laid out without the macros of the project until it is trusted.
 -/
 
 namespace Ideil.UI
@@ -33,9 +34,10 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- The root whose macros the state may ask for: the workspace root when LeAnTeX lays the formulas
-out (`mathLeanOn`, the GUI) and the root is not in restricted mode as last checked (with trust off,
-any root); `""` otherwise, also while the root's trust is not known yet. -/
+/-- The root whose macros the state can ask for. This is the workspace root when LeAnTeX lays out
+the formulas (`mathLeanOn`, the GUI). Also, the root was not in restricted mode at the last check
+(with trust off, any root). Otherwise, the value is `""`, also when the trust of the root is not
+known yet. -/
 def texMacrosRoot (s : State) : String :=
   let root := s.tree.root.toString
   if !s.mathLeanOn || root.isEmpty then "" else
@@ -44,24 +46,24 @@ def texMacrosRoot (s : State) : String :=
   | some i => if i.path == root && i.restricted.isEmpty then root else ""
   | none => ""
 
-/-- `s` with the formulas' macros `defs`: when they differ from the current ones, the formulas laid
-out with those are dropped (`texCache`) and the panes and the hover lay theirs out again
-(`mathGen`, `hoverFlow`). -/
+/-- `s` with the macros `defs` of the formulas. When they are different from the current ones, the
+formulas laid out with those are removed (`texCache`). Then the panes and the hover lay out their
+formulas again (`mathGen`, `hoverFlow`). -/
 def setTexMacros (s : State) (defs : Array (String × String)) : State :=
   if defs == s.texMacros.defs then s else
   { s with texMacros := { s.texMacros with defs }, texCache := {}, mathGen := s.mathGen + 1,
            hoverFlow := none }
 
-/-- Ask for the macros of root `root` (`texMacros.root`): a read job, or, while one runs, a mark
-that another follows it. -/
+/-- Asks for the macros of root `root` (`texMacros.root`). This is a read job, or, when a read runs,
+a mark that another read follows it. -/
 def askTexMacros (s : State) : State × Array Cmd :=
   let m := s.texMacros
   if m.root.isEmpty then (s, #[]) else
   if m.pending then ({ s with texMacros := { m with again := true } }, #[]) else
   ({ s with texMacros := { m with pending := true } }, #[.io (.readTexMacros m.root m.stamp)])
 
-/-- The update hook: a new root (or a change of its trust) drops the old macros and asks for the
-new root's; a save or the window gaining the focus asks again. -/
+/-- The update hook. A new root (or a change of its trust) removes the old macros, and asks for the
+macros of the new root. A save, or the window when it gets the focus, asks again. -/
 def texMacrosKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd :=
   let key := s.texMacrosRoot
   if key != s.texMacros.root then
@@ -73,9 +75,9 @@ def texMacrosKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cm
     s.askTexMacros
   else (s, #[])
 
-/-- `AppMsg.texMacrosRead`: the root's definitions read with the files' stamp `stamp` (`none`:
-unchanged since the stamp asked with); a read asked for meanwhile starts. An answer for another
-root is dropped. -/
+/-- `AppMsg.texMacrosRead`: the definitions of the root, read with the stamp `stamp` of the files
+(`none` means no change after the stamp with which IDEiL asked). A read asked for in the meantime
+starts. An answer for another root is removed. -/
 def texMacrosMsg (s : State) (root : String) (stamp : UInt64)
     (defs? : Option (Array (String × String))) : State × Array Cmd :=
   if root != s.texMacros.root then (s, #[]) else

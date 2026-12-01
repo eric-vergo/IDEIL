@@ -6,23 +6,29 @@ import Ideil.UI.RunTree
 import Ideil.UI.Chrome
 
 /-!
-# Explorer: New File… / New Folder… / Rename… / Delete…
+# Explorer: New File…, New Folder…, Rename… and Delete…
 
-The tree's context menu rows (`ContextMenu.treeOps`) and the commands `Explorer: New File…` /
-`New Folder…` / `Rename…` / `Delete…` (on the selected tree row, else the active file). The name
-comes from a quick-pick input prompt with a clickable accept row (`[Create]` / `[Rename]`, as the
-path prompt's rows and the URL prompt), whose Enter is the hidden command `treeOpAccept`
-(`State.treeOp?` remembers what it is for). Delete asks with VS Code's dialog, `[Move to Trash]
-[Cancel]` or, without a Trash, `[Delete] [Cancel]` (`DialogAction.deletePath`, wired in
-`RunDialog.dialogRun`); a failed move to the Trash asks whether to delete permanently instead, a
-failed permanent delete offers `[Retry]`. Every one of these dialogs starts on Cancel, so Enter
-and Esc delete nothing.
+The rows of the context menu of the tree (`ContextMenu.treeOps`), and the commands
+`Explorer: New File…`, `New Folder…`, `Rename…` and `Delete…`. They act on the selected tree row, or
+otherwise on the active file.
 
-The file system work is the shell's (`AppJob.createFile` / `createDir` / `renamePath` /
-`deletePath`, `Ideil/UI/App.lean`, through `Ideil.Rt.IO`); the answers (`AppMsg.pathCreated` /
-`pathRenamed` / `pathDeleted`, `treeMsg`) list the directory again, reveal the new entry, open a
-created file, re-point the tabs of a renamed file (or of files under a renamed folder) and close
-the tabs of a deleted one.
+* The name comes from a quick-pick input prompt with a clickable accept row (`[Create]` or
+  `[Rename]`). The path prompt and the URL prompt have the same rows. Its Enter is the hidden
+  command `treeOpAccept`. `State.treeOp?` keeps what the prompt is for.
+* Delete asks with the dialog of VS Code: `[Move to Trash] [Cancel]`, or without a Trash,
+  `[Delete] [Cancel]` (`DialogAction.deletePath`, connected in `RunDialog.dialogRun`).
+* A failed move to the Trash asks if IDEiL must delete permanently instead. A failed permanent
+  delete offers `[Retry]`.
+* Each of these dialogs starts on Cancel, so Enter and Esc delete nothing.
+
+The shell does the file system work (`AppJob.createFile`, `createDir`, `renamePath`, `deletePath`,
+`Ideil/UI/App.lean`, through `Ideil.Rt.IO`). The answers (`AppMsg.pathCreated`, `pathRenamed`,
+`pathDeleted`, `treeMsg`) do these steps:
+
+* they list the directory again, and reveal the new entry;
+* they open a created file;
+* they point the tabs of a renamed file (or of files under a renamed folder) to the new path;
+* they close the tabs of a deleted entry.
 -/
 
 namespace Ideil.UI
@@ -31,8 +37,8 @@ open Ideil.Core
 
 namespace State
 
-/-- What the Explorer commands act on: the selected tree row (when the tree has rows), else the
-active file; `none` for an untitled tab with no tree. -/
+/-- What the Explorer commands act on: the selected tree row (when the tree has rows), or otherwise
+the active file. The value is `none` for an untitled tab with no tree. -/
 def treeTarget? (s : State) : Option (System.FilePath × Bool) :=
   match (if s.tree.root.toString.isEmpty then none else s.tree.rows[s.tree.sel]?) with
   | some r => some (r.path, r.node.isDir)
@@ -41,7 +47,7 @@ def treeTarget? (s : State) : Option (System.FilePath × Bool) :=
       none
     else some (s.absPath s.doc.path, false)
 
-/-- The directory a new entry goes into for target `(p, isDir)`. -/
+/-- The directory into which a new entry goes for target `(p, isDir)`. -/
 def treeDirOf (p : System.FilePath) (isDir : Bool) : System.FilePath :=
   if isDir then p else p.parent.getD p
 
@@ -53,31 +59,37 @@ def treeNameCheck (name : String) : Except String String :=
   else if n == "." || n == ".." then .error "Not a valid name"
   else .ok n
 
-/-! ### The inline name input (VS Code's explorer edit box)
+/-!
+### The inline name input (the explorer edit box of VS Code)
 
-With pixel chrome and the side bar shown, the name prompt is drawn in the tree (`PxSide`) instead of
-the centred quick input: on the renamed row, or on a row inserted in the folder (a new folder right
-under the folder's row, a new file after its sub-folders: where VS Code's empty placeholder sorts).
-The prompt stays the reducer's quick-pick input (its keys, Enter, Esc); only the presentation and
-the mouse differ (`treeInlineMouse`). The terminal and `IDEIL_PX_CHROME=off` keep the quick input.
+With pixel chrome and the side bar shown, the name prompt is drawn in the tree (`PxSide`), instead
+of the centered quick input. It is on the renamed row, or on a row inserted in the folder. A new
+folder goes immediately under the row of the folder, and a new file after its sub-folders. That is
+where the empty placeholder of VS Code sorts.
+
+The prompt stays the quick-pick input of the reducer (its keys, Enter, Esc). Only the presentation
+and the mouse are different (`treeInlineMouse?`). The terminal and `IDEIL_PX_CHROME=off` keep the
+quick input.
 -/
 
-/-- Where the inline input is: `row` the side bar row (0: the reducer's `sidebar.y`), `inserted` a
-row added under the folder (the tree's rows below it move down one), `depth` its tree depth. -/
+/-- Where the inline input is. `row` is the side bar row (0 is the `sidebar.y` of the reducer).
+`inserted` is a row added under the folder (the rows of the tree below it move down one). `depth` is
+its tree depth. -/
 structure TreeInline where
   /-- The tree operation the name is for. -/
   op : TreeOp
-  /-- The side bar row of the input (0: the reducer's `sidebar.y`). -/
+  /-- The side bar row of the input (0 is the `sidebar.y` of the reducer). -/
   row : Nat
-  /-- Whether the row is added under the folder (the rows below move down one). -/
+  /-- The row is added under the folder (the rows below move down one). -/
   inserted : Bool
-  /-- The input's tree depth (its indentation). -/
+  /-- The tree depth of the input (its indentation). -/
   depth : Nat
-  /-- Whether the entry is (or will be) a folder. -/
+  /-- The entry is (or will be) a folder. -/
   isDir : Bool
 deriving Repr, BEq, Inhabited
 
-/-- The inline input's place for `op`, if the tree shows its row (else the quick input stays). -/
+/-- The place of the inline input for `op`, if the tree shows its row. Otherwise, the quick input
+stays. -/
 def treeInlineAt? (s : State) (op : TreeOp) : Option TreeInline := do
   let l := layout s
   if l.px.isNone || l.sidebar.isEmpty || s.tree.root.toString.isEmpty then none
@@ -107,7 +119,7 @@ def treeInlineAt? (s : State) (op : TreeOp) : Option TreeInline := do
     if j - sc ≥ treeH then none
     return { op, row := j - sc, inserted := true, depth := d + 1, isDir := k == .newFolder }
 
-/-- The open inline input (the name prompt open, the tree showing its place). -/
+/-- The open inline input (the name prompt is open, and the tree shows its place). -/
 def treeInline? (s : State) : Option TreeInline :=
   match s.overlay, s.treeOp? with
   | some (.quickPick q), some op =>
@@ -116,8 +128,9 @@ def treeInline? (s : State) : Option TreeInline :=
     | _ => none
   | _, _ => none
 
-/-- VS Code's `validateFileName` for a typed name (its messages): `(message, isError)`; a warning
-does not stop Enter. IDEiL also refuses a `/` inside (VS Code creates the folders on the way). -/
+/-- The `validateFileName` of VS Code for a typed name (its messages): `(message, isError)`. A
+warning does not stop Enter. IDEiL also refuses a `/` inside the name (VS Code creates the folders
+on the way). -/
 def treeInlineMessage? (s : State) (op : TreeOp) (text : String) : Option (String × Bool) :=
   let n := (text.dropWhile (· == '\t')).toString
   if n.trimAscii.isEmpty then some ("A file or folder name must be provided.", true)
@@ -140,22 +153,23 @@ def treeInlineMessage? (s : State) (op : TreeOp) (text : String) : Option (Strin
       some ("Leading or trailing whitespace detected in file or folder name.", false)
     else none
 
-/-- The inline input's message for its current text. -/
+/-- The message of the inline input for its current text. -/
 def treeInlineMsg? (s : State) : Option (String × Bool) := do
   let ti ← s.treeInline?
   let some (.quickPick q) := s.overlay | none
   s.treeInlineMessage? ti.op q.query
 
-/-- A press while the inline input is open: on the input (kept), or elsewhere (VS Code's blur:
-commit when the name is valid, else cancel; then the press acts, its row the tree's row it shows).
--/
+/-- A press when the inline input is open. On the input, the input keeps it. In other places, this
+is the blur of VS Code: commit when the name is valid, and otherwise cancel. Then the press acts,
+with as its row the row of the tree that it shows. -/
 inductive InlinePress where
-  /-- On the input: the press is kept by it. -/
+  /-- On the input: the input keeps the press. -/
   | inside
-  /-- Elsewhere: commit (a valid name) or cancel, then the press `m` acts. -/
+  /-- In other places: commit (a valid name) or cancel, then the press `m` acts. -/
   | blur (commit : Bool) (m : Ideil.Term.Mouse)
 
-/-- The open inline input and what press `m` means for it; `none` without an inline input. -/
+/-- The open inline input, and what press `m` means for it. The value is `none` without an inline
+input. -/
 def treeInlineMouse? (s : State) (m : Ideil.Term.Mouse) :
     Option (QuickPickState × InlinePress) := do
   let ti ← s.treeInline?
@@ -168,12 +182,12 @@ def treeInlineMouse? (s : State) (m : Ideil.Term.Mouse) :
   let row := if ti.inserted && inSide && m.row > sb.y + ti.row then m.row - 1 else m.row
   return (q, .blur commit { m with row })
 
-/-- The accept row's label of a prompt. -/
+/-- The label of the accept row of a prompt. -/
 def treeOpLabel : TreeOpKind → String
   | .newFile => "[Create]" | .newFolder => "[Create]" | .rename => "[Rename]"
 
-/-- Open the name prompt for `op` (a quick-pick input with the accept row; the query starts as
-`query`, selected when non-empty so typing replaces it). -/
+/-- Opens the name prompt for `op`: a quick-pick input with the accept row. The query starts as
+`query`. When it is not empty, it is selected, so typed text replaces it. -/
 def treeOpPrompt (s : State) (op : TreeOp) (query : String := "") : State :=
   -- a fixed title (the box's rows must not depend on the path's length: the GUI script pins the
   -- accept row's cell); the place goes to the message line
@@ -199,8 +213,8 @@ def treeOpPrompt (s : State) (op : TreeOp) (query : String := "") : State :=
                (.quickPick { q with inputRow? := some (treeOpLabel op.kind) }.refresh) }
   | _ => s
 
-/-- The name a New File… / New Folder… prompt starts with (selected, so typing replaces it; the
-accept row with it is the mouse-only path). -/
+/-- The name with which a New File… or New Folder… prompt starts. It is selected, so typed text
+replaces it. The accept row with it is the path for the mouse only. -/
 def treeNewDefault (isDir : Bool) : String := if isDir then "new-folder" else "new-file.lean"
 
 /-- `New File…` / `New Folder…` in `dir`. -/
@@ -212,18 +226,18 @@ def treeNewPrompt (s : State) (dir : System.FilePath) (isDir : Bool) : State :=
 def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
   s.treeOpPrompt { kind := .rename, path := p } (p.fileName.getD "")
 
-/-- Whether `p` is `under` or below it. -/
+/-- `p` is `under`, or is below it. -/
 def pathUnder (under p : System.FilePath) : Bool :=
   p == under || p.toString.startsWith (under.toString ++ "/")
 
-/-- The tabs of both editor groups that a delete of `p` closes (a file's tab at or below `p`) and
-that hold unsaved changes: their names. -/
+/-- The names of the tabs of both editor groups that a delete of `p` closes, and that hold unsaved
+changes. These are tabs of files at or below `p`. -/
 def dirtyUnder (s : State) (p : System.FilePath) : Array String :=
   (s.allDocs.filter fun d =>
     d.doc.dirty && d.doc.existed && pathUnder p (Path.absOf d.doc.path s.tree.cwd)).map (·.tabName)
 
-/-- VS Code's question for a delete of `p` while `n` tabs under it hold unsaved changes, and its
-detail: the file form, or the folder form with the count. -/
+/-- The question of VS Code for a delete of `p` when `n` tabs under it hold unsaved changes, and its
+detail. This is the form for a file, or the form for a folder with the count. -/
 def dirtyDeleteText (name : String) (isDir : Bool) (n : Nat) : Array String :=
   #[if !isDir then s!"You are deleting {name} with unsaved changes. Do you want to continue?"
     else if n == 1 then
@@ -233,12 +247,14 @@ def dirtyDeleteText (name : String) (isDir : Bool) (n : Nat) : Array String :=
         Do you want to continue?",
     "Your changes will be lost if you don't save them."]
 
-/-- `Delete…` of `p`: VS Code's question, `[Move to Trash] [Cancel]` with a Trash, else the
-permanent delete's `[Delete] [Cancel]`; Cancel selected (VS Code selects the delete). The
-permanent delete's detail is always "This action is irreversible!" (VS Code's for a folder; for a
-file VS Code offers its Undo, which IDEiL does not have). When a tab the delete would close holds
-unsaved changes (`dirtyUnder`), VS Code's question about them takes the place of both
-(`dirtyDeleteText`), with the same buttons; as in VS Code it is the only question asked. -/
+/-- `Delete…` of `p`: the question of VS Code, `[Move to Trash] [Cancel]` with a Trash, or otherwise
+the `[Delete] [Cancel]` of the permanent delete. Cancel is selected (VS Code selects the delete).
+
+* The detail of the permanent delete is always "This action is irreversible!". This is the detail of
+  VS Code for a folder. For a file, VS Code offers its Undo, which IDEiL does not have.
+* A tab that the delete will close can hold unsaved changes (`dirtyUnder`). Then the question of VS
+  Code about them takes the place of both (`dirtyDeleteText`), with the same buttons. As in VS Code,
+  it is the only question. -/
 def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
   let name := p.fileName.getD p.toString
   -- tabs under it with unsaved changes: VS Code's question about them instead (the delete closes
@@ -270,9 +286,9 @@ def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=
           "This action is irreversible!"],
       buttons := #[("Delete", .deletePath p false), ("Cancel", .cancel)], sel := 1 }
 
-/-- The move of `p` to the Trash failed (`err`): VS Code's question, whether to delete it for
-good instead, `[Delete Permanently] [Cancel]` with Cancel selected; nothing is deleted without
-the yes. -/
+/-- The move of `p` to the Trash failed (`err`). This is the question of VS Code, if IDEiL must
+delete it permanently instead: `[Delete Permanently] [Cancel]`, with Cancel selected. Nothing is
+deleted without the yes. -/
 def treeTrashFailedDialog (s : State) (p : System.FilePath) (err : String) : State :=
   let name := p.fileName.getD p.toString
   (s.withMessage s!"Could not move {name} to the Trash: {err}").openDialog
@@ -281,8 +297,8 @@ def treeTrashFailedDialog (s : State) (p : System.FilePath) (err : String) : Sta
                 "This action is irreversible!"],
       buttons := #[("Delete Permanently", .deletePath p false), ("Cancel", .cancel)], sel := 1 }
 
-/-- The permanent delete of `p` failed (`err`): VS Code's answer, the error and `[Retry]
-[Cancel]`, Cancel selected; Retry runs the permanent delete again. -/
+/-- The permanent delete of `p` failed (`err`). This is the answer of VS Code: the error and
+`[Retry] [Cancel]`, with Cancel selected. Retry runs the permanent delete again. -/
 def treeDeleteFailedDialog (s : State) (p : System.FilePath) (err : String) : State :=
   let name := p.fileName.getD p.toString
   (s.withMessage s!"Could not delete {name}: {err}").openDialog
@@ -317,7 +333,7 @@ def treeOpAccept (s : State) : State × Array Cmd :=
         (s.withMessage s!"Renaming to {name}…", #[.io (.renamePath op.path dst)])
   | _, _ => ({ s with treeOp? := none, pickAccepted? := none }, #[])
 
-/-- List `dir` again (and its parent, so a new sibling shows), revealing `reveal?` once the
+/-- Lists `dir` again (and its parent, so that a new sibling shows), and reveals `reveal?` after the
 listing arrives. -/
 def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.FilePath) :
     State × Array Cmd :=
@@ -335,9 +351,12 @@ def treeRelist (s : State) (dir : System.FilePath) (reveal? : Option System.File
   let (s, c2) := if s.scan.isSome then s.requestScan (force := true) else (s, #[])
   (s, c ++ c2)
 
-/-- The shell's answers: a created entry (listed, revealed, a file opened), a renamed one (tabs
-re-pointed with `EditorDoc.withPath`, so none keeps what an engine said of the old name), a
-deleted one (its tabs closed). -/
+/-- The answers of the shell:
+
+* a created entry: it is listed and revealed, and a file opens;
+* a renamed entry: its tabs get the new path with `EditorDoc.withPath`, so no tab keeps what an
+  engine said of the old name;
+* a deleted entry: its tabs close. -/
 def treeMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .pathCreated p isDir ok err =>
@@ -393,7 +412,7 @@ end State
 
 namespace RunTreeOps
 
-/-- The Explorer commands; `none` for the rest. -/
+/-- The Explorer commands, or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   let target := s.treeTarget?
   let noTarget : State × Array Cmd := s.say "No file or folder selected (open a folder, or a file)"

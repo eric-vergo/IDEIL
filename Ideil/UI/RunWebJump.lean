@@ -18,44 +18,66 @@ import Ideil.UI.WebPolicy
 /-!
 # Web tab jumps, the blueprint in a web tab, Reveal in Blueprint
 
-* **Jumps** (`webJump`): a `lean:decl/<Name>` link (percent-decoded) asks
-  `AppJob.findDecl` and goes there; `lean:source/<path>:<line>:<col>` asks `AppJob.findSource`
-  (the path is module-relative: under the root, a package directory beside it or
-  `.lake/packages/*`); a bare `lean:Name` is a `decl`; any other URL says it is not a
-  Lean link. With two editor groups and the web tab focused, the file opens in the other group.
-  A page's link acts only right after a press in that page (`WebGate.admit`, `webTabEvent`).
-* **Open in Scratchpad** (`lean:scratch/<code>`, percent-encoded, at most
-  `Scratch.linkMaxBytes`): the code goes into the Scratchpad's input, newlines kept, and the
-  Scratchpad gets the focus; nothing runs until Enter, which runs it after the last command of
-  the active Lean file (with two groups and the web tab focused, the other group's, as for a
-  jump). The bundled books' code blocks carry these links (`Ideil.Project.BookLinks`).
-* **The toolbar's `Lean`** (`webLean`; the detached window's strip button too): the
-  declarations the page documents, read from the built page (`AppJob.pageDecls`, the
-  `data-lean-decls` anchors, asked when a site page loads): the node the URL's fragment names (a
-  Reveal, a graph link), else every node of the page; one is a jump, several a pick. A page
-  without any (the graph, the index, a page off the site) dims the button (tooltip: no Lean
-  declaration on this page).
-  The links come from the verso-blueprint fork (`docs/design/blueprint.md`); every page
-  gets `<html data-lean-links>` from the native side so they are shown.
-* **Blueprint: Open** (`openSite`): the built site in a web tab, served by the in-process server
-  (`AppJob.serveSite`, `Project.Serve`; one per process, reused). No site yet: build first; the
-  open waits in `State.site.pending?` and `siteKick` (an update hook) sends the serve request once
-  the build ended and the site exists. The terminal shows it in the standalone viewer
-  (`AppJob.viewerOpen`, `ideil-gui --viewer`), else the browser.
-* **Workspace trust**: a folder in restricted mode has no site served or shown. `openSite` (which
-  Blueprint: Open and its variants, Reveal, Ready to Prove and the terminal's viewer all go
-  through) and `buildAndServe` open the trust prompt instead (`State.trustSiteRefused`), keeping
-  the open for after **Trust**; the shell refuses `AppJob.serveSite` too (its answer, the refusal,
-  leads to the same prompt). IDEiL's own manual is served in any mode (`RunHelp`).
-* **Reveal in Blueprint** (`reveal`): the declaration at the cursor (the innermost outline
-  declaration with its namespaces, else the identifier there) → `AppJob.findNode` (the
-  `data-lean-decls` anchors, else the manifest) → the node's page and anchor in the blueprint tab
-  (reused, it loads the node).
-* **Blueprint: Ready to Prove** (`openReady`, the command `blueprintWorkQueue`):
-  `AppJob.findReadyPage` looks for the fork's "Ready to Prove" page (`{blueprint_work_queue}`) in
-  the built site; found → the site opens there (as Reveal does), else a message says the site has
-  none. Not built yet → a message (Blueprint: Build).
-* The viewer's events (terminal): `viewer-jump` jumps, each event asks for the next line.
+**Jumps** (`webJump`):
+
+* A `lean:decl/<Name>` link (percent-decoded) asks `AppJob.findDecl`, and goes there.
+* `lean:source/<path>:<line>:<col>` asks `AppJob.findSource`. The path is relative to the module:
+  under the root, in a package directory next to it, or in `.lake/packages/*`.
+* A bare `lean:Name` is a `decl`.
+* For any other URL, IDEiL says that it is not a Lean link.
+
+With two editor groups and the web tab focused, the file opens in the other group. The link of a
+page acts only immediately after a press in that page (`WebGate.admit`, `webTabEvent`).
+
+**Open in Scratchpad** (`lean:scratch/<code>`, percent-encoded, at most `Scratch.linkMaxBytes`): the
+code goes into the input of the Scratchpad, with its newlines. The Scratchpad gets the focus.
+Nothing runs until Enter. Enter runs it after the last command of the active Lean file. With two
+groups and the web tab focused, this is the file of the other group, as for a jump. The code blocks
+of the bundled books carry these links (`Ideil.Project.BookLinks`).
+
+**The `Lean` of the toolbar** (`webLean`; also the strip button of the detached window): the
+declarations that the page documents. IDEiL reads them from the built page (`AppJob.pageDecls`, the
+`data-lean-decls` anchors, asked for when a site page loads).
+
+* IDEiL uses the node that the fragment of the URL names (a Reveal, a graph link), or otherwise each
+  node of the page.
+* One declaration gives a jump, and more than one give a pick.
+* A page without declarations (the graph, the index, a page outside the site) dims the button
+  (tooltip: no Lean declaration on this page).
+
+The links come from the verso-blueprint fork (`docs/design/blueprint.md`). Each page gets
+`<html data-lean-links>` from the native side, so that they are shown.
+
+**Blueprint: Open** (`openSite`): the built site in a web tab, served by the in-process server
+(`AppJob.serveSite`, `Project.Serve`; one for each process, used again).
+
+* If there is no site yet, IDEiL first builds it. The open waits in `State.site.pending?`.
+  `siteKick` (an update hook) sends the serve request after the build ended and the site exists.
+* The terminal shows the site in the standalone viewer (`AppJob.viewerOpen`, `ideil-gui --viewer`),
+  or otherwise in the browser.
+
+**Workspace trust**: IDEiL serves and shows no site for a folder in restricted mode.
+
+* `openSite` and `buildAndServe` open the trust prompt instead (`State.trustSiteRefused`), and keep
+  the open for after **Trust**. Blueprint: Open and its variants, Reveal, Ready to Prove and the
+  viewer of the terminal all go through `openSite`.
+* The shell also refuses `AppJob.serveSite`. Its answer, the refusal, leads to the same prompt.
+* The own manual of IDEiL is served in any mode (`RunHelp`).
+
+**Reveal in Blueprint** (`reveal`): the declaration at the cursor → `AppJob.findNode` → the page and
+anchor of the node in the blueprint tab. The declaration is the innermost outline declaration with
+its namespaces, otherwise the identifier there. `AppJob.findNode` uses the `data-lean-decls`
+anchors, otherwise the manifest. IDEiL uses the tab again, and it loads the node.
+
+**Blueprint: Ready to Prove** (`openReady`, the command `blueprintWorkQueue`):
+`AppJob.findReadyPage` looks for the "Ready to Prove" page of the fork (`{blueprint_work_queue}`) in
+the built site.
+
+* If it finds the page, the site opens there (as Reveal does). Otherwise, a message says that the
+  site has none.
+* If the site is not built yet, a message names Blueprint: Build.
+
+The events of the viewer (terminal): `viewer-jump` jumps, and each event asks for the next line.
 -/
 
 namespace Ideil.UI
@@ -70,17 +92,17 @@ inductive Jump where
   | decl (name : String)
   /-- `lean:source/<path>:<line>:<col>`: a module-relative source position. -/
   | source (path : String) (line col : Nat)
-  /-- `ideil:source/<path>:<line>:<col>`: a file of IDEiL's own source (the manual's API
-  reference), opened read-only (`Project.OwnSource`). -/
+  /-- `ideil:source/<path>:<line>:<col>`: a file of the own source of IDEiL (the API reference of
+  the manual), opened read-only (`Project.OwnSource`). -/
   | ownSource (path : String) (line col : Nat)
-  /-- `lean:scratch/<code>`: put `code` into the Scratchpad's input (it is not run). -/
+  /-- `lean:scratch/<code>`: puts `code` into the input of the Scratchpad (it does not run). -/
   | scratch (code : String)
-  /-- `lean:help/<topic>`: the manual's page on `topic` (a generated site's link to what its
-  marks mean, `RunHelp.topicPage?`). -/
+  /-- `lean:help/<topic>`: the page of the manual on `topic` (the link of a generated site to what
+  its marks mean, `RunHelp.topicPage?`). -/
   | help (topic : String)
 deriving Repr, BEq, Inhabited
 
-/-- Percent-decoding (UTF-8); the text unchanged when malformed. -/
+/-- Percent-decodes (UTF-8). The text stays unchanged when it is malformed. -/
 def pctDecode (s : String) : String := Id.run do
   let hex (c : Char) : Option Nat :=
     if '0' ≤ c && c ≤ '9' then
@@ -97,8 +119,8 @@ def pctDecode (s : String) : String := Id.run do
     | none => out := out ++ (String.singleton cs[i]!).toUTF8; i := i + 1
   return (String.fromUTF8? out).getD s
 
-/-- `<path>:<line>:<col>` (percent-decoded; the column may be a range `c-d`), as the source
-links write it. -/
+/-- `<path>:<line>:<col>` (percent-decoded), as the source links write it. The column can be a range
+`c-d`. -/
 def sourcePos? (s : String) : Option (String × Nat × Nat) :=
   match (pctDecode s).splitOn ":" |>.reverse with
   | c :: l :: p => match l.toNat?, (c.splitOn "-").headD c |>.toNat? with
@@ -106,9 +128,12 @@ def sourcePos? (s : String) : Option (String × Nat × Nat) :=
     | _, _ => none
   | _ => none
 
-/-- `lean:decl/<Name>`, `lean:source/<path>:<line>:<col>`, `lean:<Name>`,
-`ideil:source/<path>:<line>:<col>`, `lean:scratch/<code>` (code that is empty, longer than
-`Scratch.linkMaxBytes` or not percent-encoded UTF-8 is refused); `none` for any other URL. -/
+/-- Parses these URLs. The value is `none` for any other URL.
+
+* `lean:decl/<Name>`, `lean:source/<path>:<line>:<col>` and `lean:<Name>`;
+* `ideil:source/<path>:<line>:<col>`;
+* `lean:scratch/<code>`. IDEiL refuses code that is empty, longer than `Scratch.linkMaxBytes`, or
+  not percent-encoded UTF-8. -/
 def parse? (url : String) : Option Jump :=
   if url.toLower.startsWith "ideil:source/" then
     (sourcePos? (url.drop 13).toString).map fun (p, l, c) => .ownSource p l c
@@ -141,8 +166,9 @@ def parse? (url : String) : Option Jump :=
     let n := pctDecode rest |>.trimAscii |>.toString
     if n.isEmpty then none else some (.decl n)
 
-/-- The page file of `url` on the site served at `base` (relative to the site's
-directory, `index.html` for a directory URL); `none`: not on that site, or a `..` part. -/
+/-- The page file of `url` on the site served at `base`, relative to the directory of the site
+(`index.html` for a directory URL). The value is `none` when the URL is not on that site, or has a
+`..` part. -/
 def sitePage? (base url : String) : Option String :=
   let base := Path.withSlash base
   let pg := ((WebTab.pageOf url).splitOn "?").headD ""
@@ -151,7 +177,7 @@ def sitePage? (base url : String) : Option String :=
   let rel := if rel.isEmpty || rel.endsWith "/" then rel ++ "index.html" else rel
   if rel.startsWith "/" || (rel.splitOn "/").contains ".." then none else some rel
 
-/-- The message after a page's code went into the Scratchpad. -/
+/-- The message after the code of a page went into the Scratchpad. -/
 def scratchFilledMsg : String :=
   "The code is in the Scratchpad: press its Run button to run it in the active Lean file"
 
@@ -159,7 +185,7 @@ def scratchFilledMsg : String :=
 def noDeclMsg : String :=
   "No Lean declaration on this page (a blueprint node with Lean code has its own Lean link)"
 
-/-- The title of the pick of a page's declarations. -/
+/-- The title of the pick of the declarations of a page. -/
 def pickTitle : String := "Lean declarations on this page"
 
 /-- The message of Ready to Prove on a site without the page. -/
@@ -167,7 +193,7 @@ def noReadyMsg : String :=
   "This blueprint has no Ready to Prove page (sites built with the verso-blueprint fork \
     have one when the blueprint uses {blueprint_work_queue})"
 
-/-- The node URL on site `base` (`http://127.0.0.1:p/`): `page#anchor`, `index.html` dropped. -/
+/-- The node URL on site `base` (`http://127.0.0.1:p/`): `page#anchor`, without `index.html`. -/
 def nodeUrl (base page anchor : String) : String :=
   let page := if page == "index.html" then
     "" else if page.endsWith "/index.html" then (page.dropEnd 10).toString else page
@@ -178,8 +204,8 @@ end RunWebJump
 
 namespace State
 
-/-- The workspace root the blueprint belongs to: the open folder, else three levels above the
-output directory (`<root>/_out/site/html-multi`). -/
+/-- The workspace root to which the blueprint belongs: the open folder, or otherwise three levels
+above the output directory (`<root>/_out/site/html-multi`). -/
 def bpRoot (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let out : System.FilePath := s.blueprint.outDir
@@ -208,12 +234,12 @@ def declFoundMsg (s : State) (name : String) (loc? : Option (System.FilePath × 
 def toOtherGroupForJump (s : State) : State × Array Cmd :=
   if s.isSplit && s.cur.kind.isWeb then s.focusGroup (1 - s.activeGroup) else (s, #[])
 
-/-- Jump to declaration `n` of the project (a `lean:decl/` link, the toolbar's `Lean`). -/
+/-- Jumps to declaration `n` of the project (a `lean:decl/` link, the `Lean` of the toolbar). -/
 def jumpToDecl (s : State) (n : String) : State × Array Cmd :=
   let (s, c) := s.toOtherGroupForJump
   (s.withMessage s!"Looking for {n} in the project…", c.push (.io (.findDecl s.bpRoot n)))
 
-/-- A jump from web tab `id` (or the viewer) to `url` (see the module doc). -/
+/-- A jump to `url` from a web tab (or the viewer). See the module doc. -/
 def webJump (s : State) (url : String) : State × Array Cmd :=
   match RunWebJump.parse? url with
   | some (.decl n) => s.jumpToDecl n
@@ -238,8 +264,8 @@ def webJump (s : State) (url : String) : State × Array Cmd :=
     | none => s.say s!"The manual has no page for: {topic}"
   | none => s.say s!"Not a Lean link: {s.siteShown url}"
 
-/-- `AppMsg.ownSourceFound`: open the file of IDEiL's own source read-only at its line (`root`
-is remembered, so the status bar can say what the tab shows), or say why there is none. -/
+/-- `AppMsg.ownSourceFound`: opens the file of the own source of IDEiL read-only at its line, or
+tells why there is none. IDEiL keeps `root`, so that the status bar can tell what the tab shows. -/
 def ownSourceFoundMsg (s : State) (rel root : String) (loc? : Option (System.FilePath × Nat)) :
     State × Array Cmd :=
   match loc? with
@@ -252,8 +278,8 @@ def ownSourceFoundMsg (s : State) (rel root : String) (loc? : Option (System.Fil
       s.say "IDEiL's source is not available (no Contents/Resources/src, no checkout; IDEIL_SOURCE)"
     else s.say s!"{rel} is not a file of IDEiL's source ({root})"
 
-/-- Ask for the declarations of tab `w`'s page unless they are known; a page that is
-not on the served site documents none. -/
+/-- Asks for the declarations of the page of tab `w`, unless they are known. A page that is not on
+the served site documents none. -/
 def webDeclsAsk (s : State) (w : WebTab) : State × Array Cmd :=
   let page := WebTab.pageOf w.url
   if w.declsPage == page then (s, #[]) else
@@ -263,9 +289,12 @@ def webDeclsAsk (s : State) (w : WebTab) : State × Array Cmd :=
       #[.io (.pageDecls w.id ⟨s.site.dir⟩ rel page)])
   | none => (s.setWebTab { w with decls := #[], declsPage := page, declsWanted := false }, #[])
 
-/-- The toolbar's `Lean` (and the detached window's strip button) on tab `w`: the
-declaration of the node the URL names, else of the page's nodes (one: the jump; several: a pick);
-none: a message (the button is dimmed then). Unknown yet: asked, and the answer acts. -/
+/-- The `Lean` of the toolbar (and the strip button of the detached window) on tab `w`:
+
+* the declaration of the node that the URL names, or otherwise of the nodes of the page (one: the
+  jump; more than one: a pick);
+* none: a message (the button is then dimmed);
+* not known yet: IDEiL asks, and the answer acts. -/
 def webLean (s : State) (w : WebTab) : State × Array Cmd :=
   let page := WebTab.pageOf w.url
   if w.declsPage != page then
@@ -284,9 +313,10 @@ def webLean (s : State) (w : WebTab) : State × Array Cmd :=
               titleOverride? := some RunWebJump.pickTitle } : QuickPickState).refresh
   ({ s with overlay := some (.quickPick q) }, #[])
 
-/-- A build of the served site ended: the tabs `ids` forget the page declarations they read (a
-rebuild can change only the site's manifest, from which a graph page's node declarations are
-read, and leave the page itself as it was) and those on a page of the site ask again. -/
+/-- A build of the served site ended. The tabs `ids` forget the page declarations that they read. A
+rebuild can change only the manifest of the site, and leave the page itself as it was. IDEiL reads
+the node declarations of a graph page from that manifest. The tabs on a page of the site ask again.
+-/
 def webDeclsRefresh (s : State) (ids : Array Nat) : State × Array Cmd := Id.run do
   let mut s := s
   let mut cs : Array Cmd := #[]
@@ -299,7 +329,7 @@ def webDeclsRefresh (s : State) (ids : Array Nat) : State × Array Cmd := Id.run
     cs := cs ++ c
   return (s, cs)
 
-/-- `AppMsg.webDecls`: the page's declarations (dropped when the tab moved on). -/
+/-- `AppMsg.webDecls`: the declarations of the page. They are removed when the tab moved on. -/
 def webDeclsMsg (s : State) (id : Nat) (page : String) (ds : Array (String × Array String)) :
     State × Array Cmd :=
   match s.webTab? id with
@@ -311,9 +341,9 @@ def webDeclsMsg (s : State) (id : Nat) (page : String) (ds : Array (String × Ar
     if w.declsWanted then s.webLean w' else (s, #[])
   | none => (s, #[])
 
-/-- Open the site at `base` (`page#anchor` when revealing): a web tab (reused when one shows
-this site), the terminal's viewer, or the browser; in the first two `o.note?` replaces the
-opening message. -/
+/-- Opens the site at `base` (`page#anchor` for a reveal). This is a web tab (used again when one
+shows this site), the viewer of the terminal, or the browser. In the first two, `o.note?` replaces
+the message of the open. -/
 def openSiteAt (s : State) (base : String) (o : SiteOpen) : State × Array Cmd :=
   let url := match o.reveal? with
     | some (p, a) => RunWebJump.nodeUrl base p a
@@ -327,7 +357,7 @@ def openSiteAt (s : State) (base : String) (o : SiteOpen) : State × Array Cmd :
   | some n => (s.withMessage n, c)
   | none => (s, c)
 
-/-- Serve the built site (or build it first) and open it then. -/
+/-- Serves the built site (or first builds it), and then opens it. -/
 def askSite (s : State) (o : SiteOpen) : State × Array Cmd :=
   let b := s.blueprint
   if b.building then
@@ -341,8 +371,8 @@ def askSite (s : State) (o : SiteOpen) : State × Array Cmd :=
     let (s, cs) := RunBlueprint.startBuild s
     ({ s with site := { s.site with pending? := some o } }, cs)
 
-/-- Blueprint: Open (and Open in Web View / in Browser, Reveal): the site served, else served
-first, else built first. -/
+/-- Blueprint: Open (and Open in Web View, Open in Browser, Reveal). The site is served, or
+otherwise first served, or otherwise first built. -/
 def openSite (s : State) (o : SiteOpen := {}) : State × Array Cmd :=
   let b := s.blueprint
   if !b.detected && b.outDir.isEmpty then s.say "No Verso blueprint in this workspace" else
@@ -358,8 +388,8 @@ def openSite (s : State) (o : SiteOpen := {}) : State × Array Cmd :=
       cs.push (.io (.blueprintCheck s.bpRoot .opened)))
   else (s, cs)
 
-/-- `AppMsg.siteServed`; what the site's record says of its marks (`marks`) is kept with its URL
-(`SiteState.marks`), for the frame line of its tabs (`State.siteNote?`). -/
+/-- `AppMsg.siteServed`. What the record of the site says of its marks (`marks`) is kept with its
+URL (`SiteState.marks`), for the frame line of its tabs (`State.siteNote?`). -/
 def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (err : String)
     (marks : SiteMarks := .unknown "its record was not read") : State × Array Cmd :=
   match url? with
@@ -382,7 +412,8 @@ def siteServedMsg (s : State) (dir : System.FilePath) (url? : Option String) (er
     ({ s with site := { s.site with pending? := none },
               message := s!"Could not serve the blueprint: {err}" }, #[])
 
-/-- Update hook: a blueprint open waiting for a build asks for the server once the build ended. -/
+/-- Update hook: a blueprint open that waits for a build asks for the server after the build ended.
+-/
 def siteKick (s : State) : State × Array Cmd :=
   match s.site.pending? with
   | none => (s, #[])
@@ -397,8 +428,8 @@ def siteKick (s : State) : State × Array Cmd :=
                 message := s!"Blueprint build failed (exit {c}); see the Build panel" }, #[])
     else (s, #[])
 
-/-- The full name of the declaration at the cursor (the outline's innermost declaration with its
-namespaces), else the identifier there. -/
+/-- The full name of the declaration at the cursor (the innermost declaration of the outline with
+its namespaces). Otherwise, this is the identifier there. -/
 def declAtCursor (s : State) : String :=
   let enc := Chrome.enclosingSymbols s.cur.symbols s.buf.cur
   let decl? := enc.reverse.find? fun x => x.kind != "namespace" && x.kind != "section"
@@ -425,8 +456,8 @@ def reveal (s : State) : State × Array Cmd :=
   (s.withMessage s!"Looking for {name} in the blueprint…",
     #[.io (.findNode s.blueprint.outDir name)])
 
-/-- Blueprint: Build and Serve: `vbp build`, and the site served in process (at once
-when it exists, else once the build made it). -/
+/-- Blueprint: Build and Serve. This runs `vbp build`, and serves the site in process: at once when
+the site exists, or otherwise after the build made it. -/
 def buildAndServe (s : State) : State × Array Cmd :=
   if s.siteRefused then s.trustSiteRefused { serveOnly := true } else
   let outDir := s.blueprint.outDir
@@ -438,7 +469,7 @@ def buildAndServe (s : State) : State × Array Cmd :=
       cs.push (.io (.serveSite outDir)))
   else ({ s with site := { s.site with pending? := some { serveOnly := true } } }, cs)
 
-/-- Blueprint: Stop Server: the in-process server (and a `vbp --serve`, if one runs). -/
+/-- Blueprint: Stop Server. This stops the in-process server (and a `vbp --serve`, if one runs). -/
 def stopSite (s : State) : State × Array Cmd :=
   let legacy : Array Cmd := if s.blueprint.serving then #[.blueprint .stop] else #[]
   if s.site.url?.isNone && legacy.isEmpty then s.say RunBlueprint.noServerMsg else
@@ -467,7 +498,7 @@ def readyPageFoundMsg (s : State) (page? : Option String) : State × Array Cmd :
   | some p => s.openSite { reveal? := some (p, "") }
   | none => s.say RunWebJump.noReadyMsg
 
-/-- A click on a web tab's toolbar (the page itself is the native view's). -/
+/-- A click on the toolbar of a web tab (the page itself belongs to the native view). -/
 def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   if !s.cur.kind.isWeb || s.overlay.isSome || s.mode != .normal then none else
   match s.curWeb? with
@@ -486,11 +517,13 @@ def webMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
   | .drag | .release => some (s, #[])
   | _ => none
 
-/-- A jump the gate let through, from web tab `id` (see `webTabEvent`): a page's `lean:` /
-`ideil:` link acts only when the tab's pages may send it (`webLinkRefusal?`, else the message says
-why); a jump from a detached page's window brings the main window to the front, except a fill of
-the Scratchpad, which moves no focus; the strip's `Lean` sends the page's own URL (the page's
-declarations). -/
+/-- A jump that the gate let through, from web tab `id` (see `webTabEvent`):
+
+* A `lean:` or `ideil:` link of a page acts only when the pages of the tab can send it
+  (`webLinkRefusal?`). Otherwise, the message tells why.
+* A jump from the window of a detached page brings the main window to the front. The exception is a
+  fill of the Scratchpad, which moves no focus.
+* The `Lean` of the strip sends the own URL of the page (the declarations of the page). -/
 def webJumpFrom (s : State) (id : Nat) (arg : String) : State × Array Cmd :=
   let w? := s.webTab? id
   let refusal? := if !WebGate.pageLink arg then none else
@@ -506,7 +539,7 @@ def webJumpFrom (s : State) (id : Nat) (arg : String) : State × Array Cmd :=
   let fill := RunWebJump.parse? arg matches some (.scratch _)
   if w?.any (·.detached) && !fill then (s', c.push (.io (.webTabGo id "main"))) else (s', c)
 
-/-- `AppMsg.webEvent kind id arg` for web tabs (`id > 0`) and the terminal's viewer. -/
+/-- `AppMsg.webEvent kind id arg` for web tabs (`id > 0`) and the viewer of the terminal. -/
 def webTabEvent (s : State) (kind : String) (id : Nat) (arg : String) : State × Array Cmd :=
   if kind.startsWith "viewer" then
     let next : Array Cmd := #[.io .viewerNext]
@@ -568,9 +601,10 @@ end State
 
 namespace RunWebJump
 
-/-- Reveal in Blueprint, Blueprint: Open (and its Web View / Browser forms), Build and Serve, Stop
-Server and Ready to Prove; `none` for the rest. It comes before `RunBlueprint.handle` in
-`Command.handlers`, so these take precedence over that file's serve, stop and open. -/
+/-- Reveal in Blueprint, Blueprint: Open (and its Web View and Browser forms), Build and Serve, Stop
+Server and Ready to Prove. The value is `none` for the other commands. The handler comes before
+`RunBlueprint.handle` in `Command.handlers`, so these commands have precedence over the serve, stop
+and open of that file. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .blueprintReveal, s => some s.reveal

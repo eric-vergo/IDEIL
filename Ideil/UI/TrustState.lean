@@ -4,33 +4,41 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Workspace trust: the levels, the subjects of a check and the reducer's view of them
+# Workspace trust: the levels, the subjects of a check and the view of the reducer
 
-The types the trust prompt and banner share with the shell's answers (`AppMsg.trustChecked`), at
-the bottom of the UI core so that `AppMsg`, `State` and the pure policy (`Ideil.UI.TrustPolicy`)
-can all name them.
+The types that the trust prompt and banner share with the answers of the shell
+(`AppMsg.trustChecked`). They are at the bottom of the UI core, so that `AppMsg`, `State` and the
+pure policy (`Ideil.UI.TrustPolicy`) can all name them.
 
 **The level** (`Trust`): `trusted` (a record in the trust store covers the subject), `restricted`
-(trust is on and no record covers it), `unchecked` (trust is switched off).
+(trust is on and no record covers it), or `unchecked` (trust is off).
 
-**The subjects** (`TrustSubject`). A check names the directories whose code would run, which are
-not always the folder that was opened: the Lake workspace's root (its lakefile runs at
-`lake setup-file` and `lake build`), the repository's top (git reads its configuration), or, for a
-Lean file outside any Lake workspace, the file itself. The prompt names these, and **Trust**
-records exactly these (`Ideil.Project.Trust.subjectsOf`, `grant`).
+**The subjects** (`TrustSubject`). A check names the directories whose code will run. These are not
+always the folder that was opened:
 
-**The view** (`TrustView`): whether trust is on in this process, the subjects of the workspace root
-and of the active Lean file as last checked, the subjects already put to the user in this session
-(they are not asked again in it; Esc closes the prompt for this session only, while **Stay
-restricted** is remembered on disk per folder, `TrustSubject.remembered`, and the prompt is not
-shown for that folder again) and the subjects whose banner the user closed. The banner shows while a
-subject of the root or the active file is restricted and its banner is not closed
-(`TrustView.bannerShown`).
+* the root of the Lake workspace (its lakefile runs at `lake setup-file` and `lake build`);
+* the top of the repository (git reads its configuration);
+* for a Lean file outside any Lake workspace, the file itself.
+
+The prompt names these, and **Trust** records exactly these (`Ideil.Project.Trust.subjectsOf`,
+`grant`).
+
+**The view** (`TrustView`) has these values:
+
+* trust is on in this process, or not;
+* the subjects of the workspace root and of the active Lean file, as last checked;
+* the subjects that IDEiL already put to the user in this session. IDEiL does not ask about them
+  again in it. Esc closes the prompt for this session only. **Stay restricted** is remembered on
+  disk for each folder (`TrustSubject.remembered`), and the prompt does not show for that folder
+  again.
+* the subjects whose banner the user closed.
+
+The banner shows when a subject of the root or the active file is restricted, and its banner is not
+closed (`TrustView.bannerShown`).
 
 ## References
 
-* `docs/SECURITY.md` S-1; `docs/design/workspace-trust.md`,
-  `docs/design/workspace-trust.md`.
+* `docs/SECURITY.md` S-1; `docs/design/workspace-trust.md`, `docs/design/workspace-trust.md`.
 -/
 
 namespace Ideil.UI
@@ -67,7 +75,7 @@ end TrustSubjectKind
 
 /-- One subject of a trust check: its canonical path, why it is one, and its level. -/
 structure TrustSubject where
-  /-- The canonical real path (no trailing `/`). -/
+  /-- The canonical real path (no `/` at the end). -/
   path : String
   /-- Why it is a subject. -/
   kind : TrustSubjectKind
@@ -76,9 +84,11 @@ structure TrustSubject where
   /-- The trust records that cover it when it is trusted (its own path, or a folder above it), as
   `Workspace: Manage Trust…` lists them and **Stop Trusting** removes them. -/
   records : Array String := #[]
-  /-- The user chose **Stay restricted** for exactly this path and it was remembered
-  (`Ideil.Project.Trust.remembered`; only for a restricted subject): the prompt is not shown for it
-  by itself, the banner still is, and `Workspace: Manage Trust…` can forget the choice. -/
+  /-- The user chose **Stay restricted** for exactly this path, and IDEiL remembered it
+  (`Ideil.Project.Trust.remembered`; only for a restricted subject).
+
+  * The prompt does not show for it by itself, but the banner still shows.
+  * `Workspace: Manage Trust…` can forget the choice. -/
   remembered : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -96,8 +106,8 @@ end TrustSubject
 structure TrustInfo where
   /-- The path that was checked: a workspace root or a file, as asked. -/
   path : String
-  /-- The subjects whose code would run for it, at most one per path (none: nothing of the
-  folder's runs, as in a folder that is neither a Lake workspace nor in a repository). -/
+  /-- The subjects whose code will run for it, at most one for each path. None means that no code of
+  the folder runs, as in a folder that is not a Lake workspace and not in a repository. -/
   subjects : Array TrustSubject := #[]
 deriving Repr, BEq, Inhabited
 
@@ -112,10 +122,10 @@ def levelOf? (i : TrustInfo) (k : TrustSubjectKind) : Option Trust :=
 
 end TrustInfo
 
-/-- The reducer's view of workspace trust (see the module docstring). -/
+/-- The view of the reducer on workspace trust (see the module docstring). -/
 structure TrustView where
-  /-- Trust is on in this process (`Ideil.Project.Trust.mode` is not `off`, which only the test
-  build's `IDEIL_TRUST=off` makes it); off, nothing is checked. -/
+  /-- Trust is on in this process (`Ideil.Project.Trust.mode` is not `off`, which only
+  `IDEIL_TRUST=off` of the test build makes it). When it is off, nothing is checked. -/
   enabled : Bool := false
   /-- The workspace root the last root check was sent for (`""`: none). -/
   rootAsked : String := ""
@@ -127,7 +137,7 @@ structure TrustView where
   doc? : Option TrustInfo := none
   /-- Subjects already put to the user in this session: not asked again until the next one. -/
   asked : Array String := #[]
-  /-- Subjects whose banner the user closed (for this session). -/
+  /-- The subjects whose banner the user closed (for this session). -/
   hidden : Array String := #[]
   /-- The subjects the open prompt names: what its **Trust** records. -/
   prompting : Array TrustSubject := #[]
@@ -161,8 +171,8 @@ def bannerSubjects (v : TrustView) : Array TrustSubject :=
 /-- The banner is shown. -/
 def bannerShown (v : TrustView) : Bool := !v.bannerSubjects.isEmpty
 
-/-- The level of the workspace's Lake project (`none`: no root answer yet, or the root is in no
-Lake workspace); the blueprint site's trust. -/
+/-- The level of the Lake project of the workspace (`none`: no root answer yet, or the root is in no
+Lake workspace). This is the trust of the blueprint site. -/
 def lakeLevel? (v : TrustView) : Option Trust := v.root?.bind (·.levelOf? .lakeRoot)
 
 end TrustView

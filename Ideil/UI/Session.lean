@@ -10,45 +10,48 @@ import Ideil.UI.FileTree
 import Ideil.UI.Panel
 
 /-!
-# Session restore per project, the reducer side
+# Session restore for each project, the reducer side
 
-* `Session.ofState s`: what would be saved for the workspace root (`none` without a root): the
-  text tabs with a path (not untitled, no load error, not outside the root: `roByWorkspace`),
-  their cursors and scroll and editor group, the active one, the layout and the GUI window's
-  size. A modified tab is saved by path; its
-  content comes from disk when restored (the recovery copy keeps the edits). Diff, theme, Welcome,
-  image and preview tabs are never saved.
-* `State.applySession sess keepActive`: the layout first (session over the UI config; the pane
-  sizes are points, the cells derived: `applySessionPrefs`), then one
-  `Cmd.openFile p (goto := some ⟨line, col⟩)` per tab not already open, the active tab last
-  (`goto` is always set, so the opens are not places in the Back history; a tab already open
-  keeps its cursor). `keepActive`: the active tab stays active (it is re-selected last).
-* `State.sessionKick quitting`: after every event (`State.update`, after `configKick`): a changed
-  session is saved 2 s after it last changed, at once when the events carry `.quit` (the save is
-  put before it). The shell writes synchronously (`App.runCmd`).
-* Triggers (shells): `initialState` restores the root's session itself; `setWorkspace` saves the
-  old root's session and asks `.io (.loadSession root)`; `AppMsg.sessionLoaded` →
-  `sessionLoadedMsg`; `closeWorkspace` saves first; `View: Reopen Session Tabs` re-applies the
-  restored session (`sessionRestored?`, else the last saved one) for the current root.
-* Two editor groups: the session records each tab's group; at startup `splitRestored` rebuilds
-  the split, and on a later restore the first right-group tab to arrive splits the editor
+* `Session.ofState s`: what IDEiL will save for the workspace root (`none` without a root). This is
+  the text tabs with a path (not untitled, no load error, not outside the root: `roByWorkspace`),
+  with their cursors, scroll and editor group. It also has the active tab, the layout and the size
+  of the GUI window. IDEiL saves a modified tab by path, and its content comes from disk at the
+  restore (the recovery copy keeps the edits). IDEiL never saves diff, theme, Welcome, image and
+  preview tabs.
+* `State.applySession sess keepActive`: first the layout (the session over the UI config; the pane
+  sizes are points, and the cells are derived: `applySessionPrefs`). Then one
+  `Cmd.openFile p (goto := some ⟨line, col⟩)` for each tab that is not already open, with the active
+  tab last. `goto` is always set, so the opens are not places in the Back history. A tab that is
+  already open keeps its cursor. With `keepActive`, the active tab stays active (it is selected
+  again last).
+* `State.sessionKick quitting`: after each event (`State.update`, after `configKick`). A changed
+  session is saved 2 s after its last change, or at once when the events carry `.quit` (the save
+  goes before the quit). The shell writes synchronously (`App.runCmd`).
+* The causes of a save or restore (in the shells): `initialState` restores the session of the root
+  itself. `setWorkspace` saves the session of the old root, and asks `.io (.loadSession root)`.
+  `AppMsg.sessionLoaded` → `sessionLoadedMsg`. `closeWorkspace` saves first.
+  `View: Reopen Session Tabs` applies the restored session again (`sessionRestored?`, otherwise the
+  last saved session) for the current root.
+* Two editor groups: the session records the group of each tab. At start-up, `splitRestored` builds
+  the split again. On a later restore, the first tab of the right group to arrive splits the editor
   (`takeSessionGroup`).
 
-The file format is `Ideil/UI/SessionText.lean`.
+The file format is in `Ideil/UI/SessionText.lean`.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core
 
-/-- `PanelTab` names in the session file. -/
+/-- The names of `PanelTab` in the session file. -/
 def panelTabName : PanelTab → String
   | .build => "build" | .problems => "problems" | .references => "references"
   | .terminal => "terminal" | .search => "search" | .audit => "audit"
   | .scratch => "scratch"
   | .sorries => "sorries"
 
-/-- The `PanelTab` a session file names (`panelTabName`'s inverse); `none` for an unknown name. -/
+/-- The `PanelTab` that a session file names (the inverse of `panelTabName`), or `none` for an
+unknown name. -/
 def panelTabOf? : String → Option PanelTab
   | "build" => some .build | "problems" => some .problems | "references" => some .references
   | "terminal" => some .terminal | "search" => some .search | "audit" => some .audit
@@ -67,11 +70,15 @@ end State
 
 namespace State
 
-/-- The pane sizes the session saves, in points (`Session`'s fields): with pixel chrome the panes'
-own points (where one is not known yet, its cells at the window's cell); in the terminal its cells
-at the default editor font's cell (`Session.cellW`). The panel's height only when one was chosen
-(else the panel's own rule); the split as the groups' proportions when known, else as its right
-group's width; neither while the split is at half. -/
+/-- The pane sizes that the session saves, in points (the fields of `Session`):
+
+* With pixel chrome, these are the own points of the panes. When a size is not known yet, IDEiL uses
+  its cells at the cell of the window.
+* In the terminal, these are its cells at the cell of the default editor font (`Session.cellW`).
+* The height of the panel is saved only when the user chose one. Otherwise, the own rule of the
+  panel applies.
+* The split is saved as the proportions of the groups when they are known, or otherwise as the width
+  of its right group. Neither is saved when the split is at half. -/
 def sessionPanes (s : State) : Session → Session := fun sess =>
   let p := s.prefs
   match s.pxGeom with
@@ -106,7 +113,7 @@ def sessionPanes (s : State) : Session → Session := fun sess =>
 
 end State
 
-/-- The session of `s` (module doc); `none` without a workspace root. -/
+/-- The session of `s` (see the module doc), or `none` without a workspace root. -/
 def Session.ofState (s : State) : Option Session :=
   let root := s.tree.root.toString
   if root.isEmpty then none else Id.run do
@@ -134,13 +141,16 @@ def Session.ofState (s : State) : Option Session :=
 
 namespace State
 
-/-- The session's layout over the current one (unset fields keep theirs). The points become the
-panes' sizes and the cells are derived from them: at the window's cell with pixel chrome, at the
-default editor font's cell in the terminal and in a GUI whose window is not known yet (read at
-start, before the first frame). The cell they were derived at is noted, so the first layout at
-another cell size keeps the points and derives the cells again (`syncPanePts`); the cells are
-clamped as the UI config's are. A split with proportions comes back with them (the GUI;
-the terminal, whose split is its right group's width, takes the right group's). -/
+/-- The layout of the session over the current one. Fields that are not set keep their values.
+
+* The points become the sizes of the panes, and the cells are derived from them. With pixel chrome,
+  this uses the cell of the window. In the terminal, it uses the cell of the default editor font. It
+  does so also in a GUI whose window is not known yet (read at start, before the first frame).
+* IDEiL notes the cell from which they were derived. Thus the first layout at another cell size
+  keeps the points, and derives the cells again (`syncPanePts`).
+* The cells are clamped as for the UI config.
+* A split with proportions comes back with them (the GUI). The terminal, whose split is the width of
+  its right group, takes the width of the right group. -/
 def applySessionPrefs (s : State) (sess : Session) : State :=
   let p := s.prefs
   let (cw, ch) := match s.pxGeom with
@@ -176,11 +186,12 @@ def applySessionPrefs (s : State) (sess : Session) : State :=
   let s := { s with windowWant := sess.window }  -- the GUI shell sizes the window
   if sess.infoview.isSome then { s with infoAuto := false } else s
 
-/-- The index of the open tab showing `p` (absolute). -/
+/-- The index of the open tab that shows `p` (absolute). -/
 def tabOfPath? (s : State) (p : String) : Option Nat :=
   s.docs.findIdx? fun d => d.kind == .text && (s.absPath d.doc.path).toString == p
 
-/-- The layout, then the tabs (module doc). `prefs := false` leaves the layout alone. -/
+/-- The layout, then the tabs (see the module doc). With `prefs := false`, the layout does not
+change. -/
 def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool := true) :
     State × Array Cmd :=
   let s := if prefs then s.applySessionPrefs sess else s
@@ -225,8 +236,8 @@ def applySession (s : State) (sess : Session) (keepActive : Bool) (prefs : Bool 
   let last := if keepActive && opens.isEmpty then #[] else last
   (s, opens ++ last)
 
-/-- At startup, the restored tabs in `right` (their paths) form the right editor group (when both
-groups are non-empty; else one group stays); the active tab's group is focused. -/
+/-- At start-up, the restored tabs in `right` (their paths) make the right editor group, when both
+groups are not empty. Otherwise, one group stays. The group of the active tab is focused. -/
 def splitRestored (s : State) (right : Array System.FilePath) : State :=
   if right.isEmpty || s.isSplit then s else
   let isR (d : EditorDoc) := right.contains d.doc.path
@@ -242,14 +253,14 @@ def splitRestored (s : State) (right : Array System.FilePath) : State :=
     { s with docs := l, active := idx l, other? := some { docs := r, active := 0 },
              activeGroup := 0 }
 
-/-- The shell opened `p` (absolute, now the active tab): the first restored
-right-group tab to arrive moves to a new right group (focused, so the rest open there). -/
+/-- The shell opened `p` (absolute, now the active tab). The first restored tab of the right group
+to arrive moves to a new right group, which is focused, so the other tabs open there. -/
 def takeSessionGroup (s : State) (p : String) : State :=
   if s.sessionRight.isEmpty || !s.sessionRight.contains p then s else
   let s := { s with sessionRight := s.sessionRight.erase p }
   if s.isSplit then s else (s.moveTabToOther s.active).1
 
-/-- The shell's `openFile` of `p` (absolute) consumes a restored tab's scroll line. -/
+/-- The `openFile` of the shell for `p` (absolute) uses the scroll line of a restored tab. -/
 def takeSessionScroll (s : State) (p : String) : State :=
   match s.sessionScrolls.findIdx? (·.1 == p) with
   | none => s
@@ -261,7 +272,7 @@ def takeSessionScroll (s : State) (p : String) : State :=
 /-- Milliseconds between the last change of the session and its save. -/
 def sessionDebounceMs : Nat := 2000
 
-/-- The debounced save of the session (`configKick`'s rule over `sessionPending?`). -/
+/-- The debounced save of the session (the rule of `configKick` over `sessionPending?`). -/
 def sessionKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   if !s.sessionOn then (s, #[]) else
   match Session.ofState s with
@@ -281,9 +292,9 @@ def missingMessage (n : Nat) : String :=
   s!"Session: {n} file{if n == 1 then "" else "s"} \
     no longer exist{if n == 1 then "s" else ""}, skipped"
 
-/-- `AppMsg.sessionLoaded`: a session for the current root is applied; the active tab stays when
-it is a file inside the root (an Open File that set the root, `Open as Workspace` on its
-folder), else the session's active tab is selected. -/
+/-- `AppMsg.sessionLoaded`: IDEiL applies a session for the current root. The active tab stays when
+it is a file inside the root (an Open File that set the root, `Open as Workspace` on its folder).
+Otherwise, IDEiL selects the active tab of the session. -/
 def sessionLoadedMsg (s : State) (root : System.FilePath) (sess? : Option Session)
     (missing : Nat) : State × Array Cmd :=
   if Path.normPath root != Path.normPath s.tree.root then (s, #[]) else
@@ -296,12 +307,12 @@ def sessionLoadedMsg (s : State) (root : System.FilePath) (sess? : Option Sessio
       { s with sessionSaved := some sess, sessionRestored? := some sess, sessionPending? := none }
     (s.addMessage (missingMessage missing), c.push .redraw)
 
-/-- `AppMsg.sessionSaved`: quiet when it worked. -/
+/-- `AppMsg.sessionSaved`: no message when the save worked. -/
 def sessionSavedMsg (s : State) (ok : Bool) (path : String) : State × Array Cmd :=
   if ok || path.isEmpty then (s, #[]) else s.say s!"Could not write the session ({path})"
 
-/-- `View: Reopen Session Tabs`: the tabs of the session restored for this root (else the last
-saved one) that are not open come back; the active tab and the layout stay. -/
+/-- `View: Reopen Session Tabs`: the tabs of the session restored for this root (otherwise the last
+saved session) that are not open come back. The active tab and the layout stay. -/
 def restoreSession (s : State) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty then s.say "No folder is open" else
   match s.sessionRestored?.orElse fun _ => s.sessionSaved with
