@@ -4,37 +4,47 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# The terminal's colours
+# The colors of the terminal
 
-In the terminal UI some themes draw with the terminal's own default foreground and background and
-its 16 palette entries, so IDEiL does not know those colours. At start-up the terminal shell asks
-the terminal for them: `OSC 10 ; ?` (the default foreground), `OSC 11 ; ?` (the default background)
-and `OSC 4 ; n ; ?` for `n` from 0 to 15, each ended by ST (`ESC \`), then a Primary Device
-Attributes request (`CSI c`). Terminals answer in order and nearly all of them answer the last
-one, so its answer means that every colour answer that is coming has arrived.
+In the terminal UI, some themes draw with the default foreground and background of the terminal and
+its 16 palette entries. Thus, IDEiL does not know those colors. At start-up, the terminal shell asks
+the terminal for them. It sends these queries, each ended by ST (`ESC \`):
 
-The answers come back on the terminal's input, mixed with what the user types. The input decoder
-(`Ideil.Term.Input`) recognises them and hands them here. The terminal is an untrusted source:
-an answer is at most `maxBody` bytes between `ESC ]` and its terminator (BEL or ST), it is parsed
-strictly (`10;`, `11;` or `4;n;` with `n` below 16, then `rgb:` and three channels of 1 to 4 hex
-digits separated by `/`), and anything else is dropped. An answer can change nothing but the
-stored colours (`Store`), and only while the query window is open (`Window`): from the query until
-the attributes answer or `limitMs`, whichever comes first.
+* `OSC 10 ; ?` (the default foreground);
+* `OSC 11 ; ?` (the default background);
+* `OSC 4 ; n ; ?` for `n` from 0 to 15.
 
-The store is plain data: 18 palette words (`RRGGBBAA`, IDEiL's GUI palette word), the default
-foreground, the default background and the 16 entries in that order, an entry that was not
-answered held as 0 (alpha 0; an answered colour has alpha `0xFF`).
+Then it sends a Primary Device Attributes request (`CSI c`). Terminals answer in order, and almost
+all of them answer the last request. Thus, the answer to the last request means that all the color
+answers are in.
+
+The answers come back on the input of the terminal, mixed with what the user types. The input
+decoder (`Ideil.Term.Input`) finds them and gives them to this module. The terminal is a source that
+IDEiL does not trust:
+
+* an answer is at most `maxBody` bytes between `ESC ]` and its terminator (BEL or ST);
+* the parse is strict: `10;`, `11;` or `4;n;` with `n` below 16, then `rgb:` and three channels of 1
+  to 4 hex digits, separated by `/`;
+* the decoder drops all other text.
+
+An answer can change only the stored colors (`Store`), and only when the query window is open
+(`Window`). The window is open from the query until the attributes answer or `limitMs`, whichever
+comes first.
+
+The store is plain data. It holds 18 palette words (`RRGGBBAA`, the palette word of the IDEiL GUI):
+the default foreground, the default background and the 16 entries, in that order. An entry without
+an answer is 0 (alpha 0). An answered color has alpha `0xFF`.
 -/
 
 namespace Ideil.Term.ColorQuery
 
-/-- How long the query window stays open after the query is sent, in milliseconds. Start-up never
-waits for it: the answers are read by the normal input loop. A quit inside the window waits for
-the rest of it at most, unless the terminal has answered by then (`Window.exitWaitMs`). -/
+/-- How long the query window stays open after the query is sent, in milliseconds. The start-up
+never waits for it, because the normal input loop reads the answers. A quit in the window waits at
+most for the rest of the window, unless the terminal answered before then (`Window.exitWaitMs`). -/
 def limitMs : Nat := 500
 
-/-- The longest OSC body (the bytes between `ESC ]` and the terminator) the decoder keeps; the
-longest colour answer, `4;15;rgb:ffff/ffff/ffff`, is 23 bytes. -/
+/-- The longest OSC body (the bytes between `ESC ]` and the terminator) that the decoder keeps. The
+longest color answer, `4;15;rgb:ffff/ffff/ffff`, is 23 bytes. -/
 def maxBody : Nat := 64
 
 /-- The number of stored colours: the default foreground and background and 16 palette entries. -/
@@ -51,24 +61,24 @@ def query : String := Id.run do
     q := q ++ s!"\x1b]4;{n};?{st}"
   return q ++ "\x1b[c"
 
-/-- What the decoder recognised in the input: a colour answer (store entry `i`, palette word `w`),
-a device attributes answer, or an OSC string that was dropped. -/
+/-- What the decoder found in the input: a color answer (store entry `i`, palette word `w`), a
+device attributes answer, or an OSC string that was dropped. -/
 inductive Reply where
-  /-- A colour answer for store entry `i` (0 foreground, 1 background, `2 + n` palette entry
-  `n`) with palette word `w`. -/
+  /-- A color answer for store entry `i` with palette word `w`. Entry 0 is the foreground, 1 is the
+  background, and `2 + n` is palette entry `n`. -/
   | color (i : Nat) (w : UInt32)
   /-- A device attributes answer (`CSI ? … c` or `CSI > … c`). -/
   | attrs
-  /-- An OSC string that is not a colour answer, or one that is malformed or too long. -/
+  /-- An OSC string that is not a color answer, or that is not well formed, or that is too long. -/
   | dropped
 deriving Repr, BEq, Inhabited
 
 /-! ## The strict parser -/
 
-/-- The outcome of reading a part of an answer: the value and the bytes after it; the input ended
-inside it (`more`); or it does not match (`bad`). -/
+/-- The outcome of the read of a part of an answer. This is the value and the bytes after it, or
+`more` (the input ended in the part), or `bad` (the part does not match). -/
 inductive Res (α : Type) where
-  /-- Read `a`; `rest` follows. -/
+  /-- Reads `a`. `rest` follows. -/
   | ok (a : α) (rest : List UInt8)
   /-- The input ended before the part did. -/
   | more
@@ -89,8 +99,8 @@ def hexVal? (b : UInt8) : Option Nat :=
   else if b ≥ 0x41 && b ≤ 0x46 then some (b.toNat - 0x41 + 10)
   else none
 
-/-- A channel: 1 to 4 hex digits, scaled to 8 bits (`v · 255 / (16ᵈ − 1)`, rounded), ended by
-`stop` (consumed) or, when `stop` is `none`, by the end of the input. -/
+/-- A channel: 1 to 4 hex digits, scaled to 8 bits (`v · 255 / (16ᵈ − 1)`, rounded). The channel
+ends at `stop` (consumed), or at the end of the input when `stop` is `none`. -/
 def channel (stop : Option UInt8) (bs : List UInt8) : Res UInt8 := Id.run do
   let mut v := 0
   let mut d := 0
@@ -154,8 +164,8 @@ def entry (bs : List UInt8) : Res Nat :=
   | 0x34 :: rest => (lit [0x3b] rest).bind fun _ r => (index r).bind fun n r => .ok (2 + n) r
   | _ => .bad
 
-/-- A whole OSC body as a colour answer: the store entry and its palette word (alpha `0xFF`);
-`.more` when `bs` is a proper prefix of an answer; `.bad` otherwise. -/
+/-- A whole OSC body as a color answer: the store entry and its palette word (alpha `0xFF`). The
+result is `.more` when `bs` is a proper prefix of an answer, and `.bad` if not. -/
 def parse (bs : List UInt8) : Res (Nat × UInt32) :=
   (entry bs).bind fun i r =>
   (lit [0x72, 0x67, 0x62, 0x3a] r).bind fun _ r =>  -- `rgb:`
@@ -164,15 +174,15 @@ def parse (bs : List UInt8) : Res (Nat × UInt32) :=
   (channel none r).bind fun blue _ =>
     .ok (i, (red.toUInt32 <<< 24) ||| (green.toUInt32 <<< 16) ||| (blue.toUInt32 <<< 8) ||| 0xFF) []
 
-/-- A terminated OSC body as what the decoder reports: a colour answer, or `dropped`. -/
+/-- A terminated OSC body as what the decoder reports: a color answer, or `dropped`. -/
 def reply (body : List UInt8) : Reply :=
   if body.length > maxBody then .dropped else
   match parse body with
   | .ok (i, w) _ => .color i w
   | _ => .dropped
 
-/-- Whether an unterminated OSC body may still become a colour answer (the decoder keeps it
-across a read timeout then). -/
+/-- An OSC body without a terminator can still become a color answer. (If true, the decoder keeps it
+across a read timeout.) -/
 def isPrefix (body : List UInt8) : Bool :=
   body.length ≤ maxBody && match parse body with
     | .bad => false
@@ -194,38 +204,43 @@ def Store.set (s : Store) (i : Nat) (w : UInt32) : Store :=
 def Store.known (s : Store) : Nat :=
   s.words.foldl (fun n w => if w &&& 0xFF == 0 then n else n + 1) 0
 
-/-- Whether palette word `w` is an answered colour (alpha not 0). -/
+/-- The palette word `w` is an answered color (alpha not 0). -/
 def isKnown (w : UInt32) : Bool := w &&& 0xFF != 0
 
 /-! ## The query window -/
 
 /-- The query window as the terminal shell keeps it. -/
 structure Window where
-  /-- When the query was sent (monotonic milliseconds); `none` when it was not sent. -/
+  /-- The time when the query was sent (monotonic milliseconds). It is `none` when the query was not
+  sent. -/
   sentAt? : Option Nat := none
-  /-- Whether the window was closed: by the attributes answer or by `limitMs`. -/
+  /-- The window is closed, by the attributes answer or by `limitMs`. -/
   closed : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- Whether the window should close at `now`: it is open and the terminal answered the attributes
+/-- The window must close at `now`. That is, it is open, and the terminal answered the attributes
 request or the time limit passed. -/
 def Window.due (w : Window) (now : Nat) (answered : Bool) : Bool :=
   match w.sentAt? with
   | some t => !w.closed && (answered || now ≥ t + limitMs)
   | none => false
 
-/-- How long a quit at `now` waits for outstanding answers before the terminal goes back to
-cooked mode, where a late answer would be echoed to the shell: the rest of the window when the
-query was sent and the attributes answer has not come, else 0. -/
+/-- How long a quit at `now` waits for the answers that did not come yet, before the terminal goes
+back to cooked mode. (In cooked mode, the shell echoes a late answer.) This is the rest of the
+window when the query was sent and the attributes answer did not come. If not, it is 0. -/
 def Window.exitWaitMs (w : Window) (now : Nat) (answered : Bool) : Nat :=
   match w.sentAt? with
   | some t => if answered then 0 else t + limitMs - min now (t + limitMs)
   | none => 0
 
-/-- Whether to ask, from the environment: both ends are a terminal, `IDEIL_TERM_COLORS` is not
-`off`, and no terminal multiplexer is in between (`TMUX`, `STY`, a `TERM` of `screen…` or
-`tmux…`): GNU screen neither forwards nor answers the colour queries, and a multiplexer's answer
-would describe its own idea of the colours, not the terminal's. -/
+/-- IDEiL asks, from the environment. The conditions are:
+
+* both ends are a terminal;
+* `IDEIL_TERM_COLORS` is not `off`;
+* no terminal multiplexer is between them (`TMUX`, `STY`, or a `TERM` of `screen…` or `tmux…`).
+
+GNU screen does not forward or answer the color queries. The answer of a multiplexer describes its
+own idea of the colors, not the colors of the terminal. -/
 def wanted (ttyIn ttyOut : Bool) (setting tmux sty term : Option String) : Bool :=
   let t := term.getD ""
   ttyIn && ttyOut && setting != some "off" && tmux.isNone && sty.isNone &&

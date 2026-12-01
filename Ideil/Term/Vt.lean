@@ -7,19 +7,19 @@ import Ideil.Term.Screen
 /-!
 # VT emulator
 
-A pure xterm-compatible terminal emulator: `VtScreen.feed` consumes the bytes a program writes to
-a pty and updates a cell grid (`Ideil.Term.Cell`), scrollback, cursor, modes, title and the
-replies the program asked for (DSR / DA, read with `takeReplies`). `render off` returns the rows
-to draw, `off` rows scrolled back. The parser is a byte state machine whose state lives in the
-screen, so chunk boundaries never matter (UTF-8 and escape sequences may be split anywhere).
+A pure terminal emulator that is compatible with xterm. `VtScreen.feed` consumes the bytes that a
+program writes to a pty. It updates a cell grid (`Ideil.Term.Cell`), the scrollback, the cursor, the
+modes, the title and the replies that the program asked for (DSR and DA, read with `takeReplies`).
+`render off` returns the rows to draw, with `off` rows scrolled back. The parser is a byte state
+machine whose state is in the screen. Thus, chunk boundaries do not have an effect: UTF-8 and escape
+sequences can be split at any place.
 
-Semantics follow xterm (pyte where the two agree); see
-`docs/design/terminal.md`.
+The semantics follow xterm (and pyte where the two agree). See `docs/design/terminal.md`.
 -/
 
 namespace Ideil.Term
 
-/-- Terminal modes the key encoder needs (DECCKM, bracketed paste). -/
+/-- The terminal modes that the key encoder uses (DECCKM, bracketed paste). -/
 structure TermModes where
   /-- DECCKM: arrows/Home/End as SS3 (`ESC O A`) when unmodified. -/
   appCursor : Bool := false
@@ -41,11 +41,11 @@ inductive PState
   | csi
   /-- In an OSC string (after `ESC ]`). -/
   | osc
-  /-- In an OSC string, after an `ESC` that may begin its `ESC \` terminator. -/
+  /-- In an OSC string, after an `ESC` that can start its `ESC \` terminator. -/
   | oscEsc
-  /-- In a DCS, SOS, PM or APC string, which is consumed without acting. -/
+  /-- In a DCS, SOS, PM or APC string, which the parser consumes and does not act on. -/
   | str
-  /-- In such a string, after an `ESC` that may begin its `ESC \` terminator. -/
+  /-- In such a string, after an `ESC` that can start its `ESC \` terminator. -/
   | strEsc
 deriving Repr, BEq, Inhabited
 
@@ -53,22 +53,23 @@ deriving Repr, BEq, Inhabited
 structure Parser where
   /-- The current parser state. -/
   state : PState := .ground
-  /-- ≤ 16 entries, each saturates at 65535; an empty param is 0. -/
+  /-- At most 16 entries, and each saturates at 65535. An empty parameter is 0. -/
   params : Array Nat := #[]
-  /-- The parameter being read; `none` before its first digit. -/
+  /-- The parameter that the parser reads now. It is `none` before its first digit. -/
   cur : Option Nat := none
   /-- `colon[i]`: param `i` was introduced by `:` (SGR `38:2::r:g:b`). -/
   colon : Array Bool := #[]
-  /-- The param being read was introduced by `:`. -/
+  /-- The parameter that the parser reads now started with `:`. -/
   curColon : Bool := false
-  /-- The lead byte is `?` (a DEC private sequence, e.g. `ESC [ ? 25 h`). -/
+  /-- The lead byte is `?` (a DEC private sequence, for example `ESC [ ? 25 h`). -/
   priv : Bool := false
   /-- The private-parameter lead byte of the sequence (`<`, `=`, `>` or `?`), 0 when there is none.
   -/
   lead : UInt8 := 0
   /-- ≤ 2 intermediates. -/
   inter : Array UInt8 := #[]
-  /-- The sequence overflowed a cap or was malformed: consume it without acting. -/
+  /-- The sequence went over a limit or was not well formed. The parser consumes it and does not act
+  on it. -/
   ignore : Bool := false
   /-- OSC payload, ≤ 4096 bytes kept. -/
   osc : ByteArray := .empty
@@ -84,7 +85,8 @@ structure Cursor where
   col : Nat := 0
   /-- The style new characters are written with. -/
   style : Style := {}
-  /-- DECAWM deferred wrap: the last column was written; the next printable wraps first. -/
+  /-- The DECAWM deferred wrap: the last column was written, and the next printable character wraps
+  first. -/
   wrapPending : Bool := false
   /-- DECOM, saved by DECSC. -/
   origin : Bool := false
@@ -106,7 +108,7 @@ structure Modes where
   cursorVisible : Bool := true
   /-- 2004: bracketed paste. -/
   bracketedPaste : Bool := false
-  /-- Whether the alternate screen is shown. -/
+  /-- The alternate screen is shown. -/
   altScreen : Bool := false
   /-- 0, 1000, 1002 or 1003. -/
   mouse : Nat := 0
@@ -134,13 +136,13 @@ structure VtScreen where
   cur : Cursor := {}
   /-- The cursor saved by DECSC (`ESC 7`) or `CSI s`. -/
   saved : Option Cursor := none
-  /-- The main grid, cursor and saved cursor while the alt screen is shown. -/
+  /-- The main grid, the cursor and the saved cursor when the alternate screen is shown. -/
   mainSaved : Option (Grid × Cursor × Option Cursor) := none
   /-- The first row of the scroll region (0-based). -/
   scrollTop : Nat := 0
   /-- The last row of the scroll region (0-based, inclusive). -/
   scrollBottom : Nat
-  /-- Whether each column is a tab stop. -/
+  /-- For each column, the column is a tab stop. -/
   tabStops : Array Bool
   /-- The terminal modes. -/
   modes : Modes := {}
@@ -151,7 +153,7 @@ structure VtScreen where
   scrollback : Array (Array Cell) := #[]
   /-- The number of scrollback rows kept (0 keeps none). -/
   scrollbackCap : Nat := 2000
-  /-- DSR / DA answers; the owner writes them to the pty. -/
+  /-- DSR and DA answers. The owner writes them to the pty. -/
   pendingReplies : ByteArray := .empty
   /-- The escape-sequence parser. -/
   parser : Parser := {}
@@ -159,7 +161,7 @@ structure VtScreen where
   lastChar : Option Char := none
 deriving Inhabited
 
-/-- An erased cell in erase colour `bg` (BCE). -/
+/-- An erased cell in the erase color `bg` (BCE). -/
 @[inline] def eraseCell (bg : Color) : Cell := { style := { bg } }
 
 /-- A row of `cols` erased cells with background `bg`. -/
@@ -199,7 +201,8 @@ def fitRow (cols : Nat) (row : Array Cell) : Array Cell :=
   else if row.size < cols then row ++ blankRow (cols - row.size)
   else fixRow (row.extract 0 cols)
 
-/-- Write one cell; overwriting half of a wide glyph blanks the other half. -/
+/-- Writes one cell. If the write puts something over half of a wide glyph, the other half becomes
+blank. -/
 @[inline] def putCell (row : Array Cell) (c : Nat) (cell : Cell) : Array Cell :=
   if c < row.size then
     let old := row[c]!
@@ -210,7 +213,7 @@ def fitRow (cols : Nat) (row : Array Cell) : Array Cell :=
     row.set! c cell
   else row
 
-/-- Erase cells `[a, b)` with `cell`, blanking wide-glyph halves cut by the range. -/
+/-- Erases cells `[a, b)` with `cell`. Halves of wide glyphs that the range cuts become blank. -/
 def eraseRange (row : Array Cell) (a b : Nat) (cell : Cell) : Array Cell := Id.run do
   let b := min b row.size
   if a ≥ b then return row
@@ -220,14 +223,15 @@ def eraseRange (row : Array Cell) (a b : Nat) (cell : Cell) : Array Cell := Id.r
   for i in [a:b] do row := row.set! i cell
   return row
 
-/-- Insert `n` copies of `cell` at `c`, shifting the rest right (cells past the edge drop). -/
+/-- Inserts `n` copies of `cell` at `c`, and moves the rest to the right (cells past the edge are
+dropped). -/
 def insertCells (row : Array Cell) (c n : Nat) (cell : Cell) : Array Cell :=
   let w := row.size
   if c ≥ w then row else
   let n := min n (w - c)
   fixRow (row.extract 0 c ++ Array.replicate n cell ++ row.extract c (w - n))
 
-/-- Delete `n` cells at `c`, shifting the rest left and filling the end with `cell`. -/
+/-- Deletes `n` cells at `c`, moves the rest to the left, and fills the end with `cell`. -/
 def deleteCells (row : Array Cell) (c n : Nat) (cell : Cell) : Array Cell :=
   let w := row.size
   if c ≥ w then row else
@@ -237,8 +241,8 @@ def deleteCells (row : Array Cell) (c n : Nat) (cell : Cell) : Array Cell :=
 /-- The length in bytes of the UTF-8 sequence that starts with `lead` (2, 3 or 4). -/
 def utf8Need (lead : UInt8) : Nat := if lead < 0xE0 then 2 else if lead < 0xF0 then 3 else 4
 
-/-- Decode a complete sequence (lead + continuations); overlong, surrogate or out-of-range
-code points become U+FFFD. -/
+/-- Decodes a complete sequence (the lead byte and the continuation bytes). Overlong code points,
+surrogates and code points out of range become U+FFFD. -/
 def utf8Decode (buf : ByteArray) : Char :=
   let n := buf.size
   let b i := (buf.get! i).toNat
@@ -345,20 +349,20 @@ def VtScreen.new (cols rows : Nat) (scrollbackCap : Nat := 2000) : VtScreen :=
 
 namespace VtScreen
 
-/-- The cell used for erasing: blank, in the current background colour (BCE). -/
+/-- The cell for erasure: a blank, in the current background color (BCE). -/
 @[inline] def bce (vt : VtScreen) : Cell := eraseCell vt.cur.style.bg
 
 /-- Apply `f` to row `r`. -/
 @[inline] def modifyRow (vt : VtScreen) (r : Nat) (f : Array Cell → Array Cell) : VtScreen :=
   { vt with grid := vt.grid.modify r f }
 
-/-- Move the cursor (clamped), clearing the pending wrap. -/
+/-- Moves the cursor (clamped), and clears the pending wrap. -/
 @[inline] def goto (vt : VtScreen) (row col : Nat) : VtScreen :=
   { vt with cur := { vt.cur with row := min row (vt.rows - 1), col := min col (vt.cols - 1),
                                  wrapPending := false } }
 
-/-- Append `row` to the scrollback, trimming it to `scrollbackCap` rows (with some slack) when it
-grows. -/
+/-- Appends `row` to the scrollback. When the scrollback grows, the function cuts it to
+`scrollbackCap` rows (with some slack). -/
 def pushScrollback (vt : VtScreen) (row : Array Cell) : VtScreen :=
   if vt.scrollbackCap == 0 then vt else
   let sb := vt.scrollback.push row
@@ -367,7 +371,8 @@ def pushScrollback (vt : VtScreen) (row : Array Cell) : VtScreen :=
     else sb
   { vt with scrollback := sb }
 
-/-- Scroll rows `[top, bot]` up by `n`; dropped rows go to scrollback when `toSb`. -/
+/-- Scrolls rows `[top, bot]` up by `n`. The dropped rows go to the scrollback when `toSb` is true.
+-/
 def scrollUp (vt : VtScreen) (top bot n : Nat) (toSb : Bool := false) : VtScreen := Id.run do
   if top > bot || bot ≥ vt.rows then return vt
   let n := min n (bot + 1 - top)
@@ -381,7 +386,7 @@ def scrollUp (vt : VtScreen) (top bot n : Nat) (toSb : Bool := false) : VtScreen
     g.extract (bot + 1) g.size
   return { vt with grid := g }
 
-/-- Scroll rows `[top, bot]` down by `n` (blank rows appear at `top`). -/
+/-- Scrolls rows `[top, bot]` down by `n` (blank rows come in at `top`). -/
 def scrollDown (vt : VtScreen) (top bot n : Nat) : VtScreen := Id.run do
   if top > bot || bot ≥ vt.rows then return vt
   let n := min n (bot + 1 - top)
@@ -410,9 +415,9 @@ def reverseIndex (vt : VtScreen) : VtScreen :=
   else if vt.cur.row > 0 then { vt with cur.row := vt.cur.row - 1 }
   else vt
 
-/-- Write the printable character `ch` at the cursor, handling DEC graphics, wide glyphs, auto-wrap,
-insert mode and the deferred wrap; zero-width characters are dropped, and so are the
-bidirectional and invisible format characters (`Ideil.Core.Invisible`), as terminals that give
+/-- Writes the printable character `ch` at the cursor. The function handles DEC graphics, wide
+glyphs, auto-wrap, insert mode and the deferred wrap. It drops zero-width characters. It also drops
+the bidirectional and invisible format characters (`Ideil.Core.Invisible`), as terminals that give
 them no width do. -/
 def printChar (vt : VtScreen) (ch : Char) : VtScreen := Id.run do
   let ch := if vt.cur.graphics then decGraphics ch else ch
@@ -463,7 +468,7 @@ def prevTab (vt : VtScreen) (col : Nat) : Nat := Id.run do
     if vt.tabStops.getD i false then best := i
   return best
 
-/-- Execute the C0 control byte `b` (BS, HT, LF/VT/FF, CR); BEL and the others are ignored. -/
+/-- Executes the C0 control byte `b` (BS, HT, LF/VT/FF, CR). BEL and the other bytes are ignored. -/
 def execC0 (vt : VtScreen) (b : UInt8) : VtScreen :=
   match b with
   | 0x07 => vt  -- the bell: nothing to show
@@ -486,16 +491,16 @@ def restoreCursor (vt : VtScreen) : VtScreen :=
   let c := vt.saved.getD {}
   { vt with cur := { c with row := min c.row (vt.rows - 1), col := min c.col (vt.cols - 1) } }
 
-/-- Switch to the alternate screen (a blank grid), keeping the main grid; with `saveCur` the cursor
-is saved first. No effect when it is already shown. -/
+/-- Changes to the alternate screen (a blank grid), and keeps the main grid. With `saveCur`, the
+cursor is saved first. If the alternate screen is already shown, the function does nothing. -/
 def enterAlt (vt : VtScreen) (saveCur : Bool) : VtScreen :=
   if vt.modes.altScreen then vt else
   let vt := if saveCur then vt.saveCursor else vt
   { vt with mainSaved := some (vt.grid, vt.cur, vt.saved), grid := blankGrid vt.cols vt.rows,
             modes.altScreen := true }
 
-/-- Return to the main screen; with `restoreCur` the cursor and saved cursor from entering are
-restored. -/
+/-- Goes back to the main screen. With `restoreCur`, the cursor and the saved cursor from before the
+change are restored. -/
 def leaveAlt (vt : VtScreen) (restoreCur : Bool) : VtScreen :=
   match vt.mainSaved with
   | some (g, c, s) =>
@@ -511,7 +516,7 @@ def fullReset (vt : VtScreen) : VtScreen :=
   { VtScreen.new vt.cols vt.rows vt.scrollbackCap with
     scrollback := vt.scrollback, title := vt.title, pendingReplies := vt.pendingReplies }
 
-/-- Set (`on`) or reset mode number `p`; `priv` says whether the sequence had the `?` lead. Unknown
+/-- Sets (`on`) or resets mode number `p`. `priv` tells if the sequence had the `?` lead. Unknown
 modes are ignored. -/
 def setMode (vt : VtScreen) (priv : Bool) (p : Nat) (on : Bool) : VtScreen :=
   if !priv then
@@ -564,7 +569,7 @@ def eraseLine (vt : VtScreen) (m : Nat) : VtScreen :=
   | 2 => vt.modifyRow vt.cur.row (eraseRange · 0 vt.cols cell)
   | _ => vt
 
-/-- Whether the cursor row is inside the scroll region. -/
+/-- The cursor row is in the scroll region. -/
 def inRegion (vt : VtScreen) : Bool := vt.scrollTop ≤ vt.cur.row && vt.cur.row ≤ vt.scrollBottom
 
 /-- CUP/HVP/VPA row (1-based `p`, origin-aware). -/
@@ -572,8 +577,8 @@ def absRow (vt : VtScreen) (p : Nat) : Nat :=
   let r := p - 1
   if vt.cur.origin then min (vt.scrollTop + r) vt.scrollBottom else min r (vt.rows - 1)
 
-/-- DECSTR: reset modes, the cursor style, the scroll region and the saved cursor, keeping the
-screen contents. -/
+/-- DECSTR: resets the modes, the cursor style, the scroll region and the saved cursor. The contents
+of the screen stay. -/
 def softReset (vt : VtScreen) : VtScreen :=
   { vt with modes := { vt.modes with insert := false, autoWrap := true, cursorVisible := true,
                                      appCursor := false },
@@ -581,8 +586,8 @@ def softReset (vt : VtScreen) : VtScreen :=
                                  wrapPending := false },
             scrollTop := 0, scrollBottom := vt.rows - 1, saved := none }
 
-/-- Execute the collected CSI sequence ending in `final`: cursor movement, erasing, scrolling,
-modes, SGR and the status reports. Unknown sequences are ignored. -/
+/-- Executes the collected CSI sequence that ends in `final`: cursor movement, erase, scroll, modes,
+SGR and the status reports. Unknown sequences are ignored. -/
 def csiDispatch (vt : VtScreen) (final : UInt8) : VtScreen := Id.run do
   let p := vt.parser
   let ps := p.params
@@ -690,8 +695,8 @@ def csiDispatch (vt : VtScreen) (final : UInt8) : VtScreen := Id.run do
   | 't' => return if ps.getD 0 0 == 18 then vt.reply s!"\x1b[8;{vt.rows};{vt.cols}t" else vt
   | _ => return vt
 
-/-- Execute the collected ESC sequence ending in `final` (save and restore cursor, IND, NEL, HTS,
-RI, RIS, charset selection, DECALN). -/
+/-- Executes the collected ESC sequence that ends in `final` (save and restore cursor, IND, NEL,
+HTS, RI, RIS, charset selection, DECALN). -/
 def escDispatch (vt : VtScreen) (final : UInt8) : VtScreen :=
   let inter := vt.parser.inter
   if inter.size > 0 then
@@ -727,14 +732,14 @@ def oscDispatch (vt : VtScreen) : VtScreen := Id.run do
   if num == 0 || num == 2 then return { vt with title := decodeLossy (b.extract (i + 1) b.size) }
   return vt
 
-/-- Move the parser to state `s`, keeping the collected parameters. -/
+/-- Moves the parser to state `s`. The collected parameters stay. -/
 @[inline] def setState (vt : VtScreen) (s : PState) : VtScreen := { vt with parser.state := s }
 
 /-- Enter the escape state with a fresh sequence. -/
 @[inline] def toEscape (vt : VtScreen) : VtScreen :=
   { vt with parser := { state := .escape } }
 
-/-- Return to the ground state, dropping the collected sequence. -/
+/-- Goes back to the ground state, and drops the collected sequence. -/
 @[inline] def toGround (vt : VtScreen) : VtScreen := { vt with parser := {} }
 
 /-- One byte, with no partial UTF-8 pending. -/
@@ -835,15 +840,18 @@ def feed (vt : VtScreen) (b : ByteArray) : VtScreen := Id.run do
   for x in b do vt := vt.step x
   return vt
 
-/-- `g` fitted to `cols` × `rows`: rows padded or cut, missing rows blank. -/
+/-- `g` fitted to `cols` × `rows`. The rows are padded or cut, and new rows are blank. -/
 def resizeGrid (g : Grid) (cols rows : Nat) : Grid :=
   let g := g.map (fitRow cols)
   if g.size ≥ rows then g.extract 0 rows else g ++ Array.replicate (rows - g.size) (blankRow cols)
 
-/-- The main screen's rows follow the cursor as in xterm. Fewer rows: the top
-rows go to scrollback so the cursor row stays the same distance from the bottom (rows below the
-cursor are dropped first); more rows: rows come back from scrollback above the content. The
-alternate screen (full-screen programs redraw) is left anchored top-left. -/
+/-- The rows of the main screen follow the cursor, as in xterm.
+
+* Fewer rows: the top rows go to the scrollback, so the cursor row stays at the same distance from
+  the bottom. The rows below the cursor are dropped first.
+* More rows: rows come back from the scrollback above the content.
+
+The alternate screen stays at the top-left, because full-screen programs draw again. -/
 def resizeRows (vt : VtScreen) (rows : Nat) : VtScreen :=
   if vt.modes.altScreen || rows == vt.rows then vt else
   let shift (d : Int) (c : Cursor) : Cursor := { c with row := (Int.ofNat c.row + d).toNat }
@@ -861,8 +869,9 @@ def resizeRows (vt : VtScreen) (rows : Nat) : VtScreen :=
               scrollback := vt.scrollback.extract 0 (n - pull), cur := shift (pull : Int) vt.cur,
               saved := vt.saved.map (shift (pull : Int)) }
 
-/-- New size; the main screen's rows follow the cursor (`resizeRows`), the alternate
-screen stays anchored top-left, the cursor is clamped, the scroll region and tab stops reset. -/
+/-- Sets a new size. The rows of the main screen follow the cursor (`resizeRows`), and the alternate
+screen stays at the top-left. The cursor is clamped, and the scroll region and the tab stops are
+reset. -/
 def resize (vt : VtScreen) (cols rows : Nat) : VtScreen :=
   let cols := max 1 cols
   let rows := max 1 rows
@@ -877,7 +886,8 @@ def resize (vt : VtScreen) (cols rows : Nat) : VtScreen :=
             scrollBottom := rows - 1,
             tabStops := defaultTabs cols }
 
-/-- The replies waiting for the program (to write to the pty), and the screen with none left. -/
+/-- The replies that the program has not received yet (to write to the pty), and the screen with no
+replies left. -/
 def takeReplies (vt : VtScreen) : VtScreen × ByteArray :=
   ({ vt with pendingReplies := .empty }, vt.pendingReplies)
 
@@ -892,7 +902,8 @@ def render (vt : VtScreen) (off : Nat) : Array (Array Cell) :=
   let sb := (vt.scrollback.extract (n - off) n).map (fitRow vt.cols)
   (sb ++ vt.grid).extract 0 vt.rows
 
-/-- Cursor (row, col) on the rendered grid; none when DECTCEM hid it or the view is scrolled. -/
+/-- The cursor (row, col) on the rendered grid. It is none when DECTCEM hid it or the view is
+scrolled. -/
 def cursorPos? (vt : VtScreen) (off : Nat) : Option (Nat × Nat) :=
   if off > 0 || !vt.modes.cursorVisible then none else some (vt.cur.row, vt.cur.col)
 
@@ -901,7 +912,7 @@ def rowText (vt : VtScreen) (r : Nat) : String :=
   let s := (vt.grid.getD r #[]).foldl (fun acc c => if c.cont then acc else acc.push c.ch) ""
   String.ofList (s.toList.reverse.dropWhile (· == ' ')).reverse
 
-/-- The modes the key encoder needs. -/
+/-- The modes that the key encoder uses. -/
 def termModes (vt : VtScreen) : TermModes :=
   { appCursor := vt.modes.appCursor, bracketedPaste := vt.modes.bracketedPaste }
 

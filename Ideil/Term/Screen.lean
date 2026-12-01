@@ -8,27 +8,27 @@ import Ideil.Term.Width
 /-!
 # Cell grid
 
-A `Screen` is a grid of styled cells. `Screen.diff` computes the runs of cells that differ between
-two frames; `Ideil.Term.Ansi` turns them into escape sequences. A wide glyph (`charWidth = 2`)
-takes its cell and a `cont` cell to its right; zero-width characters are dropped (see
-`docs/design/editor-buffer.md`).
+A `Screen` is a grid of styled cells. `Screen.diff` calculates the runs of cells that are different
+between two frames, and `Ideil.Term.Ansi` changes them into escape sequences. A wide glyph
+(`charWidth = 2`) takes its cell and a `cont` cell to its right. Zero-width characters are dropped
+(see `docs/design/editor-buffer.md`).
 
-The GUI-only parts of a `Screen` (`Deco`, `ImageDraw`, `WebDraw`, `ChromeOp`, `tiles`,
-`cursorPt`) are drawing hints the GUI replays over the cell canvas; the terminal renderer and
+Some parts of a `Screen` are for the GUI only (`Deco`, `ImageDraw`, `WebDraw`, `ChromeOp`, `tiles`,
+`cursorPt`). They are hints that the GUI draws again over the cell canvas. The terminal renderer and
 `Screen.diff` ignore them.
 
 ## References
 
 * `docs/design/chrome.md`: the decorations.
 * `docs/design/pixel-chrome.md`: the pixel chrome.
-* `docs/design/math-renderer.md`: the in-memory formula images.
+* `docs/design/math-renderer.md`: the formula images in memory.
 -/
 
 namespace Ideil.Term
 
-/-- The 8 standard ANSI colours, optionally bright, the terminal default, an xterm
-256-colour index, or 24-bit RGB. `Ansi` quantises `idx`/`rgb` for terminals with fewer
-colours (`Ansi.Caps`). -/
+/-- The 8 standard ANSI colors (optionally bright), the default of the terminal, an index into the
+xterm 256-color palette, or 24-bit RGB. `Ansi` quantizes `idx` and `rgb` for terminals with fewer
+colors (`Ansi.Caps`). -/
 inductive Color where
   /-- The terminal's default foreground or background. -/
   | default
@@ -38,36 +38,36 @@ inductive Color where
   | bright (n : Nat)
   /-- xterm 256-colour index. -/
   | idx (n : Nat)
-  /-- A 24-bit colour. -/
+  /-- A 24-bit color. -/
   | rgb (r g b : UInt8)
 deriving Repr, BEq, Inhabited
 
 namespace Color
-/-- ANSI colour 0. -/
+/-- ANSI color 0. -/
 def black : Color := .std 0
-/-- ANSI colour 1. -/
+/-- ANSI color 1. -/
 def red : Color := .std 1
-/-- ANSI colour 2. -/
+/-- ANSI color 2. -/
 def green : Color := .std 2
-/-- ANSI colour 3. -/
+/-- ANSI color 3. -/
 def yellow : Color := .std 3
-/-- ANSI colour 4. -/
+/-- ANSI color 4. -/
 def blue : Color := .std 4
-/-- ANSI colour 5. -/
+/-- ANSI color 5. -/
 def magenta : Color := .std 5
-/-- ANSI colour 6. -/
+/-- ANSI color 6. -/
 def cyan : Color := .std 6
-/-- ANSI colour 7. -/
+/-- ANSI color 7. -/
 def white : Color := .std 7
-/-- Bright black, the usual dim grey. -/
+/-- Bright black, which is usually a dim gray. -/
 def gray : Color := .bright 0
 end Color
 
 /-- The text attributes of a cell. -/
 structure Style where
-  /-- The foreground colour. -/
+  /-- The foreground color. -/
   fg : Color := .default
-  /-- The background colour. -/
+  /-- The background color. -/
   bg : Color := .default
   /-- Bold. -/
   bold : Bool := false
@@ -113,29 +113,28 @@ inductive Corners
   | top
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only drawing hints in cell units; the terminal ignores them. Lines are 1 pt thick (2 when
+/-- Hints in cell units for the GUI only. The terminal ignores them. Lines are 1 pt thick (2 when
 `thick`). The GUI draws them in window points on top of the cell canvas. -/
 inductive Deco where
   /-- `len` cells of row `row` from column `col`, on the cells' `edge` (`top`/`bottom`). -/
   | hline (row col len : Nat) (edge : Edge) (color : Color) (thick : Bool := false)
   /-- `len` cells of column `col` from row `row`, on the cells' `edge` (`left`/`right`). -/
   | vline (col row len : Nat) (edge : Edge) (color : Color) (thick : Bool := false)
-  /-- The outline of the `w × h` cells at (x, y); `radius` in points. -/
+  /-- The outline of the `w × h` cells at (x, y). `radius` is in points. -/
   | box (x y w h : Nat) (color : Color) (radius : Nat := 0) (corners : Corners := .all)
   /-- A filled rounded rectangle: repaints the corner notches so corners look rounded. -/
   | boxFill (x y w h : Nat) (color : Color) (radius : Nat := 0)
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only: the picture of the image file `path` (the bytes `key` names) drawn over the cell
-canvas inside the cell rectangle
-`x y w h`, centred; `scalePct` 0 = fit with the aspect kept, else percent of its pixel size. The
-terminal ignores it. -/
+/-- GUI only: the picture of the image file `path` (the bytes that `key` names), drawn over the cell
+canvas in the cell rectangle `x y w h`, centered. If `scalePct` is 0, the picture fits the rectangle
+with its aspect kept. If not, it is the percent of its pixel size. The terminal ignores it. -/
 structure ImageDraw where
   /-- The image file. -/
   path : String
-  /-- The picture's key in the GUI's texture cache: the SHA-256 of the bytes the tab's probe
-  read and the format's extension (`ImageInfo.textureKey`); the picture is decoded from those
-  bytes, never from a second read of `path`. -/
+  /-- The key of the picture in the texture cache of the GUI. It is the SHA-256 of the bytes that
+  the probe of the tab read, and the extension of the format (`ImageInfo.textureKey`). The GUI
+  decodes the picture from those bytes, and never from a second read of `path`. -/
   key : String := ""
   /-- The rectangle's left edge (cells, or window points when `pt`). -/
   x : Nat
@@ -145,14 +144,15 @@ structure ImageDraw where
   w : Nat
   /-- The rectangle's height (cells, or window points when `pt`). -/
   h : Nat
-  /-- 0: fit the rectangle with the aspect kept; otherwise the percentage of the pixel size. -/
+  /-- If 0, the picture fits the rectangle with its aspect kept. If not, this is the percentage of
+  the pixel size. -/
   scalePct : Nat := 0
   /-- `x y w h` are window points (the composed layout), not cells. -/
   pt : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only: web tab `id`'s native page covers the cell rectangle `x y w h` this frame (the shell
-turns it into window points); `url` is what a new view loads. The terminal ignores it. -/
+/-- GUI only: the native page of web tab `id` covers the cell rectangle `x y w h` in this frame (the
+shell changes it into window points). `url` is what a new view loads. The terminal ignores it. -/
 structure WebDraw where
   /-- The web tab's id. -/
   id : Nat
@@ -168,14 +168,14 @@ structure WebDraw where
   h : Nat
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only: a drawing op of the pixel chrome, in window points (top-left origin; HiDPI scaling
-is the backend's). Colours carry an `alpha` (255 opaque). The GUI replays the ops after the cells,
-decorations and images; the terminal ignores them.
+/-- GUI only: a draw operation of the pixel chrome, in window points. The origin is at the top-left,
+and the back end does the HiDPI scaling. Colors carry an `alpha` (255 is opaque). The GUI draws the
+ops after the cells, decorations and images. The terminal ignores them.
 
-The sub-point ops (`rule`, `glyph`, `tile`, `shift`, `bitmap`) take signed coordinates in
-hundredths of a point (the unit of `Ideil.UI.UiMetrics`' advances), so a position may be
-fractional or lie left of or above the window; the raylib backend draws them on the nearest device
-pixel. -/
+The sub-point ops (`rule`, `glyph`, `tile`, `shift`, `bitmap`) take signed coordinates in hundredths
+of a point (the unit of the advances of `Ideil.UI.UiMetrics`). Thus, a position can be fractional,
+or to the left of or above the window. The raylib back end draws them on the nearest device pixel.
+-/
 inductive ChromeOp where
   /-- A filled rectangle, corners rounded by `radius` points. -/
   | rect (x y w h : Nat) (color : Color) (radius : Nat := 0) (alpha : Nat := 255)
@@ -184,50 +184,53 @@ inductive ChromeOp where
       (alpha : Nat := 255)
   /-- A line from (x0, y0) to (x1, y1), `thick` points wide (centred on the line). -/
   | line (x0 y0 x1 y1 : Nat) (color : Color) (thick : Nat := 1) (alpha : Nat := 255)
-  /-- `text` in the UI font at em `size` points, its line box's top-left at (x, y) (box height:
-  `UiMetrics.lineBox size`); `weight` ≥ 600 is bold. -/
+  /-- `text` in the UI font at em `size` points. The top-left of its line box is at (x, y), and the
+  box height is `UiMetrics.lineBox size`. A `weight` of 600 or more is bold. -/
   | text (x y : Nat) (text : String) (size : Nat) (color : Color) (weight : Nat := 400)
       (alpha : Nat := 255)
   /-- Codicon `cp` (`Ideil.UI.Codicon`), `size` points square, its top-left at (x, y). -/
   | icon (cp x y size : Nat) (color : Color) (alpha : Nat := 255)
-  /-- Clip the following ops to this rectangle (intersected with the clip in force) until
-  `unclip`. -/
+  /-- Clips the next ops to this rectangle (intersected with the current clip) until `unclip`. -/
   | clip (x y w h : Nat)
-  /-- End the clip started by the matching `clip`. -/
+  /-- Ends the clip that the `clip` of the same pair started. -/
   | unclip
   /-- The cell tiles (`Screen.tiles`) are drawn here: the ops before it go under them (the cards'
   backgrounds), the ops after it over them. Without it every op is over the cells. -/
   | tiles
-  /-- A soft shadow of the rounded rectangle (x, y, w, h, corner `radius`): CSS's
-  `box-shadow: 0 0 blur color` (`blur` points: the Gaussian's 2σ), drawn around and under it. -/
+  /-- A soft shadow of the rounded rectangle (x, y, w, h, corner `radius`), drawn around and under
+  it. It is the same as the CSS `box-shadow: 0 0 blur color`, where `blur` points is 2σ of the
+  Gaussian. -/
   | shadow (x y w h : Nat) (color : Color) (radius blur : Nat) (alpha : Nat := 255)
-  /-- The PNG file `path` stretched into the rectangle (x, y, w, h), mipmapped so a picture of 2ⁿ
-  times the size stays sharp (the Welcome page's logo mark); nothing when it does not load. Unlike
-  `Screen.images` (an image tab's picture, under the chrome) it is drawn in op order. -/
+  /-- The PNG file `path` stretched into the rectangle (x, y, w, h). It is mipmapped, so a picture
+  of 2ⁿ times the size stays sharp (the logo mark of the Welcome page). If the file does not load,
+  nothing is drawn. It is drawn in op order, which is different from `Screen.images` (the picture of
+  an image tab, under the chrome). -/
   | image (path : String) (x y w h : Nat)
-  /-- A filled rectangle at sub-point coordinates: its top-left (x, y) and its size `w × h`, in
-  hundredths of a point (a TeX rule: a fraction bar, a box's border or background). The raylib
-  backend puts each edge on the nearest device pixel and draws a rule of non-zero size at least one
-  device pixel thick, as browsers draw borders. -/
+  /-- A filled rectangle at sub-point coordinates. Its top-left is (x, y) and its size is `w × h`,
+  in hundredths of a point. It is a TeX rule: a fraction bar, or the border or background of a box.
+  The raylib back end puts each edge on the nearest device pixel. It draws a rule whose size is not
+  zero at least one device pixel thick, as browsers draw borders. -/
   | rule (x y : Int) (w h : Nat) (color : Color) (alpha : Nat := 255)
-  /-- One character `ch` of glyph face `face` (`ChromeOp.faceUi`, `faceEditor`, `faceIcons`, or a
-  font file the backend was given, `Backend.glyphFace`) at an em of `size` hundredths of a point,
-  its baseline origin at (x, y) hundredths of a point. `mirror`: reflected in the vertical line
-  through the origin, so its advance runs leftwards (TeX's `\reflectbox`). -/
+  /-- One character `ch` of the glyph face `face`, at an em of `size` hundredths of a point. The
+  face is `ChromeOp.faceUi`, `faceEditor`, `faceIcons`, or a font file that the back end was given
+  (`Backend.glyphFace`). The baseline origin of the character is at (x, y) hundredths of a point. If
+  `mirror` is true, the character is reflected in the vertical line through the origin, so its
+  advance goes to the left (the `\reflectbox` of TeX). -/
   | glyph (x y : Int) (ch : Char) (face size : Nat) (color : Color) (mirror : Bool := false)
       (alpha : Nat := 255)
-  /-- The canvas cells `cols × rows` from (`col`, `row`), their top-left at (x, y) hundredths of a
-  point: a tile of `Screen.tiles` at a sub-point origin. Unlike those it is drawn in op order, so
-  a `clip` in force cuts it and the ops after it are drawn over it. -/
+  /-- The canvas cells `cols × rows` from (`col`, `row`), with their top-left at (x, y) hundredths
+  of a point. This is a tile of `Screen.tiles` at a sub-point origin. Different from those tiles, it
+  is drawn in op order. Thus, the current `clip` cuts it, and the ops after it are drawn over it. -/
   | tile (col row cols rows : Nat) (x y : Int)
-  /-- `op` drawn moved by (`dx`, `dy`) hundredths of a point, as `ChromeOp.translateSub` moves it:
-  a whole-point op at a sub-point or a negative position (`translate` gives it for an op its own
-  fields cannot place). -/
+  /-- `op` drawn moved by (`dx`, `dy`) hundredths of a point, as `ChromeOp.translateSub` moves it.
+  This is a whole-point op at a sub-point position or at a negative position. (`translate` gives it
+  for an op that its own fields cannot place.) -/
   | shift (dx dy : Int) (op : ChromeOp)
-  /-- The mask the backend stores under `key` (`Backend.memPut`: white pixels whose alpha is the
-  coverage of a rendered formula's path), tinted with `color` and drawn at its own pixel size,
-  its top-left at (x, y) hundredths of a point on the nearest device pixel; `w × h` is its size in
-  hundredths of a point. Nothing when the backend does not hold the key. -/
+  /-- The mask that the back end stores under `key` (`Backend.memPut`). The mask has white pixels
+  whose alpha is the coverage of the path of a rendered formula. The op tints the mask with `color`
+  and draws it at its own pixel size, with its top-left at (x, y) hundredths of a point, on the
+  nearest device pixel. `w × h` is its size in hundredths of a point. Nothing is drawn when the back
+  end does not hold the key. -/
   | bitmap (key : String) (x y : Int) (w h : Nat) (color : Color) (alpha : Nat := 255)
 deriving Repr, BEq, Inhabited
 
@@ -239,8 +242,8 @@ def faceUi : Nat := 0
 def faceEditor : Nat := 1
 /-- Glyph face 2: the Codicons (`icon`'s). -/
 def faceIcons : Nat := 2
-/-- The first glyph face a backend loads from a font file (`Backend.glyphFace`); faces up to
-`faceLimit - 1` can be given one, and a face without one draws in the UI font. -/
+/-- The first glyph face that a back end loads from a font file (`Backend.glyphFace`). Faces up to
+`faceLimit - 1` can each be given one. A face without a font file draws in the UI font. -/
 def faceFile : Nat := 3
 /-- One more than the highest glyph face. -/
 def faceLimit : Nat := 32
@@ -250,11 +253,13 @@ def floorPt (v : Int) : Int := v / 100
 /-- `v` hundredths of a point rounded up to whole points. -/
 def ceilPt (v : Int) : Int := -((-v) / 100)
 
-/-- The rectangle `(x0, y0, x1, y1)`, in hundredths of a point, that holds everything `op` draws,
-or `none` for an op without an extent of its own (`clip`, `unclip`, the `tiles` marker, and a
-`tile`, whose size is the backend's cells). It may be larger than the ink, never smaller: a text
-run is taken as at most 2 em a character and 2 em high, a glyph as reaching at most 4 em from its
-origin in every direction. -/
+/-- The rectangle `(x0, y0, x1, y1)`, in hundredths of a point, that holds all that `op` draws. The
+result is `none` for an op without its own extent: `clip`, `unclip`, the `tiles` marker, and a
+`tile`, whose size is the cells of the back end.
+
+The rectangle can be larger than the ink, but never smaller. A text run is taken as at most 2 em for
+each character and 2 em high. A glyph is taken to go at most 4 em from its origin in each direction.
+-/
 def bounds : ChromeOp → Option (Int × Int × Int × Int)
   | .rect x y w h .. | .stroke x y w h .. | .image _ x y w h =>
     some (x * 100, y * 100, (x + w) * 100, (y + h) * 100)
@@ -273,16 +278,16 @@ def bounds : ChromeOp → Option (Int × Int × Int × Int)
   | .shift dx dy op => (bounds op).map fun (x0, y0, x1, y1) => (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
   | .clip .. | .unclip | .tiles | .tile .. => none
 
-/-- Whether `op` certainly draws nothing inside the window: its `bounds` end at or left of the
-window's left edge or at or above its top edge. -/
+/-- `op` certainly draws nothing in the window. That is, its `bounds` end at or to the left of the
+left edge of the window, or at or above its top edge. -/
 def outside (op : ChromeOp) : Bool :=
   match op.bounds with
   | some (_, _, x1, y1) => x1 ≤ 0 || y1 ≤ 0
   | none => false
 
-/-- `op`, a whole-point drawing op (`rect`, `stroke`, `line`, `text`, `icon`, `shadow`, `image`),
-moved by (`dx`, `dy`) whole points in its own fields; `none` when a coordinate would fall below 0,
-and for every other op. -/
+/-- `op`, a whole-point draw op (`rect`, `stroke`, `line`, `text`, `icon`, `shadow`, `image`), moved
+by (`dx`, `dy`) whole points in its own fields. The result is `none` when a coordinate goes below 0,
+and for all other ops. -/
 def movePt (dx dy : Int) : ChromeOp → Option ChromeOp
   | .rect x y w h c r a => do
     let (x, y) ← pt2 x y; return .rect x y w h c r a
@@ -305,14 +310,18 @@ where
     let (x', y') := ((x : Int) + dx, (y : Int) + dy)
     if x' < 0 || y' < 0 then none else some (x'.toNat, y'.toNat)
 
-/-- `op` moved by (`dx`, `dy`) hundredths of a point. An op that then certainly draws nothing in
-the window (`outside`) is dropped (`none`); one partly outside is kept for the window's edge, or
-the `clip` in force, to cut. A `clip` is never dropped (its `unclip` must still match): it is moved
-to the whole points that hold the moved rectangle, cut at the window's top and left edges, and is
-empty when nothing of it is left. `unclip` and the `tiles` marker stay as they are. A whole-point
-op moved by whole points to where its fields can hold it keeps its constructor; otherwise it is
-wrapped in `shift` (a `shift`'s offsets add up, and a total of whole points is unwrapped again when
-the op's fields can hold it). The sub-point ops move in their own fields. -/
+/-- `op` moved by (`dx`, `dy`) hundredths of a point.
+
+* An op that then certainly draws nothing in the window (`outside`) is dropped (`none`). An op that
+  is partly outside is kept, and the edge of the window or the current `clip` cuts it.
+* A `clip` is never dropped, because its `unclip` must still match. It moves to the whole points
+  that hold the moved rectangle, cut at the top and left edges of the window. It is empty when
+  nothing of it is left.
+* `unclip` and the `tiles` marker stay as they are.
+* A whole-point op moved by whole points to a place that its fields can hold keeps its constructor.
+  If not, it is put in a `shift`. The offsets of a `shift` add up, and a total of whole points is
+  taken out of the `shift` again when the fields of the op can hold it.
+* The sub-point ops move in their own fields. -/
 def translateSub (dx dy : Int) : ChromeOp → Option ChromeOp
   | .clip x y w h =>
     let x0 := max 0 (floorPt ((x : Int) * 100 + dx))
@@ -331,43 +340,49 @@ def translateSub (dx dy : Int) : ChromeOp → Option ChromeOp
 where
   /-- `op` unless it is `outside`. -/
   keep (op : ChromeOp) : Option ChromeOp := if op.outside then none else some op
-  /-- `op` drawn moved by (`ox`, `oy`) hundredths of a point: in its own fields when that is whole
-  points it can hold, else in a `shift`; `none` when `outside`. -/
+  /-- `op` drawn moved by (`ox`, `oy`) hundredths of a point. The move is in its own fields when the
+  offset is whole points that the fields can hold. If not, the move is in a `shift`. The result is
+  `none` when the op is `outside`. -/
   place (ox oy : Int) (op : ChromeOp) : Option ChromeOp :=
     if ox == 0 && oy == 0 then keep op
     else
       let moved := if ox % 100 == 0 && oy % 100 == 0 then movePt (ox / 100) (oy / 100) op else none
       keep (moved.getD (.shift ox oy op))
 
-/-- `op` moved by (`dx`, `dy`) whole points (`translateSub`): an op wholly outside the window is
-dropped, one partly outside is kept for the clip to cut. -/
+/-- `op` moved by (`dx`, `dy`) whole points (`translateSub`). An op that is fully outside the window
+is dropped. An op that is partly outside is kept, and the clip cuts it. -/
 def translate (dx dy : Int) (op : ChromeOp) : Option ChromeOp :=
   translateSub (dx * 100) (dy * 100) op
 
-/-- The op under a chain of `shift`s and their total offset in hundredths of a point (`(0, 0, op)`
-for an op that is not a `shift`). -/
+/-- The op under a chain of `shift`s, and their total offset in hundredths of a point. The result is
+`(0, 0, op)` for an op that is not a `shift`. -/
 def unshift : ChromeOp → Int × Int × ChromeOp
   | .shift dx dy op => let (a, b, o) := unshift op; (a + dx, b + dy, o)
   | op => (0, 0, op)
 
-/-- Whether `op` is a whole-point drawing op, the kind a backend draws moved by a `shift`
-(`Backend.shiftPx`); the others are moved in their own fields (`translateSub`). -/
+/-- `op` is a whole-point draw op, the kind that a back end draws moved by a `shift`
+(`Backend.shiftPx`). The other ops move in their own fields (`translateSub`). -/
 def wholePt : ChromeOp → Bool
   | .rect .. | .stroke .. | .line .. | .text .. | .icon .. | .shadow .. | .image .. => true
   | _ => false
 
-/-- The bound sub-point coordinates are kept within on their way to a back end that stores them as
-signed 32-bit words (`fitSub`): 2^30 hundredths of a point, more than ten million points, far
-outside any window, and with room under the word's limit for an op's extent past its origin. -/
+/-- The limit for sub-point coordinates on their way to a back end that stores them as signed 32-bit
+words (`fitSub`). It is 2^30 hundredths of a point, more than ten million points. This is far
+outside all windows, and leaves space under the limit of the word for the extent of an op past its
+origin. -/
 def subBound : Int := 1073741824
 
-/-- `op` with its sub-point coordinates (a rule, a glyph, a block of cells, a mask, and a `shift`'s
-offsets) where a signed 32-bit word holds them: a rule cut to `subBound` on each side (`none` when
-nothing of it is left), any other op whose origin, size or offset lies past the bound dropped
-(`none`). Such an op draws nothing in any window, and a coordinate past the word's range would wrap
-and land inside it (a formula's kern of millions of points from an opened file). Every other op is
-kept as it is. Applied to each op before it is handed to the back end, and to a sub-point op again
-once a `shift` moved it in its own fields (`IdeilGui.drawChrome`). -/
+/-- `op` with its sub-point coordinates in the range that a signed 32-bit word holds. These
+coordinates are those of a rule, a glyph, a block of cells, a mask, and the offsets of a `shift`.
+
+* A rule is cut to `subBound` on each side (`none` when nothing of it is left).
+* A different op whose origin, size or offset is past the limit is dropped (`none`). Such an op
+  draws nothing in any window. A coordinate past the range of the word wraps, and then lands in the
+  window. (An example is the kern of a formula of millions of points from an opened file.)
+* All other ops stay as they are.
+
+This function applies to each op before the op goes to the back end. It applies again to a sub-point
+op after a `shift` moved it in its own fields (`IdeilGui.drawChrome`). -/
 def fitSub (op : ChromeOp) : Option ChromeOp :=
   let b := subBound
   let inB (v : Int) : Bool := -b ≤ v && v ≤ b
@@ -383,9 +398,9 @@ def fitSub (op : ChromeOp) : Option ChromeOp :=
   | .shift .. => let (dx, dy, _) := unshift op; if inB dx && inB dy then some op else none
   | _ => some op
 
-/-- The entries `op` takes in the GUI's op store (`IdeilGui.drawChrome`): a whole-point op under a
-`shift` two (the move, then the op), any other op one (a sub-point op under a `shift` is moved in
-its own fields), a bare `shift` none. -/
+/-- The number of entries that `op` takes in the op store of the GUI (`IdeilGui.drawChrome`). A
+whole-point op under a `shift` takes two (the move, then the op). Each other op takes one (a
+sub-point op under a `shift` moves in its own fields). A `shift` alone takes none. -/
 def storeEntries (op : ChromeOp) : Nat :=
   match unshift op with
   | (_, _, .shift ..) => 0
@@ -394,10 +409,10 @@ def storeEntries (op : ChromeOp) : Nat :=
 
 end ChromeOp
 
-/-- GUI-only: a path of a rendered formula to fill into a mask before the frame is drawn (the
-shell rasterises it, `Ideil.Core.PathFill`, and stores it as `key`, which a `ChromeOp.bitmap`
-draws). Lengths are device pixels: the mask is `w × h` pixels, and the path's viewport lies at
-(`vx`, `vy`) in it, `vw × vh` pixels. -/
+/-- GUI only: a path of a rendered formula to fill into a mask before the frame is drawn. The shell
+rasterizes it (`Ideil.Core.PathFill`) and stores it as `key`, which a `ChromeOp.bitmap` draws.
+Lengths are device pixels. The mask is `w × h` pixels, and the viewport of the path is at (`vx`,
+`vy`) in it, `vw × vh` pixels. -/
 structure MaskSpec where
   /-- The key the mask is stored under (it names every value below). -/
   key : String
@@ -419,20 +434,27 @@ structure MaskSpec where
   vw : Float
   /-- The viewport's height, in device pixels. -/
   vh : Float
-  /-- Drawn reflected within the viewport (TeX's `\reflectbox`). -/
+  /-- Drawn reflected in the viewport (the `\reflectbox` of TeX). -/
   mirror : Bool := false
   /-- The backing scale it is drawn at, in percent. -/
   dpi : Nat := 100
 deriving Repr, BEq, Inhabited
 
-/-- GUI-only: a formula laid out by the TeX renderer, drawn in the cell rectangle `x y w h`
-(`place` 1 inline on the row's text baseline, centred in its cells, 5 flush right, 9 flush left;
-2 a display block at the left, centred vertically) and cut at `clip` (cells). A display block
-whose top rows are scrolled out of its pane is drawn with `y` its first shown row and `above` the
-rows of its rectangle over `y`: it is placed as in the whole rectangle, rows `y - above` to
-`y + h`, and only what `clip` shows of it is drawn. `ops` draw it with its baseline origin at
-(0, 0), in hundredths of a point; an op in the colour `Color.default` takes `color`. The GUI places
-it (`Ideil.UI.PxFrame`); the terminal ignores it. -/
+/-- GUI only: a formula laid out by the TeX renderer, drawn in the cell rectangle `x y w h` and cut
+at `clip` (cells). The values of `place` are these:
+
+* 1: inline on the text baseline of the row, centered in its cells;
+* 5: flush right;
+* 9: flush left;
+* 2: a display block at the left, centered vertically.
+
+A display block whose top rows are scrolled out of its pane is drawn with `y` as its first shown
+row, and `above` as the rows of its rectangle over `y`. It is placed as in the whole rectangle, rows
+`y - above` to `y + h`, and only the part that `clip` shows is drawn.
+
+`ops` draw the formula with its baseline origin at (0, 0), in hundredths of a point. An op in the
+color `Color.default` takes `color`. The GUI places the formula (`Ideil.UI.PxFrame`). The terminal
+ignores it. -/
 structure FormulaDraw where
   /-- The rectangle's left column. -/
   x : Nat
@@ -445,7 +467,7 @@ structure FormulaDraw where
   /-- How the formula sits in the rectangle: 1, 5, 9 inline (centred, flush right, flush left), 2 a
   display block. -/
   place : Nat := 1
-  /-- The rectangle the drawing is clipped to, in cells. -/
+  /-- The rectangle that the drawing is clipped to, in cells. -/
   clip : Option (Nat × Nat × Nat × Nat) := none
   /-- The advance width, in hundredths of a point. -/
   width : Nat := 0
@@ -453,22 +475,22 @@ structure FormulaDraw where
   ascent : Nat := 0
   /-- The extent below the baseline, in hundredths of a point. -/
   descent : Nat := 0
-  /-- The drawing ops, from the baseline origin. -/
+  /-- The draw ops, from the baseline origin. -/
   ops : Array ChromeOp := #[]
   /-- The masks the `bitmap` ops among `ops` draw. -/
   masks : Array MaskSpec := #[]
-  /-- The ink: the colour of the ops in `Color.default`. -/
+  /-- The ink: the color of the ops in `Color.default`. -/
   color : Color := .default
-  /-- The characters of its glyphs that their faces do not have and whose advance the shell has
-  not measured yet, as (face name, character): the shell measures them in the font that draws
-  them (`IdeilGui.Backend.glyphAdvance`) and lays the formula out again before the frame. -/
+  /-- The characters of its glyphs that their faces do not have and whose advance the shell did not
+  measure yet, as (face name, character). The shell measures them in the font that draws them
+  (`IdeilGui.Backend.glyphAdvance`). Then it lays out the formula again before the frame. -/
   wants : Array (String × Char) := #[]
-  /-- The rows of the rectangle above `y`, scrolled out of the pane (a display block, `place` 2):
-  the rectangle is rows `y - above` to `y + h`. -/
+  /-- The rows of the rectangle above `y`, scrolled out of the pane (a display block, `place` 2).
+  The rectangle is rows `y - above` to `y + h`. -/
   above : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- A frame: a grid of cells, the cursor, and the GUI-only drawing hints. -/
+/-- A frame: a grid of cells, the cursor, and the hints for the GUI only. -/
 structure Screen where
   /-- The width in cells. -/
   cols : Nat
@@ -478,7 +500,7 @@ structure Screen where
   cells : Array (Array Cell)
   /-- Cursor as (row, col), or `none` to hide it. -/
   cursor : Option (Nat × Nat) := none
-  /-- GUI decorations; `Screen.diff` and `Ansi` ignore them. -/
+  /-- GUI decorations. `Screen.diff` and `Ansi` ignore them. -/
   decos : Array Deco := #[]
   /-- GUI images, drawn over the cells after the decorations. -/
   images : Array ImageDraw := #[]
@@ -486,23 +508,24 @@ structure Screen where
   webs : Array WebDraw := #[]
   /-- The pixel chrome (GUI), drawn over everything but the cursor. -/
   chrome : Array ChromeOp := #[]
-  /-- (GUI) The canvas drawn tile by tile, 6 numbers each: the source cells (col, row, cols, rows)
-  and the window point of their top-left corner; empty: the whole canvas at the origin. -/
+  /-- (GUI) The canvas drawn tile by tile, with 6 numbers for each tile: the source cells (col, row,
+  cols, rows) and the window point of their top-left corner. If it is empty, the whole canvas is
+  drawn at the origin. -/
   tiles : Array Nat := #[]
-  /-- (GUI) The cursor at a window point (top-left), replacing `cursor`'s cell. -/
+  /-- (GUI) The cursor at a window point (top-left). It replaces the cell of `cursor`. -/
   cursorPt : Option (Nat × Nat) := none
-  /-- (GUI) Cells written into the canvas over the grid's own, every frame: `(row, col, cells)`
-  from column `col` of canvas row `row`, a row the window does not show from the grid (an editor
-  scrolled by part of a row shows the line after its text from there). Not part of the grid:
-  `diff`, the terminal and the probe ignore them. -/
+  /-- (GUI) Cells written into the canvas over the cells of the grid, in each frame. Each entry
+  `(row, col, cells)` starts at column `col` of canvas row `row`, a row that the window does not
+  show from the grid. (An editor scrolled by part of a row shows the line after its text from
+  there.) These cells are not part of the grid. `diff`, the terminal and the probe ignore them. -/
   extra : Array (Nat × Nat × Array Cell) := #[]
-  /-- (GUI) The formulas the TeX renderer laid out, drawn over the cells where the frame places
-  them (`Ideil.UI.PxFrame.screen` turns them into chrome ops, keeping their masks here for the
-  shell). The terminal ignores them. -/
+  /-- (GUI) The formulas that the TeX renderer laid out. They are drawn over the cells where the
+  frame places them. `Ideil.UI.PxFrame.screen` changes them into chrome ops, and keeps their masks
+  here for the shell. The terminal ignores them. -/
   formulas : Array FormulaDraw := #[]
-  /-- (GUI) The formulas `Ideil.UI.PxFrame.screen` left out of the composed frame so that it fits
-  the GUI's op store with all of its chrome (0 unless a frame holds hundreds of thousands of
-  formula ops); the probe's `store` reports it. -/
+  /-- (GUI) The number of formulas that `Ideil.UI.PxFrame.screen` did not put in the composed frame,
+  so that the frame fits the op store of the GUI with all of its chrome. It is 0 unless a frame
+  holds hundreds of thousands of formula ops. The `store` of the probe reports it. -/
   formulasCut : Nat := 0
 deriving Inhabited
 
@@ -512,12 +535,12 @@ namespace Screen
 def blank (cols rows : Nat) : Screen :=
   { cols, rows, cells := Array.replicate rows (Array.replicate cols Cell.blank) }
 
-/-- The cell at row `r`, column `c` (0-based); a blank outside the grid. -/
+/-- The cell at row `r`, column `c` (0-based). It is a blank outside the grid. -/
 def get (s : Screen) (r c : Nat) : Cell := (s.cells.getD r #[]).getD c Cell.blank
 
-/-- Set one cell; out-of-range writes are ignored. Overwriting half of a wide glyph with
-something else blanks the other half (keeping its style), so the grid never holds a
-glyph without its continuation or a stray continuation. -/
+/-- Sets one cell. Writes out of range are ignored. If the write puts something else over half of a
+wide glyph, the other half becomes blank (with its style kept). Thus, the grid never holds a glyph
+without its continuation, or a continuation without its glyph. -/
 def set (s : Screen) (r c : Nat) (cell : Cell) : Screen := Id.run do
   let some row := s.cells[r]? | return s
   if c ≥ row.size then return s
@@ -535,44 +558,53 @@ def set (s : Screen) (r c : Nat) (cell : Cell) : Screen := Id.run do
     row := row.set! (c + 1) { ch := ' ', style := row[c + 1]!.style }
   return { s with cells := cells.set! r (row.set! c cell) }
 
-/-- The character a cell shows for `ch`: a C0 control or DEL as its control picture (`␇`, `␛`,
-`␡`; a tab as a blank: `Ideil.Core.Invisible.controlShown`), a C1 control (U+0080–U+009F) as
-U+FFFD, a bidirectional or invisible character as its marker (`Ideil.Core.Invisible.markerOf`),
-anything else as itself. No character it returns is a control or changes the direction of the
-text, and none of the marked characters shows as a plain blank or as nothing. -/
+/-- The character that a cell shows for `ch`:
+
+* a C0 control or DEL shows as its control picture (`␇`, `␛`, `␡`), and a tab shows as a blank
+  (`Ideil.Core.Invisible.controlShown`);
+* a C1 control (U+0080–U+009F) shows as U+FFFD;
+* a bidirectional or invisible character shows as its marker (`Ideil.Core.Invisible.markerOf`);
+* all other characters show as themselves.
+
+No character that the function returns is a control or changes the direction of the text. None of
+the marked characters shows as a plain blank or as nothing. -/
 def safeChar (ch : Char) : Char :=
   if ch.toNat < 0x20 || ch.toNat == 0x7f then Ideil.Core.Invisible.controlShown ch
   else if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 then '\uFFFD'
   else Ideil.Core.Invisible.markerOf ch
 
-/-- The character an editor cell of the GUI shows for `ch`: as `safeChar`, except that a C1 control
-other than U+0085 (NEL, a line break elsewhere) is drawn as the font draws it, as VS Code's editor
-draws them; U+0085 shows as U+FFFD, as there. Never for a terminal: written to one, a C1 control is
-a control sequence, so the terminal UI's cells keep `safeChar`. Bidirectional and invisible
-characters are marked as by `safeChar`. -/
+/-- The character that an editor cell of the GUI shows for `ch`. It is as `safeChar`, but a C1
+control other than U+0085 is drawn as the font draws it, as the editor of VS Code draws them.
+(U+0085 is NEL, a line break in other places.) U+0085 shows as U+FFFD, as in VS Code. Never use this
+for a terminal, because a C1 control written to a terminal is a control sequence. Thus, the cells of
+the terminal UI keep `safeChar`. Bidirectional and invisible characters get a marker, as with
+`safeChar`. -/
 def guiCellChar (ch : Char) : Char :=
   if 0x80 ≤ ch.toNat && ch.toNat < 0xa0 && ch.toNat != 0x85 then ch else safeChar ch
 
-/-- The character a text drawn in a proportional font shows for `ch`: as a cell does (`safeChar`),
-and a space other than U+0020 (`Ideil.Core.Invisible.isOtherSpace`) as `␣`, where a hair or thin
-space would be a point wide and one name would read as another. -/
+/-- The character that a text drawn in a proportional font shows for `ch`. It is the same as for a
+cell (`safeChar`), but a space other than U+0020 (`Ideil.Core.Invisible.isOtherSpace`) shows as `␣`.
+In such a font, a hair space or a thin space is one point wide, and one name can read as a different
+name. -/
 def safeTextChar (ch : Char) : Char :=
   if Ideil.Core.Invisible.isOtherSpace ch then Ideil.Core.Invisible.spaceMarker else safeChar ch
 
-/-- `text` with every character as `safeTextChar` shows it: what the GUI draws for a text outside
-the cells (the pixel chrome's `ChromeOp.text`, the window's title), so a file name or another
-untrusted text holding a bidirectional control or an invisible character shows the same marker
-there as in the editor and the terminal, and a space other than U+0020 shows as `␣`. A text
-without such characters is unchanged. -/
+/-- `text` with each character as `safeTextChar` shows it. The GUI draws this for a text outside the
+cells (the `ChromeOp.text` of the pixel chrome, and the title of the window). Thus, a file name or a
+different text that IDEiL does not trust shows a bidirectional control or an invisible character
+with the same marker as in the editor and the terminal. A space other than U+0020 shows as `␣`. A
+text without such characters does not change. -/
 def safeText (text : String) : String := text.map safeTextChar
 
-/-- Write `text` at (r, c) with `style`, clipped to `maxCols` cells and the screen edge.
-Characters go through `safeChar` (a C0 control or DEL as its control picture, a tab as a blank, a
-C1 control as U+FFFD, a bidirectional or invisible character as its marker). Each character
-advances by `charWidth`: a wide glyph is followed by a continuation cell, zero-width characters
-are dropped, and a wide glyph that would not fit before the limit is written as a space. Only
-the characters written are read (an iterator over the text, not a list of all of it), so a row
-that shows the start of a very long text costs what a short one costs. -/
+/-- Writes `text` at (r, c) with `style`, clipped to `maxCols` cells and the edge of the screen.
+
+* Characters go through `safeChar`. A C0 control or DEL shows as its control picture, a tab as a
+  blank, a C1 control as U+FFFD, and a bidirectional or invisible character as its marker.
+* Each character advances by `charWidth`. A continuation cell follows a wide glyph, and zero-width
+  characters are dropped. A wide glyph that does not fit before the limit is written as a space.
+
+The function reads only the characters that it writes (with an iterator over the text, not a list of
+all of it). Thus, a row that shows the start of a very long text costs the same as a short text. -/
 def putStr (s : Screen) (r c : Nat) (text : String) (style : Style := {})
     (maxCols : Nat := 100000) : Screen := Id.run do
   let mut s := s
@@ -594,7 +626,7 @@ def putStr (s : Screen) (r c : Nat) (text : String) (style : Style := {})
     col := col + w
   return s
 
-/-- Fill `n` cells of row `r` starting at `c`. -/
+/-- Fills `n` cells of row `r` from `c`. -/
 def fill (s : Screen) (r c n : Nat) (cell : Cell) : Screen := Id.run do
   let mut s := s
   for i in [0:n] do s := s.set r (c + i) cell
@@ -605,8 +637,8 @@ def modifyStyle (s : Screen) (r c : Nat) (f : Style → Style) : Screen :=
   let cell := s.get r c
   s.set r c { cell with style := f cell.style }
 
-/-- Plain text of a row (for tests and debugging); continuation cells are skipped, so a
-wide glyph appears once. -/
+/-- The plain text of a row (for tests and for debugging). Continuation cells are skipped, so a wide
+glyph shows one time. -/
 def rowText (s : Screen) (r : Nat) : String :=
   String.ofList (((s.cells.getD r #[]).toList.filter (!·.cont)).map (·.ch))
 
@@ -614,7 +646,7 @@ end Screen
 
 /-- One screen update. -/
 inductive Update where
-  /-- Write `cells` starting at (row, col). `eol` means: then clear to end of line. -/
+  /-- Writes `cells` from (row, col). `eol` means: then clear to the end of the line. -/
   | run (row col : Nat) (cells : Array Cell) (eol : Bool)
 deriving Repr, Inhabited
 
@@ -655,7 +687,7 @@ def rowFull (r : Nat) (row : Array Cell) : Update := Id.run do
   -- No EL after a full-width row: at the pending-wrap position EL would erase the last cell.
   return .run r 0 (row.extract 0 last) (last < row.size)
 
-/-- Updates turning `old` into `new`. Dimension changes repaint everything. -/
+/-- The updates that change `old` into `new`. A change of dimensions paints everything again. -/
 def diff (old new : Screen) : Array Update :=
   if old.cols != new.cols || old.rows != new.rows then
     (Array.range new.rows).map fun r => rowFull r (new.cells.getD r #[])
@@ -665,7 +697,7 @@ def diff (old new : Screen) : Array Update :=
       out := out ++ rowDiff r (old.cells.getD r #[]) (new.cells.getD r #[])
     return out
 
-/-- Updates repainting every row. -/
+/-- The updates that paint each row again. -/
 def full (new : Screen) : Array Update :=
   (Array.range new.rows).map fun r => rowFull r (new.cells.getD r #[])
 

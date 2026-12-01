@@ -8,13 +8,14 @@ import Ideil.Term.Vt
 /-!
 # Key encoder for the integrated terminal
 
-The inverse of `Ideil.Term.Input`: a decoded `Key` with its `Mods` back to the bytes an xterm
-would send to the program on the pty. Pure. `TermModes` (DECCKM, bracketed paste) is the
-emulator's (`Ideil.Term.Vt`).
+The inverse of `Ideil.Term.Input`. It changes a decoded `Key` with its `Mods` back to the bytes that
+an xterm sends to the program on the pty. The module is pure. `TermModes` (DECCKM, bracketed paste)
+belongs to the emulator (`Ideil.Term.Vt`).
 
-Conventions (xterm, `modifyCursorKeys` default): the modifier parameter is
-`1 + shift + 2·alt + 4·ctrl`; keys with a CSI form carry Alt in the parameter, the others get an
-`ESC` prefix. `Mods.cmd` is ignored (the GUI handles Cmd chords before the terminal sees them).
+The conventions are those of xterm with the default `modifyCursorKeys`. The modifier parameter is
+`1 + shift + 2·alt + 4·ctrl`. Keys with a CSI form carry Alt in the parameter, and the other keys
+get an `ESC` prefix. The encoder ignores `Mods.cmd`, because the GUI handles Cmd chords before the
+terminal sees them.
 -/
 
 namespace Ideil.Term
@@ -45,7 +46,8 @@ def ctrlByte (c : Char) : Option UInt8 :=
 private def altPrefix (m : Mods) (b : ByteArray) : ByteArray :=
   if m.alt && !b.isEmpty then bytes esc ++ b else b
 
-/-- `CSI final` or, with modifiers, `CSI 1 ; m final`; unmodified with `ss3`, `ESC O final`. -/
+/-- `CSI final`, or `CSI 1 ; m final` with modifiers. Without modifiers and with `ss3`, the result
+is `ESC O final`. -/
 private def cursorKey (final : Char) (m : Mods) (ss3 : Bool) : ByteArray :=
   let p := modParam m
   if p > 1 then bytes s!"{csi}1;{p}{final}"
@@ -56,15 +58,15 @@ private def tildeKey (n : Nat) (m : Mods) : ByteArray :=
   let p := modParam m
   if p > 1 then bytes s!"{csi}{n};{p}~" else bytes s!"{csi}{n}~"
 
-/-- Text pasted into the terminal: wrapped in `CSI 200~` … `CSI 201~` under bracketed paste
-(an end marker inside the text is removed, so the paste cannot end itself early); otherwise each
-`\n` becomes `\r`, which is what Enter sends. -/
+/-- Text pasted into the terminal. Under bracketed paste, the text is put between `CSI 200~` and
+`CSI 201~`. The encoder removes an end marker in the text, so the paste cannot end itself early. If
+there is no bracketed paste, each `\n` becomes `\r`, which is what Enter sends. -/
 def paste (text : String) (modes : TermModes) : ByteArray :=
   if modes.bracketedPaste then
     bytes s!"{csi}200~{(text.replace s!"{csi}201~" "")}{csi}201~"
   else bytes ((text.replace "\r\n" "\r").replace "\n" "\r")
 
-/-- The bytes for key `k` with modifiers `m`; empty when the key has no encoding. -/
+/-- The bytes for key `k` with modifiers `m`. The result is empty when the key has no encoding. -/
 def key (k : Key) (m : Mods) (modes : TermModes := {}) : ByteArray :=
   match k with
   | .char c =>

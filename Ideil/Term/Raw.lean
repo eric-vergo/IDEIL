@@ -6,14 +6,14 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Raw terminal mode
 
-Thin bindings to the C shim in `c/ideil_term.c` (see `docs/PURITY.md`).
-Raw mode sets `VMIN=0`, `VTIME=1`, so a read on stdin returns after at most
-100 ms; the main loop uses that as its tick.
+Thin bindings to the C shim in `c/ideil_term.c` (see `docs/PURITY.md`). Raw mode sets `VMIN=0` and
+`VTIME=1`. Thus, a read on stdin returns after at most 100 ms, and the main loop uses that as its
+tick.
 -/
 
 namespace Ideil.Term.Raw
 
-/-- Put stdin into raw mode (no echo, no line buffering, no signals). -/
+/-- Puts stdin into raw mode (no echo, no line buffering, no signals). -/
 @[extern "ideil_term_enable_raw"] opaque enableRaw : IO Unit
 
 /-- Restore the terminal attributes saved by `enableRaw`. -/
@@ -25,12 +25,12 @@ signal (SIGTERM/HUP/INT/QUIT/ABRT/SEGV/BUS). `path = ""` clears it. The handlers
 @[extern "ideil_term_set_recovery"]
 opaque setRecovery (path : @& String) (text : String) : IO Unit
 
-/-- Whether a SIGWINCH arrived since the last call (the handler is installed by the first
-`enableRaw`). A shrink and grow within one tick leave the size unchanged, but the terminal
-has cut the screen, so the main loop repaints in full. -/
+/-- A SIGWINCH came in after the last call (the first `enableRaw` installs the handler). A shrink
+and a grow in one tick do not change the size, but the terminal cut the screen. Thus, the main loop
+paints the whole screen again. -/
 @[extern "ideil_term_winched"] opaque winched : IO Bool
 
-/-- Terminal size as `(cols, rows)`; `(0, 0)` when unknown. -/
+/-- The terminal size as `(cols, rows)`. It is `(0, 0)` when it is not known. -/
 @[extern "ideil_term_win_size"] opaque winSize : IO (UInt32 × UInt32)
 
 end Ideil.Term.Raw

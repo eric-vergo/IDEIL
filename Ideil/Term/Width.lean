@@ -6,13 +6,17 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Display width of characters
 
-`charWidth c` is the number of terminal cells `c` occupies: 0 for combining marks and
-zero-width characters, 2 for East Asian Wide/Fullwidth characters and emoji, 1 otherwise.
-Ambiguous-width symbols (`∀ ⊢ ℕ ⟨⟩ α`) are 1, as in Terminal.app and `wcwidth` (which pyte
-uses). The bidirectional controls and invisible format characters (`Ideil.Core.Invisible`)
-take one cell each: the screen draws them as a visible marker (`Screen.safeChar`, the editor).
-The table is a sorted array of inclusive ranges searched by bisection; see
-`docs/design/editor-buffer.md` and `docs/design/editor-buffer.md`.
+`charWidth c` is the number of terminal cells that `c` takes:
+
+* 0 for combining marks and zero-width characters;
+* 2 for East Asian Wide and Fullwidth characters and for emoji;
+* 1 for all other characters.
+
+Symbols of ambiguous width (`∀ ⊢ ℕ ⟨⟩ α`) are 1, as in Terminal.app and `wcwidth` (which pyte uses).
+The bidirectional controls and the invisible format characters (`Ideil.Core.Invisible`) take one
+cell each, because the screen draws them as a visible marker (`Screen.safeChar`, the editor). The
+table is a sorted array of inclusive ranges, and a bisection searches it. See
+`docs/design/editor-buffer.md`.
 -/
 
 namespace Ideil.Term
@@ -31,9 +35,9 @@ def widthTable : Array (Nat × Nat × Nat) := #[
   (0x1F300, 0x1F64F, 2), (0x1F680, 0x1F6FF, 2), (0x1F900, 0x1F9FF, 2), (0x1FA70, 0x1FAFF, 2),
   (0x20000, 0x3FFFD, 2)]
 
-/-- Cells occupied by `c` (0, 1 or 2). Control characters count 1: the screen shows them
-as their control picture or a blank; so do the bidirectional and invisible characters, shown as a
-marker. -/
+/-- The cells that `c` takes (0, 1 or 2). Control characters count 1, because the screen shows them
+as their control picture or as a blank. The bidirectional and invisible characters also count 1,
+because they show as a marker. -/
 def charWidth (c : Char) : Nat := Id.run do
   let n := c.toNat
   if n < 0x300 then return 1
@@ -49,9 +53,9 @@ def charWidth (c : Char) : Nat := Id.run do
 /-- Total cells of a list of characters. -/
 def listWidth (cs : List Char) : Nat := cs.foldl (fun acc c => acc + charWidth c) 0
 
-/-- Index of the codepoint of `cs` covering cell `x` (counting from the first codepoint);
-past the end, the end index plus the remaining cells (callers clamp). Zero-width
-codepoints are never the answer: they belong to the glyph before them. -/
+/-- The index of the codepoint of `cs` that covers cell `x` (from the first codepoint). Past the
+end, the result is the end index plus the cells that are left (callers clamp). A zero-width
+codepoint is never the answer, because it belongs to the glyph before it. -/
 def listColAtWidth (cs : List Char) (x : Nat) : Nat := Id.run do
   let mut acc := 0
   let mut i := 0
@@ -62,9 +66,10 @@ def listColAtWidth (cs : List Char) (x : Nat) : Nat := Id.run do
     i := i + 1
   return i + (x - acc)
 
-/-- The caret index nearest to cell position `x100` (hundredths of a cell): the glyph under it
-(wide glyphs: both cells), or the one after it when the position is on the glyph's right half,
-past its zero-width marks (combining marks stay with their base). -/
+/-- The caret index nearest to the cell position `x100` (in hundredths of a cell). This is the glyph
+under the position (a wide glyph covers both cells). If the position is on the right half of the
+glyph, it is the glyph after it, past its zero-width marks (combining marks stay with their base).
+-/
 def listColNearest (cs : List Char) (x100 : Nat) : Nat := Id.run do
   let mut acc := 0
   let mut i := 0

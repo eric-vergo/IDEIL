@@ -8,10 +8,16 @@ import Ideil.Term.Base64
 /-!
 # ANSI output
 
-Only a conservative subset is emitted: CUP, SGR 0/1/3/4/7 with 30-37/90-97 foreground and 40-47
-background, 38;5/48;5 and 38;2/48;2 when `Caps` allow them (else quantised), EL, alt screen,
-cursor show/hide, bracketed paste, mouse and focus reporting, OSC 52 clipboard and OSC 2 title. A
-frame is built as one `String` and written with a single `putStr` followed by `flush`.
+IDEiL sends only a conservative subset of sequences:
+
+* CUP;
+* SGR 0/1/3/4/7, with foreground 30-37/90-97 and background 40-47;
+* 38;5/48;5 and 38;2/48;2 when `Caps` permits them (if not, the colors are quantized);
+* EL, the alternate screen, cursor show and hide, and bracketed paste;
+* mouse and focus reports;
+* the OSC 52 clipboard and the OSC 2 title.
+
+IDEiL builds a frame as one `String` and writes it with one `putStr` followed by `flush`.
 -/
 
 namespace Ideil.Term.Ansi
@@ -37,44 +43,49 @@ def cursorShow : String := s!"{esc}?25h"
 def pasteOn : String := s!"{esc}?2004h"
 /-- Turn off bracketed paste. -/
 def pasteOff : String := s!"{esc}?2004l"
-/-- Mouse reporting: clicks (1000), drags (1002), SGR coordinates (1006). -/
+/-- Mouse reports: clicks (1000), drags (1002), SGR coordinates (1006). -/
 def mouseOn : String := s!"{esc}?1000h{esc}?1002h{esc}?1006h"
-/-- Turn mouse reporting off (the inverse of `mouseOn`). -/
+/-- Turns mouse reports off (the inverse of `mouseOn`). -/
 def mouseOff : String := s!"{esc}?1006l{esc}?1002l{esc}?1000l"
 /-- Focus in/out reports (`CSI I` / `CSI O`). -/
 def focusOn : String := s!"{esc}?1004h"
-/-- Turn focus reporting off. -/
+/-- Turns focus reports off. -/
 def focusOff : String := s!"{esc}?1004l"
 
-/-- OSC 52: put `text` on the system clipboard (terminals that allow it). -/
+/-- OSC 52: puts `text` on the system clipboard (in terminals that permit it). -/
 def osc52 (text : String) : String := "\x1b]52;c;" ++ Base64.encode text.toUTF8 ++ "\x07"
-/-- OSC 2: window title, every character as a cell shows it (`Screen.safeText`): a bidirectional
-or invisible character shows as its marker, as in the editor and the GUI's title, and no control
-character (C0, DEL or C1, any of which a terminal may take as the end of the sequence) is sent. -/
+/-- OSC 2: the window title. Each character is sent as a cell shows it (`Screen.safeText`). A
+bidirectional or invisible character shows as its marker, as in the editor and in the title of the
+GUI. No control character is sent (C0, DEL or C1), because a terminal can take each of them as the
+end of the sequence. -/
 def osc2 (title : String) : String :=
   "\x1b]2;" ++ Ideil.Term.Screen.safeText title ++ "\x07"
 
-/-- What the terminal can show: 24-bit colour, the xterm 256 palette, or only the 16 ANSI
-colours. `idx`/`rgb` are quantised down to `colors`; `std`/`bright` always pass through. -/
+/-- What the terminal can show: 24-bit color, the xterm 256 palette, or only the 16 ANSI colors.
+`idx` and `rgb` are quantized down to `colors`. `std` and `bright` always pass through. -/
 structure Caps where
-  /-- Whether 24-bit colour is available. -/
+  /-- The terminal can show 24-bit color. -/
   truecolor : Bool := true
   /-- 24, 256 or 16. -/
   colors : Nat := 24
 deriving Repr, BEq, Inhabited
 
 namespace Caps
-/-- 24-bit colour. -/
+/-- 24-bit color. -/
 def full (c : Caps) : Bool := c.truecolor || c.colors == 24
 /-- At least the xterm 256 palette. -/
 def has256 (c : Caps) : Bool := c.full || c.colors ≥ 256
-/-- A terminal with the xterm 256 palette but no 24-bit colour. -/
+/-- A terminal with the xterm 256 palette but no 24-bit color. -/
 def c256 : Caps := { truecolor := false, colors := 256 }
 /-- A terminal with only the 16 ANSI colours. -/
 def c16 : Caps := { truecolor := false, colors := 16 }
 
-/-- `IDEIL_COLORS` (`16`, `256`, `24`/`truecolor`) wins; else `COLORTERM` ∈ {truecolor, 24bit}
-means 24-bit; else a `TERM` containing `256color` means 256; else 16. -/
+/-- The rules, in order:
+
+* `IDEIL_COLORS` (`16`, `256`, `24` or `truecolor`) has priority;
+* if not, `COLORTERM` ∈ {truecolor, 24bit} means 24-bit;
+* if not, a `TERM` that contains `256color` means 256;
+* if not, the result is 16. -/
 def ofEnv (ideilColors colorterm term : Option String) : Caps :=
   match ideilColors with
   | some "16" => c16
@@ -134,7 +145,7 @@ def nearest16 (c : Nat × Nat × Nat) : Color := Id.run do
     if dist2 c (ansi16[i]!) < dist2 c (ansi16[best]!) then best := i
   return if best < 8 then .std best else .bright (best - 8)
 
-/-- Reduce a colour to what `caps` can show. -/
+/-- Reduces a color to what `caps` can show. -/
 def quantize (caps : Caps) (c : Color) : Color :=
   match c with
   | .idx n =>
@@ -146,7 +157,7 @@ def quantize (caps : Caps) (c : Color) : Color :=
     else nearest16 (r.toNat, g.toNat, b.toNat)
   | c => c
 
-/-- SGR parameters for a foreground colour (after quantisation). -/
+/-- The SGR parameters for a foreground color (after quantization). -/
 def fgCode (caps : Caps) (c : Color) : List Nat :=
   match quantize caps c with
   | .default => []
@@ -155,8 +166,8 @@ def fgCode (caps : Caps) (c : Color) : List Nat :=
   | .idx n => [38, 5, n % 256]
   | .rgb r g b => [38, 2, r.toNat, g.toNat, b.toNat]
 
-/-- Background parameters. Bright backgrounds are not in the subset; they map to the normal
-ones. -/
+/-- The background parameters. Bright backgrounds are not in the subset, and they map to the normal
+backgrounds. -/
 def bgCode (caps : Caps) (c : Color) : List Nat :=
   match quantize caps c with
   | .default => []
@@ -164,7 +175,7 @@ def bgCode (caps : Caps) (c : Color) : List Nat :=
   | .idx n => [48, 5, n % 256]
   | .rgb r g b => [48, 2, r.toNat, g.toNat, b.toNat]
 
-/-- Full SGR for a style, always starting from a reset. -/
+/-- The full SGR for a style. It always starts from a reset. -/
 def sgr (st : Style) (caps : Caps := {}) : String :=
   let codes : List Nat :=
     [0] ++ (if st.bold then [1] else []) ++ (if st.italic then [3] else [])
