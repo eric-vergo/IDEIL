@@ -16,56 +16,80 @@ import Ideil.Project.JsonCap
 /-!
 # Blueprint freshness: the fingerprint and its cache
 
-A **fingerprint** of everything that decides what `lake exe vbp build` writes, so that opening an
-up-to-date blueprint runs no `vbp` (and no `lake`) at all. The module computes the fingerprint
-(`compute`), keeps the record of the last successful build (`load`, `save`, `commit`), and turns
-the two into a verdict (`check`, `verdict`). The Blueprint viewer and the build commands use it.
-Definition of the fingerprint:
+A **fingerprint** of all the inputs that decide what `lake exe vbp build` writes. With it, IDEiL
+can open an up-to-date blueprint and run no `vbp` (and no `lake`). The module does these tasks:
 
-* **Global inputs**: `lean-toolchain`, `lake-manifest.json` (every package revision, so the
-  generator packages VersoBlueprint / verso / subverso too), `.lake/package-overrides.json` when
-  present, the root lakefile and the lakefile of each `path` package of the manifest, the
-  generator flags IDEiL passes (`flags`), and a format tag (`formatTag`).
-* **Sources**: the generator file (vbp's own discovery: `<Package>Main.lean`, `Main.lean`,
-  `BlueprintMain.lean` that mention `blueprintMain` / `PreviewManifest`, else a root `.lean` file
-  with `def main` that does; else IDEiL's detected `BlueprintMain.lean` / `VbpMain.lean`) and every
-  module in the transitive closure of its `import`s that resolves to a file **inside the
-  workspace**: under the root, a `srcDir` of the root lakefile, or a `path` package directory (and
-  its `srcDir`s). Modules of git packages (Mathlib, Verso, …) are covered by their manifest
-  revision instead of their files.
-* Each file contributes `(path relative to the root, 64-bit content hash, ByteArray.hash, the
-  hash Lake's own traces use)`. `total` = the hash of the format tag, the flags and every
-  `(path, hash)` sorted by path. `chapters`: one hash per **chapter module** (the workspace imports
-  of the document module named by the generator's `%doc X`, else the generator's own workspace
-  imports) over the files of that module's closure. `global` = the global inputs alone.
-* **The Project Stats page** (the verso-blueprint fork's page on every site, unless the
-  generator turns it off: `statsPageOn`) reads files no chapter imports: the README, the licence,
-  every `.lean` file and `comparator.json` under the root and every file under `Comparator/`
-  (`statsInputs`). They count towards
-  `total` and form one more chapter entry, `statsChapter`, so an edit to them makes the site stale
-  with the page named.
-* **mtime + size prefilter**: a file whose size and modification time (ns) are those of the last
-  computation is not read; its hash and imports are reused. The common case (nothing changed)
-  reads no file: one `stat` per input.
+* it calculates the fingerprint (`compute`);
+* it keeps the record of the last successful build (`load`, `save`, `commit`);
+* it changes the fingerprint and the record into a verdict (`check`, `verdict`).
 
-The **record** is the fingerprint the site was built from (taken when the build started, saved
-when it exited 0) plus the **site stamp** (size and mtime of `-verso-data/blueprint-manifest.json`,
-else `index.html`). `check`: no site → `missing`; same `total` and same stamp → `fresh`; the site
-changed since the record (or there is none) and is newer than every input → `fresh (adopted)`;
-otherwise `stale` with the chapters whose hash differs (`all` when a global input or the generator
-/ document module changed, or there is no record).
+The Blueprint viewer and the build commands use it. The fingerprint has these parts:
 
-Storage: JSON per project in the cache directory, keyed on the project's realpath
-(`Session.canonical`): `IDEIL_BLUEPRINT_CACHE=<dir>` or `off` (memory only); unset:
-`IDEIL_HOME=<dir>` → `<dir>/blueprint-cache/` (`off` → off), else
-`IDEIL_CONFIG=off` → off, `IDEIL_CONFIG=<file>` → `<its directory>/blueprint-cache/`, else
-`~/Library/Caches/ideil/blueprint/` (macOS) / `$XDG_CACHE_HOME/ideil/blueprint/` /
-`~/.cache/ideil/blueprint/`. The test executables set `disabled` (memory only). Records live in
-memory as well, so a process with the cache off still knows its own builds.
+* **Global inputs**:
+  * `lean-toolchain`;
+  * `lake-manifest.json` (each package revision, thus also the generator packages
+    VersoBlueprint, verso and subverso);
+  * `.lake/package-overrides.json`, if it is there;
+  * the root lakefile, and the lakefile of each `path` package of the manifest;
+  * the generator flags that IDEiL gives (`flags`);
+  * a format tag (`formatTag`).
+* **Sources**: the generator file, and each module in the transitive closure of its `import`s
+  that resolves to a file **inside the workspace**.
+  * The generator file comes from the discovery of vbp itself. It is the first of
+    `<Package>Main.lean`, `Main.lean` and `BlueprintMain.lean` that mentions `blueprintMain` or
+    `PreviewManifest`. Else it is a root `.lean` file with `def main` that does. Else it is the
+    `BlueprintMain.lean` or `VbpMain.lean` that IDEiL detected.
+  * Inside the workspace means under the root, under a `srcDir` of the root lakefile, or under a
+    `path` package directory (and its `srcDir`s).
+  * The manifest revision of a git package (Mathlib, Verso, …) covers its modules, instead of
+    their files.
+* Each file gives `(path relative to the root, 64-bit content hash, ByteArray.hash, the hash Lake's
+  own traces use)`.
+  * `total` is the hash of the format tag, the flags and each `(path, hash)`, sorted by path.
+  * `chapters` has one hash for each **chapter module**, over the files of the closure of that
+    module. The chapter modules are the workspace imports of the document module that the
+    `%doc X` of the generator names. If there is none, they are the workspace imports of the
+    generator.
+  * `global` is the hash of the global inputs alone.
+* **The Project Stats page** is a page of the verso-blueprint fork on each site, unless the
+  generator turns it off (`statsPageOn`). It reads files that no chapter imports (`statsInputs`):
+  * the README and the license;
+  * each `.lean` file and `comparator.json` under the root;
+  * each file under `Comparator/`.
 
-`IDEIL_BLUEPRINT_TRACE=<file>` appends one line per check / build start / commit (verdict,
-milliseconds, files read; ` @<monotonic ms>` at the end, the clock of `IDEIL_WEB_TRACE`): what the
-tests and the real-project checks assert on.
+  These files count towards `total`, and they make one more chapter entry, `statsChapter`. Thus
+  an edit to them makes the site stale, with the page named.
+* **mtime and size prefilter**: IDEiL does not read a file whose size and modification time (ns)
+  are those of the last calculation. It uses its hash and imports again. In the usual case
+  (nothing changed), IDEiL reads no file and does one `stat` for each input.
+
+The **record** is the fingerprint that the site was built from, and the **site stamp**. The
+fingerprint is taken when the build starts, and saved when the build exits with 0. The site stamp
+is the size and mtime of `-verso-data/blueprint-manifest.json`, else of `index.html`. `check`
+gives one of these verdicts:
+
+* no site → `missing`;
+* the same `total` and the same stamp → `fresh`;
+* the site changed after the record (or there is no record), and it is newer than each input →
+  `fresh (adopted)`;
+* in all other cases, `stale`, with the chapters whose hash is different. The result is `all` when
+  a global input, the generator or the document module changed, or when there is no record.
+
+Storage is one JSON file for each project in the cache directory. The key is the real path of the
+project (`Session.canonical`). The directory comes from the first rule that applies:
+
+* `IDEIL_BLUEPRINT_CACHE=<dir>`, or `off` (memory only);
+* if that is unset, `IDEIL_HOME=<dir>` → `<dir>/blueprint-cache/` (`off` → off);
+* else `IDEIL_CONFIG=off` → off, and `IDEIL_CONFIG=<file>` → `<its directory>/blueprint-cache/`;
+* else `~/Library/Caches/ideil/blueprint/` (macOS), `$XDG_CACHE_HOME/ideil/blueprint/` or
+  `~/.cache/ideil/blueprint/`.
+
+The test executables set `disabled` (memory only). Records are also kept in memory, so a process
+with the cache off still knows its own builds.
+
+`IDEIL_BLUEPRINT_TRACE=<file>` adds one line for each check, build start and commit. The line has
+the verdict, the milliseconds and the files read, with ` @<monotonic ms>` at the end (the clock of
+`IDEIL_WEB_TRACE`). The tests and the checks on real projects examine these lines.
 
 ## References
 
@@ -103,9 +127,9 @@ def stripComments (text : String) : String := Id.run do
     else out := out.push c; i := i + 1
   return String.ofList out.toList
 
-/-- The modules a Lean file imports: its header's `import M` (with `public` / `private` / `meta`
-before and `all` after `import`), after an optional `module` / `prelude`; the header ends at the
-first other token. `«»` are dropped from the names. -/
+/-- The modules that a Lean file imports. These are the `import M` lines of its header, after an
+optional `module` or `prelude`. Before `import` there can be `public`, `private` or `meta`, and
+after it `all`. The header ends at the first other token. The names lose their `«»`. -/
 def parseImports (text : String) : Array String := Id.run do
   let toks := ((stripComments text).split
     (fun c => c == ' ' || c == '\n' || c == '\t' || c == '\r')).filter
@@ -167,7 +191,7 @@ structure FileEntry where
   size : Nat
   /-- The modification time: whole seconds. -/
   sec : Nat
-  /-- The modification time: the nanoseconds within `sec`. -/
+  /-- The modification time: the nanoseconds in `sec`. -/
   nsec : Nat
   /-- `ByteArray.hash` of the file's content. -/
   hash : UInt64
@@ -191,7 +215,8 @@ structure Stats where
   reads : Nat := 0
 deriving Repr, Inhabited
 
-/-- Stat `root / rel`; reuse `old` when size and mtime match, else read and hash it. -/
+/-- Does a `stat` of `root / rel`. If size and mtime match, uses `old` again. Else reads the file
+and calculates its hash. -/
 def entryFor (root : System.FilePath) (rel : String) (old : Std.HashMap String FileEntry)
     (st : IO.Ref Stats) : IO (Option FileEntry) := do
   let p : System.FilePath := if rel.startsWith "/" then rel else root / rel
@@ -213,8 +238,8 @@ def entryFor (root : System.FilePath) (rel : String) (old : Std.HashMap String F
 structure Fingerprint where
   /-- The hash of the format tag, the flags and every source file, as 16 hex digits. -/
   total : String
-  /-- One entry per chapter module (an import of the document module, else of the generator): its
-  name and the hash of the files of its import closure in the workspace. -/
+  /-- One entry for each chapter module (an import of the document module, else of the generator).
+  It has the name and the hash of the files of its import closure in the workspace. -/
   chapters : Array (String × String)
   /-- The global inputs alone (toolchain, manifest, lakefiles, flags). -/
   global : String
@@ -258,9 +283,9 @@ def findGenerator (ws : Workspace) (info : BlueprintInfo) : IO (Option String) :
     if ← Ideil.Rt.IO.fileExists (ws.root / f) then return some f
   return none
 
-/-- The directories modules are looked up in (relative to the root; `""` is the root): the
-root, its lakefile's `srcDir`s, each path package and its `srcDir`s. Also the global input
-files (lakefiles, manifest, toolchain, overrides). -/
+/-- The directories where IDEiL finds modules, relative to the root (`""` is the root). They are the
+root, the `srcDir`s of its lakefile, and each path package and its `srcDir`s. The result also has
+the global input files (lakefiles, manifest, toolchain, overrides). -/
 def layout (ws : Workspace) : IO (Array String × Array String) := do
   let readOr (p : System.FilePath) : IO String := try Ideil.Rt.IO.readFile p catch _ => pure ""
   let lfName := ws.lakefile.fileName.getD "lakefile.lean"
@@ -289,9 +314,11 @@ def layout (ws : Workspace) : IO (Array String × Array String) := do
 /-- The pseudo-chapter that stands for the Project Stats page in `Fingerprint.chapters`. -/
 def statsChapter : String := "Project Stats"
 
-/-- Whether the site has the verso-blueprint fork's Project Stats page: the project's
-VersoBlueprint has it (`Commands/Stats.lean`), the generator does not turn it off
-(`statsPage := false`) and the flags do not either (`--no-stats-page`). -/
+/-- The site has the Project Stats page of the verso-blueprint fork. These must all be true:
+
+* the VersoBlueprint of the project has the page (`Commands/Stats.lean`);
+* the generator does not turn it off (`statsPage := false`);
+* the flags do not turn it off (`--no-stats-page`). -/
 def statsPageOn (ws : Workspace) (genText : String) (flags : Array String) : IO Bool := do
   if flags.contains "--no-stats-page" then return false
   if (genText.splitOn "statsPage := false").length > 1 then return false
@@ -302,15 +329,21 @@ def statsPageOn (ws : Workspace) (genText : String) (flags : Array String) : IO 
   pkgDirs.anyM fun d =>
     Ideil.Rt.IO.fileExists (d / "src" / "VersoBlueprint" / "Commands" / "Stats.lean")
 
-/-- The files the Project Stats page reads beyond the blueprint's modules (relative to `root`,
-sorted): the README and licence at the root, every `.lean` file and every `comparator.json` under
-it outside hidden directories (the page counts the lines of each `.lean` file, imported or not,
-the Comparator challenge modules are ones that nothing imports, and a `comparator.json` outside a
-challenge's folder breaks the layout the generator checks), and every file under `Comparator/`
-(the challenges' folders, whose contents the generator's layout check and the Comparator pages
-read). The walks are `Tree.walkWith` with the page's own rules: hidden folders and every symbolic
-link left out (the page does not follow them), at most the workspace scan's 20000 files and 12
-levels, so they end on any tree. -/
+/-- The files that the Project Stats page reads that are not modules of the blueprint
+(relative to `root`, sorted). They are these files:
+
+* the README and the license at the root;
+* each `.lean` file and each `comparator.json` under the root, outside hidden directories;
+* each file under `Comparator/` (the folders of the challenges, whose contents the layout check
+  of the generator and the Comparator pages read).
+
+The second item has three reasons. The page counts the lines of each `.lean` file, imported or
+not. Nothing imports the Comparator challenge modules. A `comparator.json` outside the folder of
+a challenge breaks the layout that the generator checks.
+
+The walks are `Tree.walkWith`, with the rules of the page. Hidden folders and all symbolic links
+are not included, because the page does not follow them. The limits are those of the workspace
+scan, 20000 files and 12 levels. Thus the walks end on any tree. -/
 def statsInputs (root : System.FilePath) : IO (Array String) := do
   let names ← try Ideil.Rt.IO.listDir root catch _ => pure #[]
   let top := names.filter fun n =>
@@ -452,8 +485,8 @@ structure Record where
   files : Array FileEntry := #[]
 deriving Repr, Inhabited, ToJson, FromJson
 
-/-- The site stamp: `-verso-data/blueprint-manifest.json` (written by every build), else
-`index.html`; `none` without a built site. -/
+/-- The site stamp: `-verso-data/blueprint-manifest.json` (each build writes it), else
+`index.html`. The result is `none` without a built site. -/
 def siteStamp (outDir : System.FilePath) : IO (Option (Nat × Nat × Nat)) := do
   unless ← Ideil.Rt.IO.fileExists (outDir / "index.html") do return none
   for f in [outDir / "-verso-data" / "blueprint-manifest.json", outDir / "index.html"] do
@@ -464,8 +497,8 @@ def siteStamp (outDir : System.FilePath) : IO (Option (Nat × Nat × Nat)) := do
 /-- Set by the test executables: records stay in memory, no file is read or written. -/
 initialize disabled : IO.Ref Bool ← IO.mkRef false
 
-/-- The cache directory (`none`: memory only); see the module doc. `ideilHome` is
-`IDEIL_HOME` (`ConfigDir.dirFor`): a directory takes the cache with it, `off` turns it off. -/
+/-- The cache directory (`none`: memory only). See the module doc. `ideilHome` is `IDEIL_HOME`
+(`ConfigDir.dirFor`). A directory takes the cache with it, and `off` turns it off. -/
 def dirFor (env config home xdg : Option String) (mac : Bool) (ideilHome : Option String := none) :
     Option System.FilePath :=
   match env with
@@ -510,8 +543,8 @@ def fileIn (d : System.FilePath) (canon : String) : System.FilePath :=
 /-- Records of this process, by canonical root (also when the cache directory is off). -/
 initialize memory : IO.Ref (Std.HashMap String Record) ← IO.mkRef {}
 
-/-- `root`'s record: this process's, else the one in cache directory `d?` (`none`: memory
-only). -/
+/-- The record of `root`. It is the record of this process, else the one in cache directory `d?`
+(`none`: memory only). -/
 def loadIn (d? : Option System.FilePath) (root : System.FilePath) : IO (Option Record) := do
   let canon ← Session.canonical root.toString
   if let some r := (← memory.get)[canon]? then return some r
@@ -530,8 +563,8 @@ def loadIn (d? : Option System.FilePath) (root : System.FilePath) : IO (Option R
 /-- `root`'s record from this process or the cache directory of `dir` (`none`: no record). -/
 def load (root : System.FilePath) : IO (Option Record) := do loadIn (← dir) root
 
-/-- Keep `r` for `root` (memory, and the file in `d?` when on; written to a temporary name and
-renamed, so a reader never sees half a file). -/
+/-- Keeps `r` for `root`, in memory and in the file in `d?` when the cache is on. IDEiL writes the
+file to a temporary name and then renames it, so a reader never sees half a file. -/
 def saveIn (d? : Option System.FilePath) (root : System.FilePath) (r : Record) : IO Unit := do
   let canon ← Session.canonical root.toString
   memory.modify (·.insert canon r)
@@ -611,7 +644,8 @@ def checkWith (ws : Workspace) (info : BlueprintInfo) (flags : Array String)
     {fp.reads} read"
   return v
 
-/-- Check `ws`'s blueprint site against its sources. An adopted site is recorded at once. -/
+/-- Checks the blueprint site of `ws` against its sources. IDEiL records an adopted site
+immediately. -/
 def check (ws : Workspace) (info : BlueprintInfo) (flags : Array String := #[]) :
     IO BlueprintVerdict := do
   let rec? ← load ws.root
@@ -628,10 +662,10 @@ def commit (ws : Workspace) (info : BlueprintInfo) (fp : Fingerprint) (flags : A
 
 /-! ## Site pages (what a rebuild changed) -/
 
-/-- Every `.html` file under `outDir` (relative paths) with its content hash, sorted by path. The
-walk is `Tree.walkWith`: a symbolic link to a directory is not followed and a linked page is read
-only when it lies inside `outDir`, so a link cycle cannot trap the walk and nothing outside the
-site is read; at most 200000 pages and 64 levels. -/
+/-- Each `.html` file under `outDir` (relative paths) with its content hash, sorted by path. The
+walk is `Tree.walkWith`. It does not follow a symbolic link to a directory, and it reads a linked
+page only when the page is inside `outDir`. Thus a link cycle cannot trap the walk, and the walk
+reads nothing outside the site. The limits are 200000 pages and 64 levels. -/
 def pageHashes (outDir : System.FilePath) : IO (Array (String × UInt64)) := do
   let (pages, _) ← Tree.walkWith outDir
     { keepFile := (·.endsWith ".html"), links := .files, cap := 200000, depthCap := 64 }
@@ -651,8 +685,9 @@ def changedPages (before after : Array (String × UInt64)) : Array String :=
 
 /-! ## Generator flags -/
 
-/-- Whether the `vbp` of the project's VersoBlueprint (the git checkout, or a path package of the
-manifest or of `.lake/package-overrides.json`) knows `option` (its `VbpMain.lean` names it). -/
+/-- The `vbp` of the VersoBlueprint of the project knows `option` (its `VbpMain.lean` names it). The
+VersoBlueprint is the git checkout, or a path package of the manifest or of
+`.lake/package-overrides.json`. -/
 def vbpHasOption (ws : Workspace) (option : String) : IO Bool := do
   let manifest ← try Ideil.Rt.IO.readFile ws.manifest catch _ => pure ""
   let overrides ←
@@ -667,25 +702,26 @@ def vbpHasOption (ws : Workspace) (option : String) : IO Bool := do
       return (text.splitOn s!"\"{option}\"").length > 1
   return false
 
-/-- Whether blueprint builds go through a resident session (`vbp build --resident`):
-the project's VersoBlueprint has it and `IDEIL_BLUEPRINT_RESIDENT` is not `off`. An unmodified
-(upstream) verso-blueprint has no `--resident`: builds stay one-shot. -/
+/-- Blueprint builds go through a resident session (`vbp build --resident`). This is true when the
+VersoBlueprint of the project has it and `IDEIL_BLUEPRINT_RESIDENT` is not `off`. An unmodified
+(upstream) verso-blueprint has no `--resident`, so its builds stay one-shot. -/
 def residentAvailable (ws : Workspace) : IO Bool := do
   if (← IO.getEnv "IDEIL_BLUEPRINT_RESIDENT") == some "off" then return false
   vbpHasOption ws "--resident"
 
-/-- The generic `vbp build` flags IDEiL adds: `--reproducible` when the project's VersoBlueprint
-has it (the fork's `feat/reproducible-output`: no build time, no Git metadata, relative source
-paths, so an unchanged page is byte-identical after a rebuild); upstream verso-blueprint has none,
-so nothing is added there. `IDEIL_BLUEPRINT_REPRODUCIBLE=off` never adds it. -/
+/-- The generic `vbp build` flags that IDEiL adds. It adds `--reproducible` when the VersoBlueprint
+of the project has it (`feat/reproducible-output` of the fork). This flag writes no build time,
+no Git metadata and relative source paths. Thus an unchanged page is byte-identical after a
+rebuild. Upstream verso-blueprint has no such flag, so IDEiL adds nothing there.
+`IDEIL_BLUEPRINT_REPRODUCIBLE=off` never adds it. -/
 def generatorFlags (ws : Workspace) : IO (Array String) := do
   if (← IO.getEnv "IDEIL_BLUEPRINT_REPRODUCIBLE") == some "off" then return #[]
   if ← vbpHasOption ws "--reproducible" then return #["--reproducible"]
   return #[]
 
-/-- `ideil --blueprint-status <folder>`: the fingerprint, the record and the verdict, as text
-(and the exit code: 0 fresh, 1 stale or missing, 2 no blueprint). Reads only; an adopted site is
-recorded like `check` does. -/
+/-- `ideil --blueprint-status <folder>`: the fingerprint, the record and the verdict, as text. The
+exit code is 0 for fresh, 1 for stale or missing, and 2 for no blueprint. It only reads, but it
+records an adopted site as `check` does. -/
 def statusReport (folder : System.FilePath) : IO (String × UInt32) := do
   let some ws ← find? folder | return (s!"{folder}: not in a Lake project", 2)
   let some info ← ws.blueprint? | return (s!"{ws.root}: no Verso blueprint", 2)

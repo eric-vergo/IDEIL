@@ -11,16 +11,19 @@ import Std.Data.HashSet
 /-!
 # The blueprint manifest, for Reveal's fallback
 
-The node of a declaration in `-verso-data/blueprint-manifest.json`, for sites built with upstream
-verso-blueprint, whose pages carry no `data-lean-decls` anchors (`BlueprintAnchors.findNode`
-falls back to `findNode` here).
+The node of a declaration in `-verso-data/blueprint-manifest.json`. This is for sites built with
+upstream verso-blueprint, whose pages carry no `data-lean-decls` anchors. When
+`BlueprintAnchors.findNode` finds no anchor, it uses `findNode` here.
 
-A node is a `previews[]` entry with `facet = "statement"` and a `kind`; its declarations are the
-`codeData.externalDecls[].canonical` (else `written`) names and the
-`codeData.literateDeclarations.{definedDefs, definedTheorems}[].name`; its place is `href =
-"<chapter>/<sub>/#<anchor>"` (the node is on that page). Every field is read tolerantly (schema 9
-and 10). Only the fields these readers use are built from the text (`readKeys`, `parse?`): the
-manifest of a large site holds hundreds of megabytes of rendered HTML they never look at.
+A node is a `previews[]` entry with `facet = "statement"` and a `kind`. It has these parts:
+
+* its declarations: the `codeData.externalDecls[].canonical` names (else the `written` names) and
+  the `codeData.literateDeclarations.{definedDefs, definedTheorems}[].name`;
+* its place: `href = "<chapter>/<sub>/#<anchor>"` (the node is on that page).
+
+The readers read each field in a tolerant way (schema 9 and 10). IDEiL builds
+from the text only the fields that these readers use (`readKeys`, `parse?`). The manifest of a
+large site holds hundreds of megabytes of rendered HTML that the readers never examine.
 -/
 
 namespace Ideil.Project.BlueprintManifest
@@ -61,9 +64,9 @@ def splitHref (href : String) : String × String :=
   (if path.isEmpty then "index.html"
     else if path.endsWith "/" then path ++ "index.html" else path, anchor)
 
-/-- The keys of the manifest's objects that `nodeIn` and `graphNodeDeclsIn` read; the rest of the
-manifest (the nodes' rendered HTML, the graphs' layouts and edges: almost all of its size) is
-stepped over unread (`JsonCap.parsePruned`). -/
+/-- The keys of the manifest objects that `nodeIn` and `graphNodeDeclsIn` read. The parser steps
+over the rest of the manifest and does not read it (`JsonCap.parsePruned`). The rest is the
+rendered HTML of the nodes and the layouts and edges of the graphs: almost all of its size. -/
 def readKeys : Std.HashSet String := Std.HashSet.ofList
   ["graphs", "nodes", "label", "previewKey", "previews", "key", "facet", "kind", "href",
    "codeData", "externalDecls", "canonical", "written", "literateDeclarations", "definedDefs",
@@ -74,13 +77,13 @@ def readKeys : Std.HashSet String := Std.HashSet.ofList
 def parse? (b : ByteArray) : Option Json :=
   (JsonCap.parsePruned b readKeys.contains).toOption
 
-/-- `(page, anchor)` of the node declaring `name` in the manifest `j`. -/
+/-- `(page, anchor)` of the node that declares `name` in the manifest `j`. -/
 def nodeIn (j : Json) (name : String) : Option (String × String) := do
   let e ← (arr j "previews").find? fun e =>
     str e "facet" == "statement" && !(str e "kind").isEmpty && (declNames e).contains name
   return splitHref (str e "href")
 
-/-- `(page, anchor)` of the node declaring `name` in a manifest's text (`nodeIn`). -/
+/-- `(page, anchor)` of the node that declares `name` in the text of a manifest (`nodeIn`). -/
 def nodeOf (manifest : String) (name : String) : Option (String × String) :=
   (parse? manifest.toUTF8).bind (nodeIn · name)
 
@@ -90,14 +93,14 @@ def findNode (dir : System.FilePath) (name : String) : IO (Option (String × Str
   unless ← Ideil.Rt.IO.fileExists p do return none
   return (parse? (← Ideil.Rt.IO.readBytes p)).bind (nodeIn · name)
 
-/-- The URL fragment of a node's view on the dependency graph page (the fork's graph opens the
-node's view when the page is loaded with it) as the web tab reads a fragment (percent-decoded):
-`node=<label>`. -/
+/-- The URL fragment of the view of a node on the dependency graph page: `node=<label>`. The graph
+of the fork opens the view of the node when the page loads with it. The fragment is as the web tab
+reads it (percent-decoded). -/
 def nodeViewId (label : String) : String := "node=" ++ label
 
-/-- Every node of the manifest `j`'s dependency graphs (`graphs[].nodes[]`) with the declarations
-of its statement entry, as `(nodeViewId label, names)` in graph order, each node once; nodes
-without declarations are left out. -/
+/-- Each node of the dependency graphs of the manifest `j` (`graphs[].nodes[]`), with the
+declarations of its statement entry. The result is `(nodeViewId label, names)` in graph order,
+with each node one time. Nodes without declarations are not included. -/
 def graphNodeDeclsIn (j : Json) : Array (String × Array String) := Id.run do
   let mut byKey : Std.HashMap String (Array String) := {}
   for e in arr j "previews" do

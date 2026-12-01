@@ -17,54 +17,67 @@ import Ideil.Project.BlueprintCache
 /-!
 # Auto-blueprint: a project's declarations and their dependencies, from its build
 
-The data of a generated blueprint for any built Lake project, without a blueprint in it and
-without writing into it: per module its declarations (`AutoBlueprintCore.Node`: kind, range,
-signature, docstring, status, axioms, the declarations it uses and the external constants), and
-the uses of those declarations the module's `.ilean` file records. `run` answers for a project
-root:
+The data of a generated blueprint for any built Lake project. The project does not have to contain a
+blueprint, and this module writes nothing into it. For each module, the data has these parts:
 
-1. **Trust.** Reading the modules imports them, which runs the project's `initialize` code, so
-   nothing happens unless the workspace may run its code (`Trust.forWorkspace` permits
-   `Effect.blueprint`): in restricted mode `run` answers `Summary.refused` and starts nothing.
-2. **The modules** (`plan`): the built modules of the root package and of its path packages
-   (`lake-manifest.json` entries of type `path`); a module that imports Verso (`Verso*`), directly
-   or through another such module, is a document, not code, and is left out; of two modules that
-   declare the same name (they cannot be imported together) the later is skipped, with the
-   modules that import it, except that a Comparator challenge of the project
-   (`ComparatorLayout.challenges`, the module `Comparator.<Name>.Challenge` of each folder
-   `Comparator/<Name>/`) is always the one skipped: its proofs are `sorry` by design and its
-   solution declares the same names (a challenge is skipped also when its own solution module,
-   `Comparator.<Name>.Solution`, is one of the project's: the `.ilean` file lists no theorem
-   proved by `sorry`). A compiled module under `Comparator` whose source file is gone (the files
-   an earlier build left when a challenge moved into its folder) is left out, named. Source
-   modules without build output are reported (`Ilean.unbuilt`).
-3. **The cache** (`dir`, `IDEIL_AUTOBP`): one JSON per module under
-   `<cache>/<hash of the root's real path>/modules/`, keyed by the `.hash` files Lake writes next to
-   the module's `.olean`, `.olean.server`, `.olean.private` and `.ilean` (the toolchain and
-   `AutoBlueprintCore.formatTag` with them), and an `index.json`. Only the modules whose key
-   changed are read again; with every key unchanged no process starts.
-4. **The extraction** of the changed modules: for a project on IDEiL's toolchain a worker
-   started for this request alone and ended after it, so the imported environment never stays in
-   a document's worker; for another toolchain the extractor's own source (`coreSource`) under that
-   toolchain's `lean --run`, at utility class. The worker is the one a supervised engine starts
-   (`SharedRuntime.workerCommand`): the shared-runtime worker, with its check of the toolchain's
-   runtime libraries, so the import is given Lake's plugins (`pluginsFor`: what
-   `lake --no-build setup-file` lists for a header importing the modules, asked only when a
-   lakefile of the project precompiles) and the precompiled packages' code runs natively as in
-   Lean's server; the built-in engine when the check fails (with its one-time message), and when
-   the shared runtime does not load (exit `launchFailedCode` before an answer: run again on the
-   built-in engine).
+* its declarations (`AutoBlueprintCore.Node`: kind, range, signature, docstring, status, axioms,
+  the declarations that it uses and the external constants);
+* the uses of those declarations that the `.ilean` file of the module records.
 
-The cache directory's rules (`IDEIL_AUTOBP`, `IDEIL_HOME`, `IDEIL_CONFIG`, the platform's cache
-folder) are in `Ideil.Project.AutoBlueprintCache`; the test executables set `disabled`, and the pty
-harness sets `IDEIL_AUTOBP=off`.
+`run` gives this answer for a project root:
+
+1. **Trust.** To read the modules, Lean imports them, and this runs the `initialize` code of the
+   project. Thus nothing occurs unless the workspace can run its code (`Trust.forWorkspace`
+   permits `Effect.blueprint`). In restricted mode, `run` answers `Summary.refused` and starts
+   nothing.
+2. **The modules** (`plan`) are the built modules of the root package and of its path packages
+   (`lake-manifest.json` entries of type `path`). These rules apply:
+   * A module that imports Verso (`Verso*`), directly or through another such module, is a
+     document, not code. It is not included.
+   * Two modules that declare the same name cannot be imported together. Of the two, the later
+     one is skipped, together with the modules that import it.
+   * There is one exception. A Comparator challenge of the project is always the one that is
+     skipped (`ComparatorLayout.challenges`, the module `Comparator.<Name>.Challenge` of each
+     folder `Comparator/<Name>/`). Its proofs are `sorry` by design, and its solution declares
+     the same names.
+   * A challenge is also skipped when its own solution module, `Comparator.<Name>.Solution`, is
+     one of the modules of the project. Then the `.ilean` file lists no theorem proved by `sorry`.
+   * A compiled module under `Comparator` whose source file is gone is not included, and the
+     result names it. These are the files that an earlier build left when a challenge moved into
+     its folder.
+   * The result reports source modules without build output (`Ilean.unbuilt`).
+3. **The cache** (`dir`, `IDEIL_AUTOBP`) has one JSON file for each module under
+   `<cache>/<hash of the root's real path>/modules/`, and an `index.json`. The key of each file
+   comes from the `.hash` files that Lake writes next to the `.olean`, `.olean.server`,
+   `.olean.private` and `.ilean` of the module. The toolchain and `AutoBlueprintCore.formatTag`
+   are also part of the key. IDEiL reads again only the modules whose key changed. If no key
+   changed, no process starts.
+4. **The extraction** of the changed modules uses one of two routes:
+   * For a project on the toolchain of IDEiL, a worker starts for this request only and stops
+     after it. Thus the imported environment never stays in the worker of a document.
+   * For a different toolchain, the source of the extractor (`coreSource`) runs under the
+     `lean --run` of that toolchain, at utility class.
+
+   The worker is the one that a supervised engine starts (`SharedRuntime.workerCommand`). This
+   is the shared-runtime worker, which checks the runtime libraries of the toolchain. Thus the
+   import gets the plugins of Lake (`pluginsFor`), and the code of precompiled packages runs
+   natively, as in the server of Lean. `pluginsFor` gives what `lake --no-build setup-file` lists
+   for a header that imports the modules. IDEiL asks for this only when a lakefile of the project
+   precompiles. The built-in engine runs instead in two cases:
+   * when the check fails (with its one-time message);
+   * when the shared runtime does not load (exit `launchFailedCode` before an answer). Then the
+     extraction runs again on the built-in engine.
+
+The rules for the cache directory (`IDEIL_AUTOBP`, `IDEIL_HOME`, `IDEIL_CONFIG`, the cache folder
+of the platform) are in `Ideil.Project.AutoBlueprintCache`. The test executables set `disabled`,
+and the pty harness sets `IDEIL_AUTOBP=off`.
 
 ## Main definitions
 
-* `run`: the whole request; `Summary` its answer, `Entry` one module's data.
-* `projectRoot`: the project a folder belongs to (the enclosing Lake workspace's root).
-* `plan`: the modules, the documents, the skipped and the unbuilt ones.
-* `coreSource`: the extractor's text, for the script route.
+* `run`: the full request. `Summary` is its answer, and `Entry` is the data of one module.
+* `projectRoot`: the project that a folder belongs to (the root of the enclosing Lake workspace).
+* `plan`: the modules, the documents, the skipped modules and the modules that are not built.
+* `coreSource`: the text of the extractor, for the script route.
 -/
 
 namespace Ideil.Project.AutoBlueprint
@@ -129,9 +142,9 @@ structure Mod where
 structure Plan where
   /-- The modules to read, in order: the root package's, then each path package's. -/
   code : Array Mod
-  /-- Modules left out as documents (they import Verso). -/
+  /-- Modules that are not included because they are documents (they import Verso). -/
   documents : Array Name
-  /-- Modules left out, with the reason. -/
+  /-- Modules that are not included, with the reason. -/
   skipped : Array (Name × String)
   /-- Source modules without build output. -/
   unbuilt : Array Name
@@ -139,13 +152,12 @@ structure Plan where
   searchPath : Array FilePath
   deriving Inhabited
 
-/-- Whether a module name belongs to Verso (a document genre: Verso, VersoManual,
-VersoBlueprint, …). -/
+/-- A module name belongs to Verso (a document genre: Verso, VersoManual, VersoBlueprint, …). -/
 def isVersoModule (m : Name) : Bool := (m.getRoot.toString (escape := false)).startsWith "Verso"
 
-/-- The modules whose imports reach a module `seed` holds, through `mods`, plus `seed`'s own
-(a fixpoint over the direct imports: each pass adds a module or ends it, so `mods.size + 1`
-passes reach it). -/
+/-- The modules whose imports reach a module that `seed` holds, through `mods`, and also the
+modules of `seed`. This is a fixpoint over the direct imports. Each pass adds a module or ends
+the calculation, thus `mods.size + 1` passes reach the fixpoint. -/
 def closeOver (mods : Array Mod) (seed : Name → Bool) : NameSet := Id.run do
   let mut out : NameSet := {}
   for _ in [0:mods.size + 1] do
@@ -231,9 +243,9 @@ def plan (root : FilePath) : IO Plan := do
              (·.file.module),
            skipped, unbuilt, searchPath }
 
-/-- The cache key of module `m` read by `toolchain`: the `.hash` files Lake writes next to its
-`.olean`, `.olean.server`, `.olean.private` and `.ilean` (size and modification time of the
-`.olean` when Lake wrote none). -/
+/-- The cache key of module `m` read by `toolchain`. It is made from the `.hash` files that Lake
+writes next to the `.olean`, `.olean.server`, `.olean.private` and `.ilean` of the module. If Lake
+wrote none, the key uses the size and modification time of the `.olean`. -/
 def keyOf (toolchain : String) (m : Mod) : IO String := do
   let olean := m.file.ilean.withExtension "olean"
   let mut parts := #[formatTag, toolchain]
@@ -295,8 +307,8 @@ def relTo (root p : FilePath) : String :=
 
 /-! ### Running the extractor -/
 
-/-- How long an extraction may take before its process is ended (`IDEIL_AUTOBP_TIMEOUT_MS`,
-default ten minutes: a cold import of a Mathlib-sized closure). -/
+/-- The maximum time of an extraction before IDEiL stops its process (`IDEIL_AUTOBP_TIMEOUT_MS`).
+The default is ten minutes, the time of a cold import of a closure the size of Mathlib. -/
 def timeoutMs : IO Nat := do
   return ((← IO.getEnv "IDEIL_AUTOBP_TIMEOUT_MS").bind String.toNat?).getD 600000
 
@@ -308,7 +320,7 @@ def drain (fd : Fd) (tail : IO.Ref (Array String)) : IO Unit := do
     tail.modify fun t => (if t.size ≥ 20 then t.extract 1 t.size else t).push l
   fd.close
 
-/-- Waits for `t` at most `ms`; `none` on timeout. -/
+/-- Waits for `t` for at most `ms`. The result is `none` on a timeout. -/
 def waitFor {α : Type} (t : Task (Except IO.Error α)) (ms : Nat) : IO (Option α) := do
   let deadline := (← IO.monoMsNow) + ms
   repeat
@@ -327,9 +339,9 @@ structure WorkerRun where
   /-- Its last lines of output. -/
   tail : String := ""
 
-/-- One extraction in `exe pre… <worker arguments>`: `Req.autoBlueprint` to the worker serving
-with `args`, started with the environment overrides `env` (`WorkerCmd.env`); the worker is shut
-down after the answer (killed on a timeout). -/
+/-- One extraction in `exe pre… <worker arguments>`. It sends `Req.autoBlueprint` to the worker
+that serves with `args`, started with the environment overrides `env` (`WorkerCmd.env`). The
+worker stops after the answer. On a timeout, IDEiL kills it. -/
 def runWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (exe : System.FilePath) (pre : Array String) (args : Ideil.Engine.Worker.Args)
     (req : Request) (env : Array (String × Option String) := #[]) : IO WorkerRun := do
@@ -367,10 +379,11 @@ def runWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     child.kill
     return { result := .error s!"no answer within {(← timeoutMs) / 1000} s" }
 
-/-- The plugins an import of `modules` of the workspace `ws` is given, as Lean's server would
-give them to a file importing them: what `lake --no-build setup-file` lists under `plugins` for a
-header in `work` that imports them. Asked only when a lakefile of the project precompiles
-(`workspacePrecompiles`); `#[]` otherwise and when Lake answers nothing usable. -/
+/-- The plugins that an import of `modules` of the workspace `ws` gets, as the server of Lean gives
+them to a file that imports them. They are what `lake --no-build setup-file` lists under `plugins`
+for a header in `work` that imports the modules. IDEiL asks only when a lakefile of the project
+precompiles (`workspacePrecompiles`). In other cases, and when Lake gives no usable answer, the
+result is `#[]`. -/
 def pluginsFor {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (ws : Workspace) (modules : Array Name) (work : FilePath) :
     IO (Array FilePath) := do
@@ -382,9 +395,10 @@ def pluginsFor {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   let r ← runSetupFile permit ws lake header (← timeoutMs) (qos := .utility)
   return r.plugins
 
-/-- The extraction in a worker started for it (see the module docstring, point 4), with the
-project's `.olean` directories as its search path and `plugins` for the shared-runtime worker.
-Returns the error text on failure, the route, and the fallback message to show once. -/
+/-- The extraction in a worker that starts for it (see the module docstring, point 4). The search
+path of the worker is the `.olean` directories of the project, and `plugins` goes to the
+shared-runtime worker. Returns the error text on failure, the route, and the fallback message to
+show one time. -/
 def viaWorker {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (searchPath : Array FilePath) (req : Request)
     (plugins : Array FilePath := #[]) :
@@ -459,15 +473,15 @@ structure Summary where
   /-- `worker (shared runtime, <n> plugins)`, `worker (built-in)`, `lean --run <toolchain>` or
   `cache`. -/
   route : String := ""
-  /-- The message of a fallback to the built-in engine, shown once per run. -/
+  /-- The message of a fallback to the built-in engine, shown one time for each run. -/
   note? : Option String := none
   /-- Modules read in this run. -/
   extracted : Nat := 0
   /-- Modules taken from the cache. -/
   cached : Nat := 0
-  /-- Modules left out as documents. -/
+  /-- Modules that are not included because they are documents. -/
   documents : Array Name := #[]
-  /-- Modules left out, with the reason. -/
+  /-- Modules that are not included, with the reason. -/
   skipped : Array (Name × String) := #[]
   /-- Source modules without build output. -/
   unbuilt : Array Name := #[]
@@ -481,9 +495,9 @@ structure Summary where
   sorryHere : Nat := 0
   /-- Declarations that depend on a `sorry` elsewhere. -/
   dependsOnSorry : Nat := 0
-  /-- Time to import (ms; 0 from the cache). -/
+  /-- Time to import, in ms (0 from the cache). -/
   importMs : Nat := 0
-  /-- Time to extract (ms; 0 from the cache). -/
+  /-- Time to extract, in ms (0 from the cache). -/
   extractMs : Nat := 0
   /-- The whole request (ms). -/
   totalMs : Nat := 0
@@ -526,18 +540,19 @@ def Summary.line (s : Summary) : String :=
   s!"Auto-blueprint: {s.declarations} declarations, {s.statementEdges + s.proofEdges} \
     dependencies in {s.extracted + s.cached} modules{unbuilt}"
 
-/-- The project a folder belongs to: the root of the Lake workspace whose code runs for it
-(`engineWorkspace?`: a path package with its own lakefile inside a workspace is that workspace's),
-else the folder itself, absolute. Every answer about a project's data, its generated site and
-the site's freshness is about this root and the cache folder named after it. -/
+/-- The project that a folder belongs to. This is the root of the Lake workspace whose code runs for
+the folder (`engineWorkspace?`). A path package with its own lakefile in a workspace belongs to
+that workspace. If there is no such workspace, the result is the folder itself, as an absolute
+path. Answers about the data of a project, its generated site and the site's freshness use this
+root and the cache folder named after it. -/
 def projectRoot (root : FilePath) : IO FilePath := do
   match ← (try engineWorkspace? root catch _ => pure none) with
   | some ws => return ws.root
   | none => absolutize root
 
-/-- The auto-blueprint data of the project at `root` (see the module docstring; `root` is
-resolved by `projectRoot`): the summary and one `Entry` per module. `cacheDir?` replaces `dir`
-(`some none`: memory only). -/
+/-- The auto-blueprint data of the project at `root` (see the module docstring). `projectRoot` finds
+the root from `root`. The result is the summary and one `Entry` for each module. `cacheDir?`
+replaces `dir` (`some none` keeps the data in memory only). -/
 def run (root : FilePath) (opts : Options := {}) (cacheDir? : Option (Option FilePath) := none) :
     IO (Summary × Array Entry) := do
   let t0 ← IO.monoMsNow
