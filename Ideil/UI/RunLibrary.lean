@@ -16,7 +16,7 @@ import Ideil.UI.RunTreeOps
 The reducer side of the Library page (`Ideil/UI/Library.lean`):
 
 * **Help: Library** (`libraryOpen`) opens the tab (or switches to it). It asks the shell for the
-  catalog and the downloads (`AppJob.libraryScan`; the answer is `libraryScannedMsg`).
+  catalog and the downloads (`AppJob.libraryScan`). The answer is `libraryScannedMsg`.
 * **Get** opens the license dialog (`Library.getDialog`). It shows the license as the files of the
   item give it, the source and the revision, the size, and the destination.
 * **Accept and Get** (`Command.libraryAccept`) starts the download (`AppJob.libraryFetch`).

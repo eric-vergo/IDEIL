@@ -11,11 +11,11 @@ import Ideil.Core.Url
 /-!
 # Markdown preview tabs: open, live refresh, keys and mouse
 
-* `openPreview side` (`Markdown: Open Preview`, Ctrl-Shift-V or Cmd-Shift-V; `… to the Side`, Ctrl-K
-  V) opens (or refreshes and focuses) a read-only tab of kind `DocKind.markdown src` for the active
-  Markdown tab. The tab has the path `<src> ▸ preview` and the name `Preview: README.md`, with no
-  engine and no git marks. With `side`, the tab is in the other editor group (`openInOtherGroup`),
-  or in this group when the window is too narrow for a split.
+* `openPreview side` opens (or refreshes and focuses) a read-only tab of kind `DocKind.markdown src`
+  for the active Markdown tab. The commands are `Markdown: Open Preview` (Ctrl-Shift-V or
+  Cmd-Shift-V) and `… to the Side` (Ctrl-K V). The tab has the path `<src> ▸ preview` and the name
+  `Preview: README.md`, with no engine and no git marks. With `side`, the tab is in the other editor
+  group (`openInOtherGroup`), or in this group when the window is too narrow for a split.
 * `refreshPreviews` (an `update` hook after `RunChrome.kick`): a preview whose source tab has a new
   `editGen` renders again `debounceMs` after the edit. This occurs on the tick that passes
   `md.dueAt`. It also renders at once when it opens, and when the width of the text area changed
@@ -24,9 +24,10 @@ import Ideil.Core.Url
 * Row 0 of the editor area is the toolbar `Preview: name  [Edit source] [Open to the side]`
   (`buttons`). The rows below are `Infoview.layoutLines md.rows width` from `scrollLine`.
 * Keys (`mdKey`): Esc closes the tab. Enter on a heading row folds or unfolds it. Enter on a row
-  with a link follows the first link (`followLink`): `http(s)` and `mailto` go to `Cmd.openUrl`,
-  `#anchor` scrolls to the heading, and other links give `.openFile` relative to the directory of
-  the source.
+  with a link follows the first link (`followLink`):
+  * `http(s)` and `mailto` go to `Cmd.openUrl`;
+  * `#anchor` scrolls to the heading;
+  * other links give `.openFile` relative to the directory of the source.
 * Mouse (`mdMouse`): the toolbar buttons. A left press on a heading row folds it, and a left press
   on a link opens it. The wheel is the wheel of the editor.
 * When the source closes, the preview stays (with its last text). `[Edit source]` opens the source

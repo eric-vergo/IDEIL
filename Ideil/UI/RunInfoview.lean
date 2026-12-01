@@ -107,7 +107,8 @@ def hoverCmd (s : State) : State × Array Cmd :=
   match cursorSpan? s with
   | some (c0, _, r) => (requestGoalHover s s.infoState.sel c0 r, #[])
   | none => s.say "No term on this infoview row (Left/Right select one on a goal row)"
-/-- A click on `(col, row)` acts: a toggle row, a message row or a goal span that has a hover. -/
+/-- True if a click on `(col, row)` acts: a toggle row, a message row or a goal span that has a
+hover. -/
 def clickable (s : State) (col row : Nat) : Bool :=
   match rowUnder s col row with
   | some i =>

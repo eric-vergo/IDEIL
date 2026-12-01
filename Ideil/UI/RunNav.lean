@@ -42,7 +42,7 @@ IDEiL has.
 The hooks in `Ideil/UI/Update.lean` are these:
 
 * `navPopupKey` (completion and hover keys, first in the Esc stack);
-* `navAfterKey` (popups follow edits and movements; automatic completion);
+* `navAfterKey` (popups follow edits and movements, and automatic completion);
 * `navMouse` (Ctrl-click, the mouse at rest) and `navTick`;
 * `kickSymbols` (the `@` of quick open), and `pickAccepted?` for the input box of rename.
 -/
@@ -71,7 +71,8 @@ def requestCompletion (s : State) (auto : Bool) : State :=
   let id := s.navNextId
   { s.navRequest .completion (auto := auto) with completionPending? := some (id, start) }
 
-/-- The character before `p` is in a comment, docstring, string or char literal (from the lexer). -/
+/-- True if the character before `p` is in a comment, docstring, string or char literal (from the
+lexer). -/
 def inCommentOrString (s : State) (p : Pos) : Bool :=
   if p.col == 0 then false else
   let hl := s.cur.hl.near s.buf.lines p.line
@@ -80,8 +81,8 @@ def inCommentOrString (s : State) (p : Pos) : Bool :=
   sp.any fun x => x.start ≤ c && c < x.stop &&
     (x.kind == .comment || x.kind == .docComment || x.kind == .string || x.kind == .char)
 
-/-- The identifier under `p`: a word of identifier characters that does not start with a
-digit, outside comments, docstrings and strings. -/
+/-- True if there is an identifier under `p`: a word of identifier characters that does not start
+with a digit, outside comments, docstrings and strings. -/
 def identAt (s : State) (p : Pos) : Bool :=
   match s.buf.identWordAt? p with
   | some (a, _) =>
@@ -90,8 +91,9 @@ def identAt (s : State) (p : Pos) : Bool :=
   | none => false
 
 where
-  /-- A keyword (`def`, `by`), or a tactic (`constructor`, `exact`) with the semantic tokens of the
-  engine, is not a symbol. Go to Definition, Hover and Rename do not apply to it. -/
+  /-- True if the word at the position is a keyword (`def`, `by`), or a tactic (`constructor`,
+  `exact`) with the semantic tokens of the engine. Such a word is not a symbol. Go to Definition,
+  Hover and Rename do not apply to it. -/
   keywordAt (s : State) (line col : Nat) (text : String) : Bool :=
     let hl := s.cur.hl.near s.buf.lines line
     let sp := (Ideil.Lang.Lex.scanLine (hl.startOfLean line) text).1
@@ -101,7 +103,7 @@ where
     let k := Ideil.Lang.Lex.kindAt sp col
     k == .keyword || k == .sorry
 
-/-- Automatic completion is permitted: a writable file, not in a comment or string. -/
+/-- True if automatic completion is permitted: a writable file, not in a comment or string. -/
 def autoCompleteOk (s : State) : Bool :=
   !s.readOnly && !s.inCommentOrString s.buf.cur
 

@@ -18,7 +18,7 @@ The reducer side of `Ideil/UI/Find.lean`, `Ideil/UI/Panel.lean` and `Ideil/UI/Na
 makes `nextDiag` and `prevDiag`, by diagnostic position. In a file without diagnostics, they go to
 the next build error, and in a diff tab to the next change.
 
-- Find: `findOpen` (Ctrl-F; again, the replace row) and the keys of the bar (`findKey`, which
+- Find: `findOpen` (Ctrl-F, and again for the replace row) and the keys of the bar (`findKey`, which
   `Update.dispatchKey` dispatches when the bar has the focus). `findRefresh` runs after each event,
   so the matches follow edits, undo and tab switches. Also `replaceCurrent` and `replaceAllMatches`
   (one undo step).
@@ -26,7 +26,7 @@ the next build error, and in a diff tab to the next change.
   diagnostic, it goes back to the first.
 - Panel: F10 toggles the Problems tab. When the panel has the focus, Left and Right switch tabs, and
   Up, Down and Enter work the lists (`panelKey`). Clicks on tabs and rows go to `findPanelMouse`.
-- Nav: `pushNav` before go-to-line, Problems and References jumps; `back` and `forward`.
+- Nav: `pushNav` (before go-to-line, Problems and References jumps), `back` and `forward`.
 -/
 
 namespace Ideil.UI
@@ -43,7 +43,7 @@ def curLoc (s : State) : NavLoc := ⟨s.doc.path, s.buf.cur⟩
 /-- Keeps the current place before a jump. -/
 def pushNav (s : State) : State := { s with nav := s.nav.push s.curLoc, centerJump := true }
 
-/-- Puts the cursor on `p` in the active document (no selection; closes the undo group). -/
+/-- Puts the cursor on `p` in the active document (no selection). It closes the undo group. -/
 def setCursorAt (s : State) (p : Pos) : State :=
   s.modifyDoc fun d =>
     { d with buf := d.buf.setCursor p, anchor := none, undo := d.undo.breakGroup }

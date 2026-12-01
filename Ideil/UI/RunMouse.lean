@@ -148,7 +148,7 @@ def gutterCell? (s : State) (col row : Nat) : Option (Nat × Bool × Bool) :=
     some (line, onMarker, onDecl)
   | _ => none
 
-/-- A press at (col, row) in the gutter does something (there the GUI pointer is a hand). -/
+/-- True if a press at (col, row) in the gutter does something (there the GUI pointer is a hand). -/
 def gutterClickable (s : State) (col row : Nat) : Bool :=
   match s.gutterCell? col row with
   | some (line, onMarker, onDecl) =>

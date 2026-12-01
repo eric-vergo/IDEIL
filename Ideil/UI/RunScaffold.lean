@@ -34,8 +34,8 @@ namespace State
 def scaffoldWhy : Array String :=
   #["Creating a blueprint from the project's code", "only once you trust the folder."]
 
-/-- Workspace trust refuses Create from Code: the Lake project of the folder is known to be in
-restricted mode (`allowed` over `AppJob.scaffold`). -/
+/-- True if workspace trust refuses Create from Code: the Lake project of the folder is known to be
+in restricted mode (`allowed` over `AppJob.scaffold`). -/
 def scaffoldRefused (s : State) : Bool :=
   match s.trust.lakeLevel? with
   | some t => s.trust.enabled && !allowed t (.io (.scaffold s.tree.root none))

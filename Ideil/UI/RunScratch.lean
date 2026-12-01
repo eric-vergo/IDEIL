@@ -9,10 +9,10 @@ import Ideil.UI.Panel
 /-!
 # Scratchpad: reducer
 
-`Lean: Scratchpad` (`Command.scratchpad`; the palette, the Blueprint menu) shows the Scratchpad tab
-of the panel (`PanelTab.scratch`, with the body drawn by `ScratchState.draw`), and gives it the
-focus. If the command comes again when the tab has the keys, it hides the panel (as the toggle of
-the terminal does).
+`Lean: Scratchpad` (`Command.scratchpad`) shows the Scratchpad tab of the panel and gives it the
+focus. The palette and the Blueprint menu run it. The tab is `PanelTab.scratch`, with the body drawn
+by `ScratchState.draw`. If the command comes again when the tab has the keys, it hides the panel (as
+the toggle of the terminal does).
 
 When the tab has the focus (`scratchCaptures`), the keys edit the input line (`scratchKey`). This is
 hooked in `Update.dispatchKey` after `termKey` of the terminal. The keys that pass through are the
@@ -40,9 +40,9 @@ The engine must hold the active file:
   (`scratchNotReadyMsg`), or for an `#eval` that does not stop (`scratchTimeoutMsg`). In that case,
   the task continues to run, and the stuck rule of the supervised worker or Ctrl-R ends it.
 
-History: `~/.config/ideil/scratch` (`Ideil/Project/ScratchFile.lean`;
-`IDEIL_SCRATCH_HISTORY= path|off`), with the last 200 commands. It is read one time when the tab
-first opens (`AppJob.loadScratchHistory`), and written after each run (`AppJob.saveScratchHistory`).
+History: `~/.config/ideil/scratch` (`Ideil/Project/ScratchFile.lean`, `IDEIL_SCRATCH_HISTORY=
+path|off`), with the last 200 commands. It is read one time when the tab first opens
+(`AppJob.loadScratchHistory`), and written after each run (`AppJob.saveScratchHistory`).
 -/
 
 namespace Ideil.UI
@@ -77,11 +77,11 @@ end RunScratch
 
 namespace State
 
-/-- The Scratchpad tab is on the screen. -/
+/-- True if the Scratchpad tab is on the screen. -/
 def scratchVisible (s : State) : Bool :=
   s.build.visible && s.panel.tab == .scratch && (layout s).panel.h > 1
 
-/-- The keys go to the input of the scratchpad. -/
+/-- True if the keys go to the input of the scratchpad. -/
 def scratchCaptures (s : State) : Bool :=
   s.mode == .normal && s.overlay.isNone && s.focus == .panel && s.scratchVisible
 
@@ -249,7 +249,8 @@ def scratchMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     | none => some ({ s with focus := .panel }, #[])
   | _ => none
 
-/-- The GUI pointer: a hand over an output row that has a command, and over the input line. -/
+/-- True if the GUI pointer is a hand: over an output row that has a command, and over the input
+line. -/
 def scratchClickable (s : State) (col row : Nat) : Bool :=
   s.scratchVisible && (RunScratch.bodyRect s).contains col row &&
   match s.scratch.rowAt (layout s).panel (Panel.buttonRows .scratch) row with
