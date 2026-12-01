@@ -208,7 +208,7 @@ off in the editor. -/
 /-- The switch for the `#eval` display, global to the process. The editor sets it. -/
 builtin_initialize interpDisplay : IO.Ref Bool ← IO.mkRef false
 
-/-- The `#eval` display is on: the editor turned it on and `IDEIL_INTERP` is not `off`. -/
+/-- True if the `#eval` display is on: the editor turned it on and `IDEIL_INTERP` is not `off`. -/
 def interpEnabled : IO Bool := do
   return (← interpDisplay.get) && (← IO.getEnv "IDEIL_INTERP") != some "off"
 

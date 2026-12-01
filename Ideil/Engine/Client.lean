@@ -360,7 +360,7 @@ def failPending (cl : Client Id Resp) (why : String) : IO Unit := do
   let ps ← cl.pending.modifyGet fun m => (m, {})
   for (_, p) in ps do p.resolve (.error why)
 
-/-- A request waits for its answer. -/
+/-- True if a request waits for its answer. -/
 def inFlight (cl : Client Id Resp) : IO Bool :=
   return !(← cl.pending.get).isEmpty
 

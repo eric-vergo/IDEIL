@@ -179,7 +179,7 @@ structure WorkerCmd where
   exe : System.FilePath
   /-- Its arguments before the worker's own (`Worker.Args.toList`): the launcher's two paths. -/
   pre : Array String := #[]
-  /-- The worker runs on the shared runtime and loads Lake's plugins. -/
+  /-- True if the worker runs on the shared runtime and loads Lake's plugins. -/
   shared : Bool := false
   /-- The built-in engine to switch to when the launcher fails (`launchFailedCode`). -/
   fallback? : Option System.FilePath := none

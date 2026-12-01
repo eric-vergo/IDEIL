@@ -102,7 +102,7 @@ def blameCrash (st : State) (feature method : String) (d : DocInfo) : IO Bool :=
   if fresh then st.notes.modify (·.push (crashMessage st feature))
   return true
 
-/-- The current document is in elaboration. -/
+/-- True if the current document is in elaboration. -/
 def busy (st : State) : IO Bool := return ((← currentDoc? st).map (·.busy)).getD false
 
 /-- A request about the current document for `feature`. The result is the answer, with the record of
@@ -331,10 +331,14 @@ def workspaceSymbols (st : State) (query : String) : IO (Option (Array Workspace
     return some #[]
   | .timeout | .failed _ => return some #[]
 
-/-- The LSP range `r` is in the text `raw` (with lines split at `\n`). Its start is not after its
-end. Each end is on a line of the text, at a UTF-16 column in that line, or directly past the last
-line at column 0. The engine refuses a position of the server outside the text, and never clamps it
-onto the text. -/
+/-- True if the LSP range `r` is in the text `raw` (with lines split at `\n`). That is, these
+conditions are true:
+
+* The start is not after the end.
+* Each end is on a line of the text, at a UTF-16 column in that line, or directly past the last line
+  at column 0.
+
+The engine refuses a position of the server outside the text, and never clamps it onto the text. -/
 def lspRangeIn (raw : String) (r : Lsp.Range) : Bool :=
   let lines := (raw.splitOn "\n").toArray
   let posOk (p : Lsp.Position) : Bool :=
@@ -343,8 +347,8 @@ def lspRangeIn (raw : String) (r : Lsp.Range) : Bool :=
     | none => p.line == lines.size && p.character == 0
   posOk r.start && posOk r.end && !(r.end < r.start)
 
-/-- The edit range `r` of a completion item can be applied for a request at `lp` in the text `raw`.
-That is, it is in the text (`lspRangeIn`), on one line, and holds the position. -/
+/-- True if the edit range `r` of a completion item can be applied for a request at `lp` in the text
+`raw`. That is, it is in the text (`lspRangeIn`), on one line, and holds the position. -/
 def completionEditFits (raw : String) (lp : Lsp.Position) (r : Lsp.Range) : Bool :=
   lspRangeIn raw r && r.start.line == r.end.line && r.start.line == lp.line &&
     r.start.character ≤ lp.character && lp.character ≤ r.end.character

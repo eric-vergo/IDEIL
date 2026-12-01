@@ -111,8 +111,8 @@ def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range :
       isPreferred := true, edits := #[{ range := ⟨d.range.start, d.range.start⟩, newText := "_" }] }
   return out
 
-/-- The action `ca` of the toolchain makes the same change as one of the unused-variable fixes `uv`
-of IDEiL. That change is one edit that replaces the name with `_name`. With asynchronous
+/-- True if the action `ca` of the toolchain makes the same change as one of the unused-variable
+fixes `uv` of IDEiL. That change is one edit that replaces the name with `_name`. With asynchronous
 elaboration, the hint of the linter (`[apply] _m`) also gets to the `Try this` provider of the
 toolchain. The menu lists the fix one time, under the title of IDEiL. -/
 def sameAsUnusedFix (text : FileMap) (uv : Array CodeAction) (ca : CodeAction) : Bool :=
@@ -283,10 +283,10 @@ def exactActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
                                        newText := e.newText }] }
   return out
 
-/-- `Engine.codeActionsAt`: the providers of the toolchain (with lazy ones resolved) normalized to
-this document, the unused-variable fix of IDEiL, and `Try exact? here` on the `sorry`s in `range`.
-The function waits up to the goal timeout for the providers. An empty range on a `sorry` runs
-`exact?`, up to `exactTimeoutMs`. -/
+/-- `Engine.codeActionsAt`. The actions come from the providers of the toolchain (with lazy ones
+resolved), normalized to this document. The function also adds the unused-variable fix of IDEiL, and
+`Try exact? here` on the `sorry`s in `range`. The function waits up to the goal timeout for the
+providers. An empty range on a `sorry` runs `exact?`, up to `exactTimeoutMs`. -/
 def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   let diags := (← st.report.get).diags
   let r ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d => do

@@ -48,7 +48,7 @@ structure ReportState where
   diags : Array Diagnostic := #[]
   /-- Silent messages that carry a `DiagTag` (`goalsAccomplished`), never shown. -/
   silent : Array Diagnostic := #[]
-  /-- The reporter walked the whole tree (the version is fully elaborated). -/
+  /-- True if the reporter walked the whole tree (the version is fully elaborated). -/
   done : Bool := true
   /-- The reporter of this generation walked the whole tree without an engine-level failure:
   the engine's statement that the version is checked (`EngineStatus.finished`). Never set by a
@@ -69,8 +69,8 @@ structure InputFile where
   mtimeNs : Nat
   /-- The file's size in bytes. -/
   size : Nat
-  /-- The file did not exist when the list was made: the import looked for it there and did not
-  load it. Its arrival counts as a change (`Embedded.inputs`). -/
+  /-- True if the file did not exist when the list was made: the import looked for it there and did
+  not load it. Its arrival counts as a change (`Embedded.inputs`). -/
   absent : Bool := false
   deriving Inhabited
 
@@ -108,7 +108,7 @@ structure CmdData where
   /-- Constants a declaration elaborated for the command named that did not stay in the
   environment, with the start of the syntax that named them. -/
   discarded : Array (Name × Option Pos) := #[]
-  /-- The information tree of Lean for the command is there and records the command itself
+  /-- True if the information tree of Lean for the command is there and records the command itself
   (`Ideil.Engine.Embedded.foundOf`). When it does not, what the command elaborated is not known. -/
   seen : Bool := true
   /-- Visible diagnostics of the command's whole snapshot subtree. -/

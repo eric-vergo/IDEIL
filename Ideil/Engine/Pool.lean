@@ -9,9 +9,13 @@ import Ideil.Engine.Types
 
 The engines that the editor keeps alive, one for each open document. Each open tab keeps its worker
 until the tab is closed. Nothing stops or evicts a worker to save memory. Some actions get to the
-engine that already holds the elaborated file. These are a change to a different tab, a jump into a
-different file of the project and Back, and a move of the focus between the editor groups. Thus,
-nothing is elaborated again.
+engine that already holds the elaborated file. These actions are:
+
+* a change to a different tab
+* a jump into a different file of the project, and Back
+* a move of the focus between the editor groups.
+
+Thus, nothing is elaborated again.
 
 A pool is plain data: an array of members. Each member is an `Engine` under a key, with the own
 state `σ` of the caller next to it. (The editor keeps the project of the document, the text that the
@@ -68,7 +72,7 @@ structure Pool.Member (σ : Type) where
   engine : Engine
   /-- The caller's state for this member. -/
   state : σ
-  /-- The level last sent with `Engine.setParked` (a new engine starts active). -/
+  /-- True if the level last sent with `Engine.setParked` is parked (a new engine starts active). -/
   parked : Bool := false
 
 /-- The kept engines, at most one per key. -/
@@ -87,7 +91,7 @@ instance : Inhabited (Pool σ) := ⟨{}⟩
 def find? (p : Pool σ) (key : String) : Option (Member σ) :=
   p.members.find? (·.key == key)
 
-/-- A member is kept under `key`. -/
+/-- True if a member is kept under `key`. -/
 def contains (p : Pool σ) (key : String) : Bool :=
   p.members.any (·.key == key)
 
@@ -113,7 +117,7 @@ def erase (p : Pool σ) (key : String) : Pool σ × Option (Member σ) :=
 def modifyState (p : Pool σ) (key : String) (f : σ → σ) : Pool σ :=
   { members := p.members.map fun m => if m.key == key then { m with state := f m.state } else m }
 
-/-- One of `docs` (absolute paths) uses the member under `key`.
+/-- True if one of `docs` (absolute paths) uses the member under `key`.
 
 * A key for each document is one of them.
 * A key for each project (`keyFor .perProject`) covers the documents of its root, the root itself
@@ -124,10 +128,10 @@ def covers (key : String) (docs : Array String) : Bool :=
     docs.any fun d => d == root || d.startsWith (root ++ "/")
   else docs.contains key
 
-/-- One of `docs` uses the member under `key` in pool `p` (`covers`). A document of a nested project
-counts only for the innermost member for each project whose root holds it. A Lake project in a
-different project (a blueprint folder, examples) has its own member. The server of the outer project
-is not kept for it. -/
+/-- True if one of `docs` uses the member under `key` in pool `p` (`covers`). A document of a nested
+project counts only for the innermost member for each project whose root holds it. A Lake project in
+a different project (a blueprint folder, examples) has its own member. The server of the outer
+project is not kept for it. -/
 def coversIn (p : Pool σ) (key : String) (docs : Array String) : Bool :=
   if !key.startsWith "project:" then covers key docs else
   let root := (key.drop 8).toString
@@ -166,7 +170,7 @@ structure Pool.Usage where
   key : String
   /-- Its resident memory in MB (`none`: not sampled yet). -/
   mb? : Option Nat
-  /-- It is parked. -/
+  /-- True if the member is parked. -/
   parked : Bool
 deriving BEq, Repr, Inhabited
 

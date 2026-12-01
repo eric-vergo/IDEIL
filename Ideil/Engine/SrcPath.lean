@@ -25,8 +25,9 @@ namespace Ideil.Engine.SrcPath
 open System
 
 /-- The first root that contains `mod` as a `.lean` file. The function tries each root alone with
-`SearchPath.findModuleWithExt`. With all the roots at one time, that function stops at the first
-root that only has a directory with the name of the package (`findWithExt`). -/
+`SearchPath.findModuleWithExt`. The function does not give it all the roots at one time. With all
+the roots, that function stops at the first root that only has a directory with the name of the
+package (`findWithExt`). -/
 def resolve? (roots : Array FilePath) (mod : Lean.Name) : IO (Option FilePath) := do
   for r in roots do
     if let some p ← Lean.SearchPath.findModuleWithExt [r] "lean" mod then return some p

@@ -95,7 +95,7 @@ structure Conn extends Client.Link where
   stdin : Fd
   /-- Mutations sent to this worker (`Notify.*.seq` older than this are stale). -/
   seq : IO.Ref Nat
-  /-- The worker has a document (the next `openDoc` respawns). -/
+  /-- True if the worker has a document (the next `openDoc` respawns). -/
   hasDoc : IO.Ref Bool
   /-- When this worker was spawned (ms, `IO.monoMsNow`). -/
   spawnedMs : Nat
@@ -104,7 +104,7 @@ structure Conn extends Client.Link where
   /-- The RSS (MB) at the last idle poll that came after work (an update or a request). The growth
   rule measures from here. `none` means: use `baseline`. -/
   idleRef : IO.Ref (Option Nat)
-  /-- The worker said `hello` (it started). -/
+  /-- True if the worker said `hello` (it started). -/
   hello : IO.Ref Bool
   /-- The process id of the worker. It is the id of the spawned child until `hello`, then the id
   that `hello` reports. They are different when the worker of a test (`findWorker`) is a wrapper
@@ -151,7 +151,7 @@ structure State where
   /-- Puts mutations in sequence, because the UI thread and the RSS watchdog both start new workers.
   -/
   mutLock : Std.Mutex Unit
-  /-- The worker is parked (`Engine.setParked`): its threads at utility's priority. -/
+  /-- True if the worker is parked (`Engine.setParked`): its threads at utility's priority. -/
   parked : IO.Ref Bool
   /-- The document as the editor last gave it: path, version and text (what a respawn replays). -/
   current : IO.Ref (Option (System.FilePath × Nat × String))
@@ -184,7 +184,7 @@ structure State where
   /-- Each mutation and each request sent increases it by one. The watchdog measures its reference
   RSS again at the first idle poll after a change. -/
   workEpoch : IO.Ref Nat
-  /-- The current worker printed Lean's stack overflow (or deep recursion) report. -/
+  /-- True if the current worker printed Lean's stack overflow (or deep recursion) report. -/
   sawOverflow : IO.Ref Bool
   /-- A worker that did not say `hello` this long after its spawn is reported as not responsive
   (`IDEIL_WORKER_HELLO_MS`, default 10 000). -/
@@ -224,8 +224,9 @@ still in the process of loading (the machine is busy). -/
 def slowStartNote : String :=
   "worker not responding yet: it is still starting (the machine is busy)"
 
-/-- A process that used `cpuMs` of CPU time in the `elapsedMs` after it started is idle. That is, it
-waits and does not work: it used no more than its start costs (250 ms), or under 5 % of the time. -/
+/-- True if a process that used `cpuMs` of CPU time in the `elapsedMs` after it started is idle.
+That is, it waits and does not work: it used no more than its start costs (250 ms), or under 5 % of
+the time. -/
 def idleSince (cpuMs elapsedMs : Nat) : Bool := cpuMs ≤ 250 || cpuMs * 20 < elapsedMs
 
 /-- The one-time note for worker `pid`, started `elapsedMs` ago, that did not say `hello`. The note
@@ -236,7 +237,7 @@ def noAnswerNoteFor (pid elapsedMs : Nat) : IO String := do
   | some (_, some cpu) => return if idleSince cpu elapsedMs then stalledNote else slowStartNote
   | _ => return noAnswerNote
 
-/-- `c` is still the current worker (it was not replaced or killed in the meantime). -/
+/-- True if `c` is still the current worker (it was not replaced or killed in the meantime). -/
 def isCurrent (st : State) (c : Conn) : IO Bool :=
   return (← st.conn.get).map (·.gen) == some c.gen
 
@@ -549,9 +550,10 @@ structure WatchSample where
   nowMs : Nat
   /-- The worker's RSS (MB). -/
   rssMb : Nat
-  /-- The worker has a document and reports it idle (`busy = false` for the current version). -/
+  /-- True if the worker has a document and reports it idle (`busy = false` for the current
+  version). -/
   idle : Bool
-  /-- An awaited request (goals, kernel check, audit, code actions, …) is pending. -/
+  /-- True if an awaited request (goals, kernel check, audit, code actions, …) is pending. -/
   inFlight : Bool := false
   /-- When the worker was spawned (ms). -/
   spawnedMs : Nat := 0
@@ -561,7 +563,7 @@ structure WatchSample where
   baseline? : Option Nat := none
   /-- The RSS at the last idle point after work (`none`: the baseline). -/
   ref? : Option Nat := none
-  /-- An update or a request went out after the previous idle poll of this worker. -/
+  /-- True if an update or a request went out after the previous idle poll of this worker. -/
   worked : Bool := false
   deriving Repr, Inhabited
 
@@ -625,7 +627,7 @@ def stuckStep (cfg : WatchCfg) (run : StuckRun) (idle inFlight : Bool) (wallMs c
     { polls := run.polls + 1, cpuMs := run.cpuMs + cpuMs }
   else {}
 
-/-- The worker is stuck. These conditions are all true:
+/-- True if the worker is stuck. The worker is stuck when all these conditions are true:
 
 * it reports the current version idle;
 * nothing is in progress;

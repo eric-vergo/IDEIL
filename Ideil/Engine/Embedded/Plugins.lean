@@ -59,9 +59,9 @@ def cStringAt (b : ByteArray) (i stop : Nat) : String := Id.run do
     out := out.push c
   return String.fromUTF8? out |>.getD ""
 
-/-- The 64-bit Mach-O image whose first bytes are `b` loads `libleanshared.dylib`. That is, it has a
-load, weak-load or re-export command whose library file name is that. The result is `false` for all
-other input (a different format, a universal file, a header that is cut short). -/
+/-- True if the 64-bit Mach-O image whose first bytes are `b` loads `libleanshared.dylib`. That is,
+it has a load, weak-load or re-export command whose library file name is that. The result is `false`
+for all other input (a different format, a universal file, a header that is cut short). -/
 def machOLinksSharedLean (b : ByteArray) : Bool := Id.run do
   if b.size < 32 || u32le b 0 != 0xfeedfacf then return false
   let ncmds := u32le b 16
@@ -79,8 +79,8 @@ def machOLinksSharedLean (b : ByteArray) : Bool := Id.run do
     off := off + size
   return false
 
-/-- The executable `exe` links the shared Lean runtime (`machOLinksSharedLean` of its first 64 KiB).
-The result is `false` when it cannot be read. -/
+/-- True if the executable `exe` links the shared Lean runtime (`machOLinksSharedLean` of its first
+64 KiB). The result is `false` when it cannot be read. -/
 def linksSharedLean (exe : System.FilePath) : IO Bool := do
   match ← Ideil.Rt.IO.readUser exe 65536 (truncate := true) with
   | .ok b _ => return machOLinksSharedLean b
@@ -88,7 +88,7 @@ def linksSharedLean (exe : System.FilePath) : IO Bool := do
 
 private builtin_initialize hostsRef : IO.Ref (Option Bool) ← IO.mkRef none
 
-/-- This process can load the plugins of Lake. That is, it runs on the shared Lean runtime
+/-- True if this process can load the plugins of Lake. That is, it runs on the shared Lean runtime
 (`Ideil.Rt.runtimeIsShared`, asked one time). -/
 def hostsPlugins : IO Bool := do
   if let some h ← hostsRef.get then return h

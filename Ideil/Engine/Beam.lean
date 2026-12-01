@@ -61,7 +61,7 @@ linked name. -/
 def leanVersion? (toolchain : String) : Option (Nat × Nat × Nat) :=
   parseVersion? ((toolchain.splitOn ":").getLastD toolchain)
 
-/-- Version `v` is at least `w` (component by component). -/
+/-- True if version `v` is at least `w` (component by component). -/
 def atLeast (v w : Nat × Nat × Nat) : Bool :=
   v.1 > w.1 || (v.1 == w.1 && (v.2.1 > w.2.1 || (v.2.1 == w.2.1 && v.2.2 ≥ w.2.2)))
 
@@ -74,7 +74,7 @@ def pluginPath (bin : System.FilePath) : IO (Option System.FilePath) := do
   let p := dir / pluginRel
   return if ← Ideil.Rt.IO.fileExists p then some p else none
 
-/-- A toolchain named `toolchain` whose plugin is there gets Beam. That is, its version is
+/-- True if a toolchain named `toolchain` whose plugin is there gets Beam. That is, its version is
 `beamFrom` or newer, or it names no version (a nightly or a linked toolchain that carries the
 plugin). -/
 def wants (toolchain : String) : Bool :=

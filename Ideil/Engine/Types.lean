@@ -173,10 +173,10 @@ structure EngineStatus where
   run : Nat := 0
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- The build products that the current check of an engine was calculated against are still the
-files on disk (`Engine.inputs`). These are the `.olean` files of each module that the header of the
-document imported, outside the own library of the toolchain. They are compared by path, modification
-time and size, as they were when the header was imported. -/
+/-- The state that tells if the build products that the current check of an engine was calculated
+against are still the files on disk (`Engine.inputs`). These are the `.olean` files of each module
+that the header of the document imported, outside the own library of the toolchain. They are
+compared by path, modification time and size, as they were when the header was imported. -/
 inductive InputsState where
   /-- The engine does not track its inputs (the external engine), or has no finished header. -/
   | untracked
@@ -213,7 +213,8 @@ structure Location where
   selection : Range
   /-- `none` for the current file and for binders. -/
   module? : Option Lean.Name := none
-  /-- Produced by the elaborator/parser fallback (`locationLinksDefault`), not by the term. -/
+  /-- True if the elaborator/parser fallback (`locationLinksDefault`) produced the link, not the
+  term. -/
   isFallback : Bool := false
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
@@ -328,7 +329,7 @@ structure Tokens where
   /-- The tokens cover the file up to this line (not included). Later lines are not elaborated yet.
   -/
   coveredThroughLine : Nat
-  /-- The whole file is elaborated, so `tokens` covers all of it. -/
+  /-- True if the whole file is elaborated, so `tokens` covers all of it. -/
   complete : Bool
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
@@ -399,7 +400,7 @@ structure Hyp where
   type : String
   /-- The value of a `let` hypothesis, laid out like `type`. -/
   value? : Option String := none
-  /-- The type is a class (an instance hypothesis). -/
+  /-- True if the type is a class (an instance hypothesis). -/
   isInstance : Bool := false
   /-- Not in the tactic state before the tactic (shown when the cursor is after it). -/
   isInserted : Bool := false
@@ -434,11 +435,12 @@ structure Goal where
 structure StructuredGoals where
   /-- The goals. The array is empty when no goals are left. -/
   goals : Array Goal
-  /-- No tactic goal was found: the one entry is the expected type of the term at the position. -/
+  /-- True if no tactic goal was found: the one entry is the expected type of the term at the
+  position. -/
   isTermGoal : Bool := false
   /-- For term goals: the term's range (the infoview highlights it). -/
   termRange? : Option Range := none
-  /-- `goals` is empty, and the declaration around the position carries the (silent)
+  /-- True if `goals` is empty, and the declaration around the position carries the (silent)
   `goalsAccomplished` message of Lean. -/
   accomplished : Bool := false
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
@@ -543,7 +545,7 @@ structure DeclStatuses where
   version : Nat
   /-- 0-based. Declarations that start at or after this line are `pending`. -/
   coveredThroughLine : Nat
-  /-- The whole version is elaborated. -/
+  /-- True if the whole version is elaborated. -/
   complete : Bool
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
@@ -596,7 +598,7 @@ structure CodeAction where
   title : String
   /-- LSP kind (`quickfix`, `refactor`, …). -/
   kind? : Option String := none
-  /-- The provider marked it as the preferred fix. -/
+  /-- True if the provider marked it as the preferred fix. -/
   isPreferred : Bool := false
   /-- This document only, in codepoints, with no overlaps, sorted in decreasing order by start. -/
   edits : Array TextEdit := #[]
@@ -764,7 +766,7 @@ def scratchTimeoutMsg (ms : Nat) : String :=
 def scratchTimeoutRestartedMsg (ms : Nat) : String :=
   s!"{scratchTimeoutPrefix} {ms} ms (a runaway #eval?); the worker was restarted"
 
-/-- `d` is a scratch timeout answer (in one of its two texts). -/
+/-- True if `d` is a scratch timeout answer (in one of its two texts). -/
 def isScratchTimeout (d : Diagnostic) : Bool := d.message.startsWith scratchTimeoutPrefix
 
 /-- The answer of the supervised engine when the memory of the worker grew by more than `cap` MB
@@ -773,7 +775,7 @@ def scratchRssRestartedMsg (rss cap : Nat) : String :=
   s!"scratch evaluation stopped: the worker exceeded {cap} MB of growth (RSS {rss} MB) \
     and was restarted"
 
-/-- `d` is a memory-cap answer (`scratchRssRestartedMsg`). -/
+/-- True if `d` is a memory-cap answer (`scratchRssRestartedMsg`). -/
 def isScratchRssRestart (d : Diagnostic) : Bool :=
   d.message.startsWith "scratch evaluation stopped: the worker exceeded"
 
@@ -782,11 +784,11 @@ def embeddedEvalRefusedMsg : String :=
   "#eval is not available with the embedded engine (use the default supervised engine); \
    #check/#print/#reduce work"
 
-/-- `text` holds a command that runs compiled or interpreted code in the process of the engine. Such
-a command is a word that starts with `#eval` (`#eval`, `#eval!`). It can also be `run_cmd`,
-`run_elab`, `run_meta` or `#guard` (the same evaluation with a different name). Words are split at
-whitespace and brackets, and `--` comments are skipped. A string literal that holds such a word also
-counts (it is refused, which does no harm). -/
+/-- True if `text` holds a command that runs compiled or interpreted code in the process of the
+engine. Such a command is a word that starts with `#eval` (`#eval`, `#eval!`). It can also be
+`run_cmd`, `run_elab`, `run_meta` or `#guard` (the same evaluation with a different name). Words are
+split at whitespace and brackets, and `--` comments are skipped. A string literal that holds such a
+word also counts (it is refused, which does no harm). -/
 def scratchRunsCode (text : String) : Bool :=
   let code := "\n".intercalate (text.splitOn "\n" |>.map fun l => (l.splitOn "--").headD "")
   let words :=

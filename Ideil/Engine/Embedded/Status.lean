@@ -241,17 +241,17 @@ A command with no tree, or whose tree does not record the command itself, is not
 (`CmdData.seen`). (Information trees can be switched off for the commands after a command, with
 `internal.cmdlineSnapshots`.) -/
 
-/-- `stx` is a declaration command whose declaration is an `example`. -/
+/-- True if `stx` is a declaration command whose declaration is an `example`. -/
 def isExampleDecl (stx : Syntax) : Bool :=
   stx.isOfKind ``Lean.Parser.Command.declaration && stx[1].isOfKind ``Lean.Parser.Command.«example»
 
-/-- `stx` is a command that Lean elaborates as `example`s (the `isExample` of `elabMutualDef`). That
-is an `example` declaration, or a `mutual` block that holds one. -/
+/-- True if `stx` is a command that Lean elaborates as `example`s (the `isExample` of
+`elabMutualDef`). That is an `example` declaration, or a `mutual` block that holds one. -/
 def holdsExample (stx : Syntax) : Bool :=
   isExampleDecl stx ||
     (stx.isOfKind ``Lean.Parser.Command.«mutual» && stx[1].getArgs.any isExampleDecl)
 
-/-- `stx` is a declaration command or a `mutual` block. -/
+/-- True if `stx` is a declaration command or a `mutual` block. -/
 def isDeclCmd (stx : Syntax) : Bool :=
   stx.isOfKind ``Lean.Parser.Command.declaration || stx.isOfKind ``Lean.Parser.Command.«mutual»
 

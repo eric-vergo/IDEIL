@@ -200,8 +200,8 @@ structure DocInfo where
   crashResentAt : Option Nat := none
   deriving Inhabited
 
-/-- The worker of the document is reported stopped (probed, or found stopped). Requests about the
-document answer nothing at once. -/
+/-- True if the worker of the document is reported stopped (probed, or found stopped). Requests
+about the document answer nothing at once. -/
 def DocInfo.crashed (d : DocInfo) : Bool := d.stop != .running
 
 /-- `d` with the text of `version` remembered. The function keeps the last eight. -/
@@ -271,9 +271,9 @@ structure State where
   recoveries : IO.Ref Nat
   /-- The server's and its workers' resident memory in MB, and when it was sampled. -/
   rss : IO.Ref (Option Nat × Nat)
-  /-- `initialized` was sent to the current server, and the requests of the server that came before
-  it. The engine answers those requests directly after `initialized`, because older servers read
-  `initialized` before all other messages. -/
+  /-- A flag that is true when `initialized` was sent to the current server, and the requests of the
+  server that came before it. The engine answers those requests directly after `initialized`,
+  because older servers read `initialized` before all other messages. -/
   handshake : IO.Ref (Bool × Array RequestID)
   /-- The capabilities of the server from its `initialize` answer (`Json.null` before it). The
   legend of the semantic tokens is read from them. -/
@@ -611,8 +611,8 @@ def handleMessage (st : State) (msg : JsonRpc.Message) : IO Unit := do
 def progressPrefix : ByteArray :=
   "{\"jsonrpc\":\"2.0\",\"method\":\"$/lean/fileProgress\",\"params\":{\"processing\":[".toUTF8
 
-/-- `b` is a `$/lean/fileProgress` notification that still lists ranges in progress (a prefix test,
-with no search). -/
+/-- True if `b` is a `$/lean/fileProgress` notification that still lists ranges in progress (a
+prefix test, with no search). -/
 def busyProgress (b : ByteArray) : Bool := Id.run do
   let n := progressPrefix.size
   if b.size ≤ n then return false
@@ -620,8 +620,8 @@ def busyProgress (b : ByteArray) : Bool := Id.run do
     if b[i]! != progressPrefix[i]! then return false
   return b[n]! != 93  -- not `]`
 
-/-- A busy `fileProgress` body (`busyProgress`) lists a range of kind `fatalError` (a stopped
-worker, which the rate limit never drops). -/
+/-- True if a busy `fileProgress` body (`busyProgress`) lists a range of kind `fatalError` (a
+stopped worker, which the rate limit never drops). -/
 def fatalProgress (b : ByteArray) : Bool :=
   (findAfter b "\"kind\":2".toUTF8 progressPrefix.size).isSome
 

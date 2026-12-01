@@ -117,7 +117,7 @@ structure SpanSeg where
   kind : SpanKind
   /-- The id of the innermost tag around the token, if there is one. -/
   tag? : Option Nat
-  /-- The token is a run of spaces or tabs. -/
+  /-- True if the token is a run of spaces or tabs. -/
   blank : Bool
   deriving Inhabited
 
