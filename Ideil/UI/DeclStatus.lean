@@ -9,15 +9,15 @@ import Ideil.UI.EngineReport
 /-!
 # Declaration status and audit: the UI mirror
 
-The per-declaration status (elaboration state, kernel verdict, axioms) and the audit's constants
-as the UI sees them. No `Lean.*`: `Ideil.UI.EngineBridge` converts the engine's `DeclStatuses` /
-`AuditDecl` into these types.
+The status of each declaration (elaboration state, kernel verdict, axioms) and the constants of
+the audit, as the UI sees them. There is no `Lean.*` here. `Ideil.UI.EngineBridge` converts the
+`DeclStatuses` and `AuditDecl` of the engine into these types.
 
-* `UIDeclStatuses` keeps the line texts it was computed for; `atLine` finds the declaration
-  that starts on a current buffer line, through the same stale-line index as the semantic
-  tokens (`StaleLines.index?`, a line moved by an insertion/deletion is found at its shifted
-  index, an edited line has none).
-* `KernelFacts` + `kernelStateOf` are the pure merge of the re-check's verdict
+* `UIDeclStatuses` keeps the line texts for which it was calculated. `atLine` finds the
+  declaration that starts on a current buffer line. It uses the same stale-line index as the
+  semantic tokens (`StaleLines.index?`). A line that an insertion or deletion moved is found at its
+  shifted index, and an edited line has none.
+* `KernelFacts` and `kernelStateOf` are the pure merge of the verdict of the re-check
   (`EngineBridge.mergeKernel` builds the facts from the last con-leche verdict).
 -/
 
@@ -25,64 +25,65 @@ namespace Ideil.UI
 
 open Ideil.Core
 
-/-- A declaration's elaboration state, worst first (the engine's `DeclState`). -/
+/-- The elaboration state of a declaration, worst first (the `DeclState` of the engine). -/
 inductive UIDeclState where
   /-- Not elaborated yet. -/
   | pending
-  /-- An error inside the declaration. -/
+  /-- An error in the declaration. -/
   | error
   /-- It uses `sorry`. -/
   | sorry
-  /-- A warning inside the declaration. -/
+  /-- A warning in the declaration. -/
   | warning
-  /-- The proof is complete (Lean's `goalsAccomplished` message). -/
+  /-- The proof is complete (the `goalsAccomplished` message of Lean). -/
   | accomplished
   /-- Elaborated without a message. -/
   | ok
 deriving Repr, BEq, Inhabited
 
-/-- The second checker's verdict on a declaration (`kernelStateOf`). -/
+/-- The verdict of the second checker on a declaration (`kernelStateOf`). -/
 inductive UIKernelState where
   /-- No re-check ran for this version. -/
   | notRun
-  /-- A re-check of this version is in flight. -/
+  /-- A re-check of this version is in progress. -/
   | pending
-  /-- The verified re-check accepted the file: the declaration and everything it uses, imported
-  constants included, went through a second checker. -/
+  /-- The verified re-check accepted the file. The declaration and all that it uses, with imported
+  constants, went through a second checker. -/
   | verified
-  /-- The re-check rejected it (con-leche named one of its constants). -/
+  /-- The re-check rejected the declaration (con-leche named one of its constants). -/
   | failed
-  /-- The verified re-check rejected the file without naming a constant of this declaration: it
-  is not shown as proved. -/
+  /-- The verified re-check rejected the file, and did not name a constant of this declaration.
+  IDEiL does not show the declaration as proved. -/
   | fileRejected
-  /-- The re-check accepted what it judged of the file, and this declaration holds an item it
-  does not judge (`UIDeclStatus.unjudged`): not a positive state. Decided by
-  `EditorDoc.declKernel`, never by the bridge's merge. -/
+  /-- The re-check accepted what it judged of the file, and this declaration holds an item that the
+  re-check does not judge (`UIDeclStatus.unjudged`). This is not a positive state.
+  `EditorDoc.declKernel` decides it, never the merge of the bridge. -/
   | notJudged
 deriving Repr, BEq, Inhabited
 
 /-- The status of one declaration of the document. -/
 structure UIDeclStatus where
-  /-- As written (`instance : C α` for anonymous instances). -/
+  /-- The name as written (`instance : C α` for anonymous instances). -/
   name : String
   /-- `theorem`, `definition`, `abbrev`, `example`, `instance`, … -/
   kind : String
-  /-- Fully qualified constant names. -/
+  /-- The fully qualified constant names. -/
   constants : Array String := #[]
-  /-- The axioms `constants` depend on, fully qualified, sorted, deduplicated. -/
+  /-- The axioms that `constants` depend on, fully qualified, sorted, with no duplicates. -/
   axioms : Array String := #[]
-  /-- Start of the whole declaration (its docstring included). -/
+  /-- The start of the full declaration (with its docstring). -/
   start : Pos
-  /-- End of the whole declaration. -/
+  /-- The end of the full declaration. -/
   stop : Pos
-  /-- Start of the selection range (the name). -/
+  /-- The start of the selection range (the name). -/
   sel : Pos
   /-- The elaboration state. -/
   status : UIDeclState
-  /-- The kernel's verdict (`mergeKernel` fills it in). -/
+  /-- The verdict of the kernel (`mergeKernel` fills it in). -/
   kernel : UIKernelState := .notRun
-  /-- Why the re-check does not judge all of it (an `unsafe` constant, a `partial` body, an
-  `example`); empty when every constant it introduced goes into the export. -/
+  /-- Why the re-check does not judge all of the declaration (an `unsafe` constant, a `partial`
+  body, an `example`). It is empty when each constant that the declaration introduced goes into the
+  export. -/
   unjudged : Array UnjudgedKind := #[]
 deriving Repr, BEq, Inhabited
 
@@ -90,27 +91,29 @@ deriving Repr, BEq, Inhabited
 structure UIDeclStatuses where
   /-- Sorted by `start`. -/
   decls : Array UIDeclStatus := #[]
-  /-- Line texts of the version the statuses were computed for. -/
+  /-- The line texts of the version for which the statuses were calculated. -/
   text : Array String := #[]
   /-- The document version described. -/
   version : Nat := 0
-  /-- 0-based; declarations starting at/after this line are `pending`. -/
+  /-- 0-based. Declarations that start at or after this line are `pending`. -/
   coveredThroughLine : Nat := 0
-  /-- The whole version is elaborated. -/
+  /-- The full version is elaborated. -/
   complete : Bool := false
-  /-- The text generation (`EditorDoc.editGen`) the engine held when it was asked for these
-  statuses: set by the bridge for an answer it took with no operation ended or in flight since
-  the question. `none`: not known, so no tick and no ring is drawn from them. -/
+  /-- The text generation (`EditorDoc.editGen`) that the engine held when IDEiL asked for these
+  statuses. The bridge sets it for an answer that it took when no operation ended or was in
+  progress after the question. `none` means not known, so IDEiL draws no tick and no ring from
+  these statuses. -/
   gen? : Option Nat := none
-  /-- The engine run the statuses were asked in (`EngineUpdate.run`, as `DocVerdict.run`): a
-  restart, an edit handed over, a tab switch and a replaced worker each begin another run, so
-  statuses of a run before never name the run of a later finished check. -/
+  /-- The engine run in which IDEiL asked for the statuses (`EngineUpdate.run`, as
+  `DocVerdict.run`). A restart, an edit handed over, a tab switch and a replaced worker each start
+  a different run. Thus the statuses of an earlier run never name the run of a later finished
+  check. -/
   run? : Option Nat := none
 deriving Repr, BEq, Inhabited
 
-/-- The declaration starting on current buffer line `line` (text `cur`, `n` lines in the
-buffer), or none: no declaration starts there, or the line changed since the statuses were
-computed. -/
+/-- The declaration that starts on current buffer line `line` (text `cur`, `n` lines in the
+buffer). It is none when no declaration starts there, or when the line changed after the statuses
+were calculated. -/
 def UIDeclStatuses.atLine (d : UIDeclStatuses) (n line : Nat) (cur : String) :
     Option UIDeclStatus := do
   let j ← StaleLines.index? d.text n line cur
@@ -121,37 +124,40 @@ def UIDeclStatuses.atLine (d : UIDeclStatuses) (n line : Nat) (cur : String) :
 structure UIAuditDecl where
   /-- Fully qualified. -/
   name : String
-  /-- What kind of command declared it (`theorem`, `definition`, …). -/
+  /-- The kind of command that declared it (`theorem`, `definition`, …). -/
   kind : String
-  /-- 0-based line of the declaration. -/
+  /-- The 0-based line of the declaration. -/
   line : Nat
   /-- The type, pretty-printed in the final environment (root namespace, no `open`s). -/
   typeText : String
-  /-- Whether it depends on `sorryAx`. -/
+  /-- It depends on `sorryAx`. -/
   hasSorry : Bool
-  /-- The axioms it depends on, fully qualified, sorted, deduplicated. -/
+  /-- The axioms that it depends on, fully qualified, sorted, with no duplicates. -/
   axioms : Array String := #[]
 deriving Repr, BEq, Inhabited
 
 /-! ### Kernel merge (pure) -/
 
-/-- What the re-check of the current version says (runs for older versions are left out by the
-caller). -/
+/-- What the re-check of the current version says. The caller leaves out runs for older versions.
+-/
 structure KernelFacts where
-  /-- A re-check of this version is in flight. -/
+  /-- A re-check of this version is in progress. -/
   running : Bool := false
-  /-- The checker accepted the whole file. -/
+  /-- The checker accepted the full file. -/
   accepted : Bool := false
-  /-- The checker rejected/declined, naming this constant (fully qualified). -/
+  /-- The checker rejected or declined, and named this constant (fully qualified). -/
   failing? : Option String := none
-  /-- The checker rejected the file (whatever it named). -/
+  /-- The checker rejected the file (for any name that it gave). -/
   rejected : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- The re-check's state of a declaration with `constants`: `failed` when the checker named one
-of its constants; `fileRejected` when the checker rejected the file without naming it;
-`verified` when it has constants and the checker accepted the file; `pending` while a run is in
-flight; else `notRun`. -/
+/-- The state of the re-check for a declaration with `constants`. It is one of these:
+
+* `failed` when the checker named one of its constants;
+* `fileRejected` when the checker rejected the file without that name;
+* `verified` when the declaration has constants and the checker accepted the file;
+* `pending` while a run is in progress;
+* else `notRun`. -/
 def kernelStateOf (f : KernelFacts) (constants : Array String) : UIKernelState := Id.run do
   let hasConsts := !constants.isEmpty
   let named := match f.failing? with
@@ -165,7 +171,7 @@ def kernelStateOf (f : KernelFacts) (constants : Array String) : UIKernelState :
   if f.running then return .pending
   return .notRun
 
-/-- `kernelStateOf` applied to every declaration. -/
+/-- `kernelStateOf` applied to each declaration. -/
 def UIDeclStatuses.mergeKernel (d : UIDeclStatuses) (f : KernelFacts) : UIDeclStatuses :=
   { d with decls := d.decls.map fun x =>
       { x with kernel := kernelStateOf f x.constants } }
