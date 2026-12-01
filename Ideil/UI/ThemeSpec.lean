@@ -83,7 +83,7 @@ def set (sp : ThemeSpec) (sl : ThemeSlot) (st : Style) : ThemeSpec :=
 def overlay (sp : ThemeSpec) (xs : Array (ThemeSlot × Style)) : ThemeSpec :=
   xs.foldl (fun sp (sl, st) => sp.set sl st) sp
 
-/-- Every slot has exactly one style, in `ThemeSlot.all` order. -/
+/-- True if every slot has exactly one style, in `ThemeSlot.all` order. -/
 def isComplete (sp : ThemeSpec) : Bool :=
   sp.styles.map (·.1) == ThemeSlot.all
 
@@ -382,10 +382,9 @@ def light : ThemeSpec := { (darkPlus.overlay #[
     (ThemeSlot.all.filter (fun sl => ThemeVsCode.lightPlusVsRows.any fun r => r.slot == sl && r.new)
       |>.map fun sl => (sl, extraSlotStyle ThemeVsCode.lightPlusVsRows sl))) with name := "Light+" }
 
-/-- VS Code draws the border of the current line with the table `rows`. That is, the theme gives the
-line no background (or a transparent one), or defines the border itself
-(`!lineHighlight || lineHighlight.isTransparent() || theme.defines(lineHighlightBorder)` of VS
-Code). -/
+/-- True if VS Code draws the border of the current line with the table `rows`. That is, the theme
+gives the line no background (or a transparent one), or defines the border itself (`!lineHighlight
+|| lineHighlight.isTransparent() || theme.defines(lineHighlightBorder)` of VS Code). -/
 def _root_.Ideil.UI.ThemeVsCode.drawsLineBorder (rows : Array ThemeVsCode.Row) : Bool :=
   let bg := ((ThemeVsCode.rowOf? rows .currentLineBg).map (·.bg)).getD ""
   let src := ((ThemeVsCode.rowOf? rows .currentLineBorder).map (·.fgSrc)).getD ""

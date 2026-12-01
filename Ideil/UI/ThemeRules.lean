@@ -234,7 +234,7 @@ def Step.label : Step → String
   | .sliderActive => "K3"
   | .shadow => "SH"
 
-/-- The step is on the own side of the background (darker in a dark theme). -/
+/-- True if the step is on the own side of the background (darker in a dark theme). -/
 def Step.below : Step → Bool
   | .shadow => true
   | _ => false
@@ -259,7 +259,7 @@ inductive Tier where
   | bright
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- The foreground of the tier is text (its minimum is the text target), not a mark. -/
+/-- True if the foreground of the tier is text (its minimum is the text target), not a mark. -/
 def Tier.isText : Tier → Bool
   | .mark => false
   | _ => true
@@ -288,8 +288,8 @@ def Tier.gain : Tier → Float
   | .bright => 1.25
   | _ => 1
 
-/-- A seed in this tier is kept exactly as picked where it meets the target (`syntax` and `mark`).
-The other tiers always solve the lightness. -/
+/-- True if a seed in this tier is kept exactly as picked where it meets the target (`syntax` and
+`mark`). The other tiers always solve the lightness. -/
 def Tier.asIs : Tier → Bool
   | .syntax | .mark => true
   | _ => false
@@ -351,13 +351,13 @@ structure SlotRule where
   fg : Rule := .none
   /-- The rule of the background. -/
   bg : Rule := .none
-  /-- Bold. -/
+  /-- True if the slot is bold. -/
   bold : Bool := false
-  /-- Italic. -/
+  /-- True if the slot is italic. -/
   italic : Bool := false
-  /-- Underlined. -/
+  /-- True if the slot is underlined. -/
   underline : Bool := false
-  /-- Reverse video. -/
+  /-- True if the slot is in reverse video. -/
   reverse : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -370,7 +370,7 @@ def SlotRule.get (r : SlotRule) : Ch → Rule
 def SlotRule.style (r : SlotRule) (fg bg : Color) : Style :=
   { fg, bg, bold := r.bold, italic := r.italic, underline := r.underline, reverse := r.reverse }
 
-/-- A style has the flags of the rule. -/
+/-- True if style `st` has the flags of the rule. -/
 def SlotRule.flagsOf (r : SlotRule) (st : Style) : Bool :=
   st.bold == r.bold && st.italic == r.italic && st.underline == r.underline &&
     st.reverse == r.reverse
@@ -715,7 +715,7 @@ structure Pair where
   target : Float
 deriving Repr, Inhabited
 
-/-- The pair is below its target. -/
+/-- True if the pair is below its target. -/
 def Pair.fails (p : Pair) : Bool := p.ratio < p.target
 
 /-- The color in which the foreground of a slot is drawn: its own, or the color of the editor for a

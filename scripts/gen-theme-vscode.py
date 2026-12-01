@@ -1121,7 +1121,7 @@ def emit(snap):
              "`theme-sync`)")
     o.append("compares this file with the output of the generator. The color values are the values "
              "of VS Code")
-    o.append("(MIT; `docs/THIRD-PARTY.md`).\n")
+    o.append("(MIT, see `docs/THIRD-PARTY.md`).\n")
     o.append("There is one row for each slot and preset. A row has these values:\n")
     o.append("* the VS Code key (or `tm:<scope>` for a TextMate token color of the Lean grammar);")
     o.append("* the value as VS Code writes it (`#RRGGBB` or `#RRGGBBAA`);")
@@ -1140,21 +1140,23 @@ def emit(snap):
              "generator.")
     o.append("* `vsCodeVersion`: the VS Code release from which the values come.")
     o.append("* `keyMap`, `KeyRow`: the slot mapping itself (keys, flags, the surface, token "
-             "fallbacks), with")
-    o.append("  which `Ideil.Project.ThemeImport` reads and writes VS Code theme files; "
-             "`nullFallbacks`.\n")
+             "fallbacks).")
+    o.append("  `Ideil.Project.ThemeImport` reads and writes VS Code theme files with it. See also")
+    o.append("  `nullFallbacks`.\n")
     o.append("## References\n")
     o.append("* `docs/design/chrome.md`: the slot mapping and the blend.")
     o.append("* `docs/design/theme-designer.md`: the vendored snapshot and the sync check.\n-/\n")
     o.append("namespace Ideil.UI.ThemeVsCode\n")
-    o.append("/-- The colors of one theme slot in one VS Code preset: the keys read, the values as VS Code "
-             "writes\nthem with their sources, and the opaque colors that the preset uses. Empty "
-             "strings stand for\n\"no such color\". -/\n"
+    o.append("/-- The colors of one theme slot in one VS Code preset. These are the keys read, the values "
+             "as VS\nCode writes them with their sources, and the opaque colors that the preset uses. "
+             "Empty strings\nstand for \"no such color\". -/\n"
              "structure Row where\n"
              "  /-- The theme slot. -/\n  slot : ThemeSlot\n"
-             "  /-- The VS Code key of the foreground: a color key, `tm:<scope>` (a TextMate token "
-             "color of the\n  Lean grammar), `lean4:<key>` (a key of the Lean 4 extension) or "
-             "`alpha:<key>:<AA>` (`<key>`\n  at alpha `AA`). -/\n"
+             "  /-- The VS Code key of the foreground. It is one of these:\n\n"
+             "  * a color key;\n"
+             "  * `tm:<scope>` (a TextMate token color of the Lean grammar);\n"
+             "  * `lean4:<key>` (a key of the Lean 4 extension);\n"
+             "  * `alpha:<key>:<AA>` (`<key>` at alpha `AA`). -/\n"
              "  fgKey : String := \"\"\n"
              "  /-- The foreground as VS Code writes it, `#RRGGBB` or `#RRGGBBAA`. -/\n"
              "  fg : String := \"\"\n"
@@ -1177,8 +1179,8 @@ def emit(snap):
              "  fgOut : String := \"\"\n"
              "  /-- `bg` blended onto `base`, `#RRGGBB`: the background that the preset uses. -/\n"
              "  bgOut : String := \"\"\n"
-             "  /-- The slot is outside the original 74 slots, which older `theme.conf` files "
-             "list. -/\n"
+             "  /-- True if the slot is outside the original 74 slots, which older `theme.conf` "
+             "files list. -/\n"
              "  new : Bool := false\nderiving Repr, BEq, Inhabited\n")
     o.append("/-- The VS Code release from which the values of the tables come. -/")
     o.append("def vsCodeVersion : String := " + lean_str(snap["vscode"]) + "\n")

@@ -873,8 +873,8 @@ def key : ThemeSlot → String
   | .gitTreeIgnored => "git.treeIgnored"
   | .gitTreeConflict => "git.treeConflict"
 
-/-- The slot uses only its background color (`*Bg`, `sidebar`). For it, Enter in the theme editor
-opens the picker on the background. -/
+/-- True if the slot uses only its background color (`*Bg`, `sidebar`). For such a slot, Enter in
+the theme editor opens the picker on the background. -/
 def bgOnly (sl : ThemeSlot) : Bool := sl.key.endsWith "Bg" || sl == .sidebar
 
 /-- The slot of a text-format key. -/
@@ -935,7 +935,7 @@ def Tab.label : Tab → String
   | .terminal => "Terminal"
   | .check => "Check"
 
-/-- The tab holds no slot of its own (`palette`, `check`). -/
+/-- True if the tab holds no slot of its own (`palette`, `check`). -/
 def Tab.isVirtual : Tab → Bool
   | .palette | .check => true
   | _ => false
@@ -958,17 +958,17 @@ inductive Paints where
   | markFill
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- The foreground is drawn. -/
+/-- True if the foreground is drawn. -/
 def Paints.usesFg : Paints → Bool
   | .fill => false
   | _ => true
 
-/-- The background is drawn (the slot is a surface). -/
+/-- True if the background is drawn (the slot is a surface). -/
 def Paints.usesBg : Paints → Bool
   | .fill | .textFill | .markFill => true
   | _ => false
 
-/-- The foreground is text (not a mark). -/
+/-- True if the foreground is text (not a mark). -/
 def Paints.isText : Paints → Bool
   | .text | .textFill => true
   | _ => false
@@ -989,15 +989,15 @@ def FrontEnd.all : Array FrontEnd := #[.gui, .guiCells, .terminal]
 /-- The front ends in which a slot is drawn. A painter of that front end reads the slot, also as the
 fallback of another slot that a theme leaves `default`. -/
 structure Reach where
-  /-- Drawn by the GUI with pixel chrome. -/
+  /-- True if the GUI draws the slot with pixel chrome. -/
   gui : Bool
-  /-- Drawn by the GUI in cells (`IDEIL_PX_CHROME=off`). -/
+  /-- True if the GUI draws the slot in cells (`IDEIL_PX_CHROME=off`). -/
   guiCells : Bool
-  /-- Drawn by the terminal UI. -/
+  /-- True if the terminal UI draws the slot. -/
   terminal : Bool
 deriving Repr, BEq, Inhabited, DecidableEq
 
-/-- The reach includes the front end `fe`. -/
+/-- True if the reach includes the front end `fe`. -/
 def Reach.has (r : Reach) : FrontEnd → Bool
   | .gui => r.gui
   | .guiCells => r.guiCells
@@ -1272,16 +1272,16 @@ def surfaces (sl : ThemeSlot) : List ThemeSlot := sl.info.surfaces
 fill. -/
 def surface (sl : ThemeSlot) : Option ThemeSlot := sl.surfaces.head?
 
-/-- Front end `fe` draws the slot. -/
+/-- True if front end `fe` draws the slot. -/
 def drawnIn (sl : ThemeSlot) (fe : FrontEnd) : Bool := sl.info.reach.has fe
 
-/-- Any front end draws the slot (the others are kept for a complete theme file). -/
+/-- True if any front end draws the slot (the others are kept for a complete theme file). -/
 def drawn (sl : ThemeSlot) : Bool := FrontEnd.all.any sl.drawnIn
 
-/-- Only the GUI draws the slot (with or without its pixel chrome). -/
+/-- True if only the GUI draws the slot (with or without its pixel chrome). -/
 def guiOnly (sl : ThemeSlot) : Bool := sl.drawn && !sl.drawnIn .terminal
 
-/-- Only the terminal draws the slot. -/
+/-- True if only the terminal draws the slot. -/
 def terminalOnly (sl : ThemeSlot) : Bool :=
   sl.drawnIn .terminal && !sl.drawnIn .gui && !sl.drawnIn .guiCells
 
