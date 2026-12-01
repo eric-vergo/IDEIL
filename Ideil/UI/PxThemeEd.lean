@@ -16,8 +16,8 @@ chrome, this painter draws its parts in the UI font over the cells that they sta
 * The toolbar has the buttons (the primary and secondary buttons of VS Code, `button`) and the name
   of the theme with its counts. It also has the Mode switch as a segmented control, and Follow macOS
   as a button.
-* Each page pill has its `●N` (changed by the last edit) and `✗N` (contrast problems; `✗…` when the
-  scenes are measured). The current pill is on `list.inactiveSelectionBackground`, with the tab
+* Each page pill has its `●N` (changed by the last edit) and `✗N` (contrast problems, or `✗…` when
+  the scenes are measured). The current pill is on `list.inactiveSelectionBackground`, with the tab
   underline.
 * The list column is on the background of the side bar. It has headings, and each row has its
   marker, key, color chips, source and ratio (a failed ratio in the error color). The selected row
@@ -140,7 +140,7 @@ def mid (s : State) (r : PxRect) (size : Nat) (weight : Nat := 400) : Nat :=
 def inset (r : PxRect) (dx dy : Nat) : PxRect :=
   ⟨r.x + dx, r.y + dy, r.w - min r.w (2 * dx), r.h - min r.h (2 * dy)⟩
 
-/-- The pointer is over `r`. -/
+/-- True if the pointer is over `r`. -/
 def hovered (s : State) (r : PxRect) : Bool := s.hoverPt.any fun (x, y) => r.contains x y
 
 /-- A color chip in `r`: the color with a 1 point border. For the default color, it is an outline
@@ -269,7 +269,7 @@ structure RatioTable where
   fg : Array (Option (Float × Float))
   /-- The same for the background of each slot. -/
   bg : Array (Option (Float × Float))
-  /-- A measured pair draws the slot, or is owned by it. -/
+  /-- For each slot, true if a measured pair draws the slot or is owned by it. -/
   drawn : Array Bool
 deriving Inhabited
 
@@ -301,9 +301,12 @@ def ratioTable (c : Cache) (high : Bool := false) : Option RatioTable := do
       t := { t with bg := lower t.bg k.index r (p.role.target high) }
   return t
 
-/-- The ratio column of slot `k` from the table. This is the text of `ratioCol`: `…` during the
-measurement, `—` for a slot that no scene draws, the worst ratio with its verdict, or empty without
-a measurable pair. -/
+/-- The ratio column of slot `k` from the table. This is the text of `ratioCol`. It is one of these:
+
+* `…` during the measurement;
+* `—` for a slot that no scene draws;
+* the worst ratio with its verdict;
+* empty without a measurable pair. -/
 def ratioText? (t? : Option RatioTable) (k : ThemeSlot) : String :=
   match t? with
   | none => "…"

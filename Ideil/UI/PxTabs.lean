@@ -49,9 +49,9 @@ structure Tab where
   w : Nat
   /-- The label shown. -/
   label : String
-  /-- The tab is the active tab. -/
+  /-- True if the tab is the active tab. -/
   active : Bool
-  /-- The document has unsaved changes. -/
+  /-- True if the document has unsaved changes. -/
   dirty : Bool
   /-- The cells of the tab in the strip: the offset of the first column. -/
   cx : Nat := 0
@@ -74,11 +74,11 @@ structure Strip where
   rect : PxRect
   /-- The placed tabs, left to right. -/
   tabs : Array Tab
-  /-- Tabs are scrolled out at the left (the `‹` flag). -/
+  /-- True if tabs are scrolled out at the left (the `‹` flag). -/
   left : Bool
-  /-- Tabs are scrolled out at the right (the `›` flag). -/
+  /-- True if tabs are scrolled out at the right (the `›` flag). -/
   more : Bool
-  /-- This is the strip of the focused group. -/
+  /-- True if this is the strip of the focused group. -/
   focused : Bool
 deriving Inhabited
 
@@ -264,9 +264,9 @@ def checkIcon? : TabCheck → Option Nat
   | _ => none
 
 /-- The check state of a tab, drawn from `x` in `checkColor?`. This is the count (errors, otherwise
-warnings; 12 points, the decoration badge of VS Code), or the codicon of the state (14 points). `ty`
-and `iy` are the text top of the label and the top of the 16 point icon row. Without icons, a
-codicon state is its terminal mark. -/
+warnings) at 12 points, as the decoration badge of VS Code. It can also be the codicon of the state,
+at 14 points. `ty` and `iy` are the text top of the label and the top of the 16 point icon row.
+Without icons, a codicon state is its terminal mark. -/
 def checkOps (s : State) (c : TabCheck) (x ty iy : Nat) : Array ChromeOp :=
   let col := (checkColor? s c).getD s.theme.dim.fg
   match c, checkIcon? c with

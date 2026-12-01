@@ -299,7 +299,7 @@ def tooltipOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
     #[.shadow bx by0 w h (.rgb 0 0 0) 4 8 36, .rect bx by0 w h bg 4, .stroke bx by0 w h bd 1 4]
   box ++ (ls.zipIdx.map fun (ln, i) => .text (bx + 8) (by0 + 4 + i * m.lineBox 13) ln 13 fg)
 
-/-- The lines of the targets file: `name x y w h` (points; names have no spaces) for the targets
+/-- The lines of the targets file: `name x y w h` in points (names have no spaces) for the targets
 `ts` of state `s` (by default its own targets). -/
 def lines (s : State) (l : Layout := layout s) (ts : Array (String × PxRect) := targets s l) :
     Array String := Id.run do

@@ -115,7 +115,7 @@ def placedFrom (s : State) (r : PxRect) (l : Layout) (drop : Nat) : Array Placed
     y := y + Int.ofNat (advanceOf row)
   return out
 
-/-- The page shows the logo mark above the title. These conditions must be true:
+/-- True if the page shows the logo mark above the title. These conditions must be true:
 
 * there is a logo file;
 * the rows are at least `logoMinW` wide;

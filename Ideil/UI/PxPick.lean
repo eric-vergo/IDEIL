@@ -74,7 +74,7 @@ The value is `none` when all rows fit. -/
 def Geo.slider? (G : Geo) : Option ListSlider :=
   ListSlider.of? G.list (G.q.filtered.size * rowH) (G.q.scroll * rowH + G.sub)
 
-/-- The title of the mode goes on its own row (input prompts, an override title). -/
+/-- True if the title of the mode goes on its own row (input prompts, an override title). -/
 def ownTitle (q : QuickPickState) : Bool :=
   q.titleOverride?.isSome || (match q.effMode with | .input _ _ => true | _ => false)
 
@@ -136,7 +136,7 @@ def caps (keys : String) : Array String :=
   let mods := #["⌃", "⌥", "⇧", "⌘"].filter cs.contains
   mods ++ cs.filter (!mods.contains ·)
 
-/-- A detail that is key names (`Cmd-P`, `F7`, `Cmd-Shift-Z, Cmd-Y`), not a tag. -/
+/-- True if `d` is a detail that is key names (`Cmd-P`, `F7`, `Cmd-Shift-Z, Cmd-Y`), not a tag. -/
 def isKeys (d : String) : Bool :=
   (d.splitOn ", ").all fun k => let k := k.trimAscii.toString
     !k.isEmpty && !k.contains ' ' &&
@@ -198,8 +198,8 @@ def runs (label : String) (hl : Array Nat) : Array (String × Bool) := Id.run do
   if !cur.isEmpty then out := out.push (cur, curHl)
   return out
 
-/-- A light theme (from the brightness of the editor background). The registry defaults of VS Code
-are different for a light theme. -/
+/-- True if the theme is light (from the brightness of the editor background). The registry defaults
+of VS Code are different for a light theme. -/
 def lightTheme (s : State) : Bool :=
   match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
 
@@ -378,9 +378,9 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
     return (if onClose then g.closeCol else g.x0 + 1, g.firstItem + min k (g.nRows - min g.nRows 1))
   | none => return (g.x0 + 1, g.box.y)
 
-/-- A point is on the row that the list shows in part under its last whole row. This applies when
-the list is scrolled by part of a row. Then the event stands for the row after the cell that
-`cellAt?` gives. -/
+/-- True if a point is on the row that the list shows in part under its last whole row. Such a row
+is there when the list is scrolled by part of a row. Then the event stands for the row after the
+cell that `cellAt?` gives. -/
 def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
     Bool :=
   match G? with

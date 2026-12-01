@@ -30,9 +30,9 @@ A press is an action (`actionAt?`):
   when one is open.
 * The gear opens the Manage menu.
 
-**Side bar**: the 35 point title (`EXPLORER`, 11 points; New File, New Folder and Refresh on hover).
-Under it is one 22 point row for each row of the side bar of the reducer (`Layout.pxSidebar` cut it
-to them):
+**Side bar**: the 35 point title (`EXPLORER`, 11 points). New File, New Folder and Refresh show on
+hover. Under it is one 22 point row for each row of the side bar of the reducer (`Layout.pxSidebar`
+cut it to them):
 
 * The tree. The root is the section header of the folder: 11 points, bold, uppercase, with its
   twistie. Entries are indented 8 for each level. A folder has a twistie 16, and each entry has the
@@ -210,13 +210,13 @@ structure Row where
   right : String := ""
   /-- The color of the mark on the right. -/
   rightFg : Color := .default
-  /-- The row is a section header (taller, with a rule above it). -/
+  /-- True if the row is a section header (taller, with a rule above it). -/
   header : Bool := false
-  /-- The row is the selected row. -/
+  /-- True if the row is the selected row. -/
   selected : Bool := false
-  /-- The row is the row of the active file. -/
+  /-- True if the row is the row of the active file. -/
   active : Bool := false
-  /-- The inline name input (`label` is its text). -/
+  /-- True if the row is the inline name input (`label` is its text). -/
   input : Bool := false
 deriving Inhabited
 
@@ -775,7 +775,7 @@ where
     let r := rowRect p 1
     ⟨r.x + 19, r.y + 2, r.w - min r.w 38, 26⟩
 
-/-- The user drags the sash of the OUTLINE section. -/
+/-- True if the user drags the sash of the OUTLINE section. -/
 def outlineDragging (s : State) : Bool :=
   match s.drag with | some (.outlineSash _) => true | _ => false
 

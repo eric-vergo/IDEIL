@@ -463,9 +463,9 @@ def sideSash (p : PxLayout) : PxRect :=
       ⟨p.sidebar.x + p.sidebar.w, p.sidebar.y,
         p.editor.x - min p.editor.x (p.sidebar.x + p.sidebar.w), p.sidebar.h⟩
 
-/-- The `auto` visibility of VS Code. The slider shows when the pointer is over its pane, or when
-the slider is dragged. The pane is the rows of the band across the card (the text of the editor, the
-side bar, and other panes). -/
+/-- True if the slider is shown (the `auto` visibility of VS Code). The slider shows when the
+pointer is over its pane, or when the slider is dragged. The pane is the rows of the band across the
+card (the text of the editor, the side bar, and other panes). -/
 def shown (s : State) (p : PxLayout) (sl : Slider) : Bool :=
   let dragging := s.drag == some (.scrollbar sl.pane)
   let hov := s.hoverPt.any fun (x, y) => sl.band.contains x y
