@@ -57,19 +57,19 @@ structure Parser where
   params : Array Nat := #[]
   /-- The parameter that the parser reads now. It is `none` before its first digit. -/
   cur : Option Nat := none
-  /-- `colon[i]`: param `i` was introduced by `:` (SGR `38:2::r:g:b`). -/
+  /-- `colon[i]` is true if param `i` was introduced by `:` (SGR `38:2::r:g:b`). -/
   colon : Array Bool := #[]
   /-- The parameter that the parser reads now started with `:`. -/
   curColon : Bool := false
-  /-- The lead byte is `?` (a DEC private sequence, for example `ESC [ ? 25 h`). -/
+  /-- True if the lead byte is `?` (a DEC private sequence, for example `ESC [ ? 25 h`). -/
   priv : Bool := false
   /-- The private-parameter lead byte of the sequence (`<`, `=`, `>` or `?`), 0 when there is none.
   -/
   lead : UInt8 := 0
   /-- ≤ 2 intermediates. -/
   inter : Array UInt8 := #[]
-  /-- The sequence went over a limit or was not well formed. The parser consumes it and does not act
-  on it. -/
+  /-- True if the sequence went over a limit or was not well formed. The parser consumes it and does
+  not act on it. -/
   ignore : Bool := false
   /-- OSC payload, ≤ 4096 bytes kept. -/
   osc : ByteArray := .empty
@@ -85,8 +85,8 @@ structure Cursor where
   col : Nat := 0
   /-- The style new characters are written with. -/
   style : Style := {}
-  /-- The DECAWM deferred wrap: the last column was written, and the next printable character wraps
-  first. -/
+  /-- True if the DECAWM deferred wrap is pending: the last column was written, and the next
+  printable character wraps first. -/
   wrapPending : Bool := false
   /-- DECOM, saved by DECSC. -/
   origin : Bool := false
@@ -100,15 +100,15 @@ structure Modes where
   autoWrap : Bool := true
   /-- IRM: written characters push the rest of the line to the right. -/
   insert : Bool := false
-  /-- LNM: a line feed also returns to column 0. -/
+  /-- True if LNM is set: a line feed also returns to column 0. -/
   lnm : Bool := false
   /-- DECCKM: application cursor keys. -/
   appCursor : Bool := false
-  /-- DECTCEM: the cursor is shown. -/
+  /-- True if DECTCEM is set: the cursor is shown. -/
   cursorVisible : Bool := true
   /-- 2004: bracketed paste. -/
   bracketedPaste : Bool := false
-  /-- The alternate screen is shown. -/
+  /-- True if the alternate screen is shown. -/
   altScreen : Bool := false
   /-- 0, 1000, 1002 or 1003. -/
   mouse : Nat := 0
@@ -142,7 +142,7 @@ structure VtScreen where
   scrollTop : Nat := 0
   /-- The last row of the scroll region (0-based, inclusive). -/
   scrollBottom : Nat
-  /-- For each column, the column is a tab stop. -/
+  /-- For each column, true if the column is a tab stop. -/
   tabStops : Array Bool
   /-- The terminal modes. -/
   modes : Modes := {}
@@ -569,7 +569,7 @@ def eraseLine (vt : VtScreen) (m : Nat) : VtScreen :=
   | 2 => vt.modifyRow vt.cur.row (eraseRange · 0 vt.cols cell)
   | _ => vt
 
-/-- The cursor row is in the scroll region. -/
+/-- True if the cursor row is in the scroll region. -/
 def inRegion (vt : VtScreen) : Bool := vt.scrollTop ≤ vt.cur.row && vt.cur.row ≤ vt.scrollBottom
 
 /-- CUP/HVP/VPA row (1-based `p`, origin-aware). -/

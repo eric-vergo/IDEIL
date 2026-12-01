@@ -100,7 +100,7 @@ error number. -/
 /-- The C binding that installs the park signals: SIGUSR1 parks, SIGUSR2 unparks. -/
 @[extern "ideil_qos_install_park"] opaque installPark : IO Unit
 
-/-- The last park signal received was SIGUSR1 (`false` before any signal). -/
+/-- True if the last park signal received was SIGUSR1 (`false` before any signal). -/
 @[extern "ideil_qos_parked"] opaque parked : IO Bool
 
 /-- The C binding of `qos_class_self` (`c/ideil_qos.c`). It returns the class of the calling thread,

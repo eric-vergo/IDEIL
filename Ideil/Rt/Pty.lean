@@ -137,13 +137,13 @@ def readAvailable (p : Pty) (max : Nat := 65536) : IO (Option ByteArray) := do
   | .ok b => return if b.isEmpty then none else some b
   | .error _ => return none
 
-/-- A program other than the shell holds the terminal. That is, the foreground process group is not
-the own group of the shell. (The shell leads its session and group.) -/
+/-- True if a program other than the shell holds the terminal. That is, the foreground process group
+is not the own group of the shell. (The shell leads its session and group.) -/
 def busy (p : Pty) : IO Bool := do
   let g ← sysPtyFg p.master.fd
   return g != 0 && g.toNat != p.child.pid.toNat
 
-/-- The master becomes readable (or hangs up) in `ms` milliseconds. -/
+/-- True if the master becomes readable (or hangs up) in `ms` milliseconds. -/
 def waitReadable (p : Pty) (ms : Nat) : IO Bool := do
   return (← poll #[(p.master, .input)] ms)[0]!
 

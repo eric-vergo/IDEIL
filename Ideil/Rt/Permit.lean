@@ -67,12 +67,12 @@ one of the primitives that it lists, in any form. Examples are an `open`, a name
 binding of a C symbol. It does not find an effect reached through a constant that is on none of its
 lists.
 
-The type and the gate do not prove one property: that a function which takes a permit uses it for
-the folder and the effect that it was asked for. A reader must examine the function for that. The
-gate follows references. Thus, it checks a function value given to other code where the primitive is
-named, not where the value is called. In the library of the toolchain, tables find the elaborators,
-so the gate names the entry points of elaboration one by one. Its limits for the C layer are in
-`LeanTests/Reach/CObjects.lean`.
+The type and the gate do not prove one property. This property is that a function which takes a
+permit uses it for the folder and the effect that it was asked for. A reader must examine the
+function for that. The gate follows references. Thus, it checks a function value given to other code
+where the primitive is named, not where the value is called. In the library of the toolchain, tables
+find the elaborators, so the gate names the entry points of elaboration one by one. Its limits for
+the C layer are in `LeanTests/Reach/CObjects.lean`.
 
 A permit is not consumed and has no time limit. A start site asks for a new permit before each start
 (`Supervised.State.gate`). Thus, a folder whose trust was taken back gets none. A process that lives

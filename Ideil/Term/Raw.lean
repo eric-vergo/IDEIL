@@ -25,9 +25,9 @@ signal (SIGTERM/HUP/INT/QUIT/ABRT/SEGV/BUS). `path = ""` clears it. The handlers
 @[extern "ideil_term_set_recovery"]
 opaque setRecovery (path : @& String) (text : String) : IO Unit
 
-/-- A SIGWINCH came in after the last call (the first `enableRaw` installs the handler). A shrink
-and a grow in one tick do not change the size, but the terminal cut the screen. Thus, the main loop
-paints the whole screen again. -/
+/-- True if a SIGWINCH came in after the last call (the first `enableRaw` installs the handler). A
+shrink and a grow in one tick do not change the size, but the terminal cut the screen. Thus, the
+main loop paints the whole screen again. -/
 @[extern "ideil_term_winched"] opaque winched : IO Bool
 
 /-- The terminal size as `(cols, rows)`. It is `(0, 0)` when it is not known. -/

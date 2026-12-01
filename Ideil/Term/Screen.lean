@@ -71,9 +71,9 @@ structure Style where
   bg : Color := .default
   /-- Bold. -/
   bold : Bool := false
-  /-- Underlined. -/
+  /-- True if the text is underlined. -/
   underline : Bool := false
-  /-- Foreground and background swapped. -/
+  /-- True if the foreground and the background are swapped. -/
   reverse : Bool := false
   /-- Italic. -/
   italic : Bool := false
@@ -148,7 +148,7 @@ structure ImageDraw where
   /-- If 0, the picture fits the rectangle with its aspect kept. If not, this is the percentage of
   the pixel size. -/
   scalePct : Nat := 0
-  /-- `x y w h` are window points (the composed layout), not cells. -/
+  /-- True if `x y w h` are window points (the composed layout), not cells. -/
   pt : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -280,8 +280,8 @@ def bounds : ChromeOp → Option (Int × Int × Int × Int)
   | .shift dx dy op => (bounds op).map fun (x0, y0, x1, y1) => (x0 + dx, y0 + dy, x1 + dx, y1 + dy)
   | .clip .. | .unclip | .tiles | .tile .. => none
 
-/-- `op` certainly draws nothing in the window. That is, its `bounds` end at or to the left of the
-left edge of the window, or at or above its top edge. -/
+/-- True if `op` certainly draws nothing in the window. That is, its `bounds` end at or to the left
+of the left edge of the window, or at or above its top edge. -/
 def outside (op : ChromeOp) : Bool :=
   match op.bounds with
   | some (_, _, x1, y1) => x1 ≤ 0 || y1 ≤ 0
@@ -362,7 +362,7 @@ def unshift : ChromeOp → Int × Int × ChromeOp
   | .shift dx dy op => let (a, b, o) := unshift op; (a + dx, b + dy, o)
   | op => (0, 0, op)
 
-/-- `op` is a whole-point draw op, the kind that a back end draws moved by a `shift`
+/-- True if `op` is a whole-point draw op, the kind that a back end draws moved by a `shift`
 (`Backend.shiftPx`). The other ops move in their own fields (`translateSub`). -/
 def wholePt : ChromeOp → Bool
   | .rect .. | .stroke .. | .line .. | .text .. | .icon .. | .shadow .. | .image .. => true
@@ -436,7 +436,7 @@ structure MaskSpec where
   vw : Float
   /-- The viewport's height, in device pixels. -/
   vh : Float
-  /-- Drawn reflected in the viewport (the `\reflectbox` of TeX). -/
+  /-- True if the mask is drawn reflected in the viewport (the `\reflectbox` of TeX). -/
   mirror : Bool := false
   /-- The backing scale it is drawn at, in percent. -/
   dpi : Nat := 100

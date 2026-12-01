@@ -12,7 +12,7 @@ IDEiL sends only a conservative subset of sequences:
 
 * CUP;
 * SGR 0/1/3/4/7, with foreground 30-37/90-97 and background 40-47;
-* 38;5/48;5 and 38;2/48;2 when `Caps` permits them (if not, the colors are quantized);
+* `38;5`/`48;5` and `38;2`/`48;2` when `Caps` permits them (if not, the colors are quantized);
 * EL, the alternate screen, cursor show and hide, and bracketed paste;
 * mouse and focus reports;
 * the OSC 52 clipboard and the OSC 2 title.
@@ -64,7 +64,7 @@ def osc2 (title : String) : String :=
 /-- What the terminal can show: 24-bit color, the xterm 256 palette, or only the 16 ANSI colors.
 `idx` and `rgb` are quantized down to `colors`. `std` and `bright` always pass through. -/
 structure Caps where
-  /-- The terminal can show 24-bit color. -/
+  /-- True if the terminal can show 24-bit color. -/
   truecolor : Bool := true
   /-- 24, 256 or 16. -/
   colors : Nat := 24

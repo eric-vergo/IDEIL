@@ -265,19 +265,19 @@ def Fd.stat (f : Fd) : IO Stat := return decodeStat (← sysFstat f.fd)
 def mtime? (p : System.FilePath) : IO (Option (Nat × Nat)) := do
   try let s ← stat p; return some (s.mtimeSec, s.mtimeNsec) catch _ => return none
 
-/-- `p` exists. -/
+/-- True if `p` exists. -/
 def fileExists (p : System.FilePath) : IO Bool := do
   try discard <| stat p; return true catch _ => return false
 
-/-- `p` is a directory that exists (a symbolic link to one counts). -/
+/-- True if `p` is a directory that exists (a symbolic link to one counts). -/
 def isDir (p : System.FilePath) : IO Bool := do
   try return (← stat p).kind == .dir catch _ => return false
 
-/-- `p` itself is a symbolic link (dangling or not). -/
+/-- True if `p` itself is a symbolic link (dangling or not). -/
 def isLink (p : System.FilePath) : IO Bool := do
   try return (← lstat p).kind == .link catch _ => return false
 
-/-- `p` is a directory and not a symbolic link to one. This is what a walk can go into. -/
+/-- True if `p` is a directory and not a symbolic link to one. This is what a walk can go into. -/
 def isRealDir (p : System.FilePath) : IO Bool := do
   try return (← lstat p).kind == .dir catch _ => return false
 
@@ -586,7 +586,7 @@ def durableTemp (p : System.FilePath) : IO System.FilePath := do
   let dir := (p.parent.filter (!·.toString.isEmpty)).getD "."
   return dir / s!".{p.fileName.getD "file"}.{← monoNanos}-{n}.tmp"
 
-/-- `name` is a temporary name that `durableTemp` gives for the file named `base`. -/
+/-- True if `name` is a temporary name that `durableTemp` gives for the file named `base`. -/
 def isDurableTemp (base name : String) : Bool :=
   name.startsWith ("." ++ base ++ ".") && name.endsWith ".tmp"
 
@@ -885,9 +885,9 @@ structure LineReader where
   pos : IO.Ref Nat
   /-- `buf[pos:scan]` were searched already and hold no newline. -/
   scan : IO.Ref Nat
-  /-- The reader drops the rest of a line that it cut. -/
+  /-- True if the reader drops the rest of a line that it cut. -/
   dropping : IO.Ref Bool
-  /-- The stream ended. -/
+  /-- True if the stream ended. -/
   eof : IO.Ref Bool
 
 /-- A reader over `fd` that returns lines of at most `maxLine` bytes whole. -/

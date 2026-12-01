@@ -41,8 +41,8 @@ opaque bytesFind (hay needle : @& ByteArray) (start : USize) : USize
 when the system does not tell. -/
 @[extern "ideil_runtime_image"] opaque runtimeImage : Unit → IO String
 
-/-- This process runs on the shared runtime of the Lean toolchain. That is, the image that holds the
-runtime is `libleanshared.dylib` (`runtimeImage`). -/
+/-- True if this process runs on the shared runtime of the Lean toolchain. That is, the image that
+holds the runtime is `libleanshared.dylib` (`runtimeImage`). -/
 def runtimeIsShared : IO Bool := do
   return (System.FilePath.mk (← runtimeImage ())).fileName == some "libleanshared.dylib"
 

@@ -181,8 +181,8 @@ def reply (body : List UInt8) : Reply :=
   | .ok (i, w) _ => .color i w
   | _ => .dropped
 
-/-- An OSC body without a terminator can still become a color answer. (If true, the decoder keeps it
-across a read timeout.) -/
+/-- True if an OSC body without a terminator can still become a color answer. (If true, the decoder
+keeps it across a read timeout.) -/
 def isPrefix (body : List UInt8) : Bool :=
   body.length ≤ maxBody && match parse body with
     | .bad => false
@@ -204,7 +204,7 @@ def Store.set (s : Store) (i : Nat) (w : UInt32) : Store :=
 def Store.known (s : Store) : Nat :=
   s.words.foldl (fun n w => if w &&& 0xFF == 0 then n else n + 1) 0
 
-/-- The palette word `w` is an answered color (alpha not 0). -/
+/-- True if the palette word `w` is an answered color (alpha not 0). -/
 def isKnown (w : UInt32) : Bool := w &&& 0xFF != 0
 
 /-! ## The query window -/
@@ -214,12 +214,12 @@ structure Window where
   /-- The time when the query was sent (monotonic milliseconds). It is `none` when the query was not
   sent. -/
   sentAt? : Option Nat := none
-  /-- The window is closed, by the attributes answer or by `limitMs`. -/
+  /-- True if the window is closed, by the attributes answer or by `limitMs`. -/
   closed : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- The window must close at `now`. That is, it is open, and the terminal answered the attributes
-request or the time limit passed. -/
+/-- True if the window must close at `now`. That is, it is open, and the terminal answered the
+attributes request or the time limit passed. -/
 def Window.due (w : Window) (now : Nat) (answered : Bool) : Bool :=
   match w.sentAt? with
   | some t => !w.closed && (answered || now ≥ t + limitMs)
@@ -233,7 +233,7 @@ def Window.exitWaitMs (w : Window) (now : Nat) (answered : Bool) : Nat :=
   | some t => if answered then 0 else t + limitMs - min now (t + limitMs)
   | none => 0
 
-/-- IDEiL asks, from the environment. The conditions are:
+/-- True if IDEiL asks, from the environment. The conditions are:
 
 * both ends are a terminal;
 * `IDEIL_TERM_COLORS` is not `off`;

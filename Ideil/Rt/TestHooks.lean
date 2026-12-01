@@ -171,7 +171,7 @@ structure Table where
 build sets it one time, before all other code runs (`Ideil.Rt.TestBuild.install`). -/
 initialize table : IO.Ref (Option Table) ← IO.mkRef none
 
-/-- This process is the test build (a table is installed). -/
+/-- True if this process is the test build (a table is installed). -/
 def isTestBuild : IO Bool := return (← table.get).isSome
 
 /-- The value of hook `h`: always `none` in the product. -/
@@ -180,12 +180,12 @@ def get (h : Hook) : IO (Option String) := do
   | some t => t.read h
   | none => return none
 
-/-- The `trustHole` hook of the test build names `gate`. That one trust gate is then left open, so
-the trust suites can show that their detectors fire when a gate is not there. This is always `false`
-in the product, which reads no hook. -/
+/-- True if the `trustHole` hook of the test build names `gate`. That one trust gate is then left
+open, so the trust suites can show that their detectors fire when a gate is not there. This is
+always `false` in the product, which reads no hook. -/
 def holeOpen (gate : String) : IO Bool := return (← get .trustHole) == some gate
 
-/-- Hook `h` is `1`. -/
+/-- True if hook `h` is `1`. -/
 def flag (h : Hook) : IO Bool := return (← get h) == some "1"
 
 /-- Hook `h` as a number, else `default` (unset, not a number, or the product). -/
@@ -217,9 +217,9 @@ def trustOffAllowed : IO Bool := isTestBuild
 none of them). -/
 def names : IO (Array String) := return ((← table.get).map (·.names)).getD #[]
 
-/-- A test build has a hook set, or trust switched off. That is, the run is a test, not a run of a
-user. The trust hook counts only when it is `off` (each suite names a trust file). The hook of the
-status bar does not count (each suite sets it). -/
+/-- True if a test build has a hook set, or trust switched off. That is, the run is a test, not a
+run of a user. The trust hook counts only when it is `off` (each suite names a trust file). The hook
+of the status bar does not count (each suite sets it). -/
 def active : IO Bool := do
   unless ← isTestBuild do return false
   if (← get .trust) == some "off" then return true

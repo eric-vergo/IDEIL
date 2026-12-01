@@ -106,14 +106,14 @@ deriving Repr, BEq, Inhabited
 
 /-- The modifier keys held with a key or a mouse event. -/
 structure Mods where
-  /-- Shift was held. -/
+  /-- True if Shift was held. -/
   shift : Bool := false
-  /-- Alt (Option) was held. -/
+  /-- True if Alt (Option) was held. -/
   alt   : Bool := false
-  /-- Ctrl was held. -/
+  /-- True if Ctrl was held. -/
   ctrl  : Bool := false
-  /-- GUI only: the Cmd key was held. `ctrl` is set for both, so the key map does not change (the
-  terminal panel passes Cmd chords through). -/
+  /-- GUI only: true if the Cmd key was held. `ctrl` is set for both, so the key map does not change
+  (the terminal panel passes Cmd chords through). -/
   cmd   : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -328,7 +328,7 @@ private def utf8Len (b : UInt8) : Nat :=
   if b < 0x80 then 1 else if b &&& 0xe0 == 0xc0 then 2
   else if b &&& 0xf0 == 0xe0 then 3 else if b &&& 0xf8 == 0xf0 then 4 else 1
 
-/-- `b` ends a string control sequence by itself: BEL, CAN or SUB. -/
+/-- True if `b` ends a string control sequence by itself: BEL, CAN or SUB. -/
 def endsString (b : UInt8) : Bool := b == 0x07 || b == 0x18 || b == 0x1a
 
 /-- The second byte of a string control sequence's introducer (after `ESC`): `]` (OSC), `P`
@@ -368,8 +368,8 @@ private def scanOsc : List UInt8 → List UInt8 → Option (List UInt8 × Bool �
     else scanOsc (b :: acc) rest
   | _, [] => none
 
-/-- A CSI body can still become a device attributes answer. That is, it is empty, or it is `?` or
-`>` followed by digits and `;`. -/
+/-- True if a CSI body can still become a device attributes answer. That is, it is empty, or it is
+`?` or `>` followed by digits and `;`. -/
 private def isAttrsPrefix : List UInt8 → Bool
   | b :: rest => (b == 0x3f || b == 0x3e) && rest.all fun c => (c ≥ 0x30 && c ≤ 0x39) || c == 0x3b
   | [] => true
@@ -470,8 +470,8 @@ def decodeOneEv (force : Bool) (bs : List UInt8) (hold : Bool := false) : StepEv
 * the events;
 * the answers of the terminal;
 * the tail that is not decoded;
-* `some esc` when the input ends in a string control sequence (`StepEv.str`; the tail is then
-  empty).
+* `some esc` when the input ends in a string control sequence (`StepEv.str`). The tail is then
+  empty.
 
 `hold` is as for `decodeOneEv`. -/
 def decodeAllSt (force : Bool) (bs : List UInt8) (hold : Bool := false) :
@@ -526,20 +526,20 @@ structure Decoder where
   now. The decoder keeps them as a `ByteArray` and scans only the new chunk for the end. A new
   decode of the whole pending `List` on each chunk makes a 2 MB paste quadratic. -/
   paste? : Option ByteArray := none
-  /-- The decoder stores color answers (the query window is open). -/
+  /-- True if the decoder stores color answers (the query window is open). -/
   accept : Bool := false
-  /-- The attributes answer of the terminal did not come yet. Then the decoder keeps a bare `ESC ]`
-  across a read timeout, because it can be the start of a color answer. -/
+  /-- True if the attributes answer of the terminal did not come yet. Then the decoder keeps a bare
+  `ESC ]` across a read timeout, because it can be the start of a color answer. -/
   hold : Bool := false
-  /-- A device attributes answer came in. -/
+  /-- True if a device attributes answer came in. -/
   answered : Bool := false
   /-- The colors that the terminal answered when `accept` was on. -/
   colors : ColorQuery.Store := {}
   /-- With `hold`, the last read timeout sent a bare `ESC` as the Esc key. The next read can start
   with `]` or `[`. Then it can be the rest of an answer that was split directly after its `ESC`. -/
   escFlushed : Bool := false
-  /-- `pending` starts with an `ESC` that was already sent as the Esc key (`escFlushed`). It only
-  completes an answer of the terminal. The decoder drops it if the bytes are something else. -/
+  /-- True if `pending` starts with an `ESC` that was already sent as the Esc key (`escFlushed`). It
+  only completes an answer of the terminal. The decoder drops it if the bytes are something else. -/
   virtEsc : Bool := false
   /-- In a string control sequence whose terminator did not come yet (see the module doc), this is
   `some esc`. `esc` is true when the last byte was an `ESC` (the first half of ST). The decoder does
@@ -569,8 +569,8 @@ private def findMark (b : ByteArray) (start : Nat) : Option Nat := Id.run do
       return some i
   return none
 
-/-- Bytes read directly after a flushed `ESC` can be the rest of an answer of the terminal. These
-bytes are `]` and a digit, `[` and `?` or `>`, or a `]` or `[` alone. -/
+/-- True if bytes read directly after a flushed `ESC` can be the rest of an answer of the terminal.
+These bytes are `]` and a digit, `[` and `?` or `>`, or a `]` or `[` alone. -/
 private def startsAnswer : List UInt8 → Bool
   | 0x5d :: b :: _ => b ≥ 0x30 && b ≤ 0x39
   | 0x5b :: b :: _ => b == 0x3f || b == 0x3e
@@ -655,8 +655,8 @@ keys. A broken sender that never ends a string costs this much silence before ty
 -/
 def stringQuietMs : Nat := pasteQuietMs
 
-/-- `pending` holds an OSC string that is not finished and can still become a color answer. The
-decoder keeps it across short silences (`oscStep`). -/
+/-- True if `pending` holds an OSC string that is not finished and can still become a color answer.
+The decoder keeps it across short silences (`oscStep`). -/
 private def Decoder.oscPending (d : Decoder) : Bool :=
   match d.pending with
   | 0x1b :: 0x5d :: b :: _ => b ≥ 0x30 && b ≤ 0x39
