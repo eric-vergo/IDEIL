@@ -31,7 +31,8 @@ page. The build is {file}`scripts/docs-build.sh` (stage `docs` of {file}`scripts
 
 {file}`scripts/docs-publish.sh` publishes the site to GitHub Pages, on the branch `gh-pages`. The
 script runs only when the working tree is clean and HEAD is `origin/main`. It runs the build and its
-checks. Then it refuses an address from the server's root, because the site is below `/IDEIL/`.
+checks. Then it refuses an address from the server's root or out of the site, because the site
+is below `/IDEIL/`.
 It also refuses a `file:` address and a path of this machine. It commits the site with a
 `.nojekyll` file and pushes the commit.
 

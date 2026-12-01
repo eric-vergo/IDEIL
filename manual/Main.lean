@@ -42,6 +42,9 @@ configuration:
   provenance), so the generator renders the document `withFigures` hands it, the manual with
   those pages added; a figure's source line links its declaration's file like the API
   reference's source locations (`figureDeclStyle`);
+* the links to the public addresses of the books that IDEiL bundles (`bundledBooks`): a small
+  script points them at the bundled copies when IDEiL serves the page, and leaves them on the
+  public addresses elsewhere, as on the published site;
 * the footer's "Source" and "Issues" links, which point into the same repository
   (`repositoryUrl`), the public GitHub repository.
 -/
@@ -86,6 +89,26 @@ def sourceLinkJs : String :=
   "  }\n" ++
   "});\n"
 
+/-- The public addresses of the books that IDEiL bundles, each with the bundled copy's path
+relative to the manual's root (IDEiL serves the books next to the manual). Each page's `<base>` is
+the manual's root, so the path is right on every page. -/
+def bundledBooks : List (String × String) :=
+  [("https://lean-lang.org/doc/reference/latest/", "../reference/"),
+   ("https://lean-lang.org/learn/", "../")]
+
+/-- The script that points the links to a bundled book's public address at the bundled copy when
+IDEiL's server serves the page (a loopback address: the app's web tabs, or a browser that the
+terminal UI opens). Elsewhere, as on the published site, the links keep their public
+addresses. -/
+def bundledBookJs : String :=
+  let pairs := ", ".intercalate (bundledBooks.map fun (u, p) => s!"['{u}', '{p}']")
+  "document.addEventListener('DOMContentLoaded', () => {\n" ++
+  "  if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) return;\n" ++
+  s!"  for (const [u, p] of [{pairs}])\n" ++
+  "    for (const a of document.querySelectorAll('a[href=\"' + u + '\"]'))\n" ++
+  "      a.setAttribute('href', p);\n" ++
+  "});\n"
+
 /-- The manual's configuration, with the logo's bytes and the repository address, if any. -/
 def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
   let base : RenderConfig := {}
@@ -97,7 +120,7 @@ def config (logo : ByteArray) (sourceUrl? : Option String) : RenderConfig :=
     extraContents := base.extraContents.push (.raw footer)
     extraHead := base.extraHead ++ headTags
     sourceLink := sourceUrl?
-    extraJs := base.extraJs.insert ⟨sourceLinkJs⟩
+    extraJs := (base.extraJs.insert ⟨sourceLinkJs⟩).insert ⟨bundledBookJs⟩
     logo := some "-verso-data/ideil-logo.png"
     extraCss := base.extraCss.insert ⟨IdeilManual.css⟩
     extraDataFiles := base.extraDataFiles.insert { filename := "ideil-logo.png", contents := logo }

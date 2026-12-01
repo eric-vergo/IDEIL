@@ -34,10 +34,10 @@ An IDE for Lean, written in Lean.
 A desktop app and a terminal editor for Lean 4 projects, built from one Lean code base.
 :::
 
-*Lean books that come with IDEiL:* [The Lean Language Reference](../reference/) ·
-[everything IDEiL bundles](../). These links work where IDEiL serves the books next to this
-manual, in {menu}[Help ▸ Documentation] of the app. More Lean books and games are in
-{menu}[Help ▸ Library].
+*Lean books:* [The Lean Language Reference](https://lean-lang.org/doc/reference/latest/) ·
+[more ways to learn Lean](https://lean-lang.org/learn/). When IDEiL shows this manual
+({menu}[Help ▸ Documentation]), these links open the books that come with IDEiL. More Lean
+books and games are in {menu}[Help ▸ Library].
 
 IDEiL is an editor for Lean 4. All of its layers are written in Lean. These layers are the text
 buffer, the lexers, the terminal renderer, the Lean engines, the project services, the user

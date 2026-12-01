@@ -182,10 +182,15 @@ the branch `gh-pages`. It refuses a working tree with a modified or untracked fi
 `origin/main`, so the site always comes from a pushed commit; the commit on `gh-pages` ("Manual built from
 <sha>") names it. It runs `scripts/docs-build.sh` with a gate place (the fingerprint covers every input and
 the tracked paths, so a fresh site needs no second build; the site checks and the coverage gate always run),
-then refuses a page or style sheet with an address from the server's root (the site is served below
-`/IDEIL/`), a `file:` address, or this machine's home or repository path. It copies the site into a temporary
+then refuses a page or style sheet with an address from the server's root or out of the site (the
+site is served below `/IDEIL/`), a `file:` address, or this machine's home or repository path. It copies the site into a temporary
 worktree of `gh-pages`, adds `.nojekyll` (Jekyll would hide the folders whose names start with `-`, such as
 `-verso-search/`), commits and pushes as a fast-forward. `--no-push` keeps the worktree to inspect.
+
+The front page links the Lean Language Reference and lean-lang.org's page of books by their public
+addresses, so the published site has no link out of itself. When IDEiL's server serves the manual (a
+loopback address), a script of the manual (`bundledBookJs` in `manual/Main.lean`) points these links at the
+bundled Reference (`../reference/`) and the listing of the bundled books (`../`).
 
 ### Serving in the app
 
@@ -222,6 +227,9 @@ and palette titles as they are) and prefer a checked reference to plain backtick
   binary exists.
 - **Publishing from CI** (a GitHub Actions workflow building the site): the tests and builds of this project
   run locally, and the manual's first build needs the local clones of the pinned packages.
+- **Two forms of the books' links, one hidden by the style sheet** (as the source locations do): the hidden
+  form would still be a link out of the published site. **A second build for the web**: twice the build, and
+  two sites for one commit.
 - **A forced rebuild before each publication**: the fingerprint already names every input, and the site checks
   run on a fresh site too, so a rebuild would add a long build and no check.
 - **Hand-written API pages**: a new, renamed or removed module or declaration could be missing; generated pages

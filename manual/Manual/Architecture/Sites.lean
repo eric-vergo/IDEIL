@@ -998,7 +998,9 @@ id, below the one path token. The root of the token is a page that lists them
 text and its source.
 
 Help: Documentation opens the manual itself ({name}`Ideil.UI.RunHelp.manualPage`). The front page of
-the manual links the Reference (`../reference/`) and the listing (`../`). Each mounted site is
+the manual links the public Lean Language Reference and lean-lang.org's page of books. When IDEiL's
+server serves the manual, a script of the manual points these links at the bundled Reference
+(`../reference/`) and the listing (`../`). Each mounted site is
 answered from its own root, with each check of the server. The checks are the token, `Host` and
 `Origin`, and the refusal of `..` and of a link out of the site. A first segment that names no site
 gets 404.

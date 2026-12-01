@@ -9,7 +9,7 @@ wait 1500
 menu Help Documentation
 expect 20000 page 1 url ~ /manual/
 expect kind = web 1
-expect page 1 count a[href="../reference/"] = 1
+expect 5000 page 1 count a[href="../reference/"] = 1
 web 1 click a[href="../"]
 expect 20000 page 1 title = IDEiL Documentation
 expect page 1 count a[href="manual/"] = 1
