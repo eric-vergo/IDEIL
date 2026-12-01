@@ -7,28 +7,33 @@ import Ideil.Project.Serve
 /-!
 # The static site server
 
-Properties of `Ideil.Project.Serve`, the in-process server of the manual and the blueprint sites:
-the path resolution of a request target yields only plain segments; over any file system that
-stands in for the disk, the server reads a file only at a real path inside the real path of a root
-it serves (its root, or a mounted site's), and reads nothing for a request it does not admit; a
-redirect's path segments are percent-encoded to unreserved characters and `%XX`.
+These are properties of `Ideil.Project.Serve`, the in-process server of the manual and of the
+blueprint sites:
 
-The file system is a parameter of `respond` (`FS`); the theorems hold for every model of it, with
-links anywhere. What they do not cover: that `FS.disk.realPath` is `realpath(3)` (the C library),
-and a link swapped into the real path between the check and the read.
+* The path resolution of a request target gives only plain segments.
+* For each file system that stands in for the disk, the server reads a file only at a real path
+  in the real path of a root that it serves. This is its root, or the root of a mounted site.
+* The server reads nothing for a request that it does not admit.
+* The path segments of a redirect are percent-encoded to unreserved characters and `%XX`.
+
+The file system is a parameter of `respond` (`FS`). The theorems are true for each model of it,
+with links at any location. They do not cover two items. The first is that `FS.disk.realPath` is
+`realpath(3)` (the C library). The second is a link that is put into the real path between the
+check and the read.
 
 ## Main statements
 
 * `IdeilProofs.Project.Serve.resolvePath_no_dotdot`: a resolved file or directory has no `..`
   segment.
-* `IdeilProofs.Project.Serve.resolvePath_segments`: no resolved segment is `..`, `.`, empty or
-  holds a backslash.
-* `IdeilProofs.Project.Serve.resolvePath_nul`: a target whose decoded path holds a NUL is refused.
-* `IdeilProofs.Project.Serve.respond_reads_inside`: every file `respond` reads is at a real path
-  inside a root the site serves.
-* `IdeilProofs.Project.Serve.respond_unadmitted`: a request with a foreign `Host` or `Origin`, or
-  sent cross-site, reads nothing.
-* `IdeilProofs.Project.Serve.stripToken_empty`: without a token no target is served.
+* `IdeilProofs.Project.Serve.resolvePath_segments`: no resolved segment is `..`, `.` or empty, and
+  no resolved segment holds a backslash.
+* `IdeilProofs.Project.Serve.resolvePath_nul`: the server refuses a target whose decoded path holds
+  a NUL.
+* `IdeilProofs.Project.Serve.respond_reads_inside`: each file that `respond` reads is at a real
+  path in a root that the site serves.
+* `IdeilProofs.Project.Serve.respond_unadmitted`: a request with a foreign `Host` or `Origin`, or a
+  request sent cross-site, reads nothing.
+* `IdeilProofs.Project.Serve.stripToken_empty`: without a token, the server serves no target.
 * `IdeilProofs.Project.Serve.encodeSegment_wellEncoded`: `encodeSegment` writes only unreserved
   characters and `%XX` escapes.
 -/
@@ -38,9 +43,9 @@ namespace IdeilProofs.Project.Serve
 open Ideil.Project.Serve
 open System (FilePath)
 
-/-- The server's path resolution never yields a `..` segment: whatever the request target, a
-resolved file or directory has none. That the file the server then opens lies inside its root is
-a property of `respond` over its file system, not of the path alone. -/
+/-- The path resolution of the server never gives a `..` segment. For each request target, a
+resolved file or directory has no `..` segment. The server then opens a file in its root. This is
+a property of `respond` over its file system, not a property of the path alone. -/
 theorem resolvePath_no_dotdot (t : String) (segs : List String) (dirSlash : Bool)
     (h : resolvePath t = .file segs ∨ resolvePath t = .dir segs dirSlash) : ".." ∉ segs := by
   simp only [resolvePath] at h
@@ -60,8 +65,8 @@ theorem resolvePath_no_dotdot (t : String) (segs : List String) (dirSlash : Bool
           (first | (obtain ⟨rfl, -⟩ := h) | subst h) <;>
           exact hany ".." (by simpa using hmem) rfl
 
-/-- No segment of a resolved file or directory is `..`, `.` or empty, or holds a backslash: the
-segments `respond` joins under the root are plain names. -/
+/-- No segment of a resolved file or directory is `..`, `.` or empty, and no segment holds a
+backslash. Thus the segments that `respond` joins under the root are plain names. -/
 theorem resolvePath_segments (t : String) (segs : List String) (dirSlash : Bool)
     (h : resolvePath t = .file segs ∨ resolvePath t = .dir segs dirSlash) :
     ∀ x ∈ segs, x ≠ ".." ∧ x ≠ "." ∧ x ≠ "" ∧ '\\' ∉ x.toList := by
@@ -90,8 +95,8 @@ theorem resolvePath_segments (t : String) (segs : List String) (dirSlash : Bool)
         split at h <;> rcases h with h | h <;> simp at h <;>
           (first | (obtain ⟨rfl, -⟩ := h) | subst h) <;> exact key
 
-/-- A target whose path is absolute and whose percent-decoding holds a NUL is refused, wherever
-the NUL is. -/
+/-- The server refuses (`.forbidden`) a target whose path is absolute and whose percent-decoded
+form holds a NUL. The position of the NUL has no effect. -/
 theorem resolvePath_nul (t p : String)
     (hs : (((t.splitOn "?").headD "").splitOn "#" |>.headD "").startsWith "/")
     (hd : Ideil.Core.Url.percentDecode (((t.splitOn "?").headD "").splitOn "#" |>.headD "") =
@@ -179,11 +184,12 @@ private theorem mountOf_root (site : Site) (segs : List String) (r : FilePath)
       exact ⟨(name, r'), mem_of_lookup _ _ _ hl, rfl⟩
     · simp at h
 
-/-- Whatever the file system (its links may point anywhere, so `real` is any function) and
-whatever the request, every file `respond` reads is at a real path inside one of the roots the site
-serves (`servedRoots`: its root, or the mounted sites' roots): the read happens only after
-`locate` resolved the path and `inside` accepted it against the root `mountOf` picked. Which mount
-a path below `/<token>/<name>/` reads from is not stated here. -/
+/-- Take any file system and any request. The links of the file system can go to any location,
+thus `real` is any function. Then each file that `respond` reads is at a real path in one of the
+roots that the site serves (`servedRoots`). These are its root and the roots of the mounted sites.
+The read occurs only after `locate` resolved the path and `inside` accepted it against the root
+that `mountOf` selected. This statement does not say from which mount a path below
+`/<token>/<name>/` reads. -/
 theorem respond_reads_inside (real : System.FilePath → Option System.FilePath)
     (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray)
     (site : Site) (req : Request) (log : List System.FilePath) :
@@ -198,8 +204,8 @@ theorem respond_reads_inside (real : System.FilePath → Option System.FilePath)
         exact ⟨_, mountOf_root _ _ _ _ _ ‹mountOf _ _ = some _›,
           locPure_file _ _ _ _ _ ‹locPure _ _ _ _ = .file _›⟩⟩
 
-/-- A request the server does not admit (a `Host` other than its own, a foreign `Origin`, or
-`Sec-Fetch-Site: cross-site`) reads nothing. -/
+/-- A request that the server does not admit reads nothing. Such a request has a `Host` other than
+the host of the server, a foreign `Origin`, or `Sec-Fetch-Site: cross-site`. -/
 theorem respond_unadmitted (real : System.FilePath → Option System.FilePath)
     (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray)
     (site : Site) (req : Request) (log : List System.FilePath) (h : admitted site req = false) :
@@ -207,7 +213,7 @@ theorem respond_unadmitted (real : System.FilePath → Option System.FilePath)
   simp only [respond, h, Bool.not_false, ↓reduceIte, StateT.run_pure]
   rfl
 
-/-- A server without a token serves no target: every path must start with the token. -/
+/-- A server without a token serves no target, because each path must start with the token. -/
 theorem stripToken_empty (target : String) : stripToken "" target = none := by
   simp [stripToken]
 
@@ -287,8 +293,8 @@ private theorem ok_unreserved : ∀ n, n < 256 →
 private theorem digit_hex : ∀ n, n < 16 → upperHex (Ideil.Core.Hex.digitUpper n) = true := by
   decide
 
-/-- `encodeSegment` writes only unreserved characters and `%XX` escapes, so a redirect's segment
-holds no `/`, `?`, `#`, space or control character, whatever the name. -/
+/-- `encodeSegment` writes only unreserved characters and `%XX` escapes. Thus, for each name, a
+segment of a redirect holds no `/`, `?`, `#`, space or control character. -/
 theorem encodeSegment_wellEncoded (s : String) : wellEncoded (encodeSegment s).toList = true := by
   unfold encodeSegment
   apply foldl_inv (fun acc : String => wellEncoded acc.toList = true)

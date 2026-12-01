@@ -7,17 +7,18 @@ import Ideil.Project.Ignore
 /-!
 # Glob matching of `.gitignore` names
 
-Properties of `Ideil.Project.Ignore.globName`, the `*` / `?` matcher of one name that runs on every
-name of the tree scan against patterns from the repository's `.gitignore` (input from whoever wrote
-the repository): it gives the same answer as the plain backtracking definition it replaced
-(`globNameRef` with enough fuel), and it does a bounded amount of work, one state of
-`p.length + 1` cells per character of the name, whatever the pattern.
+These are properties of `Ideil.Project.Ignore.globName`, the `*` / `?` matcher of one name. The
+tree scan runs it on each name against the patterns from the `.gitignore` of the repository. These
+patterns are input from the author of the repository. The matcher gives the same answer as the
+plain backtracking definition (`globNameRef` with sufficient fuel). Each step of the matcher makes
+one state of `p.length + 1` cells, for each pattern `p`. Thus the matcher makes one such state for
+each character of the name.
 
 ## Main statements
 
 * `IdeilProofs.Project.Ignore.globName_eq_ref`: `globName` agrees with the backtracking definition.
-* `IdeilProofs.Project.Ignore.globStep_length`: each step's state has one cell per pattern
-  position.
+* `IdeilProofs.Project.Ignore.globStep_length`: the state of each step has one cell for each
+  pattern position.
 -/
 
 namespace IdeilProofs.Project.Ignore
@@ -488,20 +489,22 @@ private theorem ref_iff (n : Nat) : ∀ p s, p.length + s.length < n →
       | starCons _ => exact h1 _ rfl
       | one hc _ => exact h4 _ _ _ _ rfl rfl
 
-/-- The linear matcher agrees with the backtracking definition it replaced, for every pattern and
-name (`globNameRef` with fuel `p.length + s.length + 1`, which its every call shortens). -/
+/-- For each pattern and name, the linear matcher agrees with the backtracking definition. This is
+`globNameRef` with fuel `p.length + s.length + 1`, which each of its calls makes shorter. -/
 theorem globName_eq_ref (p s : List Char) :
     globName p s = globNameRef (p.length + s.length + 1) p s := by
   rw [globName_iff, ref_iff _ _ _ (by omega)]
 
-/-- The state before any character has one cell per pattern position (`p.length + 1`). -/
+/-- The state before the first character has one cell for each pattern position
+(`p.length + 1`). -/
 theorem globStart_length (p : List Char) (v : Bool) : (globStart p v).length = p.length + 1 := by
   induction p generalizing v with
   | nil => rfl
   | cons q p ih => simp [globStart, ih]
 
-/-- A step keeps one cell per pattern position: from a state of `p.length + 1` cells it makes one
-of `p.length + 1` cells, so matching a name of `n` characters makes `n` such states. -/
+/-- A step keeps one cell for each pattern position. From a state of `p.length + 1` cells, it
+makes a state of `p.length + 1` cells. Thus the match of a name of `n` characters makes `n` such
+states. -/
 theorem globStep_length (p : List Char) (ss : List Bool) (c : Char) (adv star : Bool)
     (h : ss.length = p.length + 1) : (globStep p ss c adv star).length = p.length + 1 := by
   induction p generalizing ss adv star with
