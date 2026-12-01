@@ -27,6 +27,22 @@ it (`Ideil.UI.Layout`), and each style comes from `s.theme`:
 Then come the overlays: the key reference (`Mode.help`), a quick pick, a prompt or a popup.
 
 ## Modules
+
+The cell painters are in the parts that this module imports. An import of this module imports them
+all, and each name stays in the namespace `Ideil.UI`:
+
+* `View/StatusBar.lean`: the text and drawing of the status bar, and the message line.
+* `View/Editor.lean`: the editor area for each tab kind (text rows, math rows, diff, image,
+  Markdown).
+* `View/Bars.lean`: the tab bar, the breadcrumbs and the command bar.
+* `View/Panes.lean`: the infoview, the side bar, the bottom panel and the split editor.
+* `View/Overlays.lean`: the find bar, dialogs, popups, hover, completion and the context menu.
+
+This module composes them:
+
+* `renderCells` paints each pane and overlay in order;
+* `decorations` gives the lines of the GUI in points (`tabDecos` for one tab bar);
+* `render` returns the screen with both.
 -/
 
 namespace Ideil.UI
