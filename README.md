@@ -29,11 +29,22 @@ build the app yourself (below). `bash scripts/bundle-app.sh --dmg` makes a disk 
 The app runs on macOS 26 or later on Apple silicon only. IDEiL is built with one Lean version
 (4.36.0), and its interfaces and file formats may change.
 
-## Quick start
+## What you need
 
-You need a Mac with Apple silicon and macOS 26, the Xcode command line tools, Python 3, and raylib
-6.2 from Homebrew (`brew install raylib`; the build checks the files it links against the hashes
-in `lakefile.lean` and stops on another raylib, and `RAYLIB_PREFIX` names a raylib somewhere else).
+- A Mac with Apple silicon and macOS 26 or later, with the Xcode command line tools (`clang`,
+  `git`, `codesign` and the other tools bundling uses) and Python 3 (`python3`).
+- [elan](https://github.com/leanprover/elan) with Lean 4.36.0 (`scripts/bootstrap.sh` installs
+  both).
+- For the app: raylib 6.2 from Homebrew (`brew install raylib`). The build checks the files it
+  links against the hashes in `lakefile.lean` (`raylibPin`) and stops on another raylib;
+  `RAYLIB_PREFIX` names a raylib somewhere else.
+- For `scripts/qa.sh`: GNU `timeout` (`brew install coreutils`), and the Python modules `pexpect`
+  and `pyte` for the terminal suite (`python3 -m pip install pexpect pyte`; `qa.sh --no-pty`
+  leaves that suite out). `qa.sh` names every missing tool before it runs anything.
+- Optional: Node 22, only for the browser harness (`tests/harness`) and the comparison with VS Code
+  (`tests/parity/vscode`).
+
+## Quick start
 
 ```sh
 bash scripts/bootstrap.sh      # elan and Lean 4.36.0; the test suites' Python packages
@@ -78,18 +89,14 @@ bash scripts/qa.sh --quick
 runs the build with warnings as errors, the unit suites, the suite that drives the GUI's code
 without a window, the terminal suite (the real `ideil` in a pseudo-terminal), the engine's unit
 program, the fuzz targets, the proofs with their axiom check, the static checks and the manual's
-build. It needs GNU `timeout` (`brew install coreutils`) and, for the terminal suite, the Python
-modules `pexpect` and `pyte` (`qa.sh --no-pty` leaves that suite out). It names any missing tool
-before it starts. The suites run under a scratch home folder and do not read or write your
-settings.
+build. The suites run under a scratch home folder and do not read or write your settings.
 
 - `bash tests/engine/run.sh` runs the engine suite: the engine program in its three modes against
   fixtures, and against the language servers of other Lean versions where those are installed.
 - `bash scripts/proofs-check.sh` builds `proofs/`, has con-leche check its export and checks its
   axioms.
 - [`docs/QA-GUI.md`](docs/QA-GUI.md) describes the suites that drive the built app as hidden
-  windows. Node 22 is needed only for the browser harness (`tests/harness`) and the comparison with
-  VS Code (`tests/parity/vscode`).
+  windows.
 - [`docs/FEATURES.md`](docs/FEATURES.md) lists every feature with the tests that cover it, by test
   layer.
 
