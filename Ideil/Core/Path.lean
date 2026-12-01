@@ -6,11 +6,12 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Path helpers (pure, no file system)
 
-The textual path functions shared by the file tree, git, project setup, search and the URL
-builders. Arguments are **subject first** (`relTo? p root`: `p` relative to
-`root`), the order dot notation reads.
+The textual path functions that the file tree, git, the project setup, the search and the URL
+builders share. The **subject comes first** in the arguments (`relTo? p root`: `p` relative to
+`root`), in the order that dot notation reads.
 
-Two normalisations stay two functions (they differ for some callers' inputs):
+There are two normalizations, as two functions, because they are different for the inputs of some
+callers:
 
 | | `normPath` (the file tree) | `normPathRooted` (project setup) |
 |---|---|---|
@@ -19,8 +20,11 @@ Two normalisations stay two functions (they differ for some callers' inputs):
 | absolute `/a/../..` | `/..` | `/` (`..` at the root stays at the root) |
 | `/a/./b/../c/`, `//a`, `/` | `/a/c`, `/a`, `/` | the same |
 
-And two `relTo`s: `relTo?` (`none` outside `root` and at `root` itself, git's rule) and `relToOr`
-(the tree's: the path itself outside `root`, `""` for `root` written with a final slash).
+There are also two `relTo` functions:
+
+* `relTo?`: `none` outside `root` and at `root` itself (the rule of git);
+* `relToOr`: the path itself outside `root`, and `""` for `root` written with a final slash (the
+  rule of the tree).
 -/
 
 namespace Ideil.Core.Path
@@ -28,8 +32,8 @@ namespace Ideil.Core.Path
 /-- `s` with one `/` appended unless it already ends in one (`"a" ↦ "a/"`, `"a/" ↦ "a/"`). -/
 def withSlash (s : String) : String := if s.endsWith "/" then s else s ++ "/"
 
-/-- `p` with `.` components dropped and `..` applied, purely textually: a `..` that cannot be
-applied is kept (`../a`, `/..`), `""` is `.` (the file tree's rule). -/
+/-- `p` with the `.` components dropped and the `..` components applied, purely as text. A `..` that
+cannot be applied is kept (`../a`, `/..`). `""` is `.` (the rule of the file tree). -/
 def normPath (p : System.FilePath) : System.FilePath := Id.run do
   let abs := p.toString.startsWith "/"
   let mut out : Array String := #[]
@@ -40,8 +44,9 @@ def normPath (p : System.FilePath) : System.FilePath := Id.run do
   let body := "/".intercalate out.toList
   return if abs then "/" ++ body else if body.isEmpty then "." else body
 
-/-- `p` with `.` components dropped and `..` applied, `..` at the root staying there (`/a/../..` is
-`/`), a leading `..` of a relative path dropped, `""` read as `/` (project setup's rule). -/
+/-- `p` with the `.` components dropped and the `..` components applied. A `..` at the root stays
+there (`/a/../..` is `/`). A leading `..` of a relative path is dropped. `""` is read as `/` (the
+rule of the project setup). -/
 def normPathRooted (p : System.FilePath) : System.FilePath :=
   let cs := p.components.foldl (init := ([] : List String)) fun acc c =>
     if c == "." || (c.isEmpty && !acc.isEmpty) then acc
@@ -50,17 +55,17 @@ def normPathRooted (p : System.FilePath) : System.FilePath :=
   | [""] => "/"
   | cs => System.FilePath.mk ("/".intercalate cs)
 
-/-- `p` lies strictly below the directory `dir` (textual prefix test on `dir/`, no normalisation;
-`p == dir` is not below it, `dir/` itself is). -/
+/-- `p` is strictly below the directory `dir`. This is a textual prefix test on `dir/`, with no
+normalization. `p == dir` is not below it, but `dir/` itself is. -/
 def isStrictlyUnder (p dir : System.FilePath) : Bool :=
   p.toString.startsWith (withSlash dir.toString)
 
-/-- Whether the path `p` is the directory `base` or lies below it: the one textual inside test
-(`withSlash`, so `/site2` is not inside `/site`). Neither path is normalised here: callers pass
-real paths (links resolved) or normalise first (`isUnder`). -/
+/-- The path `p` is the directory `base` or is below it. This is the one textual test for "inside"
+(`withSlash`, so `/site2` is not inside `/site`). The function does not normalize the paths. Callers
+give real paths (with links resolved) or normalize first (`isUnder`). -/
 def within (base p : String) : Bool := p == base || p.startsWith (withSlash base)
 
-/-- `p` is `dir` or lies below it, both normalised with `normPathRooted`. -/
+/-- `p` is `dir` or is below it, after both are normalized with `normPathRooted`. -/
 def isUnder (p dir : System.FilePath) : Bool :=
   within (normPathRooted dir).toString (normPathRooted p).toString
 
@@ -76,8 +81,8 @@ def relToOr (p root : System.FilePath) : String :=
   let r := withSlash root.toString
   if p.toString.startsWith r then (p.toString.drop r.length).toString else p.toString
 
-/-- `p` as an absolute, normalised path: relative paths are taken against `cwd` (unless `cwd` is
-empty), then `normPath`. -/
+/-- `p` as an absolute, normalized path. A relative path is taken against `cwd` (unless `cwd` is
+empty), and then `normPath` applies. -/
 def absOf (p cwd : System.FilePath) : System.FilePath :=
   normPath (if p.toString.startsWith "/" || cwd.toString.isEmpty then p else cwd / p)
 

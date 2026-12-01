@@ -7,15 +7,17 @@ import Ideil.Core.Hex
 /-!
 # URL text
 
-Percent-decoding, shared by the in-process site server (`Project/Serve.lean`, request paths) and
-the Markdown preview's relative links (`RunMarkdown.followLink`); percent-encoding, for the
-links a book's build writes (`Project/BookLinks.lean`).
+This module has these functions:
+
+* percent-decoding, which the site server in the process (`Project/Serve.lean`, request paths) and
+  the relative links of the Markdown preview (`RunMarkdown.followLink`) share;
+* percent-encoding, for the links that the build of a book writes (`Project/BookLinks.lean`).
 -/
 
 namespace Ideil.Core.Url
 
-/-- Percent-decoding (`%HH` as bytes, then UTF-8; `+` is not a space); `none` when malformed
-(`%` without two hex digits) or not UTF-8. -/
+/-- Percent-decoding (`%HH` as bytes, then UTF-8, and `+` is not a space). The result is `none` when
+the text is not well formed (`%` without two hex digits) or is not UTF-8. -/
 def percentDecode (s : String) : Option String := Id.run do
   let cs := s.toList.toArray
   let mut out : ByteArray := .empty
@@ -31,9 +33,9 @@ def percentDecode (s : String) : Option String := Id.run do
       i := i + 1
   return String.fromUTF8? out
 
-/-- Percent-encoding of `s` (its UTF-8 bytes): the unreserved characters of RFC 3986 (ASCII
-letters, digits, `-`, `.`, `_`, `~`) as they are, every other byte as `%HH` (upper-case hex), so
-the result is safe in a URL path, a fragment and an HTML attribute. -/
+/-- The percent-encoding of `s` (its UTF-8 bytes). The unreserved characters of RFC 3986 (ASCII
+letters, digits, `-`, `.`, `_`, `~`) stay as they are. Each other byte becomes `%HH` (upper-case
+hex). Thus, the result is safe in a URL path, a fragment and an HTML attribute. -/
 def percentEncode (s : String) : String := Id.run do
   let mut out := ""
   for b in s.toUTF8 do

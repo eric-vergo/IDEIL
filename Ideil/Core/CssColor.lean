@@ -5,16 +5,21 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Hex
 
 /-!
-# CSS colours
+# CSS colors
 
-The colours a TeX formula names (`\color{teal}`, `\colorbox{#f9c}{…}`), read as a browser reads
-them: hexadecimal notation with three, four, six or eight digits (KaTeX also takes six digits
-without the `#`), the 148 named colours of CSS, `transparent`, and `currentcolor` (the ink).
+The colors that a TeX formula names (`\color{teal}`, `\colorbox{#f9c}{…}`), read as a browser reads
+them. The forms are these:
+
+* hexadecimal notation with three, four, six or eight digits (KaTeX also takes six digits without
+  the `#`);
+* the 148 named colors of CSS;
+* `transparent`;
+* `currentcolor` (the ink).
 
 ## Main definitions
 
-* `named`: a CSS colour keyword's sRGB value, ignoring case.
-* `parse`: a colour as `(r, g, b, alpha)` bytes, or `none` for a value a browser ignores; `ink`
+* `named`: the sRGB value of a CSS color keyword, in any case.
+* `parse`: a color as `(r, g, b, alpha)` bytes, `none` for a value that a browser ignores, or `ink`
   for `currentcolor`.
 
 ## References
@@ -72,7 +77,7 @@ def table : Array (String × Nat) := #[
   ("white", 0xFFFFFF), ("whitesmoke", 0xF5F5F5), ("yellow", 0xFFFF00), ("yellowgreen", 0x9ACD32)
 ]
 
-/-- The sRGB value of colour keyword `name` (any case), `0xRRGGBB`. -/
+/-- The sRGB value of the color keyword `name` (in any case), as `0xRRGGBB`. -/
 def named (name : String) : Option Nat := Id.run do
   let n := name.toLower
   -- binary search over the sorted table
@@ -85,11 +90,11 @@ def named (name : String) : Option Nat := Id.run do
     if k < n then lo := mid + 1 else hi := mid
   return none
 
-/-- What a colour value stands for. -/
+/-- What a color value means. -/
 inductive Value where
-  /-- A colour: red, green, blue and alpha bytes. -/
+  /-- A color: red, green, blue and alpha bytes. -/
   | rgba (r g b a : Nat)
-  /-- `currentcolor`: the colour of the surrounding text. -/
+  /-- `currentcolor`: the color of the text around it. -/
   | ink
 deriving Repr, BEq, Inhabited
 
@@ -97,9 +102,9 @@ deriving Repr, BEq, Inhabited
 private def digits (s : String) : Option (Array Nat) :=
   s.toList.toArray.mapM Hex.hexVal?
 
-/-- Colour value `s`: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, six hex digits without `#` (as
-KaTeX reads them), a keyword, `transparent` or `currentcolor`; `none` for anything a browser does
-not know. -/
+/-- The color value `s`. It is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, six hex digits without `#`
+(as KaTeX reads them), a keyword, `transparent` or `currentcolor`. The result is `none` for a value
+that a browser does not know. -/
 def parse (s : String) : Option Value := do
   let s := s.trimAscii.toString
   let low := s.toLower

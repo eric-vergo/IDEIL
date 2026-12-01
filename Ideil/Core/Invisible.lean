@@ -8,39 +8,44 @@ import Ideil.Core.LineDiff
 /-!
 # Bidirectional and invisible characters
 
-The characters that make source text read differently from what the compiler reads ("Trojan
-Source"): the bidirectional controls, which reorder the text around them, and the invisible
-format characters, which take no room. IDEiL draws each of them as a visible one-cell marker
-(`marker`, in the editor's warning colour) and lists every open file holding any in the Problems
-panel, as VS Code's `editor.unicodeHighlight` and `editor.renderControlCharacters` do.
+Some characters make source text read differently from what the compiler reads ("Trojan Source").
+These are the bidirectional controls, which change the order of the text around them, and the
+invisible format characters, which take no space. IDEiL draws each of them as a visible marker of
+one cell (`marker`, in the warning color of the editor). It lists each open file that holds such
+characters in the Problems panel, as `editor.unicodeHighlight` and `editor.renderControlCharacters`
+of VS Code do.
 
-* `kind?`: the class of a character. Bidirectional (`Kind.bidi`): Unicode's `Bidi_Control` set,
-  U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069. Invisible (`Kind.invisible`): characters
-  that show as nothing (or as a blank) in a name or a line of text, so that the text reads as
-  another: the format characters U+200B–U+200D, U+2060–U+2064, U+FEFF; the soft hyphen U+00AD; the
-  combining grapheme joiner U+034F; the Hangul fillers U+115F, U+1160, U+3164, U+FFA0; the Khmer
-  inherent vowels U+17B4, U+17B5; the Mongolian free variation selectors and vowel separator
-  U+180B–U+180F; the line and paragraph separators U+2028, U+2029; the deprecated format
-  characters U+206A–U+206F; the variation selectors U+FE00–U+FE0F and U+E0100–U+E01EF (an emoji's
-  presentation selector included: a character can differ by one alone); the tag characters
-  U+E0000–U+E007F.
-* `marker`, `markerOf`: the glyph a cell shows instead (`⇄` bidirectional, `▯` invisible); one
-  cell wide everywhere (`Ideil.Term.charWidth` gives every such character one cell).
-* `controlShown`: the glyph for a C0 control character or DEL, as VS Code's
-  `editor.renderControlCharacters` draws them: the character's picture from Unicode's Control
-  Pictures block (`␇` for BEL, `␛` for ESC, `␡` for DEL), a tab as a blank. This set, with the C1
-  controls and the flagged characters, is what every name and every line of text shows marked
-  (`Ideil.Term.Screen.safeChar`, the editor's painter).
-* `isOtherSpace`, `spaceMarker`: the spaces other than U+0020 that VS Code's invisible-character
-  highlight boxes (U+00A0, U+2000–U+200A, U+202F, U+205F, U+3000). A cell shows each as a blank
-  of one cell (two for U+3000), which reads as a gap; a text drawn in a proportional font (the GUI's
-  pixel chrome, which draws every file name outside the editor: tabs, the Explorer, the title,
-  dialogs, search results) shows each as `␣` (`Ideil.Term.Screen.safeText`), since there a hair or
-  thin space is a point wide and a name would read as another.
+* `kind?`: the class of a character.
+  * Bidirectional (`Kind.bidi`): the `Bidi_Control` set of Unicode, that is U+061C, U+200E, U+200F,
+    U+202A–U+202E and U+2066–U+2069.
+  * Invisible (`Kind.invisible`): characters that show as nothing (or as a blank) in a name or a
+    line of text, so that the text reads as a different text. These are the format characters
+    U+200B–U+200D, U+2060–U+2064 and U+FEFF, the soft hyphen U+00AD, the combining grapheme joiner
+    U+034F, the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, the Khmer inherent vowels U+17B4
+    and U+17B5, the Mongolian free variation selectors and vowel separator U+180B–U+180F, the line
+    and paragraph separators U+2028 and U+2029, the deprecated format characters U+206A–U+206F, the
+    variation selectors U+FE00–U+FE0F and U+E0100–U+E01EF, and the tag characters U+E0000–U+E007F.
+    The variation selectors include the presentation selector of an emoji, because two characters
+    can be different by one selector alone.
+* `marker`, `markerOf`: the glyph that a cell shows in place of the character (`⇄` for
+  bidirectional, `▯` for invisible). It is one cell wide in all places (`Ideil.Term.charWidth` gives
+  one cell to each such character).
+* `controlShown`: the glyph for a C0 control character or DEL, as `editor.renderControlCharacters`
+  of VS Code draws them. It is the picture of the character from the Control Pictures block of
+  Unicode (`␇` for BEL, `␛` for ESC, `␡` for DEL). A tab is a blank. This set, with the C1 controls
+  and the flagged characters, is what each name and each line of text shows with a mark
+  (`Ideil.Term.Screen.safeChar`, the painter of the editor).
+* `isOtherSpace`, `spaceMarker`: the spaces other than U+0020 that the highlight of invisible
+  characters in VS Code puts in a box (U+00A0, U+2000–U+200A, U+202F, U+205F, U+3000).
+  * A cell shows each of them as a blank of one cell (two for U+3000), which reads as a gap.
+  * A text drawn in a proportional font shows each of them as `␣` (`Ideil.Term.Screen.safeText`).
+    This is the pixel chrome of the GUI, which draws each file name outside the editor: tabs, the
+    Explorer, the title, dialogs and search results. In such a font, a hair space or a thin space is
+    one point wide, and a name can read as a different name.
 * `describe`: `U+202E RIGHT-TO-LEFT OVERRIDE`, for messages.
-* `Scan`: the per-line counts of a document, brought up to date by reading only the lines that
-  changed (the common prefix and suffix of the old and new line arrays are kept), and the summary
-  the Problems row is made of (`Scan.found`).
+* `Scan`: the counts for each line of a document, and the summary that the Problems row uses
+  (`Scan.found`). The scan brings the counts up to date and reads only the lines that changed. It
+  keeps the common prefix and suffix of the old and the new line arrays.
 
 ## References
 
@@ -87,10 +92,13 @@ def markerOf (c : Char) : Char :=
   | some k => marker k
   | none => c
 
-/-- The glyph shown for a C0 control character or DEL `c` (and `c` itself for any other): a tab
-as a blank (it is layout, as in VS Code), DEL as `␡` (U+2421), any other as its picture in
-Unicode's Control Pictures block, U+2400 plus its code (`␀` … `␟`: `␇` for BEL, `␛` for ESC), as
-VS Code's `editor.renderControlCharacters` draws them. -/
+/-- The glyph shown for a C0 control character or DEL `c` (and `c` itself for all other characters).
+These are the rules, as `editor.renderControlCharacters` of VS Code draws them:
+
+* a tab is a blank (it is layout, as in VS Code);
+* DEL is `␡` (U+2421);
+* each other character is its picture in the Control Pictures block of Unicode, U+2400 plus its code
+  (`␀` … `␟`, for example `␇` for BEL and `␛` for ESC). -/
 def controlShown (c : Char) : Char :=
   let n := c.toNat
   if c == '\t' then ' '
@@ -98,10 +106,14 @@ def controlShown (c : Char) : Char :=
   else if n < 0x20 then Char.ofNat (0x2400 + n)
   else c
 
-/-- `c` is a space other than U+0020 that VS Code's invisible-character highlight boxes (its
-`InvisibleCharacters` table): the no-break space U+00A0, the spaces U+2000–U+200A (en quad to hair
-space), the narrow no-break space U+202F, the medium mathematical space U+205F and the ideographic
-space U+3000. -/
+/-- `c` is a space other than U+0020 that the highlight of invisible characters in VS Code puts in a
+box (its `InvisibleCharacters` table). These spaces are:
+
+* the no-break space U+00A0;
+* the spaces U+2000–U+200A (en quad to hair space);
+* the narrow no-break space U+202F;
+* the medium mathematical space U+205F;
+* the ideographic space U+3000. -/
 def isOtherSpace (c : Char) : Bool :=
   let n := c.toNat
   n == 0xA0 || (0x2000 ≤ n && n ≤ 0x200A) || n == 0x202F || n == 0x205F || n == 0x3000
@@ -171,14 +183,14 @@ def describe (c : Char) : String :=
 @[inline] private def byteAt (s : String) (i : Nat) : UInt8 :=
   if h : (⟨i⟩ : String.Pos.Raw) < s.rawEndPos then s.getUTF8Byte ⟨i⟩ h else 0
 
-/-- Whether byte `b` can start a flagged character's encoding (`C2`, `CD`, `D8`, `E1`, `E2`, `E3`,
-`EF`, `F3`); every other byte (ASCII, continuation bytes, other lead bytes) is passed over with one
+/-- Byte `b` can start the encoding of a flagged character (`C2`, `CD`, `D8`, `E1`, `E2`, `E3`,
+`EF`, `F3`). The scan skips each other byte (ASCII, continuation bytes, other lead bytes) with one
 read. -/
 @[inline] private def leadOf (b : UInt8) : Bool :=
   b == 0xC2 || b == 0xCD || b == 0xD8 || b == 0xE1 || b == 0xE2 || b == 0xE3 || b == 0xEF ||
     b == 0xF3
 
-/-- Whether a flagged character's encoding starts at byte `i` of `s`. -/
+/-- The encoding of a flagged character starts at byte `i` of `s`. -/
 @[inline] private def startsAt (s : String) (i : Nat) : Bool :=
   let b := byteAt s i
   let c := byteAt s (i + 1)
@@ -193,8 +205,8 @@ read. -/
       (c == 0xB8 && 0x80 ≤ d && d ≤ 0x8F))) ||
     (b == 0xF3 && c == 0xA0 && (d == 0x80 || d == 0x81 || (0x84 ≤ d && d ≤ 0x87)))
 
-/-- Whether a flagged character starts at a byte of `s` from `i` on, before byte `stop`. A byte
-that cannot start one (`leadOf`) is passed over with one read. -/
+/-- A flagged character starts at a byte of `s` from `i` on, before byte `stop`. The function skips
+a byte that cannot start one (`leadOf`) with one read. -/
 private def holdsIn (s : String) (i stop : Nat) : Bool :=
   if h : i < s.utf8ByteSize ∧ i < stop then
     if !leadOf (s.getUTF8Byte ⟨i⟩ h.1) then holdsIn s (i + 1) stop
@@ -202,15 +214,21 @@ private def holdsIn (s : String) (i stop : Nat) : Bool :=
   else false
 termination_by s.utf8ByteSize - i
 
-/-- Whether `line` holds a flagged character, read from its UTF-8 bytes (`C2 AD` U+00AD; `CD 8F`
-U+034F; `D8 9C` U+061C; `E1 85 9F`, `E1 85 A0`, `E1 9E B4`, `E1 9E B5`, `E1 A0 8B`–`8F`;
-`E2 80 8B`–`8F`, `E2 80 A8`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`AF`; `E3 85 A4` U+3164; `EF BB BF`
-U+FEFF, `EF BE A0` U+FFA0, `EF B8 80`–`8F` the variation selectors; `F3 A0 80`, `F3 A0 81` the
-tags, `F3 A0 84`–`87` the supplementary variation selectors): a loop over the bytes with no
-allocation, so a line
-without any (nearly every line, Unicode notation included) costs one pass over its bytes. Every
-flagged character is outside ASCII, so an ASCII line (its codepoint count, a stored number, equals
-its byte count) holds none and is not read at all. -/
+/-- `line` holds a flagged character. The function reads the UTF-8 bytes of the line and looks for
+these encodings:
+
+* `C2 AD` U+00AD, `CD 8F` U+034F, `D8 9C` U+061C;
+* `E1 85 9F`, `E1 85 A0`, `E1 9E B4`, `E1 9E B5`, `E1 A0 8B`–`8F`;
+* `E2 80 8B`–`8F`, `E2 80 A8`–`AE`, `E2 81 A0`–`A4`, `E2 81 A6`–`AF`;
+* `E3 85 A4` U+3164;
+* `EF BB BF` U+FEFF, `EF BE A0` U+FFA0, `EF B8 80`–`8F` (the variation selectors);
+* `F3 A0 80`, `F3 A0 81` (the tags), `F3 A0 84`–`87` (the supplementary variation selectors).
+
+The function is a loop over the bytes with no allocation. Thus, a line without such a character
+costs one pass over its bytes. Almost all lines have none, also lines with Unicode notation. Each
+flagged character is outside ASCII. Thus, an ASCII line holds none, and the function does not read
+it at all. (A line is ASCII when its codepoint count, a stored number, is equal to its byte count.)
+-/
 def mayHold (line : String) : Bool :=
   line.length != line.utf8ByteSize && holdsIn line 0 line.utf8ByteSize
 
@@ -218,9 +236,9 @@ def mayHold (line : String) : Bool :=
 def lineCount (line : String) : Nat :=
   if !mayHold line then 0 else line.foldl (fun n c => if isFlagged c then n + 1 else n) 0
 
-/-- How many flagged characters bytes `[lo, hi)` of `s` hold (`lo` and `hi` at character
-boundaries; the whole of `s` when either is not one). The bytes are read first as `mayHold` reads
-them, and the characters only when one may be there. -/
+/-- The number of flagged characters in the bytes `[lo, hi)` of `s`. `lo` and `hi` must be at
+character boundaries. If one of them is not, the function counts all of `s`. It reads the bytes
+first as `mayHold` reads them, and it reads the characters only when one of them can be there. -/
 def countIn (s : String) (lo hi : Nat) : Nat :=
   if !holdsIn s lo hi then 0 else
   match s.pos? ⟨lo⟩, s.pos? ⟨hi⟩ with
@@ -229,8 +247,8 @@ def countIn (s : String) (lo hi : Nat) : Nat :=
     | none => lineCount s
   | _, _ => lineCount s
 
-/-- Whether bytes `[i, i + n)` of `a` equal bytes `[j, j + n)` of `b` (one `memcmp`); false when
-either string is too short. -/
+/-- The bytes `[i, i + n)` of `a` are equal to the bytes `[j, j + n)` of `b` (one `memcmp`). The
+result is false when one of the strings is too short. -/
 @[inline] private def sameBytes (a : String) (i : Nat) (b : String) (j n : Nat) : Bool :=
   if h : i + n ≤ a.utf8ByteSize ∧ j + n ≤ b.utf8ByteSize then
     String.Slice.Pattern.Internal.memcmpStr a b ⟨i⟩ ⟨j⟩ ⟨n⟩
@@ -238,13 +256,14 @@ either string is too short. -/
       (by simp [String.Pos.Raw.le_iff, String.Pos.Raw.offsetBy]; omega)
   else false
 
-/-- Whether byte `i` of `s` continues a character (a UTF-8 continuation byte), so that `i` is not
-a character boundary. -/
+/-- Byte `i` of `s` continues a character (it is a UTF-8 continuation byte). Thus, `i` is not a
+character boundary. -/
 @[inline] private def contAt (s : String) (i : Nat) : Bool := byteAt s i &&& 0xC0 == 0x80
 
-/-- The longest `k ≤ m` such that `same i k` holds for blocks `[i, i + k)` read in doubling
-blocks, then halving ones (`same p n`: the `n` bytes after the first `p` agree): the length of a
-common prefix or suffix found with `O(log k)` comparisons of at most `2k` bytes in all. -/
+/-- The longest `k ≤ m` such that `same i k` holds for blocks `[i, i + k)`. The function reads
+blocks that double in size, then blocks that halve in size. (`same p n` means that the `n` bytes
+after the first `p` agree.) The result is the length of a common prefix or suffix, found with
+`O(log k)` comparisons of at most `2k` bytes in total. -/
 private def gallop (m : Nat) (same : Nat → Nat → Bool) : Nat := Id.run do
   let mut k := 0
   let mut step := 64
@@ -256,10 +275,10 @@ private def gallop (m : Nat) (same : Nat → Nat → Bool) : Nat := Id.run do
     if k + step ≤ m && same k step then k := k + step
   return k
 
-/-- The bytes line `o` and line `w` share at their start and at their end, as a cut of each into
-three parts at character boundaries: `(p, q)` where `o` and `w` agree on their first `p` bytes and
-on their last `q` bytes, and `p + q` is at most either's size. An edit inside a line leaves all but
-the edited stretch in these two parts. -/
+/-- The bytes that line `o` and line `w` share at their start and at their end, as a cut of each
+line into three parts at character boundaries. The result is `(p, q)`. `o` and `w` agree on their
+first `p` bytes and on their last `q` bytes, and `p + q` is at most the size of each line. After an
+edit in a line, these two parts hold all of the line except the edited part. -/
 def sharedEnds (o w : String) : Nat × Nat := Id.run do
   let m := min o.utf8ByteSize w.utf8ByteSize
   let mut p := gallop m fun i n => sameBytes o i w i n
@@ -269,11 +288,11 @@ def sharedEnds (o w : String) : Nat × Nat := Id.run do
   while q > 0 && contAt o (no - q) do q := q - 1
   return (p, q)
 
-/-- How many flagged characters line `w` holds, from `co`, the number line `o` holds: the
-characters of the two lines' shared start and end (`sharedEnds`) count alike, so only the stretch
-between them is read in each (in `o` only when `co` is not 0). An edit of a long line then costs
-the comparison of its bytes at memory speed and a read of the edited stretch, not a read of every
-character. -/
+/-- The number of flagged characters in line `w`, calculated from `co`, the number in line `o`. The
+characters in the shared start and end of the two lines (`sharedEnds`) count the same in both lines.
+Thus, the function reads only the part between them in each line (in `o` only when `co` is not 0).
+An edit of a long line then costs a comparison of its bytes at memory speed and a read of the edited
+part, not a read of each character. -/
 def lineCountAfter (o w : String) (co : Nat) : Nat :=
   if w.length == w.utf8ByteSize then 0 else
   let (p, q) := sharedEnds o w
@@ -304,12 +323,14 @@ deriving BEq, Repr, Inhabited
 structure Scan where
   /-- The lines `counts` describes. -/
   snap : Array String := #[]
-  /-- How many flagged characters each line of `snap` holds; empty when none does. -/
+  /-- The number of flagged characters in each line of `snap`. The array is empty when no line has
+  one. -/
   counts : Array Nat := #[]
   /-- The summary: `none` when no line holds a flagged character. -/
   found : Option Found := none
-  /-- The caller's version number of `snap` (the highlight cache's, `State.refreshInvisible`), so
-  that it can hand the next `update` the change since then; `none` when unknown. -/
+  /-- The version number of `snap` that the caller uses (the version of the highlight cache,
+  `State.refreshInvisible`). With it, the caller can give the next `update` the change after that
+  version. It is `none` when it is not known. -/
   tag : Option Nat := none
 deriving Inhabited
 
@@ -329,18 +350,27 @@ def summarize (lines : Array String) (counts : Array Nat) : Option Found := Id.r
   let some (col, first) := firstIn? (lines.getD l "") | return none
   return some { count := total, line := l, col, first }
 
-/-- `c` brought up to `lines`: the lines before the first changed one and after the last changed
-one are not read again (equal strings compare by pointer first, so an unchanged document costs
-one comparison per line); the lines between are, each counted from the line it replaced when the
-number of lines is unchanged (`lineCountAfter`: an edit inside a very long line reads the edited
-stretch and compares the rest at memory speed). A document without any flagged character (nearly
-every one) keeps no per-line counts, so an edit costs the comparisons and the changed lines. With
-some, the counts of the changed lines are replaced and the summary updated from them, unless the
-first flagged character was among them or after them. `diff?`, when given, is the change from
-`c.snap` to `lines` (`LineDiff`), and then no line is compared at all. The scan always ends with
-`lines` itself as its `snap`, also when the text did not change (the same lines as other strings, a
-file reloaded with the same text), so that the caller can tell with one pointer comparison that
-the scan is up to date (`State.refreshInvisible`). -/
+/-- `c` brought up to date with `lines`.
+
+* The function does not read again the lines before the first changed line and after the last
+  changed line. Equal strings compare by pointer first, so a document that did not change costs one
+  comparison for each line.
+* The function reads the lines between them. If the number of lines did not change, it counts each
+  line from the line that it replaced (`lineCountAfter`). Thus, an edit in a very long line reads
+  the edited part and compares the remaining bytes at memory speed.
+* A document without flagged characters (almost all documents) keeps no counts for each line. Thus,
+  an edit costs the comparisons and the changed lines.
+* If the document has flagged characters, the function replaces the counts of the changed lines and
+  updates the summary from them. It does not do this if the first flagged character was in or after
+  the changed lines.
+
+`diff?`, when it is given, is the change from `c.snap` to `lines` (`LineDiff`). Then the function
+compares no line at all.
+
+The scan always ends with `lines` itself as its `snap`. This is also true when the text did not
+change (the same lines as different strings, or a file loaded again with the same text). Thus, the
+caller can tell with one pointer comparison that the scan is up to date (`State.refreshInvisible`).
+-/
 def update (c : Scan) (lines : Array String) (diff? : Option LineDiff := none) : Scan := Id.run do
   let old := c.snap
   let on := old.size

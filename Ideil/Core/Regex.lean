@@ -8,58 +8,63 @@ import Ideil.Core.Ident
 /-!
 # Regular expressions without backtracking
 
-The find bar and project search use this engine when the `.*` toggle is on. It is a Thompson NFA
-run as a Pike VM: every position of the line is read once per live state, so the time is
-`O(line length × pattern size)` whatever the pattern (no catastrophic cases such as `(a*)*b`).
-Matches are leftmost and, among those, follow the JavaScript preference order (greedy or lazy
-quantifiers, the first alternative first), so results agree with VS Code's for the syntax below.
-Columns are codepoint indices, as in `Pos`.
+The find bar and the project search use this engine when the `.*` toggle is on. It is a Thompson NFA
+that runs as a Pike VM. It reads each position of the line one time for each live state. Thus, the
+time is `O(line length × pattern size)` for each pattern, with no catastrophic cases such as
+`(a*)*b`. Matches are leftmost. Among those, they follow the preference order of JavaScript (greedy
+or lazy quantifiers, the first alternative first). Thus, the results agree with those of VS Code for
+the syntax below. Columns are codepoint indices, as in `Pos`.
 
-## Syntax (the JavaScript subset VS Code users type)
+## Syntax (the JavaScript subset that users of VS Code type)
 
 | Form | Meaning |
 |---|---|
 | `x` | a literal character (any character other than `\ . [ ] ( ) \| * + ? { ^ $`) |
 | `.` | any character |
-| `[abc]` `[a-z]` `[^…]` | a class, a range, a negated class; `[]` matches nothing, `[^]` anything |
+| `[abc]` `[a-z]` `[^…]` | a class, a range, a negated class (`[]` matches nothing, `[^]` all) |
 | `\d \w \s` / `\D \W \S` | digit, word `[A-Za-z0-9_]`, white space / negations (in classes too) |
 | `\b \B` | a word boundary (`\w` against non-`\w`) / not one |
 | `^ $` | the start / end of the line |
 | `(…)` `(?:…)` | a capturing group (`$1` … in the replacement) / a non-capturing one |
 | `a\|b` | alternation |
-| `* + ? {m} {m,} {m,n}` | repetition, greedy; followed by `?` lazy (`{m,n}` up to 1000) |
-| `\t \n \r \f \v \0 \xHH \uHHHH \u{H…}` | escapes; `\` before punctuation is that character |
+| `* + ? {m} {m,} {m,n}` | repetition, greedy. Followed by `?`, lazy (`{m,n}` up to 1000) |
+| `\t \n \r \f \v \0 \xHH \uHHHH \u{H…}` | escapes. `\` before punctuation is that character |
 
-Not supported (reported as errors): backreferences `\1`, lookaround `(?=` `(?!` `(?<=` `(?<!`,
-named groups, `\p{…}` and other letter escapes. A `{` that does not start a valid repetition is a
-literal, as in JavaScript.
+The engine does not support these, and reports them as errors: backreferences `\1`, lookaround `(?=`
+`(?!` `(?<=` `(?<!`, named groups, `\p{…}` and other letter escapes. A `{` that does not start a
+valid repetition is a literal, as in JavaScript.
 
-Case-insensitive matching compares simple case folds (`foldCase`, generated in `CaseFold`: every
-character Unicode folds to one other character, in every script; no `ß` to `ss`, no Turkic `İ`).
-Whole-word search wraps the pattern in two edge tests (`wordEdgeL`, `wordEdgeR`) built on
-`isIdentChar`, the one Lean-identifier test of the code base: a match must not continue an
-identifier on either side, unless the match itself begins (ends) with a non-identifier
-character, as VS Code does.
+A case-insensitive match compares simple case folds (`foldCase`, generated in `CaseFold`). These
+include each character that Unicode folds to one other character, in all scripts. There is no `ß` to
+`ss`, and no Turkic `İ`.
 
-Each line's search is time-boxed (`stepBudget` VM steps): a pattern such as `a*x|a` on a very long
-line of `a`s would otherwise rescan quadratically between its many short matches; past the budget
-the search stops with the matches found so far and says so (`scan`'s and `findAll`'s flag), so a
-caller can tell the user that matches may be missing.
+A whole-word search puts the pattern between two edge tests (`wordEdgeL`, `wordEdgeR`). They use
+`isIdentChar`, the one test for Lean identifiers in the code base. A match must not continue an
+identifier on either side, unless the match itself starts (or ends) with a character that is not an
+identifier character. VS Code does the same.
+
+The search of each line has a step limit (`stepBudget` VM steps). If not, a pattern such as `a*x|a`
+on a very long line of `a` characters scans again in quadratic time between its many short matches.
+Past the limit, the search stops with the matches found up to that point and tells this (the flag of
+`scan` and of `findAll`). Thus, a caller can tell the user that it is possible that some matches are
+not shown.
 -/
 
 namespace Ideil.Core
 
-/-- The simple case fold (`Ideil.Core.CaseFold.simpleFold`: Unicode's one-to-one, locale
-independent folding); a character without a fold is returned unchanged. -/
+/-- The simple case fold (`Ideil.Core.CaseFold.simpleFold`: the one-to-one folding of Unicode, which
+does not depend on the locale). A character without a fold is returned unchanged. -/
 def foldCase (c : Char) : Char := CaseFold.simpleFold c
 
-/-- A capital as smart case counts it: a character that `foldCase` changes and that is not a
-lowercase letter (`CaseFold.foldsLowercase`: final sigma `ς`, long s `ſ`, the Greek symbol
-variants `ϐ`, `ϑ`, `ϕ`, …, the small Cherokee letters, which fold to another lowercase letter or to
-a capital). A query of lowercase letters is so always searched case-insensitively, as ripgrep's
-smart case does (VS Code's Find in Files). A character without a fold (the mathematical alphabets
-`𝔸`, `ℝ`, `İ`, `ı`, `ß`) has no case here: it never makes a query case-sensitive and is always
-matched exactly. -/
+/-- A capital as smart case counts it. That is a character that `foldCase` changes and that is not a
+lowercase letter. The lowercase letters that the fold changes are in `CaseFold.foldsLowercase`, for
+example final sigma `ς`, long s `ſ`, the Greek symbol variants `ϐ`, `ϑ`, `ϕ`, … and the small
+Cherokee letters. They fold to a different lowercase letter or to a capital.
+
+Thus, a query of lowercase letters is always case-insensitive, as the smart case of ripgrep does
+(Find in Files of VS Code). A character without a fold (the mathematical alphabets `𝔸`, `ℝ`, `İ`,
+`ı`, `ß`) has no case here. It never makes a query case-sensitive, and it is always matched exactly.
+-/
 def isCapital (c : Char) : Bool := foldCase c != c && !CaseFold.foldsLowercase c
 
 namespace Regex
@@ -94,24 +99,24 @@ deriving Repr, BEq, Inhabited
 
 /-- The parsed pattern. -/
 inductive Node
-  /-- The empty pattern; matches without consuming. -/
+  /-- The empty pattern. It matches without consuming characters. -/
   | empty
   /-- A literal character. -/
   | char (c : Char)
   /-- `.`: any character. -/
   | any
-  /-- A character class; `neg` negates it. -/
+  /-- A character class. `neg` negates it. -/
   | cls (items : Array ClassItem) (neg : Bool)
   /-- A zero-width test. -/
   | assert (a : Assert)
-  /-- A group; `some k` captures as group `k`. -/
+  /-- A group. `some k` captures it as group `k`. -/
   | group (idx : Option Nat) (n : Node)
   /-- Concatenation: the nodes in order. -/
   | cat (ns : Array Node)
   /-- Alternation: the first alternative is preferred. -/
   | alt (ns : Array Node)
-  /-- Repetition of `n` between `min` and `max` times (`none`: unbounded); `greedy` false is the
-  lazy form. -/
+  /-- The repetition of `n` between `min` and `max` times (`none`: no limit). If `greedy` is false,
+  this is the lazy form. -/
   | rep (n : Node) (min : Nat) (max : Option Nat) (greedy : Bool)
 deriving Repr, Inhabited
 
@@ -129,7 +134,7 @@ inductive Inst
   | jmp (x : Nat)
   /-- Record the position in capture slot `k`. -/
   | save (k : Nat)
-  /-- A zero-width test; the thread dies when it fails. -/
+  /-- A zero-width test. The thread stops when the test fails. -/
   | assert (a : Assert)
   /-- The match is complete. -/
   | done
@@ -141,28 +146,27 @@ end Regex
 structure Regex where
   /-- The source text. -/
   src : String
-  /-- The compiled instructions; execution starts at 0. -/
+  /-- The compiled instructions. The execution starts at 0. -/
   prog : Array Regex.Inst
   /-- The number of capturing groups. -/
   ngroups : Nat
-  /-- Whether letters are compared as written (otherwise both sides are folded with
-  `foldCase`). -/
+  /-- Letters are compared as written (if not, both sides are folded with `foldCase`). -/
   caseSensitive : Bool
-  /-- A run of characters every match contains (folded unless `caseSensitive`): a line without
-  it is skipped without running the VM. -/
+  /-- A run of characters that each match contains (folded unless `caseSensitive`). The search skips
+  a line without it, and does not run the VM. -/
   lit : Array Char := #[]
 deriving Inhabited
 
 namespace Regex
 
-/-- One match: its codepoint columns and the text of each group (index 0: the whole match;
-`none`: the group did not take part). -/
+/-- One match. It has its codepoint columns and the text of each group. Index 0 is the whole match,
+and `none` means that the group did not take part. -/
 structure Match where
   /-- The 0-based codepoint column where the match starts. -/
   start : Nat
-  /-- The 0-based codepoint column just after the match (exclusive). -/
+  /-- The 0-based codepoint column directly after the match (exclusive). -/
   stop : Nat
-  /-- The text of each group; index 0 is the whole match. -/
+  /-- The text of each group. Index 0 is the whole match. -/
   groups : Array (Option String)
 deriving Repr, BEq, Inhabited
 
@@ -172,7 +176,8 @@ def maxRepeat : Nat := 1000
 /-- Largest compiled program (instructions). -/
 def maxProg : Nat := 50000
 
-/-- VM steps allowed per line before the search gives up on the rest of it. -/
+/-- The number of VM steps permitted for each line before the search stops on the rest of the line.
+-/
 def stepBudget : Nat := 2000000
 
 /-! ## Character tests -/
@@ -186,8 +191,8 @@ def isSpace (c : Char) : Bool :=
   c.val == 0xA0 || c.val == 0x1680 || (c.val ≥ 0x2000 && c.val ≤ 0x200A) || c.val == 0x2028 ||
   c.val == 0x2029 || c.val == 0x202F || c.val == 0x205F || c.val == 0x3000 || c.val == 0xFEFF
 
-/-- Whole word, left edge at column `i` of `cs`: the start of the line, a non-identifier
-character before, or a match that begins with one. -/
+/-- Whole word, left edge at column `i` of `cs`. This is the start of the line, a character before
+it that is not an identifier character, or a match that starts with one. -/
 def wordEdgeL (cs : Array Char) (i : Nat) : Bool :=
   i == 0 || !isIdentChar (cs[i - 1]!) || !(cs[i]?.any isIdentChar)
 
@@ -203,7 +208,8 @@ private def itemHas (it : ClassItem) (c : Char) : Bool :=
   | .word neg => isWord c != neg
   | .space neg => isSpace c != neg
 
-/-- Whether class `items` (negated when `neg`) contains `c`; case-insensitively unless `cs`. -/
+/-- The class `items` (negated when `neg`) contains `c`. The test is case-insensitive unless `cs` is
+true. -/
 def classHas (items : Array ClassItem) (neg : Bool) (cs : Bool) (c : Char) : Bool :=
   let has (x : Char) := items.any (itemHas · x)
   let r := if cs then has c else CaseFold.anyCaseVariant has c
@@ -489,7 +495,7 @@ private def requiredLit (cs : Bool) (n : Node) : Array Char := Id.run do
       run := #[]
   return if run.size > best.size then run else best
 
-/-- Whether `pat` occurs in `cs` (folded unless `sens`). -/
+/-- `pat` occurs in `cs` (folded unless `sens`). -/
 private def containsRun (cs pat : Array Char) (sens : Bool) : Bool := Id.run do
   if pat.isEmpty then return true
   if cs.size < pat.size then return false
@@ -503,9 +509,9 @@ private def containsRun (cs pat : Array Char) (sens : Bool) : Bool := Id.run do
     if ok then return true
   return false
 
-/-- Compile `src`. `caseSensitive := false` folds case (`foldCase`); `wholeWord` keeps only the
-matches with identifier edges (`wordEdgeL`, `wordEdgeR`). The error is a short message for the
-find bar's count area. -/
+/-- Compiles `src`. `caseSensitive := false` folds case (`foldCase`). `wholeWord` keeps only the
+matches with identifier edges (`wordEdgeL`, `wordEdgeR`). The error is a short message for the count
+area of the find bar. -/
 def compile (src : String) (caseSensitive : Bool) (wholeWord : Bool := false) :
     Except String Regex := do
   let (n, st) ← parseAlt.run { cs := src.toList.toArray }
@@ -516,8 +522,8 @@ def compile (src : String) (caseSensitive : Bool) (wholeWord : Bool := false) :
   return { src, prog := p, ngroups := st.ngroups, caseSensitive,
            lit := requiredLit caseSensitive n }
 
-/-- Whether `src` names a capital (`isCapital`) outside an escape (smart case for patterns:
-`\W` or `\u00C9` do not count). -/
+/-- `src` names a capital (`isCapital`) outside an escape. This is smart case for patterns, so `\W`
+and `É` do not count. -/
 def hasUpperLiteral (src : String) : Bool := Id.run do
   let cs := src.toList.toArray
   let mut i := 0
@@ -536,8 +542,9 @@ private structure Thread where
   pc : Nat
   caps : Array Nat
 
-/-- Add the thread `(pc, caps)` at column `i` and everything it reaches without reading a
-character, in preference order. `seen` marks the instructions already added at this step. -/
+/-- Adds the thread `(pc, caps)` at column `i`, and all that it gets to without a read of a
+character, in the order of preference. `seen` marks the instructions that were already added at this
+step. -/
 private def addThread (prog : Array Inst) (cs : Array Char) (i gen : Nat) (seen : Array Nat)
     (list : Array Thread) (pc : Nat) (caps : Array Nat) : Array Nat × Array Thread := Id.run do
   let mut stack : Array (Nat × Array Nat) := #[(pc, caps)]
@@ -556,8 +563,9 @@ private def addThread (prog : Array Inst) (cs : Array Char) (i gen : Nat) (seen 
     | _ => list := list.push ⟨pc, caps⟩
   return (seen, list)
 
-/-- The leftmost match starting at or after `start` (capture slots hold column + 1, 0 = unset),
-and the steps used. Stops early (no match) once `budget` steps are spent. -/
+/-- The leftmost match that starts at or after `start`, and the steps used. The capture slots hold
+the column plus 1, and 0 means unset. The function stops early (with no match) when it used `budget`
+steps. -/
 private def exec (r : Regex) (cs : Array Char) (start budget : Nat) :
     Option (Array Nat) × Nat := Id.run do
   let n := cs.size
@@ -601,8 +609,8 @@ private def exec (r : Regex) (cs : Array Char) (start budget : Nat) :
     else if clist.isEmpty then break
   return (found, steps)
 
-/-- Every non-overlapping match in `cs` (capture slots), left to right; after an empty match the
-search moves on one column. The flag says the step budget cut the line short. -/
+/-- All the matches in `cs` that do not overlap (capture slots), from left to right. After an empty
+match, the search moves on by one column. The flag tells that the step limit cut the line short. -/
 def scan (r : Regex) (cs : Array Char) (limit : Nat := 100000) (budget : Nat := stepBudget) :
     Array (Array Nat) × Bool := Id.run do
   if !containsRun cs r.lit r.caseSensitive then return (#[], false)
@@ -620,8 +628,9 @@ def scan (r : Regex) (cs : Array Char) (limit : Nat := 100000) (budget : Nat := 
     pos := if e == s then e + 1 else e
   return (out, false)
 
-/-- The `(start, stop)` columns of every match in `line`, and whether the step budget stopped the
-search before the end of the line (later matches may be missing). -/
+/-- The `(start, stop)` columns of each match in `line`, and a flag. The flag is true if the step
+limit stopped the search before the end of the line. In that case, it is possible that later matches
+are not in the result. -/
 def findAll (r : Regex) (line : String) : Array (Nat × Nat) × Bool :=
   let (ms, cut) := r.scan line.toList.toArray
   (ms.map fun caps => (caps[0]! - 1, caps[1]! - 1), cut)
@@ -642,9 +651,14 @@ def allMatches (r : Regex) (line : String) : Array Match :=
 def matchAt? (r : Regex) (line : String) (col len : Nat) : Option Match :=
   (r.allMatches line).find? fun m => m.start == col && m.stop == col + len
 
-/-- The replacement text for match `m`: `$1` … `$99` (a group that did not take part is empty;
-two digits when that group exists), `$&` and `$0` the whole match, `$$` a dollar sign; any other
-`$` is literal. -/
+/-- The replacement text for match `m`. The forms are these:
+
+* `$1` … `$99`: the group. A group that did not take part is empty. The form uses two digits when
+  that group exists.
+* `$&` and `$0`: the whole match.
+* `$$`: a dollar sign.
+
+Each other `$` is literal. -/
 def expand (r : Regex) (m : Match) (repl : String) : String := Id.run do
   let cs := repl.toList.toArray
   let grp (k : Nat) : String := ((m.groups[k]?).join).getD ""

@@ -6,28 +6,27 @@ import Ideil.Core.Buffer
 import Ideil.Core.LineDiff
 
 /-!
-# Undo/redo
+# Undo and redo
 
-A stack of steps, each the change that takes the lines after an edit back to the lines before it
-(`LineChange`: the lines kept at the start and at the end, and the lines between), with the cursor
-to give back. The change holds only the lines the edit replaced, so recording a step costs what
-the edit costs, and the buffer's line array is not shared with the history, so the next edit
-updates it in place (see `docs/design/editor-buffer.md`; the history kept whole
-snapshots before).
+The history is a stack of steps. Each step is the change that takes the lines after an edit back to
+the lines before it, with the cursor to give back. The change (`LineChange`) holds the lines kept at
+the start and at the end, and the lines between them. It holds only the lines that the edit
+replaced. Thus, a step costs the same as the edit to record. The line array of the buffer is not
+shared with the history, so the next edit updates it in place (see `docs/design/editor-buffer.md`).
 
-Each step also keeps the cursor right after the edit it undoes, so a redo puts the cursor after the
-redone edit, not where it was when undo was pressed.
+Each step also keeps the cursor directly after the edit that it undoes. Thus, a redo puts the cursor
+after the edit that it does again, not where the cursor was when undo was pressed.
 -/
 
 namespace Ideil.Core
 
-/-- What an edit did, for grouping consecutive edits into one undo step. -/
+/-- What an edit did. The history uses this to put consecutive edits into one undo step. -/
 inductive EditKind
-  /-- Inserting characters; consecutive typing at adjacent columns forms one step. -/
+  /-- Characters were inserted. Consecutive typed characters at adjacent columns make one step. -/
   | typing
-  /-- Deleting characters; consecutive deletes at the same or adjacent columns form one step. -/
+  /-- Characters were deleted. Consecutive deletes at the same or adjacent columns make one step. -/
   | deleting
-  /-- Any other edit; never grouped. -/
+  /-- A different edit. It is never put in a group. -/
   | other
 deriving Repr, BEq, Inhabited
 
@@ -44,15 +43,15 @@ deriving Inhabited
 
 namespace LineChange
 
-/-- The lines `c` keeps at the start and at the end of `ls`: `pre`, then `suf`, each cut to what
-`ls` still has. -/
+/-- The lines that `c` keeps at the start and at the end of `ls`. These are `pre`, then `suf`, each
+cut to what `ls` still has. -/
 def kept (c : LineChange) (ls : Array String) : Nat × Nat :=
   let p := min c.pre ls.size
   (p, min c.suf (ls.size - p))
 
-/-- `ls` with the change made: its kept lines at both ends, `mid` between. A change of one line
-by one line (a typed character's step) is one `set!` of the array (one copy when the array is
-shared, none when not), not a rebuild. -/
+/-- `ls` with the change made: its kept lines at the two ends, and `mid` between them. A change of
+one line by one line (the step of a typed character) is one `set!` of the array, not a new build.
+This is one copy when the array is shared, and no copy when it is not. -/
 def apply (c : LineChange) (ls : Array String) : Array String :=
   let (p, s) := c.kept ls
   if c.mid.size == 1 && ls.size - s == p + 1 then ls.set! p c.mid[0]!
@@ -64,8 +63,9 @@ def inverse (c : LineChange) (ls : Array String) : LineChange :=
   let (p, s) := c.kept ls
   ⟨p, s, ls.extract p (ls.size - s)⟩
 
-/-- The change that takes the lines after an edit back to `old`, the lines before it, given the
-lines the edit kept at both ends (`d`, `LineDiff.of old new`): `old`'s lines between them. -/
+/-- The change that takes the lines after an edit back to `old`, the lines before the edit. The
+input `d` (`LineDiff.of old new`) gives the lines that the edit kept at the two ends. The change
+holds the lines of `old` between them. -/
 def back (old : Array String) (d : LineDiff) : LineChange :=
   ⟨d.pre, d.suf, old.extract d.pre (old.size - d.suf)⟩
 
@@ -82,9 +82,9 @@ def invertAll : List LineChange → Array String → List LineChange → List Li
 
 end LineChange
 
-/-- One undo step: the changes that take the lines after it back to the lines before it (the
-newest first, made in order), the cursor and goal column to give back, and the cursor right after
-the step's edits. -/
+/-- One undo step. It holds the changes that take the lines after the step back to the lines before
+it (the newest first, made in order). It also holds the cursor and goal column to give back, and the
+cursor directly after the edits of the step. -/
 structure UndoStep where
   /-- The changes, made in order (`LineChange.applyAll`). -/
   changes : List LineChange
@@ -105,20 +105,21 @@ def lines (st : UndoStep) : Nat := st.changes.foldl (fun n c => n + c.mid.size) 
 def restore (st : UndoStep) (cur : Buffer) : Buffer :=
   { lines := LineChange.applyAll st.changes cur.lines, cursor := st.cursor, goalCol := st.goalCol }
 
-/-- The step that takes `st.restore cur` back to `cur`, giving back `cur`'s lines with the cursor
-at `cursor` (clamped into `cur`, as `Buffer.setCursor` does); `after` is the cursor after it. -/
+/-- The step that takes `st.restore cur` back to `cur`. It gives back the lines of `cur` with the
+cursor at `cursor` (clamped into `cur`, as `Buffer.setCursor` does). `after` is the cursor after it.
+-/
 def reverse (st : UndoStep) (cur : Buffer) (cursor : Pos) (goalCol : Nat) (after : Pos) :
     UndoStep :=
   { changes := LineChange.invertAll st.changes cur.lines [], cursor, goalCol, after }
 
 end UndoStep
 
-/-- The undo history of a buffer: the steps to undo (`past`), the steps undone (`future`), the
-size limits and the open edit group. -/
+/-- The undo history of a buffer. It holds the steps to undo (`past`), the steps that were undone
+(`future`), the size limits and the open edit group. -/
 structure Undo where
   /-- The steps to undo, newest first. -/
   past : List UndoStep := []
-  /-- The steps undone, newest first; `redo` pops from here. Cleared by `record`. -/
+  /-- The steps that were undone, the newest first. `redo` pops from here. `record` clears it. -/
   future : List UndoStep := []
   /-- Maximum number of steps kept in `past`. -/
   limit : Nat := 1000
@@ -135,7 +136,7 @@ def keepWithin (limit budget : Nat) : List UndoStep → List UndoStep
   | [] => []
   | x :: rest => x :: go (limit - 1) (budget - min budget x.lines) rest
 where
-  /-- The rest: at most `n` more steps within `b` lines. -/
+  /-- The rest: at most `n` more steps in `b` lines. -/
   go : Nat → Nat → List UndoStep → List UndoStep
     | 0, _, _ => []
     | _, _, [] => []
@@ -143,8 +144,9 @@ where
 
 namespace Undo
 
-/-- Record an edit from `before` that kept the lines `d` says at both ends (`LineDiff.of
-before.lines new`, `new` the lines after it) and left the cursor at `after`; clears redo. -/
+/-- Records an edit from `before` that left the cursor at `after`. The edit kept the lines at the
+two ends that `d` gives (`LineDiff.of before.lines new`, where `new` is the lines after it). Clears
+the redo steps. -/
 def record (u : Undo) (before : Buffer) (d : LineDiff) (after : Pos) : Undo :=
   let st : UndoStep :=
     { changes := [LineChange.back before.lines d], cursor := before.cursor,
@@ -154,9 +156,15 @@ def record (u : Undo) (before : Buffer) (d : LineDiff) (after : Pos) : Undo :=
 /-- Close the open group: the next edit gets its own undo step. -/
 def breakGroup (u : Undo) : Undo := { u with group := none }
 
-/-- Whether an edit of `kind` that moved the cursor from `prev` to `after` continues the open
-group: same kind, within `gapMs` of the last edit, contiguous on one line (typing: one column
-right; deleting: one column left or unchanged). `other` edits never group. -/
+/-- An edit of `kind` that moved the cursor from `prev` to `after` continues the open group. The
+conditions are:
+
+* the kind is the same;
+* the edit is in `gapMs` of the last edit;
+* the edit is contiguous on one line. For typed text, the cursor moved one column right. For
+  deletes, it moved one column left or did not move.
+
+`other` edits are never put in a group. -/
 def continues (g : Option (EditKind × Nat × Pos)) (before : Pos) (after : Pos) (kind : EditKind)
     (nowMs gapMs : Nat) : Bool :=
   match g with
@@ -169,11 +177,16 @@ def continues (g : Option (EditKind × Nat × Pos)) (before : Pos) (after : Pos)
      | .other => false)
   | none => false
 
-/-- `record` with grouping: an edit that continues the open group (`continues`) joins the
-group's step. When it kept the same lines at both ends as the step's newest change (a key typed or
-deleted on the line the group is on), that change already takes the new lines back to the group's
-start and nothing is added; otherwise its own change goes in front. The step's "cursor after"
-moves to `after` so a redo lands after the whole group. -/
+/-- `record` with groups. An edit that continues the open group (`continues`) joins the step of the
+group.
+
+* If the edit kept the same lines at the two ends as the newest change of the step, that change
+  already takes the new lines back to the start of the group, and the function adds nothing. (This
+  occurs when a key is typed or deleted on the line of the group.)
+* If not, the function puts the own change of the edit in front.
+
+The "cursor after" of the step moves to `after`. Thus, a redo puts the cursor after the whole group.
+-/
 def recordGrouped (u : Undo) (before : Buffer) (d : LineDiff) (after : Pos) (kind : EditKind)
     (nowMs : Nat) (gapMs : Nat := 1000) : Undo :=
   let g := some (kind, nowMs, after)

@@ -4,25 +4,26 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# May a save write?
+# Can a save write?
 
-The pure decision every write of a user's file goes through (`Ideil.Rt.IO.writeChecked`, called by
-`Document.save`): given what the tab recorded of its file at load or its last save (`Recorded`)
-and what is at the path now (`Found`), `SaveStep.decide` says whether the save creates the file,
-replaces the file it knows, asks first, or refuses.
+This module holds the pure decision that each write of a user file goes through
+(`Ideil.Rt.IO.writeChecked`, which `Document.save` calls). The inputs are what the tab recorded of
+its file at load or at its last save (`Recorded`), and what is at the path now (`Found`).
+`SaveStep.decide` tells if the save creates the file, replaces the file that it knows, asks first,
+or refuses.
 
-* Nothing at the path: the file is **created**, exclusively (anything that appears in the
-  meantime makes the create fail: a regular file is a conflict the save asks about, anything else
-  is refused).
-* The file the tab recorded (`Stamp.matches`: the same modification time and, when recorded, the
-  same device, inode and size): it is **replaced**, and the replacement is checked again against
-  the identity found here when the new text takes its name.
-* Any other regular file (one that appeared at a path the tab knew as empty, or one changed since
-  the tab read it): a **conflict**, which the editor turns into a question.
-* Anything that is not a regular file (a folder, a device, a dangling or looping link): the save
-  is **refused**.
+* Nothing at the path: the save **creates** the file, exclusively. If something comes into the path
+  before then, the create fails. A regular file is then a conflict that the save asks about, and all
+  other things are refused.
+* The file that the tab recorded (`Stamp.matches`: the same modification time and, when recorded,
+  the same device, inode and size): the save **replaces** it. When the new text takes its name, the
+  save checks the replacement again against the identity found here.
+* A different regular file (one that came into a path that the tab knew as empty, or one that
+  changed after the tab read it): this is a **conflict**, which the editor changes into a question.
+* All that is not a regular file (a folder, a device, a dangling or looping link): the save is
+  **refused**.
 
-So a file the tab has not seen is never written over without a question
+Thus, a save never writes over a file that the tab did not see, without a question
 (`IdeilProofs.Core.SaveCheck`).
 -/
 
@@ -38,7 +39,7 @@ structure FileId where
   ino : Nat
   /-- The size in bytes. -/
   size : Nat
-  /-- The modification time: seconds and nanoseconds since the epoch. -/
+  /-- The modification time: seconds and nanoseconds after the epoch. -/
   mtime : Nat × Nat
   deriving BEq, DecidableEq, Repr, Inhabited
 
@@ -48,13 +49,14 @@ inductive Found where
   | absent
   /-- A regular file (a symbolic link to one counts as the file). -/
   | file (id : FileId)
-  /-- Something that is not a regular file: a folder, a device, a socket, a dangling or looping
-  symbolic link, a path that cannot be looked at; `id` names it as far as the system tells. -/
+  /-- Something that is not a regular file. Examples are a folder, a device, a socket, a dangling or
+  looping symbolic link, or a path that IDEiL cannot examine. `id` names it as far as the system
+  tells. -/
   | other (id : FileId)
   deriving BEq, DecidableEq, Repr, Inhabited
 
-/-- What a tab recorded of its file: the modification time, and the device, inode and size when
-they are known (a tab restored from a recovery copy knows the time only). -/
+/-- What a tab recorded of its file. It holds the modification time, and the device, inode and size
+when they are known. (A tab restored from a recovery copy knows only the time.) -/
 structure Stamp where
   /-- The modification time `(seconds, nanoseconds)`. -/
   mtime : Nat × Nat
@@ -66,15 +68,15 @@ structure Stamp where
 def FileId.stamp (id : FileId) : Stamp :=
   { mtime := id.mtime, node := some (id.dev, id.ino, id.size) }
 
-/-- Whether the file `id` is the one stamp `s` recorded: the same modification time and, when the
-stamp knows them, the same device, inode and size. -/
+/-- The file `id` is the file that stamp `s` recorded. It has the same modification time and, when
+the stamp knows them, the same device, inode and size. -/
 def Stamp.matches (s : Stamp) (id : FileId) : Bool :=
   s.mtime == id.mtime && s.node.all (· == (id.dev, id.ino, id.size))
 
 /-- What a tab recorded of the disk at its path at load or its last save. -/
 inductive Recorded where
-  /-- No file was there (a tab opened on a missing path, a Save As target that was free, a file
-  the tab saw go). -/
+  /-- No file was there (a tab opened on a path with no file, a Save As target that was free, or a
+  file that the tab saw go away). -/
   | absent
   /-- The file of stamp `s`. -/
   | file (s : Stamp)
@@ -82,11 +84,12 @@ inductive Recorded where
 
 /-- What a save does at the path. -/
 inductive SaveStep where
-  /-- Create the file; the create fails when anything is at the name by then. -/
+  /-- Creates the file. The create fails when something is at the name by then. -/
   | create
-  /-- Replace the file `id`; the replacement takes the name only while `id` is still there. -/
+  /-- Replaces the file `id`. The replacement takes the name only if `id` is still there. -/
   | replace (id : FileId)
-  /-- A regular file the tab does not know is there: nothing is written; the user is asked. -/
+  /-- A regular file that the tab does not know is there. The save writes nothing and asks the user.
+  -/
   | conflict
   /-- Not a regular file: nothing is written. -/
   | refuse
@@ -101,16 +104,16 @@ def decide : Recorded → Found → SaveStep
   | .absent, .file _ => .conflict
   | .file s, .file id => if s.matches id then .replace id else .conflict
 
-/-- Whether the step writes anything. -/
+/-- The step writes something. -/
 def writes : SaveStep → Bool
   | .create | .replace _ => true
   | .conflict | .refuse => false
 
 end SaveStep
 
-/-- What an answer of Overwrite (or Replace) to a conflict records: the file found when the
-question was asked. A save after the answer replaces exactly that file, and asks again when it
-changed once more. -/
+/-- What an answer of Overwrite (or Replace) to a conflict records: the file found when the question
+was asked. A save after the answer replaces exactly that file. It asks again if that file changed
+again. -/
 def Recorded.ofFound : Found → Recorded
   | .file id => .file id.stamp
   | _ => .absent

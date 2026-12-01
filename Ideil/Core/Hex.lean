@@ -6,13 +6,17 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Hexadecimal digits
 
-The hex-digit parsers and formatters shared by theme files, the colour picker, Markdown
-entities, regex escapes, percent-decoding, cache keys and stub logs.
+The parsers and formatters of hex digits that these parts of IDEiL share: theme files, the color
+picker, Markdown entities, regex escapes, percent-decoding, cache keys and stub logs.
 
-Output **case is per caller and must not change**: theme files, the colour picker, GUI palette
-logs and percent-encoding print upper case (`hexByteUpper`, `rgbHexUpper`); cache keys
-(`TexMath`'s mask keys, `BlueprintCache` file names) and the stub's `ui …` log lines print lower
-case (`hexLower`). Both are compared byte-wise by tests and name files on disk.
+The **case of the output is set by each caller and must not change**:
+
+* Theme files, the color picker, the GUI palette logs and percent-encoding print upper case
+  (`hexByteUpper`, `rgbHexUpper`).
+* Cache keys (the mask keys of `TexMath`, the file names of `BlueprintCache`) and the `ui …` log
+  lines of the stub print lower case (`hexLower`).
+
+Tests compare both forms byte by byte, and both forms name files on disk.
 -/
 
 namespace Ideil.Core.Hex
@@ -36,8 +40,8 @@ def hexByteUpper (v : Nat) : String := String.ofList [digitUpper (v / 16), digit
 /-- `#RRGGBB` in upper case (each component taken modulo 256). -/
 def rgbHexUpper (r g b : Nat) : String := "#" ++ hexByteUpper r ++ hexByteUpper g ++ hexByteUpper b
 
-/-- `n` in lower-case hex (`Nat.toDigits 16`), left-padded with `0` to `width` digits; a longer
-number is not cut (`hexLower 0xabc 2 = "abc"`). -/
+/-- `n` in lower-case hex (`Nat.toDigits 16`), padded on the left with `0` to `width` digits. The
+function does not cut a longer number (`hexLower 0xabc 2 = "abc"`). -/
 def hexLower (n : Nat) (width : Nat) : String :=
   let ds := Nat.toDigits 16 n
   String.ofList (List.replicate (width - ds.length) '0' ++ ds)

@@ -6,14 +6,18 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # The `key = value` text format
 
-The pieces the three line-based settings formats share: `UIConfig`
+The three line-based settings formats share these parts. The formats are `UIConfig`
 (`Ideil/UI/Config.lean`), the session file (`Ideil/UI/SessionText.lean`) and theme files
-(`Ideil/UI/ThemeSpec.lean`): one `key = value` per line, `#` comments and blank lines skipped, a
-UTF-8 byte-order mark on the first line ignored, booleans written `on`/`off`.
+(`Ideil/UI/ThemeSpec.lean`). The shared parts are:
 
-The formats differ in one rule, kept as a parameter: a value containing `=` (a path, a theme
-name) is allowed by the session and theme files (split at the first `=`) and refused by
-`UIConfig` (a line with two `=` is ignored).
+* one `key = value` on each line;
+* the reader skips `#` comments and blank lines;
+* the reader ignores a UTF-8 byte-order mark on the first line;
+* booleans are written `on` or `off`.
+
+The formats are different in one rule, which is a parameter. The session and theme files permit a
+value that contains `=` (a path, a theme name), and split the line at the first `=`. `UIConfig`
+refuses such a value: it ignores a line with two `=`.
 -/
 
 namespace Ideil.Core.KeyValue
@@ -21,7 +25,8 @@ namespace Ideil.Core.KeyValue
 /-- `on` / `off`. -/
 def boolStr : Bool → String | true => "on" | false => "off"
 
-/-- `on`, `true`, `1` / `off`, `false`, `0`; anything else `none`. -/
+/-- `on`, `true` and `1` give true. `off`, `false` and `0` give false. All other text gives `none`.
+-/
 def parseBool? : String → Option Bool
   | "on" | "true" | "1" => some true
   | "off" | "false" | "0" => some false
@@ -34,8 +39,9 @@ def dropBom (ls : Array String) : Array String :=
 /-- A line that carries no setting: blank, or a `#` comment (`l` already trimmed). -/
 def isSkipped (l : String) : Bool := l.isEmpty || l.startsWith "#"
 
-/-- `key = value`, both trimmed. `eqInValue` (default): split at the first `=`, the rest is the
-value; `false`: exactly one `=`, else `none`. `none` also without any `=`. -/
+/-- `key = value`, with both parts trimmed. If `eqInValue` is true (the default), the line is split
+at the first `=`, and the rest is the value. If it is `false`, the line must have exactly one `=`,
+or the result is `none`. A line without `=` also gives `none`. -/
 def splitKV? (l : String) (eqInValue : Bool := true) : Option (String × String) :=
   match l.splitOn "=" with
   | [k, v] => some (k.trimAscii.toString, v.trimAscii.toString)

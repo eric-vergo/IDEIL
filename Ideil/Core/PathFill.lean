@@ -4,42 +4,44 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# Filling SVG paths
+# Fill of SVG paths
 
-An anti-aliased rasteriser for SVG path data, pure: the rendered formulas' paths (the surd of a
-square root, stretchy delimiters, accents and arrows, braces, the strokes of a cancel) become
-alpha masks at device pixels, which the GUI stores as bitmaps and tints with the ink colour when it
-draws them.
+This module is a pure anti-aliased rasterizer for SVG path data. The paths of the rendered formulas
+become alpha masks at device pixels. Examples are the surd of a square root, stretchy delimiters,
+accents and arrows, braces and the strokes of a cancel. The GUI stores the masks as bitmaps and
+tints them with the ink color when it draws them.
 
 ## Main definitions
 
-* `Cmd`, `parse`: path data (every command of SVG 1.1's path grammar, absolute and relative) as
-  absolute moves, lines, cubic and quadratic Béziers and closes; arcs become cubic Béziers.
-* `Viewport`, `Viewport.transform`: SVG's viewport rules: a `viewBox` drawn into a rectangle with a
-  `preserveAspectRatio` (`none`, or an alignment with `meet` or `slice`), reflected within the
-  rectangle when `mirror` is set.
-* `flatten`: the commands under a transform as line segments, curves cut so that no point is more
-  than `tolerance` device pixels off the curve.
-* `coverage`: the area of each pixel inside the path under the non-zero rule: exact along each of
-  `subRows` sample lines per pixel row.
-* `fill`: path data drawn into a `w × h` pixel mask (`mask`, one byte a pixel) and `rgba`, the mask
-  as white pixels with that alpha (what the GUI's image store takes).
+* `Cmd`, `parse`: path data as absolute moves, lines, cubic and quadratic Béziers and closes. The
+  parser accepts each command of the path grammar of SVG 1.1, absolute and relative. Arcs become
+  cubic Béziers.
+* `Viewport`, `Viewport.transform`: the viewport rules of SVG. A `viewBox` is drawn into a rectangle
+  with a `preserveAspectRatio` (`none`, or an alignment with `meet` or `slice`). It is reflected in
+  the rectangle when `mirror` is set.
+* `flatten`: the commands under a transform as line segments. Curves are cut so that no point is
+  more than `tolerance` device pixels from the curve.
+* `coverage`: the area of each pixel in the path under the non-zero rule. It is exact along each of
+  the `subRows` sample lines in a row of pixels.
+* `fill`: path data drawn into a `w × h` pixel mask (`mask`, one byte for each pixel), and `rgba`,
+  the mask as white pixels with that alpha (the input of the image store of the GUI).
 
 ## Implementation notes
 
-Each pixel row is sampled on `subRows` horizontal lines. On each line the crossings of the path's
-edges are sorted, and the spans where the winding number is not zero (SVG's default `nonzero`
-fill rule) add their exact length inside each pixel, so coverage is exact along a line and the
-error across lines is at most half a sample line, 1/32 of a pixel. Overlapping parts count once:
-KaTeX's surd draws its vinculum twice (the outline's top and a separate bar), which a signed-area
-accumulation would count twice at its anti-aliased edges. Spans are cut at the mask's left and
-right edges, so a path much wider than its mask (a stretchy image clipped to its box) fills it
-as when drawn whole.
+The function samples each row of pixels on `subRows` horizontal lines. On each line, it sorts the
+crossings of the edges of the path. The spans where the winding number is not zero (the default
+`nonzero` fill rule of SVG) add their exact length in each pixel. Thus, the coverage is exact along
+a line, and the error across lines is at most half a sample line, 1/32 of a pixel.
+
+Parts that overlap count one time. The surd of KaTeX draws its vinculum two times (the top of the
+outline and a separate bar). An accumulation of signed areas counts it two times at its anti-aliased
+edges. Spans are cut at the left and right edges of the mask. Thus, a path much wider than its mask
+(a stretchy image clipped to its box) fills the mask in the same way as when it is drawn whole.
 
 ## References
 
-* SVG 1.1, 8.3 "Path data" (the grammar, the arc parameterisation of appendix F.6) and 7.8
-  "The `preserveAspectRatio` attribute".
+* SVG 1.1, 8.3 "Path data" (the grammar, the arc parameterization of appendix F.6) and 7.8 "The
+  `preserveAspectRatio` attribute".
 -/
 
 namespace Ideil.Core.PathFill
@@ -60,7 +62,7 @@ deriving Repr, Inhabited, BEq
 
 /-! ### Parsing -/
 
-/-- Whether `c` is a separator of path data (white space or a comma). -/
+/-- `c` is a separator of path data (white space or a comma). -/
 private def isSep (c : Char) : Bool := c == ' ' || c == ',' || c == '\n' || c == '\t' || c == '\r'
 
 /-- `n` as a float, times `10 ^ e`. -/
@@ -68,9 +70,9 @@ private def scaled (n : Nat) (e : Int) : Float :=
   if e ≥ 0 then n.toFloat * Float.pow 10 e.toNat.toFloat
   else n.toFloat / Float.pow 10 (-e).toNat.toFloat
 
-/-- A number of path data at `i` (separators before it skipped): an optional sign, digits with
-at most one point, an optional exponent; the number and the position after it. `1.5.5` is two
-numbers and `1-2` too, as SVG's grammar reads them. -/
+/-- A number of path data at `i` (the separators before it are skipped). The number has an optional
+sign, digits with at most one point, and an optional exponent. The result is the number and the
+position after it. As the grammar of SVG reads them, `1.5.5` is two numbers, and so is `1-2`. -/
 private def number (cs : Array Char) (i0 : Nat) : Option (Float × Nat) := Id.run do
   let mut i := i0
   while h : i < cs.size do
@@ -131,9 +133,9 @@ private def numbers (cs : Array Char) (i : Nat) (n : Nat) : Option (Array Float 
     | none => return none
   return some (out, j)
 
-/-- The cubic Béziers of SVG's elliptical arc from (x1, y1) to (x2, y2) with radii `rx ry`, the
-ellipse turned by `phi` degrees, and the two flags (SVG 1.1 appendix F.6), one Bézier for each
-quarter turn or less; a line when a radius is zero. -/
+/-- The cubic Béziers of the elliptical arc of SVG from (x1, y1) to (x2, y2). The arc has the radii
+`rx ry`, the ellipse turned by `phi` degrees, and the two flags (SVG 1.1 appendix F.6). There is one
+Bézier for each quarter turn or less. The result is a line when a radius is zero. -/
 def arc (x1 y1 rx0 ry0 phi : Float) (large sweep : Bool) (x2 y2 : Float) : Array Cmd := Id.run do
   if x1 == x2 && y1 == y2 then return #[]
   let (rx, ry) := (rx0.abs, ry0.abs)
@@ -184,10 +186,10 @@ def arc (x1 y1 rx0 ry0 phi : Float) (large sweep : Bool) (x2 y2 : Float) : Array
       ex ey)
   return out
 
-/-- The commands of path data `d` in absolute coordinates, or `none` when it is not well formed
-(SVG then draws the path up to the error; a back end that must not approximate draws nothing).
-`H`, `V`, `S`, `T` and `A` become lines and Béziers; a command letter may be followed by several
-sets of arguments, and a move's further pairs are lines. -/
+/-- The commands of the path data `d` in absolute coordinates, or `none` when the data is not well
+formed. (SVG then draws the path up to the error, but a back end that must not approximate draws
+nothing.) `H`, `V`, `S`, `T` and `A` become lines and Béziers. A command letter can have more than
+one set of arguments after it, and the further pairs of a move are lines. -/
 def parse (d : String) : Option (Array Cmd) := Id.run do
   let cs := d.toList.toArray
   let mut i := 0
@@ -308,7 +310,7 @@ structure Viewport where
   /-- `preserveAspectRatio`: `none`, or `xMinYMin` … `xMaxYMax` with `meet` (the default) or
   `slice`. -/
   aspect : String := "xMidYMid meet"
-  /-- Reflected within the rectangle (left and right swapped). -/
+  /-- Reflected in the rectangle (left and right swapped). -/
   mirror : Bool := false
 deriving Repr, Inhabited
 
@@ -347,18 +349,18 @@ def Viewport.transform (v : Viewport) : Float × Float × Float × Float :=
 
 /-! ### Flattening -/
 
-/-- How far, in device pixels, the flattened segments may lie off a curve. -/
+/-- The maximum distance, in device pixels, between the flattened segments and a curve. -/
 def tolerance : Float := 0.02
 
-/-- The number of segments that keep a curve whose second differences reach `dd` within
-`tolerance` (`dd` the largest second difference of the control points, times the curve's
-degree factor). -/
+/-- The number of segments that keep a curve in `tolerance` when its second differences go up to
+`dd`. `dd` is the largest second difference of the control points, times the degree factor of the
+curve. -/
 private def pieces (dd : Float) : Nat :=
   let n := (dd / (8 * tolerance)).sqrt.ceil
   if n.isNaN || n < 1 then 1 else if n > 1000 then 1000 else n.toUInt64.toNat
 
-/-- The commands under the map `(sx, sy, tx, ty)` as line segments `(x0, y0, x1, y1)`; every
-subpath closed, as a fill closes it. -/
+/-- The commands under the map `(sx, sy, tx, ty)` as line segments `(x0, y0, x1, y1)`. Each subpath
+is closed, as a fill closes it. -/
 def flatten (cmds : Array Cmd) (m : Float × Float × Float × Float) :
     Array (Float × Float × Float × Float) := Id.run do
   let (sx, sy, tx, ty) := m
@@ -431,8 +433,9 @@ private def addSpan (cov : FloatArray) (base w : Nat) (a b v : Float) : FloatArr
     if hi > lo then cov := cov.set! (base + i) (cov.get! (base + i) + v * (hi - lo))
   return cov
 
-/-- The coverage of each pixel of a `w × h` mask by the closed polygon of `segs` (device pixels,
-the mask's top-left at (0, 0)) under the non-zero rule, row by row, in `[0, 1]`. -/
+/-- The coverage of each pixel of a `w × h` mask by the closed polygon of `segs`, under the non-zero
+rule, row by row, in `[0, 1]`. The coordinates are device pixels, with the top-left of the mask at
+(0, 0). -/
 def coverage (segs : Array (Float × Float × Float × Float)) (w h : Nat) : FloatArray := Id.run do
   -- the segments crossing each pixel row
   let mut rows : Array (Array Nat) := Array.replicate h #[]
@@ -481,8 +484,9 @@ private def byte (v : Float) : UInt8 :=
   let b := (v * 255 + 0.5).floor
   if b ≤ 0 then 0 else if b ≥ 255 then 255 else b.toUInt8
 
-/-- Path data `d` in the viewport `v` filled into a `w × h` mask, one byte of coverage a pixel,
-row by row from the top; `none` when the path data is not well formed. -/
+/-- The path data `d` in the viewport `v`, filled into a `w × h` mask. The mask has one byte of
+coverage for each pixel, row by row from the top. The result is `none` when the path data is not
+well formed. -/
 def mask (d : String) (v : Viewport) (w h : Nat) : Option ByteArray := do
   let cmds ← parse d
   let cov := coverage (flatten cmds v.transform) w h
@@ -498,8 +502,9 @@ def rgba (m : ByteArray) : ByteArray := Id.run do
     out := ((out.push 255).push 255 |>.push 255).push (m.get! i)
   return out
 
-/-- `mask` as RGBA pixels (`rgba`), written straight from the coverage: 12 bytes a pixel while it
-works (the coverage's float and the pixel's four bytes), nothing boxed. -/
+/-- `mask` as RGBA pixels (`rgba`), written directly from the coverage. When it works, it uses 12
+bytes for each pixel (the float of the coverage and the four bytes of the pixel), and nothing is
+boxed. -/
 def fill (d : String) (v : Viewport) (w h : Nat) : Option ByteArray := do
   let cmds ← parse d
   let cov := coverage (flatten cmds v.transform) w h

@@ -7,15 +7,17 @@ import Ideil.Core.Text
 /-!
 # Text buffer
 
-A buffer is an array of lines (never empty) plus a cursor. Columns count Unicode scalar values
-(codepoints), not bytes. All operations are total: a cursor out of range is clamped before use.
+A buffer is an array of lines (never empty) and a cursor. Columns count Unicode scalar values
+(codepoints), not bytes. All operations are total: the operations clamp a cursor that is out of
+range before they use it.
 
 ## Main definitions
 
-* `Pos`, `Buffer`: a position and the buffer with its cursor and goal column.
-* `Buffer.ofString`, `Buffer.toString`: conversion from and to text.
-* `Buffer.moveLeft` … `Buffer.moveDocEnd`, `Buffer.wordLeft`, `Buffer.wordRight`: cursor movement.
-* `Buffer.insertText`, `Buffer.backspace`, `Buffer.delete`, `Buffer.deleteRange`: editing.
+* `Pos`, `Buffer`: a position, and the buffer with its cursor and goal column.
+* `Buffer.ofString`, `Buffer.toString`: the conversion from and to text.
+* `Buffer.moveLeft` … `Buffer.moveDocEnd`, `Buffer.wordLeft`, `Buffer.wordRight`: the movement of
+  the cursor.
+* `Buffer.insertText`, `Buffer.backspace`, `Buffer.delete`, `Buffer.deleteRange`: the edits.
 -/
 
 namespace Ideil.Core
@@ -36,18 +38,18 @@ instance : Ord Pos where
 instance : LT Pos := ltOfOrd
 instance : LE Pos := leOfOrd
 
-/-- A text buffer: its lines (never empty), the cursor, the goal column, and the cut the last edit
-made (an optimisation only: see `hint`). -/
+/-- A text buffer. It holds its lines (never empty), the cursor, the goal column, and the cut that
+the last edit made. The cut is only an optimization (see `hint`). -/
 structure Buffer where
-  /-- Lines without their terminating newline. Invariant: `lines.size ≥ 1`. -/
+  /-- The lines, without their newline at the end. Invariant: `lines.size ≥ 1`. -/
   lines : Array String := #[""]
-  /-- The cursor; may be out of range, every operation clamps it first (`cur`). -/
+  /-- The cursor. It can be out of range, because each operation clamps it first (`cur`). -/
   cursor : Pos := ⟨0, 0⟩
   /-- Column the cursor tries to return to on vertical movement. -/
   goalCol : Nat := 0
-  /-- The cut the last edit made in the line it built (`Text.Hint`): the cuts and reads at the
-  caret on that line walk from it. Equal for every two buffers in the logic (a `Squash`), so no
-  statement about a buffer depends on it. -/
+  /-- The cut that the last edit made in the line that it built (`Text.Hint`). The cuts and reads at
+  the caret on that line start from it. In the logic, any two buffers have the same hint (a
+  `Squash`). Thus, no statement about a buffer depends on it. -/
   hint : Text.Hint := .none
 deriving Repr, Inhabited
 
@@ -62,12 +64,13 @@ def lineCount (b : Buffer) : Nat := b.lines.size
 /-- Line `i` (0-based) without its newline, or `""` when `i` is out of range. -/
 def getLine (b : Buffer) (i : Nat) : String := b.lines.getD i ""
 
-/-- Build a buffer from lines; an empty array becomes one empty line. -/
+/-- Builds a buffer from lines. An empty array becomes one empty line. -/
 def ofLines (ls : Array String) : Buffer :=
   { lines := if ls.isEmpty then #[""] else ls }
 
-/-- The lines of `s` split on `\n`, as `s.splitOn "\n"` gives them, in one pass over its bytes
-straight into an array (a large file's text is not first turned into a list of lines). -/
+/-- The lines of `s`, split on `\n`, as `s.splitOn "\n"` gives them. The function makes them in one
+pass over the bytes, directly into an array. Thus, the text of a large file does not first become a
+list of lines. -/
 def splitLines (s : String) : Array String := Id.run do
   let n := s.utf8ByteSize
   let mut out : Array String := #[]
@@ -78,15 +81,15 @@ def splitLines (s : String) : Array String := Id.run do
       start := i + 1
   return out.push (String.Pos.Raw.extract s ⟨start⟩ ⟨n⟩)
 
-/-- How many `\n` bytes `s` holds (one less than `(s.splitOn "\n").length`), counted without
-splitting it. -/
+/-- The number of `\n` bytes in `s` (one less than `(s.splitOn "\n").length`). The function counts
+them without a split of `s`. -/
 def newlines (s : String) : Nat := Id.run do
   let mut n := 0
   for h : i in [0:s.utf8ByteSize] do
     if s.getUTF8Byte ⟨i⟩ (by simp [String.Pos.Raw.lt_iff]; exact h.2.1) == 10 then n := n + 1
   return n
 
-/-- Split text on `\n`. `"a\nb"` gives two lines; `"a\n"` gives `["a", ""]`. -/
+/-- Splits text on `\n`. `"a\nb"` gives two lines, and `"a\n"` gives `["a", ""]`. -/
 def ofString (s : String) : Buffer :=
   ofLines (splitLines s)
 
@@ -104,7 +107,7 @@ def setCursor (b : Buffer) (p : Pos) : Buffer :=
   let p := b.clamp p
   { b with cursor := p, goalCol := p.col }
 
-/-- Set the cursor line, keeping the goal column. -/
+/-- Sets the line of the cursor, and keeps the goal column. -/
 private def setLineKeepGoal (b : Buffer) (line : Nat) : Buffer :=
   let line := min line (b.lineCount - 1)
   { b with cursor := ⟨line, min b.goalCol (lineLen (b.getLine line))⟩ }
@@ -114,27 +117,27 @@ def cur (b : Buffer) : Pos := b.clamp b.cursor
 
 /-! ## Movement -/
 
-/-- The cursor one column left; at column 0 it moves to the end of the previous line. Resets the
-goal column. -/
+/-- The cursor one column to the left. At column 0, it moves to the end of the previous line. Resets
+the goal column. -/
 def moveLeft (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col > 0 then b.setCursor ⟨p.line, p.col - 1⟩
   else if p.line > 0 then b.setCursor ⟨p.line - 1, lineLen (b.getLine (p.line - 1))⟩
   else b.setCursor p
 
-/-- The cursor one column right; at the end of a line it moves to the start of the next. Resets the
-goal column. -/
+/-- The cursor one column to the right. At the end of a line, it moves to the start of the next
+line. Resets the goal column. -/
 def moveRight (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col < lineLen (b.getLine p.line) then b.setCursor ⟨p.line, p.col + 1⟩
   else if p.line + 1 < b.lineCount then b.setCursor ⟨p.line + 1, 0⟩
   else b.setCursor p
 
-/-- The cursor `n` lines up (stopping at the first line), keeping the goal column. -/
+/-- The cursor `n` lines up (it stops at the first line). The goal column does not change. -/
 def moveUp (b : Buffer) (n : Nat := 1) : Buffer :=
   b.setLineKeepGoal (b.cur.line - n)
 
-/-- The cursor `n` lines down (stopping at the last line), keeping the goal column. -/
+/-- The cursor `n` lines down (it stops at the last line). The goal column does not change. -/
 def moveDown (b : Buffer) (n : Nat := 1) : Buffer :=
   b.setLineKeepGoal (b.cur.line + n)
 
@@ -145,10 +148,10 @@ def moveHome (b : Buffer) : Buffer := b.setCursor ⟨b.cur.line, 0⟩
 def moveEnd (b : Buffer) : Buffer :=
   b.setCursor ⟨b.cur.line, lineLen (b.getLine b.cur.line)⟩
 
-/-- The cursor `page` lines up (at least one line), keeping the goal column. -/
+/-- The cursor `page` lines up (at least one line). The goal column does not change. -/
 def pageUp (b : Buffer) (page : Nat) : Buffer := b.moveUp (max page 1)
 
-/-- The cursor `page` lines down (at least one line), keeping the goal column. -/
+/-- The cursor `page` lines down (at least one line). The goal column does not change. -/
 def pageDown (b : Buffer) (page : Nat) : Buffer := b.moveDown (max page 1)
 
 /-- The cursor to the start of the document. -/
@@ -159,14 +162,19 @@ def moveDocEnd (b : Buffer) : Buffer :=
   let l := b.lineCount - 1
   b.setCursor ⟨l, lineLen (b.getLine l)⟩
 
-/-! ## Editing -/
+/-! ## Edits -/
 
-/-! The edits cut a line with `Text.splitAtCol` (Backspace and Delete with `Text.takeCol` and
-`Text.dropCol`, which keep the parts on either side of the deleted character, each copied once):
-the cut found in constant time on an ASCII line and otherwise by a walk from the last edit's cut on
-that line (`hint`) or from the nearer end, the parts copied at memory speed. An edit within a line
-records its new cut at the caret (`Text.ColHint.at`), so typing in the middle of a very long line
-walks only as far as the caret moved. -/
+/-! The edits cut a line with `Text.splitAtCol`. Backspace and Delete use `Text.takeCol` and
+`Text.dropCol`, which keep the parts on the two sides of the deleted character and copy each part
+one time.
+
+* On an ASCII line, the cut is found in constant time.
+* On other lines, the cut is found by a walk from the cut of the last edit on that line (`hint`), or
+  from the nearer end.
+
+The parts are copied at memory speed. An edit in a line records its new cut at the caret
+(`Text.ColHint.at`). Thus, when you type in the middle of a very long line, the walk is only as long
+as the movement of the caret. -/
 
 /-- Insert a string that contains no newline at the cursor. -/
 def insertInline (b : Buffer) (t : String) : Buffer :=
@@ -176,14 +184,16 @@ def insertInline (b : Buffer) (t : String) : Buffer :=
   let b := { b with lines := b.lines.set! p.line h.line, hint := Squash.mk h }
   b.setCursor ⟨p.line, p.col + lineLen t⟩
 
-/-- Insert the character `c` at the cursor; `c` must not be a newline (use `insertNewline`). -/
+/-- Inserts the character `c` at the cursor. `c` must not be a newline (use `insertNewline`). -/
 def insertChar (b : Buffer) (c : Char) : Buffer :=
   b.insertInline (String.singleton c)
 
-/-- Split the line at the cursor; the cursor ends at column 0 of the new line. The editor's Enter
-does not call this: it runs `Ideil.Edit.Indent.insertNewline`, which also indents the new line and
-drops the spaces after the cursor, and equals this split when there is nothing to indent or drop.
-The tests and the proofs use it as that reference split. -/
+/-- Splits the line at the cursor. The cursor goes to column 0 of the new line.
+
+The Enter key of the editor does not call this function. It runs `Ideil.Edit.Indent.insertNewline`,
+which also indents the new line and drops the spaces after the cursor. That function is equal to
+this split when there is nothing to indent or drop. The tests and the proofs use this function as
+that reference split. -/
 def insertNewline (b : Buffer) : Buffer :=
   let p := b.cur
   let (l, r) := Text.splitAtCol (b.getLine p.line) p.col
@@ -192,8 +202,8 @@ def insertNewline (b : Buffer) : Buffer :=
   let b := { b with lines := before ++ #[l, r] ++ after }
   b.setCursor ⟨p.line + 1, 0⟩
 
-/-- Insert arbitrary text (may contain `\n`). The line array is rebuilt once, not once per
-inserted newline (a 40 000-line paste would be quadratic otherwise). -/
+/-- Inserts any text (it can contain `\n`). The function builds the line array again one time, not
+one time for each inserted newline. If not, a paste of 40 000 lines costs quadratic time. -/
 def insertText (b : Buffer) (t : String) : Buffer :=
   match t.splitOn "\n" with
   | [] => b
@@ -210,7 +220,7 @@ def insertText (b : Buffer) (t : String) : Buffer :=
       lines := before ++ #[l ++ first] ++ mid ++ #[h.line] ++ after, hint := Squash.mk h }
     b.setCursor ⟨p.line + rest.length, lineLen last⟩
 
-/-- Delete the character before the cursor, joining lines at column 0. -/
+/-- Deletes the character before the cursor. At column 0, it joins the line to the previous line. -/
 def backspace (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col > 0 then
@@ -227,7 +237,8 @@ def backspace (b : Buffer) : Buffer :=
       ⟨p.line - 1, lineLen prev⟩
   else b.setCursor p
 
-/-- Delete the character under the cursor, joining with the next line at EOL. -/
+/-- Deletes the character under the cursor. At the end of a line, it joins the line to the next
+line. -/
 def delete (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
@@ -241,7 +252,7 @@ def delete (b : Buffer) : Buffer :=
 
 /-! ## Ranges and words -/
 
-/-- `(min a b, max a b)` after clamping. -/
+/-- `(min a b, max a b)` after the positions are clamped. -/
 def ordered (b : Buffer) (a c : Pos) : Pos × Pos :=
   let a := b.clamp a
   let c := b.clamp c
@@ -259,7 +270,8 @@ def textRange (b : Buffer) (a c : Pos) : String :=
     parts := parts.push (String.ofList ((b.getLine c.line).toList.take c.col))
     return "\n".intercalate parts.toList
 
-/-- Delete the range between `a` and `b` (either order); the cursor ends at its start. -/
+/-- Deletes the range between `a` and `b` (in either order). The cursor goes to the start of the
+range. -/
 def deleteRange (b : Buffer) (a c : Pos) : Buffer :=
   let (a, c) := b.ordered a c
   if a == c then b.setCursor a else
@@ -279,7 +291,8 @@ def isWordChar (c : Char) : Bool :=
 private def charClass (c : Char) : Nat :=
   if c.isWhitespace then 0 else if isWordChar c then 1 else 2
 
-/-- Ctrl-Left: to the start of the previous word (or symbol run); across line starts. -/
+/-- Ctrl-Left: moves to the start of the previous word (or run of symbols), across the starts of
+lines. -/
 def wordLeft (b : Buffer) : Buffer :=
   let p := b.cur
   if p.col == 0 then b.moveLeft else
@@ -293,7 +306,7 @@ def wordLeft (b : Buffer) : Buffer :=
     | some c => let k := charClass c; (rest.takeEndWhile (charClass · == k)).copy.length
   b.setCursor ⟨p.line, p.col - blanks - n⟩
 
-/-- Ctrl-Right: to the end of the next word (or symbol run); across line ends. -/
+/-- Ctrl-Right: moves to the end of the next word (or run of symbols), across the ends of lines. -/
 def wordRight (b : Buffer) : Buffer :=
   let p := b.cur
   let line := b.getLine p.line
@@ -307,16 +320,18 @@ def wordRight (b : Buffer) : Buffer :=
     | some c => let k := charClass c; (rest.takeWhile (charClass · == k)).copy.length
   b.setCursor ⟨p.line, p.col + blanks + n⟩
 
-/-- The codepoints a word around a column is looked for on each side of it: half of VS Code's
-`getWordAtText` window (`maxLen`, 1000), so that finding the word under the caret or the pointer
-on a very long line reads at most this much of it. -/
+/-- The number of codepoints on each side of a column that the search for a word around the column
+reads. It is half of the window of `getWordAtText` in VS Code (`maxLen`, 1000). Thus, on a very long
+line, the search for the word under the caret or the pointer reads at most this much of the line. -/
 def wordWindow : Nat := 500
 
-/-- The word (identifier run, or symbol run) around column `p.col`: `(start, stop)` columns, at
-most `wordWindow` codepoints on each side of the column (a longer run is cut there, as VS Code
-cuts its word search). Only that window is read (the line is walked to it without copying, or
-not at all on an ASCII line: `Text.window`), so a word on a very long line costs what a short one
-costs. -/
+/-- The word around column `p.col` (a run of identifier characters, or a run of symbols), as
+`(start, stop)` columns. The word has at most `wordWindow` codepoints on each side of the column. A
+longer run is cut there, as VS Code cuts its word search.
+
+The function reads only that window. It walks the line to the window without a copy, or does not
+walk at all on an ASCII line (`Text.window`). Thus, a word on a very long line costs the same as a
+word on a short line. -/
 def wordAt (b : Buffer) (p : Pos) : Nat × Nat :=
   let p := b.clamp p
   let line := b.getLine p.line

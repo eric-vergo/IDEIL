@@ -4,26 +4,27 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 -/
 
 /-!
-# What changed between two versions of a document's lines
+# What changed between two versions of the lines of a document
 
-A document's lines are an `Array String` that every edit replaces by a new array sharing the
-unchanged strings. Several per-line caches (the lexer states, the math spans, the scan for
-invisible characters) bring themselves up to a new version by finding the changed lines: the
-longest common prefix and suffix. Found by comparison that costs one pointer comparison per
-unchanged line, which for a keystroke at the end of a very large file is a pass over the whole
-file, once per cache.
+The lines of a document are an `Array String`. Each edit replaces the array with a new array, which
+shares the strings that did not change. Some caches with one entry for each line bring themselves up
+to a new version. Examples are the lexer states, the math spans and the scan for invisible
+characters. To do this, they find the changed lines, that is, the longest common prefix and suffix.
+A comparison finds them with one pointer comparison for each line that did not change. For a
+keystroke at the end of a very large file, this is one pass over the whole file for each cache.
 
-`LineDiff` is that answer, and `LineLog` keeps the answers of the last few versions, each under
-the version number of the text it started from, so a cache that holds an older version (number
-`g`) gets the change since then without a pass of its own (`LineLog.since`). The owner of the log
-(`HighlightCache`) numbers its versions and never reuses a number; a cache whose version is not in
-the log falls back to its own comparison.
+`LineDiff` is that answer. `LineLog` keeps the answers of the last few versions, each with the
+version number of the text that it started from. Thus, a cache that holds an older version (number
+`g`) gets the change after that version without a pass of its own (`LineLog.since`). The owner of
+the log (`HighlightCache`) numbers its versions and never uses a number again. A cache whose version
+is not in the log uses its own comparison.
 -/
 
 namespace Ideil.Core
 
-/-- `a` and `b` are the same array object, or equal: compared from the first line on (so two
-versions that differ early are told apart early) only when they are not the same object. -/
+/-- `a` and `b` are the same array object, or are equal. The function compares them only when they
+are not the same object. It compares from the first line on, so two versions that are different
+early are found to be different early. -/
 @[inline] def sameLines (a b : Array String) : Bool :=
   withPtrEq a b (fun _ => a.size == b.size && Nat.all a.size fun i _ => a[i] == b[i]!)
     (fun h => by subst h; simp [Nat.all_eq_finRange_all])
@@ -32,26 +33,32 @@ versions that differ early are told apart early) only when they are not the same
 private unsafe def sameOrEqImpl {α : Type} [DecidableEq α] (a b : α) : Bool :=
   ptrAddrUnsafe a == ptrAddrUnsafe b || decide (a = b)
 
-/-- `a` and `b` are equal: in the logic `decide (a = b)`; at run time one pointer comparison when
-they are the same object (a cache keyed by a document's parts that a frame does not replace), a
-full comparison otherwise. Only for a type whose values hold no types or type formers (they are
-erased at run time, so two such values can share one object without being equal): every caller
-compares arrays of strings, positions and messages. -/
+/-- `a` and `b` are equal. In the logic, this is `decide (a = b)`. At run time, it is one pointer
+comparison when they are the same object, or a full comparison if not. (An example of the same
+object is a cache with a key from parts of a document that a frame does not replace.)
+
+Use this function only for a type whose values hold no types or type formers. Such parts are erased
+at run time, so two such values can share one object and still not be equal. Each caller compares
+arrays of strings, positions and messages. -/
 @[implemented_by sameOrEqImpl] def sameOrEq {α : Type} [DecidableEq α] (a b : α) : Bool :=
   decide (a = b)
 
 /-- The pointer comparison behind `samePtr`. -/
 private unsafe def samePtrImpl {α : Type} (a b : α) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
 
-/-- Whether `a` and `b` are the same object in memory: in the logic never, at run time a pointer
-comparison. Only for a cache that hands back what it computed from the very object it is asked
-about (so its answer is the one computed afresh whatever this says): a value without decidable
-equality, such as a theme with styles chosen by functions. -/
+/-- `a` and `b` are the same object in memory. In the logic this is never true. At run time it is a
+pointer comparison.
+
+Use this function only for a cache that gives back what it calculated from the same object that it
+is asked about. Thus, the answer of the cache is the same as a new calculation, whatever this
+function says. An example is a value without decidable equality, such as a theme with styles
+selected by functions. -/
 @[implemented_by samePtrImpl] def samePtr {α : Type} (_a _b : α) : Bool := false
 
-/-- What changed from one version of the lines to the next: lines `[0, pre)` are the same strings
-in both, and so are the last `suf` lines of each (never overlapping the prefix: `pre + suf` is at
-most the shorter version's size). Both versions are the same text when `pre` is both sizes. -/
+/-- What changed from one version of the lines to the next. Lines `[0, pre)` are the same strings in
+both versions, and so are the last `suf` lines of each. These never overlap the prefix: `pre + suf`
+is at most the size of the shorter version. The two versions are the same text when `pre` is equal
+to both sizes. -/
 structure LineDiff where
   /-- The common prefix: lines `[0, pre)` of both versions. -/
   pre : Nat
@@ -66,30 +73,32 @@ def preFrom (old new : Array String) (m a : Nat) : Nat :=
   if a < m ∧ old[a]! == new[a]! then preFrom old new m (a + 1) else a
 termination_by m - a
 
-/-- The length of the common suffix of `old` and `new` from `k` lines on, not reaching into the
-first `a` lines of either. -/
+/-- The length of the common suffix of `old` and `new` from `k` lines on. The suffix does not go
+into the first `a` lines of either. -/
 def sufFrom (old new : Array String) (a k : Nat) : Nat :=
   if a + k < old.size ∧ a + k < new.size ∧ old[old.size - 1 - k]! == new[new.size - 1 - k]! then
     sufFrom old new a (k + 1)
   else k
 termination_by old.size - (a + k)
 
-/-- The diff of `old` to `new`, by comparison: one comparison per unchanged line, pointer first
-(a caller that may hand two versions that are the same array checks `sameLines` first). -/
+/-- The diff of `old` to `new`, found by comparison. It costs one comparison for each line that did
+not change, by pointer first. A caller that can give two versions that are the same array checks
+`sameLines` first. -/
 def of (old new : Array String) : LineDiff :=
   let a := preFrom old new (min old.size new.size) 0
   ⟨a, sufFrom old new a 0⟩
 
-/-- The diff over two steps, `d₁` from a version of `n₀` lines to the next and `d₂` from there to
-one of `n₂` lines: a line both steps kept is kept. -/
+/-- The diff over two steps. `d₁` goes from a version of `n₀` lines to the next, and `d₂` goes from
+there to a version of `n₂` lines. A line that both steps kept is kept. -/
 def andThen (d₁ d₂ : LineDiff) (n₀ n₂ : Nat) : LineDiff :=
   let pre := min d₁.pre d₂.pre
   ⟨pre, min (min d₁.suf d₂.suf) (min n₀ n₂ - pre)⟩
 
 end LineDiff
 
-/-- The changes of the last few versions of a document's lines: for each, the number of the
-version it started from, that version's size, and the diff to the next version. -/
+/-- The changes of the last few versions of the lines of a document. For each change, the log has
+the number of the version that it started from, the size of that version, and the diff to the next
+version. -/
 structure LineLog where
   /-- Oldest first: (version, its size, the diff to version + 1). -/
   steps : Array (Nat × Nat × LineDiff) := #[]
@@ -101,14 +110,14 @@ namespace LineLog
 between two frames). -/
 def depth : Nat := 8
 
-/-- The log after version `g` (`n` lines) was followed by version `g + 1`, `d` away from it; the
-oldest change is dropped beyond `depth`. -/
+/-- The log after version `g` (`n` lines) was followed by version `g + 1`, which is `d` away from
+it. The oldest change is dropped after `depth`. -/
 def push (log : LineLog) (g n : Nat) (d : LineDiff) : LineLog :=
   let steps := log.steps.push (g, n, d)
   { steps := if steps.size > depth then steps.extract (steps.size - depth) steps.size else steps }
 
-/-- The diff from version `g` to the current version `cur` (`curSize` lines), when every change
-between them is in the log; `none` otherwise. -/
+/-- The diff from version `g` to the current version `cur` (`curSize` lines), when each change
+between them is in the log. If not, the result is `none`. -/
 def since (log : LineLog) (g cur curSize : Nat) : Option LineDiff := Id.run do
   if g == cur then return some ⟨curSize, 0⟩
   let some i := log.steps.findIdx? (·.1 == g) | return none

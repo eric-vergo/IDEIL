@@ -5,44 +5,50 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Core.Hex
 
 /-!
-# Colour science
+# Color science
 
-The colour arithmetic the theme designer builds on: 8-bit sRGB and its linear light, Björn
-Ottosson's OKLab and its polar form OKLCH, mapping an OKLCH colour into the sRGB gamut, the WCAG 2
-relative luminance and contrast ratio, the lightness that reaches a contrast target, and the
-machinery for simulating colour-vision deficiencies. Everything here is pure arithmetic on
-`Float`s; nothing is drawn or read.
+This module has the color arithmetic that the theme designer uses:
+
+* 8-bit sRGB and its linear light;
+* the OKLab space of Björn Ottosson and its polar form OKLCH;
+* the mapping of an OKLCH color into the sRGB gamut;
+* the WCAG 2 relative luminance and contrast ratio;
+* the lightness that gets to a contrast target;
+* the machinery that simulates color-vision deficiencies.
+
+All of this module is pure arithmetic on `Float`s. It draws and reads nothing.
 
 ## Main definitions
 
-* `Rgb`: an 8-bit sRGB colour; `Rgb.hex` writes it `#RRGGBB`.
-* `RgbF`: three `Float` channels, sRGB-encoded or linear as each function says;
-  `RgbF.toRgb` rounds to 8 bits.
-* `OkLab`, `OkLch`: Ottosson's perceptual space and its lightness / chroma / hue form;
-  `linearToOkLab`, `OkLab.toLinear`, `OkLab.toLch`, `OkLch.toLab`, `deltaEOK`.
-* `gamutMap`: an OKLCH colour inside sRGB by CSS Color 4's chroma reduction.
+* `Rgb`: an 8-bit sRGB color. `Rgb.hex` writes it as `#RRGGBB`.
+* `RgbF`: three `Float` channels, sRGB-encoded or linear as each function tells. `RgbF.toRgb` rounds
+  to 8 bits.
+* `OkLab`, `OkLch`: the perceptual space of Ottosson and its form with lightness, chroma and hue.
+  Also `linearToOkLab`, `OkLab.toLinear`, `OkLab.toLch`, `OkLch.toLab` and `deltaEOK`.
+* `gamutMap`: an OKLCH color in sRGB, by the chroma reduction of CSS Color 4.
 * `relLum`, `contrast`: the WCAG 2 relative luminance and contrast ratio.
-* `solveL`: the lightness, for a fixed hue and chroma, whose 8-bit colour reaches a contrast target
+* `solveL`: the lightness, for a fixed hue and chroma, whose 8-bit color gets to a contrast target
   against a background on a given side of it (`Solved`).
-* `Cvd`, `Mat3`, `simulateWith`, `simulate?`: colour-vision-deficiency simulation as a 3×3 matrix
-  in linear light.
+* `Cvd`, `Mat3`, `simulateWith`, `simulate?`: the simulation of color-vision deficiencies as a 3×3
+  matrix in linear light.
 
 ## Implementation notes
 
-* Hue is in degrees, in `[0, 360)`; an achromatic colour gets hue 0.
-* `gamutMap` follows CSS Color 4 section "Gamut Mapping" (binary search on chroma at fixed
-  lightness and hue, just-noticeable difference 0.02 in ΔE OK, ε 0.0001), with a fixed bound on the
-  number of halvings so that it is a plain `for` loop; its result is clamped into `[0, 1]`, so it is
-  inside sRGB whatever the input (also `NaN`).
-* The WCAG linearisation threshold is 0.04045 (WCAG 2.2; the 0.03928 of earlier WCAG 2 texts gives
-  the same value for every 8-bit channel).
-* `solveL` decides on the rounded 8-bit colour, so its answer holds after writing the colour as hex.
-  It keeps the invariant "the upper end meets the target" through a bisection, so `Solved.ok` always
-  meets the target; `Solved.unreachable` means the extreme (white or black) does not.
-* `cvdMatrix?` has no matrices yet: the published values of Machado, Oliveira and Fernandes (2009)
-  come without stated terms of use, so `simulate?` answers `none` until they are cleared.
-  `simulateWith` is the machinery the matrices plug into.
-* No APCA.
+* Hue is in degrees, in `[0, 360)`. An achromatic color gets hue 0.
+* `gamutMap` follows the section "Gamut Mapping" of CSS Color 4. This is a binary search on chroma
+  at fixed lightness and hue, with a just-noticeable difference of 0.02 in ΔE OK and ε 0.0001. The
+  number of halvings has a fixed limit, so the search is a plain `for` loop. The result is clamped
+  into `[0, 1]`. Thus, it is in sRGB for all inputs (also `NaN`).
+* The WCAG threshold for linear light is 0.04045 (WCAG 2.2). The value 0.03928 of earlier WCAG 2
+  texts gives the same value for each 8-bit channel.
+* `solveL` decides on the rounded 8-bit color, so its answer stays correct after the color is
+  written as hex. Through a bisection, it keeps the invariant "the upper end meets the target".
+  Thus, `Solved.ok` always meets the target. `Solved.unreachable` means that the extreme (white or
+  black) does not meet it.
+* `cvdMatrix?` has no matrices yet. The published values of Machado, Oliveira and Fernandes (2009)
+  have no stated terms of use. Thus, `simulate?` answers `none` until the terms are cleared.
+  `simulateWith` is the machinery that the matrices go into.
+* There is no APCA.
 
 ## References
 
@@ -56,7 +62,7 @@ namespace Ideil.Core.Color
 
 /-! ### Types -/
 
-/-- An 8-bit sRGB colour. -/
+/-- An 8-bit sRGB color. -/
 structure Rgb where
   /-- Red, 0 to 255. -/
   r : UInt8
@@ -77,8 +83,8 @@ structure RgbF where
   b : Float
 deriving Repr, Inhabited
 
-/-- A colour in OKLab: perceived lightness `l` (0 black, 1 white) and the opponent axes `a`
-(green to red) and `b` (blue to yellow). -/
+/-- A color in OKLab. It has a perceived lightness `l`, from 0 (black) to 1 (white), and two
+opponent axes: `a` (green to red) and `b` (blue to yellow). -/
 structure OkLab where
   /-- Lightness. -/
   l : Float
@@ -88,7 +94,7 @@ structure OkLab where
   b : Float
 deriving Repr, Inhabited
 
-/-- A colour in OKLCH: lightness, chroma (distance from grey) and hue in degrees. -/
+/-- A color in OKLCH: lightness, chroma (the distance from gray) and hue in degrees. -/
 structure OkLch where
   /-- Lightness, as `OkLab.l`. -/
   l : Float
@@ -108,7 +114,7 @@ def white : Rgb := ⟨255, 255, 255⟩
 /-- `#000000`. -/
 def black : Rgb := ⟨0, 0, 0⟩
 
-/-- `#RRGGBB`, upper case (the theme file's spelling). -/
+/-- `#RRGGBB` in upper case (as the theme file writes it). -/
 def hex (c : Rgb) : String := Hex.rgbHexUpper c.r.toNat c.g.toNat c.b.toNat
 
 /-- The channels on the unit scale, still sRGB-encoded. -/
@@ -117,10 +123,10 @@ def toRgbF (c : Rgb) : RgbF :=
 
 end Rgb
 
-/-- `x` clamped into `[0, 1]`; `NaN` gives 0. -/
+/-- `x` clamped into `[0, 1]`. `NaN` gives 0. -/
 def clampUnit (x : Float) : Float := if x ≥ 0 then (if x ≤ 1 then x else 1) else 0
 
-/-- The nearest 8-bit value of a unit-scale channel (clamped first; `NaN` gives 0). -/
+/-- The nearest 8-bit value of a channel on the unit scale (clamped first). `NaN` gives 0. -/
 def toByte (x : Float) : UInt8 :=
   let v := (clampUnit x * 255).round
   if v ≥ 255 then 255 else if v ≥ 0 then v.toUInt8 else 0
@@ -139,7 +145,7 @@ namespace RgbF
 /-- Each channel through `f`. -/
 def map (f : Float → Float) (c : RgbF) : RgbF := ⟨f c.r, f c.g, f c.b⟩
 
-/-- Every channel in `[0, 1]` (no tolerance; `NaN` is outside). -/
+/-- Each channel is in `[0, 1]` (with no tolerance). `NaN` is outside. -/
 def inUnit (c : RgbF) : Bool :=
   0 ≤ c.r && c.r ≤ 1 && 0 ≤ c.g && c.g ≤ 1 && 0 ≤ c.b && c.b ≤ 1
 
@@ -152,7 +158,7 @@ def toLinear (c : RgbF) : RgbF := c.map decode
 /-- Linear-light channels to sRGB encoding. -/
 def ofLinear (c : RgbF) : RgbF := c.map encode
 
-/-- sRGB-encoded channels rounded to the nearest 8-bit colour (clamped first). -/
+/-- sRGB-encoded channels rounded to the nearest 8-bit color (clamped first). -/
 def toRgb (c : RgbF) : Rgb := ⟨toByte c.r, toByte c.g, toByte c.b⟩
 
 end RgbF
@@ -169,8 +175,8 @@ def linearToOkLab (c : RgbF) : OkLab :=
    1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
    0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s⟩
 
-/-- OKLab to linear sRGB, the inverse of `linearToOkLab` (outside `[0, 1]` for a colour outside
-the sRGB gamut). -/
+/-- OKLab to linear sRGB, the inverse of `linearToOkLab`. The result is outside `[0, 1]` for a color
+outside the sRGB gamut. -/
 def OkLab.toLinear (c : OkLab) : RgbF :=
   let l := c.l + 0.3963377774 * c.a + 0.2158037573 * c.b
   let m := c.l - 0.1055613458 * c.a - 0.0638541728 * c.b
@@ -183,7 +189,7 @@ def OkLab.toLinear (c : OkLab) : RgbF :=
 /-- π, for the degree conversions. -/
 def pi : Float := 3.14159265358979323846
 
-/-- OKLab to OKLCH; the hue in `[0, 360)`, 0 for grey. -/
+/-- OKLab to OKLCH. The hue is in `[0, 360)`, and it is 0 for gray. -/
 def OkLab.toLch (c : OkLab) : OkLch :=
   let h := Float.atan2 c.b c.a * 180 / pi
   ⟨c.l, Float.sqrt (c.a * c.a + c.b * c.b), if h < 0 then h + 360 else h⟩
@@ -196,13 +202,13 @@ def OkLch.toLab (c : OkLch) : OkLab :=
 /-- OKLCH to linear sRGB, not clipped. -/
 def OkLch.toLinear (c : OkLch) : RgbF := c.toLab.toLinear
 
-/-- The OKLab coordinates of an 8-bit colour. -/
+/-- The OKLab coordinates of an 8-bit color. -/
 def Rgb.toOkLab (c : Rgb) : OkLab := linearToOkLab c.toRgbF.toLinear
 
-/-- The OKLCH coordinates of an 8-bit colour. -/
+/-- The OKLCH coordinates of an 8-bit color. -/
 def Rgb.toOkLch (c : Rgb) : OkLch := c.toOkLab.toLch
 
-/-- ΔE OK: the Euclidean distance in OKLab (CSS Color 4's colour difference). -/
+/-- ΔE OK: the Euclidean distance in OKLab (the color difference of CSS Color 4). -/
 def deltaEOK (x y : OkLab) : Float :=
   let (dl, da, db) := (x.l - y.l, x.a - y.a, x.b - y.b)
   Float.sqrt (dl * dl + da * da + db * db)
@@ -228,13 +234,14 @@ def clipOfWith (c : OkLch) (cs sn : Float) : RgbF × Float :=
   let cl := lab.toLinear.clamp
   (cl, deltaEOK (linearToOkLab cl) lab)
 
-/-- An OKLCH colour clipped into sRGB, in linear light, with its ΔE OK from the unclipped one. -/
+/-- An OKLCH color clipped into sRGB, in linear light, with its ΔE OK from the color that is not
+clipped. -/
 def clipOf (c : OkLch) : RgbF × Float :=
   let cl := c.toLinear.clamp
   (cl, deltaEOK (linearToOkLab cl) c.toLab)
 
-/-- `gamutMap` with the hue's cosine `cs` and sine `sn` given (the same numbers; a caller that
-maps many colours of one hue computes them once). -/
+/-- `gamutMap` with the cosine `cs` and the sine `sn` of the hue given (the same numbers). A caller
+that maps many colors of one hue calculates them one time. -/
 def gamutMapWith (c : OkLch) (cs sn : Float) : RgbF := Id.run do
   if c.l ≥ 1 then return ⟨1, 1, 1⟩
   if c.l ≤ 0 then return ⟨0, 0, 0⟩
@@ -263,15 +270,19 @@ def gamutMapWith (c : OkLch) (cs sn : Float) : RgbF := Id.run do
       hi := mid
   return clipped.ofLinear.clamp
 
-/-- An OKLCH colour inside sRGB, sRGB-encoded, by CSS Color 4's gamut mapping: lightness 1 or more
-is white, 0 or less black; a colour already inside is kept; otherwise chroma is reduced at fixed
-lightness and hue until clipping the colour moves it less than `jnd`, and the clipped colour is
-the answer. Every channel of the result is in `[0, 1]`. -/
+/-- An OKLCH color in sRGB, sRGB-encoded, by the gamut mapping of CSS Color 4:
+
+* lightness 1 or more is white, and lightness 0 or less is black;
+* a color that is already in sRGB does not change;
+* for other colors, the function reduces the chroma at fixed lightness and hue until the clip moves
+  the color less than `jnd`. The clipped color is the answer.
+
+Each channel of the result is in `[0, 1]`. -/
 def gamutMap (c : OkLch) : RgbF :=
   let r := c.h * pi / 180
   gamutMapWith c (Float.cos r) (Float.sin r)
 
-/-- The 8-bit colour of an OKLCH colour, gamut-mapped and rounded. -/
+/-- The 8-bit color of an OKLCH color, gamut-mapped and rounded. -/
 def Rgb.ofOkLch (c : OkLch) : Rgb := (gamutMap c).toRgb
 
 /-! ### WCAG 2 contrast -/
@@ -279,8 +290,8 @@ def Rgb.ofOkLch (c : OkLch) : Rgb := (gamutMap c).toRgb
 /-- `decode` of every 8-bit channel value on the unit scale (`Rgb.toRgbF`'s), by value. -/
 def decodeTable : Array Float := (Array.range 256).map fun i => decode (i.toFloat / 255)
 
-/-- The WCAG 2 relative luminance of an 8-bit colour, from 0 (black) to 1 (white): the channels
-through `decode` (read from `decodeTable`), weighted. -/
+/-- The WCAG 2 relative luminance of an 8-bit color, from 0 (black) to 1 (white). It is the weighted
+sum of the channels through `decode` (read from `decodeTable`). -/
 def relLum (c : Rgb) : Float :=
   0.2126 * decodeTable[c.r.toNat]! + 0.7152 * decodeTable[c.g.toNat]! +
     0.0722 * decodeTable[c.b.toNat]!
@@ -305,7 +316,7 @@ least as much as black does. -/
 def Dir.toward (bg : Rgb) : Dir :=
   if contrast Rgb.white bg ≥ contrast Rgb.black bg then .lighter else .darker
 
-/-- The extreme colour on a side: white when lighter, black when darker. -/
+/-- The extreme color on a side: white when lighter, black when darker. -/
 def Dir.extreme : Dir → Rgb
   | .lighter => Rgb.white
   | .darker => Rgb.black
@@ -329,11 +340,13 @@ deriving Repr, Inhabited
 /-- The number of halvings `solveL` makes (lightness to better than 10⁻⁹). -/
 def solveSteps : Nat := 32
 
-/-- The lightness, for hue `h` and chroma `c`, whose gamut-mapped 8-bit colour meets `target`
-against `bg` on side `dir`, as close to the background as the search finds: a bisection on
-lightness in `[0, 1]` that keeps the end farther from the background meeting the target (white at
-1, black at 0). The test is made on the rounded colour, so the result still meets the target when
-written as hex. `Solved.unreachable` when white (lighter) or black (darker) does not meet it. -/
+/-- The lightness, for hue `h` and chroma `c`, whose gamut-mapped 8-bit color meets `target` against
+`bg` on side `dir`. The lightness is as near to the background as the search finds.
+
+The search is a bisection on lightness in `[0, 1]`. It keeps the end that is farther from the
+background meeting the target (white at 1, black at 0). The test uses the rounded color, so the
+result still meets the target when it is written as hex. The result is `Solved.unreachable` when
+white (lighter) or black (darker) does not meet the target. -/
 def solveL (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) : Solved := Id.run do
   let ext := dir.extreme
   if !meets dir bg target ext then return .unreachable ext (contrast ext bg)
@@ -356,11 +369,11 @@ def solveL (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) : Solved := Id.
 
 /-- The three dichromacies the designer previews. -/
 inductive Cvd where
-  /-- No working long-wavelength cones (red-blind). -/
+  /-- No long-wavelength cones that work (red-blind). -/
   | protan
-  /-- No working medium-wavelength cones (green-blind). -/
+  /-- No medium-wavelength cones that work (green-blind). -/
   | deutan
-  /-- No working short-wavelength cones (blue-blind). -/
+  /-- No short-wavelength cones that work (blue-blind). -/
   | tritan
 deriving Repr, BEq, Inhabited
 
@@ -400,12 +413,12 @@ def Mat3.apply (m : Mat3) (v : RgbF) : RgbF :=
 def simulateWith (m : Mat3) (c : Rgb) : Rgb :=
   (m.apply c.toRgbF.toLinear).clamp.ofLinear.toRgb
 
-/-- The simulation matrix of a deficiency at full severity. None is included yet: the published
-matrices (Machado, Oliveira and Fernandes 2009) carry no stated terms of use, so every kind
-answers `none` until the terms are cleared and the values added here. -/
+/-- The simulation matrix of a deficiency at full severity. No matrix is included yet. The published
+matrices (Machado, Oliveira and Fernandes 2009) have no stated terms of use. Thus, each kind answers
+`none` until the terms are cleared and the values are added here. -/
 def cvdMatrix? (_ : Cvd) : Option Mat3 := none
 
-/-- `c` as a viewer with the deficiency `k` sees it, or `none` while `cvdMatrix? k` is missing. -/
+/-- `c` as a viewer with the deficiency `k` sees it, or `none` when there is no `cvdMatrix? k`. -/
 def simulate? (k : Cvd) (c : Rgb) : Option Rgb := (cvdMatrix? k).map (simulateWith · c)
 
 end Ideil.Core.Color
