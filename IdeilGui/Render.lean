@@ -12,25 +12,33 @@ import IdeilGui.FileIconStore
 /-!
 # A screen as backend calls
 
-How a frame reaches the backend. `Screen.diff` (shared with the terminal's `Ansi.frame`) gives the
-changed runs of each row; each run is split at style changes, so one `drawRun` call covers a maximal
-stretch of equal style. A run with `eol` (clear to end of line) is followed by a blank run up to the
-right edge. In a diff `plan` also repaints the unchanged cell on each side of a changed run (the
-left one, and the right one when the run does not clear to the end of the line): a glyph's ink can
-overhang its cell (`●`, wide symbols), and the old sliver must go. The stored layers (decorations,
-images, pixel chrome, tiles) are sent whole, a clear and then every item, only when they differ from
-the previous frame's (on a repaint: always; the tiles when there are any). `plan` is pure, so the
-stub tests pin the calls; `frame` makes them, after filling the masks of the frame's formulas that
-the backend does not hold (`fillMasks`). A frame that sends its chrome notes what the op store
-holds and dropped (`noteStore`): the probe's `store`, and a count over the run that the stub suite
-requires to stay 0.
+How a frame gets to the backend. `Screen.diff` (shared with the `Ansi.frame` of the terminal) gives
+the changed runs of each row. Each run is split at style changes, so one `drawRun` call covers a
+maximal stretch of equal style. A run with `eol` (clear to end of line) is followed by a blank run
+up to the right edge.
 
-What a frame spends on masks is bounded whatever its formulas: a mask over
-`Ideil.UI.TexMath.maskMaxPx` is never filled, a frame takes at most half the mask store
-(`frameMaskBytes`, `frameMasks`), fills at most `fillFramePx` pixels itself and leaves a mask over
-`fillSyncPx` to a background task (at most `fillTasksMax` at once). A mask not filled yet draws
-nothing (the formula's glyphs and rules are drawn), and `frame` answers that another frame is
-wanted.
+In a diff, `plan` also paints again the unchanged cell on each side of a changed run. This is the
+left cell, and the right cell when the run does not clear to the end of the line. The reason is
+that the ink of a glyph can go past its cell (`●`, wide symbols), and the old sliver must go.
+
+The stored layers (decorations, images, pixel chrome, tiles) are sent fully, a clear and then each
+item. This occurs only when they are different from those of the previous frame. On a repaint they
+are always sent, and the tiles are sent when there are any. `plan` is pure, so the stub tests fix
+the calls. `frame` makes them, after it fills the masks of the formulas of the frame that the
+backend does not hold (`fillMasks`). A frame that sends its chrome notes what the op store holds
+and dropped (`noteStore`). This gives the `store` of the probe, and a count over the run. The stub
+suite makes sure that this count stays 0.
+
+The masks of a frame have a bound for any formulas:
+
+* a mask over `Ideil.UI.TexMath.maskMaxPx` is never filled;
+* a frame takes at most half the mask store (`frameMaskBytes`, `frameMasks`);
+* a frame fills at most `fillFramePx` pixels itself;
+* a frame leaves a mask over `fillSyncPx` to a background task (at most `fillTasksMax` at the same
+  time).
+
+A mask that is not filled yet draws nothing (the glyphs and rules of the formula are drawn), and
+`frame` answers that a different frame is wanted.
 -/
 
 namespace IdeilGui
@@ -61,10 +69,10 @@ inductive Op where
   | cursorPt (x y : Nat)
 deriving Repr, BEq, Inhabited
 
-/-- Split a run of cells starting at `col` into same-style pieces. A wide glyph gets its
-own pieces: first the blank continuation cell (`col + 1`), then the 1-codepoint glyph run,
-so the backend paints the continuation's background before the glyph that overhangs it.
-Continuation cells are otherwise skipped. -/
+/-- Splits a run of cells that starts at `col` into pieces of the same style. A wide glyph gets its
+own pieces: first the blank continuation cell (`col + 1`), then the 1-codepoint glyph run. Thus the
+backend paints the background of the continuation before the glyph that goes over it. Else
+continuation cells are skipped. -/
 def splitRun (row col : Nat) (cells : Array Cell) : Array Op := Id.run do
   let mut out : Array Op := #[]
   let mut i := 0
@@ -93,7 +101,7 @@ def splitRun (row col : Nat) (cells : Array Cell) : Array Op := Id.run do
       i := j
   return out
 
-/-- The draw calls turning `prev` into `scr` (`none`: repaint everything). -/
+/-- The draw calls that change `prev` into `scr` (`none`: paint everything again). -/
 def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
   let ups := match prev with
     | some p => Screen.diff p scr
@@ -148,16 +156,18 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       out := out.push (.cursor c r)
   return out
 
-/-- Whether `scr` would draw what `p` drew: the same cells, cells outside the grid, decorations,
-images, chrome, tiles, caret and web views, and as many formulas (a formula's masks follow its
-cells). Not a per-frame cost: the loop asks only for a frame background work alone asked for. -/
+/-- `scr` draws what `p` drew. These are the same: cells, cells outside the grid, decorations,
+images, chrome, tiles, caret and web views. The number of formulas is also the same (the masks of a
+formula follow its cells). This is not a cost of each frame. The loop asks only for a frame that
+background work alone asked for. -/
 def sameScreen (p scr : Screen) : Bool :=
   (Screen.diff p scr).isEmpty && p.extra == scr.extra && p.decos == scr.decos &&
     p.images == scr.images && p.chrome == scr.chrome && p.tiles == scr.tiles &&
     p.cursor == scr.cursor && p.cursorPt == scr.cursorPt && p.webs == scr.webs &&
     p.formulas.size == scr.formulas.size
 
-/-- One chrome op that is not a `shift` as backend calls, its colour resolved by the backend. -/
+/-- One chrome op that is not a `shift`, as backend calls, with its color resolved by the backend.
+-/
 def drawOp (b : Backend) : ChromeOp → IO Unit
   | .rect x y w h col r a => do
     let c ← b.resolveColor col a false
@@ -179,11 +189,11 @@ def drawOp (b : Backend) : ChromeOp → IO Unit
   | .bitmap k x y _ _ col a => do b.drawBitmapSub k x y (← b.resolveColor col a true)
   | .shift .. => pure ()
 
-/-- One chrome op as backend calls, its sub-point coordinates first brought where the back end's
-signed 32-bit words hold them (`ChromeOp.fitSub`: an op past them draws nothing anywhere and is
-dropped). A `shift` of a whole-point drawing op becomes `shiftPx` before it; any other op under a
-`shift` is moved in its own fields (`ChromeOp.translateSub`, then `fitSub` again), and dropped
-when that leaves it wholly outside the window. -/
+/-- One chrome op as backend calls. First its sub-point coordinates are brought to where the signed
+32-bit words of the back end hold them (`ChromeOp.fitSub`). An op past them draws nothing anywhere,
+and is dropped. A `shift` of a whole-point drawing op becomes `shiftPx` before it. Any other op
+under a `shift` is moved in its own fields (`ChromeOp.translateSub`, then `fitSub` again). It is
+dropped when that puts it fully outside the window. -/
 def drawChrome (b : Backend) (op : ChromeOp) : IO Unit :=
   match ChromeOp.fitSub op with
   | none => pure ()
@@ -195,11 +205,15 @@ def drawChrome (b : Backend) (op : ChromeOp) : IO Unit :=
     else ((ChromeOp.translateSub dx dy o).bind ChromeOp.fitSub).forM (drawOp b)
 
 /-- A sample of the sub-point ops at half points, in the empty lower part of the editor of a
-1440 × 900 point window: rules one and three device pixels thick at 2x, glyphs of the UI font
-(one mirrored), the editor font and the Codicons, a text and a rounded rectangle under a `shift`,
-and a block of the canvas under a clip. The test hook `guiSubptSample` (`IDEIL_GUI_SUBPT_SAMPLE=1`,
-test build only) adds it to every frame's chrome (the sub-point golden,
-`tests/gui/golden_half_tile_mouse.txt`). -/
+1440 × 900 point window. It has these items:
+
+* rules one and three device pixels thick at 2x;
+* glyphs of the UI font (one mirrored), of the editor font and of the Codicons;
+* a text and a rounded rectangle under a `shift`;
+* a block of the canvas under a clip.
+
+The test hook `guiSubptSample` (`IDEIL_GUI_SUBPT_SAMPLE=1`, test build only) adds it to the chrome
+of each frame (the sub-point golden, `tests/gui/golden_half_tile_mouse.txt`). -/
 def subPointSample : Array ChromeOp :=
   let ink : Color := .rgb 255 200 40
   let (ui, ed, icons) := (ChromeOp.faceUi, ChromeOp.faceEditor, ChromeOp.faceIcons)
@@ -209,11 +223,11 @@ def subPointSample : Array ChromeOp :=
     .shift 50 50 (.text 900 740 "shifted" 13 ink), .shift 50 (-50) (.rect 1000 700 40 20 ink 4),
     .clip 1050 700 60 40, .tile 0 0 8 2 105050 70050, .unclip]
 
-/-- The test hook `guiSubptSample` once read (`none` before the first frame: the test build
-installs its hook table in `main`, after the modules are initialised). -/
+/-- The test hook `guiSubptSample`, read one time. It is `none` before the first frame, because the
+test build installs its hook table in `main`, after the modules are initialized. -/
 initialize subPointSampleRef : IO.Ref (Option Bool) ← IO.mkRef none
 
-/-- Whether the test hook `guiSubptSample` is `1` (`subPointSample`); read once. -/
+/-- The test hook `guiSubptSample` is `1` (`subPointSample`). It is read one time. -/
 def subPointSampleOn : IO Bool := do
   if let some on ← subPointSampleRef.get then return on
   let on ← Ideil.Rt.TestHooks.flag .guiSubptSample
@@ -227,33 +241,35 @@ def withSample (on : Bool) (scr : Screen) : Screen :=
 /-- The most pixels of masks a frame fills itself (a first mask always). -/
 def fillFramePx : Nat := 262144
 
-/-- The largest mask a frame fills itself, in pixels; a larger one is filled by a background task
-(`maskTasks`) and drawn from the first frame after it ends. -/
+/-- The largest mask that a frame fills itself, in pixels. A background task fills a larger one
+(`maskTasks`), and the first frame after the task ends draws it. -/
 def fillSyncPx : Nat := 65536
 
-/-- The most background fills at once. -/
+/-- The most background fills at the same time. -/
 def fillTasksMax : Nat := 2
 
-/-- The most bytes of masks one frame draws: half the mask store, so that a frame's own puts never
-evict a mask it draws (they evict the least recently used, and the other half is older). -/
+/-- The most bytes of masks that one frame draws: half the mask store. Thus the puts of a frame
+never evict a mask that it draws. They evict the least recently used masks, and the other half is
+older. -/
 def frameMaskBytes : Nat := MaskStore.capBytes / 2
 
 /-- The most masks one frame draws: half the mask store's entries (as `frameMaskBytes`). -/
 def frameMasks : Nat := MaskStore.entries / 2
 
-/-- The masks the last frame drew and the store's counts after it (`Backend.memStats`: entries,
-bytes, evictions, refusals): those masks are still stored while the counts are unchanged (no
-eviction, and the same store: a backend made later in the process starts with other counts). -/
+/-- The masks that the last frame drew, and the counts of the store after it (`Backend.memStats`:
+entries, bytes, evictions, refusals). Those masks are still stored when the counts are unchanged:
+no eviction, and the same store. A backend made later in the process starts with different
+counts. -/
 initialize masksShown : IO.Ref (Std.HashSet String × (Nat × Nat × Nat × Nat)) ←
   IO.mkRef ({}, (0, 0, 0, 0))
 
-/-- The masks being filled in the background: key ↦ the mask's width, height and backing scale,
-and the task filling it (`none` when its path does not parse). -/
+/-- The masks that background tasks fill now: key ↦ the width, height and backing scale of the mask.
+Each also has the task that fills it (`none` when its path does not parse). -/
 initialize maskTasks : IO.Ref (Std.HashMap String (Nat × Nat × Nat × Task (Option ByteArray))) ←
   IO.mkRef {}
 
-/-- Mask `m` filled (`Ideil.Core.PathFill.fill`), as RGBA pixels; `none` when its view box or path
-does not parse. -/
+/-- Mask `m` filled (`Ideil.Core.PathFill.fill`), as RGBA pixels. The result is `none` when its view
+box or path does not parse. -/
 def fillMask (m : MaskSpec) : Option ByteArray := do
   let (minX, minY, vbW, vbH) ← Ideil.Core.PathFill.parseViewBox m.viewBox
   let v : Ideil.Core.PathFill.Viewport :=
@@ -261,14 +277,19 @@ def fillMask (m : MaskSpec) : Option ByteArray := do
       mirror := m.mirror }
   Ideil.Core.PathFill.fill m.data v m.w m.h
 
-/-- The masks of `scr`'s formulas (`MaskSpec`) that the backend may not hold, filled and stored
-(`Backend.memPut`): the first `frameMasks` of them within `frameMaskBytes`, each at most
-`Ideil.UI.TexMath.maskMaxPx` (`TexMath.fillable`; a larger one is not filled). A mask the last
-frame drew is taken as stored while the store's counts are as that frame left them
-(`masksShown`); one the backend does not have is filled in the frame when it is at most
-`fillSyncPx` pixels and the frame has filled under `fillFramePx`, else by a background task,
-stored in the first frame after the task ends (a path that does not parse stores nothing; its op
-draws nothing). `true` when a mask of the frame is not stored yet: another frame is wanted. -/
+/-- The masks of the formulas of `scr` (`MaskSpec`) that the backend possibly does not hold, filled
+and stored (`Backend.memPut`). These rules apply:
+
+* only the first `frameMasks` of them in `frameMaskBytes`, each at most
+  `Ideil.UI.TexMath.maskMaxPx` (`TexMath.fillable`; a larger one is not filled);
+* a mask that the last frame drew counts as stored when the counts of the store are as that frame
+  left them (`masksShown`);
+* a mask that the backend does not have is filled in the frame when it is at most `fillSyncPx`
+  pixels and the frame filled under `fillFramePx`. Else a background task fills it, and the first
+  frame after the task ends stores it.
+* a path that does not parse stores nothing, and its op draws nothing.
+
+The result is `true` when a mask of the frame is not stored yet, so a different frame is wanted. -/
 def fillMasks (b : Backend) (scr : Screen) : IO Bool := do
   let (shown, st0) ← masksShown.get
   let tasks ← maskTasks.get
@@ -337,8 +358,8 @@ def waitMaskTasks : IO Unit := do
   for (_, (_, _, _, t)) in (← maskTasks.get).toArray do
     let _ ← IO.wait t
 
-/-- The pool bytes `ops` take in the op store: each string a text, image or mask op copies there
-(a text as `drawOp` sends it), with its terminating zero. -/
+/-- The pool bytes that `ops` take in the op store. Each text, image or mask op copies a string
+there (a text as `drawOp` sends it), with its terminating zero. -/
 def poolUse (ops : Array ChromeOp) : Nat :=
   ops.foldl (init := 0) fun n op =>
     match (ChromeOp.unshift op).2.2 with
@@ -353,9 +374,10 @@ initialize storeLast : IO.Ref (Nat × Nat × Nat) ← IO.mkRef (0, 0, 0)
 /-- The ops dropped from the op store over the whole run (the stub suite fails unless it is 0). -/
 initialize storeDropped : IO.Ref Nat ← IO.mkRef 0
 
-/-- After `scr`'s chrome was sent: the store's entries, pool bytes and dropped ops as the backend
-reports them (`Backend.chromeStats`), else as a store of `Ideil.UI.PxFrame.opMax` entries and
-`poolMax` bytes would hold them; kept in `storeLast`, the dropped ones added to `storeDropped`. -/
+/-- After the chrome of `scr` was sent: the entries, pool bytes and dropped ops of the store, as the
+backend reports them (`Backend.chromeStats`). Else they are as a store of
+`Ideil.UI.PxFrame.opMax` entries and `poolMax` bytes holds them. They are kept in `storeLast`, and
+the dropped ones are added to `storeDropped`. -/
 def noteStore (b : Backend) (scr : Screen) : IO Unit := do
   let use := Ideil.UI.PxFrame.storeUse scr.chrome
   let bytes := poolUse scr.chrome
