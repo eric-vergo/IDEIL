@@ -14,9 +14,9 @@ The search runs on the job thread of the shell (`Ideil/Project/Search.lean`, job
 `AppJob.searchFiles`) over the files on disk. Its answer (`AppMsg.searchDone`) is merged here with
 the open buffers (`Search.merge`). The unsaved text of an open file wins over its disk copy.
 
-The match is the match of the find bar (`Find.search` on a `SearchQuery`): literal or regular
-expression, single line, smart case, and whole word on request. The Search tab of the panel lists
-the hits as `relPath:line:col  text`. The reducer side is `Ideil/UI/RunSearch.lean`.
+The match is the match of the find bar (`Find.search` on a `SearchQuery`). It is literal or a
+regular expression, single line, smart case, and whole word on request. The Search tab of the panel
+lists the hits as `relPath:line:col  text`. The reducer side is `Ideil/UI/RunSearch.lean`.
 
 The module also finds where a file declares a name (`Search.declLine?`), for the `lean:decl` jumps
 of the blueprint and `Project.Search.findDecl`.
@@ -44,8 +44,8 @@ inductive SearchPhase where
   | confirm
 deriving Repr, BEq, Inhabited
 
-/-- The search of the project: the last query and replacement, its hits, the job in flight, the
-phase of the prompts and the options of the Search tab. -/
+/-- The search of the project: the last query and replacement, its hits and the job in flight. Also
+the phase of the prompts and the options of the Search tab. -/
 structure SearchState where
   /-- The last query. -/
   query : String := ""
@@ -121,7 +121,7 @@ def mentionsWord (line name : String) : Bool := Id.run do
   return false
 
 /-- The matches of `q` in `lines` (the search of the find bar, `Find.searchCut`), at most `cap`.
-Also `true` if the cap cut them, and `true` if the step budget of a regular expression stopped a
+Also `true` if the cap cut them. Also `true` if the step budget of a regular expression stopped a
 line early (it is possible that matches are missing there). `compiled` is `q.compiled?`, passed when
 one query searches many files. -/
 def inLinesCut (path : System.FilePath) (lines : Array String) (q : SearchQuery)

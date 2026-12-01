@@ -97,8 +97,8 @@ def place (a : PxRect) (ax ay lh w h : Nat) (preferAbove : Bool := false) : PxRe
   if goBelow then ⟨x, ay + lh, w, min h below⟩
   else ⟨x, ay - min ay (min h above), w, min h above⟩
 
-/-- The geometry of the open hover in points: its box, the viewport and scroll of the contents, the
-status row and the cell box of the reducer. -/
+/-- The geometry of the open hover in points. It has its box, the viewport and scroll of the
+contents, the status row and the cell box of the reducer. -/
 structure HoverGeo where
   /-- The box of the hover in points. -/
   box : PxRect
@@ -150,7 +150,7 @@ def hoverGeo? (s : State) (l : Layout := layout s) : Option HoverGeo := do
   return { box, view, flow := f, off, status?, cells := rc }
 
 /-- The formulas of the hover on the screen. For each formula, these are its ops at its place in the
-view of the contents (no ops for a formula out of view), in the ink `fg`. They are cut to the view,
+view of the contents, in the ink `fg`. A formula out of view has no ops. They are cut to the view,
 with the masks that they draw (`TexMath.fitShown`: a large mask is cut to what is shown). -/
 def formulasShown (s : State) (hg : HoverGeo) (fg : Color) : Array ChromeOp × Array MaskSpec :=
   Id.run do
@@ -173,10 +173,10 @@ def formulasShown (s : State) (hg : HoverGeo) (fg : Color) : Array ChromeOp × A
   let dev (n : Nat) : Int := (n * dpi / 100 : Nat)
   return TexMath.fitShown ops masks dpi (dev v.x, dev v.y, dev (v.x + v.w), dev (v.y + v.h))
 
-/-- The slider of the hover, when its contents are taller than its view. It has the band (the height
-of the view at the right edge of the box, 8 points wide) and the thumb (at least 20 high). The thumb
-is at the share of the position of the contents (`HoverGeo.off`). The value is `none` when the
-contents fit. -/
+/-- The slider of the hover, when its contents are taller than its view. It has the band and the
+thumb (at least 20 high). The band is the height of the view at the right edge of the box, 8 points
+wide. The thumb is at the share of the position of the contents (`HoverGeo.off`). The value is
+`none` when the contents fit. -/
 def hoverSlider? (hg : HoverGeo) : Option (PxRect × PxRect) := do
   let v := hg.view
   let b := hg.box
@@ -465,9 +465,9 @@ def suggestRowAt (s : State) (sg : SuggestGeo) (y : Nat) : Nat :=
   let sub := (s.completion?.map (·.scrollSub)).getD 0
   RowScroll.rowAt (sg.box.y + 1) sg.itemH sub y
 
-/-- A point is on the row of the suggest list that is shown in part under its whole rows, when the
-list is scrolled by part of a row. Then the event stands for the row after the cell that `cellAt?`
-gives. -/
+/-- A point is on the row of the suggest list that is shown in part under its whole rows. This
+applies when the list is scrolled by part of a row. Then the event stands for the row after the cell
+that `cellAt?` gives. -/
 def suggestNextRow (s : State) (x y : Nat) (l : Layout := layout s) : Nat :=
   match suggestGeo? s l with
   | some sg => if sg.box.contains x y && suggestRowAt s sg y ≥ sg.rows then 1 else 0

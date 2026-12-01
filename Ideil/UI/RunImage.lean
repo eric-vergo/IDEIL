@@ -10,10 +10,10 @@ import Ideil.UI.Image
 
 * `openImageChecking` opens a read-only tab of kind `DocKind.image info` (buffer: one empty line, no
   engine, no git marks). The tab shows "checking…" when the shell reads the header of the file in a
-  task (`App.Files.syncImageProbes`, for a command, the command line and the session).
-  `imageProbedMsg` takes the answer: the picture, or the tab closes and the message line tells why
-  (an unknown header, a FIFO, a device, a directory, a link loop). `openImageDoc` opens a tab from a
-  header that was already read (for the tests).
+  task. This is `App.Files.syncImageProbes`, for a command, the command line and the session.
+  `imageProbedMsg` takes the answer: the picture, or the tab closes and the message line tells why.
+  The causes are an unknown header, a FIFO, a device, a directory or a link loop. `openImageDoc`
+  opens a tab from a header that was already read (for the tests).
 * The editor area (gutter and text, `area`) has a toolbar on its first row (`buttons`:
   `[Fit] [1:1] [+] [−]` and the `fit`/`150%` indicator). The status line `a.png 2×3 PNG 75 B` is on
   its last row, and the image is between them (`imageRect`). The GUI draws the texture there

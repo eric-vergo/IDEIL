@@ -8,7 +8,7 @@ import Ideil.Core.Buffer
 # Go to Symbol in Workspace: the request and its answer
 
 The records that the reducer and the engine bridge exchange for the workspace symbol search of VS
-Code (`#` in quick open, *Go to Symbol in Workspace…*):
+Code. This is `#` in quick open, *Go to Symbol in Workspace…*:
 
 * The reducer puts a `WsRequest` in `State.wsSymReq?` when the query changes
   (`Ideil.UI.RunSymbols`).

@@ -29,10 +29,10 @@ One widget for these pickers:
 This file holds the state, the filter and the drawing. `Ideil/UI/Update.lean` handles the keys,
 because Enter runs a `Command`, and that must have `Command.run`.
 
-The box is centered and `min 70 (cols - 4)` wide, with a title row, the input row and up to 12 item
-rows (fewer when the window is small). When the command bar is shown, the box hangs under the center
-box of the bar instead (`drawAnchored`), with the input on the row of the bar. `geometry` gives the
-rows that both the drawing and the mouse use.
+The box is centered and `min 70 (cols - 4)` wide. It has a title row, the input row and up to 12
+item rows (fewer when the window is small). When the command bar is shown, the box hangs under the
+center box of the bar instead (`drawAnchored`). Then the input is on the row of the bar. `geometry`
+gives the rows that both the drawing and the mouse use.
 -/
 
 namespace Ideil.UI
@@ -508,9 +508,9 @@ def geometry (q : QuickPickState) (cols rows : Nat)
 /-- The column of the `×` cell of a row (`PickItem.closeAction`). -/
 def _root_.Ideil.UI.PickGeo.closeCol (g : PickGeo) : Nat := g.box.x + g.box.w - 3
 
-/-- The filtered index of the item drawn under screen cell (col, row), and `true` if the cell is the
-`×` of the row (only for an item with a `closeAction`). The value is `none` on the title and input
-rows, on an empty row, or outside the box.
+/-- The filtered index of the item drawn under screen cell (col, row). Also `true` if the cell is
+the `×` of the row (only for an item with a `closeAction`). The value is `none` on the title and
+input rows, on an empty row, or outside the box.
 
 With `next`, the point is on the row after the last whole row. This row is shown in part when the
 list is scrolled by part of a row (`Mouse.nextRow`). Then `row` is the row of the last whole row. -/

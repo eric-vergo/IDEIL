@@ -191,9 +191,9 @@ the outline of the engine, in a task. A scan of such a file takes longer than a 
 def bigLines : Nat := 10000
 
 /-- Above this many bytes of text, IDEiL also calculates the syntactic outline of a Lean file and
-its merge in a task, for all line counts. The scan reads each byte of a line that holds code. A code
-line of a million characters takes some milliseconds. This limit is about what `bigLines` lines of
-usual length hold. -/
+its merge in a task. This applies for all line counts. The scan reads each byte of a line that holds
+code. A code line of a million characters takes some milliseconds. This limit is about what
+`bigLines` lines of usual length hold. -/
 def bigBytes : Nat := 500000
 
 /-- A Lean file of `lines` gets its syntactic outline and its merge from a task. This is so when it

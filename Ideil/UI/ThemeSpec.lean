@@ -544,8 +544,8 @@ def ofLines (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec :=
     | none => sp
 
 /-- `ofLines` that also returns the (1-based) numbers of the lines that it ignored. These are lines
-with no `=`, an unknown key, a bad `radius`, or a style with an unknown word or a bad color (that
-slot keeps the style of `base`). -/
+with no `=`, an unknown key, a bad `radius`, or a style with an unknown word or a bad color. Such a
+slot keeps the style of `base`. -/
 def ofLinesReport (ls : Array String) (base : ThemeSpec := darkPlus) : ThemeSpec × Array Nat :=
   (Ideil.Core.KeyValue.dropBom ls).zipIdx.foldl (init := (base.complete, #[])) fun (sp, bad)
     (l, i) =>
@@ -688,7 +688,7 @@ def _root_.Ideil.Term.Screen.fillDefaults (scr : Screen) (base : Style) : Screen
           bg := if st.bg == .default then base.bg else st.bg } } }
 
 /-- The slot with which a lexer or semantic kind is drawn: the inverse of the `t.token kind` rows of
-`ThemeSpec.themeSlot?` (a unit test checks it against `Theme.token`). It is exhaustive, with no
+`ThemeSpec.themeSlot?`. A unit test checks it against `Theme.token`. It is exhaustive, with no
 wildcard. A new `Lex.Kind` must name its slot here. -/
 def ThemeSlot.ofToken : Ideil.Lang.Lex.Kind → ThemeSlot
   | .text => .tokText

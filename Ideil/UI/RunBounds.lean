@@ -12,8 +12,9 @@ import Ideil.UI.Debounce
 * **Borders**: a left press on the border of the sidebar or the infoview starts a resize drag
   (`State.hitAt`). In the GUI, the hit takes one more cell on each side (`Layout.hit … wide`). The
   motion and the release go to the drag code of `mouseEvent`, which also serves the panel header. A
-  double click on a border (or the panel header) resets that size: sidebar 28, infoview 40, and for
-  the panel rows the own rule of the panel. This module does not change the resize by keys.
+  double click on a border (or the panel header) resets that size. The sizes are sidebar 28,
+  infoview 40, and for the panel rows the own rule of the panel. This module does not change the
+  resize by keys.
 * **Command bar** (`RunCore.commandBarMouse`): `◀` and `▶` go back and forward, the center box opens
   quick open, and the glyphs toggle the sidebar, the panel and the infoview.
 * **UI config** (`~/.config/ideil/config`, `Ideil/Project/Config.lean`): `State.uiConfig` is what
@@ -149,8 +150,8 @@ def withChrome (s : State) (env : Option String) : State :=
                               (chromeOn env s.configSaved.chrome s.isGui) } }
 
 /-- The settings of `c` that a user switches, without the pane sizes, which follow the window. These
-are the side bar, the infoview, the automatic rebuild of the blueprint, the math preview, smooth
-scroll, the macOS appearance rule and the status bar. -/
+are the side bar, the infoview, the automatic rebuild of the blueprint and the math preview. Also
+smooth scroll, the macOS appearance rule and the status bar. -/
 def switched (c : UIConfig) : List (Option Bool) :=
   [c.sidebar, c.infoview, c.blueprintAutoRebuild, c.mathPreview, c.smoothScrolling,
     c.autoDetectColorScheme, c.statusBarVisible]
@@ -160,8 +161,8 @@ def configDebounceMs : Nat := 2000
 
 /-- The debounced save of the UI config. A changed config is kept with the time when it was first
 seen in that shape. When it stays the same for `configDebounceMs` (or the app quits), it is saved.
-If there is no config file because there is no settings folder, the first change tells one time that
-IDEiL keeps settings only until it quits. -/
+Without a settings folder, there is no config file. Then the first change tells one time that IDEiL
+keeps settings only until it quits. -/
 def configKick (s : State) (quitting : Bool := false) : State × Array Cmd :=
   if !s.configOn then
     -- no settings folder: the first change of a setting says, once, that it lasts for this run

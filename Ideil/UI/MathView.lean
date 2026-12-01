@@ -74,8 +74,8 @@ def mathSource (s : State) (sp : MathSpan) : String :=
     let last := String.ofList ((s.buf.getLine sp.stopLine).toList.take sp.stop)
     "\n".intercalate (first :: mid ++ [last])
 
-/-- The hover that a mouse at rest shows over the formula at (`col`, `row`): its source, and the
-message of KaTeX for a formula that LeAnTeX rejects. -/
+/-- The hover that a mouse at rest shows over the formula at (`col`, `row`). It has the source, and
+the message of KaTeX for a formula that LeAnTeX rejects. -/
 def mathHover? (s : State) (col row : Nat) : Option HoverState := do
   let sp ← s.mathSpanAtCell? col row
   let doc := match s.mathError? sp with

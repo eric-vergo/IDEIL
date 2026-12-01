@@ -11,11 +11,11 @@ What IDEiL shows when it starts with no file (both shells, `initialState`), afte
 `File: Close Folder`, and on `View: Welcome`. This is a read-only tab of kind `DocKind.welcome`,
 labeled `Welcome`.
 
-Its buffer holds one line for each row that can be selected (`items`): the actions `Open Folder…`,
-`Open File…` and `New File`, then the recent projects (`State.recentProjects`) and the recent files
-(`State.recent`). Thus Up, Down, PgUp, PgDn and `Ln N` move the selection with no more work (the
-cursor line is the selected row, as in ThemeEditor). Enter activates the row, and Esc closes the tab
-(when another tab exists). Each recent row ends in a ` ×` cell that forgets the entry.
+Its buffer holds one line for each row that can be selected (`items`). These are the actions
+`Open Folder…`, `Open File…` and `New File`, then the recent projects (`State.recentProjects`) and
+files (`State.recent`). Thus Up, Down, PgUp, PgDn and `Ln N` move the selection with no more work
+(the cursor line is the selected row, as in ThemeEditor). Enter activates the row, and Esc closes
+the tab (when another tab exists). Each recent row ends in a ` ×` cell that forgets the entry.
 
 The cell drawing (`draw`) fills the whole editor area (gutter and text). It has the product line, a
 `Start` header with the actions, the two recent lists under their headers, and a hint row. The pixel
@@ -136,9 +136,9 @@ def logoShiftPt : Nat := 68
 
 * In the terminal (and without pixel geometry), this is the rows past a page of `h` rows.
 * With pixel chrome, this is the row that the page shows first at its deepest position. The page
-  scrolls as one, with its 40 point top margin above the first row, and the shift of the logo when a
-  logo is known. The last row is at the bottom of the page (`RowScroll.maxOf`). The page is drawn in
-  points, and its rows are taller than cells. -/
+  scrolls as one, with its 40 point top margin above the first row. It also has the shift of the
+  logo when a logo is known. The last row is at the bottom of the page (`RowScroll.maxOf`). The page
+  is drawn in points, and its rows are taller than cells. -/
 def maxTop (s : State) (h : Nat) : Nat := Id.run do
   let rs := rows s
   let cellMax := rs.size - min rs.size h
@@ -165,8 +165,9 @@ def top (s : State) (h : Nat) : Nat :=
     min (if r + 2 > h then r + 2 - h else 0) mx
   | none => min (if r + 2 > h then r + 2 - h else 0) mx
 
-/-- The points by which the first row of the pixel page is scrolled out (`State.welcomeSub`), when
-the first row of the wheel is the first row of the page (`top`). Otherwise, the value is 0. -/
+/-- The points by which the first row of the pixel page is scrolled out (`State.welcomeSub`). This
+applies when the first row of the wheel is the first row of the page (`top`). Otherwise, the value
+is 0. -/
 def subShown (s : State) (h : Nat) : Nat :=
   match s.welcomeTop? with
   | some (t, _) => if s.pxGeom.isSome && top s h == t then s.welcomeSub else 0

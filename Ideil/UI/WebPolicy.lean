@@ -20,22 +20,22 @@ and proved without the rest of the editor.
 
 IDEiL acts on each only when IDEiL itself recorded a pointer press in that page in the last
 `WebGate.pressWindowMs` (`WebGate.press`). The press is the `focus` event of the native view, sent
-for each left press in the page, or the `web <id> click` step of a scripted run. The action that the
-press permits uses the press, so one press permits one action.
+for each left press in the page. Or it is the `web <id> click` step of a scripted run. The action
+that the press permits uses the press, so one press permits one action.
 
 External opens are also limited for each tab: at most `WebGate.openLimit` in any
 `WebGate.openWindowMs`. All other requests are refused and counted (`WebGate.refused`).
 
 The native side still drops the `lean:` navigations that WebKit does not mark as the user's
-(`blocked`), and takes an unknown answer as "not the user's". This gate is the decision, so a WebKit
+(`blocked`). It takes an unknown answer as "not the user's". This gate is the decision, so a WebKit
 that stops to answer cannot make IDEiL act on a page script.
 
-**The location** (`WebLocation.shown`). The own sites of IDEiL (the manual and the blueprint, served
-by `Ideil.Project.Serve` at `http://127.0.0.1:<port>/<token>/`) show the path of the page in the
-site (`/`, `/Chapter-One/#intro`). Its path and fragment are percent-decoded for display
-(`WebLocation.forDisplay`: `/It's ü dir/` for `/It%27s%20%C3%BC%20dir/`). Any other page shows its
-whole address as it is. The toolbar, the tab name and the status messages about these pages all show
-it.
+**The location** (`WebLocation.shown`). The own sites of IDEiL show the path of the page in the site
+(`/`, `/Chapter-One/#intro`). These are the manual and the blueprint, served by
+`Ideil.Project.Serve` at `http://127.0.0.1:<port>/<token>/`. Its path and fragment are
+percent-decoded for display (`WebLocation.forDisplay`: `/It's ü dir/` for
+`/It%27s%20%C3%BC%20dir/`). Any other page shows its whole address as it is. The toolbar, the tab
+name and the status messages about these pages all show it.
 
 A part is shown raw when its decode fails, or when it will show one of these characters:
 
@@ -51,7 +51,7 @@ history use.
 can come permits it (`WebSource.allows`):
 
 * `lean:scratch/`, which puts code where the Run of the Scratchpad runs it, only from a page of a
-  book that IDEiL bundles, served by its documentation server;
+  book that IDEiL bundles. Its documentation server serves that page.
 * `lean:decl`, `lean:source` and `ideil:source`, which open a file in the editor, from any page that
   one of the own servers of IDEiL serves. These are the manual, the books, a blueprint site and a
   site generated from code.
@@ -64,8 +64,8 @@ from the project and its dependencies.
 
 * Only http, https and mailto addresses go outside IDEiL (the browser, the mail application)
   (`WebScheme.outsideOk`).
-* An address that a page asks to open outside its own navigation loads in the tab when it is on the
-  own origin of the page. For any other scheme, it is refused (`WebScheme.verdict`).
+* A page can ask to open an address outside its own navigation. That address loads in the tab when
+  it is on the own origin of the page. For any other scheme, it is refused (`WebScheme.verdict`).
 * The own navigation of a page loads only http, https and `about:` pages. From a local file that the
   user opened, it also loads other local files (`WebScheme.navOk`).
 
@@ -175,9 +175,9 @@ The marked characters are of two kinds:
 
 * characters that change the direction of the text: the Arabic letter mark, the left-to-right and
   right-to-left marks, the embeddings, overrides and isolates;
-* characters that show as nothing or a blank (the set that `Invisible.kind?` lists): the zero-width
-  and invisible formatting characters, the soft hyphen, the line and paragraph separators, the
-  fillers and the tags. -/
+* characters that show as nothing or a blank (the set that `Invisible.kind?` lists). These are the
+  zero-width and invisible formatting characters, the soft hyphen, the line and paragraph
+  separators, the fillers and the tags. -/
 def unsafeChar (c : Char) : Bool :=
   let n := c.toNat
   n < 0x20 || (0x7F ≤ n && n ≤ 0x9F) || Ideil.Core.Invisible.isFlagged c
@@ -210,8 +210,8 @@ def decodePart (part : String) : Option String :=
     | some d => if d.any unsafeChar then none else some (out ++ d)
     | none => none
 
-/-- The address of a page inside its site (`path?query#fragment`) as shown: the path and the
-fragment decoded (`decodePart`, each raw when that fails), and the query as it is. -/
+/-- The address of a page inside its site (`path?query#fragment`) as shown. The path and the
+fragment are decoded (`decodePart`, each raw when that fails), and the query stays as it is. -/
 def forDisplay (rest : String) : String :=
   let (pq, frag?) := match rest.splitOn "#" with
     | p :: f :: more => (p, some ("#".intercalate (f :: more)))
@@ -273,8 +273,8 @@ def inBook (rest id : String) : Bool :=
 
 /-- Where page `url` comes from:
 
-* on the base `docs?` of the documentation server, a book of `books` (the bundled books that it
-  serves, by their path below the base), or another own page of IDEiL;
+* on the base `docs?` of the documentation server, a book of `books`, or another own page of IDEiL.
+  `books` are the bundled books that it serves, by their path below the base.
 * on one of the bases `sites` of the other servers, an own page of IDEiL;
 * anything else, elsewhere. -/
 def of (url : String) (docs? : Option String) (books : List String) (sites : List String) :

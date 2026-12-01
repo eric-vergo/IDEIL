@@ -30,10 +30,10 @@ With two editor groups and the web tab focused, the file opens in the other grou
 page acts only immediately after a press in that page (`WebGate.admit`, `webTabEvent`).
 
 **Open in Scratchpad** (`lean:scratch/<code>`, percent-encoded, at most `Scratch.linkMaxBytes`): the
-code goes into the input of the Scratchpad, with its newlines, and the Scratchpad gets the focus.
-Nothing runs until Enter. Enter runs it after the last command of the active Lean file (with two
-groups and the web tab focused, the file of the other group, as for a jump). The code blocks of the
-bundled books carry these links (`Ideil.Project.BookLinks`).
+code goes into the input of the Scratchpad, with its newlines. The Scratchpad gets the focus.
+Nothing runs until Enter. Enter runs it after the last command of the active Lean file. With two
+groups and the web tab focused, this is the file of the other group, as for a jump. The code blocks
+of the bundled books carry these links (`Ideil.Project.BookLinks`).
 
 **The `Lean` of the toolbar** (`webLean`; also the strip button of the detached window): the
 declarations that the page documents. IDEiL reads them from the built page (`AppJob.pageDecls`, the
@@ -314,8 +314,9 @@ def webLean (s : State) (w : WebTab) : State × Array Cmd :=
   ({ s with overlay := some (.quickPick q) }, #[])
 
 /-- A build of the served site ended. The tabs `ids` forget the page declarations that they read. A
-rebuild can change only the manifest of the site, from which IDEiL reads the node declarations of a
-graph page, and leave the page itself as it was. The tabs on a page of the site ask again. -/
+rebuild can change only the manifest of the site, and leave the page itself as it was. IDEiL reads
+the node declarations of a graph page from that manifest. The tabs on a page of the site ask again.
+-/
 def webDeclsRefresh (s : State) (ids : Array Nat) : State × Array Cmd := Id.run do
   let mut s := s
   let mut cs : Array Cmd := #[]

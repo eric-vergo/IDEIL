@@ -47,9 +47,10 @@ also in the trust prompt of a restricted folder.
 * When a Lake build ends and the site is shown, the shell checks the site (`codeSiteKick`). A save
   of one of the Comparator challenges of the project also causes a check. No build of the default
   targets rebuilds the challenges, and the verdict of each headline comes from its challenge.
-* If the site is out of date, the pages get the blueprint banner (`RunBlueprintFresh.bannerJs`),
-  also a page of the site that loads during the new generation. Then the site is generated again.
-  When that ends, the tabs of the site reload where they were (`RunBlueprintFresh.keepReloadJs`).
+* If the site is out of date, the pages get the blueprint banner (`RunBlueprintFresh.bannerJs`). A
+  page of the site that loads during the new generation also gets it. Then the site is generated
+  again. When that ends, the tabs of the site reload where they were
+  (`RunBlueprintFresh.keepReloadJs`).
 * The answer of a check causes a new generation in the background only when the site is shown.
 * A Build or Rebuild (force) during a generation runs after it ends, also when it failed. If any of
   them was forced, the run is forced.

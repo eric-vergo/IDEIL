@@ -9,8 +9,8 @@ import Std.Data.HashSet
 /-!
 # Theme recipes
 
-A `ThemeRecipe` is a theme as a design: the seed colors, three controls (contrast, tint, spread),
-overrides for each mode, pinned slots, and links between slots.
+A `ThemeRecipe` is a theme as a design. It has the seed colors, three controls (contrast, tint,
+spread), overrides for each mode, pinned slots, and links between slots.
 
 * `derive` evaluates the rule table (`Ideil/UI/ThemeRules.lean`) into a full `ThemeSpec`, in the
   dark or the light mode. Thus one recipe gives both modes.
@@ -246,8 +246,8 @@ structure Env where
   m : ThemeMode
   /-- The colors of the ladder, in the order of `Step.all`. -/
   steps : Array Rgb
-  /-- For each slot whose background rule is a tint (by `index`): that tint, and the neutral against
-  which IDEiL solves text when the slot shows it (`solveSurface`). -/
+  /-- For each slot whose background rule is a tint (by `index`): that tint, and a neutral. IDEiL
+  solves text against that neutral when the slot shows the tint (`solveSurface`). -/
   tints : Array (Option (Rgb × Rgb))
 deriving Repr, BEq, Inhabited
 
@@ -455,10 +455,10 @@ def fgRule (e : Env) (bgs : Array Color) (sl : ThemeSlot) (rec : ThemeSlot → C
   | .link t .bg => bgs.getD t.index .default
   | .dual d l => if e.m == .dark then fgRule e bgs sl rec memo d else fgRule e bgs sl rec memo l
 
-/-- The memo of the solved foregrounds of the slots that `want` holds (by default each slot) that
-follow their own rule (no override, and no link that carries the foreground). The distinct solves
-are independent pure calculations. From `memoTasks` of them on, they are shared over that many
-tasks, which run on the thread pool of the runtime. The result is the same. -/
+/-- The memo of the solved foregrounds of the slots that `want` holds (by default each slot). Only
+slots that follow their own rule count: no override, and no link that carries the foreground. The
+distinct solves are independent pure calculations. From `memoTasks` of them on, they are shared over
+that many tasks, which run on the thread pool of the runtime. The result is the same. -/
 def memoOf (e : Env) (bgs : Array Color) (want : ThemeSlot → Bool := fun _ => true) : Memo :=
   Id.run do
   -- the distinct solves, in slot order
@@ -512,8 +512,8 @@ def styleIn (e : Env) (bgs : Array Color) (sl : ThemeSlot) (memo : Memo := {}) :
   | none =>
     (rule sl).style (fgCh e bgs memo fuelSlots sl) (bgs.getD sl.index .default)
 
-/-- The spec of the recipe in mode `m` (by default the own mode of the recipe): the style of each
-slot by its override, its link or its rule. -/
+/-- The spec of the recipe in mode `m` (by default the own mode of the recipe). Each slot gets its
+style by its override, its link or its rule. -/
 def derive (r : ThemeRecipe) (m : ThemeMode := r.mode) : ThemeSpec :=
   let e := env r m
   let bgs := bgTable e
@@ -558,8 +558,8 @@ def pin (r : ThemeRecipe) (sl : ThemeSlot) : ThemeRecipe :=
   let i := (r.pins.findIdx? (·.index > sl.index)).getD r.pins.size
   { r with pins := r.pins.insertIdxIfInBounds i sl }
 
-/-- The slots from which the value of a slot is read: its link, the links of its rules and the
-surfaces on which its text is solved. -/
+/-- The slots from which the value of a slot is read. These are its link, the links of its rules and
+the surfaces on which its text is solved. -/
 def readsOf (r : ThemeRecipe) (sl : ThemeSlot) : List ThemeSlot :=
   (r.linkOf? sl).toList ++ ((rule sl).fg.links ++ (rule sl).bg.links).map (·.1) ++ sl.surfaces
 
@@ -626,10 +626,10 @@ def readsCh (r : ThemeRecipe) (m : ThemeMode) (t : ThemeSlot) (c : Ch) : Option 
   | some u => if uses then some (u, c) else ruleLink
   | none => ruleLink
 
-/-- The slot channels whose value in mode `m` follows the value of one of `start`, through recipe
-links and the links of the rules (`readsCh`), transitively, with `start` included. They are in slot
-order, with the foreground before the background. An edit of a channel in `start` changes these with
-it. -/
+/-- The slot channels whose value in mode `m` follows the value of one of `start`, with `start`
+included. This goes through recipe links and the links of the rules (`readsCh`), transitively. They
+are in slot order, with the foreground before the background. An edit of a channel in `start`
+changes these with it. -/
 def followers (r : ThemeRecipe) (m : ThemeMode) (start : Array (ThemeSlot × Ch)) :
     Array (ThemeSlot × Ch) := Id.run do
   -- channel `i` is slot `i / 2`'s foreground (even) or background (odd)
@@ -699,8 +699,8 @@ deriving Repr, BEq, Inhabited
 
 /-- The surface on which a pair is drawn, in `sp`. This is the background of slot `bg` (the
 background of the editor when that is not an explicit color). With `onFg`, it is the drawn
-foreground of slot `bg` (a cell whose surface is the foreground color of a slot, as a color swatch
-is drawn). -/
+foreground of slot `bg`. This is a cell whose surface is the foreground color of a slot, as a color
+swatch is drawn. -/
 def surfaceIn (sp : ThemeSpec) (bg : ThemeSlot) (onFg : Bool := false) : Option Rgb :=
   if onFg then drawnFg? sp bg
   else (rgbOf? (sp.get bg).bg).orElse fun _ => rgbOf? (sp.get .editor).bg
@@ -752,9 +752,9 @@ def fixJointIn (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot)
   | _, _ => .notExplicit
 
 /-- The color that slot `sl` draws as ink in `sp`. This is its foreground (`drawnFg?`). With
-`inkBg`, it is its background: a reversed cell draws the background as the ink, and the background
-of the editor when it is the default color. The value is `none` when that is not an explicit color.
--/
+`inkBg`, it is its background, because a reversed cell draws the background as the ink. When that is
+the default color, it is the background of the editor. The value is `none` when that is not an
+explicit color. -/
 def inkIn (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool := false) : Option Rgb :=
   if !inkBg then drawnFg? sp sl else
   match rgbOf? (sp.get sl).bg with
@@ -771,8 +771,8 @@ def setInk (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool) (x
 /-- Fixes one measured pair. The ink channel of slot `fg`, drawn as `f` on the surface color `b`,
 moves in lightness only (with the hue and chroma of `f`).
 
-* It moves to the lightness nearest the surface that meets `target`, on the side of the surface on
-  which it is, and otherwise on the other side.
+* It moves to the lightness nearest the surface that meets `target`. This is on the side of the
+  surface on which it is, and otherwise on the other side.
 * The new value becomes an override of that channel. This is also so when the own value of the slot
   was the default color, and `f` is the color to which it fell back.
 
@@ -1020,7 +1020,7 @@ def otherName (n : String) (src : ThemeMode) (taken : Array String := #[]) : Str
    (`fixJointIn`). This takes some passes, because a moved foreground can carry slots linked to it.
 
 The recipe becomes a pair (`paired`). When the name of the other mode is still the default name, it
-is made from the name of `src` (`otherName`), never to a name in `taken`. -/
+is made from the name of `src` (`otherName`). It is never a name in `taken`. -/
 def pairUp (r : ThemeRecipe) (src : ThemeMode) (taken : Array String := #[]) : ThemeRecipe :=
     Id.run do
   let dst := src.other
@@ -1108,7 +1108,7 @@ def applyLine (r : ThemeRecipe) (k v : String) : Option ThemeRecipe :=
   | "link" :: rest => do r.link? (← ThemeSlot.ofKey? (".".intercalate rest)) (← ThemeSlot.ofKey? v)
   | _ => none
 
-/-- The recipe of the lines of a theme file (only the `#@` lines are read), over `base`, with the
+/-- The recipe of the lines of a theme file (only the `#@` lines are read), over `base`. Also the
 (1-based) numbers of the `#@` lines that it did not understand. The value is `none` without the
 header line. -/
 def ofLines (ls : Array String) (base : ThemeRecipe := ideil) :
@@ -1253,9 +1253,9 @@ def ThemeChoice.specIn : ThemeChoice → ThemeMode → ThemeSpec
   | .recipe r, m => r.derive m
 
 /-- The rule to follow the macOS appearance (the `window.autoDetectColorScheme` of VS Code). It
-tells if the rule is on, and gives the theme for each appearance
-(`workbench.preferredDarkColorTheme` and `workbench.preferredLightColorTheme`, Dark 2026 and Light
-2026 until the user picks one). -/
+tells if the rule is on, and gives the theme for each appearance. These are
+`workbench.preferredDarkColorTheme` and `workbench.preferredLightColorTheme`, Dark 2026 and Light
+2026 until the user picks one. -/
 structure ThemeFollow where
   /-- The theme follows the appearance of the system. -/
   on : Bool := false
@@ -1293,7 +1293,8 @@ def ofRecipe (f : ThemeFollow) : Bool :=
   (f.dark matches .recipe _) || (f.light matches .recipe _)
 
 /-- The themes by which a choice is remembered in the settings (`preferredDarkColorTheme`,
-`preferredLightColorTheme`), by name: the presets of the Color Theme list as the GUI shows them. -/
+`preferredLightColorTheme`), by name. These are the presets of the Color Theme list as the GUI shows
+them. -/
 def named : Array ThemeSpec :=
   #[.dark2026, .darkModern, .darkPlusGui, .dark16, .light, .light2026, ThemeSpec.ideilDark,
     ThemeSpec.ideilLight]
@@ -1335,8 +1336,8 @@ structure Work where
   /-- The recipe after the work (made a pair, following or not), in the mode in which it was shown.
   -/
   recipe : ThemeRecipe
-  /-- When the shown theme changes: the recipe from which the name of the edited theme is made, the
-  shown recipe, and its spec and environment, derived whole. -/
+  /-- When the shown theme changes: the recipe from which the name of the edited theme is made, and
+  the shown recipe. Also its spec and environment, derived whole. -/
   shown? : Option (ThemeRecipe × ThemeRecipe × ThemeSpec × Env) := none
 deriving Repr, BEq, Inhabited
 

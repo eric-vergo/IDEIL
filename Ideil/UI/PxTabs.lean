@@ -481,8 +481,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (ss : Array Strip :
     return (s.cols, s.rows)
   none
 
-/-- The command that a press on a group action stands for. This is `splitEditor`, or for `more`, the
-tab menu of the active tab of the group, as a right press of the shell on its cell. -/
+/-- The command that a press on a group action stands for. This is `splitEditor`. For `more`, it is
+the tab menu of the active tab of the group, as a right press of the shell on its cell. -/
 def actionAt? (s : State) (x y : Nat) (l : Layout := layout s) (ss : Array Strip := strips s l) :
     Option (Sum Command (Nat × Nat)) := do
   let st ← ss.find? (·.rect.contains x y)

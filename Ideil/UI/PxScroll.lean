@@ -27,10 +27,10 @@ The thumbs are the thumbs of the reducer (`State.scrollThumbs`, in rows). A poin
 slider stands for the track cell of its row (`cellAt?`). Thus the cell rules (drag, page by page)
 apply.
 
-**Sashes**: the gap between the side bar and the editor card (the 4 point sash of VS Code) stands
-for the border cell of the side bar. A drag there resizes the side bar. When dragged, or under the
-pointer, the sash shows `sash.hoverBorder` 4 points wide. VS Code delays the hover highlight by 300
-ms, but IDEiL shows it at once. The sash of the panel is in `PxPanel`. The infoview and split
+**Sashes**: the gap between the side bar and the editor card stands for the border cell of the side
+bar. This is the 4 point sash of VS Code. A drag there resizes the side bar. When dragged, or under
+the pointer, the sash shows `sash.hoverBorder` 4 points wide. VS Code delays the hover highlight by
+300 ms, but IDEiL shows it at once. The sash of the panel is in `PxPanel`. The infoview and split
 borders keep their cell rules (their lines are the decorations, in points).
 -/
 
@@ -65,9 +65,9 @@ def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : 
   | _ => (p.cellPt (ts.map fun t => { t with dy := 0 }) r.x (r.y + k)).2
 
 /-- The deepest position of the infoview with pixel chrome, as
-`(row, hundredths of a point into it)`. At that position, the last row is at the bottom of its body
-(the points under the whole rows, the `tail` of the tile), as its wheel ends
-(`Infoview.scrollByPt`). -/
+`(row, hundredths of a point into it)`. At that position, the last row is at the bottom of its body,
+as its wheel ends (`Infoview.scrollByPt`). The body includes the points under the whole rows, the
+`tail` of the tile. -/
 def infoDeepest (s : State) (p : PxLayout) : Nat × Nat :=
   let st := s.infoState
   let u := s.rowHund
@@ -154,7 +154,7 @@ def thumbY (s : State) (l : Layout) (pane : Layout.ScrollPane) (trackH thumbH : 
   let (pos, mx) ← position? s l pane
   return pos * (trackH - min trackH thumbH) / mx
 
-/-- The position whose thumb is drawn `t` points below the top of the track, when the thumb moves in
+/-- The position whose thumb is drawn `t` points below the top of the track. The thumb moves in
 `room` points over positions up to `mx`. This is the smallest position drawn there (`thumbY` rounds
 down). Thus the drawn thumb is exactly at `t` when `mx ≥ room`. The value is clamped to the track.
 -/
@@ -484,8 +484,8 @@ def shownPanes (s : State) (l : Layout := layout s) : Array Layout.ScrollPane :=
 
 /-- The scroll shadow of the editor, when its text is scrolled down. This is the
 `.scroll-decoration` of VS Code: `scrollbar.shadow`, inset 6 points under the top edge of the
-editor. It has a 1 point line in the color along the top of the gutter and the text, and the soft
-shadow under it, cut to the editor. Empty at the top of the file, and for a tab that is not text. -/
+editor. It has a 1 point line in the color along the top of the gutter and the text. The soft shadow
+is under it, cut to the editor. Empty at the top of the file, and for a tab that is not text. -/
 def shadowOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if s.cur.kind != .text || (s.scrollLine == 0 && s.cur.scrollSub == 0) then return #[]
@@ -496,10 +496,10 @@ def shadowOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let c := s.theme.fgOr .scrollbarShadow (.rgb 0 0 0)
   return #[.clip x y w 6, .shadow x (y - min y 6) w 6 c 0 6, .unclip, .rect x y w 1 c]
 
-/-- The painter of the scrollbars and sashes, in points: the scroll shadow, the shown sliders, and
-the sash of the side bar when it is dragged or hovered. A slider that is no longer shown fades out,
-as in VS Code (`.monaco-scrollable-element > .invisible.fade { transition: opacity .8s linear }`).
--/
+/-- The painter of the scrollbars and sashes, in points. It draws the scroll shadow, the shown
+sliders, and the sash of the side bar when it is dragged or hovered. A slider that is no longer
+shown fades out, as in VS Code
+(`.monaco-scrollable-element > .invisible.fade { transition: opacity .8s linear }`). -/
 
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]

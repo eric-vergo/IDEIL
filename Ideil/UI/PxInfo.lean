@@ -65,8 +65,9 @@ def geo? (s : State) (l : Layout := layout s) :
             (cpPause, (⟨r - min r 30, by0, 22, 22⟩ : PxRect), inf.x + 1 + bx + 2, inf.y)]
   return (strip, tab, bs)
 
-/-- The painter of the header of the infoview, in points: the strip, the active tab with its label,
-the position and the update state, and the pin and pause buttons. Empty without an infoview. -/
+/-- The painter of the header of the infoview, in points. It draws the strip, the active tab with
+its label, the position and the update state, and the pin and pause buttons. Empty without an
+infoview. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some (strip, tab, bs) := geo? s l | return #[]
   let m := s.uiMetrics

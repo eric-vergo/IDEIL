@@ -122,9 +122,9 @@ def blueprintBadge? (s : State) : Option (String × Bool) :=
   | .unknown => if s.blueprint.detected then some ("?", false) else none
   | .fresh | .building => none
 
-/-- The painter of the activity bar, in points: the icon of each item (the active item on its
-rounded square), the Source Control badge and the Blueprint badge (`blueprintBadge?`). Empty without
-an activity bar. -/
+/-- The painter of the activity bar, in points. It draws the icon of each item (the active item on
+its rounded square), the Source Control badge and the Blueprint badge (`blueprintBadge?`). Empty
+without an activity bar. -/
 def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   if !m.icons then return #[]
@@ -230,7 +230,7 @@ def treeSub (s : State) : Nat :=
   if s.pxGeom.isNone || s.treeInline?.isSome then 0 else s.tree.scrollSub
 
 /-- The shown rows `r0` to `r0 + count - 1` of the tree (0 is the first shown row), as
-`FileTree.draw` shows them, with the inline name input on its row. -/
+`FileTree.draw` shows them. The inline name input is on its row. -/
 def treeRowsFrom (s : State) (r0 count : Nat) : Array Row := Id.run do
   let th := s.theme
   let t := s.tree
@@ -467,9 +467,9 @@ def outlineRowAt? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) (x 
 /-- The slider thumb of the OUTLINE section, as the Outline view of VS Code has one. It is 8 points
 wide at the right edge of the side bar card, over the rows of the section, and at least 20 high.
 
-The thumb is at the exact share of the position of the section in points (its first row and the part
-of that row scrolled out). Thus it follows the part of a row. The value is `none` when all symbol
-rows fit or the section is folded. -/
+The thumb is at the exact share of the position of the section in points. The position is its first
+row and the part of that row scrolled out. Thus it follows the part of a row. The value is `none`
+when all symbol rows fit or the section is folded. -/
 def outlineThumb? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Option PxRect := do
   let orc := Chrome.outlineRect s l
   if orc.h < 2 || !s.outlineOpen then none
@@ -886,9 +886,9 @@ inductive Act
   | pressCell (col row : Nat)
 deriving Repr, BEq, Inhabited
 
-/-- The action of a press at point (`x`, `y`) on the activity bar or on the title of the side bar,
-or `none` in other places. `gitPt` is the point of the branch item of the status bar, if it is
-shown. -/
+/-- The action of a press at point (`x`, `y`) on the activity bar or on the title of the side bar.
+The value is `none` in other places. `gitPt` is the point of the branch item of the status bar, if
+it is shown. -/
 def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout := layout s) :
     Option Act := do
   let p ← l.px

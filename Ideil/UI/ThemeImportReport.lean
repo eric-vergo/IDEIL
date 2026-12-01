@@ -13,12 +13,12 @@ is the import that the theme designer shows in its preview before it is accepted
 
 The counts:
 
-* Keys read: the entries of the `colors` of the theme that the slot mapping used, and the
+* Keys read: the entries of the `colors` of the theme that the slot mapping used. Also the
   `tokenColors` rules that gave a color to a token slot. Also the entries of an `ideil` section (a
   theme that IDEiL exported).
 * Keys ignored: each other entry of those three, and the entries of `semanticTokenColors`. An entry
-  is ignored when the mapping does not use its key, when its value is not a color, or when the
-  scopes of no slot match its rule.
+  is ignored when the mapping does not use its key, or when its value is not a color. It is also
+  ignored when the scopes of no slot match its rule.
 * Slots set: the slots that got a color from the file.
 * Slots left at default: the other slots, which keep the default color (the own colors of the
   terminal in the terminal).

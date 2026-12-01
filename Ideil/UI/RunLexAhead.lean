@@ -12,8 +12,8 @@ import Ideil.UI.State.Record
 # Ask for the catch-up of the lexer and use it
 
 The reducer side of `Ideil.UI.LexAhead`. After a frame that showed lines from a guess
-(`HighlightCache.wants`), the shell asks for the catch-up of that tab (`kick`, which the shared loop
-calls immediately after `prepareFrame`). Each tab has one task at a time.
+(`HighlightCache.wants`), the shell asks for the catch-up of that tab (`kick`). The shared loop
+calls `kick` immediately after `prepareFrame`. Each tab has one task at a time.
 
 The tab that asked for the answer (`AppMsg.lexAhead`) takes it, by the job number (`State.nextJob`,
 which is never given two times). The tab uses the answer when it is for the text of the tab
@@ -81,8 +81,8 @@ def answerDoc (now job : Nat) (a : LexAhead.Answer) (d : EditorDoc) : EditorDoc 
 the tab that waits for its job, whatever its path is now (`answerDoc`).
 
 A job number is never given two times. Thus a tab that was closed and opened again under the same
-path counts its versions from 0 again, but never takes the answer for the closed text. A tab saved
-under another name during its job still takes its own answer. There the answer is removed or
+path counts its versions from 0 again. But it never takes the answer for the closed text. A tab
+saved under another name during its job still takes its own answer. There the answer is removed or
 rebased, so the next job can start at once. An answer that nothing waits for is removed. -/
 def answer (s : State) (_path : System.FilePath) (a : LexAhead.Answer) : State × Array Cmd :=
   let waits (d : EditorDoc) := (d.lexAhead?.map (·.1)) == some a.job

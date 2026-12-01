@@ -25,8 +25,8 @@ A report has one `Group` for each kind of file, in this order:
 6. the terminal editor next to the app;
 7. the signature.
 
-Each group tells if it matches, how many files it covers, and, when it is different, its first
-problem (a path and what is wrong with it). `Report.text` lists each problem.
+Each group tells if it matches, and how many files it covers. When it is different, it tells its
+first problem (a path and what is wrong with it). `Report.text` lists each problem.
 
 The report says what the check can show (`scopeLine`): damage, and changes by anyone who does not
 sign the app again. It cannot show a change by someone who can sign the app again, because the
@@ -244,10 +244,10 @@ def lines (r : Report) (w : Nat := 76) : Array String := Id.run do
         out := out.push ("  first: " ++ clip s!"{p}{more}" (w - min w 9))
   return out.push "" ++ wrap scopeLine w ++ wrap runtimeLine w ++ wrap manualLine w
 
-/-- The whole report as text (`ideil --verify-build`): the verdict, the app and its identity, each
-group with each problem that it kept, what a match shows, and the runtime line. Each line is safe
-for a terminal (`safeLine`), because the paths, the path of the app and the identity come from
-outside. -/
+/-- The whole report as text (`ideil --verify-build`): the verdict, the app and its identity, and
+each group with each problem that it kept. Then what a match shows, and the runtime line. Each line
+is safe for a terminal (`safeLine`), because the paths, the path of the app and the identity come
+from outside. -/
 def text (r : Report) : String := Id.run do
   let mut out := #[r.headline]
   if !r.app.isEmpty then out := out.push s!"App: {r.app}"

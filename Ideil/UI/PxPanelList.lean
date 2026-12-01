@@ -14,8 +14,8 @@ import Ideil.UI.Search
 row component (`list.*` colors, the selection with the focus outline, the hover):
 
 - Search and References, as the search view and references tree of VS Code. A file row is above its
-  match rows. The file row has a chevron, the icon of the file, its name, the folder dim, and the
-  match count as a badge at the right. The match rows are indented. They show the text of the line
+  match rows. The file row has a chevron, the icon of the file, its name and the folder dim. The
+  match count is a badge at the right. The match rows are indented. They show the text of the line
   in the UI font, with the match on `editor.findMatchHighlightBackground`, and the line number dim
   at the right.
 - Sorries and Audit, as flat rows. The first glyph (`?` `○` `✓` `✗`) is a codicon (warning,
@@ -349,9 +349,9 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Na
   | none => return (s.cols, s.rows)
 
 /-- The twistie of a file row (the 22 points from its left edge) toggles its collapse. A press on a
-match row that the cell body does not show (because of collapsed files above it) first scrolls the
-cell list to it. Thus the press goes to its cell. The GUI shell takes the events
-(`IdeilGui.Loop.pxEvents`). -/
+match row that the cell body does not show first scrolls the cell list to it. The cell body does not
+show it because of collapsed files above it. Thus the press goes to its cell. The GUI shell takes
+the events (`IdeilGui.Loop.pxEvents`). -/
 def twistieEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   ms.foldl (init := (s, #[])) fun (s, out) m =>
     match m.pt, (layout s).px with

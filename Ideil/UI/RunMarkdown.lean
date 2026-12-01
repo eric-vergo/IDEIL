@@ -17,10 +17,10 @@ import Ideil.Core.Url
   engine and no git marks. With `side`, the tab is in the other editor group (`openInOtherGroup`),
   or in this group when the window is too narrow for a split.
 * `refreshPreviews` (an `update` hook after `RunChrome.kick`): a preview whose source tab has a new
-  `editGen` renders again `debounceMs` after the edit (on the tick that passes `md.dueAt`). It also
-  renders at once when it opens, and when the width of the text area changed (resize, sidebar, tab
-  switch). The text of the rows is the buffer of the tab, so Up, Down, PgDn, Home, End, the wheel
-  and `Ln` work as usual.
+  `editGen` renders again `debounceMs` after the edit. This occurs on the tick that passes
+  `md.dueAt`. It also renders at once when it opens, and when the width of the text area changed
+  (resize, sidebar, tab switch). The text of the rows is the buffer of the tab, so Up, Down, PgDn,
+  Home, End, the wheel and `Ln` work as usual.
 * Row 0 of the editor area is the toolbar `Preview: name  [Edit source] [Open to the side]`
   (`buttons`). The rows below are `Infoview.layoutLines md.rows width` from `scrollLine`.
 * Keys (`mdKey`): Esc closes the tab. Enter on a heading row folds or unfolds it. Enter on a row
@@ -83,9 +83,9 @@ def rowAt (s : State) (l : Layout) (row : Nat) : Option Nat :=
   let i := s.scrollLine + (row - l.text.y - 1)
   if i < s.buf.lineCount then some i else none
 
-/-- The wrapped rows of a preview tab at `width` cells. These are the rows that its render made
-(`md.built`, the layout cache of the preview for each document), when they are for these lines and
-this width. Otherwise, they are laid out now. -/
+/-- The wrapped rows of a preview tab at `width` cells. These are the rows that its render made,
+when they are for these lines and this width. `md.built` is the layout cache of the preview for each
+document. Otherwise, they are laid out now. -/
 def layoutAt (d : EditorDoc) (width : Nat) : Infoview.Built :=
   if width == d.md.width && samePtr d.md.layFor d.md.rows then d.md.built
   else Infoview.layoutLines d.md.rows width

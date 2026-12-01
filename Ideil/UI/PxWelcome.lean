@@ -52,8 +52,8 @@ pixels at 2× and 1×, so the mipmapped picture stays sharp. -/
 def logoPt : Nat := 64
 /-- The transparent margin of the icon of the logo (100 of 1024: 6 points). -/
 def logoPad : Nat := 6
-/-- How far the title and the rows under it move down for the logo (points): the 52 points of the
-tile and a 16 point gap. -/
+/-- How far the title and the rows under it move down for the logo (points). This is the 52 points
+of the tile and a 16 point gap. -/
 def logoShift : Nat := Welcome.logoShiftPt
 /-- The narrowest page that shows the logo (points). -/
 def logoMinW : Nat := 240
@@ -138,8 +138,8 @@ def iconOf : Command → Nat
   | _ => Codicon.cp "new-file"
 
 /-- The painter of the Welcome page, in points. It draws the logo above the title, the title and
-subtitle, the headings, and the action and recent rows with their icons and the focused row. Empty
-when the page is not shown. -/
+subtitle and the headings. It also draws the action and recent rows with their icons, and the
+focused row. Empty when the page is not shown. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some r := area? s l | return #[]
   let m := s.uiMetrics

@@ -30,14 +30,14 @@ The rows of a table (`Dialog.stops`, the groups of Verify This Build) are cut in
 measured columns. Thus they line up in the proportional font. The last cell of a row wraps inside
 its column.
 
-The box grows with the body, up to the height of the window less `margin` above and below, as the
-dialog of VS Code grows with its message. A body that is taller than that shows as many lines as
-fit. It scrolls with the wheel (`Dialog.scroll`, clamped to `scrollMax`), and draws a slider at its
-right edge.
+The box grows with the body, up to the height of the window less `margin` above and below. The
+dialog of VS Code also grows with its message. A body that is taller than that shows as many lines
+as fit. It scrolls with the wheel (`Dialog.scroll`, clamped to `scrollMax`), and draws a slider at
+its right edge.
 
 **Messages**: the message line of the reducer (`State.message`) becomes a notification toast at the
-bottom right. It follows the toasts of VS Code: 450 wide, 7 in from the right above the status bar,
-`notifications.background`, its border, radius 8 and the shadow.
+bottom right. It follows the toasts of VS Code: 450 wide, 7 in from the right, above the status bar.
+It has `notifications.background`, its border, radius 8 and the shadow.
 
 * The toast shows the severity icon and the text, wrapped onto as many lines as fit above the status
   bar.
@@ -69,8 +69,8 @@ def colGap : Nat := 12
 /-- The room that the box keeps from the top and bottom edges of the window, in points. -/
 def margin : Nat := 20
 
-/-- The height of the box without its body, in points: the top padding, the title, the room above
-the buttons, the buttons and the bottom padding. -/
+/-- The height of the box without its body, in points. This is the top padding, the title, the room
+above the buttons, the buttons and the bottom padding. -/
 def chromeH : Nat := 20 + 18 + 20 + 26 + 20
 
 /-- The smallest width of the last column of a table, in points. A narrower column will wrap each

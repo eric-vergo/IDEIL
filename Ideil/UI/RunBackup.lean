@@ -27,9 +27,9 @@ is on disk now (`RestoreItem`):
   the text of the file.
 * The notice of the tab (`EditorDoc.restored`, `restoreNotice`) tells when the copy was written. It
   also tells if the file changed on disk after that, or is gone.
-* If the file changed on disk, the tab keeps the text of the copy and the modification time of the
-  file when the copy was made. Thus a save asks before it overwrites the newer file, as VS Code
-  reports the conflict on save. If the file is gone, a save writes it again.
+* If the file changed on disk, the tab keeps the text of the copy. It also keeps the modification
+  time of the file when the copy was made. Thus a save asks before it overwrites the newer file, as
+  VS Code reports the conflict on save. If the file is gone, a save writes it again.
 * A tab that already shows the file or name with unsaved changes keeps them, because it is the own
   buffer of this session.
 * The copy of the scratchpad fills its input line when that line is empty.
@@ -39,13 +39,13 @@ revert, a close of the tab, or a quit that discards removes them.
 
 **Quit** (`State.quitAsks`, `State.quitCommand` in `Ideil/UI/RunCore.lean`):
 
-* When IDEiL can write copies (`backupsOn`, which the shell keeps current), a quit asks only when
-  the setting `askToSaveOnQuit` is on, or a command runs in the terminal. Otherwise, it quits and
-  keeps the copies (`quitKeeps`).
+* When IDEiL can write copies (`backupsOn`, which the shell keeps current), a quit asks only in two
+  cases. The setting `askToSaveOnQuit` is on, or a command runs in the terminal. Otherwise, it quits
+  and keeps the copies (`quitKeeps`).
 * The shell then writes the copy of each unsaved buffer, waits for the writes, and reads each copy
   back. A tab whose current text is in no such copy stops the quit. The causes are a failed write, a
-  name that cannot name a copy, a text that is too large, or a file that IDEiL did not read. The
-  quit dialog names those tabs (`State.uncopiedQuit`; `quitKeeping` of the shell).
+  name that cannot name a copy, a text that is too large, or an unread file. The quit dialog names
+  those tabs (`State.uncopiedQuit`; `quitKeeping` of the shell).
 * When IDEiL cannot write copies (no recovery folder, `IDEIL_RECOVERY=off`, a folder that IDEiL
   cannot write), the quit asks about the unsaved buffers.
 
@@ -87,8 +87,8 @@ def restoreTarget (s : State) (b : Backup) (d : EditorDoc) : Bool :=
   | .untitled => d.untitled && d.doc.path.toString == b.path
   | .scratch => false
 
-/-- The tab that a copy opens when no tab shows it. This is the file as it is on disk now (empty,
-with that path, when it is gone), or an untitled tab of the name of the copy.
+/-- The tab that a copy opens when no tab shows it. This is the file as it is on disk now, or an
+untitled tab of the name of the copy. When the file is gone, the tab is empty, with that path.
 
 A file that is on disk but is no longer text (`disk` none, `diskMtime` some) gives an empty tab.
 That tab knows that the file exists, and has no modification time of it. Thus a save always asks

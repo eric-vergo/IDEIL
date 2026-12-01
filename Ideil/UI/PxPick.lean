@@ -150,7 +150,7 @@ def macKeys (keys : String) : String :=
   String.join mods ++ String.join (cs.toList.filter (!mods.contains ·))
 
 /-- The key caps of `keys` (`.monaco-keybinding-key` of VS Code), right-aligned at `right` in a 22
-point row at `y`: the ops and the left edge of the caps. -/
+point row at `y`. The value is the ops and the left edge of the caps. -/
 def keyCapOps (s : State) (keys : String) (right y : Nat) (sel : Bool) :
     Array ChromeOp × Nat := Id.run do
   let m := s.uiMetrics
@@ -378,8 +378,9 @@ def cellAt? (s : State) (x y : Nat) (other : Option (Nat × Nat)) (l : Layout :=
     return (if onClose then g.closeCol else g.x0 + 1, g.firstItem + min k (g.nRows - min g.nRows 1))
   | none => return (g.x0 + 1, g.box.y)
 
-/-- A point is on the row that the list shows in part under its last whole row, when the list is
-scrolled by part of a row. Then the event stands for the row after the cell that `cellAt?` gives. -/
+/-- A point is on the row that the list shows in part under its last whole row. This applies when
+the list is scrolled by part of a row. Then the event stands for the row after the cell that
+`cellAt?` gives. -/
 def nextRow? (s : State) (x y : Nat) (l : Layout := layout s) (G? : Option Geo := geo? s l) :
     Bool :=
   match G? with

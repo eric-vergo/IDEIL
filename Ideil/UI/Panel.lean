@@ -130,8 +130,8 @@ structure PanelState where
   when the selection is outside it. A change of the selection clears this flag (`select`). -/
   listWheel : Bool := false
   /-- (GUI) The view that the wheel set with pixel chrome. This is the tab, its first shown row, and
-  the points of that row scrolled out above the list (less than the row height of 22 points). It is
-  read when `listWheel` is true for that tab (`PxPanelList.view?`). -/
+  the points of that row scrolled out above the list. These points are less than the row height of
+  22 points. It is read when `listWheel` is true for that tab (`PxPanelList.view?`). -/
   listView : Option (PanelTab × Nat × Nat) := none
 deriving Repr, Inhabited
 

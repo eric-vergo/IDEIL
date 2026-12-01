@@ -21,13 +21,13 @@ This module is the only place that knows how cells and points meet:
 
 - `tiles s`: the tiles of the layout (each overlay has its pixel widget, so no overlay is a tile);
 - `cellPt`, `rectPt`: a cell (rectangle) of the grid → window points;
-- `gridFor s g`: the grid (cols, rows) that the point layout derives for the window `g`; and
-  `sized s w h`: the state laid out in a window of `w × h` points;
+- `gridFor s g`: the grid (cols, rows) that the point layout derives for the window `g`;
+- `sized s w h`: the state laid out in a window of `w × h` points;
 - `screen s scr`: the composed frame of the `scr` of `render`, with other composed frames (`Embed`)
   placed in it.
 
-The other way, from a window point to the grid cell for which a mouse event there stands, is the hit
-map of the frame (`Ideil/UI/VM/Hit.lean`).
+The other way is the hit map of the frame (`Ideil/UI/VM/Hit.lean`). It goes from a window point to
+the grid cell for which a mouse event there stands.
 -/
 
 namespace Ideil.UI
@@ -267,8 +267,8 @@ def partCaret? (s : State) (p : PxLayout) (ts : Array PxTile) (cur : Option (Nat
   let color := match (s.theme.get .cursor).fg with | .default => .rgb 0xFF 0xC8 0x00 | c => c
   return #[.clip r.x r.y r.w r.h, .rect x y 2 (p.geom.cellH / 100) color, .unclip]
 
-/-- The ops of a frame under its tiles and over them, split at its `.tiles` marker (all over,
-without a marker, as the GUI draws them). -/
+/-- The ops of a frame under its tiles and over them, split at its `.tiles` marker. Without a
+marker, all are over, as the GUI draws them. -/
 def opRuns (scr : Screen) : Array ChromeOp × Array ChromeOp :=
   match scr.chrome.findIdx? (· == .tiles) with
   | some i => (scr.chrome.extract 0 i, scr.chrome.extract (i + 1) scr.chrome.size)
@@ -283,9 +283,9 @@ def rebase (r : Rect) : ChromeOp → ChromeOp
   | op => op
 
 /-- A run of the ops of `e`, moved to the origin of the preview rectangle (`ChromeOp.translate`,
-each constructor) and clipped to it (none for an empty run). Its canvas blocks are moved to the host
-cell rectangle `r` (`rebase`). The GUI replays the ops under and over the tiles as two passes, each
-with its own clip stack, so a run never spans the marker. -/
+each constructor). It is clipped to that rectangle (none for an empty run). Its canvas blocks are
+moved to the host cell rectangle `r` (`rebase`). The GUI replays the ops under and over the tiles as
+two passes, each with its own clip stack. Thus a run never spans the marker. -/
 def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
   if ops.isEmpty then #[] else
     #[.clip e.x e.y e.w e.h] ++
@@ -295,10 +295,10 @@ def clipRun (e : Embed) (r : Rect) (ops : Array ChromeOp) : Array ChromeOp :=
 
 * moved by `(e.x, e.y)`;
 * their cells moved to `(r.x, r.y)`, and cut to the host cell rectangle `r`;
-* with the cell size of the host (`cellW`, `cellH` in hundredths of a point; 0 means not cut), cut
-  to the cells that start inside the points of the embed. The grid of a scene can be wider than the
-  points at which it is composed. Otherwise, a tile of it will go past the embed, over what is next
-  to it.
+* cut to the cells that start inside the points of the embed, with the cell size of the host
+  (`cellW`, `cellH` in hundredths of a point; 0 means not cut). The grid of a scene can be wider
+  than the points at which it is composed. Otherwise, a tile of it will go past the embed, over what
+  is next to it.
 
 A frame without tiles is one tile of its whole grid at (0, 0). -/
 def embedTiles (e : Embed) (r : Rect) (cellW cellH : Nat := 0) : Array Nat := Id.run do
@@ -395,7 +395,7 @@ def poolMax : Nat := 16777216
 def storeUse (ops : Array ChromeOp) : Nat := ops.foldl (fun n op => n + op.storeEntries) 0
 
 /-- The ops of the formulas in order, each formula whole, when they fit in `room` entries of the op
-store, and the number of formulas left out. Content gives way, so the chrome drawn after the
+store. Also the number of formulas left out. Content gives way, so the chrome drawn after the
 formulas always gets to the store. -/
 def formulaRun (ofs : Array (Array ChromeOp)) (room : Nat) : Array ChromeOp × Nat := Id.run do
   let mut out : Array ChromeOp := #[]
@@ -421,9 +421,9 @@ frame has these parts:
   the overlays and the caret;
 * the images and the cursor at their points.
 
-The frame fits the op store of the GUI (`opMax`). If the ops of the formulas will fill it, the
-formulas after the room that all other items leave are left out (`formulaRun`, counted in
-`Screen.formulasCut`), never the chrome.
+The frame fits the op store of the GUI (`opMax`). The ops of the formulas can fill it. Then the
+formulas after the room that all other items leave are left out, never the chrome (`formulaRun`,
+counted in `Screen.formulasCut`).
 
 Each of `embeds` (none by default, which leaves the frame as it is) is placed in it:
 
@@ -434,7 +434,7 @@ Each of `embeds` (none by default, which leaves the frame as it is) is placed in
   immediately after it. Each run is clipped to the preview rectangle (`clipRun`).
 
 The pixel elements, decorations, borders, overlays and caret of the host stay over it. Only the
-cells, tiles and chrome of an embed are taken: a composed frame has its decorations as ops, and a
+cells, tiles and chrome of an embed are taken. A composed frame has its decorations as ops, and a
 preview has no images, web views or cursor. -/
 def screen (s : State) (scr : Screen) (l : Layout := layout s) (embeds : Array Embed := #[]) :
     Screen := Id.run do

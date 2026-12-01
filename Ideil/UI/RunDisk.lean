@@ -14,15 +14,15 @@ An edit made outside IDEiL (another editor, `git checkout`, the integrated termi
 open tabs. Thus the Comparator audit and the diff view never certify stale text. This is the rule:
 
 * IDEiL compares each open tab with the disk every `pollMs`, also when the tab is not shown. A tab
-  that is not shown must not keep a mark for text that is no longer the text of the file, and a
+  that is not shown must not keep a mark for text that is no longer the text of the file. Also, a
   terminal gets no focus events. IDEiL also compares at once in these cases: the window gets the
   focus again, the active tab changes, F5 or "Sidebar: Refresh", and before a diff or an audit. The
   command is `Cmd.checkDisk`, which the shell runs (`Ideil.Rt.IO.observe` examines the files).
 * A text tab can find that its path no longer holds the file that it recorded at the load or last
-  save (`Document.recorded`: the modification time, device, inode and size). It can also find a file
-  where it recorded none (it was opened on a missing path, or saw its file go). When the tab is
-  unmodified, IDEiL **reloads** it. The cursor and scroll stay where the new text allows, the undo
-  history is removed, and the engine runs again.
+  save. The record (`Document.recorded`) is the modification time, device, inode and size. It can
+  also find a file where it recorded none (it was opened on a missing path, or saw its file go).
+  When the tab is unmodified, IDEiL **reloads** it. The cursor and scroll stay where the new text
+  allows, the undo history is removed, and the engine runs again.
 * A **modified** tab gets the one-line notice
   `<name>: file changed on disk (Revert File to reload)`, one time for each disk change.
   `File: Revert File` reloads it, and removes the changes. Its next save asks (Overwrite, Revert or
@@ -36,7 +36,7 @@ open tabs. Thus the Comparator audit and the diff view never certify stale text.
   Thus nothing says of it that a saved version was checked.
 
 IDEiL does not see a file that another file replaced, if the new file has the same modification time
-to the nanosecond, the same size and the same inode.
+to the nanosecond. The size and the inode must also be the same.
 
 `decide`, `reloadDoc` and `failedDoc` are pure. `App.checkDisk` examines and reads the files.
 

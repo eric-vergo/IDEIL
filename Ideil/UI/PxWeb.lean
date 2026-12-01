@@ -20,7 +20,8 @@ This module draws the row as the Simple Browser of VS Code draws its bar:
 * the actions as 12 point labels with their codicons.
 
 Each item is drawn inside its own cells, so a press goes to the cell rules (`RunWebTab.buttonAt`)
-through the tile mapping. ◀ and ▶ are dimmed without history (`WebTab.canBack`, `canForward`).
+through the tile mapping.
+◀ and ▶ are dimmed without history (`WebTab.canBack`, `canForward`).
 
 Each item is a named target (`targets`): `web:back`, `web:forward`, `web:reload`, `web:url`,
 `web:lean`, `web:browser` and `web:detach`. The targets of the other group have a `2:` prefix

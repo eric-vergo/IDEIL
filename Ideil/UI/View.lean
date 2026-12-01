@@ -51,9 +51,9 @@ open Ideil.Core Ideil.Term
 
 open Ideil.Core.Text (padLeft oneLine)
 
-/-- The lines of the tab bar `r`: its bottom line, split around the active tab, which is lifted (a
-box with rounded top corners and an accent line on top). This is separate from `decorations`, so
-that the other group of the split editor gets its own lines. -/
+/-- The lines of the tab bar `r`: its bottom line, split around the active tab, which is lifted. The
+active tab is a box with rounded top corners and an accent line on top. This is separate from
+`decorations`, so that the other group of the split editor gets its own lines. -/
 def tabDecos (s : State) (r : Rect) : Array Deco := Id.run do
   let th := s.theme
   let mut out : Array Deco := #[]
@@ -79,8 +79,8 @@ def tabDecos (s : State) (r : Rect) : Array Deco := Id.run do
 /-- The decorations of the GUI for `l` (the terminal gets none):
 
 * the border lines of the sidebar and of the infoview;
-* the bottom line of the tab bar, split around the active tab, which is lifted (a box with rounded
-  top corners and an accent line on top);
+* the bottom line of the tab bar, split around the active tab, which is lifted. The active tab is a
+  box with rounded top corners and an accent line on top.
 * the top edges of the panel and of the find bar.
 
 There are none under the help box or a modal overlay (prompt, popup, quick pick). The hover box and
@@ -182,9 +182,9 @@ the status row `status` (also drawn in points). -/
 def afterRows (y status n : Nat) : Array Nat := (#[y, status]).extract 0 n
 
 /-- `draw` applied to `scr`, which also writes canvas rows `y` to `y + n - 1` from column `x0` to
-`x1` (the rows after an area that shows rows in part). Those cells are taken out as `Screen.extra`
-entries at the canvas rows that `afterRows` names (filled with the colors of the editor). Then the
-rows are put back as they were. -/
+`x1`. These are the rows after an area that shows rows in part. Those cells are taken out as
+`Screen.extra` entries at the canvas rows that `afterRows` names (filled with the colors of the
+editor). Then the rows are put back as they were. -/
 def withRowsAfter (scr : Screen) (y n x0 x1 : Nat) (draw : Screen → Screen) : Screen := Id.run do
   if y + n > scr.rows then return draw scr
   let saved := (List.range n).map fun i => scr.cells.getD (y + i) #[]
@@ -356,7 +356,7 @@ def afterText? (s : State) (l : Layout) (others : Bool := true) :
   return (rows, scr.formulas, scr.decos)
 
 /-- The cell (row, column) of the caret on a row after the text area (`afterText?`). This applies
-when the tab of the focused group is scrolled by part of a row, and the line of the caret is the
+when the tab of the focused group is scrolled by part of a row. The line of the caret must be the
 line shown there. -/
 def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
   let n := s.textRowsAfter l
@@ -369,7 +369,7 @@ def afterTextCursor? (s : State) (l : Layout) : Option (Nat × Nat) := do
 
 /-- Draws the whole UI for a terminal of `cols × rows`. `layout` places each cell. In the GUI, the
 screen also carries `decorations`. An editor group scrolled by part of a row (pixel chrome) adds the
-row after its text (`afterText?`) as `Screen.extra`, with its formulas and decorations, and the
+row after its text (`afterText?`) as `Screen.extra`. It adds its formulas and decorations, and the
 caret there. -/
 def render (s : State) (cols rows : Nat) : Screen :=
   let s := { s with cols, rows }

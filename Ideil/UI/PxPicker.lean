@@ -62,8 +62,8 @@ def cellsAt (G : Geo) (c r n : Nat) : PxRect :=
   ⟨G.box.x + c * G.box.w / boxW, G.box.y + r * G.ch, (c + n) * G.box.w / boxW - c * G.box.w / boxW,
     G.ch⟩
 
-/-- The color picker, in points: shadow, box, title with the OK and Cancel actions, the hue strip,
-the swatches, the grid, the fields and the flags. Empty without a picker. -/
+/-- The color picker, in points. It has the shadow, box, title with the OK and Cancel actions, the
+hue strip, the swatches, the grid, the fields and the flags. Empty without a picker. -/
 def pickerOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some G := geo? s l | return #[]
   let th := s.theme

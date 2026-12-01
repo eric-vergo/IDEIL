@@ -7,9 +7,9 @@ import Ideil.UI.RunMenu
 /-!
 # The quick pick and the mouse
 
-`State.quickPickMouse` takes the mouse when a quick pick is open (the palette, quick open, go to
-symbol or line, Color Theme, Quick Fix, the input prompts). `Update.updateCore` calls it immediately
-after `menuMouse` of the context menu:
+`State.quickPickMouse` takes the mouse when a quick pick is open. This is the palette, quick open,
+go to symbol or line, Color Theme, Quick Fix, or the input prompts. `Update.updateCore` calls it
+immediately after `menuMouse` of the context menu:
 
 * A left press on an item row selects it and accepts it (`quickPickAccept`, the path of Enter). On
   the `×` cell of the row (`PickItem.closeAction`), it runs that action and keeps the pick open. On
@@ -19,8 +19,8 @@ after `menuMouse` of the context menu:
   this is the menu of the bar (`ContextMenu.forBar`). In the command palette, it is
   `ContextMenu.forPalette`. In other picks, the box takes the press.
 * The wheel scrolls the list through `State.wheelRows`. With pixel chrome, it scrolls by points
-  (`QuickPickState.scrollByPt`: the rows are drawn moved up by the part of a row, as in the list of
-  VS Code). In the terminal, it scrolls by rows (`QuickPickState.scrollBy`). The selection stays
+  (`QuickPickState.scrollByPt`). The rows are drawn moved up by the part of a row, as in the list of
+  VS Code. In the terminal, it scrolls by rows (`QuickPickState.scrollBy`). The selection stays
   where it is. The box takes drags, releases, motion and other presses inside it.
 * A press outside the box returns `none`. The caller replaces the state with `quickPickOutside` (the
   exact state of Esc), and handles the press as usual. Thus a click in the text places the cursor.

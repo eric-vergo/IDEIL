@@ -20,8 +20,8 @@ The key dispatch (`keyEvent`), in order:
 1. An open dialog takes each key, before the modes.
 2. The modes that capture keys (`confirmQuit`, `confirmClose`, the key reference `help`).
 3. `dispatchKey`: an open overlay (quick pick, context menu). Otherwise, the focused terminal
-   (`termKey`), the input of the focused scratchpad (`scratchKey`), the completion popup and hover
-   box (`navPopupKey`), and the find bar when it has the focus.
+   (`termKey`) and the input of the focused scratchpad (`scratchKey`). Then the completion popup and
+   hover box (`navPopupKey`), and the find bar when it has the focus.
 4. `commandKey`: a pending `Ctrl-K` chord; the keys of the special tabs (theme editor, image,
    Markdown preview, Welcome); the text keys of the macOS GUI (`macTextKey`); `KeyMap.lookup` for
    the focused pane → `Command.run`.
@@ -413,10 +413,10 @@ def keyEvent (s : State) (k : Key) (m : Mods := {}) : State × Array Cmd :=
   -- the find matches follow the edit; a pending abbreviation the key ended is dropped
   (s'.revealAfterKey s cmds |>.dropStaleAbbrev, cmds)
 
-/-- A menu-bar command. First these close: any open mode (key reference, close or quit prompt),
-overlay (palette, quick pick, prompt, popup), pending chord, and the hover and completion popups.
-Then `c` runs as its key does, with the same clean-up as `keyEvent`. The find bar stays (Find from
-the menu focuses it again). -/
+/-- A menu-bar command. First these close: any open mode (key reference, close or quit prompt) and
+overlay (palette, quick pick, prompt, popup). Also a pending chord, and the hover and completion
+popups. Then `c` runs as its key does, with the same clean-up as `keyEvent`. The find bar stays
+(Find from the menu focuses it again). -/
 def menuCommand (s : State) (c : Command) : State × Array Cmd :=
   s.recordThen c true fun s =>  -- the menu bar records the command (MRU)
   -- Quit chosen again while the quit prompt is up quits, as `Ctrl-Q` does there;

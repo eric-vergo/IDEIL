@@ -22,9 +22,9 @@ size and backing scale.
 
 ## Main definitions
 
-* `Entry`, `layout`: a formula laid out (`Laid`: the display list, the characters whose fallback
-  advance is still unknown, the ops at a size), or the error message of KaTeX. LeAnTeX rejects the
-  formulas that KaTeX rejects, with its messages.
+* `Entry`, `layout`: a formula laid out, or the error message of KaTeX. A `Laid` has the display
+  list, the characters whose fallback advance is still unknown, and the ops at a size. LeAnTeX
+  rejects the formulas that KaTeX rejects, with its messages.
 * `Advances`: the advances of characters that the faces of KaTeX do not have. They are measured in
   the font that draws them instead, as a browser lays them out with its fallback font.
 * `Sized`, `Laid.at`: the display list as ops from the baseline origin, at an em of `em` hundredths
@@ -38,8 +38,8 @@ size and backing scale.
 
 ## Implementation notes
 
-A length `v` of the display list (scaled points of the em of the formula, 1/655360 em) at an em of
-`E` hundredths of a point is `round (v · E / 655360)` hundredths.
+A length `v` of the display list is in scaled points of the em of the formula (1/655360 em). At an
+em of `E` hundredths of a point, it is `round (v · E / 655360)` hundredths.
 
 A path is filled at device pixels. Its rectangle, cut by its clip and snapped to whole device pixels
 as a browser snaps the box of an element, is the mask. The path keeps its exact sub-pixel place
@@ -108,8 +108,8 @@ deriving Inhabited
 structure Laid where
   /-- The display list. -/
   dl : LeAnTeX.DisplayList
-  /-- The (face name, character) of the glyphs that its faces do not have, and whose advance was not
-  in the `Advances` with which it was laid out. The stand-in of KaTeX was used. Each pair occurs one
+  /-- The (face name, character) of the glyphs that its faces do not have. Their advance was not in
+  the `Advances` with which it was laid out. The stand-in of KaTeX was used. Each pair occurs one
   time. -/
   missing : Array (String × Char) := #[]
   /-- The ops at the size they were last made for. -/
@@ -246,7 +246,7 @@ def lineStack (dl : LeAnTeX.DisplayList) : Array LeAnTeX.Line × Array LeAnTeX.E
   return (lines, dys)
 
 /-- The extent above the baseline of the first line and below the baseline of the last line, in
-scaled points of the em (the lines stacked as `lineStack` stacks them). -/
+scaled points of the em. The lines are stacked as `lineStack` stacks them. -/
 def stackExtent (dl : LeAnTeX.DisplayList) : LeAnTeX.Em × LeAnTeX.Em :=
   let (lines, dys) := lineStack dl
   match lines[0]?, lines.back?, dys.back? with
@@ -422,8 +422,8 @@ def Laid.at (l : Laid) (em dpi : Nat) : Sized := Id.run do
   return { em, dpi, width, ascent, descent, ops, masks, breaks, missing := l.missing }
 
 /-- The part of the ops of a formula (`z`) from `x0` to `x1` hundredths of a point (two of its
-`breaks`, or its ends). These are the ops placed in that stretch (a glyph or a mask by its left end,
-a rule by its middle), moved left by `x0`. -/
+`breaks`, or its ends). These are the ops placed in that stretch, moved left by `x0`. A glyph or a
+mask is placed by its left end, and a rule by its middle. -/
 def Sized.piece (z : Sized) (x0 x1 : Nat) : Array ChromeOp :=
   let x0 : Int := x0
   let x1 : Int := x1
@@ -450,7 +450,7 @@ def Laid.sizedAt (l : Laid) (em dpi : Nat) : Sized :=
   | none => l.at em dpi
 
 /-- The extent of `l` (height plus depth, the lines stacked) at an em of `em`, in hundredths of a
-point, as `Laid.at` gives it (its `ascent` plus `descent`). It makes no ops. It calculates some
+point. This is the `ascent` plus `descent` that `Laid.at` gives. It makes no ops. It calculates some
 numbers for each line, for any size for which its ops were made. -/
 def Laid.extent (l : Laid) (em : Nat) : Nat :=
   match l.sized with

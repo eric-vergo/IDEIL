@@ -71,8 +71,8 @@ def rowUnder (s : State) (col row : Nat) (next : Nat := 0) : Option Nat :=
 
 /-! ### Hover inside the goals -/
 
-/-- The goal span with a hover under screen cell `(col, row)`: its row (with the index of `render`),
-its `[c0, c1)` cell columns in the pane, and what it refers to. -/
+/-- The goal span with a hover under screen cell `(col, row)`. The value has its row (with the index
+of `render`), its `[c0, c1)` cell columns in the pane, and what it refers to. -/
 def spanUnder (s : State) (col row : Nat) (next : Nat := 0) :
     Option (Nat × Nat × Nat × SpanRef) := do
   let i ← rowUnder s col row next

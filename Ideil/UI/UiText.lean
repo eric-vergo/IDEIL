@@ -131,8 +131,8 @@ def lineBox (m : UiMetrics) (size weight : Nat := 400) : Nat :=
 for it. When no room is left next to it, the result is `""` (unlike the cell rule
 `Layout.ellipsize`).
 
-This is one pass over the start of the text, which the first character past `w` points ends (the
-kept part is the prefix of `Ideil.Core.Text.takeWithin`). Thus a row cut from a very long text reads
+This is one pass over the start of the text, which the first character past `w` points ends. The
+kept part is the prefix of `Ideil.Core.Text.takeWithin`. Thus a row cut from a very long text reads
 only what it shows. -/
 def ellipsize (m : UiMetrics) (size weight : Nat) (s : String) (w : Nat) : String := Id.run do
   let budget := w * 100 - min (w * 100) (m.advance size weight '…')

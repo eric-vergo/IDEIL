@@ -15,8 +15,8 @@ import Ideil.UI.Search
 
 The reducer side of `Ideil/UI/Find.lean`, `Ideil/UI/Panel.lean` and `Ideil/UI/Nav.lean`. It also has
 `RunPanel.handle`, the command handler that `Command.run` asks before `RunCore.handle`. This handler
-makes `nextDiag` and `prevDiag`: by diagnostic position, in a file without diagnostics the next
-build error, and in a diff tab the next change.
+makes `nextDiag` and `prevDiag`, by diagnostic position. In a file without diagnostics, they go to
+the next build error, and in a diff tab to the next change.
 
 - Find: `findOpen` (Ctrl-F; again, the replace row) and the keys of the bar (`findKey`, which
   `Update.dispatchKey` dispatches when the bar has the focus). `findRefresh` runs after each event,

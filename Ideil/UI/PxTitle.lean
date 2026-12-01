@@ -10,14 +10,14 @@ import Ideil.UI.VM.Types
 # The title bar (the command bar row) in pixels
 
 The custom title bar content of VS Code (`docs/design/chrome.md`, "Title bar") in the title row.
-With the unified title bar, the row starts after the traffic lights (`PxGeom.titleInset`), and a
-press on the row outside the controls drags the window (`noDrag`). The row has these items:
+With the unified title bar, the row starts after the traffic lights (`PxGeom.titleInset`). A press
+on the row outside the controls drags the window (`noDrag`). The row has these items:
 
 * At the left, the `≡` menu and ← → (Go Back and Go Forward, dim when there is nothing in that
   direction).
 * In the middle, the command center. It has the `commandBar` color (`toolbarHoverBg` under the
-  pointer), a `commandBarBorder` border, radius 6, and is 22 high, at most 38 % of the window and at
-  most 600. It shows the search icon and `file — workspace` in 12 points.
+  pointer), a `commandBarBorder` border and radius 6. It is 22 high, at most 38 % of the window and
+  at most 600. It shows the search icon and `file — workspace` in 12 points.
 * At the right, the layout toggles, when there is room next to the command center:
   `layout-sidebar-left`, `layout-panel`, and `layout-sidebar-right` for the infoview.
 
@@ -127,9 +127,9 @@ def centre (s : State) (l : Layout := layout s) : Option PxRect := do
   return ⟨(p.window.w - min p.window.w w) / 2, p.title.y + (p.title.h - min p.title.h 22) / 2, w,
     22⟩
 
-/-- The painter of the title bar, in points: the command center, and with icons the `≡` menu, the
-back and forward arrows and the layout toggles (`items`). Each has its hover background. Empty
-without a title bar. -/
+/-- The painter of the title bar, in points. It draws the command center, and with icons the `≡`
+menu, the back and forward arrows and the layout toggles (`items`). Each has its hover background.
+Empty without a title bar. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.title.isEmpty then return #[]

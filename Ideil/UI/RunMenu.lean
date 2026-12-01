@@ -48,8 +48,8 @@ namespace State
 
 /-- View: Toggle Status Bar Visibility. This shows or hides the status bar
 (`LayoutPrefs.statusBar`). The UI config saves the choice as `statusBarVisible`. The scroll stays
-where it was (clamped to the rows that the editor now has), as a layout change of VS Code leaves the
-scroll of the editor. When the status bar is hidden, each Lean tab shows its check state
+where it was (clamped to the rows that the editor now has). A layout change of VS Code also leaves
+the scroll of the editor. When the status bar is hidden, each Lean tab shows its check state
 (`TabCheck`). -/
 def toggleStatusBar (s : State) : State :=
   let on := !s.prefs.statusBar
@@ -378,9 +378,9 @@ def closeMenu (s : State) : State :=
   | _ => s
 
 /-- Runs the action of a row of the open menu `m`. A command picked in the `≡` menu tree is recorded
-in the recently used list of the palette, as `menuCommand` of the macOS menu bar does. Such a row is
-in a submenu, because only `MenuTree` menus have a parent level. Context-menu rows are not recorded.
-`recordCommand` itself skips `Command.noMru` (palette, quit). -/
+in the recently used list of the palette. The `menuCommand` of the macOS menu bar does the same.
+Such a row is in a submenu, because only `MenuTree` menus have a parent level. Context-menu rows are
+not recorded. `recordCommand` itself skips `Command.noMru` (palette, quit). -/
 def runMenuItem (run : Command → State → State × Array Cmd) (s : State) (m : ContextMenu)
     (a : MenuAction) : State × Array Cmd :=
   match a with

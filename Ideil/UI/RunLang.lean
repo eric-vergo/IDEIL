@@ -44,7 +44,7 @@ def openPick (s : State) : State :=
 
 * the highlight, the semantic tokens, the outline and the diagnostics start again;
 * what an engine said of the tab is removed. Its engine is released when the tab is no longer a Lean
-  tab, and a tab made a Lean tab again is checked from the start.
+  tab. A tab made a Lean tab again is checked from the start.
 * the engine bridge attaches or detaches (`.docSwitched`).
 
 IDEiL refuses this on a tab that is not a text tab. -/

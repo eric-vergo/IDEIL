@@ -17,12 +17,13 @@ import Ideil.UI.Panel
 # VS Code chrome: presses and the symbols request
 
 * `kick` (a hook in `State.update`): when the outline section or the breadcrumbs are shown, it asks
-  for the symbols of the active document one time for each text version (`EditorDoc.editGen`). This
-  is an automatic navigation request that waits for a free slot. It never goes over an unanswered
-  request or a pending completion. The answer is cached in `EditorDoc.symbols` (`RunNav`).
+  for the symbols of the active document. It asks one time for each text version
+  (`EditorDoc.editGen`). This is an automatic navigation request that waits for a free slot. It
+  never goes over an unanswered request or a pending completion. The answer is cached in
+  `EditorDoc.symbols` (`RunNav`).
 * `mouse` (a hook in `State.updateCore`, before the own handlers of the panes; `run` is
-  `Command.run`): left presses on the breadcrumbs, the OUTLINE section of the sidebar, the status
-  items, the `⌖ ‖` and `[ Restart File ]` of the infoview, and the ` ⤢ ×` of the panel.
+  `Command.run`): left presses on the breadcrumbs, the OUTLINE section of the sidebar and the status
+  items. Also the `⌖ ‖` and `[ Restart File ]` of the infoview, and the ` ⤢ ×` of the panel.
 -/
 
 namespace Ideil.UI
@@ -60,8 +61,9 @@ symbols of the tab are empty or syntactic).
 
 * It does not touch `symbolsGot` or `symbolsAsk`, so the engine request below still goes out. A
   non-empty answer replaces it (`RunNav`).
-* A file over `synBigLines` lines or `Outline.bigBytes` bytes (`Outline.isBig`, asked only when the
-  outline is older than the text) gets it from a task (`synJob`), at most every `synThrottleMs`. -/
+* A file over `synBigLines` lines or `Outline.bigBytes` bytes gets it from a task (`synJob`), at
+  most every `synThrottleMs`. `Outline.isBig` is asked only when the outline is older than the text.
+-/
 def synKick (s : State) (g : Nat) : State × Array Cmd :=
   let d := s.cur
   if d.lang != .lean then (s, #[]) else
@@ -432,8 +434,8 @@ def outlineSashTo (s : State) (grab y : Nat) : State :=
 /-- The sash of the OUTLINE section (`PxSide.outlineSash?`). The value `none` means that the event
 is not on the sash.
 
-* A left press takes the sash. A double click gives the section back its automatic height, as a
-  double click on the sash of VS Code resets the sizes of the panes.
+* A left press takes the sash. A double click gives the section back its automatic height. A double
+  click on the sash of VS Code also resets the sizes of the panes.
 * A drag moves the top of the section with the pointer.
 * The release ends the drag. -/
 def outlineSashMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=

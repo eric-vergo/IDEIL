@@ -18,12 +18,12 @@ The colors with which the raylib back end draws, taken from the theme as 20 `0xR
 * the 16 ANSI colors (`std:N` and `bright:N`, `idx:0..15`) from `terminal.ansi*` (the
   `terminal.ansi*` of VS Code).
 
-A role that the theme leaves at `default` (the `editor.text` of Dark+, the hand-built `Theme.gui`)
-takes the built-in constant (`legacy`), the colors with which Dark+ is drawn. `Backend.setPalette`
-takes the words. `IdeilGui.Loop.present` sends them when they change.
+A role that the theme leaves at `default` takes the built-in constant (`legacy`), the colors with
+which Dark+ is drawn. Examples are the `editor.text` of Dark+ and the hand-built `Theme.gui`.
+`Backend.setPalette` takes the words. `IdeilGui.Loop.present` sends them when they change.
 
-The palette is in the UI core, so that the theme designer can resolve the colors of a frame as the
-back end draws them (`Screen.resolve`). `IdeilGui/Palette.lean` exports it again for the GUI shell.
+The palette is in the UI core. Thus the theme designer can resolve the colors of a frame as the back
+end draws them (`Screen.resolve`). `IdeilGui/Palette.lean` exports it again for the GUI shell.
 -/
 
 namespace Ideil.UI.ThemePalette
@@ -119,10 +119,10 @@ it is white or black, whichever is readable on the fill (`readableOn`).
 
 Each control drawn on a themed fill with a fixed fallback for its text takes its text color from
 here. These are the primary buttons, the lit segment of the Mode switch, badges, and the selected
-row of a list of choices. Thus a theme that leaves the colors of the control unset (an imported
-light theme, a theme of middle gray) never gets white text on a light fill. The choice never depends
-on the own value of the slot, so paint provenance still names the slot wherever the theme sets it.
--/
+row of a list of choices. Thus a theme that leaves the colors of the control unset never gets white
+text on a light fill. Examples are an imported light theme and a theme of middle gray. The choice
+never depends on the own value of the slot, so paint provenance still names the slot wherever the
+theme sets it. -/
 def controlText (t : Theme) (sl : ThemeSlot) (fill : Color) : Color :=
   match (t.get sl).fg with
   | .default => readableOn t fill

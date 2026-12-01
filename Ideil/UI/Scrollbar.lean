@@ -34,9 +34,10 @@ open Ideil.Core
 
 namespace Scrollbar
 
-/-- The thumb of a track `height` rows tall, which shows `visible` of `total` rows from `top`: its
-offset in the track and its length (at least 1 row). When all fits, the value is `none` (no thumb).
-The thumb goes exactly to the bottom when `top` is the last position (`total - visible`). -/
+/-- The thumb of a track `height` rows tall, which shows `visible` of `total` rows from `top`. The
+value is its offset in the track and its length (at least 1 row). When all fits, the value is `none`
+(no thumb). The thumb goes exactly to the bottom when `top` is the last position
+(`total - visible`). -/
 def thumb (total visible top height : Nat) : Option (Nat × Nat) :=
   if total ≤ visible || height == 0 || visible == 0 then none else
   let len := min height (max 1 (visible * height / total))
@@ -144,8 +145,8 @@ def lineAtRow (s : State) (row : Nat) : Nat := Id.run do
   return v + (row - (r + (v - i)))
 
 /-- The scroll state of pane `p`. The value is `none` when the pane is hidden or has nothing to
-scroll (the Scratchpad tab, an empty list, the tab of the theme designer, whose list scrolls
-itself). -/
+scroll. Examples are the Scratchpad tab, an empty list, and the tab of the theme designer, whose
+list scrolls itself. -/
 def scrollInfo (s : State) (p : Layout.ScrollPane) : Option ScrollInfo :=
   let l := layout s
   match p with

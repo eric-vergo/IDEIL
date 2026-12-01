@@ -171,14 +171,14 @@ def webTab? (s : State) (id : Nat) : Option WebTab := s.webTabs.find? (·.id == 
 def webLocation (s : State) (w : WebTab) : String := RunWebTab.locationOf w s.site.url?
 
 /-- Address `url` as a status message shows it, as the toolbar does (`WebLocation.shown`). A page of
-one of the own sites of IDEiL (`sites`, the served blueprint, the sites of the web tabs) shows by
-its path in the site. Any other address shows whole. -/
+one of the own sites of IDEiL shows by its path in the site. These sites are `sites`, the served
+blueprint and the sites of the web tabs. Any other address shows whole. -/
 def siteShown (s : State) (url : String) (sites : List String := []) : String :=
   WebLocation.shown url (sites ++ s.site.url?.toList ++ s.webTabs.toList.map (·.site))
 
 /-- Where page `url` comes from (`WebSource.of`). This uses the base of the documentation server and
-the bundled books that it serves, and the server of the blueprint (or of the generated site), when
-they run. -/
+the bundled books that it serves. It also uses the server of the blueprint (or of the generated
+site), when they run. -/
 def webSource (s : State) (url : String) : WebSource :=
   WebSource.of url s.site.docsUrl? s.site.docsBooks s.site.url?.toList
 

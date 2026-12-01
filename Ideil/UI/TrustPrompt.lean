@@ -138,8 +138,8 @@ def records (ts : Array TrustSubject) : Array String :=
   ts.foldl (fun acc t => t.records.foldl (fun a r => if a.contains r then a else a.push r) acc) #[]
 
 /-- The body of `Workspace: Manage Trust…` for trusted subjects `ts`. It gives their state, the
-trusted folders that cover them (the Manage Workspace Trust of VS Code lists the trusted folders),
-and what **Stop Trusting** does. A shown record is a folder. `/` stands for each folder. -/
+trusted folders that cover them, and what **Stop Trusting** does. The Manage Workspace Trust of VS
+Code also lists the trusted folders. A shown record is a folder. `/` stands for each folder. -/
 def manageBody (ts : Array TrustSubject) : Array String :=
   let rs := records ts
   #["Trusted: Lean, Lake, Git and the blueprint site are on for"] ++

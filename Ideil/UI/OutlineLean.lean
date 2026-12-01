@@ -226,8 +226,9 @@ partial def scanRaw (s : String) (n i h : Nat) : Nat × Bool :=
     if k == h then (i + 1 + h, true) else scanRaw s n (i + 1) h
   else scanRaw s n (i + 1) h
 
-/-- The rest of a line from `i` in mode `m`: the mode at its end, and the end of its last code token
-(`0` if there is none). This is one tail-recursive pass, which allocates no state for each byte. -/
+/-- The rest of a line from `i` in mode `m`. The value is the mode at its end, and the end of its
+last code token (`0` if there is none). This is one tail-recursive pass, which allocates no state
+for each byte. -/
 partial def scanRest (s : String) (n i : Nat) (m : Mode) (sig : Nat) : Mode × Nat :=
   if i ≥ n then (m, sig) else
   match m with
@@ -468,12 +469,12 @@ not list the `lemma` of Mathlib. Without this merge, those rows will go away whe
 arrives.
 
 A declaration of the scanner counts as listed when a declaration of the engine has its name line
-(`selection` start line), or its name and start line. With `byLine := false`, the answer is for an
-older text, so it is possible that lines moved. Then the declaration counts as listed when a
-declaration of the engine has its name.
+(`selection` start line). It also counts when the engine has its name and start line. With
+`byLine := false`, the answer is for an older text, so it is possible that lines moved. Then the
+declaration counts as listed when a declaration of the engine has its name.
 
-The added rows go in source order, as a merge of two lists sorted by position: the preorder of the
-engine and the rows of the scanner. Each added row gets a depth one more than the innermost
+The added rows go in source order. This is a merge of two lists sorted by position: the preorder of
+the engine and the rows of the scanner. Each added row gets a depth one more than the innermost
 namespace or section of the engine that contains it (0 outside all).
 
 The merge never adds namespaces and sections of the scanner. The server lists all of them, and an

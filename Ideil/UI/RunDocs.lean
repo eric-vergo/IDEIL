@@ -21,8 +21,8 @@ import Ideil.UI.FileTree
    the first definition location, and the full name of the hover signature
    (`DocsUrl.fullNameOfSignature`).
 3. `RunNav.handleAnswer` gives the answer to `State.docsAnswer`. This finds the module page of the
-   file of the definition (`DocsUrl.moduleOfPath`, or `moduleOfName?` when the source was not
-   found), with the name as the anchor.
+   file of the definition, with the name as the anchor. It uses `DocsUrl.moduleOfPath`, or
+   `moduleOfName?` when the source was not found.
 4. The GUI opens the page in a web tab (it uses the documentation tab again). The terminal opens it
    in the browser (`Cmd.openUrl`).
 5. A definition local to the project (or in a library that the site does not host) gives

@@ -24,10 +24,10 @@ The body shows these items, under the `[Run] [Clear] [History]` button row:
 
 `scroll` counts the rows scrolled up from the bottom (0 shows the newest rows).
 
-The input can hold more than one line. A `lean:scratch/` link of a page (`Scratch.linkPrefix`, the
-"Open in Scratchpad" links of the bundled books, `Ideil.Project.BookLinks`) puts a whole code block
-there, with its newlines. Enter sends it as it is. The input line and the command rows draw a
-newline as `⏎` (`Scratch.shown`). Typed and pasted text stays one line.
+The input can hold more than one line. A `lean:scratch/` link of a page (`Scratch.linkPrefix`) puts
+a whole code block there, with its newlines. These are the "Open in Scratchpad" links of the bundled
+books (`Ideil.Project.BookLinks`). Enter sends it as it is. The input line and the command rows draw
+a newline as `⏎` (`Scratch.shown`). Typed and pasted text stays one line.
 
 The reducer (keys, mouse, the flow of request and answer, the history file) is
 `Ideil/UI/RunScratch.lean`. The history itself is kept here (`pushHistory`, and `histUp` and

@@ -23,8 +23,8 @@ The position stays between the top and the deepest position (`mx`, `mxSub`):
 
 * For a view that is a whole number of rows high, this is the first row of the last page at sub 0.
   The cell rules also keep `top` so.
-* For a view taller than its whole rows (`maxOf`), the last row ends at the bottom of the view, as
-  the lists of VS Code end.
+* For a view taller than its whole rows (`maxOf`), the last row ends at the bottom of the view. The
+  lists of VS Code also end so.
 
 The surfaces draw row `k` (from 0, the first shown row) at `rowY`, and clip their rows to the whole
 rows of the surface. When `sub > 0`, they show the row after the last whole row in part. A point

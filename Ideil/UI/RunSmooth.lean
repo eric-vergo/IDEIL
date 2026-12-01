@@ -19,15 +19,15 @@ wheel of the classifier. IDEiL never eases the precise deltas of a trackpad.
 * Over the focused editor, IDEiL calculates the target of the notch from the target of an ease in
   progress (the future position of VS Code). The view eases from where it is drawn (`EditorRun`).
 * Over the other surfaces, IDEiL posts the distance of the notch frame by frame, as wheel events of
-  whole points (`Mouse.easedPt`), through the own wheel arm of the surface (`WheelRun`). Thus each
-  surface keeps its clamp and its rows. A notch during an ease adds to what is left of it.
+  whole points (`Mouse.easedPt`). They go through the own wheel arm of the surface (`WheelRun`).
+  Thus each surface keeps its clamp and its rows. A notch during an ease adds to what is left of it.
 
-**In the editor, a key or a command that scrolls** (Page Up, Page Down, a caret moved off the view,
-Go to Line and its preview, a search hit). IDEiL handles the key at the target of an ease in
-progress, and the view eases from where it is drawn to the new position.
+**In the editor, a key or a command that scrolls**. Examples are Page Up, Page Down, a caret moved
+off the view, Go to Line and its preview, and a search hit. IDEiL handles the key at the target of
+an ease in progress, and the view eases from where it is drawn to the new position.
 
-These are not eased (also not in VS Code): a press on the track of the scroll bar, a thumb drag, a
-press, a resize, and the terminal. When the setting goes off, each ease ends at its target.
+These are not eased, also not in VS Code: a press on the track of the scroll bar, a thumb drag, a
+press, a resize and the terminal. When the setting goes off, each ease ends at its target.
 
 **An ease belongs to one surface and one document.**
 
@@ -36,13 +36,13 @@ press, a resize, and the terminal. When the setting goes off, each ease ends at 
   press in the batch meets the state with which the shell mapped it.
 * When something other than the ease moves the editor (a press that reveals a line, a resize), the
   ease ends where it is.
-* When the document of the editor is no longer the shown document (another tab, the other group, a
-  closed tab), its ease ends at its target on that document. VS Code also finishes the animation of
-  each editor on its own scrollable.
-* A wheel run ends when its surface closes (the reducer sends its point to no surface or to another
-  surface), or shows another document or tab (`surfaceOwner`). Then nothing is posted, so a run
-  never scrolls an item on which it did not start. The document of an editor group moves by what was
-  left of the run.
+* The document of the editor can stop to be the shown document (another tab, the other group, a
+  closed tab). Then its ease ends at its target on that document. VS Code also finishes the
+  animation of each editor on its own scrollable.
+* A wheel run ends when its surface closes, or shows another document or tab (`surfaceOwner`). A
+  surface closes when the reducer sends its point to no surface or to another surface. Then nothing
+  is posted, so a run never scrolls an item on which it did not start. The document of an editor
+  group moves by what was left of the run.
 
 When an ease runs, the shell draws each refresh (`Ideil.UI.App.Loop`, `IdeilGui.Loop.present`), and
 nothing more after it is over. With the setting off, each event goes directly to the reducer
@@ -165,9 +165,9 @@ def easedEvent (m : Mouse) (d : Int) : Mouse :=
     else if d > 0 then .wheelRight else .wheelLeft
   { m with kind, easedPt := d.natAbs, amount := 0, cross := 0 }
 
-/-- Posts the next `d` points of run `r` through the reducer (`core`), when its surface is still
-there and shows what it showed at the notch. The value is the state after them. The value is `none`
-in these cases, and then nothing is posted:
+/-- Posts the next `d` points of run `r` through the reducer (`core`). This occurs when its surface
+is still there, and shows what it showed at the notch. The value is the state after them. The value
+is `none` in these cases, and then nothing is posted:
 
 * the reducer sent the point to no surface or to another one (the surface closed: a popup went away,
   a pane is hidden);

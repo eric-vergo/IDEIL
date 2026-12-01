@@ -717,8 +717,8 @@ def showWholeLines (s : State) : State :=
   instead).
 * 2 clicks select the word, and 3 clicks select the line.
 
-When the pressed row was shown in part, it is made whole (`State.revealTextRow`), as VS Code reveals
-the line on which a press puts the caret. -/
+When the pressed row was shown in part, it is made whole (`State.revealTextRow`). VS Code also
+reveals the line on which a press puts the caret. -/
 def pressText (s : State) (m : Mouse) (col : Nat) : State :=
   -- the row drawn under the pointer (the partly shown ones after the text too)
   let row := s.textRowOf m
@@ -781,8 +781,8 @@ def wheelCols (s : State) (m : Mouse) : State :=
   let (n, s) := s.wheelRows (.editorCols s.activeGroup) m unit
   s.hscrollBy n
 
-/-- On each tick, a selection drag held past the top or bottom edge of the text scrolls one line,
-and extends the selection to the edge row. -/
+/-- On each tick, a selection drag held past the top or bottom edge of the text scrolls one line. It
+extends the selection to the edge row. -/
 def dragAutoScroll (s : State) : State :=
   match s.drag, s.dragAt? with
   | some .select, some (col, row) =>

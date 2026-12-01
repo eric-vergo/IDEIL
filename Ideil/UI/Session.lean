@@ -144,8 +144,8 @@ namespace State
 /-- The layout of the session over the current one. Fields that are not set keep their values.
 
 * The points become the sizes of the panes, and the cells are derived from them. With pixel chrome,
-  this uses the cell of the window. In the terminal, and in a GUI whose window is not known yet
-  (read at start, before the first frame), it uses the cell of the default editor font.
+  this uses the cell of the window. In the terminal, it uses the cell of the default editor font. It
+  does so also in a GUI whose window is not known yet (read at start, before the first frame).
 * IDEiL notes the cell from which they were derived. Thus the first layout at another cell size
   keeps the points, and derives the cells again (`syncPanePts`).
 * The cells are clamped as for the UI config.

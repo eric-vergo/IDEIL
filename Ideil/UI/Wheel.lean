@@ -9,9 +9,9 @@ import Ideil.Term.Input
 
 Each surface that scrolls turns a wheel event into rows with `WheelState.take`. Thus a notch scrolls
 the same distance everywhere, and nothing is lost. These surfaces are the editor in both axes and
-both groups, the infoview, the lists and build output of the panel, the Explorer tree and the
-terminal. Also Welcome, the popups, the pickers, the tab strip, the key reference and the list of
-the theme editor.
+both groups, and the infoview. Also the lists and build output of the panel, the Explorer tree and
+the terminal. Also Welcome, the popups, the pickers, the tab strip, the key reference and the list
+of the theme editor.
 
 **Distance**, as the scrollable element of VS Code calculates it:
 
@@ -34,9 +34,9 @@ negative remainder, so a slow stream still moves exactly its distance.
 remainder = the remainder before + the distance of the event.
 
 **Notch or precise.** The scroll callback of GLFW carries only the delta (a precise delta times
-0.1), not the precise and phase flags of the event. Without new native code, IDEiL infers the kind
-from the shape of the deltas, with a port of the `MouseWheelClassifier` of VS Code (`accept`,
-`isPhysical`):
+0.1). It does not carry the precise and phase flags of the event. Without new native code, IDEiL
+infers the kind from the shape of the deltas, with a port of the `MouseWheelClassifier` of VS Code
+(`accept`, `isPhysical`):
 
 * It keeps the last five events, each with a score. Both axes give a trackpad. A delta that is not
   an integer is more probably a trackpad. A multiple of the previous delta is more probably a wheel.
@@ -47,9 +47,9 @@ A delta of unknown size (`Mouse.amount` 0: an SGR report of a terminal, a script
 one notch.
 
 Units: distances are in wheel units of 1/600 point (`unitsPerPt`). A notch, three terminal rows,
-four terminal columns and the tenth of a point of a trackpad at 1.25 are all whole numbers of them,
-so nothing drifts. Event sizes are in hundredths of a GLFW step (`Mouse.amount`: a notch is 100, and
-a precise delta of p points is 10 × p).
+four terminal columns and the tenth of a point of a trackpad at 1.25 are all whole numbers of them.
+Thus nothing drifts. Event sizes are in hundredths of a GLFW step (`Mouse.amount`: a notch is 100,
+and a precise delta of p points is 10 × p).
 
 ## Main definitions
 
@@ -196,7 +196,7 @@ def whole (a : Nat) : Bool := a % 100 == 0
 There is one deviation: the multiple rule counts only between two events of whole steps (the deltas
 of a wheel are whole). VS Code only picks smooth or immediate scroll by the verdict. Here it picks
 the distance (a step is 50 points or 10). With the rule as written, a trackpad delta of a multiple
-of 10 points after a small one (3.0 steps after 0.1) will count as a wheel. So will a small one
+of 10 points after a small one will count as a wheel (3.0 steps after 0.1). So will a small one
 after it (0.9 after 1.0). It will move five times too far. -/
 def scoreOf (it : Item) (prev? : Option Item) : Nat :=
   if it.x > 0 && it.y > 0 then 4 else
@@ -232,12 +232,12 @@ def distanceU (amount : Nat) (physical fast : Bool) : Nat :=
     if physical then amount * notchU / 100 else amount * preciseU
   if fast then d * fastFactor else d
 
-/-- The rows by which a signed distance `d` moves a surface whose rows are `lineU` high, from the
-remainder `acc` carried so far, and the new remainder.
+/-- The rows by which a signed distance `d` moves a surface whose rows are `lineU` high, and the new
+remainder. This starts from the remainder `acc` carried so far.
 
 * The rows are the whole rows of `acc + d`, toward zero.
 * When that is none, but the total goes in the direction of `d`, the result is one row (rounded away
-  from zero), and the overshoot is carried. -/
+  from zero). Then the overshoot is carried. -/
 def advance (acc d : Int) (lineU : Nat) : Int × Int :=
   let l : Int := max lineU 1
   let t := acc + d
@@ -247,7 +247,7 @@ def advance (acc d : Int) (lineU : Nat) : Int × Int :=
 
 end Wheel
 
-/-- What the reducer keeps of the wheel: the last events and verdict of the classifier, and the
+/-- What the reducer keeps of the wheel: the last events and verdict of the classifier. Also the
 remainder carried for the surface and axis that took the last event. -/
 structure WheelState where
   /-- The last events, newest first (at most `Wheel.ringSize`). -/

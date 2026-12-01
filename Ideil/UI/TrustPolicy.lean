@@ -9,8 +9,8 @@ import Ideil.UI.TrustState
 # Workspace trust: what an opened folder can make IDEiL run
 
 Pure decisions for workspace trust. They are apart from the store on disk (`Ideil.Project.Trust`),
-and from the places that apply them (the job interpreter `Ideil.UI.runJob` and the start path of the
-engine bridge). Thus their properties can be stated and proved on their own.
+and from the places that apply them. These are the job interpreter `Ideil.UI.runJob` and the start
+path of the engine bridge. Thus their properties can be stated and proved on their own.
 
 **The state** (`Trust`, in `Ideil.UI.TrustState`). A folder (or a loose file) has one of these
 states:
@@ -68,7 +68,7 @@ inductive Effect where
   | inProcess
   /-- A system program that IDEiL chooses on an action of the user, which gets none of the code of
   the folder. These are the browser for a link, the Trash, the viewer window of the terminal, and
-  the git of the Library (a download into the own folder of IDEiL). -/
+  the git of the Library. The Library downloads into the own folder of IDEiL. -/
   | tool
   /-- The terminal panel's shell, the user's own. -/
   | terminal
@@ -146,7 +146,7 @@ def AppJob.effect : AppJob → Effect
   | .verifyCancel .. => .inProcess
 
 /-- What a run of blueprint operation `op` can start: a build, a serve run, or a file sent to a
-running build session, which elaborates it. A stop or a cancel starts nothing. -/
+running build session. That session elaborates the file. A stop or a cancel starts nothing. -/
 def BlueprintOp.effect : BlueprintOp → Effect
   | .build | .serve | .buildForce | .buildAuto | .prepare _ => .blueprint
   | .stop | .cancelBuild => .inProcess

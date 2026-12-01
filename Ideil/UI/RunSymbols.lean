@@ -31,8 +31,8 @@ name, and Esc closes the picker where it was.
   the next answer comes.
 * A query of more than one word asks the server for the first word. The other words match the file
   of the row (`FuzzyScore.serverQuery`, `symbolScore?`).
-* A row above the rows names the modules of the workspace that are not built (their declarations are
-  missing), or tells why the server gives no answer.
+* A row above the rows names the modules of the workspace that are not built, because their
+  declarations are missing. Or it tells why the server gives no answer.
 * Enter (`openSymbol`) goes to the name of the declaration, as a definition jump does (Go Back
   returns). The `.ilean` files or the server can give a column in UTF-16 code units. IDEiL converts
   it with the text of the line: the text of the open tab, or otherwise of the file on disk through

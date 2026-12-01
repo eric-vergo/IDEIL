@@ -184,8 +184,8 @@ def declStatusParts (d : UIDeclStatus) : String × String × Option (String × S
     else if d.name.isEmpty then "declaration" else d.name
   (head, st, k)
 
-/-- The words of the status of a declaration for the message line (`declStatusParts`): its name, the
-words of the elaborator, then the words of the second check. -/
+/-- The words of the status of a declaration for the message line (`declStatusParts`). These are its
+name, the words of the elaborator, then the words of the second check. -/
 def declStatusText (d : UIDeclStatus) : String :=
   let (head, st, k) := declStatusParts d
   s!"{head}: {st}{(k.map fun (sep, w) => sep ++ w).getD ""}"

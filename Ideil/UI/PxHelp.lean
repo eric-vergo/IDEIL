@@ -15,9 +15,9 @@ style of the chrome (`docs/design/chrome.md`):
 * a centered widget like the quick pick (`quickInput` background, a 1 point `widget.border`, radius
   8, `shadow-xl`);
 * a 35 point header (the title 13 semibold, a 22 point `close` action);
-* 22 point rows in the UI font. Each row has the title of a command on the left, and its keys as the
-  key caps of VS Code on the right (`.monaco-keybinding-key` of `PxPick`). The legend rows at the
-  end are dim.
+* 22 point rows in the UI font. Each row has the title of a command on the left, and its keys on the
+  right. The keys are the key caps of VS Code (`.monaco-keybinding-key` of `PxPick`). The legend
+  rows at the end are dim.
 
 The reducer keeps the position of the page in points: `helpScroll` rows of 22 points and `helpSub`
 points, with `VM.Help.pxMax` as its end. The wheel and the trackpad move it by their distance, as
@@ -66,10 +66,10 @@ def offsets (vm : HelpVM) (box : PxRect) : Nat × Nat :=
   let maxOff := total - min total v.h
   (min maxOff (vm.scroll * rowH + vm.sub), maxOff)
 
-/-- The slider of the page in `box`, when its rows are longer than the view. It has its band (the
-height of the view at the right edge of the box, 8 points wide) and its thumb (at least 20 high).
-The thumb is at the exact share of the position of the list (`offsets`), which follows the part of a
-row. The value is `none` when all rows fit. -/
+/-- The slider of the page in `box`, when its rows are longer than the view. It has its band and its
+thumb (at least 20 high). The band is the height of the view at the right edge of the box, 8 points
+wide. The thumb is at the exact share of the position of the list (`offsets`), which follows the
+part of a row. The value is `none` when all rows fit. -/
 def slider? (vm : HelpVM) (box : PxRect) : Option (PxRect × PxRect) := do
   let v := viewOf box
   let (off, maxOff) := offsets vm box

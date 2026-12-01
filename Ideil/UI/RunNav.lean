@@ -35,8 +35,8 @@ The flow:
 4. The next `.tick` (`navTick`) handles it, so it can emit commands (`Cmd.openFile`).
 
 An answer whose id is not the id of the latest request is removed. A request that the engine cannot
-answer gets an empty answer and the message of the engine. This occurs with the external engine, for
-a feature that the language server of the project does not have, or that only the own engine of
+answer gets an empty answer and the message of the engine. This occurs with the external engine. The
+feature is one that the language server of the project does not have, or that only the own engine of
 IDEiL has.
 
 The hooks in `Ideil/UI/Update.lean` are these:
@@ -133,10 +133,10 @@ def symbolItems (ss : Array UISymbol) : Array PickItem :=
 
 /-- What a tab shows for a non-empty engine outline `ss` (answer `id`). For a Lean tab, these are
 the rows of the engine, and the declarations that only the syntactic scanner finds
-(`Outline.mergeLean`: inside `mutual`, the `lemma` of Mathlib). Thus nothing that the user already
-saw goes away. The scanner rows are the shown syntactic outline when it is for the current text, and
-otherwise a new scan. An answer to a request for an older text (`symbolsAsk`) is matched by name
-only. -/
+(`Outline.mergeLean`). Examples are declarations inside `mutual`, and the `lemma` of Mathlib. Thus
+nothing that the user already saw goes away. The scanner rows are the shown syntactic outline when
+it is for the current text, and otherwise a new scan. An answer to a request for an older text
+(`symbolsAsk`) is matched by name only. -/
 def engineOutline (d : EditorDoc) (id : Nat) (ss : Array UISymbol) : Array UISymbol :=
   if d.lang != .lean then ss else
   let (syn?, current) := engineOutlineArgs d id

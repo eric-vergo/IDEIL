@@ -93,8 +93,8 @@ def scrollMarker (t : TerminalState) : String :=
 
 /-- The selection as an ordered (first, last) pair of cells, with both included. The value is `none`
 without a selection (a click without a drag selects nothing). The order is the stream order, as in a
-terminal: the first row from the first cell, the rows between whole, and the last row up to the last
-cell. -/
+terminal. The first row goes from the first cell, the rows between are whole, and the last row goes
+up to the last cell. -/
 def selRange (t : TerminalState) : Option ((Nat × Nat) × (Nat × Nat)) :=
   match t.selAnchor? with
   | none => none

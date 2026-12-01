@@ -285,15 +285,15 @@ def overlayRects (s : State) (l : Layout := layout s) : Array PxRect :=
     (PxDialog.geo? s l).toArray.map (·.box) ++
   PxHover.boxes s l ++ ((PxHelp.frame? s l).bind (·.2.get? .box)).toArray
 
-/-- The overlays in pixels, over all other items: hovers, the find widget, the toasts, the quick
-pick, the context menus, the dialog and the key reference. -/
+/-- The overlays in pixels, over all other items. These are hovers, the find widget, the toasts, the
+quick pick, the context menus, the dialog and the key reference. -/
 def overlayOps (s : State) (l : Layout := layout s) : Array ChromeOp :=
   PxHover.ops s l ++ ((PxFind.frame? s l).map fun (vm, hs) => PxFind.ops vm s hs).getD #[] ++
   PxDialog.toastOps s l ++ PxPick.ops s l ++ PxMenu.ops s l ++ PxDialog.dialogOps s l ++
   ((PxHelp.frame? s l).map fun (vm, hs) => PxHelp.ops vm s hs).getD #[]
 
-/-- The text cursor of a pixel input (of the quick pick, the inline name input of the tree, or the
-field of the find widget), if one has it. -/
+/-- The text cursor of a pixel input, if one has it. The input is the quick pick, the inline name
+input of the tree, or the field of the find widget. -/
 def cursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) :=
   ((PxPick.cursor? s l).orElse fun _ => PxSide.inputCursor? s l).orElse fun _ =>
     (PxFind.frame? s l).bind fun (vm, hs) => PxFind.cursor? vm s hs

@@ -36,8 +36,8 @@ The commands:
   `ThemeRecipe.ideil`, listed after the presets of VS Code).
 
 In the GUI, the pick ends with "Follow macOS appearance" (`themeFollowMac`, `State.followMacCmd`).
-When it is on, the title of the pick names the current appearance, and a picked theme becomes the
-theme for it (`applyTheme`, as in VS Code).
+When it is on, the title of the pick names the current appearance. A picked theme becomes the theme
+for it (`applyTheme`, as in VS Code).
 -/
 
 namespace Ideil.UI

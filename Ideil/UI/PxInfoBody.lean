@@ -40,8 +40,8 @@ def font : Nat := 13
 /-- The height of the `Restart File` button of the infoview (points). -/
 def btnH : Nat := 26
 
-/-- A drawn body row: its `render` index, its band in points (from the first body cell to the right
-edge of the pane), its role and its toggle. -/
+/-- A drawn body row: its `render` index, its band in points, its role and its toggle. The band goes
+from the first body cell to the right edge of the pane. -/
 structure Row where
   /-- The index of the row among the rows of `Infoview.render`. -/
   k : Nat

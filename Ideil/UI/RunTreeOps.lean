@@ -13,8 +13,8 @@ The rows of the context menu of the tree (`ContextMenu.treeOps`), and the comman
 otherwise on the active file.
 
 * The name comes from a quick-pick input prompt with a clickable accept row (`[Create]` or
-  `[Rename]`, as the rows of the path prompt and the URL prompt). Its Enter is the hidden command
-  `treeOpAccept`. `State.treeOp?` keeps what the prompt is for.
+  `[Rename]`). The path prompt and the URL prompt have the same rows. Its Enter is the hidden
+  command `treeOpAccept`. `State.treeOp?` keeps what the prompt is for.
 * Delete asks with the dialog of VS Code: `[Move to Trash] [Cancel]`, or without a Trash,
   `[Delete] [Cancel]` (`DialogAction.deletePath`, connected in `RunDialog.dialogRun`).
 * A failed move to the Trash asks if IDEiL must delete permanently instead. A failed permanent
@@ -230,8 +230,8 @@ def treeRenamePrompt (s : State) (p : System.FilePath) : State :=
 def pathUnder (under p : System.FilePath) : Bool :=
   p == under || p.toString.startsWith (under.toString ++ "/")
 
-/-- The names of the tabs of both editor groups that a delete of `p` closes (a tab of a file at or
-below `p`), and that hold unsaved changes. -/
+/-- The names of the tabs of both editor groups that a delete of `p` closes, and that hold unsaved
+changes. These are tabs of files at or below `p`. -/
 def dirtyUnder (s : State) (p : System.FilePath) : Array String :=
   (s.allDocs.filter fun d =>
     d.doc.dirty && d.doc.existed && pathUnder p (Path.absOf d.doc.path s.tree.cwd)).map (·.tabName)
@@ -252,7 +252,7 @@ the `[Delete] [Cancel]` of the permanent delete. Cancel is selected (VS Code sel
 
 * The detail of the permanent delete is always "This action is irreversible!". This is the detail of
   VS Code for a folder. For a file, VS Code offers its Undo, which IDEiL does not have.
-* When a tab that the delete will close holds unsaved changes (`dirtyUnder`), the question of VS
+* A tab that the delete will close can hold unsaved changes (`dirtyUnder`). Then the question of VS
   Code about them takes the place of both (`dirtyDeleteText`), with the same buttons. As in VS Code,
   it is the only question. -/
 def treeDeleteDialog (s : State) (p : System.FilePath) (isDir : Bool) : State :=

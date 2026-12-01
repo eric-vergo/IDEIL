@@ -97,8 +97,8 @@ def revealTabTarget (s : State) (target : String) : State := Id.run do
   let st := { st with tabScrollPx? := some (off', st.active) }
   return if other then st.swapped else st
 
-/-- A dragged tab near the ends of the strip scrolls it: 12 points for each motion event, inside 24
-points of either end of the room. -/
+/-- A dragged tab near the ends of the strip scrolls it by 12 points for each motion event. This
+applies inside 24 points of either end of the room. -/
 def tabDragAutoScroll (s : State) (m : Mouse) : State := Id.run do
   let some g := s.pxGeom | return s
   let some (x, _) := m.pt | return s
@@ -274,9 +274,9 @@ def overDropTarget (s : State) (col row : Nat) : Bool :=
 
 private def dropMessage (name : String) : String := s!"Move {name} to the other group (release)"
 
-/-- The mouse of the split editor. `again` handles the event one more time: after a press in the
-other group focused it, or with the groups swapped for a wheel over it. `none` means that the event
-is not for the split editor. -/
+/-- The mouse of the split editor. `again` handles the event one more time. This occurs after a
+press in the other group focused it, or with the groups swapped for a wheel over it. `none` means
+that the event is not for the split editor. -/
 def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array Cmd)) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else

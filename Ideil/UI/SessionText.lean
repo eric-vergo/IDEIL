@@ -28,7 +28,7 @@ A file of another `version`, or without a `root`, reads as nothing. The editor t
 tabs, not with the tabs of the wrong project.
 
 The pane sizes are in points, as the GUI lays out its panes (`sidebarWidthPt`, `infoWidthPt`,
-`panelHeightPt`; with no panel height, the own rule of the panel applies). The split is the widths
+`panelHeightPt`). With no panel height, the own rule of the panel applies. The split is the widths
 of the two groups when it was saved (`splitRatio = <left> <right>`), and only the ratio counts.
 Cells are not written. The terminal derives its cells from the points at the cell of the default
 editor font (`Session.cellW`, `Session.cellH`, the cell of Menlo 12). In this example, `→` stands
@@ -46,9 +46,9 @@ tab = /Users/me/proj/A.lean→0→0→0
 tab = /Users/me/proj/B.lean→2→4→0→1
 ```
 
-**The cell form.** A file can also have the sizes in cells next to the points (`sidebarWidth`,
-`infoWidth`, `panelRows`, `splitWidth`: the cells of the GUI at Menlo 12). It can also have the
-split as the width of its right group. The reader takes both forms:
+**The cell form.** A file can also have the sizes in cells next to the points. These are
+`sidebarWidth`, `infoWidth`, `panelRows` and `splitWidth`: the cells of the GUI at Menlo 12. It can
+also have the split as the width of its right group. The reader takes both forms:
 
 * A point key wins.
 * A cell key alone becomes points at the default cell.
@@ -110,8 +110,8 @@ structure Session where
   counts (`splitRatio`). `none` means that no proportions are saved. -/
   splitRatio : Option (Nat × Nat) := none
   /-- The width of the right editor group in points (with its border), when no proportions are known
-  yet. This is a split width that was not laid out after the user chose it, or the width of a file
-  in the cell form (`splitWidthPt`). With `none` and no `splitRatio`, the split is at half. -/
+  yet. This is a split width that was not laid out after the user chose it. Or it is the width of a
+  file in the cell form (`splitWidthPt`). With `none` and no `splitRatio`, the split is at half. -/
   splitPt : Option Nat := none
   /-- The height of the OUTLINE section in points, with its header (`outlinePt = <n>`; written after
   its sash was dragged; `LayoutPrefs.outlinePt`). -/
@@ -126,7 +126,7 @@ open Ideil.Core.KeyValue (boolStr parseBool?)
 
 /-!
 The cell of the default editor font, and the cells and points of the panes at that cell. The
-terminal derives its cells from the points of a session with these, and the cells of a file in the
+terminal derives its cells from the points of a session with these. Also, the cells of a file in the
 cell form or of the terminal become points. Each pair is the own pair of the GUI
 (`State.syncPanePts`), so the cells stay the same after a round trip.
 -/
@@ -217,11 +217,11 @@ deriving Repr, BEq, Inhabited
 /-- The sizes of a file in points:
 
 * its point keys `pts`;
-* where a key is missing, the cells `c` of the cell form, made into points at the default cell
-  (first clamped as for the UI config).
+* where a key is missing, the cells `c` of the cell form, made into points at the default cell. They
+  are first clamped as for the UI config.
 
 Then each size is clamped as `PanePts.clamp` clamps. For the cell form, the panel height is its
-`panelRows` (`auto` means the rule of the panel), and the split is its `splitWidth` (0 or none means
+`panelRows` (`auto` means the rule of the panel). The split is its `splitWidth` (0 or none means
 half). This is so for any points that the file wrote next to them. -/
 def ofOld (s : Session) (pts : PanePts) (c : OldCells) : Session :=
   let side := pts.sidebar.orElse fun _ => c.sidebar.map fun n =>

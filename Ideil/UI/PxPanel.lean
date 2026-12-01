@@ -115,7 +115,7 @@ the Scratchpad.
   (`refresh`, `play`, `clear-all`, `history`).
 
 Each stands for the cell of its button on body row 0. Each entry has the icon (or 0 for a text
-button), the label, the box, and the cell column relative to the x of the panel. -/
+button), the label and the box. It also has the cell column relative to the x of the panel. -/
 def bodyButtons (s : State) (p : PxLayout) (l : Layout := layout s) :
     Array (Nat × String × PxRect × Nat) := Id.run do
   let h := header p
@@ -294,8 +294,8 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
 
 /-- The window of rows of the scratchpad in points, when it is scrolled by part of a row
 (`scratchSub`, hundredths of a point). The cells were drawn one row taller (`View.renderCells`). The
-value has the top-left point of the output, the height of the rows (hundredths), and the rows of the
-output (whole rows over the input line). The value is `none` at rest. -/
+value has the top-left point of the output and the height of the rows (hundredths). It also has the
+rows of the output (whole rows over the input line). The value is `none` at rest. -/
 def scratchView? (s : State) (p : PxLayout) (l : Layout := layout s) :
     Option ((Nat × Nat) × Nat × Nat) := do
   let sub := scratchSub s l

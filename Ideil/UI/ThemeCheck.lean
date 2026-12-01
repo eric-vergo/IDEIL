@@ -9,14 +9,14 @@ import Std.Data.HashSet
 /-!
 # The contrast check
 
-What the Check page of the theme designer lists, as pure data over the measured pairs
-(`ThemePreview.Cache.pairs`, the foreground and background pairs that the built-in scenes really
-draw).
+What the Check page of the theme designer lists, as pure data over the measured pairs. These are
+`ThemePreview.Cache.pairs`, the foreground and background pairs that the built-in scenes really
+draw.
 
 **Which pairs are judged** (`kindOf`). A measured pair is judged against its WCAG 2 target
-(`Paint.Role.target`: 4.5 for text; 3 for large text, icons, lines and the ink of a mark slot in
-cells). This is not so when the theme does not decide the pair. These pairs are information, and
-IDEiL never counts or fixes them:
+(`Paint.Role.target`). This is 4.5 for text, and 3 for large text, icons, lines and the ink of a
+mark slot in cells. This is not so when the theme does not decide the pair. These pairs are
+information, and IDEiL never counts or fixes them:
 
 * a side that the program in the terminal chose (the colors of its output, the background swatches
   that it writes). The program, not the theme, picks the pair.
@@ -31,16 +31,16 @@ draws.
 
 **Fix** (`preview`): the one-click Fix of a failure, as `ThemeRecipe.fixOn` makes it.
 
-* It changes only the lightness of the ink, on the channel that is really drawn (the ink of a
-  reversed cell is the background of its slot).
+* It changes only the lightness of the ink, on the channel that is really drawn. The ink of a
+  reversed cell is the background of its slot.
 * It starts from the measured color.
 * It never pins.
 * A slot whose color was the default becomes an override.
 
 The preview gives the ratio after the fix, or the reason that Fix leaves the pair as it is.
 
-**Fix all** (`joint`): each failing ink one time, against each judged pair that it draws (failing or
-not) and the declared pairs of its slot, at one lightness (`ThemeRecipe.fixJointOn`).
+**Fix all** (`joint`): each failing ink one time, at one lightness (`ThemeRecipe.fixJointOn`). This
+is against each judged pair that it draws (failing or not) and the declared pairs of its slot.
 
 ## References
 
@@ -81,8 +81,8 @@ def isAnsi (p : Paint.Paint) : Bool :=
   | _ => false
 
 /-- What a measured pair is (`r?` is its ratio under the edited theme). A surface in an ANSI color
-is a background that the program wrote, because the ANSI colors of the theme occur as backgrounds in
-no other place. -/
+is a background that the program wrote. The ANSI colors of the theme occur as backgrounds in no
+other place. -/
 def kindOf (p : Paint.Pair) (r? : Option Float) : Kind :=
   let site (q : Paint.Paint) (s : Paint.KnownSite) : Bool := q.site? == some s
   if site p.fg .program || site p.bg .program || isAnsi p.bg then .program else
@@ -223,7 +223,7 @@ def failuresOn (fs : Array Failure) (tb : ThemeSlot.Tab) : Array Failure :=
 /-! ### What the list says besides the failures -/
 
 /-- The measured pairs that the Check page lists as information, by what they are: distinct pairs
-for each kind (the `computed` pairs one by one, the others counted). -/
+for each kind. The `computed` pairs are listed one by one, and the others are counted. -/
 structure Notes where
   /-- The pairs with a computed side, distinct. -/
   computed : Array Paint.Pair := #[]
@@ -419,8 +419,8 @@ def depthFailures (dps : Array DepthPair) (high : Bool := false) : Array Failure
 /-! ### The report that the Check page shows -/
 
 /-- What the Check page shows. It is built when it is shown, and kept when its inputs do not change.
-The Fix of each failure is calculated when its row comes into view (`fill`), because a solve for
-each failure costs more than the rest of the report together. -/
+The Fix of each failure is calculated when its row comes into view (`fill`). A solve for each
+failure costs more than the rest of the report together. -/
 structure Report where
   /-- What it was built from (`ThemePreview.specHash`, the probe keys, the recipe, the depth). -/
   key : UInt64
@@ -453,8 +453,8 @@ deriving Inhabited
 /-- The digest of an 8-bit color. -/
 def rgbKey (c : Rgb) : UInt64 := hash (c.r.toNat * 65536 + c.g.toNat * 256 + c.b.toNat)
 
-/-- What the Fix of failure `f` depends on: the slot and channel of its ink, if that slot is pinned
-and holds the default color, its colors and its target. -/
+/-- What the Fix of failure `f` depends on: the slot and channel of its ink, and if that slot is
+pinned and holds the default color. Also its colors and its target. -/
 def previewKey (r : ThemeRecipe) (sp : ThemeSpec) (f : Failure) : UInt64 :=
   let ink := match f.ink? with
     | some (k, b) => mixHash (hash k.index) (mixHash (hash b)

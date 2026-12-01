@@ -13,8 +13,8 @@ import Ideil.UI.PxWelcome
 # Open Folder, Open File, Open Recent and the workspace switch
 
 * `State.setWorkspace root`: the workspace switch at run time (the rule below). Each path that opens
-  a folder uses it. These are the answer of the native dialog (`pathPicked`), the
-  `[Open this folder]` of the path prompt, a project row of Welcome or Open Recent, and the
+  a folder uses it. These are the answer of the native dialog (`pathPicked`) and the
+  `[Open this folder]` of the path prompt. Also a project row of Welcome or Open Recent, and the
   `Open as Workspace` of the tree.
 * `openFolderPick` and `openFilePick` ask the shell for a native dialog (`AppJob.pickPath`). The
   answer comes back as `AppMsg.pathPicked`.
@@ -333,7 +333,7 @@ def acceptTypedPath (s : State) : State × Array Cmd :=
       (s, #[.io (.checkPath .folder p)]) else s.pathPicked s.pathPickKind (.picked p)
 
 /-- The workspace answers of the shell: the answer of the dialog, the projects file written, and a
-listing for the path prompt (the tree also gets each listing). -/
+listing for the path prompt. The tree also gets each listing. -/
 def workspaceMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .pathPicked k r => some (s.pathPicked k r)

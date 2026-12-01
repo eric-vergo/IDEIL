@@ -9,17 +9,17 @@ import Ideil.UI.ThemeSpec
 # Theme rules
 
 The written rule behind each of the 190 theme slots. It tells how the foreground and background of
-the slot follow from some seed colors and controls, and for which contrast target IDEiL solves each
-color. A recipe (`Ideil/UI/ThemeRecipe.lean`) holds the seeds. `ThemeRecipe.derive` evaluates these
-rules into a full `ThemeSpec`, in the dark or the light mode.
+the slot follow from some seed colors and controls. It also tells for which contrast target IDEiL
+solves each color. A recipe (`Ideil/UI/ThemeRecipe.lean`) holds the seeds. `ThemeRecipe.derive`
+evaluates these rules into a full `ThemeSpec`, in the dark or the light mode.
 
 * **Seeds** (`Seed`): the background (one for each mode), and eleven hues: the accent, the four
   statuses and six syntax colors.
 * **Ladder steps** (`Step`): the neutral surfaces. Each is a WCAG contrast ratio against the editor
   background `S0`, away from it (lighter in a dark theme, darker in a light one).
 * **Tiers** (`Tier`): what a foreground is solved for. Each has a design ratio (the aim of the rule)
-  and a minimum. The minimum is the WCAG 2 target to which the Check page holds it: 4.5 for text and
-  3 for marks, or 7 and 4.5 under the high contrast control.
+  and a minimum. The minimum is the WCAG 2 target to which the Check page holds it. This is 4.5 for
+  text and 3 for marks, or 7 and 4.5 under the high contrast control.
 * **The table** (`rule`): a `SlotRule` for each slot (foreground rule, background rule, flags).
 
 A rule (`Rule`) is one of these:
@@ -176,7 +176,7 @@ def Contrast.ofKey? : String → Option Contrast
 /-! ### The neutral ladder -/
 
 /-- A step of the neutral ladder: a surface at a contrast ratio from the editor background `S0`, on
-the side away from it (`shadow` is on the other side). -/
+the side away from it. `shadow` is on the other side. -/
 inductive Step where
   /-- The editor background itself. -/
   | s0
@@ -322,12 +322,12 @@ inductive Rule where
   | fixed (c : Rgb)
   /-- A neutral ladder step. -/
   | step (s : Step)
-  /-- A neutral (the hue of the background, with the chroma from the tint control), solved for the
-  tier on each surface on which the slot is drawn. -/
+  /-- A neutral, solved for the tier on each surface on which the slot is drawn. It has the hue of
+  the background, with the chroma from the tint control. -/
   | text (t : Tier)
   /-- A seed in a tier. Where it meets the tier on each surface, this is the seed itself in the mode
   in which it was picked. Otherwise, it is its hue and chroma at the lightness that reaches its own
-  contrast (and at least the contrast of the tier) on the surfaces of the slot. -/
+  contrast on the surfaces of the slot. That contrast is at least the contrast of the tier. -/
   | seed (s : Seed) (t : Tier)
   /-- A fill that carries white text: the seed, made darker until white on it reaches the text
   target (more for `hover`). -/
@@ -624,8 +624,8 @@ def Seed.anchor : Seed → ThemeSlot × Ch
 /-- More than the number of slots: the fuel of the walks along links. -/
 def fuelSlots : Nat := 200
 
-/-- The seeds whose color the value of the rule carries (the hue of a seed rule, the hue and
-lightness of the background for the neutrals and tints). It follows links through `via`. -/
+/-- The seeds whose color the value of the rule carries. This is the hue of a seed rule, and the hue
+and lightness of the background for the neutrals and tints. It follows links through `via`. -/
 def Rule.carriesWith (via : ThemeSlot → Ch → List Seed) : Rule → List Seed
   | .none | .fixed _ => []
   | .step _ | .text _ => [.background]
@@ -745,8 +745,9 @@ private def drawnFgIn? (t : Array Style) (sl : ThemeSlot) : Option Rgb :=
       rgbOf? (ThemeSpec.Table.get t .editor).fg else none
 
 /-- Each declared pair of a spec: each slot that draws a foreground, against each surface on which
-it is drawn (`drawnOn`) whose background is an explicit color. The styles of the slots are read from
-the `ThemeSpec.table` of the spec, built one time, not found by a scan for each slot. -/
+it is drawn (`drawnOn`). The background of the surface must be an explicit color. The styles of the
+slots are read from the `ThemeSpec.table` of the spec, built one time, not found by a scan for each
+slot. -/
 def declaredPairs (sp : ThemeSpec) (high : Bool := false) : Array Pair :=
   let t := sp.table
   ThemeSlot.all.flatMap fun sl =>

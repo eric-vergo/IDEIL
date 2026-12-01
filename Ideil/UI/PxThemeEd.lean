@@ -37,7 +37,7 @@ the point).
 
 The wheel scrolls the list by points (`RowScroll`, as for each list of the app). The rows and the
 card under the selected row are drawn moved up by the part of a row scrolled out
-(`ThemeEditor.listSub`), and clipped to the list. The next row is shown in part. A press there
+(`ThemeEditor.listSub`). They are clipped to the list. The next row is shown in part. A press there
 stands for the drawn row (`ThemeEditor/Keys.lean` reads it from the point of the event).
 
 ## References
@@ -423,8 +423,8 @@ def listOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
       .rect (db.x + db.w / 2) db.y 1 db.h th.borderLine]
   return out
 
-/-- The card under the selected row: the widget, the title with its close button, the value, the
-pair lines below the strips (GUI) and the controls of its last row. -/
+/-- The card under the selected row: the widget, the title with its close button, and the value.
+Also the pair lines below the strips (GUI) and the controls of its last row. -/
 def cardOps (s : State) (G : Geo) : Array ChromeOp := Id.run do
   let some cr := cardRect? s G.rg | return #[]
   let th := s.theme
@@ -557,8 +557,8 @@ which take the presses. -/
 def cellAt? (_s : State) (_x _y : Nat) (_l : Layout := layout _s) (_G? : Option Geo := none) :
     Option (Nat × Nat) := none
 
-/-- The name of a region as a target: without ` bar`, in lower case, with a space or comma as `-`
-(`status bar` → `status`, `editor, line 3` → `editor-line-3`). -/
+/-- The name of a region as a target: without ` bar`, in lower case, with a space or comma as `-`.
+Examples: `status bar` → `status`, `editor, line 3` → `editor-line-3`. -/
 def regionSlug (n : String) : String :=
   let n := if n.endsWith " bar" then (n.dropEnd 4).toString else n
   (n.replace ", " " ").map fun c => if c == ' ' || c == ',' then '-' else c.toLower

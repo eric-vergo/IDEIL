@@ -7,12 +7,12 @@ import Ideil.UI.Wheel
 /-!
 # Smooth scroll: the ease of a scroll to its target
 
-With the `smoothScrolling` setting on (the `editor.smoothScrolling` of VS Code; off by default),
-these move the view to its target over 125 ms instead of at once:
+The setting `smoothScrolling` is the `editor.smoothScrolling` of VS Code, off by default. When it is
+on, these move the view to its target over 125 ms, not at once:
 
 * a mouse-wheel notch;
-* in the editor, a key or a jump that scrolls (Page Up, Page Down, a caret moved off the view, Go to
-  Line, a search hit).
+* in the editor, a key or a jump that scrolls. Examples are Page Up, Page Down, a caret moved off
+  the view, Go to Line and a search hit.
 
 This is what the `Scrollable` of VS Code does with `smoothScrollDuration` 125. IDEiL does not ease
 the precise deltas of a trackpad, a press on the scroll bar, a thumb drag and a resize. The figures
@@ -29,7 +29,7 @@ The positions are whole points (the integer scroll positions of VS Code), cut to
 end is exactly the target (proved: `IdeilProofs.UI.SmoothScroll.pos_done`).
 
 **A second notch during an ease** starts a new ease, from where the view is to the old target plus
-the notch, again over 125 ms. This is the `combine` of VS Code: the wheel adds to the future
+the notch. It again takes 125 ms. This is the `combine` of VS Code: the wheel adds to the future
 position.
 
 The positions here are plain integers in any unit. The positions of the editor are hundredths of a
@@ -128,8 +128,8 @@ def retarget (e : Ease) (cur target : Int) (now : Nat) : Ease :=
 end Ease
 
 /-- An eased wheel scroll of a surface other than the focused editor. The shell posts its distance
-frame by frame, as wheel events of `easedPt` points, through the own wheel arm of the surface (`m`,
-the notch that started it). Thus each surface keeps its own clamp and row rules. -/
+frame by frame, as wheel events of `easedPt` points. They go through the own wheel arm of the
+surface (`m`, the notch that started it). Thus each surface keeps its own clamp and row rules. -/
 structure WheelRun where
   /-- The surface that took the notch. -/
   sf : Wheel.Surface

@@ -55,8 +55,8 @@ structure Scene where
   id : Id
   /-- The name the designer shows. -/
   title : String
-  /-- The smallest GUI window in points at which each region for which the scene exists is shown
-  under the own layout of the app (`fits`), for each axis.
+  /-- The smallest GUI window in points, for each axis, at which each region for which the scene
+  exists is shown. This uses the own layout of the app (`fits`).
 
   * The width is the width from which the scene fits at each width up to 1440, at a height of 900.
   * The height is the height from which it fits at each height up to 900, at a width of 1440.
@@ -214,8 +214,8 @@ def get (i : Id) : Scene := (all.find? (·.id == i)).getD all[0]!
 /-! ## The reference size -/
 
 /-- The layout constants of the designer from which the size of the preview comes. These are the
-width of the list column in cells, and the rows of the header, the tray, the hint and the probe line
-under or over the preview. -/
+width of the list column in cells, and the rows of the header, the tray and the hint. Also the probe
+line under or over the preview. -/
 structure DesignerFrame where
   /-- The list column, in cells (with the divider next to it). -/
   listCols : Nat := 40

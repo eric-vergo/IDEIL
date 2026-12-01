@@ -192,8 +192,8 @@ structure Theme where
   progress : Style := { fg := .rgb 0xE0 0x90 0x30 }
   /-- The error lens text after a line with a diagnostic (`State.errorLens`). -/
   lens : Severity → Style := Theme.lensDefault
-  /-- A border when it is dragged (terminal cells; the GUI draws a thick `accent` line), the center
-  box of the command bar, and the active layout glyphs of the bar. -/
+  /-- A border when it is dragged (terminal cells; the GUI draws a thick `accent` line). Also the
+  center box of the command bar, and the active layout glyphs of the bar. -/
   borderActive : Style := { fg := .rgb 0x37 0x94 0xFF }
   /-- The center box of the command bar. -/
   commandBar : Style := { fg := .rgb 0xCC 0xCC 0xCC, bg := .rgb 0x3C 0x3C 0x3C }

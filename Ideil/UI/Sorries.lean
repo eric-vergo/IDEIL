@@ -17,7 +17,8 @@ files under the root. This module holds what both sides share, and what the redu
 * `scanLines`: the scanner. A hit is the whole word `sorry`, with the identifier characters of
   `Ideil.Core.isIdentChar` on both sides. Thus `sorry_lemma`, `sorryAx` and `sorry'` are not hits,
   but `.sorry` and `(sorry)` are. A hit must be outside a `--` line comment, a `"…"` string literal
-  and a `/- -/` block comment (nested, doc comments included; the comment state carries over lines).
+  and a `/- -/` block comment. Block comments can be nested, doc comments are included, and the
+  comment state carries over lines.
 * `declBefore`: the name of the declaration around a hit (the nearest declaration keyword line at or
   above it), for the row text.
 * `mergeSorries`: the disk hits, with the own hits of each open buffer instead of the hits of its
@@ -81,8 +82,8 @@ nothing (`Ideil.Lang.LeanDecl.head?`: one table with Search and the outline). -/
 def declName? (line : String) : Option String :=
   (Ideil.Lang.LeanDecl.head? line).map fun (kw, n?) => n?.getD kw
 
-/-- The name of the declaration to which a hit on `line` belongs: the nearest line that declares a
-name, at or above it (`""` when there is none). -/
+/-- The name of the declaration to which a hit on `line` belongs. This is the nearest line that
+declares a name, at or above it (`""` when there is none). -/
 def declBefore (lines : Array String) (line : Nat) : String := Id.run do
   let mut i := min line (lines.size - 1)
   if lines.isEmpty then return ""
@@ -152,8 +153,9 @@ def mergeSorries (root cwd : System.FilePath) (disk : Array SorryHit) (docs : Ar
             ok := false, path := abs, pos := some x.sel }
   return sortRows out
 
-/-- What the Sorries tab says when it has no row: that the scan is still to come or runs, or, after
-a scan answered, that it found none. IDEiL never says "No sorry" before a scan answered. -/
+/-- What the Sorries tab says when it has no row. It says that the scan is still to come or runs,
+or, after a scan answered, that it found none. IDEiL never says "No sorry" before a scan answered.
+-/
 def emptyText (scanned pending : Bool) : String :=
   if pending || !scanned then "Scanning the project's .lean files for sorry…"
   else "No sorry in the project's .lean files (Refresh or F5 scans again)"

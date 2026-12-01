@@ -59,8 +59,8 @@ constructors (`| _ => none` for the rest). It is imported here and added to `han
 so `Commands.lean` and `RunCore.lean` do not change.
 
 Handlers earlier in the list have precedence. A family that overrides a core behavior comes before
-`RunCore.handle` (for example, the next and previous diagnostic of `RunPanel`, and the zoom of the
-image tab).
+`RunCore.handle`. Examples are the next and previous diagnostic of `RunPanel`, and the zoom of the
+image tab.
 
 ## Main definitions
 
