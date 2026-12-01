@@ -7,53 +7,58 @@ import Ideil.Engine.SharedRuntime
 /-!
 # The blueprint site generator: which one runs, and what it printed
 
-The generated blueprint site of a project without a Verso blueprint (`Ideil.Project.CodeSite`) is
-written by verso-blueprint's `vbp code-site`. The app ships one: the generator built by the Lake
-package `generator/` as a library on the Lean toolchain's shared runtime,
-`Contents/Frameworks/libideil_vbp.dylib`, run by the shared-runtime launcher the engine worker uses,
+The `vbp code-site` of verso-blueprint writes the generated blueprint site of a project without a
+Verso blueprint (`Ideil.Project.CodeSite`). The app includes one generator. The Lake package
+`generator/` builds it as a library on the shared runtime of the Lean toolchain,
+`Contents/Frameworks/libideil_vbp.dylib`. The shared-runtime launcher that the engine worker uses
+runs it:
 
     ideil-engine-rt <toolchain>/lib/lean <bundle>/Contents/Frameworks/libideil_vbp.dylib code-site …
 
-after the runtime libraries passed the same check (`Ideil.Engine.SharedRuntime.check`: the sizes
-and sha256 compiled into IDEiL). `locate` chooses, in this order:
+It runs after the runtime libraries passed the same check (`Ideil.Engine.SharedRuntime.check`: the
+sizes and sha256 compiled into IDEiL). `locate` chooses in this order:
 
-1. the test build's `blueprintGenerator` hook (`IDEIL_BLUEPRINT_GENERATOR=<program>`,
+1. the `blueprintGenerator` hook of the test build (`IDEIL_BLUEPRINT_GENERATOR=<program>`,
    `Ideil.Rt.TestHooks`; the product reads none): that program (`off` or empty: none);
-2. the generator in the app: the launcher beside IDEiL's executable with `libideil_vbp.dylib` in
-   `../Frameworks` (the bundle) or `../lib`, on IDEiL's own toolchain's runtime when that passes
-   the check; else a `vbp` beside the executable;
-3. the project's own VersoBlueprint build, `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`.
+2. the generator in the app: the launcher next to the executable of IDEiL, with
+   `libideil_vbp.dylib` in `../Frameworks` (the bundle) or `../lib`. It runs on the runtime of the
+   toolchain of IDEiL when that runtime passes the check. Else it is a `vbp` next to the
+   executable.
+3. the VersoBlueprint build of the project, `.lake/packages/VersoBlueprint/.lake/build/bin/vbp`.
 
-When none is found the answer says why, naming what kept the app's generator from running (a
-runtime that is not the one IDEiL was built with, or no generator in this build).
+When IDEiL finds none, the answer gives the reason. It names what stopped the generator of the app:
+a runtime that is not the one IDEiL was built with, or no generator in this build.
 
 ## The fonts of build-time math
 
-The generator typesets the formulas of statements while it builds the site, with the New Computer
-Modern font files it reads at run time. A project's own generator finds them in the project's
-packages; the app's has none there, so the bundle carries them
-(`Contents/Resources/fonts/newcomputermodern`, `scripts/bundle-app.sh`) and `mathFontsDir?` names
-that folder for the generator's environment (`mathFontsVar`). Without them the generator leaves
-every formula to KaTeX in the page, with a warning.
+The generator typesets the formulas of statements when it builds the site, with the New Computer
+Modern font files that it reads at run time. The generator of a project finds them in the packages
+of the project. The generator of the app has none there, so the bundle carries them
+(`Contents/Resources/fonts/newcomputermodern`, `scripts/bundle-app.sh`). `mathFontsDir?` names
+that folder for the environment of the generator (`mathFontsVar`). Without them, the generator
+leaves each formula to KaTeX in the page, with a warning.
 
 ## The graph and the kernel replay
 
-The generator lays out and draws every view of the dependency graph itself while it builds the
-site (verso-blueprint's layered layout from the PILean library, in Lean), so IDEiL gives it
-nothing for the graph and needs no program on the `PATH` for it. What the generator prints is read
-as it comes (`drain`, `Output`): its last lines for an error message, and its last line about the
-kernel replay (its outcome: accepted only when both of the project toolchain's checkers,
-`con-leche` and `con-ron`, accepted), which `replayNote` turns into the build message's clause.
+The generator lays out and draws each view of the dependency graph itself when it builds the site.
+It uses the layered layout of verso-blueprint from the PILean library, in Lean. Thus IDEiL gives it
+nothing for the graph, and uses no program on the `PATH` for it. IDEiL reads what the generator
+prints when it comes (`drain`, `Output`). It keeps these lines:
+
+* its last lines, for an error message;
+* its last line about the kernel replay, with its result. The result is accepted only when both
+  checkers of the project toolchain, `con-leche` and `con-ron`, accepted. `replayNote` changes this
+  line into the clause of the build message.
 
 ## Main definitions
 
-* `Generator`, `locateWith`, `locate`: the generator a generation runs.
-* `mathFontsDir?`, `mathFontsVar`: the font folder the app's generator is given.
-* `Output`, `drain`, `replayNote`: what the generator printed, and the kernel replay's clause.
+* `Generator`, `locateWith`, `locate`: the generator that a generation runs.
+* `mathFontsDir?`, `mathFontsVar`: the font folder that the generator of the app gets.
+* `Output`, `drain`, `replayNote`: what the generator printed, and the clause of the kernel replay.
 
 ## References
 
-* `docs/design/blueprint.md`: the build, the size, the licences.
+* `docs/design/blueprint.md`: the build, the size, the licenses.
 * `docs/design/engine-worker.md`: the launcher and the check.
 -/
 
@@ -84,8 +89,9 @@ structure Generator where
 /-- The file name of the generator library in the bundle. -/
 def libName : String := "libideil_vbp.dylib"
 
-/-- The launcher and the generator library for a program in `dir`: `dir/ideil-engine-rt` with
-`libName` in `dir/../Frameworks` (the app bundle) or `dir/../lib`; `none` when either is missing. -/
+/-- The launcher and the generator library for a program in `dir`: `dir/ideil-engine-rt`, with
+`libName` in `dir/../Frameworks` (the app bundle) or `dir/../lib`. The result is `none` when one of
+them is missing. -/
 def findShared (dir : FilePath) : IO (Option (FilePath × FilePath)) := do
   let launcher := dir / "ideil-engine-rt"
   unless ← fileExists launcher do return none
@@ -100,9 +106,10 @@ def mathFontsVar : String := "VERSO_BLUEPRINT_MATH_FONTS"
 /-- The folder of the math fonts in the app, relative to the folder above the program's. -/
 def mathFontsFolder : FilePath := "Resources" / "fonts" / "newcomputermodern"
 
-/-- The folder of the math fonts for the generator `g`: for the app's generator, the folder the
-bundle carries beside it (`mathFontsFolder` above the program's folder) when it has the math
-font; `none` for any other generator, which finds the fonts itself, and when the app has none. -/
+/-- The folder of the math fonts for the generator `g`. For the generator of the app, it is the
+folder that the bundle carries next to it (`mathFontsFolder` above the folder of the program). This
+applies when the folder has the math font. The result is `none` for any other generator, which finds
+the fonts itself. It is also `none` when the app has no such folder. -/
 def mathFontsDir? (g : Generator) : IO (Option FilePath) := do
   unless g.origin == .app do return none
   let some dir := g.cmd.parent | return none
@@ -113,15 +120,16 @@ def mathFontsDir? (g : Generator) : IO (Option FilePath) := do
 def projectGenerator (root : FilePath) : FilePath :=
   root / ".lake" / "packages" / "VersoBlueprint" / ".lake" / "build" / "bin" / "vbp"
 
-/-- The message when no generator is found; `why?` says what kept the app's from running. -/
+/-- The message when IDEiL finds no generator. `why?` tells what stopped the generator of the app.
+-/
 def missingMessage (why? : Option String) : String :=
   let base := "Blueprint: no site generator (verso-blueprint's vbp with code-site)"
   match why? with
   | some why => s!"{base}: IDEiL's own generator cannot run: {why}"
   | none => base
 
-/-- The generator in the app beside the program in `dir`, on the runtime libraries in `libDir`:
-the generator, or why it cannot run (`none`: the app has none). -/
+/-- The generator in the app next to the program in `dir`, on the runtime libraries in `libDir`. The
+result is the generator, or the reason why it cannot run (`none`: the app has none). -/
 def appGenerator (dir libDir : FilePath) : IO (Option (Except String Generator)) := do
   if let some (launcher, lib) ← findShared dir then
     if !System.Platform.isOSX || Ideil.Engine.SharedRuntime.buildPins.isEmpty then
@@ -134,10 +142,10 @@ def appGenerator (dir libDir : FilePath) : IO (Option (Except String Generator))
   if ← fileExists vbp then return some (.ok { cmd := vbp, origin := .app })
   return none
 
-/-- The generator for the project at `root` (the order of the module docstring) when the
-`blueprintGenerator` hook is `var?`, or the message saying why there is none. `appDir?` and
-`libDir?` replace IDEiL's executable's folder and its toolchain's runtime folder
-(`Ideil.Rt.sysroot`'s `lib/lean`; the tests). -/
+/-- The generator for the project at `root` (in the order of the module docstring) when the
+`blueprintGenerator` hook is `var?`. Else the result is the message that gives the reason.
+`appDir?` and `libDir?` replace the folder of the executable of IDEiL and the runtime folder of
+its toolchain (the `lib/lean` of `Ideil.Rt.sysroot`; the tests). -/
 def locateWith (var? : Option String) (root : FilePath)
     (appDir? libDir? : Option FilePath := none) : IO (Except String Generator) := do
   if let some g := var? then
@@ -164,15 +172,18 @@ def locateWith (var? : Option String) (root : FilePath)
   if ← fileExists own then return .ok { cmd := own, origin := .project }
   return .error (missingMessage why?)
 
-/-- `locateWith` with the test build's `blueprintGenerator` hook (`IDEIL_BLUEPRINT_GENERATOR`;
+/-- `locateWith` with the `blueprintGenerator` hook of the test build (`IDEIL_BLUEPRINT_GENERATOR`;
 none in the product). -/
 def locate (root : FilePath) : IO (Except String Generator) := do
   locateWith (← Ideil.Rt.TestHooks.get .blueprintGenerator) root
 
-/-- What the generator prints before each line about its kernel replay: what is checked with each
-checker ("checking N constants (… K declaration records) with con-leche"), how long each ran
-("con-leche ran for …", "con-ron ran for …") and the outcome ("accepted by both checkers, N
-constants", the rejection, or why there is no verdict). -/
+/-- What the generator prints before each line about its kernel replay:
+
+* what is checked with each checker ("checking N constants (… K declaration records) with
+  con-leche");
+* how long each ran ("con-leche ran for …", "con-ron ran for …");
+* the result ("accepted by both checkers, N constants", the rejection, or why there is no
+  verdict). -/
 def replayPrefix : String := "Kernel replay: "
 
 /-- What the generator printed: the last lines and its last line about the kernel replay
@@ -190,7 +201,7 @@ def Output.push (o : Output) (l : String) : Output :=
     replay? := if l.startsWith replayPrefix then some (l.drop replayPrefix.length).copy
       else o.replay? }
 
-/-- Reads `fd` to its end into `out`, then closes it; `onLine` is told each line as it comes. -/
+/-- Reads `fd` to its end into `out`, then closes it. `onLine` gets each line when it comes. -/
 def drain (fd : Fd) (out : IO.Ref Output) (onLine : String → IO Unit := fun _ => pure ()) :
     IO Unit := do
   let rd ← LineReader.new fd
@@ -200,26 +211,28 @@ def drain (fd : Fd) (out : IO.Ref Output) (onLine : String → IO Unit := fun _ 
     onLine l
   fd.close
 
-/-- The build message's clause on the kernel replay: what the generator's last line about it said
-(`Output.replay?`), or nothing when it printed none (a generator without the replay, or one that
-was switched off before it printed anything). -/
+/-- The clause of the build message on the kernel replay. It is what the last line of the generator
+about the replay said (`Output.replay?`). It is nothing when the generator printed none. This is a
+generator without the replay, or one that was switched off before it printed anything. -/
 def replayNote (out : Output) : String :=
   match out.replay? with
   | some r => s!"; kernel replay: {r}"
   | none => ""
 
-/-- The start of the build message's clause (`replayNote`) when the generator's last line about
-its kernel replay is an acceptance in the form that says nothing of the sources ("accepted by both
-checkers, N constants"). -/
+/-- The start of the clause of the build message (`replayNote`) for a bare acceptance. That is, the
+last line of the generator about its kernel replay is an acceptance in the form that says nothing
+about the sources ("accepted by both checkers, N constants"). -/
 def bareAcceptance : String := "; kernel replay: accepted by both checkers"
 
-/-- The build message's clause on the kernel replay (`replayNote`) as the generated site says it:
-when the site's Project Stats page says that sources differ from the build the checkers accepted
-(`sourcesChanged`, `Ideil.UI.SiteMarks.sourcesChanged`), an acceptance in the bare form
-(`bareAcceptance`) is said as the site says it: "both checkers accepted the compiled build (N
-constants), not the sources: they changed since that build or are not known to match it; build it
-again after an edit". Every other clause (a generator that qualifies its line itself, a rejection,
-no verdict) and every clause beside sources as built is kept as the generator wrote it. -/
+/-- The clause of the build message on the kernel replay (`replayNote`), in the words of the
+generated site. The Project Stats page of the site can say that sources are different from the build
+that the checkers accepted (`sourcesChanged`, `Ideil.UI.SiteMarks.sourcesChanged`). Then IDEiL words
+an acceptance in the bare form (`bareAcceptance`) as the site does: "both checkers accepted the
+compiled build (N constants), not the sources: they changed since that build or are not known to
+match it; build it again after an edit".
+
+IDEiL keeps all other clauses as the generator wrote them. These are a generator that qualifies its
+line itself, a rejection, no verdict, and each clause next to sources as built. -/
 def qualifyReplay (note : String) (sourcesChanged : Bool) : String :=
   if !sourcesChanged || !note.startsWith bareAcceptance then note else
   let rest := ((note.drop bareAcceptance.length).copy.dropWhile (· == ',')).trimAscii.copy
@@ -227,12 +240,14 @@ def qualifyReplay (note : String) (sourcesChanged : Bool) : String :=
   s!"; kernel replay: both checkers accepted the compiled build{count}, not the sources: they \
     changed since that build or are not known to match it; build it again after an edit"
 
-/-- The short form of a clause on the kernel replay (`qualifyReplay`'s, or a line the generator
-printed, with or without `replayPrefix`) whose acceptance is the compiled build's: what qualifies
-it first, then the acceptance and its count ("kernel replay: sources changed since the build —
-only the compiled build was accepted (1,509 constants)"), so that no cut of it shows the
-acceptance without its qualification. `none` for every other clause: a bare acceptance beside
-sources as built, a rejection, a disagreement, no verdict, a progress line. -/
+/-- The short form of a clause on the kernel replay whose acceptance is that of the compiled build.
+The clause is that of `qualifyReplay`, or a line that the generator printed, with or without
+`replayPrefix`. The short form gives first what qualifies the acceptance, then the acceptance and
+its count ("kernel replay: sources changed since the build — only the compiled build was accepted
+(1,509 constants)"). Thus no cut of it shows the acceptance without its qualification.
+
+The result is `none` for each other clause: a bare acceptance next to sources as built, a
+rejection, a disagreement, no verdict, or a progress line. -/
 def replayShort? (clause : String) : Option String := do
   let has (pat : String) : Bool := (clause.splitOn pat).length > 1
   let lead := "both checkers accepted the compiled build"
