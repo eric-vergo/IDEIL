@@ -11,7 +11,7 @@ import Std.Sync.Mutex
 The settings files are in the default settings directory `~/.config/ideil/`: `config`,
 `commands`, `scratch`, `theme.conf`, `sessions/`, `recent` and `projects`. Each takes an
 `IDEIL_*` override and can be switched `off`, and IDEiL reads and writes them all in the same way.
-Each owner module keeps its own API (`Config.load`, `Session.save`, …) and its `disabled` ref (set
+Each module that owns a file keeps its own API (`Config.load`, `Session.save`, …) and its `disabled` ref (set
 by the test mains). The shared parts are here.
 
 **One settings directory.** Each per-user file comes from one directory (`dir`, `dirFor`). The
