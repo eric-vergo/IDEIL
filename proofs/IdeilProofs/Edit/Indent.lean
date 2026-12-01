@@ -6,42 +6,49 @@ import Ideil.Edit.Indent
 import IdeilProofs.Core.Buffer
 
 /-!
-# The editor's Enter and Backspace
+# Enter and Backspace in the editor
 
-Properties of `Ideil.Edit.Indent.insertNewline` and `Ideil.Edit.Indent.backspace`, which the
-editor's Enter and Backspace keys run when nothing is selected (`State.plainKey`): Enter splits
-the line at the cursor, gives the new line the line's indentation (two more columns after a block
-opener such as `by` or `:=`) and drops the spaces that followed the cursor; Backspace inside the
-leading spaces deletes back to the previous 2-column stop. Both keep the buffer's invariant, and
-Enter adds exactly one line.
+These are properties of `Ideil.Edit.Indent.insertNewline` and `Ideil.Edit.Indent.backspace`. The
+Enter and Backspace keys of the editor run these functions when nothing is selected
+(`State.plainKey`):
 
-Enter then Backspace gives the text back only when Enter added no indentation and dropped no
-space: the line has no indentation, the text before the cursor opens no block, and no space
-follows the cursor. Typing a character then Backspace gives it back unless the character is a
-space typed inside the leading spaces, where Backspace deletes to the stop. Outside those
-hypotheses the round trips are false, and the examples at the end of the file evaluate cases where
-they fail. What a key does with a selection, and the abbreviation input before typing, are not
-covered.
+* Enter splits the line at the cursor. It gives the new line the indentation of the line, with two
+  more columns after a block opener such as `by` or `:=`. It drops the spaces that followed the
+  cursor.
+* Backspace in the leading spaces deletes back to the previous 2-column stop.
+
+The two keys keep the invariant of the buffer, and Enter adds exactly one line.
+
+Enter and then Backspace give back the text when Enter added no indentation and dropped no space.
+That is, the line has no indentation, the text before the cursor opens no block, and no space
+follows the cursor. A typed character and then Backspace give back the text when the character is
+not a space typed in the leading spaces. In the leading spaces, Backspace deletes to the stop.
+Without these hypotheses, the round trips can fail. The examples at the end of the file evaluate
+cases where they fail.
+
+This module does not cover what a key does with a selection. It also does not cover the
+abbreviation input before the text is typed.
 
 ## Main statements
 
-* `IdeilProofs.Edit.Indent.backspace_def`: Backspace's test for "only spaces before the cursor",
-  which cuts the line through the buffer's hint, is the test on the line's characters.
-* `IdeilProofs.Edit.Indent.sliceOpensBlock_eq`, `opensBlock_def`: the block-opener test, which
-  reads the text in place from its two ends, is the test on the list of its characters.
-* `IdeilProofs.Edit.Indent.insertNewline_def`: Enter, which cuts the line through the buffer's
-  hint and copies the two parts from its bytes, is Enter on the line's characters.
+* `IdeilProofs.Edit.Indent.backspace_def`: the test of Backspace for "only spaces before the
+  cursor" cuts the line through the hint of the buffer. It is the same as the test on the
+  characters of the line.
+* `IdeilProofs.Edit.Indent.sliceOpensBlock_eq`, `opensBlock_def`: the block-opener test reads the
+  text in place from its two ends. It is the same as the test on the list of its characters.
+* `IdeilProofs.Edit.Indent.insertNewline_def`: Enter cuts the line through the hint of the buffer
+  and copies the two parts from its bytes. It is the same as Enter on the characters of the line.
 * `IdeilProofs.Edit.Indent.valid_insertNewline`, `valid_backspace`: Enter and Backspace keep the
   buffer valid.
 * `IdeilProofs.Edit.Indent.lineCount_insertNewline`: Enter adds exactly one line.
-* `IdeilProofs.Edit.Indent.cur_insertNewline`: after Enter the cursor is on the new line, at the
-  indentation Enter gave it.
-* `IdeilProofs.Edit.Indent.insertNewline_eq`: without indentation to add or spaces to drop, Enter
-  splits the line at the cursor and does nothing else.
-* `IdeilProofs.Edit.Indent.insertNewline_backspace`: Enter then Backspace gives the lines and the
-  cursor back, under those hypotheses.
-* `IdeilProofs.Edit.Indent.insertChar_backspace`: typing a character then Backspace gives the
-  lines and the cursor back, unless a space was typed in the leading spaces.
+* `IdeilProofs.Edit.Indent.cur_insertNewline`: after Enter, the cursor is on the new line, at the
+  indentation that Enter gave it.
+* `IdeilProofs.Edit.Indent.insertNewline_eq`: if there is no indentation to add and no space to
+  drop, then Enter splits the line at the cursor and does nothing else.
+* `IdeilProofs.Edit.Indent.insertNewline_backspace`: under those hypotheses, Enter and then
+  Backspace give back the lines and the cursor.
+* `IdeilProofs.Edit.Indent.insertChar_backspace`: a typed character and then Backspace give back
+  the lines and the cursor, if the character is not a space typed in the leading spaces.
 -/
 
 namespace IdeilProofs.Edit.Indent
@@ -115,9 +122,9 @@ private theorem ite_spaces_append (n : Nat) (x : String) :
     (if n = 0 then x else Ideil.Core.Text.spaces n ++ x) = Ideil.Core.Text.spaces n ++ x := by
   split <;> simp_all [spaces_zero]
 
-/-- Backspace as the character lists compute it: its test reads the part of the line before the
-position found through the buffer's hint (`Text.posOfCol`), which is the line's first `p.col`
-characters whatever the hint (`IdeilProofs.Core.Text.posOfCol_splits`). -/
+/-- Backspace, written with lists of characters. Its test reads the part of the line before the
+position found through the hint of the buffer (`Text.posOfCol`). For each hint, this part is the
+first `p.col` characters of the line (`IdeilProofs.Core.Text.posOfCol_splits`). -/
 theorem backspace_def (b : Buffer) :
     Indent.backspace b =
       let p := b.cur
@@ -128,10 +135,13 @@ theorem backspace_def (b : Buffer) :
   simp only [Indent.backspace, String.Slice.all_bool_eq,
     (IdeilProofs.Core.Text.posOfCol_splits _ _ _).copy_sliceTo_eq, String.toList_ofList]
 
-/-- The block-opener test as the editor runs it on a slice (`Indent.sliceOpensBlock`, which reads
-it in place from its two ends) is the test on the list of its characters: the trailing whitespace
-dropped, the text is exactly `·` once its leading whitespace is dropped too, or it ends with an
-opener that is not the tail of a longer identifier. -/
+/-- The editor runs the block-opener test on a slice (`Indent.sliceOpensBlock`), and reads the
+slice in place from its two ends. This test is the same as the test on the list of its characters.
+Drop the trailing whitespace of the text. Then the test is true in two cases:
+
+* the text is exactly `·` after its leading whitespace is also dropped;
+* the text ends with an opener that is not the tail of a longer identifier.
+-/
 theorem sliceOpensBlock_eq (l : String.Slice) :
     Indent.sliceOpensBlock l =
       let t := (l.copy.toList.reverse.dropWhile (·.isWhitespace)).reverse
@@ -185,8 +195,9 @@ private theorem sliceOpensBlock_copy (l : String.Slice) :
     Indent.sliceOpensBlock l = Indent.opensBlock l.copy := by
   rw [sliceOpensBlock_eq, opensBlock_def]
 
-/-- The indent of the line Enter creates, as the editor computes it through the buffer's hint
-(`Indent.newlineIndent`), is the one computed on the line's characters. -/
+/-- The editor calculates the indent of the line that Enter makes through the hint of the buffer
+(`Indent.newlineIndent`). This indent is the same as the indent calculated on the characters of
+the line. -/
 theorem newlineIndent_def (b : Buffer) (p : Pos) :
     Indent.newlineIndent b p =
       leadingSpaces (b.getLine p.line) +
@@ -195,10 +206,16 @@ theorem newlineIndent_def (b : Buffer) (p : Pos) :
   simp only [Indent.newlineIndent, Indent.indentAfter, sliceOpensBlock_copy,
     (IdeilProofs.Core.Text.posOfCol_splits _ _ _).copy_sliceTo_eq]
 
-/-- Enter as the editor runs it (`Indent.insertNewline`: the line cut through the buffer's hint,
-the parts read and copied from its bytes) is Enter computed on the line's characters: the part
-before the cursor, the part after it without its leading spaces, and the new line's indent, which
-is the line's indent when only spaces are before the cursor and `newlineIndent`'s otherwise. -/
+/-- The editor runs Enter as `Indent.insertNewline`. This function cuts the line through the hint
+of the buffer, and reads and copies the parts from its bytes. It is the same as Enter calculated
+on the characters of the line:
+
+* the part before the cursor;
+* the part after the cursor, without its leading spaces;
+* the indent of the new line.
+
+If only spaces are before the cursor, this indent is the indent of the line. If not, it is the
+indent from `newlineIndent`. -/
 theorem insertNewline_def (b : Buffer) :
     Indent.insertNewline b =
       let p := b.cur
@@ -229,8 +246,8 @@ private theorem backspace_of_col_zero (b : Buffer) (h : b.cur.col = 0) :
   rw [backspace_def]
   simp [h]
 
-/-- The editor's Enter leaves a valid buffer, from a buffer that has a line: the cursor is put on
-the new line at its indentation. -/
+/-- In a buffer that has a line, the Enter key of the editor gives a valid buffer. Enter puts the
+cursor on the new line at its indentation. -/
 theorem valid_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     Valid (Indent.insertNewline b) := by
   rw [insertNewline_def]
@@ -241,7 +258,7 @@ theorem valid_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     Array.size_extract]
   omega
 
-/-- The editor's Enter adds exactly one line. -/
+/-- In a buffer that has a line, the Enter key of the editor adds exactly one line. -/
 theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     (Indent.insertNewline b).lineCount = b.lineCount + 1 := by
   have := (cur_bounds b h).1
@@ -252,8 +269,8 @@ theorem lineCount_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     List.length_cons, List.length_nil, Array.size_extract]
   omega
 
-/-- The editor's Backspace keeps the buffer valid, also when it deletes to a 2-column stop or
-joins two lines. -/
+/-- In a buffer that has a line, the Backspace key of the editor gives a valid buffer. This is
+also true when it deletes to a 2-column stop or joins two lines. -/
 theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid (Indent.backspace b) := by
   rw [backspace_def]
   dsimp only
@@ -280,9 +297,10 @@ private theorem cur_setCursor_split (b : Buffer) (hl : b.cur.line < b.lines.size
   show B0.clamp (B0.clamp _) = _
   rw [e, e]
 
-/-- After the editor's Enter, in a buffer that has a line, the cursor is on the new line at the
-indentation Enter gave it: the line's indentation when only spaces are before the cursor, else
-`newlineIndent`'s (the line's indentation, two more columns after a block opener). -/
+/-- In a buffer that has a line, the Enter key of the editor puts the cursor on the new line at
+the indentation that Enter gave it. If only spaces are before the cursor, this is the indentation
+of the line. If not, it is the indentation from `newlineIndent`. That is the indentation of the
+line, with two more columns after a block opener. -/
 theorem cur_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
     (Indent.insertNewline b).cur =
       ⟨b.cur.line + 1,
@@ -294,10 +312,15 @@ theorem cur_insertNewline (b : Buffer) (h : 1 ≤ b.lines.size) :
   rw [insert_set_eq_split _ _ _ _ (cur_bounds b h).1]
   exact cur_setCursor_split b (cur_bounds b h).1 _ _ _
 
-/-- In a buffer that has a line, when the cursor's line has no indentation, the text before the
-cursor opens no block and no space follows the cursor, the editor's Enter splits the line at the
-cursor and does nothing else: the line's text up to the cursor, then the rest of it as a new line
-below, the cursor at that new line's start. -/
+/-- Take a buffer that has a line, with three conditions:
+
+* the line of the cursor has no indentation;
+* the text before the cursor opens no block;
+* no space follows the cursor.
+
+Then the Enter key of the editor splits the line at the cursor and does nothing else. The result
+is the text of the line up to the cursor, and then the rest of the line as a new line below it.
+The cursor is at the start of that new line. -/
 theorem insertNewline_eq (b : Buffer) (h : 1 ≤ b.lines.size)
     (hind : leadingSpaces (b.getLine b.cur.line) = 0)
     (hopen : Indent.opensBlock (String.ofList ((b.getLine b.cur.line).toList.take b.cur.col)) =
@@ -322,10 +345,15 @@ theorem insertNewline_eq (b : Buffer) (h : 1 ≤ b.lines.size)
     simp only [hb, Bool.false_eq_true, ↓reduceIte, hind, hopen, Nat.zero_add,
       spaces_zero, String.empty_append]
 
-/-- The editor's Enter then its Backspace gives back the lines and the cursor, when the line has
-no indentation, the text before the cursor opens no block and no space follows the cursor. Without
-these hypotheses it is false: Backspace then deletes the added indentation, or the join loses the
-dropped spaces (see the examples below). -/
+/-- Take a buffer that has a line, with three conditions:
+
+* the line of the cursor has no indentation;
+* the text before the cursor opens no block;
+* no space follows the cursor.
+
+Then the Enter key of the editor and then its Backspace key give back the lines and the cursor.
+Without these hypotheses, this can fail. Backspace then deletes the added indentation, or the join
+loses the dropped spaces (see the examples below). -/
 theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size)
     (hind : leadingSpaces (b.getLine b.cur.line) = 0)
     (hopen : Indent.opensBlock (String.ofList ((b.getLine b.cur.line).toList.take b.cur.col)) =
@@ -339,9 +367,10 @@ theorem insertNewline_backspace (b : Buffer) (h : 1 ≤ b.lines.size)
   rw [backspace_of_col_zero _ hcol, insertNewline_eq b h hind hopen hsp]
   exact IdeilProofs.Core.Buffer.backspace_split b h
 
-/-- Typing a character as the editor does (`Buffer.insertChar`) then the editor's Backspace gives
-back the lines and the cursor, unless the character is a space typed where only spaces are before
-the cursor: there Backspace deletes back to the previous 2-column stop. -/
+/-- In a buffer that has a line, type a character as the editor does (`Buffer.insertChar`). Then
+press the Backspace key of the editor. This gives back the lines and the cursor, if one condition
+is true. The character is not a space, or there is a character other than a space before the
+cursor. In the other case, Backspace can delete back to the previous 2-column stop. -/
 theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size)
     (hc : c ≠ ' ' ∨ ((b.getLine b.cur.line).toList.take b.cur.col).all (· == ' ') = false) :
     (Indent.backspace (b.insertChar c)).lines = b.lines ∧

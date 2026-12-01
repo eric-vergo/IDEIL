@@ -439,8 +439,8 @@ theorem lineCount_insertText (b : Buffer) (t : String) (h : 1 ≤ b.lines.size) 
 /-- In a buffer that has a line, insert a character at the cursor (`Buffer.insertChar`). Then
 delete the character before the cursor (`Buffer.backspace`). This gives back the lines and the
 cursor. The Backspace key of the editor runs `Indent.backspace`. That function agrees with this
-one, but not after a space in the leading spaces (`IdeilProofs.Edit.Indent.insertChar_backspace`).
--/
+one, but it can differ after a space in the leading spaces
+(`IdeilProofs.Edit.Indent.insertChar_backspace`). -/
 theorem insertChar_backspace (b : Buffer) (c : Char) (h : 1 ≤ b.lines.size) :
     (b.insertChar c).backspace.lines = b.lines ∧ (b.insertChar c).backspace.cur = b.cur := by
   obtain ⟨hl, hc⟩ := cur_bounds b h
