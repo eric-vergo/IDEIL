@@ -230,8 +230,9 @@ tag := "arch-kernel-modules"
 
 : {api}`Ideil.Kernel.Verify`
 
-  The export, its census, the staged checker program, the rule of the verdict, the parsers of the
-  output of the checker, the badge and verdict lines.
+  * the export, its census and the staged checker program
+  * the rule of the verdict and the parsers of the output of the checker
+  * the badge and verdict lines.
 
 : {api}`Ideil.Kernel.CheckerPins`
 

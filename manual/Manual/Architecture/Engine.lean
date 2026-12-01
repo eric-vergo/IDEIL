@@ -42,11 +42,12 @@ tag := "arch-engine"
 htmlSplit := .never
 %%%
 
-An *engine* is what runs Lean for IDEiL. It elaborates one document and answers questions about it:
-diagnostics, goals, hovers, definitions, completions, semantic tokens, the outline, references and
-renames, declaration status, code actions, re-checks. {api}`Ideil.Engine` defines one interface for
-this and three implementations of it. The editor speaks only to the interface. The three
-implementations are different in where Lean runs:
+An *engine* is what runs Lean for IDEiL. It elaborates one document and answers questions about it.
+These are about diagnostics, goals, hovers, definitions, completions, semantic tokens and the
+outline. Others are about references and renames, declaration status, code actions and re-checks.
+
+{api}`Ideil.Engine` defines one interface for this and three implementations of it. The editor
+speaks only to the interface. The three implementations are different in where Lean runs:
 
 : Embedded ({api}`Ideil.Engine.Embedded`)
 
@@ -62,13 +63,14 @@ implementations are different in where Lean runs:
 
 : External ({api}`Ideil.Engine.External`, {api}`Ideil.Engine.Beam`)
 
-  The language server of the toolchain of the project, `lean --server`, controlled through LSP as
-  VS Code controls it. On a toolchain of 4.36 or newer that has the plugin of lean-beam, it runs
-  with that plugin. On all other toolchains, it runs plain. It answers diagnostics, goals, the
-  outline, hovers, definition, references, completion, rename, code actions and semantic tokens.
-  Structured goals and the scratchpad are only available with Beam. It has no second checker and
-  no declaration marks. It runs any toolchain, so it is the engine for projects on a Lean version
-  other than the version of IDEiL.
+  The language server of the toolchain of the project, `lean --server`, controlled through LSP as VS
+  Code controls it. On a toolchain of 4.36 or newer that has the plugin of lean-beam, it runs with
+  that plugin. On all other toolchains, it runs plain. It answers diagnostics, goals, the outline,
+  hovers, definition, references, completion, rename, code actions and semantic tokens.
+
+  Structured goals and the scratchpad are only available with Beam. It has no second checker and no
+  declaration marks. It runs any toolchain, so it is the engine for projects on a Lean version other
+  than the version of IDEiL.
 
 ```
                 ┌────────────── Engine ──────────────┐
@@ -91,9 +93,9 @@ tag := "arch-engine-interface"
 %%%
 
 {name}`Ideil.Engine.Engine` is a structure of `IO` functions. It is a record of closures over the
-state of the implementation, not a type class. Thus the editor can hold one engine, replace it by a
-different one while it runs (Restart, a change of engine), and wrap it in tests. Its contract,
-stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses it responsive:
+state of the implementation, not a type class. Thus the editor can hold one engine, and replace it
+by a different one while it runs (Restart, a change of engine). It can also wrap it in tests. Its
+contract, stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses it responsive:
 
 * *One document.* {name}`Ideil.Engine.Engine.openDoc` opens (or replaces) the document.
   {name}`Ideil.Engine.Engine.update` replaces all of its text under an increasing version. The
@@ -133,8 +135,8 @@ stated in {api}`Ideil.Engine.Types`, is what makes an editor that uses it respon
   imports when the build is complete. The external engine does not track the inputs.
 * *Queries block at most for a timeout.* {name}`Ideil.Engine.Engine.goalsAt`, `hoverAt`,
   `definitionAt`, `completionsAt` and the other queries wait at most for the goal timeout of the
-  engine (five seconds by default). When it passes, they answer a default, `none` or an empty
-  array. Thus a slow answer is a missing answer, never a frozen window.
+  engine. This timeout is five seconds by default. When it passes, they answer a default, `none` or
+  an empty array. Thus a slow answer is a missing answer, never a frozen window.
 * *Threads.* More than one background task can call queries at the same time. Mutations must come
   from one thread. A new version cancels the queries that still run on the old version.
 * *Positions* are {name}`Ideil.Engine.Pos`: 0-based lines and 0-based *codepoint* columns, as in
@@ -173,12 +175,13 @@ diagnostics with the same toolchain code that the language server uses. `status`
 `diagnostics` only read what the reporter filled in.
 
 Elaboration is asynchronous (`Elab.async`), as in the language server and in `lean`. Proofs and
-kernel checks run as tasks on all cores. Thus the snapshot tree gets children whose messages
-arrive out of source order. The engine sorts the diagnostics by position before anyone reads them.
-`IDEIL_ELAB_ASYNC=0` gives the single-threaded order back. A version that uses the header again
-reports the messages of the header again
-({name Ideil.Engine.Embedded.headerAgain}`Embedded.headerAgain`).
-Thus the warning of a deprecated import stays after an edit below the header.
+kernel checks run as tasks on all cores. Thus the snapshot tree gets children whose messages arrive
+out of source order. The engine sorts the diagnostics by position before anyone reads them.
+`IDEIL_ELAB_ASYNC=0` gives the single-threaded order back.
+
+A version that uses the header again reports the messages of the header again
+({name Ideil.Engine.Embedded.headerAgain}`Embedded.headerAgain`). Thus the warning of a deprecated
+import stays after an edit below the header.
 
 {file}`scripts/elab-parity.sh` measures the elaboration of a file against `lean`, run as the
 language server runs it, which is what VS Code does. This is `lake env lean` with the options of
@@ -217,10 +220,10 @@ its own code, each part in its own module:
 : Declaration status (`Embedded.Status`)
 
   For each declaration, worst first, one of these: pending, an error, a `sorry`, a warning,
-  accomplished (the proof has the goals-accomplished mark of Lean) or ok. Also its axioms, and the
-  verdict of the re-check when a re-check ran. The engine walks the command chain without
-  blocking. A command counts as finished only when its full subtree of tasks is finished. The
-  engine classifies each finished command one time for each version.
+  accomplished or ok. Accomplished means that the proof has the goals-accomplished mark of Lean.
+  Also its axioms, and the verdict of the re-check when a re-check ran. The engine walks the command
+  chain without blocking. A command counts as finished only when its full subtree of tasks is
+  finished. The engine classifies each finished command one time for each version.
 
 : Code actions (`Embedded.CodeActions`)
 
@@ -230,14 +233,15 @@ its own code, each part in its own module:
   file stays in the list, marked unavailable.
 
 The embedded engine is also where `#eval` results meet the IR interpreter of IDEiL
-({ref "arch-rt-interp"}[The IR Interpreter]). One limit is on purpose. In the process of the
-editor, IDEiL refuses a scratchpad command that runs code (`#eval`, `run_cmd`, …). The reason is
-that IDEiL cannot stop such an evaluation there, or stop it from making the memory of the editor
-grow. The supervised engine runs such a command in the worker. For the same reason, the embedded
-engine of the editor refuses a file whose imports bring precompiled libraries that it cannot load
-in the process of IDEiL. It tells you that the supervised engine checks that file. The embedded
-engine of the editor is in use with `IDEIL_ENGINE=embedded`, or as the fallback when the
-supervised worker cannot start.
+({ref "arch-rt-interp"}[The IR Interpreter]). One limit is on purpose. In the process of the editor,
+IDEiL refuses a scratchpad command that runs code (`#eval`, `run_cmd`, …). The reason is that IDEiL
+cannot stop such an evaluation there, or stop it from making the memory of the editor grow. The
+supervised engine runs such a command in the worker.
+
+For the same reason, the embedded engine of the editor refuses some files. These are files whose
+imports bring precompiled libraries that it cannot load in the process of IDEiL. It tells you that
+the supervised engine checks that file. The embedded engine of the editor is in use with
+`IDEIL_ENGINE=embedded`, or as the fallback when the supervised worker cannot start.
 
 # Starting in a Lake Project
 %%%
@@ -285,7 +289,7 @@ them:
 
 * Its `options` become the options of the elaboration, under `Elab.async` and `Elab.inServer`
   ({name}`Ideil.Engine.Embedded.elabOpts`). These are the `leanOptions` of the lakefile for the
-  package and the library of the file, for example `autoImplicit`, `warn.sorry` and the linter set
+  package and the library of the file. Examples are `autoImplicit`, `warn.sorry` and the linter set
   of Mathlib. A later file starts with the options of the record. A late answer with different
   options restarts its engine.
 * Until that answer arrives, the editor shows the results of the engine as found without the
@@ -306,15 +310,15 @@ The diagnostics are the same as those of the server of Lean, in about three time
 blueprint chapter.
 
 A project can have precompiled libraries. This is so if a lakefile of the workspace sets
-`precompileModules` to on or declares an `extern_lib`. It is also so if the answer for a file
-listed shared libraries or plugins. Such a project starts a later file from the record only when the
-engine
+`precompileModules` to on or declares an `extern_lib`. It is also so if the answer for a file listed
+shared libraries or plugins. Such a project starts a later file from the record only when the engine
 cannot load plugins. In that case, a file elaborates the same way with or without its own answer.
+
 An engine that loads plugins uses the full lookup for the files of such a project. A quick start
 does not have the plugins and, for a blueprint chapter, the Lake options of the library. It then
-shows incorrect diagnostics until its late answer restarts it. It also saves nothing on the
-chapters that it restarts. This was measured on the Rokicki blueprint: the restart costs each
-chapter more than the quick start saves on a math file.
+shows incorrect diagnostics until its late answer restarts it. It also saves nothing on the chapters
+that it restarts. This was measured on the Rokicki blueprint: the restart costs each chapter more
+than the quick start saves on a math file.
 
 The Lake runs of the lookup use four threads ({name}`Ideil.Project.lookupThreads`), unless
 `LEAN_NUM_THREADS` is set. Assume one thread for each core, on an import graph of the size of
@@ -386,22 +390,24 @@ toolchain. Thus the worker can load the plugins of Lake as the server of Lean lo
 ```
 
 `ideil-engine-rt` ({file}`c/ideil_engine_rt.c`) is a small C program. It is linked only against the
-libraries of the system, with no rpath. The supervisor gives it the library folder of the
-toolchain and the engine library. Thus no path of a user is built into anything that IDEiL
-supplies. `libideil_engine.dylib` is the objects of `ideil-engine` linked as Lake links a plugin
-(the `ideil-engine-lib` of the lakefile). It has `@rpath` install names and an exported entry
+libraries of the system, with no rpath. The supervisor gives it the library folder of the toolchain
+and the engine library. Thus no path of a user is built into anything that IDEiL supplies.
+
+`libideil_engine.dylib` is the objects of `ideil-engine` linked as Lake links a plugin (the
+`ideil-engine-lib` of the lakefile). It has `@rpath` install names and an exported entry
 ({file}`c/ideil_engine_entry.c`). A worker knows that it can load plugins, because the image that
 holds its Lean runtime is `libleanshared.dylib` ({name}`Ideil.Rt.runtimeIsShared`).
 
-Before the first such worker, the supervisor checks the five runtime libraries of the toolchain
-against the sizes and sha256 that the build of IDEiL recorded
+Before the first such worker, the supervisor checks the five runtime libraries of the toolchain. It
+compares them with the sizes and sha256 that the build of IDEiL recorded
 ({name}`Ideil.Engine.SharedRuntime.buildPins`). This is a constant calculated while
 {api}`Ideil.Engine.RuntimePins` is compiled, from the toolchain that compiles it. The check reads
 the sizes first. It calculates the hashes (about 0.09 s for all five) only when each size matches
-({name}`Ideil.Engine.SharedRuntime.verify`). IDEiL keeps the verdict for the process with the path,
-size and modification time of each file ({name}`Ideil.Engine.SharedRuntime.check`). A later engine
-reads the metadata of the five files and uses the verdict again. Thus a new tab costs nothing
-more.
+({name}`Ideil.Engine.SharedRuntime.verify`).
+
+IDEiL keeps the verdict for the process with the path, size and modification time of each file
+({name}`Ideil.Engine.SharedRuntime.check`). A later engine reads the metadata of the five files and
+uses the verdict again. Thus a new tab costs nothing more.
 
 The engine runs the built-in `ideil-engine` instead in these cases:
 
@@ -421,10 +427,11 @@ built-in engine. The message names the file of the library and the reason of the
 
 The loads of the launcher read no `DYLD_` variable. IDEiL starts the launcher with each `DYLD_`
 variable removed from its environment ({name}`Ideil.Engine.SharedRuntime.loaderEnv`). The launcher
-itself refuses to run when one is set (exit status 70). The blueprint site generator loads the
-generator library in the same way, and IDEiL starts it in the same way.
-`IDEIL_WORKER_RUNTIME=builtin` selects the built-in engine from the start. In the test build,
-{env}`IDEIL_WORKER_EXE` names a worker program of your own. The product ignores it.
+itself refuses to run when one is set (exit status 70).
+
+The blueprint site generator loads the generator library in the same way, and IDEiL starts it in the
+same way. `IDEIL_WORKER_RUNTIME=builtin` selects the built-in engine from the start. In the test
+build, {env}`IDEIL_WORKER_EXE` names a worker program of your own. The product ignores it.
 
 The code of a plugin runs in the worker. A crash in it ends only the worker of that document. The
 supervised engine replaces that worker, as it replaces each worker that stopped. The document keeps
@@ -463,9 +470,11 @@ tag := "arch-engine-qos"
 The worker runs its threads at the priority of user-initiated. This is above the default class of
 the work of other programs, for example a concurrent build of a different project. The supervised
 engine can park the worker. `Engine.setParked true` lowers its threads to the priority of utility
-(SIGUSR1), and `false` raises them again. The engine keeps the choice, and sends it after the
-worker said `hello`, because before that the signal ends the worker. Thus a worker replaced while
-it is parked starts parked. See {ref "arch-rt-qos"}[Scheduling Classes and Crash Ports].
+(SIGUSR1), and `false` raises them again.
+
+The engine keeps the choice, and sends it after the worker said `hello`, because before that the
+signal ends the worker. Thus a worker replaced while it is parked starts parked. See
+{ref "arch-rt-qos"}[Scheduling Classes and Crash Ports].
 
 ## Memory and the Watchdog
 %%%
@@ -557,10 +566,12 @@ tag := "arch-engine-pool"
 
 The editor keeps one supervised engine, and thus one worker process, for each open document, as the
 server of Lean does in VS Code. Each open tab keeps its worker until you close the tab. Nothing
-stops or evicts a worker to save memory. {api}`Ideil.Engine.Pool` holds the engines. Each member is
-an engine under a key, with the state of the caller next to it ({name}`Ideil.Engine.keyFor`). The
-key is the absolute path of the document. For an engine that keeps the workers of its files itself,
-such as the server of Lean, the key is its workspace root.
+stops or evicts a worker to save memory.
+
+{api}`Ideil.Engine.Pool` holds the engines. Each member is an engine under a key, with the state of
+the caller next to it ({name}`Ideil.Engine.keyFor`). The key is the absolute path of the document.
+For an engine that keeps the workers of its files itself, such as the server of Lean, the key is its
+workspace root.
 
 The pool only decides. The engine bridge does its decisions
 ({ref "arch-ui-shell-bridge"}[the engine bridge]):
@@ -583,8 +594,8 @@ The pool only decides. The engine bridge does its decisions
   shown again
   ({name Ideil.UI.EngineBridge.markRestartAfterBuild}`EngineBridge.markRestartAfterBuild`;
   the saved view state holds `restartAt`).
-* When you go back to a checked tab, the kernel marks of the declaration statuses come back with
-  the view state, without a new check
+* When you go back to a checked tab, the kernel marks of the declaration statuses come back with the
+  view state. No new check occurs
   ({name Ideil.UI.EngineBridge.restoreKernel}`EngineBridge.restoreKernel`).
 * The bridge shuts down a member whose document no open tab holds
   ({name}`Ideil.Engine.Pool.unheld`). The quit shuts down all members in parallel
@@ -619,10 +630,11 @@ The engine gives numbers to its runs ({name Ideil.Engine.Engine.runs}`Engine.run
 workers that it started, and only the worker of that number states a finished check. `poll` keeps
 the number that it last read for the shown document
 ({name Ideil.UI.EngineBridge.Local.runSeen}`Local.runSeen`). When the next status names a different
-number, the engine started a process by itself. The bridge then does what the end of an operation
-on the engine does. It moves the operation epoch, so that each answer of the old process is out of
-date. It also forgets the kernel and re-check verdicts and the declaration statuses of the old run
-(`forgetCheck`).
+number, the engine started a process by itself.
+
+The bridge then does what the end of an operation on the engine does. It moves the operation epoch,
+so that each answer of the old process is out of date. It also forgets the kernel and re-check
+verdicts and the declaration statuses of the old run (`forgetCheck`).
 
 A kept tab always shows the results of its own text. The pool keeps this with these rules:
 
@@ -655,7 +667,7 @@ A kept tab always shows the results of its own text. The pool keeps this with th
     statement on record is about the text that the engine holds, and about an engine that was not
     shut down.
   * A statement ({name}`Ideil.UI.EngineBridge.Said`) names the tab, the generation and the lines of
-    the text given, the run of the engine and the version that it stated finished.
+    the text given. It also names the run of the engine and the version that it stated finished.
   * The status step of `poll` writes the statement of the followed document
     ({name Ideil.UI.EngineBridge.Guard.say}`Guard.say`). It is refused if the bridge gave anything
     to the engine after it read the status.
@@ -664,10 +676,10 @@ A kept tab always shows the results of its own text. The pool keeps this with th
 * *The board is made in one place.* {name Ideil.UI.EngineBridge.publish}`EngineBridge.publish`
   builds what the tabs read from the records.
   * The row of the followed tab comes from this poll.
-  * For each other tab, the row is the statement of the engine of its file, held against that
-    engine as it is read at that time ({name Ideil.UI.EngineBridge.liveVerdict}`liveVerdict`). The
-    lines of the tab must be the lines of the statement, with the same run, no error, and the same
-    finished version.
+  * For each other tab, the row is the statement of the engine of its file. IDEiL holds it against
+    that engine as it is read at that time ({name Ideil.UI.EngineBridge.liveVerdict}`liveVerdict`).
+    The lines of the tab must be the lines of the statement, with the same run, no error, and the
+    same finished version.
   * The bridge does this each time that a record changed
     ({name Ideil.UI.EngineBridge.Shared.rev}`Shared.rev`), and when trust can have changed. It also
     does this at the first poll {name Ideil.UI.EngineBridge.hiddenHoldMs}`hiddenHoldMs` (one second)
@@ -771,9 +783,9 @@ Lake never runs under a toolchain other than the toolchain of the project. No se
 toolchain that it inherited from the environment of IDEiL. Each server and each Lake call gets
 {name}`Ideil.Project.toolchainEnv`:
 
-* It clears the variables through which Lean and Lake select a different toolchain, worker or
-  search path ({name}`Ideil.Project.toolchainVars`: `LEAN_WORKER_PATH`, `LAKE`, `LAKE_HOME`,
-  `LAKE_OVERRIDE_LEAN`, `LEAN`, `LEAN_GITHASH`, `LEAN_PATH`, `LEAN_SRC_PATH`).
+* It clears the variables through which Lean and Lake select a different toolchain, worker or search
+  path ({name}`Ideil.Project.toolchainVars`). These are `LEAN_WORKER_PATH`, `LAKE`, `LAKE_HOME`,
+  `LAKE_OVERRIDE_LEAN`, `LEAN`, `LEAN_GITHASH`, `LEAN_PATH` and `LEAN_SRC_PATH`.
 * It sets `LEAN_SYSROOT` to the root of the toolchain.
 
 The environment of the server itself is {name}`Ideil.Project.serverEnv`, with the search paths of
@@ -802,8 +814,9 @@ search paths of Lake (`LEAN_PATH`, `LEAN_SRC_PATH` from one `lake env printenv`)
 gives them to the server in VS Code. Its file workers run `lake setup-file` themselves. Each start
 goes through {name}`Ideil.Rt.Permit.spawn` (with the permit that its gate gives, and the crash-port
 reset of the children of IDEiL). It also goes through the single start path of the engine bridge.
-Thus a folder in restricted mode starts no server. The server runs the code of the project, and
-the `$/lean/runAt` of Beam runs any Lean, IO included.
+
+Thus a folder in restricted mode starts no server. The server runs the code of the project, and the
+`$/lean/runAt` of Beam runs any Lean, IO included.
 
 The two routes share all of the client:
 
@@ -828,10 +841,11 @@ changed meanwhile (`contentModified`).
 
 A file worker that is killed makes the server silent: no error, no notification, and its requests
 never get an answer. Thus a goal request that gets to its deadline sends its document again, as a
-new version with the same text. The server then starts a new worker for it. The engine reports a
-server that exits through `status.lastError`. Its pending requests fail immediately, and `restart`
-starts a new server. The versions on the wire are the own counter of the engine. Thus such a
-re-send never collides with the next version of the editor.
+new version with the same text. The server then starts a new worker for it.
+
+The engine reports a server that exits through `status.lastError`. Its pending requests fail
+immediately, and `restart` starts a new server. The versions on the wire are the own counter of the
+engine. Thus such a re-send never collides with the next version of the editor.
 
 # Navigation over the Language Server
 %%%
@@ -841,8 +855,9 @@ tag := "arch-engine-external-nav"
 Some requests of the engine interface have a request in the server of Lean. On the two routes, the
 engine maps these onto the answer types of the embedded engine ({api}`Ideil.Engine.External.Nav`:
 {name}`Ideil.Engine.External.Nav.extend`). {name}`Ideil.Project.createExternal` applies it to each
-external engine. Thus the hover, Go to Definition, Find All References, completion, rename, code
-actions and semantic highlighting of the editor take the same paths for each engine:
+external engine. Thus these functions of the editor take the same paths for each engine. The
+functions are the hover, Go to Definition, Find All References, completion, rename, code actions and
+semantic highlighting. The paths are:
 
 :::table +header
 * * Engine field
@@ -880,14 +895,15 @@ On the Beam route, the requests of lean-beam itself come on top
   without an edit of the file.
 * the scratchpad. `$/lean/runAt` runs its commands at the end of the file, one at a time.
 
-An older server answers "method not found" (`-32601`) to a request that it does not know. The
-engine then sets that feature to off for that server ({name}`Ideil.Engine.External.Nav.ask`). The
-status note names the feature, the server and the request one time. Each later request throws
+An older server answers "method not found" (`-32601`) to a request that it does not know. The engine
+then sets that feature to off for that server ({name}`Ideil.Engine.External.Nav.ask`). The status
+note names the feature, the server and the request one time. Each later request throws
 {name}`Ideil.Engine.External.Limits.unavailable` with the same message immediately, without a new
 question to the server. The bridge of the editor shows that message instead of an error, and shows
-no message for an automatic request. One module, {api}`Ideil.Engine.External.Limits`, has the words
-of each message about what the external engine cannot answer
-({name}`Ideil.Engine.External.Limits.serverLacks`,
+no message for an automatic request.
+
+One module, {api}`Ideil.Engine.External.Limits`, has the words of each message about what the
+external engine cannot answer ({name}`Ideil.Engine.External.Limits.serverLacks`,
 {name}`Ideil.Engine.External.Limits.needsOwnEngine`). This includes the features that only the
 engines of IDEiL have.
 
@@ -917,11 +933,13 @@ The status of a stopped document is {name Ideil.Engine.EngineStatus.stopped}`Eng
 The bridge shows it as `✗ stopped`, never as checked, with no goals
 ({name Ideil.UI.EngineBridge.Local.stopped}`Local.stopped`, `stoppedGoalsNote`). The bridge shows
 its note one time (`stopNoted`). For a document that stopped while it was hidden, it shows the note
-when the document is shown. `callDoc` answers each request about a stopped document, also the
-requests of Beam, immediately with `failed` and {name}`Ideil.Engine.External.stoppedReason`. It does
-not wait for the deadline. {name}`Ideil.Engine.External.waitIdle` returns. The server continues to
-run, so this is not an engine error and causes no restart. `callDocWith` returns the document for
-which a request was made, so that IDEiL blames a late answer on the correct document.
+when the document is shown.
+
+`callDoc` answers each request about a stopped document, also the requests of Beam, immediately with
+`failed` and {name}`Ideil.Engine.External.stoppedReason`. It does not wait for the deadline.
+{name}`Ideil.Engine.External.waitIdle` returns. The server continues to run, so this is not an
+engine error and causes no restart. `callDocWith` returns the document for which a request was made,
+so that IDEiL blames a late answer on the correct document.
 
 If the worker crashes during a request, the engine blames the document and the method of the
 request ({name}`Ideil.Engine.External.Nav.blameCrash`). Two strikes for the same text set that
@@ -956,8 +974,9 @@ The other words of the editor about such a project come from the same module:
 * the message at the first open of the project in a run
   ({name}`Ideil.Engine.External.Limits.banner`).
 
-The UI core cannot import the engine layer. Thus the bridge gives it the refusals that it shows
-itself (the Comparator audit, the hover in the goals) in the `engineRefusals` of the UI state.
+The UI core cannot import the engine layer. Thus the bridge gives it, in the `engineRefusals` of the
+UI state, the refusals that it shows itself. Examples are the Comparator audit and the hover in the
+goals.
 
 To add a request, write a function over the state of the engine. The function builds its
 parameters with {name}`Ideil.Engine.External.docPosParams` and sends them with
@@ -1147,8 +1166,8 @@ with real workers on two files:
 * The document of a killed worker keeps its diagnostics, marked stale, until the replacement has
   checked it.
 
-The {env}`IDEIL_FAULT` test hooks of the worker let these suites make crashes and stalls on
-request: an exit on the first goal request, and a hang before `hello`. Only the test build of the
+The {env}`IDEIL_FAULT` test hooks of the worker let these suites make crashes and stalls on request.
+These are an exit on the first goal request, and a hang before `hello`. Only the test build of the
 engine program, `ideil-engine-hooks` ({file}`EngineTestMain.lean`), obeys them. The `ideil-engine`
 that IDEiL supplies never does.
 
@@ -1232,9 +1251,9 @@ tag := "arch-engine-modules"
 
 : {api}`Ideil.Engine.SharedRuntime`, {api}`Ideil.Engine.RuntimePins`
 
-  Which worker a supervised engine starts. This is the shared-runtime worker after the check of the
-  runtime libraries of the toolchain against the pins of the build, or the built-in engine with a
-  message.
+  Which worker a supervised engine starts. This is the shared-runtime worker, after the runtime
+  libraries of the toolchain pass the check against the pins of the build. If not, it is the
+  built-in engine with a message.
 
 : {api}`Ideil.Engine.Pool`
 

@@ -94,11 +94,13 @@ the editor keeps one state for each line ({name}`Ideil.Lang.Lex.LexCache` for Le
 {name}`Ideil.Lang.Scan.Cache` for any language), and lexes only the rows that it will draw.
 
 After an edit, {name}`Ideil.Lang.Lex.LexCache.rescanN` lexes again from the first changed line. It
-stops when the new end state of a line is equal to the state already stored for the next line.
-After that line, nothing can be different. Thus a typed character in a definition causes one line
-to be lexed again. A new block comment causes the lexer to read again up to the line that closes
-the comment. `insertLines` and `deleteLines` splice the cache when lines are added or removed. Thus
-the states of the unchanged lines below stay.
+stops when the new end state of a line is equal to the state already stored for the next line. After
+that line, nothing can be different. Thus a typed character in a definition causes one line to be
+lexed again.
+
+A new block comment causes the lexer to read again up to the line that closes the comment.
+`insertLines` and `deleteLines` splice the cache when lines are added or removed. Thus the states of
+the unchanged lines below stay.
 
 ```lean (name := langCacheEx)
 open Ideil.Lang in
@@ -173,9 +175,10 @@ The keyword list is static on purpose: for the lexer, tactic names are not keywo
 elaborator can tell a tactic from an identifier, and the *semantic tokens* of the engine do this.
 {name}`Ideil.Lang.Lex.overlay` puts these tokens over the spans of the lexer. A token changes the
 color of its range only where the lexer found an identifier, keyword, symbol or plain text. Thus a
-semantic token can never make a comment or a string look like code. The editor keeps the tokens of
-a line only while the text of that line does not change. Thus IDEiL never draws a stale answer of
-the engine over edited text.
+semantic token can never make a comment or a string look like code.
+
+The editor keeps the tokens of a line only while the text of that line does not change. Thus IDEiL
+never draws a stale answer of the engine over edited text.
 
 # Other Languages
 %%%
@@ -281,11 +284,12 @@ and of the GUI shell. The rules depend on the kind of text
 
 `\$` is an escape, and a delimiter that is not closed is not a formula. A closing `$` must not come
 after a blank or before a digit. Thus prose such as "costs $5 and $10" holds no formula. Inline
-forms stay on one line. Display forms can go across lines. The state of the scanner
-({name}`Ideil.Lang.MathScan.MState`) takes the open block, the fence and the Verso flags from line
-to line, exactly like a lexer state. A {name}`Ideil.Lang.MathScan.MathSpan` records the columns of
-the full formula and of its TeX body separately. Thus the view can hide the delimiters and still map
-each column back to the source.
+forms stay on one line. Display forms can go across lines.
+
+The state of the scanner ({name}`Ideil.Lang.MathScan.MState`) takes the open block, the fence and
+the Verso flags from line to line, exactly like a lexer state. A
+{name}`Ideil.Lang.MathScan.MathSpan` records the columns of the full formula and of its TeX body
+separately. Thus the view can hide the delimiters and still map each column back to the source.
 
 ```lean (name := langMathEx)
 open Ideil.Lang in

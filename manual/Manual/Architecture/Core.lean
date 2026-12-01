@@ -76,8 +76,9 @@ line, and each operation keeps the invariant.
 Each operation is *total*. Before an operation uses a position that is out of range, it clamps the
 position ({name}`Ideil.Core.Buffer.clamp`). A stale cursor can come from before the text became
 shorter, or from an engine that sends a position about an older version. Such a cursor can never
-cause a crash of the editor or an index out of bounds. It goes to the nearest real position. Thus
-the cursor that the structure holds can be out of range for a short time.
+cause a crash of the editor or an index out of bounds. It goes to the nearest real position.
+
+Thus the cursor that the structure holds can be out of range for a short time.
 {name}`Ideil.Core.Buffer.cur` is the clamped cursor, and the operations read it.
 
 The operations are in three groups:
@@ -97,11 +98,12 @@ The operations are in three groups:
   cursor where a user of an editor expects it: after inserted text, or at the start of a deleted
   range.
 
-  Each operation cuts the edited line with {name}`Ideil.Core.Text.splitAtCol`. Backspace and
-  Delete use {name}`Ideil.Core.Text.takeCol` and {name}`Ideil.Core.Text.dropCol`, which give the
-  parts on the two sides of the deleted character, each copied one time. On an ASCII line, the
-  codepoint count of the line (a stored number) is equal to its byte count. Thus the column is the
-  byte offset. Thus an edit on a line of millions of characters costs the copies of its bytes.
+  Each operation cuts the edited line with {name}`Ideil.Core.Text.splitAtCol`. Backspace and Delete
+  use {name}`Ideil.Core.Text.takeCol` and {name}`Ideil.Core.Text.dropCol`, which give the parts on
+  the two sides of the deleted character, each copied one time. On an ASCII line, the codepoint
+  count of the line (a stored number) is equal to its byte count. Thus the column is the byte
+  offset. Thus an edit on a line of millions of characters costs the copies of its bytes.
+
   On a different line, a walk finds the cut. The walk starts from the cut of the last edit on that
   line, or from the nearer end of the line.
 
@@ -190,11 +192,13 @@ tag := "arch-core-undo"
 
 {name}`Ideil.Core.Undo` is a stack of steps, newest first, and a redo stack. A step holds a change
 and the cursor to give back. The change takes the lines after its edits back to the lines before
-them ({name}`Ideil.Core.LineChange`). It holds the number of lines kept at the start and at the
-end, and the lines between them. The editor records an edit with the {name}`Ideil.Core.LineDiff`
-that it calculates for other purposes ({name}`Ideil.Core.LineDiff.of`, the lines that the edit kept
-at the two ends). Thus the step holds only the lines that the edit replaced. The step of a typed
-character holds one line, for any size of the file.
+them ({name}`Ideil.Core.LineChange`). It holds the number of lines kept at the start and at the end,
+and the lines between them. The editor records an edit with the {name}`Ideil.Core.LineDiff` that it
+calculates for other purposes ({name}`Ideil.Core.LineDiff.of`, the lines that the edit kept at the
+two ends).
+
+Thus the step holds only the lines that the edit replaced. The step of a typed character holds one
+line, for any size of the file.
 
 The history does not share the line array of the buffer. Undo and redo build the array again from
 the change, at the cost of an edit that changes the line count. Two limits keep the history

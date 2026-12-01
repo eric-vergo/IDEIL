@@ -179,12 +179,13 @@ a symbolic link. The crash-recovery copies use it.
 
 {name}`Ideil.Rt.IO.descendants` and {name}`Ideil.Rt.IO.killAll` find a process tree and send it a
 signal. IDEiL uses this to stop a build or an engine. It collects the grandchildren that a worker
-leaves (`lake`, `git`) while they are still its processes. A child can start another child while
-IDEiL ends it, for example during Cancel in the Library while git fetches.
-{name}`Ideil.Rt.IO.killTree` handles this case. It stops each process (SIGSTOP) before it lists the
-children of that process ({name}`Ideil.Rt.IO.stopTree`). Thus the list is the full tree. It then
-sends SIGKILL to each stopped process. A list first and a signal after can miss a child that
-started between them.
+leaves (`lake`, `git`) while they are still its processes.
+
+A child can start another child while IDEiL ends it, for example during Cancel in the Library while
+git fetches. {name}`Ideil.Rt.IO.killTree` handles this case. It stops each process (SIGSTOP) before
+it lists the children of that process ({name}`Ideil.Rt.IO.stopTree`). Thus the list is the full
+tree. It then sends SIGKILL to each stopped process. A list first and a signal after can miss a
+child that started between them.
 
 ```lean
 open Ideil.Rt.IO in

@@ -201,16 +201,17 @@ The user interface never does an effect. All of its behavior is one function,
   update : State → Event → State × Array Cmd
 ```
 
-({name}`Ideil.UI.State.update`). A key press, a mouse event, a resize, a clock tick or the answer
-of a background job is an {name}`Ideil.Term.Event`. The function `update` changes the current
-{name}`Ideil.UI.State` and the event into the next state and a list of {name}`Ideil.UI.Cmd`
-values. Examples of commands are save, quit, put this on the clipboard, open this file, start a
-build, and run this asynchronous job. Examples of an asynchronous job
-({name}`Ideil.UI.AppJob`) are a directory list, a search of the project, a git call, a site to
-serve and a session to load. A thin
-*shell* does the commands. The answer of a job comes back as one more event
-({name}`Ideil.UI.AppMsg` inside {name Ideil.Term.Event.app}`Event.app`). All other messages from
-the outside world also come back as events.
+({name}`Ideil.UI.State.update`). A key press, a mouse event, a resize, a clock tick or the answer of
+a background job is an {name}`Ideil.Term.Event`. The function `update` changes the current
+{name}`Ideil.UI.State` and the event into the next state and a list of {name}`Ideil.UI.Cmd` values.
+Examples of commands are save, quit, put this on the clipboard, open this file, start a build, and
+run this asynchronous job. Examples of an asynchronous job ({name}`Ideil.UI.AppJob`) are a directory
+list, a search of the project and a git call. Other examples are a site to serve and a session to
+load.
+
+A thin *shell* does the commands. The answer of a job comes back as one more event
+({name}`Ideil.UI.AppMsg` inside {name Ideil.Term.Event.app}`Event.app`). All other messages from the
+outside world also come back as events.
 
 ```
   input ─▶ Event ─▶ update ─▶ State′ + Cmds ─▶ the shell runs

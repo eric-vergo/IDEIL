@@ -53,10 +53,10 @@ When you type `\alpha` in a Lean file, you get `α`, as in the Lean extension of
 is the table of that extension ({api}`Ideil.Lang.AbbrevTable`, 1865 entries).
 {file}`scripts/gen-abbrev.py` generates it from the `abbreviations.json` of the extension, and a QA
 stage checks that it is current. Thus IDEiL accepts exactly the abbreviations that Lean users know.
+
 The table is sorted, so {name}`Ideil.Edit.Abbrev.lookup` is a binary search.
-{name}`Ideil.Edit.Abbrev.hasLongerKey` tells if a different key extends the key typed up to
-now. It looks at only one neighbor, because in sorted order the extensions of a key come directly
-after it.
+{name}`Ideil.Edit.Abbrev.hasLongerKey` tells if a different key extends the key typed up to now. It
+looks at only one neighbor, because in sorted order the extensions of a key come directly after it.
 
 The input logic is a small state machine with no access to the editor. When you type `\`, an
 abbreviation becomes *pending* ({name}`Ideil.Edit.Abbrev.Pending`: the position of the backslash
@@ -166,13 +166,14 @@ open Ideil.Core Ideil.Edit in
 ```
 
 *Line operations* ({name}`Ideil.Edit.LineOps.duplicateLines`,
-{name}`Ideil.Edit.LineOps.moveLinesUp`, `moveLinesDown`) work on the block of lines that a
-selection touches. {name}`Ideil.Edit.LineOps.selLines` calculates this block. As in other editors,
-it leaves out the last line when the selection ends at column 0 of that line. A move of the first
-line up or of the last line down answers `none`. {name}`Ideil.Edit.LineOps.homeToggle` is the
-Home key, which goes alternately to the first non-blank column and to column 0. *Word deletion*
-({name}`Ideil.Edit.Words.deleteWordLeft`, `deleteWordRight`) deletes to the word boundaries of the
-buffer. Thus `h₁` and `α'` go in one step.
+{name}`Ideil.Edit.LineOps.moveLinesUp`, `moveLinesDown`) work on the block of lines that a selection
+touches. {name}`Ideil.Edit.LineOps.selLines` calculates this block. As in other editors, it leaves
+out the last line when the selection ends at column 0 of that line. A move of the first line up or
+of the last line down answers `none`.
+
+{name}`Ideil.Edit.LineOps.homeToggle` is the Home key, which goes alternately to the first non-blank
+column and to column 0. *Word deletion* ({name}`Ideil.Edit.Words.deleteWordLeft`, `deleteWordRight`)
+deletes to the word boundaries of the buffer. Thus `h₁` and `α'` go in one step.
 
 # Matching Brackets
 %%%

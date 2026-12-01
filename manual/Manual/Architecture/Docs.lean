@@ -74,7 +74,7 @@ The code comes from the `highlighted` module facet of SubVerso. This facet elabo
 again, and writes each of its commands as JSON: range, kind, the names that it defines, and
 highlighted code. The docs build runs the facet for each module that the manual quotes, before it
 builds the manual. The element finds the command with the declaration lookup of SubVerso. It looks
-by name, then by the position that Lean records, then by the enclosing name, so that a field of a
+by name, then by the position that Lean records, then by the enclosing name. Thus a field of a
 structure leads to the structure.
 
 Three rules keep an excerpt equal to the code:
@@ -216,11 +216,11 @@ tokens of the manual itself and the teal, navy and gold of the brand (`IdeilArt.
   * The trust picture and the states of the mark of a tab call the functions and enumerate the
     constructors that they show.
 
-  Each diagram has a check that stops the build when the drawing and the code disagree. Examples
-  are a module without a layer or that imports above it, a start site that the picture does not
-  place, and a callout whose target a shot no longer has. Lake tracks only the source and imports
-  of a module. Thus {file}`scripts/docs-build.sh` elaborates the figure modules again when one of
-  the files that they read changes.
+  Each diagram has a check that stops the build when the drawing and the code disagree. An example
+  is a module without a layer, or a module that imports above it. Other examples are a start site
+  that the picture does not place, and a callout whose target a shot no longer has. Lake tracks only
+  the source and imports of a module. Thus {file}`scripts/docs-build.sh` elaborates the figure
+  modules again when one of the files that they read changes.
 
 : Proved properties
 
@@ -247,10 +247,12 @@ tag := "arch-docs-testing"
 
 {file}`manual/tests/RoleChecks.lean` holds a broken use of each element: a renamed declaration,
 field, file, variable and C function. It also holds checks of their pure parts. The docs build
-elaborates it with `lake env lean`. It fails unless each broken use gives its error and nothing
-else gives an error. The self-test of the ratchet (`--selftest`, in stage `docs-selftest`) plants
-chapters. It checks the count, the gate of only listed chapters, a rise that fails and a fall that
-passes. This chapter is the positive case: it uses each element.
+elaborates it with `lake env lean`. It fails unless each broken use gives its error and nothing else
+gives an error.
+
+The self-test of the ratchet (`--selftest`, in stage `docs-selftest`) plants chapters. It checks the
+count, the gate of only listed chapters, a rise that fails and a fall that passes. This chapter is
+the positive case: it uses each element.
 
 # Modules
 %%%

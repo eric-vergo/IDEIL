@@ -24,10 +24,9 @@ patterns, the engine matches them line by line against source text, and a slow p
 stop the window.
 
 Thus the engine gives a guarantee that the backtracking engines of most languages do not give. The
-guarantee is this: *for each pattern, the time to search a line is bounded by the length of the
-line times the size of the pattern*. The engine also reads the syntax that users of VS Code type,
-with the same match
-preference. Thus a pattern finds in IDEiL what it finds in VS Code.
+guarantee is about the time to search a line. *For each pattern, this time is bounded by the length
+of the line times the size of the pattern*. The engine also reads the syntax that users of VS Code
+type, with the same match preference. Thus a pattern finds in IDEiL what it finds in VS Code.
 
 # Syntax
 %%%
@@ -84,9 +83,11 @@ class compares each case variant of the character ({name}`Ideil.Core.CaseFold.an
 it names a capital outside an escape. A capital is a character that {name}`Ideil.Core.foldCase`
 changes and that is not a lowercase letter ({name}`Ideil.Core.isCapital`).
 {name}`Ideil.Core.CaseFold.foldsLowercase` names the 108 lowercase letters with a fold, for example
-final sigma and long s. Thus the search is case-insensitive for each query that the folding can
-match case-insensitively, unless the query holds a real capital. `\W` does not count. A character
-that the folding does not change (a mathematical capital, `İ`, `ß`) is matched exactly.
+final sigma and long s.
+
+Thus the search is case-insensitive for each query that the folding can match case-insensitively,
+unless the query holds a real capital. `\W` does not count. A character that the folding does not
+change (a mathematical capital, `İ`, `ß`) is matched exactly.
 
 *Whole word* is also a compile flag. It puts the pattern between two edge tests that use
 {name}`Ideil.Core.isIdentChar`. These are Lean identifier characters, so `_`, `'`, subscripts and
@@ -217,23 +218,26 @@ open Ideil.Core in
 
 *Running.* The VM keeps a list of *threads*. A thread is a program counter and its capture slots.
 The VM reads the line one time, from left to right. At each column, each live thread that reads a
-character either stops or goes to the next instruction. The instructions that read nothing
-(`split`, `jmp`, `save`, `assert`) are followed immediately, in preference order, when the VM adds
-a thread. A mark for each instruction records if the instruction already has a thread at this
-column. Thus each instruction holds at most one thread for each column, and the list never has
-more threads than the program has instructions.
+character either stops or goes to the next instruction.
+
+The instructions that read nothing (`split`, `jmp`, `save`, `assert`) are followed immediately, in
+preference order, when the VM adds a thread. A mark for each instruction records if the instruction
+already has a thread at this column. Thus each instruction holds at most one thread for each column,
+and the list never has more threads than the program has instructions.
 
 This is all of the complexity argument. One pass over a line of length `n` with a program of `m`
 instructions takes at most about `n × m` steps. Thus patterns such as `(a*)*b` or `(a|aa)*b`, which
 take exponential time in a backtracking engine, take linear time here.
 
-The list is in the order of preference, and this order gives the answer of JavaScript. When a
-thread gets to `done`, the VM drops the threads after it in the list, which all have lower
-preference. The threads before it continue to run, and they can still find a preferred match (for a
-greedy loop, a longer match). The VM starts a new attempt at each column only while it has found no
-match. Thus the result is the *leftmost* match. Of the matches that start there, it is the match
-that a backtracking engine returns first. Capture slots hold the column plus one, with 0 for
-"unset". Thus a group that did not take part is different from an empty group.
+The list is in the order of preference, and this order gives the answer of JavaScript. When a thread
+gets to `done`, the VM drops the threads after it in the list, which all have lower preference. The
+threads before it continue to run, and they can still find a preferred match (for a greedy loop, a
+longer match).
+
+The VM starts a new attempt at each column only while it has found no match. Thus the result is the
+*leftmost* match. Of the matches that start there, it is the match that a backtracking engine
+returns first. Capture slots hold the column plus one, with 0 for "unset". Thus a group that did not
+take part is different from an empty group.
 
 Two refinements keep frequent searches cheap:
 
