@@ -17,93 +17,99 @@ import Ideil.Engine.SharedRuntime
 /-!
 # Project-aware engine creation
 
-Shared by the UI (`Ideil.UI.EngineBridge.createEngine`) and the `ideil-engine`
-CLI so both resolve a Lake package's imports the same way:
+The UI (`Ideil.UI.EngineBridge.createEngine`) and the `ideil-engine` CLI share this module. Thus
+both resolve the imports of a Lake package in the same way:
 
-* **external**: Lean's own language server over LSP (`Ideil.Engine.External`), with `cwd :=` the
-  workspace root. Which server is the workspace's *route* (`route`, from its `lean-toolchain`):
+* **external**: the language server of Lean over LSP (`Ideil.Engine.External`), with `cwd :=` the
+  workspace root. The *route* of the workspace (`route`, from its `lean-toolchain`) decides which
+  server runs:
 
-  * IDEiL's 4.36.0 (`own`): IDEiL's own `lean --server` by full path (`ownLean`; IDEiL's engines
-    are the default here);
-  * another toolchain of 4.36 or newer with Beam's plugin (`beam`: a release candidate of 4.36.0,
-    a later release, a nightly): that toolchain's `lean --server` with lean-beam's plugin;
-  * any other installed toolchain (`plain`): that toolchain's `lean --server`;
-  * named by the project's `lean-toolchain` but not installed, or a `lean-toolchain` that is empty,
-    malformed or not read (`missing`): IDEiL's own `lean`, run where no lakefile is (`/`), with a
-    warning (`Limits.notInstalled`, `Limits.outsideProject`): the file is checked, its imports from
-    the project report themselves, and Lake does not run;
-  * no `lean-toolchain`, and elan names no toolchain for the folder or one that is not installed
+  * the 4.36.0 of IDEiL (`own`): the `lean --server` of IDEiL itself, by full path (`ownLean`).
+    The engines of IDEiL are the default here.
+  * a different toolchain of 4.36 or newer with the plugin of Beam (`beam`): the `lean --server`
+    of that toolchain, with the plugin of lean-beam. This is a release candidate of 4.36.0, a
+    later release, or a nightly.
+  * any other installed toolchain (`plain`): the `lean --server` of that toolchain;
+  * a toolchain named by the `lean-toolchain` of the project but not installed, or a
+    `lean-toolchain` that is empty, malformed or not read (`missing`). Then IDEiL runs its own
+    `lean` where there is no lakefile (`/`), with a warning (`Limits.notInstalled`,
+    `Limits.outsideProject`). The file is checked, its imports from the project report
+    themselves, and Lake does not run.
+  * no `lean-toolchain`, and elan names no toolchain for the folder, or one that is not installed
     (`unresolved`): nothing is started (`Limits.noToolchain`, `Limits.elanNotInstalled`).
 
-  **Lake never runs under another toolchain than the project's.** Lean's file worker runs
-  `lake setup-file` with the `lake` beside it whenever a lakefile is in the server's working
-  directory, so the server runs in the root only on its own toolchain (`own`, `beam`, `plain`),
-  and only when no dependency is missing (else `lake setup-file` would download it). Every server
-  gets its toolchain's environment (`toolchainEnv`): `LEAN_SYSROOT` that toolchain's root, and none
-  of the variables through which an inherited environment would start another toolchain's worker
-  or `lake` (`LEAN_WORKER_PATH`, `LAKE`, …). No program on the engine path is looked up on
-  `PATH`.
+  **Lake never runs under a toolchain other than that of the project.** The file worker of Lean
+  runs `lake setup-file` with the `lake` next to it when a lakefile is in the working directory of
+  the server. Thus the server runs in the root only on its own toolchain (`own`, `beam`, `plain`).
+  It also runs there only when no dependency is missing, because else `lake setup-file` downloads
+  it. Each server gets the environment of its toolchain (`toolchainEnv`). `LEAN_SYSROOT` is the
+  root of that toolchain. The environment has none of the variables through which an inherited
+  environment can start the worker or `lake` of a different toolchain (`LEAN_WORKER_PATH`, `LAKE`,
+  …). No program on the engine path is found through `PATH`.
 
-  A workspace without `lean-toolchain` takes the toolchain elan picks for its folder
-  (`Workspace.origin`, `Ideil.Project.ElanToolchain`), so it is routed like a project that names
-  that toolchain.
+  A workspace without `lean-toolchain` takes the toolchain that elan picks for its folder
+  (`Workspace.origin`, `Ideil.Project.ElanToolchain`). Thus its route is the same as for a project
+  that names that toolchain.
 
-  On the `beam` and `plain` routes the server gets Lake's search paths (`LEAN_PATH`,
-  `LEAN_SRC_PATH`, from one `lake env printenv`: `lakeEnv`), as `lake serve` gives them to the
-  server under VS Code; its file workers run `lake setup-file` themselves. On every route the
-  engine answers the navigation requests Lean's server has (`Ideil.Engine.External.Nav`), and on
-  `beam` lean-beam's own (`Ideil.Engine.Beam.extend`).
-* **embedded**: `Ideil.Project.startSetup` (Lake subprocess, cached) gives the
-  `.olean` roots, passed as `Embedded.create (searchPath := …)`; the sysroot
-  stays on the path. Lake's `LEAN_SRC_PATH` (or the root and `.lake/packages/*`)
-  becomes `srcRoots` for go-to-definition (`Ideil.Engine.SrcPath`). Lake's `options` and
-  `plugins` for the file go to the engine too (`--options`, `--plugin` for the supervised
-  worker), which elaborates with the options and loads the plugins when it can
-  (`ProjectInfo.hostsPlugins`).
+  On the `beam` and `plain` routes, the server gets the search paths of Lake (`LEAN_PATH`,
+  `LEAN_SRC_PATH`), from one `lake env printenv` (`lakeEnv`). This is how `lake serve` gives them
+  to the server under VS Code. Its file workers run `lake setup-file` themselves. On each route, the
+  engine answers the navigation requests that the server of Lean has
+  (`Ideil.Engine.External.Nav`). On `beam`, it also answers those of lean-beam
+  (`Ideil.Engine.Beam.extend`).
+* **embedded**: `Ideil.Project.startSetup` (a Lake subprocess, cached) gives the `.olean` roots,
+  given as `Embedded.create (searchPath := …)`. The sysroot stays on the path. The
+  `LEAN_SRC_PATH` of Lake (or the root and `.lake/packages/*`) becomes `srcRoots` for
+  go-to-definition (`Ideil.Engine.SrcPath`). The `options` and `plugins` of Lake for the file also
+  go to the engine (`--options`, `--plugin` for the supervised worker). The engine elaborates with
+  the options, and loads the plugins when it can (`ProjectInfo.hostsPlugins`).
 
-The editor's guards (`Ideil.UI.EngineBridge.guardEngine`) give a project on any toolchain other
-than IDEiL's the external engine, so its route decides between Beam and the plain server; a
-project on IDEiL's toolchain keeps IDEiL's own engines.
+The guards of the editor (`Ideil.UI.EngineBridge.guardEngine`) give the external engine to a
+project on any toolchain other than that of IDEiL. Thus its route decides between Beam and the
+plain server. A project on the toolchain of IDEiL keeps the engines of IDEiL.
 
-A later file of a project starts from the project record (`startSetup`), and its own
-`setup-file` runs behind the engine (`ProjectInfo.check?`); the bridge acts on its verdict
-(`ProjectInfo.lateVerdict?`). `ProjectInfo.recheck` starts the same check when a running engine is
-pointed at another file of its project.
+A later file of a project starts from the project record (`startSetup`). Its own `setup-file` runs
+behind the engine (`ProjectInfo.check?`), and the bridge acts on its verdict
+(`ProjectInfo.lateVerdict?`). `ProjectInfo.recheck` starts the same check when an engine that runs
+moves to a different file of its project.
 
-The workspace is `engineWorkspace?`'s (a path package of an enclosing workspace uses that
-workspace), and a workspace whose dependencies are not downloaded runs no Lake (the warning says
-so; Build fetches them).
+The workspace is that of `engineWorkspace?` (a path package of an enclosing workspace uses that
+workspace). A workspace whose dependencies are not downloaded runs no Lake. The warning says so,
+and Build gets the dependencies.
 
-A file outside any workspace gets the plain behaviour (external: the file's directory and
-IDEiL's own toolchain's `lean` by full path, `Ideil.Rt.findSysroot`, never elan's default channel;
-embedded: the sysroot only).
+A file outside any workspace gets the plain behavior:
+
+* external: the directory of the file, and the `lean` of the toolchain of IDEiL by full path
+  (`Ideil.Rt.findSysroot`), never the default channel of elan;
+* embedded: the sysroot only.
 
 ## Main definitions
 
-* `Route`, `routeOf`, `route`, `noEngineWhy?`: which server a workspace's toolchain gets.
+* `Route`, `routeOf`, `route`, `noEngineWhy?`: which server the toolchain of a workspace gets.
 * `ownLean`, `serverCwd`, `serverEnv`: the program, working directory and environment of the server
   on each route.
 * `createExternal`, `createEmbedded`, `createSupervised`: the three engine kinds, each with the
-  `ProjectInfo` the UI shows.
-* `ProjectInfo.recheck`, `ProjectInfo.lateVerdict?`: the file's own Lake answer behind an engine
-  that started without it.
+  `ProjectInfo` that the UI shows.
+* `ProjectInfo.recheck`, `ProjectInfo.lateVerdict?`: the Lake answer for the file itself, behind an
+  engine that started without it.
 -/
 
 namespace Ideil.Project
 
-/-- Which server the external engine runs for a workspace (`route`; the list in the module
+/-- Which server the external engine runs for a workspace (`route`; see the list in the module
 docstring). -/
 inductive Route where
-  /-- IDEiL's own toolchain (4.36.0, or none named): IDEiL's engines; the external engine runs
-  IDEiL's `lean` by full path (`ownLean`). -/
+  /-- The toolchain of IDEiL (4.36.0, or none named) gets the engines of IDEiL. The external engine
+  runs the `lean` of IDEiL by full path (`ownLean`). -/
   | own
-  /-- A toolchain other than IDEiL's, of 4.36 or newer, that carries Beam's plugin: its
-  `lean --server` with the plugin (`bin` is the toolchain's `bin/`, `plugin` the plugin's path). -/
+  /-- A toolchain other than that of IDEiL, of 4.36 or newer, that carries the plugin of Beam. The
+  server is its `lean --server` with the plugin. `bin` is the `bin/` of the toolchain, and
+  `plugin` is the path of the plugin. -/
   | beam (bin plugin : System.FilePath)
   /-- Any other installed toolchain: its plain `lean --server`. -/
   | plain (bin : System.FilePath)
   /-- A toolchain that is not installed (`toolchain`), or a `lean-toolchain` that names none or is
-  not read: IDEiL's own `lean`, outside the project, with a warning. -/
+  not read. The server is the `lean` of IDEiL, outside the project, with a warning. -/
   | missing (toolchain : String)
   /-- No `lean-toolchain`, and elan names no toolchain for the folder, or one that is not
   installed: nothing runs (`why` is the message). -/
@@ -148,8 +154,8 @@ def route (ws : Workspace) : IO Route := do
     | none => pure none
   return routeOf ws.toolchain? bin? plugin? ws.origin
 
-/-- Why no engine may start for workspace `ws` (`route` is `unresolved`): the message; `none` when
-one may. -/
+/-- The message that tells why no engine can start for workspace `ws` (`route` is `unresolved`). The
+result is `none` when one can start. -/
 def noEngineWhy? (ws : Workspace) : IO (Option String) := do
   match ← route ws with
   | .unresolved why => return some why
@@ -166,25 +172,28 @@ structure ProjectInfo where
   /-- The search path and libraries the engine started with (embedded and supervised engines in a
   project). -/
   setup? : Option SetupResult := none
-  /-- The file's own `setup-file`, running behind an engine that started without it
-  (`checkFile`); `none` once the bridge has read its verdict. -/
+  /-- The `setup-file` of the file itself, which runs behind an engine that started without it
+  (`checkFile`). It is `none` after the bridge read its verdict. -/
   check? : Option (Task (Except IO.Error SetupResult)) := none
   /-- The file `check?` is for (absolute). -/
   checkFile? : Option System.FilePath := none
-  /-- The external engine's route (`route`); `none` for the other engines and loose files. -/
+  /-- The route of the external engine (`route`). It is `none` for the other engines and loose
+  files. -/
   route? : Option Route := none
-  /-- Whether the engine can load Lake's plugins (`Engine.Embedded.hostsPlugins`); when it
-  cannot, a late answer's plugins do not count. -/
+  /-- The engine can load the plugins of Lake (`Engine.Embedded.hostsPlugins`). When it cannot, the
+  plugins of a late answer do not count. -/
   hostsPlugins : Bool := true
   deriving Inhabited
 
-/-- The directory of `file` (made absolute; the current directory when it has no parent). -/
+/-- The directory of `file`, made absolute. It is the current directory when `file` has no parent.
+-/
 def fileDir (file : System.FilePath) : IO System.FilePath := do
   let abs ← absolutize file
   return abs.parent.getD (← IO.currentDir)
 
-/-- Lake's search paths for the server of `ws` (`LEAN_PATH`, `LEAN_SRC_PATH`), from one
-`lake env printenv` of the workspace toolchain's `lake`; none when Lake fails or times out. -/
+/-- The search paths of Lake for the server of `ws` (`LEAN_PATH`, `LEAN_SRC_PATH`), from one
+`lake env printenv` of the `lake` of the workspace toolchain. The result is none when Lake fails
+or times out. -/
 def lakeServerEnv {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
     (ws : Workspace) (timeoutMs : Nat := 30000) :
     IO (Array (String × Option String)) := do
@@ -194,14 +203,14 @@ def lakeServerEnv {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   | some (lp, sp) => return #[("LEAN_PATH", some (join lp)), ("LEAN_SRC_PATH", some (join sp))]
   | none => return #[]
 
-/-- IDEiL's own `lean` by full path (`Ideil.Rt.sysroot`); throws `Ideil.Rt.sysrootMissing` when
-that toolchain is not found (nothing is looked up on `PATH`). -/
+/-- The `lean` of IDEiL by full path (`Ideil.Rt.sysroot`). Throws `Ideil.Rt.sysrootMissing` when
+that toolchain is not found. Nothing is found through `PATH`. -/
 def ownLean : IO System.FilePath := do
   return (← Ideil.Rt.sysroot) / "bin" / "lean"
 
-/-- The working directory of the server on route `r` for workspace `ws` whose missing
-dependencies are `miss` (`missingDeps`): the root only when Lake may run there (the project's own
-toolchain, nothing to download), else `/`, where no lakefile is. -/
+/-- The working directory of the server on route `r` for workspace `ws`, whose missing dependencies
+are `miss` (`missingDeps`). It is the root only when Lake can run there: the toolchain of the
+project itself, with nothing to download. Else it is `/`, where there is no lakefile. -/
 def serverCwd (ws : Workspace) (r : Route) (miss : Array String) : System.FilePath :=
   match r with
   | .own | .beam .. | .plain _ => if miss.isEmpty then ws.root else "/"
@@ -213,19 +222,19 @@ def serverEnv (lean : System.FilePath) (lake : Array (String × Option String)) 
     Array (String × Option String) :=
   toolchainEnvFor lean ++ lake
 
-/-- The warning of route `.missing t` for `ws`: the toolchain is not installed
+/-- The warning of route `.missing t` for `ws`. Either the toolchain is not installed
 (`Limits.notInstalled`), or the `lean-toolchain` names none or is not read
-(`Limits.outsideProject`, with `Workspace.toolchainProblem?`'s reason). -/
+(`Limits.outsideProject`, with the reason from `Workspace.toolchainProblem?`). -/
 def missingWarning (ws : Workspace) (t : String) : IO String := do
   if (toolchainDir? t).isSome then
     return Engine.External.Limits.notInstalled (Workspace.shortToolchain t)
   let why := (← ws.toolchainProblem?).getD s!"the toolchain of {ws.root} cannot be used"
   return Engine.External.Limits.outsideProject why
 
-/-- An engine that runs Lean's language server for `file` in its project, on the workspace's
-`route` (the list in the module docstring), with the project's info. `goalTimeoutMs` is the time
-bound of one goal request, in milliseconds. `gate` is asked before every start of the server
-(`External.Config.gate`). -/
+/-- An engine that runs the language server of Lean for `file` in its project, with the information
+of the project. It uses the `route` of the workspace (see the list in the module docstring).
+`goalTimeoutMs` is the time bound of one goal request, in milliseconds. IDEiL asks `gate` before
+each start of the server (`External.Config.gate`). -/
 def createExternal (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
     (goalTimeoutMs : Nat := 5000) (gate : IO (Ideil.Rt.Permit .engine) := pure permit) :
     IO (Engine.Engine × ProjectInfo) := do
@@ -282,10 +291,11 @@ def withCheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e)
   let t ← IO.asTask (prio := .dedicated) (checkFile permit ws file)
   return { info with check? := some t, checkFile? := some file }
 
-/-- `info` after its engine was pointed at `file`, another file of the same workspace: `file`'s
-own answer judged against the engine's setup, at once when it is cached, else by `checkFile`
-behind the engine. An engine without a setup (external, outside a project) is left alone, and so
-is a workspace whose dependencies are missing (no Lake runs there). -/
+/-- `info` after its engine moved to `file`, a different file of the same workspace. The answer of
+`file` itself is judged against the setup of the engine. This occurs at once when the answer is
+cached, else through `checkFile` behind the engine. IDEiL does not change an engine without a
+setup (external, outside a project). It also does not change a workspace whose dependencies are
+missing (no Lake runs there). -/
 def ProjectInfo.recheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (info : ProjectInfo)
     (file : System.FilePath) : IO ProjectInfo := do
   let (some ws, some _) := (info.ws?, info.setup?) | return info
@@ -295,10 +305,15 @@ def ProjectInfo.recheck {e : Ideil.Rt.Permit.For} (permit : Ideil.Rt.Permit e) (
   if !(← missingDeps ws).isEmpty then return { info with check? := none, checkFile? := none }
   withCheck permit info ws file true
 
-/-- The verdict of `info`'s finished check for the engine's document `doc?` (`judge` against
-`info.setup?`): `none` while it runs, when there is none, or when the engine has moved on to
-another file (the answer is cached for that file's next start). A check that threw counts as a
-warning. -/
+/-- The verdict of the finished check of `info` for the document `doc?` of the engine (`judge`
+against `info.setup?`). The result is `none` in these cases:
+
+* when the check runs;
+* when there is no check;
+* when the engine moved on to a different file (the answer is cached for the next start of that
+  file).
+
+A check that threw counts as a warning. -/
 def ProjectInfo.lateVerdict? (info : ProjectInfo) (doc? : Option System.FilePath) :
     IO (Option LateVerdict) := do
   let (some t, some f, some started) := (info.check?, info.checkFile?, info.setup?) | return none
@@ -335,10 +350,10 @@ def createEmbedded (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
       { ws? := some ws, toolchainTag? := tag, warning?, setup? := some r, hostsPlugins }
     return (eng, ← withCheck permit info ws file fast)
 
-/-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`) with the worker's own
-command line `args`: the launcher's arguments first, and the built-in engine as the fallback of a
-shared-runtime worker whose launch fails (`SharedRuntime.noteLaunchFailure` gives its message).
-`gate` is asked before every start of a worker (`Supervised.State.gate`). -/
+/-- The supervised engine for worker `cmd` (`SharedRuntime.workerCommand`), with the command line
+`args` of the worker itself. The arguments of the launcher come first. The built-in engine is the
+fallback of a shared-runtime worker whose launch fails (`SharedRuntime.noteLaunchFailure` gives its
+message). IDEiL asks `gate` before each start of a worker (`Supervised.State.gate`). -/
 def startWorker (cmd : Engine.SharedRuntime.WorkerCmd) (args : Array String)
     (goalTimeoutMs : Nat) (gate : IO (Ideil.Rt.Permit .engine)) : IO Engine.Engine :=
   let fallback? := cmd.fallback?.map fun exe =>
@@ -347,16 +362,20 @@ def startWorker (cmd : Engine.SharedRuntime.WorkerCmd) (args : Array String)
   Engine.Supervised.create cmd.exe (cmd.pre ++ args) goalTimeoutMs (env := cmd.env)
     (fallback? := fallback?) (note? := cmd.note?) (gate := gate)
 
-/-- The embedded engine in a worker process (`Engine.Supervised`): the shared-runtime worker,
-which loads Lake's plugins, or the built-in `ideil-engine --serve`
-(`Engine.SharedRuntime.workerCommand`). The project is resolved here as in `createEmbedded`; the
-worker gets the result as arguments, so it never runs Lake itself. `interp`: the worker shows
-`#eval` results through `Ideil.Rt.Interp` (the editor's setting; the CLI passes `false`).
-`servePrecompiled?`: whether a later file of a project with precompiled libraries may start from
-the project record (default: only for a worker that cannot load plugins; see `startSetup`).
-`worker?`: the worker to run instead of `workerCommand`'s choice. `gate`: asked before every
-start of a worker (`Supervised.State.gate`). Throws when the worker executable is missing
-(`Supervised.findWorker`). -/
+/-- The embedded engine in a worker process (`Engine.Supervised`). This is the shared-runtime
+worker, which loads the plugins of Lake, or the built-in `ideil-engine --serve`
+(`Engine.SharedRuntime.workerCommand`). The project is resolved here as in `createEmbedded`. The
+worker gets the result as arguments, so it never runs Lake itself.
+
+* `interp`: the worker shows `#eval` results through `Ideil.Rt.Interp` (the setting of the
+  editor; the CLI gives `false`).
+* `servePrecompiled?`: a later file of a project with precompiled libraries can start from the
+  project record. The default is true only for a worker that cannot load plugins (see
+  `startSetup`).
+* `worker?`: the worker to run instead of the choice of `workerCommand`.
+* `gate`: IDEiL asks it before each start of a worker (`Supervised.State.gate`).
+
+Throws when the worker executable is missing (`Supervised.findWorker`). -/
 def createSupervised (permit : Ideil.Rt.Permit .engine) (file : System.FilePath)
     (goalTimeoutMs : Nat := 5000) (interp : Bool := true)
     (servePrecompiled? : Option Bool := none)
