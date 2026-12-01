@@ -5,39 +5,47 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.WebPolicy
 
 /-!
-# The web tabs' gate
+# The gate of the web tabs
 
-Properties of `Ideil.UI.WebGate`, the decision about what a page in a web tab may make IDEiL do:
-a `lean:` / `ideil:` jump or an external open is allowed only after a press in the page that IDEiL
-recorded, at most `pressWindowMs` before; one press allows one action; and the external opens of
-a tab never number more than `openLimit` in any window of `openWindowMs`.
+These are properties of `Ideil.UI.WebGate`. This decision sets what a page in a web tab can make
+IDEiL do:
 
-What a page's link may do by where the page comes from (`WebSource.allows`) is a three-row table:
-`lean:scratch/` only from a bundled book, nothing from elsewhere. Where a mistake would let a page
-put code into the Scratchpad is the classification (`WebSource.of`): a page counts as a bundled
-book's only when its address is on the documentation server's base and the rest is a page of a
-bundled book, with no path part that is or percent-decodes to `.` or `..`. A decoded location
-shown for one of IDEiL's sites (`WebLocation.decodePart`) never shows a control, invisible or
-direction-changing character.
+* IDEiL permits a `lean:` / `ideil:` jump or an external open only after a press in the page. IDEiL
+  must record this press at most `pressWindowMs` before.
+* One press permits one action.
+* The external opens of a tab are never more than `openLimit` in a window of `openWindowMs`.
 
-That every jump and open of a web tab goes through `admit`, and that the run loop classifies each
-page with `WebSource.of` and the servers' real bases (`Ideil.UI.RunWebTab`,
-`Ideil.UI.RunWebJump`), are properties of the run loop, not proved here; neither is
-`percentDecode` itself (that it decodes UTF-8 escapes correctly).
+The source of a page sets what its links can do (`WebSource.allows`). This is a three-row table:
+`lean:scratch/` only from a bundled book, and nothing from other sources. A page could put code
+into the Scratchpad only through a mistake in the classification (`WebSource.of`). A page counts
+as the page of a bundled book only in this case. Its address is on the base of the documentation
+server, and the rest is a page of a bundled book. Also, no path part is `.` or `..`, or
+percent-decodes to `.` or `..`.
+
+A decoded location shown for one of the sites of IDEiL (`WebLocation.decodePart`) never shows a
+control, invisible or direction-changing character.
+
+These facts are properties of the run loop, and they are not proved here:
+
+* each jump and open of a web tab goes through `admit`;
+* the run loop classifies each page with `WebSource.of` and the real bases of the servers
+  (`Ideil.UI.RunWebTab`, `Ideil.UI.RunWebJump`).
+
+`percentDecode` itself is also not proved here (that it decodes UTF-8 escapes correctly).
 
 ## Main statements
 
 * `IdeilProofs.UI.WebPolicy.admit_allow_recent`: an allowed action had an unused press at most
   `pressWindowMs` before.
 * `IdeilProofs.UI.WebPolicy.admit_uses_press`: after an action is allowed (or refused for the
-  limit), the next request is refused until the page is pressed again.
-* `IdeilProofs.UI.WebPolicy.admit_opens_bounded`: the record never counts more than `openLimit`
-  external opens in a window, from the empty record on, whatever the requests.
-* `IdeilProofs.UI.WebPolicy.allows_scratch_book`: only a bundled book's page may put code into the
-  Scratchpad.
+  limit), the next request is refused until the next press in the page.
+* `IdeilProofs.UI.WebPolicy.admit_opens_bounded`: from the empty record on, and for all requests,
+  the record never counts more than `openLimit` external opens in a window.
+* `IdeilProofs.UI.WebPolicy.allows_scratch_book`: only a page of a bundled book can put code into
+  the Scratchpad.
 * `IdeilProofs.UI.WebPolicy.allows_elsewhere`: no link of an internet page or a file acts.
-* `IdeilProofs.UI.WebPolicy.of_book`: a page counts as a bundled book's only on the documentation
-  server's base, below a book, with no dot segment.
+* `IdeilProofs.UI.WebPolicy.of_book`: a page counts as the page of a bundled book only on the base
+  of the documentation server, below a book, with no dot segment.
 * `IdeilProofs.UI.WebPolicy.decodePart_safe`: a decoded location holds no unsafe character.
 -/
 
@@ -45,8 +53,8 @@ namespace IdeilProofs.UI.WebPolicy
 
 open Ideil.UI
 
-/-- An action is allowed only when the record holds a press, unused, at most `pressWindowMs`
-before `now` and not after it. -/
+/-- An action is allowed only when the record holds an unused press at a time `t`, with
+`t ≤ now ≤ t + pressWindowMs`. -/
 theorem admit_allow_recent (g : WebGate) (a : WebAct) (now : Nat)
     (h : (g.admit a now).1 = .allow) :
     ∃ t, g.pressAt? = some t ∧ t ≤ now ∧ now ≤ t + WebGate.pressWindowMs := by
@@ -60,9 +68,9 @@ theorem admit_allow_recent (g : WebGate) (a : WebAct) (now : Nat)
     exact ⟨t, ht, by simpa using hr⟩
   · simp at hr
 
-/-- A press allows one action: once a request was allowed (or refused for the open limit, which
-uses the press up too), every following request is refused for want of a press, until the page
-is pressed again. -/
+/-- A press permits one action. After a request is allowed, or refused for the open limit, the
+next request is refused because there is no press (`.noPress`). A refusal for the open limit also
+uses the press. -/
 theorem admit_uses_press (g : WebGate) (a : WebAct) (now : Nat)
     (h : (g.admit a now).1 ≠ .noPress) (a' : WebAct) (later : Nat) :
     ((g.admit a now).2.admit a' later).1 = .noPress := by
@@ -76,8 +84,8 @@ theorem admit_uses_press (g : WebGate) (a : WebAct) (now : Nat)
 `admit_opens_bounded`). -/
 def Bounded (g : WebGate) : Prop := ∀ t, (g.recentOpens t).length ≤ WebGate.openLimit
 
-/-- A new tab's record (no opens yet) counts no more than `openLimit` opens in any window: it is
-`Bounded`. -/
+/-- The record of a new tab (no opens yet) counts no more than `openLimit` opens in any window.
+That is, it is `Bounded`. -/
 theorem bounded_empty : ∀ t, (({} : WebGate).recentOpens t).length ≤ WebGate.openLimit := by
   intro t
   simp [WebGate.recentOpens, WebGate.openLimit]
@@ -86,11 +94,12 @@ theorem bounded_empty : ∀ t, (({} : WebGate).recentOpens t).length ≤ WebGate
 theorem bounded_press (g : WebGate) (now : Nat) (h : Bounded g) : Bounded (g.press now) :=
   h
 
-/-- `admit` keeps `Bounded`, whatever the request and the time: with `bounded_empty` and
-`bounded_press`, the record of every tab, after any sequence of presses and requests, never counts
-more than `openLimit` opens in a window of `openWindowMs`. The record forgets an open once it has
-left the window at the time of a later request, so with the shell's clock never going back this
-bounds the opens allowed in every window; a clock that went back is not covered. -/
+/-- For all requests and times, `admit` keeps `Bounded`. With `bounded_empty` and `bounded_press`,
+the record of each tab never counts more than `openLimit` opens in a window of `openWindowMs`.
+This is true after any sequence of presses and requests. The record forgets an open after the open
+has left the window at the time of a later request. Thus, if the clock of the shell never goes
+back, this is a limit on the opens allowed in each window. A clock that goes back is not covered.
+-/
 theorem admit_opens_bounded (g : WebGate) (a : WebAct) (now : Nat) (h : Bounded g) :
     Bounded (g.admit a now).2 := by
   intro t
@@ -125,11 +134,11 @@ example : (((({} : WebGate).press 5).admit .jump 6).1 = .allow) ∧
 example : ((({ opens := [1, 2, 3] } : WebGate).press 4).admit .openExternal 5).1 = .tooMany := by
   decide
 
-/-- A `lean:scratch/` link (`scratch`) acts only on a page of a bundled book. -/
+/-- A `lean:scratch/` link (`scratch`) acts only on a page of a bundled book (`.book`). -/
 theorem allows_scratch_book (src : WebSource) (h : src.allows true = true) : src = .book := by
   cases src <;> simp_all [WebSource.allows]
 
-/-- No link of a page from elsewhere (an internet page, a file) acts, whatever it asks. -/
+/-- No link of a page from other sources (an internet page, a file) acts, for all requests. -/
 theorem allows_elsewhere (scratch : Bool) : WebSource.allows .elsewhere scratch = false := rfl
 
 /-- A hex digit is a character between `0` and `f`. -/
@@ -208,8 +217,8 @@ private theorem chunksOf_kept_safe (cs run : List Char) :
         · simp [WebLocation.chunksOf]
     rwa [e] at ht
 
-/-- What `WebSource.under?` answers: the rest of `url` after the base `b`, matched whole (`b` with
-its final `/`, token included), and only when `b` is not empty. -/
+/-- This is the answer of `WebSource.under?`. It is the rest of `url` after the base `b`, matched
+whole (`b` with its final `/`, token included). It answers only when `b` is not empty. -/
 theorem under?_eq_some (url b rest : String) (h : WebSource.under? url b = some rest) :
     b ≠ "" ∧ (url ++ "/").startsWith (Ideil.Core.Path.withSlash b) = true ∧
       rest = (url.drop (Ideil.Core.Path.withSlash b).length).toString := by
@@ -224,12 +233,18 @@ theorem under?_eq_some (url b rest : String) (h : WebSource.under? url b = some 
       exact ⟨by simpa using hb, hs, h.symm⟩
     · simp at h
 
-/-- A page is classified as a bundled book's (`WebSource.of … = .book`, the one source whose
-`lean:scratch/` links act) only when the documentation server's base is known, the page's address
-is on it (`under?`), and the rest of the address is a page of one of the bundled books: its path
-(before any `?` or `#`) has at least two parts, the first is the book's id (not empty), and no
-part is, or percent-decodes to, `.` or `..`. An address of the documentation server outside the
-books, an address on another server's base and any other address are never a book's. -/
+/-- A page is classified as the page of a bundled book (`WebSource.of … = .book`) only in this
+case. This is the one source whose `lean:scratch/` links act. The base of the documentation server
+is known, and the address of the page is on it (`under?`). The rest of the address is a page of
+one of the bundled books:
+
+* its path (before any `?` or `#`) has at least two parts;
+* the first part is the id of the book (not empty);
+* no part is `.` or `..`, or percent-decodes to `.` or `..`.
+
+Thus an address of the documentation server outside the books is never the page of a book. An
+address on the base of a different server, and all other addresses, are also never the page of a
+book. -/
 theorem of_book (url : String) (docs? : Option String) (books sites : List String)
     (h : WebSource.of url docs? books sites = .book) :
     ∃ d rest id, docs? = some d ∧ WebSource.under? url d = some rest ∧ id ∈ books ∧
@@ -256,10 +271,11 @@ theorem of_book (url : String) (docs? : Option String) (books sites : List Strin
     · simp at h
   · split at h <;> simp at h
 
-/-- A location `decodePart` decoded (the path or the fragment of a page of IDEiL's own sites, as
-the toolbar, the tab and the status messages show it) holds no `unsafeChar`: no control
-character, no C1 control and no invisible or direction-changing character. A part whose decoding
-would show one is shown raw instead (`forDisplay`). -/
+/-- A location that `decodePart` decoded holds no `unsafeChar`. That is, it holds no control
+character, no C1 control and no invisible or direction-changing character. The location is the
+path or the fragment of a page of the sites of IDEiL, as the toolbar, the tab and the status
+messages show it. If the decoded form of a part has such a character, the part is shown raw
+(`forDisplay`). -/
 theorem decodePart_safe (part s : String) (h : WebLocation.decodePart part = some s) :
     s.any WebLocation.unsafeChar = false := by
   have hany (t : String) : t.any WebLocation.unsafeChar = t.toList.any WebLocation.unsafeChar :=

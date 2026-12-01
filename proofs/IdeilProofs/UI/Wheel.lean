@@ -5,23 +5,29 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.Wheel
 
 /-!
-# The wheel's distance
+# The distance of the wheel
 
-Properties of `Ideil.UI.Wheel` and `Ideil.UI.WheelState`, the one path from a scroll event to the
-rows a surface moves: the remainder carried after an event is always less than one row (in either
-direction), and over any run of events on one surface the rows moved and the remainder left account
-for the whole distance of the events, so no distance is lost or invented however the events are
-split, and none piles up in the remainder. A notch is 50 points.
+These are properties of `Ideil.UI.Wheel` and `Ideil.UI.WheelState`, the one path from a scroll
+event to the rows that a surface moves:
 
-The run is modelled as the reducer calls the wheel (`wheelRun`): for each event the classifier
-first (`WheelState.accept`), then the surface takes it (`WheelState.take`). Which surface gets an
-event and the row heights the surfaces pass are not covered here.
+* The remainder carried after an event is always less than one row, in the two directions.
+* Over any run of events on one surface, the rows moved and the remainder left account for the
+  whole distance of the events. Thus, for all splits of the events, no distance is lost or added,
+  and no distance collects in the remainder.
+* A notch is 50 points.
+
+The model of the run is the way the reducer calls the wheel (`wheelRun`). For each event, the
+classifier runs first (`WheelState.accept`), and then the surface takes the event
+(`WheelState.take`). This module does not cover which surface gets an event, or the row heights
+that the surfaces give.
 
 ## Main statements
 
-* `IdeilProofs.UI.Wheel.advance_total`: one step's rows and remainder account for its distance.
+* `IdeilProofs.UI.Wheel.advance_total`: the rows and the remainder of one step account for its
+  distance.
 * `IdeilProofs.UI.Wheel.advance_remainder_lt`: the carried remainder is less than one row.
-* `IdeilProofs.UI.Wheel.take_total`: one event's rows and remainder account for its distance.
+* `IdeilProofs.UI.Wheel.take_total`: the rows and the remainder of one event account for its
+  distance.
 * `IdeilProofs.UI.Wheel.wheelRun_total`: a run of events loses no distance.
 * `IdeilProofs.UI.Wheel.distance_notch`: a notch without Option is 50 points.
 -/
@@ -30,18 +36,18 @@ namespace IdeilProofs.UI.Wheel
 
 open Ideil.UI Ideil.Term
 
-/-- The rows `advance` moves and the remainder it carries account for the whole distance: rows ×
-row height + remainder = the remainder before + the event's distance (`d`), for any row height
-(`lineU`, at least one unit). -/
+/-- The rows that `advance` moves and the remainder that it carries account for the whole
+distance. For any row height (`lineU`, at least one unit), this equation is true: rows × row
+height + remainder = the remainder before + the distance of the event (`d`). -/
 theorem advance_total (acc d : Int) (lineU : Nat) :
     (Wheel.advance acc d lineU).1 * max (lineU : Int) 1 + (Wheel.advance acc d lineU).2 =
       acc + d := by
   simp only [Wheel.advance]
   omega
 
-/-- The carried remainder is less than one row high (`lineU`, at least one unit), up or down:
-whole rows of the total move, and an event that would move none moves one row in its direction
-with the overshoot carried. -/
+/-- The carried remainder is less than one row high (`lineU`, at least one unit), up or down. The
+whole rows of the total move. An event that moves no whole row moves one row in its direction,
+and the overshoot is carried. -/
 theorem advance_remainder_lt (acc d : Int) (lineU : Nat) :
     (Wheel.advance acc d lineU).2.natAbs < max lineU 1 := by
   simp only [Wheel.advance]
@@ -77,9 +83,10 @@ theorem advance_remainder_lt (acc d : Int) (lineU : Nat) :
   · rw [Int.mul_comm] at hdef
     omega
 
-/-- One event taken by surface `sf`: the rows times the row height plus the new remainder is the
-remainder carried for that surface (none when the last event went to another surface) plus the
-event's distance; the remainder now belongs to `sf`. -/
+/-- Take one event that surface `sf` takes. The rows times the row height, plus the new remainder,
+is the remainder carried for that surface plus the distance of the event. The carried remainder is
+zero when the last event went to a different surface. After the event, the remainder belongs to
+`sf`. -/
 theorem take_total (w : WheelState) (sf : Wheel.Surface) (m : Mouse) (lineU : Nat) (fast : Bool) :
     (w.take sf m lineU fast).1 * max (lineU : Int) 1 + (w.take sf m lineU fast).2.acc =
         (if w.at? == some sf then w.acc else 0) + w.distance m fast ∧
@@ -109,10 +116,11 @@ def wheelRun (sf : Wheel.Surface) (lineU : Nat) (fast : Bool) :
     let (rows, w', total) := wheelRun sf lineU fast w2 ms
     (n + rows, w', w1.distance m fast + total)
 
-/-- No distance is lost: over any non-empty run of events on one surface, the rows moved times the
-row height plus the remainder left is the remainder carried before the run (none when the last
-event went to another surface) plus the events' distances. With `advance_remainder_lt`, the
-surface is within one row of where the distance puts it after every event. -/
+/-- No distance is lost. Take any run of one or more events on one surface. The rows moved times
+the row height, plus the remainder left, is the remainder carried before the run plus the
+distances of the events. The carried remainder is zero when the last event went to a different
+surface. With `advance_remainder_lt`, the surface is in one row of the position that the distance
+gives, after each event. -/
 theorem wheelRun_total (sf : Wheel.Surface) (lineU : Nat) (fast : Bool) (w : WheelState)
     (ms : List Mouse) (h : ms ≠ []) :
     (wheelRun sf lineU fast w ms).1 * max (lineU : Int) 1 + (wheelRun sf lineU fast w ms).2.1.acc =
@@ -139,8 +147,8 @@ theorem wheelRun_total (sf : Wheel.Surface) (lineU : Nat) (fast : Bool) (w : Whe
       rw [Int.add_mul]
       omega
 
-/-- A notch of a mouse wheel (an event of unknown size, `amount` 0) without Option scrolls 50
-points (`notchU` wheel units), up or down. -/
+/-- A notch of a mouse wheel without Option scrolls 50 points (`notchU` wheel units), up or down.
+A notch is an event of unknown size (`amount` 0) with no eased size (`easedPt` 0). -/
 theorem distance_notch (w : WheelState) (m : Mouse) (fast : Bool) (h0 : m.amount = 0)
     (he : m.easedPt = 0) (hf : (fast && m.mods.alt) = false) :
     (w.distance m fast).natAbs = Wheel.notchU ∧ Wheel.notchU = 50 * Wheel.unitsPerPt := by
