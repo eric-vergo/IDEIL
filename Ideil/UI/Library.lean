@@ -19,8 +19,9 @@ headings. Each item has these parts:
 
 The buttons are these:
 
-* an item that IDEiL can download (`LibraryKind.get`): **Get** while it is not in the Library,
-  then **Open Folder**, **Update** and **Remove**; **Cancel** while a download runs;
+* an item that IDEiL can download (`LibraryKind.get`). It shows **Get** while it is not in the
+  Library, then **Open Folder**, **Update** and **Remove**. It shows **Cancel** while a download
+  runs;
 * a bundled book (`included`): **Open** (Help: Documentation);
 * each item with a web page: **Website**, or **Open in Browser** for a link-only item.
 
@@ -184,7 +185,7 @@ def rows (v : LibraryView) : Array Row := Id.run do
   return out ++
     #[.blank, .note "Up/Down select, Left/Right choose a button, Enter presses it, Esc closes"]
 
-/-- A row is the title row of an item (selectable). -/
+/-- True if the row is the title row of an item (selectable). -/
 def Row.isItem : Row → Bool
   | .item _ => true
   | _ => false
@@ -221,9 +222,9 @@ def cols (a : Rect) : Nat × Nat := (a.x + min a.w 2, min 100 (a.w - min a.w 4))
 /-- The row index of item `i`. -/
 def rowOf (rs : Array Row) (i : Nat) : Nat := (rs.findIdx? (· == .item i)).getD 0
 
-/-- The first row shown. It is where the wheel left it (`LibraryView.top?`), while the item
-selected then stays selected or the rows of the selected item are in that view. Else it is 0 while
-the selected item and its rows fit. -/
+/-- The first row shown. It is where the wheel left it (`LibraryView.top?`) while the item selected
+then stays selected. It is also there while the rows of the selected item are in that view. Else it
+is 0 while the selected item and its rows fit. -/
 def top (s : State) (h : Nat) : Nat :=
   let rs := rows s.library
   let r := match selected? s with | some i => rowOf rs i | none => 0
@@ -272,7 +273,7 @@ def buttonAt (s : State) (l : Layout) (col row : Nat) : Option (Nat × Nat) := d
   let k ← cs.findIdx? fun (_, x, w) => x ≤ col && col < x + w
   return (i, k)
 
-/-- A click target (the pointing hand of the GUI): a button. -/
+/-- True if the cell is a click target (the pointing hand of the GUI): a button. -/
 def clickable (s : State) (col row : Nat) : Bool :=
   s.cur.kind == .library && s.overlay.isNone && (buttonAt s (layout s) col row).isSome
 

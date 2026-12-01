@@ -25,9 +25,9 @@ terminal and the window open the same file with the same engine and message:
 
 namespace Ideil.UI.Launch
 
-/-- A path that exists but that IDEiL cannot read as text (a directory, bytes that are not UTF-8).
-It opens read-only and empty, and gets no engine. Thus in a Lake workspace, a failed
-`lake setup-file` cannot replace the "Cannot open" message. -/
+/-- True if the path exists but IDEiL cannot read it as text (a directory, bytes that are not
+UTF-8). Such a file opens read-only and empty, and gets no engine. Thus in a Lake workspace, a
+failed `lake setup-file` cannot replace the "Cannot open" message. -/
 def unreadable (path : String) : IO Bool := do
   let p : System.FilePath := path
   if !(← p.pathExists) then return false
@@ -91,9 +91,9 @@ def processFilePid? (name : String) : Option Nat := do
 -/
 def staleAgeS : Nat := 86400
 
-/-- At start, removes the files of IDEiL for each process in `$TMPDIR` (`processFilePid?`) that
-are older than `staleAgeS` and whose process is gone (a killed app leaves them). It ignores
-errors. -/
+/-- At start, removes the old files of IDEiL for each process in `$TMPDIR` (`processFilePid?`). A
+file is removed when it is older than `staleAgeS` and its process is gone (a killed app leaves
+them). It ignores errors. -/
 def cleanStale : IO Unit := do
   let dir : System.FilePath := ((← IO.getEnv "TMPDIR").filter (!·.isEmpty)).getD "/tmp"
   -- the wall clock as the file system sees it: a fresh directory's modification time

@@ -28,9 +28,9 @@ namespace Ideil.UI.LexAhead
 
 open Ideil.Core Ideil.Lang
 
-/-- What a catch-up task starts from: the caches of text version `from` (the `gen` of the
-highlight cache), and the text that it ends at, version `gen`, `diff?` away from it (none when they
-are the same version). -/
+/-- What a catch-up task starts from. It has the caches of text version `from` (the `gen` of the
+highlight cache) and the text that it ends at, version `gen`. `diff?` is the change between the two
+versions (none when they are the same version). -/
 structure Seed where
   /-- The highlight cache the task starts from (it describes version `from`). -/
   hl : HighlightCache
@@ -72,8 +72,8 @@ instance : BEq Answer := ⟨fun a b => a.gen == b.gen && a.hl.valid == b.hl.vali
 
 instance : Repr Answer := ⟨fun a _ => s!"LexAhead.Answer (gen {a.gen}, {a.hl.valid} lines exact)"⟩
 
-/-- The catch-up itself (pure; it runs in the task). It brings the highlight cache of the seed to
-`lines` (through `diff?`) and lexes it to the end. Then it scans the math spans to the end from
+/-- The catch-up itself. It is pure and runs in the task. It brings the highlight cache of the seed
+to `lines` (through `diff?`) and lexes it to the end. Then it scans the math spans to the end from
 those states. -/
 def run (s : Seed) : Answer :=
   -- (without a known change and with another text, `invalidateFrom` compares the lines here)
@@ -90,9 +90,9 @@ def run (s : Seed) : Answer :=
   { gen := s.gen, hl, math, work := hl.lastLexed + (math.valid - min math.valid s.math.valid),
     job := s.job }
 
-/-- The seed of the next task when the text of the tab moved on from the version of the answer to
-the version that the cache `cur` describes (`cur.gen`). The change is `cur.diffSince a.gen` while
-the log holds it. Else the task finds it with its own comparison of the two texts. -/
+/-- The seed of the next task when the text of the tab moved on from the version of the answer. The
+new version is the one that the cache `cur` describes (`cur.gen`). The change is `cur.diffSince
+a.gen` while the log holds it. Else the task finds it with its own comparison of the two texts. -/
 def rebase (a : Answer) (cur : HighlightCache) (kind : MathScan.DocLang) (job : Nat) : Seed :=
   -- the answer's caches describe version `a.gen`: numbered so, the change applies to them
   { hl := { a.hl with gen := a.gen, log := cur.log }, math := a.math, kind, lines := cur.snap,

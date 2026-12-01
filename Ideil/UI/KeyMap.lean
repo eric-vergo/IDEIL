@@ -55,15 +55,15 @@ structure Binding where
   label : String
   /-- Where it applies. -/
   scope : Scope := .any
-  /-- Only the GUI can make it (the terminal has no distinct byte sequence). -/
+  /-- True if only the GUI can make the key (the terminal has no distinct byte sequence). -/
   gui : Bool := false
   /-- `some true` means only in the macOS GUI. `some false` means everywhere except the macOS GUI
-  (the terminal and the GUI of a different platform keep it). It applies where the macOS keys of
-  VS Code are different, or where the macOS text keys (`Update.macTextKey`) or the composed
-  characters of Option take the key there. -/
+  (the terminal and the GUI of a different platform keep it). It applies where the macOS keys of VS
+  Code are different. It also applies where the macOS text keys (`Update.macTextKey`) or the
+  composed characters of Option take the key there. -/
   mac : Option Bool := none
-  /-- The Control key itself in the macOS GUI (the `Ctrl--` Go Back of VS Code). Its label keeps
-  `Ctrl-` there (not `Cmd-`), and it matches only without Cmd. -/
+  /-- True if the binding uses the Control key itself in the macOS GUI (the `Ctrl--` Go Back of VS
+  Code). Its label keeps `Ctrl-` there (not `Cmd-`), and it matches only without Cmd. -/
   control : Bool := false
 deriving Repr, Inhabited
 
@@ -288,21 +288,22 @@ def chords : Array Binding := #[
   { key := .char 'p', cmd := .copyPath, label := "Ctrl-K P", gui := true, mac := some true },
   { key := .char 'f', cmd := .closeWorkspace, label := "Ctrl-K F", gui := true, mac := some true }]
 
-/-- A binding of scope `sc` applies while pane `f` has the focus. -/
+/-- True if a binding of scope `sc` applies while pane `f` has the focus. -/
 def _root_.Ideil.UI.Scope.allows : Scope → Focus → Bool
   | .any, _ => true
   | .editor, f => f == .editor
   | .sidebar, f => f == .sidebar
 
-/-- Binding `b` matches key `k` with modifiers `m` (a `control` binding only without Cmd). -/
+/-- True if binding `b` matches key `k` with modifiers `m` (a `control` binding only without Cmd).
+-/
 def _root_.Ideil.UI.Binding.matches (b : Binding) (k : Key) (m : Mods) : Bool :=
   b.key == k && b.mods.shift == m.shift && b.mods.alt == m.alt && !(b.control && m.cmd) &&
     (match k with | .ctrl _ => true | _ => b.mods.ctrl == m.ctrl)
 
-/-- A shell is the macOS GUI (the GUI on macOS; the terminal never is). -/
+/-- True if a shell is the macOS GUI (the GUI on macOS, and never the terminal). -/
 def macGui (gui : Bool) : Bool := gui && System.Platform.isOSX
 
-/-- Binding `b` exists in a shell that is (`mac`) or is not the macOS GUI. -/
+/-- True if binding `b` exists in a shell that is (`mac`) or is not the macOS GUI. -/
 def _root_.Ideil.UI.Binding.inShell (b : Binding) (mac : Bool) : Bool :=
   match b.mac with
   | some m => m == mac
@@ -333,7 +334,7 @@ def lookupChord (f : Focus) (e : Event) (mac : Bool := false) : Option Command :
   | .key k m => find? chords f k m mac
   | _ => none
 
-/-- `e` is the `Ctrl-K` chord prefix. -/
+/-- True if `e` is the `Ctrl-K` chord prefix. -/
 def isChordPrefix (e : Event) : Bool :=
   match e with
   | .key k m => k == chordPrefix && !m.shift && !m.alt
@@ -351,8 +352,8 @@ def tuiKeysFor (c : Command) : Array String :=
     ((table ++ chords).filter fun b => b.cmd == c && !b.gui && b.inShell false).map (·.label)
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
-/-- The keys whose `Cmd-` form macOS keeps for itself (Hide, Spotlight, the app switcher). The GUI
-never gets them, so they are shown with `Ctrl-`. -/
+/-- True if `label` is one of the keys whose `Cmd-` form macOS keeps for itself (Hide, Spotlight,
+the app switcher). The GUI never gets them, so they are shown with `Ctrl-`. -/
 def macOwned (label : String) : Bool :=
   label == "Ctrl-H" || label == "Ctrl-Space" || label == "Ctrl-Tab" || label == "Ctrl-`"
 
@@ -416,9 +417,9 @@ def referenceLines (gui : Bool := false) : Array String :=
     if ks.isEmpty then none else
     some (ks ++ String.ofList (List.replicate (22 - min 22 ks.length) ' ') ++ " " ++ c.title)
 
-/-- The key reference (palette entry "Help: Key Reference"). It has the title row, then one line
-for each bound command (so it cannot become different from the dispatch), then the legend of the
-status bar. -/
+/-- The key reference (palette entry "Help: Key Reference"). It has the title row, then one line for
+each bound command, then the legend of the status bar. Because each line comes from a bound command,
+the reference cannot become different from the dispatch. -/
 def helpLines (gui : Bool := false) : Array String :=
   #["IDEiL keys (Esc closes, Up/Down scroll)"] ++ referenceLines gui ++ #[
   "",

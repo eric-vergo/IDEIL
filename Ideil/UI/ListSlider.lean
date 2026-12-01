@@ -12,23 +12,23 @@ with `ScrollbarState`). The quick pick, the Library page and the list of the the
 it. The point pass that drags the sliders over a popup, a page or a section
 (`PxScroll.overlayEvents`) takes its arithmetic from it.
 
-All values are in points and in natural numbers. A list has its `content` height, the `view`
-through which it is seen, and the scroll position `pos` (0 to `content - view`, the points scrolled
-out above the view). The slider is a band `bandW` points wide at the right edge of the view, with a
-thumb in it:
+All values are in points and in natural numbers. A list has its `content` height, the `view` through
+which it is seen, and the scroll position `pos`. The position goes from 0 to `content - view`, and
+it is the points scrolled out above the view. The slider is a band `bandW` points wide at the right
+edge of the view, with a thumb in it:
 
 * **thumb**: `thumbLen` is the share of the view in the content, at least `minThumb` (the
   `ScrollbarState._MINIMUM_SLIDER_SIZE` of VS Code) and at most the track. `thumbOff` puts it at
   the share of the position in the space in which it moves, rounded down. Thus it is at the top at
   0 and exactly at the bottom of the band at `content - view`, and never moves against the
   position.
-* **drag**: `dragPos` is the position whose thumb is drawn with its top where the pointer puts it,
-  minus the points of the thumb that it grabbed. `posAt` gives the least such position, so the
-  drawn thumb is exactly there each time that the content is at least as tall as the space.
+* **drag**: `dragPos` is the position whose thumb top is drawn at the pointer minus the points of
+  the thumb that it grabbed. `posAt` gives the least such position. Thus the drawn thumb is exactly
+  there each time that the content is at least as tall as the space.
 * **press**: `press` on the thumb keeps the position and the grab. In the track off the thumb, it
-  does the default of VS Code (`scrollByPage` off, `AbstractScrollbar._onPointerDown`). It gives
-  the position that centers the thumb on the press, and the point of the thumb then under the
-  pointer, which holds it for a drag.
+  does the default of VS Code (`scrollByPage` off, `AbstractScrollbar._onPointerDown`). It gives the
+  position that centers the thumb on the press. It also gives the point of the thumb that is then
+  under the pointer, which holds the thumb for a drag.
 
 The painter (`ListSlider.ops`) draws the thumb while the pointer is over the list or the thumb is
 dragged. The color is `scrollbarSlider.background`, `hoverBackground` under the pointer, and
@@ -39,8 +39,12 @@ namespace Ideil.UI
 
 open Ideil.Term
 
-/-- A vertical list slider: the band in which the thumb moves, the thumb as drawn, the position of
-the list and its deepest position (`content - view`, positive), all in points. -/
+/-- A vertical list slider. All its values are in points:
+
+* the band in which the thumb moves;
+* the thumb as drawn;
+* the position of the list;
+* its deepest position (`content - view`, positive). -/
 structure ListSlider where
   /-- The track: `bandW` points at the right edge of the view, as high as the view. -/
   band : PxRect
@@ -115,7 +119,7 @@ def of? (view : PxRect) (content pos : Nat) : Option ListSlider :=
 /-- The points in which the thumb moves: the band minus the thumb. -/
 def room (sl : ListSlider) : Nat := sl.band.h - min sl.band.h sl.thumb.h
 
-/-- Height `y` is on the thumb. -/
+/-- True if height `y` is on the thumb. -/
 def onThumb (sl : ListSlider) (y : Nat) : Bool := sl.thumb.y ≤ y && y < sl.thumb.y + sl.thumb.h
 
 /-- The position whose thumb is drawn with its top `grab` points above the pointer at height `y`
@@ -141,18 +145,19 @@ def press (sl : ListSlider) (y : Nat) : Nat × Nat :=
 /-- The color of the slider. It is `scrollbarSlider.activeBackground` during a drag,
 `hoverBackground` while the pointer is over `hover`, and `background` in other cases. IDEiL brings
 it back from the color that the translucent slider of VS Code has over `bg`
-(`PxIcons.sliderUnblend`) to the raw color that the painter draws at `PxIcons.sliderAlpha`. -/
+(`PxIcons.sliderUnblend`). The result is the raw color that the painter draws at
+`PxIcons.sliderAlpha`. -/
 def colour (s : State) (dragging hover : Bool) (bg : Color) : Color :=
   let c := if dragging then s.theme.bgOr .scrollbarSliderActiveBg s.theme.dim.fg
     else if hover then s.theme.bgOr .scrollbarSliderHoverBg s.theme.dim.fg
     else s.theme.bgOr .scrollbarSliderBg s.theme.dim.fg
   PxIcons.sliderUnblend c bg
 
-/-- Slider `k` is in a drag (`State.overlayDrag?`). -/
+/-- True if slider `k` is in a drag (`State.overlayDrag?`). -/
 def dragging (s : State) (k : Kind) : Bool := s.overlayDrag?.any (·.1 == k.code)
 
-/-- The slider is shown. This is while the pointer is over the list (`surface`) or the band, or
-during a drag of the thumb (the `auto` visibility of VS Code). -/
+/-- True if the slider is shown. This is true while the pointer is over the list (`surface`) or the
+band. It is also true during a drag of the thumb (the `auto` visibility of VS Code). -/
 def shown (s : State) (sl : ListSlider) (k : Kind) (surface : PxRect) : Bool :=
   dragging s k || s.hoverPt.any fun (x, y) => surface.contains x y || sl.band.contains x y
 

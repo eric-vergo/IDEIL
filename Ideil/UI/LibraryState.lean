@@ -16,9 +16,15 @@ The types and pure rules of the Library page (`Ideil/UI/Library.lean`,
 **The catalog** (`LibraryItem`, `Catalogue.parse`). This is a text file that IDEiL supplies
 (`mac/library/catalogue.txt`). It has one `[id]` header for each item, then `key = value` lines
 (`Ideil.Core.KeyValue`), and `#` comments. Each item records its title, its authors and its web
-page. An item that IDEiL downloads or bundles also records these: its license as its files state
-it, its source and the revision that IDEiL uses, its toolchain and its size. The catalog is data:
-a change of an item is a change of a row, not of code. The kinds (`LibraryKind`) are these:
+page. An item that IDEiL downloads or bundles also records these:
+
+* its license as its files state it;
+* its source and the revision that IDEiL uses;
+* its toolchain;
+* its size.
+
+The catalog is data: a change of an item is a change of a row, not of code. The kinds
+(`LibraryKind`) are these:
 
 * `get`: IDEiL can download it into the folder of the Library (**Get**, then **Update** and
   **Remove**). Only an item whose license is stated can be one. `Catalogue.parse` turns a `get`
@@ -28,9 +34,12 @@ a change of an item is a change of a row, not of code. The kinds (`LibraryKind`)
 
 Only `get` offers **Get** (`Library.actions`), for any value of the other fields.
 
-**What is downloaded** (`LibraryInstalled`). It records the folder, the commit and the ref that
-IDEiL fetched, the own toolchain of the item (its `lean-toolchain`), the size on disk, and the
-workspace trust of the folder when last read.
+**What is downloaded** (`LibraryInstalled`). It records these:
+
+* the folder, the commit and the ref that IDEiL fetched;
+* the own toolchain of the item (its `lean-toolchain`);
+* the size on disk;
+* the workspace trust of the folder when last read.
 
 **The progress of git** (`Progress.parse`). It is the last `<phase>: <n>%` of a chunk of
 `git fetch --progress` output, whose lines end in `\r` while they update.
@@ -118,7 +127,7 @@ structure LibraryInstalled where
   commit : String := ""
   /-- The ref that IDEiL fetched (empty: the default branch). -/
   ref : String := ""
-  /-- The toolchain that the folder names (`lean-toolchain`; empty: none). -/
+  /-- The toolchain that the folder names (`lean-toolchain`). It is empty when there is none. -/
   toolchain : String := ""
   /-- The size of the folder on disk, in bytes. -/
   bytes : Nat := 0
@@ -178,7 +187,7 @@ structure LibraryBusy where
   id : String
   /-- What runs. -/
   op : LibraryOp
-  /-- The phase of git (`Receiving objects`; `""` before the first progress line). -/
+  /-- The phase of git (`Receiving objects`). It is `""` before the first progress line. -/
   phase : String := ""
   /-- The percentage of the phase. -/
   pct : Nat := 0
@@ -186,7 +195,7 @@ deriving Repr, BEq, Inhabited
 
 /-- The view of the Library that the reducer has. -/
 structure LibraryView where
-  /-- The answer of the shell arrived (`AppJob.libraryScan`). -/
+  /-- True if the answer of the shell arrived (`AppJob.libraryScan`). -/
   loaded : Bool := false
   /-- What the shell found. -/
   scan : LibraryScan := {}
@@ -198,13 +207,14 @@ structure LibraryView where
   means none. Its answer opens the trust prompt for it. -/
   trustAsk : String := ""
   /-- The focused button: the item that it belongs to and its index in the `Library.actions` of the
-  item (when a different item is selected: its first button). -/
+  item. When a different item is selected, it is the first button of that item. -/
   focusBtn? : Option (Nat × Nat) := none
   /-- The first row shown, where the wheel left it, with the item selected then (`none`: follow the
   selection). -/
   top? : Option (Nat × Nat) := none
-  /-- (GUI) The points of the first row shown that the wheel scrolled out above the page (below the
-  height of the row), while `top?` is the first row of the page (`Library.subShown`). -/
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the page. It applies
+  while `top?` is the first row of the page (`Library.subShown`). The value is less than the height
+  of the row. -/
   sub : Nat := 0
 deriving Repr, BEq, Inhabited
 
@@ -218,33 +228,34 @@ def installed? (v : LibraryView) (id : String) : Option LibraryInstalled :=
 def item? (v : LibraryView) (id : String) : Option LibraryItem :=
   v.scan.items.find? (·.id == id)
 
-/-- Downloads are possible: a Library folder is set (`IDEIL_LIBRARY` is not `off`). -/
+/-- True if downloads are possible: a Library folder is set (`IDEIL_LIBRARY` is not `off`). -/
 def canFetch (v : LibraryView) : Bool := !v.scan.dir.isEmpty
 
 end LibraryView
 
 namespace Catalogue
 
-/-- An id that the Library accepts. It is not empty, has lower-case ASCII letters, digits and `-`,
-and does not start with `-` or `.` (it names a folder). -/
+/-- True if `s` is an id that the Library accepts. Such an id is not empty, has lower-case ASCII
+letters, digits and `-`, and does not start with `-` or `.` (it names a folder). -/
 def idOk (s : String) : Bool :=
   !s.isEmpty && !s.startsWith "-" &&
     s.all fun c => (c ≥ 'a' && c ≤ 'z') || (c ≥ '0' && c ≤ '9') || c == '-'
 
-/-- A ref that IDEiL can give to git as an argument. It is empty, or has ASCII letters, digits,
-`.`, `_`, `/` and `-`. It does not start with `-` (an option), and has no `..`. -/
+/-- True if `s` is a ref that IDEiL can give to git as an argument. Such a ref is empty, or has
+ASCII letters, digits, `.`, `_`, `/` and `-`. It does not start with `-` (an option), and has no
+`..`. -/
 def refOk (s : String) : Bool :=
   !s.startsWith "-" && (s.splitOn "..").length == 1 &&
     s.all fun (c : Char) =>
       c.isAlphanum && c.toNat < 128 || c == '.' || c == '_' || c == '/' || c == '-'
 
-/-- A source from which the Library fetches: an `https://` URL, or a `file://` URL (the local
-repositories of the tests), without spaces or control characters. -/
+/-- True if `s` is a source from which the Library fetches, without spaces or control characters.
+Such a source is an `https://` URL, or a `file://` URL (the local repositories of the tests). -/
 def sourceOk (s : String) : Bool :=
   (s.startsWith "https://" || s.startsWith "file:///") && s.all fun (c : Char) => c.toNat > 0x20 &&
     c.toNat != 0x7f
 
-/-- A web page that a link opens: `http://` or `https://`. -/
+/-- True if `s` is a web page that a link opens: `http://` or `https://`. -/
 def pageOk (s : String) : Bool :=
   (s.startsWith "https://" || s.startsWith "http://") && s.all fun (c : Char) => c.toNat > 0x20
 
@@ -370,8 +381,8 @@ def parse (chunk : String) : Option (String × Nat) := Id.run do
 
 end Progress
 
-/-- A size in bytes as the page shows it (`64 MB`, `512 KB`, `900 bytes`; decimal units, as in
-Finder). -/
+/-- A size in bytes as the page shows it (`64 MB`, `512 KB`, `900 bytes`). It uses decimal units, as
+Finder does. -/
 def Library.sizeText (b : Nat) : String :=
   if b ≥ 1000000000 then s!"{b / 1000000000}.{b / 100000000 % 10} GB"
   else if b ≥ 1000000 then s!"{b / 1000000} MB"
