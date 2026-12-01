@@ -23,57 +23,71 @@ tag := "arch-edit"
 htmlSplit := .never
 %%%
 
-`Ideil.Edit` holds the editing operations that are more than a single buffer primitive: Lean's
-Unicode abbreviations, auto-indent, line comments, line duplication and moves, word deletion,
-bracket matching and the line diff of the side-by-side diff view. Each is a pure function on
-{ref "arch-core-buffer"}[buffers] (or, for the diff, on arrays of lines), written so that the
-editor's reducer only has to decide *when* to apply it. None of them knows the editor's state: the
-small adapter that binds some of them to editor commands, {api}`Ideil.UI.RunEdit`, belongs to the
-{ref "arch-ui"}[user interface], one layer up.
+`Ideil.Edit` holds the editing operations that are more than one buffer primitive:
 
-Two conventions run through the module. Operations that change several lines return the new buffer
-*and* a function `Pos → Pos` that moves any other position along with the text, so the caller can
-keep a selection's anchor attached to the characters it was on. And every operation leaves the
-cursor where an editor user expects it, so the caller never has to compute it.
+* the Unicode abbreviations of Lean
+* auto-indent and line comments
+* line duplication and line moves, and word deletion
+* bracket matching
+* the line diff of the side-by-side diff view.
+
+Each operation is a pure function on {ref "arch-core-buffer"}[buffers], or on arrays of lines for
+the diff. Thus the reducer of the editor only decides *when* to apply it. No operation knows the
+state of the editor. {api}`Ideil.UI.RunEdit` is the small adapter that connects some operations to
+editor commands. It is part of the {ref "arch-ui"}[user interface], one layer up.
+
+The module has two conventions:
+
+* An operation that changes more than one line returns the new buffer *and* a function
+  `Pos → Pos`. This function moves each other position with the text. Thus the caller can keep the
+  anchor of a selection on the same characters.
+* Each operation puts the cursor where a user of an editor expects it. Thus the caller never
+  calculates the cursor.
 
 # Unicode Abbreviations
 %%%
 tag := "arch-edit-abbrev"
 %%%
 
-Typing `\alpha` in a Lean file gives `α`, as in VS Code's Lean extension. The table is that
-extension's own
-({api}`Ideil.Lang.AbbrevTable`, 1865 entries, generated from its `abbreviations.json` by
-{file}`scripts/gen-abbrev.py` and checked by a QA stage to be current), so IDEiL accepts exactly the
-abbreviations Lean users know. It is sorted, so {name}`Ideil.Edit.Abbrev.lookup` is a binary search,
-and {name}`Ideil.Edit.Abbrev.hasLongerKey` — whether some other key extends the one typed so far —
-needs to look at one neighbour only: in sorted order, a key's extensions directly follow it.
+When you type `\alpha` in a Lean file, you get `α`, as in the Lean extension of VS Code. The table
+is the table of that extension ({api}`Ideil.Lang.AbbrevTable`, 1865 entries).
+{file}`scripts/gen-abbrev.py` generates it from the `abbreviations.json` of the extension, and a QA
+stage checks that it is current. Thus IDEiL accepts exactly the abbreviations that Lean users know.
+The table is sorted, so {name}`Ideil.Edit.Abbrev.lookup` is a binary search.
+{name}`Ideil.Edit.Abbrev.hasLongerKey` tells if a different key extends the key typed up to
+now. It looks at only one neighbor, because in sorted order the extensions of a key come directly
+after it.
 
-The input logic is a small state machine with no access to the editor. Typing `\` makes an
-abbreviation *pending* ({name}`Ideil.Edit.Abbrev.Pending`: where the backslash is and how long the
-pending text is); while one is pending, each key is passed to {name}`Ideil.Edit.Abbrev.step`, which
-answers with an {name}`Ideil.Edit.Abbrev.Outcome`:
+The input logic is a small state machine with no access to the editor. When you type `\`, an
+abbreviation becomes *pending* ({name}`Ideil.Edit.Abbrev.Pending`: the position of the backslash
+and the length of the pending text). While an abbreviation is pending, IDEiL gives each key to
+{name}`Ideil.Edit.Abbrev.step`. The answer is an {name}`Ideil.Edit.Abbrev.Outcome`:
 
 : `keep p`
 
   Handle the key as usual (insert the character, or backspace) and stay pending as `p`. This is
-  the answer while the text is a proper prefix of some key.
+  the answer while the text is a proper prefix of a key.
 
 : `replace text off thenInsert`
 
-  Replace the pending range with `text` — one undo step — and put the cursor `off` codepoints into
-  it (some abbreviations place the cursor inside, between brackets); then handle `thenInsert`, if
-  any, as usual.
+  Replace the pending range with `text` as one undo step, and put the cursor `off` codepoints into
+  it. Some abbreviations put the cursor inside, between brackets. Then handle `thenInsert`, if
+  there is one, as usual.
 
 : `cancel k`
 
-  Leave the typed text as it is, drop the pending state, and handle `k` as usual.
+  Keep the typed text as it is, drop the pending state, and handle `k` as usual.
 
-The rules follow VS Code's. A complete key that no longer key extends is replaced at once
-(*eager*: `\alpha` becomes `α` as soon as the `a` is typed). Space and Enter finalise an exact
-match and are then inserted; Tab finalises without inserting anything; a character that extends no
-key finalises the exact match before it, if there is one, and cancels otherwise. Backspace shrinks
-the pending text and cancels when it deletes the backslash; Esc and any other key cancel.
+The rules are the rules of VS Code:
+
+* IDEiL replaces a complete key that no longer key extends immediately (*eager*). Thus `\alpha`
+  becomes `α` when you type the last `a`.
+* Space and Enter complete an exact match, and IDEiL then inserts them.
+* Tab completes an exact match and inserts nothing.
+* A character that extends no key completes the exact match before it, if there is one. If there
+  is no exact match, the character cancels.
+* Backspace makes the pending text shorter, and cancels when it deletes the backslash.
+* Esc and all other keys cancel.
 
 ```lean (name := editAbbrevEx)
 open Ideil.Edit.Abbrev in
@@ -96,23 +110,23 @@ open Ideil.Edit.Abbrev in
  "cancel"]
 ```
 
-`\to` stays pending because `\top` exists; the space then finalises it. Because the machine is
-pure, the caller states its side of the contract explicitly: it keeps the pending state in step
-with the buffer ({name}`Ideil.Edit.Abbrev.textOf`) and drops it when
-{name}`Ideil.Edit.Abbrev.Pending.valid` fails, for instance after an edit that did not come from
-the keyboard.
+`\to` stays pending, because `\top` exists. The space then completes it. Because the machine is
+pure, the caller states its part of the contract explicitly. The caller keeps the pending state
+in step with the buffer ({name}`Ideil.Edit.Abbrev.textOf`). It drops the state when
+{name}`Ideil.Edit.Abbrev.Pending.valid` fails, for example after an edit that did not come from the
+keyboard.
 
 # Indentation, Comments and Lines
 %%%
 tag := "arch-edit-lines"
 %%%
 
-*Auto-indent* ({name}`Ideil.Edit.Indent.insertNewline`) keeps the line's indentation on Enter and
-adds one unit of two columns after a line that opens a block — one ending in `by`, `:=`, `where`,
-`do`, `=>`, `then`, `else` or an opening bracket, or consisting of `·` alone; a word must not be the
-tail of a longer identifier, so `standby` opens nothing. Indentation counts spaces only, as Lean
-source does. Backspace in the leading white space removes back to the previous two-column stop, and
-Tab there indents to the next one.
+*Auto-indent* ({name}`Ideil.Edit.Indent.insertNewline`) keeps the indentation of the line when you
+press Enter. It adds one unit of two columns after a line that opens a block. Such a line ends in
+`by`, `:=`, `where`, `do`, `=>`, `then`, `else` or an opening bracket, or contains only `·`. A word
+must not be the end of a longer identifier, so `standby` opens nothing. Indentation counts only
+spaces, as Lean source does. Backspace in the leading white space removes back to the previous
+two-column stop, and Tab there indents to the next stop.
 
 ```lean (name := editIndentEx)
 open Ideil.Core Ideil.Edit in
@@ -126,13 +140,17 @@ open Ideil.Core Ideil.Edit in
 (#["theorem t : p := by", "  "], { line := 1, col := 2 })
 ```
 
-*Line comments* ({name}`Ideil.Edit.Comment.toggleComment`) take the comment prefix as an argument
-(`--` for Lean, `#` for TOML, YAML, shell and Python, from {name}`Ideil.Lang.Lang.commentPrefix`).
-Over a
-range of lines: when every non-blank line is already commented, the prefix (and one space after it)
-is removed; otherwise `-- ` is inserted at the smallest indentation of the non-blank lines, so a
-commented block stays aligned. Blank lines are left alone unless every line is blank. Toggling twice
-restores the text:
+*Line comments* ({name}`Ideil.Edit.Comment.toggleComment`) take the comment prefix as an argument:
+`--` for Lean, and `#` for TOML, YAML, shell and Python ({name}`Ideil.Lang.Lang.commentPrefix`).
+The operation works on a range of lines:
+
+* If each non-blank line already has a comment, the operation removes the prefix and one space
+  after it.
+* If not, it inserts `-- ` at the smallest indentation of the non-blank lines. Thus a block with
+  comments stays aligned.
+
+The operation does not change blank lines, unless all lines are blank. Two toggles restore the
+text:
 
 ```lean (name := editCommentEx)
 open Ideil.Core Ideil.Edit in
@@ -148,48 +166,56 @@ open Ideil.Core Ideil.Edit in
 ```
 
 *Line operations* ({name}`Ideil.Edit.LineOps.duplicateLines`,
-{name}`Ideil.Edit.LineOps.moveLinesUp`, `moveLinesDown`) work on the block of lines a selection
-touches; {name}`Ideil.Edit.LineOps.selLines` computes it, leaving out the last line when the
-selection ends at its column 0, as editors do. Moving the first line up or the last line down
-answers `none`. {name}`Ideil.Edit.LineOps.homeToggle` is the Home key that alternates between the
-first non-blank column and column 0. *Word deletion* ({name}`Ideil.Edit.Words.deleteWordLeft`,
-`deleteWordRight`) deletes to the buffer's own word boundaries, so `h₁` and `α'` go in one step.
+{name}`Ideil.Edit.LineOps.moveLinesUp`, `moveLinesDown`) work on the block of lines that a
+selection touches. {name}`Ideil.Edit.LineOps.selLines` calculates this block. As in other editors,
+it leaves out the last line when the selection ends at column 0 of that line. A move of the first
+line up or of the last line down answers `none`. {name}`Ideil.Edit.LineOps.homeToggle` is the
+Home key, which goes alternately to the first non-blank column and to column 0. *Word deletion*
+({name}`Ideil.Edit.Words.deleteWordLeft`, `deleteWordRight`) deletes to the word boundaries of the
+buffer. Thus `h₁` and `α'` go in one step.
 
 # Matching Brackets
 %%%
 tag := "arch-edit-brackets"
 %%%
 
-{name}`Ideil.Edit.Brackets.matchAt` finds the partner of the bracket just before or under the
-cursor, for the six pairs `()`, `[]`, `{}`, `⟨⟩`, `⦃⦄` and `«»`. Brackets inside comments, strings
-and character literals do not count, on either end; to know which those are, the scan runs the Lean
-lexer ({ref "arch-lang-lex"}[the Lean lexer]) over the lines it crosses. The caller passes the lexer
-state at the start of each line (`startOf`); the editor has these cached for every line it has
-drawn, so a backward scan never re-lexes from the top of the file, and a forward scan carries the
-state along from the cursor's line. The scan stops after {lean}`Ideil.Edit.Brackets.maxLines` lines
-either way, which bounds the cost of a lone bracket in a long file. Only brackets of the same pair
-are counted, as in VS Code. On a line too long to tokenise every bracket counts, and the scan reads
-at most {name}`Ideil.Core.Text.tokenLimit` codepoints of it
-({name Ideil.Edit.Brackets.readFrom}`Brackets.readFrom`).
+{name}`Ideil.Edit.Brackets.matchAt` finds the partner of the bracket immediately before or under
+the cursor. It knows six pairs: `()`, `[]`, `{}`, `⟨⟩`, `⦃⦄` and `«»`. Brackets in comments,
+strings and character literals do not count, at the start or at the end. To find these places, the
+scan runs the Lean lexer ({ref "arch-lang-lex"}[the Lean lexer]) over the lines that it crosses.
+
+The caller gives the lexer state at the start of each line (`startOf`). The editor has these states
+in a cache for each line that it has drawn. Thus a backward scan never lexes again from the top of
+the file. A forward scan takes the state with it from the line of the cursor. The scan stops
+after {lean}`Ideil.Edit.Brackets.maxLines` lines in the two directions. This is the limit on the
+cost of a single bracket in a long file.
+
+The scan counts only brackets of the same pair, as VS Code does. On a line that is too long to
+tokenize, each bracket counts. The scan then reads at most {name}`Ideil.Core.Text.tokenLimit`
+codepoints of the line ({name Ideil.Edit.Brackets.readFrom}`Brackets.readFrom`).
 
 # Line Diff
 %%%
 tag := "arch-edit-diff"
 %%%
 
-{name}`Ideil.Edit.Diff.diffWith` aligns two arrays of lines for a side-by-side view: each
+{name}`Ideil.Edit.Diff.diffWith` aligns two arrays of lines for a side-by-side view. Each
 {name}`Ideil.Edit.DiffRow` names the line on each side (`none` where a side has no line) and a
-{name}`Ideil.Edit.RowKind` — `equal`, `removed`, `added` or `changed`.
+{name}`Ideil.Edit.RowKind`: `equal`, `removed`, `added` or `changed`.
 
-The algorithm is chosen for an editor showing one file against its last commit, where changes are
-usually small and local. The common prefix and suffix are stripped first, which is linear and in
-the common case leaves a small middle. The middle is aligned by a longest common subsequence when
-its two sizes multiplied are at most `cap` (four million by default): the direction table is a
-`ByteArray` of one byte per cell and the lengths are kept one row at a time, so the default cap is
-4 MB of memory however long the files are. A larger middle is aligned positionally (line `i`
-against line `i`), and the result says so (`truncated`), so the view can tell the user. Finally,
-in each run of non-equal rows the removed and added lines are paired in order into `changed` rows,
-which is what puts an edited line beside its old version.
+The algorithm is for an editor that shows one file against its last commit. There, changes are
+usually small and local. The algorithm has these steps:
+
+1. It removes the common prefix and suffix. This is linear, and in the usual case it leaves a small
+   middle.
+2. If the product of the two sizes of the middle is at most `cap` (four million by default), a
+   longest common subsequence aligns the middle. The direction table is a `ByteArray` of one byte
+   for each cell, and the algorithm keeps the lengths one row at a time. Thus the default cap is
+   4 MB of memory for files of any length.
+3. If the middle is larger, the algorithm aligns it by position (line `i` against line `i`). The
+   result tells this (`truncated`), so that the view can tell the user.
+4. In each run of rows that are not equal, it pairs the removed and added lines in order into
+   `changed` rows. This puts an edited line next to its old version.
 
 ```lean (name := editDiffEx)
 open Ideil.Edit in
@@ -214,38 +240,43 @@ none (some 2) +
 (some 2) (some 3) =
 ```
 
-{name}`Ideil.Edit.Diff.hunks` lists the runs of non-equal rows, for the view's next- and
-previous-change navigation. The module is pure and imports nothing but the core library.
+{name}`Ideil.Edit.Diff.hunks` lists the runs of rows that are not equal, for the next-change and
+previous-change navigation of the view. The module is pure, and imports only the core library.
 
 # Binding Operations to Commands
 %%%
 tag := "arch-edit-run"
 %%%
 
-{name}`Ideil.UI.RunEdit.handle` maps the editing commands — Toggle Line Comment, Duplicate Line,
-Move
-Line Up and Down, Delete Word Left and Right, and the abbreviation toggle — to the operations above.
-It is one of the editor's command handlers ({ref "arch-ui"}[the user interface]), not a module of
-this layer, since it knows the editor's state: it picks the lines (the selection's or the cursor's),
-applies the operation as one undo step, and moves the selection anchor with the returned position
-map. Keys such as Enter, Tab, Home and the abbreviation input are wired into the reducer's
-key handling directly.
+{name}`Ideil.UI.RunEdit.handle` connects the editing commands to the operations above. The commands
+are Toggle Line Comment, Duplicate Line, Move Line Up and Down, Delete Word Left and Right, and the
+abbreviation toggle. It is one of the command handlers of the editor
+({ref "arch-ui"}[the user interface]). It is not a module of this layer, because it knows the
+state of the editor. It does these steps:
+
+* It selects the lines (the lines of the selection or of the cursor).
+* It applies the operation as one undo step.
+* It moves the anchor of the selection with the returned position map.
+
+The reducer connects keys such as Enter, Tab and Home, and the abbreviation input, directly in its
+key handling.
 
 # Testing
 %%%
 tag := "arch-edit-tests"
 %%%
 
-The unit suite ({file}`LeanTests/Unit.lean`) tests the abbreviation machine on bare buffers, the
-indentation rules, and bracket matching (with brackets in strings and comments skipped) through
-the editor's highlighting; the scripted-GUI suite types `\alpha` through the whole event loop; the
-dialog suite ({file}`LeanTests/DialogsMouse.lean`) runs Toggle Line Comment as a command. The diff
-has
-direct tests of empty sides, insertions, the pairing into `changed` rows and the positional
-fallback past the cap.
-{file}`scripts/qa.sh`'s stage `abbrev-sync` regenerates the abbreviation table from the vendored
-JSON and
-fails when the checked-in table differs.
+These suites do tests of the editing operations:
+
+* The unit suite ({file}`LeanTests/Unit.lean`) tests the abbreviation machine on bare buffers and
+  the indentation rules. It also tests bracket matching through the highlighting of the editor,
+  with the brackets in strings and comments skipped.
+* The scripted-GUI suite types `\alpha` through the full event loop.
+* The dialog suite ({file}`LeanTests/DialogsMouse.lean`) runs Toggle Line Comment as a command.
+* The diff has direct tests of empty sides, insertions, the pairs in `changed` rows and the
+  fallback to positions past the cap.
+* The stage `abbrev-sync` of {file}`scripts/qa.sh` generates the abbreviation table again from the
+  vendored JSON. It fails when the table in the repository is different.
 
 # Modules
 %%%
@@ -254,8 +285,8 @@ tag := "arch-edit-modules"
 
 : {api}`Ideil.Edit.Abbrev`
 
-  The abbreviation lookup and input state machine (the generated table is the languages layer's
-  {api}`Ideil.Lang.AbbrevTable`).
+  The abbreviation lookup and the input state machine. The generated table is
+  {api}`Ideil.Lang.AbbrevTable` in the languages layer.
 
 : {api}`Ideil.Edit.Indent`, {api}`Ideil.Edit.Comment`, {api}`Ideil.Edit.LineOps`,
 {api}`Ideil.Edit.Words`
@@ -264,12 +295,12 @@ tag := "arch-edit-modules"
 
 : {api}`Ideil.Edit.Brackets`
 
-  The bracket pair at the cursor, skipping comments and strings with the lexer's help.
+  The bracket pair at the cursor. It skips comments and strings with the help of the lexer.
 
 : {api}`Ideil.Edit.Diff`
 
-  The side-by-side line alignment: prefix and suffix, bounded LCS, positional fallback, pairing.
+  The side-by-side line alignment: prefix and suffix, bounded LCS, fallback to positions, pairs.
 
 : {api}`Ideil.UI.RunEdit` (a module of the user interface)
 
-  The command handler that binds the line and word operations to editor commands.
+  The command handler that connects the line and word operations to editor commands.

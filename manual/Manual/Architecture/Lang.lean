@@ -29,36 +29,46 @@ tag := "arch-lang"
 htmlSplit := .never
 %%%
 
-`Ideil.Lang` reads source text without an engine: it tells a document's language from its file
-name, highlights Lean and six other languages, recognises the head of a Lean declaration, finds
-the TeX formulas in comments and Markdown, and approximates a formula in Unicode. Everything here
-is pure and none of it imports the `Lean` namespace, so the view, the scripted-GUI tests and other
-programs can use it without loading a Lean environment. The engines refine some of it later —
-semantic tokens recolour identifiers, the engine's outline replaces the syntactic one — but the
-editor never waits for them: a file is highlighted on the first frame.
+`Ideil.Lang` reads source text without an engine. It does these tasks:
+
+* It finds the language of a document from its file name.
+* It highlights Lean and six other languages.
+* It recognizes the head of a Lean declaration.
+* It finds the TeX formulas in comments and Markdown.
+* It gives an approximation of a formula in Unicode.
+
+All of this layer is pure, and none of it imports the `Lean` namespace. Thus the view, the
+scripted-GUI tests and other programs can use it without a Lean environment. The engines make
+some of this better later. Semantic tokens change the color of identifiers, and the outline of the
+engine replaces the syntactic outline. But the editor never waits for the engines: it highlights a
+file on the first frame.
 
 # Languages
 %%%
 tag := "arch-lang-lang"
 %%%
 
-{name}`Ideil.Lang.Lang` is the closed list of languages IDEiL knows: Lean, Markdown, TOML, JSON,
-YAML, shell, Python and plain text. {name}`Ideil.Lang.Lang.ofPath` picks one from the lowercased
-extension, with Lake's own files named explicitly ({file}`lakefile.lean` is Lean, `lakefile.toml`
-TOML,
-{file}`lake-manifest.json` JSON, {file}`lean-toolchain` plain text). The language decides the rest:
-{name}`Ideil.Lang.Lang.hasEngine` (only Lean has one), {name}`Ideil.Lang.Lang.abbrevs` (Lean and
-Markdown accept `\alpha`), {name}`Ideil.Lang.Lang.commentPrefix` (the line comment Toggle Line
-Comment uses, if any) and {name}`Ideil.Lang.Lang.isProjectConfig` (saving one of Lake's files
-changes the engine's search path).
+{name}`Ideil.Lang.Lang` is the closed list of the languages that IDEiL knows: Lean, Markdown, TOML,
+JSON, YAML, shell, Python and plain text. {name}`Ideil.Lang.Lang.ofPath` selects one from the
+lowercased extension. The files of Lake have explicit names: {file}`lakefile.lean` is Lean,
+`lakefile.toml` is TOML, {file}`lake-manifest.json` is JSON and {file}`lean-toolchain` is plain
+text. The language sets these properties:
+
+* {name}`Ideil.Lang.Lang.hasEngine`: only Lean has an engine.
+* {name}`Ideil.Lang.Lang.abbrevs`: Lean and Markdown accept `\alpha`.
+* {name}`Ideil.Lang.Lang.commentPrefix`: the line comment that Toggle Line Comment uses, if there
+  is one.
+* {name}`Ideil.Lang.Lang.isProjectConfig`: a save of one of the files of Lake changes the search
+  path of the engine.
 
 # The Line-Scanner Model
 %%%
 tag := "arch-lang-model"
 %%%
 
-Every highlighter in IDEiL has the same shape: a function from the *state at the start of a line*
-and the line's text to the line's *spans* and the state at its end.
+Each highlighter in IDEiL has the same shape. It is a function with two inputs: the *state at the
+start of a line* and the text of the line. It gives the *spans* of the line and the state at its
+end.
 
 ```
   state₀ ──▶ scanLine ──▶ state₁ ──▶ scanLine ──▶ state₂ ──▶ …
@@ -69,21 +79,26 @@ and the line's text to the line's *spans* and the state at its end.
 
 A {name}`Ideil.Lang.Lex.Span` is a half-open range of codepoint columns and a
 {name}`Ideil.Lang.Lex.Kind` (`comment`, `docComment`, `string`, `number`, `keyword`, `ident`,
-`symbol`, …); the spans of a line are sorted and do not overlap, and a column no span covers is
-plain text. The state is whatever the language must carry from one line to the next: for Lean, an
-open block comment and its nesting depth, a string (with the brace depth of an interpolation hole
-inside it), a raw string and its number of `#`s, an attribute `@[…]` spread over lines (with its
-bracket depth, which a block comment opened inside the brackets also keeps, to go back to when it
-closes).
+`symbol`, …). The spans of a line are sorted and do not overlap. A column that no span covers is
+plain text. The state is all that the language must take from one line to the next. For Lean, the
+state can hold these items:
 
-The model exists for the editor's sake. Because the state at the start of each line is all a line
-needs, the editor keeps one state per line ({name}`Ideil.Lang.Lex.LexCache` for Lean,
-{name}`Ideil.Lang.Scan.Cache` for any language) and lexes only the rows it is about to draw. After
-an edit, {name}`Ideil.Lang.Lex.LexCache.rescanN` re-lexes from the first changed line and stops as
-soon as a line's new end state equals the state already stored for the next line: from there on
-nothing can differ. Typing a character inside a definition re-lexes one line; opening a block
-comment re-lexes up to the line that closes it. `insertLines` and `deleteLines` splice the cache
-when lines are added or removed, so the states of the unchanged lines below are kept.
+* an open block comment and its nesting depth
+* a string, with the brace depth of an interpolation hole in it
+* a raw string and its number of `#`s
+* an attribute `@[…]` across lines, with its bracket depth. A block comment opened in the brackets
+  also keeps this depth, so that the lexer can go back to it when the comment closes.
+
+The model exists for the editor. A line uses only the state at its start. Thus
+the editor keeps one state for each line ({name}`Ideil.Lang.Lex.LexCache` for Lean,
+{name}`Ideil.Lang.Scan.Cache` for any language), and lexes only the rows that it will draw.
+
+After an edit, {name}`Ideil.Lang.Lex.LexCache.rescanN` lexes again from the first changed line. It
+stops when the new end state of a line is equal to the state already stored for the next line.
+After that line, nothing can be different. Thus a typed character in a definition causes one line
+to be lexed again. A new block comment causes the lexer to read again up to the line that closes
+the comment. `insertLines` and `deleteLines` splice the cache when lines are added or removed. Thus
+the states of the unchanged lines below stay.
 
 ```lean (name := langCacheEx)
 open Ideil.Lang in
@@ -99,28 +114,36 @@ open Ideil.Lang in
 #["code", "in a comment, depth 1", "code", "code"]
 ```
 
-{name}`Ideil.Lang.Scan.scanLine` dispatches to the language's scanner with its carried state
-({name}`Ideil.Lang.Scan.LineState` is the sum of the languages' states), and every scanner
-reuses the same small character-array helpers ({api}`Ideil.Lang.Chars`, re-exported with a few more
-by {api}`Ideil.Lang.ScanUtil`). A line of {name}`Ideil.Core.Text.tokenLimit` codepoints or more is
-not scanned: every `scanLine` returns no spans and its state unchanged, and so do the math scanner's
-`scanLine` and `inMathAt`, so a very long line costs nothing to colour.
+{name}`Ideil.Lang.Scan.scanLine` sends the line to the scanner of the language with the state that
+it holds. {name}`Ideil.Lang.Scan.LineState` is the sum of the states of the languages. All scanners
+use the same small helpers for character arrays ({api}`Ideil.Lang.Chars`).
+{api}`Ideil.Lang.ScanUtil` exports these helpers again, with some more.
+
+A line of {name}`Ideil.Core.Text.tokenLimit` codepoints or more is not scanned. Each `scanLine`
+returns no spans and its state without change. The `scanLine` and `inMathAt` of the math scanner
+do the same. Thus the colors of a very long line cost nothing.
 
 # The Lean Lexer
 %%%
 tag := "arch-lang-lex"
 %%%
 
-{name}`Ideil.Lang.Lex.scanLine` lexes one line of Lean 4. It recognises line, block and doc
-comments (block comments nest, as in Lean), string literals with their escapes, interpolated
-strings (`s!"…{x}…"` — the code inside a hole is lexed as code, and the braces get the `interp`
-kind), raw strings `r#"…"#`, character literals, numbers, `#`-commands, attributes (a comment
-inside the brackets, such as the docstring of `@[blueprint (statement := /-- … -/)]`, gets its own
-`comment` or `docComment` span, and string literals there do not count for the brackets), the words
-`sorry`, `admit` and `stop`, and a static list of keywords. Identifiers follow Lean's own rules:
-{name}`Ideil.Lang.Lex.isIdFirst` and {name}`Ideil.Lang.Lex.isIdRest` are copies of the 4.35
-toolchain's definitions (letter-like symbols, Greek but `λ Π Σ`, Latin-1 and Latin Extended-A
-letters, subscripts), kept here so the lexer needs no `Lean` import.
+{name}`Ideil.Lang.Lex.scanLine` lexes one line of Lean 4. It recognizes these items:
+
+* line, block and doc comments. Block comments nest, as in Lean.
+* string literals with their escapes
+* interpolated strings (`s!"…{x}…"`). The lexer lexes the code in a hole as code, and the braces
+  get the `interp` kind.
+* raw strings `r#"…"#`, character literals, numbers and `#`-commands
+* attributes. A comment in the brackets gets its own `comment` or `docComment` span. An example is
+  the docstring of `@[blueprint (statement := /-- … -/)]`. String literals there do not count for
+  the brackets.
+* the words `sorry`, `admit` and `stop`, and a static list of keywords.
+
+Identifiers follow the rules of Lean. {name}`Ideil.Lang.Lex.isIdFirst` and
+{name}`Ideil.Lang.Lex.isIdRest` are copies of the definitions of the Lean 4.36.0 toolchain. They
+accept letter-like symbols, Greek letters other than `λ Π Σ`, Latin-1 and Latin Extended-A letters,
+and subscripts. The copies are here so that the lexer does not import `Lean`.
 
 ```lean (name := langLexEx)
 open Ideil.Lang in
@@ -146,61 +169,74 @@ rfl: ident
 -- by defn: comment
 ```
 
-The keyword list is deliberately static: tactic names are not keywords to the lexer. Telling a
-tactic from an identifier needs the elaborator, and the engine's *semantic tokens* do that.
-{name}`Ideil.Lang.Lex.overlay` lays them over the lexer's spans: a token recolours its range only
-where the lexer said identifier, keyword, symbol or plain text, so a semantic token can never
-make a comment or a string look like code. The editor keeps each line's tokens only while that
-line's text is unchanged, so a stale answer from the engine is never drawn over edited text.
+The keyword list is static on purpose: for the lexer, tactic names are not keywords. Only the
+elaborator can tell a tactic from an identifier, and the *semantic tokens* of the engine do this.
+{name}`Ideil.Lang.Lex.overlay` puts these tokens over the spans of the lexer. A token changes the
+color of its range only where the lexer found an identifier, keyword, symbol or plain text. Thus a
+semantic token can never make a comment or a string look like code. The editor keeps the tokens of
+a line only while the text of that line does not change. Thus IDEiL never draws a stale answer of
+the engine over edited text.
 
 # Other Languages
 %%%
 tag := "arch-lang-others"
 %%%
 
-Each of the other scanners is a module of a hundred lines or so, emitting the same span kinds so
-that one theme colours them all:
+Each of the other scanners is a module of about a hundred lines. Each scanner gives the same span
+kinds, so that one theme gives colors to all of them:
 
 : Markdown ({api}`Ideil.Lang.MarkdownLex`)
 
   Headings, emphasis, code spans, links, block quotes, list markers, rules and HTML tags. Fenced
-  blocks carry their info string, and a block marked `lean` is lexed with the Lean lexer, its state
-  carried inside the Markdown state. The inline tokenizer is also exposed as values
-  ({name}`Ideil.Lang.MarkdownLex.inlines`), and the Markdown preview renders from it, so the
-  highlighting and the preview agree on what is bold, code or a link. It is linear in the line:
-  every search for a closing delimiter goes through tables made once per line
-  ({name}`Ideil.Lang.MarkdownLex.closers` for a link's `]` and `)` in one stack pass,
-  {name}`Ideil.Lang.MarkdownLex.emphClosers` per emphasis delimiter, filled from the line's end,
-  {name}`Ideil.Lang.MarkdownLex.tickRuns` for code spans, the backtick runs by length with a forward
-  cursor per length), and one search for `>` is shared by a line's `<`. The fuzz target
-  `markdown-inline` compares it with the direct scan as its definition.
+  blocks keep their info string. The Lean lexer lexes a block marked `lean`, and the Markdown state
+  holds the Lean state. The inline tokenizer is also available as values
+  ({name}`Ideil.Lang.MarkdownLex.inlines`), and the Markdown preview renders from it. Thus the
+  highlighting and the preview agree on what is bold, code or a link.
+
+  The tokenizer is linear in the line. Each search for a closing delimiter goes through tables
+  made one time for each line:
+
+  * {name}`Ideil.Lang.MarkdownLex.closers` for the `]` and `)` of a link, in one stack pass
+  * {name}`Ideil.Lang.MarkdownLex.emphClosers` for each emphasis delimiter, filled from the end of
+    the line
+  * {name}`Ideil.Lang.MarkdownLex.tickRuns` for code spans: the backtick runs by length, with a
+    forward cursor for each length.
+
+  The `<` characters of a line share one search for `>`. The fuzz target `markdown-inline` compares
+  the tokenizer with the direct scan, which is its definition.
 
 : TOML, YAML, JSON, shell, Python
 
-  {api}`Ideil.Lang.TomlLex` (tables, keys, multi-line strings carried across lines),
-  {api}`Ideil.Lang.YamlLex` (keys, block scalars carried while lines are indented deeper),
-  {api}`Ideil.Lang.JsonLex` (object keys apart from other strings; stateless),
-  {api}`Ideil.Lang.ShellLex` (variables, also inside double quotes; stateless),
-  {api}`Ideil.Lang.PythonLex`
-  (triple-quoted strings carried across lines, decorators, the names after
-  `def` and `class`).
+  * {api}`Ideil.Lang.TomlLex`: tables, keys, and multi-line strings kept across lines.
+  * {api}`Ideil.Lang.YamlLex`: keys, and block scalars kept while lines have a deeper indent.
+  * {api}`Ideil.Lang.JsonLex`: object keys separate from other strings. It has no state.
+  * {api}`Ideil.Lang.ShellLex`: variables, also in double quotes. It has no state.
+  * {api}`Ideil.Lang.PythonLex`: triple-quoted strings kept across lines, decorators, and the names
+    after `def` and `class`.
 
-Adding a language means one scanner module, one constructor in {name}`Ideil.Lang.Lang` and in
-{name}`Ideil.Lang.Scan.LineState`, and one arm of {name}`Ideil.Lang.Scan.scanLine`.
+To add a language, add these items:
+
+* one scanner module
+* one constructor in {name}`Ideil.Lang.Lang` and in {name}`Ideil.Lang.Scan.LineState`
+* one arm of {name}`Ideil.Lang.Scan.scanLine`.
 
 # Declaration Heads
 %%%
 tag := "arch-lang-decl"
 %%%
 
-Three features need to know which lines start a Lean declaration without asking an engine: Go to
-Symbol in the project search, the sorry tracker, and the syntactic outline. They share
-{api}`Ideil.Lang.LeanDecl`: the declaration keywords
-({name}`Ideil.Lang.LeanDecl.declKeywords`, Lean's
-own plus Mathlib's `lemma` and `irreducible_def`), the modifiers that may precede them, and
-{name}`Ideil.Lang.LeanDecl.head?`, which reads a line the way those features expect: attributes
-(also spread over several words) and modifiers skipped, `class inductive` as one keyword, an
-instance's priority skipped, and the declared name cut at its universe list, binders or type.
+Three features must know which lines start a Lean declaration, without a question to an engine.
+They are Go to Symbol in the search of the project, the sorry tracker, and the syntactic outline.
+They share {api}`Ideil.Lang.LeanDecl`, which holds these items:
+
+* the declaration keywords ({name}`Ideil.Lang.LeanDecl.declKeywords`). These are the keywords of
+  Lean, and also `lemma` and `irreducible_def` of Mathlib.
+* the modifiers that can come before them
+* {name}`Ideil.Lang.LeanDecl.head?`, which reads a line as those features expect.
+
+`head?` skips attributes (also across more than one word) and modifiers. It reads
+`class inductive` as one keyword and skips the priority of an instance. It cuts the declared name
+at its universe list, binders or type.
 
 ```lean (name := langDeclEx)
 open Ideil.Lang in
@@ -214,7 +250,7 @@ open Ideil.Lang in
 [some ("theorem", some "foo.bar"), some ("instance", none), none]
 ```
 
-Syntax highlighting does not use this table; it has its own, larger keyword list.
+Syntax highlighting does not use this table. It has its own, larger keyword list.
 
 # Math in Comments and Markdown
 %%%
@@ -222,34 +258,34 @@ tag := "arch-lang-math"
 %%%
 
 IDEiL can show the TeX formulas of docstrings, comments and Markdown as rendered mathematics.
-{api}`Ideil.Lang.MathScan` decides where those formulas are; the rendering itself belongs to the
-view
-and the GUI shell. The rules depend on the kind of text ({name}`Ideil.Lang.MathScan.DocLang`):
+{api}`Ideil.Lang.MathScan` finds where those formulas are. The rendering itself is part of the view
+and of the GUI shell. The rules depend on the kind of text
+({name}`Ideil.Lang.MathScan.DocLang`):
 
 : Lean files
 
-  Only inside comments, doc comments and module docs — the Lean lexer's `comment` and
-  `docComment` spans, those inside an attribute's brackets included — never in strings or code.
-  The delimiters are `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and Verso's roles `` $`…` `` and
-  `` $$`…` ``. Markdown code spans and fenced blocks inside a comment hold no math.
+  Only in comments, doc comments and module docs, never in strings or code. These are the
+  `comment` and `docComment` spans of the Lean lexer, and this includes the spans in the brackets
+  of an attribute. The delimiters are `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and the Verso roles
+  `` $`…` `` and `` $$`…` ``. Markdown code spans and fenced blocks in a comment hold no math.
 
 : Markdown files
 
-  Outside code spans and fences, with `$…$`, `$$…$$`, `\(…\)` and `\[…\]`; a blank line ends an
+  Outside code spans and fences, with `$…$`, `$$…$$`, `\(…\)` and `\[…\]`. A blank line ends an
   open display block.
 
 : Verso text
 
-  The lines of a Lean file after its `#doc … =>` line: the two roles only (a plain `$` is text in
-  Verso), outside code spans, fences and `%%%` metadata blocks.
+  The lines of a Lean file after its `#doc … =>` line. Only the two roles count, because a plain
+  `$` is text in Verso. The roles count outside code spans, fences and `%%%` metadata blocks.
 
-`\$` is an escape, and an unclosed delimiter is not a formula. A closing `$` must not follow a
-blank or precede a digit, so prose such as "costs $5 and $10" holds no formula. Inline forms stay
-on one line; display forms may span lines, and the scanner's state
-({name}`Ideil.Lang.MathScan.MState`) carries the open block, the fence and the Verso flags from
-line to line, exactly like a lexer state. A {name}`Ideil.Lang.MathScan.MathSpan` records the
-columns of the whole formula and of its TeX body separately, so the view can hide the delimiters
-and still map every column back to the source.
+`\$` is an escape, and a delimiter that is not closed is not a formula. A closing `$` must not come
+after a blank or before a digit. Thus prose such as "costs $5 and $10" holds no formula. Inline
+forms stay on one line. Display forms can go across lines. The state of the scanner
+({name}`Ideil.Lang.MathScan.MState`) takes the open block, the fence and the Verso flags from line
+to line, exactly like a lexer state. A {name}`Ideil.Lang.MathScan.MathSpan` records the columns of
+the full formula and of its TeX body separately. Thus the view can hide the delimiters and still map
+each column back to the source.
 
 ```lean (name := langMathEx)
 open Ideil.Lang in
@@ -263,27 +299,34 @@ open Ideil.Lang in
 #[#["\\pi r^2"], #[]]
 ```
 
-Two parts of the editor depend on these rules. The per-document {name}`Ideil.Lang.MathScan.Cache`
-is brought up to date from the highlighter's lexer states and invalidated from the first changed
-line, as the lexer caches are. And {name}`Ideil.Lang.MathScan.inMathAt` answers whether text typed
-at a column lands inside a formula — including one that is still being typed, with an opener and no
-closer yet. With the math preview on, a backslash typed there is TeX, not the start of a Unicode
-abbreviation, so `$\alpha$` stays `\alpha` for KaTeX.
+Two parts of the editor depend on these rules:
+
+* The {name}`Ideil.Lang.MathScan.Cache` of each document is updated from the lexer states of the
+  highlighter. It becomes invalid from the first changed line, as the lexer caches do.
+* {name}`Ideil.Lang.MathScan.inMathAt` answers if text typed at a column is in a formula. This
+  includes a formula that you still type, with an opener and no closer yet. With the math preview
+  on, a backslash typed there is TeX, not the start of a Unicode abbreviation. Thus `$\alpha$`
+  stays `\alpha` for KaTeX.
 
 # TeX as Unicode
 %%%
 tag := "arch-lang-tex"
 %%%
 
-{name}`Ideil.Lang.TexUnicode.approx` turns a formula into one line of Unicode text. The terminal
-editor shows inline math this way, and the GUI shows it for an inline formula too tall to read in
-its row on a 1× display. It is an approximation by design: a table of TeX commands first (`\to` →
-`→`, `\ldots` → `…`, function names such as `\sin` kept as words, spacing commands as a space), then
-the Lean input abbreviations for every other command made of letters, so whatever a Lean user can
-type with a backslash is understood; an unknown command stays as `\cmd`. Super- and subscripts
-become Unicode script characters when every character has one, and `^(…)` / `_(…)` otherwise;
-`\frac`, `\sqrt` (with an index), `\binom` and `\pmod` have one-line forms; accents are precomposed
-where Unicode has the letter; `\mathbb` and `\mathcal` map to the double-struck and script letters.
+{name}`Ideil.Lang.TexUnicode.approx` changes a formula into one line of Unicode text. The terminal
+editor shows inline math this way. The GUI also shows an inline formula this way when the formula
+is too tall to read in its row on a 1× display. It is an approximation by design. It uses these
+rules:
+
+* It first uses a table of TeX commands, for example `\to` → `→` and `\ldots` → `…`. Function
+  names such as `\sin` stay as words, and spacing commands become a space.
+* For each other command made of letters, it uses the Lean input abbreviations. Thus it understands
+  all that a Lean user can type with a backslash. An unknown command stays as `\cmd`.
+* Superscripts and subscripts become Unicode script characters when each character has one. If
+  not, they become `^(…)` / `_(…)`.
+* `\frac`, `\sqrt` (with an index), `\binom` and `\pmod` have one-line forms.
+* Accents are precomposed where Unicode has the letter.
+* `\mathbb` and `\mathcal` map to the double-struck and script letters.
 
 ```lean (name := langTexEx)
 open Ideil.Lang in
@@ -297,48 +340,49 @@ open Ideil.Lang in
 ["a⁄b ≤ √x", "x² + yᵢⱼ", "∀ ϵ > 0, ℝ"]
 ```
 
-{api}`Ideil.Lang.TexUnicode` takes its fallback table from {api}`Ideil.Lang.AbbrevTable`, the Lean
-input
-abbreviations that the editor's `\alpha` → `α` input uses too.
+{api}`Ideil.Lang.TexUnicode` takes its fallback table from {api}`Ideil.Lang.AbbrevTable`. These
+are the Lean input abbreviations, which the `\alpha` → `α` input of the editor also uses.
 
 # Outlines Without an Engine
 %%%
 tag := "arch-lang-outline"
 %%%
 
-The outline and the breadcrumbs of a file are computed syntactically as soon as it opens, and for a
-Lean file replaced by the engine's answer when that arrives. The scanners live with the user
-interface ({api}`Ideil.UI.Outline` for Markdown headings, TOML tables, Python, shell and YAML;
-{api}`Ideil.UI.OutlineLean` for Lean's namespaces, sections and declarations, built on
-{api}`Ideil.Lang.LeanDecl` and mirroring the language server's symbol kinds so the icons agree).
-They
-are documented with the {ref "arch-ui"}[user interface].
+IDEiL calculates the outline and the breadcrumbs of a file syntactically when the file opens. For a
+Lean file, the answer of the engine replaces them when it arrives. The scanners are part of the user
+interface:
+
+* {api}`Ideil.UI.Outline` for Markdown headings, TOML tables, Python, shell and YAML
+* {api}`Ideil.UI.OutlineLean` for the namespaces, sections and declarations of Lean. It uses
+  {api}`Ideil.Lang.LeanDecl`, and it copies the symbol kinds of the language server so that the
+  icons agree.
+
+The chapters of the {ref "arch-ui"}[user interface] tell about them.
 
 # Testing
 %%%
 tag := "arch-lang-tests"
 %%%
 
-The unit suite has the Lean lexer's cases (comments nested and across lines, every string form,
-interpolation holes, attributes over lines, identifiers with subscripts and letter-like symbols)
-and the cache's convergence (how many lines an edit, an opened and a closed block comment
-re-lex, and the splices). {file}`LeanTests/AttrMath.lean` has the comments inside attributes (their
-spans,
-the state over lines, the math scanner and the stub GUI's rendered formulas on them) and the
-lexer's properties over random lines from every start state (spans in bounds, non-empty, ordered
-and disjoint; an edit re-lexed through the cache gives the states of a fresh build).
-{file}`LeanTests/PerTypeLanguages.lean` covers the language table and the six other scanners.
-{file}`LeanTests/MathPreviewModel.lean` holds a table of math cases for Lean, Markdown and Verso
-text
-(each delimiter, escapes, `$` in strings and code, code spans, fences, multi-line display blocks,
-typing into a formula), runs the scanner over the fixture files in {file}`tests/fixtures/math/`, and
-a
-table of TeX approximations. The declaration heads are pinned by the shared-helpers
-suite
-({file}`LeanTests/SharedHelpers.lean`, which runs Go to Symbol, the sorry tracker and the outline
-over
-the
-same lines) and by the sorry tracker's own tests.
+These suites do tests of the languages layer:
+
+* The unit suite has the cases of the Lean lexer. These are comments, nested and across lines, each
+  string form, interpolation holes, attributes across lines, and identifiers with subscripts and
+  letter-like symbols. It also tests the convergence of the cache. It counts how many lines an
+  edit, an opened block comment and a closed block comment cause to be lexed again, and tests the
+  splices.
+* {file}`LeanTests/AttrMath.lean` has the comments in attributes: their spans, the state across
+  lines, the math scanner and the rendered formulas of the stub GUI on them. It also has properties
+  of the lexer over random lines from each start state. The spans are in bounds, not empty, ordered
+  and disjoint. An edit lexed again through the cache gives the states of a new build.
+* {file}`LeanTests/PerTypeLanguages.lean` covers the language table and the six other scanners.
+* {file}`LeanTests/MathPreviewModel.lean` holds a table of math cases for Lean, Markdown and Verso
+  text. The cases are each delimiter, escapes, `$` in strings and code, code spans, fences,
+  multi-line display blocks, and text typed into a formula. The suite also runs the scanner over the
+  fixture files in {file}`tests/fixtures/math/`, and holds a table of TeX approximations.
+* The shared-helpers suite ({file}`LeanTests/SharedHelpers.lean`) fixes the declaration heads. It
+  runs Go to Symbol, the sorry tracker and the outline over the same lines. The tests of the sorry
+  tracker also fix them.
 
 # Modules
 %%%
@@ -347,21 +391,21 @@ tag := "arch-lang-modules"
 
 : {api}`Ideil.Lang.Lang`
 
-  The language list and its per-language properties.
+  The language list and the properties of each language.
 
 : {api}`Ideil.Lang.Lex`
 
-  The Lean lexer, its per-line cache, the semantic overlay.
+  The Lean lexer, its cache for each line, the semantic overlay.
 
 : {api}`Ideil.Lang.Scan`, {api}`Ideil.Lang.Chars`, {api}`Ideil.Lang.ScanUtil`
 
-  The per-language dispatch and cache; the character helpers every scanner shares.
+  The dispatch and cache for each language. The character helpers that all scanners share.
 
 : {api}`Ideil.Lang.MarkdownLex`, {api}`Ideil.Lang.TomlLex`, {api}`Ideil.Lang.YamlLex`,
 {api}`Ideil.Lang.JsonLex`,
   {api}`Ideil.Lang.ShellLex`, {api}`Ideil.Lang.PythonLex`
 
-  The other languages' line scanners.
+  The line scanners of the other languages.
 
 : {api}`Ideil.Lang.LeanDecl`
 
@@ -369,9 +413,9 @@ tag := "arch-lang-modules"
 
 : {api}`Ideil.Lang.MathScan`, {api}`Ideil.Lang.TexUnicode`
 
-  Where the formulas are; their one-line Unicode approximation.
+  Where the formulas are. Their one-line Unicode approximation.
 
 : {api}`Ideil.Lang.AbbrevTable`
 
-  The Lean input abbreviations, generated from VS Code's Lean extension
+  The Lean input abbreviations, generated from the Lean extension of VS Code
   ({ref "arch-edit-abbrev"}[Unicode Abbreviations]).
