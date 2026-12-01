@@ -13,24 +13,37 @@ import Ideil.UI.RunTreeOps
 
 `docs/design/chrome.md`, "Activity bar" and "Side bar".
 
-**Activity bar** (VS Code's floating card, 44 wide): Explorer, Search, Source Control (badge: the
-changed files), Blueprint, Documentation; the gear at the bottom. Codicons 24 in
-`activityBar.inactiveForeground`, the active view (Explorer while the side bar shows) in
-`activityBar.foreground` on `activityBar.activeBackground` (a rounded 32 square, the modern UI's
-active item). A press is an action (`actionAt?`): Explorer toggles the side bar, Search is Find in
-Files, Source Control opens the git menu (as a press on the status bar's branch), Blueprint is
-Blueprint: Open, Documentation is Help: Documentation (the manual's web tab, brought forward as it
-stands when one is open), the gear opens the Manage menu.
+**Activity bar**: the floating card of VS Code, 44 wide. It has Explorer, Search, Source Control
+(with the changed files as a badge), Blueprint and Documentation, and the gear at the bottom.
 
-**Side bar**: the 35 point title (`EXPLORER`, 11 points; New File / New Folder / Refresh on hover),
-then one 22 point row per row of the reducer's side bar (`Layout.pxSidebar` cut it to them): the
-tree (the root as the folder's section header: 11 points bold uppercase with its twistie; entries
-indented 8 per level, a twistie 16 for folders, the file icon 16, the label 13, the git letter
-coloured at the right), the OUTLINE section (its header, the symbols with their kind icons).
-Selection: `list.activeSelectionBackground` with the focus outline while the tree is focused, else
-the active file's row in `list.inactiveSelectionBackground`; the row under the pointer
-`list.hoverBackground`; indent guides while the pointer is over the tree (VS Code's `onHover`).
-Rows map to their cells (`cellAt?`), so every cell rule (select, open, expand, menus, drag) applies.
+* The Codicons are 24, in `activityBar.inactiveForeground`.
+* The active view (Explorer, when the side bar shows) is in `activityBar.foreground` on
+  `activityBar.activeBackground`. This is a rounded 32 square, the active item of the modern UI.
+
+A press is an action (`actionAt?`):
+
+* Explorer toggles the side bar.
+* Search is Find in Files.
+* Source Control opens the git menu, as a press on the branch of the status bar does.
+* Blueprint is Blueprint: Open.
+* Documentation is Help: Documentation. This is the web tab of the manual, brought forward as it is
+  when one is open.
+* The gear opens the Manage menu.
+
+**Side bar**: the 35 point title (`EXPLORER`, 11 points; New File, New Folder and Refresh on hover).
+Under it is one 22 point row for each row of the side bar of the reducer (`Layout.pxSidebar` cut it
+to them):
+
+* The tree. The root is the section header of the folder: 11 points, bold, uppercase, with its
+  twistie. Entries are indented 8 for each level. A folder has a twistie 16, and each entry has the
+  file icon 16, the label 13 and the colored git letter at the right.
+* The OUTLINE section: its header, and the symbols with their kind icons.
+
+The selection is `list.activeSelectionBackground` with the focus outline when the tree is focused.
+Otherwise, the row of the active file is in `list.inactiveSelectionBackground`. The row under the
+pointer is `list.hoverBackground`. Indent guides show when the pointer is over the tree (`onHover`
+of VS Code). Rows map to their cells (`cellAt?`), so each cell rule (select, open, expand, menus,
+drag) applies.
 -/
 
 namespace Ideil.UI.PxSide
@@ -47,8 +60,8 @@ def cpNamespace : Nat := Codicon.cp "symbol-namespace"
 def cpFunction : Nat := Codicon.cp "symbol-method"
 /-- The code point of the `symbol-structure` codicon (an outline section). -/
 def cpSection : Nat := Codicon.cp "symbol-structure"
-/-- The code point of the `library` codicon (the activity bar's Documentation item; Blueprint has
-`book`). -/
+/-- The code point of the `library` codicon (the Documentation item of the activity bar). Blueprint
+has `book`. -/
 def cpLibrary : Nat := Codicon.cp "library"
 
 /-! ### Activity bar -/
@@ -61,22 +74,22 @@ inductive Item
   | search
   /-- Source Control: the git menu, with the changed files as its badge. -/
   | scm
-  /-- Blueprint: Blueprint: Open. -/
+  /-- Blueprint: a press runs Blueprint: Open. -/
   | blueprint
-  /-- Documentation: Help: Documentation (the manual's web tab). -/
+  /-- Documentation: a press runs Help: Documentation (the web tab of the manual). -/
   | docs
   /-- The gear at the bottom: the `≡` menu. -/
   | settings
 deriving Repr, BEq, Inhabited
 
-/-- The item's name in target names (`activity:<key>`). -/
+/-- The name of the item in target names (`activity:<key>`). -/
 def Item.key : Item → String
   | .explorer =>
     "explorer"
       | .search => "search" | .scm => "scm" | .blueprint => "blueprint" | .docs => "docs"
       | .settings => "settings"
 
-/-- The code point of the item's codicon. -/
+/-- The code point of the codicon of the item. -/
 def Item.icon : Item → Nat
   | .explorer => Codicon.files | .search => Codicon.search | .scm => Codicon.sourceControl
   | .blueprint => Codicon.book | .docs => cpLibrary | .settings => Codicon.gear
@@ -92,11 +105,15 @@ def items (p : PxLayout) : Array (Item × PxRect) :=
 /-- The Source Control badge: the changed files. -/
 def scmCount (s : State) : Nat := s.git.marks.size
 
-/-- The Blueprint badge while the served site is behind its sources, whether or not a site tab is
-shown (the banner is only on the site): the number of stale chapters (`!` when every chapter is),
-in the error colours after a failed rebuild, the warning colours otherwise; `?` while a detected
-blueprint has no freshness verdict (none yet, the check failed, no site built), so "unknown" never
-looks like "fresh"; `none` while fresh or rebuilding, and without a blueprint. -/
+/-- The Blueprint badge. It shows when the served site is behind its sources, also when no site tab
+is shown (the banner is only on the site).
+
+* It shows the number of stale chapters, or `!` when all chapters are stale.
+* Its colors are the error colors after a failed rebuild, and otherwise the warning colors.
+* It shows `?` when a detected blueprint has no freshness verdict (none yet, the check failed, or no
+  site is built). Thus "unknown" never looks like "fresh".
+
+The value is `none` when the site is fresh or a rebuild runs, and without a blueprint. -/
 def blueprintBadge? (s : State) : Option (String × Bool) :=
   match s.blueprint.freshness with
   | .stale cs =>
@@ -105,9 +122,9 @@ def blueprintBadge? (s : State) : Option (String × Bool) :=
   | .unknown => if s.blueprint.detected then some ("?", false) else none
   | .fresh | .building => none
 
-/-- The painter of the activity bar in points: each item's icon (the active one on its rounded
-square), the Source Control badge and the Blueprint badge (`blueprintBadge?`); empty without an
-activity bar. -/
+/-- The painter of the activity bar, in points: the icon of each item (the active item on its
+rounded square), the Source Control badge and the Blueprint badge (`blueprintBadge?`). Empty without
+an activity bar. -/
 def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   if !m.icons then return #[]
@@ -152,15 +169,16 @@ def activityOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
 
 /-! ### Side bar -/
 
-/-- The side bar's title row (35 points, inside the card). -/
+/-- The title row of the side bar (35 points, inside the card). -/
 def titleRect (p : PxLayout) : PxRect := ⟨p.sidebar.x, p.sidebar.y + 1, p.sidebar.w, VsM.paneTitleH⟩
 
-/-- The point rectangle of the side bar's row `k` (0: the reducer's `sidebar.y`). -/
+/-- The point rectangle of row `k` of the side bar (0 is the `sidebar.y` of the reducer). -/
 def rowRect (p : PxLayout) (k : Nat) : PxRect :=
   ⟨p.sidebar.x + 1, p.sidebar.y + 1 + VsM.paneTitleH + k * VsM.rowH,
     p.sidebar.w - min p.sidebar.w 2, VsM.rowH⟩
 
-/-- The title's actions (New File, New Folder, Refresh), right-aligned, 22 square, 4 apart. -/
+/-- The actions of the title (New File, New Folder, Refresh), right-aligned, 22 square and 4 apart.
+-/
 def titleActions (p : PxLayout) : Array (Command × Nat × PxRect) :=
   let t := titleRect p
   let y := t.y + (t.h - min t.h 22) / 2
@@ -168,49 +186,50 @@ def titleActions (p : PxLayout) : Array (Command × Nat × PxRect) :=
   #[(.treeNewFile, cpNewFile, ⟨x0, y, 22, 22⟩), (.treeNewFolder, cpNewFolder, ⟨x0 + 26, y, 22, 22⟩),
     (.refreshTree, PxIcons.cpRefresh, ⟨x0 + 52, y, 22, 22⟩)]
 
-/-- One label row: twistie (`some open`), icon, label, the right-hand mark. -/
+/-- One label row: twistie (`some open`), icon, label and the mark on the right. -/
 structure Row where
-  /-- The nesting level; each level indents the row by 8 points. -/
+  /-- The nesting level. Each level indents the row by 8 points. -/
   depth : Nat
-  /-- The twistie: `some open` for an expandable row (`open`: expanded), `none` for a leaf. -/
+  /-- The twistie. This is `some open` for a row that can expand (`open` means expanded), and `none`
+  for a leaf. -/
   twistie : Option Bool := none
-  /-- The row's codicon and its colour; `none` for no icon. -/
+  /-- The codicon of the row and its color, or `none` for no icon. -/
   icon : Option (Nat × Color) := none
-  /-- The row's drawn file icon, shown in place of `icon` where `PxIcons.iconOp` draws it. -/
+  /-- The drawn file icon of the row. It shows instead of `icon` where `PxIcons.iconOp` draws it. -/
   fileIcon : Option FileIcon := none
-  /-- The row's text. -/
+  /-- The text of the row. -/
   label : String
-  /-- The label's colour. -/
+  /-- The color of the label. -/
   fg : Color
-  /-- The label's font weight. -/
+  /-- The font weight of the label. -/
   weight : Nat := 400
-  /-- The label's text size (points). -/
+  /-- The text size of the label (points). -/
   size : Nat := 13
-  /-- The right-hand marks: the git letter (`•` on a folder with changes), then `●` for a file
-  with unsaved edits; `""` for none. -/
+  /-- The marks on the right: the git letter (`•` on a folder with changes), then `●` for a file
+  with unsaved edits. The value is `""` if there are no marks. -/
   right : String := ""
-  /-- The right-hand mark's colour. -/
+  /-- The color of the mark on the right. -/
   rightFg : Color := .default
-  /-- Whether the row is a section header (taller, with a rule above it). -/
+  /-- The row is a section header (taller, with a rule above it). -/
   header : Bool := false
-  /-- Whether the row is the selected one. -/
+  /-- The row is the selected row. -/
   selected : Bool := false
-  /-- Whether the row is the active file's. -/
+  /-- The row is the row of the active file. -/
   active : Bool := false
-  /-- The inline name input (`label` its text). -/
+  /-- The inline name input (`label` is its text). -/
   input : Bool := false
 deriving Inhabited
 
-/-- The tree's rows in the side bar (those over the OUTLINE section). -/
+/-- The rows of the tree in the side bar (the rows over the OUTLINE section). -/
 def treeRows (s : State) (l : Layout) : Nat :=
   l.sidebar.h - min l.sidebar.h (Chrome.outlineRect s l).h
 
-/-- The points of the tree's first row scrolled out above it (`FileTree.scrollSub`; 0 while the
-inline name input is open, which shows whole rows). -/
+/-- The points of the first row of the tree scrolled out above it (`FileTree.scrollSub`). The value
+is 0 when the inline name input is open, because it shows whole rows. -/
 def treeSub (s : State) : Nat :=
   if s.pxGeom.isNone || s.treeInline?.isSome then 0 else s.tree.scrollSub
 
-/-- The tree's display rows `r0` to `r0 + count - 1` (0: the first row shown), as
+/-- The shown rows `r0` to `r0 + count - 1` of the tree (0 is the first shown row), as
 `FileTree.draw` shows them, with the inline name input on its row. -/
 def treeRowsFrom (s : State) (r0 count : Nat) : Array Row := Id.run do
   let th := s.theme
@@ -282,16 +301,17 @@ def treeRowsFrom (s : State) (r0 count : Nat) : Array Row := Id.run do
                             active := !n.isDir && n.path == activeP }
   return out
 
-/-- The row after the tree's shown rows, shown in part under them while the tree is scrolled by
-part of a row (`treeSub`); `none` at rest. -/
+/-- The row after the shown rows of the tree. It is shown in part under them when the tree is
+scrolled by part of a row (`treeSub`). The value is `none` at rest. -/
 def treeAfter? (s : State) (l : Layout) : Option Row :=
   if treeSub s == 0 then none else (treeRowsFrom s (treeRows s l) 1)[0]?
 
-/-- The rows after the tree's shown rows from the first (the second too), as `FileTree.draw`
-would show them. -/
+/-- The rows after the shown rows of the tree from the first (and also the second), as
+`FileTree.draw` will show them. -/
 def treeAfters (s : State) (l : Layout) (k : Nat) : Array Row := treeRowsFrom s (treeRows s l) k
 
-/-- The rows the reducer's side bar shows (`FileTree.draw`'s rows and the OUTLINE section). -/
+/-- The rows that the side bar of the reducer shows (the rows of `FileTree.draw` and the OUTLINE
+section). -/
 def rows (s : State) (l : Layout) : Array Row := Id.run do
   let th := s.theme
   let fg := s.theme.fgOr .sidebarFg th.editor.fg
@@ -321,7 +341,8 @@ def rows (s : State) (l : Layout) : Array Row := Id.run do
           | none => out := out.push { depth := 0, label := "", fg }
   return out
 where
-  /-- A symbol's row of the OUTLINE section (`active`: the symbol the cursor is in). -/
+  /-- The row of a symbol in the OUTLINE section. `active` means that the cursor is in the symbol.
+  -/
   outlineRow (s : State) (x : UISymbol) (active : Bool) : Row :=
     let th := s.theme
     let ic := match x.kind with
@@ -331,15 +352,16 @@ where
     let fg := s.theme.fgOr .sidebarFg th.editor.fg
     { depth := x.depth, icon := some ic, label := x.name, fg, active }
 
-/-- The points of the OUTLINE section's first symbol row scrolled out above its rows
-(`Chrome.outlineSub`): 0 while the section is folded, empty, too short or in the terminal. -/
+/-- The points of the first symbol row of the OUTLINE section scrolled out above its rows
+(`Chrome.outlineSub`). The value is 0 when the section is folded, empty or too short, and in the
+terminal. -/
 def outlineSub (s : State) (l : Layout) : Nat :=
   let orc := Chrome.outlineRect s l
   if orc.h < 2 || !s.outlineOpen || s.cur.symbols.isEmpty then 0 else
   Chrome.outlineSub s (orc.h - 1)
 
-/-- The symbol row after the OUTLINE section's shown rows, shown in part under them while the
-section is scrolled by part of a row (`outlineSub`); `none` at rest. -/
+/-- The symbol row after the shown rows of the OUTLINE section. It is shown in part under them when
+the section is scrolled by part of a row (`outlineSub`). The value is `none` at rest. -/
 def outlineAfter? (s : State) (l : Layout) : Option Row := do
   if outlineSub s l == 0 then none
   let body := (Chrome.outlineRect s l).h - 1
@@ -347,39 +369,46 @@ def outlineAfter? (s : State) (l : Layout) : Option Row := do
   let x ← s.cur.symbols[k]?
   return rows.outlineRow s x (Chrome.currentSymbol? s == some k)
 
-/-- Modern UI's pane headers are 28 high (`applyPaneHeaderSize`), list rows 22. -/
+/-- The pane headers of the modern UI are 28 high (`applyPaneHeaderSize`), and list rows are 22
+high. -/
 def headerH : Nat := FileTree.headerPt
 
-/-- The point rectangle of row `k` given the rows' header flags (a header 28 high). -/
+/-- The point rectangle of row `k`, from the header flags of the rows (a header is 28 high). -/
 def rowRectH (p : PxLayout) (hdr : Array Bool) (k : Nat) : PxRect := Id.run do
   let mut y := p.sidebar.y + 1 + VsM.paneTitleH
   for j in [0:k] do y := y + (if hdr.getD j false then headerH else VsM.rowH)
   return ⟨p.sidebar.x + 1, y, p.sidebar.w - min p.sidebar.w 2,
     if hdr.getD k false then headerH else VsM.rowH⟩
 
-/-- The rectangle row `k` of `rows` is drawn at: the tree's `n` rows moved up by `sub` points (the
-part of a row the tree is scrolled by), the OUTLINE section's at their place. -/
+/-- The rectangle at which row `k` of `rows` is drawn. The `n` rows of the tree are moved up by
+`sub` points (the part of a row by which the tree is scrolled). The rows of the OUTLINE section are
+at their place. -/
 def drawnRect (p : PxLayout) (hdr : Array Bool) (n sub k : Nat) : PxRect :=
   let r := rowRectH p hdr k
   if k < n then { r with y := r.y - min r.y sub } else r
 
-/-- The rectangle of the row after the tree's `n` rows (`treeAfter?`, a header when `header`),
+/-- The rectangle of the row after the `n` rows of the tree (`treeAfter?`, a header when `header`),
 moved up by `sub` points. -/
 def afterRect (p : PxLayout) (hdr : Array Bool) (n sub : Nat) (header : Bool) : PxRect :=
   let r := rowRectH p hdr n
   { r with y := r.y - min r.y sub, h := if header then headerH else VsM.rowH }
 
-/-- The tree's view in points: its whole rows and the `tail` under them (`treeTail`); the tree's
-rows are clipped to it while it shows a row in part. -/
+/-- The view of the tree in points: its whole rows and the `tail` under them (`treeTail`). The rows
+of the tree are clipped to it when it shows a row in part. -/
 def treeRect (p : PxLayout) (hdr : Array Bool) (n : Nat) (tail : Nat := 0) : PxRect :=
   let top := (rowRectH p hdr 0).y
   let r := rowRectH p hdr n
   ⟨p.sidebar.x, top, p.sidebar.w, r.y - min r.y top + tail⟩
 
-/-- The points of the side bar card under all its rows (0 while the inline name input is open and
-in the terminal): the tree's view is that much taller, the rows after its whole rows shown in part
-there, and the OUTLINE section under it is moved down by as much, as VS Code's side bar panes fill
-the card. Less than a row, or a little more when a 28 point header has scrolled out. -/
+/-- The points of the side bar card under all its rows. The value is 0 when the inline name input is
+open, and in the terminal.
+
+* The view of the tree is that much taller, and the rows after its whole rows are shown in part
+  there.
+* The OUTLINE section under it moves down by the same amount, as the side bar panes of VS Code fill
+  the card.
+
+The value is less than a row, or a little more when a 28 point header scrolled out. -/
 def treeTail (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Nat :=
   if s.pxGeom.isNone || s.treeInline?.isSome || l.sidebar.isEmpty then 0 else
   -- the OUTLINE section's height in points (its sash): the tree's view ends at the section's top
@@ -391,8 +420,9 @@ def treeTail (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Nat :=
   let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
   min (bottom - min bottom last) (2 * VsM.rowH)
 
-/-- The rows after the tree's whole rows its view shows in part: none at rest without a tail,
-else as many as the part of a row scrolled out and the tail reach into (one to three). -/
+/-- The rows after the whole rows of the tree that its view shows in part. At rest without a tail,
+there are none. Otherwise, there are as many as the part of a row scrolled out and the tail reach
+into (one to three). -/
 def treeAfterCount (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Nat := Id.run do
   let room := treeSub s + treeTail s l p hdr
   let rs := treeAfters s l 3
@@ -403,8 +433,9 @@ def treeAfterCount (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : 
     k := k + 1
   return k
 
-/-- The OUTLINE section's symbol rows in points (under its header, which sits under the tree's
-tail): its whole rows, to which its rows are clipped while it is scrolled by part of a row. -/
+/-- The symbol rows of the OUTLINE section in points, under its header, which is under the tail of
+the tree. These are its whole rows. Its rows are clipped to them when the section is scrolled by
+part of a row. -/
 def outlineBody (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : PxRect :=
   let orc := Chrome.outlineRect s l
   let r := rowRectH p hdr (treeRows s l + 1)
@@ -413,28 +444,32 @@ def outlineBody (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : PxR
   let bottom := p.sidebar.y + p.sidebar.h - min (p.sidebar.y + p.sidebar.h) 1
   ⟨p.sidebar.x, y, p.sidebar.w, min ((orc.h - min orc.h 1) * VsM.rowH) (bottom - min bottom y)⟩
 
-/-- The sash between the tree and the OUTLINE section (VS Code's pane sash): 4 points centred on
-the section's header's top edge, across the side bar card, while the section is expanded and has
-a body; `none` otherwise. A drag sets the section's height in points (`LayoutPrefs.outlinePt`). -/
+/-- The sash between the tree and the OUTLINE section (the pane sash of VS Code). It is 4 points,
+centered on the top edge of the header of the section, across the side bar card. It is there only
+when the section is expanded and has a body. Otherwise, the value is `none`. A drag sets the height
+of the section in points (`LayoutPrefs.outlinePt`). -/
 def outlineSash? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Option PxRect := do
   let orc := Chrome.outlineRect s l
   if orc.h < 2 || !s.outlineOpen then none
   let y := (rowRectH p hdr (treeRows s l)).y + treeTail s l p hdr
   return ⟨p.sidebar.x, y - min y 2, p.sidebar.w, 4⟩
 
-/-- The OUTLINE section's drawn row under a point while it is scrolled by part of a row
-(`outlineSub`): its index from 0 (the first symbol row shown; the section's row count for the row
-after them, shown in part); `none` at rest or outside its rows. -/
+/-- The drawn row of the OUTLINE section under a point, when the section is scrolled by part of a
+row (`outlineSub`). The value is its index from 0 (the first shown symbol row). The row count of the
+section stands for the row after them, shown in part. The value is `none` at rest or outside its
+rows. -/
 def outlineRowAt? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) (x y : Nat) :
     Option Nat :=
   let sub := outlineSub s l
   let b := outlineBody s l p hdr
   if sub == 0 || !b.contains x y then none else some (RowScroll.rowAt b.y VsM.rowH sub y)
 
-/-- The OUTLINE section's slider thumb, as VS Code's Outline view has one (8 points wide at the
-side bar card's right edge, over the section's rows, at least 20 high): at the exact share of the
-section's position in points (its first row and the part of it scrolled out), so it follows the
-part of a row; `none` while every symbol row fits or the section is folded. -/
+/-- The slider thumb of the OUTLINE section, as the Outline view of VS Code has one. It is 8 points
+wide at the right edge of the side bar card, over the rows of the section, and at least 20 high.
+
+The thumb is at the exact share of the position of the section in points (its first row and the part
+of that row scrolled out). Thus it follows the part of a row. The value is `none` when all symbol
+rows fit or the section is folded. -/
 def outlineThumb? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : Option PxRect := do
   let orc := Chrome.outlineRect s l
   if orc.h < 2 || !s.outlineOpen then none
@@ -448,23 +483,23 @@ def outlineThumb? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) : O
   let right := p.sidebar.x + p.sidebar.w - min (p.sidebar.x + p.sidebar.w) 1
   return ⟨right - min right 8, b.y + (b.h - min b.h th) * pos / mx, 8, th⟩
 
-/-- The rows' header flags of the frame. -/
+/-- The header flags of the rows of the frame. -/
 def headerFlags (s : State) (l : Layout := layout s) : Array Bool := (rows s l).map (·.header)
 
-/-- The rectangle of row `k` in the frame (the headers 28 high). -/
+/-- The rectangle of row `k` in the frame (the headers are 28 high). -/
 def rowRectS (s : State) (p : PxLayout) (k : Nat) : PxRect := rowRectH p (headerFlags s) k
 
-/-- The label's x of a row (the icon's gap after it). -/
+/-- The x of the label of a row (after the gap of the icon). -/
 def inputX (m : UiMetrics) (r : Row) (rr : PxRect) : Nat :=
   let x0 := rr.x + IconGap.treeIndent r.depth
   IconGap.labelX m .label (x0 + IconGap.twistieBox)
 
-/-- The inline input's box in row `rr` from the label's x. -/
+/-- The box of the inline input in row `rr`, from the x of the label. -/
 def inputRect (rr : PxRect) (x : Nat) : PxRect :=
     ⟨x, rr.y + 1, rr.x + rr.w - min (rr.x + rr.w) (x + 4), VsM.rowH - 2⟩
 
-/-- VS Code's input validation colours (`inputValidation.*`, Dark 2026 / Light 2026):
-background, border, foreground for an error (`true`) or a warning. -/
+/-- The input validation colors of VS Code (`inputValidation.*`, Dark 2026 and Light 2026):
+background, border and foreground for an error (`true`) or a warning. -/
 def validationColors (s : State) (err : Bool) : Color × Color × Color :=
   let light :=
     match s.theme.editor.bg with | .rgb r g b => r.toNat + g.toNat + b.toNat > 384 | _ => false
@@ -474,8 +509,8 @@ def validationColors (s : State) (err : Bool) : Color × Color × Color :=
   else if err then (.rgb 0xFD 0xED 0xED, .rgb 0xAD 0x07 0x07, .rgb 0x20 0x20 0x20)
   else (.rgb 0xFD 0xF6 0xE3, .rgb 0xB6 0x95 0x00, .rgb 0x20 0x20 0x20)
 
-/-- The inline input: the box (its border the message's when there is one), the text
-(selected while `selectAll`), clipped to the box. -/
+/-- The inline input: the box (with the border of the message when there is one) and the text,
+clipped to the box. The text is selected when `selectAll` is set. -/
 def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run do
   let m := s.uiMetrics
   let th := s.theme
@@ -497,7 +532,7 @@ def inputOps (s : State) (b : PxRect) (text : String) : Array ChromeOp := Id.run
   out := out.push .unclip
   return out
 
-/-- The input's caret (the point `PxChrome.caretOps` centres its line in). -/
+/-- The caret of the input (the point in which `PxChrome.caretOps` centers its line). -/
 def inputCursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := do
   let _ ← s.treeInline?  -- no layout work on frames without the input
   let p ← l.px
@@ -509,8 +544,8 @@ def inputCursor? (s : State) (l : Layout := layout s) : Option (Nat × Nat) := d
   let x := if tw + 8 > b.w then b.x + b.w - min (b.x + b.w) 4 else b.x + 2 + tw
   return (x, b.y + (b.h - min b.h 18) / 2)
 
-/-- The message box under the input (VS Code's `.monaco-inputbox-message`: the input's
-width, 12 points on 17, padding 5, wrapped; `**name**` bold). -/
+/-- The message box under the input. This is the `.monaco-inputbox-message` of VS Code: the width of
+the input, 12 points on 17, padding 5, wrapped, and `**name**` in bold. -/
 def messageOps (s : State) (b : PxRect) : Array ChromeOp := Id.run do
   let some (msg, err) := s.treeInlineMsg? | return #[]
   let m := s.uiMetrics
@@ -551,9 +586,12 @@ def messageOps (s : State) (b : PxRect) : Array ChromeOp := Id.run do
     if let some (rt, rw, rx) := run then out := out.push (.text (b.x + 5 + rx) ly rt 12 fg rw)
   return out
 
-/-- The painter of the side bar in points: the title with its actions, the rows (selection,
-hover, twisties, icons, labels, marks), the indent guides, the inline name input and the Open
-Folder button; empty without a side bar. -/
+/-- The painter of the side bar, in points. Empty without a side bar. It draws these items:
+
+* the title with its actions;
+* the rows (selection, hover, twisties, icons, labels, marks);
+* the indent guides;
+* the inline name input and the Open Folder button. -/
 def sidebarOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if p.sidebar.isEmpty then return #[]
   let m := s.uiMetrics
@@ -737,13 +775,13 @@ where
     let r := rowRect p 1
     ⟨r.x + 19, r.y + 2, r.w - min r.w 38, 26⟩
 
-/-- Whether the OUTLINE section's sash is being dragged. -/
+/-- The user drags the sash of the OUTLINE section. -/
 def outlineDragging (s : State) : Bool :=
   match s.drag with | some (.outlineSash _) => true | _ => false
 
-/-- The OUTLINE section's sash while it is hovered or dragged: `sash.hoverBorder`, 4 points
-across the card (VS Code's sash highlight; VS Code delays it 300 ms, IDEiL shows it at once, as
-its other sashes). -/
+/-- The sash of the OUTLINE section when it is hovered or dragged: `sash.hoverBorder`, 4 points
+across the card. This is the sash highlight of VS Code. VS Code delays it by 300 ms, but IDEiL shows
+it at once, as for its other sashes. -/
 def sashOps (s : State) (l : Layout) (p : PxLayout) : Array ChromeOp :=
   match outlineSash? s l p (headerFlags s l) with
   | some r =>
@@ -752,20 +790,20 @@ def sashOps (s : State) (l : Layout) (p : PxLayout) : Array ChromeOp :=
     else #[]
   | none => #[]
 
-/-- Every op of the activity bar and the side bar. -/
+/-- Each op of the activity bar and the side bar. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   match l.px with
   | some p => activityOps s p ++ sidebarOps s p l ++ sashOps s l p
   | none => #[]
 
-/-- The column of the side bar's cell under point `x`. -/
+/-- The column of the cell of the side bar under point `x`. -/
 def sideCol (l : Layout) (p : PxLayout) (x : Nat) : Nat :=
   min (l.sidebar.x + l.sidebar.w - min (l.sidebar.x + l.sidebar.w) 3)
     ((x - min x (p.sidebar.x + 1)) * 100 / max p.geom.cellW 1 + l.sidebar.x)
 
-/-- The tree's drawn row under a point while the tree is scrolled by part of a row (`treeSub`):
-its index from 0 (the first row shown; the tree's row count for the row after them, shown in
-part); `none` at rest or outside the tree's whole rows. -/
+/-- The drawn row of the tree under a point, when the tree is scrolled by part of a row (`treeSub`).
+The value is its index from 0 (the first shown row). The row count of the tree stands for the row
+after them, shown in part. The value is `none` at rest or outside the whole rows of the tree. -/
 def treeRowAt? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) (x y : Nat) :
     Option Nat := Id.run do
   let sub := treeSub s
@@ -782,9 +820,12 @@ def treeRowAt? (s : State) (l : Layout) (p : PxLayout) (hdr : Array Bool) (x y :
     y0 := y0 + h
   return some (n + 2)
 
-/-- The cell a point in the side bar card stands for: its row's cell (the column by x; the Open
-Folder button its cell), the title or the empty rows `(cols, rows)`: no cell. `none` outside the
-card. -/
+/-- The cell that a point in the side bar card stands for:
+
+* on a row, the cell of the row, with the column from x (the Open Folder button has its own cell);
+* on the title or the empty rows, `(cols, rows)`, which is no cell.
+
+The value is `none` outside the card. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool := headerFlags s l) :
     Option (Nat × Nat) := do
   let p ← l.px
@@ -817,9 +858,9 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (hdr : Array Bool :
   if k ≥ l.sidebar.h then return nowhere
   return (sideCol l p x, l.sidebar.y + k)
 
-/-- Which row after the tree's whole rows (or the OUTLINE section's) a point is on, of those shown
-in part while it is scrolled by part of a row (the event stands for the row this many after the
-cell `cellAt?` gives; 0: none). -/
+/-- On which row after the whole rows of the tree (or of the OUTLINE section) a point is, of the
+rows shown in part when the list is scrolled by part of a row. The event stands for the row this
+many rows after the cell that `cellAt?` gives. The value 0 means none. -/
 def nextRow? (s : State) (x y : Nat) (l : Layout := layout s)
     (hdr : Array Bool := headerFlags s l) : Nat :=
   match l.px with
@@ -834,19 +875,20 @@ def nextRow? (s : State) (x y : Nat) (l : Layout := layout s)
       | none => 0
   | none => 0
 
-/-- What a press at a point of the activity bar or the side bar's title does. -/
+/-- What a press at a point of the activity bar or of the title of the side bar does. -/
 inductive Act
   /-- Run the command `c`. -/
   | cmd (c : Command)
-  /-- The press handled again at window point (`x`, `y`) (Source Control presses the status
-  bar's branch item). -/
+  /-- The press, handled again at window point (`x`, `y`). Source Control presses the branch item of
+  the status bar. -/
   | pressPt (x y : Nat)
-  /-- The press handled again on the reducer's cell (`col`, `row`). -/
+  /-- The press, handled again on the cell (`col`, `row`) of the reducer. -/
   | pressCell (col row : Nat)
 deriving Repr, BEq, Inhabited
 
-/-- The action of a press at point (`x`, `y`) on the activity bar or the side bar's title; `none`
-elsewhere. `gitPt` is the point of the status bar's branch item, if shown. -/
+/-- The action of a press at point (`x`, `y`) on the activity bar or on the title of the side bar,
+or `none` in other places. `gitPt` is the point of the branch item of the status bar, if it is
+shown. -/
 def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout := layout s) :
     Option Act := do
   let p ← l.px
@@ -862,10 +904,13 @@ def actionAt? (s : State) (x y : Nat) (gitPt : Option (Nat × Nat)) (l : Layout 
   | .scm => return match gitPt with | some (gx, gy) => .pressPt gx gy | none => .cmd .gitRefresh
   | .settings => return .cmd .manageMenu  -- a Manage menu beside the gear
 
-/-- The named targets: `activity:<explorer|search|scm|blueprint|docs|settings>`, `side.title`,
-`side.action:<newFile|newFolder|refresh>`, `tree:<row label>` (the shown rows; the root header as
-`tree:<NAME>`), `section:outline`, `outline:<symbol>`, `sash:outline` (the OUTLINE section's
-sash). -/
+/-- The named targets:
+
+* `activity:<explorer|search|scm|blueprint|docs|settings>`;
+* `side.title` and `side.action:<newFile|newFolder|refresh>`;
+* `tree:<row label>` for the shown rows (the root header as `tree:<NAME>`);
+* `section:outline` and `outline:<symbol>`;
+* `sash:outline` (the sash of the OUTLINE section). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   let mut out := (items p).map fun (it, r) => (s!"activity:{it.key}", r)

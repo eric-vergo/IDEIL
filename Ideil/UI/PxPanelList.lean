@@ -8,41 +8,46 @@ import Ideil.UI.Panel
 import Ideil.UI.Search
 
 /-!
-# The panel's list tabs in pixels
+# The list tabs of the panel in pixels
 
-Problems is drawn by `PxPanel.problemOps`; this module draws the other list tabs with the same 22
-point row component (`list.*` colours, selection with the focus outline, hover):
-- Search and References as VS Code's search view / references tree: a file row (chevron, the
-  file's icon, its name, the folder dim, the match count as a badge at the right) above its match
-  rows (indented, the line's text in the UI font with the match on
-  `editor.findMatchHighlightBackground`); the line number dim at the right.
-- Sorries and Audit as flat rows: the leading glyph (`?` `○` `✓` `✗`) as a codicon (warning,
-  circle-large-outline, check, error), the text, the place dim.
-- The empty / running messages in the UI font (`PxPanel.emptyOps`'s style).
+`PxPanel.problemOps` draws Problems. This module draws the other list tabs with the same 22 point
+row component (`list.*` colors, the selection with the focus outline, the hover):
 
-The cell list stays the truth (selection, scroll, Enter, a press on a row): the 22 point rows show a
-window that holds the selection; a point on a match row stands for its cell row, a file row for its
-first match's (a press jumps there); a point on a row whose cell is not in the cell body's window
-stands for no cell.
+- Search and References, as the search view and references tree of VS Code. A file row is above its
+  match rows. The file row has a chevron, the icon of the file, its name, the folder dim, and the
+  match count as a badge at the right. The match rows are indented. They show the text of the line
+  in the UI font, with the match on `editor.findMatchHighlightBackground`, and the line number dim
+  at the right.
+- Sorries and Audit, as flat rows. The first glyph (`?` `○` `✓` `✗`) is a codicon (warning,
+  circle-large-outline, check, error), then come the text and the place dim.
+- The messages for an empty list and a running search, in the UI font (the style of
+  `PxPanel.emptyOps`).
+
+The cell list stays the truth (the selection, the scroll, Enter, a press on a row). The 22 point
+rows show a window that holds the selection.
+
+* A point on a match row stands for its cell row.
+* A point on a file row stands for the cell row of its first match (a press jumps there).
+* A point on a row whose cell is not in the window of the cell body stands for no cell.
 
 ## References
 
-* `docs/design/chrome.md`: the panel lists' design.
+* `docs/design/chrome.md`: the design of the panel lists.
 -/
 
 namespace Ideil.UI.PxPanelList
 
 open Ideil.Term PxPanel
 
-/-- The list text size (points). -/
+/-- The text size of the list (points). -/
 def font : Nat := 13
 
-/-- The window: (first display row, rows that fit; `windowStart`). -/
+/-- The window: (first shown row, rows that fit), from `windowStart`. -/
 def window (s : State) (p : PxLayout) (ds : Array DRow) : Nat × Nat :=
   let n := (bodyRect p).h / VsM.rowH
   (windowStart s n ds, n)
 
-/-- The cell row a list item stands for (`none`: outside the cell body's window). -/
+/-- The cell row that a list item stands for (`none`: outside the window of the cell body). -/
 def cellRow? (s : State) (i : Nat) (l : Layout := layout s) : Option Nat :=
   let bRows := Panel.buttonRows s.panel.tab s.build.data.running
   let body := l.panel.h - min l.panel.h (1 + bRows)
@@ -51,11 +56,11 @@ def cellRow? (s : State) (i : Nat) (l : Layout := layout s) : Option Nat :=
   let sc := min sc (rows - min body rows)
   if sc ≤ i && i < sc + body then some (l.panel.y + 1 + bRows + (i - sc)) else none
 
-/-- The identifier at `col` of `line` (a reference's match: its length). -/
+/-- The length of the identifier at `col` of `line` (the match of a reference). -/
 def identLen (line : String) (col : Nat) : Nat :=
   ((line.drop col).takeWhile Ideil.Core.isIdentChar).toString.length
 
-/-- A sorry / audit row's glyph as a codicon and colour, and the text without it. -/
+/-- The glyph of a sorry or audit row as a codicon and color, and the text without the glyph. -/
 def glyphIcon (s : State) (t : String) : Option (Nat × Color) × String :=
   let th := s.theme
   let rest := (t.drop 1).trimAsciiStart.toString
@@ -65,7 +70,7 @@ def glyphIcon (s : State) (t : String) : Option (Nat × Color) × String :=
   else if t.startsWith "✗" then (some (Codicon.cp "error", (th.diag .error).fg), rest)
   else (none, t)
 
-/-- A point's row in the window: its display row. -/
+/-- The row of a point in the window: its shown row. -/
 def rowAt? (s : State) (p : PxLayout) (x y : Nat) : Option DRow := do
   let b := bodyRect p
   if !b.contains x y then none
@@ -78,7 +83,8 @@ def rowAt? (s : State) (p : PxLayout) (x y : Nat) : Option DRow := do
   if i ≥ n + PxPanel.listAfter b n sub then none
   ds[start + i]?
 
-/-- The painter of the list tabs' rows in points; empty unless a list tab with items is shown. -/
+/-- The painter of the rows of the list tabs, in points. Empty unless a list tab with items is
+shown. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || !isList s || itemCount s == 0 then return #[]
@@ -207,7 +213,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   out := out.push .unclip
   return out
 
-/-- The Search tab's messages and the Sorries' empty message in the UI font. -/
+/-- The messages of the Search tab and the empty message of Sorries, in the UI font. -/
 def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty then return #[]
@@ -235,11 +241,12 @@ def messageOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
     (m.ellipsize font 400 msg (b.w - min b.w 28)) font
     (s.theme.fgOr .panel s.theme.editor.fg)]
 
-/-- The Scratchpad's chrome over its cells (VS Code's Debug Console as the model): the
-hint in the UI font (none over a page's code), the rows' marks (`›` `✓` `✗`) as codicons
-(`chevron-right`, `check`, `error`),
-the input line under a 1 point rule with a `chevron-right` in place of `λ>`. The text stays cells
-(the editor font). -/
+/-- The chrome of the Scratchpad over its cells, with the Debug Console of VS Code as the model. The
+text stays in cells (the editor font).
+
+* The hint is in the UI font (no hint over the code of a page).
+* The marks of the rows (`›` `✓` `✗`) are codicons (`chevron-right`, `check`, `error`).
+* The input line is under a 1 point rule, with a `chevron-right` instead of `λ>`. -/
 def scratchOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || s.panel.tab != .scratch then return #[]
@@ -283,11 +290,11 @@ def scratchOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run d
         .icon (Codicon.cp "chevron-right") (x + 2) (y + (ch - min ch 16) / 2) 16 th.accent.fg]
   return out
 
-/-- The Build output's `file:line:col` links as VS Code's Output view shows them: under
-the pointer, the label in `editorLink.activeForeground`, underlined (the press already jumps: the
-Build rows' cell rule). The text stays the cells (the editor font); the hovered label is drawn again
-in that font (`PxHover.mono`) in the link colour. Lake runs with `--no-ansi` (no colours to show).
--/
+/-- The `file:line:col` links of the Build output, as the Output view of VS Code shows them. Under
+the pointer, the label is in `editorLink.activeForeground`, underlined. The press already jumps,
+through the cell rule of the Build rows. The text stays in the cells (the editor font). The hovered
+label is drawn again in that font (`PxHover.mono`) in the link color. Lake runs with `--no-ansi`, so
+there are no colors to show. -/
 def buildLinks (s : State) (l : Layout := layout s) : Array (PxRect × String × Nat) := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || s.panel.tab != .build || l.panel.h < 3 then return #[]
@@ -309,8 +316,8 @@ def buildLinks (s : State) (l : Layout := layout s) : Array (PxRect × String ×
     out := out.push (⟨x, y, e.label.length * cw / 100, p.geom.cellH / 100⟩, e.label, e.outLine)
   return out
 
-/-- The painter of the build output link under the pointer: its text with a rule below, in the
-link colour, in points; empty when the pointer is on none. -/
+/-- The painter of the build output link under the pointer, in points: its text with a rule below,
+in the link color. Empty when the pointer is on no link. -/
 def linkOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some (x, y) := s.hoverPt | return #[]
   let some (r, lab, li) := (buildLinks s l).find? (·.1.contains x y) | return #[]
@@ -324,11 +331,12 @@ def linkOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   #[.rect r.x r.y r.w r.h bg, .text r.x r.y lab size c 1400,
     .rect r.x (r.y + r.h - min r.h 3) r.w 1 c]
 
-/-- Every panel body painter's ops: the lists, the messages, the scratchpad and the hovered link. -/
+/-- The ops of each painter of the panel body: the lists, the messages, the scratchpad and the
+hovered link. -/
 def allOps (s : State) (l : Layout := layout s) : Array ChromeOp :=
     ops s l ++ messageOps s l ++ scratchOps s l ++ linkOps s l
 
-/-- The cell a point on a list row stands for. -/
+/-- The cell that a point on a list row stands for. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Nat) := do
   let p ← l.px
   if p.panel.isEmpty || !isList s || itemCount s == 0 then none
@@ -340,10 +348,10 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Na
     | none => return (s.cols, s.rows)
   | none => return (s.cols, s.rows)
 
-/-- A file row's twistie (the 22 points from its left edge) toggles its collapse; a
-press on a match row that the cell body does not show (collapsed files above it) scrolls the cell
-list to it first, so the press lands on its cell. Taken in the GUI shell (`IdeilGui.Loop.pxEvents`).
--/
+/-- The twistie of a file row (the 22 points from its left edge) toggles its collapse. A press on a
+match row that the cell body does not show (because of collapsed files above it) first scrolls the
+cell list to it. Thus the press goes to its cell. The GUI shell takes the events
+(`IdeilGui.Loop.pxEvents`). -/
 def twistieEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   ms.foldl (init := (s, #[])) fun (s, out) m =>
     match m.pt, (layout s).px with
@@ -367,8 +375,8 @@ def twistieEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ide
       | _ => (s, out.push m)
     | _, _ => (s, out.push m)
 
-/-- Named targets: `panel.row:<n>` (the n-th list item, 0-based), `panel.file:<name>` (a file row).
--/
+/-- The named targets: `panel.row:<n>` (the n-th list item, 0-based) and `panel.file:<name>` (a file
+row). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty || !isList s || itemCount s == 0 then return #[]

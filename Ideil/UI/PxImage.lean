@@ -5,22 +5,27 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.PxThemeEd
 
 /-!
-# The image tab's chrome in pixels
+# The chrome of the image tab in pixels
 
-VS Code's image preview has no toolbar of its own
-(its zoom is a status bar item); IDEiL keeps its row of controls, drawn as VS Code's toolbar
-actions on the first row: `screen-full` (Fit), `1:1` as a small text action (no codicon names
-it, as wide as its text), `zoom-in`, `zoom-out` (22 points each), each standing for its `[…]` cells
-(the cell rules, the hand pointer and the scripts' cells keep working). The scale and the file's
-facts are status bar items, as in VS Code's image preview (`Chrome.statusRightParts`). The bottom
-row covers the reducer's info row: while the file is being read it says `a.png checking…` in the
-UI font, dim, and for an image PILean generated it shows the source line as a link
-(`sourceBox?`). The picture itself is the texture (`View.images`).
+The image preview of VS Code has no toolbar of its own (its zoom is a status bar item). IDEiL keeps
+its row of controls, drawn as the toolbar actions of VS Code on the first row:
+
+* `screen-full` (Fit);
+* `1:1` as a small text action (no codicon names it), as wide as its text;
+* `zoom-in` and `zoom-out` (22 points each).
+
+Each control stands for its `[…]` cells, so the cell rules, the hand pointer and the cells of the
+scripts continue to work. The scale and the facts of the file are status bar items, as in the image
+preview of VS Code (`Chrome.statusRightParts`).
+
+The bottom row covers the info row of the reducer. When IDEiL reads the file, the row shows
+`a.png checking…` in the UI font, dim. For an image that PILean generated, the row shows the source
+line as a link (`sourceBox?`). The picture itself is the texture (`View.images`).
 
 ## References
 
-* `docs/design/images-and-figures.md`: the image viewer; `docs/design/chrome.md`: the toolbar
-  actions' metrics.
+* `docs/design/images-and-figures.md`: the image viewer; `docs/design/chrome.md`: the metrics of the
+  toolbar actions.
 -/
 
 namespace Ideil.UI.PxImage
@@ -49,10 +54,13 @@ def controls (s : State) (l : Layout := layout s) :
     x := x + w + 4
   return out
 
-/-- The painter of the image tab's rows in points: the control row's background, the hovered
-action's pill and each action's icon or text; the bottom row's background with the `checking…`
-note while the file is read and the source line of a generated image (its pill under the
-pointer); empty for another tab kind. -/
+/-- The painter of the rows of the image tab, in points. Empty for another tab kind. It draws these
+items:
+
+* the background of the control row, the pill of the hovered action, and the icon or text of each
+  action;
+* the background of the bottom row, with the `checking…` note when the file is read;
+* the source line of a generated image, with its pill under the pointer. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let cs := controls s l
   if cs.isEmpty then return #[]
@@ -100,14 +108,14 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         out := out.push (.text (x0 + 4) ty t 12 link 400)
   return out
 
-/-- The cell a point on a control stands for (its label's middle cell). -/
+/-- The cell that a point on a control stands for (the middle cell of its label). -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
     (cs : Array (RunImage.Action × Nat × String × PxRect × Nat) := controls s l) : Option
       (Nat × Nat) := do
   let (_, _, _, _, c) ← cs.find? (·.2.2.2.1.contains x y)
   return (c + 1, l.text.y)
 
-/-- The source line's box in points (the bottom row of the image tab), when the image carries a
+/-- The box of the source line in points (the bottom row of the image tab), when the image carries a
 source record. -/
 def sourceBox? (s : State) (l : Layout := layout s) : Option PxRect := do
   let .image info := s.cur.kind | none
@@ -122,7 +130,7 @@ def sourceBox? (s : State) (l : Layout := layout s) : Option PxRect := do
   some ⟨x0, yb, w, p.geom.cellH / 100⟩
 
 /-- The named targets in points: `image.fit`, `image.actual`, `image.zoomIn` and `image.zoomOut`,
-one per shown control, and `image.source` for the source line. -/
+one for each shown control, and `image.source` for the source line. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
   (controls s l).map (fun (a, _, _, b, _) =>
     let name := match a with

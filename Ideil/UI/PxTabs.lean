@@ -8,25 +8,29 @@ import Ideil.UI.PxIcons
 /-!
 # The editor tab strips in pixels
 
-VS Code 1.145.2's connected editor tabs (`docs/design/chrome.md`, "Tab strip"): a 32
-point strip on `editorGroupHeader.connectedTabsBackground` with a 1 point bottom border; the active
-tab on the editor background, joined to the editor (no bottom border, 1 point sides); inactive tabs
-with 1 × 16 dividers; each tab: padding 8, the file icon (16), 6, the label (13 points), the
-actions slot (28: the close button 16, shown on the active and the hovered tab; a dirty tab shows a
-dot there that turns into the close button on hover); the group actions (split, more) at the
-right.
+The connected editor tabs of VS Code 1.145.2 (`docs/design/chrome.md`, "Tab strip"):
 
-The tabs are the cell strip's (`State.tabBarItems`, which in pixel mode gives each tab the cells
-its pixel width needs), so a point over a tab is over that tab's cells and every cell rule
-(activate, drag, middle press, menu, `‹ ›`) applies; only the close button needs its own mapping
-(`cellAt?`: the pixel button → the label's `×` cell). The group actions are commands (`actionAt?`).
+* a 32 point strip on `editorGroupHeader.connectedTabsBackground`, with a 1 point bottom border;
+* the active tab on the editor background, joined to the editor (no bottom border, 1 point sides);
+* inactive tabs with 1 × 16 dividers;
+* in each tab: padding 8, the file icon (16), 6, the label (13 points), and the actions slot (28);
+* the group actions (split, more) at the right.
+
+The actions slot holds the close button 16, shown on the active tab and the hovered tab. A dirty tab
+shows a dot there, which changes into the close button on hover.
+
+The tabs are the tabs of the cell strip (`State.tabBarItems`). In pixel mode, `State.tabBarItems`
+gives each tab the cells that its pixel width needs. Thus a point over a tab is over the cells of
+that tab, and each cell rule (activate, drag, middle press, menu, `‹ ›`) applies. Only the close
+button has its own mapping (`cellAt?`: the pixel button → the `×` cell of the label). The group
+actions are commands (`actionAt?`).
 -/
 
 namespace Ideil.UI.PxTabs
 
 open Ideil.Term
 
-/-- The tab label text size (points). -/
+/-- The text size of the tab label (points). -/
 def font : Nat := 13
 /-- The code point of the `circle-filled` codicon (the dirty dot). -/
 def cpDirty : Nat := Codicon.cp "circle-filled"
@@ -35,9 +39,9 @@ def cpSplit : Nat := Codicon.cp "split-horizontal"
 /-- The code point of the `ellipsis` codicon (the More action). -/
 def cpMore : Nat := Codicon.cp "ellipsis"
 
-/-- A tab as placed: document index, rectangle (points), label shown, flags. -/
+/-- A tab as placed: document index, rectangle (points), shown label and flags. -/
 structure Tab where
-  /-- The index of the tab's document. -/
+  /-- The index of the document of the tab. -/
   i : Nat
   /-- The left edge of the tab in the strip (points). -/
   x : Nat
@@ -45,40 +49,41 @@ structure Tab where
   w : Nat
   /-- The label shown. -/
   label : String
-  /-- Whether the tab is the active one. -/
+  /-- The tab is the active tab. -/
   active : Bool
-  /-- Whether the document has unsaved changes. -/
+  /-- The document has unsaved changes. -/
   dirty : Bool
-  /-- Its cells in the strip (first column offset, width). -/
+  /-- The cells of the tab in the strip: the offset of the first column. -/
   cx : Nat := 0
-  /-- The width of the tab's cells in the strip, in cells. -/
+  /-- The width of the cells of the tab in the strip, in cells. -/
   cn : Nat := 0
-  /-- The part in view (the strip scrolls by points; its cells stand for this part). -/
+  /-- The part in view. The strip scrolls by points, and its cells stand for this part. -/
   vx : Nat := 0
   /-- The width of the part in view (points). -/
   vw : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- One group's strip: its state (the other group: `State.inactiveLook`), its rect, its tabs, the
-`‹ ›` flags, and whether it is the focused group. -/
+/-- The strip of one group. It has its state (for the other group, `State.inactiveLook`), its
+rectangle, its tabs and the `‹ ›` flags. It also tells if it is the strip of the focused group. -/
 structure Strip where
-  /-- The state the strip draws. -/
+  /-- The state that the strip draws. -/
   st : State
-  /-- The strip's row in cells. -/
+  /-- The row of the strip in cells. -/
   cells : Rect
-  /-- The strip's box in points. -/
+  /-- The box of the strip in points. -/
   rect : PxRect
   /-- The placed tabs, left to right. -/
   tabs : Array Tab
-  /-- Whether tabs are scrolled out at the left (the `‹` flag). -/
+  /-- Tabs are scrolled out at the left (the `‹` flag). -/
   left : Bool
-  /-- Whether tabs are scrolled out at the right (the `›` flag). -/
+  /-- Tabs are scrolled out at the right (the `›` flag). -/
   more : Bool
-  /-- Whether this is the focused group's strip. -/
+  /-- This is the strip of the focused group. -/
   focused : Bool
 deriving Inhabited
 
-/-- The strips of the frame: the focused group's, then the other group's (a split). -/
+/-- The strips of the frame: the strip of the focused group, then the strip of the other group (in a
+split). -/
 def strips (s : State) (l : Layout := layout s) : Array Strip := Id.run do
   let some p := l.px | return #[]
   let one (st : State) (r : Rect) (focused : Bool) : Option Strip :=
@@ -112,10 +117,10 @@ def strips (s : State) (l : Layout := layout s) : Array Strip := Id.run do
     if let some t := one s2 (layout s2).tabBar false then out := out.push t
   return out
 
-/-- The strip's room for tabs (points; the group actions' 56 at the right). -/
+/-- The room of the strip for tabs, in points. The group actions take 56 at the right. -/
 def roomOf (st : Strip) : Nat := st.rect.w - min st.rect.w State.pxGroupActionsW
 
-/-- The overlay scrollbar's thumb `(x, w)` of an overflowing strip. -/
+/-- The thumb `(x, w)` of the overlay scrollbar of a strip whose tabs do not fit. -/
 def scrollThumb (st : Strip) : Option (Nat × Nat) := do
   let ws := st.st.pxTabWs
   let total := ws.foldl (· + ·) 0
@@ -125,24 +130,25 @@ def scrollThumb (st : Strip) : Option (Nat × Nat) := do
   let w := max 20 (room * room / total)
   return (st.rect.x + (room - min room w) * off / max 1 (total - room), w)
 
-/-- The thumb's hit band: the bottom 4 points of the strip under the thumb. -/
+/-- The hit band of the thumb: the bottom 4 points of the strip under the thumb. -/
 def thumbBand (st : Strip) (x w : Nat) : PxRect :=
   let r := st.rect
   ⟨x, r.y + r.h - min (r.y + r.h) 4, w, 4⟩
 
-/-- A tab's close button box (20 points square: the 16 point icon and its padding 2). -/
+/-- The box of the close button of a tab (20 points square: the 16 point icon and its padding 2). -/
 def closeBox (t : Tab) (strip : PxRect) : PxRect :=
   ⟨t.x + t.w - min (t.x + t.w) (6 + 16 + 2), strip.y + (strip.h - min strip.h 20) / 2, 20, 20⟩
 
-/-- The group action buttons (split, more) at the strip's right: 26 points apart, 22 square. -/
+/-- The group action buttons (split, more) at the right of the strip: 26 points apart, 22 square. -/
 def actionBoxes (st : Strip) : Array (Nat × PxRect) :=
   let r := st.rect
   let x0 := r.x + r.w - min (r.x + r.w) (4 + 2 * 26)
   let y := r.y + (r.h - min r.h 22) / 2
   #[(cpSplit, ⟨x0 + 2, y, 22, 22⟩), (cpMore, ⟨x0 + 28, y, 22, 22⟩)]
 
-/-- A rectangle filled with its top corners rounded where it meets the card's (`left`, `right`):
-the card's radius less its border (the strips sit in the card's top corners). -/
+/-- A filled rectangle. Its top corners are rounded where it meets the corners of the card (`left`,
+`right`), by the radius of the card less its border. The strips are in the top corners of the card.
+-/
 def topRounded (r : PxRect) (c : Color) (left right : Bool) : Array ChromeOp :=
   if !left && !right then #[.rect r.x r.y r.w r.h c] else
   let rad := VsM.radius - 1
@@ -151,7 +157,7 @@ def topRounded (r : PxRect) (c : Color) (left right : Bool) : Array ChromeOp :=
     (if left then #[] else #[.rect r.x r.y rad half c]) ++
     (if right then #[] else #[.rect (r.x + r.w - min (r.x + r.w) rad) r.y rad half c])
 
-/-- `color-mix(in srgb, foreground 6%, strip)`: the connected strip's hover pill
+/-- `color-mix(in srgb, foreground 6%, strip)`: the hover pill of the connected strip
 (`--modern-ui-editor-tab-hover-background`). -/
 def hoverBg (s : State) (strip : Color) : Color :=
   match s.theme.editor.fg, strip with
@@ -160,15 +166,19 @@ def hoverBg (s : State) (strip : Color) : Color :=
     .rgb (mix a x) (mix b y) (mix c z)
   | _, _ => s.theme.bgOr .tabHover strip
 
-/-- The connected tab's caps and shoulders (`--modern-ui-connected-tab-radius`,
+/-- The caps and shoulders of the connected tab (`--modern-ui-connected-tab-radius`,
 `cornerRadius.medium` 6, + the 1 point stroke). -/
 def capR : Nat := 7
 
-/-- The active tab joined to the editor (VS Code's connected tabs): on the editor
-background, its top corners rounded by `capR` under the card's top border, 1 point sides in
-`tab.border`, no bottom border, and at each foot a shoulder: the strip's bottom border bends up
-into the side with the same radius. At the card's left (right) edge there is no side, cap or
-shoulder there (`.tab.active:first-child`: the card's border is the edge). `r` is the strip. -/
+/-- The active tab joined to the editor (the connected tabs of VS Code). `r` is the strip.
+
+* The tab is on the editor background. Its top corners are rounded by `capR` under the top border of
+  the card.
+* It has 1 point sides in `tab.border`, and no bottom border.
+* At each foot, there is a shoulder: the bottom border of the strip bends up into the side with the
+  same radius.
+* At the left (or right) edge of the card, there is no side, cap or shoulder
+  (`.tab.active:first-child`). There the border of the card is the edge. -/
 def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : Bool)
     (leftBg rightBg : Color := barBg) (cardL cardR : Bool := true) : Array ChromeOp := Id.run do
   let R := capR
@@ -202,10 +212,12 @@ def activeShape (r : PxRect) (t : Tab) (barBg edBg line : Color) (first last : B
   out := out.push .unclip
   return out
 
-/-- The colour of a tab's check state: errors, the re-check's rejection and a stopped worker in the
-error colour; warnings, restricted mode and no verdict of the re-check in the warning colour;
-checked in the success colour; checking, a pending re-check and a text changed since its check
-dimmed. -/
+/-- The color of the check state of a tab:
+
+* errors, a rejection by the re-check, and a stopped worker in the error color;
+* warnings, restricted mode, and no verdict of the re-check in the warning color;
+* checked in the success color;
+* a check in progress, a pending re-check, and a text changed after its check dimmed. -/
 def checkColor? (s : State) : TabCheck → Option Color
   | .readOnly _ => some (s.theme.fgOr .iconFg s.theme.dim.fg)
   | .errors .. | .stopped | .kernelRejected _ => some (s.theme.diag .error).fg
@@ -214,19 +226,27 @@ def checkColor? (s : State) : TabCheck → Option Color
   | .checking _ | .kernelPending | .outdated | .elaborated _ | .unconfirmed _ | .noProject _
   | .seen | .partlyJudged .. => some s.theme.dim.fg
 
-/-- The codicon of the neutral mark of a tab that is not in front (`TabCheck.seen`): a small
-filled dot, dim. It sits after the tab's name, apart from the actions slot where an unsaved tab's
-larger dot (`cpDirty`) is drawn; other shapes for it are a matter of taste, and this one constant
+/-- The codicon of the neutral mark of a tab that is not in front (`TabCheck.seen`): a small filled
+dot, dim. It is after the name of the tab, apart from the actions slot, where the larger dot of an
+unsaved tab (`cpDirty`) is drawn. Other shapes for it are a matter of taste, and this one constant
 decides it. -/
 def seenIcon : Nat := Codicon.cp "circle-small-filled"
 
-/-- The codicon of a check state without a count: `shield` (restricted, VS Code's Restricted Mode
-item), `lock` (read-only), `circle-slash` (stopped), `sync` (checking), `error` (rejected by the
-re-check), `clock` (the re-check pending), `unverified` (the re-check gave no verdict),
-`diff-modified` (changed since its last check), `question` (its check no longer confirmed, or
-made without the project's settings), `dash` (no errors or warnings reported, no acceptance by
-con-leche: not a tick), `check-all` (accepted by con-leche: the only tick), `eye-closed` (con-leche
-accepted what it judged; the file holds items it does not judge). -/
+/-- The codicon of a check state without a count:
+
+* `shield`: restricted (the Restricted Mode item of VS Code);
+* `lock`: read-only;
+* `circle-slash`: stopped;
+* `sync`: a check in progress;
+* `error`: rejected by the re-check;
+* `clock`: the re-check is pending;
+* `unverified`: the re-check gave no verdict;
+* `diff-modified`: changed after its last check;
+* `question`: its check is no longer confirmed, or was made without the settings of the project;
+* `dash`: no errors or warnings reported, and no acceptance by con-leche. This is not a tick.
+* `check-all`: accepted by con-leche. This is the only tick.
+* `eye-closed`: con-leche accepted what it judged, but the file holds items that it does not judge.
+-/
 def checkIcon? : TabCheck → Option Nat
   | .readOnly _ => some (Codicon.cp "lock")
   | .restricted => some (Codicon.cp "shield")
@@ -243,9 +263,10 @@ def checkIcon? : TabCheck → Option Nat
   | .partlyJudged .. => some (Codicon.cp "eye-closed")
   | _ => none
 
-/-- A tab's check state drawn from `x`: the count (errors, else warnings; 12 points, VS Code's
-decoration badge) or the state's codicon (14 points), in `checkColor?`; `ty`, `iy`: the label's
-text top and the 16 point icon row's top. Without icons a codicon state is its terminal mark. -/
+/-- The check state of a tab, drawn from `x` in `checkColor?`. This is the count (errors, otherwise
+warnings; 12 points, the decoration badge of VS Code), or the codicon of the state (14 points). `ty`
+and `iy` are the text top of the label and the top of the 16 point icon row. Without icons, a
+codicon state is its terminal mark. -/
 def checkOps (s : State) (c : TabCheck) (x ty iy : Nat) : Array ChromeOp :=
   let col := (checkColor? s c).getD s.theme.dim.fg
   match c, checkIcon? c with
@@ -382,19 +403,20 @@ def stripOps (s : State) (st : Strip) (l : Layout := layout s) : Array ChromeOp 
     if m.icons then out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg fgI))
   return out
 
-/-- Every strip's ops. -/
+/-- The ops of each strip. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
     (strips s l).flatMap (stripOps s · l)
 
-/-- The strip (0 focused, 1 the other) whose scrollbar thumb is under the point, with
-the strip's scroll offset. -/
+/-- The strip (0 for the focused strip, 1 for the other) whose scrollbar thumb is under the point,
+with the scroll offset of the strip. -/
 def thumbAt? (s : State) (x y : Nat) : Option (Nat × Nat) := do
   let st ← (strips s).find? fun st => (scrollThumb st).any fun (tx, w) =>
     (thumbBand st tx w).contains x y
   return (if st.focused then 0 else 1, st.st.pxTabScroll (roomOf st))
 
-/-- The pointer dragged the thumb to `x`: the strip's offset follows (the thumb moves
-with the pointer; the offset is stored for the active tab, so it is not revealed back). -/
+/-- The pointer dragged the thumb to `x`, and the offset of the strip follows. The thumb moves with
+the pointer. The offset is stored for the active tab, so the strip does not scroll back to show it.
+-/
 def thumbDragTo (s : State) (x : Nat) : State := Id.run do
   let some (k, x0, off0) := s.tabThumbDrag? | return s
   let some st := (strips s).find? (fun st => (if st.focused then 0 else 1) == k) | return s
@@ -410,9 +432,14 @@ def thumbDragTo (s : State) (x : Nat) : State := Id.run do
   if k == 0 then return { s with tabScrollPx? := some (off, s.active) }
   return { s with other? := s.other?.map fun g => { g with tabScrollPx? := some (off, g.active) } }
 
-/-- The GUI shell's thumb drag: a left press on a strip's thumb starts it, motion with
-the button down moves the strip, the release ends it; those events are taken (no cell event: the
-reducer never sees the 4 point band). Other events pass. -/
+/-- The thumb drag of the GUI shell:
+
+* a left press on the thumb of a strip starts it;
+* motion with the button down moves the strip;
+* the release ends it.
+
+These events are used, and give no cell event: the reducer never sees the 4 point band. Other events
+pass. -/
 def thumbEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   ms.foldl (init := (s, #[])) fun (s, out) m =>
     match m.pt, s.tabThumbDrag? with
@@ -428,13 +455,14 @@ def thumbEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil
       else (s, out.push m)
     | none, _ => (s, out.push m)
 
-/-- Whether the strip `k` overflows and is hovered (its scrollbar shown). -/
+/-- The strip `k` that has tabs that do not fit, and is hovered (its scrollbar is shown). -/
 def barShown (s : State) : Option Nat :=
   ((strips s).find? fun st => (scrollThumb st).isSome && PxIcons.hovered s st.rect).map fun st =>
     if st.focused then 0 else 1
 
-/-- The cell a point over a strip stands for: over a close button, that tab's `×` cell (its label's
-last cells but one); elsewhere `none` (the tile / band mapping applies: the tabs are the cells'). -/
+/-- The cell that a point over a strip stands for. Over a close button, this is the `×` cell of that
+tab (the last cells but one of its label). In other places the value is `none`, and the mapping of
+the tile or band applies, because the tabs are the tabs of the cells. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (ss : Array Strip := strips s l) :
     Option (Nat × Nat) := do
   let st ← ss.find? (·.rect.contains x y)
@@ -453,8 +481,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (ss : Array Strip :
     return (s.cols, s.rows)
   none
 
-/-- The command a press on a group action stands for (`splitEditor`; `more`: the tab menu of the
-group's active tab, as the shell's right press on its cell). -/
+/-- The command that a press on a group action stands for. This is `splitEditor`, or for `more`, the
+tab menu of the active tab of the group, as a right press of the shell on its cell. -/
 def actionAt? (s : State) (x y : Nat) (l : Layout := layout s) (ss : Array Strip := strips s l) :
     Option (Sum Command (Nat × Nat)) := do
   let st ← ss.find? (·.rect.contains x y)
@@ -465,8 +493,8 @@ def actionAt? (s : State) (x y : Nat) (l : Layout := layout s) (ss : Array Strip
   let t ← st.tabs.find? (·.active)
   return .inr (st.cells.x + t.cx, st.cells.y)
 
-/-- The named targets: `tab:<name>`, `tab.close:<name>`, `tabs.split`, `tabs.more` (the second
-group's with a `2:` prefix: `tab:2:<name>`). -/
+/-- The named targets: `tab:<name>`, `tab.close:<name>`, `tabs.split` and `tabs.more`. The targets
+of the second group have a `2:` prefix (`tab:2:<name>`). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let mut out := #[]
   let ss := strips s l

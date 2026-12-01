@@ -6,28 +6,34 @@ import Ideil.UI.PxTabs
 import Ideil.UI.PxIcons
 
 /-!
-# The infoview's header in pixels
+# The header of the infoview in pixels
 
-In VS Code the Lean infoview is a webview in an editor group of its own: a tab strip with one tab
-(`Lean InfoView`). IDEiL's infoview (`docs/design/chrome.md`, "Infoview") gets the same
-32 point strip over its columns, its one active tab, the title's position (`File.lean:L:C`, dim)
-after it, `(updating…)` while stale, and the title's pin / pause buttons as icon actions at the
-right (`pin` / `pinned`, `debug-pause`; on while set). The body keeps its cells (the tile under the
-strip); the buttons stand for their title cells (`Infoview.titleButtonAt`).
+In VS Code, the Lean infoview is a webview in an editor group of its own: a tab strip with one tab
+(`Lean InfoView`). The infoview of IDEiL (`docs/design/chrome.md`, "Infoview") gets the same 32
+point strip over its columns. The strip has these items:
+
+* its one active tab;
+* after the tab, the position of the title (`File.lean:L:C`, dim), and `(updating…)` when the
+  infoview is stale;
+* at the right, the pin and pause buttons of the title as icon actions (`pin` or `pinned`, and
+  `debug-pause`; on when set).
+
+The body keeps its cells (the tile under the strip). The buttons stand for their title cells
+(`Infoview.titleButtonAt`).
 -/
 
 namespace Ideil.UI.PxInfo
 
 open Ideil.Term
 
-/-- The code point of the `pin` codicon (the pin button while unpinned). -/
+/-- The code point of the `pin` codicon (the pin button when the infoview is not pinned). -/
 def cpPin : Nat := Codicon.cp "pin"
-/-- The code point of the `pinned` codicon (the pin button while pinned). -/
+/-- The code point of the `pinned` codicon (the pin button when the infoview is pinned). -/
 def cpPinned : Nat := Codicon.cp "pinned"
 /-- The code point of the `debug-pause` codicon (the pause button). -/
 def cpPause : Nat := Codicon.cp "debug-pause"
 
-/-- The infoview tab's label. -/
+/-- The label of the infoview tab. -/
 def label : String := "Lean InfoView"
 
 /-- The strip over the infoview, its tab, and the buttons (icon, box, title cell). -/
@@ -59,8 +65,8 @@ def geo? (s : State) (l : Layout := layout s) :
             (cpPause, (⟨r - min r 30, by0, 22, 22⟩ : PxRect), inf.x + 1 + bx + 2, inf.y)]
   return (strip, tab, bs)
 
-/-- The painter of the infoview's header in points: the strip, the active tab with its label, the
-position and the update state, and the pin and pause buttons; empty without an infoview. -/
+/-- The painter of the header of the infoview, in points: the strip, the active tab with its label,
+the position and the update state, and the pin and pause buttons. Empty without an infoview. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some (strip, tab, bs) := geo? s l | return #[]
   let m := s.uiMetrics
@@ -96,8 +102,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push (.icon cp (b.x + 3) (b.y + 3) 16 (s.theme.fgOr .iconFg th.dim.fg))
   return out
 
-/-- The cell a point on the strip stands for: a button's title cell; elsewhere the title row's
-first cell (a press focuses the infoview). -/
+/-- The cell that a point on the strip stands for. On a button, this is the title cell of the
+button. In other places, it is the first cell of the title row (a press focuses the infoview). -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s)
     (G? : Option (PxRect × PxRect × Array (Nat × PxRect × Nat × Nat)) := geo? s l) : Option
       (Nat × Nat) := do

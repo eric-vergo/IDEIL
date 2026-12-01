@@ -5,24 +5,28 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.PxThemeEd
 
 /-!
-# The diff tab's chrome in pixels
+# The chrome of the diff tab in pixels
 
-`docs/design/chrome.md` (diff). VS Code's side-by-side diff editor: the two sides split by
-a 1 point line (`diffEditor.border`, else the widget border), the changed rows' indicators in the
-gutter as `+` / `−` codicons (`diffEditor.renderIndicators`: `add` / `remove`, here in the
-inserted / removed line colours; a changed row shows both halves' colours with a `diff-modified`
-dot), and an overview ruler at the right edge: one mark per changed row in its colour
-(`editorOverviewRuler.added / deletedForeground`, here the inserted / removed backgrounds at full
-strength). The text and the line backgrounds stay the cells (the editor font).
+`docs/design/chrome.md` (diff). This is the side-by-side diff editor of VS Code:
+
+* A 1 point line splits the two sides (`diffEditor.border`, otherwise the widget border).
+* The gutter shows the indicators of the changed rows as `+` and `−` codicons
+  (`diffEditor.renderIndicators`: `add` and `remove`). Here they are in the colors of the inserted
+  and removed lines. A changed row shows the colors of both halves, with a `diff-modified` dot.
+* An overview ruler is at the right edge, with one mark for each changed row in its color
+  (`editorOverviewRuler.added / deletedForeground`). Here the marks are the inserted and removed
+  backgrounds at full strength.
+
+The text and the line backgrounds stay in the cells (the editor font).
 -/
 
 namespace Ideil.UI.PxDiff
 
 open Ideil.Term
 
-/-- The painter of the diff tab's chrome in points: the divider between the two sides, the
-gutter's `+` / `−` / `diff-modified` indicators and the overview ruler marks; empty for another
-tab kind. -/
+/-- The painter of the chrome of the diff tab, in points: the divider between the two sides, the
+`+`, `−` and `diff-modified` indicators of the gutter, and the marks of the overview ruler. Empty
+for another tab kind. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let .diff d := s.cur.kind | return #[]
   let some p := l.px | return #[]

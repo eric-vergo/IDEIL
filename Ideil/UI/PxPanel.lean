@@ -10,20 +10,26 @@ import Ideil.UI.Panel
 /-!
 # The panel header and the Problems list in pixels
 
-VS Code 1.145.2's panel title (`docs/design/chrome.md`, "Panel"): 35 points, the tabs in
-13 point title case (the reference shows `Problems  Output  Terminal …`, not the classic uppercase
-11), the active one on a 24 point pill (`list.inactiveSelectionBackground`, radius 4) in
-`panelTitle.activeForeground`, the others in `panelTitle.inactiveForeground`, a count as a badge;
-the actions at the right as icons (the tab's `[+]` / `[⟳]`, Maximize, Close). Each pill stands for
-its tab's cells, each icon for its button's cells (`cellAt?`), the empty header (and the 4 point
-sash between the editor and the panel cards) for a free header cell, where a drag resizes the panel.
+The panel title of VS Code 1.145.2 (`docs/design/chrome.md`, "Panel"):
+
+* The title is 35 points.
+* The tabs are in 13 point title case. The reference shows `Problems  Output  Terminal …`, not the
+  classic uppercase 11.
+* The active tab is on a 24 point pill (`list.inactiveSelectionBackground`, radius 4), in
+  `panelTitle.activeForeground`. The other tabs are in `panelTitle.inactiveForeground`. A count is a
+  badge.
+* The actions are icons at the right: the `[+]` or `[⟳]` of the tab, Maximize and Close.
+
+Each pill stands for the cells of its tab, and each icon for the cells of its button (`cellAt?`).
+The empty header, and the 4 point sash between the editor and the panel cards, stand for a free
+header cell. A drag there resizes the panel.
 -/
 
 namespace Ideil.UI.PxPanel
 
 open Ideil.Term
 
-/-- The panel title and list text size (points). -/
+/-- The text size of the panel title and list (points). -/
 def font : Nat := 13
 /-- The code point of the `add` codicon. -/
 def cpAdd : Nat := Codicon.cp "add"
@@ -32,7 +38,7 @@ def cpMax : Nat := Codicon.cp "screen-full"
 /-- The code point of the `screen-normal` codicon (Restore). -/
 def cpRestore : Nat := Codicon.cp "screen-normal"
 
-/-- `Problems (3)` → (`Problems`, `3`); other names as they are. -/
+/-- `Problems (3)` → (`Problems`, `3`). Other names stay as they are. -/
 def splitCount (n : String) : String × String :=
   if n.endsWith ")" then
     match n.splitOn " (" with
@@ -44,20 +50,20 @@ def splitCount (n : String) : String × String :=
 structure Pill where
   /-- The panel tab the pill stands for. -/
   tab : PanelTab
-  /-- The first cell column of the tab's label. -/
+  /-- The first cell column of the label of the tab. -/
   a : Nat
-  /-- The cell column after the tab's label. -/
+  /-- The cell column after the label of the tab. -/
   z : Nat
-  /-- The tab's name without its count. -/
+  /-- The name of the tab without its count. -/
   label : String
-  /-- The tab's count, `""` when none is shown. -/
+  /-- The count of the tab, or `""` when no count is shown. -/
   badge : String
-  /-- The pill's box in points. -/
+  /-- The box of the pill in points. -/
   box : PxRect
 deriving Inhabited
 
-/-- Every tab pill of the panel in header order, with its box in points, whether or not it fits
-(`pills` keeps those that do). -/
+/-- Each tab pill of the panel in header order, with its box in points, also when it does not fit.
+`pills` keeps the pills that fit. -/
 def allPills (s : State) (p : PxLayout) : Array Pill := Id.run do
   let m := s.uiMetrics
   let h := header p
@@ -74,8 +80,8 @@ def allPills (s : State) (p : PxLayout) : Array Pill := Id.run do
     x := x + w + 4
   return out
 
-/-- The header actions, right to left: Close, Maximize, then the tab's buttons; each with its cells
-(relative to the panel's x). -/
+/-- The header actions from right to left: Close, Maximize, then the buttons of the tab. Each has
+its cells, relative to the x of the panel. -/
 def actions (s : State) (p : PxLayout) (l : Layout := layout s) :
     Array (Nat × PxRect × Nat) := Id.run do
   let h := header p
@@ -100,11 +106,16 @@ def actions (s : State) (p : PxLayout) (l : Layout := layout s) :
       x := x - 26
   return out
 
-/-- The tab's body buttons (`Panel.buttons`: the Build tab's `[Cancel]`, the Sorries
-tab's `[Refresh]`, the Scratchpad's `[Run] [Clear] [History]`) in the header, left of the actions:
-Cancel as a secondary button, the others as icon actions (VS Code keeps a view's actions in its
-title bar: `refresh`, `play`, `clear-all`, `history`). Each stands for its button's cell on body row
-0: (icon or 0 for a text button, label, box, cell column relative to the panel's x). -/
+/-- The body buttons of the tab (`Panel.buttons`) in the header, to the left of the actions. These
+are `[Cancel]` of the Build tab, `[Refresh]` of the Sorries tab, and `[Run] [Clear] [History]` of
+the Scratchpad.
+
+* Cancel is a secondary button.
+* The other buttons are icon actions, because VS Code keeps the actions of a view in its title bar
+  (`refresh`, `play`, `clear-all`, `history`).
+
+Each stands for the cell of its button on body row 0. Each entry has the icon (or 0 for a text
+button), the label, the box, and the cell column relative to the x of the panel. -/
 def bodyButtons (s : State) (p : PxLayout) (l : Layout := layout s) :
     Array (Nat × String × PxRect × Nat) := Id.run do
   let h := header p
@@ -128,21 +139,24 @@ def bodyButtons (s : State) (p : PxLayout) (l : Layout := layout s) :
       out := out.push (cp, label, (⟨x, h.y + (h.h - min h.h 22) / 2, 22, 22⟩ : PxRect), a)
   return out
 
-/-- The left edge, in points, of the header's buttons (the actions and the tab's body buttons); the
-header's right end less its margin when it has none. -/
+/-- The left edge, in points, of the buttons of the header (the actions and the body buttons of the
+tab). When there are no buttons, this is the right end of the header less its margin. -/
 def toolbarLeft (s : State) (p : PxLayout) (l : Layout := layout s) : Nat :=
   let h := header p
   let xs := (actions s p l).map (·.2.1.x) ++ (bodyButtons s p l).map (·.2.2.1.x)
   xs.foldl min (h.x + h.w - min (h.x + h.w) 8)
 
-/-- The overflow button's width (VS Code's `...` action, 22 points and its 4 point gaps). -/
+/-- The width of the overflow button (the `...` action of VS Code, 22 points and its 4 point gaps).
+-/
 def moreW : Nat := 26
 
-/-- The panel's tab pills that are drawn: those that end left of the header's buttons
-(`toolbarLeft`), so the toolbar is never drawn over a tab's label or count; when some do not fit,
-the room of the overflow button (`moreW`, `more?`) is kept after them, as VS Code's panel moves the
-tabs that do not fit into its overflow menu. The active tab is always shown: when it does not fit
-it takes the place of the last ones that do. -/
+/-- The tab pills of the panel that are drawn. These are the pills that end to the left of the
+buttons of the header (`toolbarLeft`). Thus the toolbar is never drawn over the label or count of a
+tab.
+
+When some pills do not fit, the room of the overflow button (`moreW`, `more?`) stays after them. VS
+Code also moves the tabs that do not fit into the overflow menu of its panel. The active tab is
+always shown. When it does not fit, it takes the place of the last pill that fits. -/
 def pills (s : State) (p : PxLayout) (l : Layout := layout s) : Array Pill := Id.run do
   let all := allPills s p
   let right0 := toolbarLeft s p l
@@ -160,8 +174,9 @@ def pills (s : State) (p : PxLayout) (l : Layout := layout s) : Array Pill := Id
   if !fits (next kept) act.box.w then return kept
   return kept.push { act with box := { act.box with x := next kept } }
 
-/-- The overflow button and the tabs it lists, when some tabs do not fit (`pills`): its box (22
-points square, after the last pill shown) and the hidden pills in header order. -/
+/-- The overflow button and the tabs that it lists, when some tabs do not fit (`pills`). This is the
+box of the button (22 points square, after the last shown pill) and the hidden pills in header
+order. -/
 def more? (s : State) (p : PxLayout) (l : Layout := layout s) : Option (PxRect × Array Pill) :=
   let all := allPills s p
   let shown := pills s p l
@@ -171,17 +186,17 @@ def more? (s : State) (p : PxLayout) (l : Layout := layout s) : Option (PxRect �
   let x := (shown.back?.map fun pl => pl.box.x + pl.box.w + 4).getD (h.x + 5)
   some (⟨x, h.y + (h.h - min h.h 22) / 2, 22, 22⟩, hidden)
 
-/-- The overflow menu's rows: each hidden tab by its name (and count), the active one marked `✓`
-(it is shown as a pill too). -/
+/-- The rows of the overflow menu: each hidden tab by its name (and count). The active tab is marked
+`✓`, because it is also shown as a pill. -/
 def moreItems (s : State) (hidden : Array Pill) : Array MenuItem :=
   hidden.map fun pl =>
     { title := (if pl.tab == s.panel.tab then "✓ " else "") ++ pl.label ++
         (if pl.badge.isEmpty then "" else s!" ({pl.badge})"),
       action := .panelTab pl.tab }
 
-/-- An empty list tab's message (the cell body's first row) in the UI font, 22 high and
-20 in (`.markers-panel .message-box-container`), as VS Code shows "No problems have been detected…",
-over the monospace cell text. -/
+/-- The message of an empty list tab (the first row of the cell body) in the UI font, 22 high and 20
+in (`.markers-panel .message-box-container`). VS Code shows "No problems have been detected…" in the
+same way. It is drawn over the monospace cell text. -/
 def emptyOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   let pn := s.panel
   let empty := match pn.tab with
@@ -203,30 +218,36 @@ def emptyOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
     (m.ellipsize font 400 msg (h.w - min h.w 28)) font
     (s.theme.fgOr .panel s.theme.editor.fg)]
 
-/-- The Problems list's rows in pixels: (first problem shown, rows that fit). The cell
-list keeps the selection inside its 18 point rows; the 22 point rows show a window that holds it,
-unless the wheel moved the view last (`PanelState.listWheel`; `PxPanelList.problemStart`). -/
+/-- The rows of the Problems list in pixels: (first shown problem, rows that fit). The cell list
+keeps the selection inside its 18 point rows. The 22 point rows show a window that holds the
+selection, unless the wheel moved the view last (`PanelState.listWheel`;
+`PxPanelList.problemStart`). -/
 def problemWindow (s : State) (p : PxLayout) : Nat × Nat :=
   let n := (bodyRect p).h / VsM.rowH
   (PxPanelList.problemStart s n, n)
 
-/-- The rows after a window of `n` rows of 22 points in the body `b` that the body shows in part:
-as many as the part of a row the wheel scrolled out (`sub`) and the points under the whole rows
-reach into (0 to 2), as VS Code's lists draw the rows their view cuts. -/
+/-- The rows after a window of `n` rows of 22 points in the body `b`, which the body shows in part.
+Their number (0 to 2) comes from the part of a row that the wheel scrolled out (`sub`), and the
+points under the whole rows. VS Code also draws the rows that its view cuts. -/
 def listAfter (b : PxRect) (n sub : Nat) : Nat :=
   (sub + (b.h - min b.h (n * VsM.rowH)) + VsM.rowH - 1) / VsM.rowH
 
-/-- The list rows' rectangles of a window of `n` rows in the body `b`, the first moved up by `sub`
-points (the part of a row the wheel scrolled out), with the rows after the window the body shows in
-part (`listAfter`); and the clip of the rows: the body. -/
+/-- The rectangles of the list rows of a window of `n` rows in the body `b`, and the clip of the
+rows (the body).
+
+* The first row moves up by `sub` points (the part of a row that the wheel scrolled out).
+* The rows after the window, which the body shows in part, are included (`listAfter`). -/
 def listRows (b : PxRect) (n sub : Nat) : Array PxRect × PxRect :=
   let drawn := n + listAfter b n sub
   ((Array.range drawn).map fun k => ⟨b.x, RowScroll.rowY b.y VsM.rowH sub k, b.w, VsM.rowH⟩, b)
 
-/-- The Problems tab's rows as VS Code's markers list: 22 high, the severity codicon
-(16, `editorError/Warning/Info.foreground`), the message (13), then dim the file and `[Ln, Col]`;
-the selection `list.activeSelectionBackground` while the panel has the focus (else the inactive
-one), a hovered row `list.hoverBackground`. Over the monospace cell rows. -/
+/-- The rows of the Problems tab, as in the markers list of VS Code, over the monospace cell rows:
+
+* Each row is 22 high, with the severity codicon (16, `editorError/Warning/Info.foreground`), the
+  message (13), then the file and `[Ln, Col]` dim.
+* The selection is `list.activeSelectionBackground` when the panel has the focus, and otherwise the
+  inactive selection.
+* A hovered row is `list.hoverBackground`. -/
 def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   if s.panel.tab != .problems then return #[]
   let probs := s.problems
@@ -271,10 +292,10 @@ def problemOps (s : State) (p : PxLayout) : Array ChromeOp := Id.run do
   out := out.push .unclip
   return out
 
-/-- The scratchpad's window of rows in points while it is scrolled by part of a row
-(`scratchSub`, hundredths of a point; the cells were drawn one row taller, `View.renderCells`):
-the output's top-left point, the rows' height (hundredths) and the output's rows (whole rows over
-the input line); `none` at rest. -/
+/-- The window of rows of the scratchpad in points, when it is scrolled by part of a row
+(`scratchSub`, hundredths of a point). The cells were drawn one row taller (`View.renderCells`). The
+value has the top-left point of the output, the height of the rows (hundredths), and the rows of the
+output (whole rows over the input line). The value is `none` at rest. -/
 def scratchView? (s : State) (p : PxLayout) (l : Layout := layout s) :
     Option ((Nat × Nat) × Nat × Nat) := do
   let sub := scratchSub s l
@@ -282,10 +303,13 @@ def scratchView? (s : State) (p : PxLayout) (l : Layout := layout s) :
   let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
   return (p.cellPt p.tiles b.x b.y, p.geom.cellH, b.h - 1)
 
-/-- The scratchpad scrolled by part of a row (`scratchView?`): its rows, drawn one row taller into
-the cells (the window's rows over the body and the input line's row), moved up so that the window
-is moved down by the part of a row scrolled (`scratchSub`), cut at the output's whole rows;
-the input line from the row under the panel at its place. Empty at rest. -/
+/-- The scratchpad scrolled by part of a row (`scratchView?`). Empty at rest.
+
+* Its rows are drawn one row taller into the cells: the rows of the window over the body, and the
+  row of the input line.
+* The rows move up, so that the window moves down by the part of a row scrolled (`scratchSub`). They
+  are cut at the whole rows of the output.
+* The input line comes from the row under the panel, at its place. -/
 def scratchOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some ((x, y), ch, n) := scratchView? s p l | return #[]
   let b := ScratchState.bodyRect l.panel (Panel.buttonRows .scratch)
@@ -295,9 +319,10 @@ def scratchOps (s : State) (p : PxLayout) (l : Layout := layout s) : Array Chrom
     .tile b.x b.y b.w (n + 1) (x * 100) (Int.ofNat (y * 100) - up), .unclip,
     .tile b.x (l.panel.y + l.panel.h) b.w 1 (x * 100) (y * 100 + n * ch)]
 
-/-- Which row after the one a point's cell stands for (0 or 1, `Mouse.nextRow`) the scratchpad
-draws under the point while it is scrolled by part of a row (`scratchOps`): the rows are moved
-up, so the lower part of each cell's band shows the next row. 0 at rest and off its rows. -/
+/-- Which row after the row that the cell of a point stands for (0 or 1, `Mouse.nextRow`) the
+scratchpad draws under the point. This applies when the scratchpad is scrolled by part of a row
+(`scratchOps`). The rows are moved up, so the lower part of the band of each cell shows the next
+row. The value is 0 at rest and outside its rows. -/
 def scratchNextRow (s : State) (x y : Nat) (l : Layout := layout s) : Nat := Id.run do
   let some p := l.px | return 0
   let some ((x0, y0), ch, n) := scratchView? s p l | return 0
@@ -308,8 +333,8 @@ def scratchNextRow (s : State) (x y : Nat) (l : Layout := layout s) : Nat := Id.
   let ch := max ch 1
   return ((y - y0) * 100 + up) / ch - (y - y0) * 100 / ch
 
-/-- The painter of the panel in points: the header with its pills, badges and action icons, the
-body's background and the Problems list; empty without a panel. -/
+/-- The painter of the panel, in points: the header with its pills, badges and action icons, the
+background of the body, and the Problems list. Empty without a panel. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty then return #[]
@@ -394,8 +419,8 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let _ := h
   return out
 
-/-- A header cell no tab or button covers (a drag there resizes the panel), `none` if there is none.
--/
+/-- A header cell that no tab or button covers (a drag there resizes the panel), or `none` if there
+is none. -/
 def freeCell (s : State) (l : Layout := layout s) : Option (Nat × Nat) :=
   let z := ((s.panel.tabLabels s.build s.problems.size).back?.map (·.2.2.2)).getD 1
   let firstBtn :=
@@ -403,7 +428,7 @@ def freeCell (s : State) (l : Layout := layout s) : Option (Nat × Nat) :=
     (l.panel.w - min l.panel.w 4)
   if z + 1 < firstBtn then some (l.panel.x + z + 1, l.panel.y) else none
 
-/-- The cell a point on the header (or the sash above the panel card) stands for. -/
+/-- The cell that a point on the header (or on the sash above the panel card) stands for. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Nat) := do
   let p ← l.px
   if p.panel.isEmpty then none
@@ -435,9 +460,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) : Option (Nat × Na
     return (l.panel.x + a + 1, l.panel.y + 1)
   return (freeCell s l).getD (s.cols, s.rows)
 
-/-- The named targets: `panel.tab:<label>` (`panel.tab:Problems`), `panel.tab.more` (the
-overflow button),
-`panel.action:<close|max|add|refresh|case|word|regex>`, `panel.sash`. -/
+/-- The named targets: `panel.tab:<label>` (`panel.tab:Problems`), `panel.tab.more` (the overflow
+button), `panel.action:<close|max|add|refresh|case|word|regex>` and `panel.sash`. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   if p.panel.isEmpty then return #[]

@@ -15,39 +15,48 @@ import Ideil.UI.Panel
 
 `docs/design/chrome.md`, "Scrollbars and sashes".
 
-**Scrollbars**: VS Code's overlay sliders: 14 points wide on the editor (`editor.scrollbar.
-verticalScrollbarSize`), 10 on the lists (the tree, the panel, the infoview), at the pane's right
-edge over the content, `scrollbarSlider.background` (`hoverBackground` under the pointer,
-`activeBackground` while dragged). The thumbs are the reducer's (`State.scrollThumbs`, in rows); a
-point on a slider's band stands for the track cell of its row (`cellAt?`), so the cell rules
-(drag, paging) apply.
+**Scrollbars** are the overlay sliders of VS Code:
 
-**Sashes**: the gap between the side bar and the editor card (VS Code's 4 point sash) stands for the
-side bar's border cell (a drag resizes it); while dragged, or under the pointer, the sash shows
-`sash.hoverBorder` 4 points wide (VS Code delays the hover highlight 300 ms; IDEiL shows it at
-once). The panel's sash is `PxPanel`'s; the infoview and split borders keep their cell rules (their
-lines are the decorations, in points). -/
+* They are 14 points wide on the editor (`editor.scrollbar. verticalScrollbarSize`), and 10 on the
+  lists (the tree, the panel, the infoview).
+* They are at the right edge of the pane, over the content.
+* They use `scrollbarSlider.background`, `hoverBackground` under the pointer, and `activeBackground`
+  when dragged.
+
+The thumbs are the thumbs of the reducer (`State.scrollThumbs`, in rows). A point on the band of a
+slider stands for the track cell of its row (`cellAt?`). Thus the cell rules (drag, page by page)
+apply.
+
+**Sashes**: the gap between the side bar and the editor card (the 4 point sash of VS Code) stands
+for the border cell of the side bar. A drag there resizes the side bar. When dragged, or under the
+pointer, the sash shows `sash.hoverBorder` 4 points wide. VS Code delays the hover highlight by 300
+ms, but IDEiL shows it at once. The sash of the panel is in `PxPanel`. The infoview and split
+borders keep their cell rules (their lines are the decorations, in points).
+-/
 
 namespace Ideil.UI.PxScroll
 
 open Ideil.Term
 
-/-- A slider: the pane, its track's cells, the band in points the track covers (x, w: the slider's
-column), the thumb's rows. -/
+/-- A slider. It has these values:
+
+* the pane, and the cells of its track;
+* the band in points that the track covers (`x` and `w` are the column of the slider);
+* the rows of the thumb. -/
 structure Slider where
   /-- The scrolled pane. -/
   pane : Layout.ScrollPane
-  /-- The slider's track in cells. -/
+  /-- The track of the slider in cells. -/
   track : Rect
-  /-- The band the track covers in points; `x` and `w` are the slider's column. -/
+  /-- The band that the track covers, in points. `x` and `w` are the column of the slider. -/
   band : PxRect
-  /-- The thumb's box in points. -/
+  /-- The box of the thumb in points. -/
   thumb : PxRect
 deriving Inhabited
 
-/-- The points of track row `k` of a track: the side bar's rows for the tree, the tile's otherwise
-(an editor's track is its text area, whatever part of a row the text is scrolled by).
--/
+/-- The points of track row `k` of a track. For the tree, these are the rows of the side bar.
+Otherwise, they are the rows of the tile. The track of an editor is its text area, for any part of a
+row by which the text is scrolled. -/
 def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : Nat) (r : Rect)
     (k : Nat)
     (hdr : Array Bool := #[]) : Nat :=
@@ -55,9 +64,10 @@ def rowY (p : PxLayout) (ts : Array PxTile) (pane : Layout.ScrollPane) (sideY : 
   | .tree => (PxSide.rowRectH p hdr (r.y + k - min (r.y + k) sideY)).y
   | _ => (p.cellPt (ts.map fun t => { t with dy := 0 }) r.x (r.y + k)).2
 
-/-- The infoview's deepest position with pixel chrome, as `(row, hundredths of a point into it)`:
-the last row at the bottom of its body (the points under the whole rows, the tile's `tail`), as its
-wheel ends (`Infoview.scrollByPt`). -/
+/-- The deepest position of the infoview with pixel chrome, as
+`(row, hundredths of a point into it)`. At that position, the last row is at the bottom of its body
+(the points under the whole rows, the `tail` of the tile), as its wheel ends
+(`Infoview.scrollByPt`). -/
 def infoDeepest (s : State) (p : PxLayout) : Nat × Nat :=
   let st := s.infoState
   let u := s.rowHund
@@ -67,9 +77,12 @@ def infoDeepest (s : State) (p : PxLayout) : Nat × Nat :=
   if tail == 0 then (Infoview.maxScroll st s.infoWidth height, 0) else
     RowScroll.maxOf (fun _ => u) body (height * u + tail)
 
-/-- The panel list's window with pixel chrome: the rows of 22 points (`VsM.rowH`) it has, the first
-row shown and the points of it scrolled out (the wheel's view, else the window that holds the
-selection), and the deepest position (the last row at the body's bottom, `RowScroll.maxOf`). -/
+/-- The window of the panel list with pixel chrome. It has these values:
+
+* the number of rows of 22 points (`VsM.rowH`) that it has;
+* the first shown row and the points of that row scrolled out (the view of the wheel, otherwise the
+  window that holds the selection);
+* the deepest position (the last row at the bottom of the body, `RowScroll.maxOf`). -/
 def listWindow (s : State) (p : PxLayout) : Nat × (Nat × Nat) × (Nat × Nat) :=
   let probs := s.panel.tab == .problems
   let ds := if probs then #[] else PxPanelList.drows s
@@ -82,12 +95,19 @@ def listWindow (s : State) (p : PxLayout) : Nat × (Nat × Nat) × (Nat × Nat) 
       (if probs then PxPanelList.problemStart s n else PxPanelList.windowStart s n ds, 0)
   (total, at_, RowScroll.maxOf (fun _ => VsM.rowH) total view)
 
-/-- The scroll position of `pane` and the deepest one, in hundredths of a point, as the pane scrolls
-with pixel chrome (VS Code's `ScrollbarState`: the slider's place is the position's share of the
-deepest): the editor groups by rows of the cell height and the part of a row, to the last line at
-the top (`editor.scrollBeyondLastLine`); the tree by its rows' heights; the infoview and the build
-output by rows and the part of a row, to their last row at the bottom; a panel list by its 22 point
-rows; the terminal by whole rows. `none` without pixel geometry or with nothing to scroll. -/
+/-- The scroll position of `pane` and the deepest position, in hundredths of a point, as the pane
+scrolls with pixel chrome. This follows `ScrollbarState` of VS Code: the place of the slider is the
+share of the position in the deepest position.
+
+* The editor groups scroll by rows of the cell height and the part of a row, until the last line is
+  at the top (`editor.scrollBeyondLastLine`).
+* The tree scrolls by the heights of its rows.
+* The infoview and the build output scroll by rows and the part of a row, until their last row is at
+  the bottom.
+* A panel list scrolls by its 22 point rows.
+* The terminal scrolls by whole rows.
+
+The value is `none` without pixel geometry, or with nothing to scroll. -/
 def position? (s : State) (l : Layout) (pane : Layout.ScrollPane) : Option (Nat × Nat) := do
   let p ← l.px
   let u := max p.geom.cellH 1
@@ -125,25 +145,32 @@ def position? (s : State) (l : Layout) (pane : Layout.ScrollPane) : Option (Nat 
         pure ((st * VsM.rowH + sub) * 100, (mx * VsM.rowH + mxSub) * 100)
   if r.2 == 0 then none else return (min r.1 r.2, r.2)
 
-/-- A slider's thumb offset in points from its track's top: the scroll position's share of the
-deepest (`position?`) times the room the thumb moves in (the track's `trackH` less the thumb's
-`thumbH`); `none` when the pane has no position in points. -/
+/-- The offset of the thumb of a slider in points from the top of its track. This is the share of
+the scroll position in the deepest position (`position?`), times the room in which the thumb moves.
+The room is `trackH` of the track less `thumbH` of the thumb. The value is `none` when the pane has
+no position in points. -/
 def thumbY (s : State) (l : Layout) (pane : Layout.ScrollPane) (trackH thumbH : Nat) :
     Option Nat := do
   let (pos, mx) ← position? s l pane
   return pos * (trackH - min trackH thumbH) / mx
 
-/-- The position whose thumb is drawn `t` points below the track's top when the thumb moves in
-`room` points over positions up to `mx`: the least position drawn there (`thumbY` rounds down), so
-the drawn thumb is exactly at `t` when `mx ≥ room`; clamped to the track. -/
+/-- The position whose thumb is drawn `t` points below the top of the track, when the thumb moves in
+`room` points over positions up to `mx`. This is the smallest position drawn there (`thumbY` rounds
+down). Thus the drawn thumb is exactly at `t` when `mx ≥ room`. The value is clamped to the track.
+-/
 def posAt (room mx t : Nat) : Nat := ListSlider.posAt room mx t
 
-/-- `s` with `pane` scrolled to `pos` hundredths of a point (`position?`'s units), each pane by its
-own rules: the editor's line and the part of it (whole rows on a tab that does not scroll by points
-and inside a display formula's rows, `setScrollTop`); the tree and a panel list from their top by
-`RowScroll.move` (a list keeps the result as the wheel's view, `PanelState.listView`); the
-infoview and the build output likewise over their rows; the terminal to the nearest row. A position
-past the last whole point is rounded up, so the thumb is drawn no higher than asked. -/
+/-- `s` with `pane` scrolled to `pos` hundredths of a point (the units of `position?`). Each pane
+uses its own rules:
+
+* The editor goes to the line and the part of it (`setScrollTop`). It uses whole rows on a tab that
+  does not scroll by points, and inside the rows of a display formula.
+* The tree and a panel list go from their top by `RowScroll.move`. A list keeps the result as the
+  view of the wheel (`PanelState.listView`).
+* The infoview and the build output go over their rows in the same way.
+* The terminal goes to the nearest row.
+
+A position after the last whole point is rounded up, so the thumb is drawn no higher than asked. -/
 def setPos (s : State) (l : Layout) (pane : Layout.ScrollPane) (pos : Nat) : State := Id.run do
   let some p := l.px | return s
   let u := max p.geom.cellH 1
@@ -188,8 +215,8 @@ def setPos (s : State) (l : Layout) (pane : Layout.ScrollPane) (pos : Nat) : Sta
       return { s with panel :=
           { s.panel with listWheel := true, listView := some (t, st, sub) }.withListScroll sc }
 
-/-- The overlay sliders of the panes that scroll, with their tracks and thumbs; empty without
-pixel geometry. -/
+/-- The overlay sliders of the panes that scroll, with their tracks and thumbs. Empty without pixel
+geometry. -/
 def sliders (s : State) (l : Layout := layout s) : Array Slider := Id.run do
   let some p := l.px | return #[]
   let ts := p.tiles
@@ -229,19 +256,22 @@ def sliders (s : State) (l : Layout := layout s) : Array Slider := Id.run do
                       thumb := ⟨right - min right w, t0, w, th⟩ }
   return out
 
-/-- `s` with the pane of slider `sl` scrolled so that its thumb is drawn with its top at `top`
-(window points; clamped to the track): the inverse of how the thumb is drawn (`thumbY`, `posAt`). -/
+/-- `s` with the pane of slider `sl` scrolled so that the top of its thumb is drawn at `top` (window
+points, clamped to the track). This is the inverse of how the thumb is drawn (`thumbY`, `posAt`). -/
 def dragTo (s : State) (l : Layout) (sl : Slider) (top : Nat) : State :=
   let room := sl.band.h - min sl.band.h sl.thumb.h
   match position? s l sl.pane with
   | some (_, mx) => setPos s l sl.pane (posAt room mx (top - min top sl.band.y))
   | none => s
 
-/-- A left press at height `y` on slider `sl`, as VS Code's scroll bar takes it: on the thumb, the
-state as it is and the points below the thumb's top where it was grabbed; in the track off the
-thumb, the pane scrolled so that the thumb is centred on the press
-(`ScrollbarState.getDesiredScrollPositionFromOffset`) and the point of the thumb now under the
-pointer, which then holds the thumb for a drag (`AbstractScrollbar._sliderPointerDown`). -/
+/-- A left press at height `y` on slider `sl`, as the scroll bar of VS Code takes it:
+
+* On the thumb, the value is the state as it is, and the points below the top of the thumb where the
+  press grabbed it.
+* In the track outside the thumb, the pane scrolls so that the thumb is centered on the press
+  (`ScrollbarState.getDesiredScrollPositionFromOffset`). The value has the point of the thumb that
+  is then under the pointer. That point holds the thumb for a drag
+  (`AbstractScrollbar._sliderPointerDown`). -/
 def press (s : State) (sl : Slider) (y : Nat) : State × Nat :=
   let th := sl.thumb.h
   if sl.thumb.y ≤ y && y < sl.thumb.y + th then (s, y - sl.thumb.y) else
@@ -249,64 +279,69 @@ def press (s : State) (sl : Slider) (y : Nat) : State × Nat :=
   let t := (((sliders s).find? (·.pane == sl.pane)).map (·.thumb.y)).getD sl.thumb.y
   (s, min (y - min y t) (th - min th 1))
 
-/-! ### Sliders over a popup, a page or a section
+/-!
+### Sliders over a popup, a page or a section
 
 The OUTLINE section, the key reference, the hover and the completion list draw their own sliders
-(`PxSide.outlineThumb?`, `PxHelp.slider?`, `PxHover.hoverSlider?`, `PxHover.suggestSlider?`); the
-GUI shell's point pass drags them by the same rule as the panes' (`overlayEvents`, `posAt`), as VS
-Code's Outline view, hover and suggest widget let their scroll bars be dragged. The quick pick, the
-Library page and the theme designer's list draw theirs with `ListSlider` and are dragged here the
-same way (`Overlay.list`). -/
+(`PxSide.outlineThumb?`, `PxHelp.slider?`, `PxHover.hoverSlider?`, `PxHover.suggestSlider?`). The
+point pass of the GUI shell drags them by the same rule as the sliders of the panes
+(`overlayEvents`, `posAt`). The Outline view, hover and suggest widget of VS Code also let the user
+drag their scroll bars.
+
+The quick pick, the Library page and the list of the theme designer draw their sliders with
+`ListSlider`. This module drags them in the same way (`Overlay.list`).
+-/
 
 /-- A slider the point pass drags. -/
 inductive Overlay
-  /-- The OUTLINE section's. -/
+  /-- The slider of the OUTLINE section. -/
   | outline
-  /-- The key reference's. -/
+  /-- The slider of the key reference. -/
   | help
-  /-- The hover's. -/
+  /-- The slider of the hover. -/
   | hover
-  /-- The completion list's. -/
+  /-- The slider of the completion list. -/
   | suggest
-  /-- The slider of a list drawn with `ListSlider`: the quick pick's, the Library page's, the theme
-  designer's. -/
+  /-- The slider of a list drawn with `ListSlider`: the quick pick, the Library page or the theme
+  designer. -/
   | list (k : ListSlider.Kind)
 deriving BEq, Repr, Inhabited
 
-/-- The number `State.overlayDrag?` keeps for a slider. -/
+/-- The number that `State.overlayDrag?` keeps for a slider. -/
 def Overlay.code : Overlay → Nat
   | .outline => 0 | .help => 1 | .hover => 2 | .suggest => 3 | .list k => k.code
 
-/-- The slider of a number `Overlay.code` gave. -/
+/-- The slider of a number that `Overlay.code` gave. -/
 def Overlay.ofCode? : Nat → Option Overlay
   | 0 => some .outline | 1 => some .help | 2 => some .hover | 3 => some .suggest
   | n => (ListSlider.Kind.ofCode? n).map .list
 
-/-- A drawn slider of the point pass: its band and thumb in points, its surface's position and the
-deepest one, in points. -/
+/-- A drawn slider of the point pass: its band and thumb in points, and the position of its surface
+and the deepest position, in points. -/
 structure OverlaySlider where
-  /-- Whose slider. -/
+  /-- The surface of the slider. -/
   kind : Overlay
   /-- The band the thumb moves in. -/
   band : PxRect
   /-- The thumb as drawn. -/
   thumb : PxRect
-  /-- The surface's position in points. -/
+  /-- The position of the surface in points. -/
   pos : Nat
   /-- The deepest position in points (positive). -/
   mx : Nat
 deriving Inhabited
 
-/-- The point pass's slider of a list drawn with `ListSlider`. -/
+/-- The slider of the point pass for a list drawn with `ListSlider`. -/
 def OverlaySlider.ofList (k : ListSlider.Kind) (sl : ListSlider) : OverlaySlider :=
   { kind := .list k, band := sl.band, thumb := sl.thumb, pos := sl.pos, mx := sl.mx }
 
-/-- The slider's model (`ListSlider`): the arithmetic of the drag and the press. -/
+/-- The model of the slider (`ListSlider`): the arithmetic of the drag and the press. -/
 def OverlaySlider.model (sl : OverlaySlider) : ListSlider :=
   { band := sl.band, thumb := sl.thumb, pos := sl.pos, mx := sl.mx }
 
-/-- The sliders the point pass drags in the frame of `s` (only while nothing is drawn over them: no
-overlay over the OUTLINE section; the popups and the key reference are on top). -/
+/-- The sliders that the point pass drags in the frame of `s`. A slider is included only when
+nothing is drawn over it: no overlay over the OUTLINE section. The popups and the key reference are
+on top. -/
 def overlaySliders (s : State) (l : Layout := layout s) : Array OverlaySlider := Id.run do
   let some p := l.px | return #[]
   let mut out : Array OverlaySlider := #[]
@@ -341,10 +376,15 @@ def overlaySliders (s : State) (l : Layout := layout s) : Array OverlaySlider :=
     out := out.push (OverlaySlider.ofList .designer sl)
   return out.filter (·.mx > 0)
 
-/-- `s` with the surface of slider kind `k` at `pos` points (clamped to its deepest, `mx`): the
-OUTLINE section's first row and the part of it, the key reference's likewise, the hover's points,
-the completion list's first row and the part of it (the selection stays), the quick pick's, the
-Library page's and the designer's list's first row and the part of it (what their wheels set). -/
+/-- `s` with the surface of slider kind `k` at `pos` points, clamped to its deepest position `mx`.
+This sets what the wheel of each surface sets:
+
+* the first row of the OUTLINE section and the part of it;
+* the same for the key reference;
+* the points of the hover;
+* the first row of the completion list and the part of it (the selection stays);
+* the first row and the part of it of the quick pick, the Library page and the list of the designer.
+-/
 def setOverlay (s : State) (k : Overlay) (mx pos : Nat) : State :=
   let pos := min pos mx
   match k with
@@ -383,10 +423,14 @@ def setOverlay (s : State) (k : Overlay) (mx pos : Nat) : State :=
     let (t, sub) := RowScroll.ofPos (ThemeEditor.listRowPt s) pos
     s.setThemeEd { s.cur.themeEd with wheelTop? := some t, wheelSub := sub }
 
-/-- The GUI shell's drag of the sliders over a popup, a page or a section (`overlaySliders`), in
-points as the panes' (`press`, `dragTo`): a left press on a band grabs the thumb (or centres it on
-the press first), a drag keeps the grabbed point under the pointer, the release (or the next
-press) ends it; those events are taken, the others are left for the reducer. -/
+/-- The drag of the GUI shell on the sliders over a popup, a page or a section (`overlaySliders`).
+It is in points, as for the panes (`press`, `dragTo`).
+
+* A left press on a band grabs the thumb (or first centers the thumb on the press).
+* A drag keeps the grabbed point under the pointer.
+* The release (or the next press) ends the drag.
+
+These events are used. The other events stay for the reducer. -/
 def overlayEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil.Term.Mouse :=
   ms.foldl (init := (s, #[])) fun (s, out) m =>
     let s := if m.kind == .press then { s with overlayDrag? := none } else s
@@ -412,15 +456,16 @@ def overlayEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ide
           ({ s with overlayDrag? := some (sl.kind.code, min (y - min y t) (th - min th 1)) }, out)
     | none, _ => (s, out.push m)
 
-/-- The side bar's sash: the gap between its card and the editor card. -/
+/-- The sash of the side bar: the gap between its card and the editor card. -/
 def sideSash (p : PxLayout) : PxRect :=
   if p.sidebar.isEmpty then
     {} else
       ⟨p.sidebar.x + p.sidebar.w, p.sidebar.y,
         p.editor.x - min p.editor.x (p.sidebar.x + p.sidebar.w), p.sidebar.h⟩
 
-/-- VS Code's `auto` visibility: the slider shows while the pointer is over its pane (or it is
-dragged); the pane: the band's rows across the card (the editor's text, the side bar …). -/
+/-- The `auto` visibility of VS Code. The slider shows when the pointer is over its pane, or when
+the slider is dragged. The pane is the rows of the band across the card (the text of the editor, the
+side bar, and other panes). -/
 def shown (s : State) (p : PxLayout) (sl : Slider) : Bool :=
   let dragging := s.drag == some (.scrollbar sl.pane)
   let hov := s.hoverPt.any fun (x, y) => sl.band.contains x y
@@ -431,16 +476,16 @@ def shown (s : State) (p : PxLayout) (sl : Slider) : Bool :=
   let near := s.hoverPt.any fun (x, y) => pane.contains x y && x + 1200 ≥ sl.band.x
   dragging || hov || near
 
-/-- The panes whose slider is shown. -/
+/-- The panes that have a shown slider. -/
 def shownPanes (s : State) (l : Layout := layout s) : Array Layout.ScrollPane :=
   match l.px with
   | some p => (sliders s l).filter (shown s p) |>.map (·.pane)
   | none => #[]
 
-/-- The editor's scroll shadow while its text is scrolled down (VS Code's `.scroll-decoration`:
-`scrollbar.shadow`, inset 6 points under the editor's top edge): a 1 point line in the colour
-along the top of the gutter and the text, and the soft shadow under it, cut to the editor. Empty
-at the top of the file and for a tab that is not text. -/
+/-- The scroll shadow of the editor, when its text is scrolled down. This is the
+`.scroll-decoration` of VS Code: `scrollbar.shadow`, inset 6 points under the top edge of the
+editor. It has a 1 point line in the color along the top of the gutter and the text, and the soft
+shadow under it, cut to the editor. Empty at the top of the file, and for a tab that is not text. -/
 def shadowOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
   if s.cur.kind != .text || (s.scrollLine == 0 && s.cur.scrollSub == 0) then return #[]
@@ -451,8 +496,10 @@ def shadowOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let c := s.theme.fgOr .scrollbarShadow (.rgb 0 0 0)
   return #[.clip x y w 6, .shadow x (y - min y 6) w 6 c 0 6, .unclip, .rect x y w 1 c]
 
-/-- VS Code's slider fade-out (`.monaco-scrollable-element > .invisible.fade
-{ transition: opacity .8s linear }`). -/
+/-- The painter of the scrollbars and sashes, in points: the scroll shadow, the shown sliders, and
+the sash of the side bar when it is dragged or hovered. A slider that is no longer shown fades out,
+as in VS Code (`.monaco-scrollable-element > .invisible.fade { transition: opacity .8s linear }`).
+-/
 
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some p := l.px | return #[]
@@ -488,7 +535,7 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push (.rect ps.x ps.y ps.w ps.h line)
   return out
 
-/-- The cell a point on a slider's band or on the side bar's sash stands for. -/
+/-- The cell that a point on the band of a slider, or on the sash of the side bar, stands for. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (sls : Array Slider := sliders s l) :
     Option (Nat × Nat) := do
   let p ← l.px
@@ -500,7 +547,7 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (sls : Array Slider
   return (r.x, r.y + k)
 
 /-- The named targets in points: `scroll:<pane>` (the thumb) and `scroll.track:<pane>` (the band)
-per slider, and `sash:sidebar`. -/
+for each slider, and `sash:sidebar`. -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some p := l.px | return #[]
   let key : Layout.ScrollPane → String

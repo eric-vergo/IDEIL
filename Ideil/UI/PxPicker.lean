@@ -5,40 +5,46 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.PxThemeEd
 
 /-!
-# The theme editor's colour picker in pixels
+# The color picker of the theme editor in pixels
 
 `docs/design/theme-designer.md`. The picker (`ColorPicker.draw`, a `boxW × boxH` cell box over the
-slot list) drawn as a VS Code widget over its cells: the widget background with its border, r6 and
-`shadow-lg`; the title in the UI font (13 semibold) with OK / Cancel as `check` / `close` icon
-actions; the hue strip as one continuous band with a ring marking the hue; the new / old swatches
-as rounded chips; the saturation / lightness grid as square swatches with the selection ringed; the
-R / G / B fields and the hex as VS Code inputs (`input.background`, `input.border`, the focused one
-`focusBorder`) with `chevron-left / right` nudges; the flags as toggle buttons; OK primary, Cancel /
-Default secondary. Every part is drawn over the cells it stands for, so the picker's cell rules
-(`Picker.press`, the wheel, the drag on the grid) take the points unchanged.
+slot list) is drawn as a VS Code widget over its cells:
+
+* the widget background with its border, r6 and `shadow-lg`;
+* the title in the UI font (13 semibold), with OK and Cancel as `check` and `close` icon actions;
+* the hue strip as one continuous band, with a ring that marks the hue;
+* the new and old swatches as rounded chips;
+* the saturation and lightness grid as square swatches, with a ring on the selection;
+* the R, G and B fields and the hex as VS Code inputs (`input.background`, `input.border`, the
+  focused field `focusBorder`), with `chevron-left / right` nudges;
+* the flags as toggle buttons;
+* OK as a primary button, and Cancel and Default as secondary buttons.
+
+Each part is drawn over the cells that it stands for. Thus the cell rules of the picker
+(`Picker.press`, the wheel, the drag on the grid) take the points without change.
 -/
 
 namespace Ideil.UI.PxPicker
 
 open Ideil.Term ColorPicker
 
-/-- The open colour picker's geometry: its box in points, a cell's size, the picker and its cell
-box. -/
+/-- The geometry of the open color picker: its box in points, the size of a cell, the picker and its
+cell box. -/
 structure Geo where
-  /-- The box in points, a cell's size, the picker and its cell box. -/
+  /-- The box in points. -/
   box : PxRect
-  /-- A cell's width in points. -/
+  /-- The width of a cell in points. -/
   cw : Nat
-  /-- A cell's height in points. -/
+  /-- The height of a cell in points. -/
   ch : Nat
   /-- The picker state. -/
   p : Picker
-  /-- The picker's cell box. -/
+  /-- The cell box of the picker. -/
   cells : Rect
 deriving Inhabited
 
-/-- The open picker's geometry; `none` outside a theme editor tab with a picker, or without pixel
-geometry. -/
+/-- The geometry of the open picker. The value is `none` outside a theme editor tab with a picker,
+or without pixel geometry. -/
 def geo? (s : State) (l : Layout := layout s) : Option Geo := do
   if s.cur.kind != .themeEditor then none
   let p ← s.cur.themeEd.picker
@@ -56,8 +62,8 @@ def cellsAt (G : Geo) (c r n : Nat) : PxRect :=
   ⟨G.box.x + c * G.box.w / boxW, G.box.y + r * G.ch, (c + n) * G.box.w / boxW - c * G.box.w / boxW,
     G.ch⟩
 
-/-- The colour picker in points: shadow, box, title with the OK and Cancel actions, the hue
-strip, the swatches, the grid, the fields and the flags; empty without a picker. -/
+/-- The color picker, in points: shadow, box, title with the OK and Cancel actions, the hue strip,
+the swatches, the grid, the fields and the flags. Empty without a picker. -/
 def pickerOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some G := geo? s l | return #[]
   let th := s.theme
@@ -186,18 +192,23 @@ def pickerOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
       out := out.push (.text hr.x (mid hr 11) "Tab: next field" 11 th.dim.fg)
   return out
 
-/-- How many colour segments a strip of the card is drawn in. -/
+/-- The number of color segments in which a strip of the card is drawn. -/
 def stripSegs : Nat := 16
 
-/-- The colour of a strip's segment `i` of `stripSegs`: component `k` of `o` at the segment's
-centre, brought into sRGB (`Color.gamutMap`). -/
+/-- The color of segment `i` of `stripSegs` of a strip. This is component `k` of `o` at the center
+of the segment, brought into sRGB (`Color.gamutMap`). -/
 def segColor (k : ThemeEditor.Comp) (o : Ideil.Core.Color.OkLch) (i : Nat) : Color :=
   let v := k.top * (i.toFloat + 0.5) / stripSegs.toFloat
   ThemeRules.ofRgb (Ideil.Core.Color.Rgb.ofOkLch (k.set o v))
 
-/-- The card's OKLCH strips (GUI): per component its name, a band of the colours it reaches with
-the others kept, a ring at the value, the value and the `◂` `▸` nudges; for a default or palette
-colour one line saying there is no OKLCH value. Drawn over the card's rows `Comp.row`. -/
+/-- The OKLCH strips of the card (GUI), drawn over the rows `Comp.row` of the card. For each
+component, a strip has these items:
+
+* its name;
+* a band of the colors that the component reaches when the other components stay the same;
+* a ring at the value, the value, and the `◂` `▸` nudges.
+
+For a default or palette color, one line tells that there is no OKLCH value. -/
 def stripOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if s.frontEnd != .gui || s.cur.kind != .themeEditor then return #[]
   let some G := PxThemeEd.geo? s l | return #[]
@@ -248,7 +259,8 @@ def stripOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
             (PxThemeEd.mid s r 12) 12 th.dim.fg)
   return out
 
-/-- The picker's painter in points: the card's OKLCH strips and the colour picker over them. -/
+/-- The painter of the picker, in points: the OKLCH strips of the card, and the color picker over
+them. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := stripOps s l ++ pickerOps s l
 
 /-- The named targets in points: `picker`, `picker.button:<OK|Cancel|Default>`, `picker.hue` and

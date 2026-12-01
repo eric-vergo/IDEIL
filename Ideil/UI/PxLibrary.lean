@@ -10,18 +10,21 @@ import Ideil.UI.VM.Types
 /-!
 # The Library tab in pixels
 
-The Library page (`Ideil.UI.Library`) drawn as VS Code draws its extension list: a 20 point
-heading with a dim subtitle, 15 point group headings, and per item a block with the title (13
-points) and its buttons on the first row (VS Code's 22 point buttons: the first one the primary
-`button` colours, the others secondary), then the authors, the licence and source, and the state
-in 12 point dim rows. The keyboard's selection is the item's block on `list.hoverBackground`
-with the focus border, its focused button outlined.
+The Library page (`Ideil.UI.Library`), drawn as VS Code draws its extension list:
 
-It is drawn over the cell page (`Library.draw` stays: the terminal's and the cells' rules). Each
-drawn row stands for its cell row (`cellAt?`) and each button for its cells
-(`Library.buttonCells`), so a press, the hand pointer and the keys keep the cell rules
-(`State.libraryMouse`). The buttons are named targets: `library:<id>:<label>`
-(`library:mil:Get`).
+* a 20 point heading with a dim subtitle, and 15 point group headings;
+* for each item, a block. Its first row has the title (13 points) and the buttons of the item. These
+  are the 22 point buttons of VS Code: the first one has the primary `button` colors, and the others
+  are secondary.
+* then the authors, the license and source, and the state, in 12 point dim rows.
+
+The selection of the keyboard is the block of the item on `list.hoverBackground`, with the focus
+border. Its focused button has an outline.
+
+The page is drawn over the cell page (`Library.draw` stays for the rules of the terminal and of the
+cells). Each drawn row stands for its cell row (`cellAt?`), and each button for its cells
+(`Library.buttonCells`). Thus a press, the hand pointer and the keys keep the cell rules
+(`State.libraryMouse`). The buttons are named targets: `library:<id>:<label>` (`library:mil:Get`).
 -/
 
 namespace Ideil.UI.PxLibrary
@@ -39,14 +42,15 @@ def rowH : Library.Row → Nat
 
 /-- A drawn row: its index in `Library.rows`, its box, the row. -/
 structure Placed where
-  /-- The row's index in `Library.rows`. -/
+  /-- The index of the row in `Library.rows`. -/
   j : Nat
-  /-- The row's box in points. -/
+  /-- The box of the row in points. -/
   box : PxRect
   /-- The row. -/
   row : Library.Row
 
-/-- The page's rectangle (the editor's gutter and text) in points, `none` when not shown. -/
+/-- The rectangle of the page (the gutter and text of the editor) in points, or `none` when it is
+not shown. -/
 def area? (s : State) (l : Layout := layout s) : Option PxRect := do
   if s.cur.kind != .library || s.overlay.isSome then none
   let p ← l.px
@@ -57,14 +61,18 @@ def area? (s : State) (l : Layout := layout s) : Option PxRect := do
   let bot := p.editor.y + p.editor.h - min (p.editor.y + p.editor.h) 1
   return ⟨x, y, right - min right x, bot - min bot y⟩
 
-/-- The heights the page scrolls over, row `j` from 0: `rowH`, the first row with the page's
-20 point top margin above it (the page scrolls as one, as the Welcome page). -/
+/-- The heights over which the page scrolls, for row `j` from 0. Each height is `rowH`, and the
+first row has the 20 point top margin of the page above it. The page scrolls as one, as the Welcome
+page does. -/
 def scrollH (rs : Array Library.Row) (j : Nat) : Nat :=
   rowH (rs.getD j .blank) + (if j == 0 then 20 else 0)
 
-/-- The page's slider (`ListSlider`) while its rows are taller than the page: the content is the
-rows' heights (`scrollH`), the position the heights of the rows above the first shown row and the
-points of it scrolled out (`Library.top`, `Library.subShown`); `none` when the page fits. -/
+/-- The slider of the page (`ListSlider`), when its rows are taller than the page. The value is
+`none` when the page fits.
+
+* The content is the heights of the rows (`scrollH`).
+* The position is the heights of the rows above the first shown row, and the points of that row
+  scrolled out (`Library.top`, `Library.subShown`). -/
 def slider? (s : State) (l : Layout := layout s) : Option ListSlider := do
   let r ← area? s l
   let rs := Library.rows s.library
@@ -77,11 +85,15 @@ def slider? (s : State) (l : Layout := layout s) : Option ListSlider := do
     content := content + h
   ListSlider.of? r content (above + Library.subShown s (Library.area l).h)
 
-/-- The rows from the cell page's first shown row, within the cell page's height (so every drawn
-row has its cell row), placed while their top is on the page: the last one in part, the first
-moved up by the points the page is scrolled by (`Library.subShown`). The page scrolls as one, as
-the Welcome page: the 20 point top margin is above the first row only and moves up with it. Rows
-wholly above the page are left out. -/
+/-- The rows from the first shown row of the cell page, inside the height of the cell page. Thus
+each drawn row has its cell row.
+
+* The rows are placed when their top is on the page. The last row can be shown in part.
+* The first row moves up by the points that the page is scrolled by (`Library.subShown`).
+* Rows that are fully above the page are left out.
+
+The page scrolls as one, as the Welcome page does. The 20 point top margin is above the first row
+only, and moves up with it. -/
 def placed (s : State) (r : PxRect) (l : Layout := layout s) : Array Placed := Id.run do
   let rs := Library.rows s.library
   let h := (Library.area l).h
@@ -100,8 +112,8 @@ def placed (s : State) (r : PxRect) (l : Layout := layout s) : Array Placed := I
     y := y + Int.ofNat rh
   return out
 
-/-- The buttons of item `it` on its title row's box `b`: each with its action and its box, right
-to left from the box's right edge, 22 points high, 6 apart. -/
+/-- The buttons of item `it` on the box `b` of its title row. Each has its action and its box, from
+right to left from the right edge of the box, 22 points high and 6 apart. -/
 def buttons (s : State) (it : LibraryItem) (b : PxRect) : Array (Library.Action × PxRect) :=
   Id.run do
   let m := s.uiMetrics
@@ -117,7 +129,7 @@ def buttons (s : State) (it : LibraryItem) (b : PxRect) : Array (Library.Action 
     x := x + bw + 6
   return out
 
-/-- The painter of the Library page in points; empty when the page is not shown. -/
+/-- The painter of the Library page, in points. Empty when the page is not shown. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some r := area? s l | return #[]
   let m := s.uiMetrics
@@ -177,8 +189,13 @@ def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   if let some sl := slider? s l then out := out ++ ListSlider.ops s sl .library r th.editor.bg
   return out
 
-/-- The cell a point on the page stands for: a button's cell over the button, an item's row's
-cell over its block, elsewhere on the page no cell. `none`: not the Library page. -/
+/-- The cell that a point on the page stands for:
+
+* over a button, the cell of the button;
+* over the block of an item, the cell of the row of the item;
+* in other places on the page, no cell.
+
+The value `none` means that this is not the Library page. -/
 def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (r? : Option PxRect := area? s l) :
     Option (Nat × Nat) := do
   let r ← r?
@@ -200,8 +217,8 @@ def cellAt? (s : State) (x y : Nat) (l : Layout := layout s) (r? : Option PxRect
     | _ => return (s.cols, s.rows)
   | none => return (s.cols, s.rows)
 
-/-- The named targets in points: every shown button, `library:<id>:<label>`, and `library.slider`
-(the thumb) and `library.slider.track` (the band) while the page scrolls. -/
+/-- The named targets in points: each shown button, `library:<id>:<label>`. When the page scrolls,
+also `library.slider` (the thumb) and `library.slider.track` (the band). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) := Id.run do
   let some r := area? s l | return #[]
   let mut out := #[]
