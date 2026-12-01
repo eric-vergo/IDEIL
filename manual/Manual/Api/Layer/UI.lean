@@ -473,7 +473,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Theme"}[`Ideil.UI.Theme`] — Theme
 * {ref "api-Ideil.UI.ThemeCheck"}[`Ideil.UI.ThemeCheck`] — The contrast check
 * {ref "api-Ideil.UI.ThemeCheck.Depth"}[`Ideil.UI.ThemeCheck.Depth`] — The contrast check at a
-  reduced colour depth, and the Check page's step
+  reduced color depth, and the step of the Check page
 * {ref "api-Ideil.UI.ThemeEditor"}[`Ideil.UI.ThemeEditor`] — The theme designer tab
 * {ref "api-Ideil.UI.ThemeEditor.Card"}[`Ideil.UI.ThemeEditor.Card`] — The theme designer's card
 * {ref "api-Ideil.UI.ThemeEditor.Check"}[`Ideil.UI.ThemeEditor.Check`] — The theme designer's Check
