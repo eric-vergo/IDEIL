@@ -309,12 +309,12 @@ def dirsOf (root : System.FilePath) (paths : Array System.FilePath) :
 end Git
 
 /-- What a status job answered. `ok = false` means that it is not a repository (or that git
-failed). `missing` means that IDEiL could not run the `git` program (git is then off for the
+failed). `missing` means that IDEiL cannot run the `git` program (git is then off for the
 session). `entries` are absolute. -/
 structure GitAnswer where
   /-- IDEiL read the status (a repository, and git ran). -/
   ok : Bool := false
-  /-- IDEiL could not run the `git` program. -/
+  /-- IDEiL cannot run the `git` program. -/
   missing : Bool := false
   /-- The branch (`""`: detached, or no header). -/
   branch : String := ""

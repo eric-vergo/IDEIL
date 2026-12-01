@@ -130,10 +130,10 @@ deriving Repr, BEq, Inhabited
 structure LibraryScan where
   /-- The items of the catalog. -/
   items : Array LibraryItem := #[]
-  /-- What was wrong with the catalog (the line of a row and why, or why IDEiL could not read it).
+  /-- What was wrong with the catalog (the line of a row and why, or why IDEiL cannot read it).
     -/
   errors : Array String := #[]
-  /-- What IDEiL could not read in the folder of the Library: the record of a download (its folder
+  /-- What IDEiL cannot read in the folder of the Library: the record of a download (its folder
 and why). -/
   folderErrors : Array String := #[]
   /-- The downloaded items. -/

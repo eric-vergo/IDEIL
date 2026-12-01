@@ -430,7 +430,7 @@ def contentsCached (s : State) (g : PxGeom) (h : HoverState) (width : Nat) : Flo
 opened in this frame), and kept in `State.hoverFlow`. Nothing is kept without a hover. Before the
 flow is laid out, `ensure` lays out each formula of the docstring into the formula cache
 (`State.texEnsure`). Thus the flow and its budget (`withinBudget`) find each formula there, and a
-formula is laid out one time, however often the hover is laid out again. -/
+formula is laid out one time, for any number of layouts of the hover. -/
 def prepareHoverFlow (s : State) (ensure : State → String → Bool → State := fun s _ _ => s) :
     State :=
   match s.hover?, (layout s).px with

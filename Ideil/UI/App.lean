@@ -18,8 +18,8 @@ import Ideil.UI.Panel
 The IO shell around the pure reducer. It does these steps: raw mode and alt screen, read events,
 `update`, render, diff, write. Each tick polls stdin and the pty of the terminal panel (the wake
 fds) for at most 100 ms. Then it makes one `read(2)` of the data that stdin has. The shell checks
-the window size and `Hooks.poll` once per tick. A lone Esc is sent on after 50 ms with no stdin
-input, so that a split `ESC [ A` is not cut. A `finally` restores the terminal.
+the window size and `Hooks.poll` one time for each tick. A lone Esc is sent on after 50 ms with no
+stdin input, so that a split `ESC [ A` is not cut. A `finally` restores the terminal.
 
 When raw mode is on, the shell asks the terminal for its colors (`Ideil.Term.ColorQuery`). Nothing
 is sent unless both ends are a terminal and no multiplexer is between them. Start-up does not wait
