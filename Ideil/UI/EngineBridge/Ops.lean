@@ -40,7 +40,7 @@ recorded next to it (`noteActive`), so a return sends exactly what the engine do
 workspace trust is taken back, all parts of the refused folders stop immediately (`stopRefused`).
 
 **No engine without its record.** Each engine that the bridge uses is the engine that `Guard.wrap`
-returned (`openOp`, the one place where an engine is created). Its record is next to it
+returned. `openOp` is the one place where an engine is created. Its record is next to it
 (`DocMember.guard`, `Shared.guard`). Whatever is given to it, and its shutdown, first drops what it
 said (`Guard.lean`). `release` and `releaseAll` shut down an engine. `releaseDoc` makes an engine
 let a document go, and `detach` makes it leave the front.
@@ -85,9 +85,9 @@ def stateTextLater (s : State) : IO String :=
 the start and clears `opError`. The task records an exception in `opError`. At its end, the task
 increments `opEpoch` and clears `opBusy`. The caller checks that no op is in flight.
 
-`onActive := false` is for an op that touches neither the active document nor its engine (the kept
-engine of a hidden tab gets the text of its tab). It is serialized as each op is, and it does not
-change `opEpoch`. Thus what was answered of the active document stays current. -/
+`onActive := false` is for an op that touches neither the active document nor its engine. An example
+is when the kept engine of a hidden tab gets the text of its tab. It is serialized as each op is,
+and it does not change `opEpoch`. Thus what was answered of the active document stays current. -/
 def runOp (br : Bridge) (act : Option Engine.Engine → IO Unit) (onActive : Bool := true) :
     IO Unit := do
   br.sh.opBusy.set true
@@ -123,8 +123,10 @@ def poolKey (kind : EngineKind) (abs : System.FilePath) (root? : Option System.F
 
 /-- The identity of document `path`, read from the disk now (`docIdentity`), kept in `Shared.keys`
 for `docKey`. It is called wherever the identity is used for a decision that outlives the moment:
-each hand-over of a text (`openOp`, `switchOp`), a save, a restart, a tab switch, and for each open
-tab on each round in which the tabs are held against the engines (`publish`). -/
+
+* each hand-over of a text (`openOp`, `switchOp`);
+* a save, a restart, a tab switch;
+* for each open tab, on each round in which the tabs are held against the engines (`publish`). -/
 def rekey (br : Bridge) (path : System.FilePath) : IO System.FilePath := do
   let abs ← Project.absolutize path
   let k : System.FilePath := ⟨← docIdentity abs⟩
@@ -149,9 +151,9 @@ def poolRoot (path : System.FilePath) : IO (Option System.FilePath) := do
   | none => return none
 
 /-- Records `text`, taken from the tab `uid` at its `EditorDoc.editGen` `gen`, as what the active
-engine holds (its pool member, `Shared.activeKey`, and nothing for an engine outside the pool). Each
-text given to the active engine is recorded in this way: the open, the debounced edit, the edit that
-goes with a restart, and the text sent on a return. -/
+engine holds. The record is in its pool member (`Shared.activeKey`), and there is none for an engine
+outside the pool. Each text given to the active engine is recorded in this way. This includes the
+open, the debounced edit, the edit with a restart, and the text sent on a return. -/
 def noteActive (br : Bridge) (text : String) (gen : Option Nat) (uid : Nat := 0) : IO Unit := do
   if let some k ← br.sh.activeKey.get then
     br.sh.pool.modify (·.modifyState k fun m =>
@@ -169,12 +171,12 @@ def detach (br : Bridge) : IO Unit := do
   br.sh.activeKey.set none
   br.sh.rev.modify (· + 1)
 
-/-- **The one way that an engine is shut down.** It runs on a background task (`background`: the
-orderly shutdown of a worker waits for its answer, and a failure is dropped), or immediately on the
-thread of the caller, where a failure goes to the caller. `e` is the engine that `Guard.wrap`
-returned. Thus its record says nothing from the moment that the shutdown is called (not from when it
-ended). The caller took the engine out of the pool and out of the active refs, or does so in the
-same op. -/
+/-- **The one way that an engine is shut down.** It runs on a background task (`background`), or
+immediately on the thread of the caller. On a background task, the orderly shutdown of a worker
+waits for its answer, and a failure is dropped. On the thread of the caller, a failure goes to the
+caller. `e` is the engine that `Guard.wrap` returned. Thus its record says nothing from the moment
+that the shutdown is called (not from when it ended). The caller took the engine out of the pool and
+out of the active refs, or does so in the same op. -/
 def release (_br : Bridge) (e : Engine.Engine) (background : Bool := true) : IO Unit := do
   if background then
     let _ ← IO.asTask (prio := .dedicated) (try e.shutdown catch _ => pure ())
@@ -191,9 +193,9 @@ def releaseAll (_br : Bridge) (engines : Array Engine.Engine) : IO Unit := do
   Engine.shutdownAll engines
 
 /-- Takes the member under `key` out of the pool, and shuts down its engine on a background task
-(`release`). The active refs are cleared when it is the active engine (`Shared.activeKey`, the key
-stored when it became active, never computed again from the path of its document). Nothing occurs
-when the pool has no such member. -/
+(`release`). The active refs are cleared when it is the active engine (`Shared.activeKey`). That key
+was stored when the engine became active, and is never computed again from the path of its document.
+Nothing occurs when the pool has no such member. -/
 def closeMember (br : Bridge) (key : String) : IO Unit := do
   let some m ← br.sh.pool.modifyGet (fun p => let (p', m?) := p.erase key; (m?, p')) | return
   if (← br.sh.activeKey.get) == some key then detach br
@@ -217,9 +219,9 @@ def closeOtherKinds (br : Bridge) (kind : EngineKind) (doc : String) : IO Unit :
 
 /-- Creates the engine (if necessary) and opens the document with `text`. A folder in restricted
 mode gets no engine. The refusal is the error of the op, and never a fallback to a different engine.
-A new engine of a pooled kind (`poolSharing`) joins the pool under the key of the document, and a
-member that it replaces is shut down. `gen` and `uid` are the `EditorDoc.editGen` of the tab that
-`text` was taken at, and the tab (`EditorDoc.uid`). -/
+A new engine of a pooled kind (`poolSharing`) joins the pool under the key of the document. A member
+that it replaces is shut down. `gen` and `uid` are the `EditorDoc.editGen` of the tab that `text`
+was taken at, and the tab (`EditorDoc.uid`). -/
 def openOp (br : Bridge) (kind : EngineKind) (path : System.FilePath) (text : String)
     (gen : Option Nat := none) (uid : Nat := 0) : Option Engine.Engine → IO Unit := fun eng? => do
   let abs ← Project.absolutize path
@@ -391,9 +393,12 @@ def new (cfg : Config) (path : System.FilePath) : IO Bridge := do
     trustDue := ← IO.mkRef true, settingsChanged := ← IO.mkRef #[] }
   return { cfg, sh, loc := ← IO.mkRef { path, kind := cfg.kind } }
 
-/-- A tab without an engine: read-only (go-to-definition targets), unreadable, a language without an
-engine (Markdown, TOML, …: the tab stays editable), or untitled (it gets an engine after it is
-saved). -/
+/-- A tab without an engine:
+
+* read-only (go-to-definition targets);
+* unreadable;
+* a language without an engine (Markdown, TOML, …: the tab stays editable);
+* untitled (it gets an engine after it is saved). -/
 def noEngineFor (s : State) : Bool :=
   s.readOnly || s.doc.loadError.isSome || !s.cur.lang.hasEngine || s.cur.isUntitled
 
@@ -557,9 +562,9 @@ def onRestart (br : Bridge) (s : State) : IO Unit := do
   -- the file the tab names is read from the disk again
   discard <| rekey br s.doc.path
 
-/-- `Hooks.onQuit`: ends the blueprint server and builds, waits at most 3 s for the op in flight,
-shuts down the engines (the active engine and each kept engine, side by side), and kills each
-process that the app started. -/
+/-- `Hooks.onQuit`: ends the blueprint server and builds, and waits at most 3 s for the op in
+flight. Then it shuts down the engines (the active engine and each kept engine, side by side). It
+kills each process that the app started. -/
 def onQuit (br : Bridge) : IO Unit := do
   -- every process the app started (the worker and the `lake` / `git` it runs),
   -- found now, while they are still our descendants, and killed after the shutdown

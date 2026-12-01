@@ -16,8 +16,8 @@ import Ideil.Engine.Pool
 
 The state of the engine bridge:
 
-* `Shared`: the refs that the background tasks write and the UI thread reads (the engine, the
-  document pool, the single-flight flags and the answers that the tasks leave);
+* `Shared`: the refs that the background tasks write and the UI thread reads. These are the engine,
+  the document pool, the single-flight flags and the answers of the tasks;
 * `Local`: the state that only the UI thread touches (the document that the engine follows, its
   versions and the schedule of requests);
 * `DocMember`: what the pool keeps next to the engine of each document;
@@ -26,12 +26,12 @@ The state of the engine bridge:
 
 ## Implementation notes
 
-Each background task (an op, or a goals, tokens, status, navigation or re-check request) runs with a
-`…Busy` flag set, so at most one of each kind is in flight. It leaves its answer in a `…Answer` ref
-with the op epoch (`Shared.opEpoch`) that it was asked at. `poll` takes the answer. It drops an
-answer that describes the text by position (semantic tokens, declaration status, goals, rename
-edits) when the epoch moved on, that is, when an edit, a restart or a tab switch occurred after it.
-Thus the answer is not applied to a text that it was not computed for.
+Each background task runs with a `…Busy` flag set, so at most one of each kind is in flight. A task
+is an op, or a goals, tokens, status, navigation or re-check request. It leaves its answer in a
+`…Answer` ref with the op epoch (`Shared.opEpoch`) that it was asked at. `poll` takes the answer. It
+drops an answer that describes the text by position (semantic tokens, declaration status, goals,
+rename edits) when the epoch moved on. The epoch moves on when an edit, a restart or a tab switch
+occurs. Thus the answer is not applied to a text that it was not computed for.
 -/
 
 namespace Ideil.UI
@@ -41,8 +41,9 @@ open Ideil.Core
 namespace EngineBridge
 
 /-- A blueprint build as the bridge started it. It has the fingerprint of the inputs that it builds
-from (recorded when it exits 0), and the page hashes of the site before it (to report the pages that
-it changed). `run? = none` means that no `vbp` ran (Blueprint: Build found the site up to date). -/
+from (recorded when it exits 0). It also has the page hashes of the site before it, to report the
+pages that it changed. `run? = none` means that no `vbp` ran (Blueprint: Build found the site up to
+date). -/
 structure BpRun where
   /-- The number of the build (`Shared.bpSeq` when it started, `BlueprintFinished.seq`). -/
   seq : Nat
@@ -255,8 +256,8 @@ structure Local where
   workersSent : Array Engine.Pool.Usage := #[]
   /-- When the pool's members were last checked against the open tabs (ms). -/
   lastUpkeepMs : Nat := 0
-  /-- When the statements of the tabs that are not the followed tab were last read from their
-  engines, and the paths of the tabs were last resolved (ms, `publish`). -/
+  /-- When the statements of the tabs that are not followed were last read from their engines, and
+  the tab paths last resolved (ms, `publish`). -/
   lastHoldMs : Nat := 0
   /-- When the path of the followed tab was last resolved again (ms, the status step of `poll`,
   every `Config.holdMs`). -/
@@ -277,9 +278,9 @@ structure Local where
   (`Guard.say`) when the engine itself stands behind them. -/
   said : DocVerdict := {}
   /-- The followed document is to be opened again, with its project looked up again (the reason is
-  for the message line). Its path leads to a different file than its engine holds, or the settings
-  of the project are not the ones that its engine was created for. The next poll with no op in
-  flight does this. -/
+  for the message line). Its path leads to a different file than its engine holds. Or the project
+  settings are not the ones that its engine was created for. The next poll with no op in flight does
+  this. -/
   reopen? : Option String := none
   /-- The user asked for the scheduled restart (Restart Engine). Lake is asked about the file again,
   whatever answer is cached for it, and a new engine is created with what Lake says. -/
@@ -287,9 +288,9 @@ structure Local where
   /-- The `EditorDoc.editGen` of the text last handed to the engine (`openDoc`, `update`, a
   restart, a return): the generation the engine's statements are about (`EngineUpdate.gen`). -/
   sentGen : Option Nat := none
-  /-- The op epoch at which the active engine last answered that the build products that its check
-  imported are the ones on disk (or that it does not track them). The document is `ready` only when
-  this is the current epoch. It is cleared when a build ends. -/
+  /-- The op epoch at which the active engine last confirmed the build products that its check
+  imported. It answered that they are the ones on disk, or that it does not track them. The document
+  is `ready` only when this is the current epoch. It is cleared when a build ends. -/
   inputsEpoch? : Option Nat := none
   /-- When the engines were last asked about their inputs (ms). -/
   lastInputsMs : Nat := 0
@@ -297,9 +298,13 @@ structure Local where
   engine that does not track them count as changed. -/
   inputsSweep : Bool := false
 
-/-- What the bridge keeps next to each engine of its document pool (`Shared.pool`): the kind and
-workspace that it was created for, its project, the text that it holds, and the view state of the
-document (`Local`) as it was when the tab was left, restored on the return. -/
+/-- What the bridge keeps next to each engine of its document pool (`Shared.pool`):
+
+* the kind and workspace that it was created for;
+* its project;
+* the text that it holds;
+* the view state of the document (`Local`) as it was when the tab was left, restored on the return.
+-/
 structure DocMember where
   /-- The engine's kind. -/
   kind : EngineKind
@@ -377,9 +382,9 @@ structure Shared where
   opSinceMs : IO.Ref Nat
   /-- The exception thrown by the last op (for example, the engine could not be created). -/
   opError : IO.Ref (Option String)
-  /-- Incremented after each op on the active document or its engine (not after the hand-over of the
-  text of a hidden tab to its kept engine). It is part of the goals key, so goals refresh after each
-  new version or restart. -/
+  /-- Incremented after each op on the active document or its engine. It is not incremented when the
+  text of a hidden tab goes to its kept engine. It is part of the goals key, so goals refresh after
+  each new version or restart. -/
   opEpoch : IO.Ref Nat
   /-- A goals request is in flight. -/
   goalsBusy : IO.Ref Bool
@@ -387,14 +392,15 @@ structure Shared where
   goalsAnswer : IO.Ref (Option (Nat × UIGoals))
   /-- A verified re-check is in flight. -/
   checkBusy : IO.Ref Bool
-  /-- The re-check in flight: its number (`startCheck` counts them in `checkCount`), the record of
-  the engine that it was asked of, the path of the document of that engine, and its pool key. A
-  re-check that is given up (`dropSilentCheck`: its engine gave no answer about its inputs and a
-  different tab is shown) leaves no answer, and its end frees nothing. -/
+  /-- The re-check in flight: its number (`startCheck` counts them in `checkCount`) and the record
+  of the engine that it was asked of. It also has the path of the document of that engine, and its
+  pool key. A re-check that is given up leaves no answer, and its end frees nothing.
+  `dropSilentCheck` gives it up when its engine gave no answer about its inputs and a different tab
+  is shown. -/
   checkOwner : IO.Ref (Option (Nat × Option (IO.Ref Guard) × System.FilePath × String))
   /-- How many re-checks were started (`checkOwner`). -/
   checkCount : IO.Ref Nat
-  /-- The label of the last finished check, taken by `poll`, with the path of the document that it
+  /-- The label of the last finished check, taken by `poll`. It has the path of the document that it
   checked and the op epoch that it ran at. A check that finishes after a tab switch is dropped. A
   check of an older epoch is not the verdict of the current version. -/
   checkAnswer : IO.Ref (Option (System.FilePath × Nat × String × CheckRun))
@@ -451,7 +457,7 @@ structure Shared where
   activeKey : IO.Ref (Option String)
   /-- The document key (`docKey`) of the absolute path of each open tab. It is computed one time,
   and kept when a tab holds the path. Thus the key of a member stays the same for the life of its
-  tab, also when the file is deleted, moved or renamed outside IDEiL. -/
+  tab. This is also true when the file is deleted, moved or renamed outside IDEiL. -/
   keys : IO.Ref (Std.HashMap String System.FilePath)
   /-- The projects (workspace roots) whose banner (`Engine.External.Limits.banner`) was shown in
   this run: one time for each project. -/
@@ -478,13 +484,16 @@ structure Shared where
   last read them at. -/
   rev : IO.Ref Nat
   /-- Workspace trust is to be asked again for each open tab (`publish`). It is set when it is
-  possible that trust changed: `onRestart`, the end of **Stop Trusting**, `onDocSwitched`, the end
-  of **Trust**, and the end of each change of a tab to a different path. -/
+  possible that trust changed:
+
+  * `onRestart`, the end of **Stop Trusting**;
+  * `onDocSwitched`, the end of **Trust**;
+  * the end of each change of a tab to a different path. -/
   trustDue : IO.Ref Bool
-  /-- The kept engines (pool keys, `""`: the engine in front) whose project settings were found to
-  be different from the ones that they were created for, by the last round of questions
-  (`startInputs`). Each has the number that it was created for (`Guard.tokenOf`). Thus an answer
-  about an engine that was replaced in that time can be told apart. -/
+  /-- The kept engines (pool keys, `""`: the engine in front) whose project settings changed after
+  they were created. The last round of questions (`startInputs`) found these changes. Each has the
+  number that it was created for (`Guard.tokenOf`). Thus an answer about an engine that was replaced
+  in that time can be told apart. -/
   settingsChanged : IO.Ref (Array (String × UInt64))
 
 /-- The engine bridge: its configuration, the refs it shares with its tasks and its UI-thread

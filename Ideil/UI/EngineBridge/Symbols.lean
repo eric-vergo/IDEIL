@@ -16,16 +16,16 @@ The side of the bridge for Go to Symbol in Workspace. `pollWsSymbols` starts the
 gets one answer, for the newest query.
 
 It runs on each tick of the UI thread (`Hooks.pollSymbols`, `pollWsTick`), not only in the engine
-poll, so a query starts in the tick of its key. A finished search wakes the frame loop
+poll. Thus a query starts in the tick of its key. A finished search wakes the frame loop
 (`answerWake`) after the loop is free for the next query. Thus its rows are drawn in the next frame.
 
 The search uses the index of the language server itself where the engine has one
-(`Engine.workspaceSymbols`: the `workspace/symbol` of the external engine, on the two external
-routes). Else it uses the `.ilean` files of the built modules (`Ideil.Project.WorkspaceSymbols`).
-These are read one time for each workspace and examined again when the picker opens. The live
-outlines of the open documents replace the declarations of their files. An engine whose server does
-not have the request answers with its message (`Engine.External.Limits.unavailable`), shown in the
-note row of the picker.
+(`Engine.workspaceSymbols`). This is the `workspace/symbol` of the external engine, on the two
+external routes. Else it uses the `.ilean` files of the built modules
+(`Ideil.Project.WorkspaceSymbols`). These are read one time for each workspace and examined again
+when the picker opens. The live outlines of the open documents replace the declarations of their
+files. An engine whose server does not have the request answers with its message
+(`Engine.External.Limits.unavailable`), shown in the note row of the picker.
 
 With `IDEIL_GUI_TRACE=1`, each answer logs a `wsy` line on stderr. It gives the load of the index
 (modules, declarations, ms) when this request read it, and the time and hits of the query.
