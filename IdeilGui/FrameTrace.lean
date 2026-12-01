@@ -15,8 +15,8 @@ during a window resize also log one with `IDEIL_GUI_LIVE_LOG=1`. The line has th
 * when the step of the frame started;
 * when the idle wait before it woke;
 * when the Lean side gave the frame to the backend, and when the backend returned;
-* the layout as drawn: the cell, the left x of the editor text, the width of the side bar card
-  and the width of the infoview. It also has the scroll position and the caret.
+* the layout as drawn. This is the cell, the left x of the editor text, the width of the side bar
+  card and the width of the infoview. It also has the scroll position and the caret.
 * the wheel events that the reducer got.
 
 The C side adds its own lines (`c/ideil_gui_trace.c`):
@@ -48,8 +48,8 @@ fi v=1 t=<return of an idle wait> ms=<its longest wait> woke=<1: an event ended 
 `why` lists what asked for the frame, comma-separated (`-`: nothing named):
 
 * the pacing flags (`due`, `fade`, `want`, `answer`);
-* the causes that the loop noted (`Ideil.UI.noteCause`): the kind of an event (`key`, `mouse`,
-  `resize`, `focus`, `close`, or `job` for the answer of a background job);
+* the causes that the loop noted (`Ideil.UI.noteCause`). A cause can be the kind of an event (`key`,
+  `mouse`, `resize`, `focus`, `close`, or `job` for the answer of a background job);
 * `engine:<fields>` (the fields that the update of an engine poll set, `EngineUpdate.tag`) or
   `goals`.
 
@@ -101,7 +101,7 @@ initialize liveOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1
 structure Pending where
   /-- The start of the step that draws the frame (ns). -/
   t0 : Nat := 0
-  /-- The wake of the last idle wait after the previous drawn frame (ns; 0: none). -/
+  /-- The wake of the last idle wait after the previous drawn frame (ns, or 0 for none). -/
   wake : Nat := 0
   /-- The events that the reducer got after the previous drawn frame. -/
   events : Nat := 0

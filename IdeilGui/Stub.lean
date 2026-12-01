@@ -16,8 +16,8 @@ frame makes. The input calls read what the test put in the refs of the record.
 
 ## Main definitions
 
-* `Rec`: the log and the refs that a test feeds (keys, events, mouse, clipboard, size, close
-  button, menu ids, panel answers, documents, web events, the pointer).
+* `Rec`: the log and the refs that a test feeds. The refs are keys, events, mouse, clipboard, size,
+  close button, menu ids, panel answers, documents, web events and the pointer.
 * `new`: a new record for a `cols × rows` window.
 * `backend`: the `Backend` over a record. `take`: the log until now, cleared.
 

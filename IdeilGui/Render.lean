@@ -37,9 +37,8 @@ The masks of a frame have a bound for any formulas:
 * a frame leaves a mask over `fillSyncPx` to a background task (at most `fillTasksMax` at the same
   time).
 
-A mask that is not filled yet draws nothing (the glyphs and rules of the formula are drawn), and
-`frame` answers that a different frame is wanted.
--/
+A mask that is not filled yet draws nothing, but the glyphs and rules of the formula are drawn. Then
+`frame` answers that a different frame is wanted. -/
 
 namespace IdeilGui
 
@@ -156,10 +155,10 @@ def plan (prev : Option Screen) (scr : Screen) : Array Op := Id.run do
       out := out.push (.cursor c r)
   return out
 
-/-- `scr` draws what `p` drew. These are the same: cells, cells outside the grid, decorations,
-images, chrome, tiles, caret and web views. The number of formulas is also the same (the masks of a
-formula follow its cells). This is not a cost of each frame. The loop asks only for a frame that
-background work alone asked for. -/
+/-- True if `scr` draws what `p` drew. That is, these are the same: cells, cells outside the grid,
+decorations, images, chrome, tiles, caret and web views. The number of formulas is also the same
+(the masks of a formula follow its cells). This is not a cost of each frame. The loop asks only for
+a frame that background work alone asked for. -/
 def sameScreen (p scr : Screen) : Bool :=
   (Screen.diff p scr).isEmpty && p.extra == scr.extra && p.decos == scr.decos &&
     p.images == scr.images && p.chrome == scr.chrome && p.tiles == scr.tiles &&
@@ -227,7 +226,7 @@ def subPointSample : Array ChromeOp :=
 test build installs its hook table in `main`, after the modules are initialized. -/
 initialize subPointSampleRef : IO.Ref (Option Bool) ← IO.mkRef none
 
-/-- The test hook `guiSubptSample` is `1` (`subPointSample`). It is read one time. -/
+/-- True if the test hook `guiSubptSample` is `1` (`subPointSample`). It is read one time. -/
 def subPointSampleOn : IO Bool := do
   if let some on ← subPointSampleRef.get then return on
   let on ← Ideil.Rt.TestHooks.flag .guiSubptSample
@@ -280,13 +279,13 @@ def fillMask (m : MaskSpec) : Option ByteArray := do
 /-- The masks of the formulas of `scr` (`MaskSpec`) that the backend possibly does not hold, filled
 and stored (`Backend.memPut`). These rules apply:
 
-* only the first `frameMasks` of them in `frameMaskBytes`, each at most
-  `Ideil.UI.TexMath.maskMaxPx` (`TexMath.fillable`; a larger one is not filled);
+* only the first `frameMasks` of them in `frameMaskBytes`, each at most `Ideil.UI.TexMath.maskMaxPx`
+  (`TexMath.fillable`), and a larger one is not filled;
 * a mask that the last frame drew counts as stored when the counts of the store are as that frame
   left them (`masksShown`);
-* a mask that the backend does not have is filled in the frame when it is at most `fillSyncPx`
-  pixels and the frame filled under `fillFramePx`. Else a background task fills it, and the first
-  frame after the task ends stores it.
+* the frame fills a mask that the backend does not have, if the mask is at most `fillSyncPx` pixels
+  and the frame filled under `fillFramePx`. Else a background task fills it, and the first frame
+  after the task ends stores it.
 * a path that does not parse stores nothing, and its op draws nothing.
 
 The result is `true` when a mask of the frame is not stored yet, so a different frame is wanted. -/

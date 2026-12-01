@@ -120,9 +120,9 @@ private partial def specGo (l : String) (m : Nat) : String :=
   | some k => (Char.ofNat (48 + m)).toString ++ k
   | none => ""
 
-/-- The key spec of the C side for a key label. It is one modifier character (`'0'` plus bit 0 Cmd,
-bit 1 Shift, bit 2 Option, bit 3 Control), then the characters of the key equivalent. `""` means no
-key equivalent.
+/-- The key spec of the C side for a key label. It is one modifier character, then the characters of
+the key equivalent. The modifier character is `'0'` plus bit 0 Cmd, bit 1 Shift, bit 2 Option and
+bit 3 Control. `""` means no key equivalent.
 
 `Ctrl-` counts as Cmd outside macOS (where `guiKeysFor` keeps it). On macOS, a `Ctrl-` that is left
 is the Control key (the `Ctrl--` of Go Back). The exception is a key that macOS owns

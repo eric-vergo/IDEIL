@@ -57,7 +57,7 @@ def fieldJs : String :=
   "var d=document,e=d.activeElement;\
     if(!e||e===d.body){var b=d.getElementById('ideil-find');e=b?b.querySelector('input'):null}"
 
-/-- A `web` verb stands for a press of the user in the page (`click`, `clicktext`). -/
+/-- True if a `web` verb stands for a press of the user in the page (`click`, `clicktext`). -/
 def pressVerb (verb : String) : Bool := verb == "click" || verb == "clicktext"
 
 /-- The JavaScript (or native `@verb`) of a `web` action. The result is `none` for an unknown verb.

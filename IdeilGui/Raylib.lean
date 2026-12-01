@@ -55,9 +55,9 @@ metrics.
 **Drawing.** The C side draws the cells into a persistent offscreen canvas (the texture that the
 diff of the renderer assumes). In `rlEnd`, it composes the canvas onto the window with the stored
 layers: the decorations, the images, the pixel chrome and the cursor. Colors are resolved here, in
-Lean, as `0xRRGGBBAA`. The palette of the theme (`IdeilGui.Palette`, `Backend.setPalette`) gives
-the default text and background, the clear color, the cursor, the decoration line and the 16 ANSI
-colors.
+Lean, as `0xRRGGBBAA`. The palette of the theme (`IdeilGui.Palette`, `Backend.setPalette`) gives the
+default text and background and the clear color. It also gives the cursor, the decoration line and
+the 16 ANSI colors.
 
 ## References
 
@@ -92,7 +92,7 @@ state only. -/
 @[extern "ideil_gui_cursor"] opaque rlCursor (col row : UInt32) : IO Unit
 /-- Ends the frame. It composes the canvas and the stored layers onto the window, and swaps. Then it
 waits until one refresh interval of the display of the window passed after the previous frame
-(`c/ideil_gui_pace.c`; the `EndDrawing` of raylib without its event poll). Main thread. -/
+(`c/ideil_gui_pace.c`). This is the `EndDrawing` of raylib without its event poll. Main thread. -/
 @[extern "ideil_gui_end"] opaque rlEnd : IO Unit
 /-- The event poll of the window (the `PollInputEvents` of raylib, `c/ideil_gui_pace.c`). The GLFW
 callbacks fill the key, button and scroll queues. AppKit dispatches the queued events (also to the
@@ -119,11 +119,11 @@ thread. -/
 /-- The application's appearance, light (Aqua) or dark (Dark Aqua), so the title bar follows the
 theme (`c/ideil_gui_idle.m`). Main thread. -/
 @[extern "ideil_gui_set_appearance"] opaque rlSetAppearance (light : Bool) : IO Unit
-/-- The appearance of the system is light (`c/ideil_gui_appear.c`: the `AppleInterfaceStyle` of the
-global preferences, read only). Any thread. -/
+/-- True if the appearance of the system is light (`c/ideil_gui_appear.c`: the `AppleInterfaceStyle`
+of the global preferences, read only). Any thread. -/
 @[extern "ideil_gui_system_light"] opaque rlSystemLight : IO Bool
-/-- The last frame met code points that no loaded font has (`c/ideil_gui_glyphs.c`). The next frame
-loads fallback fonts for them, so the loop draws one more frame. Reads C state only. -/
+/-- True if the last frame met code points that no loaded font has (`c/ideil_gui_glyphs.c`). The
+next frame loads fallback fonts for them, so the loop draws one more frame. Reads C state only. -/
 @[extern "ideil_gui_dyn_pending"] opaque rlDynPending : IO Bool
 /-- Rasterizes the code points of `cps` at the size of the editor into the glyph atlas, before their
 first draw (`c/ideil_gui_monotext.c`). -/
@@ -131,7 +131,8 @@ first draw (`c/ideil_gui_monotext.c`). -/
 /-- The key and character events after the last call, in arrival order, packed as `IdeilGui.Keys`
 decodes them (with the modifiers held now). Main thread. -/
 @[extern "ideil_gui_poll"] opaque rlPoll : IO (Array UInt32)
-/-- The close button of the window was pressed (the `WindowShouldClose` of raylib). Main thread. -/
+/-- True if the close button of the window was pressed (the `WindowShouldClose` of raylib). Main
+thread. -/
 @[extern "ideil_gui_should_close"] opaque rlShouldClose : IO Bool
 /-- The render size in device pixels (`c/ideil_gui_win.c`). The caller divides it by the cell size
 to get the grid. Main thread. -/
@@ -216,7 +217,7 @@ have, it is the font that the cascade of CoreText picks. The result is `0xFFFFFF
 it (`c/ideil_gui_pxplay.c`). Main thread. -/
 @[extern "ideil_gui_glyph_advance"] opaque rlGlyphAdvance (face cp : UInt32) : IO UInt32
 /-- Each canvas tile of `rlTiles` is drawn moved by (`dx`, `dy`) hundredths of a point. These are
-signed words, as `subWord` packs them (the test hook `guiTileShift`; `c/ideil_gui_tiles.c`). Sets C
+signed words, as `subWord` packs them (the test hook `guiTileShift`, `c/ideil_gui_tiles.c`). Sets C
 state only. -/
 @[extern "ideil_gui_tile_shift"] opaque rlTileShift (dx dy : UInt32) : IO Unit
 /-- Appends a text op: `text` in the UI font at (`x`, `y`) points (the line box's top-left), em
@@ -236,7 +237,7 @@ opaque rlPxImage (path : @& String) (x y w h kind color : UInt32) : IO Unit
 (`c/ideil_gui_imgmem.c`). -/
 @[extern "ideil_gui_image_mem_put"]
 opaque rlImageMemPut (key : @& String) (px : @& ByteArray) (w h pct : UInt32) : IO Unit
-/-- The image store holds `key`. -/
+/-- True if the image store holds `key`. -/
 @[extern "ideil_gui_image_mem_has"] opaque rlImageMemHas (key : @& String) : IO Bool
 /-- The masks that the image store holds, their bytes, and the masks evicted and refused after the
 start (four numbers). -/
@@ -322,8 +323,8 @@ Main thread. -/
 `IdeilGui.WebTest`) in tab `id`. The answer comes later as the event
 `evalr\t<id>\t<tag>\t<answer>`. Main thread. -/
 @[extern "ideil_gui_webview_query"] opaque rlWvQuery (id : UInt32) (tag js : @& String) : IO Unit
-/-- A test hook (the `c/ideil_gui_testhooks.c` of the test build; the stand-in of the product does
-nothing). In one call, it queues these items for tab `id`:
+/-- A test hook (the `c/ideil_gui_testhooks.c` of the test build). The stand-in of the product does
+nothing. In one call, it queues these items for tab `id`:
 
 * `n` lines that the script of a page can cause in bulk;
 * then a press in its page and a jump to `link`.
@@ -389,9 +390,9 @@ initialize bandPt : IO.Ref Nat ← IO.mkRef 0
 /-- The points that the composed layout adds to the cell grid (`Backend.setGrid`). It is `none`
 until the first composed frame. -/
 initialize gridExtra : IO.Ref (Option (Nat × Nat)) ← IO.mkRef none
-/-- The grid that a script asked for with `resize <cols> <rows>`, and the number of times that the
-window was sized for it after the layout last had that grid. It is `none` without one. It is also
-`none` after the script sizes the window in points. -/
+/-- The grid that a script asked for with `resize <cols> <rows>`, and a count. The count is the
+number of times that the window was sized for that grid after the layout last had it. It is `none`
+without one. It is also `none` after the script sizes the window in points. -/
 initialize scriptGrid : IO.Ref (Option (Nat × Nat × Nat)) ← IO.mkRef none
 /-- The targets file's last lines (the file is written only when they change). -/
 initialize targetsRef : IO.Ref (Array String) ← IO.mkRef #[]
@@ -420,8 +421,8 @@ def removeProcessFiles : IO Unit := do
   for p in [← targetsPath, ← geometryPath] do
     try IO.FS.removeFile p catch _ => pure ()
 
-/-- The palette of the theme (`IdeilGui.Palette.ofTheme`; `Palette.legacy` until the loop sets it).
--/
+/-- The palette of the theme (`IdeilGui.Palette.ofTheme`, or `Palette.legacy` until the loop sets
+it). -/
 initialize paletteRef : IO.Ref (Array UInt32) ← IO.mkRef Palette.legacy
 /-- The clear color (the editor background of the theme) and the color of the text cursor, both
 `0xRRGGBBAA` (`c/ideil_gui_win.c`). Main thread. -/
@@ -432,11 +433,11 @@ native title bar or in full screen (`c/ideil_gui_titlebar.m`). Main thread. -/
 /-- The controls of IDEiL in the title row (x y w h points for each rectangle). A press there goes
 to IDEiL. A press in a different place on the row drags the window. Main thread. -/
 @[extern "ideil_gui_title_nodrag"] opaque rlTitleNoDrag (rects : @& Array Nat) : IO Unit
-/-- The window is the key window. Main thread. -/
+/-- True if the window is the key window. Main thread. -/
 @[extern "ideil_gui_window_focused"] opaque rlWindowFocused : IO Bool
 
-/-- The window is drawn focused. This is `rlWindowFocused`, except in the test build. There, a
-scripted run (the `guiScript` hook) counts as focused, for repeatable shots. The `guiUnfocused`
+/-- True if the window is drawn focused. This is `rlWindowFocused`, except in the test build. There,
+a scripted run (the `guiScript` hook) counts as focused, for repeatable shots. The `guiUnfocused`
 hook asks for the inactive look (`Ideil.Rt.TestHooks`). -/
 def windowFocused : IO Bool := do
   if ← Ideil.Rt.TestHooks.flag .guiUnfocused then return false

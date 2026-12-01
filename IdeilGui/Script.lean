@@ -91,7 +91,8 @@ inductive Step
   | expect (ms : Nat) (key op pat : String)
   /-- Print probe `key`'s value on stderr. -/
   | probe (key : String)
-  /-- Runs `js` (`WebTest.action`; `label` is the text of the step) in the page of web tab `id`. -/
+  /-- Runs `js` (`WebTest.action`, with `label` as the text of the step) in the page of web tab
+  `id`. -/
   | web (id : Nat) (js label : String)
   /--  `web <id> flood <n> <link>`: queues items for web tab `id` in one call (`Driver.flood`).
   These are `n` lines that the script of a page can cause in bulk, then a press in its page and a
@@ -350,7 +351,7 @@ structure Driver where
   /-- Queues `n` bulk lines for web tab `id`, then a press and a jump to `link`. This is one call to
   the native web queue (the `ideil_gui_webview_flood` of the test build). -/
   flood : (id n : Nat) → (link : String) → IO Unit := fun _ _ _ => pure ()
-  /-- A failed `expect` exits the process (code 3) and does not throw (the real app). -/
+  /-- True if a failed `expect` exits the process (code 3) and does not throw (the real app). -/
   exitOnFail : Bool := false
   /-- Run before the process exits on a failed `expect` (the backend's per-process files). -/
   atExit : IO Unit := pure ()

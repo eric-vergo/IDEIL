@@ -81,7 +81,8 @@ structure Backend where
   endFrame : IO Unit
   /-- Keys after the last call, in the `Key` vocabulary of the terminal UI. -/
   pollEvents : IO (Array Key)
-  /-- The user clicked the close button of the window (edge-triggered: one time for each click). -/
+  /-- True if the user clicked the close button of the window (edge-triggered: one time for each
+  click). -/
   shouldClose : IO Bool
   /-- Current size in cells, `(cols, rows)`. -/
   size : IO (Nat × Nat)
@@ -139,8 +140,8 @@ structure Backend where
   /-- The native Open Folder (`folder`) or Open File panel, which starts in `startDir` (modal). The
   result is the chosen path, or `none` when canceled. -/
   pickPath : (folder : Bool) → (startDir : String) → IO (Option String) := fun _ _ => pure none
-  /-- Native dialogs exist. With `false`, IDEiL uses the path prompt of the reducer instead (raylib
-  with `IDEIL_GUI_NO_DIALOGS=1`, scripted runs). -/
+  /-- True if native dialogs exist. With `false`, IDEiL uses the path prompt of the reducer instead
+  (raylib with `IDEIL_GUI_NO_DIALOGS=1`, scripted runs). -/
   hasDialogs : IO Bool := pure false
   /-- The paths of the documents sent to the running app after the last call. They come from
   `open -a`, or a drop on the Dock or the Finder (the open-documents Apple Event). -/
@@ -221,7 +222,7 @@ structure Backend where
   clipPx : (x y w h : Nat) → IO Unit := fun _ _ _ _ => pure ()
   /-- End the innermost `clipPx`. -/
   unclipPx : IO Unit := pure ()
-  /-- The Codicons font was found. -/
+  /-- True if the Codicons font was found. -/
   iconsAvailable : IO Bool := pure false
   /-- The window size in points. -/
   windowPt : IO (Nat × Nat) := pure (0, 0)
@@ -233,8 +234,8 @@ structure Backend where
   /-- A scripted move put the pointer at this point. `pointerPt` answers it until a real pointer
   event comes, so the hover stays where the script moved it. -/
   setPointerPt : Option (Nat × Nat) → IO Unit := fun _ => pure ()
-  /-- The window moved or changed size under a still pointer that is now outside its content (no
-  motion event comes then). A read clears it. The hover point is dropped. -/
+  /-- True if the window moved or changed size under a still pointer that is now outside its content
+  (no motion event comes then). A read clears it. The hover point is dropped. -/
   pointerLeft : IO Bool := pure false
   /-- A `Color` with `alpha` as `0xRRGGBBAA` (`fg`: a text color, else a fill, for `.default`). It
   is in `IO` because raylib resolves `default` and the 16 colors through the palette of the theme.
@@ -248,8 +249,8 @@ structure Backend where
   /-- Where the cell tiles go among the chrome ops (`ChromeOp.tiles`): the ops before it are drawn
   under the tiles. -/
   chromeTilesMark : IO Unit := pure ()
-  /-- The canvas tile by tile (`Screen.tiles`: 6 numbers for each tile; empty: the full canvas at
-  the origin), kept until the next call. -/
+  /-- The canvas tile by tile (`Screen.tiles`: 6 numbers for each tile, or empty for the full canvas
+  at the origin), kept until the next call. -/
   setTiles : Array Nat → IO Unit := fun _ => pure ()
   /-- The text cursor at a window point this frame (instead of `drawCursor`'s cell). -/
   drawCursorPt : (x y : Nat) → IO Unit := fun _ _ => pure ()
@@ -261,20 +262,20 @@ structure Backend where
   /-- The lines of the named targets (`Ideil.UI.PxTargets.lines`), for `scripts/mac-drive.sh
   target`. The loop calls it only when `wantsTargets` says that a driver reads them. -/
   setTargets : Array String → IO Unit := fun _ => pure ()
-  /-- A driver reads the named targets. This is a scripted run of the test build
+  /-- True if a driver reads the named targets. This is a scripted run of the test build
   (`IdeilGui.Script.wrap` with steps). It is also an instance of the test build that takes
   in-process presses from outside (the `guiInject` hook, `scripts/mac-drive.sh`). When false, the
   loop does not force the lines of the hit map and does not call `setTargets`. Thus the product
   writes no targets file and uses no time on it. -/
   wantsTargets : IO Bool := pure false
   -- The title bar and the window.
-  /-- The left inset of the unified title bar for the traffic lights (points; 0: the native title
-  bar, or full screen). -/
+  /-- The left inset of the unified title bar for the traffic lights (points, or 0 for the native
+  title bar or full screen). -/
   titleInset : IO Nat := pure 0
   /-- The title row's controls (x y w h points each, flattened): presses there are IDEiL's,
   elsewhere on the row they drag the window. -/
   setTitleNoDrag : Array Nat → IO Unit := fun _ => pure ()
-  /-- The window is the key window (VS Code's shell turns `titleBar.inactiveBackground` when
+  /-- True if the window is the key window (VS Code's shell turns `titleBar.inactiveBackground` when
   not). -/
   windowFocused : IO Bool := pure true
   /-- Size the window to `w × h` points (a restored session's window). -/
@@ -322,8 +323,8 @@ structure Backend where
   pixels a point (a rendered formula's path mask, `Screen.formulas`). -/
   memPut : (key : String) → (px : ByteArray) → (w h dpi : Nat) → IO Unit := fun _ _ _ _ _ =>
     pure ()
-  /-- The backend holds the image `key`. It evicts the least recently used images when it goes past
-  its budget. -/
+  /-- True if the backend holds the image `key`. It evicts the least recently used images when it
+  goes past its budget. -/
   memHas : (key : String) → IO Bool := fun _ => pure false
   /-- The masks that the mask store holds, their bytes, and the masks evicted and refused after the
   start (`IdeilGui.MaskStore.Store.stats`). These are the `masks` of the probe. -/

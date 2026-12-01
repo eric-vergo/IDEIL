@@ -88,8 +88,8 @@ def evictFor (st : Store) (n : Nat) : (fuel : Nat) → Store
 
 /-- `st` after a put of `n` bytes under `key` (`px`: it has pixels). The put is refused (and
 counted) without pixels, over `maskMaxBytes`, or with a key over `keyMax` bytes. Else the old mask
-of that key is dropped, the least recently used ones are evicted until the mask fits both caps, and
-the mask is stored. -/
+of that key is dropped. Then the least recently used masks are evicted until the mask fits both
+caps, and the mask is stored. -/
 def put (st : Store) (key : String) (n : Nat) (px : Bool := true) : Store :=
   if !px || n > maskMaxBytes || key.utf8ByteSize > keyMax then { st with refused := st.refused + 1 }
   else
@@ -101,7 +101,7 @@ def put (st : Store) (key : String) (n : Nat) (px : Bool := true) : Store :=
     { st with ents := st.ents.insert key (n, st.tick + 1), bytes := st.bytes + n,
               tick := st.tick + 1 }
 
-/-- Mask `key` is held, and the store with its use noted when it is. -/
+/-- A flag that is true if mask `key` is held, and the store with its use noted when it is. -/
 def has (st : Store) (key : String) : Bool × Store :=
   match st.ents[key]? with
   | some (n, _) =>

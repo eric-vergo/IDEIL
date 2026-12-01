@@ -505,7 +505,7 @@ def readInput (b : Backend) (sh : Shell) : IO (Shell × Array Event) := do
   if ← b.shouldClose then evs := evs.push .closeRequest
   return ({ sh with lastMotion, deadGraveAt }, evs)
 
-/-- `th` is a light theme: its editor (active tab) background is bright. -/
+/-- True if `th` is a light theme: its editor (active tab) background is bright. -/
 def themeIsLight (th : Theme) : Bool :=
   match th.tabActiveBg with
   | .rgb r g b => r.toNat * 299 + g.toNat * 587 + b.toNat * 114 > 128000
@@ -534,18 +534,19 @@ deriving BEq, Repr
 
 /-- What `tickPlan` decides from. -/
 structure TickIn where
-  /-- Something drawn changed (`Shell.needFrame`). -/
+  /-- True if something drawn changed (`Shell.needFrame`). -/
   needFrame : Bool
-  /-- A timed change is due: a stacked toast expired, or the pointer rested for the tooltip. -/
+  /-- True if a timed change is due: a stacked toast expired, or the pointer rested for the tooltip.
+  -/
   due : Bool := false
-  /-- A frame was drawn before (`Shell.prev`). The first frame is always drawn. -/
+  /-- True if a frame was drawn before (`Shell.prev`). The first frame is always drawn. -/
   drawn : Bool := true
   /-- The backend wants a frame (`Backend.frameWanted`: fallback glyphs pending, a script). -/
   wanted : Bool := false
   /-- A scrollbar slider or the scrollbar of the tab strip fades out, or a smooth scroll eases. -/
   fading : Bool := false
-  /-- An engine answer changed what the infoview shows (`Shell.answerFrame`). It answers the move of
-  the user, so it is drawn immediately. -/
+  /-- True if an engine answer changed what the infoview shows (`Shell.answerFrame`). It answers the
+  move of the user, so it is drawn immediately. -/
   answer : Bool := false
   /-- The last frame left work that only a drawn frame finishes (`Shell.framePending`: the mask of a
   formula filled in the background). The screen comparison cannot see it. -/
@@ -585,9 +586,10 @@ def traceFlags (i : TickIn) : Array String :=
   #[("first", !i.drawn), ("due", i.due), ("fade", i.fading), ("want", i.wanted),
     ("answer", i.answer)].filterMap fun (n, b) => if b then some n else none
 
-/-- A frame that `i` asked for comes from background work alone. Thus it can stay undrawn when its
-screen is the one shown (`sameScreen`). The screen is the cells, the chrome and pixel ops, the
-images, the tiles, the cursor, the web views and the count of the formulas. These must all be true:
+/-- True if a frame that `i` asked for comes from background work alone. Such a frame can stay
+undrawn when its screen is the one shown (`sameScreen`). The screen is the cells, the chrome and
+pixel ops, the images, the tiles, the cursor, the web views and the count of the formulas. These
+must all be true:
 
 * a frame was drawn before;
 * nothing is due, fades, is wanted by the backend, answers a move, or is pending. Pending work is

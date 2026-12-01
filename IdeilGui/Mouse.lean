@@ -10,10 +10,10 @@ import Ideil.Term.Input
 `c/ideil_gui_input.c` (`ideil_gui_mouse`, fed in order by the GLFW hooks of `c/ideil_gui_mbtn.c`)
 packs each mouse event into three `UInt32`s:
 - `hdr`, with these bits:
-  - bits 0-2, the kind: 0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5 pointer moved,
-    6 wheel left, 7 wheel right (from the x-offset of the wheel). Kind 5 is delivered as `.drag`
-    with button `.none`, the motion event of the reducer, unless a button drag is in the same
-    batch.
+  - bits 0-2, the kind. The kinds are 0 press, 1 release, 2 drag, 3 wheel up, 4 wheel down, 5
+    pointer moved, 6 wheel left and 7 wheel right. Kinds 6 and 7 come from the x-offset of the
+    wheel. Kind 5 is delivered as `.drag` with button `.none`, the motion event of the reducer,
+    unless a button drag is in the same batch.
   - bits 3-4, the button (raylib numbering: 0 left, 1 right, 2 middle, 3 none);
   - bit 5 Shift, bit 6 Ctrl or Cmd, bit 7 Alt (Option);
   - bits 8-23, the size of a wheel event in hundredths of a step;
@@ -50,7 +50,7 @@ def buttonOf : UInt32 → MouseButton
 /-- Bit 25 of a horizontal wheel word: the same OS event as the vertical wheel word before it. -/
 def pairBit : UInt32 := 0x2000000
 
-/-- Word `i` is the horizontal half of a pair (`pairBit` after a vertical wheel word). -/
+/-- True if word `i` is the horizontal half of a pair (`pairBit` after a vertical wheel word). -/
 def pairedAt (words : Array UInt32) (i : Nat) : Bool :=
   let h := words[3 * i]!
   i > 0 && (h &&& 7 == 6 || h &&& 7 == 7) && h &&& pairBit != 0 &&
