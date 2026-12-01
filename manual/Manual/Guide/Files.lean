@@ -431,9 +431,9 @@ A save never writes over a file that IDEiL did not see. It writes only where the
 holds nothing, or holds the very file that the tab read or last saved. The very file has the same
 modification time, size and place on the disk. These cases are possible:
 
-* If the name of the first save of a new file is taken, IDEiL asks, as VS Code and the macOS save
-  panel do: "“made.lean” already exists. Do you want to replace it?". The dialog has
-  {menu}[Replace] and {menu}[Cancel], with Cancel selected. Cancel writes nothing, and the tab
+* If the name of the first save of a new file is taken, IDEiL asks a question. VS Code and the
+  macOS save panel ask the same question: "“made.lean” already exists. Do you want to replace
+  it?". The dialog has {menu}[Replace] and {menu}[Cancel], with Cancel selected. Cancel writes nothing, and the tab
   stays untitled. Replace writes there, and the tab takes the name. IDEiL has no native save
   panel. This question is its own, in the window and in the terminal.
 * If another file is at the path of a tab, the save asks {menu}[Overwrite], {menu}[Revert] or

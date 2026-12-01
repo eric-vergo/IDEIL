@@ -697,8 +697,8 @@ blueprint.
   Its formulas are typeset, its proof is below it, and its title is bold. IDEiL takes it from the
   first place that has one, in this order:
   1. a built Verso blueprint of the project
-  2. the TeX of a leanblueprint folder (the environment whose `\lean{…}` names the declaration;
-     each formula uses the `\newcommand` macros of the folder)
+  2. the TeX of a leanblueprint folder: the environment whose `\lean{…}` names the declaration.
+     Each formula uses the `\newcommand` macros of the folder.
   3. a LeanArchitect `@[blueprint (statement := /-- … -/)]` attribute on the declaration
   4. a docstring with math (`$…$`).
 - Under the statement, a line names that source and says that nothing compared it with the Lean

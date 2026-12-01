@@ -496,10 +496,11 @@ replay*:
 
 1. It loads the compiled modules.
 2. It exports the Lean declarations of the nodes of the site and the theorems that the headline
-   judges. The export includes each constant that they depend on, in the project, in its
-   dependencies (Mathlib included) and in the library of Lean itself.
-3. The two checkers of the project toolchain, `con-leche` and `con-ron`, each check all of the
-   export again, from its own built-in prelude.
+   judges. The export also includes each constant that these declarations depend on. Such a
+   constant can be in the project, in its dependencies (Mathlib included) or in the library of Lean
+   itself.
+3. The two checkers of the project toolchain are `con-leche` and `con-ron`. Each checker checks all
+   of the export again, from its own built-in prelude.
 
 A site says *proved*, and draws a check mark or a green fill, only for a declaration with these
 properties:

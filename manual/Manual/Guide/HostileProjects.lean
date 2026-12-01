@@ -129,14 +129,14 @@ tag := "hostile-checklist"
 Open the folder and select {menu}[Stay restricted]. Then examine these items:
 
 1. {file}`lakefile.lean` (or `lakefile.toml`). Anything other than `package`, `lean_lib`,
-   `lean_exe` and `require` lines runs when Lake reads it, for example `#eval`, `script`,
-   `post_update` or `run_io`. Also examine the packages that it `require`s, which are their own
+   `lean_exe` and `require` lines runs when Lake reads it. Examples are `#eval`, `script`,
+   `post_update` and `run_io`. Also examine the packages that it `require`s, which are their own
    code.
 2. The Lean files: `#eval`, `run_cmd`, `initialize`, `@[extern]`, `@[implemented_by]`, and all
    precompiled libraries in `.lake`.
 3. {file}`lean-toolchain`: the Lean version that it names (IDEiL never installs one).
-4. The `.git/config` and the hooks of the repository, if the folder came as an archive or a copy
-   and not as a fresh clone.
+4. The `.git/config` and the hooks of the repository. Examine them if the folder came as an
+   archive or a copy and not as a fresh clone.
 5. The scripts and TeX files of the blueprint folder, if there is one.
 
 Then trust the folder with {menu}[Trust…] in the banner or with {cmd}[Workspace: Manage Trust…].

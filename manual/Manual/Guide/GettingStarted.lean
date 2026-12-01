@@ -107,8 +107,8 @@ The build makes this window without control of Finder and without an open image.
 6. It compresses the image.
 7. It checks the result as supplied, attached read-only in the same scratch folder.
 
-Next to the image, the script writes `IDEiL-<version>-arm64.dmg.sha256`. Run `shasum -a 256 -c` on
-that file in the same folder to make sure that a copy is the one that was built.
+Next to the image, the script writes `IDEiL-<version>-arm64.dmg.sha256`. To make sure that a copy
+is the one that was built, run `shasum -a 256 -c` on that file in the same folder.
 
 # Open a Project
 %%%
@@ -224,7 +224,9 @@ The two copies have the same commands, menus and panes as the app, with {kbd}[Ct
 {kbd}[Cmd]. The `≡` button at the top left opens the menus. The mouse works in terminals that
 report it. Web pages, such as a blueprint or this manual, open in a small viewer window when you
 are at the Mac. Otherwise they open in your browser. `--engine supervised|embedded|external`
-selects the engine. {ref "tui"}[The Terminal Editor] lists the other options.
+selects the engine.
+
+{ref "tui"}[The Terminal Editor] lists the other options.
 
 # Where to Go Next
 %%%

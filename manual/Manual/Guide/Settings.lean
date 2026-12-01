@@ -16,7 +16,9 @@ htmlSplit := .never
 
 IDEiL has no settings dialog. IDEiL remembers by itself what you change in the window. These are
 the sizes of the panes, which panes are shown, the math preview and the rebuild of the blueprint on
-save. What you choose explicitly is a command. IDEiL keeps everything that it remembers in small
+save. What you choose explicitly is a command.
+
+IDEiL keeps everything that it remembers in small
 text files under `~/.config/ideil/`. You can read, edit, copy to another machine or delete these
 files. For a single run, {ref "environment"}[environment variables] override them.
 

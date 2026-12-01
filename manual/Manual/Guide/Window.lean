@@ -509,7 +509,9 @@ tag := "palette"
 %%%
 
 {kbd}[Cmd-Shift-P] (or {kbd}[F1]) opens the command palette. It lists every command by name, with
-its keys at the right. Type to filter the list. The letters that you type must appear in the name of
+its keys at the right.
+
+Type to filter the list. The letters that you type must appear in the name of
 the command in order. They do not have to be next to each other (`tgsb` finds
 {cmd}[View: Toggle Sidebar]). Matches at the start of words count most. {kbd}[Up] and {kbd}[Down]
 move the selection, and {kbd}[Enter] runs the command.
