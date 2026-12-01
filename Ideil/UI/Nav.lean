@@ -80,7 +80,8 @@ structure UILocation where
   selection : Pos × Pos
   /-- The module that defines the name, when it is not the current file. -/
   module? : Option String := none
-  /-- Outside the workspace (the toolchain, other projects): open it as read-only. -/
+  /-- True if the file is outside the workspace (the toolchain, other projects). Then IDEiL opens it
+  as read-only. -/
   readOnly : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -92,9 +93,10 @@ structure UIRefRow where
   pos : Pos
   /-- The text of the line. -/
   text : String
-  /-- The file changed after its build: it is possible that the position moved. -/
+  /-- True if the file changed after its build. Then it is possible that the position moved. -/
   stale : Bool := false
-  /-- Outside the own sources of the workspace (a package): open it as read-only. -/
+  /-- True if the file is outside the own sources of the workspace (a package). Then IDEiL opens it
+  as read-only. -/
   readOnly : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -103,7 +105,8 @@ modules. `indexed = false` means that the identifier was not found there. The ca
 module, a local variable or a constant of the toolchain. Then the other files are only counted by
 text. -/
 structure UIProjectRefs where
-  /-- IDEiL found the identifier in the built modules, and `rows` are all its uses there. -/
+  /-- True if IDEiL found the identifier in the built modules, and `rows` are all its uses there.
+  -/
   indexed : Bool := false
   /-- The full name of the identifier. -/
   name : String := ""

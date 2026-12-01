@@ -40,13 +40,13 @@ structure MarkdownView where
   /-- The formulas of the text at the last render with the math preview on: the TeX source, and
   `true` for display math. The GUI lays them out (`texWarm`). -/
   math : Array (String × Bool) := #[]
-  /-- The math preview was on at the last render (a change causes a new render). -/
+  /-- True if the math preview was on at the last render (a change causes a new render). -/
   mathOn : Bool := false
   /-- The `State.mathGen` of the last render (a newer one causes a new render when there are
   formulas). -/
   mathGen : Nat := 0
-  /-- The formulas of `math` are laid out in `State.texCache`. `prepareFrame` does this one time
-  after each render. -/
+  /-- True if the formulas of `math` are laid out in `State.texCache`. `prepareFrame` does this one
+  time after each render. -/
   texWarm : Bool := false
   /-- The rows wrapped at `width` (`Infoview.layoutLines rows width`), made one time for each
   render. The frames, the keys and the mouse read them (`RunMarkdown.layoutAt`) when `layFor` is
@@ -63,7 +63,7 @@ def DocKind.markdownSrc? : DocKind → Option System.FilePath
   | .markdown p => some p
   | _ => none
 
-/-- The tab is a Markdown preview. -/
+/-- True if the tab is a Markdown preview. -/
 def DocKind.isMarkdown (k : DocKind) : Bool := k.markdownSrc?.isSome
 
 end Ideil.UI

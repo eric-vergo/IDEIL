@@ -83,19 +83,19 @@ def cpCol (s : String) (b : Nat) : Nat := Id.run do
     if (byteAt s i) &&& 0xC0 != 0x80 then n := n + 1
   return n
 
-/-- Byte `b` is a space, a tab or a carriage return. -/
+/-- True if byte `b` is a space, a tab or a carriage return. -/
 @[inline] def isWsB (b : UInt8) : Bool := b == 32 || b == 9 || b == 13
 
-/-- ASCII byte `b` can continue an identifier (letters, digits, `_`, `'`, `!`, `?`). -/
+/-- True if ASCII byte `b` can continue an identifier (letters, digits, `_`, `'`, `!`, `?`). -/
 @[inline] def isAsciiIdRest (b : UInt8) : Bool :=
   (b ≥ 97 && b ≤ 122) || (b ≥ 65 && b ≤ 90) || (b ≥ 48 && b ≤ 57) || b == 95 || b == 39 ||
   b == 33 || b == 63
 
-/-- ASCII byte `b` can start an identifier (letters, `_`). -/
+/-- True if ASCII byte `b` can start an identifier (letters, `_`). -/
 @[inline] def isAsciiIdFirst (b : UInt8) : Bool :=
   (b ≥ 97 && b ≤ 122) || (b ≥ 65 && b ≤ 90) || b == 95
 
-/-- An identifier (component) starts at byte `i`. -/
+/-- True if an identifier (component) starts at byte `i`. -/
 def idStartAt (s : String) (i : Nat) : Bool :=
   let b := byteAt s i
   if b < 0x80 then isAsciiIdFirst b

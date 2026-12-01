@@ -196,9 +196,9 @@ code. A code line of a million characters takes some milliseconds. This limit is
 `bigLines` lines of usual length hold. -/
 def bigBytes : Nat := 500000
 
-/-- A Lean file of `lines` gets its syntactic outline and its merge from a task. This is so when it
-has more than `bigLines` lines, or more than `bigBytes` bytes. The byte count stops when it passes
-the limit, so it reads at most `bigLines` stored sizes. -/
+/-- True if a Lean file of `lines` gets its syntactic outline and its merge from a task. This is
+true when it has more than `bigLines` lines, or more than `bigBytes` bytes. The byte count stops
+when it passes the limit, so it reads at most `bigLines` stored sizes. -/
 def isBig (lines : Array String) : Bool := Id.run do
   if lines.size > bigLines then return true
   let mut n := 0

@@ -33,8 +33,8 @@ structure MenuDef where
   title : String
   /-- The command that the entry runs, or `none` for a separator. -/
   cmd : Option Command := none
-  /-- The entry is only in the `≡` menu of the terminal. The macOS app menu has Quit, and Redraw
-  Screen is a terminal command. -/
+  /-- True if the entry is only in the `≡` menu of the terminal. The macOS app menu has Quit, and
+  Redraw Screen is a terminal command. -/
   tuiOnly : Bool := false
 deriving Repr, BEq, Inhabited
 

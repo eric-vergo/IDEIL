@@ -173,7 +173,7 @@ private def closesFence (l : String) (c : Char) (k : Nat) : Bool :=
   let t := (trimS l).toList
   !t.isEmpty && t.all (· == c) && t.length ≥ k
 
-/-- `---`, `***`, `___` (spaces allowed). -/
+/-- True if `l` is a rule line: `---`, `***`, `___` (spaces allowed). -/
 private def isRuleLine (l : String) : Bool :=
   if leadSpaces l ≥ 4 then false else
   let t := (l.toList.filter (fun c => c != ' ' && c != '\t'))
@@ -209,7 +209,7 @@ private def markerKind (l : String) : Char :=
   | c :: _ => if c.isDigit then ((t.dropWhile Char.isDigit).headD '.') else c
   | [] => ' '
 
-/-- A GFM table delimiter row (`| --- | :-: |`). -/
+/-- True if `l` is a GFM table delimiter row (`| --- | :-: |`). -/
 private def isDelimRow (l : String) : Bool :=
   let t := trimS l
   t.contains '|' && t.contains '-' && t.toList.all fun c =>
@@ -390,7 +390,7 @@ and how the GUI draws it. -/
 structure MathInl where
   /-- The TeX source, without delimiters. -/
   tex : String
-  /-- Display math (`true`) or inline math. -/
+  /-- True if the math is display math, false if it is inline math. -/
   display : Bool
   /-- The source as written, delimiters included (a rejected formula shows it). -/
   src : String := ""
