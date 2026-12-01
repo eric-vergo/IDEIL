@@ -234,7 +234,7 @@ structure Run where
   child? : Option Ideil.Rt.IO.Child := none
   /-- The `Preview URL` after it is printed. -/
   url : IO.Ref (Option String)
-  /-- `cancel` was called (the waiter reports exit 130 and `cancelled`). -/
+  /-- True if `cancel` was called (the waiter reports exit 130 and `cancelled`). -/
   cancelled : IO.Ref Bool
 
 namespace Run
@@ -247,7 +247,7 @@ def snapshot (r : Run) : IO Snapshot := do
   return { lines := ← r.lines.get, exitCode? := code, elapsedMs := stop - r.startMs,
            url? := ← r.url.get }
 
-/-- The run is not finished (no exit code). -/
+/-- True if the run is not finished (no exit code). -/
 def running (r : Run) : IO Bool := return (← r.exitCode.get).isNone
 
 /-- A finished synthetic run that only shows `lines` (no process). -/
@@ -467,15 +467,15 @@ structure ResidentSession where
   /-- The request that the session serves now. Its run receives the lines of the session until its
 `done` line. -/
   current : IO.Ref (Option Run)
-  /-- The session printed `vbp resident: restart`. -/
+  /-- True if the session printed `vbp resident: restart`. -/
   restarting : IO.Ref Bool
-  /-- The process still runs. -/
+  /-- True if the process still runs. -/
   alive : IO.Ref Bool
   /-- When the session last served a request or a hint (`monoMs`): the idle timeout's clock. -/
   lastUse : IO.Ref Nat
   /-- This session's number (the idle watchdog stops only its own session). -/
   id : Nat
-  /-- Its stdin was closed. IDEiL closes it only one time. A second `close` of the number
+  /-- True if its stdin was closed. IDEiL closes it only one time. A second `close` of the number
   can hit the pipe of the next session, which uses the same number again. -/
   inClosed : IO.Ref Bool
   /-- The class it was started at (`buildQos`): the normal priority when a build the user started

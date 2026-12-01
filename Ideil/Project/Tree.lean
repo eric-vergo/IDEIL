@@ -55,13 +55,13 @@ def listEntries (dir : System.FilePath) : IO (Array (String × Bool)) := do
     out := out.push (n, d)
   return FileTree.sortEntries out
 
-/-- The real path `real` is the real path `rootReal` of the workspace, or is below it. This is a
-textual test on fully resolved paths, so `..` and links cannot occur in either
+/-- True if the real path `real` is the real path `rootReal` of the workspace, or is below it. This
+is a textual test on fully resolved paths, so `..` and links cannot occur in either
 (`Ideil.Core.Path.within`). -/
 def insideReal (rootReal real : String) : Bool := Ideil.Core.Path.within rootReal real
 
-/-- The real path `real`, inside the real path `rootReal` of the workspace, is in the `.git` folder
-of a repository there. That is, a component of `real` below `rootReal` is `.git`. IDEiL never
+/-- True if the real path `real`, inside the real path `rootReal` of the workspace, is in the `.git`
+folder of a repository there. That is, a component of `real` below `rootReal` is `.git`. IDEiL never
 lists, searches or rewrites the files of git itself through a link (`walkEntry`,
 `Search.replaceOnDisk`). A link into `.lake` (a package) is followed as any other. -/
 def underGit (rootReal real : String) : Bool :=
@@ -123,12 +123,14 @@ inductive WalkLinks where
 /-- The rules of one tree walk (`walkWith`). Whatever they say, an entry named `.git` is never
 entered, nothing outside the root is listed, a link cycle ends and the walk is bounded. -/
 structure WalkRules where
-  /-- The walk does not include entries with this name, and reads nothing about them. -/
+  /-- True for a name whose entries the walk does not include. The walk reads nothing about such
+  entries. -/
   skipName : String → Bool := fun _ => false
-  /-- The walk does not include entries by their path relative to the root and their kind (folder or
-  not). These are the rules of the ignore files, applied after the kind is known. -/
+  /-- True for an entry that the walk does not include. The test uses the path of the entry relative
+  to the root and its kind (folder or not). These are the rules of the ignore files, applied after
+  the kind is known. -/
   skip : String → Bool → Bool := fun _ _ => false
-  /-- Files listed, by name. -/
+  /-- True for the name of a file that the walk lists. -/
   keepFile : String → Bool := fun _ => true
   /-- What is done with symbolic links. -/
   links : WalkLinks := .inside
@@ -170,9 +172,9 @@ cycle, a link to an ancestor, and two links to one folder. A folder that the wal
 is not listed again under the path of a link.
 
 The walk never goes into an entry named `.git`. It lists nothing outside the root. The work is
-bounded by `r.entryCap` examined entries, in any spread over the folders. The walk stops and says
-so (the second component) in two cases: it gets to the bound, or a listing had more names than
-were left of it. -/
+bounded by `r.entryCap` examined entries, in any spread over the folders. The walk stops and says so
+(the second component) in two cases. One case is that it gets to the bound. The other case is that a
+listing had more names than were left of it. -/
 partial def walkWith (root : System.FilePath) (r : WalkRules := {}) :
     IO (Array String × Bool) := do
   let acc ← IO.mkRef (#[] : Array String)
@@ -295,8 +297,8 @@ def recentFile : IO (Option System.FilePath) := do
   if ← recentDisabled.get then return none
   return recentFileIn (← IO.getEnv "IDEIL_RECENT") (← ConfigDir.dir)
 
-/-- `p` is in a temporary directory (`$TMPDIR`, `/tmp`, `/private/tmp`, `/var/folders`). Such paths
-are test runs and scratch copies, and get no "recent" entry. -/
+/-- True if `p` is in a temporary directory (`$TMPDIR`, `/tmp`, `/private/tmp`, `/var/folders`).
+Such paths are test runs and scratch copies, and get no "recent" entry. -/
 def isTempPath (tmpdir : Option String) (p : System.FilePath) : Bool :=
   let s := p.toString
   -- the temporary directory itself too (a launch in `/tmp`)
@@ -390,7 +392,8 @@ def rootOfDir (d : System.FilePath) : IO System.FilePath := do
   | some w => return Ideil.Core.Path.normPath w.root
   | none => return abs
 
-/-- Where an Explorer delete goes, for an `IDEIL_TRASH` value `t`:
+/-- True if an Explorer delete goes to a Trash, for an `IDEIL_TRASH` value `t`. The delete goes to
+these places:
 
 * `<dir>` (tests): that directory;
 * `off` (the test harnesses, because the Trash of the user is under HOME): nowhere, deleted
@@ -447,11 +450,11 @@ def trashWith (t : Option String) (p : System.FilePath) : IO Unit := do
 /-- `trashWith` for the process environment's `IDEIL_TRASH`. -/
 def trash (p : System.FilePath) : IO Unit := do trashWith (← IO.getEnv "IDEIL_TRASH") p
 
-/-- Moves `p` to the Trash when there is one (`trashAvailableWith`; `t`: the `IDEIL_TRASH` value).
-Else it deletes `p` permanently with `Ideil.Rt.IO.removeAll`, which never follows a symbolic link
-out of it. The result is `true` when it went to a Trash. This is for callers that asked the user
-for either. The Delete of the Explorer asks again before a permanent delete when the Trash fails
-(`trashWith`). -/
+/-- Moves `p` to the Trash when there is one (`trashAvailableWith`, where `t` is the `IDEIL_TRASH`
+value). Else it deletes `p` permanently with `Ideil.Rt.IO.removeAll`, which never follows a symbolic
+link out of it. The result is `true` when it went to a Trash. This is for callers that asked the
+user for either. The Delete of the Explorer asks again before a permanent delete when the Trash
+fails (`trashWith`). -/
 def moveToTrashWith (t : Option String) (p : System.FilePath) : IO Bool := do
   if !(← trashAvailableWith t) then Ideil.Rt.IO.removeAll p; return false
   trashWith t p

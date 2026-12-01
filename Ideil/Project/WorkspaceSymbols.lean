@@ -57,7 +57,7 @@ def formatVersion : Nat :=
 /-- The bytes `"version":<formatVersion>}` an `.ilean` file of the known format ends with. -/
 def versionTail : ByteArray := s!"\"version\":{formatVersion}}".toUTF8
 
-/-- `b` ends with `t`. -/
+/-- True if `b` ends with `t`. -/
 def endsWithBytes (b t : ByteArray) : Bool := Id.run do
   if b.size < t.size then return false
   let o := b.size - t.size
@@ -65,7 +65,7 @@ def endsWithBytes (b t : ByteArray) : Bool := Id.run do
     if b[o + i]? != t[i]? then return false
   return true
 
-/-- `b` holds `t` at byte `i`. -/
+/-- True if `b` holds `t` at byte `i`. -/
 def bytesAt (b t : ByteArray) (i : Nat) : Bool := Id.run do
   if b.size < i + t.size then return false
   for k in [0:t.size] do

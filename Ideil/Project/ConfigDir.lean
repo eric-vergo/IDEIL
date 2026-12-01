@@ -27,7 +27,7 @@ first rule that applies gives the directory:
 
 The variable of each file still overrides its path (a path) or switches it off (`off`):
 
-**The per-file rules** (fixed by tests; do not make them the same):
+**The per-file rules** (tests fix them, and they must stay different):
 
 | File | Variable | `off` | empty value | other words |
 |---|---|---|---|---|

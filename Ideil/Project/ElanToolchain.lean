@@ -122,8 +122,8 @@ def releaseOf? (v : String) : Option ((Nat × Nat × Nat) × Bool) := do
   | [a, b, c] => return ((← a.toNat?, ← b.toNat?, ← c.toNat?), rc)
   | _ => none
 
-/-- Release `a` (numbers and release-candidate flag, as `releaseOf?`) comes before `b`. At equal
-numbers, the candidate comes first. -/
+/-- True if release `a` (numbers and release-candidate flag, as `releaseOf?`) comes before `b`. At
+equal numbers, the candidate comes first. -/
 def releaseLt (a b : (Nat × Nat × Nat) × Bool) : Bool :=
   let ((x1, y1, z1), r1) := a
   let ((x2, y2, z2), r2) := b

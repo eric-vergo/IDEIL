@@ -72,8 +72,8 @@ structure ModuleFile where
   package : String
 deriving Repr, Inhabited, BEq
 
-/-- The real path of `p` is inside the real path of `root`. Both are resolved now, and the result is
-`false` when one of them cannot be resolved. -/
+/-- True if the real path of `p` is inside the real path of `root`. Both are resolved now, and the
+result is `false` when one of them cannot be resolved. -/
 def insideRoot (root p : FilePath) : IO Bool := do
   -- (the test build's `trustHole` named `symbols` leaves this gate open)
   if ← Ideil.Rt.TestHooks.holeOpen "symbols" then return true
@@ -232,8 +232,8 @@ def declAt? (i : Server.Ilean) (line col : Nat) : Option Decl :=
 string of its compact form, quoted and escaped as the file writes it. -/
 def keyText (id : RefIdent) : String := (Json.str id.toJson.compress).compress
 
-/-- `hay` contains `pat` (the search of Horspool). The search skips bytes by the shift of the last
-byte of the window, so a long key reads only a fraction of the file. -/
+/-- True if `hay` contains `pat` (the search of Horspool). The search skips bytes by the shift of
+the last byte of the window, so a long key reads only a fraction of the file. -/
 def bytesContain (hay pat : ByteArray) : Bool := Id.run do
   let m := pat.size
   let n := hay.size

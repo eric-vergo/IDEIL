@@ -41,7 +41,7 @@ def parseBytes (b : ByteArray) : Except String Json :=
 
 namespace Pruned
 
-/-- `b` is JSON white space. -/
+/-- True if `b` is JSON white space. -/
 def isWs (b : UInt8) : Bool := b == 32 || b == 9 || b == 10 || b == 13
 
 /-- The first position at or after `i` in `t` that is not white space. -/

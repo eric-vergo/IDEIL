@@ -152,7 +152,8 @@ structure Plan where
   searchPath : Array FilePath
   deriving Inhabited
 
-/-- A module name belongs to Verso (a document genre: Verso, VersoManual, VersoBlueprint, …). -/
+/-- True if a module name belongs to Verso (a document genre: Verso, VersoManual, VersoBlueprint,
+…). -/
 def isVersoModule (m : Name) : Bool := (m.getRoot.toString (escape := false)).startsWith "Verso"
 
 /-- The modules whose imports reach a module that `seed` holds, through `mods`, and also the
@@ -460,9 +461,9 @@ structure Options where
 
 /-- The answer to `run`. -/
 structure Summary where
-  /-- The data is complete for the modules listed. -/
+  /-- True if the data is complete for the modules listed. -/
   ok : Bool
-  /-- Workspace trust refused the request (restricted mode). -/
+  /-- True if Workspace trust refused the request (restricted mode). -/
   refused : Bool := false
   /-- One line for the message line. -/
   message : String

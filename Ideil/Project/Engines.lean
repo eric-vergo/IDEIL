@@ -96,8 +96,8 @@ A file outside any workspace gets the plain behavior:
 
 namespace Ideil.Project
 
-/-- Which server the external engine runs for a workspace (`route`; see the list in the module
-docstring). -/
+/-- Which server the external engine runs for a workspace (`route`). The module docstring has the
+list. -/
 inductive Route where
   /-- The toolchain of IDEiL (4.36.0, or none named) gets the engines of IDEiL. The external engine
   runs the `lean` of IDEiL by full path (`ownLean`). -/
@@ -180,8 +180,8 @@ structure ProjectInfo where
   /-- The route of the external engine (`route`). It is `none` for the other engines and loose
   files. -/
   route? : Option Route := none
-  /-- The engine can load the plugins of Lake (`Engine.Embedded.hostsPlugins`). When it cannot, the
-  plugins of a late answer do not count. -/
+  /-- True if the engine can load the plugins of Lake (`Engine.Embedded.hostsPlugins`). When it
+  cannot, the plugins of a late answer do not count. -/
   hostsPlugins : Bool := true
   deriving Inhabited
 
@@ -367,8 +367,8 @@ worker, which loads the plugins of Lake, or the built-in `ideil-engine --serve`
 (`Engine.SharedRuntime.workerCommand`). The project is resolved here as in `createEmbedded`. The
 worker gets the result as arguments, so it never runs Lake itself.
 
-* `interp`: the worker shows `#eval` results through `Ideil.Rt.Interp` (the setting of the
-  editor; the CLI gives `false`).
+* `interp`: the worker shows `#eval` results through `Ideil.Rt.Interp` (the setting of the editor,
+  or `false` from the CLI).
 * `servePrecompiled?`: a later file of a project with precompiled libraries can start from the
   project record. The default is true only for a worker that cannot load plugins (see
   `startSetup`).

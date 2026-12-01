@@ -68,7 +68,8 @@ def moduleOfSource? (mods : Array Ilean.ModuleFile) (path : FilePath) :
     if src == path || (← real src) == want then return some m
   return none
 
-/-- `name` is `short` or ends with `.short` (a declaration named `short` inside namespaces). -/
+/-- True if `name` is `short` or ends with `.short` (a declaration named `short` inside namespaces).
+-/
 def nameEndsWith (name short : String) : Bool :=
   !short.isEmpty && (name == short || name.endsWith ("." ++ short))
 

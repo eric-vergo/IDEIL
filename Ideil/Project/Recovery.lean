@@ -78,8 +78,8 @@ def dirFrom (home temp : Option System.FilePath) : Option System.FilePath :=
 def fnv1a64 (s : String) : UInt64 :=
   s.toUTF8.foldl (fun h b => (h ^^^ b.toUInt64) * 0x100000001b3) 0xcbf29ce484222325
 
-/-- `c` is kept as it is in the readable part of the name of a copy: an ASCII letter or digit, `.`,
-`_` or `-`. -/
+/-- True if `c` is kept as it is in the readable part of the name of a copy: an ASCII letter or
+digit, `.`, `_` or `-`. -/
 def nameChar (c : Char) : Bool :=
   (c.isAlphanum && c.toNat < 128) || c == '.' || c == '_' || c == '-'
 
@@ -115,9 +115,9 @@ def userTempDir : IO (Option System.FilePath) := do
 /-- `c/ideil_errlog.c`: make `p` a private directory of this user (see `privateDir`). -/
 @[extern "ideil_private_dir"] private opaque privateDirRaw (p : @& String) (create : Bool) : IO Bool
 
-/-- `d` is a private directory of this user. IDEiL opens it, but does not follow a link at `d`. It
-makes sure that it is a directory owned by this user, and then sets its mode to 0700. With `create`,
-IDEiL first creates a missing `d` (mode 0700). -/
+/-- True if `d` is a private directory of this user. IDEiL opens it, but does not follow a link at
+`d`. It makes sure that it is a directory owned by this user, and then sets its mode to 0700. With
+`create`, IDEiL first creates a missing `d` (mode 0700). -/
 def privateDir (d : System.FilePath) (create : Bool := false) : IO Bool :=
   privateDirRaw d.toString create
 
@@ -139,8 +139,8 @@ def dir : IO (Option System.FilePath) := do
   let temp ← if home.isSome then pure none else tempDir
   return dirFrom home temp
 
-/-- `d` is the recovery directory in the per-user temporary folder (`tempDirIn` of `userTempDir`).
--/
+/-- True if `d` is the recovery directory in the per-user temporary folder (`tempDirIn` of
+`userTempDir`). -/
 def inTemp (d : System.FilePath) : IO Bool := do
   return (← userTempDir).map tempDirIn == some d
 
@@ -198,10 +198,10 @@ def writeChecked (rp : System.FilePath) (bytes : ByteArray) : IO Unit := do
   if let .error why := Ideil.UI.Backup.decode back then
     throw (IO.userError s!"the copy does not read back as a copy ({why})")
 
-/-- Copies can be written in the recovery directory `d` now. IDEiL creates `d` for this user when it
-is missing (`ensureDir`), then creates and removes a file in it. The result is `none` when copies
-can be written. Else it is the reason (a folder that cannot be written, a file at its name, a full
-disk). -/
+/-- Does a check that copies can be written in the recovery directory `d` now. IDEiL creates `d` for
+this user when it is missing (`ensureDir`), then creates and removes a file in it. The result is
+`none` when copies can be written. Else it is the reason (a folder that cannot be written, a file at
+its name, a full disk). -/
 def probe (d : System.FilePath) : IO (Option String) := do
   try
     ensureDir d
@@ -230,8 +230,8 @@ def scratchName (root : String) : String :=
 
 /-! ## Reading copies back -/
 
-/-- `n` names a copy in the recovery directory. It is not the temporary file of a write, and not a
-copy set aside because it cannot be read. -/
+/-- True if `n` names a copy in the recovery directory. Such a name is not the temporary file of a
+write, and not a copy set aside because it cannot be read. -/
 def isCopyName (n : String) : Bool :=
   !n.startsWith "." && !n.endsWith ".tmp" && !n.endsWith ".bad"
 
@@ -350,11 +350,11 @@ def orphan? (p : System.FilePath) : IO (Option Ideil.UI.Backup) := do
     | _ => return none
   catch _ => return none
 
-/-- The copies of the workspace root `root` (canonical; `""`: no folder) in the recovery directory
-of this process, ready to restore (`State.applyBackups`). Each comes with its file as it is on disk
-now. The result also has the refused copies (`readCopy`) set aside (`setAside`), with their
-reasons. Of a copy of a different root, IDEiL reads only the header (`readCopy` with the root).
-Thus a start does not read the texts of the copies of other workspaces.
+/-- The copies of the workspace root `root` (canonical, or `""` for no folder) in the recovery
+directory of this process, ready to restore (`State.applyBackups`). Each comes with its file as it
+is on disk now. The result also has the refused copies (`readCopy`) set aside (`setAside`), with
+their reasons. Of a copy of a different root, IDEiL reads only the header (`readCopy` with the
+root). Thus a start does not read the texts of the copies of other workspaces.
 
 A window without a folder (`root = ""`) also takes the file and untitled copies of roots that do
 not exist now (`orphan?`). VS Code also restores the backups of a folder that is gone in an empty

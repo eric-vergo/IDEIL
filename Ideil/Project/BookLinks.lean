@@ -63,7 +63,7 @@ def linkHtml (code : String) : String :=
   s!"<div class=\"{linkClass}\"><a href=\"{Scratch.linkPrefix}{Url.percentEncode code}\" " ++
   s!"title=\"Put this code into IDEiL's Scratchpad\">{linkLabel}</a></div>"
 
-/-- Does `b` hold the ASCII text `pat` at byte `i`? -/
+/-- True if `b` holds the ASCII text `pat` at byte `i`. -/
 def bytesAt (b : ByteArray) (i : Nat) (pat : String) : Bool := Id.run do
   let p := pat.toUTF8
   if i + p.size > b.size then return false

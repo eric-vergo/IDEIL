@@ -185,7 +185,7 @@ def skipLine (cs : Array Char) (i : Nat) : Nat := Id.run do
     j := j + 1
   return cs.size
 
-/-- `c` can be part of an identifier. -/
+/-- True if `c` can be part of an identifier. -/
 def identChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.' || c == '\'' || c == '!' ||
   c == '?'
 
@@ -281,8 +281,8 @@ def attrStatement? (src : String) : Option AttrStatement := Id.run do
 
 /-! ### Docstrings with math -/
 
-/-- A docstring has a formula: `$…$` or `$$…$$` with something in it, `\(…\)` or `\[…\]`. An escaped
-`\$` is not a delimiter. -/
+/-- True if a docstring has a formula: `$…$` or `$$…$$` with something in it, `\(…\)` or `\[…\]`. An
+escaped `\$` is not a delimiter. -/
 def docMath (doc : String) : Bool := Id.run do
   let cs := doc.toList.toArray
   let mut j := 0
@@ -409,7 +409,7 @@ def attrValue? (attrs name : String) : Option String := Id.run do
     else if n.isEmpty then j := j + 1
   return none
 
-/-- A link target is kept: a web or mail address without spaces or parentheses. -/
+/-- True if a link target is kept: a web or mail address without spaces or parentheses. -/
 def safeHref (h : String) : Bool :=
   let l := h.trimAscii.toString.toLower
   (l.startsWith "http://" || l.startsWith "https://" || l.startsWith "mailto:") &&

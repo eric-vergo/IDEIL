@@ -314,7 +314,7 @@ def layout (ws : Workspace) : IO (Array String × Array String) := do
 /-- The pseudo-chapter that stands for the Project Stats page in `Fingerprint.chapters`. -/
 def statsChapter : String := "Project Stats"
 
-/-- The site has the Project Stats page of the verso-blueprint fork. These must all be true:
+/-- True if the site has the Project Stats page of the verso-blueprint fork. These must all be true:
 
 * the VersoBlueprint of the project has the page (`Commands/Stats.lean`);
 * the generator does not turn it off (`statsPage := false`);
@@ -587,7 +587,7 @@ def forget (root : System.FilePath) : IO Unit := do
 def staleChapters (old new : Array (String × String)) : Array String :=
   new.filterMap fun (c, h) => if old.any (· == (c, h)) then none else some c
 
-/-- `a` is strictly newer than `b` (s, ns). -/
+/-- True if `a` is strictly newer than `b` (s, ns). -/
 def newer (a b : Nat × Nat) : Bool := a.1 > b.1 || (a.1 == b.1 && a.2 > b.2)
 
 /-- The verdict for fingerprint `fp`, site stamp `stamp` and record `rec?` (pure). -/
@@ -685,8 +685,8 @@ def changedPages (before after : Array (String × UInt64)) : Array String :=
 
 /-! ## Generator flags -/
 
-/-- The `vbp` of the VersoBlueprint of the project knows `option` (its `VbpMain.lean` names it). The
-VersoBlueprint is the git checkout, or a path package of the manifest or of
+/-- True if the `vbp` of the VersoBlueprint of the project knows `option` (its `VbpMain.lean` names
+it). The VersoBlueprint is the git checkout, or a path package of the manifest or of
 `.lake/package-overrides.json`. -/
 def vbpHasOption (ws : Workspace) (option : String) : IO Bool := do
   let manifest ← try Ideil.Rt.IO.readFile ws.manifest catch _ => pure ""

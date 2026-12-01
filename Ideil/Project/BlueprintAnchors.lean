@@ -105,7 +105,7 @@ def declsInPage (html : String) : Array (String × Array String) := Id.run do
     | none => out := out.push (id, names)
   return out
 
-/-- A page holds a dependency graph (the graph data script of verso-blueprint). -/
+/-- True if a page holds a dependency graph (the graph data script of verso-blueprint). -/
 def isGraphPage (html : String) : Bool :=
   (html.splitOn "class=\"bp-graph-data\"").length > 1
 
@@ -163,7 +163,7 @@ def pages (dir : System.FilePath) : IO (Array String) := do
     { keepFile := (·.endsWith ".html"), links := .files, cap := 200000, depthCap := 64 }
   return ps.qsort Ideil.Project.Tree.depthFirstLt
 
-/-- At least one page carries the anchors (a site built with the fork). -/
+/-- True if at least one page carries the anchors (a site built with the fork). -/
 def hasAnchors (dir : System.FilePath) (ps : Array String) : IO Bool := do
   for r in ps do
     if ((← readFile (dir / r)).splitOn "data-lean-decls=").length > 1 then return true
@@ -180,8 +180,8 @@ def findNode (dir : System.FilePath) (name : String) : IO (Option (String × Str
   -- upstream sites: the manifest
   try Ideil.Project.BlueprintManifest.findNode dir name catch _ => pure none
 
-/-- A page is the "Ready to Prove" page of the fork (`{blueprint_work_queue}`). Its list is a
-`class="bp_work_queue"` element. Each page has the class in its inline CSS, but never as an
+/-- True if a page is the "Ready to Prove" page of the fork (`{blueprint_work_queue}`). Its list is
+a `class="bp_work_queue"` element. Each page has the class in its inline CSS, but never as an
 attribute. -/
 def isReadyPage (html : String) : Bool :=
   (html.splitOn "class=\"bp_work_queue\"").length > 1 ||
@@ -199,15 +199,15 @@ def readyPage (dir : System.FilePath) : IO (Option String) := do
     if isReadyPage html then return some r
   return none
 
-/-- File `p` is inside directory `base`, both with their symbolic links resolved
+/-- True if file `p` is inside directory `base`, both with their symbolic links resolved
 (`ConfigDir.canonical`). Thus a link inside the project to a different place does not count. -/
 def within (base p : System.FilePath) : IO Bool := do
   let b ← Ideil.Project.ConfigDir.canonical base.toString
   let q ← Ideil.Project.ConfigDir.canonical p.toString
   return q.startsWith (Ideil.Core.Path.withSlash b)
 
-/-- `rel` is a `lean:source` path that IDEiL can open. It must be relative, have no `..` part, not
-start with `~`, have no backslash or NUL, and be a `.lean` file. -/
+/-- True if `rel` is a `lean:source` path that IDEiL can open. It must be relative, have no `..`
+part, not start with `~`, have no backslash or NUL, and be a `.lean` file. -/
 def sourceRelOk (rel : String) : Bool :=
   !rel.isEmpty && !rel.startsWith "/" && !rel.startsWith "~" && !rel.contains '\\' &&
     !rel.contains '\x00' && !(rel.splitOn "/").contains ".." && rel.endsWith ".lean"

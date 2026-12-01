@@ -97,7 +97,7 @@ rest.
 
 ## References
 
-* `docs/SECURITY.md` S-2 and S-3; `docs/design/site-server.md`.
+* `docs/SECURITY.md` S-2 and S-3, and `docs/design/site-server.md`.
 * `docs/design/site-server.md`: the content policy, measured directive by directive.
 -/
 
@@ -175,8 +175,8 @@ def originOk (port : Nat) (o : String) : Bool :=
   let o := o.toLower
   o == s!"http://127.0.0.1:{port}" || o == s!"http://localhost:{port}"
 
-/-- The server can answer `req` at all. The request must have a `Host` of this server, no foreign
-`Origin`, and no `Sec-Fetch-Site: cross-site`. -/
+/-- True if the server can answer `req` at all. The request must have a `Host` of this server, no
+foreign `Origin`, and no `Sec-Fetch-Site: cross-site`. -/
 def admitted (site : Site) (req : Request) : Bool :=
   req.host?.any (hostOk site.port) && req.origin?.all (originOk site.port) &&
     req.fetchSite?.all (·.toLower != "cross-site")
@@ -302,7 +302,7 @@ def contentPolicy (scriptHashes : List String := []) : String :=
 /-- The byte `b` in ASCII lower case. -/
 def lowerByte (b : UInt8) : UInt8 := if 65 ≤ b && b ≤ 90 then b + 32 else b
 
-/-- The ASCII lower-case bytes `p` occur in `bs` at `i`, with ASCII case ignored. -/
+/-- True if the ASCII lower-case bytes `p` occur in `bs` at `i`, with ASCII case ignored. -/
 def bytesAt (bs : ByteArray) (i : Nat) (p : ByteArray) : Bool := Id.run do
   if bs.size < i + p.size then return false
   for k in [0:p.size] do
@@ -348,9 +348,9 @@ character). -/
         go after fuel ((key, String.ofList v) :: acc)
       | _ => go rest fuel ((key, "") :: acc)
 
-/-- A script element with the attributes `attrs` holds script that a page runs inline. It has no
-`src`, and its `type` is absent, empty, `module`, `importmap` or a JavaScript type. A data block of
-a different type runs nothing, and has no hash. -/
+/-- True if a script element with the attributes `attrs` holds script that a page runs inline. It
+has no `src`, and its `type` is absent, empty, `module`, `importmap` or a JavaScript type. A data
+block of a different type runs nothing, and has no hash. -/
 def runsInline (attrs : List (String × String)) : Bool :=
   !(attrs.any (·.1 == "src")) &&
     match attrs.lookup "type" with
@@ -387,7 +387,7 @@ def hexBytes (h : String) : ByteArray := Id.run do
 def scriptHash (text : ByteArray) : String :=
   s!"'sha256-{Ideil.Term.Base64.encode (hexBytes (Ideil.Rt.sha256Bytes (normalizeNewlines text)))}'"
 
-/-- The byte `b` can follow the name of a tag: `>`, `/` or ASCII white space. -/
+/-- True if the byte `b` can follow the name of a tag: `>`, `/` or ASCII white space. -/
 def endsTagName (b : UInt8) : Bool := b == 62 || b == 47 || b == 32 || (9 ≤ b && b ≤ 13)
 
 /-- The first `i` in `[start, stop)` where the page `html`'s head ends: a `</head` or `<body` tag
@@ -497,9 +497,9 @@ def FS.disk : FS IO where
   stat p := do try return some (← Ideil.Rt.IO.stat p).kind catch _ => return none
   read := readBytes
 
-/-- The real path `p` is inside the real root `root` (the root itself included). The check is
-textual, on paths whose links are already resolved (`Ideil.Core.Path.within`). Thus `/site2` is not
-inside `/site`. -/
+/-- True if the real path `p` is inside the real root `root` (the root itself included). The check
+is textual, on paths whose links are already resolved (`Ideil.Core.Path.within`). Thus `/site2` is
+not inside `/site`. -/
 def inside (root p : System.FilePath) : Bool := Ideil.Core.Path.within root.toString p.toString
 
 /-- Where a path below the root lands, links resolved. -/

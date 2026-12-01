@@ -35,8 +35,8 @@ def read (dir : System.FilePath) : IO Ideil.UI.SiteMarks := do
     | some html => return Ideil.UI.SiteMarks.ofStatsPage (some html)
     | none => return unread
 
-/-- The Project Stats page of the site served from `dir` says that sources are different from the
-build that its kernel replay checked (`Ideil.UI.SiteMarks.sourcesChanged`). A page that is
+/-- True if the Project Stats page of the site served from `dir` says that sources are different
+from the build that its kernel replay checked (`Ideil.UI.SiteMarks.sourcesChanged`). A page that is
 missing, too large or cannot be read says nothing about it. -/
 def sourcesChanged (dir : System.FilePath) : IO Bool := do
   match ← (try Ideil.Rt.IO.readUser (statsPage dir) pageMax catch _ => pure (.refused .dir)) with

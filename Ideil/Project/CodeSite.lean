@@ -70,8 +70,8 @@ folder of the auto-blueprint for the project, `<AutoBlueprint.dir>/<projectDir>/
   * it has the two checkers of that installation, `con-leche` and `con-ron`, each check the
     export from its own built-in prelude.
 
-  This is the kernel replay behind the "proved" and the check marks of the site. Both checkers
-  must accept (`replayEnv`; `docs/design/site-kernel-replay.md`). The details are these:
+  This is the kernel replay behind the "proved" and the check marks of the site. Both checkers must
+  accept (`replayEnv`, `docs/design/site-kernel-replay.md`). The details are these:
   * the record of accepted exports stays in the cache folder;
   * the worker is the generator itself;
   * the time limit is inside the time limit of the generator;
@@ -154,8 +154,8 @@ def folderIn (cache root : FilePath) : IO FilePath := do
   let canon ← ConfigDir.canonical (← AutoBlueprint.projectRoot root).toString
   return AutoBlueprint.projectDir cache canon
 
-/-- The folder of the project in the auto-blueprint cache (`folderIn`; `none`: no cache directory).
--/
+/-- The folder of the project in the auto-blueprint cache (`folderIn`), or `none` when there is no
+cache directory. -/
 def folder? (root : FilePath) : IO (Option FilePath) := do
   match ← AutoBlueprint.dir with
   | some d => return some (← folderIn d root)
@@ -246,9 +246,9 @@ def currentGenerator (root : FilePath) : IO String := do
 
 /-- What `generate` answers. -/
 structure Result where
-  /-- The site was generated. -/
+  /-- True if the site was generated. -/
   ok : Bool
-  /-- Workspace trust refused it. -/
+  /-- True if Workspace trust refused it. -/
   refused : Bool := false
   /-- One line for the message line. -/
   message : String
@@ -380,7 +380,7 @@ def cancel (root : FilePath) : IO Unit := do
   let key := (← AutoBlueprint.projectRoot root).toString
   cancelled.modify fun a => if a.contains key then a else a.push key
 
-/-- A generation of the project at `root` was canceled after it started. -/
+/-- True if a generation of the project at `root` was canceled after it started. -/
 def isCancelled (root : FilePath) : IO Bool := do
   return (← cancelled.get).contains (← AutoBlueprint.projectRoot root).toString
 
@@ -659,7 +659,7 @@ def selfOwner : IO Owner := do
   let program := ((← IO.appPath).fileName).getD ""
   return { pid, started := (← startOf? pid).getD "", program }
 
-/-- The process that `o` names runs: a process with its id that started when it did. -/
+/-- True if the process that `o` names runs: a process with its id that started when it did. -/
 def Owner.alive (o : Owner) : IO Bool := do
   match ← startOf? o.pid with
   | some t => return t == o.started
@@ -834,9 +834,9 @@ def check (root : FilePath) (folder? : Option FilePath := none)
   if now != r.generator then return some .generatorChanged
   return none
 
-/-- The project at `root` has a Verso blueprint (`Ideil.Project.versoMarker?`). That is, it has a
-generator file at the root, or `VersoBlueprint` in its Lake manifest. A `blueprint/` folder alone
-is not one, because a LaTeX blueprint also has one. -/
+/-- True if the project at `root` has a Verso blueprint (`Ideil.Project.versoMarker?`). That is, it
+has a generator file at the root, or `VersoBlueprint` in its Lake manifest. A `blueprint/` folder
+alone is not one, because a LaTeX blueprint also has one. -/
 def versoBlueprint (root : FilePath) : IO Bool :=
   return (← versoMarker? root).isSome
 

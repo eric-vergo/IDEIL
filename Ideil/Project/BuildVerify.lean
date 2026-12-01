@@ -112,20 +112,20 @@ def srcName : String := "Contents/Resources/src"
 /-- The folders whose files BUILD-OUTPUTS.json does not list: the signature's own and the manual. -/
 def skipped : Array String := #["Contents/_CodeSignature", manualName]
 
-/-- `p` is a path that a manifest can name. It is relative, at most `maxPathBytes`, and has no
-empty, `.` or `..` part. It has no backslash, NUL or other control character. -/
+/-- True if `p` is a path that a manifest can name. Such a path is relative, at most `maxPathBytes`,
+and has no empty, `.` or `..` part. It has no backslash, NUL or other control character. -/
 def relOk (p : String) : Bool :=
   !p.isEmpty && p.utf8ByteSize ≤ maxPathBytes && !p.startsWith "/" &&
     !p.any (fun c => c == '\\' || c.toNat < 0x20 || c.toNat == 0x7f) &&
     (p.splitOn "/").all (fun s => !s.isEmpty && s != "." && s != "..")
 
-/-- `n` is a name that the terminal editor can have next to the app. It has only letters, digits,
-`.`, `_` and `-`, it is not `.` or `..`, and it has at most 64 characters. -/
+/-- True if `n` is a name that the terminal editor can have next to the app. Such a name has only
+letters, digits, `.`, `_` and `-`, it is not `.` or `..`, and it has at most 64 characters. -/
 def nameOk (n : String) : Bool :=
   !n.isEmpty && n.length ≤ 64 && n != "." && n != ".." &&
     n.all (fun c => c.isAlphanum || c == '.' || c == '_' || c == '-')
 
-/-- `s` is a sha256 as the manifests write it: 64 lowercase hex digits. -/
+/-- True if `s` is a sha256 as the manifests write it: 64 lowercase hex digits. -/
 def hexOk (s : String) : Bool :=
   s.length == 64 && s.all (fun c => c.isDigit || ('a' ≤ c && c ≤ 'f'))
 
@@ -185,7 +185,7 @@ structure Entry where
   sha256 : String
   /-- The size of its (normalized) bytes. -/
   bytes : Nat
-  /-- It is a Mach-O program (hashed after normalization). -/
+  /-- True if the file is a Mach-O program (hashed after normalization). -/
   macho : Bool
 deriving Repr, BEq, Inhabited
 
@@ -260,7 +260,7 @@ structure Inputs where
   sourceSha : String
   /-- The git commit the app was built from. -/
   commit : String
-  /-- Files of that commit were changed. -/
+  /-- True if files of that commit were changed. -/
   dirty : Bool
 deriving Repr, BEq, Inhabited
 
@@ -326,7 +326,7 @@ def u32 (b : ByteArray) (o : Nat) : Nat :=
   if o + 4 > b.size then 0 else
   b[o]!.toNat ||| (b[o + 1]!.toNat <<< 8) ||| (b[o + 2]!.toNat <<< 16) ||| (b[o + 3]!.toNat <<< 24)
 
-/-- `b` begins as a thin 64-bit Mach-O file (at least its 32-byte header). -/
+/-- True if `b` begins as a thin 64-bit Mach-O file (at least its 32-byte header). -/
 def isMacho (b : ByteArray) : Bool := b.size ≥ 32 && u32 b 0 == 0xFEEDFACF
 
 /-- The offsets of the `__LINKEDIT` segment's and `LC_CODE_SIGNATURE`'s load commands of a Mach-O
@@ -365,8 +365,8 @@ def find? (hay needle : ByteArray) (start : Nat := 0) : Option Nat :=
   let i := (Ideil.Rt.bytesFind hay needle start.toUSize).toNat
   if i + needle.size ≤ hay.size then some i else none
 
-/-- `needle` occurs in `hay` at index `i`. Each byte of `needle` is equal to the byte of `hay` that
-it is over. A byte after the end of `hay` is no match. -/
+/-- True if `needle` occurs in `hay` at index `i`. Each byte of `needle` is equal to the byte of
+`hay` that it is over. A byte after the end of `hay` is no match. -/
 def occursAt (hay needle : ByteArray) (i : Nat) : Bool :=
   (List.range needle.size).all fun j => hay[i + j]? == needle[j]?
 
@@ -547,7 +547,7 @@ initialize cancelled : IO.Ref (Array Nat) ← IO.mkRef #[]
 def cancel (run : Nat) : IO Unit :=
   cancelled.modify fun a => if a.contains run then a else a.push run
 
-/-- Check `run` was canceled. -/
+/-- True if check `run` was canceled. -/
 def isCancelled (run : Nat) : IO Bool := return (← cancelled.get).contains run
 
 /-- The group a path of BUILD-OUTPUTS.json belongs to: 0 source, 1 build record, 2 programs,

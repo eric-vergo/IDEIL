@@ -62,9 +62,9 @@ def challengeLimit : Nat := 64
 /-- The longest challenge name (rule L3). -/
 def nameCharLimit : Nat := 64
 
-/-- `name` is the name of a challenge by the rule L3 of the fork. It is an ASCII capital letter,
-then ASCII letters and digits, at most `nameCharLimit` characters. Thus `Comparator.<Name>` is a
-module name without escapes. -/
+/-- True if `name` is the name of a challenge by the rule L3 of the fork. Such a name is an ASCII
+capital letter, then ASCII letters and digits, at most `nameCharLimit` characters. Thus
+`Comparator.<Name>` is a module name without escapes. -/
 def isChallengeName (name : String) : Bool :=
   match name.toList with
   | c :: rest =>
@@ -103,7 +103,8 @@ def solutionFile (c : Challenge) (root : FilePath) : FilePath := c.dir root / so
 
 end Challenge
 
-/-- `p` is a regular file or a real folder (`dir`), by `lstat`. A symbolic link is neither. -/
+/-- True if `p` is a regular file or a real folder (`dir`), by `lstat`. A symbolic link is neither.
+-/
 def isKind (p : FilePath) (dir : Bool) : IO Bool := do
   match ← (try some <$> Ideil.Rt.IO.lstat p catch _ => pure none) with
   | some st => return if dir then st.kind == .dir else st.kind == .file
@@ -138,9 +139,9 @@ def legacy? (root : FilePath) : IO (Option String) := do
       return some rel
   return none
 
-/-- The project at `root` has Comparator files that the generator checks: a `Comparator` entry or a
-`comparator.json` at the root. A project with neither has no challenge, and the layout check of
-the generator has nothing to say about it. -/
+/-- True if the project at `root` has Comparator files that the generator checks: a `Comparator`
+entry or a `comparator.json` at the root. A project with neither has no challenge, and the layout
+check of the generator has nothing to say about it. -/
 def present (root : FilePath) : IO Bool := do
   for rel in [folder, configFile] do
     if (← try some <$> Ideil.Rt.IO.lstat (root / rel) catch _ => pure none).isSome then

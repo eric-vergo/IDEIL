@@ -145,7 +145,7 @@ structure Occurrence where
   range : Lsp.Range
   /-- The constant. -/
   name : Name
-  /-- The occurrence is the constant's own declaration (its name where it is declared). -/
+  /-- True if the occurrence is the constant's own declaration (its name where it is declared). -/
   isDef : Bool := false
   deriving ToJson, FromJson, BEq, Inhabited, Repr
 
@@ -175,7 +175,7 @@ structure Node where
   display : Name
   /-- `theorem`, `def`, `instance`, `structure`, `class`, `inductive`, `axiom` or `opaque`. -/
   kind : String
-  /-- Declared `private`. -/
+  /-- True if the constant is declared `private`. -/
   isPrivate : Bool := false
   /-- The whole declaration in its source file. -/
   range : Option Lsp.Range := none
@@ -272,7 +272,7 @@ def kindOf (env : Environment) (n : Name) : ConstantInfo → Option String
 def lspRange (r : DeclarationRange) : Lsp.Range :=
   ⟨⟨r.pos.line - 1, r.charUtf16⟩, ⟨r.endPos.line - 1, r.endCharUtf16⟩⟩
 
-/-- Constant `n` of an own module is a declaration (see the module docstring). -/
+/-- True if constant `n` of an own module is a declaration (see the module docstring). -/
 def isNodeName (n : Name) (ci : ConstantInfo) : CoreM Bool := do
   let env ← getEnv
   if (userName n).isInternalDetail then return false
@@ -289,7 +289,7 @@ structure Walk where
   nodes : NameSet := {}
   /-- Constants of other packages reached. -/
   ext : NameSet := {}
-  /-- `sorryAx` reached. -/
+  /-- True if `sorryAx` is reached. -/
   hasSorry : Bool := false
   deriving Inhabited
 
@@ -428,11 +428,11 @@ def shortDoc (doc : String) : String :=
   let kept := if paras.length > 1 then "\n\n".intercalate paras.dropLast else head
   kept ++ " …"
 
-/-- Position `a` comes before `b` or is `b` (both LSP). -/
+/-- True if position `a` comes before `b` or is `b` (both LSP). -/
 def posLE (a b : Lsp.Position) : Bool :=
   a.line < b.line || (a.line == b.line && a.character ≤ b.character)
 
-/-- Position `p` is inside `r` (both LSP). -/
+/-- True if position `p` is inside `r` (both LSP). -/
 def rangeContains (r : Lsp.Range) (p : Lsp.Position) : Bool :=
   posLE r.start p && posLE p r.end
 

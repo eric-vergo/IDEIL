@@ -93,7 +93,7 @@ def stripComments (text : String) : String := Id.run do
     prevBackslash := c == '\\' && !prevBackslash
   return out
 
-/-- `c` is a TeX letter (command names are runs of them). -/
+/-- True if `c` is a TeX letter (command names are runs of them). -/
 def isLetter (c : Char) : Bool := c.isAlpha || c == '@'
 
 /-- The command name after the backslash at `i`, and the index after it. The name is a run of
@@ -191,7 +191,7 @@ def optAt (t : Src) (i : Nat) : Option String × Nat :=
   | some (x, j) => (some x, j)
   | none => (none, i)
 
-/-- `cs` holds `pat` at `i`. -/
+/-- True if `cs` holds `pat` at `i`. -/
 def hasAt (cs : Array Char) (i : Nat) (pat : String) : Bool := Id.run do
   let ps := pat.toList.toArray
   if i + ps.size > cs.size then return false
@@ -473,8 +473,8 @@ def symbolOf? : String → Option String
   | "{" => some "{" | "}" => some "}" | "textbackslash" => some "\\"
   | _ => none
 
-/-- A link target is kept. It is a web or mail address with no spaces. It also has no characters
-that end a target or start a formula, a code span or an escape. -/
+/-- True if a link target is kept. Such a target is a web or mail address with no spaces. It also
+has no characters that end a target or start a formula, a code span or an escape. -/
 def safeUrl (url : String) : Bool :=
   let l := url.toLower
   (l.startsWith "http://" || l.startsWith "https://" || l.startsWith "mailto:") &&
@@ -491,11 +491,11 @@ structure Out where
   text : String := ""
   /-- Its length in characters. -/
   chars : Nat := 0
-  /-- There are only spaces after the last line break (or the start). -/
+  /-- True if there are only spaces after the last line break (or the start). -/
   atLineStart : Bool := true
-  /-- There are only spaces and at least one digit after the last line break. -/
+  /-- True if there are only spaces and at least one digit after the last line break. -/
   digitsOnly : Bool := false
-  /-- The conversion stopped at `maxChars`. -/
+  /-- True if the conversion stopped at `maxChars`. -/
   full : Bool := false
 
 /-- `o` with `s` added, unless it is full. If `o` ends with `$` and `s` starts with one, a space
@@ -524,7 +524,7 @@ def Out.math (o : Out) (m : String) (display : Bool) : Out :=
   let m := if trailing % 2 == 1 then m ++ " " else m
   if display then o.add s!" $${m}$$ " else o.add s!"${m}$"
 
-/-- The Markdown ends a paragraph or is empty (a list or a display can start). -/
+/-- True if the Markdown ends a paragraph or is empty (a list or a display can start). -/
 def Out.atBreak (o : Out) : Bool := o.text.isEmpty || o.text.endsWith "\n\n"
 
 /-- `o` with a paragraph break unless it has one. -/

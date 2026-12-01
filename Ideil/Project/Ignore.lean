@@ -27,12 +27,12 @@ namespace Ideil.Project.Ignore
 structure Rule where
   /-- The pattern's `/`-separated components, without a leading `/`, `**/` or trailing `/`. -/
   parts : List String
-  /-- A `!` rule: it re-includes what an earlier rule ignored. -/
+  /-- True if the rule is a `!` rule: it re-includes what an earlier rule ignored. -/
   negate : Bool := false
-  /-- The pattern ended in `/`: it matches directories only. -/
+  /-- True if the pattern ended in `/`: it matches directories only. -/
   dirOnly : Bool := false
-  /-- The pattern matches from the root (it had a `/` before its end and no `**/` at the start).
-  Else it matches a name at any depth. -/
+  /-- True if the pattern matches from the root (it had a `/` before its end and no `**/` at the
+  start). Else it matches a name at any depth. -/
   anchored : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -49,8 +49,8 @@ takes time exponential in the number of stars. `globNameRef` is the plain recurs
 that `globName` replaces. It is kept with explicit fuel as the reference that the tests (and
 proofs) compare against. -/
 
-/-- Pattern character `q` consumes character `c` and does not stay (`?`, or itself). A `*` never
-does, because it stays (see `globStep`). -/
+/-- True if pattern character `q` consumes character `c` and does not stay (`?`, or itself). A `*`
+never does, because it stays (see `globStep`). -/
 def globOne (q c : Char) : Bool :=
   q == '?' || (q != '*' && q == c)
 
@@ -83,8 +83,8 @@ def globFixed : List Char → List Char → Bool
   | [], [] => true
   | _, _ => false
 
-/-- The name can match, as far as the last character of the pattern tells. A last character other
-than `*` and `?` must be the last character of the name. This is a quick refusal only, and
+/-- True if the name can match, as far as the last character of the pattern tells. A last character
+other than `*` and `?` must be the last character of the name. This is a quick refusal only, and
 `globName` decides the rest. -/
 def globLastOk (p s : List Char) : Bool :=
   match p.getLast? with
@@ -132,7 +132,7 @@ def parse (text : String) : Array Rule := Id.run do
     out := out.push { parts, negate, dirOnly, anchored }
   return out
 
-/-- Rule `r` matches the path `rel` (components) of a file or directory. -/
+/-- True if rule `r` matches the path `rel` (components) of a file or directory. -/
 def Rule.matches (r : Rule) (rel : List String) (isDir : Bool) : Bool :=
   if r.dirOnly && !isDir then false else
   let m (ps cs : List String) : Bool :=
@@ -142,7 +142,7 @@ def Rule.matches (r : Rule) (rel : List String) (isDir : Bool) : Bool :=
     -- a name pattern (or a `**/a/b` tail): a suffix of the path
     rel.length ≥ r.parts.length && m r.parts (rel.drop (rel.length - r.parts.length))
 
-/-- `rules` ignore `rel` (`a/b/c`, relative to the root). The last match wins. -/
+/-- True if `rules` ignore `rel` (`a/b/c`, relative to the root). The last match wins. -/
 def ignored (rules : Array Rule) (rel : String) (isDir : Bool) : Bool :=
   let cs := (rel.splitOn "/").filter (!·.isEmpty)
   rules.foldl (init := false) fun acc r => if r.matches cs isDir then !r.negate else acc

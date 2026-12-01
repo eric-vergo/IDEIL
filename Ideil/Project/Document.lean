@@ -12,8 +12,8 @@ import Ideil.Rt.CheckedWrite
 They use the rules of `Ideil.Core.Document`:
 
 * the final newline and CRLF;
-* the identity of the file recorded at load. It refuses to overwrite a file that changed on
-  disk, or a file that came into view at a path that the tab knew as empty;
+* the identity of the file recorded at load. It refuses to overwrite a file that changed on disk. It
+  also refuses to overwrite a file that came into view at a path that the tab knew as empty;
 * the load error, which refuses each save.
 
 Each save writes through `Ideil.Rt.IO.writeChecked`. The names stay in the `Ideil.Core.Document`
@@ -67,8 +67,8 @@ inductive SaveResult where
   file changed after it was loaded or last saved, or it came into view where there was none. -/
   | changedOnDisk (found : Found)
 
-/-- `p` can name a file to write. It is not empty, and it is not the `web:<n>` of a web tab. It is
-also not the pseudo-name of a special tab (`<Welcome>`, `<Color Theme>`: `<…>`). -/
+/-- True if `p` can name a file to write. Such a path is not empty, and it is not the `web:<n>` of a
+web tab. It is also not the pseudo-name of a special tab (`<Welcome>`, `<Color Theme>`: `<…>`). -/
 def isFilePath (p : System.FilePath) : Bool :=
   let s := p.toString
   let n := (p.fileName.getD s)

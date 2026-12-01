@@ -124,7 +124,7 @@ def locateCatalogue : IO (Option FilePath) := do
 /-- The record's file name, inside the item's `.git` (moved and removed with the folder). -/
 def recordName : String := "ideil-library"
 
-/-- `v` can be a value of the record of the Library. These are the rules:
+/-- True if `v` can be a value of the record of the Library. These are the rules:
 
 * at most 256 characters;
 * equal to its own trimmed form, so it reads back as written;
@@ -135,7 +135,7 @@ def recordValueOk (v : String) : Bool :=
     v.all fun c => 0x20 ≤ c.toNat && !(0x7f ≤ c.toNat && c.toNat ≤ 0x9f) &&
       !Ideil.Core.Invisible.isFlagged c
 
-/-- `c` is a commit as the record keeps it: 40 lowercase hexadecimal digits. -/
+/-- True if `c` is a commit as the record keeps it: 40 lowercase hexadecimal digits. -/
 def commitOk (c : String) : Bool :=
   c.length == 40 && c.all fun ch => ch.isDigit || ('a' ≤ ch && ch ≤ 'f')
 
@@ -233,10 +233,10 @@ initialize running : IO.Ref (Array (String × FilePath)) ← IO.mkRef #[]
 names itself immediately after `git init` made the folder. -/
 def unnamedGraceS : Nat := 60
 
-/-- The partial folder `p` belongs to a fetch that still runs. This is a fetch of this process
-(`running`), or the process that its owner file names, if it is alive. That process is a different
-IDEiL that uses the same folder. A folder that names no process counts as running if it is younger
-than `unnamedGraceS`. -/
+/-- True if the partial folder `p` belongs to a fetch that still runs. This is a fetch of this
+process (`running`), or the process that its owner file names, if it is alive. That process is a
+different IDEiL that uses the same folder. A folder that names no process counts as running if it is
+younger than `unnamedGraceS`. -/
 def partialOwned (p : FilePath) : IO Bool := do
   if (← running.get).any (·.2 == p) then return true
   let text ← try readControlText (p / ".git" / ownerName) catch _ => pure ""
@@ -335,7 +335,7 @@ initialize cancelled : IO.Ref (Array String) ← IO.mkRef #[]
 def cancel (id : String) : IO Unit :=
   cancelled.modify fun a => if a.contains id then a else a.push id
 
-/-- The fetch of `id` was canceled. -/
+/-- True if the fetch of `id` was canceled. -/
 def isCancelled (id : String) : IO Bool := return (← cancelled.get).contains id
 
 /-- How a git call of a fetch ended. -/
@@ -448,8 +448,8 @@ def failure (what : String) : Ran → String
   | .cancelled => "Cancelled"
   | .failed w => w
 
-/-- The trust store holds a record of exactly `p`. A record of a folder above it does not count,
-because the user made that record, and it covers what is below it. -/
+/-- True if the trust store holds a record of exactly `p`. A record of a folder above it does not
+count, because the user made that record, and it covers what is below it. -/
 def trustRecorded (p : FilePath) : IO Bool := do
   let c := Ideil.UI.TrustStore.dropSlashes (← Ideil.Project.Trust.canonical p)
   return (← Ideil.Project.Trust.recordsFor p).any (Ideil.UI.TrustStore.dropSlashes · == c)

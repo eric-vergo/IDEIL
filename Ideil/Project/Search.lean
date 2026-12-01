@@ -37,7 +37,7 @@ open Ideil.Core Ideil.UI
 /-- The id of the newest search job. An older job stops at its next file. -/
 initialize latest : IO.Ref Nat ← IO.mkRef 0
 
-/-- `b` looks like a binary file: a NUL byte in its first 8 KiB. -/
+/-- True if `b` looks like a binary file: a NUL byte in its first 8 KiB. -/
 def looksBinary (b : ByteArray) : Bool := Id.run do
   for i in [0:min b.size 8192] do
     if b[i]! == 0 then return true
@@ -146,7 +146,7 @@ def filesMentioning (root : System.FilePath) (name : String) (exclude : System.F
     if lines.any (Search.mentionsWord · name) then n := n + 1
   return n
 
-/-- The file `p`, fully resolved, is inside the workspace whose real path is `rootReal`
+/-- True if the file `p`, fully resolved, is inside the workspace whose real path is `rootReal`
 (`Tree.insideReal`). It is also not in the `.git` folder of a repository there (`Tree.underGit`).
 The result is `false` when it cannot be resolved (gone, a dangling link, a link cycle). -/
 def insideWorkspace (rootReal : String) (p : System.FilePath) : IO Bool := do

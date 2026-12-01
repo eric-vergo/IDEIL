@@ -20,10 +20,11 @@ roots of the test suites, or an empty file for the tests of trust itself. See
 
 The product reads no such variable. No variable names a trust file by itself, and none switches
 trust off. The records of the product are the `trust` file of the settings folder, wherever that
-folder is. The variables that move the full settings folder (`IDEIL_HOME`, `IDEIL_CONFIG`, `HOME`;
-`Ideil.Project.ConfigDir`) move the trust file with it. Thus a process that sets the environment of
-a start can give IDEiL a settings folder whose trust file trusts each folder. That process runs as
-the same user, which is not a boundary that IDEiL defends (`SECURITY.md`, the threat model).
+folder is. The variables that move the full settings folder (`IDEIL_HOME`, `IDEIL_CONFIG` and
+`HOME`, in `Ideil.Project.ConfigDir`) move the trust file with it. Thus a process that sets the
+environment of a start can give IDEiL a settings folder whose trust file trusts each folder. That
+process runs as the same user, which is not a boundary that IDEiL defends (`SECURITY.md`, the threat
+model).
 
 Trust is on by default (`onByDefault`). An unset `IDEIL_TRUST` means the `trust` file of the
 settings directory. Sometimes there is no settings directory (`IDEIL_HOME=off`, no `HOME`, or a
@@ -50,10 +51,10 @@ window writes counts immediately.
 root and the top of its repository (when it has them). For an active Lean file, this is its Lake
 root (else the file). **Trust** records exactly those (`grant`).
 
-**A remembered Stay restricted** (`rememberRestricted`, `remembered`): the **Stay restricted** of
+**A remembered Stay restricted** (`rememberRestricted`, `remembered`). The **Stay restricted** of
 the prompt writes the subjects that it named to a second file next to the trust file. This is
-`restrictedFile?`: the path of the trust file with `.restricted` added. The file has the form
-and the rules of the trust file:
+`restrictedFile?`: the path of the trust file with `.restricted` added. The file has the form and
+the rules of the trust file:
 
 * canonical real paths only;
 * a path that is not `TrustStore.recordable` is never written;
@@ -89,8 +90,8 @@ def mode : IO TrustMode := do
 directory (`sessionOnly`). They are gone when the process ends. -/
 initialize sessionGrants : IO.Ref (Array String) ← IO.mkRef #[]
 
-/-- Trust is on with no store file, because there is no settings directory (`IDEIL_TRUST` unset or
-empty). Then records are kept in memory for this run (`sessionGrants`). Any other value of
+/-- True if trust is on with no store file, because there is no settings directory (`IDEIL_TRUST`
+unset or empty). Then records are kept in memory for this run (`sessionGrants`). Any other value of
 `IDEIL_TRUST` that names no file fails closed, with no records. -/
 def sessionOnly (m : TrustMode) : IO Bool := do
   if m != .store none || (← override.get).isSome then return false
@@ -125,8 +126,8 @@ def levelOf (p : System.FilePath) : IO Trust := do
   if m == .off then return .unchecked
   return TrustStore.decide m (← entries m) (← canonical p)
 
-/-- `path`, by its real path, is in the `src/` folder of a toolchain that IDEiL itself resolves.
-This is a toolchain installed under the home of elan (`Ideil.Rt.elanHome?`,
+/-- True if `path`, by its real path, is in the `src/` folder of a toolchain that IDEiL itself
+resolves. This is a toolchain installed under the home of elan (`Ideil.Rt.elanHome?`,
 `toolchains/<name>/src/`), or that of IDEiL (`Ideil.Rt.findSysroot`, `src/`). Such a file is the
 source of a toolchain, which Go to Definition opens read-only. A path that cannot be resolved is not
 one. -/
@@ -199,7 +200,7 @@ def gateName : Effect → String
   | .blueprint | .site => "blueprint"
   | .inProcess | .tool | .terminal => ""
 
-/-- Trust `t` lets effect `e` run, as each check that decides about a start asks it. This is
+/-- True if trust `t` lets effect `e` run, as each check that decides about a start asks it. This is
 `Trust.permits`, or, in the test build only, the `trustHole` hook that names the gate of `e`. The
 trust suites open one gate at a time to show that their detectors fire. The product reads no hook.
 -/
@@ -249,8 +250,8 @@ def file? : IO (Option System.FilePath) := do
 def restrictedFile? : IO (Option System.FilePath) := do
   return (← file?).map fun f => System.FilePath.mk (f.toString ++ ".restricted")
 
-/-- `f` is the trust file itself under a different name (a link to it). Then IDEiL does not read or
-write it as the remembered records. Thus a link cannot make a grant erase its own record. -/
+/-- True if `f` is the trust file itself under a different name (a link to it). Then IDEiL does not
+read or write it as the remembered records. Thus a link cannot make a grant erase its own record. -/
 def sameAsTrustFile (f : System.FilePath) : IO Bool := do
   let some t ← file? | return false
   match ← ConfigDir.realPath? f.toString, ← ConfigDir.realPath? t.toString with
@@ -268,7 +269,7 @@ def restrictedEntries : IO (Array String) := do
       TrustStore.parse).getD #[]
   | none => if ← sessionOnly (← mode) then sessionRestricted.get else return #[]
 
-/-- **Stay restricted** is remembered for exactly `p`, by its canonical path
+/-- True if **Stay restricted** is remembered for exactly `p`, by its canonical path
 (`TrustStore.remembers`), never for a folder above it. -/
 def remembered (p : System.FilePath) : IO Bool := do
   if (← mode) == .off then return false

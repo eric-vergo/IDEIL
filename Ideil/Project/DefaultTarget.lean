@@ -46,7 +46,7 @@ inductive Pat where
   | sub (m : String) (self : Bool)
   deriving Repr, BEq, Inhabited
 
-/-- The pattern matches module `m`. -/
+/-- True if the pattern matches module `m`. -/
 def Pat.matches (p : Pat) (m : String) : Bool :=
   match p with
   | .one r => r == m
@@ -253,9 +253,9 @@ partial def closure (root : FilePath) (pats : Array Pat) (limit : Nat := 20000) 
       if !seen.contains i then todo := todo.push i
   return seen
 
-/-- `lake build` in `ws` builds module `m`. That is, a pattern of a default target matches it, or
-the imports of the root package get to it from such a module (`closure`). The result is `none` when
-the default targets of the lakefile cannot be read. -/
+/-- `some true` if `lake build` in `ws` builds module `m`, and `some false` if not. That is, a
+pattern of a default target matches it, or the imports of the root package get to it from such a
+module (`closure`). The result is `none` when the default targets of the lakefile cannot be read. -/
 def inDefault? (ws : Workspace) (m : String) : IO (Option Bool) := do
   let some pats ← patterns? ws | return none
   if pats.any (·.matches m) then return some true

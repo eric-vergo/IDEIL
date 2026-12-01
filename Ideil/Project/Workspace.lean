@@ -168,8 +168,8 @@ def parseToolchain (text : String) : Except String String :=
     .error s!"lean-toolchain names a path, not a toolchain: `{(t.take 40).toString}`"
   else .ok t
 
-/-- `d` is one path component that stays where it is put. It is not empty, not `.` or `..`, and has
-no `/` and no NUL. -/
+/-- True if `d` is one path component that stays where it is put. Such a component is not empty, not
+`.` or `..`, and has no `/` and no NUL. -/
 def isOneComponent (d : String) : Bool :=
   !d.isEmpty && d != "." && d != ".." && !d.contains '/' && !d.contains '\u0000'
 
@@ -373,7 +373,7 @@ def texFilesIn (dir : System.FilePath) (limit : Nat := 10000) : IO (Array System
       if n.endsWith ".tex" then out := out.push (d / n)
   return out.extract 0 limit
 
-/-- TeX `text` uses the `\lean{…}` macro of leanblueprint. -/
+/-- True if TeX `text` uses the `\lean{…}` macro of leanblueprint. -/
 def hasLeanMacro (text : String) : Bool := (text.splitOn "\\lean{").length > 1
 
 /-- The LaTeX blueprint of the project at `root`, if there is one. This is a `blueprint/` folder in

@@ -19,7 +19,7 @@ It runs after the runtime libraries passed the same check (`Ideil.Engine.SharedR
 sizes and sha256 compiled into IDEiL). `locate` chooses in this order:
 
 1. the `blueprintGenerator` hook of the test build (`IDEIL_BLUEPRINT_GENERATOR=<program>`,
-   `Ideil.Rt.TestHooks`; the product reads none): that program (`off` or empty: none);
+   `Ideil.Rt.TestHooks`, which the product does not read): that program (`off` or empty: none);
 2. the generator in the app: the launcher next to the executable of IDEiL, with
    `libideil_vbp.dylib` in `../Frameworks` (the bundle) or `../lib`. It runs on the runtime of the
    toolchain of IDEiL when that runtime passes the check. Else it is a `vbp` next to the
@@ -143,9 +143,9 @@ def appGenerator (dir libDir : FilePath) : IO (Option (Except String Generator))
   return none
 
 /-- The generator for the project at `root` (in the order of the module docstring) when the
-`blueprintGenerator` hook is `var?`. Else the result is the message that gives the reason.
-`appDir?` and `libDir?` replace the folder of the executable of IDEiL and the runtime folder of
-its toolchain (the `lib/lean` of `Ideil.Rt.sysroot`; the tests). -/
+`blueprintGenerator` hook is `var?`. Else the result is the message that gives the reason. `appDir?`
+and `libDir?` replace the folder of the executable of IDEiL and the runtime folder of its toolchain
+(the `lib/lean` of `Ideil.Rt.sysroot`). The tests give them. -/
 def locateWith (var? : Option String) (root : FilePath)
     (appDir? libDir? : Option FilePath := none) : IO (Except String Generator) := do
   if let some g := var? then
@@ -172,8 +172,8 @@ def locateWith (var? : Option String) (root : FilePath)
   if ← fileExists own then return .ok { cmd := own, origin := .project }
   return .error (missingMessage why?)
 
-/-- `locateWith` with the `blueprintGenerator` hook of the test build (`IDEIL_BLUEPRINT_GENERATOR`;
-none in the product). -/
+/-- `locateWith` with the `blueprintGenerator` hook of the test build (`IDEIL_BLUEPRINT_GENERATOR`,
+which the product does not read). -/
 def locate (root : FilePath) : IO (Except String Generator) := do
   locateWith (← Ideil.Rt.TestHooks.get .blueprintGenerator) root
 
@@ -246,8 +246,8 @@ The clause is that of `qualifyReplay`, or a line that the generator printed, wit
 its count ("kernel replay: sources changed since the build — only the compiled build was accepted
 (1,509 constants)"). Thus no cut of it shows the acceptance without its qualification.
 
-The result is `none` for each other clause: a bare acceptance next to sources as built, a
-rejection, a disagreement, no verdict, or a progress line. -/
+For each other clause, the result is `none`. Such a clause is a bare acceptance next to sources as
+built, a rejection, a disagreement, no verdict, or a progress line. -/
 def replayShort? (clause : String) : Option String := do
   let has (pat : String) : Bool := (clause.splitOn pat).length > 1
   let lead := "both checkers accepted the compiled build"

@@ -32,8 +32,8 @@ namespace Ideil.Project.Viewer
 
 open Ideil.Rt.IO
 
-/-- The viewer binary: the `guiBin` hook of the test build (`IDEIL_GUI_BIN`, `Ideil.Rt.TestHooks`;
-the product reads none), `ideil-gui` next to this executable, or the installed app. -/
+/-- The viewer binary: the `guiBin` hook of the test build (`IDEIL_GUI_BIN`, `Ideil.Rt.TestHooks`,
+which the product does not read), `ideil-gui` next to this executable, or the installed app. -/
 def binary? : IO (Option System.FilePath) := do
   if let some p ← Ideil.Rt.TestHooks.get .guiBin then
     if p.isEmpty then return none
@@ -46,7 +46,7 @@ def binary? : IO (Option System.FilePath) := do
     if ← fileExists c then return some c
   return none
 
-/-- A window server is reachable for this user (see the module doc). -/
+/-- True if a window server is reachable for this user (see the module doc). -/
 def available : IO Bool := do
   let v ← getEnv "IDEIL_VIEWER"
   if v == some "off" then return false

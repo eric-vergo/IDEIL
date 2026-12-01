@@ -26,8 +26,8 @@ A directory counts only when it holds an `index.html`.
 
 ## The bundled books
 
-`scripts/books-build.sh` builds the Lean books that IDEiL bundles (`books`; now the Lean Language
-Reference alone). It copies them into the bundle as `Contents/Resources/books/<id>`. Help:
+`scripts/books-build.sh` builds the Lean books that IDEiL bundles (`books`, which holds only the
+Lean Language Reference). It copies them into the bundle as `Contents/Resources/books/<id>`. Help:
 Documentation serves them with the manual, under one token (`sites`, `Serve.Site.mounts`):
 
 * `/<token>/` is a page that lists what is there (`indexPage`);
@@ -86,7 +86,7 @@ def candidates (exe : System.FilePath) (home : Option String := none) : List Sys
    inApp "/Applications/IDEiL.app"] ++
   (home.toList.map fun h => inApp (System.FilePath.mk h / "Applications" / "IDEiL.app"))
 
-/-- `dir` holds a site (an `index.html`). -/
+/-- True if `dir` holds a site (an `index.html`). -/
 def isSite (dir : System.FilePath) : IO Bool := fileExists (dir / "index.html")
 
 /-- The manual's site directory, or why there is none (see the module doc). -/

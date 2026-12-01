@@ -40,13 +40,14 @@ open Ideil.Rt.IO
 /-- The file types that a link into the source of IDEiL can open: Lean, C and Objective-C. -/
 def extensions : List String := [".lean", ".c", ".m", ".h"]
 
-/-- `rel` is a path that a link into the source of IDEiL can name (see the module docstring). -/
+/-- True if `rel` is a path that a link into the source of IDEiL can name (see the module
+docstring). -/
 def relOk (rel : String) : Bool :=
   !rel.isEmpty && !rel.startsWith "/" && !rel.startsWith "~" && !rel.contains '\\' &&
     !rel.contains '\x00' && !(rel.splitOn "/").contains ".." &&
     extensions.any (fun e => rel.endsWith e)
 
-/-- `dir` is an IDEiL source tree (it holds `Ideil.lean` and `lakefile.lean`). -/
+/-- True if `dir` is an IDEiL source tree (it holds `Ideil.lean` and `lakefile.lean`). -/
 def isTree (dir : System.FilePath) : IO Bool := do
   return (← fileExists (dir / "Ideil.lean")) && (← fileExists (dir / "lakefile.lean"))
 

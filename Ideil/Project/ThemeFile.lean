@@ -247,10 +247,10 @@ structure Contents where
   editedOutside : Array ThemeSlot := #[]
   /-- The (1-based, ascending) numbers of each ignored line: slot lines and `#@` lines. -/
   bad : Array Nat := #[]
-  /-- Only the recipe lines were edited by hand (the digest line says the slot lines were not):
-  the theme is the recipe's. -/
+  /-- True if only the recipe lines were edited by hand (the digest line says the slot lines were
+  not): the theme is the recipe's. -/
   recipeEdited : Bool := false
-  /-- Both the slot lines and the recipe lines were edited by hand: the slot lines won. -/
+  /-- True if both the slot lines and the recipe lines were edited by hand: the slot lines won. -/
   bothEdited : Bool := false
 deriving BEq, Inhabited
 
@@ -502,7 +502,7 @@ def loadFollow (start? : Option ThemeSpec) : IO ThemeFollow := do
 
 /-- What the start takes from the theme file, read one time (`atLaunch`). -/
 structure AtLaunch where
-  /-- The theme to start with (`chooseOf`; `none`: the built-in default). -/
+  /-- The theme to start with (`chooseOf`), or `none` for the built-in default. -/
   start? : Option ThemeSpec := none
   /-- The file's theme, the "Custom (theme.conf)" entry. -/
   custom? : Option ThemeSpec := none

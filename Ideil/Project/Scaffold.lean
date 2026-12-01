@@ -76,8 +76,8 @@ def dataCap : Nat := 64 * 1024 * 1024
 (`String.quote`). -/
 def litOf (s : String) : String := s.quote
 
-/-- `c` is not included in generated text: a C0 or C1 control character or DEL. White space is
-folded, but stays. -/
+/-- True if `c` is not included in generated text: a C0 or C1 control character or DEL. White space
+is folded, but stays. -/
 def dropped (c : Char) : Bool := c.toNat < 0x20 || (0x7f ≤ c.toNat && c.toNat < 0xa0)
 
 /-- The ASCII punctuation characters, each escaped in Verso text (Verso reads `\c` as `c`). -/
@@ -194,7 +194,7 @@ def paragraphsOf (md : String) : Array String := Id.run do
     else cur := cur.push line
   return out
 
-/-- `c` can be in a label: ASCII letters, digits and `_`. -/
+/-- True if `c` can be in a label: ASCII letters, digits and `_`. -/
 def labelChar (c : Char) : Bool := c.isAlphanum && c.toNat < 128 || c == '_'
 
 /-- A label for the declaration `name` that is not in `used`. It has these parts:
@@ -460,7 +460,7 @@ inductive Outcome where
   | refused (message : String)
   deriving Repr, BEq, Inhabited
 
-/-- `name` is a folder name that `create` can write: `blueprint` or `blueprint-<number>`. -/
+/-- True if `name` is a folder name that `create` can write: `blueprint` or `blueprint-<number>`. -/
 def validFolder (name : String) : Bool :=
   let n := (name.drop (folderBase.length + 1)).toString
   name == folderBase || (name.startsWith (folderBase ++ "-") && !n.isEmpty && n.all Char.isDigit)

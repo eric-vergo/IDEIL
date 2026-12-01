@@ -326,9 +326,10 @@ def lakefilePathRequires (root : System.FilePath) (text : String) :
 before the folder is trusted. There, a larger manifest counts as none. -/
 def manifestProbeBytes : Nat := 1024 * 1024
 
-/-- The workspace `outer` already includes the package with the root `inner`. That is, `inner` is a
-path package of its manifest or lakefile, or a package under its `packagesDir` (`.lake/packages`).
-IDEiL reads both files with `Ideil.Rt.IO.readControl` (bounded, never a FIFO or a link). -/
+/-- True if the workspace `outer` already includes the package with the root `inner`. That is,
+`inner` is a path package of its manifest or lakefile, or a package under its `packagesDir`
+(`.lake/packages`). IDEiL reads both files with `Ideil.Rt.IO.readControl` (bounded, never a FIFO or
+a link). -/
 def includesPackage (outer : Workspace) (inner : System.FilePath) : IO Bool := do
   let manifest ← Ideil.Rt.IO.readControlText outer.manifest manifestProbeBytes
   -- the packages directory only (`.lake/packages`), not all of `.lake` (build output, test copies)
@@ -489,7 +490,8 @@ and its limit (the machine is busy, or Lake waits on something). -/
 def lookupTimeoutMessage (timeoutMs : Nat) : String :=
   s!"{lookupTimeoutLead}{timeoutMs / 1000} s limit"
 
-/-- A project warning is that of `lookupTimeoutMessage` (the editor then offers the retry). -/
+/-- True if a project warning is that of `lookupTimeoutMessage` (the editor then offers the retry).
+-/
 def isLookupTimeout (w : String) : Bool := w.startsWith lookupTimeoutLead
 
 /-- The start of `lookupStoppedMessage`. -/
@@ -500,7 +502,7 @@ def lookupStoppedLead : String :=
 run (`why`: the refusal, workspace trust taken back). It is never the text of the timeout. -/
 def lookupStoppedMessage (why : String) : String := lookupStoppedLead ++ why
 
-/-- A project warning is that of `lookupStoppedMessage`. -/
+/-- True if a project warning is that of `lookupStoppedMessage`. -/
 def isLookupStopped (w : String) : Bool := w.startsWith lookupStoppedLead
 
 /-- `lake --no-build setup-file <file>` alone. The result is the `.olean` roots of the imports of
@@ -527,12 +529,12 @@ def runSetupFile {e : Ideil.Rt.Permit.For} (p : Ideil.Rt.Permit e)
   | .timedOut => return { warning? := some (lookupTimeoutMessage timeoutMs) }
   | .stopped why => return { warning? := some (lookupStoppedMessage why) }
 
-/-- `s` contains `sub`. -/
+/-- True if `s` contains `sub`. -/
 private def hasSub (s sub : String) : Bool := (s.splitOn sub).length > 1
 
-/-- The text of a lakefile turns `precompileModules` on, or declares an `extern_lib`. The files that
-import such a package load its shared libraries. IDEiL ignores comment lines, and a comment after
-`--` or ` #`. -/
+/-- True if the text of a lakefile turns `precompileModules` on, or declares an `extern_lib`. The
+files that import such a package load its shared libraries. IDEiL ignores comment lines, and a
+comment after `--` or ` #`. -/
 def lakefilePrecompiles (text : String) : Bool :=
   (text.splitOn "\n").any fun l =>
     let l := l.trimAscii.toString
@@ -660,8 +662,8 @@ structure ProjectRecord where
   leanPath : Array System.FilePath
   /-- Lake's `LEAN_SRC_PATH`. -/
   srcPath : Array System.FilePath
-  /-- The project has precompiled libraries (`workspacePrecompiles`, or a per-file answer listed
-  shared libraries or plugins): a later file does not start from the record. -/
+  /-- True if the project has precompiled libraries (`workspacePrecompiles`, or a per-file answer
+  listed shared libraries or plugins): a later file does not start from the record. -/
   precompiled : Bool
   /-- The options of the file whose lookup made the record (`SetupResult.options`). A later file
   starts with them, and its own answer restarts it when its options are different. -/
@@ -675,8 +677,8 @@ shared libraries. -/
 def setup (r : ProjectRecord) : SetupResult :=
   { searchPath := r.leanPath, srcPath := r.srcPath, options := r.options, source := "project" }
 
-/-- `r` can serve `file` of the workspace at `root` whose settings are `stamp`. These must all be
-true:
+/-- True if `r` can serve `file` of the workspace at `root` whose settings are `stamp`. These must
+all be true:
 
 * the same root;
 * unchanged files;

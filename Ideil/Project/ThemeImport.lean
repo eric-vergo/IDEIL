@@ -129,7 +129,7 @@ structure Scan where
   numExp : Bool := false
   /-- The nesting depth of arrays and objects. -/
   depth : Nat := 0
-  /-- The nesting went deeper than `maxDepth`. -/
+  /-- True if the nesting went deeper than `maxDepth`. -/
   tooDeep : Bool := false
 deriving Inhabited
 
@@ -142,7 +142,7 @@ def flushNum (s : Scan) : Scan :=
   let n := if s.numExp || s.num.length > maxNumber then "0" else s.num
   { s with out := s.out ++ n, num := "", numExp := false }
 
-/-- `c` continues a number. -/
+/-- True if `c` continues a number. -/
 def numChar (c : Char) : Bool :=
   c.isDigit || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E'
 
@@ -235,7 +235,7 @@ structure Rule where
   /-- Its selectors, each a list of scopes (an ancestor first). It is empty for a rule without a
   scope, which gives the colors of the editor. -/
   sels : Array (Array String) := #[]
-  /-- The rule has a scope, but IDEiL did not read any of its selectors. -/
+  /-- True if the rule has a scope, but IDEiL did not read any of its selectors. -/
   hasScope : Bool := false
   /-- Its foreground, normalized (`normHex?`). -/
   fg? : Option String := none
@@ -421,7 +421,7 @@ def merge (docs : Array Doc) : Merged :=
              radius? := d.radius?.orElse fun _ => m.radius?,
              name? := d.name?.orElse fun _ => m.name?, kind? := d.kind?.orElse fun _ => m.kind? }
 
-/-- Scope `sc` is the selector part `sel`, or is below it. -/
+/-- True if scope `sc` is the selector part `sel`, or is below it. -/
 def scopeMatches (sel sc : String) : Bool := sc == sel || sc.startsWith (sel ++ ".")
 
 /-- The specificity of selector `parts` on scope stack `stack` (the innermost scope last). It is the
