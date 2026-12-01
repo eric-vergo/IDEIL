@@ -385,27 +385,11 @@ def matches(pattern, path):
     return fnmatch.fnmatchcase(path, pattern) if any(c in pattern for c in "*?[") else path == pattern
 
 
-def not_published():
-    """The paths the published tree leaves out (scripts/release-tree.sh: `.claude/` and the paths
-    `.claude/unpublished.txt` lists): they have no ledger row, so the ledger is the same with and
-    without them."""
-    out = [".claude/"]
-    try:
-        with open(os.path.join(ROOT, ".claude", "unpublished.txt"), encoding="utf-8") as f:
-            out += [p.strip() for p in f if p.strip() and not p.startswith("#")]
-    except OSError:
-        pass
-    return tuple(out)
-
-
-NOT_PUBLISHED = not_published()
-
-
 def tracked_non_lean():
-    """`git ls-files` minus the Lean sources and the paths the published tree leaves out."""
+    """`git ls-files` minus the Lean sources."""
     out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], capture_output=True, check=True).stdout
     return [p for p in out.decode().split("\0")
-            if p and not p.endswith(".lean") and not p.startswith(NOT_PUBLISHED)]
+            if p and not p.endswith(".lean")]
 
 
 def code_files(rows=None):

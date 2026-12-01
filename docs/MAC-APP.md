@@ -54,10 +54,10 @@ no font is involved. `tests/build/dmg_layout_test.py` and `tests/build/dmg_build
 
 ## How a release is cut
 
-The public repository holds the published tree (`scripts/release-tree.sh`) as commits of its own, so a
-bundle built in another repository would carry a build identity and Source links (`blob/<commit>`, on
-every page of the bundled manual) that name a commit the public repository does not hold. A release is
-therefore built from the public commit itself, by `scripts/release-build.sh`:
+A bundle carries a build identity and Source links (`blob/<commit>`, on every page of the bundled
+manual) that name the commit it was built from, so a release is built from a commit that is then
+published, with a hash known before anything is built. `scripts/release-build.sh` makes that commit
+from the published tree (`scripts/release-tree.sh`) and builds from it:
 
 ```
 bash scripts/release-build.sh <empty folder> --name NAME --email EMAIL --date DATE \
@@ -78,8 +78,9 @@ bash scripts/release-build.sh <empty folder> --name NAME --email EMAIL --date DA
    the image.
 
 The script pushes nothing, adds no remote, installs nothing and never opens the app. Publishing is then
-two steps by hand: push that one commit (the folder's `main`) to the public repository, and attach the
-image and its `.sha256`. The bundle is signed ad hoc; a signature with a Developer ID and notarization
+two steps by hand: push that one commit (the folder's `main`, a commit without a parent) to the
+repository under a tag of its own, and attach the image and its `.sha256` to a release of that tag.
+The bundle is signed ad hoc; a signature with a Developer ID and notarization
 are not part of this script (they need a Developer ID certificate, and re-signing changes the image's
 hash, so they come before the image is published). The package folders are copied as they are, their
 built files included, so the script proves that the product builds from the commit with the pinned

@@ -6,8 +6,7 @@
 #   bash scripts/release-check.sh <tree> [--allow FILE]   check a tree exported by release-tree.sh
 #   bash scripts/release-check.sh --tracked               check this checkout as it would be
 #                                                         published: its tracked files as they are
-#                                                         in the working folder, without the paths
-#                                                         release-tree.sh leaves out (a gate stage)
+#                                                         in the working folder (a gate stage)
 #   bash scripts/release-check.sh --selftest              the planted faults, and a planted fault in
 #                                                         a tracked file with a non-ASCII name
 # Exit status: the checker's (0 pass, 1 findings, 2 usage).
@@ -16,19 +15,13 @@
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; root="$(cd "$here/.." && pwd)"
 # tracked_list ROOT OUT: write OUT the tracked files of the checkout ROOT that exist in its working
-# folder and that release-tree.sh keeps, as relative paths each ended by a NUL byte (git quotes
-# non-ASCII names in a line list, so the list is read with -z).
+# folder, as relative paths each ended by a NUL byte (git quotes non-ASCII names in a line list, so
+# the list is read with -z).
 tracked_list() {
-  local r="$1" out="$2" skip f p keep
-  skip="$(bash "$here/release-tree.sh" --list)"
+  local r="$1" out="$2" f
   : >"$out"
   while IFS= read -r -d '' f; do
-    keep=1
-    while IFS= read -r p; do
-      [ -n "$p" ] || continue
-      case "$f" in "$p"|"$p"/*) keep=0 ;; esac
-    done <<<"$skip"
-    if [ "$keep" = 1 ] && [ -e "$r/$f" ]; then printf '%s\0' "$f" >>"$out"; fi
+    if [ -e "$r/$f" ]; then printf '%s\0' "$f" >>"$out"; fi
   done < <(git -C "$r" ls-files -z)
 }
 # list_selftest: a tracked file with a non-ASCII name holding a fault must be reported.

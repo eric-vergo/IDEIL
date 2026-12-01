@@ -15,5 +15,16 @@ __pycache__/
 dist/
 # the manual's build output (scripts/docs-build.sh)
 manual/_out/
-# local tool state
+# local tool state and the maintainers' working notes, kept on disk and out of the repository
 .claude/
+.codex/
+.mcp.json
+codex/
+docs/AGENT-RULES.md
+docs/HANDOFF.md
+# scratch output and media left in the checkout
+native-test/
+/*.png
+/*.mov
+/*.mp4
+/*.txt

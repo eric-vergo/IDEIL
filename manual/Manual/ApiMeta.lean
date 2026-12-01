@@ -29,8 +29,7 @@ the user clicked to the editor, which opens the file read-only at that line from
 app ships (`Contents/Resources/src`) or, run from a checkout, from the checkout. Outside IDEiL the
 stylesheet hides the link and shows the location as text; a small script makes that text a link
 into the repository, whose address is `IDEIL_MANUAL_SOURCE_URL` when the manual is generated
-(`Main.lean`; by default the private repository's `main` branch, so the links open only for people
-with access to it).
+(`Main.lean`; by default the repository's `main` branch).
 
 ## Undocumented declarations
 

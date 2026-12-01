@@ -933,10 +933,10 @@ file := "Build-bundle-and-gate-scripts"
 
 : `scripts/release-tree.sh` (code)
 
-  The tree that is published: the files of the commit `HEAD` written into an empty folder, without
-  the tools' folder `.claude/` and the paths `.claude/unpublished.txt` lists, and without any
-  untracked file. Why not Lean: Shell, not Lean: it runs git and tar on the checkout and must work
-  without a build. Licence: Apache-2.0.
+  The tree that is published: the files of the commit `HEAD` written into an empty folder; it
+  refuses a commit that tracks a path `.gitignore` ignores, and never exports an untracked file.
+  Why not Lean: Shell, not Lean: it runs git and tar on the checkout and must work without a build.
+  Licence: Apache-2.0.
 
 : `scripts/release-build.sh` (code)
 
@@ -1047,7 +1047,7 @@ file := "Build-bundle-and-gate-scripts"
   `js_definitions`, `py_problems`, `file_problems`, `count_functions`, `top_level_names`,
   `listed_names`, `ledger_rows`, `matches`, `tracked_non_lean`, `code_files`, `ledger_problems`,
   `esc`, `wrap`, `chapter_text`, `chapter`, `totals`, `selftest`, `main`, `header_text`,
-  `cut_short`, `swift_definitions`, `not_published`.
+  `cut_short`, `swift_definitions`.
 
 : `scripts/style-check.py` (code)
 

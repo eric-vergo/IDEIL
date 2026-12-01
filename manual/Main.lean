@@ -28,7 +28,7 @@ configuration:
   markers (`ideil-identity` and its closing one), which say "development build" here and
   which `scripts/bundle-app.sh` fills in with the identity of the bundle (`scripts/identity.sh
   html`), and a link to the "This Build" page;
-* `IDEIL_MANUAL_SOURCE_URL` (default `defaultSourceUrl`, the private repository's `main`
+* `IDEIL_MANUAL_SOURCE_URL` (default `defaultSourceUrl`, the repository's `main`
   branch): the address of the source in a repository browser, e.g.
   `https://example.org/ideil/blob/<commit>`. The pages name it in a
   `<meta name="ideil-source-url">` tag and a small script turns each source location into a link
@@ -43,8 +43,7 @@ configuration:
   those pages added; a figure's source line links its declaration's file like the API
   reference's source locations (`figureDeclStyle`);
 * the footer's "Source" and "Issues" links, which point into the same repository
-  (`repositoryUrl`). The repository is private: the links open for people with access to it, and
-  the footer says so.
+  (`repositoryUrl`), the public GitHub repository.
 -/
 
 open Verso.Genre.Manual
@@ -59,7 +58,7 @@ def logoPath : IO System.FilePath := do
     "ideil-manual: .lake/build/art/logo.png not found (lake build ideil-art-logo in the root, \
       or set IDEIL_MANUAL_LOGO)"
 
-/-- The private repository that holds IDEiL's source and its issues. -/
+/-- The public repository that holds IDEiL's source and its issues. -/
 def repositoryUrl : String := "https://github.com/eric-vergo/IDEIL"
 
 /-- The source address used when `IDEIL_MANUAL_SOURCE_URL` is unset: the repository's `main`
@@ -72,8 +71,7 @@ def footer : String :=
   "development build, not stamped<!--/ideil-identity--></span> · " ++
   "<a href=\"This-Build/\">This build</a> · " ++
   s!"<a href=\"{repositoryUrl}\">Source</a> · " ++
-  s!"<a href=\"{repositoryUrl}/issues\">Issues</a> " ++
-  "(the repository is private)</footer>"
+  s!"<a href=\"{repositoryUrl}/issues\">Issues</a></footer>"
 
 /-- The script that links source locations into a repository when one is configured and the page
 is not shown by IDEiL (which marks its pages `data-lean-links` and opens `ideil:` links itself). -/

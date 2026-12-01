@@ -254,7 +254,7 @@ def sdk_of(rsp):
 
 def lake_packages():
     """The git packages lake-manifest.json pins (LeAnTeX, PILean), by name: their pinned revision. The URL is
-    left out (a private repository is not named in a bundle)."""
+    left out: the bundle names each package by its revision only."""
     m = json.load(open(os.path.join(ROOT, "lake-manifest.json"), encoding="utf-8"))
     return {p["name"]: {"rev": p.get("rev", "")} for p in m.get("packages", []) if p.get("type") == "git"}
 

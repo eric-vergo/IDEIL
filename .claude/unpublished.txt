@@ -1,6 +1,0 @@
-# Tracked paths beside .claude/ that the published tree leaves out (scripts/release-tree.sh reads
-# this file; scripts/purity-doc.py follows it). One path a line.
-docs/AGENT-RULES.md
-docs/HANDOFF.md
-codex
-.codex
