@@ -12,54 +12,71 @@ import Ideil.Engine.Pool
 /-!
 # Engine poll
 
-`poll`, the bridge's work on every tick of the UI thread, in the order of its numbered
-comments: open the active tab (0), a scheduled restart (1), the file's late Lake answer (1b: a
-warning shown late, or one restart with the file's own setup), the debounced edit (2), the status,
-error and engine label (3), the diagnostics, semantic tokens, declaration status and kernel
-checks (4), the answers the background tasks left and the Lake build and blueprint mirror, the
-goals at the cursor (5) and the navigation requests (6), merged into `EngineUpdate`s.
+`poll` is the work of the bridge on each tick of the UI thread. It does these steps, in the order of
+its numbered comments, and merges the results into `EngineUpdate`s:
+
+* (0) open the active tab;
+* (1) a scheduled restart;
+* (1b) the late Lake answer of the file: a warning shown late, or one restart with the setup of the
+  file itself;
+* (2) the debounced edit;
+* (3) the status, error and engine label;
+* (4) the diagnostics, semantic tokens, declaration status and kernel checks, the answers that the
+  background tasks left, and the Lake build and blueprint mirror;
+* (5) the goals at the cursor;
+* (6) the navigation requests.
+
 `pollNoEngine` is its counterpart for a tab without an engine.
 
 ## Implementation notes
 
-The steps run in this order for a reason: the switch (0) and the restart (1) must see that no op
-is in flight before the edit (2) may start one; the status (3) decides `busy`, which the
-diagnostics, tokens, status and kernel steps (4) need; goals (5) and navigation (6) are asked
-only when the engine holds the current text. `switching` (a switch wanted, or its op's epoch not
-reached yet) holds back every answer, since until then the engine still describes the previous
-tab. The returned updates carry `path`, so the reducer drops doc-level fields meant for a tab
-that is no longer active.
+The steps run in this order for a reason:
 
-**A tab's marks are what an engine says of it now.** No tab keeps a verdict. Each engine has its
-record (`Guard.lean`), in which the bridge writes what it says of the followed document on every
-poll that reads it (`Guard.say`: for which tab, which generation of its text, in which run), and
-which every hand-over of a text and every shutdown empties before the engine sees the call.
-`publish` builds the board the tabs read (`EngineUpdate.board`) from those records alone: the
-followed tab's row from this poll's reading, and for every other tab the statement its file's
-engine holds (the engine found through the file's identity, read from the disk again on that
-round), held against the engine itself (`liveVerdict`: it runs, in the same run, and states the
-same version finished). A tab whose engine is gone, was handed another text, began another run,
-or holds another tab's text of the same file has no statement, however that came about.
+* the switch (0) and the restart (1) must see that no op is in flight before the edit (2) can start
+  one;
+* the status (3) decides `busy`, which the diagnostics, tokens, status and kernel steps (4) use;
+* goals (5) and navigation (6) are asked only when the engine holds the current text.
 
-**A run of an engine is numbered by the op epoch.** Every op on the shown document's engine moves
-it; so does the engine when it starts another process by itself (`Engine.EngineStatus.run`
-against `Local.runSeen`: its memory limit, a loop that did not stop, also while the tab was
-hidden). Every answer of a background task carries the epoch it was asked at and counts only at
-that epoch, so nothing a process said is read as said by the one after it.
+`switching` (a switch is wanted, or the epoch of its op is not reached yet) holds back each answer,
+because until then the engine still describes the previous tab. The returned updates carry `path`,
+so the reducer drops doc-level fields meant for a tab that is not active now.
 
-An answer that asserts something of one version of the text (the re-check's verdict) is reported
-only while the engine still holds the text the question was asked of. The op epoch alone does not
-say so: it moves when an op ends, while `Local.sentGen`, the generation every
-report names, moves when the op starts. So such an answer also needs no op in flight and the
-generation its question started at (`Local.checkRunGen?`); otherwise an
-answer about the text before an edit, arriving while the edit is on its way to the engine, would
-be recorded as a verdict on the text after it.
+**The marks of a tab are what an engine says of it now.** No tab keeps a verdict. Each engine has
+its record (`Guard.lean`). On each poll that reads the engine, the bridge writes in the record what
+the engine says of the followed document (`Guard.say`: for which tab, which generation of its text,
+in which run). Each hand-over of a text and each shutdown empty the record before the engine sees
+the call.
 
-The end of "busy" is the bridge's one signal that a text was finished (it reads the diagnostics,
-asks for the tokens and statuses, starts the checks). A poll that finds the engine not busy at
-another op epoch than the last such poll did, with no busy poll in between, is such an end too
-(`Local.idleEpoch?`): an edit handed over and finished between two reads of the status is not
-reported as checked with the diagnostics of the text before it.
+`publish` builds the board that the tabs read (`EngineUpdate.board`) from only those records:
+
+* the row of the followed tab comes from the reading of this poll;
+* for each other tab, the row is the statement that the engine of its file holds. The engine is
+  found through the identity of the file, read from the disk again on that round. The statement is
+  held against the engine itself (`liveVerdict`: it runs, in the same run, and states the same
+  version finished).
+
+A tab has no statement, whatever the cause, when its engine is gone, was given a different text,
+began a different run, or holds the text of a different tab of the same file.
+
+**The op epoch numbers a run of an engine.** Each op on the engine of the shown document moves it.
+The engine also moves it when it starts a different process by itself (`Engine.EngineStatus.run`
+against `Local.runSeen`: its memory limit, a loop that did not stop, also when the tab was hidden).
+Each answer of a background task carries the epoch that it was asked at, and counts only at that
+epoch. Thus nothing that a process said is read as said by the process after it.
+
+An answer that asserts something of one version of the text (the verdict of the re-check) is
+reported only when the engine still holds the text that the question was asked of. The op epoch
+alone does not show this. It moves when an op ends, but `Local.sentGen`, the generation that each
+report names, moves when the op starts. Thus such an answer also must have no op in flight, and the
+generation that its question started at (`Local.checkRunGen?`). Else an answer about the text before
+an edit, which arrives when the edit goes to the engine, is recorded as a verdict on the text after
+it.
+
+The end of "busy" is the one signal of the bridge that a text was finished. The bridge then reads
+the diagnostics, asks for the tokens and statuses, and starts the checks. A poll that finds the
+engine not busy at a different op epoch than the last such poll did, with no busy poll between them,
+is also such an end (`Local.idleEpoch?`). Thus an edit given and finished between two reads of the
+status is not reported as checked with the diagnostics of the text before it.
 -/
 
 namespace Ideil.UI
@@ -73,13 +90,14 @@ private def firstLine (s : String) : String :=
   | l :: _ => l
   | [] => s
 
-/-- The refusals the UI core gets for an engine of `kind` (`EngineUpdate.engineRefusals`): the
-external engine's features only IDEiL's own engines have, naming the project's `toolchain`
-(`Engine.External.Limits.ownEngineRefusals`); none for the others. -/
+/-- The refusals that the UI core gets for an engine of `kind` (`EngineUpdate.engineRefusals`). For
+the external engine, these are the features that only the engines of IDEiL itself have, and they
+name the `toolchain` of the project (`Engine.External.Limits.ownEngineRefusals`). There are none for
+the other kinds. -/
 def refusalsFor (kind : EngineKind) (toolchain : String) : Array (String × String) :=
   if kind == .external then Engine.External.Limits.ownEngineRefusals toolchain else #[]
 
-/-- `poll` for a tab without an engine: say so once. -/
+/-- `poll` for a tab without an engine: it says so one time. -/
 def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdate) := do
   -- no open tab needs the engine (a tab's language changed away from Lean): it is shut down
   -- (its worker exits); a Lean tab later creates a new one (`switchOp`). A kept engine is the
@@ -125,8 +143,8 @@ def pollNoEngine (br : Bridge) (s : State) (loc : Local) : IO (Array EngineUpdat
              goalsText := some #[note],
              goals := some ({ note? := some note }, s.buf.cur) }] ++ nav
 
-/-- The label's ` L42` (1-based) while elaboration is at 0-based line 41; nothing when
-idle, when the line is unknown or after an error. -/
+/-- The ` L42` (1-based) of the label when elaboration is at 0-based line 41. There is nothing when
+the engine is idle, when the line is unknown, or after an error. -/
 def progressTagOf (progress? : Option Nat) (errored : Bool) : String :=
   match progress?, errored with
   | some l, false => s!" L{l + 1}"
@@ -138,13 +156,14 @@ def supervisedDetail (label : String) : String :=
   | _ :: rest :: _ => s!" (pid {rest}"
   | _ => ""
 
-/-- The message while a references request waits for the file to be checked. -/
+/-- The message when a references request waits for the file to be checked. -/
 def refsWaitMessage : String := "Finding references when the file is checked…"
 
-/-- `cur` (the state `onDocSwitched` reset for the document switched to) with the per-document
-view state of `snap`, the same document's `Local` when its tab was left: the versions and the text
-its kept engine holds, its diagnostics, its labels, its project and check bookkeeping. The engine
-is read afresh on the next poll (`wasBusy`), as after any switch. -/
+/-- `cur` (the state that `onDocSwitched` reset for the document that the user switched to) with the
+view state for each document of `snap`. `snap` is the `Local` of the same document when its tab was
+left: the versions and the text that its kept engine holds, its diagnostics, its labels, and the
+records of its project and check. The engine is read again on the next poll (`wasBusy`), as after
+any switch. -/
 def restoreDoc (cur snap : Local) : Local :=
   { cur with
     version := snap.version, sentLines := snap.sentLines, lastDiags := snap.lastDiags,
@@ -156,14 +175,16 @@ def restoreDoc (cur snap : Local) : Local :=
     lastCheckLabel := snap.lastCheckLabel,
     lastCheckRun := snap.lastCheckRun, restartAt := snap.restartAt }
 
-/-- `cur` with the re-check's verdict of `snap` (the same document's `Local` when its tab was left,
-kept only when it described the text of that moment and was not taken back since: `sendHidden`
-drops it when the tab's text was handed to its engine again, a reload from the disk included),
-moved to op epoch `epoch`, the epoch of the switch that showed the document again, when its kept
-engine still holds that text (`sameText`: nothing was sent on the return); else `cur` without the
-re-check's verdict label (`CheckRun.isVerdict`), which then describes another version. The
-declaration statuses asked for after the return then merge it, so a return shows the marks the
-document had, without a new check. -/
+/-- `cur` with the verdict of the re-check of `snap`, moved to op epoch `epoch`, the epoch of the
+switch that showed the document again. `snap` is the `Local` of the same document when its tab was
+left. The verdict is kept only when it described the text of that moment and was not taken back
+after that: `sendHidden` drops it when the text of the tab was given to its engine again (also a
+reload from the disk).
+
+This applies when the kept engine still holds that text (`sameText`: nothing was sent on the
+return). Else the result is `cur` without the verdict label of the re-check (`CheckRun.isVerdict`),
+which then describes a different version. The declaration statuses asked for after the return then
+merge it. Thus a return shows the marks that the document had, without a new check. -/
 def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
   -- a re-check's verdict label comes back only with the result it names (kept by `onDocSwitched`
   -- only when it described the text left, and only for that same text); else the label starts
@@ -174,17 +195,17 @@ def restoreKernel (cur snap : Local) (epoch : Nat) (sameText : Bool) : Local :=
   if !sameText then cur else
   { cur with lastVerdict? := snap.lastVerdict?.map fun (_, v) => (epoch, v) }
 
-/-- Whether a document's worker should start again once a build of its workspace has finished:
-its last check failed at the imports (an error on the first line) or its project warned (an
+/-- The worker of a document must start again after a build of its workspace finished. This is true
+when its last check failed at the imports (an error on the first line), or its project warned (an
 import not built). -/
 def needsRestartAfterBuild (l : Local) : Bool :=
   l.projectWarning || l.lastDiags.any fun d => d.severity == .error && d.range.start.line == 0
 
-/-- After a build of the workspace at `root` finished: every kept engine of a document of that
-workspace other than the shown one (`activeKey`) whose view state `needsRestartAfterBuild` gets a
-restart marked in it, which runs when its tab is shown again (`restoreDoc` carries `restartAt`); a
-hidden tab's worker is not restarted at once, so a build does not start every kept worker's
-elaboration side by side. -/
+/-- After a build of the workspace at `root` finished, a restart is marked in some kept engines.
+These are the kept engines of documents of that workspace, other than the shown document
+(`activeKey`), whose view state satisfies `needsRestartAfterBuild`. The restart runs when the tab is
+shown again (`restoreDoc` carries `restartAt`). The worker of a hidden tab is not restarted
+immediately. Thus a build does not start the elaboration of each kept worker side by side. -/
 def markRestartAfterBuild (br : Bridge) (root : System.FilePath) (activeKey : String) :
     IO Unit := do
   let rootR ← realOr root
@@ -196,9 +217,9 @@ def markRestartAfterBuild (br : Bridge) (root : System.FilePath) (activeKey : St
     br.sh.pool.modify (·.modifyState m.key fun st =>
       { st with snap := some { sn with restartAt := some 0, projectWarning := false } })
 
-/-- The engine label's tail with several kept workers: the active worker's pid, how many workers
-are kept and their memory together, ` (pid N, K workers) rss=TM`; `single` (the active worker's own
-` (pid N) rss=NM`) with one worker or none. -/
+/-- The tail of the engine label with more than one kept worker: the pid of the active worker, how
+many workers are kept, and their memory together, ` (pid N, K workers) rss=TM`. With one worker or
+none, it is `single` (the ` (pid N) rss=NM` of the active worker itself). -/
 def poolDetail (single : String) (workers : Nat) (totalMb? : Option Nat) : String :=
   if workers ≤ 1 then single else
   let pid := match single.splitOn " (pid " with
@@ -209,25 +230,25 @@ def poolDetail (single : String) (workers : Nat) (totalMb? : Option Nat) : Strin
   | some t => s!"{head} rss={t}M"
   | none => head
 
-/-- The engine item's mark while the engine holds a finished check: a word, not a tick. -/
+/-- The mark of the engine item when the engine holds a finished check: a word, not a tick. -/
 def idleMark : String := "idle"
 
-/-- The tag after the engine item's mark when the engine finished a file Lake gave no answer for
-(`EngineRun.noProject`): the file was elaborated without the project's settings. -/
+/-- The tag after the mark of the engine item when the engine finished a file that Lake gave no
+answer for (`EngineRun.noProject`). The file was elaborated without the settings of the project. -/
 def noProjectTag : String := " [no project settings]"
 
-/-- The tag after the busy mark while the engine has finished the text and the file's own answer
-from Lake is still to come: the engine started with the settings another file of the project was
-given (`Project.startSetup`), and the file counts as still being checked until Lake confirms
+/-- The tag after the busy mark when the engine finished the text and the answer of Lake for the
+file itself is still to come. The engine started with the settings that a different file of the
+project was given (`Project.startSetup`). The file counts as still in the check until Lake confirms
 them. -/
 def awaitingLakeTag : String := " [awaiting Lake]"
 
-/-- The status detail while the followed document's engine states a finished check and gave no
-answer about its inputs (its worker is stopped or hangs): `supervised ○ (not answering)`. -/
+/-- The status detail when the engine of the followed document states a finished check, and it gave
+no answer about its inputs (its worker is stopped or hangs): `supervised ○ (not answering)`. -/
 def notAnsweringNote : String := "not answering"
 
-/-- Why what the engine finished before the file's own answer from Lake arrived is no verdict
-yet (`EngineRun.noProject`, reported while the engine item still shows the busy mark). -/
+/-- Why what the engine finished before the answer of Lake for the file itself arrived is not a
+verdict yet (`EngineRun.noProject`, reported when the engine item still shows the busy mark). -/
 def awaitingLakeWhy : String :=
   "Lake has not answered for this file yet; its engine started with the settings of another \
     file of the project"
@@ -237,11 +258,12 @@ def workerRestartedMessage : String :=
   "Engine worker stopped and was restarted: the diagnostics shown are from before, \
     until the file is checked again"
 
-/-- What an engine error's message says when the worker stopped again after its one automatic
-restart (the restart is armed again only by a finished check): the file is not checked. -/
+/-- What the message of an engine error says when the worker stopped again after its one automatic
+restart (only a finished check arms the restart again): the file is not checked. -/
 def stoppedAgainNote : String := "stopped again after its one automatic restart; "
 
-/-- The infoview's note while the document's worker is stopped (`Engine.EngineStatus.stopped`). -/
+/-- The note of the infoview when the worker of the document is stopped
+(`Engine.EngineStatus.stopped`). -/
 def stoppedGoalsNote : String :=
   "The worker for this file stopped: no goals until the file is edited or the engine restarts"
 
@@ -252,12 +274,12 @@ def memoryPollMs : Nat := 2000
 /-- How often (ms) the bridge checks the pool against the open tabs (`poolUpkeep`). -/
 def upkeepMs : Nat := 250
 
-/-- Whether tab `d` would use an engine (a Lean text tab, writable, read, saved once). -/
+/-- Tab `d` uses an engine (a Lean text tab, writable, read, saved at least one time). -/
 def needsEngine (d : EditorDoc) : Bool :=
   d.kind == .text && d.lang.hasEngine && !d.readOnly && d.doc.loadError.isNone && !d.isUntitled
 
-/-- The documents of the open tabs of both editor groups that would use an engine (their keys,
-`docKey`), and those shown in a group (each group's active tab). -/
+/-- The documents of the open tabs of the two editor groups that use an engine (their keys,
+`docKey`), and the documents shown in a group (the active tab of each group). -/
 def openEngineDocs (br : Bridge) (s : State) : IO (Array String × Array String) := do
   let groups := #[(s.docs, s.active)] ++ (s.other?.map fun g => #[(g.docs, g.active)]).getD #[]
   let mut held := #[]
@@ -271,16 +293,19 @@ def openEngineDocs (br : Bridge) (s : State) : IO (Array String × Array String)
         if i == active then shown := shown.push k
   return (held, shown)
 
-/-- The kept engines of the open tabs other than the focused one (`focus`, its key) whose text
-generation is not the one their engine holds (a tab reloaded from the disk while hidden, after a
-git checkout in a terminal; an edit not sent before the tab was left): each gets the tab's text as
-an `update`, in one op, at the version after the one its tab's view state holds, and the view
-state forgets its re-check's verdict and declaration statuses. A generation is a version in time,
-not a content: a reload whose text is the text the engine holds is handed over too, so what the
-tab shows when it is followed again rests on a new statement of its engine and a new re-check,
-never on an answer of the generation before. The op leaves the op epoch as it is (`runOp` with
-`onActive := false`): nothing of the active document changed. A tab's `EditorDoc.editGen` is
-compared first, so an unchanged tab costs nothing. -/
+/-- The kept engines of the open tabs, other than the focused tab (`focus`, its key), whose text
+generation is not the one that their engine holds. For example, a tab loaded again from the disk
+when it was hidden, after a git checkout in a terminal, or an edit not sent before the tab was left.
+Each such engine gets the text of the tab as an `update`, in one op, at the version after the one
+that the view state of its tab holds. The view state forgets its verdict of the re-check and its
+declaration statuses.
+
+A generation is a version in time, not a content. Thus a reload whose text is the text that the
+engine holds is also given to the engine. What the tab shows when it is followed again then rests on
+a new statement of its engine and a new re-check, never on an answer of the generation before. The
+op does not change the op epoch (`runOp` with `onActive := false`), because nothing of the active
+document changed. The `EditorDoc.editGen` of a tab is compared first, so an unchanged tab costs
+nothing. -/
 def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
   let mut sends : Array (String × Engine.Engine × Nat × String × Nat) := #[]
   for d in s.allDocs do
@@ -305,13 +330,17 @@ def sendHidden (br : Bridge) (s : State) (focus : Option String) : IO Unit := do
       e.update v text
       br.sh.pool.modify (·.modifyState k fun st => { st with text, gen := some gen })
 
-/-- The pool against the open tabs, at most every `upkeepMs`: the engine of a document no tab
-holds any more is shut down (closing a tab stops its worker; a per-project engine closes that
-document, and is shut down with its project's last tab), each kept engine gets its level:
-active while its document is shown in an editor group, parked otherwise (`Engine.setParked`), and
-the kept engine of a tab other than the focused one gets its tab's text when it changed
-(`sendHidden`).
-Nothing while an op is in flight, so the active engine is never taken from under it. -/
+/-- The pool against the open tabs, at most every `upkeepMs`:
+
+* the engine of a document that no tab holds now is shut down. When a tab closes, its worker stops.
+  An engine for each project closes that document, and it is shut down with the last tab of its
+  project;
+* each kept engine gets its level: active when its document is shown in an editor group, else parked
+  (`Engine.setParked`);
+* the kept engine of a tab other than the focused tab gets the text of its tab when it changed
+  (`sendHidden`).
+
+Nothing occurs when an op is in flight. Thus the active engine is never taken from under the op. -/
 def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local := do
   if now < loc.lastUpkeepMs + upkeepMs || (← br.sh.opBusy.get) then return loc
   let loc := { loc with lastUpkeepMs := now }
@@ -335,8 +364,8 @@ def poolUpkeep (br : Bridge) (s : State) (loc : Local) (now : Nat) : IO Local :=
   sendHidden br s focus
   return loc
 
-/-- The kept workers and their memory (`EngineUpdate.workers`), when they changed since `loc`
-last sent them, at most every `memoryPollMs`; and the total for the engine label. -/
+/-- The kept workers and their memory (`EngineUpdate.workers`), when they changed after `loc` last
+sent them, at most every `memoryPollMs`. Also the total for the engine label. -/
 def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
     IO (Local × Option (Array EngineWorker)) := do
   if now < loc.lastMemMs + memoryPollMs then return (loc, none)
@@ -355,39 +384,51 @@ def poolMemory (br : Bridge) (loc : Local) (now : Nat) :
 
 /-! ### The inputs of a check
 
-A document is shown as checked only while its engine confirms that the build products its check
-imported are the ones on disk (`Engine.inputs`), and while the project's settings are the ones
-the engine was created for (`settingsToken`). The bridge asks the active engine once per op epoch
-before it reports `EngineRun.ready`, then every `Config.inputsPollMs`; and every engine at once
-when a build ends. The kept engines of the other tabs are asked at no other time: such a tab
-shows no positive mark, and its engine is asked when its tab is shown. Every round also compares the
-settings of every engine's project. An answer of
-`changed` restarts the active document's engine and takes back what a hidden document's engine
-said (`Guard.qualify`), with a restart for when its tab is shown; changed settings open the
-active document anew with its project looked up again, and take back what the other engines of
-that project said.
+A document shows as checked only when two conditions are true:
 
-**A record never says more than the bridge knows.** An engine's record holds a statement that
-claims a finished check only while the last thing the bridge learned from or about that engine
-was a confirmation. Whatever else it learns takes the statement back in the record at that
-moment (`Guard.qualify`), for the engine in front and for a kept one alike, so no later reader
-has to notice: no answer about its inputs (`noAnswerWhy`), an answer `changed`, changed settings,
-a path that leads to another file, another run, and a status that shows an error, a stop or
-another finished version (`liveVerdict`, written back by `publish`; the status step says
-`stopped` of the followed document itself). The followed tab's row is made from that same record
-while its engine is not confirmed (`takenBack?`). -/
+* its engine confirms that the build products that its check imported are the ones on disk
+  (`Engine.inputs`);
+* the settings of the project are the ones that the engine was created for (`settingsToken`).
+
+The bridge asks the active engine one time in each op epoch before it reports `EngineRun.ready`,
+then every `Config.inputsPollMs`. It asks each engine immediately when a build ends. The kept
+engines of the other tabs are asked at no other time. Such a tab shows no positive mark, and its
+engine is asked when its tab is shown. Each round also compares the settings of the project of each
+engine.
+
+An answer of `changed` restarts the engine of the active document. It takes back what the engine of
+a hidden document said (`Guard.qualify`), with a restart for when its tab is shown. Changed settings
+open the active document again with its project looked up again, and take back what the other
+engines of that project said.
+
+**A record never says more than the bridge knows.** The record of an engine holds a statement that
+claims a finished check only when the last thing that the bridge learned from or about that engine
+was a confirmation. Whatever else it learns takes the statement back in the record at that moment
+(`Guard.qualify`), for the engine in front and for a kept engine alike. Thus no later reader must
+notice it. These are the things that take a statement back:
+
+* no answer about its inputs (`noAnswerWhy`);
+* an answer `changed`;
+* changed settings;
+* a path that leads to a different file;
+* a different run;
+* a status that shows an error, a stop or a different finished version (`liveVerdict`, written back
+  by `publish`). The status step says `stopped` of the followed document itself.
+
+The row of the followed tab is made from that same record when its engine is not confirmed
+(`takenBack?`). -/
 
 /-- The message when the active document is checked again because an import was rebuilt. -/
 def inputsChangedMessage (what : String) : String :=
   s!"Checking again: {what} was rebuilt since this file was checked"
 
-/-- Why a document's check is not confirmed once its project's `lean-toolchain` or lakefile is
-not the one its engine was created for. -/
+/-- Why the check of a document is not confirmed after the `lean-toolchain` or lakefile of its
+project is not the one that its engine was created for. -/
 def settingsWhy : String :=
   "its project's toolchain or lakefile changed since this file was checked"
 
-/-- Why a document's check is not confirmed once its path leads to another file than the one its
-engine opened (a symbolic link on it was given another target). -/
+/-- Why the check of a document is not confirmed after its path leads to a different file than the
+file that its engine opened (a symbolic link on it was given a different target). -/
 def identityWhy : String := "its path leads to another file than the one that was checked"
 
 /-- Why a document's check is not confirmed when its engine gave no answer about its inputs. -/
@@ -397,13 +438,14 @@ def noAnswerWhy : String := "its engine does not answer"
 to. -/
 def noEngineWhy : String := "no engine was kept for the file its path leads to"
 
-/-- Why a document's check is not confirmed once its project was built and its engine does not
+/-- Why the check of a document is not confirmed after its project was built and its engine does not
 list what it imported. -/
 def builtWhy : String := "the project was built since this file was checked"
 
-/-- Why a hidden document's check is no longer confirmed after `i`, its engine's answer about its
-inputs (`afterBuild`: the round followed a build; `tracks`: the engine lists its imports), and
-whether its engine restarts when the tab is shown; `none`: still confirmed. -/
+/-- Why the check of a hidden document is not confirmed now after `i`, the answer of its engine
+about its inputs. `afterBuild` means that the round followed a build. `tracks` means that the engine
+lists its imports. The result also tells if its engine restarts when the tab is shown. The value
+`none` means still confirmed. -/
 def unconfirmedWhy (i : Engine.InputsState) (afterBuild tracks : Bool) :
     Option (String × Bool) :=
   match i with
@@ -414,8 +456,8 @@ def unconfirmedWhy (i : Engine.InputsState) (afterBuild tracks : Bool) :
     else if tracks then some ("its engine has not reported a finished check", false)
     else none
 
-/-- One engine to ask in a round (`startInputs`): its key (`InputsAnswer.key`), whether it is
-asked as the engine in front and at which op epoch, the engine and its record. -/
+/-- One engine to ask in a round (`startInputs`): its key (`InputsAnswer.key`), if it is asked as
+the engine in front and at which op epoch, the engine and its record. -/
 structure InputsAsk where
   /-- The engine's pool key (`""` outside the pool). -/
   key : String
@@ -428,13 +470,15 @@ structure InputsAsk where
   /-- Its record, when it has one. -/
   guard? : Option (IO.Ref Guard)
 
-/-- Asks engines about their inputs on one background task (single-flight): the engines of `asks`
-(the engine in front with the op epoch, and kept engines). The answers are left in
-`Shared.inputsAnswers`; an engine that throws, or that has not answered when the wait for the
-answers ends, gave none. On the same task the settings of each project in `tokens` (pool key,
-`""` for the engine in front; a path of its project; the number the engine was created for) are read
-again (`settingsToken`), and the keys whose number is another now are left in
-`Shared.settingsChanged` with the number compared. -/
+/-- Asks engines about their inputs on one background task (single-flight). These are the engines of
+`asks`: the engine in front with the op epoch, and kept engines. The answers are left in
+`Shared.inputsAnswers`. An engine that throws, or that did not answer when the wait for the answers
+ends, gave none.
+
+On the same task, the settings of each project in `tokens` are read again (`settingsToken`). Each
+entry has the pool key (`""` for the engine in front), a path of its project, and the number that
+the engine was created for. The keys whose number is different now are left in
+`Shared.settingsChanged`, with the number compared. -/
 def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
     (tokens : Array (String × System.FilePath × UInt64) := #[]) : IO Unit := do
   br.sh.inputsBusy.set true
@@ -490,26 +534,29 @@ def startInputs (br : Bridge) (asks : Array InputsAsk) (afterBuild : Bool)
     finally
       br.sh.inputsBusy.set false
 
-/-- The pool key of the engine whose document is the shown tab's: the active engine's
-(`Shared.activeKey`), and none while the shown tab has no engine (a Markdown tab, a restricted
-one): the engine that was active before it is then a hidden tab's, asked as the others are. -/
+/-- The pool key of the engine whose document is that of the shown tab: that of the active engine
+(`Shared.activeKey`). There is none when the shown tab has no engine (a Markdown tab, a restricted
+tab). The engine that was active before it is then the engine of a hidden tab, asked as the others
+are. -/
 def shownKey (br : Bridge) (loc : Local) : IO (Option String) := do
   if loc.noEngine then return none
   br.sh.activeKey.get
 
-/-- Why a document's check is not confirmed once `what`, which it imported, was rebuilt. -/
+/-- Why the check of a document is not confirmed after `what`, which it imported, was built again.
+-/
 def rebuiltWhy (what : String) : String := s!"{what} was rebuilt since this file was checked"
 
 /-- The key the engine in front is asked and kept silent under (`InputsAnswer.key`): its pool key,
 `""` for an engine outside the pool. -/
 def frontKey (br : Bridge) : IO String := return (← br.sh.activeKey.get).getD ""
 
-/-- Gives up the re-check in flight when the engine it was asked of gave no answer about its
-inputs (its key is among the silent ones, or what its record holds was taken back with
-`noAnswerWhy`) and its document is not the one `loc` follows: that answer would not be taken (a tab
-left while its re-check runs owes it, and it runs again when the tab is shown), and the re-check of
-the tab shown is not held up behind a worker that is stopped or hangs. The re-check given up leaves
-no answer when it ends (`Shared.checkOwner`). -/
+/-- Gives up the re-check in flight in this case: the engine that it was asked of gave no answer
+about its inputs, and its document is not the document that `loc` follows. The engine gave no answer
+when its key is among the silent keys, or what its record holds was taken back with `noAnswerWhy`.
+
+That answer would not be taken (a tab left when its re-check runs owes it, and it runs again when
+the tab is shown). Thus the re-check of the shown tab does not wait behind a worker that is stopped
+or hangs. The re-check that was given up leaves no answer when it ends (`Shared.checkOwner`). -/
 def dropSilentCheck (br : Bridge) (loc : Local) : IO Unit := do
   if !(← br.sh.checkBusy.get) then return
   let some (_, g?, path, key) ← br.sh.checkOwner.get | return
@@ -525,18 +572,21 @@ def dropSilentCheck (br : Bridge) (loc : Local) : IO Unit := do
     br.sh.checkOwner.set none
     br.sh.checkBusy.set false
 
-/-- Takes the answers about the engines' inputs and their projects' settings (`startInputs`).
-**No answer** (the engine threw, or stayed silent past `Config.inputsAnswerMs`: its worker ended,
-is stopped or hangs): what the engine said is taken back in its record (`Guard.qualify`,
-`noAnswerWhy`), whether it is in front or kept, and the followed document is not confirmed. The
-engine in front, at the current op epoch: `changed` takes back what it said, schedules its
-restart now and says why; anything else confirms the epoch (`Local.inputsEpoch?`). An answer of
-the engine in front that comes at another epoch confirms nothing, and `changed` in it still takes
-back what the engine said. A hidden tab's engine: when its check is no longer confirmed
-(`unconfirmedWhy`), what it said is taken back in its record, with a restart for when its tab is
-shown. Changed settings: what the engine said is taken back; the followed document is to be opened
-anew (`Local.reopen?`); another tab's engine is not used again (`DocMember.stale`; an engine
-shared by a project's documents is closed). -/
+/-- Takes the answers about the inputs of the engines and the settings of their projects
+(`startInputs`):
+
+* **No answer** (the engine threw, or stayed silent past `Config.inputsAnswerMs`: its worker ended,
+  is stopped or hangs): what the engine said is taken back in its record (`Guard.qualify`,
+  `noAnswerWhy`), if it is in front or kept, and the followed document is not confirmed.
+* The engine in front, at the current op epoch: `changed` takes back what it said, schedules its
+  restart now and says why. Any other answer confirms the epoch (`Local.inputsEpoch?`). An answer of
+  the engine in front that comes at a different epoch confirms nothing, and `changed` in it still
+  takes back what the engine said.
+* The engine of a hidden tab: when its check is not confirmed now (`unconfirmedWhy`), what it said
+  is taken back in its record, with a restart for when its tab is shown.
+* Changed settings: what the engine said is taken back. The followed document is to be opened again
+  (`Local.reopen?`). The engine of a different tab is not used again (`DocMember.stale`, and an
+  engine shared by the documents of a project is closed). -/
 def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
     IO (Local × Array EngineUpdate) := do
   let mut loc := loc
@@ -608,14 +658,18 @@ def takeInputs (br : Bridge) (_s : State) (loc : Local) (now : Nat) :
       if restart then restartWhenShown a.key
   return (loc, ups)
 
-/-- Starts the next round of questions about the engines' inputs when one is due and none is in
-flight: the active engine (`active?`, given only while it states its check finished) at once
-while its epoch is not confirmed, else every `Config.inputsPollMs`; and, after a build
-(`Local.inputsSweep`), every kept engine of another tab that claims a finished check
-(`Guard.claims`). A kept engine is asked at no other time: its tab shows no positive mark
-(`State.verdictOf`), and the engine is asked before anything is said of it once its tab is the
-followed one. Every periodic round also compares the settings of every kept engine's project,
-and of the followed document's (`startInputs`). -/
+/-- Starts the next round of questions about the inputs of the engines when one is due and none is
+in flight. It asks these engines:
+
+* the active engine (`active?`, given only when it states its check finished): immediately when its
+  epoch is not confirmed, else every `Config.inputsPollMs`;
+* after a build (`Local.inputsSweep`): each kept engine of a different tab that claims a finished
+  check (`Guard.claims`).
+
+A kept engine is asked at no other time. Its tab shows no positive mark (`State.verdictOf`), and the
+engine is asked before anything is said of it after its tab becomes the followed tab. Each periodic
+round also compares the settings of the project of each kept engine, and of the followed document
+(`startInputs`). -/
 def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.Engine) :
     IO Local := do
   if ← br.sh.inputsBusy.get then return loc
@@ -664,18 +718,17 @@ def askInputs (br : Bridge) (loc : Local) (now : Nat) (active? : Option Engine.E
   startInputs br asks afterBuild tokens
   return { loc with inputsSweep := false, lastInputsMs }
 
-/-- A build of a workspace ended: nothing counts as confirmed until the engines were asked again
-(`askInputs`, every engine at once). -/
+/-- A build of a workspace ended. Nothing counts as confirmed until the engines were asked again
+(`askInputs`, each engine immediately). -/
 def afterBuild (loc : Local) : Local :=
   { loc with inputsSweep := true, inputsEpoch? := none }
 
-/-- `loc` with nothing of its engine's re-check results: the label is sent afresh
-(`check: -`), the results and the items recorded on this visit (`Local.said`) go, and the check
-after open runs again. For an engine that starts
-over (a restart, a new engine with the file's own setup, a worker the engine replaced by
-itself): what the run before it found was found against the imports of that run. The caller
-also sends the tab empty declaration statuses (`forgotStatuses`), so no mark of the run before
-stays in the gutter. -/
+/-- `loc` with nothing of the re-check results of its engine. The label is sent again (`check: -`),
+the results and the items recorded on this visit (`Local.said`) go, and the check after open runs
+again. This is for an engine that starts again: a restart, a new engine with the setup of the file
+itself, or a worker that the engine replaced by itself. What the run before it found was found
+against the imports of that run. The caller also sends the tab empty declaration statuses
+(`forgotStatuses`). Thus no mark of the run before stays in the gutter. -/
 def forgetCheck (loc : Local) : Local :=
   { loc with openCheckDone := false, checkWanted := false,
              checkLabelSent := false, lastCheckLabel := none,
@@ -683,24 +736,25 @@ def forgetCheck (loc : Local) : Local :=
              lastDecl? := none, lastDeclGen? := none,
              lastDeclRun? := none, declWanted := false, kernelRetries := 0, said := {} }
 
-/-- The declaration statuses a tab gets when its engine starts another run (`forgetCheck`): none,
-of no text, so the marks of the run before leave the gutter until the new run's arrive. -/
+/-- The declaration statuses that a tab gets when its engine starts a different run (`forgetCheck`):
+none, of no text. Thus the marks of the run before leave the gutter until those of the new run
+arrive. -/
 def forgotStatuses : UIDeclStatuses := {}
 
-/-- Why a tab's check is not confirmed when its kept engine began another run by itself (its
-worker was replaced: its memory limit, a loop that did not stop). -/
+/-- Why the check of a tab is not confirmed when its kept engine began a different run by itself
+(its worker was replaced because of its memory limit, or a loop that did not stop). -/
 def newRunWhy : String := "its engine started again since this file was checked"
 
-/-- Why a tab's check is not confirmed when its engine, asked now, does not state the finished
-check it stated before (its worker ended, does not answer, or is busy again). -/
+/-- Why the check of a tab is not confirmed when its engine, asked now, does not state the finished
+check that it stated before (its worker ended, does not answer, or is busy again). -/
 def notStatedWhy : String := "its engine does not state a finished check"
 
-/-- Why a tab's check is not confirmed when its re-check had not ended when another tab was shown:
-the answer is not taken then, and the check runs when the tab is shown again. -/
+/-- Why the check of a tab is not confirmed when its re-check had not ended when a different tab was
+shown. The answer is not taken then, and the check runs when the tab is shown again. -/
 def pendingWhy : String := "its second check had not ended when its tab was hidden"
 
-/-- Why a tab that was being checked when it was hidden says nothing once its engine is no longer
-busy: what the engine found is read when the tab is shown. -/
+/-- Why a tab that was in its check when it was hidden says nothing after its engine is not busy
+now. What the engine found is read when the tab is shown. -/
 def hiddenBusyWhy : String :=
   "it was being checked when its tab was hidden; the result is read when the tab is shown"
 
@@ -708,19 +762,27 @@ def hiddenBusyWhy : String :=
 that names the same file. -/
 def otherTabWhy : String := "its file is open in another tab, whose text its engine holds"
 
-/-- **What a statement is worth now, by the engine's own word.** `sd` is what the record of
-engine `e` holds of a document that is not the followed one; `e`'s status is read here (not
-blocking), and `lines` is the text its tab holds now. A statement that claims a finished check
-stands only while the tab's text is the text it was made of (`Said.lines`: the same lines, by
-object or by content, whatever the version tags say), the engine is in the run the statement was
-made in, has no error and is not stopped, and (for an engine that holds one
-document, `single`) states that same version finished and is not busy; and only without a
-re-check still pending behind it. A statement that the document is being checked
-stands only while the engine says it is busy, in that run. Anything else is `unconfirmed`, with
-why. Also the note of the status read, which is given once, and why the statement is to be taken
-back in the record (`none`: it is not): the engine itself no longer stands behind a statement
-that claimed something of a check (another run, an error, a stop, another finished version, no
-longer busy), which no later reading of it can make good again. -/
+/-- **What a statement is worth now, by the word of the engine itself.** `sd` is what the record of
+engine `e` holds of a document that is not the followed document. The status of `e` is read here (it
+does not block), and `lines` is the text that its tab holds now.
+
+A statement that claims a finished check stands only when all of these are true:
+
+* the text of the tab is the text that it was made of (`Said.lines`: the same lines, by object or by
+  content, whatever the version tags say);
+* the engine is in the run that the statement was made in, has no error and is not stopped;
+* for an engine that holds one document (`single`), it states that same version finished and is not
+  busy;
+* there is no re-check still pending behind it.
+
+A statement that the document is in its check stands only when the engine says that it is busy, in
+that run. Any other case is `unconfirmed`, with the reason.
+
+The result also has the note of the status read, which is given one time. It also has why the
+statement is to be taken back in the record (`none`: it is not). This is when the engine itself does
+not stand behind a statement that claimed something of a check now (a different run, an error, a
+stop, a different finished version, not busy now). No later reading of the engine can make this good
+again. -/
 def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) (lines : Array String) :
     IO (DocVerdict × Option String × Option String) := do
   let st ← e.status
@@ -746,36 +808,42 @@ def liveVerdict (e : Engine.Engine) (sd : Said) (single : Bool) (lines : Array S
     | _ => (v, none)
   return (v', st.note?, back?)
 
-/-- How often (ms) the rows of the tabs that are not the followed one are read again from their
-engines whatever happened: four times `Config.holdMs` (one second). Such a tab shows no positive
-mark, so this reading only moves it between the states that are none (`·`, `?`, `⟳`, `Δ`). -/
+/-- How often (ms) the rows of the tabs that are not the followed tab are read again from their
+engines, whatever occurred: four times `Config.holdMs` (one second). Such a tab shows no positive
+mark, so this reading only moves it between the states that are not positive (`·`, `?`, `⟳`, `Δ`).
+-/
 def hiddenHoldMs (cfg : Config) : Nat := 4 * cfg.holdMs
 
-/-- **The one place where what the tabs show is made** (`EngineUpdate.board`): the rows of the
-board from the engines' records, and nothing else. `active?` is the followed tab's row, this
-poll's reading of its engine (or what a tab without an engine says). The rows of the other tabs
-that would use an engine are read again when a record changed (`Shared.rev`), when trust may have
-changed (`Shared.trustDue`), and every `hiddenHoldMs` whatever happened. None of them is published
-as `ready` (`DocVerdict.notFollowed`): only the followed tab's row, read from its engine on this
-poll, can be:
+/-- **The one place where what the tabs show is made** (`EngineUpdate.board`): the rows of the board
+from the records of the engines, and nothing else. `active?` is the row of the followed tab, the
+reading of its engine on this poll (or what a tab without an engine says).
 
-* the identity of every open tab's file is read from the disk (`rekey`);
-* with trust due, workspace trust is asked for every such tab (kept in `Local.refused`); a tab of
+The rows of the other tabs that use an engine are read again at these times:
+
+* when a record changed (`Shared.rev`);
+* when it is possible that trust changed (`Shared.trustDue`);
+* every `hiddenHoldMs`, whatever occurred.
+
+None of these rows is published as `ready` (`DocVerdict.notFollowed`). Only the row of the followed
+tab, read from its engine on this poll, can be `ready`. The rules are these:
+
+* the identity of the file of each open tab is read from the disk (`rekey`);
+* when trust is due, workspace trust is asked for each such tab (kept in `Local.refused`). A tab of
   a refused folder says `restricted`;
-* a tab that names the file the followed tab names (two tabs of one file) says so
-  (`otherTabWhy`): the file's engine holds the followed tab's text, or is being handed it by an
-  op that is still in flight;
-* a tab's statement is the one the record of the engine kept for its file's identity holds
-  (`Guard.saidOf`), as far as the engine itself stands behind it now (`liveVerdict`); what the
-  engine no longer stands behind is taken back in the record too (`Guard.qualify`); when the
-  statement is of another tab, the tab says so too;
-* a tab whose file's engine says nothing of it (its text was handed over while it was hidden)
-  is `EngineRun.unread`: changed since its last check;
+* a tab that names the file that the followed tab names (two tabs of one file) says so
+  (`otherTabWhy`). The engine of the file holds the text of the followed tab, or an op that is still
+  in flight gives that text to it;
+* the statement of a tab is the statement that the record of the engine kept for the identity of its
+  file holds (`Guard.saidOf`), to the extent that the engine itself stands behind it now
+  (`liveVerdict`). What the engine does not stand behind now is also taken back in the record
+  (`Guard.qualify`). When the statement is of a different tab, the tab also says so;
+* a tab of which the engine of its file says nothing (its text was given to the engine when the tab
+  was hidden) is `EngineRun.unread`: changed after its last check;
 * a tab for whose file no engine is kept has no row.
 
-The board is returned only when its rows are not the ones last sent. (That the followed
-document's engine is pointed at the file its path leads to now is the status step's to check,
-before it makes that tab's row: `Local.reopen?`, `identityWhy`.) -/
+The board is returned only when its rows are not the rows last sent. The status step checks that the
+engine of the followed document is pointed at the file that its path leads to now, before it makes
+the row of that tab (`Local.reopen?`, `identityWhy`). -/
 def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Option Board.Row) :
     IO (Local × Option Board) := do
   let mut loc := loc
@@ -849,37 +917,36 @@ def publish (br : Bridge) (s : State) (loc : Local) (now : Nat) (active? : Optio
   if loc.boardSent == some rows then return (loc, none)
   return ({ loc with boardSent := some rows }, some (Board.ofRows rows))
 
-/-- How long (ms) a supervised engine may take to start before the status says it
-is not responding. -/
+/-- How long (ms) a supervised engine can take to start before the status says that it does not
+respond. -/
 def stallMs : Nat := 10000
 
-/-- The status detail while the supervised engine is still being created after `stallMs`: Lake's
-lookup of the file (`lake setup-file`, `lake env`) is what runs then. -/
+/-- The status detail when the supervised engine is still in creation after `stallMs`. The lookup of
+the file by Lake (`lake setup-file`, `lake env`) is what runs then. -/
 def lookupWaitNote : String := "waiting for Lake's lookup"
 
-/-- The message, once, when the supervised engine is still being created after `ms`. -/
+/-- The message, one time, when the supervised engine is still in creation after `ms`. -/
 def lookupWaitMessage (ms : Nat) : String :=
   s!"Engine: still starting: Lake's lookup of this file (lake setup-file) has taken more than \
     {ms / 1000} s"
 
-/-- The project warning as the message line shows it: after Lake's lookup took longer than its
-limit (`Project.isLookupTimeout`), how to try again (`key`: Restart Engine's key). A lookup that
-was stopped because workspace trust was taken back (`Project.isLookupStopped`) says only that:
-a restart is refused while the folder is restricted. -/
+/-- The project warning as the message line shows it. After the lookup of Lake took longer than its
+limit (`Project.isLookupTimeout`), it tells how to try again (`key`: the key of Restart Engine). A
+lookup that was stopped because workspace trust was taken back (`Project.isLookupStopped`) says only
+that. A restart is refused when the folder is restricted. -/
 def projectWarningMessage (w key : String) : String :=
   if Project.isLookupTimeout w then s!"project: {w}; Restart Engine ({key}) looks it up again"
   else s!"project: {w}"
 
-/-- The supervised engine is not responding: its worker never said `hello`
-(the status label ends in `Supervised.noAnswerTag`), or it is still being created after
-`stallMs` (`creatingStalled`). -/
+/-- The supervised engine does not respond. Its worker never said `hello` (the status label ends in
+`Supervised.noAnswerTag`), or it is still in creation after `stallMs` (`creatingStalled`). -/
 def supervisedStalled (kind : EngineKind) (label? : Option String) (creatingStalled : Bool) :
     Bool :=
   kind == .supervised && (creatingStalled || label?.any (·.endsWith Engine.Supervised.noAnswerTag))
 
-/-- `Hooks.poll`: the bridge's per-tick work (the steps are in the module docstring). Starts the
-ops and background requests that are due and returns what changed as `EngineUpdate`s, for the
-active document (`path`) and the navigation answers. -/
+/-- `Hooks.poll`: the work of the bridge on each tick (the module docstring gives the steps). It
+starts the ops and background requests that are due. It returns what changed as `EngineUpdate`s, for
+the active document (`path`) and the navigation answers. -/
 def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let now ← IO.monoMsNow
   let cfg := br.cfg
@@ -1633,23 +1700,27 @@ def poll (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
     else #[{ out with path := some loc.path, gen := loc.sentGen, run := some run }]) ++
     inputUps ++ navOut
 
-/-- What keeps the bridge from being at rest for state `s`, as of its last `poll` (`none`: it is
-at rest): something it owes the marks is pending, in flight or queued. An op runs or is wanted (a
-switch, a restart, an edit not sent, a hidden tab whose kept engine does not hold its text, a kept
-engine no tab holds, a document to be opened anew); what the engines say is to be published
-again (`publish`: a record changed, or trust is to be asked); the shown document's engine was
-busy at the last
-poll, or its inputs are not confirmed at the present op epoch (unless it is stopped, or gave no
-answer and its question is still out); a
-re-check or declaration-status request is running, or wanted of an engine that is not
-stopped (a stopped one is asked nothing until its restart; nor is one waited for that gave no
-answer about its inputs while that question is out), or one of their answers waits to be
-taken; Lake's own answer for the file is still to come. The periodic question about the inputs goes
-on at rest
-and is no part of this: `Shared.inputsRounds` counts its rounds. Nor are the requests that feed no
-mark (goals, tokens, navigation). What the world changed without telling the bridge (a file, an
-import, a worker's death) is found by a later poll or round, so a reader lets those pass before it
-asks. -/
+/-- What keeps the bridge from rest for state `s`, as of its last `poll` (`none`: it is at rest).
+This is something that it owes the marks, which is pending, in flight or queued:
+
+* an op runs or is wanted (a switch, a restart, an edit not sent, a hidden tab whose kept engine
+  does not hold its text, a kept engine that no tab holds, a document to open again);
+* what the engines say is to be published again (`publish`: a record changed, or trust is to be
+  asked);
+* the engine of the shown document was busy at the last poll;
+* the inputs of that engine are not confirmed at the present op epoch (unless it is stopped, or it
+  gave no answer and its question is still out);
+* a re-check or declaration-status request runs, or is wanted of an engine that is not stopped. A
+  stopped engine is asked nothing until its restart. The bridge also does not wait for an engine
+  that gave no answer about its inputs when that question is out;
+* one of their answers waits to be taken;
+* the answer of Lake for the file itself is still to come.
+
+The periodic question about the inputs continues at rest, and it is not part of this.
+`Shared.inputsRounds` counts its rounds. The requests that feed no mark (goals, tokens, navigation)
+are also not part of this. A later poll or round finds what the world changed without a signal to
+the bridge (a file, an import, the death of a worker). Thus a reader lets those pass before it asks.
+-/
 def unrest? (br : Bridge) (s : State) : IO (Option String) := do
   let loc ← br.loc.get
   let sh := br.sh
@@ -1704,7 +1775,7 @@ def unrest? (br : Bridge) (s : State) : IO (Option String) := do
       return some "a hidden tab's text is to be handed to its engine"
   return none
 
-/-- Whether the bridge is at rest for state `s` (`unrest?` names nothing). -/
+/-- The bridge is at rest for state `s` (`unrest?` names nothing). -/
 def quiescent (br : Bridge) (s : State) : IO Bool := return (← unrest? br s).isNone
 
 end EngineBridge
