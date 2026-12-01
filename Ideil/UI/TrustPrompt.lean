@@ -47,8 +47,9 @@ The reducer side (the checks, the answers, the grant) is `Ideil/UI/RunTrust.lean
 
 ## References
 
-* `docs/design/workspace-trust.md`; the workspace trust dialog of VS Code and its restricted-mode
-  banner (`src/vs/workbench/contrib/workspace/browser/workspace.contribution.ts`).
+* `docs/design/workspace-trust.md`;
+* the workspace trust dialog of VS Code and its restricted-mode banner
+  (`src/vs/workbench/contrib/workspace/browser/workspace.contribution.ts`).
 -/
 
 namespace Ideil.UI
@@ -181,9 +182,9 @@ def openTrustPrompt? (s : State) (why : Array String := #[]) : Option State :=
   let ts := s.trust.restricted
   if !s.trust.enabled || ts.isEmpty then none else some (s.openTrustPromptFor ts why)
 
-/-- The blueprint site of this workspace is refused by workspace trust: its Lake project is known
-to be in restricted mode (`allowed` over `AppJob.serveSite`). With no answer yet the shell's
-chokepoint decides. -/
+/-- True if workspace trust refuses the blueprint site of this workspace: its Lake project is known
+to be in restricted mode (`allowed` over `AppJob.serveSite`). With no answer yet, the chokepoint of
+the shell decides. -/
 def siteRefused (s : State) : Bool :=
   match s.trust.lakeLevel? with
   | some t => s.trust.enabled && !allowed t (.io (.serveSite s.blueprint.outDir))

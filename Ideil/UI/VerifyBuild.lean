@@ -95,7 +95,7 @@ structure Report where
   groups : Array Group := #[]
   /-- Why IDEiL checked nothing (no app, a damaged manifest), when that is so. -/
   error? : Option String := none
-  /-- The check was cancelled before it ended. -/
+  /-- True if the check was cancelled before it ended. -/
   cancelled : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -119,7 +119,7 @@ structure RunState where
   /-- The id of the last check. Each start takes the next id, and the answers of an older id are
   removed. -/
   run : Nat := 0
-  /-- That check still runs. -/
+  /-- True if that check still runs. -/
   active : Bool := false
 deriving Repr, BEq, Inhabited
 

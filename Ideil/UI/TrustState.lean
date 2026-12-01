@@ -10,8 +10,11 @@ The types that the trust prompt and banner share with the answers of the shell
 (`AppMsg.trustChecked`). They are at the bottom of the UI core, so that `AppMsg`, `State` and the
 pure policy (`Ideil.UI.TrustPolicy`) can all name them.
 
-**The level** (`Trust`): `trusted` (a record in the trust store covers the subject), `restricted`
-(trust is on and no record covers it), or `unchecked` (trust is off).
+**The level** (`Trust`) is one of these:
+
+* `trusted`: a record in the trust store covers the subject;
+* `restricted`: trust is on and no record covers it;
+* `unchecked`: trust is off.
 
 **The subjects** (`TrustSubject`). A check names the directories whose code will run. These are not
 always the folder that was opened:
@@ -38,7 +41,8 @@ closed (`TrustView.bannerShown`).
 
 ## References
 
-* `docs/SECURITY.md` S-1; `docs/design/workspace-trust.md`, `docs/design/workspace-trust.md`.
+* `docs/SECURITY.md` S-1;
+* `docs/design/workspace-trust.md`.
 -/
 
 namespace Ideil.UI
@@ -81,11 +85,11 @@ structure TrustSubject where
   kind : TrustSubjectKind
   /-- Its trust level when it was checked. -/
   level : Trust
-  /-- The trust records that cover it when it is trusted (its own path, or a folder above it), as
-  `Workspace: Manage Trust…` lists them and **Stop Trusting** removes them. -/
+  /-- The trust records that cover it when it is trusted (its own path, or a folder above it).
+  `Workspace: Manage Trust…` lists them, and **Stop Trusting** removes them. -/
   records : Array String := #[]
-  /-- The user chose **Stay restricted** for exactly this path, and IDEiL remembered it
-  (`Ideil.Project.Trust.remembered`; only for a restricted subject).
+  /-- True if the user chose **Stay restricted** for exactly this path and IDEiL remembered it
+  (`Ideil.Project.Trust.remembered`). This is only for a restricted subject.
 
   * The prompt does not show for it by itself, but the banner still shows.
   * `Workspace: Manage Trust…` can forget the choice. -/
@@ -124,7 +128,7 @@ end TrustInfo
 
 /-- The view of the reducer on workspace trust (see the module docstring). -/
 structure TrustView where
-  /-- Trust is on in this process (`Ideil.Project.Trust.mode` is not `off`, which only
+  /-- True if trust is on in this process (`Ideil.Project.Trust.mode` is not `off`, which only
   `IDEIL_TRUST=off` of the test build makes it). When it is off, nothing is checked. -/
   enabled : Bool := false
   /-- The workspace root the last root check was sent for (`""`: none). -/
@@ -168,7 +172,7 @@ def toAsk (v : TrustView) : Array TrustSubject :=
 def bannerSubjects (v : TrustView) : Array TrustSubject :=
   if !v.enabled then #[] else v.restricted.filter (!v.hidden.contains ·.path)
 
-/-- The banner is shown. -/
+/-- True if the banner is shown. -/
 def bannerShown (v : TrustView) : Bool := !v.bannerSubjects.isEmpty
 
 /-- The level of the Lake project of the workspace (`none`: no root answer yet, or the root is in no

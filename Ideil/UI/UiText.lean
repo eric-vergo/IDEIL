@@ -34,7 +34,7 @@ namespace Ideil.UI
 structure UiFace where
   /-- The font size in points. -/
   size : Nat
-  /-- The weight (400 regular, 700 bold; 600 and above counts as bold). -/
+  /-- The weight (400 regular, 700 bold, and 600 and above counts as bold). -/
   weight : Nat := 400
   /-- Line box height (ascender to descender), points × 100. -/
   lineBox : Nat
@@ -47,13 +47,13 @@ deriving Repr, BEq, Inhabited
 structure UiMetrics where
   /-- The measured faces (`faceKeys`). Empty outside the GUI. -/
   faces : Array UiFace := #[]
-  /-- The Codicons font is available. Otherwise, the chrome draws its text stand-ins. -/
+  /-- True if the Codicons font is available. Otherwise, the chrome draws its text stand-ins. -/
   icons : Bool := false
   /-- The PNG of the logo mark (`IdeilGui.Raylib.logoPath`). When it is empty, there is none, and
   the Welcome page shows its title alone. -/
   logo : String := ""
-  /-- The shell stored the drawn file icons (`IdeilGui.FileIconStore`). `Ideil.UI.PxIcons.iconOp`
-  draws them. -/
+  /-- True if the shell stored the drawn file icons (`IdeilGui.FileIconStore`).
+  `Ideil.UI.PxIcons.iconOp` draws them. -/
   fileIcons : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -65,8 +65,8 @@ def faceKeys : Array (Nat × Nat) :=
   #[(11, 400), (11, 700), (12, 400), (12, 700), (13, 400), (13, 700)]
 
 /-- The symbols that the chrome shows in addition to ASCII and Latin-1. Then come the characters
-that Lean source shows in the lists drawn in the UI font (search and reference rows, the outline):
-Greek, subscripts and superscripts, and the common operators.
+that Lean source shows in the lists drawn in the UI font (search and reference rows, the outline).
+These are Greek, subscripts and superscripts, and the common operators.
 
 `defaultAdvance` measures a character outside the table, but the character is drawn with its real
 advance. Thus each character that a row can hold must be here. A missing character, for example `₄`,

@@ -22,9 +22,11 @@ The key dispatch (`keyEvent`), in order:
 3. `dispatchKey`: an open overlay (quick pick, context menu). Otherwise, the focused terminal
    (`termKey`) and the input of the focused scratchpad (`scratchKey`). Then the completion popup and
    hover box (`navPopupKey`), and the find bar when it has the focus.
-4. `commandKey`: a pending `Ctrl-K` chord; the keys of the special tabs (theme editor, image,
-   Markdown preview, Welcome); the text keys of the macOS GUI (`macTextKey`); `KeyMap.lookup` for
-   the focused pane → `Command.run`.
+4. `commandKey`:
+   * a pending `Ctrl-K` chord;
+   * the keys of the special tabs (theme editor, image, Markdown preview, Welcome);
+   * the text keys of the macOS GUI (`macTextKey`);
+   * `KeyMap.lookup` for the focused pane → `Command.run`.
 5. `modKey` (Shift-selection, Alt-1..9).
 6. The text-editing keys (`baseKey`: `normalKey`, or the keys of the focused pane). An unbound
    Alt+char is replayed as Esc and then the char (what a terminal sends for it).
@@ -212,8 +214,8 @@ before the key map, whose `Ctrl-` rows are Cmd keys there. The value is `none` f
 * With Shift, each of these selects. Option-Shift-Left and Option-Shift-Right select by word.
 * Cmd-Backspace and Cmd-Delete delete to the start and end of the line (`deleteAllLeft`,
   `deleteAllRight`).
-* Control-1..9 switch to tab n from any pane (the `openEditorAtIndex` of VS Code; Option-`<digit>`
-  types a character on macOS). Cmd-3..9 do nothing (there is no third group).
+* Control-1..9 switch to tab n from any pane (the `openEditorAtIndex` of VS Code). Option-`<digit>`
+  types a character on macOS. Cmd-3..9 do nothing (there is no third group).
 
 Only the macOS GUI (`KeyMap.macGui`) uses these. Keys that are commands (Option-Left and
 Option-Right word moves, Control-minus Go Back) are rows of `KeyMap.table` of the macOS GUI instead.
@@ -354,8 +356,8 @@ def helpKey (s : State) (k : Key) : State × Array Cmd :=
   | .home | .ctrlHome => scrollTo 0
   | _ => (s, #[])
 
-/-- A key or a command that took the state from `before` to `s` (with commands `cmds`) brings the
-view of the editor to its caret. This is so when one of these occurred:
+/-- True if a key or a command brings the view of the editor to its caret. The key or command took
+the state from `before` to `s`, with commands `cmds`. This is true when one of these occurred:
 
 * it moved the caret;
 * it changed the text (`Cmd.docChanged`, which also increments the `EditorDoc.editGen` of the tab);

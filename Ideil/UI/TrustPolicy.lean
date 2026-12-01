@@ -50,14 +50,15 @@ the editor, the highlight, search, Markdown, images, the text outline and the te
 and all below it (`TrustStore.covers`). Thus a folder record covers its files, and a file record
 covers only that file.
 
-`TrustMode.of` reads the `IDEIL_TRUST` of the test build (the product gives none): `off`, an
-absolute file, or unset (the default, the file of the settings folder). IDEiL does not ignore a
-value that is neither `off` nor an absolute path. Then trust is on with no record at all, so a
-setting with a typing error never trusts everything.
+`TrustMode.of` reads the `IDEIL_TRUST` of the test build (the product gives none). Its values are
+`off`, an absolute file, or unset (the default, the file of the settings folder). IDEiL does not
+ignore a value that is neither `off` nor an absolute path. Then trust is on with no record at all,
+so a setting with a typing error never trusts everything.
 
 ## References
 
-* `docs/SECURITY.md` S-1; `docs/design/workspace-trust.md`.
+* `docs/SECURITY.md` S-1;
+* `docs/design/workspace-trust.md`.
 -/
 
 namespace Ideil.UI
@@ -88,7 +89,7 @@ deriving Repr, BEq, DecidableEq, Inhabited
 
 namespace Effect
 
-/-- The effect can run code that the folder chooses. -/
+/-- True if the effect can run code that the folder chooses. -/
 def runsFolderCode : Effect → Bool
   | .git | .lake | .engine | .blueprint | .site => true
   | .inProcess | .tool | .terminal => false
@@ -163,18 +164,18 @@ def Cmd.effect : Cmd → Effect
   | .save | .saveAs .. | .saveAll | .quit | .redraw | .docChanged | .setClipboard _ | .requestPaste
   | .setTitle _ | .openFile .. | .docSwitched | .checkDisk .. => .inProcess
 
-/-- Trust `t` lets `e` run. Restricted mode refuses the effects that run the code of the folder, and
-nothing else. -/
+/-- True if trust `t` lets `e` run. Restricted mode refuses the effects that run the code of the
+folder, and nothing else. -/
 def Trust.permits : Trust → Effect → Bool
   | .restricted, e => !e.runsFolderCode
   | .trusted, _ | .unchecked, _ => true
 
-/-- The workspace-trust decision: command `c` can run in a folder of trust `t`. -/
+/-- True if command `c` can run in a folder of trust `t` (the workspace-trust decision). -/
 def allowed (t : Trust) (c : Cmd) : Bool := t.permits c.effect
 
-/-- `git status` also examines submodules (a `git` run in each, with the own configuration of the
-submodule) only in a folder that the user trusted. Otherwise, IDEiL compares only the commit at
-which a submodule is. -/
+/-- True if `git status` also examines submodules (a `git` run in each, with the own configuration
+of the submodule). This is true only in a folder that the user trusted. Otherwise, IDEiL compares
+only the commit at which a submodule is. -/
 def Trust.fullSubmodules : Trust → Bool
   | .trusted => true
   | .restricted | .unchecked => false
