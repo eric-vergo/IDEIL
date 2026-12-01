@@ -13,35 +13,43 @@ import Ideil.Project.JsonCap
 /-!
 # The informal statements of a generated blueprint site
 
-A site generated from the compiled code (`Ideil.Project.CodeSite`) shows a declaration's informal
-statement beside its Lean side when the project has one somewhere. `gather` looks in four
-places, in this order of trust, and takes the first that has a statement for a declaration:
+A site generated from the compiled code (`Ideil.Project.CodeSite`) shows the informal statement
+of a declaration next to its Lean side. This occurs when the project has such a statement. `gather` looks in
+four places, in this order of trust. It takes the first place that has a statement for a
+declaration:
 
-1. **The blueprint manifest** of a built Verso blueprint (in its site's `-verso-data` folder:
-   `blueprint-manifest.json` names each node's Lean declarations, `blueprint-html-cache.json`
-   holds its rendered statement and proof). The HTML is read back to Markdown with math
-   (`htmlToMarkdown`): paragraphs, lists, emphasis, code, web links and formulas (those left to
-   KaTeX, those typeset when the site was built, by their copyable source, and references to
-   formulas kept in a page's templates, by the source they carry); scripts, styles,
-   pictures and every attribute but a web link's target are dropped. The written blueprint's TeX
-   prelude is read from its front page.
+1. **The blueprint manifest** of a built Verso blueprint, in the `-verso-data` folder of its site.
+   There, `blueprint-manifest.json` names the Lean declarations of each node, and
+   `blueprint-html-cache.json` holds its rendered statement and proof. IDEiL reads the HTML back to
+   Markdown with math (`htmlToMarkdown`). It keeps these parts:
+   * paragraphs, lists, emphasis, code and web links;
+   * formulas left to KaTeX;
+   * formulas typeset when the site was built, by their copyable source;
+   * references to formulas kept in the templates of a page, by the source that they carry.
+
+   It drops scripts, styles, pictures and each attribute other than the target of a web link. It
+   reads the TeX prelude of the written blueprint from its front page.
 2. **A leanblueprint folder** (`latexBlueprintAt?`): the statement environments of its TeX files
-   (`CodeSiteTex.nodes`, matched to declarations by their `\lean{…}` names), with the TeX macros
-   of those files as the prelude (`CodeSiteTex.prelude`). The files are those the LaTeX blueprint
-   detection lists (`texFilesIn`) and the files they `\input` or `\include`, but only inside the
-   blueprint folder (real paths compared, symbolic links resolved). What was read is recorded
-   (`Gathered.read`), so a generated site is stale once one of these files changes.
-3. **A docstring inside an attribute**: LeanArchitect's `@[blueprint (statement := /-- … -/)]`
-   (with its `proof` and `title`), read from the declaration's source text (`attrStatement?`).
-4. **A docstring with math**: the declaration's own docstring when it has a formula (`$…$`,
-   `$$…$$`, `\(…\)`, `\[…\]`), as it is (docstrings are Markdown already).
+   (`CodeSiteTex.nodes`, matched to declarations by their `\lean{…}` names). The TeX macros of
+   those files are the prelude (`CodeSiteTex.prelude`). The files are those that the LaTeX
+   blueprint detection lists (`texFilesIn`), and the files that they `\input` or `\include`. Only
+   files inside the blueprint folder count (real paths compared, symbolic links resolved). IDEiL
+   records what it read (`Gathered.read`), so a generated site is stale after one of these files
+   changes.
+3. **A docstring inside an attribute**: the `@[blueprint (statement := /-- … -/)]` of
+   LeanArchitect (with its `proof` and `title`), read from the source text of the declaration
+   (`attrStatement?`).
+4. **A docstring with math**: the docstring of the declaration itself, when it has a formula
+   (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`). IDEiL uses it as it is, because docstrings are already
+   Markdown.
 
-Everything read here is the project's text and therefore untrusted: it is data for the site
-generator, which reads it as Markdown with raw HTML shown as text; nothing is run or followed
-outside the project, and every file and text has a size limit. Indexing is checked (`a[i]?`);
-the scanners are `while` loops over an index that every pass advances, so each ends within its
-input's length (`decodeEntities` is a `for` loop); they are not in the structural form
-`docs/STYLE.md` ("Pure code") asks of new pure code, which a proof about them would need first.
+All the text read here is text of the project, and thus untrusted. It is data for the site
+generator, which reads it as Markdown and shows raw HTML as text. Nothing is run or followed
+outside the project, and each file and text has a size limit. Indexing is checked (`a[i]?`). The
+scanners are `while` loops over an index that each pass makes larger. Thus each scanner ends in
+the length of its input (`decodeEntities` is a `for` loop). The scanners are not in the
+structural form that `docs/STYLE.md` ("Pure code") asks of new pure code. A proof about them must
+have that form first.
 -/
 
 namespace Ideil.Project.CodeSiteStatements
@@ -177,7 +185,7 @@ def skipLine (cs : Array Char) (i : Nat) : Nat := Id.run do
     j := j + 1
   return cs.size
 
-/-- Whether `c` can be part of an identifier. -/
+/-- `c` can be part of an identifier. -/
 def identChar (c : Char) : Bool := c.isAlphanum || c == '_' || c == '.' || c == '\'' || c == '!' ||
   c == '?'
 
@@ -222,9 +230,9 @@ def namedArgs (cs : Array Char) (i stop : Nat) : Array (String × String) := Id.
     j := j + 1
   return out
 
-/-- LeanArchitect's statement in a declaration's source text `src` (from the start of its range
-to its name): the first `@[…]` whose item `blueprint` has a `statement`, read as TeX prose
-(`CodeSiteTex.toMarkdown`). -/
+/-- The statement of LeanArchitect in the source text `src` of a declaration (from the start of its
+range to its name). It is the first `@[…]` whose item `blueprint` has a `statement`, read as TeX
+prose (`CodeSiteTex.toMarkdown`). -/
 def attrStatement? (src : String) : Option AttrStatement := Id.run do
   let cs := src.toList.toArray
   let mut j := 0
@@ -273,8 +281,8 @@ def attrStatement? (src : String) : Option AttrStatement := Id.run do
 
 /-! ### Docstrings with math -/
 
-/-- Whether a docstring has a formula: `$…$` or `$$…$$` with something in it (an escaped `\$`
-is no delimiter), `\(…\)` or `\[…\]`. -/
+/-- A docstring has a formula: `$…$` or `$$…$$` with something in it, `\(…\)` or `\[…\]`. An escaped
+`\$` is not a delimiter. -/
 def docMath (doc : String) : Bool := Id.run do
   let cs := doc.toList.toArray
   let mut j := 0
@@ -323,14 +331,20 @@ def refChar? (n : Nat) : Option String :=
     some (String.singleton (Char.ofNat n))
   else none
 
-/-- The value of the hexadecimal digits `s` (one to eight of them; `none` otherwise). -/
+/-- The value of the hexadecimal digits `s` (one to eight of them). The result is `none` for other
+values. -/
 def hexValue? (s : String) : Option Nat :=
   if s.isEmpty || s.length > 8 then none else
   s.foldl (fun acc c => acc.bind fun a => (Ideil.Core.Hex.hexVal? c).map (a * 16 + ·)) (some 0)
 
-/-- The text of one character reference's name (between `&` and `;`): the named ones of HTML's
-core (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`), decimal (`#60`) and hexadecimal (`#x3c`, `#X3C`)
-numeric ones (`refChar?`); `none` for any other. -/
+/-- The text of the name of one character reference (between `&` and `;`). These references are
+known (`refChar?`):
+
+* the named ones of the HTML core (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`);
+* decimal numeric ones (`#60`);
+* hexadecimal numeric ones (`#x3c`, `#X3C`).
+
+The result is `none` for all other names. -/
 def entityText? (name : String) : Option String :=
   match name with
   | "amp" => some "&" | "lt" => some "<" | "gt" => some ">" | "quot" => some "\""
@@ -343,8 +357,8 @@ def entityText? (name : String) : Option String :=
       if ds.isEmpty || ds.length > 9 then none else ds.toNat?.bind refChar?
     else none
 
-/-- The text of HTML character references (`entityText?`: the core named ones, decimal and
-hexadecimal numeric ones); a reference it does not know, or one without its `;` within 12
+/-- The text of HTML character references (`entityText?`: the core named ones, and the decimal and
+hexadecimal numeric ones). A reference that it does not know, or one without its `;` in 12
 characters, stays as written. -/
 def decodeEntities (s : String) : String := Id.run do
   let cs := s.toList.toArray
@@ -395,14 +409,14 @@ def attrValue? (attrs name : String) : Option String := Id.run do
     else if n.isEmpty then j := j + 1
   return none
 
-/-- Whether a link target is kept: a web or mail address without spaces or parentheses. -/
+/-- A link target is kept: a web or mail address without spaces or parentheses. -/
 def safeHref (h : String) : Bool :=
   let l := h.trimAscii.toString.toLower
   (l.startsWith "http://" || l.startsWith "https://" || l.startsWith "mailto:") &&
     CodeSiteTex.safeUrl h
 
-/-- The tag at `i` (`cs[i] = '<'`): its lower-case name, whether it closes, its attribute text and
-the index after `>`; `none` when it is not a tag (then `<` is text). -/
+/-- The tag at `i` (`cs[i] = '<'`): its lower-case name, if it closes, its attribute text and the
+index after `>`. The result is `none` when it is not a tag (then `<` is text). -/
 def tagAt (cs : Array Char) (i : Nat) : Option (String × Bool × String × Nat) := Id.run do
   let mut j := i + 1
   let closing := cs[j]? == some '/'
@@ -569,10 +583,10 @@ private def arr (j : Json) (k : String) : Array Json :=
   | some (.arr a) => a
   | _ => #[]
 
-/-- The statements of a Verso blueprint's manifest (`manifest`) and HTML cache (`cache`), by
-declaration: each statement node (`facet = "statement"`, a kind, not code alone) with its
-declarations (`BlueprintManifest.declNames`), its statement and its proof read back from the
-cache's HTML. -/
+/-- The statements of the manifest (`manifest`) and HTML cache (`cache`) of a Verso blueprint, by
+declaration. Each statement node (`facet = "statement"`, a kind, not code alone) comes with its
+declarations (`BlueprintManifest.declNames`). It also has its statement and its proof, read back
+from the HTML of the cache. -/
 def fromManifest (manifest cache : String) : Array (String × Statement) := Id.run do
   let (.ok m, .ok c) := (JsonCap.parse manifest, JsonCap.parse cache) | return #[]
   let mut bodies : Std.HashMap String String := {}
@@ -591,8 +605,8 @@ def fromManifest (manifest cache : String) : Array (String × Statement) := Id.r
       out := out.push (d, { text, proof, source := .manifest })
   return out
 
-/-- The TeX prelude of a built Verso blueprint, read from its front page's prelude table
-(`window.bpTexPreludeTable`'s `default` entry); `""` when there is none. -/
+/-- The TeX prelude of a built Verso blueprint, read from the prelude table of its front page (the
+`default` entry of `window.bpTexPreludeTable`). The result is `""` when there is none. -/
 def versoPrelude (indexHtml : String) : String := Id.run do
   let marker := "window.bpTexPreludeTable = Object.assign({}, window.bpTexPreludeTable || {}, "
   let parts := indexHtml.splitOn marker
@@ -640,10 +654,14 @@ def inputsOf (text : String) : Array String := Id.run do
     else i := j
   return out
 
-/-- The TeX files of the leanblueprint folder `b` with their texts: the files its detection
-lists (`LatexBlueprint.texFiles`) and those they read, only inside the blueprint folder (real
-paths: a link out of it is not followed), at most `maxTexFiles` files of at most `maxFileBytes`,
-`maxTexBytes` in all; each by its real path. -/
+/-- The TeX files of the leanblueprint folder `b`, with their texts. These are the files that its
+detection lists (`LatexBlueprint.texFiles`), and the files that they read. These limits apply:
+
+* only files inside the blueprint folder (real paths: IDEiL does not follow a link out of it);
+* at most `maxTexFiles` files, each of at most `maxFileBytes`;
+* at most `maxTexBytes` in total.
+
+Each file is given by its real path. -/
 def texFilesRead (b : LatexBlueprint) : IO (Array (String × String)) := do
   let top := (← ConfigDir.canonical b.dir.toString) ++ "/"
   -- (the test build's `trustHole` named `tex` leaves the folder's bounds open)
@@ -710,14 +728,15 @@ structure Gathered where
   prelude : String := ""
   /-- How many declarations got a statement from each source. -/
   counts : Counts := {}
-  /-- The files the statements are read from besides the Lean sources: the Verso blueprint's
-  manifest, HTML cache and front page (looked for, present or not) and the TeX files read. -/
+  /-- The files that the statements are read from, other than the Lean sources. These are the
+  manifest, HTML cache and front page of the Verso blueprint (examined, if they are there or
+  not), and the TeX files read. -/
   read : Array System.FilePath := #[]
   deriving Inhabited
 
-/-- The informal statements of the declarations of `entries` in the project at `root`, from the
-four sources of the module docstring in their order of trust; `site?` replaces the Verso
-blueprint's built site (`blueprintOutDir root`). -/
+/-- The informal statements of the declarations of `entries` in the project at `root`. They come
+from the four sources of the module docstring, in their order of trust. `site?` replaces the built
+site of the Verso blueprint (`blueprintOutDir root`). -/
 def gather (root : System.FilePath) (entries : Array Entry)
     (site? : Option System.FilePath := none) : IO Gathered := do
   -- 1. the blueprint manifest
