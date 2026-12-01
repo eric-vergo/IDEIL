@@ -475,7 +475,7 @@ structure ResidentSession where
   lastUse : IO.Ref Nat
   /-- This session's number (the idle watchdog stops only its own session). -/
   id : Nat
-  /-- Its stdin was closed. IDEiL closes it only one time, because a second `close` of the number
+  /-- Its stdin was closed. IDEiL closes it only one time. A second `close` of the number
   can hit the pipe of the next session, which uses the same number again. -/
   inClosed : IO.Ref Bool
   /-- The class it was started at (`buildQos`): the normal priority when a build the user started
