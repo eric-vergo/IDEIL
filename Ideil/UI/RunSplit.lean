@@ -8,34 +8,36 @@ import Ideil.UI.RunTree
 /-!
 # Split editor
 
-Two editor groups side by side. `State.docs`/`active` are always the focused group's tabs; the
-other group waits in `State.other?` and `State.focusGroup` swaps the two (`State.lean`), so every
-handler that works on "the tabs" keeps working on the focused group. `activeGroup` says which side
-the focused group is on (0 left, 1 right); `Layout.compute` puts the focused group's rectangles in
-`gutter/text/tabBar/breadcrumbs` and the other group's in `gutter2/text2/tabBar2/breadcrumbs2`.
+Two editor groups side by side. `State.docs` and `active` are always the tabs of the focused group.
+The other group waits in `State.other?`, and `State.focusGroup` swaps the two (`State.lean`). Thus
+each handler that works on "the tabs" continues to work on the focused group. `activeGroup` tells on
+which side the focused group is (0 left, 1 right). `Layout.compute` puts the rectangles of the
+focused group in `gutter/text/tabBar/breadcrumbs`, and the rectangles of the other group in
+`gutter2/text2/tabBar2/breadcrumbs2`.
 
-* `splitEditor` (`View: Split Editor Right`, Ctrl-\ / Cmd-\): a right group with one blank untitled
-  tab, focused; refused below `Layout.splitMinCols` editor columns. A file opened there replaces
-  the blank tab (`State.openDoc`).
-* `joinEditors` (Ctrl-K J): the other group's tabs after the focused group's.
-* `focusGroup g` (Ctrl-1 / Ctrl-2 in the GUI, Ctrl-K 1 / Ctrl-K 2), `focusOtherGroup` (Ctrl-K O).
-* `moveTabToOther i` (`View: Move Tab to Other Group`, the tab menu's `Move to Other Group`, a tab
-  dragged across): the tab becomes the other group's active tab and the focus follows it; a group
-  left without tabs closes (the other one is the only one).
-* `openInOtherGroup d`: Markdown's "to the side" and the tab menu's `Open to the Side`.
-* `splitMouse` (hook in `Update.updateCore`): a press in the other group focuses it and the same
-  event is handled again there; the wheel there scrolls it without moving the focus, the caret or
-  the selection (as VS Code); the border drags (double click: half); a tab pressed and released
-  over the other group moves there.
+* `splitEditor` (`View: Split Editor Right`, Ctrl-\ or Cmd-\): a right group with one blank untitled
+  tab, focused. IDEiL refuses it below `Layout.splitMinCols` editor columns. A file opened there
+  replaces the blank tab (`State.openDoc`).
+* `joinEditors` (Ctrl-K J): the tabs of the other group go after the tabs of the focused group.
+* `focusGroup g` (Ctrl-1 and Ctrl-2 in the GUI, Ctrl-K 1 and Ctrl-K 2), and `focusOtherGroup`
+  (Ctrl-K O).
+* `moveTabToOther i` (`View: Move Tab to Other Group`, the `Move to Other Group` of the tab menu, a
+  tab dragged across): the tab becomes the active tab of the other group, and the focus follows it.
+  A group left without tabs closes, and the other group is then the only one.
+* `openInOtherGroup d`: the "to the side" of Markdown, and the `Open to the Side` of the tab menu.
+* `splitMouse` (a hook in `Update.updateCore`): a press in the other group focuses it, and the same
+  event is handled again there. The wheel there scrolls it, and does not move the focus, the caret
+  or the selection (as in VS Code). The border drags (a double click gives half). A tab pressed and
+  released over the other group moves there.
 
-The same file is never open in both groups: opening it focuses the group that has it.
+The same file is never open in both groups. An open of the file focuses the group that has it.
 
-Also here: the pixel tab strip's scrolling (`tabStripScrollPx`, `syncTabScroll`,
-`revealTabTarget`, `tabDragAutoScroll`) and tab reordering by drag.
+This module also has the scroll of the pixel tab strip (`tabStripScrollPx`, `syncTabScroll`,
+`revealTabTarget`, `tabDragAutoScroll`), and the reorder of tabs by drag.
 
 ## References
 
-* `docs/design/split-view-layout.md`: the split editor's design.
+* `docs/design/split-view-layout.md`: the design of the split editor.
 -/
 
 namespace Ideil.UI
@@ -44,7 +46,8 @@ open Ideil.Core Ideil.Term
 
 namespace State
 
-/-- Scroll the pixel tab strip by `d` points (the active tab may leave the view). -/
+/-- Scrolls the pixel tab strip by `d` points. It is possible that the active tab leaves the view.
+-/
 def tabStripScrollPx (s : State) (d : Int) : State :=
   match s.pxGeom with
   | none => s
@@ -53,8 +56,8 @@ def tabStripScrollPx (s : State) (d : Int) : State :=
     let off := s.pxTabScroll room
     { s with tabScrollPx? := some (Int.toNat (max 0 (Int.ofNat off + d)), s.active) }
 
-/-- The stored strip scrolls made the shown ones (the active tab revealed from where
-the strip was), for both groups: what the next reveal starts from. -/
+/-- The stored strip scrolls become the shown scrolls (the active tab revealed from where the strip
+was), for both groups. The next reveal starts from them. -/
 def syncTabScroll (s : State) : State := Id.run do
   let some g := s.pxGeom | return s
   let l := layout s
@@ -71,8 +74,8 @@ def syncTabScroll (s : State) : State := Id.run do
         s := { s with other? := some { og with tabScrollPx? := want } }
   return s
 
-/-- A script's `@tab:<name>` / `@tab.close:<name>` (`2:` for the other group) whose tab
-is not whole in view scrolls the strip to show it first (the target is then on screen). -/
+/-- A script target `@tab:<name>` or `@tab.close:<name>` (`2:` for the other group), whose tab is
+not fully in view. IDEiL first scrolls the strip to show it. Then the target is on the screen. -/
 def revealTabTarget (s : State) (target : String) : State := Id.run do
   let some g := s.pxGeom | return s
   let some rest := (if target.startsWith "tab.close:" then some (target.drop 10).toString
@@ -94,8 +97,8 @@ def revealTabTarget (s : State) (target : String) : State := Id.run do
   let st := { st with tabScrollPx? := some (off', st.active) }
   return if other then st.swapped else st
 
-/-- A dragged tab near the strip's ends scrolls it (12 points per motion event, within
-24 points of either end of the room). -/
+/-- A dragged tab near the ends of the strip scrolls it: 12 points for each motion event, inside 24
+points of either end of the room. -/
 def tabDragAutoScroll (s : State) (m : Mouse) : State := Id.run do
   let some g := s.pxGeom | return s
   let some (x, _) := m.pt | return s
@@ -112,20 +115,20 @@ def tabDragAutoScroll (s : State) (m : Mouse) : State := Id.run do
 def splitHint (s : State) : String :=
   s!"Open a file in this group ({s.keyOf .quickOpen}) or drag a tab here"
 
-/-- Editor columns now (the window without the sidebar and the infoview). -/
+/-- The number of editor columns now (the window without the sidebar and the infoview). -/
 def editorWidth (s : State) : Nat :=
   let l := layout s
   s.cols - l.sidebar.w - l.infoview.w
 
-/-- `some message` when the terminal has no room for two groups. With pixel chrome a split is
-never refused, as in VS Code: below the groups' minimums the panes overflow the window. -/
+/-- `some message` when the terminal has no room for two groups. With pixel chrome, IDEiL never
+refuses a split, as in VS Code. Below the minimums of the groups, the panes go past the window. -/
 def splitRefused? (s : State) : Option String :=
   -- the infoview yields to a split (`layout`), so only the sidebar counts
   let w := editorWidth (s.setShowGoals false)
   if s.pxGeom.isSome || w ≥ Layout.splitMinCols then none
   else some s!"Split needs at least {Layout.splitMinCols} editor columns (now {w})"
 
-/-- A blank untitled tab named like File > New File's (`untitled-N.lean`, over both groups). -/
+/-- A blank untitled tab, named as for File ▸ New File (`untitled-N.lean`, over both groups). -/
 def blankTab (s : State) : EditorDoc := Id.run do
   let mut k := 1
   let all := s.allDocs
@@ -146,8 +149,8 @@ def splitEditor (s : State) : State × Array Cmd :=
             activeGroup := 1, focus := .editor, message := s.splitHint },
    #[.docSwitched])
 
-/-- `View: Join Editors`: the other group's tabs after the focused group's (blank placeholder
-tabs dropped). -/
+/-- `View: Join Editors`: the tabs of the other group go after the tabs of the focused group (blank
+placeholder tabs are removed). -/
 def joinEditors (s : State) : State × Array Cmd :=
   match s.other? with
   | none => s.say "Join Editors: the editor is not split"
@@ -162,12 +165,12 @@ def joinEditors (s : State) : State × Array Cmd :=
               focus := .editor },
      #[.docSwitched])
 
-/-- Focus the other group (a message without a split). -/
+/-- Focuses the other group (a message without a split). -/
 def focusOtherGroup (s : State) : State × Array Cmd :=
   if !s.isSplit then s.say s!"No other editor group ({s.keyOf .splitEditor} splits)"
   else s.focusGroup (1 - s.activeGroup)
 
-/-- Focus the first (`g = 0`) or second group. -/
+/-- Focuses the first (`g = 0`) or the second group. -/
 def focusGroupCmd (s : State) (g : Nat) : State × Array Cmd :=
   if g == 1 && !s.isSplit then
     s.say s!"No second editor group ({s.keyOf .splitEditor} splits)"
@@ -180,9 +183,9 @@ private def without (docs : Array EditorDoc) (active i : Nat) : Array EditorDoc 
     if i <
     active then active - 1 else if i == active then min i (rest.size - min rest.size 1) else active)
 
-/-- Move tab `i` of the focused group to the other group (created when needed): it becomes the
-active tab there and the focus follows it. A group left without tabs closes; without a split the
-only tab leaves a blank tab behind. -/
+/-- Moves tab `i` of the focused group to the other group (which IDEiL creates if necessary). It
+becomes the active tab there, and the focus follows it. A group left without tabs closes. Without a
+split, the only tab leaves a blank tab behind. -/
 def moveTabToOther (s : State) (i : Nat) : State × Array Cmd :=
   if i ≥ s.docs.size then (s, #[]) else
   let d := s.docs[i]!
@@ -208,8 +211,11 @@ def moveTabToOther (s : State) (i : Nat) : State × Array Cmd :=
                 activeGroup := 1 - s.activeGroup, focus := .editor, message := msg },
                   #[.docSwitched])
 
-/-- Show `d` in the other group (created when needed) and focus it: a tab of the focused group
-with its path moves there, one the other group has is focused, else `d` is added there. -/
+/-- Shows `d` in the other group (which IDEiL creates if necessary), and focuses it:
+
+* a tab of the focused group with its path moves there;
+* a tab that the other group has is focused;
+* otherwise `d` is added there. -/
 def openInOtherGroup (s : State) (d : EditorDoc) : State × Array Cmd :=
   match s.docs.findIdx? (·.doc.path == d.doc.path) with
   | some i => s.moveTabToOther i
@@ -228,9 +234,12 @@ def openInOtherGroup (s : State) (d : EditorDoc) : State × Array Cmd :=
         let docs := (s.docs.filter (!·.isBlank)).push d
         ({ s with docs, active := docs.size - 1 }, c ++ #[.docSwitched])
 
-/-- Open file `p` in the other group: moved there when the focused group has it, focused when the
-other group has it, else loaded there (`Cmd.openFile` into the focused other group, replacing its
-blank tab). -/
+/-- Opens file `p` in the other group:
+
+* when the focused group has it, it moves there;
+* when the other group has it, it is focused;
+* otherwise it is loaded there (`Cmd.openFile` into the focused other group, which replaces its
+  blank tab). -/
 def openFileInOther (s : State) (p : System.FilePath) : State × Array Cmd :=
   match s.docs.findIdx? (fun d => s.absPath d.doc.path == s.absPath p) with
   | some i => s.moveTabToOther i
@@ -241,7 +250,7 @@ def openFileInOther (s : State) (p : System.FilePath) : State × Array Cmd :=
 
 /-! ### Mouse -/
 
-/-- Move tab `i` to position `j` in the focused group (the active tab follows). -/
+/-- Moves tab `i` to position `j` in the focused group (the active tab follows). -/
 def reorderTabRaw (s : State) (i j : Nat) : State :=
   if i == j || i ≥ s.docs.size || j ≥ s.docs.size then s else
   let d := s.docs[i]!
@@ -253,8 +262,8 @@ def reorderTabRaw (s : State) (i j : Nat) : State :=
     else s.active
   { s with docs, active, tabFirst? := none, message := s!"Moved {d.tabName} to position {j + 1}" }
 
-/-- The cell is over the other group (or, without a split, the right half of the text area: a tab
-dropped there splits the editor). -/
+/-- The cell is over the other group. Without a split, this is the right half of the text area,
+where a dropped tab splits the editor. -/
 def overDropTarget (s : State) (col row : Nat) : Bool :=
   let l := layout s
   if s.isSplit then
@@ -265,8 +274,9 @@ def overDropTarget (s : State) (col row : Nat) : Bool :=
 
 private def dropMessage (name : String) : String := s!"Move {name} to the other group (release)"
 
-/-- The split editor's mouse (`again` handles the event once more: after a press in the other
-group focused it, or with the groups swapped for a wheel over it); `none`: not ours. -/
+/-- The mouse of the split editor. `again` handles the event one more time: after a press in the
+other group focused it, or with the groups swapped for a wheel over it. `none` means that the event
+is not for the split editor. -/
 def splitMouse (s : State) (m : Mouse) (again : Option (State → State × Array Cmd)) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome then none else
@@ -344,7 +354,7 @@ end State
 
 namespace RunSplit
 
-/-- The split editor's commands. -/
+/-- The commands of the split editor. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .splitEditor, s => some s.splitEditor

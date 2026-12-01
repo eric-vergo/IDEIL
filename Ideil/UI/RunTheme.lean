@@ -9,68 +9,80 @@ import Ideil.UI.ThemePreview.Cache
 /-!
 # Theme commands
 
-`State.setTheme sp` makes `sp` the theme: `themeSpec := sp`, `theme := Theme.ofSpec sp caps`
-(one `Theme` for every tab and pane). The commands that change the theme also emit
-`Cmd.redraw`, so both shells repaint the whole frame (`Shell.prev := none`).
+`State.setTheme sp` makes `sp` the theme: `themeSpec := sp`, `theme := Theme.ofSpec sp caps` (one
+`Theme` for each tab and pane). The commands that change the theme also emit `Cmd.redraw`, so both
+shells paint the whole frame again (`Shell.prev := none`).
 
-`State.darkPreset` is the shell's built-in default: `dark2026` (VS Code's Dark 2026) in the GUI,
-`dark2026Term` on a truecolour terminal, `darkPlus` on 256 colours, `dark16` on 16;
-`darkPlusPreset` is the shell's Dark+ (`darkPlusGui` / `darkPlus` / `dark16`). `initTheme caps` is
-what the shells call once at launch, after `initialState` read `IDEIL_THEME` / `theme.conf`
-(`themeStart?`).
+`State.darkPreset` is the built-in default of the shell:
 
-Commands: `colorTheme` (a quick pick of the presets, plus "Custom (theme.conf)" when the file
-was read), `saveTheme` (with a designer tab's recipe for the theme in use `Cmd.io (.saveThemeHome
-spec r)`, as the designer's Save, else `Cmd.io (.saveTheme spec)`, which writes the recipe the
-designer would open with; answered by `AppMsg.themeSaved`),
-`resetThemeDark`, `themeLight`, `themeDark16`, `themeCustom`, `themeDarkPlus`, `themeDarkModern`,
-`themeLight2026`, and IDEiL's own presets `themeIdeilDark`, `themeIdeilLight` (derived from
-`ThemeRecipe.ideil`, listed after VS Code's). In the GUI the pick ends with "Follow macOS
-appearance" (`themeFollowMac`, `State.followMacCmd`); while it is on, the pick's title names the
-present appearance and a theme picked becomes the theme for it (`applyTheme`, as VS Code).
+* `dark2026` (the Dark 2026 of VS Code) in the GUI;
+* `dark2026Term` on a truecolor terminal;
+* `darkPlus` on 256 colors, and `dark16` on 16.
+
+`darkPlusPreset` is the Dark+ of the shell (`darkPlusGui`, `darkPlus` or `dark16`). `initTheme caps`
+is what the shells call one time at start-up, after `initialState` read `IDEIL_THEME` or
+`theme.conf` (`themeStart?`).
+
+The commands:
+
+* `colorTheme`: a quick pick of the presets, and "Custom (theme.conf)" when the file was read.
+* `saveTheme`: with the recipe of a designer tab for the theme in use,
+  `Cmd.io (.saveThemeHome spec r)`, as the Save of the designer. Otherwise
+  `Cmd.io (.saveTheme spec)`, which writes the recipe with which the designer will open.
+  `AppMsg.themeSaved` answers.
+* `resetThemeDark`, `themeLight`, `themeDark16`, `themeCustom`, `themeDarkPlus`, `themeDarkModern`
+  and `themeLight2026`.
+* The own presets of IDEiL, `themeIdeilDark` and `themeIdeilLight` (derived from
+  `ThemeRecipe.ideil`, listed after the presets of VS Code).
+
+In the GUI, the pick ends with "Follow macOS appearance" (`themeFollowMac`, `State.followMacCmd`).
+When it is on, the title of the pick names the current appearance, and a picked theme becomes the
+theme for it (`applyTheme`, as in VS Code).
 -/
 
 namespace Ideil.UI
 
 namespace State
 
-/-- The shell's built-in default theme: Dark 2026 in the GUI and on a truecolour terminal, Dark+
-on 256 colours, the 16-colour dark theme otherwise. -/
+/-- The built-in default theme of the shell: Dark 2026 in the GUI and on a truecolor terminal, Dark+
+on 256 colors, and otherwise the 16-color dark theme. -/
 def darkPreset (s : State) : ThemeSpec :=
   if s.isGui then .dark2026 else if s.caps.full then .dark2026Term
   else if s.caps.has256 then .darkPlus else .dark16
 
-/-- The shell's Dark+: the GUI's variant, the 256-colour one, or the 16-colour dark theme. -/
+/-- The Dark+ of the shell: the variant of the GUI, the 256-color variant, or the 16-color dark
+theme. -/
 def darkPlusPreset (s : State) : ThemeSpec :=
   if s.isGui then .darkPlusGui else if s.caps.has256 then .darkPlus else .dark16
 
-/-- Make `sp` the theme of every tab and pane. -/
+/-- Makes `sp` the theme of each tab and pane. -/
 def setTheme (s : State) (sp : ThemeSpec) : State :=
   { s with themeSpec := sp, theme := Theme.ofSpec sp s.caps }
 
-/-- At launch: the shell's colour depth, then the start theme (`themeStart?`, else
+/-- At start-up: the color depth of the shell, then the start theme (`themeStart?`, otherwise
 `darkPreset`). -/
 def initTheme (s : State) (caps : Ideil.Term.Ansi.Caps) : State :=
   let s := { s with caps }
   s.setTheme (s.themeStart?.getD s.darkPreset)
 
-/-- The mode of the system's appearance while following it: the appearance last read, else the
-theme's own mode. -/
+/-- The mode of the appearance of the system, when the theme follows it: the appearance last read,
+or otherwise the own mode of the theme. -/
 def followMode (s : State) : ThemeRules.ThemeMode :=
   match s.sysLight? with
   | some light => if light then .light else .dark
   | none => ThemeRecipe.modeOfSpec s.themeSpec
 
-/-- `setTheme` from a command (a theme picked by hand): a message and a full repaint. While the
-theme follows the macOS appearance the theme becomes the one for the present appearance (as VS
-Code's theme pick sets `workbench.preferredDarkColorTheme` or `…LightColorTheme` while
-`window.autoDetectColorScheme` is on). -/
+/-- `setTheme` from a command (a theme picked by hand): a message and a full repaint. When the theme
+follows the macOS appearance, the theme becomes the theme for the current appearance. The theme pick
+of VS Code also sets `workbench.preferredDarkColorTheme` or `…LightColorTheme` when
+`window.autoDetectColorScheme` is on. -/
 def applyTheme (s : State) (sp : ThemeSpec) : State × Array Cmd :=
   let s := if s.themeFollow.on then
     { s with themeFollow := s.themeFollow.set s.followMode (.spec sp) } else s
   ({ s.setTheme sp with message := s!"Color theme: {sp.name}" }, #[.redraw])
 
-/-- The Color Theme list: one item per preset (and the file's spec), the current one marked. -/
+/-- The Color Theme list: one item for each preset (and the spec of the file), with the current one
+marked. -/
 def themePickItems (s : State) : Array PickItem :=
   let cur (sp : ThemeSpec) := if sp == s.themeSpec then "current" else ""
   let dark := s.darkPreset
@@ -114,7 +126,7 @@ def openThemePick (s : State) : State :=
                  some "current").getD 0 }
   { s with overlay := some (.quickPick q) }
 
-/-- `AppMsg.themeRead`: apply the theme file as it is now, or say there is none. -/
+/-- `AppMsg.themeRead`: applies the theme file as it is now, or tells that there is none. -/
 def themeReadMsg (s : State) (spec? : Option ThemeSpec) (path : String) : State × Array Cmd :=
   match spec? with
   | some sp =>
@@ -127,14 +139,14 @@ def themeReadMsg (s : State) (spec? : Option ThemeSpec) (path : String) : State 
       s.say
         s!"No {(System.FilePath.mk path).fileName.getD path} (Preferences: Save Theme writes one)"
 
-/-- A message about the theme: on the theme designer's hint row while it is the active tab (the
-designer raises no toast), else on the message line. -/
+/-- A message about the theme. When the theme designer is the active tab, the message goes on its
+hint row, because the designer shows no toast. Otherwise, it goes on the message line. -/
 def themeSay (s : State) (m : String) : State :=
   if s.cur.kind == .themeEditor then
     s.modifyDoc fun d => { d with themeEd := { d.themeEd with hint := m } }
   else s.withMessage m
 
-/-- `AppMsg.themeSaved`: the saved theme becomes the Custom entry, or the status line says why
+/-- `AppMsg.themeSaved`: the saved theme becomes the Custom entry, or the status line tells why
 nothing was written. -/
 def themeSavedMsg (s : State) (ok : Bool) (path : String := "theme.conf") : State × Array Cmd :=
   if ok then
@@ -145,8 +157,8 @@ def themeSavedMsg (s : State) (ok : Bool) (path : String := "theme.conf") : Stat
     else (s.themeSay s!"Theme not saved: no settings folder ({s.settingsNote})", #[])
   else (s.themeSay s!"Theme not saved: could not write {path}", #[])
 
-/-- The recipe a theme designer tab holds for the theme in use, ready to save (`none`: no designer
-tab has one, or it is still being prepared). -/
+/-- The recipe that a theme designer tab holds for the theme in use, ready to save. The value is
+`none` when no designer tab has one, or the recipe is not ready yet. -/
 def designerRecipe? (s : State) : Option ThemeRecipe :=
   let key := ThemePreview.specHash s.themeSpec
   s.allDocs.findSome? fun d =>
@@ -158,7 +170,7 @@ end State
 
 namespace RunTheme
 
-/-- Color Theme…, Save Theme and the preset commands; `none` for the rest. -/
+/-- Color Theme…, Save Theme and the preset commands, or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .colorTheme => some (s.openThemePick, #[])

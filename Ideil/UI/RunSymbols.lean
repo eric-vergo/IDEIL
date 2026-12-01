@@ -9,30 +9,34 @@ import Ideil.UI.FileTree
 /-!
 # Go to Symbol in Workspace
 
-VS Code's workspace symbol search (its `workbench.action.showAllSymbols`, Cmd-T on macOS): quick
-open with the `#` prefix lists the declarations of the whole workspace whose names match the query,
-best first, each with its file relative to the workspace; Enter opens the declaration at its name,
-Esc closes the picker where it was.
+The workspace symbol search of VS Code (its `workbench.action.showAllSymbols`, Cmd-T on macOS).
+Quick open with the `#` prefix lists the declarations of the whole workspace whose names match the
+query, best first. Each has its file relative to the workspace. Enter opens the declaration at its
+name, and Esc closes the picker where it was.
 
-* `Command.workspaceSymbols` opens quick open with `#` (`openWorkspaceSymbols`); typing `#` in
+* `Command.workspaceSymbols` opens quick open with `#` (`openWorkspaceSymbols`). A typed `#` in
   quick open does the same.
-* `wsSync`, run after every key the open picker takes (`Update.dispatchKey`), puts a
-  `WsRequest` for the query in `State.wsSymReq?` when it changed. The first one of an opening asks
-  the index to look at the built modules again (`WsRequest.refresh`); every one carries the open
-  Lean documents' outlines (`wsLive`), which take the place of their files' declarations in the
-  built modules' index, as Lean's server takes an open file's own information over its `.ilean`.
-* The engine bridge answers off the main thread (`Ideil.UI.EngineBridge.Symbols`): the external
-  engine from its server's `workspace/symbol`, the other engines from the built modules'
-  `.ilean` files. The answer becomes the picker's rows (`QuickPickState.withWsAnswer`): VS Code
-  scores the server's answer with its own fuzzy scorer and sorts it by that score and then by name,
-  and so does the picker (`QuickPick.wsRank`, `FuzzyScore`), filtering the rows it has while the
-  next answer comes. A query of several words asks the server for the first; the others match the
-  row's file (`FuzzyScore.serverQuery`, `symbolScore?`). Above the rows a row
-  names the workspace's modules that are not built (their declarations are missing), or why the
-  server gives no answer.
-* Enter (`openSymbol`) goes to the declaration's name, as a definition jump does (Go Back
-  returns): a column the `.ilean` files or the server give in UTF-16 code units is converted with
-  the line's text (the open tab's, else the file's on disk through `AppJob.symbolAt`).
+* `wsSync` runs after each key that the open picker takes (`Update.dispatchKey`). When the query
+  changed, it puts a `WsRequest` for it in `State.wsSymReq?`. The first request after the picker
+  opens asks the index to examine the built modules again (`WsRequest.refresh`).
+* Each request carries the outlines of the open Lean documents (`wsLive`). These take the place of
+  the declarations of their files in the index of the built modules, as the Lean server prefers the
+  own information of an open file over its `.ilean`.
+* The engine bridge answers off the main thread (`Ideil.UI.EngineBridge.Symbols`). The external
+  engine answers from `workspace/symbol` of its server, and the other engines from the `.ilean`
+  files of the built modules.
+* The answer becomes the rows of the picker (`QuickPickState.withWsAnswer`). VS Code scores the
+  answer of the server with its own fuzzy scorer, and sorts it by that score and then by name. The
+  picker does the same (`QuickPick.wsRank`, `FuzzyScore`), and filters the rows that it has until
+  the next answer comes.
+* A query of more than one word asks the server for the first word. The other words match the file
+  of the row (`FuzzyScore.serverQuery`, `symbolScore?`).
+* A row above the rows names the modules of the workspace that are not built (their declarations are
+  missing), or tells why the server gives no answer.
+* Enter (`openSymbol`) goes to the name of the declaration, as a definition jump does (Go Back
+  returns). The `.ilean` files or the server can give a column in UTF-16 code units. IDEiL converts
+  it with the text of the line: the text of the open tab, or otherwise of the file on disk through
+  `AppJob.symbolAt`.
 -/
 
 namespace Ideil.UI
@@ -41,9 +45,9 @@ open Ideil.Core
 
 namespace State
 
-/-- The declarations of an outline (preorder with depth) with their full names: a declaration's
-name below its enclosing namespaces (a `_root_.` name without them), as (full name, line, column
-of the name). Sections add nothing. -/
+/-- The declarations of an outline (preorder with depth) with their full names, as (full name, line,
+column of the name). The full name is the name of a declaration below the namespaces around it (a
+`_root_.` name without them). Sections add nothing. -/
 def liveDecls (syms : Array UISymbol) : Array (String × Nat × Nat) := Id.run do
   let mut stack : Array (Nat × String) := #[]
   let mut out := #[]
@@ -64,11 +68,14 @@ def wsLive (s : State) : Array WsLive :=
     if d.kind != .text || d.lang != .lean || d.symbols.isEmpty || d.isUntitled then none
     else some { path := d.doc.path, decls := liveDecls d.symbols }
 
-/-- The open picker lists workspace symbols for a query not asked for yet: ask
-(`State.wsSymReq?`, a new id; the first request of an opening refreshes the index). A query is
-asked `QuickPick.wsDelayMs` after the last key that changed it (`QuickPickState.wsPending`); the
-empty query, which only starts the index's refresh, is asked at once. Run after every key and on
-every tick. -/
+/-- The open picker lists workspace symbols for a query that was not asked for yet. This asks for it
+(`State.wsSymReq?`, a new id). The first request after the picker opens refreshes the index.
+
+* A query is asked `QuickPick.wsDelayMs` after the last key that changed it
+  (`QuickPickState.wsPending`).
+* The empty query, which only starts the refresh of the index, is asked at once.
+
+This runs after each key and on each tick. -/
 def wsSync (s : State) : State :=
   match s.overlay with
   | some (.quickPick q) =>
@@ -93,12 +100,12 @@ def wsSync (s : State) : State :=
              overlay := some (.quickPick { q with wsAsked := some (id, query) }) }
   | _ => s
 
-/-- Go to Symbol in Workspace…: quick open with `#`, the index asked for at once (it is read in
-the background while the query is typed). -/
+/-- Go to Symbol in Workspace…: quick open with `#`. The index is asked for at once, so IDEiL reads
+it in the background when the user types the query. -/
 def openWorkspaceSymbols (s : State) : State :=
   (s.openQuickPick .files true "#").wsSync
 
-/-- Open the workspace symbol on 0-based `line` of `p`, its name at column `col` (UTF-16 code
+/-- Opens the workspace symbol on 0-based `line` of `p`, with its name at column `col` (UTF-16 code
 units when `utf16`), as a definition jump. -/
 def openSymbol (s : State) (p : System.FilePath) (line col : Nat) (utf16 readOnly : Bool) :
     State × Array Cmd :=
@@ -108,7 +115,7 @@ def openSymbol (s : State) (p : System.FilePath) (line col : Nat) (utf16 readOnl
   | some d => go (Text.colOfUtf16 (d.buf.lines[line]?.getD "") col)
   | none => (s, #[.io (.symbolAt p line col readOnly)])
 
-/-- `AppMsg.symbolTarget`: the declaration's position, its column read from the file. -/
+/-- `AppMsg.symbolTarget`: the position of the declaration, with its column read from the file. -/
 def symbolTargetMsg (s : State) (p : System.FilePath) (pos : Pos) (readOnly : Bool) :
     State × Array Cmd :=
   s.gotoLocation { path := p, selection := (pos, pos), readOnly }
@@ -117,7 +124,7 @@ end State
 
 namespace RunSymbols
 
-/-- Go to Symbol in Workspace…; `none`: not ours. -/
+/-- Go to Symbol in Workspace…, or `none` if the command is not of this family. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .workspaceSymbols => some (s.openWorkspaceSymbols, #[])

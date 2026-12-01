@@ -10,17 +10,18 @@ import Ideil.UI.Panel
 /-!
 # Sorry tracker: the reducer side
 
-A list tab of the bottom panel (`PanelTab.sorries`; rows are `AuditRow`s, Enter / a click jumps,
-`[Refresh]` is the button row), reached from the palette, the Blueprint menu's last group and the
-status item `? N sorries`.
+A list tab of the bottom panel (`PanelTab.sorries`). Its rows are `AuditRow`s, Enter or a click
+jumps, and `[Refresh]` is the button row. The palette, the last group of the Blueprint menu and the
+status item `? N sorries` open it.
 
-* `Lean: Sorry Tracker` (`sorryTracker`): the Sorries tab shows the rows merged from the open
-  buffers and the last disk scan at once (`Sorries.mergeSorries`), then a scan job runs
-  (`AppJob.scanSorries root` → `AppMsg.sorriesScanned`, `sorriesMsg`). Once opened
-  (`sorries.wanted`) the rows follow every save (`sorriesKick`: the buffers are merged again at once
-  and the disk is scanned again) and F5 while the tab has the focus; the command itself, which
-  the `[Refresh]` button runs, re-scans too. The status item shows the count after the first
-  scan (`Chrome.sorryItem`; a click opens the tracker).
+* `Lean: Sorry Tracker` (`sorryTracker`): the Sorries tab at once shows the rows merged from the
+  open buffers and the last disk scan (`Sorries.mergeSorries`). Then a scan job runs
+  (`AppJob.scanSorries root` → `AppMsg.sorriesScanned`, `sorriesMsg`).
+* After the first open (`sorries.wanted`), the rows follow each save (`sorriesKick`: the buffers are
+  merged again at once, and the disk is scanned again). They also follow F5 when the tab has the
+  focus. The command itself, which the `[Refresh]` button runs, also scans again.
+* The status item shows the count after the first scan (`Chrome.sorryItem`; a click opens the
+  tracker).
 -/
 
 namespace Ideil.UI
@@ -29,7 +30,7 @@ open Ideil.Core Ideil.Term
 
 namespace RunSorries
 
-/-- The status message while the disk scan runs. -/
+/-- The status message when the disk scan runs. -/
 def scanningMsg : String := "Scanning the project for sorry…"
 
 end RunSorries
@@ -38,8 +39,8 @@ namespace State
 
 /-! ### Sorry tracker -/
 
-/-- The rows from the buffers and the last disk scan; the Sorries tab follows when the tracker
-is in use. -/
+/-- The rows from the buffers and the last disk scan. The Sorries tab follows when the tracker is in
+use. -/
 def sorryRecompute (s : State) : State :=
   let rows := Sorries.mergeSorries s.tree.rootOrCwd s.tree.cwd s.sorries.disk s.allDocs
   let s := { s with sorries := { s.sorries with rows } }
@@ -48,15 +49,15 @@ def sorryRecompute (s : State) : State :=
                { s.panel with sorryRows := rows,
                               sorrySel := min s.panel.sorrySel (rows.size - 1) } } else s
 
-/-- Start a disk scan of the project (`say`: with the status message). -/
+/-- Starts a disk scan of the project (with `say`, also the status message). -/
 def startSorryScan (s : State) (say : Bool := true) : State × Array Cmd :=
   let root := s.tree.rootOrCwd
   ({ s with sorries := { s.sorries with pending := true, root := root.toString },
             message := if say then
               RunSorries.scanningMsg else s.message }, #[.io (.scanSorries root)])
 
-/-- `Lean: Sorry Tracker` (and the tab's `[Refresh]`): show the tab with what is known, then scan.
--/
+/-- `Lean: Sorry Tracker` (and the `[Refresh]` of the tab): shows the tab with what is known, then
+scans. -/
 def openSorryTracker (s : State) : State × Array Cmd :=
   let s :=
     { s with sorries := { s.sorries with wanted := true },
@@ -75,8 +76,8 @@ def sorriesMsg (s : State) (root : System.FilePath) (hits : Array SorryHit) : St
       s!"{n} {if n == 1 then "sorry" else "sorries"} in the project" else s.message
   s.say msg
 
-/-- The update hook (`State.update`, after `comparatorKick`): a save, or F5 on the Sorries tab,
-re-scans while the tracker is in use (the buffers are merged again at once). -/
+/-- The update hook (`State.update`, after `comparatorKick`). When the tracker is in use, a save, or
+F5 on the Sorries tab, causes a new scan (the buffers are merged again at once). -/
 def sorriesKick (s : State) (e : Event) (cmds : Array Cmd) : State × Array Cmd := Id.run do
   let mut s := s
   let mut out : Array Cmd := #[]
@@ -97,7 +98,7 @@ end State
 
 namespace RunSorries
 
-/-- Lean: Sorry Tracker; `none` for the other commands. -/
+/-- Lean: Sorry Tracker, or `none` for the other commands. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c, s with
   | .sorryTracker, s => some s.openSorryTracker
