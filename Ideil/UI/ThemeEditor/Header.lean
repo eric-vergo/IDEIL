@@ -7,14 +7,25 @@ import Ideil.UI.ThemeEditor.Card
 /-!
 # The theme designer's header
 
-Two rows. The toolbar: Undo, Redo, Cancel, Save, the theme's name with `● edited`, the Mode switch
-`Dark|Light` (the shown mode marked; a press on the other side switches, `m`), Follow macOS (the
-GUI; `M`), the Contrast control `Contrast ◂ Normal ▸` (`C`) and "N seeds · N overrides · N ✗";
-at narrow widths it keeps one row by shortening and dropping items in a fixed order, never
-cutting a word (`squeezes`). The pills row: the filter (`/`), then the page pills `1 Palette` …
-`9 Check`, each with `●N` (slots the last edit changed on that page) and `✗N` (contrast problems
-on that page; `…` while the scenes are measured), of the rows the filter keeps: full labels from
-94 columns, short ones from 70, and `◂ Syntax 3/9 ▸` below.
+The header has two rows.
+
+The toolbar has these items:
+
+* Undo, Redo, Cancel, Save;
+* the name of the theme, with `● edited`;
+* the Mode switch `Dark|Light` (the shown mode is marked, and a press on the other side switches,
+  `m`);
+* Follow macOS (the GUI, `M`);
+* the Contrast control `Contrast ◂ Normal ▸` (`C`);
+* "N seeds · N overrides · N ✗".
+
+At narrow widths, the toolbar keeps one row. It makes items shorter and drops items in a fixed
+order, and it never cuts a word (`squeezes`).
+
+The pills row has the filter (`/`), then the page pills `1 Palette` … `9 Check`. Each pill has `●N`
+(the slots that the last edit changed on that page) and `✗N` (the contrast problems on that page,
+`…` when the scenes are measured), of the rows that the filter keeps. The labels are full from 94
+columns, short from 70 columns, and `◂ Syntax 3/9 ▸` below that.
 -/
 
 namespace Ideil.UI
@@ -25,24 +36,24 @@ open Ideil.Core Ideil.Term ThemePreview ThemeRules
 
 /-- What a toolbar button does. -/
 inductive Tool
-  /-- Undo the last edit. -/
+  /-- Undoes the last edit. -/
   | undo
-  /-- Redo the last undone edit. -/
+  /-- Does again the last undone edit. -/
   | redo
-  /-- Restore the theme the designer opened with. -/
+  /-- Restores the theme that the designer opened with. -/
   | cancel
-  /-- Save the theme file. -/
+  /-- Saves the theme file. -/
   | save
-  /-- Accept the imported VS Code colour theme shown in the preview. -/
+  /-- Accepts the imported VS Code color theme shown in the preview. -/
   | accept
 deriving BEq, Repr, Inhabited
 
-/-- Whether the designer shows an imported VS Code colour theme not yet accepted. -/
+/-- The designer shows an imported VS Code color theme that is not accepted yet. -/
 def importing (s : State) : Bool := s.cur.themeEd.importing?.isSome
 
-/-- The toolbar's buttons: (x offset, label, tool); without `all` only Save (the narrow rows: Undo,
-Redo and Cancel keep their keys `z`, `Z`); while an imported theme is shown (`imp`), Accept and
-Cancel. -/
+/-- The buttons of the toolbar: (x offset, label, tool). Without `all`, there is only Save (the
+narrow rows: Undo, Redo and Cancel keep their keys `z`, `Z`). When an imported theme is shown
+(`imp`), the buttons are Accept and Cancel. -/
 def toolsOf (all : Bool) (imp : Bool := false) : Array (Nat × String × Tool) :=
   if imp then #[(1, "[Accept]", .accept), (10, "[Cancel]", .cancel)]
   else if all then #[(1, "[Undo]", .undo), (8, "[Redo]", .redo), (15, "[Cancel]", .cancel),
@@ -55,12 +66,19 @@ def textX (ts : Array (Nat × String × Tool)) : Nat :=
 
 /-! ### Narrow widths
 
-The toolbar keeps one row at every width by taking these steps in order until it fits, each
-shortening an item or dropping the least important one, and never cutting a word: the seeds and
-overrides counts go; the terminal note shortens; Undo, Redo, Cancel and Follow macOS go (their keys
-stay); the Contrast control goes (`C` stays); the Mode label goes; the terminal note shortens again;
-`● edited` becomes `●`; the theme's name loses words from its end (a parenthesised group as one),
-with `…`; the terminal note goes; the name goes. -/
+The toolbar keeps one row at each width. It takes these steps in order until it fits. Each step
+makes an item shorter or drops the least important item, and no step cuts a word:
+
+1. the counts of seeds and overrides go;
+2. the terminal note becomes shorter;
+3. Undo, Redo, Cancel and Follow macOS go (their keys stay);
+4. the Contrast control goes (`C` stays);
+5. the Mode label goes;
+6. the terminal note becomes shorter again;
+7. `● edited` becomes `●`;
+8. the name of the theme loses words from its end (a group in parentheses as one), with `…`;
+9. the terminal note goes;
+10. the name goes. -/
 
 /-- What the toolbar shows at one width (`squeezes`). -/
 structure Squeeze where
@@ -76,7 +94,7 @@ structure Squeeze where
   modeLabel : Bool := true
   /-- `● edited`, else `●`. -/
   edited : Bool := true
-  /-- The units of the theme's name kept (`nameUnits`); `none`: all. -/
+  /-- The units of the name of the theme that are kept (`nameUnits`). `none` means all. -/
   nameKeep : Option Nat := none
 deriving BEq, Repr, Inhabited
 
@@ -84,8 +102,8 @@ deriving BEq, Repr, Inhabited
 def termMarks : Array String :=
   #[termMark, "on your terminal's colours", "terminal colours", ""]
 
-/-- The units a name loses one at a time at narrow widths: its words, a parenthesised group as one
-unit (`Dark (16 colours)` is `Dark` and `(16 colours)`). -/
+/-- The units that a name loses one at a time at narrow widths: its words, with a group in
+parentheses as one unit (`Dark (16 colours)` is `Dark` and `(16 colours)`). -/
 def nameUnits (n : String) : Array String := Id.run do
   let mut out : Array String := #[]
   let mut cur := ""
@@ -101,7 +119,8 @@ def nameUnits (n : String) : Array String := Id.run do
   if !cur.isEmpty then out := out.push cur
   return out
 
-/-- The name with its first `k` units (`nameUnits`) and `…` when some were dropped; empty for 0. -/
+/-- The name with its first `k` units (`nameUnits`), and `…` when some were dropped. It is empty
+for 0. -/
 def nameKept (n : String) (k? : Option Nat) : String :=
   match k? with
   | none => n
@@ -129,7 +148,7 @@ def squeezes (units : Nat) : Array Squeeze := Id.run do
 inductive HeaderCtl
   /-- The Mode switch's side for mode `m`. -/
   | mode (m : ThemeMode)
-  /-- Follow macOS (the GUI only). -/
+  /-- Follows macOS (only the GUI). -/
   | follow
   /-- The Contrast control: a press shows the other level (`C`). -/
   | contrast
@@ -138,8 +157,8 @@ deriving BEq, Repr, Inhabited
 /-- The mode the designer shows (`State.themeEdMode`). -/
 def shownMode (s : State) : ThemeMode := s.themeEdMode
 
-/-- The cells a header text takes: its length, and in the GUI with pixel chrome at least what the
-UI font draws it in (12 points, semibold for a control), so that no drawn text runs into the next
+/-- The cells that a header text takes: its length and, in the GUI with pixel chrome, at least what
+the UI font draws it in (12 points, semibold for a control). Thus no drawn text runs into the next
 item. -/
 def partW (s : State) (t : String) (ctl : Bool := false) : Nat :=
   match s.pxGeom with
@@ -149,11 +168,15 @@ def partW (s : State) (t : String) (ctl : Bool := false) : Nat :=
       g.cellW)
   | none => t.length
 
-/-- The toolbar's text after the buttons at squeeze `q`, in parts, each with the control it is
-(`none`: text): name and `● edited`, the Mode switch `Dark|Light`, Follow macOS (`●` when on; in
-the GUI, which reads the system's appearance), the Contrast control (`◂ Normal ▸`), and the counts
-(`fs?`: the failing pairs, `none` while the scenes are measured), then the terminal note when some
-figure is measured with the terminal's answered colours. -/
+/-- The text of the toolbar after the buttons at squeeze `q`, in parts. Each part comes with the
+control that it is (`none`: text). The parts are these:
+
+* the name and `● edited`;
+* the Mode switch `Dark|Light`;
+* Follow macOS (`●` when on, in the GUI, which reads the appearance of the system);
+* the Contrast control (`◂ Normal ▸`);
+* the counts (`fs?`: the failing pairs, `none` when the scenes are measured);
+* the terminal note, when some figure is measured with the answered colors of the terminal. -/
 def partsAt (s : State) (q : Squeeze) (fs? : Option (Array ThemeCheck.Failure)) :
     Array (String × Option HeaderCtl) :=
   let sp := s.themeSpec
@@ -184,10 +207,10 @@ def partsAt (s : State) (q : Squeeze) (fs? : Option (Array ThemeCheck.Failure)) 
     ("|", none), ("Light", some (.mode .light)), ("   ", none)] ++ follow ++ contrast ++
   #[(counts ++ mark, none)]
 
-/-- The toolbar's parts for an imported theme in the preview: its name, its file and what the
-import counted, shortened to fit `w` cells (whole items of the summary dropped from its end, then
-the file, then the name). The contrast problems are the measured failures `fs?` (the count the
-pills and the Check page show), `…` while the scenes are measured. -/
+/-- The parts of the toolbar for an imported theme in the preview: its name, its file and what the
+import counted. They are made shorter to fit `w` cells: full items of the summary are dropped from
+its end, then the file, then the name. The contrast problems are the measured failures `fs?` (the
+count that the pills and the Check page show), `…` when the scenes are measured. -/
 def importParts (s : State) (w : Nat) (fs? : Option (Array ThemeCheck.Failure)) :
     Array (String × Option HeaderCtl) :=
   match s.cur.themeEd.importing? with
@@ -223,8 +246,8 @@ def tools (s : State) (w : Nat) (fs? : Option (Array ThemeCheck.Failure) := fail
     Array (Nat × String × Tool) :=
   if importing s then toolsOf false (imp := true) else toolsOf (squeezeFor s w fs?).buttons
 
-/-- The toolbar's text after the buttons in a row of `w` cells, in parts (`partsAt` at the
-squeeze that fits, `squeezeFor`; an imported theme's `importParts`). -/
+/-- The text of the toolbar after the buttons in a row of `w` cells, in parts (`partsAt` at the
+squeeze that fits, `squeezeFor`, or the `importParts` of an imported theme). -/
 def toolbarParts (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Array (String × Option HeaderCtl) :=
@@ -260,9 +283,9 @@ def headerCtls (s : State) (w : Nat)
 
 /-! ### The filter and the page pills -/
 
-/-- The filter field at the start of the pills row of `w` cells: its width and text: the typed
-text after `⌕` (its end when it is long; `▏` while it takes typing; ` ×` clears it), else the
-prompt `⌕ filter values  /` (`⌕ /` in a narrow row). -/
+/-- The filter field at the start of the pills row of `w` cells: its width and text. The text is the
+typed text after `⌕` (its end when it is long, `▏` when it takes input, and ` ×` clears it). Else it
+is the prompt `⌕ filter values  /` (`⌕ /` in a narrow row). -/
 def filterField (s : State) (w : Nat) : Nat × String :=
   let te := s.cur.themeEd
   -- in pixels the field draws the search icon and a margin around the text
@@ -283,13 +306,13 @@ def filterField (s : State) (w : Nat) : Nat × String :=
 /-- The cells at the end of the filter field where a press clears it (its `×`). -/
 def filterClearW (s : State) : Nat := if s.pxGeom.isSome then 4 else 2
 
-/-- The cells of the pills row taken by the filter field (one cell in from the row's start, as
-the toolbar's first button) and its gap. -/
+/-- The cells of the pills row that the filter field (one cell in from the start of the row, as the
+first button of the toolbar) and its gap take. -/
 def filterSpan (s : State) (w : Nat) : Nat := 1 + (filterField s w).1 + 1
 
-/-- A pill's parts: its number, its label, `●N` (empty: none changed) and `✗N` or `✗…` (empty:
-no problem); `fs?` the failing pairs, `none` while the scenes are measured. With a filter the
-counts are of the rows it keeps. -/
+/-- The parts of a pill: its number, its label, `●N` (empty: none changed) and `✗N` or `✗…` (empty:
+no problem). `fs?` is the failing pairs, `none` when the scenes are measured. With a filter, the
+counts are of the rows that it keeps. -/
 def pills.pillParts (s : State) (tb : ThemeSlot.Tab) (full : Bool)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Nat × String × String × String :=
@@ -325,9 +348,12 @@ def pills.narrowText (s : State) (fs? : Option (Array ThemeCheck.Failure) := fai
   let bad := if bad.isEmpty then "" else " " ++ bad
   s!" {label} {n}/{ThemeSlot.Tab.all.size}{dot}{bad} "
 
-/-- How the page pills fit a row of `w` cells after the filter field: `some true` with full labels
-(from 94 columns, when they fit), `some false` with short ones, `none` the current page alone
-between `◂` and `▸` (below 70 columns, or when the short labels do not fit either). -/
+/-- How the page pills fit a row of `w` cells after the filter field:
+
+* `some true`: with full labels (from 94 columns, when they fit);
+* `some false`: with short labels;
+* `none`: the current page alone between `◂` and `▸` (below 70 columns, or when the short labels
+  also do not fit). -/
 def pills.form (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) : Option Bool :=
   let room := w - min w (filterSpan s w)
@@ -339,8 +365,8 @@ def pills.form (s : State) (w : Nat)
   else none
 
 /-- The page pills of a row of `w` cells: (x offset, width, page), after the filter field, in the
-form `pills.form` gives; in the narrow form the current page alone between `◂` and `▸`, which step
-to the previous and next page. -/
+form that `pills.form` gives. In the narrow form, this is the current page alone between `◂` and
+`▸`, which step to the previous and next page. -/
 def pills (s : State) (w : Nat)
     (fs? : Option (Array ThemeCheck.Failure) := failuresNow? s) :
     Array (Nat × Nat × ThemeSlot.Tab) := Id.run do
@@ -361,7 +387,7 @@ def pills (s : State) (w : Nat)
     x := x + t + 1
   return out
 
-/-- Draw the two header rows. -/
+/-- Draws the two header rows. -/
 def drawHeader (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let th := s.theme
   -- the failing pairs once for every count
