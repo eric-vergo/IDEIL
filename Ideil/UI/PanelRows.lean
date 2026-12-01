@@ -93,7 +93,7 @@ def itemCount (s : State) : Nat := match s.panel.tab with
     s.panel.refs.size | .sorries => s.panel.sorryRows.size | .audit => s.panel.auditRows.size
   | _ => 0
 
-/-- The current panel tab is drawn as a list. These tabs are lists:
+/-- True if the current panel tab is drawn as a list. These tabs are lists:
 
 * Search, when it has a hit, also when it runs;
 * References, Sorries and Audit. -/

@@ -21,8 +21,8 @@ the cursor. `prefixStart` is the start of the identifier component under the cur
 matches. Each group is in the order of the engine.
 
 Up and Down select, Tab and Enter accept, and Esc closes. Backspace keeps the popup while the prefix
-is not empty. Enter inserts a newline instead in one case, as in VS Code (`navigated`): the popup
-has no Up or Down yet, and its selected item is exactly the typed word.
+is not empty. Enter inserts a newline instead in one case, as in VS Code (`navigated`). This occurs
+when the popup has no Up or Down yet and its selected item is exactly the typed word.
 
 An accept replaces `[start, cursor)` with the `insertText?` of the item (else its label). `start` is
 the `replace?` start of the item when it has one on the cursor line, else `prefixStart`.

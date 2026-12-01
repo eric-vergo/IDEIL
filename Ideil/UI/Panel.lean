@@ -17,8 +17,8 @@ The pane under the editor has these tabs:
 * Build (`BuildPanel`, which holds the output, the visibility and the height rule);
 * Problems (the diagnostics of each open document, and the build entries for files that are not
   open);
-* References (filled through `PanelState.setReferences`; until then, an empty list with a
-  placeholder);
+* References (filled through `PanelState.setReferences`). Until then, it is an empty list with a
+  placeholder;
 * Terminal;
 * Search, Audit, Sorries and Scratchpad, after their first use.
 
@@ -84,9 +84,11 @@ structure RefEntry where
   pos : Pos
   /-- The line's text. -/
   text : String
-  /-- Another file that changed after its build: it is possible that the position moved. -/
+  /-- True if the row is in another file that changed after its build. Then it is possible that the
+  position moved. -/
   stale : Bool := false
-  /-- A file outside the workspace's own sources (a package): opened read-only. -/
+  /-- True if the row is in a file outside the own sources of the workspace (a package). Such a file
+  is opened read-only. -/
   readOnly : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -116,7 +118,7 @@ structure PanelState where
   auditSel : Nat := 0
   /-- The Audit tab's first row shown. -/
   auditScroll : Nat := 0
-  /-- The scratchpad was opened (the header lists its tab from then on). -/
+  /-- True if the scratchpad was opened (the header lists its tab from then on). -/
   scratchUsed : Bool := false
   /-- The Sorries tab's rows. -/
   sorryRows : Array AuditRow := #[]
@@ -124,10 +126,11 @@ structure PanelState where
   sorrySel : Nat := 0
   /-- The Sorries tab's first row shown. -/
   sorryScroll : Nat := 0
-  /-- The Sorries tab was opened (listed in the header from then on). -/
+  /-- True if the Sorries tab was opened (listed in the header from then on). -/
   sorriesUsed : Bool := false
-  /-- The wheel was the last to set the first row of the list tab. The pixel list starts there, also
-  when the selection is outside it. A change of the selection clears this flag (`select`). -/
+  /-- True if the wheel was the last to set the first row of the list tab. Then the pixel list
+  starts there, also when the selection is outside it. A change of the selection clears this flag
+  (`select`). -/
   listWheel : Bool := false
   /-- (GUI) The view that the wheel set with pixel chrome. This is the tab, its first shown row, and
   the points of that row scrolled out above the list. These points are less than the row height of
@@ -197,10 +200,10 @@ def setList (p : PanelState) (t : PanelTab) (rows : Array AuditRow) : PanelState
              sorryScroll := 0, sorriesUsed := true }
   | _ => p
 
-/-- An audit was made, or the tab is shown. Then the header lists the Audit tab. -/
+/-- True if an audit was made, or if the tab is shown. Then the header lists the Audit tab. -/
 def auditUsed (p : PanelState) : Bool := p.tab == .audit || !p.auditRows.isEmpty
 
-/-- A search was made, or the tab is shown. Then the header lists the Search tab. -/
+/-- True if a search was made, or if the tab is shown. Then the header lists the Search tab. -/
 def searchUsed (p : PanelState) : Bool :=
   p.tab == .search || !p.search.query.isEmpty
 
@@ -376,8 +379,8 @@ def headerButtonCells (t : PanelTab) (running : Bool) (panelW : Nat) :
     x := x + Ideil.Term.listWidth label.toList
   return (text, cells)
 
-/-- The toggle `c` of the Search tab (`searchToggleCase`, `Word` or `Regex`) is on. Match case is
-on only when it is forced on. -/
+/-- True if the toggle `c` of the Search tab (`searchToggleCase`, `Word` or `Regex`) is on. Match
+case is on only when it is forced on. -/
 def searchToggleOn (st : SearchState) (c : Command) : Bool :=
   match c with
   | .searchToggleCase => st.matchCase == some true
@@ -441,8 +444,11 @@ def drawSearch (scr : Screen) (p : PanelState) (rc : Rect) (th : Theme) (gui : B
               { cell with style := { cell.style with bold := true, underline := true } }
   return scr
 
-/-- The style of a Sorries row by its first glyph: `?` (a sorry) in the warning color, `○` (not
-started) dim, and `✓` in the "added" color. -/
+/-- The style of a Sorries row by its first glyph:
+
+* `?` (a sorry) in the warning color;
+* `○` (not started) dim;
+* `✓` in the "added" color. -/
 def glyphStyle (th : Theme) (text : String) : Style :=
   if text.startsWith "?" then { fg := (th.diag .warning).fg }
   else if text.startsWith "○" then th.dim

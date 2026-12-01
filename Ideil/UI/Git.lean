@@ -68,8 +68,8 @@ def treeFg (th : Theme) : GitMark → Color
   | deleted => th.fgOr .gitTreeDeleted th.gitDeleted.fg
   | conflict => th.fgOr .gitTreeConflict th.gitDeleted.fg
 
-/-- The color of a folder in the file tree (its name and its `•`) when the folder holds changes and
-the marks of its children are not known. It is the modified color. -/
+/-- The color of a folder that holds changes in the file tree (its name and its `•`). It applies
+when the marks of its children are not known, and it is the modified color. -/
 def dirFg (th : Theme) : Color := th.fgOr .gitTreeModified th.gitModified.fg
 
 /-- How important a mark is when a folder takes the color of its most important child. The order

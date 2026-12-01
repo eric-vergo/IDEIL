@@ -57,7 +57,7 @@ inductive MarkKind
   | failed
   /-- The elaborator still works on it. -/
   | pending
-  /-- The re-check accepted what it judged of the file, and the declaration holds an item that the
+  /-- The re-check accepted what it judged of the file. The declaration holds an item that the
   re-check does not judge (an `unsafe` constant, a `partial` body, an `example`). The mark is `∅`,
   dim, and never in the success color. -/
   | unjudged
@@ -69,12 +69,12 @@ deriving Repr, BEq, Inhabited
 * `?`: sorry;
 * `!`: a warning;
 * `⟳`: the elaborator still works on it;
-* `✓✓` (`proved`, the only tick): accepted by con-leche in this version with all that it uses
-  (the re-check after a save), for a theorem and for a definition;
+* `✓✓` (`proved`, the only tick): accepted by con-leche in this version with all that it uses (the
+  re-check after a save). The mark applies to a theorem and to a definition;
 * `∅` (`unjudged`, dim): a declaration of an accepted file that holds an item that the re-check
   does not judge;
 * `–` (`elaborated`, a dash, never in the success color): a proof that the elaborator of Lean
-  finished without an error, and that con-leche did not accept.
+  finished without an error. But con-leche did not accept it.
 
 There is no mark for a plain `ok` declaration that no second checker saw. There is no positive
 mark for a declaration of a file that the re-check rejected. -/
@@ -145,8 +145,8 @@ its dash (`EditorDoc.declFresh`). The engine elaborated it in this run, and the 
 the same. The dash says nothing about the file as a whole, which the tab shows as in a check.
 
 IDEiL does not show the dash for a file checked without the settings of the project
-(`EngineRun.noProject`). IDEiL shows neither the dash nor the mark of a declaration that the
-elaborator still works on in these cases, because no engine is behind them then:
+(`EngineRun.noProject`). No engine is behind the marks in the cases below. Thus IDEiL shows neither
+the dash nor the mark of a declaration that the elaborator still works on in these cases:
 
 * the engine item of the document says stopped, not confirmed, restricted or none;
 * nothing is said about the tab.
@@ -155,11 +155,12 @@ IDEiL shows none of these marks for a document that is not the followed one. Thi
 tab of the other editor group, whose engine item reads `EngineRun.seen`. IDEiL does not read its
 engine.
 
-IDEiL shows no tick or dash from statuses that were not asked for in the run in which the engine
-confirmed the current visit of the tab, or a later one (`DocVerdict.confirmsStatuses`). These events
-remove the confirmation: a tab switch, a restart, Stop Trusting, or an answer that took back the
-word of the engine. From such an event to the next confirmed finished check of the engine, the
-gutter shows only what was found wrong and the declarations that the elaborator still works on. -/
+IDEiL shows a tick or a dash only from statuses that were asked for in one run, or in a later one.
+That run is the one in which the engine confirmed the current visit of the tab
+(`DocVerdict.confirmsStatuses`). These events remove the confirmation: a tab switch, a restart, Stop
+Trusting, or an answer that took back the word of the engine. After such an event, the gutter shows
+only what was found wrong and the declarations that the elaborator still works on. This lasts until
+the next confirmed finished check of the engine. -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do
   let d ← declShown s line
   let (g, kind) ← declGlyph d
@@ -303,8 +304,8 @@ def outlineScroll (s : State) (body : Nat) : Nat :=
 
 /-- The points of the first symbol row shown (`outlineScroll`) that are scrolled out above the
 `body` rows of the section (`State.outlineSub`). This applies with pixel chrome while the position
-of the wheel is set and is above the deepest one (the first row of the last page, where the rows
-are full). It is 0 in other cases. -/
+of the wheel is set and is above the deepest one. The deepest position is the first row of the last
+page, where the rows are full. It is 0 in other cases. -/
 def outlineSub (s : State) (body : Nat) : Nat :=
   if s.pxGeom.isNone then 0 else
   match s.outlineScroll? with
