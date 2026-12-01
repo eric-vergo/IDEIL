@@ -34,7 +34,7 @@ different shapes. **Only the followed tab** (the active tab of the focused edito
   con-leche of this text. `why` is unsaved changes, the re-check switched off, no checker on this
   route, not run yet, or the text changed after the re-check. This state claims that the elaborator
   of Lean reported no errors or warnings, and nothing else. It gives no kernel verdict. A
-  `set_option debug.skipKernelTC` in the file keeps a declaration from the kernel of Lean, and IDEiL
+  `set_option debug.skipKernelTC` in the file keeps a declaration from the kernel of Lean. IDEiL
   does not know, for each declaration, if the kernel saw it. Its words never say kernel, accepted,
   verified or proved.
 
@@ -53,7 +53,7 @@ No tab keeps a verdict. A tab given a different path, a tab opened again, and a 
 file have no row of their own. Thus they have no positive state. These rules apply:
 
 * A tab whose text changed after the statement of the engine is `checking` when it is the active
-  tab, because its engine has the new text. Else it is `outdated`.
+  tab. Its engine has the new text. Else it is `outdated`.
 * A tab behind which no statement of a running engine stands is `unconfirmed`. For example, a build
   product that it imported changed, or the toolchain or lakefile of its project changed. Its engine
   can also be gone or in a different run, or its second check had not ended when it was hidden.
