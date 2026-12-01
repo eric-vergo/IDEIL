@@ -11,22 +11,22 @@ import Ideil.UI.Event
 # Key map
 
 The key map as data: `KeyMap.table` (single keys) and `KeyMap.chords` (the second key after the
-`Ctrl-K` prefix). `lookup` is focus-aware: editing commands only bind in the editor, `F2` is
-Rename Symbol in the editor and renames the selected file in the sidebar; everything else works
-from any pane. The GUI sends the
-same `Event`s with its modifiers set (Ctrl-Shift-P is `.key (.ctrl 'p') {ctrl, shift}`), so
-the GUI extras live in the same table, marked `gui` (shown with "(GUI)" in `keysFor`).
+`Ctrl-K` prefix). `lookup` knows the focus. Edit commands bind only in the editor. `F2` is Rename
+Symbol in the editor, and renames the selected file in the sidebar. All other keys work from each
+pane. The GUI sends the same `Event`s with its modifiers set (Ctrl-Shift-P is
+`.key (.ctrl 'p') {ctrl, shift}`). Thus the GUI extras are in the same table, marked `gui` (shown
+with "(GUI)" in `keysFor`).
 
-Matching: for `.ctrl c` keys only Shift and Alt are compared (the terminal sends a bare control
-byte, the GUI sets `mods.ctrl` too); every other key compares all three modifiers.
-`KeyMap.keysFor` gives the display strings for the palette and the key reference, so the
-documentation is generated from the same table that dispatches.
+The match rule: for `.ctrl c` keys, only Shift and Alt are compared. The terminal sends a bare
+control byte, and the GUI also sets `mods.ctrl`. All other keys compare all three modifiers.
+`KeyMap.keysFor` gives the display strings for the palette and the key reference. Thus the
+documentation comes from the same table that dispatches.
 
 ## References
 
 * `docs/design/keys-and-menus.md`: the macOS keys (`Binding.mac`, `Binding.control`).
-* `docs/design/keys-and-menus.md`: the macOS app's keys aligned with VS Code for Mac's defaults
-  (the full before / after table and every departure).
+* `docs/design/keys-and-menus.md`: the keys of the macOS app, aligned with the defaults of VS Code
+  for Mac (the full before and after table and each difference).
 -/
 
 namespace Ideil.UI
@@ -35,7 +35,7 @@ open Ideil.Term
 
 /-- Where a binding applies. -/
 inductive Scope
-  /-- Any pane. -/
+  /-- Each pane. -/
   | any
   /-- Only while the editor has the focus. -/
   | editor
@@ -43,27 +43,27 @@ inductive Scope
   | sidebar
 deriving Repr, BEq, Inhabited
 
-/-- One key binding: a key with its modifiers, the command it runs and where. -/
+/-- One key binding: a key with its modifiers, the command that it runs, and where. -/
 structure Binding where
   /-- The key. -/
   key : Key
-  /-- Its modifiers (all three compared, except for a control character's `ctrl`). -/
+  /-- Its modifiers (all three are compared, except for the `ctrl` of a control character). -/
   mods : Mods := {}
   /-- The command it runs. -/
   cmd : Command
-  /-- Display name (`Ctrl-S`, `F8`, `Alt-Up`). -/
+  /-- The display name (`Ctrl-S`, `F8`, `Alt-Up`). -/
   label : String
   /-- Where it applies. -/
   scope : Scope := .any
-  /-- Only the GUI can produce it (the terminal has no distinct byte sequence). -/
+  /-- Only the GUI can make it (the terminal has no distinct byte sequence). -/
   gui : Bool := false
-  /-- `some true` only in the macOS GUI, `some false` everywhere but the macOS GUI
-  (the terminal and another platform's GUI keep it): where VS Code's macOS keys differ, or where
-  the macOS text keys (`Update.macTextKey`) or Option's composed characters take the key
-  there. -/
+  /-- `some true` means only in the macOS GUI. `some false` means everywhere except the macOS GUI
+  (the terminal and the GUI of a different platform keep it). It applies where the macOS keys of
+  VS Code are different, or where the macOS text keys (`Update.macTextKey`) or the composed
+  characters of Option take the key there. -/
   mac : Option Bool := none
-  /-- The Control key itself in the macOS GUI (VS Code's `Ctrl--` Go Back): its label
-  keeps `Ctrl-` there (not `Cmd-`) and it matches only without Cmd. -/
+  /-- The Control key itself in the macOS GUI (the `Ctrl--` Go Back of VS Code). Its label keeps
+  `Ctrl-` there (not `Cmd-`), and it matches only without Cmd. -/
   control : Bool := false
 deriving Repr, Inhabited
 
@@ -79,7 +79,7 @@ private def sa : Mods := { shift := true, alt := true }
 /-- The `Ctrl-K` chord prefix key. -/
 def chordPrefix : Key := .ctrl 'k'
 
-/-- Single-key bindings. -/
+/-- The single-key bindings. -/
 def table : Array Binding := #[
   { key := .ctrl 's', cmd := .save, label := "Ctrl-S" },
   { key := .ctrl 'q', cmd := .quit, label := "Ctrl-Q" },
@@ -263,7 +263,7 @@ def table : Array Binding := #[
   { key := .ctrl 'w', mods := ca, cmd := .findToggleWord, label := "Ctrl-Alt-W", gui := true },
   { key := .ctrl 'r', mods := ca, cmd := .findToggleRegex, label := "Ctrl-Alt-R", gui := true }]
 
-/-- Second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
+/-- The second keys after `Ctrl-K` (`Ctrl-I` is the Tab byte in a terminal). -/
 def chords : Array Binding := #[
   -- VS Code for Mac's Cmd-K Cmd-P / Cmd-C / Cmd-U / Cmd-F and Cmd-K O are other commands there
   -- (last edit location, add / remove line comment, format selection, editor type)
@@ -288,28 +288,27 @@ def chords : Array Binding := #[
   { key := .char 'p', cmd := .copyPath, label := "Ctrl-K P", gui := true, mac := some true },
   { key := .char 'f', cmd := .closeWorkspace, label := "Ctrl-K F", gui := true, mac := some true }]
 
-/-- Whether a binding of scope `sc` applies while pane `f` has the focus. -/
+/-- A binding of scope `sc` applies while pane `f` has the focus. -/
 def _root_.Ideil.UI.Scope.allows : Scope → Focus → Bool
   | .any, _ => true
   | .editor, f => f == .editor
   | .sidebar, f => f == .sidebar
 
-/-- Whether binding `b` matches key `k` with modifiers `m` (a `control` binding only without
-Cmd). -/
+/-- Binding `b` matches key `k` with modifiers `m` (a `control` binding only without Cmd). -/
 def _root_.Ideil.UI.Binding.matches (b : Binding) (k : Key) (m : Mods) : Bool :=
   b.key == k && b.mods.shift == m.shift && b.mods.alt == m.alt && !(b.control && m.cmd) &&
     (match k with | .ctrl _ => true | _ => b.mods.ctrl == m.ctrl)
 
-/-- Whether a shell is the macOS GUI (the GUI on macOS; the terminal never is). -/
+/-- A shell is the macOS GUI (the GUI on macOS; the terminal never is). -/
 def macGui (gui : Bool) : Bool := gui && System.Platform.isOSX
 
-/-- Whether binding `b` exists in a shell that is (`mac`) or is not the macOS GUI. -/
+/-- Binding `b` exists in a shell that is (`mac`) or is not the macOS GUI. -/
 def _root_.Ideil.UI.Binding.inShell (b : Binding) (mac : Bool) : Bool :=
   match b.mac with
   | some m => m == mac
   | none => true
 
-/-- Normalise the legacy keys: `ctrlHome`/`ctrlEnd` are Home/End with Ctrl. -/
+/-- Normalizes the legacy keys: `ctrlHome` and `ctrlEnd` are Home and End with Ctrl. -/
 def normalize (k : Key) (m : Mods) : Key × Mods :=
   match k with
   | .ctrlHome => (.home, { m with ctrl := true })
@@ -321,8 +320,8 @@ private def find? (bs : Array Binding) (f : Focus) (k : Key) (m : Mods) (mac : B
   let (k, m) := normalize k m
   (bs.find? fun b => b.inShell mac && b.scope.allows f && b.matches k m).map (·.cmd)
 
-/-- The command bound to event `e` in focus `f`, if any (not the chord prefix itself); `mac`: the
-macOS GUI's keys (`macGui`), else the terminal's and other GUIs'. -/
+/-- The command bound to event `e` in focus `f`, if there is one (not the chord prefix itself).
+`mac` selects the keys of the macOS GUI (`macGui`), else those of the terminal and other GUIs. -/
 def lookup (f : Focus) (e : Event) (mac : Bool := false) : Option Command :=
   match e with
   | .key k m => find? table f k m mac
@@ -334,41 +333,42 @@ def lookupChord (f : Focus) (e : Event) (mac : Bool := false) : Option Command :
   | .key k m => find? chords f k m mac
   | _ => none
 
-/-- Whether `e` is the `Ctrl-K` chord prefix. -/
+/-- `e` is the `Ctrl-K` chord prefix. -/
 def isChordPrefix (e : Event) : Bool :=
   match e with
   | .key k m => k == chordPrefix && !m.shift && !m.alt
   | _ => false
 
-/-- Display strings of the keys bound to `c` (GUI-only ones marked), table order. -/
+/-- The display strings of the keys bound to `c` (GUI-only keys marked), in table order. -/
 def keysFor (c : Command) : Array String :=
   let one (b : Binding) := if b.gui then b.label ++ " (GUI)" else b.label
   let labels := ((table ++ chords).filter (·.cmd == c)).map one
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
-/-- Terminal keys only (the key reference in the TUI and the palette). -/
+/-- The terminal keys only (the key reference in the TUI and the palette). -/
 def tuiKeysFor (c : Command) : Array String :=
   let labels :=
     ((table ++ chords).filter fun b => b.cmd == c && !b.gui && b.inShell false).map (·.label)
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
-/-- Keys whose `Cmd-` form macOS keeps for itself (Hide, Spotlight, the
-app switcher): the GUI never receives them, so they are shown with `Ctrl-`. -/
+/-- The keys whose `Cmd-` form macOS keeps for itself (Hide, Spotlight, the app switcher). The GUI
+never gets them, so they are shown with `Ctrl-`. -/
 def macOwned (label : String) : Bool :=
   label == "Ctrl-H" || label == "Ctrl-Space" || label == "Ctrl-Tab" || label == "Ctrl-`"
 
-/-- The GUI label of a key on macOS: `Ctrl-` written `Cmd-` (the GUI reads Cmd as Ctrl), except
-for the keys macOS owns (`macOwned`). -/
+/-- The GUI label of a key on macOS: `Ctrl-` written `Cmd-` (the GUI reads Cmd as Ctrl), except for
+the keys that macOS owns (`macOwned`). -/
 def macLabel (l : String) : String := if macOwned l then l else l.replace "Ctrl-" "Cmd-"
 
-/-- The label of binding `b` in the macOS app, `none` when the app does not have it
-(`Binding.mac`): `Ctrl-` written `Cmd-` (`macLabel`) except for a `control` binding. Platform
-independent, so the manual's tables are the same wherever they are generated. -/
+/-- The label of binding `b` in the macOS app, or `none` when the app does not have it
+(`Binding.mac`). `Ctrl-` is written `Cmd-` (`macLabel`), except for a `control` binding. It does
+not depend on the platform, so the tables of the manual are the same wherever they are generated.
+-/
 def appLabel (b : Binding) : Option String :=
   if !b.inShell true then none else some (if b.control then b.label else macLabel b.label)
 
-/-- The keys the GUI shows: its own bindings first, then the shared ones, with
-`Ctrl-` written `Cmd-` on macOS (`appLabel`: only the bindings the macOS GUI has). -/
+/-- The keys that the GUI shows: its own bindings first, then the shared ones. On macOS, `Ctrl-` is
+written `Cmd-` (`appLabel`: only the bindings that the macOS GUI has). -/
 def guiKeysFor (c : Command) : Array String :=
   let mac := macGui true
   let bs := (table ++ chords).filter fun b => b.cmd == c && b.inShell mac
@@ -376,10 +376,10 @@ def guiKeysFor (c : Command) : Array String :=
   let labels := (bs.filter (·.gui) ++ bs.filter (!·.gui)).map label
   labels.foldl (fun acc l => if acc.contains l then acc else acc.push l) #[]
 
-/-- The binding whose key a GUI menu item shows as its key equivalent
-(`guiKeysFor`'s first label, gui bindings first); `none` for chords. When the menu bar consumes
-that key equivalent, the GUI turns the menu choice back into this key (`IdeilGui.Menu.eventOf`),
-so a pending chord or a quit / close prompt sees the key. -/
+/-- The binding whose key a GUI menu item shows as its key equivalent (the first label of
+`guiKeysFor`, GUI bindings first). It is `none` for chords. When the menu bar takes that key
+equivalent, the GUI turns the menu choice back into this key (`IdeilGui.Menu.eventOf`). Thus a
+pending chord, or a quit or close prompt, sees the key. -/
 def guiBindingFor (c : Command) : Option Binding :=
   let bs := (table ++ chords).filter fun b => b.cmd == c && b.inShell (macGui true)
   match (bs.filter (·.gui) ++ bs.filter (!·.gui))[0]? with
@@ -390,24 +390,24 @@ def guiBindingFor (c : Command) : Option Binding :=
 def shellKeysFor (gui : Bool) (c : Command) : Array String :=
   if gui then guiKeysFor c else tuiKeysFor c
 
-/-- The key a message names for command `c` in this shell (`gui`): the first of
-`shellKeysFor`, so the text follows the key map (the macOS app's own keys included); the
-command's palette title when `c` has no key there. -/
+/-- The key that a message names for command `c` in this shell (`gui`). It is the first of
+`shellKeysFor`, so the text follows the key map (with the own keys of the macOS app). It is the
+palette title of the command when `c` has no key there. -/
 def keyName (gui : Bool) (c : Command) : String :=
   ((shellKeysFor gui c)[0]?).getD c.title
 
-/-- A literal key that a mode handles itself (not a command of the key map: a dialog's or the
-scratchpad's `Ctrl-L`), as this shell names it: in the macOS app `Ctrl-` is written `Cmd-`
-(the app reads Cmd as Ctrl), except for the keys macOS owns (`macLabel`). -/
+/-- A literal key that a mode handles itself, as this shell names it. It is not a command of the
+key map (for example the `Ctrl-L` of a dialog or of the scratchpad). In the macOS app, `Ctrl-` is
+written `Cmd-` (the app reads Cmd as Ctrl), except for the keys that macOS owns (`macLabel`). -/
 def shellLiteral (gui : Bool) (l : String) : String :=
   if macGui gui then macLabel l else l
 
-/-- Every key of `c` in this shell, joined by ` or ` (`keyName` when there is none). -/
+/-- Each key of `c` in this shell, joined by ` or ` (`keyName` when there is none). -/
 def keyNames (gui : Bool) (c : Command) : String :=
   let ks := shellKeysFor gui c
   if ks.isEmpty then keyName gui c else " or ".intercalate ks.toList
 
-/-- One key-reference line per command that has terminal keys: `keys  title`. -/
+/-- One key-reference line for each command that has terminal keys: `keys  title`. -/
 
 def referenceLines (gui : Bool := false) : Array String :=
   Command.all.filterMap fun c =>
@@ -416,8 +416,9 @@ def referenceLines (gui : Bool := false) : Array String :=
     if ks.isEmpty then none else
     some (ks ++ String.ofList (List.replicate (22 - min 22 ks.length) ' ') ++ " " ++ c.title)
 
-/-- The key reference (palette entry "Help: Key Reference"): the title row, then one line
-per bound command (so it cannot drift from the dispatch), then the status-bar legend. -/
+/-- The key reference (palette entry "Help: Key Reference"). It has the title row, then one line
+for each bound command (so it cannot become different from the dispatch), then the legend of the
+status bar. -/
 def helpLines (gui : Bool := false) : Array String :=
   #["IDEiL keys (Esc closes, Up/Down scroll)"] ++ referenceLines gui ++ #[
   "",
@@ -431,14 +432,14 @@ def helpLines (gui : Bool := false) : Array String :=
   "engine ✓ / ⟳ / ✗     idle / checking / failed",
   "check                second checker; re-check on save"]
 
-/-- Largest useful scroll of a key reference of `n` lines (the title included) in a window of `rows`
-rows (see `CellHelp.cells`). -/
+/-- The largest useful scroll of a key reference of `n` lines (with the title) in a window of
+`rows` rows (see `CellHelp.cells`). -/
 def helpMaxScrollOf (n rows : Nat) : Nat :=
   let h := min (n + 2) (rows - 1)
   let body := n - 1
   body - min body (h - 3)
 
-/-- Largest useful key-reference scroll in a window of `rows` rows. -/
+/-- The largest useful key-reference scroll in a window of `rows` rows. -/
 def helpMaxScroll (rows : Nat) (gui : Bool := false) : Nat :=
   helpMaxScrollOf (helpLines gui).size rows
 
