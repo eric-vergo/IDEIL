@@ -40,20 +40,28 @@ open IdeilManual
 tag := "architecture"
 %%%
 
-This part explains how IDEiL is built, for readers who want to understand it, change it, or reuse a
-part of it in their own program. Many of its modules were written from scratch to be usable on their
-own — a pure text buffer and editing core, a regular-expression engine with a linear-time guarantee,
-a Lean lexer that needs no Lean environment, a terminal emulator, a client for Lean's language
-server, a supervised Lean worker, an in-process web server — and each chapter takes one subsystem:
-what it is for, the ideas it rests on, its data types and their invariants, how to use it, its
-limits and how it is tested. The {ref "api-reference"}[API Reference] then lists each module's
-declarations.
+This part tells how IDEiL is built. It is for readers who want to understand IDEiL, change it, or
+use a part of it in their own program. Many modules of IDEiL were written from the start so that a
+program can use them alone. These modules include:
+
+* a pure text buffer and editing core
+* a regular-expression engine with a linear-time guarantee
+* a Lean lexer that does not use a Lean environment
+* a terminal emulator
+* a client for the Lean language server
+* a supervised Lean worker
+* an in-process web server.
+
+Each chapter is about one subsystem. It tells what the subsystem is for, the ideas that it uses,
+its data types and their invariants, and how to use it. It also gives the limits of the subsystem
+and how it is tested. The {ref "api-reference"}[API Reference] then lists the declarations of each
+module.
 
 :::cards
 *{ref "arch-overview"}[The Overall Picture]* The programs and processes, the layers, the pure
-reducer at the centre of the user interface, the threads, and where IO is allowed.
+reducer at the center of the user interface, the threads, and where IO is permitted.
 
-*{ref "arch-core"}[The Text Core]* The buffer, undo, files on disk and the shared helpers; and
+*{ref "arch-core"}[The Text Core]* The buffer, undo, files on disk and the shared helpers. Also
 {ref "arch-regex"}[regular expressions] without backtracking.
 
 *{ref "arch-edit"}[Editing Operations]* Unicode abbreviations, indentation, comments, line moves,
@@ -65,30 +73,30 @@ heads, math in comments and Markdown, TeX as Unicode.
 *{ref "arch-term"}[The Terminal Layer]* The screen model and its GUI layers, output, input
 decoding, the terminal emulator.
 
-*{ref "arch-rt"}[The Runtime Layer]* Files, processes, ptys and sockets over small C shims, and an
-interpreter for Lean's IR.
+*{ref "arch-rt"}[The Runtime Layer]* Files, processes, ptys and sockets through small C shims, and
+an interpreter for the Lean IR.
 
-*{ref "arch-engine"}[The Engines]* One interface, three engines: in process, in a supervised
-worker, and Lean's own server.
+*{ref "arch-engine"}[The Engines]* One interface and three engines: in process, in a supervised
+worker, and the Lean server.
 
-*{ref "arch-kernel"}[Kernel Checks]* The independent re-check of a file's declarations by
+*{ref "arch-kernel"}[Kernel Checks]* The independent re-check of the declarations of a file by
 con-leche.
 
-*{ref "arch-project"}[Project Services]* Workspaces and Lake, builds, search, git, settings files;
-and {ref "arch-sites"}[blueprints, sites and the viewer].
+*{ref "arch-project"}[Project Services]* Workspaces and Lake, builds, search, git, settings files.
+Also {ref "arch-sites"}[blueprints, sites and the viewer].
 
-*{ref "arch-ui"}[The User Interface]* The editor's state and events, the reducer and its commands,
-the features, the cell views, the pixel chrome and hit testing, themes, the math preview, and the
-shell loop with the engine bridge.
+*{ref "arch-ui"}[The User Interface]* The state and events of the editor, the reducer and its
+commands, the features, the cell views, the pixel chrome and hit tests, themes, the math preview,
+and the shell loop with the engine bridge.
 
-*{ref "arch-gui"}[The GUI Shell]* The macOS app's backend, threads and frame loop; rendering and
-input; web tabs, menus and the math renderer; testing the GUI.
+*{ref "arch-gui"}[The GUI Shell]* The backend, threads and frame loop of the macOS app. Also
+rendering and input, web tabs, menus, the math renderer, and the tests of the GUI.
 
 *{ref "arch-testing"}[The Test System]* The test layers, scripted GUI runs, the feature registry,
 and the gates.
 
-*{ref "arch-docs"}[The Manual and Its Checks]* What a page can refer to so that a rename fails the
-build: excerpts of the code, checked paths, variables and C functions, and the ratchet.
+*{ref "arch-docs"}[The Manual and Its Checks]* What a page can refer to, so that a rename makes the
+build fail: excerpts of the code, checked paths, variables and C functions, and the ratchet.
 :::
 
 {include 1 Manual.Architecture.Overview}

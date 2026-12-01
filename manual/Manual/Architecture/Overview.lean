@@ -18,57 +18,65 @@ tag := "arch-overview"
 htmlSplit := .never
 %%%
 
-This chapter is the map: the programs IDEiL consists of and the processes they start, the layers of
-its code, the one rule its user interface is built around, the threads, and where — and how
-little — it talks to the operating system outside Lean.
+This chapter is the map of IDEiL. It shows these items:
+
+* the programs of IDEiL and the processes that they start
+* the layers of the code
+* the one rule that the user interface obeys
+* the threads
+* the places where IDEiL speaks to the operating system outside Lean. There are few such places.
 
 # Three Programs
 %%%
 tag := "arch-overview-programs"
 %%%
 
-IDEiL is one Lake package that builds three programs from one code base:
+IDEiL is one Lake package. It builds three programs from one code base:
 
 : `ideil` — the terminal editor ({file}`Main.lean`; its body is {api}`Ideil.Cli`)
 
-  Runs in any terminal: raw mode, escape sequences out, key and mouse sequences in.
+  This program runs in any terminal. It uses raw mode, writes escape sequences, and reads key and
+  mouse sequences.
 
 : `ideil-gui` — the macOS app ({file}`IdeilGui/Main.lean`)
 
-  The same editor in a native window, drawn with raylib and AppKit, with the pixel chrome, web
-  views for blueprints and the manual, and rendered math. The app bundle `IDEiL.app` is this
-  program. Started as `ideil-gui --viewer <url>` it is only a web view, which the terminal editor
-  uses to show a site ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
+  This program is the same editor in a native window, drawn with raylib and AppKit. It has the
+  pixel chrome, web views for blueprints and the manual, and rendered math. The app bundle
+  `IDEiL.app` is this program. When it starts as `ideil-gui --viewer <url>`, it is only a web
+  view. The terminal editor uses this mode to show a site
+  ({ref "arch-sites-viewer"}[The Viewer for the Terminal Editor]).
 
 : `ideil-engine` — the engine worker and tool ({file}`EngineMain.lean`)
 
-  With `--serve`, the process in which the default engine elaborates Lean; otherwise a
-  command-line tool that runs one engine query on a file, which the engine tests use
-  ({ref "arch-engine-tool"}[The `ideil-engine` Tool]).
+  With `--serve`, this program is the process in which the default engine elaborates Lean.
+  Without it, the program is a command-line tool that runs one engine query on a file. The engine
+  tests use this tool ({ref "arch-engine-tool"}[The `ideil-engine` Tool]).
 
-The terminal editor and the app are each built twice from the same modules: as the *product*
-(`ideil-product`, `ideil-gui-product`; roots {file}`ProductMain.lean`,
-{file}`IdeilGui/ProductMain.lean`), which
-is what the bundle ships, and as the *test build* (`ideil`, `ideil-gui`; the roots above), which
-also honours the test hooks the suites drive it with: step scripts, injected input, a URL program,
-the terminal panel's shell, shots and background instances. The product reads none of them and
-does not contain their names ({ref "arch-gui-launch"}[Launch and the Bundle]).
+The build makes the terminal editor and the app two times each from the same modules:
 
-Around them, the editor starts and supervises other programs, each only through IDEiL's own
-process layer ({ref "arch-rt-proc"}[Processes]) and never on the UI thread. The picture is drawn
-from the code: the starts that may run a folder's code go through a permit only the trust decision
-makes ({api}`Ideil.Rt.Permit`), and the picture lists the declarations that call it; every other
-start is named in the reach gate's lists ({file}`LeanTests/Reach/Allow.lean`), and the picture
-puts each
-under the process it starts:
+* as the *product* (`ideil-product`, `ideil-gui-product`; roots {file}`ProductMain.lean`,
+  {file}`IdeilGui/ProductMain.lean`). The bundle contains this build.
+* as the *test build* (`ideil`, `ideil-gui`; the roots above). This build also obeys the test
+  hooks that the suites use: step scripts, injected input, a URL program, the shell of the
+  terminal panel, shots and background instances.
+
+The product reads none of these hooks and does not contain their names
+({ref "arch-gui-launch"}[Launch and the Bundle]).
+
+The editor also starts and supervises other programs. It starts each one only through its own
+process layer ({ref "arch-rt-proc"}[Processes]), and never on the UI thread. The picture is drawn
+from the code. A start that can run the code of a folder must have a permit
+({api}`Ideil.Rt.Permit`), and only the trust decision makes a permit. The picture lists the
+declarations that call it. The lists of the reach gate ({file}`LeanTests/Reach/Allow.lean`) name
+every other start, and the picture puts each start under the process that it starts:
 
 :::drawn IdeilManual.Figures.Arch.processPicture
-The app and what it starts. Every start goes through the runtime layer's primitives; a start of
-the folder's code needs a permit, which restricted mode never gives.
+The app and what it starts. Every start goes through the primitives of the runtime layer. A start
+of the code of the folder must have a permit, and restricted mode never gives one.
 :::
 
 
-and serves sites over loopback HTTP from inside its own process
+IDEiL also serves sites over loopback HTTP from inside its own process
 ({ref "arch-project-serve"}[Serving Sites]).
 
 # The Layers
@@ -76,14 +84,14 @@ and serves sites over loopback HTTP from inside its own process
 tag := "arch-overview-layers"
 %%%
 
-The code is a stack of layers, one directory each (the user interface's directory holds two). The
-picture is drawn from the layer table ({file}`scripts/layers.txt`) and the modules' real imports:
-each edge is an import the table allows directly, labelled with the number of module imports
-between its two layers, and the manual's build fails if a module has no layer or imports above
-its own.
+The code is a stack of layers, with one directory for each layer. The directory of the user
+interface holds two layers. The picture is drawn from the layer table ({file}`scripts/layers.txt`)
+and from the real imports of the modules. Each edge is an import that the table permits directly.
+The label of an edge is the number of module imports between its two layers. The build of the
+manual fails if a module has no layer or imports a module above its own layer.
 
 :::drawn IdeilManual.Figures.Arch.layerGraph
-The layers, with the number of modules in each and of imports along each allowed edge.
+The layers, with the number of modules in each and of imports along each permitted edge.
 :::
 
 
@@ -95,10 +103,10 @@ The layers, with the number of modules in each and of imports along each allowed
 
 : `Ideil.Lang`, `Ideil.Term`
 
-  Languages, the Lean lexer and six others, declaration heads, the math scanner, TeX as Unicode,
-  the abbreviation table; the screen model and its GUI layers, display width, terminal output, keys
-  and input decoding, the terminal emulator. {ref "arch-lang"}[Languages and Lexers],
-  {ref "arch-term"}[The Terminal Layer].
+  Languages: the Lean lexer and six other lexers, declaration heads, the math scanner, TeX as
+  Unicode, the abbreviation table. The terminal: the screen model and its GUI layers, display
+  width, terminal output, keys and input decoding, the terminal emulator.
+  {ref "arch-lang"}[Languages and Lexers], {ref "arch-term"}[The Terminal Layer].
 
 : `Ideil.Edit`
 
@@ -107,86 +115,100 @@ The layers, with the number of modules in each and of imports along each allowed
 
 : `Ideil.UI`, the core
 
-  The editor: its state and events ({ref "arch-ui-state"}[State and Events]), the reducer and its
-  command handlers, commands and key maps ({ref "arch-ui-reducer"}[The Reducer and Commands]), the
-  features ({ref "arch-ui-editing"}[Editing and Navigation],
-  {ref "arch-ui-workspace"}[Around the Editor]), the views
-  ({ref "arch-ui-views"}[Layout and Cell Views]), the pixel chrome and hit testing
-  ({ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]), themes and the math preview. Pure.
-  {ref "arch-ui"}[The User Interface] is the map.
+  The editor. This layer holds:
+
+  * the state and events of the editor ({ref "arch-ui-state"}[State and Events])
+  * the reducer and its command handlers, commands and key maps
+    ({ref "arch-ui-reducer"}[The Reducer and Commands])
+  * the features ({ref "arch-ui-editing"}[Editing and Navigation],
+    {ref "arch-ui-workspace"}[Around the Editor])
+  * the views ({ref "arch-ui-views"}[Layout and Cell Views])
+  * the pixel chrome and hit tests ({ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing])
+  * themes and the math preview.
+
+  This layer is pure. {ref "arch-ui"}[The User Interface] is its map.
 
 : `Ideil.Rt`
 
-  IDEiL's own runtime calls over small C shims, and the IR interpreter.
+  The runtime calls of IDEiL through small C shims, and the IR interpreter.
   {ref "arch-rt"}[The Runtime Layer].
 
 : `Ideil.Kernel`, {api}`Ideil.Engine`
 
-  The verified re-check by con-leche; the engine interface and its three implementations, which
-  hand the re-check what they elaborated. {ref "arch-kernel"}[Kernel Checks],
+  The verified re-check by con-leche. The engine interface and its three implementations, which
+  give the re-check what they elaborated. {ref "arch-kernel"}[Kernel Checks],
   {ref "arch-engine"}[The Engines].
 
 : `Ideil.Project`
 
-  Workspaces and Lake, builds, files and search, git, settings, sessions and themes on disk;
-  blueprints, the site server, the viewer. {ref "arch-project"}[Project Services],
+  Workspaces and Lake, builds, files and search, git, settings, sessions and themes on disk.
+  Blueprints, the site server, the viewer. {ref "arch-project"}[Project Services],
   {ref "arch-sites"}[Blueprints and Sites].
 
 : The shell loop: {api}`Ideil.UI.App`, {api}`Ideil.UI.EngineBridge`, {api}`Ideil.UI.Launch`
 
-  The loop the terminal and the GUI share, which carries out the reducer's commands with the
-  project services, and the engine bridge. {ref "arch-ui-shell"}[The Shell Loop and the Engine
+  The loop that the terminal and the GUI share, and the engine bridge. The loop does the commands
+  of the reducer with the project services. {ref "arch-ui-shell"}[The Shell Loop and the Engine
   Bridge].
 
 : {api}`IdeilGui`
 
-  The macOS shell: the backend over raylib and AppKit, the threads and the frame loop
-  ({ref "arch-gui"}[The GUI Shell]), rendering and input ({ref "arch-gui-render"}[GUI Rendering
-  and Input]), menus and web views ({ref "arch-gui-native"}[Web Tabs and Native
-  Integration]), and the stub backend and scripted runs ({ref "arch-gui-testing"}[Testing the
-  GUI]).
+  The macOS shell. This layer holds:
 
-The rule is that a module imports only modules of its own layer and of the layers below it along
-the lines of the picture: no import goes upwards, and no two layers import each other. The left
-column is pure Lean (the terminal layer's raw mode aside), so the user interface's core can be built
-and tested with no runtime, engine or file system in it; the right column is where IDEiL meets the
-operating system and the elaborator; the project services may use both, since they read and write
-the user interface's own formats (settings, sessions, themes, the search's hits), and the shell
-loop on top joins the reducer to them. The table of layers is {file}`scripts/layers.txt` and the
-gate is
-{file}`scripts/layer-check.sh`, a stage of the QA suite: it fails on an upward import, a cycle
-between
-layers, a module the table does not place, and an import of the `Lean` library anywhere in the user
-interface's core. The table has no exceptions.
+  * the backend through raylib and AppKit, the threads and the frame loop
+    ({ref "arch-gui"}[The GUI Shell])
+  * rendering and input ({ref "arch-gui-render"}[GUI Rendering and Input])
+  * menus and web views ({ref "arch-gui-native"}[Web Tabs and Native Integration])
+  * the stub backend and scripted runs ({ref "arch-gui-testing"}[Testing the GUI]).
 
-Two names do not follow their module, so that their many users did not have to change: the
-reducer's {name}`Ideil.Term.Event` is defined in the user interface's {api}`Ideil.UI.Event`, since
-one
-of its cases carries the user interface's message type (the terminal's decoder produces the
-narrower {name}`Ideil.Term.InputEvent`); and {name}`Ideil.Core.Document.load` and `save` are
-defined in {api}`Ideil.Project.Document`, since they do IO. The chapters point these out where they
-matter.
+The rule is that a module imports only modules of its own layer and of the layers below it, along
+the lines of the picture. No import goes up, and no two layers import each other. The left column
+is pure Lean, but the raw mode of the terminal layer is not. Thus a build and a test of the core
+of the user interface have no runtime, engine or file system in them. The right column is where
+IDEiL meets the operating system and the elaborator.
+
+The project services can use both columns, because they read and write the formats of the user
+interface (settings, sessions, themes, the hits of the search). The shell loop on top connects the
+reducer to the project services. The table of layers is {file}`scripts/layers.txt`, and the gate
+is {file}`scripts/layer-check.sh`, a stage of the QA suite. The gate fails on these items:
+
+* an import that goes up
+* a cycle between layers
+* a module that the table does not place
+* an import of the `Lean` library anywhere in the core of the user interface.
+
+The table has no exceptions.
+
+Two names do not follow their module, so that their many users did not have to change:
+
+* The {name}`Ideil.Term.Event` of the reducer is defined in {api}`Ideil.UI.Event` of the user
+  interface, because one of its cases holds the message type of the user interface. The decoder of
+  the terminal makes the narrower {name}`Ideil.Term.InputEvent`.
+* {name}`Ideil.Core.Document.load` and `save` are defined in {api}`Ideil.Project.Document`,
+  because they do IO.
+
+The chapters tell you about these names where they are important.
 
 # The Pure Reducer
 %%%
 tag := "arch-overview-reducer"
 %%%
 
-The user interface never performs an effect. Its whole behaviour is one function,
+The user interface never does an effect. All of its behavior is one function,
 
 ```
   update : State → Event → State × Array Cmd
 ```
 
 ({name}`Ideil.UI.State.update`). A key press, a mouse event, a resize, a clock tick or the answer
-of a background job is an {name}`Ideil.Term.Event`; `update` turns the current
+of a background job is an {name}`Ideil.Term.Event`. The function `update` changes the current
 {name}`Ideil.UI.State` and the event into the next state and a list of {name}`Ideil.UI.Cmd`
-values — save, quit, put this on the clipboard, open this file, start a build, run this
-asynchronous job ({name}`Ideil.UI.AppJob`: list a directory, search the project, run git, serve a
-site, load a session, …) — which a thin *shell* carries out. A job's answer comes back as one more
-event ({name}`Ideil.UI.AppMsg` inside {name Ideil.Term.Event.app}`Event.app`), and so does
-everything else the outside world
-has to say.
+values. Examples of commands are save, quit, put this on the clipboard, open this file, start a
+build, and run this asynchronous job. An asynchronous job ({name}`Ideil.UI.AppJob`) is, for
+example, a directory list, a search of the project, a git call, a site to serve or a session to
+load. A thin *shell* does the commands. The answer of a job comes back as one more event
+({name}`Ideil.UI.AppMsg` inside {name Ideil.Term.Event.app}`Event.app`). All other messages from
+the outside world also come back as events.
 
 ```
   input ─▶ Event ─▶ update ─▶ State′ + Cmds ─▶ the shell runs
@@ -197,11 +219,11 @@ has to say.
   State ─▶ views (pure) ─▶ Screen ─▶ ANSI text, or pixels
 ```
 
-The terminal editor and the macOS app are two shells around the same reducer and the same views,
-sharing the loop itself ({api}`Ideil.UI.App`: {name}`Ideil.UI.runWith`, {name}`Ideil.UI.tickOnce`,
-{name}`Ideil.UI.runCmds`). What differs is a {name}`Ideil.UI.Platform` — the clipboard, the
-window title, the font size, the native file dialogs, the web views — and how input is read and a
-frame is drawn.
+The terminal editor and the macOS app are two shells around the same reducer and the same views.
+They also share the loop ({api}`Ideil.UI.App`: {name}`Ideil.UI.runWith`, {name}`Ideil.UI.tickOnce`,
+{name}`Ideil.UI.runCmds`). A {name}`Ideil.UI.Platform` holds the differences: the clipboard, the
+window title, the font size, the native file dialogs and the web views. The two shells also read
+input and draw a frame differently.
 
 ```lean (name := overviewReducerEx)
 open Ideil.Core Ideil.Term Ideil.UI in
@@ -223,86 +245,109 @@ End: #[]
 Ctrl-S: #[Ideil.UI.Cmd.save]
 ```
 
-Moving the cursor asks for nothing; typing a character asks the shell to tell the engine and to
-retitle the window (the document is now modified); Ctrl-S asks it to save. The reducer itself
-wrote nothing to disk.
+A cursor movement asks for nothing. A typed character asks the shell to tell the engine and to
+change the window title, because the document is now modified. Ctrl-S asks the shell to save. The
+reducer itself wrote nothing to disk.
 
-The rule buys three things. *Testability*: the editor's behaviour is tested by feeding events to
-`update` and comparing states, commands and frames, with no terminal and no window — the bulk of
-IDEiL's tests work this way ({ref "arch-testing"}[The Test System]). *Two shells for the price of
-one*: every feature written for the reducer works in the terminal and in the app. *Responsiveness
-by construction*: since `update` cannot block, nothing it does can freeze the window; slow work is
-a job by definition.
+The rule gives three advantages:
 
-The engines are connected by *hooks* rather than commands ({name}`Ideil.UI.Hooks`): once per tick
-the shell hands the state to the engine bridge, which notices edits and cursor moves, talks to the
-engine on its own tasks, and returns updates that the shell merges into the state. The bridge
-belongs to the user interface's layer and is described with it.
+* *Testability*. A test of the editor sends events to `update` and compares states, commands and
+  frames, with no terminal and no window. Most tests of IDEiL work this way
+  ({ref "arch-testing"}[The Test System]).
+* *Two shells for the price of one*. Each feature written for the reducer works in the terminal
+  and in the app.
+* *Responsiveness by construction*. Because `update` cannot block, nothing that it does can stop
+  the window. Slow work is a job by definition.
+
+*Hooks* connect the engines, not commands ({name}`Ideil.UI.Hooks`). One time in each tick, the
+shell gives the state to the engine bridge. The bridge finds edits and cursor moves and speaks to
+the engine on its own tasks. It then returns updates, and the shell merges them into the state.
+The bridge is part of the layer of the user interface, and its chapter tells about it.
 
 # Threads
 %%%
 tag := "arch-overview-threads"
 %%%
 
-One thread owns the state: the UI thread, which runs the loop. Each iteration reads the input (the
-terminal editor waits at most 100 ms on standard input, which is its clock tick; the app runs one
-iteration per frame), collects the answers of finished jobs and the terminal panel's output, feeds
-everything through `update`, runs the commands, polls the engine hooks, and draws the frame.
-Everything that can take time runs elsewhere:
+One thread owns the state: the UI thread, which runs the loop. Each iteration of the loop does
+these steps:
 
-* each asynchronous job is a task that answers with exactly one event, collected by the loop when it
-  has finished;
-* the engine bridge runs engine mutations one at a time, and goal requests one at a time tagged with
-  what they were asked for, so that a late answer for an old cursor position is dropped;
-* each engine runs its own tasks — the embedded engine's reporters and requests, the out-of-process
-  engines' readers, stderr readers and waiters, the supervised engine's watchdog;
-* builds pump their output on two tasks and wait for the exit on a third;
-* the site server runs an accept loop and one task per connection, at most 32 at a time.
+1. It reads the input. The terminal editor waits at most 100 ms on standard input, and this wait
+   is its clock tick. The app runs one iteration for each frame.
+2. It collects the answers of finished jobs and the output of the terminal panel.
+3. It sends all of these through `update`.
+4. It runs the commands.
+5. It polls the engine hooks.
+6. It draws the frame.
 
-Tasks that block in a system call (a `read` on a pipe, a `poll`) are created with
-`prio := .dedicated`, so they get a thread of their own instead of tying up the runtime's pool.
-State shared across threads is an `IO.Ref`, written by one side and read by the other, or held
-under a mutex where several write (the engines' write lock). Every wait has a bound: a query to an
-engine, a subprocess run, a shutdown.
+All work that can take time runs in other places:
+
+* Each asynchronous job is a task that answers with exactly one event. The loop collects the event
+  when the job is finished.
+* The engine bridge runs engine mutations one at a time. It also runs goal requests one at a time,
+  each tagged with what it asked for, so that the bridge drops a late answer for an old cursor
+  position.
+* Each engine runs its own tasks. These are the reporters and requests of the embedded engine, the
+  readers of the out-of-process engines, the stderr readers and waiters, and the watchdog of the
+  supervised engine.
+* A build sends its output through two tasks and waits for the exit on a third task.
+* The site server runs an accept loop and one task for each connection, at most 32 at a time.
+
+IDEiL creates the tasks that block in a system call (a `read` on a pipe, a `poll`) with
+`prio := .dedicated`. Thus each such task gets its own thread and does not hold a thread of the
+pool of the runtime. State that more than one thread shares is an `IO.Ref`, which one side writes
+and the other side reads. Where more than one side writes, a mutex holds the state (the write lock
+of the engines). Each wait has a limit: a query to an engine, a subprocess run, a shutdown.
 
 # Where IO Happens
 %%%
 tag := "arch-overview-io"
 %%%
 
-IDEiL aims to be Lean all the way down to the system calls, and keeps account of where it is not.
+The aim of IDEiL is to be Lean down to the system calls. IDEiL also keeps a record of the places
+where it is not Lean.
 
-* The *reducer and the views* do no IO at all, and import neither `Lean.*` nor the engines: their
-  import closure is the core library, `Std`, and IDEiL's own pure modules. The layer gate checks
-  it: the user interface's core may import only the pure layers, and nothing it imports,
-  transitively, may come from the `Lean` library or from the runtime, kernel, engine and project
-  layers. (The user interface has its own copies of a few small types, such as diagnostic
-  severities, so that it does not need the engine's.)
-* *File, process, socket and pty calls* go through `Ideil.Rt` and its three C files of one-syscall
-  wrappers, with a fourth, {file}`c/ideil_term.c`, for the terminal's raw mode and signals
-  ({ref "arch-rt"}[The Runtime Layer]); the policy is Lean.
-* The toolchain's own IO (`IO.FS`, `IO.Process`, `Std.Internal`) appears in a handful of named
-  places, each with its reason, on the allow list of {file}`docs/PURITY.md`: the external engine's
-  pipes
-  to `lean --server` (whose LSP framing the toolchain types on its streams), the terminal's output
-  stream, `realpath(3)`, and capturing a library's printed output.
-* The *GUI's native layer* — raylib, AppKit, WebKit — is C and Objective-C behind Lean bindings, in
-  files kept under a hundred lines each.
+* The *reducer and the views* do no IO, and import neither `Lean.*` nor the engines. Their import
+  closure is the core library, `Std`, and the pure modules of IDEiL. The layer gate checks this.
+  The core of the user interface can import only the pure layers. Nothing that it imports,
+  transitively, can come from the `Lean` library or from the runtime, kernel, engine and project
+  layers. The user interface has its own copies of a few small types, for example diagnostic
+  severities, so that it does not use the types of the engine.
+* *File, process, socket and pty calls* go through `Ideil.Rt` and its three C files of wrappers.
+  Each wrapper makes one system call. A fourth C file, {file}`c/ideil_term.c`, is for the raw mode
+  and the signals of the terminal ({ref "arch-rt"}[The Runtime Layer]). The policy is Lean.
+* The IO of the toolchain (`IO.FS`, `IO.Process`, `Std.Internal`) occurs in a small number of
+  named places. Each place has its reason on the allow list of {file}`docs/PURITY.md`. The places
+  are the pipes of the external engine to `lean --server` (the toolchain types the LSP framing on
+  its streams), the output stream of the terminal, `realpath(3)`, and the capture of the printed
+  output of a library.
+* The *native layer of the GUI* (raylib, AppKit, WebKit) is C and Objective-C behind Lean
+  bindings. Each of these files has fewer than a hundred lines.
 
-{file}`scripts/purity-check.sh` enforces all of it: no runtime IO under {file}`Ideil/Rt/`, no use
-elsewhere
-beyond the allow list's count per file, every C file under a hundred lines and in the ledger, every
-non-Lean file documented down to its functions. The ledger is published as the
-{ref "non-lean-surface"}[Non-Lean Surface] part of this manual.
+{file}`scripts/purity-check.sh` enforces all of these rules:
+
+* no runtime IO under {file}`Ideil/Rt/`
+* in other files, no more uses than the count for each file on the allow list
+* each C file has fewer than a hundred lines and is in the ledger
+* each file that is not Lean has its documentation, down to its functions.
+
+The manual publishes the ledger as its {ref "non-lean-surface"}[Non-Lean Surface] part.
 
 # The Chapters
 %%%
 tag := "arch-overview-chapters"
 %%%
 
-The chapters that follow go up the stack, one subsystem each. Every chapter says what the subsystem
-is for, its data types and their invariants, how control and data flow through it, why it is
-designed that way, how to use it from your own code (the examples are compiled, and most are run,
-when this manual is built), its limits and how it is tested, and ends with the list of its modules.
-The user interface and the GUI shell take several chapters each, each part opening with a map of
-its chapters.
+The next chapters go up the stack, with one subsystem in each chapter. Each chapter tells you
+these items:
+
+* what the subsystem is for
+* its data types and their invariants
+* how control and data go through it
+* why it has this design
+* how to use it from your own code. The examples are compiled when this manual is built, and most
+  of them also run.
+* its limits and how it is tested.
+
+Each chapter ends with the list of its modules. The user interface and the GUI shell each have
+more than one chapter. Each of these two parts starts with a map of its chapters.
