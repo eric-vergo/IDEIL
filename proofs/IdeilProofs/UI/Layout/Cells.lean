@@ -7,33 +7,40 @@ import Ideil.UI.Layout.Cells
 /-!
 # The split of the editor in cells
 
-Properties of `Ideil.UI.Layout.place`, which places every rectangle of the terminal's grid once the
-pane sizes are decided, for the editor split into two groups: the left group, the border column
-and the right group tile the editor's columns from left to right, with no column shared; in each
-group the gutter and the text area tile the group's columns; and no cell is in both groups' text
-areas, or in a text area and the border.
+These are properties of `Ideil.UI.Layout.place`. This function places each rectangle of the grid
+of the terminal after the pane sizes are decided. The properties are for the editor split into two
+groups:
 
-The sizes `place` is given (the right group's width `rw`, from `cellGroups`) are taken as
-hypotheses: at least the border column and at most the editor's width.
+* The left group, the border column and the right group tile the columns of the editor from left
+  to right. No column is shared.
+* In each group, the gutter and the text area tile the columns of the group, when the gutter fits
+  in the group.
+* No cell is in the text areas of the two groups. No cell of the text area `text` is on the
+  border.
+
+The sizes that `place` gets are hypotheses. The width `rw` of the right group (from `cellGroups`)
+is at least the border column and at most the width of the editor.
 
 ## Main statements
 
-* `IdeilProofs.UI.Layout.Cells.place_split_columns`: the groups' tab bars and the border tile the
-  editor's columns.
-* `IdeilProofs.UI.Layout.Cells.place_split_gutter`: in each group the gutter and the text area
-  tile the group.
-* `IdeilProofs.UI.Layout.Cells.place_split_text_disjoint`: no cell is in both text areas, or in a
-  text area and the border.
+* `IdeilProofs.UI.Layout.Cells.place_split_columns`: the tab bars of the groups and the border
+  tile the columns of the editor.
+* `IdeilProofs.UI.Layout.Cells.place_split_gutter`: in each group, the gutter and the text area
+  tile the group, when the gutter fits.
+* `IdeilProofs.UI.Layout.Cells.place_split_text_disjoint`: no cell is in the two text areas, and
+  no cell of `text` is on the border.
 -/
 
 namespace IdeilProofs.UI.Layout.Cells
 
 open Ideil.UI Ideil.UI.Layout
 
-/-- With the editor split (`split = some (rw, activeRight)`), the left group's tab bar starts at
-the editor's left edge (after the side bar) and ends where the one-column border starts, and the
-right group's starts after the border and ends at the editor's right edge (before the infoview).
-The active group is `tabBar`, the other `tabBar2`, so which is left depends on `activeRight`. -/
+/-- Take the split editor (`split = some (rw, activeRight)`), with `1 ≤ rw` and `rw` at most the
+width of the editor. The tab bar of the left group starts at the left edge of the editor (after
+the side bar). It stops where the one-column border starts. The tab bar of the right group starts
+after the border, and it stops at the right edge of the editor (before the infoview). The active
+group is `tabBar`, and the other group is `tabBar2`. Thus `activeRight` sets which one is on the
+left. -/
 theorem place_split_columns (cols rows sideW infoW rw tabH bcH panelH findH gc gc2 : Nat)
     (ar : Bool) (h1 : 1 ≤ rw) (h2 : rw ≤ cols - sideW - infoW) :
     let l := place cols rows sideW infoW (some (rw, ar)) tabH bcH panelH findH gc gc2
@@ -43,9 +50,10 @@ theorem place_split_columns (cols rows sideW infoW rw tabH bcH panelH findH gc g
       right.x = l.splitBorder.x + 1 ∧ right.x + right.w = sideW + (cols - sideW - infoW) := by
   cases ar <;> simp [place] <;> omega
 
-/-- In each group of the split editor, the gutter starts at the group's left edge, the text area
-starts where the gutter ends, and when the gutter fits in the group the text area ends at the
-group's right edge; both start on the row under the tab bar and the breadcrumbs. -/
+/-- In each group of the split editor, the gutter starts at the left edge of the group. The text
+area starts where the gutter stops. When the gutter fits in the group, the text area stops at the
+right edge of the group. The gutter and the text area start on the row below the tab bar and the
+breadcrumbs. -/
 theorem place_split_gutter (cols rows sideW infoW rw tabH bcH panelH findH gc gc2 : Nat)
     (ar : Bool) :
     let l := place cols rows sideW infoW (some (rw, ar)) tabH bcH panelH findH gc gc2
@@ -57,8 +65,9 @@ theorem place_split_gutter (cols rows sideW infoW rw tabH bcH panelH findH gc gc
       l.text2.y = tabH + bcH := by
   cases ar <;> simp [place] <;> omega
 
-/-- No cell is in both groups' text areas, and no cell of a text area is on the border column:
-a press in a text area is in one group only. -/
+/-- Take the split editor, with `1 ≤ rw` and `rw` at most the width of the editor. Then no cell of
+the text area of `text` is in `text2` or on the border column. Thus a press in that text area is
+in one group only. -/
 theorem place_split_text_disjoint (cols rows sideW infoW rw tabH bcH panelH findH gc gc2 : Nat)
     (ar : Bool) (h1 : 1 ≤ rw) (h2 : rw ≤ cols - sideW - infoW) (col row : Nat) :
     let l := place cols rows sideW infoW (some (rw, ar)) tabH bcH panelH findH gc gc2
