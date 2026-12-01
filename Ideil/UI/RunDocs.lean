@@ -11,9 +11,9 @@ import Ideil.UI.FileTree
 /-!
 # Find the Mathlib docs
 
-`Go: Open Documentation` shows the hosted documentation page of the identifier at the cursor
-(`Command.openDocs`; Ctrl-Shift-D, or Cmd-Shift-D in the GUI, the palette, the Go menu, and
-`Open Documentation` of the text context menu over an identifier):
+`Go: Open Documentation` (`Command.openDocs`) shows the hosted documentation page of the identifier
+at the cursor. Ctrl-Shift-D runs it, or Cmd-Shift-D in the GUI. The palette, the Go menu, and `Open
+Documentation` of the text context menu over an identifier also run it. Then these steps occur:
 
 1. The command puts a `NavKind.docs` request into `State.navReq?`, as `RunNav.navRequest` does. This
    file is below `RunNav` in the import graph, so it builds the request here.

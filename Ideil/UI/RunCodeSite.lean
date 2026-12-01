@@ -37,8 +37,8 @@ also in the trust prompt of a restricted folder.
 
 **Open**: IDEiL first asks the shell (`codeSiteCheck`).
 
-* A site generated before is served at once (`AppJob.serveCodeSite`, the in-process server;
-  `AppMsg.siteServed` opens it as for any site). When the check found it stale, it is also generated
+* A site generated before is served at once (`AppJob.serveCodeSite`, the in-process server).
+  `AppMsg.siteServed` opens it as for any site. When the check found it stale, it is also generated
   again in the background.
 * With no site, the open waits for the generation (`AppJob.codeSite`).
 
@@ -72,7 +72,8 @@ namespace State
 /-- The project of the generated site: the workspace root. -/
 def codeRoot (s : State) : System.FilePath := s.bpRoot
 
-/-- The workspace has no Verso blueprint: none was detected, or the detected folder is not one. -/
+/-- True if the workspace has no Verso blueprint: none was detected, or the detected folder is not
+one. -/
 def noVersoBlueprint (s : State) : Bool :=
   !s.tree.root.toString.isEmpty &&
     (!s.blueprint.detected ||
@@ -84,7 +85,8 @@ workspace has one. Then the Blueprint commands tell why they take the generated 
 def codeSiteSay (s : State) (msg : String) : String :=
   if s.blueprint.latex then s!"{BlueprintState.latexMsg}. {msg}" else msg
 
-/-- Workspace trust refuses the generated site: the Lake project is known to be restricted. -/
+/-- True if workspace trust refuses the generated site: the Lake project is known to be restricted.
+-/
 def codeSiteRefused (s : State) : Bool :=
   match s.trust.lakeLevel? with
   | some t => s.trust.enabled && !allowed t (.io (.codeSite s.codeRoot false))

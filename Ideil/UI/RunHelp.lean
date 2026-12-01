@@ -31,7 +31,7 @@ and each book (`reference/`).
   link of a generated site (`lean:help/marks`, `RunWebJump`) opens the guide page on what the marks
   mean (`RunHelp.marksPage`).
 
-**Help: Key Reference** is the key reference (`Command.help`, alias `helpKeys`; the palette entry of
+**Help: Key Reference** is the key reference (`Command.help`, alias `helpKeys`, the palette entry of
 F1). `RunCore` runs it.
 
 **Help: About IDEiL** (`helpAbout`) shows the product line and the version. On macOS, the About item

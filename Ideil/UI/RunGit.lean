@@ -10,10 +10,16 @@ import Ideil.UI.FileTree
 # Git marks and commands: the reducer
 
 `gitKick` runs after each event (`State.update`, next to `treeKick`). It sends `AppJob.gitStatus`
-when a status is wanted and none is in flight. A status is wanted in these cases: the first frame, a
-save or save all, the window gets the focus again, F5 or "Sidebar: Refresh", "Git: Refresh", and
-after a commit or stash. A status wanted when one is in flight is asked one more time when that one
-answers, so bursts become one request. Typed text never wants a status.
+when a status is wanted and none is in flight. A status is wanted in these cases:
+
+* the first frame;
+* a save or save all;
+* the window gets the focus again;
+* F5, "Sidebar: Refresh" or "Git: Refresh";
+* after a commit or stash.
+
+A status wanted when one is in flight is asked one more time when that one answers, so bursts become
+one request. Typed text never wants a status.
 
 When the status is known, `gitKick` asks for `git diff -U0 HEAD` of the active document. It does
 this when the file is modified, added or renamed, and its hunks are not cached. Thus a tab switch

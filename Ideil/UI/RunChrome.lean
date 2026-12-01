@@ -21,9 +21,9 @@ import Ideil.UI.Panel
   (`EditorDoc.editGen`). This is an automatic navigation request that waits for a free slot. It
   never goes over an unanswered request or a pending completion. The answer is cached in
   `EditorDoc.symbols` (`RunNav`).
-* `mouse` (a hook in `State.updateCore`, before the own handlers of the panes; `run` is
-  `Command.run`): left presses on the breadcrumbs, the OUTLINE section of the sidebar and the status
-  items. Also the `⌖ ‖` and `[ Restart File ]` of the infoview, and the ` ⤢ ×` of the panel.
+* `mouse`: left presses on the breadcrumbs, the OUTLINE section of the sidebar and the status items.
+  It is a hook in `State.updateCore`, before the own handlers of the panes, and `run` is
+  `Command.run`. Also the `⌖ ‖` and `[ Restart File ]` of the infoview, and the ` ⤢ ×` of the panel.
 -/
 
 namespace Ideil.UI
@@ -48,7 +48,7 @@ milliseconds (its answer was lost). Then a new task can start. -/
 def synJobLostMs : Nat := 5000
 
 /-- Asks for the syntactic outline of text version `g` of the active tab in a task, as a new job
-(`AppJob.leanOutline`, `State.nextJob`; `outlineAnswer` gets the answer). It does nothing when a
+(`AppJob.leanOutline`, `State.nextJob`). `outlineAnswer` gets the answer. It does nothing when a
 task already calculates one. -/
 def synJob (s : State) (g : Nat) : State × Array Cmd :=
   if s.cur.symbolsSynJob.any fun (_, t) => s.nowMs < t + synJobLostMs then (s, #[]) else
@@ -275,8 +275,8 @@ def statusHitIn (rs : Array (StatusHit × Nat × Nat)) (t : String) (col : Nat) 
   let col := Ideil.Term.listColAtWidth t.toList col
   (rs.find? fun (_, a, b) => a ≤ col && col < b).map (·.1)
 
-/-- The status item under column `col` (with `prefs.chrome.statusItems`; the language and blueprint
-items in both modes). `t` is the status text, when the caller has it. -/
+/-- The status item under column `col` (with `prefs.chrome.statusItems`, and the language and
+blueprint items in both modes). `t` is the status text, when the caller has it. -/
 def statusHit (s : State) (col : Nat) (t : String := statusText s) : Option StatusHit :=
   statusHitIn (statusRanges s t) t col
 
@@ -290,7 +290,8 @@ def statusHitM (s : State) (m : Mouse) : Option StatusHit :=
       (PxChrome.statusCol? s x y).bind (fun c => statusHit s c) else statusHit s m.col
   | _, _ => statusHit s m.col
 
-/-- The button of the panel header under column `col`: `⤢` (maximize) or `×` (hide). -/
+/-- The button of the panel header under column `col`: `some true` for `⤢` (maximize), `some false`
+for `×` (hide), and `none` elsewhere. -/
 def panelButtonAt (s : State) (l : Layout) (col : Nat) : Option Bool :=
   if !s.prefs.chrome.panelButtons || l.panel.w < 8 then none else
   let x := l.panel.x + l.panel.w
@@ -312,9 +313,9 @@ def togglePause (s : State) : State :=
   let s := s.modifyDoc fun d => { d with info := { d.info with paused } }
   s.withMessage (if paused then "Infoview paused (‖ resumes)" else "Infoview resumed")
 
-/-- A left press on a part of the chrome, or `none` if the press is not on one. A press on the
-message line of the terminal, when it shows a message, shows the whole message with the messages
-before it (Notifications: Show Recent Messages). -/
+/-- A left press on a part of the chrome, or `none` if the press is not on one. When the message
+line of the terminal shows a message, a press on it shows the whole message with the messages before
+it. This is the command Notifications: Show Recent Messages. -/
 def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.mode != .normal || s.overlay.isSome || m.kind != .press || m.button != .left ||
@@ -397,13 +398,13 @@ def mouse (run : Command → State → State × Array Cmd) (s : State) (m : Mous
     else none
   | _ => none
 
-/-- The GUI pointer is a hand, because it is over a panel button. -/
+/-- True if the GUI pointer is a hand, because it is over a panel button. -/
 def panelRowButton (s : State) (col row : Nat) : Bool :=
   let l := layout s
   !l.panel.isEmpty && row == l.panel.y + 1 && col ≥ l.panel.x &&
     (Panel.buttonAt s.panel.tab s.build.data.running (col - l.panel.x)).isSome
 
-/-- The GUI pointer is a hand over the `⌖ ‖` and `[ Restart File ]` of the infoview. -/
+/-- True if the GUI pointer is a hand over the `⌖ ‖` and `[ Restart File ]` of the infoview. -/
 def infoClickable (s : State) (col row : Nat) : Bool :=
   s.prefs.chrome.infoButtons &&
   match RunInfoview.rowUnder s col row with

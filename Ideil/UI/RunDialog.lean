@@ -184,7 +184,8 @@ def helpMouse (s : State) (m : Mouse) : Option (State × Array Cmd) :=
     some ({ s with helpScroll := wheelTo s.helpScroll d mx }, #[])
   | _ => some (s, #[])
 
-/-- The GUI pointer over the key reference: a hand on `[×]`. -/
+/-- The GUI pointer over the key reference: `some true` (a hand) on `[×]`. It is `none` when the key
+reference is not shown. -/
 def helpPointer? (s : State) (col row : Nat) : Option Bool :=
   if s.mode != .help then none else
   some ((VM.CellHit.CellMap.of s).targetAt? col row == some (.help .close))

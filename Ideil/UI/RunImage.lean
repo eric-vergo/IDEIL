@@ -118,9 +118,9 @@ def checkingImageDoc (path : System.FilePath) (id : Nat) (displayName : String :
     EditorDoc :=
   imageDoc path { w := 0, h := 0, format := "", checking := some id } displayName
 
-/-- Opens the image `path` in a read-only tab that waits for the probe `id` (`checkingImageDoc`; the
-shell starts the probe, `App.Files.syncImageProbes`). If a tab has the image, this focuses that tab,
-and reads its file again with that probe.
+/-- Opens the image `path` in a read-only tab that waits for the probe `id` (`checkingImageDoc`).
+The shell starts the probe (`App.Files.syncImageProbes`). If a tab has the image, this focuses that
+tab, and reads its file again with that probe.
 
 This function reads nothing. The file can be anything (a FIFO, a device, a very large file). Its
 answer comes back as `AppMsg.imageProbed` (`imageProbedMsg`). -/

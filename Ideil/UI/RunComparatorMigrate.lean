@@ -45,7 +45,7 @@ def migrateLineChars : Nat := 100
 def migrateWhy : Array String :=
   #["Moving the Comparator challenge into its folder", "only once you trust the folder."]
 
-/-- Workspace trust refuses the migration: the Lake project of the folder is known to be in
+/-- True if workspace trust refuses the migration: the Lake project of the folder is known to be in
 restricted mode (`allowed` over `AppJob.comparatorMigrate`). -/
 def migrateRefused (s : State) : Bool :=
   match s.trust.lakeLevel? with
