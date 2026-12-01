@@ -28,39 +28,54 @@ tag := "arch-term"
 htmlSplit := .never
 %%%
 
-`Ideil.Term` is everything between IDEiL and a character grid: the `Screen` a frame is drawn into,
-the display width of characters, the escape sequences that put a frame on a terminal, the decoder
-that turns a terminal's input bytes into events, and — for the integrated terminal panel — an
-xterm-compatible emulator and the key encoder that talks back to the program running in it. Only
-{api}`Ideil.Term.Raw` (raw mode, the window size, the crash-recovery shim) and
-{name}`Ideil.Term.Ansi.write`
-touch the outside world; the rest is pure, and most of it is tested byte for byte.
+`Ideil.Term` is all that is between IDEiL and a character grid. It holds these items:
 
-The layer serves both shells. The terminal editor `ideil` renders a `Screen` as escape sequences;
-the macOS app `ideil-gui` renders the same `Screen` with its own pixel renderer, which also draws
-the GUI-only layers described below. One frame description, two back ends: that is what lets the
-editor's views be written once.
+* the `Screen` into which IDEiL draws a frame
+* the display width of characters
+* the escape sequences that put a frame on a terminal
+* the decoder that changes the input bytes of a terminal into events
+* for the integrated terminal panel, an xterm-compatible emulator and the key encoder that sends
+  keys back to the program that runs in it.
+
+Only {api}`Ideil.Term.Raw` (raw mode, the window size, the crash-recovery shim) and
+{name}`Ideil.Term.Ansi.write` touch the outside world. The remaining part is pure, and tests check
+most of it byte for byte.
+
+The layer serves the two shells. The terminal editor `ideil` renders a `Screen` as escape
+sequences. The macOS app `ideil-gui` renders the same `Screen` with its own pixel renderer. This
+renderer also draws the layers for the GUI only, which this chapter describes below. There is one
+frame description and two back ends. Because of this, the views of the editor are written only one
+time.
 
 # The Screen
 %%%
 tag := "arch-term-screen"
 %%%
 
-A {name}`Ideil.Term.Screen` is a grid of {name}`Ideil.Term.Cell`s — a character, a
-{name}`Ideil.Term.Style` (foreground and background {name}`Ideil.Term.Color`, bold, italic,
-underline, reverse) and a continuation flag — plus the cursor. Colours are the terminal's own
-vocabulary: the default colour, the 16 ANSI colours, an index of the xterm 256-colour palette, or
-24-bit RGB.
+A {name}`Ideil.Term.Screen` is a grid of {name}`Ideil.Term.Cell`s and the cursor. A cell has these
+parts:
 
-Wide characters are part of the model, not an afterthought. {name}`Ideil.Term.charWidth` gives the
-number of cells a character occupies: 0 for combining marks and zero-width characters, 2 for East
-Asian wide and full-width characters and emoji, 1 otherwise — including the ambiguous-width
-symbols Lean is full of (`∀ ⊢ ℕ ⟨⟩ α`), which Terminal.app and `wcwidth` draw one cell wide. The
-table is a sorted array of ranges searched by bisection. A wide character takes its cell and a
-*continuation* cell to its right; {name}`Ideil.Term.Screen.set` maintains the invariant that the
-grid never holds a wide glyph without its continuation or a continuation without its glyph
-(overwriting either half blanks the other), and {name}`Ideil.Term.Screen.putStr` writes text with
-these rules, dropping zero-width characters and writing a space for a wide glyph that would not
+* a character
+* a {name}`Ideil.Term.Style`: foreground and background {name}`Ideil.Term.Color`, bold, italic,
+  underline, reverse
+* a continuation flag.
+
+Colors use the vocabulary of the terminal. A color is the default color, one of the 16 ANSI colors,
+an index of the xterm palette of 256 colors, or 24-bit RGB.
+
+Wide characters are part of the model from the start. {name}`Ideil.Term.charWidth` gives the number
+of cells that a character uses:
+
+* 0 for combining marks and zero-width characters
+* 2 for East Asian wide and full-width characters and emoji
+* 1 for all other characters. This includes the ambiguous-width symbols that Lean uses frequently
+  (`∀ ⊢ ℕ ⟨⟩ α`), which Terminal.app and `wcwidth` draw one cell wide.
+
+The table is a sorted array of ranges, and a search by bisection reads it. A wide character uses
+its cell and a *continuation* cell to its right. {name}`Ideil.Term.Screen.set` keeps an invariant.
+The grid never holds a wide glyph without its continuation, or a continuation without its glyph. A
+write over one half makes the other half blank. {name}`Ideil.Term.Screen.putStr` writes text with
+these rules. It drops zero-width characters, and it writes a space for a wide glyph that does not
 fit.
 
 ```lean (name := termScreenEx)
@@ -79,96 +94,117 @@ open Ideil.Term in
 tag := "arch-term-layers"
 %%%
 
-A cell grid cannot express everything a desktop editor draws, so a `Screen` carries further
-layers that the terminal ignores and the GUI draws, in this order, over the cells:
+A cell grid cannot show all that a desktop editor draws. Thus a `Screen` holds more layers, which
+the terminal ignores and the GUI draws over the cells, in this order:
 
 : Decorations (`decos`)
 
-  {name}`Ideil.Term.Deco`: one-point lines on a cell's edge, box outlines and filled rounded boxes,
-  in cell units — the underline of a tab, the frame of a pop-up.
+  {name}`Ideil.Term.Deco`: lines of one point on the edge of a cell, box outlines and filled rounded
+  boxes, in cell units. Examples are the underline of a tab and the frame of a pop-up.
 
 : Images (`images`)
 
-  {name}`Ideil.Term.ImageDraw`: an image file (an image tab) placed in a rectangle of cells (or
-  of window points), fitted or scaled. Formulas do not come this way: their paths are masks drawn
-  by chrome operations (below).
+  {name}`Ideil.Term.ImageDraw`: an image file (an image tab) in a rectangle of cells (or of window
+  points), fitted or scaled. Formulas do not come this way. Their paths are masks that chrome
+  operations draw (below).
 
 : Web views (`webs`)
 
-  {name}`Ideil.Term.WebDraw`: the rectangle a native web view covers this frame (a blueprint or the
-  manual in a tab) and the URL a new view loads.
+  {name}`Ideil.Term.WebDraw`: the rectangle that a native web view covers in this frame, and the
+  URL that a new view loads. The view shows a blueprint or the manual in a tab.
 
 : Pixel chrome (`chrome`, `tiles`, `cursorPt`)
 
-  {name}`Ideil.Term.ChromeOp`: drawing operations in window points — rectangles, strokes, lines,
-  text in the UI font, icons, shadows, clipping — which the GUI replays after the cells. `tiles`
-  lets the GUI draw the cell canvas in pieces at arbitrary window positions (the editor, the
-  sidebar and the panels are separate tiles of one grid), and the `tiles` chrome operation marks
-  which operations go under them; `cursorPt` places the cursor at a window point.
+  {name}`Ideil.Term.ChromeOp`: drawing operations in window points, which the GUI does again after
+  the cells. Examples are rectangles, strokes, lines, text in the UI font, icons, shadows and
+  clipping. `tiles` lets the GUI draw the cell canvas in pieces at any window position. The editor,
+  the sidebar and the panels are separate tiles of one grid. The `tiles` chrome operation marks
+  which operations go under the tiles. `cursorPt` puts the cursor at a window point.
 
-  Five operations place things finer than a point: a rule (a filled rectangle), a glyph (one
-  character of a glyph face: the UI font, the editor font, the Codicons, or a font file the backend
-  was given, such as a KaTeX face), a tile (a block of the canvas drawn in operation order, so a
-  clip cuts it), a shift (any whole-point operation moved) and a bitmap (a mask the backend stores,
-  tinted when drawn: a rendered formula's path). Their coordinates are signed hundredths of a point,
-  the unit of the UI text's advances, so a position may be fractional or lie left of or above the
-  window; the GUI puts each on the nearest device pixel, and a rule of non-zero size is at least one
-  device pixel thick, as a browser draws a border. They serve pixel scrolling (a tile at a sub-row
-  offset under a clip) and the TeX renderer's display lists (glyphs, rules and paths at the
-  positions the layout gives: a frame's `formulas`, which the composed frame turns into these
-  operations, {ref "arch-ui-math-lean"}[Math Laid Out in Lean]).
-  {name}`Ideil.Term.ChromeOp.translate` moves any operation by a signed offset: one wholly outside
-  the window is dropped (judged by {name}`Ideil.Term.ChromeOp.bounds`, which may overstate an
-  operation's extent but never understates it), one partly outside is kept for the clip to cut, a
-  clip is moved and never dropped, so its matching unclip still pairs with it. Coordinates are
-  bounded before they reach the backend ({name Ideil.Term.ChromeOp.fitSub}`ChromeOp.fitSub`, with
-  {name Ideil.Term.ChromeOp.subBound}`ChromeOp.subBound`): an operation
-  past 2^30 hundredths of a point is dropped and a rule is cut to the bound;
-  {name}`IdeilGui.drawChrome`
-  applies it, again after a `shift` moves an operation in its fields, and `subWord` saturates.
+  Five operations put things at positions finer than a point:
 
-  Cells written from text IDEiL did not write go through {name}`Ideil.Term.Screen.safeChar` (a C0
-  or C1 control as its picture or `�`, a bidirectional or invisible character as its marker), and
-  the pixel chrome's text through {name Ideil.Term.Screen.safeTextChar}`Screen.safeTextChar`, which
-  also shows the spaces other than
-  U+0020 that VS Code boxes as `␣`
+  * a rule: a filled rectangle
+  * a glyph: one character of a glyph face. The face is the UI font, the editor font, the
+    Codicons, or a font file that the backend received, for example a KaTeX face.
+  * a tile: a block of the canvas drawn in operation order, so that a clip cuts it
+  * a shift: any whole-point operation, moved
+  * a bitmap: a mask that the backend stores and tints when it draws it, for example the path of a
+    rendered formula.
+
+  Their coordinates are signed hundredths of a point, which is the unit of the advances of the UI
+  text. Thus a position can be fractional, or to the left of or above the window. The GUI puts each
+  position on the nearest device pixel. A rule of a size that is not zero is at least one device
+  pixel thick, as in the border of a browser.
+
+  These operations are for pixel scrolling (a tile at a sub-row offset under a clip). They are also
+  for the display lists of the TeX renderer: glyphs, rules and paths at the positions that the
+  layout gives. These are the `formulas` of a frame, which the composed frame changes into these
+  operations ({ref "arch-ui-math-lean"}[Math Laid Out in Lean]).
+
+  {name}`Ideil.Term.ChromeOp.translate` moves an operation by a signed offset:
+
+  * It drops an operation that is fully outside the window. {name}`Ideil.Term.ChromeOp.bounds`
+    decides this. It can make the extent of an operation too large, but never too small.
+  * It keeps an operation that is partly outside, and the clip cuts it.
+  * It moves a clip and never drops it, so that its unclip still pairs with it.
+
+  Coordinates are bounded before they get to the backend
+  ({name Ideil.Term.ChromeOp.fitSub}`ChromeOp.fitSub`, with
+  {name Ideil.Term.ChromeOp.subBound}`ChromeOp.subBound`). An operation past 2^30 hundredths of a
+  point is dropped, and a rule is cut to the bound. {name}`IdeilGui.drawChrome` applies the bound,
+  and applies it again after a `shift` moves an operation in its fields. `subWord` saturates.
+
+  Cells written from text that IDEiL did not write go through {name}`Ideil.Term.Screen.safeChar`. A
+  C0 or C1 control shows as its picture or as `�`, and a bidirectional or invisible character shows
+  as its marker. The text of the pixel chrome goes through
+  {name Ideil.Term.Screen.safeTextChar}`Screen.safeTextChar`. This function also shows the spaces
+  other than U+0020 that VS Code puts in a box as `␣`
   ({name Ideil.Core.Invisible.isOtherSpace}`Invisible.isOtherSpace`,
   {name Ideil.Core.Invisible.spaceMarker}`Invisible.spaceMarker`).
   {name Ideil.Term.Screen.putStr}`Screen.putStr`, `Layout.ellipsize` and
-  {name Ideil.UI.UiMetrics.ellipsize}`UiMetrics.ellipsize` read their text once, and only up to
-  what they write, so a very long line costs what is shown.
+  {name Ideil.UI.UiMetrics.ellipsize}`UiMetrics.ellipsize` read their text one time, and only up to
+  what they write. Thus a very long line costs only what is shown.
 
-The terminal shell renders the cells and the cursor and nothing else, so a view that draws its
-chrome as `ChromeOp`s must also draw a cell version of itself — which every view does, since the
-same code serves the terminal editor. How the views produce these layers is the subject of the
-{ref "arch-ui"}[user interface] chapters.
+The terminal shell renders only the cells and the cursor. Thus a view that draws its chrome as
+`ChromeOp`s must also draw a cell version of itself. Each view does this, because the same code
+serves the terminal editor. The chapters of the {ref "arch-ui"}[user interface] tell how the views
+make these layers.
 
 # Terminal Output
 %%%
 tag := "arch-term-ansi"
 %%%
 
-{name}`Ideil.Term.Screen.diff` compares two frames and returns the runs of cells that changed,
-row by row; runs separated by fewer than four unchanged cells are merged (one cursor movement costs
-about as much as four cells), and a run never starts or ends inside a wide glyph, so the terminal
-always redraws whole glyphs. A change of size repaints everything.
+{name}`Ideil.Term.Screen.diff` compares two frames and returns the runs of cells that changed, row
+by row. It merges runs with fewer than four unchanged cells between them, because one cursor
+movement costs about as much as four cells. A run never starts or ends in a wide glyph. Thus the
+terminal always draws whole glyphs again. A change of size paints all cells again.
 
-{name}`Ideil.Term.Ansi.frame` turns the runs into one string: cursor hidden, then for each run a
-cursor position and the cells with a style change only where the style changes, the cursor shown
-at the end. Every cell's character goes through {name}`Ideil.Term.Screen.safeChar` there (the
-controls below U+0020 and DEL become spaces, those from U+0080 to U+009F become U+FFFD, the
-bidirectional and invisible characters of {name}`Ideil.Core.Invisible.kind?` their one-cell
-marker), so no text in a cell, whoever wrote it, can send a control sequence to the terminal or
-change the direction of the row. {name}`Ideil.Term.charWidth` gives those characters one cell, and
-the VT emulator of the terminal panel drops them, as terminals that give them no width do. The
-GUI draws the texts outside the cells the same way: {name}`Ideil.Term.Screen.safeText` maps a
-string through `safeChar`, and the GUI applies it to every text op of the pixel chrome as it draws
-it, to the window's title and to a detached web window's title, while the UI font's metrics
-({name Ideil.UI.UiMetrics.advance}`UiMetrics.advance`,
-{name Ideil.UI.UiMetrics.width}`UiMetrics.width`) measure each character as `safeChar` shows it, so
-a
-measured width stays the drawn width. The shell writes that string with a single `putStr` and a
-flush ({name}`Ideil.Term.Ansi.write`), so a frame never appears half-drawn.
+{name}`Ideil.Term.Ansi.frame` changes the runs into one string. It hides the cursor first. Then,
+for each run, it writes a cursor position and the cells, with a style change only where the style
+changes. At the end it shows the cursor. There, the character of each cell goes through
+{name}`Ideil.Term.Screen.safeChar`:
+
+* The controls below U+0020 and DEL become spaces.
+* The controls from U+0080 to U+009F become U+FFFD.
+* The bidirectional and invisible characters of {name}`Ideil.Core.Invisible.kind?` become their
+  one-cell marker.
+
+Thus no text in a cell, from any writer, can send a control sequence to the terminal or change the
+direction of the row. {name}`Ideil.Term.charWidth` gives those characters one cell. The VT emulator
+of the terminal panel drops them, as terminals that give them no width do.
+
+The GUI draws the texts outside the cells in the same way. {name}`Ideil.Term.Screen.safeText` maps
+a string through `safeChar`. The GUI applies it to these texts when it draws them:
+
+* each text operation of the pixel chrome
+* the title of the window
+* the title of a detached web window.
+
+The metrics of the UI font ({name Ideil.UI.UiMetrics.advance}`UiMetrics.advance`,
+{name Ideil.UI.UiMetrics.width}`UiMetrics.width`) measure each character as `safeChar` shows it.
+Thus a measured width stays equal to the drawn width. The shell writes the frame string with one
+`putStr` and a flush ({name}`Ideil.Term.Ansi.write`). Thus a frame never shows half-drawn.
 
 ```lean (name := termAnsiEx)
 open Ideil.Term in
@@ -182,65 +218,85 @@ open Ideil.Term in
 "\x1b[?25l\x1b[1;5H\x1b[0m!\x1b[0m"
 ```
 
-Only a conservative subset of escape sequences is emitted: cursor position, SGR 0/1/3/4/7 with the
-16 colours, the 256-colour and 24-bit forms when the terminal supports them, erase to end of line,
-the alternate screen, cursor visibility, bracketed paste, mouse (SGR 1006) and focus reporting,
-OSC 52 for the clipboard (base64, {api}`Ideil.Term.Base64`) and OSC 2 for the title, whose text
-goes through {name}`Ideil.Term.Screen.safeText` ({name}`Ideil.Term.Ansi.osc2`: bidirectional and
-invisible characters shown as markers, a control as its Control Pictures glyph,
-{name}`Ideil.Core.Invisible.controlShown`).
-{name}`Ideil.Term.Ansi.Caps` describes what the terminal can show; it comes from
-{env}`IDEIL_COLORS`, else `COLORTERM`, else `TERM` ({name}`Ideil.Term.Ansi.Caps.ofEnv`), and colours
-a
-terminal cannot show are quantised to the nearest one it can, so themes written in 24-bit colour
-work on a 16-colour terminal.
+IDEiL writes only a conservative subset of escape sequences:
+
+* cursor position
+* SGR 0/1/3/4/7 with the 16 colors, and the 256-color and 24-bit forms when the terminal supports
+  them
+* erase to end of line, the alternate screen, cursor visibility
+* bracketed paste, mouse (SGR 1006) and focus reporting
+* OSC 52 for the clipboard (base64, {api}`Ideil.Term.Base64`)
+* OSC 2 for the title ({name}`Ideil.Term.Ansi.osc2`). The title text goes through
+  {name}`Ideil.Term.Screen.safeText`. Bidirectional and invisible characters show as markers, and a
+  control shows as its Control Pictures glyph ({name}`Ideil.Core.Invisible.controlShown`).
+
+{name}`Ideil.Term.Ansi.Caps` tells what the terminal can show. It comes from {env}`IDEIL_COLORS`,
+or if not set, from `COLORTERM`, or if not set, from `TERM` ({name}`Ideil.Term.Ansi.Caps.ofEnv`).
+IDEiL quantizes a color that a terminal cannot show to the nearest color that it can show. Thus
+themes written in 24-bit color work on a terminal with 16 colors.
 
 # Input Decoding
 %%%
 tag := "arch-term-input"
 %%%
 
-{api}`Ideil.Term.Input` turns the bytes a terminal sends into {name}`Ideil.Term.InputEvent`s: keys
-({name}`Ideil.Term.Key` with {name}`Ideil.Term.Mods` — xterm's `CSI 1;<m>X` modifier parameters,
-`CSI Z` for Shift-Tab, `ESC <char>` for Alt), SGR 1006 mouse reports ({name}`Ideil.Term.Mouse`:
-press, release, drag, the vertical and horizontal wheel), focus reports, and bracketed pastes as
-one `paste` key.
+{api}`Ideil.Term.Input` changes the bytes that a terminal sends into
+{name}`Ideil.Term.InputEvent`s:
 
-The decoder ({name}`Ideil.Term.Input.Decoder`) is fed chunks as they arrive. A sequence that is
-incomplete at the end of a chunk is kept and completed by the next one; a read that times out with
-no new bytes flushes it ({name}`Ideil.Term.Input.Decoder.timeout`, the main loop's read-timeout
-entry; feeding an empty chunk flushes everything, the end of input), so a lone Esc is delivered as
-Esc rather than waiting forever to become Alt-something. A paste whose end marker has not arrived
-yet is accumulated in a byte array and only the new bytes are searched for the marker, so a
-multi-megabyte paste is decoded in linear time; it stays open across timeouts until
-{name}`Ideil.Term.Input.pasteQuietMs` of silence, so a terminal that pauses in the middle of a paste
-still delivers one paste rather than the rest as typed keys.
+* keys ({name}`Ideil.Term.Key` with {name}`Ideil.Term.Mods`). These include the xterm modifier
+  parameters `CSI 1;<m>X`, `CSI Z` for Shift-Tab, and `ESC <char>` for Alt.
+* SGR 1006 mouse reports ({name}`Ideil.Term.Mouse`): press, release, drag, the vertical and
+  horizontal wheel
+* focus reports
+* bracketed pastes, as one `paste` key.
 
-The decoder also takes the terminal's answers out of the input. At start-up the terminal shell
-asks the terminal for its colours ({api}`Ideil.Term.ColorQuery`): `OSC 10 ; ?` and `OSC 11 ; ?`
-(the default foreground and background) and `OSC 4 ; n ; ?` for the 16 palette entries, each ended
-by ST, then a device attributes request (`CSI c`) which nearly every terminal answers, in order,
-after the colours. The shell sends them once raw mode is on (in cooked mode the tty would echo the
-answers) and only when both ends are a terminal and no multiplexer is in between: GNU screen
-neither forwards nor answers the colour queries and answers the attributes request itself, and a
-multiplexer's colour answer would describe its own idea of the colours. Start-up does not wait.
+IDEiL gives chunks to the decoder ({name}`Ideil.Term.Input.Decoder`) when they arrive. If a
+sequence is not complete at the end of a chunk, the decoder keeps it and the next chunk completes
+it. A read that times out with no new bytes flushes it ({name}`Ideil.Term.Input.Decoder.timeout`,
+the read-timeout entry of the main loop). An empty chunk flushes all bytes, at the end of input.
+Thus the decoder sends a single Esc as Esc. It does not wait forever for it to become an Alt chord.
 
-An answer never becomes an event. `ESC ]` followed by a digit starts an OSC string, read up to BEL
-or ST, a control, or {name}`Ideil.Term.ColorQuery.maxBody` bytes; the body is parsed strictly
-({name}`Ideil.Term.ColorQuery.parse`: `10;`, `11;` or `4;n;` with `n` below 16, then `rgb:` and
-three channels of 1 to 4 hex digits), and a colour answer is stored in the decoder while the query
-window is open (`accept`); everything else is dropped. A device attributes answer (`CSI ? … c`,
-`CSI > … c`) is noted and dropped; it closes the window. Answers that arrive in pieces are not
-flushed as keys by a read timeout: an unterminated OSC string that may still become an answer is
-kept, and while the attributes answer is outstanding (`hold`) so are a bare `ESC ]` and an
-unfinished `ESC [ ?`; when a timeout has already delivered an answer's `ESC` as the Esc key, the
-next read is decoded behind a virtual `ESC` that only ever completes an answer. The one key a split
-answer can still produce is that Esc. The window closes at the attributes answer or after
-{name}`Ideil.Term.ColorQuery.limitMs`; the shell then hands what was answered to the state as an
-{name Ideil.UI.AppMsg.termColors}`AppMsg.termColors` message, and later answers change nothing. A
-quit while the attributes answer
-is outstanding reads the input for the rest of the window before leaving raw mode, so no answer
-reaches the shell after IDEiL exits.
+The decoder collects a paste whose end marker has not arrived in a byte array. It searches only
+the new bytes for the marker. Thus it decodes a paste of many megabytes in linear time. The paste
+stays open across timeouts until {name}`Ideil.Term.Input.pasteQuietMs` of silence. Thus a terminal
+that pauses in the middle of a paste still sends one paste, and not the remaining part as typed
+keys.
+
+The decoder also takes the answers of the terminal out of the input. At start-up, the terminal
+shell asks the terminal for its colors ({api}`Ideil.Term.ColorQuery`). It sends these queries:
+
+1. `OSC 10 ; ?` and `OSC 11 ; ?`, for the default foreground and background
+2. `OSC 4 ; n ; ?`, for the 16 palette entries, each ended by ST
+3. a device attributes request (`CSI c`). Almost all terminals answer it in order, after the
+   colors.
+
+The shell sends the queries after raw mode is on, because in cooked mode the tty echoes the
+answers. It sends them only when both ends are a terminal and no multiplexer is between them. GNU
+screen does not forward or answer the color queries, and it answers the attributes request itself.
+The color answer of a multiplexer describes its own idea of the colors. Start-up does not wait.
+
+An answer never becomes an event. `ESC ]` followed by a digit starts an OSC string. The decoder
+reads it up to BEL or ST, a control, or {name}`Ideil.Term.ColorQuery.maxBody` bytes. The parser
+reads the body strictly ({name}`Ideil.Term.ColorQuery.parse`). The body must be `10;`, `11;` or
+`4;n;` with `n` below 16, then `rgb:` and three channels of 1 to 4 hex digits. While the query
+window is open (`accept`), the decoder stores a color answer. It drops all other answers. It notes
+a device attributes answer (`CSI ? … c`, `CSI > … c`) and drops it, and this answer closes the
+window.
+
+A read timeout does not flush answers that arrive in pieces as keys:
+
+* The decoder keeps an OSC string without an end that can still become an answer.
+* While the attributes answer is not in (`hold`), it also keeps a bare `ESC ]` and an unfinished
+  `ESC [ ?`.
+* If a timeout already sent the `ESC` of an answer as the Esc key, the decoder decodes the next
+  read behind a virtual `ESC`. This `ESC` only completes an answer.
+
+Thus the one key that a split answer can still make is that Esc. The window closes at the
+attributes answer or after {name}`Ideil.Term.ColorQuery.limitMs`. The shell then gives the answers
+to the state as an {name Ideil.UI.AppMsg.termColors}`AppMsg.termColors` message. Later answers
+change nothing. Assume that you quit while the attributes answer is not in. Then IDEiL reads the
+input for the remaining part of the window before it leaves raw mode. Thus no answer gets to the shell after
+IDEiL exits.
 
 ```lean (name := termInputEx)
 open Ideil.Term in
@@ -259,33 +315,39 @@ Ideil.Term.Key.up ctrl=true sh=false
 Ideil.Term.Key.tab ctrl=false sh=true
 ```
 
-The reducer is fed a wider type, the shells' {name}`Ideil.Term.Event`: besides what a terminal can
-say it has a resize, a window close, a clock tick and `app`, the answer of an asynchronous job,
-which carries the user interface's message type. It is therefore defined one layer up, in
-{api}`Ideil.UI.Event` (the name keeps the `Ideil.Term` namespace), and
-{name}`Ideil.Term.Event.ofInput`
-embeds a decoded event in it; this layer imports nothing of the user interface.
+The reducer gets a wider type, the {name}`Ideil.Term.Event` of the shells. In addition to what a
+terminal can send, it has a resize, a window close, a clock tick and `app`. The `app` case is the
+answer of an asynchronous job, and it holds the message type of the user interface. Thus
+{name}`Ideil.Term.Event` is defined one layer up, in {api}`Ideil.UI.Event`, and the name keeps the
+`Ideil.Term` namespace. {name}`Ideil.Term.Event.ofInput` puts a decoded event in it. This layer
+imports nothing of the user interface.
 
 # The Terminal Emulator
 %%%
 tag := "arch-term-vt"
 %%%
 
-The terminal panel runs a shell in a pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals]) and
-shows its output through {name}`Ideil.Term.Vt.VtScreen`, a pure xterm-compatible emulator.
-{name}`Ideil.Term.Vt.VtScreen.feed` consumes the bytes the program wrote and updates a cell grid
-of the same {name}`Ideil.Term.Cell`s, the scrollback (2000 rows by default), the cursor, the modes
-(auto-wrap with xterm's deferred wrap, insert mode, application cursor keys, bracketed paste, the
-alternate screen, mouse and focus reporting, the cursor's shape and visibility), the title, scroll
-regions and tab stops, and the replies the program asked for (cursor position and device
-attributes), which the owner collects with {name}`Ideil.Term.Vt.VtScreen.takeReplies` and writes
-back to the pty.
+The terminal panel runs a shell in a pseudo-terminal ({ref "arch-rt-pty"}[Pseudo-Terminals]). It
+shows the output of the shell through {name}`Ideil.Term.Vt.VtScreen`, a pure xterm-compatible
+emulator. {name}`Ideil.Term.Vt.VtScreen.feed` reads the bytes that the program wrote and updates
+these items:
 
-The parser is a byte-level state machine whose state lives inside the screen value, including a
-partial UTF-8 sequence. Chunk boundaries therefore never matter: an escape sequence or a character
-may be split anywhere between two reads. Every sequence has caps (at most 16 parameters, each
-saturating; at most 4096 bytes of an OSC payload), and an overlong or malformed one is consumed
-without effect, so a misbehaving program cannot make the emulator grow without bound.
+* a cell grid of the same {name}`Ideil.Term.Cell`s
+* the scrollback (2000 rows by default)
+* the cursor
+* the modes. These are auto-wrap with the deferred wrap of xterm, insert mode, application cursor
+  keys and bracketed paste. They are also the alternate screen, mouse and focus reporting, and the
+  shape and visibility of the cursor.
+* the title, scroll regions and tab stops
+* the replies that the program asked for (cursor position and device attributes). The owner
+  collects them with {name}`Ideil.Term.Vt.VtScreen.takeReplies` and writes them back to the pty.
+
+The parser is a byte-level state machine. Its state is in the screen value, and this includes a
+partial UTF-8 sequence. Thus the boundaries of chunks are never important. An escape sequence or a
+character can be split at any point between two reads. Each sequence has caps: at most 16
+parameters, each one saturating, and at most 4096 bytes of an OSC payload. The parser reads an
+overlong or malformed sequence without effect. Thus a program that does not behave correctly cannot
+make the emulator grow without a limit.
 
 ```lean (name := termVtEx)
 open Ideil.Term in
@@ -300,17 +362,22 @@ open Ideil.Term in
 ("hi", "th!re", "\x1b[2;4R")
 ```
 
-Resizing follows xterm: on the main screen the rows follow the cursor (shrinking moves the top rows
-into the scrollback, growing brings them back), while the alternate screen of a full-screen program
-stays anchored at the top left and the program redraws. {name}`Ideil.Term.Vt.VtScreen.render`
-returns the rows to draw, scrolled back by any number of rows.
+A resize follows xterm. On the main screen, the rows follow the cursor. A smaller screen moves the
+top rows into the scrollback, and a larger screen brings them back. The alternate screen of a
+full-screen program stays anchored at the top left, and the program draws again.
+{name}`Ideil.Term.Vt.VtScreen.render` returns the rows to draw, scrolled back by any number of
+rows.
 
-The opposite direction is {name}`Ideil.Term.Encode.key`: a decoded key with its modifiers back
-to the bytes an xterm sends — cursor keys in normal or application mode, xterm's modifier
-parameter `1 + shift + 2·alt + 4·ctrl`, an `ESC` prefix for Alt on keys without a parameter form,
-and pastes wrapped in bracketed-paste markers when the program asked for them (with any end marker
-inside the text removed, so a paste cannot end itself early). The GUI handles Cmd chords before the
-panel sees a key, so the encoder ignores Cmd.
+The opposite direction is {name}`Ideil.Term.Encode.key`. It changes a decoded key with its
+modifiers back to the bytes that an xterm sends:
+
+* cursor keys in normal or application mode
+* the modifier parameter of xterm, `1 + shift + 2·alt + 4·ctrl`
+* an `ESC` prefix for Alt on keys without a parameter form
+* pastes in bracketed-paste markers, when the program asked for them. The encoder removes each end
+  marker in the text, so that a paste cannot end itself early.
+
+The GUI handles Cmd chords before the panel sees a key, so the encoder ignores Cmd.
 
 ```lean (name := termEncodeEx)
 open Ideil.Term in
@@ -330,44 +397,54 @@ open Ideil.Term in
 tag := "arch-term-raw"
 %%%
 
-{api}`Ideil.Term.Raw` binds the small C shim {file}`c/ideil_term.c`: raw mode on and off (no echo,
-no line
-buffering, no signals from keys), the window size, and whether a `SIGWINCH` arrived. Raw mode sets
-`VMIN=0, VTIME=1`, so a read of standard input returns after at most 100 ms with or without input;
-the terminal editor's main loop uses that as its clock tick. The shim also installs the signal
-handlers that restore the terminal and write a crash-recovery copy of a modified buffer
-({name}`Ideil.Term.Raw.setRecovery`, at the path {name}`Ideil.Project.Recovery.path?` chose) if
-the process is killed — the one place where a signal handler, which cannot run Lean code, needs C.
-The shell hands the handler the text after every edit; the text of a tab over 10,000 lines is
-serialized by a task and handed over when ready, so the handler may hold the text of an edit a
-few milliseconds older.
-While raw, standard error goes to `ideil-stderr-<pid>.log` in `$TMPDIR` or the per-user temporary
-folder, opened by {file}`c/ideil_errlog.c` (mode 0600, never through a link, never in the shared
-`/tmp`).
-The file is always created new (`O_EXCL`): when the name is taken, the next free
-`ideil-stderr-<pid>-<k>.log` is used, and the clean-up of a killed run's files reads the process id
-of either form ({name Ideil.UI.Launch.processFilePid?}`Launch.processFilePid?`).
+{api}`Ideil.Term.Raw` binds the small C shim {file}`c/ideil_term.c`. The shim gives these
+functions:
+
+* raw mode on and off: no echo, no line buffering, no signals from keys
+* the window size
+* if a `SIGWINCH` arrived.
+
+Raw mode sets `VMIN=0, VTIME=1`. Thus a read of standard input returns after at most 100 ms, with
+or without input. The main loop of the terminal editor uses this as its clock tick.
+
+The shim also installs the signal handlers that restore the terminal if the process is killed. The
+handlers also write a crash-recovery copy of a modified buffer ({name}`Ideil.Term.Raw.setRecovery`),
+at the path that {name}`Ideil.Project.Recovery.path?` selected. A signal handler cannot run Lean
+code, so this is the one place where C is necessary. The shell gives the handler the text after
+each edit. For a tab of more than 10,000 lines, a task serializes the text and gives it when it is
+ready. Thus the handler can hold the text of an edit that is a few milliseconds older.
+
+While the terminal is raw, standard error goes to `ideil-stderr-<pid>.log` in `$TMPDIR` or in the
+temporary folder of the user. {file}`c/ideil_errlog.c` opens it with mode 0600, never through a
+link, and never in the shared `/tmp`. The file is always created new (`O_EXCL`). If the name is
+taken, IDEiL uses the next free `ideil-stderr-<pid>-<k>.log`. The clean-up of the files of a killed
+run reads the process id of the two forms
+({name Ideil.UI.Launch.processFilePid?}`Launch.processFilePid?`).
 
 # Testing
 %%%
 tag := "arch-term-tests"
 %%%
 
-The unit suite checks the screen's wide-glyph invariant, the diff and the escape output byte for
-byte, the colour quantisation, and the decoder on every key form, mouse report, focus report, split
-sequences and long pastes. The emulator is tested against fixtures in {file}`tests/fixtures/vt/`:
-raw
-program output and the screen it must produce. Some are hand-written for the semantics that matter
-most (scroll regions, the alternate screen, deferred wrap, insert mode, device-status replies,
-colon-separated colours, OSC split across reads); others are recordings of real programs (`ls -G`,
-`git log`, `zsh`, `vim`) whose expected screens come from the `pyte` terminal model.
-{file}`scripts/gen-vt-fixtures.py` writes them; the committed recordings are reused, so the fixtures
-are
-deterministic. The key encoder is tested by round trip: every key, with every combination of
-modifiers and in both cursor-key modes, must encode to bytes that the decoder reads back as the same
-key. The pty suite ({file}`tests/pty/`) then drives the real terminal editor through a
-pseudo-terminal,
-which tests this layer end to end.
+The unit suite checks these items:
+
+* the wide-glyph invariant of the screen
+* the diff and the escape output, byte for byte
+* the color quantization
+* the decoder on each key form, mouse report and focus report, split sequences and long pastes.
+
+The emulator tests use fixtures in {file}`tests/fixtures/vt/`. Each fixture is raw program output
+and the screen that it must give. Some fixtures are hand-written for the most important semantics.
+These are scroll regions, the alternate screen, deferred wrap, insert mode and device-status
+replies. They are also colon-separated colors, and OSC split across reads. Other fixtures are recordings of real programs
+(`ls -G`, `git log`, `zsh`, `vim`). Their expected screens come from the `pyte` terminal model.
+{file}`scripts/gen-vt-fixtures.py` writes them. It uses the recordings in the repository again, so
+the fixtures are deterministic.
+
+A round trip tests the key encoder. IDEiL encodes each key with each combination of modifiers, in the
+two cursor-key modes. The decoder must read the bytes back as the same key. The pty suite
+({file}`tests/pty/`) then runs the real terminal editor through a pseudo-terminal, and this tests
+the layer from end to end.
 
 # Modules
 %%%
@@ -376,29 +453,29 @@ tag := "arch-term-modules"
 
 : {api}`Ideil.Term.Screen`
 
-  Colours, styles, cells; the GUI layers (decorations, images, web views, pixel chrome); `Screen`
-  and its diff.
+  Colors, styles, cells. The GUI layers: decorations, images, web views, pixel chrome. `Screen` and
+  its diff.
 
 : {api}`Ideil.Term.Width`
 
-  The display width of characters and the column/width conversions built on it.
+  The display width of characters, and the column and width conversions that use it.
 
 : {api}`Ideil.Term.Ansi`, {api}`Ideil.Term.Base64`
 
-  Escape-sequence output, terminal capabilities and colour quantisation; base64 for OSC 52.
+  Escape-sequence output, terminal capabilities and color quantization. Base64 for OSC 52.
 
 : {api}`Ideil.Term.Input`
 
-  Keys, modifiers, mouse and the decoder's `InputEvent`; the incremental input decoder.
+  Keys, modifiers, mouse and the `InputEvent` of the decoder. The incremental input decoder.
 
 : {api}`Ideil.Term.ColorQuery`
 
-  The start-up query for the terminal's colours, the strict parser of its answers, the stored
-  colours and the query window.
+  The start-up query for the colors of the terminal, the strict parser of its answers, the stored
+  colors and the query window.
 
 : {api}`Ideil.Term.Vt`, {api}`Ideil.Term.Encode`
 
-  The terminal emulator of the terminal panel; the key encoder back to the pty.
+  The terminal emulator of the terminal panel. The key encoder back to the pty.
 
 : {api}`Ideil.Term.Raw`
 
