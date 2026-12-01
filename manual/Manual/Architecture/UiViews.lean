@@ -118,9 +118,9 @@ flag.
 
 When the container changes size ({name}`Ideil.UI.SplitView.layout`), the change goes to the High
 views first and to the Low views last. Each view is clamped to its limits. Look at the workbench
-row: activity bar fixed, side bar Low with 170 points and snap, editor High with 220, infoview Low
-with 170. In that row, a window resize moves only the right edge of the editor, until the editor
-is at its minimum.
+row. The activity bar is fixed, and the side bar is Low with 170 points and snap. The editor is High
+with 220, and the infoview is Low with 170. In that row, a window resize moves only the right edge
+of the editor, until the editor is at its minimum.
 
 A proportional split view (the editor groups) keeps the saved share of each view instead. Thus the
 ratio of a split stays the same at any window size. When all views have size zero, their shares
