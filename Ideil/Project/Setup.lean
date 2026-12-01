@@ -663,7 +663,7 @@ structure ProjectRecord where
   /-- Lake's `LEAN_SRC_PATH`. -/
   srcPath : Array System.FilePath
   /-- True if the project has precompiled libraries (`workspacePrecompiles`, or a per-file answer
-  listed shared libraries or plugins): a later file does not start from the record. -/
+  listed shared libraries or plugins). Then a later file does not start from the record. -/
   precompiled : Bool
   /-- The options of the file whose lookup made the record (`SetupResult.options`). A later file
   starts with them, and its own answer restarts it when its options are different. -/

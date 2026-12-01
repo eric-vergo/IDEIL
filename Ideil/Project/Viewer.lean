@@ -32,8 +32,9 @@ namespace Ideil.Project.Viewer
 
 open Ideil.Rt.IO
 
-/-- The viewer binary: the `guiBin` hook of the test build (`IDEIL_GUI_BIN`, `Ideil.Rt.TestHooks`,
-which the product does not read), `ideil-gui` next to this executable, or the installed app. -/
+/-- The viewer binary. It is the `guiBin` hook of the test build (`IDEIL_GUI_BIN`,
+`Ideil.Rt.TestHooks`), `ideil-gui` next to this executable, or the installed app. The product does
+not read the hook. -/
 def binary? : IO (Option System.FilePath) := do
   if let some p ← Ideil.Rt.TestHooks.get .guiBin then
     if p.isEmpty then return none

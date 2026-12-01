@@ -60,15 +60,15 @@ checks the installed ones against them. It does the check two times, the second 
 verdict, with the time that each took.
 
 `Ideil.Project.Engines` creates the engine, as in the editor. Inside a Lake workspace, the external
-server runs in the root with the toolchain of the project, and the embedded engine gets the search
+server runs in the root with the toolchain of the project. The embedded engine then gets the search
 path of Lake. Outside a workspace, the server runs next to the file, and the embedded engine uses
 the sysroot.
 
 ## Re-check and memory modes
 
-`--check` elaborates FILE, exports the constants of the file itself, and runs con-leche on them.
-It prints the verdict line, and exits with one of these codes
-(`Ideil.Kernel.Verify.Verdict.exitCode`; the rule is `Ideil.Kernel.Verify.judge`):
+`--check` elaborates FILE, exports the constants of the file itself, and runs con-leche on them. It
+prints the verdict line, and exits with one of these codes (`Ideil.Kernel.Verify.Verdict.exitCode`,
+with the rule `Ideil.Kernel.Verify.judge`):
 
 * 0: accepted;
 * 1: rejected;
@@ -89,7 +89,7 @@ verdict line, and exits as `--check` does (`Ideil.Kernel.Verify.checkExport`).
 
 `--header-cycles N` (the memory check) opens FILE. Then N times, it comments out or restores the
 first `import` line of the file and waits for idle. It prints
-`cycle i: parentRss=<MB> workerPid=<pid> workerRss=<MB>` (`ps`; `-` without a worker).
+`cycle i: parentRss=<MB> workerPid=<pid> workerRss=<MB>` (from `ps`, or `-` without a worker).
 
 `--watch N FILE [--then FILE2]` (the watchdog test) does these steps:
 
@@ -159,10 +159,10 @@ lines (or `none`).
 
 A `[+] ` or `[-] ` prefix marks hypotheses and goals that are new in, or gone after, the tactic.
 `---` separates goals. Term goals start with an `expected type: L:C-L:C` line. An `accomplished`
-line follows when there are no goals and the enclosing declaration carries the
-`goalsAccomplished` of Lean. With `--spans`, each hypothesis or target line is followed by one
-indented `  @<k>: s-e kind[(name)] …` line for each printed line `k` of the type (`@v<k>:` for a
-`let` value). `k`, `s` and `e` are 0-based codepoints into the type text, `[s, e)`.
+line follows when there are no goals and the enclosing declaration carries the `goalsAccomplished`
+of Lean. With `--spans`, each hypothesis or target line is followed by indented
+` @<k>: s-e kind[(name)] …` lines. There is one such line for each printed line `k` of the type
+(`@v<k>:` for a `let` value). `k`, `s` and `e` are 0-based codepoints into the type text, `[s, e)`.
 
 `--hover-goal` prints the kind and name of the term at `LINE:COL` (0-based, as in the `@<k>` lines)
 of a part of goal `G`. The part is `t` (the target), `h<i>` (hypothesis bundle `i`) or `v<i>` (its
@@ -170,8 +170,8 @@ of a part of goal `G`. The part is `t` (the target), `h<i>` (hypothesis bundle `
 
 `--def` prints one line for each target, `<path> L:C-L:C sel L:C-L:C [module] [fallback]`. The
 module is there when the target is in a different file, and `fallback` is for the fallback of the
-elaborator. The path writes the toolchain directory as `$SYSROOT`, the workspace root as `$ROOT`
-and the directory of the file as `$DIR`, in that order of preference. Thus the output does not
+elaborator. In the path, the toolchain directory is `$SYSROOT`, the workspace root is `$ROOT` and
+the directory of the file is `$DIR`. This is the order of preference. Thus the output does not
 depend on the machine. A module whose source was not found has an empty path.
 
 These queries print `none` when there is nothing:
@@ -198,7 +198,7 @@ constant of the file (1-based line, type newlines as `⏎`).
 `--code-actions` prints `title<TAB>kind<TAB>preferred=<bool>[<TAB>unavailable: why]` for each
 action at the cursor. Then it prints `  L:C-L:C -> text` for each edit (descending), or `none`.
 
-`--scratch TEXT` elaborates TEXT (`#eval`, `#check`, …; real newlines separate the commands)
+`--scratch TEXT` elaborates TEXT (`#eval`, `#check`, …, with real newlines between the commands)
 after the last command of FILE (`Engine.evalScratch`). It prints one `L:C severity: message` line
 for each message, or `none`. The positions are 1-based in TEXT, and newlines in the message are
 written as `⏎`.

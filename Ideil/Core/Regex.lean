@@ -196,8 +196,8 @@ it that is not an identifier character, or a match that starts with one. -/
 def wordEdgeL (cs : Array Char) (i : Nat) : Bool :=
   i == 0 || !isIdentChar (cs[i - 1]!) || !(cs[i]?.any isIdentChar)
 
-/-- True if column `i` is the right edge of a whole word: the end of the line, a non-identifier
-character after, or a match that ends with one. -/
+/-- True if column `i` is the right edge of a whole word. That is the end of the line, a
+non-identifier character after, or a match that ends with one. -/
 def wordEdgeR (cs : Array Char) (i : Nat) : Bool :=
   i ≥ cs.size || !isIdentChar (cs[i]!) || i == 0 || !isIdentChar (cs[i - 1]!)
 

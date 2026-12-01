@@ -30,10 +30,13 @@ def openers : List String := ["by", ":=", "where", "do", "=>", "then", "else", "
 /-- A character that can continue an identifier (so `standby` does not end with `by`). -/
 def identChar (c : Char) : Bool := Buffer.isWordChar c || c == '.'
 
-/-- True if the text `l` ends with an opener after its trailing whitespace is removed, or `l` is
-exactly `·` after its leading whitespace is removed too. The openers are `by`, `:=`, `where`, `do`,
-`=>`, `then`, `else`, `(`, `[`, `{` and `⟨`. A word opener must not be the end of a longer
-identifier.
+/-- True if one of these conditions is true:
+
+* The text `l` ends with an opener after its trailing whitespace is removed.
+* `l` is exactly `·` after its leading whitespace is removed too.
+
+The openers are `by`, `:=`, `where`, `do`, `=>`, `then`, `else`, `(`, `[`, `{` and `⟨`. A word
+opener must not be the end of a longer identifier.
 
 The function reads `l` in place, without a copy and without a list of its characters. It reads from
 the end of `l` back over the trailing whitespace and at most an opener and one more character. It

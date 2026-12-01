@@ -115,9 +115,9 @@ def raylibPrefix : IO String := do
 
 /-- The raylib that the GUI is built with, set to one version. It is the version that
 `include/raylib.h` defines as `RAYLIB_VERSION`. It also has the sha256 of each file of the prefix
-that the GUI compiles or links against (the Homebrew bottle of raylib 6.2 for macOS 26 on arm64). A
-different raylib fails the GUI build (`raylibCheck`). A move to a different raylib is a change of
-these lines. `scripts/build-manifest.py inputs` records the same values in the
+that the GUI compiles or links against. This prefix is the Homebrew bottle of raylib 6.2 for macOS
+26 on arm64. A different raylib fails the GUI build (`raylibCheck`). A move to a different raylib is
+a change of these lines. `scripts/build-manifest.py inputs` records the same values in the
 `BUILD-INPUTS.json` of the bundle. -/
 def raylibPin : String × Array (String × String) :=
   ("6.2", #[
@@ -128,9 +128,9 @@ def raylibPin : String × Array (String × String) :=
     ("include/rlgl.h", "424d6d7ac018d94cc137b2b489b004aa6ac20045955ebef1c9d2ccfd3ee9bc8e")])
 
 /-- Fails unless the raylib at `pfx` is the one set in `raylibPin`. It checks the version, then the
-sha256 of each file (one `shasum` run). The first line of the error names each difference (what
-was found, what the pin expects). The lines after it name the place of the pin, and the exact step
-that moves the pin to the raylib found, after that raylib was reviewed. -/
+sha256 of each file (one `shasum` run). The first line of the error names each difference (what was
+found, what the pin expects). The lines after it name the place of the pin. They also give the exact
+step that moves the pin to the raylib found, after a review of that raylib. -/
 def raylibCheck (pfx : String) : IO Unit := do
   let (version, files) := raylibPin
   let header : System.FilePath := pfx ++ "/include/raylib.h"
@@ -364,8 +364,8 @@ lean_exe «ideil-engine» where
   supportInterpreter := true
 
 /-- The engine program with the test hooks installed (`EngineTestMain.lean`). The suites run it when
-the engine itself must obey a hook (a fault of a worker, the memory of a worker read from a file).
-It is never bundled, and is not a default target. -/
+the engine itself must obey a hook. Examples are a fault of a worker and the memory of a worker read
+from a file. It is never bundled, and is not a default target. -/
 lean_exe «ideil-engine-hooks» where
   root := `EngineTestMain
   supportInterpreter := true
@@ -710,9 +710,9 @@ lean_exe «ideil-doc-check» where
   supportInterpreter := true
 
 /-- The reach gate (`LeanTests/Reach.lean`). It finds which declarations of the built environment
-can get to a process start, a code load, an elaboration, a file open or a folder listing. It holds
-them against its lists, and also checks the symbols that the C objects import. It is not a default
-target. -/
+can get to a process start or a code load. It also finds those that can get to an elaboration, a
+file open or a folder listing. It holds them against its lists, and also checks the symbols that the
+C objects import. It is not a default target. -/
 lean_exe «ideil-reach» where
   root := `LeanTests.Reach
   supportInterpreter := true

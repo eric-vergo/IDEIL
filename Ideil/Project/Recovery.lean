@@ -78,8 +78,8 @@ def dirFrom (home temp : Option System.FilePath) : Option System.FilePath :=
 def fnv1a64 (s : String) : UInt64 :=
   s.toUTF8.foldl (fun h b => (h ^^^ b.toUInt64) * 0x100000001b3) 0xcbf29ce484222325
 
-/-- True if `c` is kept as it is in the readable part of the name of a copy: an ASCII letter or
-digit, `.`, `_` or `-`. -/
+/-- True if `c` is kept as it is in the readable part of the name of a copy. Such a character is an
+ASCII letter or digit, `.`, `_` or `-`. -/
 def nameChar (c : Char) : Bool :=
   (c.isAlphanum && c.toNat < 128) || c == '.' || c == '_' || c == '-'
 
