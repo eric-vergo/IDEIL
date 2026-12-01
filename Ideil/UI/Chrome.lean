@@ -156,8 +156,8 @@ tab of the other editor group, whose engine item reads `EngineRun.seen`. IDEiL d
 engine.
 
 IDEiL shows no tick or dash from statuses that were not asked for in the run in which the engine
-confirmed the current visit of the tab, or a later one (`DocVerdict.confirmsStatuses`). These
-events remove the confirmation: a tab switch, a restart, Stop Trusting, or an answer that took back the
+confirmed the current visit of the tab, or a later one (`DocVerdict.confirmsStatuses`). These events
+remove the confirmation: a tab switch, a restart, Stop Trusting, or an answer that took back the
 word of the engine. From such an event to the next confirmed finished check of the engine, the
 gutter shows only what was found wrong and the declarations that the elaborator still works on. -/
 def declMark (s : State) (line : Nat) : Option (String × MarkKind) := do

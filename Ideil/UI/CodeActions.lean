@@ -8,22 +8,22 @@ import Ideil.UI.RunPanel
 /-!
 # Code actions in the UI
 
-The reducer side of the engine's code actions:
+The reducer side of the code actions of the engine:
 
-* `State.codeActionsKick` (one hook line in `State.update`): on each tick, once the cursor's
-  (line, generation) has rested for
-  `debounceMs`, an automatic `NavKind.codeActions line` request goes into `State.navReq?` (only
-  when the slot is free: the latest request was answered, is itself a code-action request, or
-  is older than `slotTimeoutMs`; never while a completion is pending).
-* `State.codeActionsAnswer` (from `RunNav.handleAnswer`): the answer is stored as
-  `EditorDoc.codeActions (line, generation, actions)` for the request's line and generation;
-  `currentCodeActions` only shows it while both are still the cursor's.
-* The lightbulb (`View`), the status part `N fixes (Alt-Enter)` (`fixesStatus`), the "Quick
-  Fix…" command (Alt-Enter; GUI Ctrl-. / Cmd-.), its quick pick (preferred first, unavailable
-  ones carry their reason) and `applyCodeAction` (one undo group, cursor at the end of the first
-  edit in the document).
-* `Try exact? here` (`CodeActions.tryExactTitle`): an action without edits that asks again at
-  the `sorry` (`UICodeAction.runAt?`), where the engine runs `exact?`; its answer goes first and
+* `State.codeActionsKick` (one hook line in `State.update`). On each tick, when the (line,
+  generation) of the cursor stayed the same for `debounceMs`, an automatic
+  `NavKind.codeActions line` request goes into `State.navReq?`. This occurs only when the slot is
+  free: the latest request has an answer, is itself a code-action request, or is older than
+  `slotTimeoutMs`. It never occurs while a completion is pending.
+* `State.codeActionsAnswer` (from `RunNav.handleAnswer`). The answer is stored as
+  `EditorDoc.codeActions (line, generation, actions)` for the line and generation of the request.
+  `currentCodeActions` shows it only while both are still those of the cursor.
+* The lightbulb (`View`) and the status part `N fixes (Alt-Enter)` (`fixesStatus`).
+* The "Quick Fix…" command (Alt-Enter; GUI Ctrl-. or Cmd-.) and its quick pick. Preferred actions
+  come first, and unavailable actions show their reason.
+* `applyCodeAction` (one undo group, with the cursor at the end of the first edit in the document).
+* `Try exact? here` (`CodeActions.tryExactTitle`): an action without edits that asks again at the
+  `sorry` (`UICodeAction.runAt?`), where the engine runs `exact?`. Its answer comes first and
   opens the pick.
 
 ## References
@@ -37,9 +37,9 @@ open Ideil.Core Ideil.Term
 
 namespace CodeActions
 
-/-- The cursor must rest on a (line, generation) this long before it is asked about. -/
+/-- The cursor must stay on a (line, generation) for this time before IDEiL asks about it. -/
 def debounceMs : Nat := 300
-/-- A navigation request with no answer stops holding the slot after this long. -/
+/-- A navigation request with no answer stops holding the slot after this time. -/
 def slotTimeoutMs : Nat := 5000
 /-- Shown while a Quick Fix request waits for its answer. -/
 def lookingMessage : String := "Looking for code actions…"
@@ -49,15 +49,15 @@ def engineOffMessage : String := "No code actions (engine off)"
 def noEngineTabMessage : String := "No code actions (no engine for this tab)"
 /-- Shown when the answer has no actions for the line. -/
 def noneMessage : String := "No code actions here"
-/-- The Quick Fix pick's title. -/
+/-- The title of the Quick Fix pick. -/
 def pickTitle : String := "Quick Fix (Enter applies, Esc closes)"
-/-- The engine's `Try exact? here` action (`Ideil.Engine.Embedded.tryExactTitle`). -/
+/-- The `Try exact? here` action of the engine (`Ideil.Engine.Embedded.tryExactTitle`). -/
 def tryExactTitle : String := "Try exact? here"
 /-- Shown while `Try exact? here` runs. -/
 def exactRunningMessage : String := "Running exact?… (the pick opens with its suggestion)"
 
-/-- Where the text of `es` (applied together) ends for the edit that comes first in the
-document: its start plus the extent of its new text. -/
+/-- Where the text of `es` (applied together) ends for the edit that comes first in the document.
+This is its start plus the extent of its new text. -/
 def endOfFirstEdit? (es : Array UITextEdit) : Option Pos :=
   let first? := es.foldl (fun acc e => match acc with
     | some a => if e.start < a.start then some e else some a
@@ -67,12 +67,13 @@ def endOfFirstEdit? (es : Array UITextEdit) : Option Pos :=
     if parts.length ≤ 1 then ⟨e.start.line, e.start.col + e.newText.length⟩
     else ⟨e.start.line + parts.length - 1, (parts.getLastD "").length⟩
 
-/-- Preferred first, otherwise the engine's order; with their indices in `cas`. -/
+/-- Preferred actions first, else in the order of the engine, with their indices in `cas`. -/
 def ordered (cas : Array UICodeAction) : Array (Nat × UICodeAction) :=
   let ix := cas.zipIdx.map fun (c, i) => (i, c)
   ix.filter (·.2.isPreferred) ++ ix.filter (!·.2.isPreferred)
 
-/-- Quick-pick rows: the title; the detail is the unavailable reason (dimmed) or the kind. -/
+/-- The quick-pick rows. Each row shows the title. The detail is the reason why the action is
+unavailable (dimmed), or the kind. -/
 def pickItems (cas : Array UICodeAction) : Array PickItem :=
   (ordered cas).map fun (i, c) =>
     match c.unavailable? with
@@ -91,29 +92,31 @@ def NavAnswer.id : NavAnswer → Nat
 
 namespace State
 
-/-- The code actions of the cursor line, when the stored answer is for this line and this
-version of the text; `#[]` otherwise. -/
+/-- The code actions of the cursor line, when the stored answer is for this line and this version
+of the text. Else `#[]`. -/
 def currentCodeActions (s : State) : Array UICodeAction :=
   match s.cur.codeActions with
   | some (l, g, cas) => if l == s.buf.cur.line && g == s.cur.editGen then cas else #[]
   | none => #[]
 
-/-- Whether the cursor line has current code actions. -/
+/-- The cursor line has current code actions. -/
 def hasCodeActions (s : State) : Bool := !s.currentCodeActions.isEmpty
 
-/-- The lightbulb's buffer line (the cursor's) when it has code actions. -/
+/-- The buffer line of the lightbulb (that of the cursor) when the line has code actions. -/
 def lightbulbLine? (s : State) : Option Nat :=
   if s.hasCodeActions then some s.buf.cur.line else none
 
-/-- Status-bar part: `1 fix (Alt-Enter)`, `3 fixes (Alt-Enter)` (GUI: `Cmd-.`); `""` when none. -/
+/-- The status-bar part: `1 fix (Alt-Enter)`, `3 fixes (Alt-Enter)` (GUI: `Cmd-.`). It is `""`
+when there are none. -/
 def fixesStatus (s : State) : String :=
   let n := s.currentCodeActions.size
   if n == 0 then "" else
   let key := KeyMap.keyName s.isGui .quickFix
   s!"{n} {if n == 1 then "fix" else "fixes"} ({key})"
 
-/-- Put a code-action request for `line` into the navigation slot (`auto`: from the debounce, not
-a command; `point?`: ask at that position, for `Try exact? here`). -/
+/-- Puts a code-action request for `line` into the navigation slot. `auto` means that the request
+comes from the debounce, not from a command. `point?` asks at that position, for
+`Try exact? here`. -/
 def requestCodeActions (s : State) (line : Nat) (auto : Bool) (point? : Option Pos := none) :
     State :=
   let id := s.navNextId
@@ -127,7 +130,7 @@ def requestCodeActions (s : State) (line : Nat) (auto : Bool) (point? : Option P
                               point? }
     { d with caTrack := t }
 
-/-- The quick pick of the cursor line's code actions. -/
+/-- The quick pick of the code actions of the cursor line. -/
 def openQuickFixPick (s : State) : State :=
   let cas := s.currentCodeActions
   if cas.isEmpty then s.withMessage CodeActions.noneMessage else
@@ -135,8 +138,8 @@ def openQuickFixPick (s : State) : State :=
               titleOverride? := some CodeActions.pickTitle } : QuickPickState).refresh
   { s with overlay := some (.quickPick q), hover? := none, completion? := none }
 
-/-- "Quick Fix…": the pick when the answer for this line and text is in, else ask now (the pick
-opens when the answer comes). -/
+/-- "Quick Fix…" opens the pick when the answer for this line and text is in. Else it asks now, and
+the pick opens when the answer comes. -/
 def quickFixCmd (s : State) : State × Array Cmd :=
   let c := s.buf.cur
   let fresh := match s.cur.codeActions with
@@ -151,7 +154,8 @@ def quickFixCmd (s : State) : State × Array Cmd :=
   let s := s.modifyDoc fun d => { d with caTrack := { d.caTrack with openOnAnswer := true } }
   s.say CodeActions.lookingMessage
 
-/-- An engine answer (request `id`): kept for the request's line and generation. -/
+/-- An answer of the engine (request `id`). IDEiL keeps it for the line and generation of the
+request. -/
 def codeActionsAnswer (s : State) (id : Nat) (cas : Array UICodeAction) : State :=
   match s.cur.caTrack.req? with
   | some (rid, l, g) =>
@@ -186,7 +190,7 @@ def codeActionsAnswer (s : State) (id : Nat) (cas : Array UICodeAction) : State 
     else s
   | none => s
 
-/-- Apply code action `i` of the cursor line: one undo group, the cursor at the end of the
+/-- Applies code action `i` of the cursor line as one undo group. The cursor goes to the end of the
 first edit in the document. -/
 def applyCodeAction (s : State) (i : Nat) : State × Array Cmd :=
   match s.currentCodeActions[i]? with
@@ -209,9 +213,9 @@ def applyCodeAction (s : State) (i : Nat) : State × Array Cmd :=
       let s := s.modifyDoc fun d => { d with undo := d.undo.breakGroup, codeActions := none }
       (s.withMessage s!"Applied: {ca.title}", cs)
 
-/-- Hook in `State.update` (after the reducer): remember
-when the latest navigation request was first seen, and on ticks ask for the cursor line's
-code actions once it rested for `debounceMs` and the slot is free. -/
+/-- The hook in `State.update` (after the reducer). It records when IDEiL first saw the latest
+navigation request. On ticks, it asks for the code actions of the cursor line when the cursor
+stayed for `debounceMs` and the slot is free. -/
 def codeActionsKick (s : State) (e : Event) (_cmds : Array Cmd) : State :=
   let rid := (s.navReq?.map (·.id)).getD 0
   let s := if rid != s.navSeenAt.1 then { s with navSeenAt := (rid, s.nowMs) } else s
@@ -243,7 +247,7 @@ end State
 
 namespace CodeActions
 
-/-- The Quick Fix command; `none` for every other command. -/
+/-- The Quick Fix command. It gives `none` for each other command. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .quickFix =>

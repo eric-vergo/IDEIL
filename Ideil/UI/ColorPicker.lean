@@ -12,34 +12,46 @@ import Ideil.Core.Hex
 import Ideil.Core.Text
 
 /-!
-# Colour picker
+# Color picker
 
-The picker of the theme editor tab (`DocKind.themeEditor`), pure: one slot's foreground or
-background colour, held as HSL (`Float`s: `h` in degrees `[0, 360)`, `s` and `l` in percent), so an
-RGB edit round-trips exactly and a grey keeps its hue. `color` is `hslToRgb hsl`.
+The picker of the theme editor tab (`DocKind.themeEditor`), pure. It edits the foreground or the
+background color of one slot. It holds the color as HSL (`Float`s: `h` in degrees `[0, 360)`, `s`
+and `l` in percent). Thus an RGB edit gives back exactly the same RGB, and a gray keeps its hue.
+`color` is `hslToRgb hsl`.
 
-The box (`boxW × boxH` cells, placed by `Hover.place` in the slot list) has, by row:
+The box is `boxW × boxH` cells, and `Hover.place` puts it in the slot list. Its rows are these:
 
-* 0 the title (`token.keyword · fg`, cut to 30 cells) and the `[✓][✗]` buttons (OK / Cancel, also
-  in the compact box),
-* 1 a 24-cell hue strip (15° a cell) and the new / old swatches, 2 the `▲` hue cursor,
-* 3-10 a 16 × 8 saturation / lightness grid (2 cells a step; `◆` the selected cell): `s = i·100/15`
-  left to right, `l` = 100 85 70 50 35 20 10 0 % top (white) to bottom (black); the
-  50 % row gives the pure, fully saturated hue at its right end,
-* 11 the fields `◂R 86 ▸ ◂G 156▸ ◂B 214▸ #569CD6` (the focused one reversed; the `◂ ▸`
-  glyphs nudge the value by ∓1 / ±1, Shift ±16),
-* 12 the flags `[B]old [I]talic [U]nderline [R]everse`, 13 the buttons `[OK]  [Cancel]  [Default]`
-  and a hint.
+* 0: the title (`token.keyword · fg`, cut to 30 cells) and the `[✓][✗]` buttons (OK and Cancel,
+  also in the compact box).
+* 1: a 24-cell hue strip (15° for each cell) and the new and old swatches.
+* 2: the `▲` hue cursor.
+* 3-10: a 16 × 8 saturation and lightness grid (2 cells for each step; `◆` is the selected cell).
+  From left to right, `s = i·100/15`. From top (white) to bottom (black), `l` = 100 85 70 50 35 20
+  10 0 %. The 50 % row gives the pure, fully saturated hue at its right end.
+* 11: the fields `◂R 86 ▸ ◂G 156▸ ◂B 214▸ #569CD6`. The focused field is reversed. The `◂ ▸`
+  glyphs change the value by ∓1 or ±1 (Shift ±16).
+* 12: the flags `[B]old [I]talic [U]nderline [R]everse`.
+* 13: the buttons `[OK]  [Cancel]  [Default]` and a hint.
 
-Keys (`Picker.key`): Tab next field; Left/Right adjust the focused field (hue: one cell, Shift
-1°; grid: one column, Shift 1 %; R/G/B: ±1, Shift ±16; flags: move); Up/Down move in the grid
-(off its top / bottom to the next field) or switch fields; hex digits type a colour (applied at
-6 digits; any other character, or a seventh digit, is refused with `invalid hex` on
-the hint row and the field in the error colour; a pasted `#RRGGBB` applies); Backspace; Space
-toggles the focused flag; Enter applies and closes; Esc restores the colour the picker opened with.
-Mouse: `Picker.press` (relative cell in the box: the nudges, the buttons, the title glyphs) and
-`Picker.wheel` (hue ±15° / Shift 1°, grid one lightness row / Shift one saturation column, R/G/B
-±1 / Shift ±16; wheel down acts as Right / Down).
+The keys (`Picker.key`) are these:
+
+* Tab: the next field.
+* Left and Right: adjust the focused field (hue: one cell, Shift 1°; grid: one column, Shift 1 %;
+  R/G/B: ±1, Shift ±16; flags: move).
+* Up and Down: move in the grid (off its top or bottom to the next field), or change fields.
+* Hex digits: type a color, applied at 6 digits. A pasted `#RRGGBB` applies. The picker refuses
+  each other character, and a seventh digit, with `invalid hex` on the hint row and the field in
+  the error color.
+* Backspace.
+* Space: toggles the focused flag.
+* Enter: applies and closes.
+* Esc: restores the color that the picker opened with.
+
+The mouse uses `Picker.press` and `Picker.wheel`. `Picker.press` takes the relative cell in the
+box (the nudges, the buttons, the title glyphs). `Picker.wheel` changes the hue by ±15° (Shift 1°),
+the grid by one lightness row (Shift: one saturation column), and R/G/B by ±1 (Shift ±16). Wheel
+up acts as Right on the hue strip and on an R/G/B field. On the grid it acts as Up (with Shift, as
+Left).
 
 ## References
 
@@ -51,7 +63,7 @@ namespace Ideil.UI
 
 open Ideil.Term
 
-/-- Which colour of the slot's style the picker edits. -/
+/-- The color of the style of the slot that the picker edits. -/
 inductive PickField
   /-- The foreground. -/
   | fg
@@ -63,7 +75,7 @@ deriving BEq, Repr, Inhabited
 inductive PickFocus
   /-- The hue strip. -/
   | hueStrip
-  /-- The saturation / lightness grid. -/
+  /-- The saturation and lightness grid. -/
   | slGrid
   /-- The red field. -/
   | r
@@ -82,9 +94,9 @@ namespace PickFocus
 def order : Array PickFocus := #[.hueStrip, .slGrid, .r, .g, .b, .hex, .flags]
 /-- The position of `f` in `order`. -/
 def idx (f : PickFocus) : Nat := (order.findIdx? (· == f)).getD 0
-/-- The part after `f` (Tab), wrapping. -/
+/-- The part after `f` (Tab), with wraparound. -/
 def next (f : PickFocus) : PickFocus := order.getD ((f.idx + 1) % order.size) .hueStrip
-/-- The part before `f` (Shift-Tab), wrapping. -/
+/-- The part before `f` (Shift-Tab), with wraparound. -/
 def prev (f : PickFocus) : PickFocus := order.getD ((f.idx + order.size - 1) % order.size) .hueStrip
 end PickFocus
 
@@ -97,7 +109,7 @@ private def fabs (a : Float) : Float := if a < 0 then -a else a
 private def roundNat (x : Float) : Nat := if x ≤ 0 then 0 else (x + 0.5).floor.toUInt64.toNat
 private def clamp255 (x : Float) : Nat := min 255 (roundNat x)
 
-/-- RGB (0-255) to HSL (degrees, percent, percent). Greys have hue 0. -/
+/-- RGB (0-255) to HSL (degrees, percent, percent). Grays have hue 0. -/
 def rgbToHsl (rgb : Nat × Nat × Nat) : Float × Float × Float :=
   let (r, g, b) := rgb
   let r := r.toFloat / 255
@@ -128,7 +140,7 @@ def hslToRgb (hsl : Float × Float × Float) : Nat × Nat × Nat :=
     else if h < 240 then (0, x, c) else if h < 300 then (x, 0, c) else (c, 0, x)
   (clamp255 ((r + m) * 255), clamp255 ((g + m) * 255), clamp255 ((b + m) * 255))
 
-/-- HSL rounded to whole degrees / percent (tests, display). -/
+/-- HSL rounded to full degrees and percent (for tests and the display). -/
 def hslNat (hsl : Float × Float × Float) : Nat × Nat × Nat :=
   let (h, s, l) := hsl
   (roundNat h % 360, roundNat s, roundNat l)
@@ -138,7 +150,7 @@ def hexOf (rgb : Nat × Nat × Nat) : String :=
   let (r, g, b) := rgb
   Ideil.Core.Hex.rgbHexUpper r g b
 
-/-- Whether `c` is a hex digit (either case). -/
+/-- `c` is a hex digit (either case). -/
 def isHexDigit (c : Char) : Bool := Ideil.Core.Hex.isHexDigit c
 
 /-- `RRGGBB` or `#RRGGBB` (either case). -/
@@ -149,7 +161,7 @@ def parseHex (t : String) : Option (Nat × Nat × Nat) :=
   | some [a, b, c, d, e, f] => some (a * 16 + b, c * 16 + d, e * 16 + f)
   | _ => none
 
-/-- RGB of any `Color` (`default`: `dflt`). -/
+/-- The RGB of a `Color` (`default` gives `dflt`). -/
 def rgbOfColor (c : Color) (dflt : Nat × Nat × Nat) : Nat × Nat × Nat :=
   match c with
   | .default => dflt
@@ -158,42 +170,42 @@ def rgbOfColor (c : Color) (dflt : Nat × Nat × Nat) : Nat × Nat × Nat :=
   | .idx n => Ansi.idxRgb n
   | .rgb r g b => (r.toNat, g.toNat, b.toNat)
 
-/-- The truecolour `Color` of `rgb`. -/
+/-- The truecolor `Color` of `rgb`. -/
 def colorOf (rgb : Nat × Nat × Nat) : Color :=
   let (r, g, b) := rgb
   .rgb r.toUInt8 g.toUInt8 b.toUInt8
 
 /-! ### Geometry -/
 
-/-- The box's width (cells). -/
+/-- The width of the box (cells). -/
 def boxW : Nat := 40
-/-- The box's height (rows), with the hint row. -/
+/-- The height of the box (rows), with the hint row. -/
 def boxH : Nat := 14
-/-- The hue strip's width (cells, 15° each). -/
+/-- The width of the hue strip (cells, 15° each). -/
 def hueCells : Nat := 24
-/-- The grid's saturation steps (columns of 2 cells). -/
+/-- The saturation steps of the grid (columns of 2 cells). -/
 def gridCols : Nat := 16
-/-- The grid's lightness rows. -/
+/-- The lightness rows of the grid. -/
 def gridRows : Nat := 8
 /-- The row of the hue strip. -/
 def hueRow : Nat := 1
-/-- The row of the grid's first row. -/
+/-- The row of the first row of the grid. -/
 def gridRow : Nat := 3
-/-- The row of the R / G / B / hex fields. -/
+/-- The row of the R, G, B and hex fields. -/
 def fieldRow : Nat := 11
 /-- The row of the font flags. -/
 def flagRow : Nat := 12
 
 /-- The saturation (percent) of grid column `i`. -/
 def gridS (i : Nat) : Float := i.toFloat * 100 / 15
-/-- The rows' lightness, with a 50 % row (pure hues at full saturation). -/
+/-- The lightness of the rows, with a 50 % row (pure hues at full saturation). -/
 def gridLs : Array Float := #[100, 85, 70, 50, 35, 20, 10, 0]
 /-- The lightness (percent) of grid row `j`. -/
 def gridL (j : Nat) : Float := gridLs.getD j 0
 /-- The row of the buttons. -/
 def buttonRow : Nat := flagRow + 1
-/-- The compact box's height, when 14 rows do not fit: the flags row is kept (13 rows); only the
-buttons row goes (Enter / Esc and the title's `✓ ✗` cover it). -/
+/-- The height of the compact box, when 14 rows do not fit. The box keeps the flags row (13 rows).
+Only the buttons row goes, because Enter, Esc and the `✓ ✗` of the title do the same. -/
 def compactH : Nat := flagRow + 1
 /-- The hue (degrees) of hue strip cell `i`. -/
 def hueOf (i : Nat) : Float := i.toFloat * 15
@@ -202,16 +214,16 @@ def hueOf (i : Nat) : Float := i.toFloat * 15
 def fieldCells : Array (PickFocus × Nat × Nat) :=
     #[(.r, 1, 7), (.g, 9, 7), (.b, 17, 7), (.hex, 25, 8)]
 
-/-- Column of the `invalid` hint on the fields row. -/
+/-- The column of the `invalid` hint on the fields row. -/
 def invalidCol : Nat := 33
 
-/-- The picker's buttons. -/
+/-- The buttons of the picker. -/
 inductive PickButton
-  /-- Apply and close. -/
+  /-- Applies and closes. -/
   | ok
-  /-- Restore the colour the picker opened with and close. -/
+  /-- Restores the color that the picker opened with, and closes. -/
   | cancel
-  /-- Close with the edited colour set to the default colour (`Color.default`). -/
+  /-- Closes with the edited color set to the default color (`Color.default`). -/
   | dflt
 deriving BEq, Repr, Inhabited
 
@@ -219,11 +231,11 @@ deriving BEq, Repr, Inhabited
 def buttonCells : Array (PickButton × Nat × Nat × String) :=
   #[(.ok, 1, 4, "[OK]"), (.cancel, 7, 8, "[Cancel]"), (.dflt, 17, 9, "[Default]")]
 
-/-- The title row's glyph buttons `[✓][✗]` (OK, Cancel): (button, x, width, label). -/
+/-- The glyph buttons `[✓][✗]` (OK, Cancel) of the title row: (button, x, width, label). -/
 def titleCells : Array (PickButton × Nat × Nat × String) :=
   #[(.ok, 34, 3, "[✓]"), (.cancel, 37, 3, "[✗]")]
 
-/-- The title's width (it is ellipsized to leave room for `titleCells`). -/
+/-- The width of the title. The picker ellipsizes the title to leave space for `titleCells`. -/
 def titleW : Nat := 30
 
 /-- The R/G/B field and nudge direction at column `rx` of the fields row: `◂` (−1), `▸` (+1). -/
@@ -249,163 +261,182 @@ def toggleFlag (st : Style) : Nat → Style
 end ColorPicker
 
 open ColorPicker in
-/-- An open colour picker: the slot, which of its colours, the colour as HSL, the hex typed so
-far, the focused part, the style it opened with (Esc restores it) and the style as edited
-(flags). -/
+/-- An open color picker. It holds these values:
+
+* the slot, and which of its colors;
+* the color as HSL;
+* the hex typed until now;
+* the focused part;
+* the style that it opened with (Esc restores it);
+* the style as edited (flags). -/
 structure Picker where
-  /-- The slot being edited. -/
+  /-- The slot that the picker edits. -/
   slot : ThemeSlot
-  /-- Which of its colours. -/
+  /-- Which of its colors. -/
   field : PickField := .fg
-  /-- The colour as HSL: hue in degrees, saturation and lightness in percent. -/
+  /-- The color as HSL: hue in degrees, saturation and lightness in percent. -/
   hsl : Float × Float × Float := (0, 0, 0)
-  /-- The hex digits typed so far. -/
+  /-- The hex digits typed until now. -/
   hexInput : String := ""
   /-- The focused part. -/
   focus : PickFocus := .slGrid
-  /-- The style the picker opened with (Esc and Cancel restore it). -/
+  /-- The style that the picker opened with (Esc and Cancel restore it). -/
   orig : Style := {}
-  /-- The style as edited (the colour and the flags). -/
+  /-- The style as edited (the color and the flags). -/
   style : Style := {}
-  /-- The last hex input was refused (shown on the hint row). -/
+  /-- The picker refused the last hex input (shown on the hint row). -/
   hexErr : String := ""
-  /-- Six digits were just applied; a seventh is refused. -/
+  /-- Six digits were applied at the last step. The picker refuses a seventh. -/
   hexDone : Bool := false
-  /-- The title's subject when it is not the slot (a seed: `Keyword seed`). -/
+  /-- The subject of the title when it is not the slot (a seed: `Keyword seed`). -/
   label : String := ""
 deriving Inhabited
 
-/-- A state of the theme being designed, for undo and redo: the spec and its recipe. -/
+/-- A state of the theme in design, for undo and redo: the spec and its recipe. -/
 structure ThemeSnap where
   /-- The spec. -/
   spec : ThemeSpec
-  /-- The recipe, once the designer has one. -/
+  /-- The recipe, when the designer has one. -/
   recipe? : Option ThemeRecipe
 deriving Inhabited
 
-/-- The theme designer's own state (`EditorDoc.themeEd`): the page, the selection and its card,
-the preview's arrangement and cache, the recipe being edited with its undo history, the hint row's
-message, and the open colour picker. The selected slot is also the buffer's cursor line. -/
+/-- The own state of the theme designer (`EditorDoc.themeEd`). It holds these values:
+
+* the page, the selection and its card;
+* the arrangement and the cache of the preview;
+* the recipe in edit, with its undo history;
+* the message of the hint row;
+* the open color picker.
+
+The selected slot is also the cursor line of the buffer. -/
 structure ThemeEditorState where
-  /-- The open picker, if any. -/
+  /-- The open picker, if there is one. -/
   picker : Option Picker := none
   /-- The focused flag of the flags row (an index of `ColorPicker.flagCells`). -/
   flagsCol : Nat := 0
-  /-- A grid drag is in progress (the GUI's mouse drag). -/
+  /-- A grid drag is in progress (the mouse drag of the GUI). -/
   dragging : Bool := false
-  /-- The first list row set by the wheel (`ThemeEditor.listTop` honours it); a key that moves
-  the selection, and opening the picker, clear it; a press on a drawn row keeps it
+  /-- The first list row that the wheel set (`ThemeEditor.listTop` obeys it). A key that moves the
+  selection clears it, and so does the open of the picker. A press on a drawn row keeps it
   (`State.holdListView`). -/
   wheelTop? : Option Nat := none
-  /-- With pixel chrome, the points of the wheel's first list row scrolled out above the list
-  (below a row's height; read only while `wheelTop?` holds a row). -/
+  /-- With pixel chrome, the points of the first list row of the wheel that are scrolled out above
+  the list (below the height of a row). It is read only while `wheelTop?` holds a row. -/
   wheelSub : Nat := 0
-  /-- The theme when the picker opened: closing it with the styles unchanged
-  (Cancel, Esc, OK on the same colour) gives the theme its name back (no `(edited)`). -/
+  /-- The theme when the picker opened. If the picker closes with the styles unchanged (Cancel, Esc,
+  OK on the same color), the theme gets its name back (no `(edited)`). -/
   specAtOpen? : Option ThemeSpec := none
   /-- The page shown (`ThemeSlot.Tab`). -/
   page : ThemeSlot.Tab := .palette
-  /-- The header's filter (`/`): every page lists only the rows whose slot name, group or VS Code
-  key (a seed's name or group; a failure's ink, surface or place) contains it, ignoring case;
-  empty: every row. -/
+  /-- The filter of the header (`/`). Each page lists only the rows that contain it, with case
+  ignored, in the slot name, the group or the VS Code key (for a seed, its name or group; for a
+  failure, its ink, surface or place). When it is empty, each row shows. -/
   filter : String := ""
-  /-- The filter takes the typed text (`/` or a press on it; Enter, an arrow or Esc ends it). -/
+  /-- The filter takes the typed text (`/` or a press on it). Enter, an arrow or Esc ends it. -/
   filtering : Bool := false
   /-- What is selected. -/
   sel : ThemePreview.Selection := .seed .background
-  /-- The selection's card is open in the list column. -/
+  /-- The card of the selection is open in the list column. -/
   cardOpen : Bool := false
-  /-- `v`: the list column hidden (wide) or the preview shown instead of the list (narrow). -/
+  /-- `v`: the list column is hidden (wide), or the preview is shown instead of the list (narrow).
+    -/
   swapped : Bool := false
-  /-- `t` stepping: the index of the stepped region in the visible map's `steps`. -/
+  /-- The step mode of `t`: the index of the current region in the `steps` of the visible map. -/
   step? : Option Nat := none
-  /-- The element the probe line describes (pointed at, stepped to or clicked), in scene cells. -/
+  /-- The element that the probe line describes (under the pointer, reached by a step, or clicked),
+  in scene cells. -/
   probe? : Option (Nat × Nat) := none
-  /-- The probe line describes the element's background (`b`), else its foreground. -/
+  /-- The probe line describes the background of the element (`b`), else its foreground. -/
   probeBg : Bool := false
   /-- The scene shown (`s`, `S`). -/
   scene : Scene.Id := .workbench
-  /-- The recipe being edited, for the theme in use (`recipeFor`): the theme file's, a preset's own,
-  or the theme fitted to seeds, prepared by a job (`recipeWant?`). -/
+  /-- The recipe in edit, for the theme in use (`recipeFor`). It is the recipe of the theme file,
+  the own recipe of a preset, or the theme fitted to seeds, which a job prepares (`recipeWant?`). -/
   recipe? : Option ThemeRecipe := none
-  /-- The derive environment of `recipe?` in its mode, for the edits that re-derive only the
-  slots they reach. -/
+  /-- The derive environment of `recipe?` in its mode, for the edits that derive again only the
+  slots that they reach. -/
   env? : Option ThemeRecipe.Env := none
-  /-- The digest (`ThemePreview.specHash`) of the theme `recipe?` derives: a theme set from outside
-  the designer (a preset picked meanwhile) makes the recipe stale. -/
+  /-- The digest (`ThemePreview.specHash`) of the theme that `recipe?` derives. A theme set from
+  outside the designer (for example a preset picked in the meantime) makes the recipe stale. -/
   recipeFor : UInt64 := 0
   /-- The theme when the designer opened (Cancel restores it). -/
   atOpen? : Option ThemeSnap := none
-  /-- Undo history, newest last. -/
+  /-- The undo history, newest last. -/
   undo : Array ThemeSnap := #[]
-  /-- Redo history, newest last. -/
+  /-- The redo history, newest last. -/
   redo : Array ThemeSnap := #[]
-  /-- The slots (by `ThemeSlot.index`) whose style the last edit changed (the pills' `●`). -/
+  /-- The slots (by `ThemeSlot.index`) whose style the last edit changed (the `●` of the pills). -/
   lastChanged : Array Nat := #[]
-  /-- The hint row's message (the designer raises no toast); empty: the page's keys. -/
+  /-- The message of the hint row (the designer shows no toast). When it is empty, the row shows the
+  keys of the page. -/
   hint : String := ""
-  /-- The preview's cache (`ThemePreview.kick` fills it). -/
+  /-- The cache of the preview (`ThemePreview.kick` fills it). -/
   preview : Option ThemePreview.Cache := none
-  /-- The visible scene, built once per scene and size. -/
+  /-- The visible scene, built one time for each scene and size. -/
   port : Option ThemePreview.Port := none
-  /-- The scenes shown before at the visible size, most recent first, each with its port and its
-  cache (frame, map, owners, reach), so that showing one again (`s`, a Check page move) neither
-  builds nor probes it again while its keys hold. -/
+  /-- The scenes shown before at the visible size, most recent first. Each has its port and its
+  cache (frame, map, owners, reach). Thus when IDEiL shows one again (`s`, a move on the Check
+  page), it does not build or probe it again while its keys hold. -/
   parked : Array (ThemePreview.Port × ThemePreview.Cache) := #[]
-  /-- The reach job issued and not answered (`AppJob.themeReach`): what it was made for. -/
+  /-- The reach job that IDEiL sent and that has no answer yet (`AppJob.themeReach`): what it was
+  made for. -/
   reachWant? : Option ThemePreview.ReachKey := none
-  /-- The map job issued and not answered (`AppJob.themeMap`): the digest of what it decodes
-  (`ThemePreview.mapDigest`). -/
+  /-- The map job that IDEiL sent and that has no answer yet (`AppJob.themeMap`): the digest of what
+  it decodes (`ThemePreview.mapDigest`). -/
   mapWant? : Option UInt64 := none
-  /-- A press on the preview while its map was being decoded (scene cell, background side): the
-  selection it asks for, made when the map arrives. -/
+  /-- A press on the preview while its map was in decode (scene cell, background side). It is the
+  selection that the press asks for, which IDEiL makes when the map arrives. -/
   pickWant? : Option (Nat × Nat × Bool) := none
-  /-- The owner job issued and not answered: its owner key, scene and shape. -/
+  /-- The owner job that IDEiL sent and that has no answer yet: its owner key, scene and shape. -/
   ownerWant? : Option (UInt64 × Scene.Id × UInt64) := none
-  /-- The pair job issued and not answered: its keys. -/
+  /-- The pair job that IDEiL sent and that has no answer yet: its keys. -/
   pairsWant? : Option (UInt64 × UInt64) := none
-  /-- The recipe job issued and not answered (`AppJob.themeRecipe`): the digest of the theme it
-  prepares the recipe for. -/
+  /-- The recipe job that IDEiL sent and that has no answer yet (`AppJob.themeRecipe`): the digest
+  of the theme that it prepares the recipe for. -/
   recipeWant? : Option UInt64 := none
-  /-- The edits made before the recipe arrived, oldest first; applied, in order, when it does. -/
+  /-- The edits made before the recipe arrived, oldest first. IDEiL applies them in order when the
+  recipe arrives. -/
   pending : Array ThemeRecipe.Edit := #[]
-  /-- A Save asked for before the recipe arrived: made, with the recipe, when it does. -/
+  /-- A Save asked for before the recipe arrived. IDEiL does it, with the recipe, when the recipe
+  arrives. -/
   saveWanted : Bool := false
-  /-- The edit the recipe job is preparing (`AppJob.themeWork`: a mode switch, the other mode
-  generated, following the macOS appearance, a contrast level) and the digest it was asked
-  with; edits made meanwhile wait in `pending`. -/
+  /-- The edit that the recipe job prepares, and the digest that it was asked with. The edit is
+  one of these (`AppJob.themeWork`): a mode switch, the other mode generated, the macOS
+  appearance followed, a contrast level. Edits made in the meantime wait in `pending`. -/
   work? : Option (UInt64 × ThemeRecipe.Edit) := none
-  /-- The failing pairs the counts and the header show (`ThemeEditor.failuresNow?`), with the
-digest of what they were judged from (`ThemeEditor.failuresKey`): worked out once per step, read
-by every frame. -/
+  /-- The failing pairs that the counts and the header show (`ThemeEditor.failuresNow?`). They have
+the digest of what they were judged from (`ThemeEditor.failuresKey`). IDEiL calculates them one
+time for each step, and each frame reads them. -/
   failsMemo : Option (UInt64 × Array ThemeCheck.Failure) := none
-  /-- The Check page's report (`ThemeCheck.Report`), built while the page is shown. -/
+  /-- The report of the Check page (`ThemeCheck.Report`), built while the page is shown. -/
   check? : Option ThemeCheck.Report := none
   /-- The selected failure of the Check list (its index). -/
   checkSel : Nat := 0
-  /-- `q`: the colour depth the preview and the Check page show (`none`: 24 bits). -/
+  /-- `q`: the color depth that the preview and the Check page show (`none`: 24 bits). -/
   depthCaps? : Option Ansi.Caps := none
-  /-- The depth job's answer: its key and every scene's pairs at that depth. -/
+  /-- The answer of the depth job: its key and the pairs of each scene at that depth. -/
   depth? : Option (UInt64 × Array ThemeCheck.DepthPair) := none
-  /-- The depth job issued and not answered: its key. -/
+  /-- The depth job that IDEiL sent and that has no answer yet: its key. -/
   depthWant? : Option UInt64 := none
   /-- The visible scene at the depth shown, with what it was drawn for. -/
   depthFrame? : Option (UInt64 × Screen) := none
-  /-- The visible scene's terminal rendition for the depth view, built once per scene and size. -/
+  /-- The terminal rendition of the visible scene for the depth view, built one time for each scene
+and size. -/
   depthPort? : Option ThemeCheck.DepthPort := none
   /-- `F` asked for the recipe to be fitted to the theme again (not read from the theme file). -/
   fitAsked : Bool := false
-  /-- The Contrast control's level when `F` was pressed: the fitted recipe keeps it. -/
+  /-- The level of the Contrast control when the user pressed `F`. The fitted recipe keeps it. -/
   fitContrast? : Option ThemeRules.Contrast := none
-  /-- `P`: the Pair view, the scene in both modes side by side. -/
+  /-- `P`: the Pair view, which shows the scene in both modes side by side. -/
   pairView : Bool := false
-  /-- The other mode's theme for the Pair view: the recipe it was derived from (as
-  `ThemePreview.otherInputs` reduces it), the spec and its derive environment. -/
+  /-- The theme of the other mode for the Pair view. It holds the recipe that it was derived from
+  (as `ThemePreview.otherInputs` reduces it), the spec and its derive environment. -/
   otherFor? : Option (ThemeRecipe × ThemeSpec × ThemeRecipe.Env) := none
-  /-- The Pair view's second preview (`ThemePreview.kick` fills it). -/
+  /-- The second preview of the Pair view (`ThemePreview.kick` fills it). -/
   other? : Option ThemePreview.OtherView := none
-  /-- An imported VS Code colour theme shown in the preview (and the window) until it is accepted
-  (`Enter`) or cancelled (`Esc`); the recipe of the theme it replaced is kept meanwhile. -/
+  /-- An imported VS Code color theme. The preview (and the window) shows it until the user accepts
+  it (`Enter`) or cancels it (`Esc`). In the meantime, IDEiL keeps the recipe of the theme that it
+  replaced. -/
   importing? : Option ThemeImportView := none
 deriving Inhabited
 
@@ -413,39 +444,39 @@ namespace Picker
 
 open ColorPicker
 
-/-- The picked colour as RGB. -/
+/-- The picked color as RGB. -/
 def rgb (p : Picker) : Nat × Nat × Nat := hslToRgb p.hsl
-/-- The picked colour. -/
+/-- The picked color. -/
 def color (p : Picker) : Color := colorOf p.rgb
 
-/-- The slot's style with the picked colour. -/
+/-- The style of the slot with the picked color. -/
 def current (p : Picker) : Style :=
   match p.field with
   | .fg => { p.style with fg := p.color }
   | .bg => { p.style with bg := p.color }
 
-/-- A picker for `slot`'s `field` in style `st`; a default colour starts from `dflt`. -/
+/-- A picker for the `field` of `slot` in style `st`. A default color starts from `dflt`. -/
 def ofColor (slot : ThemeSlot) (field : PickField) (st : Style) (dflt : Nat × Nat × Nat) : Picker :=
   let c := match field with | .fg => st.fg | .bg => st.bg
   { slot, field, hsl := rgbToHsl (rgbOfColor c dflt), orig := st, style := st }
 
-/-- Set the colour from RGB (a grey keeps the hue). -/
+/-- Sets the color from RGB (a gray keeps the hue). -/
 def setRgb (p : Picker) (rgb : Nat × Nat × Nat) : Picker :=
   let (h, s, l) := rgbToHsl rgb
   { p with hsl := (if s ≤ 0 then p.hsl.1 else h, s, l) }
 
-/-- Set the hue (degrees, wrapped into `[0, 360)`). -/
+/-- Sets the hue (degrees, wrapped into `[0, 360)`). -/
 def setHue (p : Picker) (h : Float) : Picker :=
   let (_, s, l) := p.hsl
   { p with hsl := (fmodPos h, s, l) }
 where fmodPos (h : Float) : Float := if h < 0 then h + 360 else if h ≥ 360 then h - 360 else h
 
-/-- Set saturation and lightness (percent, clamped to 0 … 100). -/
+/-- Sets saturation and lightness (percent, clamped to 0 … 100). -/
 def setSL (p : Picker) (s l : Float) : Picker :=
   let (h, _, _) := p.hsl
   { p with hsl := (h, max 0 (min 100 s), max 0 (min 100 l)) }
 
-/-- The grid cell nearest to the colour. -/
+/-- The grid cell nearest to the color. -/
 def gridCell (p : Picker) : Nat × Nat :=
   let (_, s, l) := p.hsl
   let i := min 15 ((s * 15 / 100 + 0.5).floor.toUInt64.toNat)
@@ -453,12 +484,12 @@ def gridCell (p : Picker) : Nat × Nat :=
   let j := (List.range gridRows).foldl (fun b j => if dist j < dist b then j else b) 0
   (i, j)
 
-/-- The hue strip cell nearest to the colour's hue. -/
+/-- The hue strip cell nearest to the hue of the color. -/
 def hueCell (p : Picker) : Nat := ((p.hsl.1 / 15 + 0.5).floor.toUInt64.toNat) % hueCells
 
 private def bump (v : Nat) (d : Int) : Nat := (max 0 (min 255 (Int.ofNat v + d))).toNat
 
-/-- Adjust the focused RGB component by `d`. -/
+/-- Adjusts the focused RGB component by `d`. -/
 def bumpComp (p : Picker) (f : PickFocus) (d : Int) : Picker :=
   let (r, g, b) := p.rgb
   match f with
@@ -467,18 +498,21 @@ def bumpComp (p : Picker) (f : PickFocus) (d : Int) : Picker :=
   | .b => p.setRgb (r, g, bump b d)
   | _ => p
 
-/-- One step of the picker. `none`: the picker closed; the style is what the slot gets now
-(`none`: unchanged). -/
+/-- One step of the picker. `none` means that the picker closed. The style is what the slot gets
+now (`none`: unchanged). -/
 structure Step where
-  /-- The picker after the step; `none`: it closed. -/
+  /-- The picker after the step (`none`: it closed). -/
   picker? : Option Picker
   /-- The focused flag after the step. -/
   flagsCol : Nat
-  /-- The style the slot gets now; `none`: unchanged. -/
+  /-- The style that the slot gets now (`none`: unchanged). -/
   style? : Option Style := none
 
-/-- What a button does: OK applies and closes (Enter), Cancel restores the colour the picker
-opened with (Esc), Default closes with the edited colour set to the terminal default. -/
+/-- What a button does:
+
+* OK applies and closes (Enter);
+* Cancel restores the color that the picker opened with (Esc);
+* Default closes with the edited color set to the terminal default. -/
 def buttonStep (p : Picker) (fc : Nat) : PickButton → Step
   | .ok => { picker? := none, flagsCol := fc, style? := some p.current }
   | .cancel => { picker? := none, flagsCol := fc, style? := some p.orig }
@@ -486,7 +520,7 @@ def buttonStep (p : Picker) (fc : Nat) : PickButton → Step
       | .fg => { p.style with fg := .default }
       | .bg => { p.style with bg := .default }) }
 
-/-- A key; `none` when the picker does not take it (Ctrl chords, function keys). -/
+/-- A key. It gives `none` when the picker does not take the key (Ctrl chords, function keys). -/
 def key (p : Picker) (fc : Nat) (k : Key) (m : Mods) : Option Step :=
   let keep (q : Picker) (fc := fc) : Option Step := some { picker? := some q, flagsCol := fc }
   let live (q : Picker) (fc := fc) : Option Step :=
@@ -546,8 +580,8 @@ def key (p : Picker) (fc : Nat) (k : Key) (m : Mods) : Option Step :=
   | .ctrl _ | .fn _ => none
   | _ => keep p
 
-/-- A press (or a drag, `drag := true`) at cell (`rx`, `ry`) of the box. `none`: outside the
-box's targets (a drag only moves on the grid / hue strip). -/
+/-- A press (or a drag, `drag := true`) at cell (`rx`, `ry`) of the box. It gives `none` outside
+the targets of the box. A drag moves only on the grid and the hue strip. -/
 def press (p : Picker) (fc : Nat) (rx ry : Nat) (drag : Bool := false) (shift : Bool := false) :
     Option Step :=
   let live (q : Picker) (fc := fc) : Option Step :=
@@ -580,10 +614,15 @@ def press (p : Picker) (fc : Nat) (rx ry : Nat) (drag : Bool := false) (shift : 
     (buttonCells.find? fun (_, x, w, _) => x ≤ rx && rx < x + w).bind fun (b, _, _, _) => button b
   else none
 
-/-- The wheel at cell (`rx`, `ry`) of the box (`up`: wheel up): the hue strip ±15° (Shift
-±1°), the grid one lightness row (Shift: one saturation column), an R/G/B field ±1 (Shift ±16);
-`none` elsewhere. A value goes up with the wheel (a spinner: wheel up raises R/G/B
-and the hue); on the grid the wheel moves the cell the way the list scrolls (up: the row above). -/
+/-- The wheel at cell (`rx`, `ry`) of the box (`up`: wheel up). It changes one of these, and gives
+`none` elsewhere:
+
+* the hue strip by ±15° (Shift ±1°);
+* the grid by one lightness row (Shift: one saturation column);
+* an R/G/B field by ±1 (Shift ±16).
+
+A value goes up with the wheel, as in a spinner: wheel up raises R/G/B and the hue. On the grid,
+the wheel moves the cell in the direction that the list scrolls (up: the row above). -/
 def wheel (p : Picker) (fc : Nat) (rx ry : Nat) (up shift : Bool) : Option Step :=
   let live (q : Picker) : Option Step :=
     some { picker? := some q, flagsCol := fc, style? := some q.current }
@@ -603,7 +642,7 @@ def wheel (p : Picker) (fc : Nat) (rx ry : Nat) (up shift : Bool) : Option Step 
       live ({ p with focus := f }.bumpComp f (-dir * if shift then 16 else 1))
   else none
 
-/-- Whether a box cell is a click target (the GUI's pointing hand). -/
+/-- A box cell is a click target (the pointing hand of the GUI). -/
 def clickable (rx ry : Nat) : Bool :=
   ((ry == hueRow || ry == hueRow + 1) && 1 ≤ rx && rx < 1 + hueCells) ||
   (gridRow ≤ ry && ry < gridRow + gridRows && 1 ≤ rx && rx < 1 + 2 * gridCols) ||
@@ -612,13 +651,13 @@ def clickable (rx ry : Nat) : Bool :=
   (ry == 0 && titleCells.any fun (_, x, w, _) => x ≤ rx && rx < x + w) ||
   (ry == buttonRow && buttonCells.any fun (_, x, w, _) => x ≤ rx && rx < x + w)
 
-/-- Black or white, whichever reads on `rgb`. -/
+/-- Black or white, the one that is easier to read on `rgb`. -/
 def contrast (rgb : Nat × Nat × Nat) : Color :=
   let (r, g, b) := rgb
   if r * 299 + g * 587 + b * 114 > 128000 then .rgb 0 0 0 else .rgb 255 255 255
 
-/-- Draw the box at `(x, y)` in theme `th`, cut to `cw × ch` cells (the content
-never runs past the frame; `ch = compactH` drops the buttons row). -/
+/-- Draws the box at `(x, y)` in theme `th`, cut to `cw × ch` cells. The content never goes past
+the frame. `ch = compactH` removes the buttons row. -/
 def draw (p : Picker) (fc : Nat) (dst : Screen) (th : Theme) (x0 y0 : Nat) (cw : Nat := boxW)
     (ch : Nat := boxH) : Screen := Id.run do
   let base := th.popup
