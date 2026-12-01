@@ -71,12 +71,13 @@ of cells that a character uses:
 * 1 for all other characters. This includes the ambiguous-width symbols that Lean uses frequently
   (`∀ ⊢ ℕ ⟨⟩ α`), which Terminal.app and `wcwidth` draw one cell wide.
 
-The table is a sorted array of ranges, and a search by bisection reads it. A wide character uses
-its cell and a *continuation* cell to its right. {name}`Ideil.Term.Screen.set` keeps an invariant.
-The grid never holds a wide glyph without its continuation, or a continuation without its glyph. A
-write over one half makes the other half blank. {name}`Ideil.Term.Screen.putStr` writes text with
-these rules. It drops zero-width characters, and it writes a space for a wide glyph that does not
-fit.
+The table is a sorted array of ranges, and a search by bisection reads it. A wide character uses its
+cell and a *continuation* cell to its right. {name}`Ideil.Term.Screen.set` keeps an invariant. The
+grid never holds a wide glyph without its continuation, or a continuation without its glyph. A write
+over one half makes the other half blank.
+
+{name}`Ideil.Term.Screen.putStr` writes text with these rules. It drops zero-width characters, and
+it writes a space for a wide glyph that does not fit.
 
 ```lean (name := termScreenEx)
 open Ideil.Term in
@@ -277,11 +278,12 @@ The color answer of a multiplexer describes its own idea of the colors. Start-up
 
 An answer never becomes an event. `ESC ]` followed by a digit starts an OSC string. The decoder
 reads it up to BEL or ST, a control, or {name}`Ideil.Term.ColorQuery.maxBody` bytes. The parser
-reads the body strictly ({name}`Ideil.Term.ColorQuery.parse`). The body must be `10;`, `11;` or
-`4;n;` with `n` below 16, then `rgb:` and three channels of 1 to 4 hex digits. While the query
-window is open (`accept`), the decoder stores a color answer. It drops all other answers. It notes
-a device attributes answer (`CSI ? … c`, `CSI > … c`) and drops it, and this answer closes the
-window.
+reads the body strictly ({name}`Ideil.Term.ColorQuery.parse`).
+
+The body must be `10;`, `11;` or `4;n;` with `n` below 16, then `rgb:` and three channels of 1 to 4
+hex digits. While the query window is open (`accept`), the decoder stores a color answer. It drops
+all other answers. It notes a device attributes answer (`CSI ? … c`, `CSI > … c`) and drops it, and
+this answer closes the window.
 
 A read timeout does not flush answers that arrive in pieces as keys:
 
@@ -291,13 +293,13 @@ A read timeout does not flush answers that arrive in pieces as keys:
 * If a timeout already sent the `ESC` of an answer as the Esc key, the decoder decodes the next
   read behind a virtual `ESC`. This `ESC` only completes an answer.
 
-Thus the one key that a split answer can still make is that Esc. The window closes at the
-attributes answer or after {name}`Ideil.Term.ColorQuery.limitMs`. The shell then gives the answers
-to the state as an {name Ideil.UI.AppMsg.termColors}`AppMsg.termColors` message. Later answers
-change nothing. Assume that you quit while the attributes answer is not in. Then IDEiL reads the
-input for the remaining part of the window before it leaves raw mode. Thus no answer gets to the
-shell after
-IDEiL exits.
+Thus the one key that a split answer can still make is that Esc. The window closes at the attributes
+answer or after {name}`Ideil.Term.ColorQuery.limitMs`. The shell then gives the answers to the state
+as an {name Ideil.UI.AppMsg.termColors}`AppMsg.termColors` message. Later answers change nothing.
+
+Assume that you quit while the attributes answer is not in. Then IDEiL reads the input for the
+remaining part of the window before it leaves raw mode. Thus no answer gets to the shell after IDEiL
+exits.
 
 ```lean (name := termInputEx)
 open Ideil.Term in
@@ -346,10 +348,11 @@ these items:
 
 The parser is a byte-level state machine. Its state is in the screen value, and this includes a
 partial UTF-8 sequence. Thus the boundaries of chunks are never important. An escape sequence or a
-character can be split at any point between two reads. Each sequence has caps: at most 16
-parameters, each one saturating, and at most 4096 bytes of an OSC payload. The parser reads an
-overlong or malformed sequence without effect. Thus a program that does not behave correctly cannot
-make the emulator grow without a limit.
+character can be split at any point between two reads.
+
+Each sequence has caps: at most 16 parameters, each one saturating, and at most 4096 bytes of an OSC
+payload. The parser reads an overlong or malformed sequence without effect. Thus a program that does
+not behave correctly cannot make the emulator grow without a limit.
 
 ```lean (name := termVtEx)
 open Ideil.Term in
@@ -438,11 +441,11 @@ The unit suite checks these items:
 The emulator tests use fixtures in {file}`tests/fixtures/vt/`. Each fixture is raw program output
 and the screen that it must give. Some fixtures are hand-written for the most important semantics.
 These are scroll regions, the alternate screen, deferred wrap, insert mode and device-status
-replies. They are also colon-separated colors, and OSC split across reads. Other fixtures are
-recordings of real programs
-(`ls -G`, `git log`, `zsh`, `vim`). Their expected screens come from the `pyte` terminal model.
-{file}`scripts/gen-vt-fixtures.py` writes them. It uses the recordings in the repository again, so
-the fixtures are deterministic.
+replies. They are also colon-separated colors, and OSC split across reads.
+
+Other fixtures are recordings of real programs (`ls -G`, `git log`, `zsh`, `vim`). Their expected
+screens come from the `pyte` terminal model. {file}`scripts/gen-vt-fixtures.py` writes them. It uses
+the recordings in the repository again, so the fixtures are deterministic.
 
 A round trip tests the key encoder. IDEiL encodes each key with each combination of modifiers, in
 the

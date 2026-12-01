@@ -54,10 +54,11 @@ tag := "arch-ui-math-scan"
 
 The scanner is {api}`Ideil.Lang.MathScan` ({ref "arch-lang-math"}[Math in Comments and Markdown]).
 For each kind of text, it knows which delimiters open a formula and where formulas can occur. IDEiL
-keeps its results in a cache in the document, next to the highlight cache. Only `prepareFrame`
-fills them, from the first changed line to the bottom of the screen. The Lean comment regions come
-from the lexer states that the highlight cache just made valid. Thus there is no second lexer.
-With the preview off, IDEiL scans nothing, and the preview costs nothing.
+keeps its results in a cache in the document, next to the highlight cache.
+
+Only `prepareFrame` fills them, from the first changed line to the bottom of the screen. The Lean
+comment regions come from the lexer states that the highlight cache just made valid. Thus there is
+no second lexer. With the preview off, IDEiL scans nothing, and the preview costs nothing.
 
 # The Display Map
 %%%
@@ -68,9 +69,11 @@ A {name}`Ideil.UI.LineMap` describes one visible line from the horizontal scroll
 ({name}`Ideil.UI.Seg`). A segment is a run of buffer columns drawn as text, or a concealed span
 drawn as a number of cells of rendered math. {name}`Ideil.UI.LineMap.toDisplay` converts a buffer
 column to a cell offset. {name}`Ideil.UI.LineMap.toBuffer` converts a cell back to a column, with a
-fraction for the position of a click in the cell. Each place that converts between the two goes
-through these two functions: the cursor, a click, a drag, the anchors of the pop-ups, the scroll
-that brings the caret into view, and the context menu.
+fraction for the position of a click in the cell.
+
+Each place that converts between the two goes through these two functions. These places are the
+cursor, a click, a drag and the anchors of the pop-ups. Others are the scroll that brings the caret
+into view, and the context menu.
 
 ```lean (name := uiLineMapEx)
 open Ideil.UI in
@@ -102,11 +105,12 @@ Three properties make the map safe in an editor that already worked:
   Thus selections, diagnostics and find matches in text segments do not change.
 
 A span is *revealed*, that is, shown as its source, so that you can edit it. This occurs when the
-caret is in it, when the selection, a diagnostic or the current find match touches it, or when the
-scroll cuts it ({name}`Ideil.UI.spanRevealed`). The rule is for each span, not for each line. The
-formula that you edit shows its TeX, and the others on the line stay rendered. A diagnostic reveals
-a span, and does not underline a picture. Thus the text of the error stays readable, and its
-squiggle exact.
+caret is in it, or when the selection, a diagnostic or the current find match touches it. It also
+occurs when the scroll cuts it ({name}`Ideil.UI.spanRevealed`).
+
+The rule is for each span, not for each line. The formula that you edit shows its TeX, and the
+others on the line stay rendered. A diagnostic reveals a span, and does not underline a picture.
+Thus the text of the error stays readable, and its squiggle exact.
 
 # Display Rows
 %%%
@@ -145,7 +149,7 @@ LeAnTeX, synchronously, each formula that the next frame shows:
 
 IDEiL lays out a formula one time for each source and display mode
 ({name}`Ideil.UI.TexMath.layout`). It makes its drawing operations one time for each size and
-backing scale ({name}`Ideil.UI.TexMath.Laid.at`), and keeps them next to it in the cache of the
+backing scale ({name}`Ideil.UI.TexMath.Laid.at`). It keeps them next to it in the cache of the
 state. The cache holds at most {name}`Ideil.UI.State.texKeep` formulas.
 
 The work is the lines on the screen, for any length of the document. IDEiL lays out a new formula
@@ -232,13 +236,13 @@ at 1×, an inline formula keeps the approximation if it must shrink below 70 % t
 ({name}`Ideil.UI.State.mathTooTall`). The reason is that a fraction then is six pixels high.
 
 The display list of LeAnTeX becomes chrome operations from the baseline origin of the formula, in
-hundredths of a point, at an em of the size of the editor font × 1.21:
+hundredths of a point. The em is the size of the editor font × 1.21:
 
 * A glyph of one of the twenty fonts of KaTeX becomes a sub-point glyph in its face. The faces are
   the own font files of KaTeX, given to the backend as glyph faces at start-up. The size is rounded
-  to a quarter of a device pixel. IDEiL reflects mirrored material (`\reflectbox`). It draws a
-  character that those fonts do not have (`‖`, `•`, a different script in `\text`, an emoji) from
-  the font that the system selects for it, at the advance of that font (below).
+  to a quarter of a device pixel. IDEiL reflects mirrored material (`\reflectbox`). Some characters
+  are not in those fonts: `‖`, `•`, a different script in `\text`, an emoji. It draws such a
+  character from the font that the system selects for it, at the advance of that font (below).
 * A rule (fraction bars, borders, backgrounds, dashes) becomes a sub-point rule.
 * A path becomes a mask, filled in Lean at device pixels. Paths are the surd of a root, stacked and
   stretchy delimiters, stretchy accents and arrows, braces, and the strokes of `\cancel`. The fill
@@ -250,19 +254,21 @@ The shell fills a mask that the backend does not hold before it draws the frame.
 draws the stored mask tinted, in operation order. The shell fills the masks that a frame draws
 itself, up to `fillFramePx` pixels in all, each at most `fillSyncPx` (65,536) pixels. A background
 task fills a larger mask (at most `fillTasksMax` at the same time), and IDEiL draws it from the
-first frame after that. IDEiL cuts a mask over {name}`Ideil.UI.TexMath.maskClipPx` pixels to the
-part shown ({name}`Ideil.UI.TexMath.fitShown`).
-{name Ideil.UI.PxFrame.formulaOps}`PxFrame.formulaOps`
-calls it, and also returns the masks. `Render.frame` tells when IDEiL wants a different frame
-because masks are not filled yet.
+first frame after that.
+
+IDEiL cuts a mask over {name}`Ideil.UI.TexMath.maskClipPx` pixels to the part shown
+({name}`Ideil.UI.TexMath.fitShown`). {name Ideil.UI.PxFrame.formulaOps}`PxFrame.formulaOps` calls
+it, and also returns the masks. `Render.frame` tells when IDEiL wants a different frame because
+masks are not filled yet.
 
 An item without its own color takes the ink when the frame is placed
 ({name}`Ideil.UI.PxFrame.formulaOps`). Thus a theme change, or each step of a color drag in the
-theme designer, changes the color of each formula in the same frame. An inline formula is on the
-text baseline of the row. It stays in a quarter row above and below, and is scaled down to fit when
-it is taller. A display formula is at the indent of the line plus two cells, centered in its rows.
-IDEiL puts the origin on a whole device pixel. Thus the pixels of a mask fall on the pixels of the
-screen.
+theme designer, changes the color of each formula in the same frame.
+
+An inline formula is on the text baseline of the row. It stays in a quarter row above and below, and
+is scaled down to fit when it is taller. A display formula is at the indent of the line plus two
+cells, centered in its rows. IDEiL puts the origin on a whole device pixel. Thus the pixels of a
+mask fall on the pixels of the screen.
 
 KaTeX has metrics only for its own fonts. A browser lays out a character that they do not have at
 the advance of the fallback font that draws it. IDEiL does the same
@@ -281,8 +287,8 @@ IDEiL keeps the measured advances for the run. The terminal never uses them.
 tag := "arch-ui-math-panes"
 %%%
 
-With the math preview on, the GUI draws the formulas of hovers and of the messages of the infoview
-with the same layout, cache and path fill:
+With the math preview on, the GUI draws the formulas of hovers and of the messages of the infoview.
+It uses the same layout, cache and path fill:
 
 * The pixel hover ({api}`Ideil.UI.HoverFlow`) takes the formulas of the docstring out before it
   parses its Markdown, as the preview does. It lays out each formula at the size of the prose × 1.21
@@ -303,26 +309,28 @@ A failed formula shows its source, with the delimiters, in the error color and u
 ({name}`Ideil.UI.Infoview.mathFailStyle`). The terminal shows hovers and messages as written.
 
 An inline formula wider than its pane breaks between its parts, after a relation or a binary
-operator at its top level, as a browser breaks the output of KaTeX. The line wrapping keeps the
-cells of one part together, and IDEiL draws each part from its own first cell. IDEiL draws a display
-formula wider than the pane one time, flush left, and cuts it at the edge of the pane.
+operator at its top level. A browser breaks the output of KaTeX in the same way. The line wrapping
+keeps the cells of one part together, and IDEiL draws each part from its own first cell. IDEiL draws
+a display formula wider than the pane one time, flush left, and cuts it at the edge of the pane.
 
 The span of a display formula is only on its head row. Assume that that row is scrolled above the
-first row that a pane shows, while the lower rows of the formula are still in view. Then the
-preview and the infoview draw it from there. {name}`Ideil.UI.State.mathOverAbove` looks back at
-most {name}`Ideil.UI.State.mathRowsMax` rows for such a head. IDEiL puts the formula in its full
-block ({name}`Ideil.Term.FormulaDraw.above`, the rows above the first shown row, which
-{name}`Ideil.UI.PxFrame.formulaOrigin` obeys) and cuts it at the pane. Thus a block scrolls out row
-by row, and a formula taller than the view keeps the pane drawn. The smoke flow `math_scrolled`
-({file}`tests/gui/math_scrolled_mouse.txt` on {file}`tests/fixtures/math/Scrolled.md`) checks the
-ink in the column of the formula after zero to three wheel notches.
+first row that a pane shows, while the lower rows of the formula are still in view. Then the preview
+and the infoview draw it from there.
+
+{name}`Ideil.UI.State.mathOverAbove` looks back at most {name}`Ideil.UI.State.mathRowsMax` rows for
+such a head. IDEiL puts the formula in its full block ({name}`Ideil.Term.FormulaDraw.above`, the
+rows above the first shown row, which {name}`Ideil.UI.PxFrame.formulaOrigin` obeys) and cuts it at
+the pane. Thus a block scrolls out row by row, and a formula taller than the view keeps the pane
+drawn. The smoke flow `math_scrolled` ({file}`tests/gui/math_scrolled_mouse.txt` on
+{file}`tests/fixtures/math/Scrolled.md`) checks the ink in the column of the formula after zero to
+three wheel notches.
 
 The three panes keep their layout across frames. Its key is what it depends on, and IDEiL lays it
 out again only when that changes:
 
-* the infoview, in the tab ({name}`Ideil.UI.Infoview.Lay`): the goals, the messages, the collapsed
-  parts, the fields of the title, the width, the theme and the drawing of the formulas
-  ({name}`Ideil.UI.State.mathSig`)
+* the infoview, in the tab ({name}`Ideil.UI.Infoview.Lay`). The key holds the goals, the messages,
+  the collapsed parts and the fields of the title. It also holds the width, the theme and the
+  drawing of the formulas ({name}`Ideil.UI.State.mathSig`)
 * the hover, in the state ({name}`Ideil.UI.PxHover.FlowKey`)
 * the Markdown preview, with its render: its width, its lines and the theme.
 
@@ -336,24 +344,27 @@ and a new layout gives the same rows.
 tag := "arch-ui-math-typing"
 %%%
 
-The Unicode abbreviations of the editor start with a backslash, as TeX commands do. With the
-preview on, a backslash typed in a formula does not start an abbreviation. The same is true after
-an odd number of unescaped `$` in a comment, docstring or Markdown text. Thus `\sum` stays TeX. In
-other places, and with the preview off, abbreviations work as before. The test is the test of the
-scanner ({name}`Ideil.Lang.MathScan.inMathAt`). It lexes the line immediately when the spans of the
-frame are stale.
+The Unicode abbreviations of the editor start with a backslash, as TeX commands do. With the preview
+on, a backslash typed in a formula does not start an abbreviation. The same is true after an odd
+number of unescaped `$` in a comment, docstring or Markdown text.
+
+Thus `\sum` stays TeX. In other places, and with the preview off, abbreviations work as usual. The
+test is the test of the scanner ({name}`Ideil.Lang.MathScan.inMathAt`). It lexes the line
+immediately when the spans of the frame are stale.
 
 # The Terminal and Markdown
 %%%
 tag := "arch-ui-math-terminal"
 %%%
 
-The terminal draws the same map with the approximation as text ({ref "arch-lang-tex"}[TeX as
-Unicode]). It uses the foreground color of the editor, so that the approximation stands out from
-the comment around it. It shows a display block as one row of the approximation. The Markdown
-preview uses the same scanner, keys and layout. It takes its formulas out before it parses the
-Markdown. Thus `*`, `_` and backslashes in TeX are not Markdown. It puts them back as runs of cells
-under a math span, over which the GUI draws the formula.
+The terminal draws the same map with the approximation as text
+({ref "arch-lang-tex"}[TeX as Unicode]). It uses the foreground color of the editor, so that the
+approximation stands out from the comment around it. It shows a display block as one row of the
+approximation.
+
+The Markdown preview uses the same scanner, keys and layout. It takes its formulas out before it
+parses the Markdown. Thus `*`, `_` and backslashes in TeX are not Markdown. It puts them back as
+runs of cells under a math span, over which the GUI draws the formula.
 
 `IDEIL_MATH_PREVIEW=on|off` overrides the saved setting for one run, without a change to it.
 
@@ -364,8 +375,8 @@ tag := "arch-ui-math-tests"
 
 These tests cover the math preview:
 
-* Unit tests of the display map: its conversions, the identity property (each existing suite runs
-  with the preview on and off), the reveal rule and the rows.
+* Unit tests of the display map: its conversions, the identity property, the reveal rule and the
+  rows. For the identity property, each existing suite runs with the preview on and off.
 * Tests of the reducer side, on laid-out and rejected formulas and on the vertical moves of the
   caret.
 * The GUI scripts render real formulas and compare them with golden images. The probe `math` prints
@@ -398,7 +409,7 @@ tag := "arch-ui-math-modules"
 
 : {api}`Ideil.UI.State.Math`
 
-  The view of the preview on the active tab: if it applies, the revealed spans, the laid-out
+  The view of the preview on the active tab. This is if it applies, the revealed spans, the laid-out
   formulas, and the line maps and rows of the editor.
 
 : {api}`Ideil.UI.TexMath`, {api}`Ideil.Core.PathFill`, {api}`Ideil.Core.CssColor`
@@ -415,5 +426,5 @@ tag := "arch-ui-math-modules"
 
 : {api}`Ideil.UI.MathView`
 
-  The formula under a cell and its hover, the rectangles of the drawn formulas (the `math:<i>`
-  targets of the scripted GUI), and the counts of the `math` probe.
+  The formula under a cell and its hover, and the rectangles of the drawn formulas (the `math:<i>`
+  targets of the scripted GUI). Also the counts of the `math` probe.

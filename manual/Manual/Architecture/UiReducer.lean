@@ -59,10 +59,14 @@ a quit writes the settings and the session first.
   the focus is normalized (a hidden pane cannot keep it), and the find matches follow the text.
 
   Each key, menu command and dialog answer ends with {name}`Ideil.UI.State.revealAfterKey` (with
-  {name}`Ideil.UI.State.revealWanted`). The editor scrolls to its caret only in these cases: the
-  caret, the text ({name Ideil.UI.Cmd.docChanged}`Cmd.docChanged`), the tab or the group changed,
-  or a jump asked for it. If not, the editor only clamps its scroll (`clampScroll`). Thus a toggle
-  of a pane, Esc or a copy leaves the scroll where it was, as a change of a pane size does.
+  {name}`Ideil.UI.State.revealWanted`). The editor scrolls to its caret only in these cases:
+
+  * The caret, the text ({name Ideil.UI.Cmd.docChanged}`Cmd.docChanged`), the tab or the group
+    changed.
+  * A jump asked for it.
+
+  If not, the editor only clamps its scroll (`clampScroll`). Thus a toggle of a pane, Esc or a copy
+  leaves the scroll where it was, as a change of a pane size does.
 
 : Mouse events
 
@@ -137,8 +141,8 @@ arrows move the selection. IDEiL replays an Alt-character that is not bound as E
 character. This is what a terminal sends for it, so the two shells agree.
 
 {name}`Ideil.UI.State.macTextKey` is the one stage that only the macOS app has. It holds the macOS
-text keys of VS Code that are not commands: Cmd-Left to the start of the line, Cmd-Backspace to
-delete to it, and Option-Shift-arrows to select by word.
+text keys of VS Code that are not commands. Examples are Cmd-Left to the start of the line,
+Cmd-Backspace to delete to it, and Option-Shift-arrows to select by word.
 
 # Commands and Their Handlers
 %%%
@@ -163,8 +167,10 @@ a quick pick is a command.
 returns `none` for the others. The first `some` wins. A command that no handler implements says
 "Not available yet".
 
-The families are the `Run` modules, one for each feature: `RunPanel` for the find bar and the
-panel, `RunNav` for navigation, `RunSplit` for the split editor, and about thirty more.
+The families are the `Run` modules, one for each feature. Examples are `RunPanel` for the find bar
+and the panel, `RunNav` for navigation, and `RunSplit` for the split editor. There are about thirty
+more.
+
 {name}`Ideil.UI.RunCore.handle`, the basic commands, is last. The order is the precedence. A family
 that overrides a basic behavior comes before `RunCore`. For example, the next and previous
 diagnostic of `RunPanel` replace the "next build error" of the core. The zoom of the image tab
@@ -207,11 +213,12 @@ The key map is data. {name}`Ideil.UI.KeyMap.table` holds the single keys, and
   physical Control key in the macOS app, which otherwise reads Ctrl bindings as Cmd.
 
 {name}`Ideil.UI.KeyMap.lookup` knows the focus. Editing commands bind only in the editor, and F2
-renames a symbol in the editor and a file in the side bar. It also knows the shell. The terminal
-sends a bare control byte for Ctrl-letter, but the GUI also sets the Ctrl modifier. Thus, for
-control characters, the lookup compares only Shift and Alt. The macOS app follows the macOS keys of
-VS Code where they are different from the keys of the terminal. Thus the same physical key can mean
-two commands:
+renames a symbol in the editor and a file in the side bar.
+
+It also knows the shell. The terminal sends a bare control byte for Ctrl-letter, but the GUI also
+sets the Ctrl modifier. Thus, for control characters, the lookup compares only Shift and Alt. The
+macOS app follows the macOS keys of VS Code where they are different from the keys of the terminal.
+Thus the same physical key can mean two commands:
 
 ```lean (name := uiKeymapEx)
 open Ideil.Core Ideil.Term Ideil.UI in
@@ -234,10 +241,10 @@ open Ideil.Core Ideil.Term Ideil.UI in
 ```
 
 The labels come from the same table that dispatches ({name}`Ideil.UI.KeyMap.keysFor` and its two
-variants). All that shows a key also comes from it: the key hints of the palette, the key
-equivalents of the macOS menus, the key reference ({menu}[Help ▸ Key Reference]), and the generated
-{ref "key-reference"}[Key Reference] of the User Guide. Thus the documentation of a binding cannot
-be different from how it works.
+variants). All that shows a key also comes from it. This includes the key hints of the palette, the
+key equivalents of the macOS menus and the key reference ({menu}[Help ▸ Key Reference]). It also
+includes the generated {ref "key-reference"}[Key Reference] of the User Guide. Thus the
+documentation of a binding cannot be different from how it works.
 
 # Menus, Context Menus and the Quick Pick
 %%%
@@ -249,10 +256,11 @@ tag := "arch-ui-reducer-menus"
   {name}`Ideil.UI.MenuTree.menus` is one table of the command menus: File, Edit, View, Go, Lean,
   Git, Blueprint, Terminal, Help. Each is a list of titled commands and separators
   ({name}`Ideil.UI.MenuDef`). IDEiL builds the macOS menu bar from it, with the native application
-  and Window menus around it ({ref "arch-gui-native-menus"}[Native Menus]). It also builds the `≡`
-  menu of the terminal on the command bar from it. This menu shows the tree as a two-level context
-  menu. The macOS bar leaves out entries marked `tuiOnly` (Quit, Redraw Screen). The menu of the
-  terminal leaves out commands for the GUI only.
+  and Window menus around it ({ref "arch-gui-native-menus"}[Native Menus]).
+
+  It also builds the `≡` menu of the terminal on the command bar from it. This menu shows the tree
+  as a two-level context menu. The macOS bar leaves out entries marked `tuiOnly` (Quit, Redraw
+  Screen). The menu of the terminal leaves out commands for the GUI only.
 
 : Context menus
 
@@ -313,9 +321,9 @@ tag := "arch-ui-reducer-dialogs"
 %%%
 
 A confirmation is a {name}`Ideil.UI.Dialog` held as the overlay. Examples are a quit with unsaved
-tabs, a close of a modified tab, an overwrite of a file changed on disk, Replace in Files, and the
-delete of a file. The dialog has a title, body lines, and a row of buttons. Each button has an
-action and the keys that press it.
+tabs, a close of a modified tab, and an overwrite of a file changed on disk. Others are Replace in
+Files and the delete of a file. The dialog has a title, body lines, and a row of buttons. Each
+button has an action and the keys that press it.
 
 The dialog is modal: it takes each key and each mouse event while it is shown
 ({api}`Ideil.UI.RunDialog`):

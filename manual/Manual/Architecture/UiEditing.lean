@@ -81,7 +81,9 @@ tag := "arch-ui-editing-nav"
 %%%
 
 F8 and Shift-F8 go to the next and the previous diagnostic by position from the caret. At the ends,
-they wrap. Each jump that leaves the current place first pushes the position of the caret onto a
+they wrap.
+
+Each jump that leaves the current place first pushes the position of the caret onto a
 {name}`Ideil.UI.NavStack`. Examples are go to line, go to definition, and an entry of the outline,
 Problems or References. Go Back and Go Forward walk the stack like the history of a browser. Each
 list holds at most a hundred places. The stack stores a path and a position. Thus Go Back can open
@@ -92,9 +94,10 @@ again a tab that was closed.
 tag := "arch-ui-editing-requests"
 %%%
 
-Some features ask the engine something about the current text: go to definition, hover,
-completion, references, rename, the symbols of the outline, code actions, documentation lookup and
-the scratchpad. The reducer cannot call the engine. Thus each such feature uses one protocol:
+Some features ask the engine something about the current text. These are go to definition, hover,
+completion, references, rename and the symbols of the outline. Others are code actions,
+documentation lookup and the scratchpad. The reducer cannot call the engine. Thus each such feature
+uses one protocol:
 
 ```
   command ─▶ State.navReq? := { id, kind, pos, path }
@@ -111,10 +114,9 @@ A request is a {name}`Ideil.UI.NavRequest`. It has a new id, a {name}`Ideil.UI.N
 position and the path. The kinds are hover, definition, completion, references, symbols, rename,
 the audit, the hover of a goal, code actions, documentation, and a scratchpad command.
 
-The bridge answers only the latest request. IDEiL drops an answer whose id is not the latest. Thus
-a slow answer for an old position never opens a pop-up at a place where the user no longer is. The
-answers wait in the inbox for the next tick, because they can have to give a command, and only a
-reducer
+The bridge answers only the latest request. IDEiL drops an answer whose id is not the latest. Thus a
+slow answer for an old position never opens a pop-up at a place where the user no longer is. The
+answers wait in the inbox for the next tick, because they can have to give a command. Only a reducer
 step can give a command. For example, a definition in a different file opens that file
 ({ref "arch-ui-state-engine"}[Engine Updates]).
 
@@ -242,9 +244,9 @@ goals, unless the user toggled it for that document.
 tag := "arch-ui-editing-decl"
 %%%
 
-The leading cell of the gutter shows, for each declaration, one of these states: still
-elaborating, has an error, uses `sorry`, has a warning, or was accepted. When a kernel check ran,
-it also shows the verdict of the kernel ({ref "arch-kernel"}[Kernel Checks]).
+The leading cell of the gutter shows one state for each declaration. The states are still
+elaborating, has an error, uses `sorry`, has a warning, or was accepted. When a kernel check ran, it
+also shows the verdict of the kernel ({ref "arch-kernel"}[Kernel Checks]).
 {name}`Ideil.UI.UIDeclStatuses` is the mirror of the user interface for the statuses of the engine.
 It keeps the line texts for which it was calculated.
 
@@ -287,16 +289,16 @@ namespace A
     declaration f
 ```
 
-The pure parts of the chrome are in {api}`Ideil.UI.Chrome`: the segments of the breadcrumbs, the
-rows of the outline section, the indent guides, and the items of the status bar.
+The pure parts of the chrome are in {api}`Ideil.UI.Chrome`. These are the segments of the
+breadcrumbs, the rows of the outline section, the indent guides and the items of the status bar.
 {api}`Ideil.UI.RunChrome` asks for the symbols one time for each text version while the outline or
 the breadcrumbs are shown. It also handles presses on those items.
 
 For a file of more than 10,000 lines, a task calculates the syntactic outline, at most every 250 ms
-while the text changes. IDEiL applies it when it arrives, because a scan of such a file takes
-longer than a frame. For the same reason, a task also merges the outline of the engine for such a
-file with the syntactic outline (the declarations that only the scanner finds). The shown rows stay
-until it answers.
+while the text changes. IDEiL applies it when it arrives, because a scan of such a file takes longer
+than a frame. For the same reason, a task also merges the outline of the engine for such a file with
+the syntactic outline. The syntactic outline has the declarations that only the scanner finds. The
+shown rows stay until it answers.
 
 # The Scratchpad
 %%%
@@ -306,10 +308,11 @@ tag := "arch-ui-editing-scratch"
 The scratchpad is a panel tab that evaluates `#eval` and `#check` commands in the context of the
 active file. The engine elaborates the typed text after the last command of the file, and answers
 with its messages. {name}`Ideil.UI.ScratchState` holds the output rows, the input line and the
-history. The history is capped, and the typed draft comes back after the newest entry. The run is
-a navigation request of kind `scratch`. While the tab has the focus, it takes the keys. It does not
-take a pass-through set, and each Ctrl chord that the input does not use. Thus Ctrl-R still
-restarts the engine.
+history. The history is capped, and the typed draft comes back after the newest entry.
+
+The run is a navigation request of kind `scratch`. While the tab has the focus, it takes the keys.
+It does not take a pass-through set, and each Ctrl chord that the input does not use. Thus Ctrl-R
+still restarts the engine.
 
 # Files Changed on Disk
 %%%
@@ -358,10 +361,11 @@ dragged across goes to the other group. A group left without tabs closes.
 tag := "arch-ui-editing-tests"
 %%%
 
-Each feature has unit checks on its pure module: the match and smart case of the search, the
-completion filter, the table of docs URLs, the outline scanners, and the stale-line index. It also
-has reducer checks that run it through `update` with prepared engine answers, also late and stale
-answers. The engine suite and the pty scenarios run the same features against real engines.
+Each feature has unit checks on its pure module. Examples are the match and smart case of the
+search, the completion filter and the table of docs URLs. Others are the outline scanners and the
+stale-line index. It also has reducer checks that run it through `update` with prepared engine
+answers, also late and stale answers. The engine suite and the pty scenarios run the same features
+against real engines.
 
 # Modules
 %%%
