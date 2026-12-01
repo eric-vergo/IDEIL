@@ -7,10 +7,10 @@ import IdeilGui.Entry
 /-!
 # `ideil-gui`, the product
 
-The root of the GUI that `scripts/bundle-app.sh` ships as `IDEiL.app` (`lake build
-ideil-gui-product`): `IdeilGui.Entry.main` without the test hooks, whose variables it neither
-reads nor names (`Ideil.Rt.TestHooks`), linked without the C test objects (`lakefile.lean`). The
-test build is `IdeilGui/Main.lean`.
+The root of the GUI that `scripts/bundle-app.sh` includes as `IDEiL.app`
+(`lake build ideil-gui-product`). It is `IdeilGui.Entry.main` without the test hooks. It does not
+read or name the variables of the hooks (`Ideil.Rt.TestHooks`). It is linked without the C test
+objects (`lakefile.lean`). The test build is `IdeilGui/Main.lean`.
 -/
 
 /-- Run the GUI. -/
