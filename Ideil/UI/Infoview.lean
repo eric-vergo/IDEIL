@@ -56,9 +56,9 @@ infoview can wrap styled characters with exactly the same breaks.
 
 A piece can also end before a `breakBefore` item. Nothing is removed there: it is a place where a
 formula can break. Items `joined` to the item before them are never separated (the cells of a
-formula between those places). Such a run that does not fit goes to the next piece as a whole. A
-run that does not fit a piece of its own, or that follows only spaces, stays in its piece as a
-whole, past `w` items (the caller clips it). -/
+formula between those places). Such a run that does not fit goes to the next piece as a whole. A run
+that does not fit a piece of its own stays in its piece as a whole, past `w` items. A run that
+follows only spaces does the same. The caller clips these runs. -/
 def wrapItems {α : Type} (w : Nat) (pad : α) (isSpace : α → Bool) (cs : List α)
     (indent : Nat := 4) (joined : α → α → Bool := fun _ _ => false)
     (breakBefore : α → Bool := fun _ => false) : Array (List α) := Id.run do
@@ -164,10 +164,12 @@ structure SpanRef where
   name? : Option String := none
 deriving Repr, BEq, Inhabited
 
-/-- The span is that of a formula (`math`, `mathBlock`), drawn over its cells and not hovered. -/
+/-- True if the span is that of a formula (`math`, `mathBlock`), drawn over its cells and not
+hovered. -/
 def SpanRef.isMath (r : SpanRef) : Bool := r.kind == "math" || r.kind == "mathBlock"
 
-/-- The kinds that a hover can say something about (`other` and `keyword` answer `none`). -/
+/-- True if a hover can say something about the kind of the span (`other` and `keyword` answer
+`none`). -/
 def UISpan.hoverable (sp : UISpan) : Bool := sp.kind != "other" && sp.kind != "keyword"
 
 /-- A hypothesis bundle (`Ideil.Engine.Hyp` without `Lean.*`). -/
@@ -178,11 +180,11 @@ structure UIHyp where
   type : String
   /-- The printed `let` value, if it is one. -/
   value? : Option String := none
-  /-- The type is a class (an instance hypothesis). -/
+  /-- True if the type is a class (an instance hypothesis). -/
   isInstance : Bool := false
-  /-- It is not in the previous tactic state (`+`). -/
+  /-- True if the bundle is not in the previous tactic state (`+`). -/
   isInserted : Bool := false
-  /-- It is gone in the next tactic state (`-`). -/
+  /-- True if the bundle is gone in the next tactic state (`-`). -/
   isRemoved : Bool := false
   /-- The spans for each line of `type` (`#[]`: none, for example with the external engine). -/
   typeSpans : Array (Array UISpan) := #[]
@@ -199,11 +201,11 @@ structure UIGoal where
   hyps : Array UIHyp := #[]
   /-- The printed target. -/
   type : String
-  /-- What comes before the target (`⊢ `; `""` for a plain pseudo-goal). -/
+  /-- What comes before the target (`⊢ `, or `""` for a plain pseudo-goal). -/
   goalPrefix : String := "⊢ "
-  /-- It is not in the previous tactic state (`+`). -/
+  /-- True if the goal is not in the previous tactic state (`+`). -/
   isInserted : Bool := false
-  /-- It is gone in the next tactic state (`-`). -/
+  /-- True if the goal is gone in the next tactic state (`-`). -/
   isRemoved : Bool := false
   /-- The spans for each line of `type`. -/
   typeSpans : Array (Array UISpan) := #[]
@@ -214,11 +216,11 @@ there is nothing to show for a different reason (nothing at the cursor, no engin
 structure UIGoals where
   /-- The goals. -/
   goals : Array UIGoal := #[]
-  /-- The expected type of a term, not a tactic state. -/
+  /-- True if this is the expected type of a term, not a tactic state. -/
   isTermGoal : Bool := false
   /-- Shown instead of "No goals" (nothing at the cursor, no engine). -/
   note? : Option String := none
-  /-- There are no goals, and the enclosing declaration is done (`Goals accomplished ✓`). -/
+  /-- True if there are no goals and the enclosing declaration is done (`Goals accomplished ✓`). -/
   accomplished : Bool := false
 deriving Repr, BEq, DecidableEq, Inhabited
 
@@ -260,13 +262,16 @@ inductive Toggle where
   | pause
   /-- The bottom `[ Restart File ]` row. -/
   | restart
-  /-- A Markdown preview heading (block index `i`; `Ideil.UI.Markdown.render`). -/
+  /-- A Markdown preview heading (block index `i`, see `Ideil.UI.Markdown.render`). -/
   | mdHeading (i : Nat)
 deriving BEq, DecidableEq, Repr, Inhabited
 
-/-- The part of a line in the infoview. The pixel GUI draws section heads in the UI font with a
-twistie, goal heads with a twistie, message heads with their severity icon, and the restart row as
-a button. -/
+/-- The part of a line in the infoview. The pixel GUI draws these parts:
+
+* section heads in the UI font with a twistie;
+* goal heads with a twistie;
+* message heads with their severity icon;
+* the restart row as a button. -/
 inductive LineRole
   /-- A usual row. -/
   | plain
@@ -290,7 +295,7 @@ structure Built where
   targets : Array (Option Pos) := #[]
   /-- The spans that the user can hover, for each row, as `[c0, c1)` cell columns. -/
   spans : Array (Array (Nat × Nat × SpanRef)) := #[]
-  /-- The line role of each row (`LineRole`; each row of the line). -/
+  /-- The line role of each row (`LineRole`). Each row of a line has the role of that line. -/
   roles : Array LineRole := #[]
   /-- The logical line of each row (its index in the lines laid out). -/
   lines : Array Nat := #[]
@@ -301,9 +306,9 @@ deriving BEq, Inhabited
 /-- How the GUI draws a formula of a pane (`MathLook`). -/
 inductive MathAns where
   /-- Drawn as `key` over `cells` cells (inline) or `rows` rows (display). An inline formula can
-  break after one of the `breaks` cells (between its parts, after a relation or a binary operator
-  at its top level, as a browser breaks the output of KaTeX). `breaks` increases, and each value is
-  in `(0, cells)`. -/
+  break after one of the `breaks` cells. The breaks are between its parts, after a relation or a
+  binary operator at its top level, as a browser breaks the output of KaTeX. `breaks` increases, and
+  each value is in `(0, cells)`. -/
   | drawn (key : String) (cells rows : Nat) (breaks : Array Nat := #[])
   /-- The renderer rejected it with `msg`. The pane shows its source, marked as the editor marks it.
   -/
@@ -334,11 +339,16 @@ def mathBreaksAt (a cells : Nat) (breaks : Array Nat) : Array Nat := Id.run do
 (as the editor marks one). -/
 def mathFailStyle (th : Theme) : Style := { fg := (th.diag .error).fg, underline := true }
 
-/-- What the rows of an infoview depend on in addition to the theme: its contents, the fields of
-the title, the width, and the drawing of the formulas (`mathSig`, which changes each time that the
-drawing of a formula can change). IDEiL compares the arrays by pointer first
-(`Ideil.Core.sameOrEq`). The same object costs one comparison, which is what an unchanged infoview
-gives to each frame. -/
+/-- What the rows of an infoview depend on in addition to the theme:
+
+* its contents;
+* the fields of the title;
+* the width;
+* the drawing of the formulas (`mathSig`). This value changes each time that the drawing of a
+  formula can change.
+
+IDEiL compares the arrays by pointer first (`Ideil.Core.sameOrEq`). The same object costs one
+comparison, which is what an unchanged infoview gives to each frame. -/
 structure LayKey where
   /-- The goals. -/
   goals : UIGoals := {}
@@ -358,11 +368,11 @@ structure LayKey where
   file : String := ""
   /-- The width in cells. -/
   width : Nat := 0
-  /-- The drawing of the formulas (`InfoviewState.mathSig`; 0 when no formulas are drawn). -/
+  /-- The drawing of the formulas (`InfoviewState.mathSig`). It is 0 when no formulas are drawn. -/
   mathSig : UInt64 := 0
 deriving Inhabited
 
-/-- The two keys describe the same rows (pointers first, then contents). -/
+/-- True if the two keys describe the same rows (pointers first, then contents). -/
 def LayKey.fits (a b : LayKey) : Bool :=
   a.width == b.width && a.flags == b.flags && a.pos == b.pos && a.pinned == b.pinned &&
     a.mathSig == b.mathSig && a.file == b.file && sameOrEq a.collapsed b.collapsed &&
@@ -403,34 +413,36 @@ structure InfoviewState where
   /-- The first body row shown (the title row stays on top). -/
   scroll : Nat := 0
   /-- (GUI) The hundredths of a point of the first body row shown that the wheel scrolled out above
-  the body (below the cell height), for the first row `subAt`. Each other change of `scroll`
-  shows full rows again (`subShown`). -/
+  the body, for the first row `subAt`. The value is less than the cell height. Each other change of
+  `scroll` shows full rows again (`subShown`). -/
   scrollSub : Nat := 0
   /-- The first body row that `scrollSub` belongs to. -/
   subAt : Nat := 0
   /-- The selected row (`render` indexing, ≥ 1 after focus), for Enter. -/
   sel : Nat := 0
-  /-- The pane has the keyboard focus (`State.infoState` sets it on each frame). -/
+  /-- True if the pane has the keyboard focus (`State.infoState` sets it on each frame). -/
   focused : Bool := false
-  /-- The engine became busy after the goals arrived. -/
+  /-- True if the engine became busy after the goals arrived. -/
   stale : Bool := false
-  /-- Auto-show occurred (or the user toggled the pane) for this document. -/
+  /-- True if auto-show occurred (or the user toggled the pane) for this document. -/
   autoShown : Bool := false
   /-- The span cursor on the selected row (index into its spans that the user can hover,
 `rowSpans`). -/
   spanSel : Option Nat := none
-  /-- The buttons of the chrome are shown (`State.infoState` copies `prefs.chrome.infoButtons`), and
-  the file name for the title. -/
+  /-- True if the buttons of the chrome are shown (`State.infoState` copies
+  `prefs.chrome.infoButtons`), and the file name for the title. -/
   buttons : Bool := false
-  /-- The `[ Restart File ]` row (not on a read-only tab, because there is no engine there). -/
+  /-- True if the `[ Restart File ]` row is shown (not on a read-only tab, because there is no
+  engine there). -/
   restart : Bool := true
   /-- The file name for the title. -/
   file : String := ""
-  /-- `‖`: no goal requests while paused (the shown goals stay). -/
+  /-- True if the pane is paused (`‖`). There are no goal requests while it is paused (the shown
+  goals stay). -/
   paused : Bool := false
-  /-- Drawn by the pixel GUI (`PxInfoBody`). Hypothesis names, the turnstile and case labels are in
-  the infoview slots of the theme (the `lean4.infoView.*` colors of the Lean 4 extension). The
-  goal text is in `infoview.goal`. The terminal keeps its styles (`false`). -/
+  /-- True if the pixel GUI draws the pane (`PxInfoBody`). Then hypothesis names, the turnstile and
+  case labels are in the infoview slots of the theme (the `lean4.infoView.*` colors of the Lean 4
+  extension). The goal text is in `infoview.goal`. The terminal keeps its styles (`false`). -/
   gui : Bool := false
   /-- (GUI, the math preview on) The formulas of the messages as they are drawn
   (`State.infoState`). `none` means the text of the messages as it is. -/
@@ -454,9 +466,12 @@ def removedStyle : Style := { fg := .bright 1, bold := true }
 tests read a red fg as an editor diagnostic. -/
 def severityStyle (th : Theme) (s : Severity) : Style := { fg := th.messageFg s, bold := true }
 
-/-- The infoview colors of the Lean 4 extension from the slots of the theme: `.goal-hyp` names,
-`.goal-vdash` (bold, `<strong>`), `.goal-case`, and the goal text in the foreground of the editor.
--/
+/-- The infoview colors of the Lean 4 extension, from the slots of the theme:
+
+* `.goal-hyp` names;
+* `.goal-vdash` (bold, `<strong>`);
+* `.goal-case`;
+* the goal text in the foreground of the editor. -/
 def slotFg (th : Theme) (sl : ThemeSlot) (d : Style) : Style :=
   match (th.get sl).fg with | .default => d | c => { fg := c }
 /-- Hypothesis names (`.goal-hyp`). -/
@@ -499,7 +514,7 @@ deriving Inhabited
 private def ln (segs : Array (String × Style)) (fill : Style := {})
     (toggle : Option Toggle := none) : Line := { segs, fill, toggle }
 
-/-- `t` is collapsed. -/
+/-- True if `t` is collapsed. -/
 def isCollapsed (st : InfoviewState) (t : Toggle) : Bool := st.collapsed.contains t
 
 private def arrow (st : InfoviewState) (t : Toggle) : String :=
@@ -677,8 +692,8 @@ def messageLines (th : Theme) (d : Diag) (look? : Option MathLook := none) : Arr
 where
   /-- The lines of message `d` (text lines `ls`) with the formulas that `look` draws:
 
-  * an inline formula becomes no-break spaces under a `math` span (the GUI draws it over them;
-    `Line.breaks` where it can break);
+  * an inline formula becomes no-break spaces under a `math` span. The GUI draws it over them, and
+    `Line.breaks` gives where it can break;
   * a display formula becomes a block of its rows under a `mathBlock` span;
   * a formula that `look` does not draw keeps its source, in `mathFailStyle` when it was
     rejected. -/
@@ -929,8 +944,8 @@ def buildShape (st : InfoviewState) (width : Nat) : Built :=
   | some c => if c.key.fits (LayKey.of st width) then c.built else buildFresh st {} width
   | none => buildFresh st {} width
 
-/-- The last layout of `st` (`lay?`) is the one for `width` cells in `th`, with its messages taken
-from `diags` at `line`. Thus the next frame needs no layout. -/
+/-- True if the last layout of `st` (`lay?`) is the one for `width` cells in `th`, with its messages
+taken from `diags` at `line`. Then the next frame needs no layout. -/
 def layFits (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag) (line : Nat) :
     Bool :=
   match st.lay? with
@@ -950,7 +965,7 @@ def Lay.refresh? (c : Lay) (st : InfoviewState) (width : Nat) (diags : Array Dia
   else some { c with key := k, diags }
 
 /-- The layout of `st` at `width` cells in `th`, laid out now, with its messages taken from `diags`
-at `line` (the layout cache of each document of the infoview, `State.prepareFrame`). -/
+at `line`. It is the layout cache of each document of the infoview (`State.prepareFrame`). -/
 def Lay.make (st : InfoviewState) (th : Theme) (width : Nat) (diags : Array Diag) (line : Nat) :
     Lay :=
   { key := LayKey.of st width, theme := th, built := buildFresh st th width, diags, line }
@@ -963,16 +978,19 @@ def messageFormulas (ds : Array Diag) : Array (String × Bool) :=
       ((Ideil.Core.Text.cutLongLines d.message).splitOn "\n").toArray).flatten.map
       fun sp => (sp.tex, sp.display))
 
-/-- The outputs of the builder: the rows, the toggle of each row (first row of its line) and the
-jump target of each row (each row of its line). -/
+/-- The outputs of the builder:
+
+* the rows;
+* the toggle of each row (first row of its line);
+* the jump target of each row (each row of its line). -/
 def build (st : InfoviewState) (th : Theme) (width : Nat) :
     Array (Array Cell) × Array (Option Toggle) × Array (Option Pos) :=
   let b := buildAll st th width
   (b.rows, b.toggles, b.targets)
 
 /-- The spans of each row (`render` indexing), as cell column ranges. These are the spans of goal
-text that the user can hover, and the formulas of messages (`hoverSpans` keeps the spans that the
-user can hover). -/
+text that the user can hover, and the formulas of messages. `hoverSpans` keeps the spans that the
+user can hover. -/
 def rowSpans (st : InfoviewState) (width : Nat) : Array (Array (Nat × Nat × SpanRef)) :=
   (buildShape st width).spans
 
@@ -1103,10 +1121,11 @@ def rowAt (st : InfoviewState) (width height r : Nat) : Nat :=
   1 + min st.scroll (maxScroll st width height) + r
 
 /-- `sel` and `scroll` back in the rows after some rows went away (goals refresh, a collapse). It
-does not scroll to `sel`, so a wheel position stays. With `rowHund` (pixel chrome: rows of that
-number of hundredths of a point, `tail` under the full rows of the body), it keeps the position in
-points, also the part of a row. It only clamps it to the deepest position (the last row at the
-bottom of the body), as the infoview page of VS Code keeps its scroll position. -/
+does not scroll to `sel`, so a wheel position stays. With `rowHund`, it keeps the position in
+points, also the part of a row. `rowHund` is for pixel chrome: rows of that number of hundredths of
+a point, with `tail` under the full rows of the body. It only clamps the position to the deepest
+position (the last row at the bottom of the body). The infoview page of VS Code keeps its scroll
+position in the same way. -/
 def clampRows (st : InfoviewState) (width height : Nat) (rowHund : Nat := 0) (tail : Nat := 0) :
     InfoviewState :=
   let n := (rowToggles st width).size
@@ -1119,7 +1138,7 @@ def clampRows (st : InfoviewState) (width height : Nat) (rowHund : Nat := 0) (ta
     { st with scroll := mx, scrollSub := mxSub, subAt := mx }
   else { st with scrollSub := sub, subAt := st.scroll }
 
-/-- A left press on row `i` (`render` indexing; 0 is the title, which only gets the focus). It
+/-- A left press on row `i` (`render` indexing). Row 0 is the title, which only gets the focus. It
 selects the row and toggles its section or goal, as Enter does. It returns the jump target of a
 message row for the caller (`RunInfoview.press`), which moves the editor cursor. -/
 def press (st : InfoviewState) (i width height : Nat) : InfoviewState × Option Pos :=
@@ -1138,9 +1157,9 @@ def subShown (st : InfoviewState) : Nat := if st.subAt == st.scroll then st.scro
 
 /-- The wheel with pixel chrome. It moves the body by `d` points over rows of `rowHund` hundredths
 of a point (`RowScroll.move`), between the top and the deepest position. The deepest position is
-`maxScroll`, or with `tail` (the hundredths of a point under the `height` full rows of the body)
-the last row at the bottom of the body. The infoview of VS Code is a page that ends there. `sel`
-stays. -/
+`maxScroll`. With `tail`, it is the last row at the bottom of the body. `tail` is the hundredths of
+a point under the `height` full rows of the body. The infoview of VS Code is a page that ends there.
+`sel` stays. -/
 def scrollByPt (st : InfoviewState) (width height rowHund : Nat) (d : Int) (tail : Nat := 0) :
     InfoviewState :=
   let body := (rowToggles st width).size - 1
