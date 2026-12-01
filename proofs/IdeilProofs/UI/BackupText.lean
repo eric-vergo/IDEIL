@@ -7,15 +7,19 @@ import Ideil.UI.BackupText
 /-!
 # Reading recovery copies back
 
-Properties of `Ideil.UI.Backup.decode`, which reads a recovery copy from the disk: a copy is
-untrusted input (damaged by a crash, edited or planted), and whatever its bytes, a copy that is
-read back satisfies `Backup.valid`: a file copy names an absolute, normalised path without control
-characters, an untitled one a single tab name, the root is empty or such a path, the group is 0 or
-1, and the text is at most `maxTextBytes` bytes.
+These are properties of `Ideil.UI.Backup.decode`, which reads a recovery copy from the disk. A copy
+is untrusted input, because a crash can damage it, or a person can edit or plant it. For all its
+bytes, a copy that is read back satisfies `Backup.valid`:
+
+* A file copy names an absolute, normalized path without control characters.
+* An untitled copy names a single tab name.
+* The root is empty or such a path.
+* The group is 0 or 1.
+* The text is at most `maxTextBytes` bytes.
 
 ## Main statements
 
-* `IdeilProofs.UI.BackupText.decode_valid`: every copy `decode` accepts is `valid`.
+* `IdeilProofs.UI.BackupText.decode_valid`: each copy that `decode` accepts is `valid`.
 -/
 
 namespace IdeilProofs.UI.BackupText
@@ -30,9 +34,9 @@ private theorem size_of_fromUTF8 (b : ByteArray) (s : String) (h : String.fromUT
   · simp only [Option.some.injEq] at h; subst h; rfl
   · simp at h
 
-/-- Whatever the bytes, a copy that `decode` accepts is `valid`: the restore never sees a
-relative or unnormalised path, a path with a control character, a third editor group or an
-oversized text. -/
+/-- For all bytes, a copy that `decode` accepts is `valid`. Thus the restore never gets a relative
+or unnormalized path, a path with a control character, a third editor group or a text that is too
+large. -/
 theorem decode_valid (raw : ByteArray) (b : Backup) (h : Backup.decode raw = .ok b) :
     b.valid = true := by
   unfold Backup.decode at h

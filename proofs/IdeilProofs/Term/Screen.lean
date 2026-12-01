@@ -6,35 +6,39 @@ import Ideil.Term.Screen
 import IdeilProofs.Core.Invisible
 
 /-!
-# Characters of the terminal editor's cells, and moved chrome
+# The characters in the cells of the terminal editor, and moved chrome
 
-Properties of `Ideil.Term.Screen`. First `Ideil.Term.Screen.safeChar`, the character a cell of the
-terminal editor shows for any character of a buffer, a message or a file name: it is never a control
-character (below U+0020, DEL, U+0080 to U+009F) and never a bidirectional or invisible format
-character, so no cell can make the terminal act or reorder the text it shows. That every character
-reaching the terminal passes through `safeChar` (`Screen.putStr`, `Ansi.renderUpdates`) is a
-property of those functions' loops, not proved here.
+These are properties of `Ideil.Term.Screen`. The first function is `Ideil.Term.Screen.safeChar`. It
+gives the character that a cell of the terminal editor shows for any character of a buffer, a
+message or a file name. This character is never a control character (below U+0020, DEL, U+0080 to
+U+009F). It is never a bidirectional or invisible format character. Thus no cell can make the
+terminal do an action or reorder the text that it shows.
 
-Then `ChromeOp.translate`, which moves a chrome op by whole points (the theme designer's previews,
-the formula embeds): moving by nothing gives back every op that is not already a `shift` and is not
-wholly outside the window. Two moves in a row draw what one move by their sum draws, but the ops
-that say so are not always equal (a move that would take an op's fields below 0 wraps it in a
-`shift`, and a later move may unwrap it), so that is not stated as an equation here.
+Each character that goes to the terminal passes through `safeChar` (`Screen.putStr`,
+`Ansi.renderUpdates`). This is a property of the loops of those functions, and it is not proved
+here.
+
+The second function is `ChromeOp.translate`. It moves a chrome op by whole points, for the previews
+of the theme designer and the formula embeds. A move by nothing gives back each op that is not
+already a `shift` and that is not fully outside the window. Two moves in sequence draw the same as
+one move by their sum. But the ops that the two give are not always equal. A move that takes the
+fields of an op below 0 puts the op in a `shift`, and a later move can remove that `shift`. Thus
+this module does not state this property as an equation.
 
 ## Main statements
 
-* `IdeilProofs.Term.Screen.safeChar_safe`: the character shown is no control and no flagged
-  character.
-* `IdeilProofs.Term.Screen.safeChar_blank`: a blank is shown only for a blank or a tab.
-* `IdeilProofs.Term.Screen.translate_zero`: moving an op by nothing gives it back.
+* `IdeilProofs.Term.Screen.safeChar_safe`: the character shown is not a control character and not
+  a flagged character.
+* `IdeilProofs.Term.Screen.safeChar_blank`: a cell shows a blank only for a blank or a tab.
+* `IdeilProofs.Term.Screen.translate_zero`: a move of an op by nothing gives back the op.
 -/
 
 namespace IdeilProofs.Term.Screen
 
 open Ideil.Term
 
-/-- Whatever the character, the one a cell shows for it is not a control character (below U+0020,
-DEL, U+0080 to U+009F) and is not one of the bidirectional or invisible characters
+/-- For each character, the character that a cell shows for it is not a control character (below
+U+0020, DEL, U+0080 to U+009F). It is not one of the bidirectional or invisible characters that
 `Ideil.Core.Invisible` flags. -/
 theorem safeChar_safe (ch : Char) :
     let c := Screen.safeChar ch
@@ -60,8 +64,8 @@ theorem safeChar_safe (ch : Char) :
       · rename_i hk
         refine ⟨by omega, by omega, by omega, by simp [isFlagged, hk]⟩
 
-/-- A cell shows a blank only for a blank or a tab: no control character, no line separator, no
-soft hyphen and no other marked character reads as a plain space. -/
+/-- A cell shows a blank only for a blank or a tab. Thus no control character, line separator, soft
+hyphen or other marked character shows as a plain space. -/
 theorem safeChar_blank (ch : Char) (h : Screen.safeChar ch = ' ') : ch = ' ' ∨ ch = '\t' := by
   open Ideil.Core.Invisible in
   simp only [Screen.safeChar] at h
@@ -81,9 +85,9 @@ theorem safeChar_blank (ch : Char) (h : Screen.safeChar ch = ' ') : ch = ' ' ∨
 example : Screen.safeChar 'a' = 'a' := by
   decide
 
-/-- Moving a chrome op by (0, 0) points gives back the op itself, for every op that is not a
-`shift` (a `shift` is moved into its op's own fields when they can hold it) and is not wholly
-outside the window (such an op is dropped). -/
+/-- A move of a chrome op by (0, 0) points gives back the op itself. This is true for each op that
+is not a `shift` and that is not fully outside the window. A move puts a `shift` into the fields of
+its op when they can hold it. A move drops an op that is fully outside the window. -/
 theorem translate_zero (op : ChromeOp) (ho : op.outside = false)
     (hs : ∀ a b o, op ≠ .shift a b o) : op.translate 0 0 = some op := by
   cases op <;>

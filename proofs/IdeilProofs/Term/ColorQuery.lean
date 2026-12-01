@@ -5,17 +5,18 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.Term.ColorQuery
 
 /-!
-# The terminal's colour answers
+# The color answers of the terminal
 
-Properties of `Ideil.Term.ColorQuery`, the strict reading of the terminal's answers to IDEiL's
-colour queries (the answers are untrusted input): an accepted answer names one of the 18 store
-entries and comes from a body of at most `maxBody` bytes. That an answer is never typed into the
-editor is a property of the input decoder's OSC arm (`Ideil.Term.Input`), not proved here.
+These are properties of `Ideil.Term.ColorQuery`. This module reads strictly the answers of the
+terminal to the color queries of IDEiL, because the answers are untrusted input. An accepted answer
+names one of the 18 store entries, and it comes from a body of at most `maxBody` bytes. An answer
+is never typed into the editor. This is a property of the OSC arm of the input decoder
+(`Ideil.Term.Input`), and it is not proved here.
 
 ## Main statements
 
-* `IdeilProofs.Term.ColorQuery.reply_color_bounds`: an accepted answer's entry is below
-  `entries` and its body at most `maxBody` bytes.
+* `IdeilProofs.Term.ColorQuery.reply_color_bounds`: the entry of an accepted answer is below
+  `entries`, and its body is at most `maxBody` bytes.
 -/
 
 namespace IdeilProofs.Term.ColorQuery
@@ -86,8 +87,9 @@ private theorem entry_lt (bs : List UInt8) (i : Nat) (r : List UInt8) (h : entry
     · simp at h
   · simp at h
 
-/-- An answer `reply` accepts names a store entry below `entries` (18: the foreground, the
-background and the 16 palette entries) and was read from a body of at most `maxBody` bytes. -/
+/-- An answer that `reply` accepts names a store entry below `entries`. There are 18 entries: the
+foreground, the background and the 16 palette entries. The answer was read from a body of at most
+`maxBody` bytes. -/
 theorem reply_color_bounds (body : List UInt8) (i : Nat) (w : UInt32)
     (h : reply body = .color i w) : i < entries ∧ body.length ≤ maxBody := by
   unfold reply at h
