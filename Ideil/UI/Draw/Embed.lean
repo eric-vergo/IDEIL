@@ -7,17 +7,24 @@ import Ideil.UI.PxFrame
 /-!
 # The theme designer's preview as an embedded frame
 
-In the GUI with pixel chrome the theme designer's preview is the scene composed by the app's own
-pipeline (`render` and `PxFrame.screen`) at the preview's size in points, resolved with the scene's
-own palette (`ThemePreview.Cache.shown`, filled by `ThemePreview.kick`). `designerEmbed` places it
-in the window frame (`PxFrame.screen`'s `embeds`): the preview rectangle in window points
-(`ThemeEditor.previewPt?`) and the host cell rectangle from the preview's first cell, so the cell's
-point and the preview's origin agree and no sliver of the host shows at its corner.
+In the GUI with pixel chrome, the preview of the theme designer is a scene that the pipeline of the
+app composes (`render` and `PxFrame.screen`). The scene has the size of the preview in points, and
+it is resolved with its own palette (`ThemePreview.Cache.shown`, filled by `ThemePreview.kick`).
 
-Resolving with the scene's palette, not the window's, keeps the backend's one palette per frame:
-a scene themed differently from the window (the other mode of a pair) is drawn in its own colours
-while every host pixel keeps the window's. The Pair view embeds two scenes, each resolved with its
-own mode's palette (`designerEmbeds`).
+`designerEmbed` puts the scene in the window frame (the `embeds` of `PxFrame.screen`). It gives two
+rectangles:
+
+* the preview rectangle in window points (`ThemeEditor.previewPt?`);
+* the host cell rectangle, from the first cell of the preview.
+
+Thus the point of the cell and the origin of the preview agree, and no sliver of the host shows at
+its corner.
+
+The scene is resolved with its own palette, not with the palette of the window. Thus the backend
+keeps one palette for each frame. A scene with a theme that is different from the window (the other
+mode of a pair) is drawn in its own colors. But each host pixel keeps the colors of the window. The
+Pair view embeds two scenes, and each is resolved with the palette of its own mode
+(`designerEmbeds`).
 
 ## References
 
@@ -29,10 +36,14 @@ namespace Ideil.UI.Draw
 
 open Ideil.Term ThemeEditor
 
-/-- The theme designer's embed: the visible scene's composed frame from the cache at the preview
-rectangle; `none` when the active tab is not the designer, outside the GUI with pixel chrome,
-while the preview is hidden, before the cache holds the composed scene, or at a reduced colour
-depth (`q`: the terminal rendition, drawn in the preview's cells). -/
+/-- The embed of the theme designer: the composed frame of the visible scene from the cache, at the
+preview rectangle. The result is `none` in these cases:
+
+* the active tab is not the designer;
+* the front end is not the GUI with pixel chrome;
+* the preview is hidden;
+* the cache does not hold the composed scene yet;
+* the color depth is reduced (`q`: the terminal rendition, drawn in the cells of the preview). -/
 def designerEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   if s.cur.kind != .themeEditor || s.frontEnd != .gui then none
   let c ← s.cur.themeEd.preview
@@ -43,9 +54,10 @@ def designerEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   return { x := p.x, y := p.y, w := p.w, h := p.h, col := rg.preview.x, row := rg.preview.y,
            frame := c.shown }
 
-/-- The Pair view's second embed: the scene in the other mode (`ThemeEditorState.other?`, resolved
-with that mode's own palette) at the second preview's corner, the first preview's size; `none`
-without the Pair view, outside the GUI with pixel chrome or before it is drawn. -/
+/-- The second embed of the Pair view: the scene in the other mode at the corner of the second
+preview. The scene is resolved with the palette of that mode (`ThemeEditorState.other?`), and it has
+the size of the first preview. The result is `none` without the Pair view, outside the GUI with
+pixel chrome, or before the scene is drawn. -/
 def otherEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   if s.cur.kind != .themeEditor || s.frontEnd != .gui then none
   let c ← s.cur.themeEd.preview
@@ -61,8 +73,8 @@ def otherEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   return { x := p.x, y := p.y, w := p0.w, h := p0.h, col := rg.other.x, row := rg.other.y,
            frame := o.shown }
 
-/-- The window frame's embeds of the theme designer: its preview, and in the Pair view the other
-mode's beside it. -/
+/-- The embeds of the theme designer in the window frame: its preview, and in the Pair view the
+preview of the other mode next to it. -/
 def designerEmbeds (s : State) (l : Layout := layout s) : Array Embed :=
   (designerEmbed s l).toArray ++ (otherEmbed s l).toArray
 

@@ -8,15 +8,20 @@ import Ideil.UI.PxTargets
 /-!
 # The window's frame
 
-`frame` is the whole window as one pure function of the state: the cells (`render`); with pixel
-chrome the composed frame (`PxFrame.screen`: tiles, cards, chrome at their points) with the theme
-designer's preview embedded in it (`designerEmbed`); and the tooltip once the pointer rested. The
-GUI shell draws exactly this (`IdeilGui.screenOf`), in its loop and in a live resize.
+`frame` is the full window as one pure function of the state. It has these parts:
 
-The GUI replays a frame into its stores (`c/ideil_gui_px.c`, `c/ideil_gui_tiles.c`): the op store
-starts at `opStore` ops and `textPool` bytes and grows to `PxFrame.opMax` ops, which a composed
-frame stays within (`PxFrame.screen`; `storeUse` counts a frame's entries); the tile store holds
-`tileStore` tiles.
+* the cells (`render`);
+* with pixel chrome, the composed frame (`PxFrame.screen`: tiles, cards, chrome at their points),
+  with the preview of the theme designer embedded in it (`designerEmbed`);
+* the tooltip, after the pointer rested.
+
+The GUI shell draws exactly this frame (`IdeilGui.screenOf`), in its loop and in a live resize.
+
+The GUI replays a frame into its stores (`c/ideil_gui_px.c`, `c/ideil_gui_tiles.c`):
+
+* The op store starts at `opStore` ops and `textPool` bytes. It grows to `PxFrame.opMax` ops, and a
+  composed frame stays in this limit (`PxFrame.screen`). `storeUse` counts the entries of a frame.
+* The tile store holds `tileStore` tiles.
 
 ## References
 
@@ -27,21 +32,21 @@ namespace Ideil.UI.Draw
 
 open Ideil.Term
 
-/-- The ops the GUI's op store holds before it first grows (`NOPS` in `c/ideil_gui_px.c`; it
-doubles as a frame needs, up to `PxFrame.opMax`). -/
+/-- The ops that the op store of the GUI holds before it grows for the first time (`NOPS` in
+`c/ideil_gui_px.c`). The store doubles when a frame must have more, up to `PxFrame.opMax`. -/
 def opStore : Nat := 4096
 
-/-- The bytes of text and image paths the op store's pool holds before it first grows, a
-terminating zero per string included (`NPOOL` in `c/ideil_gui_px.c`; it doubles as a frame
-needs, up to `PxFrame.poolMax`). -/
+/-- The bytes of text and image paths that the pool of the op store holds before it grows for the
+first time. This includes the zero at the end of each string (`NPOOL` in `c/ideil_gui_px.c`). The
+pool doubles when a frame must have more, up to `PxFrame.poolMax`. -/
 def textPool : Nat := 65536
 
 /-- The canvas tiles the GUI draws per frame (`NTILES` in `c/ideil_gui_tiles.c`). -/
 def tileStore : Nat := 64
 
-/-- The window's frame of `s` as the GUI shell draws it: the cells; with pixel chrome the composed
-frame with the designer's preview embedded, and the tooltip over everything once the pointer
-rested. -/
+/-- The frame of the window for `s`, as the GUI shell draws it. It has the cells and, with pixel
+chrome, the composed frame with the preview of the designer embedded. After the pointer rested, it
+also has the tooltip over all of the other parts. -/
 def frame (s : State) (l : Layout := layout s) : Screen :=
   let scr := render s s.cols s.rows
   if s.pxGeom.isNone then scr else
@@ -52,8 +57,8 @@ def frame (s : State) (l : Layout := layout s) : Screen :=
 /-- The entries a frame's ops take in the op store (`PxFrame.storeUse`). -/
 def storeUse (scr : Screen) : Nat := PxFrame.storeUse scr.chrome
 
-/-- The pool bytes a frame's ops take: each text op's, image op's and mask op's string with its
-terminating zero. -/
+/-- The pool bytes that the ops of a frame take: the string of each text op, image op and mask op,
+with the zero at its end. -/
 def poolBytes (scr : Screen) : Nat :=
   scr.chrome.foldl (init := 0) fun n op =>
     match (ChromeOp.unshift op).2.2 with
