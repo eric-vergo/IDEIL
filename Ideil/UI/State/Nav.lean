@@ -9,16 +9,20 @@ import Ideil.UI.Nav
 /-!
 # Navigation requests
 
-The vocabulary of engine-backed navigation: `NavKind` (hover, definition, completion, references,
-symbols, rename, goal hover, code actions, ...), `NavRequest` (what the reducer asks for, held in
-`State.navReq?`), `NavAnswer` (an answer queued by `State.applyEngineUpdate` and handled on the
-next tick) and the records they carry (`UIGoalTermHover`, `UICodeAction`, `CodeActionTrack`).
-`Ideil.UI.RunNav` issues and handles them; the engine bridge answers them.
+The vocabulary of the navigation that the engine answers:
+
+* `NavKind`: hover, definition, completion, references, symbols, rename, goal hover, code actions,
+  and other kinds;
+* `NavRequest`: what the reducer asks for, held in `State.navReq?`;
+* `NavAnswer`: an answer queued by `State.applyEngineUpdate` and handled on the next tick;
+* the records that they carry (`UIGoalTermHover`, `UICodeAction`, `CodeActionTrack`).
+
+`Ideil.UI.RunNav` issues and handles them, and the engine bridge answers them.
 
 ## Implementation notes
 
-The records mirror the engine's (`Ideil.Engine.GoalTermHover`, `Ideil.Engine.CodeAction`) without
-their `Lean.*` instances, so the UI core imports nothing of the Lean library.
+The records mirror those of the engine (`Ideil.Engine.GoalTermHover`, `Ideil.Engine.CodeAction`)
+without their `Lean.*` instances. Thus the UI core imports nothing of the Lean library.
 
 ## References
 
@@ -46,21 +50,21 @@ inductive NavKind where
   | rename (newName : String)
   /-- The file's constants for the Comparator audit (`EngineUpdate.audit`). -/
   | audit
-  /-- Hover for the span starting at `(line, col)` of `part` of goal `goalIdx` of the
-  infoview's goals (`NavRequest.pos` is their position); `jump`: Enter on a `const` span (go to
-  its definition instead of showing the box). -/
+  /-- A hover for the span that starts at `(line, col)` of `part` of goal `goalIdx` of the goals of
+  the infoview (`NavRequest.pos` is their position). `jump` means Enter on a `const` span: go to its
+  definition, and do not show the box. -/
   | goalHover (goalIdx : Nat) (part : UIGoalPart) (line col : Nat) (jump : Bool := false)
   /-- The code actions of buffer line `line` (`EngineUpdate.codeActions`). -/
   | codeActions (line : Nat)
-  /-- The definition location and full name of the identifier at the position, for
-  its hosted documentation page (`EngineUpdate.docs`, `Ideil/UI/RunDocs.lean`); `NavKind.tag` 9. -/
+  /-- The definition location and full name of the identifier at the position, for its hosted
+  documentation page (`EngineUpdate.docs`, `Ideil/UI/RunDocs.lean`). `NavKind.tag` 9. -/
   | docs
-  /-- Evaluate `text` (`#eval`, `#check`, …) after the file's last command
-  (`EngineUpdate.scratch`, `Ideil/UI/RunScratch.lean`); `NavKind.tag` 10. -/
+  /-- The evaluation of `text` (`#eval`, `#check`, …) after the last command of the file
+  (`EngineUpdate.scratch`, `Ideil/UI/RunScratch.lean`). `NavKind.tag` 10. -/
   | scratch (text : String)
 deriving Repr, BEq, Inhabited
 
-/-- Answer to `NavKind.goalHover`: `Ideil.Engine.GoalTermHover` without `Lean.*`. -/
+/-- The answer to `NavKind.goalHover`: `Ideil.Engine.GoalTermHover` without `Lean.*`. -/
 structure UIGoalTermHover where
   /-- `const`, `local`, `sort`, `literal` or `mvar`: the kind of the hovered span. -/
   kind : String
@@ -74,8 +78,8 @@ structure UIGoalTermHover where
   defOf? : Option UILocation := none
 deriving Repr, BEq, Inhabited
 
-/-- `Ideil.Engine.CodeAction` without `Lean.*`: edits on this document, sorted descending;
-`unavailable?` says why it cannot be applied (the quick pick greys it). -/
+/-- `Ideil.Engine.CodeAction` without `Lean.*`: edits on this document, sorted in descending order.
+`unavailable?` tells why the action cannot be applied (the quick pick shows it in gray). -/
 structure UICodeAction where
   /-- The title the quick pick shows. -/
   title : String
@@ -83,17 +87,17 @@ structure UICodeAction where
   kind? : Option String := none
   /-- The provider marked it as the preferred fix. -/
   isPreferred : Bool := false
-  /-- The edits, on this document only, in codepoints, non-overlapping, sorted descending by
-  start. -/
+  /-- The edits, only on this document, in codepoints. They do not overlap, and they are sorted in
+  descending order by start. -/
   edits : Array UITextEdit := #[]
-  /-- Why the action cannot be applied; `edits` is then empty. -/
+  /-- Why the action cannot be applied. `edits` is then empty. -/
   unavailable? : Option String := none
-  /-- `Try exact? here`: choosing it asks the engine for the code actions at this position
-  (where it runs `exact?`) instead of applying an edit. -/
+  /-- `Try exact? here`: when the user chooses it, it asks the engine for the code actions at this
+  position (where the engine runs `exact?`), and it does not apply an edit. -/
   runAt? : Option Pos := none
 deriving Repr, BEq, Inhabited
 
-/-- The reducer's bookkeeping for the automatic code-action requests of one document
+/-- The records of the reducer for the automatic code-action requests of one document
 (`Ideil.UI.codeActionsKick`). -/
 structure CodeActionTrack where
   /-- The (line, edit generation) the cursor rests on and when it is due, in ms
@@ -109,11 +113,11 @@ structure CodeActionTrack where
   point? : Option Pos := none
 deriving Repr, BEq, Inhabited
 
-/-- The reducer's latest navigation request. The bridge sees it in `Hooks.poll` (it gets the
-`State`) and starts it once (its `id` is new) when the engine holds the current text;
-completion waits 150 ms after the request first appeared. -/
+/-- The latest navigation request of the reducer. The bridge sees it in `Hooks.poll` (it gets the
+`State`). It starts the request one time (its `id` is new) when the engine holds the current text. A
+completion waits 150 ms after the request first came into view. -/
 structure NavRequest where
-  /-- The request id, increasing; an answer carries it, and a stale one is dropped. -/
+  /-- The request id, which increases. An answer carries it, and a stale answer is dropped. -/
   id : Nat
   /-- What is asked. -/
   kind : NavKind
@@ -121,16 +125,16 @@ structure NavRequest where
   pos : Pos
   /-- The document asked about. -/
   path : System.FilePath
-  /-- Not asked for by a key (auto completion, mouse hover): no "not available" message. -/
+  /-- Not asked for by a key (automatic completion, mouse hover): no "not available" message. -/
   auto : Bool := false
   /-- A code-action request for the empty range at `pos` (not the whole line):
   the engine runs `exact?` on a `sorry` there. -/
   point : Bool := false
 deriving Repr, BEq, Inhabited
 
-/-- An answer, queued by `applyEngineUpdate` and handled on the next `.tick` (the reducer
-needs to emit commands, e.g. `Cmd.openFile`, which `applyEngineUpdate` cannot). Each carries
-the id of the `NavRequest` it answers. -/
+/-- An answer, queued by `applyEngineUpdate` and handled on the next `.tick`. The reducer must emit
+commands (for example `Cmd.openFile`), which `applyEngineUpdate` cannot do. Each answer carries the
+id of the `NavRequest` that it answers. -/
 inductive NavAnswer where
   /-- The hover box at the position (`none`: nothing there). -/
   | hover (id : Nat) (h : Option UIHover)
@@ -149,8 +153,8 @@ inductive NavAnswer where
   | goalHover (id : Nat) (h : Option UIGoalTermHover)
   /-- The code actions of the line or position. -/
   | codeActions (id : Nat) (cas : Array UICodeAction)
-  /-- Where the identifier is defined (`none`: no definition) and its full name
-  (`""`: no hover signature). -/
+  /-- Where the identifier is defined (`none` means no definition), and its full name (`""` means no
+  hover signature). -/
   | docs (id : Nat) (loc? : Option UILocation) (name : String)
   /-- The messages of the scratch commands (positions in the scratch text). -/
   | scratch (id : Nat) (diags : Array Diag)

@@ -8,19 +8,23 @@ import Ideil.UI.State.Access
 /-!
 # Math preview state
 
-The math preview's view of the active tab: whether it applies (`mathActive`), which spans the
-caret, the selection and the diagnostics reveal, the formulas LeAnTeX lays out (`texDrawn?`,
-`mathShown?`) and their errors, and the display map (`lineMap`, `viewRows`, `editorCellOff?`,
-`mathBlockAt?`, `displaySpan?`) that turns buffer lines into screen rows when display math takes
-rows of its own.
+The view of the math preview on the active tab:
+
+* if it applies (`mathActive`);
+* which spans the caret, the selection and the diagnostics reveal;
+* the formulas that LeAnTeX lays out (`texDrawn?`, `mathShown?`) and their errors;
+* the display map (`lineMap`, `viewRows`, `editorCellOff?`, `mathBlockAt?`, `displaySpan?`). The
+  display map changes buffer lines into screen rows when display math takes its own rows.
 
 ## Implementation notes
 
-In the GUI a formula LeAnTeX draws takes the cells and rows of its laid-out size at once, in the
-frame that first shows it. A span LeAnTeX rejects (KaTeX rejects it with the same message) shows
-its source; in the terminal, and in the GUI for an inline formula too tall for its row at 1×, a
-concealed span shows a Unicode approximation (`placeholderCells` wide, one block row for display
-math).
+In the GUI, a formula that LeAnTeX draws takes the cells and rows of its laid-out size immediately,
+in the frame that first shows it. A span that LeAnTeX rejects shows its source (KaTeX rejects it
+with the same message). In two cases a concealed span shows a Unicode approximation
+(`placeholderCells` wide, one block row for display math):
+
+* in the terminal;
+* in the GUI, for an inline formula that is too tall for its row at 1×.
 
 ## References
 
@@ -35,7 +39,7 @@ open Ideil.Core
 
 namespace State
 
-/-- The math preview applies to the active tab: the setting is on and the tab is a text tab of a
+/-- The math preview applies to the active tab: the setting is on, and the tab is a text tab of a
 language with math (Lean, Markdown). -/
 def mathActive (s : State) : Bool :=
   s.mathPreview && s.cur.kind == .text && Ideil.Lang.MathScan.DocLang.ofLang s.cur.lang != .none
@@ -48,14 +52,14 @@ def mathTouch (s : State) : Array (Pos × Pos) :=
   | some m => ds.push m
   | none => ds
 
-/-- Whether span `sp` shows its source (`spanRevealed` with the active tab's caret, selection,
-diagnostics, find match and horizontal scroll). -/
+/-- Span `sp` shows its source (`spanRevealed` with the caret, selection, diagnostics, find match
+and horizontal scroll of the active tab). -/
 def revealed (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Bool :=
   spanRevealed sp s.buf.cur s.selection? s.mathTouch s.scrollCol
 
-/-- KaTeX's message as the hover and the block row show it: `KaTeX: ` once (KaTeX's own messages
-start with `KaTeX parse error: `); IDEiL's own (a formula too large to draw,
-`TexMath.tooLarge`, which starts with `IDEiL: `) as it is. -/
+/-- The message of KaTeX as the hover and the block row show it. A message of KaTeX gets `KaTeX: `
+one time (the messages of KaTeX itself start with `KaTeX parse error: `). A message of IDEiL itself
+(a formula too large to draw, `TexMath.tooLarge`, which starts with `IDEiL: `) shows as it is. -/
 def mathErrorText (e : String) : String :=
   if e.startsWith "IDEiL: " then e else
   let e := (e.dropPrefix? "KaTeX parse error: ").map (·.toString) |>.getD e
@@ -64,8 +68,8 @@ def mathErrorText (e : String) : String :=
 
 /-! ### Formulas LeAnTeX lays out -/
 
-/-- At most this many formulas are kept laid out (`texCache`); past it only the ones this frame
-needs are kept. -/
+/-- At most this many formulas are kept laid out (`texCache`). Past this limit, only the formulas
+that this frame must have are kept. -/
 def texKeep : Nat := 4096
 
 /-- LeAnTeX draws formulas: the GUI, with pixel geometry (the terminal shows the
@@ -76,7 +80,7 @@ def mathLeanOn (s : State) : Bool := s.pxGeom.isSome
 `font-size: 1.21em`). -/
 def mathEm (s : State) : Nat := (s.pxGeom.map (·.fontPt)).getD 12 * 121
 
-/-- The backing scale, percent. -/
+/-- The backing scale, in percent. -/
 def mathDpi (s : State) : Nat := (s.pxGeom.map (·.dpi)).getD 100
 
 /-- Formula `tex` as LeAnTeX lays it out: from `texCache`, else laid out now (with the measured
@@ -85,8 +89,8 @@ def texLook (s : State) (tex : String) (display : Bool) : TexMath.Entry :=
   (s.texCache[TexMath.key tex display]?).getD
     (TexMath.layout tex display s.texAdv s.texMacros.defs)
 
-/-- The layout of formula `tex` in the GUI, when LeAnTeX lays it out (a glyph its faces lack at
-the advance of the font that draws it). -/
+/-- The layout of formula `tex` in the GUI, when LeAnTeX lays it out. A glyph that the faces of
+LeAnTeX do not have gets the advance of the font that draws it. -/
 def texDrawn? (s : State) (tex : String) (display : Bool) : Option TexMath.Laid :=
   if !s.mathLeanOn then none else
   match s.texLook tex display with
@@ -101,8 +105,8 @@ def texError? (s : State) (tex : String) (display : Bool) : Option String :=
   | .error m => some m
   | .ok _ => none
 
-/-- The em a formula is drawn at: the editor's; an inline formula taller than its row and a
-quarter row above and below is scaled down to fit them. -/
+/-- The em that a formula is drawn at: that of the editor. An inline formula taller than its row and
+a quarter row above and below is scaled down to fit them. -/
 def texEmFor (s : State) (l : TexMath.Laid) (display : Bool) : Nat :=
   let em := s.mathEm
   match s.pxGeom with
@@ -112,18 +116,18 @@ def texEmFor (s : State) (l : TexMath.Laid) (display : Bool) : Nat :=
     if display || ext ≤ band || ext == 0 then em else max 1 (em * band / ext)
   | none => em
 
-/-- An inline formula `h` points high that would have to shrink below 70 % to fit its row (it is
-fitted into the row and a quarter row above and below, `texEmFor`) on a 1× display: too small to
-read there (a fraction is 6 pixels high), so the span keeps the Unicode approximation. At 2× the
-shrunk formula stays readable and is drawn. -/
+/-- An inline formula `h` points high that must shrink below 70 % to fit its row on a 1× screen. It
+is fitted into the row and a quarter row above and below (`texEmFor`). On a 1× screen, such a
+formula is too small to read (a fraction is 6 pixels high), so the span keeps the Unicode
+approximation. At 2×, the shrunk formula stays readable and is drawn. -/
 def mathTooTall (s : State) (sp : Ideil.Lang.MathScan.MathSpan) (h : Nat) : Bool :=
   match s.pxGeom with
   | some g => !sp.display && g.dpi < 200 && h * 100 * 14 > g.cellH * 30
   | none => false
 
-/-- How span `sp` is drawn in the GUI: LeAnTeX's layout and the em (hundredths of a point) it is
-drawn at; `none` (the approximation, or the source) for a formula LeAnTeX rejects and for an
-inline formula too tall for its row at 1× (`mathTooTall`). -/
+/-- How span `sp` is drawn in the GUI: the layout of LeAnTeX and the em (hundredths of a point) that
+it is drawn at. The value is `none` (the approximation, or the source) for a formula that LeAnTeX
+rejects, and for an inline formula too tall for its row at 1× (`mathTooTall`). -/
 def mathShown? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option (TexMath.Laid × Nat) := do
   let l ← s.texDrawn? sp.tex sp.display
   if s.mathTooTall sp ((l.extent s.mathEm + 99) / 100) then none
@@ -137,9 +141,10 @@ def mathError? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option String :
 /-- Cells of `cellW` (points × 100) that `w` hundredths of a point take (at least 1). -/
 def cellsOfPt100 (w cellW : Nat) : Nat := max 1 ((w + cellW - 1) / max cellW 1)
 
-/-- The most rows a formula takes: the editor's block rows of a display formula, and a formula's
-rows in a pane (the Markdown preview, the infoview); a taller one is cut at them (`cutRows`), as a
-wide one is cut at the pane, so a pane's rows stay bounded whatever a formula's height. -/
+/-- The most rows that a formula takes. This applies to the block rows of a display formula in the
+editor, and to the rows of a formula in a pane (the Markdown preview, the infoview). A taller
+formula is cut at this limit (`cutRows`), as a wide formula is cut at the pane. Thus the rows of a
+pane stay bounded, whatever the height of a formula. -/
 def mathRowsMax : Nat := 200
 
 /-- `clip` (cells) cut to the rows `[y, y + h)`: what a formula taller than its rows is drawn
@@ -157,8 +162,8 @@ def mathCells (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   | some (l, em), some g => cellsOfPt100 (l.widthAt em) g.cellW
   | _, _ => placeholderCells sp
 
-/-- The block rows a display span takes below its line: the height LeAnTeX laid it out at, else
-one. -/
+/-- The block rows that a display span takes below its line: the height that LeAnTeX laid it out at,
+else one. -/
 def mathBlockRows (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Nat :=
   match s.mathShown? sp, s.pxGeom with
   | some (l, em), some g => min mathRowsMax (cellsOfPt100 (l.extent em) g.cellH)
@@ -172,17 +177,19 @@ def mathSized? (s : State) (sp : Ideil.Lang.MathScan.MathSpan) : Option TexMath.
 def texSized? (s : State) (tex : String) (display : Bool) : Option TexMath.Sized :=
   (s.texDrawn? tex display).map fun l => l.sizedAt (s.texEmFor l display) s.mathDpi
 
-/-- The cells after which formula `z` may break in a pane of cells `cellW` wide (points × 100): its
-`breaks`, each in the cell it falls in (a piece ending there may reach into the next cell, which
-is the end of its row). -/
+/-- The cells after which formula `z` can break in a pane of cells `cellW` wide (points × 100).
+These are its `breaks`, each in the cell that it falls in. A piece that ends there can reach into
+the next cell, which is the end of its row. -/
 def breakCells (z : TexMath.Sized) (cellW : Nat) : Array Nat :=
   z.breaks.map (· / max cellW 1)
 
-/-- The drawing of a formula in a pane of cells (the Markdown preview, the infoview's messages):
-`none` with the math preview off; else, in the GUI, the formula's key, cells, rows and the cells
-after which it may break (`breakCells`) as LeAnTeX lays it out, or `failed` with LeAnTeX's message
-for one it rejects; `pending` in the terminal (the caller shows the source or its
-approximation). -/
+/-- How a formula is drawn in a pane of cells (the Markdown preview, the messages of the infoview):
+
+* `none` when the math preview is off;
+* in the GUI, the key, cells and rows of the formula, and the cells after which it can break
+  (`breakCells`), as LeAnTeX lays it out. For a formula that LeAnTeX rejects, `failed` with the
+  message of LeAnTeX;
+* `pending` in the terminal (the caller shows the source or its approximation). -/
 def mathLook? (s : State) : Option Infoview.MathLook :=
   if !s.mathPreview then none else some fun tex display =>
     match s.pxGeom with
@@ -196,8 +203,9 @@ def mathLook? (s : State) : Option Infoview.MathLook :=
           (min mathRowsMax (cellsOfPt100 (l.extent em) g.cellH)) br
       | .error e => .failed e
 
-/-- A fingerprint of what `mathLook?` answers: the geometry and the generation of the formulas'
-layouts (`mathGen`); a pane laid out with formulas is laid out again when it changes. -/
+/-- A fingerprint of what `mathLook?` answers: the geometry and the generation of the layouts of the
+formulas (`mathGen`). A pane laid out with formulas is laid out again when the fingerprint changes.
+-/
 def mathSig (s : State) : UInt64 :=
   let g := s.pxGeom.getD { winW := 0, winH := 0, cellW := 0, cellH := 0 }
   mixHash (hash s.mathGen)
@@ -211,14 +219,19 @@ def texDraw (s : State) (z : TexMath.Sized) (x y w h place : Nat)
     ops := z.ops, masks := z.masks, color := s.theme.editor.fg, wants := z.missing }
 
 /-- `scr` with the formulas of one row of a pane of cells (its `math` and `mathBlock` spans,
-`Markdown.LB.math`, `Infoview.messageLines`): the row on screen row `y`, its cell 0 at column `x0`,
-`w` cells wide, cut at `clip`; each drawn once, by LeAnTeX over its no-break spaces. An inline
-formula broken over rows draws on each row the piece between its breaks
-(`TexMath.Sized.piece`; the span's `col` is the piece's first cell in the formula), flush left;
-a formula wider than what the row shows of it starts at its first cell (flush left), cut at the
-row's end and at `clip`. With `above` > 0 the row is that many rows above screen row `y`, out of
-the pane (`mathOverAbove`): only its display formulas are drawn, from row `y` on, placed in their
-whole block (`FormulaDraw.above`). -/
+`Markdown.LB.math`, `Infoview.messageLines`). The row is on screen row `y`, its cell 0 is at column
+`x0`, it is `w` cells wide, and it is cut at `clip`. LeAnTeX draws each formula one time, over its
+no-break spaces:
+
+* An inline formula broken over rows draws, on each row, the piece between its breaks
+  (`TexMath.Sized.piece`), flush left. The `col` of the span is the first cell of the piece in the
+  formula.
+* A formula wider than what the row shows of it starts at its first cell (flush left). It is cut at
+  the end of the row and at `clip`.
+
+With `above` > 0, the row is that many rows above screen row `y`, out of the pane (`mathOverAbove`).
+Then only its display formulas are drawn, from row `y` on, put in their full block
+(`FormulaDraw.above`). -/
 def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat × SpanRef))
     (x0 y w : Nat) (clip : Option (Nat × Nat × Nat × Nat)) (above : Nat := 0) :
     Ideil.Term.Screen := Id.run do
@@ -260,14 +273,15 @@ def mathOverRow (s : State) (scr : Ideil.Term.Screen) (spans : Array (Nat × Nat
         | none => pure ()
   return scr
 
-/-- `scr` with the display formulas of a pane of cells whose head row lies above its first shown
-row but whose block reaches into the view: the rows `first - k` for `k` from 1 to
-`mathRowsMax - 1`, not below row `lowest` (a pane's own rows start there), each by
-`mathOverRow` with `above := k`, its spans `spansAt` (the pane's spans by row), the first shown
-row on screen row `y` and cut at `clip`. A block's span sits on its head row only (`mathBlock`,
-`line` its rows), so without this a formula vanishes once its head row scrolls out though its
-lower rows are still shown. At most `mathRowsMax - 1` rows are looked at, whatever the pane's
-length. -/
+/-- `scr` with the display formulas of a pane of cells whose head row is above its first shown row,
+but whose block reaches into the view. These are the rows `first - k` for `k` from 1 to
+`mathRowsMax - 1`, not below row `lowest` (the rows of the pane itself start there). Each row is
+drawn by `mathOverRow` with `above := k` and its spans `spansAt` (the spans of the pane by row). The
+first shown row is on screen row `y`, and the rows are cut at `clip`.
+
+The span of a block is only on its head row (`mathBlock`, `line` its rows). Without this function, a
+formula goes from view when its head row scrolls out, although its lower rows are still shown. At
+most `mathRowsMax - 1` rows are examined, whatever the length of the pane. -/
 def mathOverAbove (s : State) (scr : Ideil.Term.Screen)
     (spansAt : Nat → Array (Nat × Nat × SpanRef)) (first lowest x0 y w : Nat)
     (clip : Option (Nat × Nat × Nat × Nat)) : Ideil.Term.Screen := Id.run do
@@ -281,18 +295,18 @@ def mathOverAbove (s : State) (scr : Ideil.Term.Screen)
 
 /-! ### Advances of other fonts' glyphs -/
 
-/-- The characters of the formulas of frame `scr` whose advance in the font that draws them is
-still to be measured (`FormulaDraw.wants`), once each, in order of first want (a set of those seen
-keeps it linear in the wants). -/
+/-- The characters of the formulas of frame `scr` whose advance in the font that draws them is not
+measured yet (`FormulaDraw.wants`). Each comes one time, in the order of the first want. A set of
+the characters seen keeps this linear in the wants. -/
 def texWants (s : State) (scr : Ideil.Term.Screen) : Array (String × Char) :=
   (scr.formulas.foldl (init := (#[], ({} : Std.HashSet (String × Char)))) fun acc d =>
     d.wants.foldl (init := acc) fun (out, seen) k =>
       if s.texAdv.contains k || seen.contains k then (out, seen)
       else (out.push k, seen.insert k)).1
 
-/-- `s` with the advances `got` measured (`texAdv`): the formulas laid out without one of them
-are laid out again (dropped from `texCache`; the panes' and the hover's layouts follow
-`mathGen`). The caller prepares the frame again. -/
+/-- `s` with the advances `got` measured (`texAdv`). The formulas laid out without one of them are
+laid out again: they are dropped from `texCache`, and the layouts of the panes and of the hover
+follow `mathGen`. The caller prepares the frame again. -/
 def texMeasured (s : State) (got : Array ((String × Char) × Option Nat)) : State :=
   if got.isEmpty then s else
   let adv := got.foldl (fun m (k, v) => m.insert k v) s.texAdv
@@ -303,10 +317,10 @@ def texMeasured (s : State) (got : Array ((String × Char) × Option Nat)) : Sta
 
 /-! ### The display map -/
 
-/-- The display map of buffer line `line` shown from buffer column `origin`: the identity unless
-the math preview is active and the line ends spans. A span LeAnTeX rejects shows its source; a
-drawn one takes the cells of its laid-out width. `also` is revealed too (a vertical move landing in
-it). With the render limit off for the editor a long line is the windowed identity
+/-- The display map of buffer line `line`, shown from buffer column `origin`. It is the identity
+unless the math preview is active and the line ends spans. A span that LeAnTeX rejects shows its
+source. A drawn span takes the cells of its laid-out width. `also` is also revealed (a vertical move
+that lands in it). With the render limit off for the editor, a long line is the windowed identity
 (`LineMap.identityAll`). -/
 def lineMapAt (s : State) (line origin : Nat) (also : Option Ideil.Lang.MathScan.MathSpan := none) :
     LineMap :=
@@ -323,10 +337,10 @@ def lineMapAt (s : State) (line origin : Nat) (also : Option Ideil.Lang.MathScan
   LineMap.build line text spans origin (fun sp => spanRevealed sp cur sel touch origin ||
     (s.mathError? sp).isSome || also == some sp) s.mathCells
 
-/-- The display map of buffer line `line` at the editor's horizontal scroll. -/
+/-- The display map of buffer line `line` at the horizontal scroll of the editor. -/
 def lineMap (s : State) (line : Nat) : LineMap := s.lineMapAt line s.scrollCol
 
-/-- Block rows below line `l` (display math ending on it; 0 with the preview off). -/
+/-- The block rows below line `l` (display math that ends on it, 0 when the preview is off). -/
 def mathExtraRows (s : State) (l : Nat) : Nat :=
   if !s.mathActive then 0 else
   ((s.cur.math.on l).filter (·.display)).foldl (fun n sp => n + s.mathBlockRows sp) 0
@@ -336,9 +350,10 @@ def viewRows (s : State) (h : Nat) : ViewRows :=
   if !s.mathActive then ViewRows.build s.scrollLine h s.buf.lineCount
   else ViewRows.build s.scrollLine h s.buf.lineCount s.mathExtraRows
 
-/-- The cell of buffer position `p` in a text area of `h` rows, as offsets `(cells right of the
-area's left edge, row)`, when its line is on screen and `p` is not left of the horizontal scroll
-(the caller checks the width). The one mapping behind the cursor, `cellOf`, popups and menus. -/
+/-- The cell of buffer position `p` in a text area of `h` rows, as offsets
+`(cells right of the left edge of the area, row)`. It is given when the line is on screen and `p` is
+not left of the horizontal scroll (the caller checks the width). This is the one mapping behind the
+cursor, `cellOf`, popups and menus. -/
 def editorCellOff? (s : State) (h : Nat) (p : Pos) : Option (Nat × Nat) :=
   if p.col < s.scrollCol then none else
   if !s.mathActive then
@@ -347,8 +362,8 @@ def editorCellOff? (s : State) (h : Nat) (p : Pos) : Option (Nat × Nat) :=
   else
   (s.viewRows h).rowOf? p.line |>.map fun r => ((s.lineMap p.line).toDisplay p.col, r)
 
-/-- Block row `k` (from 1) below line `l`: the display span it shows and the row inside that span's
-block (from 0). -/
+/-- Block row `k` (from 1) below line `l`: the display span that it shows, and the row in the block
+of that span (from 0). -/
 def mathBlockAt? (s : State) (l k : Nat) : Option (Ideil.Lang.MathScan.MathSpan × Nat) := Id.run do
   let mut acc := 0
   for sp in (s.cur.math.on l).filter (·.display) do
