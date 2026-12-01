@@ -467,6 +467,39 @@ docstring (the `#doc` title stands for it). The manual's ordinary Lean files (`M
 (a separate Lake package, built by `scripts/docs-build.sh`, whose own build fails on a missing
 docstring of the markup it defines).
 
+### The language of the manual
+
+The manual's prose is written in ASD-STE100 Simplified Technical English (STE), the controlled
+language that the ASD Simplified Technical English Maintenance Group publishes. It keeps sentences
+short and the vocabulary small, so the text is easier to read for people whose first language is
+not English and easier to translate. It must never make a statement less exact. The main rules:
+
+- At most 25 words in a descriptive sentence and 20 in an instruction. A code span, a role such as
+  `{kbd}[…]` or `{ref …}[…]`, a path and a hyphenated word each count as one word. Each item of a
+  list counts as its own sentence.
+- Instructions in the imperative, one instruction per sentence, a condition first ("If the project
+  uses Mathlib, run …"), and the result in a separate sentence after the step.
+- Active voice where the actor is known ("IDEiL restarts the engine"), simple tenses only, no
+  phrasal verbs ("set up", "point at"), no "should", "would", "could", "may" or "might", no Latin
+  abbreviations ("e.g.", "i.e.", "etc.", "via"), and no "-ing" verb forms.
+- Articles and "that" are not left out. A semicolon only separates list items; a colon only
+  introduces a list, an example or an explanation, at most once in a sentence.
+- One topic per paragraph, at most six sentences.
+- American spelling ("color", "license", "behavior") in prose.
+
+Technical names are used as they are, without STE approval, and are never reworded: Lean
+identifiers, declarations and modules; files, folders, paths and URLs; commands, command lines and
+environment variables; UI labels, menu and command names, setting names and the messages IDEiL
+shows; keys; mathematical and logical terms (theorem, lemma, proof, axiom, type, goal); Lean and
+IDEiL terms (elaborator, kernel, tactic, docstring, toolchain, engine, worker, infoview); format
+names; and names of products, projects and people. A label or message keeps the product's spelling
+("Dark Theme (16 Colours)"), and so do identifiers and file names (`Licences.lean`).
+
+STE never overrides meaning. A rewrite keeps every fact, number and condition, and the status words
+of `docs/proved/VOCABULARY.md` ("proved", "checked", "accepted", "tested") keep their exact sense.
+Where the STE form would lose precision, the precise wording stays. Code blocks, generated pages
+(edit the generator instead) and licence texts are not rewritten.
+
 ## Checklist for bringing one file under the gate
 
 1. `bash scripts/style-check.sh --fix-safe <file>` (header, whitespace); never on a generated file.

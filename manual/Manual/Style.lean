@@ -6,16 +6,51 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # The manual's stylesheet
 
-Added to every page after Verso's own (`Config.extraCss`, `Main.lean`). It only styles the
-elements of `Manual.Meta` (key caps, menu paths, commands, the landing banner, cards, callouts),
-the API reference's source locations (`Manual.ApiMeta`), the build footer and the header logo;
-the page itself keeps the Manual genre's look, including its light and dark themes. Colours are
-variables with light values on `:root` and dark values under the two triggers Verso's dark theme
-uses (`html[data-theme="dark"]`, and `prefers-color-scheme: dark` without `data-theme="light"`), so
-the Light / Dark / Auto switch at the foot of the table of contents drives these too.
+The manual adds this stylesheet to each page after the stylesheet of Verso (`Config.extraCss`,
+`Main.lean`). It styles only these elements:
 
-The brand colours come from the logo (`IdeilArt.Brand`, drawn by PILean): a teal-to-navy tile with
-a gold turnstile.
+* the elements of `Manual.Meta` (key caps, menu paths, commands, the landing banner, cards,
+  callouts)
+* the source locations of the API reference (`Manual.ApiMeta`)
+* the build footer and the header logo.
+
+The page itself keeps the look of the Manual genre, with its light and dark themes. Colors are
+variables. Their light values are on `:root`. Their dark values are under the two triggers that the
+dark theme of Verso uses (`html[data-theme="dark"]`, and `prefers-color-scheme: dark` without
+`data-theme="light"`). Thus the Light / Dark / Auto switch at the foot of the table of contents
+also controls these colors.
+
+The brand colors come from the logo (`IdeilArt.Brand`, drawn by PILean): a tile from teal to navy
+with a gold turnstile.
+
+## The manual's language
+
+The prose of the manual uses ASD-STE100 Simplified Technical English, the controlled language of
+the ASD Simplified Technical English Maintenance Group. The front page of the manual
+(`Manual.lean`, the paragraph *The language of this manual*) tells the reader this.
+`docs/STYLE.md`, section "The language of the manual", gives the rules for authors. In short:
+
+* Descriptive sentences have at most 25 words, and instructions have at most 20 words.
+* Instructions are in the imperative, with one instruction in each sentence.
+* The text uses the active voice, the simple tenses and the approved words in their approved
+  meaning. It does not use phrasal verbs, and it does not leave out articles.
+* A paragraph has one topic and at most six sentences.
+* The text uses American spelling.
+
+These are technical names, which the text can use without approval and which do not change:
+
+* Lean identifiers, declarations, namespaces and modules
+* files, folders, paths and URLs
+* commands, command lines and environment variables
+* UI labels, menu names, command names, setting names, and messages that the product shows
+* keys and key combinations
+* mathematical and logical terms (theorem, lemma, proof, axiom, type, goal)
+* the terms of Lean and of IDEiL (elaborator, kernel, tactic, docstring, toolchain, engine,
+  worker, infoview)
+* format names and the names of products, projects and people.
+
+A UI label or a message keeps the spelling that the product shows. For example, the menu item
+"Dark Theme (16 Colours)" keeps its British spelling.
 -/
 
 namespace IdeilManual
