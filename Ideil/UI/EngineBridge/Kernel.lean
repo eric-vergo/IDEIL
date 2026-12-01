@@ -124,9 +124,9 @@ def demoteDependentSorry (ds : Engine.DeclStatuses) (diags : Array Engine.Diagno
         !diags.any (fun g => g.tag? == some .hasSorry && within d.range g.range.start)
       then { d with status := .ok } else d }
 
-/-- Engine statuses → the UI mirror. It has the line texts that they were computed for, the text
-generation that the engine held when it was asked (`gen?`, `UIDeclStatuses.gen?`), and the engine
-run that it was asked in (`run?`, `UIDeclStatuses.run?`). -/
+/-- Engine statuses → the UI mirror. It has the line texts that they were computed for. It also has
+the text generation that the engine held when it was asked (`gen?`, `UIDeclStatuses.gen?`), and the
+engine run of the request (`run?`, `UIDeclStatuses.run?`). -/
 def uiDeclStatusesOf (ds : Engine.DeclStatuses) (lines : Array String)
     (gen? : Option Nat := none) (run? : Option Nat := none) : UIDeclStatuses where
   decls := ds.decls.map fun d => {

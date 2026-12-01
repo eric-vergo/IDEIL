@@ -11,21 +11,22 @@ import Ideil.UI.State.Engine
 
 The goals request of the infoview. `goalsStep` takes a new answer, and asks again after the key
 (position, op epoch, width) moved, on the schedule of `GoalsPace`. `pollGoals` runs it on each tick
-of the UI thread (`Hooks.pollGoals`). Thus a cursor move is asked for in its own frame, and an
-answer is shown in the first frame after it lands, not at the next engine poll. `poll` runs the same
-step with the status that it read immediately before.
+of the UI thread (`Hooks.pollGoals`). Thus a cursor move is asked for in its own frame. An answer
+shows in the first frame after it lands, not at the next engine poll. `poll` runs the same step with
+the status that it read immediately before.
 
 ## Implementation notes
 
 `pollGoals` reads no engine. Only `poll` reads the status of the engine, because the read takes the
 one-shot note of the supervised engine. `pollGoals` decides from what the last `poll` saw
-(`Local.elaborating`, `Local.progressAt`, `Local.shownError`) and from the refs that change between
-polls (an op in flight, an unsent edit, a tab switch). Thus it never asks when `poll` would not.
+(`Local.elaborating`, `Local.progressAt`, `Local.shownError`). It also uses the refs that change
+between polls (an op in flight, an unsent edit, a tab switch). Thus it never asks when `poll` would
+not.
 
 When the engine elaborates, these rules apply:
 
-* The goals of a position that it passed (`goalsReached`: its progress line is below the line of the
-  position) are asked for and shown immediately, as the infoview of Lean shows them in VS Code.
+* The goals of a position that it passed are asked for and shown immediately, as the infoview of
+  Lean shows them in VS Code. Such a position is above the progress line (`goalsReached`).
 * At a position not reached yet, the infoview shows `waitingGoalsNote` instead of the goals that it
   had. These goals belong to text that the check did not reach again. The position is asked for when
   the progress passes it.

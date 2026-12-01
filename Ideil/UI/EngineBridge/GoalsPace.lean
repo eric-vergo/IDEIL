@@ -10,13 +10,13 @@ import Ideil.Core.Buffer
 The pure rule that decides when the engine bridge asks the engine for the goals at a new cursor
 position (`EngineBridge.goalsStep`). A position that the cursor reaches from rest is asked for
 immediately. The cursor can continue to move: a held arrow key, a burst of clicks, or a drag of the
-edge of the infoview that changes its width. Then the request waits until the cursor rested for
+infoview edge that changes its width. Then the request waits until the cursor rested for
 `goalsRestMs`, and only the position that it rests at is asked for. The bridge keeps at most one
 request in flight. Thus a newer position replaces one that was not asked yet, and requests never
 wait in a queue behind each other.
 
-The key is what a request is asked for: the position, the op epoch (an edit, a restart, a tab
-switch) and the text width of the infoview (`Local.goalsKey`).
+The key is what a request is asked for (`Local.goalsKey`). It is the position, the op epoch (an
+edit, a restart, a tab switch) and the text width of the infoview.
 
 ## Implementation notes
 

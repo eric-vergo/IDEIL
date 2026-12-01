@@ -299,9 +299,14 @@ def pollBuild (br : Bridge) (s : State) (loc : Local) : IO (Local × Option Buil
   let d ← buildData s r snap
   return ({ loc with buildSent := some key }, some d, firstDone)
 
-/-- The blueprint mirror (`EngineUpdate.blueprint`): the detection, one time for each workspace root
-(`Workspace.blueprint?`), the URL and life of the serve run, the blueprint run of the build slot,
-and if the site exists. It is sent when anything changed. -/
+/-- The blueprint mirror (`EngineUpdate.blueprint`):
+
+* the detection, one time for each workspace root (`Workspace.blueprint?`);
+* the URL and life of the serve run;
+* the blueprint run of the build slot;
+* if the site exists.
+
+The mirror is sent when anything changed. -/
 def pollBlueprint (br : Bridge) (s : State) (loc : Local) : IO (Local × Option BlueprintUpdate) :=
   do
   let mut loc := loc

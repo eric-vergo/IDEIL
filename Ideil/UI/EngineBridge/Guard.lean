@@ -25,13 +25,14 @@ gone.
 guard first:
 
 * `openDoc`, `update`, `restart`, `closeDoc` and `shutdown` drop the statements of the documents
-  that they touch before the engine sees the call, and they move the serial number of the guard;
-* `Guard.say` records a statement only for the document that the engine is pointed at, and only when
-  the serial is still the serial that the bridge read before it examined the status of the engine.
+  that they touch. They do this before the engine sees the call, and they move the serial number of
+  the guard;
+* `Guard.say` records a statement only for the document that the engine is pointed at. The serial
+  must also be the serial that the bridge read before it examined the status of the engine.
 
-Thus a statement on record is always of the text that the engine holds now, whoever gave it, and of
-an engine that was not shut down. When the record is published, IDEiL reads from the engine itself
-that the engine still runs, and that it runs the same process (`EngineBridge.liveVerdict`).
+Thus a statement on record is always of the text that the engine holds now, whoever gave it. It is
+also of an engine that was not shut down. When the record is published, IDEiL reads from the engine
+itself that the engine still runs, and that it runs the same process (`EngineBridge.liveVerdict`).
 
 The fields of `Guard` are private to this module, and its functions are the only writers.
 
@@ -39,8 +40,8 @@ The fields of `Guard` are private to this module, and its functions are the only
 
 * `Said`: one statement.
 * `Guard`, `Guard.wrap`: the record, and the engine wrapped with it.
-* `Guard.say`, `Guard.qualify`: the two ways that the bridge writes a statement (its status step,
-  and an answer that the inputs or the settings of the project changed).
+* `Guard.say`, `Guard.qualify`: the two ways that the bridge writes a statement. These are its
+  status step, and an answer that the inputs or project settings changed.
 * `Guard.saidOf`, `Guard.claims`, `Guard.serialOf`, `Guard.tokenOf`: the readers.
 * `docIdentity`: the identity of a document, computed from the disk when it is asked for.
 -/
@@ -114,7 +115,7 @@ private def touch (g : IO.Ref Guard) (f : Guard → Guard) : IO Unit := do
   rev.modify (· + 1)
 
 /-- Engine `e` with its record. Each `openDoc`, `update`, `restart`, `closeDoc` and `shutdown` of
-the returned engine first drops the statements of the documents that it touches, and moves the
+the returned engine first drops the statements of the documents that it touches. It also moves the
 serial number. Then it calls `e`. For an engine that holds one document at a time (`single`), it
 drops all statements. The arguments are these:
 
@@ -162,8 +163,8 @@ def tokenOf (g : IO.Ref Guard) : IO UInt64 := return (← g.get).token
 refused, and nothing changes, in these cases:
 
 * the engine was shut down;
-* the engine is pointed at a different document (a link on the path of the tab was given a different
-  target after the engine opened it);
+* the engine is pointed at a different document (after the engine opened it, a link on the path of
+  the tab got a new target);
 * the engine was given something after `serial` was read.
 
 Returns if the statement is on record after the call. -/
@@ -175,9 +176,10 @@ def say (g : IO.Ref Guard) (key : String) (serial : Nat) (sd : Said) : IO Bool :
   if changed then rev.modify (· + 1)
   return ok
 
-/-- Each statement of the engine (only of document `key?` when given) that claims something of a
-check now says `unconfirmed why` in its engine item, at the generation that it named. This is an
-answer that the inputs or the settings of the project behind it changed. -/
+/-- Each statement of the engine that claims something of a check now says `unconfirmed why` in its
+engine item. This applies only to document `key?` when it is given. The statement keeps the
+generation that it named. This is an answer that the inputs or the settings of the project behind it
+changed. -/
 def qualify (g : IO.Ref Guard) (why : String) (key? : Option String := none) : IO Unit := do
   let rev ← g.modifyGet fun x =>
     (x.rev, { x with said := x.said.map fun (k, sd) =>

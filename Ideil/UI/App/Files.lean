@@ -281,9 +281,11 @@ Else the result is the sentence that tells why no picture is shown:
 
 * "x.png is not a readable image";
 * "x.png is not a regular file …";
-* "x.png is too large to show …". A header over `Image.withinBudget`
-is refused before anything is decoded. `live` stops the manifest lookup when the tab is gone. It
-runs in a task (`startImageProbe`), never on the main loop. It uses only `Ideil.Rt.IO`. -/
+* "x.png is too large to show …".
+
+A header over `Image.withinBudget` is refused before anything is decoded. `live` stops the manifest
+lookup when the tab is gone. It runs in a task (`startImageProbe`), never on the main loop. It uses
+only `Ideil.Rt.IO`. -/
 def readImage (path : System.FilePath) (live : IO Bool := pure true) (root : String := "")
     (site : String := "") : IO (Except String ImageRead) := do
   let name := path.fileName.getD path.toString

@@ -40,8 +40,10 @@ import Ideil.UI.ThemeCheck.Depth
 * the pty of the terminal;
 * file operations and sessions;
 * sites and the blueprint;
-* web tabs. Long work runs in a task. Its answer
-comes back to the reducer as an `Event.app` through `drainJobs`.
+* web tabs.
+
+Long work runs in a task. Its answer comes back to the reducer as an `Event.app` through
+`drainJobs`.
 
 ## Workspace trust
 

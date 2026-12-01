@@ -57,8 +57,8 @@ def frame (s : State) (l : Layout := layout s) : Screen :=
 /-- The entries a frame's ops take in the op store (`PxFrame.storeUse`). -/
 def storeUse (scr : Screen) : Nat := PxFrame.storeUse scr.chrome
 
-/-- The pool bytes that the ops of a frame take: the string of each text op, image op and mask op,
-with the zero at its end. -/
+/-- The pool bytes that the ops of a frame take. This is the string of each text, image and mask op,
+with its final zero. -/
 def poolBytes (scr : Screen) : Nat :=
   scr.chrome.foldl (init := 0) fun n op =>
     match (ChromeOp.unshift op).2.2 with

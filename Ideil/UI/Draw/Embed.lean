@@ -73,8 +73,8 @@ def otherEmbed (s : State) (l : Layout := layout s) : Option Embed := do
   return { x := p.x, y := p.y, w := p0.w, h := p0.h, col := rg.other.x, row := rg.other.y,
            frame := o.shown }
 
-/-- The embeds of the theme designer in the window frame: its preview, and in the Pair view the
-preview of the other mode next to it. -/
+/-- The embeds of the theme designer in the window frame: its preview and, in the Pair view, the
+other preview next to it. -/
 def designerEmbeds (s : State) (l : Layout := layout s) : Array Embed :=
   (designerEmbed s l).toArray ++ (otherEmbed s l).toArray
 

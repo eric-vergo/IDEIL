@@ -177,9 +177,10 @@ structure Config where
   progressiveAfterMs : Nat := 1000
   /-- The poll interval of the diagnostics when the engine is idle (each tick when it is busy). -/
   idlePollMs : Nat := 500
-  /-- How often (ms) IDEiL asks the engine of the followed tab if the build products that its check
-  imported are still the ones on disk (`Engine.inputs`). IDEiL also asks it one time before its
-  document is reported checked, and it asks each kept engine when a build ends. -/
+  /-- How often (ms) IDEiL asks the engine of the followed tab about the build products that its
+  check imported. The question is if they are still the ones on disk (`Engine.inputs`). IDEiL also
+  asks it one time before its document is reported checked, and it asks each kept engine when a
+  build ends. -/
   inputsPollMs : Nat := 2000
   /-- How long (ms) a round of questions about the inputs waits for the answer of an engine. An
   engine that did not answer by then (its worker is stopped, or hangs) counts as unable to say. What
@@ -187,9 +188,9 @@ structure Config where
   inputsAnswerMs : Nat := 1500
   /-- How often (ms) the path of the followed tab is resolved again, whatever occurred. This is how
   long the tab can keep its mark after a link on its path was given a different target. The
-  statements of the engines of the other tabs are read again from the engines every four of these
-  intervals (`hiddenHoldMs`), and such a tab shows no positive mark. A change that the bridge makes
-  itself is published at the next poll. -/
+  statements of the engines of the other tabs are read again every four of these intervals
+  (`hiddenHoldMs`). Such a tab shows no positive mark. A change that the bridge makes itself is
+  published at the next poll. -/
   holdMs : Nat := 250
   /-- On-save verified re-check. -/
   checker : Kernel.Verify.Checker := .conLeche
@@ -220,8 +221,8 @@ def engineAllowed (path : System.FilePath) : IO Bool := do
 engine there now (`Ideil.Rt.Permit.ask .engine`, the trust decision of the process), or it throws
 `Trust.refusal .engine`.
 
-It is asked again (with the path made canonical at that moment) before each start of the process of
-the engine, each restart and each text that the engine elaborates. Thus a trusted folder that is
+It is asked again before each start of the engine process, each restart and each text that the
+engine elaborates. Each time, the path is made canonical again. Thus a trusted folder that is
 replaced by a link to an untrusted folder runs nothing from then on. The starts themselves take the
 permit that it returns (`Engine.Supervised.State.gate`, `Engine.External.Config.gate`,
 `Engine.Embedded.create`). Thus an engine start without this check does not compile. -/
@@ -235,10 +236,10 @@ project that `info` describes. Its imports bring precompiled libraries (the plug
 interpreted code calls a function that only the compiled library defines.
 
 `precompiles` means that the workspace has precompiled libraries (`Project.workspacePrecompiles`).
-This counts when the lookup of the file by Lake gave no answer (not built yet), because the
-libraries of the file itself are then unknown. The value is `none` when there is nothing to fear (no
-such library, or a process that loads them). The worker of the supervised engine takes the same file
-safely, because a stop ends only the worker. -/
+This counts when the Lake lookup of the file gave no answer (not built yet). The libraries of the
+file itself are then unknown. The value is `none` when there is nothing to fear (no such library, or
+a process that loads them). The worker of the supervised engine takes the same file safely, because
+a stop ends only the worker. -/
 def embeddedRefusal? (info : Project.ProjectInfo) (precompiles : Bool := false) :
     Option String :=
   if info.hostsPlugins then none else
@@ -276,13 +277,12 @@ private def createUngated (permit : Ideil.Rt.Permit .engine) (kind : EngineKind)
 
 /-- Creates the engine of `kind` for `path`, with knowledge of Lake projects. It throws
 `Trust.refusal .engine` before anything runs when `engineAllowed` says no. The engine asks the same
-gate (`engineGate`) before each later start of its worker or server, before each restart, and before
-each text that it is given to elaborate (`openDoc`, `update`).
+gate (`engineGate`) before each later start of its worker or server, and before each restart. It
+also asks it before each text that it must elaborate (`openDoc`, `update`).
 
 `.supervised` throws when the worker cannot be started (`openOp` then falls back to embedded). The
-embedded engine refuses a file whose imports bring precompiled code that it cannot load
-(`embeddedRefusal?`), before anything is elaborated, because it runs in the process of the editor
-itself. -/
+embedded engine runs in the process of the editor itself. Thus, before anything is elaborated, it
+refuses a file whose imports bring precompiled code that it cannot load (`embeddedRefusal?`). -/
 def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
     IO (Engine.Engine × Project.ProjectInfo) := do
   let permit ← engineGate path
@@ -303,17 +303,17 @@ def createEngine (cfg : Config) (kind : EngineKind) (path : System.FilePath) :
 
 /-- What is different when the embedded engine stands in for the supervised engine, in the words of
 the message below. Lean runs in the process of the editor itself. This process follows the shown tab
-(no engine is kept for a hidden tab), refuses `#eval` in the Scratchpad
-(`Engine.guardEmbeddedScratch`), and ends with a crash of the code of the file. -/
+(no engine is kept for a hidden tab). It refuses `#eval` in the Scratchpad
+(`Engine.guardEmbeddedScratch`). It ends with a crash of the code of the file. -/
 def embeddedDiffers : String :=
   "Lean runs inside the editor's own process: one file is checked at a time (a hidden tab is \
     checked again when shown), the Scratchpad runs no #eval, and a crash in a file's code ends the \
     editor"
 
-/-- The message, said one time, when the supervised engine cannot be started. `e` is the reason. For
-a terminal editor with no worker next to it (as the one that `scripts/bundle-app.sh` writes next to
-the app), the reason is that `ideil-engine` was not found next to this program. The message tells
-which engine is used instead and what is different (`embeddedDiffers`). -/
+/-- The message, said one time, when the supervised engine cannot be started. `e` is the reason. A
+terminal editor can have no worker next to it (as the one that `scripts/bundle-app.sh` writes next
+to the app). For it, the reason is that `ideil-engine` was not found next to this program. The
+message tells which engine is used instead and what is different (`embeddedDiffers`). -/
 def supervisedFallbackMessage (e : String) : String :=
   s!"Supervised engine unavailable ({(e.splitOn "\n").headD e}): using the embedded engine. \
     {embeddedDiffers}"
@@ -323,14 +323,14 @@ number. They are these:
 
 * the Lake workspace root of the package of the file (none for a loose file);
 * each file of the settings of the workspace (`Project.settingsScan`). These are the
-  `lean-toolchain`, `lakefile.lean`, `lakefile.toml` and `lake-manifest.json` of the folder of the
-  workspace itself, and of each package that Lake has on local disk for it (a path dependency or a
-  clone under `.lake/packages`).
+  `lean-toolchain`, `lakefile.lean`, `lakefile.toml` and `lake-manifest.json` of the workspace
+  folder. They are also those of each package that Lake has on local disk for it (a path dependency
+  or a clone under `.lake/packages`).
 
 Each file comes with its name, a hash of its text, its modification time and its size. A file that
 the scan does not read is told apart by the time and size alone. The texts are compared by a 64-bit
 hash that is not a cryptographic hash. Two different texts give the same number with a chance of
-about one in 2⁶⁴, and nobody is defended against a person who makes such a pair on purpose.
+about one in 2⁶⁴. Nobody is defended against a person who makes such a pair on purpose.
 
 The bridge takes the number before an engine is created. It compares it with the present value on
 each round of questions about the inputs. A statement of an engine created for other settings is not
