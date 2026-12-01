@@ -1926,7 +1926,7 @@ file := "Test-suites-and-harness"
 : `tests/build/dmg_layout_test.py` (code)
 
   The independent reader reads back the output of the disk-image layout writer: each field, the
-  order of Finder, and no `/Users`/. The test also has planted faults and hostile input. The
+  order of Finder, and no `/Users`/ path. The test also has planted faults and hostile input. The
   hostile input is truncations, oversize, crafted counts and cycles, and records and property-list
   values of the wrong type. It also has seeded mutations that also rename and retype records. The
   command line must give the status 0, 1 or 2, and never a traceback. A scratch HFS+ image under
