@@ -41,7 +41,7 @@ The Gui layer: the macOS shell. Its modules, with the title of each module's doc
 * {ref "api-IdeilGui.FrameTrace"}[`IdeilGui.FrameTrace`] — The frame trace
 * {ref "api-IdeilGui.Keys"}[`IdeilGui.Keys`] — Native key events as editor events
 * {ref "api-IdeilGui.Loop"}[`IdeilGui.Loop`] — The GUI frame loop
-* {ref "api-IdeilGui.MaskStore"}[`IdeilGui.MaskStore`] — The mask store, modelled
+* {ref "api-IdeilGui.MaskStore"}[`IdeilGui.MaskStore`] — The mask store, modeled
 * {ref "api-IdeilGui.Menu"}[`IdeilGui.Menu`] — The macOS menu bar
 * {ref "api-IdeilGui.Mouse"}[`IdeilGui.Mouse`] — Native mouse events as editor events
 * {ref "api-IdeilGui.Palette"}[`IdeilGui.Palette`] — The GUI's palette from the theme

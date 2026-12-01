@@ -30,9 +30,10 @@ environment: its declarations have no signatures here, only their docstrings.
 {apiSource "ProductMain.lean" 1}
 
 ```apiMarkdown
-The root of the terminal editor that `scripts/bundle-app.sh` ships (`lake build ideil-product`,
-copied as `ideil`): `Ideil.Cli.main` without the test hooks, whose variables it neither reads nor
-names (`Ideil.Rt.TestHooks`). The test build is `Main.lean`.
+The root of the terminal editor that `scripts/bundle-app.sh` includes
+(`lake build ideil-product`, copied as `ideil`). It is `Ideil.Cli.main` without the test hooks. It
+does not read or name the variables of the hooks (`Ideil.Rt.TestHooks`). The test build is
+`Main.lean`.
 ```
 
 # Usage
