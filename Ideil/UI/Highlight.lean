@@ -11,49 +11,52 @@ import Ideil.Edit.Brackets
 /-!
 # Syntax-highlight cache
 
-Pure; one `HighlightCache` lives in every `EditorDoc`.
+Pure. Each `EditorDoc` has one `HighlightCache`.
 
-* `lex.starts[i]` is the scanner state at the start of line `i` (`Ideil.Lang.Scan.Cache`, per
-  language: `lang`).
-  Lines `[0, valid)` have exact end states; the rest is a stale copy kept for early
-  convergence: once a re-lexed line's end state equals the stored one *and* the stored chain
-  from there on is consistent (`i ≥ dirtyEnd`), every later line is valid again.
-* `invalidateFrom` is called by `State.edit` with the old and new lines: it finds the first
-  changed line and the common suffix, splices `starts` with `LexCache.insertLines/deleteLines`
-  so the unchanged suffix keeps its states, and lowers `valid`.
-* `ensure lines upTo` re-lexes `[valid, upTo]` (and stops early on convergence). It first
-  re-syncs against `lines` (the same diff), so a buffer changed outside `State.edit` (undo,
-  redo, a reload) is still caught; for an unchanged buffer that is one pointer comparison per
-  line.
-* The frame data (`vis`: spans of the visible rows with the semantic overlay applied, and the
-  bracket pair) is filled by `State.prepareFrame`, the only place that lexes; `render` only
-  reads it, and ignores it when `visGen ≠ gen` (an edit since the last `prepareFrame`).
+* `lex.starts[i]` is the scanner state at the start of line `i` (`Ideil.Lang.Scan.Cache`, for each
+  language: `lang`). Lines `[0, valid)` have exact end states. The rest is a stale copy kept for
+  early convergence. When the end state of a line lexed again is equal to the stored one, *and*
+  the stored chain from there on is consistent (`i ≥ dirtyEnd`), each later line is valid again.
+* `State.edit` calls `invalidateFrom` with the old and new lines. It finds the first changed line
+  and the common suffix. It splices `starts` with `LexCache.insertLines/deleteLines`, so the
+  unchanged suffix keeps its states, and it lowers `valid`.
+* `ensure lines upTo` lexes `[valid, upTo]` again (and stops early on convergence). It first
+  compares against `lines` again (the same diff), so it finds a buffer that changed outside
+  `State.edit` (undo, redo, a reload). For an unchanged buffer, that is one pointer comparison for
+  each line.
+* `State.prepareFrame` fills the frame data (`vis`: the spans of the visible rows with the
+  semantic overlay applied, and the bracket pair). It is the only place that lexes. `render` only
+  reads the frame data, and ignores it when `visGen ≠ gen` (an edit after the last
+  `prepareFrame`).
 
-Semantic tokens: `SemLines` holds the engine's tokens per line together with the text of each
-line they were computed for. A line's tokens are used only while its text is unchanged
-(`SemLines.forLine`), with a line-shift fallback for lines moved by an insertion/deletion.
+Semantic tokens: `SemLines` holds the tokens of the engine for each line, with the text of each
+line for which they were calculated. IDEiL uses the tokens of a line only while its text is
+unchanged (`SemLines.forLine`). There is a line-shift fallback for lines that an insertion or
+deletion moved.
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core Ideil.Lang
 
-/-- Semantic tokens of one document version, per line, with the text they describe. -/
+/-- The semantic tokens of one document version, for each line, with the text that they describe.
+-/
 structure SemLines where
   /-- The tokens of each line (index: 0-based line of `text`). -/
   toks : Array (Array Lex.SemTok) := #[]
-  /-- Line texts of the version the tokens were computed for (`toks.size` entries). -/
+  /-- The line texts of the version for which the tokens were calculated (`toks.size` entries). -/
   text : Array String := #[]
-  /-- The document version the tokens describe. -/
+  /-- The document version that the tokens describe. -/
   version : Nat := 0
-  /-- The whole file was elaborated, so the tokens cover all of it. -/
+  /-- The full file was elaborated, so the tokens cover all of it. -/
   complete : Bool := false
 deriving Inhabited
 
-/-- The index into `text` (the line texts an engine answer was computed for) of current line
-`line` (text `cur`, `n` lines in the buffer), or none when the line changed since. A line whose
-text differs is tried at its shifted index when the line count changed by `k` (lines below an
-insertion/deletion). Shared by `SemLines.forLine` and `UIDeclStatuses.atLine`. -/
+/-- The index into `text` (the line texts for which an engine answer was calculated) of current
+line `line` (text `cur`, `n` lines in the buffer). It is none when the line changed after that. If
+the line count changed by `k` (lines below an insertion or deletion), a line whose text is
+different is tried at its shifted index. `SemLines.forLine` and `UIDeclStatuses.atLine` both use
+it. -/
 def StaleLines.index? (text : Array String) (n line : Nat) (cur : String) : Option Nat :=
   if text[line]? == some cur then some line else
   if n == text.size then none else
@@ -62,10 +65,10 @@ def StaleLines.index? (text : Array String) (n line : Nat) (cur : String) : Opti
   let j := j.toNat
   if text[j]? == some cur then some j else none
 
-/-- The tokens for current line `line` (text `cur`, `n` lines in the buffer), or none when the
-line changed since (`StaleLines.index?`). None either on a line too long to tokenise
-(`Ideil.Core.Text.tooLongToLex`): it is drawn in the text colour, so that laying a long line's
-tokens over its spans never costs a frame. -/
+/-- The tokens for current line `line` (text `cur`, `n` lines in the buffer). There are none when
+the line changed after that (`StaleLines.index?`). There are also none on a line that is too long
+to tokenize (`Ideil.Core.Text.tooLongToLex`). Such a line is drawn in the text color, so the tokens
+of a long line laid over its spans never cost a frame. -/
 def SemLines.forLine (t : SemLines) (n line : Nat) (cur : String) : Array Lex.SemTok :=
   if Ideil.Core.Text.tooLongToLex cur then #[] else
   match StaleLines.index? t.text n line cur with
@@ -73,74 +76,76 @@ def SemLines.forLine (t : SemLines) (n line : Nat) (cur : String) : Array Lex.Se
   | none => #[]
 
 /-- How much a frame lexes itself, and how it shows lines past the exact states. The defaults are
-the editor's; tests make them small to reach the guessed window and the catch-up in small texts. -/
+those of the editor. Tests make them small to get to the guessed window and the catch-up in small
+texts. -/
 structure FarLex where
-  /-- At most this many lines past the exact states are lexed by one frame; lines farther down are
+  /-- One frame lexes at most this number of lines past the exact states. Lines farther down are
   shown from a guessed window while a task lexes the rest (`HighlightCache.view`). -/
   budget : Nat := 1000
-  /-- A guessed window starts this many lines above the first line it must show, from the
-  language's first state, so that a comment or string opened above it is seen. -/
+  /-- A guessed window starts this number of lines above the first line that it must show, from the
+  first state of the language. Thus it sees a comment or string opened above it. -/
   lookback : Nat := 1000
-  /-- The math spans' guessed window starts this many lines above the first line it must show
-  (a display block or a fence in a comment rarely spans more). -/
+  /-- The guessed window of the math spans starts this number of lines above the first line that it
+  must show (a display block or a fence in a comment rarely spans more). -/
   mathLookback : Nat := 200
-  /-- A window that would grow past this many lines is started again from a new guess. -/
+  /-- A window that becomes larger than this number of lines starts again from a new guess. -/
   windowMax : Nat := 4000
 deriving Repr, BEq, Inhabited
 
-/-- A document's syntax-highlight state: the scanner states per line, which of them are exact,
-and the frame data `State.prepareFrame` fills. -/
+/-- The syntax-highlight state of a document: the scanner states for each line, which of them are
+exact, and the frame data that `State.prepareFrame` fills. -/
 structure HighlightCache where
-  /-- Per-language scanner states at each line's start (`Ideil.Lang.Scan.Cache`). -/
+  /-- The scanner states for each language at the start of each line (`Ideil.Lang.Scan.Cache`). -/
   lex : Scan.Cache := {}
   /-- Lines `[0, valid)` have exact end states (`lex.starts[0..valid]` are exact). -/
   valid : Nat := 0
-  /-- Convergence is allowed only at a line `≥ dirtyEnd` (the stored chain is consistent
-  from there on). -/
+  /-- Convergence is permitted only at a line `≥ dirtyEnd` (the stored chain is consistent from
+  there on). -/
   dirtyEnd : Nat := 0
-  /-- The lines `lex` describes (for the diff in `invalidateFrom` / `ensure`). -/
+  /-- The lines that `lex` describes (for the diff in `invalidateFrom` and `ensure`). -/
   snap : Array String := #[]
-  /-- Bumped by every change of `snap`. -/
+  /-- Each change of `snap` increments it. -/
   gen : Nat := 0
-  /-- Frame data (`State.prepareFrame`): the first line `vis` holds. -/
+  /-- Frame data (`State.prepareFrame`): the first line that `vis` holds. -/
   visFrom : Nat := 0
   /-- Frame data: the spans of lines `[visFrom, visFrom + vis.size)`, with the semantic overlay
   applied. -/
   vis : Array (Array Lex.Span) := #[]
-  /-- `gen` when `vis` was computed. -/
+  /-- `gen` when `vis` was calculated. -/
   visGen : Nat := 0
-  /-- Matching bracket pair at the cursor, for `bracketKey = (gen, cursor)`. -/
+  /-- The matching bracket pair at the cursor, for `bracketKey = (gen, cursor)`. -/
   bracket? : Option (Pos × Pos) := none
-  /-- The `(gen, cursor)` `bracket?` was computed for. -/
+  /-- The `(gen, cursor)` for which `bracket?` was calculated. -/
   bracketKey : Option (Nat × Pos) := none
-  /-- Lines lexed by the last `ensure` (tests, profiling). -/
+  /-- The lines that the last `ensure` lexed (tests, profiling). -/
   lastLexed : Nat := 0
-  /-- The language `lex` was scanned with (`State.prepareFrame` resets the cache
-  when the document's language changes). -/
+  /-- The language with which `lex` was scanned. `State.prepareFrame` resets the cache when the
+  language of the document changes. -/
   lang : Lang := .lean
-  /-- The last changes of `snap`, under the `gen` each started from: the per-line caches that
-  follow this one (the math spans, the scan for invisible characters) get the change since their
-  own version from here (`diffSince`) instead of comparing every line again. -/
+  /-- The last changes of `snap`, under the `gen` that each started from. The per-line caches that
+  follow this one (the math spans, the scan for invisible characters) get the change after their
+  own version from here (`diffSince`). They do not compare each line again. -/
   log : LineLog := {}
   /-- How much a frame lexes itself (`FarLex`). -/
   far : FarLex := {}
-  /-- The guessed window's first line: `prov[i]` is the start state of line `provFrom + i`. -/
+  /-- The first line of the guessed window: `prov[i]` is the start state of line `provFrom + i`. -/
   provFrom : Nat := 0
-  /-- The guessed window: the start states of lines `[provFrom, provFrom + prov.size)`, lexed over
-  the current text (`snap`) from the language's first state at `provFrom`, a guess (`view`). Cut
-  by every change at or above its lines, so it never holds a state of an earlier text. -/
+  /-- The guessed window: the start states of lines `[provFrom, provFrom + prov.size)`. They are
+  lexed over the current text (`snap`) from the first state of the language at `provFrom`, as a
+  guess (`view`). Each change at or above its lines cuts it, so it never holds a state of an
+  earlier text. -/
   prov : Array Scan.LineState := #[]
-  /-- The last frame needed lines past the exact states (it showed some from the guessed window,
-  or the math spans lag): the shell asks for the catch-up (`Ideil.UI.LexAhead`). -/
+  /-- The last frame needed lines past the exact states (it showed some from the guessed window, or
+  the math spans are behind). The shell asks for the catch-up (`Ideil.UI.LexAhead`). -/
   wants : Bool := false
 deriving Inhabited
 
 namespace HighlightCache
 
-/-- The cache now describes `new` (it described `c.snap`): the first changed line `a`, the
-common suffix `k` (`LineDiff.of`, or `diff?` when the caller knows the change from `c.snap` to
-`new`), then a splice so new line `j > a` keeps old line `j - delta`'s state. The change is logged
-under the old `gen` (`log`). -/
+/-- The cache now describes `new` (it described `c.snap`). The function finds the first changed
+line `a` and the common suffix `k` (`LineDiff.of`, or `diff?` when the caller knows the change from
+`c.snap` to `new`). Then it splices, so new line `j > a` keeps the state of old line `j - delta`.
+The change goes into the log under the old `gen` (`log`). -/
 def invalidateFrom (c : HighlightCache) (new : Array String) (diff? : Option LineDiff := none) :
     HighlightCache := Id.run do
   let old := c.snap
@@ -173,16 +178,16 @@ def invalidateFrom (c : HighlightCache) (new : Array String) (diff? : Option Lin
   { c with lex, snap := new, gen := c.gen + 1, dirtyEnd := max dirtyEnd (max (nn - k) spliced),
            valid := if fresh then 0 else min c.valid a, log := c.log.push c.gen on ⟨a, k⟩, prov }
 
-/-- The change from the text of version `g` (a `gen` this cache had) to `snap`, when the log
-still holds every step; `none` otherwise. -/
+/-- The change from the text of version `g` (a `gen` that this cache had) to `snap`, when the log
+still holds each step. Else `none`. -/
 def diffSince (c : HighlightCache) (g : Nat) : Option LineDiff :=
   c.log.since g c.gen c.snap.size
 
-/-- Make lines `[0, upTo]` valid (clamped to the buffer), re-lexing from `valid` and stopping
-early once the lexer state converges with the stored one past `dirtyEnd`. At most `budget` lines
-are lexed (all by default); a frame passes `far.budget`, and lexes nothing when `upTo` and every
-line where the states could converge are beyond it (the guessed window and the catch-up task show
-those lines). -/
+/-- Makes lines `[0, upTo]` valid (clamped to the buffer). It lexes again from `valid`, and stops
+early when the lexer state converges with the stored one past `dirtyEnd`. It lexes at most
+`budget` lines (all by default). A frame gives `far.budget`. The frame lexes nothing when `upTo`
+and each line where the states can converge are past the budget. The guessed window and the
+catch-up task show those lines. -/
 def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat)
     (budget : Nat := lines.size + 1) : HighlightCache := Id.run do
   let c := c.invalidateFrom lines
@@ -217,30 +222,35 @@ def ensure (c : HighlightCache) (lines : Array String) (upTo : Nat)
   if i ≥ n then valid := n; dirtyEnd := 0
   return { c with lex := { starts }, valid, dirtyEnd, lastLexed := count }
 
-/-- A fresh cache for `lang`. -/
+/-- A new cache for `lang`. -/
 def forLang (lang : Lang) : HighlightCache := { lang, lex := { starts := #[Scan.initState lang] } }
 
-/-- `c` started over for `lang` (`forLang`), its `gen` carried on: a version number is never used
-for two texts, so a cache that follows this one (`diffSince`) is never handed a wrong change. -/
+/-- `c` started again for `lang` (`forLang`), with its `gen` kept. A version number is never used
+for two texts, so a cache that follows this one (`diffSince`) never gets a wrong change. -/
 def reset (c : HighlightCache) (lang : Lang) : HighlightCache :=
   { forLang lang with gen := c.gen + 1, far := c.far }
 
-/-- Scanner state at the start of line `l`: exact for `l ≤ valid`; past it the guessed window's
-when it covers the line, else the stored one (left from an earlier text). -/
+/-- The scanner state at the start of line `l`. It is exact for `l ≤ valid`. Past `valid`, it is
+the state of the guessed window when the window covers the line, else the stored state (left from
+an earlier text). -/
 def startState (c : HighlightCache) (l : Nat) : Scan.LineState :=
   if l ≤ c.valid then c.lex.starts.getD l (Scan.initState c.lang)
   else if c.provFrom ≤ l && l < c.provFrom + c.prov.size then c.prov[l - c.provFrom]!
   else c.lex.starts.getD l (Scan.initState c.lang)
 
-/-- Whether line `l`'s start state is exact (not a guess). -/
+/-- The start state of line `l` is exact (not a guess). -/
 def exactAt (c : HighlightCache) (l : Nat) : Bool := l ≤ c.valid
 
-/-- Start states for the lines `[first, stop)` of `lines` (the text the cache describes, after
-`ensure`): nothing to do when they are all exact; otherwise the guessed window is made to cover
-the lines past `valid`, extended from its last state when it already starts above them and ends
-at most `far.lookback` lines above, else lexed anew from the language's first state `far.lookback`
-lines above them (from the exact state at `valid` when that is nearer). The lines lexed are
-counted in `lastLexed`. -/
+/-- The start states for the lines `[first, stop)` of `lines` (the text that the cache describes,
+after `ensure`). There is nothing to do when they are all exact. Else the function makes the
+guessed window cover the lines past `valid`:
+
+* if the window already starts above them and ends at most `far.lookback` lines above them, it
+  extends the window from its last state;
+* else it lexes the window again from the first state of the language, `far.lookback` lines above
+  them (from the exact state at `valid` when that is nearer).
+
+`lastLexed` counts the lexed lines. -/
 def view (c : HighlightCache) (lines : Array String) (first stop : Nat) : HighlightCache :=
     Id.run do
   let stop := min stop lines.size
@@ -264,23 +274,23 @@ def view (c : HighlightCache) (lines : Array String) (first stop : Nat) : Highli
     count := count + 1
   return { c with provFrom := w0, prov, lastLexed := c.lastLexed + count }
 
-/-- `ensure` and `view` for one line `l` within `far.budget`: its start state is then the best the
-cache can give without lexing far (`startState`), for the reducer's checks at the caret. -/
+/-- `ensure` and `view` for one line `l` in `far.budget`. Its start state is then the best that the
+cache can give without a far lex (`startState`), for the checks of the reducer at the caret. -/
 def near (c : HighlightCache) (lines : Array String) (l : Nat) : HighlightCache :=
   (c.ensure lines l c.far.budget).view lines l (l + 1)
 
-/-- The cache with the exact states of `a`, a cache of the same text that lexed further (the
-catch-up task's answer): the guessed window goes, and the bracket pair is found again. -/
+/-- The cache with the exact states of `a`, a cache of the same text that lexed farther (the answer
+of the catch-up task). The guessed window goes, and the function finds the bracket pair again. -/
 def adopt (c a : HighlightCache) : HighlightCache :=
   { c with lex := a.lex, valid := a.valid, dirtyEnd := a.dirtyEnd, prov := #[], provFrom := 0,
            bracketKey := none, wants := false }
 
-/-- The Lean lexer state at the start of line `l` (`Brackets.matchAt`; a fenced `lean` block's
-inner state in Markdown; `.normal` elsewhere). -/
+/-- The Lean lexer state at the start of line `l` (`Brackets.matchAt`). In Markdown, it is the inner
+state of a fenced `lean` block. Elsewhere, it is `.normal`. -/
 def startOfLean (c : HighlightCache) (l : Nat) : Lex.State :=
   (c.startState l).leanState?.getD .normal
 
-/-- Spans of buffer line `l` for drawing, when the frame data is current. -/
+/-- The spans of buffer line `l` for the drawing, when the frame data is current. -/
 def spansFor? (c : HighlightCache) (l : Nat) : Option (Array Lex.Span) :=
   if c.visGen != c.gen || l < c.visFrom then none else c.vis[l - c.visFrom]?
 
