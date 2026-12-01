@@ -5,19 +5,19 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 import Ideil.UI.PxThemeEd
 
 /-!
-# The theme designer's preview on the pixel layer
+# The preview of the theme designer on the pixel layer
 
-The designer's preview is a built-in scene composed by the app's own pipeline at the preview's
-size and embedded in the window frame (`Draw.designerEmbed`); its map, its reach and the probe are
-in scene points. This painter draws over it:
+The preview of the designer is a built-in scene. The own pipeline of the app composes it at the size
+of the preview, and embeds it in the window frame (`Draw.designerEmbed`). Its map, its reach and the
+probe are in scene points. This painter draws over it:
 
-- the probe line in the UI font: what paints the element under the pointer (`s.hoverPt`, so a
-  move over the preview changes these ops and the GUI draws a frame for it), else the probed
-  element (a click, `t`), else the selection;
-- the hover outline: a 1 point stroke in `focusBorder` around the element under the pointer (an
-  op's box, or the run of cells in its row that the same values paint);
-- the selection's outlines: a 1 point stroke in `list.highlightForeground` around every box of its
-  reach (`Cache.reach`, where an edit of the selection shows).
+- The probe line in the UI font. It shows what paints the element under the pointer (`s.hoverPt`).
+  Thus a move over the preview changes these ops, and the GUI draws a frame for it. Otherwise, it
+  shows the probed element (a click, `t`), and otherwise the selection.
+- The hover outline: a 1 point stroke in `focusBorder` around the element under the pointer. The
+  element is the box of an op, or the run of cells in its row that the same values paint.
+- The outlines of the selection: a 1 point stroke in `list.highlightForeground` around each box of
+  its reach (`Cache.reach`, where an edit of the selection shows).
 
 The outlines are clipped to the preview.
 -/
@@ -46,9 +46,9 @@ def runAt (m : Paint.SlotMap) (x y : Nat) : Nat × Nat := Id.run do
   while b < m.cols && m.cellMark (y * m.cols + b) == mk do b := b + 1
   return (a, b - a)
 
-/-- The box (scene points) of the element `SlotMap.at?` answers for scene point (`x`, `y`): the
-topmost op over the cells there, else the run of cells in its row that the same values paint,
-else the topmost op under the cells. -/
+/-- The box (scene points) of the element that `SlotMap.at?` gives for scene point (`x`, `y`). This
+is the topmost op over the cells there. Otherwise, it is the run of cells in its row that the same
+values paint. Otherwise, it is the topmost op under the cells. -/
 def elemBox? (m : Paint.SlotMap) (x y : Nat) : Option Paint.Box := Id.run do
   let band := m.index.getD (y / 16) #[]
   let mut i := band.size
@@ -71,15 +71,15 @@ def elemBox? (m : Paint.SlotMap) (x y : Nat) : Option Paint.Box := Id.run do
     if !o.over && o.hits x y then return some o.box
   return none
 
-/-- The probe line's text in the GUI: the element under the pointer when it is over the
-preview, else the designer's own probe line. -/
+/-- The text of the probe line in the GUI: the element under the pointer when the pointer is over
+the preview. Otherwise, this is the probe line of the designer itself. -/
 def probeText (s : State) (l : Layout := layout s) : String :=
   match hoverAt? s l with
   | some (x, y) => ThemeEditor.caption s ++ ThemeEditor.probeText s x y
   | none => probeLine s
 
-/-- The preview's pixel layer: the probe line, the reach's outlines and the hover outline; empty
-outside the designer or without its preview. -/
+/-- The pixel layer of the preview: the probe line, the outlines of the reach and the hover outline.
+Empty outside the designer, or without its preview. -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some G := PxThemeEd.geo? s l | return #[]
   let th := s.theme

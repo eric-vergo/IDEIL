@@ -6,26 +6,34 @@ import Ideil.UI.View
 import Ideil.UI.PxIcons
 
 /-!
-# The web tab's toolbar in pixels
+# The toolbar of the web tab in pixels
 
-The toolbar row of a docked web tab (`RunWebTab.draw`'s cells: `◀ ▶ ⟳`, the URL, `Lean`,
-`Open in Browser`, `⧉ Detach`; on IDEiL's own sites the slim row `◀ ▶ ⟳ … Lean`, `State.webSlim`)
-drawn the way VS Code's Simple Browser draws its bar: Codicon buttons
-(`arrow-left`, `arrow-right`, `refresh`), the URL in an input box (`input.background`, its border,
-radius 4, 12 points; a failed page: `⚠` and the URL in the error colour), the actions as 12 point
-labels with their codicons. Every item is drawn inside its own cells, so a press reaches the cell
-rules (`RunWebTab.buttonAt`) through the tile mapping. ◀ / ▶ are dimmed without
-history (`WebTab.canBack` / `canForward`); every item is a named target (`targets`: `web:back`,
-`web:forward`, `web:reload`, `web:url`, `web:lean`, `web:browser`, `web:detach`; the other group's
-with a `2:` prefix, `web:2:back` …, as its tabs' `tab:2:<name>`). With the editor split, each
-group's bar ends at the border between the groups, so neither covers the other's.
+The toolbar row of a docked web tab. Its cells come from `RunWebTab.draw`: `◀ ▶ ⟳`, the URL, `Lean`,
+`Open in Browser` and `⧉ Detach`. On the own sites of IDEiL, the row is the slim row `◀ ▶ ⟳ … Lean`
+(`State.webSlim`).
+
+This module draws the row as the Simple Browser of VS Code draws its bar:
+
+* Codicon buttons (`arrow-left`, `arrow-right`, `refresh`);
+* the URL in an input box (`input.background`, its border, radius 4, 12 points). For a failed page,
+  it shows `⚠` and the URL in the error color.
+* the actions as 12 point labels with their codicons.
+
+Each item is drawn inside its own cells, so a press goes to the cell rules (`RunWebTab.buttonAt`)
+through the tile mapping. ◀ and ▶ are dimmed without history (`WebTab.canBack`, `canForward`).
+
+Each item is a named target (`targets`): `web:back`, `web:forward`, `web:reload`, `web:url`,
+`web:lean`, `web:browser` and `web:detach`. The targets of the other group have a `2:` prefix
+(`web:2:back` and others), as `tab:2:<name>` for its tabs. With the editor split, the bar of each
+group ends at the border between the groups, so no bar covers the other.
 -/
 
 namespace Ideil.UI.PxWeb
 
 open Ideil.Term
 
-/-- One group's toolbar: `s` the state that draws it (the other group: `inactiveLook`). -/
+/-- The toolbar of one group. `s` is the state that draws it (for the other group, `inactiveLook`).
+-/
 def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
   let some w := s.curWeb? | return #[]
   if s.mode != .normal then return #[]
@@ -123,12 +131,12 @@ def groupOps (s : State) (l : Layout := layout s) : Array ChromeOp := Id.run do
         12 (if w.failed then col else fg))
   return out
 
-/-- The toolbar of each group's visible web tab (both groups' when the editor is split). -/
+/-- The toolbar of the visible web tab of each group (of both groups when the editor is split). -/
 def ops (s : State) (l : Layout := layout s) : Array ChromeOp :=
   groupOps s l ++ (if l.splitBorder.isEmpty then #[] else groupOps s.inactiveLook)
 
-/-- One group's toolbar targets (`web:<pre><action>`, `web:<pre>url`): `s` the state that draws
-it (the other group: `inactiveLook`, prefix `2:`). -/
+/-- The toolbar targets of one group (`web:<pre><action>`, `web:<pre>url`). `s` is the state that
+draws it (for the other group, `inactiveLook` with the prefix `2:`). -/
 def groupTargets (s : State) (pre : String) (l : Layout := layout s) :
     Array (String × PxRect) := Id.run do
   let some w := s.curWeb? | return #[]
@@ -155,9 +163,9 @@ def groupTargets (s : State) (pre : String) (l : Layout := layout s) :
   if uw > 2 then out := out.push (s!"web:{pre}url", ⟨colX ux, y0, uw * cw / 100, h⟩)
   return out
 
-/-- The toolbar's named targets, the rects the buttons are drawn in: the focused group's
-(`web:<action>`, `web:url`), then, with the editor split, the other group's (`web:2:<action>`).
--/
+/-- The named targets of the toolbar, the rectangles in which the buttons are drawn. First come the
+targets of the focused group (`web:<action>`, `web:url`). Then, with the editor split, the targets
+of the other group (`web:2:<action>`). -/
 def targets (s : State) (l : Layout := layout s) : Array (String × PxRect) :=
   groupTargets s "" l ++ (if l.splitBorder.isEmpty then #[] else groupTargets s.inactiveLook "2:")
 
