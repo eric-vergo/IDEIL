@@ -6,7 +6,7 @@ Please report a suspected vulnerability privately, through **GitHub private vuln
 this repository** (the repository's *Security* tab, *Report a vulnerability*). Do not open a public issue
 for it. Say what you did, what happened and what you expected, with the version line (`ideil --version`
 or *Help ▸ About*) and, if you can, a small folder or file that shows it. You will get an answer there;
-a fix is released before the details are made public.
+a fix is published before the details are made public.
 
 ## What IDEiL defends against
 
