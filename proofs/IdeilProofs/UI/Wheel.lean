@@ -36,9 +36,9 @@ namespace IdeilProofs.UI.Wheel
 
 open Ideil.UI Ideil.Term
 
-/-- The rows that `advance` moves and the remainder that it carries account for the whole
-distance. For any row height (`lineU`, at least one unit), this equation is true: rows × row
-height + remainder = the remainder before + the distance of the event (`d`). -/
+/-- The rows that `advance` moves and the remainder that it carries account for the whole distance.
+That is, rows × row height + remainder = the remainder before + the distance of the event (`d`).
+This is true for any row height (`lineU`, at least one unit). -/
 theorem advance_total (acc d : Int) (lineU : Nat) :
     (Wheel.advance acc d lineU).1 * max (lineU : Int) 1 + (Wheel.advance acc d lineU).2 =
       acc + d := by
@@ -105,8 +105,9 @@ private theorem accept_acc (w : WheelState) (m : Mouse) :
   unfold WheelState.accept
   split <;> exact ⟨rfl, rfl⟩
 
-/-- A run of wheel events on surface `sf`, as the reducer handles each one (the classifier takes
-it, then the surface): the rows moved in all, the state after, and the events' distances in all. -/
+/-- A run of wheel events on surface `sf`, as the reducer handles each one. The classifier takes
+each event, then the surface takes it. The result is the rows moved in all, the state after, and the
+distances of the events in all. -/
 def wheelRun (sf : Wheel.Surface) (lineU : Nat) (fast : Bool) :
     WheelState → List Mouse → Int × WheelState × Int
   | w, [] => (0, w, 0)

@@ -54,24 +54,30 @@ namespace IdeilProofs.UI.Layout.SplitView
 
 open Ideil.UI Ideil.UI.SplitView
 
-/-- A view is within its limits: at least its effective minimum and at most its effective maximum
-(a hidden view's are 0, so its size is 0). -/
+/-- The property that a view is within its limits: its size is at least its effective minimum and at
+most its effective maximum (if any). The limits of a hidden view are 0, so its size is 0. -/
 def InLimits (it : Item) : Prop := it.minimum ≤ it.size ∧ ∀ m, it.maximum = some m → it.size ≤ m
 
-/-- A view's limits are consistent: its minimum is not above its maximum. -/
+/-- The property that a view's limits are consistent: its minimum is not above its maximum. -/
 def Sane (it : Item) : Prop := ∀ m, it.view.maximumSize = some m → it.view.minimumSize ≤ m
 
-/-- Every view of a split view has a saved proportion, and not all of them are 0: a proportional
-split view as `proportionalOf` builds it (the editor groups). -/
+/-- The property that every view of a split view has a saved proportion, and that at least one
+proportion is above 0. This describes a proportional split view as `proportionalOf` builds it (the
+editor groups). -/
 def Proportioned (sv : SplitView) : Prop :=
   ∃ ps, sv.proportions = some ps ∧ (∀ i < sv.items.length, (ps.getD i none).isSome) ∧
     ∃ i w, i < sv.items.length ∧ ps.getD i none = some w ∧ 0 < w
 
-/-- How a split view may start for the layout theorems: every view's limits are consistent
-(`Sane`), and either every view is within its limits, or no proportions are saved (a row or a
-column: the layout clamps every view), or every view has a saved proportion and not all are 0
-(`Proportioned`: the editor groups). The app's split views start in the second or the third way,
-with sizes that may be outside their limits. -/
+/-- The property that a split view is in a start state that the layout theorems accept. It holds
+when the limits of every view are consistent (`Sane`) and one of these is true:
+
+* Every view is within its limits.
+* No proportions are saved (a row or a column: the layout clamps every view).
+* Every view has a saved proportion and at least one proportion is above 0 (`Proportioned`: the
+  editor groups).
+
+The split views of the app start in the second or the third way, with sizes that can be outside
+their limits. -/
 def Starts (sv : SplitView) : Prop :=
   (∀ it ∈ sv.items, Sane it) ∧
     ((∀ it ∈ sv.items, InLimits it) ∨ sv.proportions = none ∨ Proportioned sv)
@@ -200,14 +206,17 @@ private theorem fold_ok {σ : Type} (f : List Item × σ → Nat → List Item �
       · rw [he]; exact ok_setSize acc h i v
     exact ih _ _ hstep
 
-/-- What a fold of clamp steps keeps: the views' shapes; the visited views fine; the others as they
-were. -/
+/-- The invariant that a fold of clamp steps keeps. It holds when these are true:
+
+* The shapes of the views are as they were.
+* Each visited view is fine.
+* Each other view is as it was. -/
 private def CoverInv (items0 acc : List Item) (V : List Nat) : Prop :=
   acc.map shape = items0.map shape ∧ (∀ j ∈ V, OK (itemAt acc j)) ∧
     (∀ j, j ∉ V → itemAt acc j = itemAt items0 j)
 
-/-- A fold whose every step clamps the view it visits (to the limits of the views it started from)
-leaves every visited view fine and the others as they were. -/
+/-- Take a fold whose every step clamps the view that it visits to the limits of the views that it
+started from. The fold leaves every visited view fine and the others as they were. -/
 private theorem fold_cover {σ : Type} (items0 : List Item) (hS : ∀ i, Sane (itemAt items0 i))
     (f : List Item × σ → Nat → List Item × σ)
     (hf : ∀ acc x i, ∃ v, (f (acc, x) i).1 =
@@ -245,8 +254,9 @@ private theorem fold_cover {σ : Type} (items0 : List Item) (hS : ∀ i, Sane (i
       rw [itemAt_setSize_ne _ _ _ _ hj'.2]
       exact hsame j hj'.1
 
-/-- Two folds of clamp steps in a row (`resizeCore`'s views before and after the sash): every
-view visited by either is fine, and every view that was fine still is. -/
+/-- Take two folds of clamp steps in a row (the views of `resizeCore` before and after the sash).
+After them, every view that either fold visited is fine, and every view that was fine is still fine.
+-/
 private theorem ok_of_two_folds {σ τ : Type} (items0 : List Item) (hS : ∀ i, Sane (itemAt items0 i))
     (f : List Item × σ → Nat → List Item × σ) (g : List Item × τ → Nat → List Item × τ)
     (hf : ∀ acc x i, ∃ v, (f (acc, x) i).1 =
@@ -346,8 +356,8 @@ private theorem ok_setVisible (it : Item) (h : OK it) (visible : Bool) (s? : Opt
     · refine ⟨h.1, ?_⟩
       simp [InLimits, Item.minimum, Item.maximum]
 
-/-- One step of handing out empty space: toward the view's limit, never past zero, and a
-remainder left over only when the view reached its limit. -/
+/-- One step that hands out empty space. It goes toward the limit of the view, never past zero, and
+leaves a remainder only when the view reached its limit. -/
 private theorem clamp_step (lo size : Nat) (hi : Option Nat) (hlo : lo ≤ size)
     (hhi : ∀ m, hi = some m → size ≤ m) (e : Int) :
     (0 < e → 0 ≤ e - ((clampSize (size + e) lo hi : Nat) - size) ∧
@@ -381,9 +391,12 @@ private theorem sum_setSize (acc : List Item) (i s : Nat) (h : i < acc.length) :
         List.sum_cons] at this ⊢
       omega
 
-/-- What handing out empty space keeps: the content and the remainder make the container; every
-view fine; with space still to give, every view visited at its maximum; with space still to take,
-every view visited at its minimum. -/
+/-- The invariant that the distribution of empty space keeps. It holds when these are true:
+
+* The content and the remainder make the container.
+* Every view is fine.
+* With space still to give, every visited view is at its maximum.
+* With space still to take, every visited view is at its minimum. -/
 private def DInv (n : Nat) (T : Int) (acc : List Item) (e : Int) (S : List Nat) : Prop :=
   acc.length = n ∧ (((acc.map (·.size)).sum : Nat) : Int) + e = T ∧ (∀ it ∈ acc, OK it) ∧
     (0 < e → ∀ j ∈ S, (itemAt acc j).maximum = some (itemAt acc j).size) ∧
@@ -621,10 +634,10 @@ private theorem proportioned_total (sv : SplitView) (ps : List (Option Nat))
   have := le_sum_of_mem _ _ hm
   omega
 
-/-- What a layout does before it hands out the empty space, from any start of `Starts`: it sets
-the container's size and leaves every view within its limits (without saved proportions every
-view goes through `resizeCore`'s clamp; with a proportion for every view and a positive total
-every view is clamped to its share), and every view's shape as it was. -/
+/-- What a layout does before it hands out the empty space, from any start of `Starts`. It sets the
+size of the container. It leaves every view within its limits and with its shape as it was. Without
+saved proportions, every view goes through the clamp of `resizeCore`. With a proportion for every
+view and a positive total, every view is clamped to its share. -/
 private theorem layout_pre (sv : SplitView) (size : Nat) (h : Starts sv) :
     ∃ sv' : SplitView, sv.layout size = sv'.distributeEmptySpace ∧ sv'.size = size ∧
       (∀ it ∈ sv'.items, OK it) ∧ sv'.items.map shape = sv.items.map shape := by

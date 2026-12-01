@@ -45,8 +45,12 @@ private theorem forIn_inv {β : Type} (xs : List Nat) (init : β) (f : Nat → �
     simp only [List.forIn_cons, hb']
     exact ih b' hp
 
-/-- What `solveL`'s `ok` answer is: a colour that meets the target, of the asked hue and chroma
-at the reported lightness, or the side's extreme with the lightness at that side's end. -/
+/-- If `solveL` gives the answer `ok l rgb`, then `rgb` meets the target
+(`meets dir bg target rgb`). Also, one of these is true:
+
+* `rgb` is the color with the asked hue and chroma at the lightness `l`.
+* `rgb` is the extreme of side `dir`, and `l` is the end of that side (1 for `.lighter`, 0 if not).
+-/
 private theorem solveL_ok (h c : Float) (bg : Rgb) (target : Float) (dir : Dir) (l : Float)
     (rgb : Rgb) (hs : solveL h c bg target dir = .ok l rgb) :
     meets dir bg target rgb = true ∧ (rgb = Rgb.ofOkLch ⟨l, c, h⟩ ∨

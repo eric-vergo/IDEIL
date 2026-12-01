@@ -103,8 +103,8 @@ theorem guardedArgs_bad_filter (fs args : Array String) (full : Bool) (n : Strin
     simp [h n hn] at hb
   simp [this]
 
-/-- A `status` call with one filter driver: the call is made, with the monitor and the driver
-switched off and submodules' work trees not looked into. -/
+/-- A `status` call with one filter driver. The call is made with the monitor and the driver
+switched off. It does not look into the work trees of submodules. -/
 example : guardedArgs #["lfs"] #["status", "-z"] =
     some #["-c", "core.fsmonitor=false", "-c", "filter.lfs.clean=", "-c", "filter.lfs.smudge=",
       "-c", "filter.lfs.process=", "-c", "filter.lfs.required=false", "status",

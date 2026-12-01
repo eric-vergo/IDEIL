@@ -318,8 +318,8 @@ theorem undo_eq_none_iff (u : Undo) (cur : Buffer) : u.undo cur = none ↔ u.pas
 
 /-! ## The limit -/
 
-/-- The history is in its limit. That is, the steps to undo and the steps to redo are at most
-`max limit 1` together. -/
+/-- The property that the history is in its limit. That is, the steps to undo and the steps to redo
+are at most `max limit 1` together. -/
 def Bounded (u : Undo) : Prop := u.past.length + u.future.length ≤ max u.limit 1
 
 /-- After `record`, the history is in its limit, for each history before it. -/

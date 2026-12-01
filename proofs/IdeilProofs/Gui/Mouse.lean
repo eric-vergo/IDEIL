@@ -38,13 +38,14 @@ namespace IdeilProofs.Gui.Mouse
 open IdeilGui.Mouse Ideil.Term
 open IdeilProofs.Support
 
-/-- The modifier bits as the C side packs them (`mods_of`, and the same bits from the keyboard
-state in `ideil_gui_mouse`): bit 5 Shift, bit 6 Ctrl or Cmd, bit 7 Alt (Option). -/
+/-- The modifier bits as the C side packs them (`mods_of`, and the same bits from the keyboard state
+in `ideil_gui_mouse`). Bit 5 is Shift, bit 6 is Ctrl or Cmd, and bit 7 is Alt (Option). -/
 def modBits (shift ctrl alt : Bool) : UInt32 :=
   (if shift then 32 else 0) ||| (if ctrl then 64 else 0) ||| (if alt then 128 else 0)
 
-/-- A mouse event's header word as the C side packs it: `kind | button << 3 | mods | amount << 8`
-(a wheel event's size in hundredths of a step in bits 8 to 23, 0 for the other kinds). -/
+/-- A mouse event's header word as the C side packs it: `kind | button << 3 | mods | amount << 8`.
+For a wheel event, `amount` is its size in hundredths of a step, in bits 8 to 23. For the other
+kinds, it is 0. -/
 def header (kind button : UInt32) (shift ctrl alt : Bool) (amount : UInt32) : UInt32 :=
   kind ||| button <<< 3 ||| modBits shift ctrl alt ||| amount <<< 8
 

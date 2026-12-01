@@ -188,11 +188,12 @@ private noncomputable def stateFrom (pre : List Char) : List Char → List Char 
   | [], u => [posM pre [] u]
   | q :: ps, u => posM pre (q :: ps) u :: stateFrom (pre ++ [q]) ps u
 
-/-- Position `pre.length` is reached by consuming the character with the previous position. -/
+/-- The property that position `pre.length` is reached by consuming the character with the previous
+position. -/
 private def AdvP (pre u : List Char) (c : Char) : Prop :=
   ∃ pre' x, pre = pre' ++ [x] ∧ Matches pre' u ∧ globOne x c = true
 
-/-- Position `pre.length` is reached by skipping a `*` before it. -/
+/-- The property that position `pre.length` is reached by skipping a `*` before it. -/
 private def StarP (pre u : List Char) (c : Char) : Prop :=
   ∃ pre', pre = pre' ++ ['*'] ∧ Matches pre (u ++ [c])
 

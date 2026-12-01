@@ -30,9 +30,9 @@ namespace IdeilProofs.UI.RunBlueprintFresh
 
 open Ideil.UI.RunBlueprintFresh
 
-/-- The body of a JavaScript string literal after its opening `"`, read as JavaScript reads it:
-the value up to the closing unescaped `"` and what follows that quote; `none` for an unescaped
-line break, an escape other than `\"`, `\\`, `\n`, `\r` and `<`, or no closing quote. -/
+/-- The body of a JavaScript string literal after its opening `"`, read as JavaScript reads it. The
+result is the value up to the closing unescaped `"` and what follows that quote. It is `none` for an
+unescaped line break, an escape other than `\"`, `\\`, `\n`, `\r` and `<`, or no closing quote. -/
 def jsLit : List Char → Option (List Char × List Char)
   | [] => none
   | '"' :: r => some ([], r)

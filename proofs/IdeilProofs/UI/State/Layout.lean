@@ -37,9 +37,9 @@ private theorem doc_setScrollPos (s : State) (ha : s.active < s.docs.size) (l u 
 private theorem rowHund_setScrollPos (s : State) (l u : Nat) :
     (s.setScrollPos l u).rowHund = s.rowHund := rfl
 
-/-- Take an active tab that scrolls by points (`pixelScroll`: the GUI with pixel chrome, and a text,
-diff or Markdown preview tab), with the active tab one of the open tabs. After a scroll by `d`
-points:
+/-- Take an active tab that is one of the open tabs and that scrolls by points (`pixelScroll`). That
+is the GUI with pixel chrome, and a text, diff or Markdown preview tab. After a scroll by `d`
+points, these are true:
 
 * the part of a row below the first line shown is less than one row high;
 * the first line shown is a line of the buffer;

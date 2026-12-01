@@ -23,9 +23,9 @@ recorded at load or at its last save, and the result of a look at the path:
   quiet about a regular file at its path that the tab did not record. The only exception is a
   notice that the check already gave one time.
 
-The system does two parts (`O_EXCL`, `renamex_np`): the create of the writer is exclusive, and its
-swap compares the file that it moved aside with the identity found here. These parts are not
-proved here. The unit tests check them with a stand-in writer between the steps
+The system does two parts (`O_EXCL`, `renamex_np`). The create of the writer is exclusive, and its
+swap compares the file that it moved aside with the identity found here. These parts are not proved
+here. The unit tests check them with a stand-in writer between the steps
 (`LeanTests/SafeSave.lean`).
 
 ## Main statements

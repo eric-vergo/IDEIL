@@ -44,8 +44,9 @@ These facts are properties of the run loop, and they are not proved here:
 * `IdeilProofs.UI.WebPolicy.allows_scratch_book`: only a page of a bundled book can put code into
   the Scratchpad.
 * `IdeilProofs.UI.WebPolicy.allows_elsewhere`: no link of an internet page or a file acts.
-* `IdeilProofs.UI.WebPolicy.of_book`: a page counts as the page of a bundled book only on the base
-  of the documentation server, below a book, with no dot segment.
+* `IdeilProofs.UI.WebPolicy.of_book`: a page counts as the page of a bundled book only if three
+  things are true. It is on the base of the documentation server, it is below a book, and it has no
+  dot segment.
 * `IdeilProofs.UI.WebPolicy.decodePart_safe`: a decoded location holds no unsafe character.
 -/
 
@@ -80,8 +81,8 @@ theorem admit_uses_press (g : WebGate) (a : WebAct) (now : Nat)
   · simp [WebGate.verdict, WebGate.recent]
   · simp at h
 
-/-- The external opens counted at every time are at most `openLimit` (the invariant of
-`admit_opens_bounded`). -/
+/-- The property that the external opens counted at every time are at most `openLimit` (the
+invariant of `admit_opens_bounded`). -/
 def Bounded (g : WebGate) : Prop := ∀ t, (g.recentOpens t).length ≤ WebGate.openLimit
 
 /-- The record of a new tab (no opens yet) counts no more than `openLimit` opens in any window.

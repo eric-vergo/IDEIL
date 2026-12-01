@@ -47,9 +47,8 @@ abbreviation input before the text is typed.
   drop, then Enter splits the line at the cursor and does nothing else.
 * `IdeilProofs.Edit.Indent.insertNewline_backspace`: under those hypotheses, Enter and then
   Backspace give back the lines and the cursor.
-* `IdeilProofs.Edit.Indent.insertChar_backspace`: a typed character and then Backspace give back
-  the lines and the cursor, if the character is not a space typed in the leading spaces.
--/
+* `IdeilProofs.Edit.Indent.insertChar_backspace`: a typed character and then Backspace give back the
+  lines and the cursor. The character must not be a space typed in the leading spaces. -/
 
 namespace IdeilProofs.Edit.Indent
 
@@ -278,8 +277,9 @@ theorem valid_backspace (b : Buffer) (h : 1 ≤ b.lines.size) : Valid (Indent.ba
   · exact valid_deleteRange b _ _ h
   · exact IdeilProofs.Core.Buffer.valid_backspace b h
 
-/-- A buffer whose cursor's line was split into `l` and `n` spaces followed by `rest`, with the
-cursor set at column `n` of the second part, has its cursor there. -/
+/-- Take a buffer `b` whose cursor is on one of its lines. Replace that line with two lines: `l`,
+and `n` spaces followed by `rest`. Then set the cursor at column `n` of the second line. The cursor
+of the result is at that position. -/
 private theorem cur_setCursor_split (b : Buffer) (hl : b.cur.line < b.lines.size) (l : String)
     (n : Nat) (rest : String) :
     (({ b with lines := b.lines.extract 0 b.cur.line ++ #[l, Ideil.Core.Text.spaces n ++ rest] ++

@@ -7,13 +7,18 @@ import Ideil.Core.Buffer
 /-!
 # Lemmas the proofs share
 
-The lemmas several modules of theorems use: running an `IO` action from a world and splitting a
-bind, a `pure`, a `tryCatch` and a map (the statements about `IO` definitions are made with them);
-joining a relative path; two buffers equal by their lines, cursor and goal column (the remembered
-cut is equal for every two, a `Squash`); and the bit arithmetic of the GUI's packed event words.
-They are checked like every module here (the kernel replay, the axioms, the source scan) and are
-not about IDEiL's code, so the chapter "Proved Properties" does not list them.
--/
+The lemmas that several modules of theorems use. They are about these topics:
+
+* the run of an `IO` action from a world;
+* the split of a bind, a `pure`, a `tryCatch` and a map;
+* the join of a relative path;
+* two buffers that are equal by their lines, cursor and goal column (the remembered cut is equal for
+  every two, a `Squash`);
+* the bit arithmetic of the packed event words of the GUI.
+
+The statements about `IO` definitions are made with the first two groups. The lemmas are checked
+like every module here (the kernel replay, the axioms, the source scan). They are not about the code
+of IDEiL, so the chapter "Proved Properties" does not list them. -/
 
 namespace IdeilProofs.Support
 
@@ -75,9 +80,9 @@ theorem runIO_map {α β : Type} (f : α → β) (x : IO α) (w : Void IO.RealWo
 
 /-! ## Strings
 
-Lean's library states what `String.Slice.drop` and `take` keep of a slice's characters, but not
-what `dropWhile` and `dropEndWhile` keep; these are those facts, for a predicate given as a
-`Char → Bool`. -/
+The library of Lean states what `String.Slice.drop` and `take` keep of the characters of a slice. It
+does not state what `dropWhile` and `dropEndWhile` keep. This section gives those facts, for a
+predicate given as a `Char → Bool`. -/
 
 /-- Dropping the leading elements of a list that all satisfy `p` leaves nothing. -/
 theorem dropWhile_eq_nil_of_all {p : Char → Bool} :
@@ -143,8 +148,11 @@ theorem endsWith_string_eq (t : String.Slice) (o : String) :
     omega
   · intro h; exact h.2.symm
 
-/-- A slice with `n` characters dropped from its end does not end with a character satisfying
-`p` exactly when the list of its first characters has no last one satisfying `p`. -/
+/-- Drop `n` characters from the end of a slice `t`. The result does not end with a character that
+satisfies `p` exactly when one of these is true:
+
+* The list of the remaining characters is empty.
+* The last character of that list does not satisfy `p`. -/
 theorem not_endsWith_dropEnd (t : String.Slice) (n : Nat) (p : Char → Bool) :
     (!(t.dropEnd n).endsWith p) =
       (match (t.copy.toList.take (t.copy.toList.length - n)).getLast? with

@@ -106,8 +106,8 @@ theorem resolvePath_nul (t p : String)
   simp only [resolvePath, hs, hd, hn]
   simp
 
-/-- A file system for the proofs: links resolved by any function `real`, kinds by any function
-`kind`, contents by `bytes`, and every read written to a log (the state). -/
+/-- A file system for the proofs. It resolves links with any function `real`, and gives kinds with
+any function `kind` and contents with `bytes`. It writes every read to a log (the state). -/
 def traceFS (real : System.FilePath → Option System.FilePath)
     (kind : System.FilePath → Option Ideil.Rt.IO.Kind) (bytes : System.FilePath → ByteArray) :
     FS (StateM (List System.FilePath)) where
@@ -218,8 +218,8 @@ theorem respond_unadmitted (real : System.FilePath → Option System.FilePath)
 theorem stripToken_empty (target : String) : stripToken "" target = none := by
   simp [stripToken]
 
-/-- A character `encodeSegment` keeps as it is: an ASCII letter or digit, `-`, `.`, `_`, `~`
-(RFC 3986's unreserved set). -/
+/-- True if `c` is a character that `encodeSegment` keeps as it is: an ASCII letter or digit, `-`,
+`.`, `_`, `~` (RFC 3986's unreserved set). -/
 def unreserved (c : Char) : Bool :=
   ('0' ≤ c && c ≤ '9') || ('A' ≤ c && c ≤ 'Z') || ('a' ≤ c && c ≤ 'z') ||
     c == '-' || c == '.' || c == '_' || c == '~'
@@ -227,8 +227,8 @@ def unreserved (c : Char) : Bool :=
 /-- An upper-case hex digit. -/
 def upperHex (c : Char) : Bool := ('0' ≤ c && c ≤ '9') || ('A' ≤ c && c ≤ 'F')
 
-/-- A percent-encoded text: unreserved characters and `%XX` escapes with upper-case digits,
-nothing else. -/
+/-- True if the text is percent-encoded: unreserved characters and `%XX` escapes with upper-case
+digits, nothing else. -/
 def wellEncoded : List Char → Bool
   | [] => true
   | '%' :: a :: b :: r => upperHex a && upperHex b && wellEncoded r

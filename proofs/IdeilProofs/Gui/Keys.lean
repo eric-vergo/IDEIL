@@ -36,9 +36,9 @@ namespace IdeilProofs.Gui.Keys
 open IdeilGui.Keys Ideil.Term Ideil.UI
 open IdeilProofs.Support
 
-/-- The modifier bits as the C side packs them (`on_key`, and `ideil_gui_poll` for the characters
-of a frame): bit 24 for Ctrl or Cmd (GLFW's Super), bit 25 for Shift, bit 26 for Alt, bit 27 for
-Cmd. -/
+/-- The modifier bits as the C side packs them (`on_key`, and `ideil_gui_poll` for the characters of
+a frame). Bit 24 is for Ctrl or Cmd (the Super of GLFW), bit 25 for Shift, bit 26 for Alt and bit 27
+for Cmd. -/
 def modWord (shift ctrl alt super : Bool) : UInt32 :=
   (if ctrl || super then (1 : UInt32) <<< 24 else 0) |||
     (if shift then (1 : UInt32) <<< 25 else 0) ||| (if alt then (1 : UInt32) <<< 26 else 0) |||

@@ -135,8 +135,8 @@ private theorem setInk_eq (r : ThemeRecipe) (sp : ThemeSpec) (sl : ThemeSlot) (i
     (x : Rgb) : r.setInk sp sl inkBg x = r.setOverride r.mode sl (inkStyle sp sl inkBg x) := by
   unfold ThemeRecipe.setInk inkStyle; cases inkBg <;> rfl
 
-/-- An override after `setOverride`: in the mode set, looked up in the new list; in the other
-mode, as it was. -/
+/-- An override after `setOverride`. In the mode that `setOverride` set, the override is looked up
+in the new list. In the other mode, it is as it was. -/
 private theorem override?_setOverride (r : ThemeRecipe) (m m' : ThemeMode) (sl sl' : ThemeSlot)
     (st : Ideil.Term.Style) :
     (r.setOverride m sl st).override? m' sl' =
@@ -244,8 +244,9 @@ theorem fixJointOn_pinned (r : ThemeRecipe) (sp : ThemeSpec) (fg : ThemeSlot) (i
     r.fixJointOn sp fg inkBg f surfaces = .pinned := by
   simp [ThemeRecipe.fixJointOn, h]
 
-/-- A left fold from `none` whose step keeps the accumulator or takes the element ends on an
-element of the list, when it ends on one. -/
+/-- Take a left fold whose step keeps the accumulator or takes the element. Assume that `P` holds
+for the start value (when there is one) and for each element of the list. Then `P` holds for the
+result (when there is one). -/
 private theorem foldl_pick {β : Type} (g : Option β → β → Option β)
     (hg : ∀ acc e, g acc e = acc ∨ g acc e = some e) (P : β → Prop) :
     ∀ (l : List β) (init : Option β), (∀ y, init = some y → P y) → (∀ e ∈ l, P e) →

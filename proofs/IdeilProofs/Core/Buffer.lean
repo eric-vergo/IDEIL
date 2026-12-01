@@ -241,8 +241,9 @@ private theorem size_join (a : Array String) (i j : Nat) (s : String) (h : i < a
     ((a.eraseIdxIfInBounds i).set! j s).size = a.size - 1 := by
   simp [Array.set!_eq_setIfInBounds, Array.eraseIdxIfInBounds_eq, h]
 
-/-- Splitting element `L` in two and joining the two again, as the buffer's join computes it
-(element `L + 1` erased, element `L` set to the whole), gives the array back. -/
+/-- Take an element `L` of `a` (`L < a.size`) and replace it with two elements `l` and `r`. Then
+erase element `L + 1` and set element `L` to `a[L]`, as the join of the buffer does. The result is
+`a`. -/
 private theorem join_split (a : Array String) (L : Nat) (l r : String) (hl : L < a.size) :
     ((a.extract 0 L ++ #[l, r] ++ a.extract (L + 1) a.size).eraseIdxIfInBounds (L + 1)).set! L
       a[L] = a := by
@@ -259,8 +260,9 @@ private theorem join_split (a : Array String) (L : Nat) (l r : String) (hl : L <
   rw [show a[L] = a.toList[L]'(by simpa using hl) from (Array.getElem_toList ..).symm,
     ← List.drop_eq_getElem_cons, List.take_append_drop]
 
-/-- The buffer's invariant: it has a line, and its stored cursor is in range (clamping it changes
-nothing), so the cursor the app draws is the one it stores. -/
+/-- The property that the buffer has at least one line and that its stored cursor `b.cur` is equal
+to `b.cursor`. This is the invariant of a buffer. Thus, the stored cursor is in range (the clamp
+changes nothing), and the app draws the cursor that the buffer stores. -/
 def Valid (b : Buffer) : Prop := 1 ≤ b.lines.size ∧ b.cur = b.cursor
 
 /-- A buffer read from any text is valid. The default buffer is also valid, because
