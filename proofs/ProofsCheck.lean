@@ -456,12 +456,11 @@ def intro (nThm nMod : Nat) : String :=
 proved in Lean about those definitions as the source of IDEiL defines them. The reach gate
 (`lake exe ideil-reach check`) checks each statement against what the shipped programs run:
 
-* Almost each theorem is about definitions that a shipped program runs.
-* Some theorems are about a definition that only the tests run. These are the newline of the
-  plain buffer, which the Enter key of the editor does not run, and two split-view operations.
-  `LeanTests/Reach/Allow.lean` names them, with the reason.
-* A few theorems are lemmas about the string and list operations of Lean itself that the code of
-  IDEiL uses.
+* Almost all theorems are about definitions that a shipped program runs.
+* One theorem (`wheelRun_total`) is about a fold that is written in `proofs/`, which no shipped
+  program runs. `LeanTests/Reach/Allow.lean` names it, with the reason.
+* A few theorems are lemmas about the string, list and array operations of Lean itself that the
+  code of IDEiL uses.
 
 The theorems are in a separate Lake package, `proofs/`. This package requires IDEiL, and IDEiL
 never imports it. Thus the build of the app does not include them, and the modules of IDEiL itself

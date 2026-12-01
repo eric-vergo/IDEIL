@@ -44,8 +44,9 @@ open Ideil.Project.Serve
 open System (FilePath)
 
 /-- The path resolution of the server never gives a `..` segment. For each request target, a
-resolved file or directory has no `..` segment. The server then opens a file in its root. This is
-a property of `respond` over its file system, not a property of the path alone. -/
+resolved file or directory has no `..` segment. This statement does not say that the file that the
+server opens is in its root. That is a property of `respond` over its file system
+(`respond_reads_inside`), not a property of the path alone. -/
 theorem resolvePath_no_dotdot (t : String) (segs : List String) (dirSlash : Bool)
     (h : resolvePath t = .file segs ∨ resolvePath t = .dir segs dirSlash) : ".." ∉ segs := by
   simp only [resolvePath] at h

@@ -94,7 +94,8 @@ theorem dirFrom_eq_some_iff (home temp : Option System.FilePath) (d : System.Fil
   rcases home with _ | h <;> simp [dirFrom, dirIn, eq_comm]
 
 /-- The app uses the recovery directory `Recovery.dir`. For all values that its calls return, it
-is one of three directories. Each call reads the world that the call before it left.
+is one of the three directories below. Each call reads the world that the call before it left.
+The three directories are:
 
 * the override that the test mains set (`dirOverride`);
 * if there is no override, `recover/` in the settings folder (`ConfigDir.dir`);
