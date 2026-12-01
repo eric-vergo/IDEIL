@@ -6,14 +6,19 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 /-!
 # Git ignore rules for quick open
 
-VS Code's quick open leaves out what `.gitignore` ignores (`search.useIgnoreFiles`, on by default)
-and its `search.exclude` defaults. IDEiL reads the workspace root's `.gitignore` (and
-`.git/info/exclude`) with the common subset of the syntax: blank lines and `#` comments skipped,
-`!` re-includes, a trailing `/` matches directories only, a pattern with a `/` before its end is
-anchored at the root, otherwise it matches a name at any depth; `*` and `?` within one name, a
-leading `**/` (any depth). Later rules win, as in git. Pure, so the stub tests cover it.
-Matching a name takes time bounded by the product of the pattern's and the name's lengths
-(`globName`).
+The quick open of VS Code does not show what `.gitignore` ignores (`search.useIgnoreFiles`, on by
+default), or its `search.exclude` defaults. IDEiL reads the `.gitignore` of the workspace root (and
+`.git/info/exclude`) with the usual subset of the syntax:
+
+* blank lines and `#` comments are skipped;
+* `!` includes again;
+* a `/` at the end matches directories only;
+* a pattern with a `/` before its end is anchored at the root, else it matches a name at any
+  depth;
+* `*` and `?` match in one name, and a `**/` at the start matches any depth.
+
+Later rules win, as in git. The module is pure, so the stub tests cover it. The time to match a
+name is bounded by the product of the lengths of the pattern and the name (`globName`).
 -/
 
 namespace Ideil.Project.Ignore
@@ -26,37 +31,42 @@ structure Rule where
   negate : Bool := false
   /-- The pattern ended in `/`: it matches directories only. -/
   dirOnly : Bool := false
-  /-- The pattern matches from the root (it had a `/` before its end and no leading `**/`); else
-  it matches a name at any depth. -/
+  /-- The pattern matches from the root (it had a `/` before its end and no `**/` at the start).
+  Else it matches a name at any depth. -/
   anchored : Bool := false
 deriving Repr, BEq, Inhabited
 
 /-! ## Matching one name
 
-`globName` decides whether a pattern of one path component (`*` any run of characters, `?` any one
-character, every other character itself) matches a name. It follows the set of pattern positions
-the name's prefix can have reached, one character at a time, so it takes at most
-`(p.length + 1) * (s.length + 1)` cell updates whatever the pattern: a repository's `.gitignore`
-is input from whoever wrote the repository, matched against every name of the tree scan, and a
-backtracking matcher takes time exponential in the number of stars. `globNameRef` is the plain
-recursive definition it replaces, kept with explicit fuel as the reference that the tests (and
-proofs) compare it with. -/
+`globName` decides if a pattern of one path component matches a name. In the pattern, `*` is any
+run of characters, `?` is any one character, and each other character is itself. The function
+follows the set of pattern positions that the prefix of the name can get to, one character at a
+time. Thus it takes at most `(p.length + 1) * (s.length + 1)` cell updates for any pattern.
 
-/-- Whether pattern character `q` consumes character `c` without staying (`?`, or itself; a `*`
-never does: it stays, see `globStep`). -/
+This bound is necessary because the `.gitignore` of a repository is input from the person who
+wrote the repository. IDEiL matches it against each name of the tree scan. A backtracking matcher
+takes time exponential in the number of stars. `globNameRef` is the plain recursive definition
+that `globName` replaces. It is kept with explicit fuel as the reference that the tests (and
+proofs) compare against. -/
+
+/-- Pattern character `q` consumes character `c` and does not stay (`?`, or itself). A `*` never
+does, because it stays (see `globStep`). -/
 def globOne (q c : Char) : Bool :=
   q == '?' || (q != '*' && q == c)
 
-/-- The positions reachable before any character is read, closed over stars: position `0`, and
-every position after a run of leading stars. `v` is whether the current position is reachable. -/
+/-- The positions that can be reached before any character is read, closed over stars. These are
+position `0`, and each position after a run of stars at the start. `v` tells if the current position
+can be reached. -/
 def globStart : List Char → Bool → List Bool
   | q :: ps, v => v :: globStart ps (v && q == '*')
   | [], v => [v]
 
-/-- One character `c` of the name: from the reachable positions `ss` (one per pattern position,
-`p.length + 1` of them) to the next ones, closed over stars. `adv`: the previous position was
-reachable and its pattern character consumed `c`; `star`: the previous position is reachable after
-`c` and holds a `*`, which may match nothing. -/
+/-- One character `c` of the name. It goes from the positions `ss` that can be reached to the next
+ones, closed over stars. `ss` has one entry for each pattern position, `p.length + 1` in total.
+
+* `adv`: the previous position can be reached, and its pattern character consumed `c`.
+* `star`: the previous position can be reached after `c`, and holds a `*`, which can match
+  nothing. -/
 def globStep : List Char → List Bool → Char → Bool → Bool → List Bool
   | q :: ps, s :: ss, c, adv, star =>
     -- reachable after `c`: by consuming it at the previous position, by a `*` here consuming it
@@ -73,18 +83,18 @@ def globFixed : List Char → List Char → Bool
   | [], [] => true
   | _, _ => false
 
-/-- Whether the name can match as far as the pattern's last character tells: a last character
-other than `*` and `?` must be the name's last character. A quick refusal only; `globName` decides
-the rest. -/
+/-- The name can match, as far as the last character of the pattern tells. A last character other
+than `*` and `?` must be the last character of the name. This is a quick refusal only, and
+`globName` decides the rest. -/
 def globLastOk (p s : List Char) : Bool :=
   match p.getLast? with
   | some q => q == '*' || q == '?' || s.getLast? == some q
   | none => true
 
-/-- `*` / `?` glob of one name (see the section's docstring): the last position is reachable
-after the whole name. A pattern without `*` (most lines of a `.gitignore`) is compared place by
-place instead (`globFixed`), and a name whose last character the pattern's refuses is refused at
-once (`globLastOk`: `*.olean` and most names). -/
+/-- `*` and `?` glob of one name (see the docstring of the section): the last position can be
+reached after the full name. A pattern without `*` (most lines of a `.gitignore`) is compared place
+by place instead (`globFixed`). A name whose last character the pattern refuses is refused
+immediately (`globLastOk`: `*.olean` and most names). -/
 def globName (p s : List Char) : Bool :=
   if !p.contains '*' then globFixed p s
   else if !globLastOk p s then false
@@ -92,9 +102,10 @@ def globName (p s : List Char) : Bool :=
     let final := s.foldl (fun ss c => globStep p ss c false false) (globStart p true)
     final.getLastD false
 
-/-- The backtracking definition `globName` replaced, with `fuel` bounding its recursion depth;
-`globNameRef (p.length + s.length + 1) p s` is that definition's answer (every call shortens the
-pattern or the name). Not used by the app: the tests compare `globName` with it. -/
+/-- The backtracking definition that `globName` replaced, with `fuel` as the bound of its recursion
+depth. `globNameRef (p.length + s.length + 1) p s` is the answer of that definition, because each
+call makes the pattern or the name shorter. The app does not use it. The tests compare `globName`
+with it. -/
 def globNameRef : Nat → List Char → List Char → Bool
   | 0, _, _ => false
   | _ + 1, [], [] => true
@@ -121,7 +132,7 @@ def parse (text : String) : Array Rule := Id.run do
     out := out.push { parts, negate, dirOnly, anchored }
   return out
 
-/-- Whether rule `r` matches the path `rel` (components) of a file or directory. -/
+/-- Rule `r` matches the path `rel` (components) of a file or directory. -/
 def Rule.matches (r : Rule) (rel : List String) (isDir : Bool) : Bool :=
   if r.dirOnly && !isDir then false else
   let m (ps cs : List String) : Bool :=
@@ -131,13 +142,13 @@ def Rule.matches (r : Rule) (rel : List String) (isDir : Bool) : Bool :=
     -- a name pattern (or a `**/a/b` tail): a suffix of the path
     rel.length ≥ r.parts.length && m r.parts (rel.drop (rel.length - r.parts.length))
 
-/-- Whether `rel` (`a/b/c`, relative to the root) is ignored by `rules` (the last match wins). -/
+/-- `rules` ignore `rel` (`a/b/c`, relative to the root). The last match wins. -/
 def ignored (rules : Array Rule) (rel : String) (isDir : Bool) : Bool :=
   let cs := (rel.splitOn "/").filter (!·.isEmpty)
   rules.foldl (init := false) fun acc r => if r.matches cs isDir then !r.negate else acc
 
-/-- VS Code's `search.exclude` / `files.exclude` defaults plus the Lean build outputs, always left
-out of quick open (`.lake` is already skipped by the walk; `_out` is Verso's site output). -/
+/-- The `search.exclude` and `files.exclude` defaults of VS Code, and the Lean build outputs. Quick
+open never shows them (the walk already skips `.lake`, and `_out` is the site output of Verso). -/
 def defaults : Array Rule := parse "_out/\n.lake/\nbuild/\n.git/\nnode_modules/\n"
 
 end Ideil.Project.Ignore
