@@ -16,16 +16,16 @@ one JSON object on each line). Each engine keeps its own transport (the type of 
 the pipe that it reads, the message type that it decodes) and its own document state. This module
 holds the rest of the client:
 
-* **Frames**: `lspFrame` and `readLspBody` (`Content-Length` framing, with the body as bytes, so
-  that a caller can examine it before the parse), `FrameReader` (the buffered byte source through
-  which `readLspBody` reads the pipe of a child) and `lineFrame` (one line for each message).
+* **Frames**: `lspFrame` and `readLspBody` give `Content-Length` framing, with the body as bytes, so
+  that a caller can examine it before the parse. `FrameReader` is the buffered byte source through
+  which `readLspBody` reads the pipe of a child. `lineFrame` gives one line for each message.
 * **Request records** (`Client`): the allocation of ids, the table of pending requests with one
   promise each, and `await` with a timeout. Also `failPending` when the child goes away, the write
   lock under which each frame is sent, the generation counter of spawns, and the bounded tail of
   stderr.
 * **The life of the child** (`Link`): the alive flag, the exit code (set by one waiter task), and
-  the end of its stderr. Also `endOfOutput` (the last steps of the reader: a short wait for the exit
-  code, the report, and the failure of what is pending), `kill`, and `stop` (an orderly shutdown
+  the end of its stderr. Also `endOfOutput`, the last steps of the reader: a short wait for the exit
+  code, the report, and the failure of what is pending. Also `kill`, and `stop` (an orderly shutdown
   with bounded waits, and the kill last).
 * **Tasks**: `readLoop` (the reader task and the stderr task are each one of these) and
   `background`.
@@ -63,8 +63,9 @@ def lineFrame (text : String) : ByteArray :=
 /-- The largest LSP message body `readLspBody` accepts: 256 MiB. -/
 def maxLspBodyBytes : Nat := 256 * 1024 * 1024
 
-/-- The body of the next LSP message as bytes, from a stream given by its `getLine` (a line with its
-`\n`, empty at the end) and `read` (at most that many bytes, empty at the end).
+/-- The body of the next LSP message as bytes, from a stream given by its `getLine` and `read`.
+`getLine` gives a line with its ` `, and `read` gives at most that many bytes. Both give an empty
+result at the end.
 
 * The result is `none` at the end of the stream, also when the stream ends in a header (a last line
   without its `\n`) or in a body.

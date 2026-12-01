@@ -21,19 +21,20 @@ The IDEiL suites drive the real app through environment variables. The variables
   Docs links to;
 * a delay of the goals answer of the infoview.
 
-In a shipped app, those variables let each process of the user that can set the environment of a
-later launch (`launchctl setenv`) run a program that it selects when IDEiL opens a link or a Lean
-file. They also let it drive the UI from a file. Thus, IDEiL is built in two flavors from one tree:
+In a shipped app, a process of the user can set the environment of a later launch
+(`launchctl setenv`). With those variables, that process can then run a program that it selects when
+IDEiL opens a link or a Lean file. They also let it drive the UI from a file. Thus, IDEiL is built
+in two flavors from one tree:
 
 * The **product** (`ideil-product`, `ideil-gui-product`, and `ideil-engine`, the engine program that
   each build starts as its worker) obeys none of them. This is what `scripts/bundle-app.sh` ships.
   Each `get` below is `none`, `trustOffAllowed` is false, the trust records are those of the
   settings folder, and the binary does not contain the names of the variables.
-* The **test build** (`ideil`, `ideil-gui`: the executables that each suite and harness runs, and
-  `ideil-engine-hooks`, the engine program for the tests of its own faults) has a root module that
-  calls `Ideil.Rt.TestBuild.install` before all other code. This call fills `table` with the reads
-  of the real variables. Its window and terminal titles then say "test mode" when one of them is set
-  (`titleMark`).
+* The **test build** has a root module that calls `Ideil.Rt.TestBuild.install` before all other
+  code. The test build is `ideil` and `ideil-gui` (the executables that each suite and harness
+  runs), and `ideil-engine-hooks` (the engine program for the tests of its own faults). This call
+  fills `table` with the reads of the real variables. Its window and terminal titles then say "test
+  mode" when one of them is set (`titleMark`).
 
 A hook is a constructor of `Hook`. Only `Ideil.Rt.TestBuild` names the variable that it stands for.
 Thus, a new hook is one constructor here and one line there, and it exists in the test build only.
@@ -124,8 +125,8 @@ inductive Hook where
   it. The suites keep it on, so their frames keep the bar. -/
   | statusBar
   /-- `1`: the children that this process starts keep a crash handler that they inherit. (This is
-  the own handler of a test, which answers a crash that it causes on purpose, with no report and no
-  dialog.) If not set, the handler is reset as under the crash reporter of a terminal
+  the own handler of a test. It answers a crash that the test causes on purpose, with no report and
+  no dialog.) If not set, the handler is reset as under the crash reporter of a terminal
   (`Ideil.Rt.IO.spawn`). -/
   | keepCrashPorts
   /-- The name of one trust gate to leave open (`engine`, `lake`, `git`, `blueprint`, `tex`,

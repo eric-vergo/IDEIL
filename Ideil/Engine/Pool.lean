@@ -8,9 +8,10 @@ import Ideil.Engine.Types
 # Document pool
 
 The engines that the editor keeps alive, one for each open document. Each open tab keeps its worker
-until the tab is closed. Nothing stops or evicts a worker to save memory. A change to a different
-tab, a jump into a different file of the project and Back, or a move of the focus between the editor
-groups gets to the engine that already holds the elaborated file. Thus, nothing is elaborated again.
+until the tab is closed. Nothing stops or evicts a worker to save memory. These actions get to the
+engine that already holds the elaborated file: a change to a different tab, a jump into a different
+file of the project and Back, or a move of the focus between the editor groups. Thus, nothing is
+elaborated again.
 
 A pool is plain data: an array of members. Each member is an `Engine` under a key, with the own
 state `σ` of the caller next to it. (The editor keeps the project of the document, the text that the
@@ -24,7 +25,7 @@ runs the engine calls that they name (`setParked`, `shutdown`) where its threads
   files itself, as the server of Lean does).
 * `Member`, `Pool`: the members, and their lookup, insertion and removal.
 * `Pool.unheld`, `Pool.levelChanges`: the members that no open tab holds now (their engines are shut
-  down), and the members whose parked level must change because their document became visible or
+  down). Also the members whose parked level must change, because their document became visible or
   stopped being visible.
 * `Usage`, `Pool.usage`, `totalMb`: the resident memory of each member (`Engine.memoryMb`) and the
   sum, which the status bar shows.

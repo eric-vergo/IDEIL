@@ -33,9 +33,10 @@ refuses to run when one is set. Thus, it loads exactly the files that the check 
 2. `IDEIL_WORKER_RUNTIME=builtin`: the built-in engine, `ideil-engine` (with no message, because the
    user selected it).
 3. Not macOS, or the build recorded no runtime pins: the built-in engine.
-4. The launcher and the engine library are next to this program (`findShared`), and the runtime
-   libraries of the installed toolchain are the libraries that IDEiL was built with (`check`): the
-   shared-runtime worker. The built-in engine stays as its fallback for a launch that fails.
+4. The shared-runtime worker, if two conditions are true. The launcher and the engine library are
+   next to this program (`findShared`). The runtime libraries of the installed toolchain are the
+   libraries that IDEiL was built with (`check`). The built-in engine stays as its fallback for a
+   launch that fails.
 5. In all other cases: the built-in engine, with a message one time for each run of the app
    (`fallbackMessage`). The message tells which toolchain, what was wrong, and what the user loses.
 
@@ -49,7 +50,7 @@ time of each file (`FileState`). A later engine does a stat of the five files an
 again when they did not change. Thus, the check runs one time for each run of the app and each state
 of the libraries.
 
-A worker that the launcher could not start is replaced by the built-in engine for that file and for
+A worker that the launcher did not start is replaced by the built-in engine for that file and for
 the rest of the run (`noteLaunchFailure`), with the same kind of message. (Such a worker gives exit
 status `launchFailedCode` before it said `hello`. The cause is a library that passed the check but
 does not load.)

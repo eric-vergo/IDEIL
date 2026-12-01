@@ -44,8 +44,8 @@ a new worker instead. These operations are:
 * an `openDoc` after the first one;
 * an `update` whose `import` lines are different (`IDEIL_WORKER_RESPAWN_ON_HEADER`, default `1`);
 * the RSS watchdog (`IDEIL_WORKER_RSS_POLL_MS`, default 3000, and `0` turns it off). The rule is in
-  "Watchdog policy" below: growth over the baseline after the import, or the hard cap, when the
-  worker is idle with no request in progress, gives a new worker with `status.note?`.
+  "Watchdog policy" below. The worker must be idle with no request in progress. Then growth over the
+  baseline after the import, or the hard cap, gives a new worker with `status.note?`.
 
 A new worker gets the current document again (`openDoc`, then `update` to the current version).
 
@@ -63,10 +63,10 @@ A worker that stops is reported one time in `status.lastError`
 request to a dead worker is refused at once. `restart` starts a new worker.
 
 A launcher that cannot start its worker is replaced by the worker of the fallback, with the current
-document, after its requests failed (`Fallback`: the launcher of the shared-runtime worker,
-`Ideil.Engine.SharedRuntime`). `waitIdle` waits for that worker. A worker that did not say `hello`
-in `helloMs` gets the label `[no answer]` and one note. (On macOS, an example is a worker that waits
-for a permission prompt.)
+document, after its requests failed. (`Fallback` applies to the launcher of the shared-runtime
+worker, `Ideil.Engine.SharedRuntime`.) `waitIdle` waits for that worker. A worker that did not say
+`hello` in `helloMs` gets the label `[no answer]` and one note. (On macOS, an example is a worker
+that waits for a permission prompt.)
 
 Scheduling: the worker runs its threads at the priority of user-initiated. `Engine.setParked true`
 lowers them to the priority of utility (SIGUSR1 to the worker, `Ideil.Rt.Qos.park`), and `false`
@@ -441,10 +441,10 @@ partial def switchToFallback (st : State) (c : Conn) (code? : Option UInt32) (ta
   st.relaunch.set (some (c.gen, ← fb.onSwitch tail))
   return true
 
-/-- After the end of worker `c` was reported and its requests failed, this starts the worker of the
-fallback with the current document, when the end of `c` caused the change to it
-(`switchToFallback`). The message becomes the one-time note. The worker starts only now, so that no
-request to the new worker fails with those of `c`. -/
+/-- This function runs after the end of worker `c` was reported and its requests failed. If the end
+of `c` caused the change to the fallback (`switchToFallback`), it starts the worker of the fallback
+with the current document. The message becomes the one-time note. The worker starts only now, so
+that no request to the new worker fails with those of `c`. -/
 partial def relaunchAfter (st : State) (c : Conn) : IO Unit := do
   let some (g, note?) ← st.relaunch.get | return
   unless g == c.gen do return
@@ -723,8 +723,9 @@ partial def watchdog (st : State) (pollMs : Nat) (cfg : WatchCfg) : IO Unit := d
       if killed then lastKill? := some now
 
 /-- The worker executable. It is the `workerExe` hook of the test build (`IDEIL_WORKER_EXE`,
-`Ideil.Rt.TestHooks`, which the product does not read), or else `ideil-engine` next to this program,
-or else (in the test build only) the one on `PATH`. The function throws when none exists. -/
+`Ideil.Rt.TestHooks`, which the product does not read). If not set, it is `ideil-engine` next to
+this program. If there is none, and only in the test build, it is the one on `PATH`. The function
+throws when none exists. -/
 def findWorker : IO String := do
   if let some e ← Ideil.Rt.TestHooks.get .workerExe then
     if !e.isEmpty then return e

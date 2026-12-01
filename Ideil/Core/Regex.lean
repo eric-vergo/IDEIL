@@ -57,8 +57,8 @@ does not depend on the locale). A character without a fold is returned unchanged
 def foldCase (c : Char) : Char := CaseFold.simpleFold c
 
 /-- A capital as smart case counts it. That is a character that `foldCase` changes and that is not a
-lowercase letter. The lowercase letters that the fold changes are in `CaseFold.foldsLowercase`, for
-example final sigma `ς`, long s `ſ`, the Greek symbol variants `ϐ`, `ϑ`, `ϕ`, … and the small
+lowercase letter. `CaseFold.foldsLowercase` holds the lowercase letters that the fold changes.
+Examples are final sigma `ς`, long s `ſ`, the Greek symbol variants `ϐ`, `ϑ`, `ϕ`, … and the small
 Cherokee letters. They fold to a different lowercase letter or to a capital.
 
 Thus, a query of lowercase letters is always case-insensitive, as the smart case of ripgrep does

@@ -23,8 +23,7 @@ tints them with the ink color when it draws them.
   more than `tolerance` device pixels from the curve.
 * `coverage`: the area of each pixel in the path under the non-zero rule. It is exact along each of
   the `subRows` sample lines in a row of pixels.
-* `fill`: path data drawn into a `w × h` pixel mask (`mask`, one byte for each pixel), and `rgba`,
-  the mask as white pixels with that alpha (the input of the image store of the GUI).
+* `fill`: path data drawn into a `w × h` pixel mask (`mask`, one byte for each pixel).
 
 ## Implementation notes
 

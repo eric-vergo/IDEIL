@@ -190,8 +190,8 @@ long line.
 
 * If `s` is ASCII, the time is proportional to `n`. The codepoints of `s` are its bytes, found in
   constant time, because `length` and `utf8ByteSize` are stored.
-* If not, the time is proportional to `n` plus the walk to codepoint `a` (`posOfCol`: from hint `h`
-  when it is about `s`, or else from the nearer end of `s`).
+* If not, the time is proportional to `n` plus the walk to codepoint `a`. The walk (`posOfCol`)
+  starts from hint `h` when it is about `s`, or else from the nearer end of `s`.
 
 Thus, a window near the end of a long line costs the same as a window near its start. -/
 def window (s : String) (a n : Nat) (h : Hint := .none) : String :=

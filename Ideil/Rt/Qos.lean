@@ -33,10 +33,10 @@ Three rules of the system shape the part of the worker:
    utility and background).
 
 Thus, the parent clamps builds at spawn. The worker sets each of its threads to a priority relative
-to the default class (`threads`, the precedence policy of Mach: 37 is the priority of
-user-initiated, and 20 that of utility). It does this again every `periodMs`, so that it includes
-the threads that the runtime starts later. The worker must not give those threads a class of their
-own, because a thread with a class cannot go below the priority of its class.
+to the default class (`threads`, the precedence policy of Mach). In this policy, 37 is the priority
+of user-initiated, and 20 is that of utility. It does this again every `periodMs`, so that it
+includes the threads that the runtime starts later. The worker must not give those threads a class
+of their own, because a thread with a class cannot go below the priority of its class.
 
 The worker does not include the main thread of the process. In a Lean program, the main thread only
 waits for the thread that runs `main` (the reader of the worker). A thread that waits lends its

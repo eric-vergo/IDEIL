@@ -285,9 +285,9 @@ def outside (op : ChromeOp) : Bool :=
   | some (_, _, x1, y1) => x1 ≤ 0 || y1 ≤ 0
   | none => false
 
-/-- `op`, a whole-point draw op (`rect`, `stroke`, `line`, `text`, `icon`, `shadow`, `image`), moved
-by (`dx`, `dy`) whole points in its own fields. The result is `none` when a coordinate goes below 0,
-and for all other ops. -/
+/-- `op`, a whole-point draw op, moved by (`dx`, `dy`) whole points in its own fields. The
+whole-point draw ops are `rect`, `stroke`, `line`, `text`, `icon`, `shadow` and `image`. The result
+is `none` when a coordinate goes below 0, and for all other ops. -/
 def movePt (dx dy : Int) : ChromeOp → Option ChromeOp
   | .rect x y w h c r a => do
     let (x, y) ← pt2 x y; return .rect x y w h c r a

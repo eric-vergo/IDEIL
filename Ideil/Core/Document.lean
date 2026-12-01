@@ -48,7 +48,7 @@ structure Document where
   mtime : Option (Nat × Nat) := none  -- (seconds, nanoseconds) from `Ideil.Rt.IO.stat`
   /-- `(device, inode, size)` of the file at load / last save, when known (`recorded`). -/
   node : Option (Nat × Nat × Nat) := none
-  /-- The reason why IDEiL could not load the file. IDEiL never saves such a document. -/
+  /-- The reason why IDEiL did not load the file. IDEiL never saves such a document. -/
   loadError : Option String := none
 deriving Inhabited
 

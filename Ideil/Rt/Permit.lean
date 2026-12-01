@@ -52,12 +52,12 @@ calls one of these instead: the primitive without a gate, the own process start 
 
 The reach gate (`lake exe ideil-reach check`, `LeanTests/Reach.lean`) checks this on the built
 program, after elaboration. It examines each declaration of IDEiL, and of the packages linked with
-it, from which one of these effects is reachable along the references that the compiler follows: a
-process start, a load of native code, an import of compiled modules, an elaboration or an
-evaluation. Each such declaration must be a function that takes a `Permit`, or it must have a line
-with its reason in `LeanTests/Reach/Allow.lean`. The gate examines the references up to the first
-function that takes a permit or that the list names as safe to call from all places. It does not
-examine what is behind those functions.
+it, from which one of these effects is reachable: a process start, a load of native code, an import
+of compiled modules, an elaboration or an evaluation. "Reachable" means along the references that
+the compiler follows. Each such declaration must be a function that takes a `Permit`, or it must
+have a line with its reason in `LeanTests/Reach/Allow.lean`. The gate examines the references up to
+the first function that takes a permit or that the list names as safe to call from all places. It
+does not examine what is behind those functions.
 
 The same rule applies to each declaration that refers to `installTrustDecision`, `ofInvocation`, the
 constructor, `unsafeCast`, `sorryAx` or the erased-proof constants of the compiler. It also applies

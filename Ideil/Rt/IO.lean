@@ -57,9 +57,9 @@ Each child also starts with two attributes:
 * Reset exception ports. When this process runs under the crash reporter of a terminal, the crash,
   resource and guard exception ports of the child are reset. (The crash reporter is a task-level
   `EXC_CRASH` handler, as the Crashpad of VS Code sets for each process in its terminal.) Thus, a
-  child that aborts gets the small crash report of the system, not a memory dump of up to 2 GiB in
-  the folder of the reporter. When IDEiL starts from Finder or the Dock, there is no such handler,
-  and nothing changes.
+  child that aborts gets the small crash report of the system. It does not get a memory dump of up
+  to 2 GiB in the folder of the reporter. When IDEiL starts from Finder or the Dock, there is no
+  such handler, and nothing changes.
 
 ## References
 

@@ -180,9 +180,9 @@ def continues (g : Option (EditKind × Nat × Pos)) (before : Pos) (after : Pos)
 /-- `record` with groups. An edit that continues the open group (`continues`) joins the step of the
 group.
 
-* If the edit kept the same lines at the two ends as the newest change of the step, that change
-  already takes the new lines back to the start of the group, and the function adds nothing. (This
-  occurs when a key is typed or deleted on the line of the group.)
+* The edit can keep the same lines at the two ends as the newest change of the step. Then that
+  change already takes the new lines back to the start of the group, and the function adds nothing.
+  (This occurs when a key is typed or deleted on the line of the group.)
 * If not, the function puts the own change of the edit in front.
 
 The "cursor after" of the step moves to `after`. Thus, a redo puts the cursor after the whole group.

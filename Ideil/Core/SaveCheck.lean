@@ -18,8 +18,8 @@ or refuses.
 * The file that the tab recorded (`Stamp.matches`: the same modification time and, when recorded,
   the same device, inode and size): the save **replaces** it. When the new text takes its name, the
   save checks the replacement again against the identity found here.
-* A different regular file (one that came into a path that the tab knew as empty, or one that
-  changed after the tab read it): this is a **conflict**, which the editor changes into a question.
+* A different regular file: this is a **conflict**, which the editor changes into a question. The
+  file came into a path that the tab knew as empty, or it changed after the tab read it.
 * All that is not a regular file (a folder, a device, a dangling or looping link): the save is
   **refused**.
 

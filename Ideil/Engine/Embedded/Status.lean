@@ -318,9 +318,9 @@ def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found
       else (walkInfo env tree false false {}, false)
     | _ => (walkInfo env tree false false {}, false)
 
-/-- The data of one finished command `cmd`: the diagnostics of its subtree, the user constants that
-it added (`env` against `prev`) with the selection start and the axioms, and what its information
-tree says that Lean elaborated (`foundOf`). -/
+/-- The data of one finished command `cmd`. It holds the diagnostics of its subtree, and the user
+constants that it added (`env` against `prev`) with the selection start and the axioms. It also
+holds what its information tree says that Lean elaborated (`foundOf`). -/
 def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
     (elabSnap : Language.Lean.CommandElaboratingSnapshot) : IO CmdData := do
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
@@ -408,9 +408,9 @@ def worstUnjudged (ks : Array Kernel.Verify.UnjudgedKind) : Kernel.Verify.Unjudg
 /-- The statuses of the declarations of one command. The inputs are `raws` (the own declarations of
 the command, `declsOfStx`) and the examples that Lean elaborated for it (`CmdData.found`).
 
-The `unjudged` of a declaration lists why the re-check does not judge all of it: the excluded
-constants of the command that it owns (`ownerIn`), the constants that it named that were not kept,
-and `exampleCmd` for an `example`.
+The `unjudged` of a declaration lists why the re-check does not judge all of it. The reasons are the
+excluded constants of the command that it owns (`ownerIn`), and the constants that it named that
+were not kept. For an `example`, the reason is `exampleCmd`.
 
 What no declaration owns gets its own entry at the command (kind `other`). This is an excluded
 constant or a constant that was not kept (named with macro scopes erased). When the command was not

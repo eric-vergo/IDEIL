@@ -58,7 +58,7 @@ nothing. Its exit is reported through `status.lastError`, and pending requests f
 The server reports a file worker that stopped with one `fatalError` progress for the document. There
 are two different reasons for this report, and the report does not tell which one applies:
 
-* The worker itself sends it when the imports of the file could not be built (each version from 4.3
+* The worker itself sends it when the imports of the file did not build (each version from 4.3
   to 4.36). The worker stays alive and answers requests at once.
 * The watchdog of Lean sends it for each worker that exits with an error, also for a kill or a
   crash. The watchdog then answers the pending requests of that document with `workerCrashed` or
@@ -224,7 +224,7 @@ inductive Reply where
   | error (code : Int) (message : String)
   /-- No answer before the deadline. The request was cancelled. -/
   | timeout
-  /-- The request could not be answered: the server is gone, or there is no document. -/
+  /-- The request got no answer: the server is gone, or there is no document. -/
   | failed (why : String)
   deriving Inhabited
 
@@ -240,9 +240,9 @@ def contentModified : Int := -32801
 /-- LSP's code for "the server has no handler for this method" (an older server). -/
 def methodNotFound : Int := -32601
 
-/-- The codes of Lean for the answer to a request whose file worker exited (`workerExited`, exit
-code 1 of the worker) or crashed (`workerCrashed`, all other codes) when the request was pending.
-The watchdog of Lean answers each pending request of that document with one of them. -/
+/-- The codes of Lean for the answer to a pending request whose file worker stopped. `workerExited`
+is for exit code 1 of the worker, and `workerCrashed` is for all other codes. The watchdog of Lean
+answers each pending request of that document with one of them. -/
 def workerGoneCodes : Array Int := #[-32901, -32902]
 
 /-- The engine's state, shared by the UI thread, the reader and the stderr task. -/
@@ -505,9 +505,9 @@ def progressOf (version? : Option Nat) (first? : Option Nat) (d : DocInfo) : Doc
   if version?.getD d.version != d.version then d
   else { d with busy := first?.isSome, progressLine := first? }
 
-/-- A `$/lean/fileProgress` notification, by the fields that IDEiL reads: the document, its version,
-a flag that is true if a range has kind `fatalError`, and the start line of the first range (`none`
-means that nothing is in progress).
+/-- A `$/lean/fileProgress` notification, by the fields that IDEiL reads. These are the document,
+its version, and a flag that is true if a range has kind `fatalError`. The last field is the start
+line of the first range (`none` means that nothing is in progress).
 
 A `fatalError` for the version that was sent last makes a running document `probing`
 (`probeStopped`, on its own task). A `fatalError` for an older version is late, and the function

@@ -472,7 +472,7 @@ def fileStamp (p : System.FilePath) : IO (Option (Nat × Nat)) := do
 tracked by `inputs`. -/
 def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake, `LeanSearchClient]
 
-/-- The `.olean` files that the messages of a header name when its imports could not be loaded
+/-- The `.olean` files that the messages of a header name when its imports did not load
 ("object file 'F' of module M does not exist"), as (module, file). -/
 def missingObjects (msgs : List String) : Array (String × System.FilePath) := Id.run do
   let mut out := #[]
@@ -485,12 +485,13 @@ def missingObjects (msgs : List String) : Array (String × System.FilePath) := I
       | _ => pure ()
   return out
 
-/-- What a header whose imports could not be loaded looked for, outside the library of the toolchain
+/-- What a header whose imports did not load looked for, outside the library of the toolchain
 (`sysLib`):
 
 * for each module that the header names, its `.olean` as the search path finds it now (with its time
   and size when it exists, or else as an absent file);
-* when no entry of the search path holds its package, the file that it would be in, for each entry;
+* when no entry of the search path holds its package, the file that it is expected to be in, for
+  each entry;
 * the files that the messages of the header name as not there (`missingObjects`).
 
 Each absent file counts as changed when it comes into existence. Thus, the next question about the
@@ -525,8 +526,8 @@ def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importA
 /-- The build products that the finished header of `d` imported, outside the library of the
 toolchain. For each module, this is its `.olean` as the search path finds it now, with its
 modification time and size. A file modified at or after `importAt` (the start of the import) taints
-the list, because it is possible that the import read either version. A header whose imports could
-not be loaded lists what it looked for (`listLookedFor`). -/
+the list, because it is possible that the import read either version. A header whose imports did
+not load lists what it looked for (`listLookedFor`). -/
 def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
   let some parsed := d.snap.result? | return { importAt }
   let sysLib := ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
@@ -550,7 +551,7 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
 /-- `Engine.inputs`: the `.olean` files that the current, finished check imported are still the
 files on disk (`InputsState`). The function makes the list one time for each import (`listInputs`).
 Each later call is one `stat` for each listed file. A file that the import looked for and did not
-find (a header whose imports could not be loaded) is listed as absent, and its arrival is a change.
+find (a header whose imports did not load) is listed as absent, and its arrival is a change.
 The result is `untracked` during the elaboration, or without a document. -/
 def inputs (st : State) : IO InputsState := do
   let some d ← st.doc.get | return .untracked

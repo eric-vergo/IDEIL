@@ -20,20 +20,20 @@ of VS Code do.
     U+202A–U+202E and U+2066–U+2069.
   * Invisible (`Kind.invisible`): characters that show as nothing (or as a blank) in a name or a
     line of text, so that the text reads as a different text. These are the format characters
-    U+200B–U+200D, U+2060–U+2064 and U+FEFF, the soft hyphen U+00AD, the combining grapheme joiner
-    U+034F, the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, the Khmer inherent vowels U+17B4
-    and U+17B5, the Mongolian free variation selectors and vowel separator U+180B–U+180F, the line
-    and paragraph separators U+2028 and U+2029, the deprecated format characters U+206A–U+206F, the
-    variation selectors U+FE00–U+FE0F and U+E0100–U+E01EF, and the tag characters U+E0000–U+E007F.
-    The variation selectors include the presentation selector of an emoji, because two characters
-    can be different by one selector alone.
+    U+200B–U+200D, U+2060–U+2064 and U+FEFF, the soft hyphen U+00AD, and the combining grapheme
+    joiner U+034F. Also the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, and the Khmer inherent
+    vowels U+17B4 and U+17B5. Also the Mongolian free variation selectors and vowel separator
+    U+180B–U+180F, and the line and paragraph separators U+2028 and U+2029. Also the deprecated
+    format characters U+206A–U+206F, the variation selectors U+FE00–U+FE0F and U+E0100–U+E01EF, and
+    the tag characters U+E0000–U+E007F. The variation selectors include the presentation selector of
+    an emoji, because two characters can be different by one selector alone.
 * `marker`, `markerOf`: the glyph that a cell shows in place of the character (`⇄` for
   bidirectional, `▯` for invisible). It is one cell wide in all places (`Ideil.Term.charWidth` gives
   one cell to each such character).
 * `controlShown`: the glyph for a C0 control character or DEL, as `editor.renderControlCharacters`
   of VS Code draws them. It is the picture of the character from the Control Pictures block of
-  Unicode (`␇` for BEL, `␛` for ESC, `␡` for DEL). A tab is a blank. This set, with the C1 controls
-  and the flagged characters, is what each name and each line of text shows with a mark
+  Unicode (`␇` for BEL, `␛` for ESC, `␡` for DEL). A tab is a blank. Each name and each line of text
+  shows this set, the C1 controls and the flagged characters with a mark
   (`Ideil.Term.Screen.safeChar`, the painter of the editor).
 * `isOtherSpace`, `spaceMarker`: the spaces other than U+0020 that the highlight of invisible
   characters in VS Code puts in a box (U+00A0, U+2000–U+200A, U+202F, U+205F, U+3000).

@@ -15,22 +15,22 @@ routes:
 * the *plain route*: plain `lean --server`, on older toolchains.
 
 It answers what that server answers. Each message about what such a project gets is written here, so
-that all of them tell the same facts in the same words. They tell which toolchain the project uses,
-what works, and what is available only with a project on Lean 4.36.0 (the own engine of IDEiL) or
-with lean-beam (a different Lean of 4.36 or newer).
+that all of them tell the same facts in the same words. They tell which toolchain the project uses
+and what works. They also tell what is available only with a project on Lean 4.36.0 (the own engine
+of IDEiL) or with lean-beam (a different Lean of 4.36 or newer).
 
 * A request that the server of the project does not answer (an older server: "method not found")
   switches its feature off for that server (`serverLacks`). A request that crashes the worker of the
   server for the file two times is switched off for that file until it is edited or the engine
   restarts (`crashedOn`). A worker that stopped is told one time: alive with imports that do not
   build (`workerCrashed`), or a crash each time that it starts (`workerCrashLoop`).
-* The features that only the own engine of IDEiL has, because it elaborates in the own process of
-  IDEiL: the re-check, the declaration status, the Comparator audit, hovers in the goals, and spans
-  of the printed goals. See `ownEngineOnly` and `needsOwnEngine`. The features that use the requests
-  of lean-beam: `needsBeam`.
-* The tag of the engine item in the status bar (`routeTag`), the check item (`checkLabel`), the
-  message on the first open of such a project (`banner`), the toolchain problems of a project
-  without a `lean-toolchain` file (`noToolchain`, `elanNotInstalled`), and the warning when the
+* Some features are available only in the own engine of IDEiL, because it elaborates in the own
+  process of IDEiL. These are the re-check, the declaration status, the Comparator audit, hovers in
+  the goals, and spans of the printed goals. See `ownEngineOnly` and `needsOwnEngine`. The features
+  that use the requests of lean-beam: `needsBeam`.
+* The tag of the engine item in the status bar (`routeTag`), the check item (`checkLabel`), and the
+  message on the first open of such a project (`banner`). Also the toolchain problems of a project
+  without a `lean-toolchain` file (`noToolchain`, `elanNotInstalled`). Also the warning when the
   toolchain of the project cannot be used and the file is checked outside the project
   (`notInstalled`, `outsideProject`).
 
@@ -91,8 +91,8 @@ def crashedOn (feature toolchain label : String) : String :=
     {workerName toolchain label}"
 
 /-- The note when the worker of the server for the file stopped and is alive. (This is a
-`fatalError` progress whose worker still answers, because the imports of the file could not be
-built.) The server continues to run, and the first error of the file tells why. A build (which
+`fatalError` progress whose worker still answers, because the imports of the file did not
+build.) The server continues to run, and the first error of the file tells why. A build (which
 restarts the engine when the imports of the file failed) or Restart Engine starts the worker again.
 -/
 def workerCrashed (toolchain label : String) : String :=

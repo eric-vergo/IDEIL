@@ -31,9 +31,9 @@ diagnostics at most 10 each second when busy). The same push also runs, forced, 
 response. Thus, a `waitIdle` answer always comes after the final diagnostics.
 
 EOF on stdin (the parent stopped), a failed write to stdout, and `shutdown` end the process with
-exit code 0. Two faults let the tests cause failures when they ask for them, in the test build of
-the engine program only (`ideil-engine-hooks`, the `fault` hook of `Ideil.Rt.TestHooks`, which the
-product does not read):
+exit code 0. Two faults let the tests cause failures when they ask for them. The faults exist in the
+test build of the engine program only (`ideil-engine-hooks`). They come from the `fault` hook of
+`Ideil.Rt.TestHooks`, which the product does not read:
 
 * `worker-exit-on-goals` exits with code 3 on the first `goalsAt` (a crash);
 * `worker-hang-hello` sleeps for the time of the `faultHangMs` hook (default 60 000 ms) before it

@@ -46,14 +46,15 @@ mutable state, and elaboration occurs in background tasks.
 * `goalsAt` and `waitIdle` block at most for their timeout.
 * `restart` and `shutdown` can block for a short time (the process teardown, at most a few seconds).
 
-*Query* fields (`goalsAt`, `hoverAt`, `definitionAt`, `completionsAt`, `semanticTokens`, `symbols`,
-`referencesAt`, `renameAt`, `goalsStructuredAt`, `declStatus`, `auditDecls`, `hoverGoalTerm`,
-`codeActionsAt`) can be called at the same time from more than one background task. *Mutations*
+More than one background task can call the *query* fields at the same time. These are `goalsAt`,
+`hoverAt`, `definitionAt`, `completionsAt`, `semanticTokens`, `symbols`, `referencesAt`, `renameAt`,
+`goalsStructuredAt`, `declStatus`, `auditDecls`, `hoverGoalTerm` and `codeActionsAt`. *Mutations*
 (`openDoc`, `update`, `restart`, `shutdown`) are single-threaded: call them from one thread only.
 
-For the embedded engine, this is true because the snapshot tree is immutable, each request gets a
-new `EditableDocument` and new Meta state, and the only shared writes are sets of an `IO.Ref`. An
-`update` cancels the requests in progress of the embedded engine (they then answer `none`).
+For the embedded engine, this is true for three reasons. The snapshot tree is immutable. Each
+request gets a new `EditableDocument` and new Meta state. The only shared writes are sets of an
+`IO.Ref`. An `update` cancels the requests in progress of the embedded engine (they then answer
+`none`).
 
 ## Positions
 
@@ -158,16 +159,16 @@ structure EngineStatus where
 
   * The running engine says this about the version that it was last given (for a child process,
     received from the live child for that version). It is never inferred from `busy = false`.
-  * It is `none` during the elaboration, before the first document, after a failure at the engine
-    level, and whenever the engine does not run (its worker ended, or was replaced and did not
-    answer yet, or the engine was shut down).
+  * It is `none` during the elaboration, before the first document, and after a failure at the
+    engine level. It is also `none` whenever the engine does not run: its worker ended, or was
+    replaced and did not answer yet, or the engine was shut down.
 
   A document is shown as checked only on this value. -/
   finished : Option Nat := none
   /-- The number of the engine run that this status is from (`Engine.runs`). `finished` is the
-  statement of the process of that run, and of no other process. A reader that kept the number of an
-  earlier status and finds a different number knows this: all that the engine said before came from
-  a process that is gone (with its imports loaded again after it). -/
+  statement of the process of that run, and of no other process. A reader can keep the number of an
+  earlier status and then find a different number. The reader then knows that all that the engine
+  said before came from a process that is gone (the imports were loaded again after it). -/
   run : Nat := 0
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
@@ -560,8 +561,8 @@ structure AuditDecl where
   axioms : Array Lean.Name := #[]
   deriving BEq, Repr, Inhabited, Lean.ToJson, Lean.FromJson
 
-/-- The printed part of a goal that a position refers to: the target, the type of hypothesis `i` (an
-index into `Goal.hyps`, that is, a bundle), or the `let` value of hypothesis `i`. -/
+/-- The printed part of a goal that a position refers to. It is the target, the type of hypothesis
+`i`, or the `let` value of hypothesis `i`. (`i` is an index into `Goal.hyps`, that is, a bundle.) -/
 inductive GoalPart where
   /-- The goal's target. -/
   | target

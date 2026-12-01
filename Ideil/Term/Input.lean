@@ -35,10 +35,11 @@ become a color answer, the decoder keeps it across a read timeout and does not s
 Thus, an answer split across reads never comes in as typed text. With `Decoder.hold` (the attributes
 answer did not come yet), the decoder also keeps a bare `ESC ]`.
 
-**String control sequences are never keys.** The decoder consumes each string control sequence whole
-(OSC `ESC ]`, DCS `ESC P`, APC `ESC _`, PM `ESC ^`, SOS `ESC X`), for all first bytes and lengths,
-up to its terminator. The terminator is BEL, ST (`ESC \`), CAN or SUB. In such a sequence, each
-other byte belongs to it: controls, `ESC` followed by anything but `\`, and bytes above `0x7f`.
+**String control sequences are never keys.** The decoder consumes each string control sequence
+whole, for all first bytes and lengths, up to its terminator. These sequences are OSC `ESC ]`, DCS
+`ESC P`, APC `ESC _`, PM `ESC ^` and SOS `ESC X`. The terminator is BEL, ST (`ESC \`), CAN or SUB.
+In such a sequence, each other byte belongs to it: controls, `ESC` followed by anything but `\`, and
+bytes above `0x7f`.
 
 The decoder discards the bytes of the sequence when they come in (`Decoder.str?` keeps one flag, not
 the bytes). Thus, a sequence without an end costs no memory. The sequence stays open across reads

@@ -14,10 +14,10 @@ import Ideil.Engine.Embedded.GoTo
 # Navigation and completion over the language server of Lean
 
 This module holds the requests of the `Engine` interface of IDEiL that the own language server of
-Lean answers, for both routes of the external engine (the server of lean-beam on 4.36 and newer,
-plain `lean --server` on older toolchains). It maps them to the same answer types that the embedded
-engine gives. Thus, the hover, Go to Definition, Find All References, completion, rename, code
-actions and semantic highlighting of the editor use the same paths:
+Lean answers. It serves both routes of the external engine: the server of lean-beam on 4.36 and
+newer, and plain `lean --server` on older toolchains. It maps them to the same answer types that the
+embedded engine gives. Thus, the hover, Go to Definition, Find All References, completion, rename,
+code actions and semantic highlighting of the editor use the same paths:
 
 | `Engine` field | LSP request |
 |---|---|

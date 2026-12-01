@@ -69,7 +69,7 @@ structure InputFile where
   mtimeNs : Nat
   /-- The file's size in bytes. -/
   size : Nat
-  /-- The file did not exist when the list was made: the import looked for it there and could not
+  /-- The file did not exist when the list was made: the import looked for it there and did not
   load it. Its arrival counts as a change (`Embedded.inputs`). -/
   absent : Bool := false
   deriving Inhabited

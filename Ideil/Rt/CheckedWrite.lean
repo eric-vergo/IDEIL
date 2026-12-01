@@ -18,9 +18,9 @@ recorded. Then:
   conflict instead.
 * **replace**: the function writes the new text to a new file next to the file. (It follows a
   symbolic link to the file that it names, and the link continues to name that file.) The new file
-  gets the permission bits of the file, and its ACL and extended attributes where the system copies
-  them. The function flushes the new file to the disk, and swaps the two names in one step
-  (`renamex_np` with `RENAME_SWAP`).
+  gets the permission bits of the file. It also gets its ACL and extended attributes where the
+  system copies them. The function flushes the new file to the disk, and swaps the two names in one
+  step (`renamex_np` with `RENAME_SWAP`).
   * Then it compares the file that the swap moved aside with the identity found at the examination.
     If it is a different file (a program wrote between the examination and the swap), the function
     swaps the names back and the save reports a conflict. Thus, the text of that program stays at
