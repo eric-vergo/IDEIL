@@ -56,9 +56,9 @@ The build makes the terminal editor and the app two times each from the same mod
 
 * as the *product* (`ideil-product`, `ideil-gui-product`; roots {file}`ProductMain.lean`,
   {file}`IdeilGui/ProductMain.lean`). The bundle contains this build.
-* as the *test build* (`ideil`, `ideil-gui`; the roots above). This build also obeys the test
-  hooks that the suites use: step scripts, injected input, a URL program, the shell of the
-  terminal panel, shots and background instances.
+* as the *test build* (`ideil`, `ideil-gui`, with the roots above). This build also obeys the
+  test hooks that the suites use. The hooks are step scripts, injected input, a URL program, the
+  shell of the terminal panel, shots and background instances.
 
 The product reads none of these hooks and does not contain their names
 ({ref "arch-gui-launch"}[Launch and the Bundle]).
@@ -167,8 +167,8 @@ is pure Lean, but the raw mode of the terminal layer is not. Thus a build and a 
 of the user interface have no runtime, engine or file system in them. The right column is where
 IDEiL meets the operating system and the elaborator.
 
-The project services can use both columns, because they read and write the formats of the user
-interface (settings, sessions, themes, the hits of the search). The shell loop on top connects the
+The project services can use both columns. The reason is that they read and write the formats of
+the user interface: settings, sessions, themes, the hits of the search. The shell loop on top connects the
 reducer to the project services. The table of layers is {file}`scripts/layers.txt`, and the gate
 is {file}`scripts/layer-check.sh`, a stage of the QA suite. The gate fails on these items:
 
@@ -181,8 +181,8 @@ The table has no exceptions.
 
 Two names do not follow their module, so that their many users did not have to change:
 
-* The {name}`Ideil.Term.Event` of the reducer is defined in {api}`Ideil.UI.Event` of the user
-  interface, because one of its cases holds the message type of the user interface. The decoder of
+* The {name}`Ideil.Term.Event` of the reducer is defined in {api}`Ideil.UI.Event`. The reason is
+  that one of its cases holds the message type of the user interface. The decoder of
   the terminal makes the narrower {name}`Ideil.Term.InputEvent`.
 * {name}`Ideil.Core.Document.load` and `save` are defined in {api}`Ideil.Project.Document`,
   because they do IO.
@@ -204,9 +204,8 @@ The user interface never does an effect. All of its behavior is one function,
 of a background job is an {name}`Ideil.Term.Event`. The function `update` changes the current
 {name}`Ideil.UI.State` and the event into the next state and a list of {name}`Ideil.UI.Cmd`
 values. Examples of commands are save, quit, put this on the clipboard, open this file, start a
-build, and run this asynchronous job. An asynchronous job ({name}`Ideil.UI.AppJob`) is, for
-example, a directory list, a search of the project, a git call, a site to serve or a session to
-load. A thin *shell* does the commands. The answer of a job comes back as one more event
+build, and run this asynchronous job. Examples of an asynchronous job ({name}`Ideil.UI.AppJob`) are a
+directory list, a search of the project, a git call, a site to serve and a session to load. A thin *shell* does the commands. The answer of a job comes back as one more event
 ({name}`Ideil.UI.AppMsg` inside {name Ideil.Term.Event.app}`Event.app`). All other messages from
 the outside world also come back as events.
 
@@ -284,12 +283,13 @@ All work that can take time runs in other places:
 
 * Each asynchronous job is a task that answers with exactly one event. The loop collects the event
   when the job is finished.
-* The engine bridge runs engine mutations one at a time. It also runs goal requests one at a time,
-  each tagged with what it asked for, so that the bridge drops a late answer for an old cursor
-  position.
-* Each engine runs its own tasks. These are the reporters and requests of the embedded engine, the
-  readers of the out-of-process engines, the stderr readers and waiters, and the watchdog of the
-  supervised engine.
+* The engine bridge runs engine mutations one at a time. It also runs goal requests one at a time.
+  Each request has a tag for what it asked for, so the bridge drops a late answer for an old
+  cursor position.
+* Each engine runs its own tasks:
+  * the reporters and requests of the embedded engine
+  * the readers of the out-of-process engines, and their stderr readers and waiters
+  * the watchdog of the supervised engine.
 * A build sends its output through two tasks and waits for the exit on a third task.
 * The site server runs an accept loop and one task for each connection, at most 32 at a time.
 
@@ -312,15 +312,18 @@ where it is not Lean.
   The core of the user interface can import only the pure layers. Nothing that it imports,
   transitively, can come from the `Lean` library or from the runtime, kernel, engine and project
   layers. The user interface has its own copies of a few small types, for example diagnostic
-  severities, so that it does not use the types of the engine.
+  severities. Thus it does not use the types of the engine.
 * *File, process, socket and pty calls* go through `Ideil.Rt` and its three C files of wrappers.
   Each wrapper makes one system call. A fourth C file, {file}`c/ideil_term.c`, is for the raw mode
   and the signals of the terminal ({ref "arch-rt"}[The Runtime Layer]). The policy is Lean.
 * The IO of the toolchain (`IO.FS`, `IO.Process`, `Std.Internal`) occurs in a small number of
   named places. Each place has its reason on the allow list of {file}`docs/PURITY.md`. The places
-  are the pipes of the external engine to `lean --server` (the toolchain types the LSP framing on
-  its streams), the output stream of the terminal, `realpath(3)`, and the capture of the printed
-  output of a library.
+  are these:
+  * the pipes of the external engine to `lean --server`, because the toolchain types the LSP
+    framing on its streams
+  * the output stream of the terminal
+  * `realpath(3)`
+  * the capture of the printed output of a library.
 * The *native layer of the GUI* (raylib, AppKit, WebKit) is C and Objective-C behind Lean
   bindings. Each of these files has fewer than a hundred lines.
 
