@@ -6,47 +6,53 @@ import Ideil.UI.Run
 import Ideil.UI.Panel
 
 /-!
-# Smooth scrolling in the reducer
+# Smooth scroll in the reducer
 
-With the `smoothScrolling` setting on and pixel chrome (`State.smoothOn`), the reducer eases what
-VS Code eases with `editor.smoothScrolling`, observed in the pinned copy
-(`docs/design/scrolling.md`), over 125 ms on VS Code's curve
-(`Ideil.UI.SmoothScroll`):
+With the `smoothScrolling` setting on and pixel chrome (`State.smoothOn`), the reducer eases what VS
+Code eases with `editor.smoothScrolling`. This was observed in a copy of VS Code at a fixed revision
+(`docs/design/scrolling.md`). The ease takes 125 ms, on the curve of VS Code
+(`Ideil.UI.SmoothScroll`).
 
-* **A mouse-wheel notch** (the classifier's physical wheel; a trackpad's precise deltas are never
-  eased) over a surface that scrolls by points (`easedSurface`). Over the focused editor the
-  notch's target is worked out from the target of an ease in progress (VS Code's future position)
-  and the view eases from where it is drawn (`EditorRun`). Over the other surfaces the notch's
-  distance is posted frame by frame as wheel events of whole points (`Mouse.easedPt`) through the
-  surface's own wheel arm (`WheelRun`), so each keeps its clamp and its rows; a notch during an
-  ease adds to what is left of it.
-* **In the editor, a key or a command that scrolls** (Page Up / Page Down, a caret moved off the
-  view, Go to Line and its preview, a search hit): the key is handled at the target of an ease in
-  progress, and the view eases from where it is drawn to the new position.
+**A mouse-wheel notch** over a surface that scrolls by points (`easedSurface`). This is the physical
+wheel of the classifier. IDEiL never eases the precise deltas of a trackpad.
 
-Not eased (VS Code neither): a press on the scroll bar's track, a thumb drag, a press, a resize,
-the terminal. Switching the setting off ends every ease at its target.
+* Over the focused editor, IDEiL calculates the target of the notch from the target of an ease in
+  progress (the future position of VS Code). The view eases from where it is drawn (`EditorRun`).
+* Over the other surfaces, IDEiL posts the distance of the notch frame by frame, as wheel events of
+  whole points (`Mouse.easedPt`), through the own wheel arm of the surface (`WheelRun`). Thus each
+  surface keeps its clamp and its rows. A notch during an ease adds to what is left of it.
 
-**An ease belongs to one surface and one document.** A press during an ease hits what is drawn:
-the shell's tick only marks the eases due, and they advance after the batch's events
-(`easeFrame`, through `State.afterEvents`), so a press in the batch meets the state the shell
-mapped it with. When something other than the ease moves the editor (a press revealing a line, a
-resize), the ease ends where it is. When the editor's document is no longer the one shown (another
-tab, the other group, a closed tab), its ease ends at its target on that document, as VS Code
-finishes each editor's animation on its own scrollable. A wheel run ends when its surface closes
-(the reducer routes its point to no surface or another) or shows another document or tab
-(`surfaceOwner`): nothing is posted then, so a run never scrolls what it was not started on; an
-editor group's document is moved by what was left of the run.
+**In the editor, a key or a command that scrolls** (Page Up, Page Down, a caret moved off the view,
+Go to Line and its preview, a search hit). IDEiL handles the key at the target of an ease in
+progress, and the view eases from where it is drawn to the new position.
 
-While an ease runs the shell draws every refresh (`Ideil.UI.App.Loop`, `IdeilGui.Loop.present`),
-and nothing more once it is over. With the setting off every event goes straight to the reducer
+These are not eased (also not in VS Code): a press on the track of the scroll bar, a thumb drag, a
+press, a resize, and the terminal. When the setting goes off, each ease ends at its target.
+
+**An ease belongs to one surface and one document.**
+
+* A press during an ease goes to what is drawn. The tick of the shell only marks the eases that are
+  due. They advance after the events of the batch (`easeFrame`, through `State.afterEvents`). Thus a
+  press in the batch meets the state with which the shell mapped it.
+* When something other than the ease moves the editor (a press that reveals a line, a resize), the
+  ease ends where it is.
+* When the document of the editor is no longer the shown document (another tab, the other group, a
+  closed tab), its ease ends at its target on that document. VS Code also finishes the animation of
+  each editor on its own scrollable.
+* A wheel run ends when its surface closes (the reducer sends its point to no surface or to another
+  surface), or shows another document or tab (`surfaceOwner`). Then nothing is posted, so a run
+  never scrolls an item on which it did not start. The document of an editor group moves by what was
+  left of the run.
+
+When an ease runs, the shell draws each refresh (`Ideil.UI.App.Loop`, `IdeilGui.Loop.present`), and
+nothing more after it is over. With the setting off, each event goes directly to the reducer
 (`smoothStep`), so nothing changes.
 
 ## Main definitions
 
 * `State.smoothOn`, `State.easedSurface`, `State.scrollMark`, `State.surfaceOwner`.
-* `State.smoothStep`: the reducer's entry for an event with the eases; `State.easeFrame`: the eases
-  advanced after a batch of events.
+* `State.smoothStep`: the entry of the reducer for an event with the eases; `State.easeFrame`: the
+  eases advanced after a batch of events.
 -/
 
 namespace Ideil.UI
@@ -55,21 +61,21 @@ open Ideil.Core Ideil.Term SmoothScroll
 
 namespace State
 
-/-- Whether scrolls are eased: the setting is on and the GUI draws pixel chrome. -/
+/-- Scrolls are eased: the setting is on, and the GUI draws pixel chrome. -/
 def smoothOn (s : State) : Bool := s.smoothScroll && s.pxGeom.isSome
 
-/-- Whether a wheel notch over surface `sf` is eased: the surfaces that scroll by points (the
-editors, the infoview, the build output, the panel's lists, the Explorer, Welcome, the pickers,
-the completion list, the hover, the Library page, the OUTLINE section, the key reference, the
-scratchpad). -/
+/-- A wheel notch over surface `sf` is eased. These are the surfaces that scroll by points: the
+editors, the infoview, the build output, the lists of the panel, the Explorer, Welcome, the pickers,
+the completion list, the hover, the Library page, the OUTLINE section, the key reference and the
+scratchpad. -/
 def easedSurface (sf : Wheel.Surface) : Bool :=
   match sf with
   | .editor _ | .infoview | .panelBuild | .panelList | .tree | .welcome | .pick | .completion
   | .hover | .library | .outline | .help | .scratch => true
   | _ => false
 
-/-- What surface `sf`'s scroll position is made of (a posted frame that leaves it unchanged has
-reached the surface's end). -/
+/-- The parts of the scroll position of surface `sf`. A posted frame that leaves it unchanged has
+come to the end of the surface. -/
 def scrollMark (s : State) (sf : Wheel.Surface) : List Nat :=
   let o (x : Option Nat) : List Nat := match x with | some v => [1, v] | none => [0]
   match sf with
@@ -95,9 +101,9 @@ def scrollMark (s : State) (sf : Wheel.Surface) : List Nat :=
   | .scratch => [s.scratch.scroll, s.scratch.scrollSub]
   | _ => []
 
-/-- What surface `sf` shows, as far as an ease over it is concerned: the document of an editor
-group or of the infoview, the panel's tab; `""` for the other surfaces (a run over one of them ends
-when the reducer no longer routes its point to it). -/
+/-- What surface `sf` shows, for an ease over it: the document of an editor group or of the
+infoview, or the tab of the panel. The value is `""` for the other surfaces. A run over one of them
+ends when the reducer no longer sends its point to it. -/
 def surfaceOwner (s : State) (sf : Wheel.Surface) : String :=
   match sf with
   | .editor g | .editorCols g =>
@@ -107,14 +113,14 @@ def surfaceOwner (s : State) (sf : Wheel.Surface) : String :=
   | .panelList => s!"{repr s.panel.tab}"
   | _ => ""
 
-/-- The focused editor's document, as an ease names it (its group and path: closing a tab before
-it moves its index, not the document). -/
+/-- The document of the focused editor, as an ease names it: its group and path. A close of a tab
+before it moves its index, not the document. -/
 private def edKey (s : State) : Nat × System.FilePath := (s.activeGroup, s.doc.path)
 
 /-- The focused editor at `p` hundredths of a point. -/
 private def atPos (s : State) (p : Nat) : State := s.setScrollPos (p / s.rowHund) (p % s.rowHund)
 
-/-- The focused editor's ease, while it belongs to the document shown. -/
+/-- The ease of the focused editor, when it belongs to the shown document. -/
 private def edRun? (s : State) : Option EditorRun :=
   s.smooth.editor?.filter fun r => (r.group, r.path) == s.edKey
 
@@ -126,10 +132,10 @@ private def modifyGroupDoc (s : State) (g : Nat) (path : System.FilePath)
   if g == s.activeGroup then { s with docs := m s.docs }
   else { s with other? := s.other?.map fun o => { o with docs := m o.docs } }
 
-/-- The tab of `path` in group `g` at position `p` (hundredths of a point), kept between its top
-and its last line's top (the editor's deepest position), when it is still at `from?` (or always,
-`none`): an ease whose document is no longer shown ends at its target, as VS Code finishes each
-editor's animation on its own scrollable. -/
+/-- The tab of `path` in group `g` at position `p` (hundredths of a point). It stays between its top
+and the top of its last line (the deepest position of the editor). This applies when the tab is
+still at `from?` (or always, for `none`). An ease whose document is no longer shown ends at its
+target, as VS Code finishes the animation of each editor on its own scrollable. -/
 private def docAt (s : State) (g : Nat) (path : System.FilePath) (p : Int)
     (from? : Option Nat := none) : State :=
   let rh := s.rowHund
@@ -139,8 +145,9 @@ private def docAt (s : State) (g : Nat) (path : System.FilePath) (p : Int)
     let p := min mx (max 0 p).toNat
     { d with scrollLine := p / rh, scrollSub := p % rh }
 
-/-- `s` with the focused editor easing from `d` (where it is drawn) to `n` from `now`: the ease in
-progress `r?` aimed again (VS Code's `combine`), else a new one; the editor is left at `d`. -/
+/-- `s` with the focused editor that eases from `d` (where it is drawn) to `n` from `now`. The ease
+in progress `r?` gets the new aim (the `combine` of VS Code), or otherwise a new ease starts. The
+editor stays at `d`. -/
 private def easeEditor (s : State) (r? : Option EditorRun) (d n : Nat) : State :=
   let now := s.nowMs
   let e := match r? with
@@ -150,33 +157,37 @@ private def easeEditor (s : State) (r? : Option EditorRun) (d n : Nat) : State :
   { s.atPos d with smooth := { s.smooth with editor? := some { ease := e, group := g, path,
                                                                 last := d } } }
 
-/-- The wheel event that posts `d` points (+ down / right) of a run whose notch was `m`: on the
-notch's axis, `Mouse.easedPt` points, no other size. -/
+/-- The wheel event that posts `d` points (+ is down or right) of a run whose notch was `m`. It is
+on the axis of the notch, with `Mouse.easedPt` points and no other size. -/
 def easedEvent (m : Mouse) (d : Int) : Mouse :=
   let vertical := m.kind == .wheelUp || m.kind == .wheelDown
   let kind := if vertical then (if d > 0 then MouseKind.wheelDown else .wheelUp)
     else if d > 0 then .wheelRight else .wheelLeft
   { m with kind, easedPt := d.natAbs, amount := 0, cross := 0 }
 
-/-- Run `r`'s next `d` points posted through the reducer (`core`), when its surface is still there
-and shows what it showed at the notch: the state after them, or `none` when the reducer routed the
-point to no surface or another one (the surface closed: a popup gone, a pane hidden), or the surface
-shows another document or tab (`surfaceOwner`). Nothing is posted then: a run never scrolls
-something it was not started on. -/
+/-- Posts the next `d` points of run `r` through the reducer (`core`), when its surface is still
+there and shows what it showed at the notch. The value is the state after them. The value is `none`
+in these cases, and then nothing is posted:
+
+* the reducer sent the point to no surface or to another one (the surface closed: a popup went away,
+  a pane is hidden);
+* the surface shows another document or tab (`surfaceOwner`).
+
+Thus a run never scrolls an item on which it did not start. -/
 def postRun (core : State → Event → State × Array Cmd) (s : State) (r : WheelRun) (d : Int) :
     Option (State × Array Cmd) :=
   if s.surfaceOwner r.sf != r.owner then none else
   let (s', c) := core { s with wheel := { s.wheel with at? := none } } (.mouse (easedEvent r.m d))
   if s'.wheel.at? == some r.sf then some (s', c) else none
 
-/-- The focused editor's ease ended because its document is no longer the one shown (another tab,
-the other group, the tab closed): that document put at the ease's target, unless something else
-moved it since the ease's last frame. -/
+/-- The ease of the focused editor ended, because its document is no longer the shown document
+(another tab, the other group, the tab closed). That document goes to the target of the ease, unless
+something else moved it after the last frame of the ease. -/
 private def endEditorAway (s : State) (r : EditorRun) : State :=
   s.docAt r.group r.path r.ease.target (some r.last)
 
-/-- A wheel run whose editor group shows another document now: that document moved by what is left
-of the run, as the run would have moved it. -/
+/-- A wheel run whose editor group now shows another document. That document moves by what is left
+of the run, as the run will move it. -/
 private def endRunAway (s : State) (r : WheelRun) : State :=
   match r.sf with
   | .editor g =>
@@ -190,9 +201,9 @@ private def endRunAway (s : State) (r : WheelRun) : State :=
     | none => s
   | _ => s
 
-/-- Every ease ended at its target: the editor at its ease's target (its document, when another is
-shown now), each wheel run's remaining points posted at once where its surface is still there
-(`postRun`). -/
+/-- Each ease ends at its target. The editor goes to the target of its ease (on its document, when
+another document is now shown). The points that are left of each wheel run are posted at once where
+its surface is still there (`postRun`). -/
 def finishEases (core : State → Event → State × Array Cmd) (s : State) : State × Array Cmd :=
   Id.run do
   let mut s := s
@@ -211,12 +222,15 @@ def finishEases (core : State → Event → State × Array Cmd) (s : State) : St
       | none => if s.surfaceOwner r.sf != r.owner then s := s.endRunAway r
   return (s, cmds)
 
-/-- The eases advanced to `now`: the editor at its ease's position (the ease ends at its target,
-when another document is shown, on that document; and where it is when something else moved the
-editor since its last frame); each wheel run's points due by now posted through its surface (the
-run ends at its target; when a posted frame moved nothing, the surface's end; and when its surface
-closed or shows another document, `postRun`, an editor group's document then moved by what is left
-of the run). -/
+/-- The eases advanced to `now`:
+
+* The editor goes to the position of its ease. The ease ends at its target when another document is
+  shown, on that document. It ends where it is when something else moved the editor after its last
+  frame.
+* Each wheel run posts its points that are due by now through its surface. The run ends at its
+  target. It also ends at the end of the surface, when a posted frame moved nothing. It also ends
+  when its surface closed or shows another document (`postRun`). Then the document of an editor
+  group moves by what is left of the run. -/
 def advanceEases (core : State → Event → State × Array Cmd) (s : State) (now : Nat) :
     State × Array Cmd := Id.run do
   let mut s := s
@@ -252,20 +266,23 @@ def advanceEases (core : State → Event → State × Array Cmd) (s : State) (no
   s := { s with smooth := { s.smooth with runs := keep } }
   return (s, cmds)
 
-/-- The eases advanced to the clock of the tick that began the shell's batch (`SmoothState.due`),
-after the batch's events (`State.afterEvents`, which the shells call once the batch is through the
-reducer): the presses of a batch meet the state that was drawn, and the frame drawn after it shows
-the eases at the tick's time. `s` itself when nothing is due. -/
+/-- The eases advanced to the clock of the tick that began the batch of the shell
+(`SmoothState.due`). This occurs after the events of the batch (`State.afterEvents`, which the
+shells call after the batch went through the reducer). Thus the presses of a batch meet the state
+that was drawn. The frame drawn after the batch shows the eases at the time of the tick. The value
+is `s` itself when nothing is due. -/
 def easeFrame (core : State → Event → State × Array Cmd) (s : State) : State × Array Cmd :=
   match s.smooth.due with
   | none => (s, #[])
   | some now => { s with smooth := { s.smooth with due := none } }.advanceEases core now
 
-/-- A wheel notch `m` with the eases: over the focused editor (scrolling by points) the notch's
-target is worked out from the target of the ease in progress and the editor eases there from where
-it is drawn; over another surface that scrolls by points (`easedSurface`) its distance in whole
-points becomes a wheel run (added to what is left of the surface's run in progress); anything else
-as the reducer has it. -/
+/-- A wheel notch `m` with the eases:
+
+* Over the focused editor (which scrolls by points), IDEiL calculates the target of the notch from
+  the target of the ease in progress. The editor eases there from where it is drawn.
+* Over another surface that scrolls by points (`easedSurface`), its distance in whole points becomes
+  a wheel run. It is added to what is left of the run in progress of the surface.
+* Anything else goes as the reducer has it. -/
 def wheelNotch (core : State → Event → State × Array Cmd) (s : State) (m : Mouse) :
     State × Array Cmd :=
   let (s2, c2) := core s (.mouse m)
@@ -294,10 +311,10 @@ def wheelNotch (core : State → Event → State × Array Cmd) (s : State) (m : 
       let runs := (s.smooth.runs.filter (·.sf != sf)).push run
       ({ s with wheel := s2.wheel, smooth := { s.smooth with runs } }, #[.redraw])
 
-/-- A key or a command with the editor's ease: handled with the editor at the target of the ease
-in progress (VS Code's future position); when it scrolls the editor of the same tab, the editor
-eases from where it is drawn to the new position; a key that does not scroll leaves the ease
-running. -/
+/-- A key or a command with the ease of the editor. IDEiL handles it with the editor at the target
+of the ease in progress (the future position of VS Code). When it scrolls the editor of the same
+tab, the editor eases from where it is drawn to the new position. A key that does not scroll lets
+the ease continue. -/
 def keyEase (core : State → Event → State × Array Cmd) (s : State) (e : Event) :
     State × Array Cmd :=
   let d := s.scrollPos
@@ -312,11 +329,15 @@ def keyEase (core : State → Event → State × Array Cmd) (s : State) (e : Eve
   if n == t then (match r? with | some _ => (s2.atPos d, c) | none => (s2, c))
   else (s2.easeEditor r? d n, c)
 
-/-- The reducer's step for event `e` (`core`: the reducer without the eases) with smooth
-scrolling: with the setting off (or no pixel chrome) `core` itself, after any ease left from
-before is ended at its target; otherwise the tick marks the eases due (`easeFrame` advances them
-after the batch's events), a physical wheel notch and the editor's keys and commands ease
-(`wheelNotch`, `keyEase`), and the rest goes to `core`. -/
+/-- The step of the reducer for event `e` with smooth scroll. `core` is the reducer without the
+eases.
+
+* With the setting off (or no pixel chrome), this is `core` itself, after any ease that is left ends
+  at its target.
+* Otherwise, the tick marks the eases that are due (`easeFrame` advances them after the events of
+  the batch).
+* A physical wheel notch and the keys and commands of the editor ease (`wheelNotch`, `keyEase`).
+* The rest goes to `core`. -/
 def smoothStep (core : State → Event → State × Array Cmd) (s : State) (e : Event) :
     State × Array Cmd :=
   if !s.smoothOn then
