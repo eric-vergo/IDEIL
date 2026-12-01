@@ -10,13 +10,14 @@ import Ideil.Engine.Embedded.Spans
 /-!
 # Embedded engine: structured goals
 
-`goalToPlain` is a clone of `Lean.Widget.goalToInteractive` that prints with
-`Meta.ppExpr` + `Format.pretty` for the pane's `width` (each part at that width less its row's
-lead: `hypWidth`, `targetWidth`) instead of tagged code at 120 columns,
-and marks hypotheses/goals that are new in (`isInserted`) or gone after
-(`isRemoved`) the tactic, following `Lean.Widget.diffInteractiveGoals`.
-`goalsStructuredAt` uses the same lookup as `goalsAt` (`findGoalsAt?`, then the
-term goal).
+`goalToPlain` is a copy of `Lean.Widget.goalToInteractive` with two differences:
+
+* It prints with `Meta.ppExpr` + `Format.pretty` for the `width` of the pane (each part at that
+  width less the lead of its row: `hypWidth`, `targetWidth`), not as tagged code at 120 columns.
+* It marks hypotheses and goals that are new in the tactic (`isInserted`) or gone after it
+  (`isRemoved`), as `Lean.Widget.diffInteractiveGoals` does.
+
+`goalsStructuredAt` uses the same lookup as `goalsAt` (`findGoalsAt?`, then the term goal).
 
 ## References
 
@@ -27,8 +28,9 @@ namespace Ideil.Engine.Embedded
 
 open Lean Lean.Meta Lean.Server
 
-/-- The width a hypothesis type (and its `let` value) is printed at when the pane is `width`
-columns: the infoview draws it after `     <names> : ` (`Infoview.goalLines`). At least 20. -/
+/-- The width at which a hypothesis type (and its `let` value) is printed when the pane is `width`
+columns. The infoview draws it after `     <names> : ` (`Infoview.goalLines`). The value is at
+least 20. -/
 def hypWidth (width namesLen : Nat) : Nat := max 20 (width - min width (namesLen + 8))
 
 /-- The width the target is printed at in a pane of `width` columns (after `     ⊢ `). -/
@@ -46,14 +48,17 @@ def ppLetValue (width : Nat) (tactic : Bool) (val : Expr) (spans := false) :
   else
     return ("⋯", if spans then #[#[]] else #[])
 
-/-- Prints goal `mvarId` at `width`. `ctx₀?` is the (name-sanitised) local
-context of the corresponding goal on the other side of the tactic (`none`: no
-counterpart, or a term goal; then no hypothesis is marked). With `useAfter` a
-bundle is `isInserted` when one of its fvars is neither in `ctx₀` nor shares
-its user name with a hypothesis there (same name = mutated, e.g. `rw at`, not
-marked); without `useAfter` such a bundle is `isRemoved`. Like
-`Lean.Widget.diffHypothesesBundle`. With `spans` the strings come from `ppExprSpans`
-(identical text) and `typeSpans`/`valueSpans` are filled. -/
+/-- Prints goal `mvarId` at `width`. `ctx₀?` is the local context (with sanitized names) of the
+matching goal on the other side of the tactic. If it is `none` (no counterpart, or a term goal), no
+hypothesis is marked.
+
+* With `useAfter`, a bundle is `isInserted` when one of its fvars is not in `ctx₀` and has no user
+  name in common with a hypothesis there. (The same name means a mutation, for example `rw at`,
+  which is not marked.)
+* Without `useAfter`, such a bundle is `isRemoved`.
+
+This is the same as `Lean.Widget.diffHypothesesBundle`. With `spans`, the strings come from
+`ppExprSpans` (the same text), and `typeSpans` and `valueSpans` are filled. -/
 def goalToPlain (width : Nat) (ctx₀? : Option LocalContext) (useAfter : Bool)
     (mvarId : MVarId) (spans : Bool := false) : MetaM Goal := do
   let ppAuxDecls := pp.auxDecls.get (← getOptions)
@@ -182,7 +187,7 @@ def termGoalStructured (d : DocState) (hoverPos : String.Pos.Raw) (width timeout
     i.range?.map fun r => (⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩ : Range)
   return some { goals := #[g], isTermGoal := true, termRange? }
 
-/-- `g`, with `accomplished` set when no goals are left and `pos` lies inside a declaration Lean
+/-- `g`, with `accomplished` set when no goals are left and `pos` is in a declaration that Lean
 tagged `goalsAccomplished` (a silent message logged on the whole declaration). -/
 def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoals) :
     IO StructuredGoals := do
@@ -193,8 +198,8 @@ def markAccomplished (st : State) (d : DocState) (pos : Pos) (g : StructuredGoal
     s.tag? == some .goalsAccomplished && s.range.containsPos pos
   return { g with accomplished }
 
-/-- `Engine.goalsStructuredAt`: the tactic goals at `pos`, else the term goal there, printed at
-`width`; each step waits up to the goal timeout. -/
+/-- `Engine.goalsStructuredAt`: the tactic goals at `pos`, or else the term goal there, printed at
+`width`. Each step waits up to the goal timeout. -/
 def goalsStructuredAt (st : State) (pos : Pos) (width : Nat) (spans : Bool := false) :
     IO (Option StructuredGoals) := do
   -- make sure the latest `update` has reached the processor

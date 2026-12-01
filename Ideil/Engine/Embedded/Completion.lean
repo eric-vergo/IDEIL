@@ -9,17 +9,17 @@ import Ideil.Engine.Embedded.Requests
 /-!
 # Embedded engine: completion
 
-`completionsAt` runs the toolchain's `handleCompletion`, sorts by `sortText?` then
-`label`, truncates, and resolves the first `resolveTop` items with
-`handleCompletionItemResolve` in the same request context, which fills `detail?` with
-the pretty-printed type.
+`completionsAt` runs the `handleCompletion` of the toolchain, sorts by `sortText?` then `label`, and
+cuts the list. It resolves the first `resolveTop` items with `handleCompletionItemResolve` in the
+same request context. This fills `detail?` with the pretty-printed type.
 
-Two gaps of the 4.36 server are filled here: it sets no `sortText?` (ranking is left
-to the client), so items are ranked by how well the label matches the typed
-component; and only option and
-error-name completions carry a `textEdit?` (`insertReplaceSupport`, declared
-by `clientCaps`), so for the others `replace?` is the identifier component
-around the cursor.
+This module fills two gaps of the 4.36 server:
+
+* The server sets no `sortText?` and leaves the ranking to the client. Thus, this module ranks items
+  by how well the label matches the typed component.
+* Only option and error-name completions carry a `textEdit?` (`insertReplaceSupport`, declared by
+  `clientCaps`). Thus, for the other items, `replace?` is the identifier component around the
+  cursor.
 
 ## References
 
@@ -50,10 +50,9 @@ def toLspItem (i : Lsp.ResolvableCompletionItem) : Lsp.CompletionItem :=
     textEdit? := i.textEdit?, sortText? := i.sortText?, data? := i.data?.map toJson,
     tags? := i.tags? }
 
-/-- The identifier component around `pos` (on its line; stops at `.`), as a
-range, and the part of it before `pos` (what the user has typed so far).
-Lean's identifier labels are relative to the typed namespace (`Nat.su` →
-`succ`), so this component is what an item replaces. -/
+/-- The identifier component around `pos` (on its line, and it stops at `.`), as a range, and the
+part of it before `pos` (what the user typed up to now). The identifier labels of Lean are relative
+to the typed namespace (`Nat.su` → `succ`). Thus, an item replaces this component. -/
 def identComponentAt (text : FileMap) (pos : Pos) : Range × String := Id.run do
   let lineStart := Pos.toUtf8 text ⟨pos.line, 0⟩
   let lineStop := Pos.toUtf8 text ⟨pos.line + 1, 0⟩
@@ -64,9 +63,9 @@ def identComponentAt (text : FileMap) (pos : Pos) : Range × String := Id.run do
   let fwd := (after.takeWhile isIdRest).length
   return (⟨⟨pos.line, pos.col - typed.length⟩, ⟨pos.line, pos.col + fwd⟩⟩, String.ofList typed)
 
-/-- Match quality of `label` (its last component) against the typed text:
-0 prefix, 1 case-insensitive prefix, 2 substring, 3 anything else (Lean
-already filtered by subsequence match). -/
+/-- The match quality of `label` (its last component) against the typed text: 0 for a prefix, 1 for
+a case-insensitive prefix, 2 for a substring, and 3 for all other labels. (Lean already filtered by
+subsequence match.) -/
 def matchTier (typed label : String) : Nat :=
   let comp := (label.splitOn ".").getLastD label
   if typed.isEmpty || comp.startsWith typed then 0
@@ -74,8 +73,8 @@ def matchTier (typed label : String) : Nat :=
   else if (comp.splitOn typed).length > 1 then 2
   else 3
 
-/-- `items` ranked: Lean 4.36 sets no `sortText?` and leaves ranking to the client, so they are
-sorted by `sortText?`, then match tier, then label length, then label. -/
+/-- `items` ranked. Lean 4.36 sets no `sortText?` and leaves the ranking to the client. Thus, the
+function sorts by `sortText?`, then match tier, then label length, then label. -/
 def sortCompletions (typed : String) (items : Array Lsp.ResolvableCompletionItem) :
     Array Lsp.ResolvableCompletionItem :=
   let key (i : Lsp.ResolvableCompletionItem) :=
@@ -88,8 +87,9 @@ def sortCompletions (typed : String) (items : Array Lsp.ResolvableCompletionItem
     else if la != lb then la < lb
     else a.label < b.label
 
-/-- `Engine.completionsAt`: the toolchain's completion at `pos`, ranked, truncated to
-`maxItems`, the first `resolveTop` resolved for their types; waits up to the goal timeout. -/
+/-- `Engine.completionsAt`: the completion of the toolchain at `pos`, ranked and cut to `maxItems`,
+with the first `resolveTop` items resolved for their types. The function waits up to the goal
+timeout. -/
 def completionsAt (st : State) (pos : Pos) (maxItems resolveTop : Nat) :
     IO (Option Completions) := do
   let r ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d => do

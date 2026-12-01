@@ -9,19 +9,17 @@ import Ideil.Engine.Embedded.Requests
 /-!
 # Embedded engine: semantic tokens
 
-`semanticTokens` runs the toolchain's `computeSemanticTokens` on the finished
-commands and decodes the LSP delta encoding
-(UTF-16 units) into codepoint `Token`s. It never waits for elaboration: while
-the current version is still elaborating it uses the finished prefix; once the
-version is fully reported it uses every command (as `finishedSnaps` does for
-navigation).
+`semanticTokens` runs the `computeSemanticTokens` of the toolchain on the finished commands. It
+decodes the LSP delta encoding (UTF-16 units) into codepoint `Token`s. It never waits for the
+elaboration. During the elaboration of the current version, it uses the finished prefix. After the
+version is fully reported, it uses all commands (as `finishedSnaps` does for navigation).
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Server RequestM
 
-/-- The finished commands and whether they are all of them. -/
+/-- The finished commands, and a flag that is true if they are all of the commands. -/
 def finishedSnapsWithComplete (st : State) (d : DocState) :
     RequestM (List Snapshots.Snapshot × Bool) := do
   let doc ← readDoc
@@ -41,8 +39,8 @@ def tokenKindOfName : String → TokenKind
   | "leanSorryLike" => .sorryLike
   | _ => .other
 
-/-- Decodes LSP semantic token data (groups of five: delta line, delta start,
-length, type, modifiers; positions in UTF-16 units) into codepoint tokens. -/
+/-- Decodes LSP semantic token data into codepoint tokens. The data is in groups of five: delta
+line, delta start, length, type and modifiers, with positions in UTF-16 units. -/
 def decodeTokens (text : FileMap) (data : Array Nat) : Array Token := Id.run do
   let mut out : Array Token := #[]
   let mut line := 0

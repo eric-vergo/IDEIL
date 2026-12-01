@@ -10,26 +10,31 @@ import Ideil.Engine.Embedded.Goals
 import Ideil.Engine.Embedded.GoTo
 
 /-!
-# Embedded engine: hover inside goals
+# Embedded engine: hover in goals
 
-`hoverGoalTerm st pos goalIdx part line col width` recomputes the goals at `pos` exactly as
-`goalsStructuredAt` does (same lookup, same order, same `width`), takes goal `goalIdx`, re-prints
-the chosen part with `ppExprWithInfos` + `prettyTagged`, finds the span and the innermost tag at
-codepoint `(line, col)` of that part's printed text, and answers with the term's kind, its type
-(`inferType` + `ppExpr`), the docstring and, for constants, the definition location (resolved
-like `definitionAt`). Lazy: nothing here runs on cursor moves, only on an explicit hover.
+`hoverGoalTerm st pos goalIdx part line col width` does these steps:
+
+1. It calculates the goals at `pos` again, exactly as `goalsStructuredAt` does (the same lookup, the
+   same order, the same `width`), and takes goal `goalIdx`.
+2. It prints the selected part again with `ppExprWithInfos` + `prettyTagged`.
+3. It finds the span and the innermost tag at codepoint `(line, col)` of the printed text of that
+   part.
+4. It answers with the kind of the term, its type (`inferType` + `ppExpr`), the docstring and, for
+   constants, the definition location (resolved as by `definitionAt`).
+
+It is lazy: nothing here runs when the cursor moves, only on an explicit hover.
 
 ## References
 
-* `docs/design/lean-features.md`: the design of hovers inside goals.
+* `docs/design/lean-features.md`: the design of hovers in goals.
 -/
 
 namespace Ideil.Engine.Embedded
 
 open Lean Lean.Meta Lean.Server Lean.Widget
 
-/-- The hypotheses of the goal in the current local context as `goalToPlain` groups them:
-one `(type, value?)` per printed bundle, with the same filters (`pp.auxDecls`,
+/-- The hypotheses of the goal in the current local context, as `goalToPlain` groups them. There is
+one `(type, value?)` for each printed bundle, with the same filters (`pp.auxDecls`,
 `pp.implementationDetailHyps`) and the same `instantiateMVars`. -/
 def goalHypExprs (lctx : LocalContext) : MetaM (Array (Expr × Option Expr × Nat)) := do
   let ppAuxDecls := pp.auxDecls.get (← getOptions)
@@ -70,8 +75,9 @@ def spanKindName : SpanKind → String
   | .const _ => "const" | .local => "local" | .keyword => "keyword" | .sort => "sort"
   | .literal => "literal" | .mvar => "mvar" | .other => "other"
 
-/-- Hover data for `e` printed at `width` (inside the goal's context), position `(line, col)`
-of the printed text; also returns the raw definition targets of a `const`. -/
+/-- The hover data for `e` printed at `width` (in the context of the goal), at position
+`(line, col)` of the printed text. For a `const`, the function also returns the raw definition
+targets. -/
 def hoverInExpr (e : Expr) (width line col : Nat) :
     MetaM (Option (GoalTermHover × Array RawTarget)) := do
   let ⟨fmt, infos⟩ ← PrettyPrinter.ppExprWithInfos e
@@ -136,8 +142,7 @@ def goalPartHover (width : Nat) (mvarId : MVarId) (part : GoalPart) (line col : 
     let some (e, w) := e? | return none
     hoverInExpr e w line col
 
-/-- `Engine.hoverGoalTerm` (see the module docstring); each lookup waits up to the goal
-timeout. -/
+/-- `Engine.hoverGoalTerm` (see the module docstring). Each lookup waits up to the goal timeout. -/
 def hoverGoalTerm (st : State) (pos : Pos) (goalIdx : Nat) (part : GoalPart) (line col : Nat)
     (width : Nat) : IO (Option GoalTermHover) := do
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs

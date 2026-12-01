@@ -9,21 +9,22 @@ import Ideil.Kernel.Verify
 /-!
 # Embedded engine: message tags, declaration status and the audit
 
-`tagOf` reads the tag IDEiL cares about straight from a `Lean.Message` (the LSP
-conversion maps `hasSorry` to nothing and drops silent messages), and
-`convertMessages` splits a log into visible diagnostics and tagged silent ones
-(`goalsAccomplished`).
+`tagOf` reads the tag that IDEiL uses directly from a `Lean.Message`, because the LSP conversion
+maps `hasSorry` to nothing and drops silent messages. `convertMessages` splits a log into visible
+diagnostics and tagged silent diagnostics (`goalsAccomplished`).
 
-`declStatus` walks the command chain of the current snapshot (`firstCmdSnap` →
-`nextCmdSnap?`) without ever blocking: a command counts as finished only when every task
-of its subtree has (`treeFinished`; the `goalsAccomplished` task is a child that finishes
-after the main one). Declarations come from the command syntax (`declsOfStx`, a port of
-the declaration case of `handleDocumentSymbol` plus `mutual`), and the `example`s, the
-constants not kept and whether the command was seen come from what Lean elaborated (its
-information tree, `foundOf`); a finished command's diagnostics, new constants and their axioms
-are computed once per `(gen, command index)` (`State.statusCache`) and classified by `classify`.
+`declStatus` walks the command chain of the current snapshot (`firstCmdSnap` → `nextCmdSnap?`) and
+never blocks. A command counts as finished only when each task of its subtree is finished
+(`treeFinished`). The `goalsAccomplished` task is a child that finishes after the main task.
 
-`auditDecls` lists the file's own constants with their types and axioms once the version is
+* The declarations come from the command syntax (`declsOfStx`, a port of the declaration case of
+  `handleDocumentSymbol` plus `mutual`).
+* The `example`s, the constants that were not kept, and the flag that the command was seen come from
+  what Lean elaborated (its information tree, `foundOf`).
+* The diagnostics, the new constants and their axioms of a finished command are calculated one time
+  for each `(gen, command index)` (`State.statusCache`), and `classify` classifies them.
+
+`auditDecls` lists the own constants of the file with their types and axioms, after the version is
 fully elaborated (the Comparator audit).
 
 ## References
@@ -47,8 +48,8 @@ def tagOf (m : Message) : Option DiagTag :=
   else if m.data.isDeprecationWarning then some .deprecated
   else none
 
-/-- Converts one snapshot's messages exactly like the server does for clients
-without widgets: `(visible, silent)`; `silent` keeps only tagged silent messages. -/
+/-- Converts the messages of one snapshot exactly as the server does for clients without widgets,
+into `(visible, silent)`. `silent` keeps only tagged silent messages. -/
 def convertMessages (text : FileMap) (log : MessageLog) :
     BaseIO (Array Diagnostic × Array Diagnostic) := do
   let mut visible := #[]
@@ -68,7 +69,7 @@ def convertMessages (text : FileMap) (log : MessageLog) :
 
 /-! ### Snapshot helpers -/
 
-/-- Every task of the subtree has finished (never blocks). -/
+/-- Each task of the subtree is finished (the function never blocks). -/
 partial def treeFinished (t : SnapshotTree) : BaseIO Bool := do
   for c in t.children do
     unless ← IO.hasFinished c.task do return false
@@ -120,14 +121,15 @@ def KernelState.name : KernelState → String
   | .notRun => "notRun" | .pending => "pending" | .verified => "verified" | .failed => "failed"
   | .fileRejected => "fileRejected"
 
-/-- The codepoint range of `stx`; `none` for syntax without position. -/
+/-- The codepoint range of `stx`. The result is `none` for syntax without a position. -/
 def stxRange (text : FileMap) (stx : Syntax) : Option Range := do
   let r ← stx.getRange?
   return ⟨Pos.ofUtf8 text r.start, Pos.ofUtf8 text r.stop⟩
 
-/-- The position of the first token of `stx` that has one. Unlike `Syntax.getPos?`, which reads
-only the first token, it looks past tokens without a position: a parser can open a command with
-an atom it made up (Verso's lists begin with one). Stops at the first token found. -/
+/-- The position of the first token of `stx` that has one. `Syntax.getPos?` reads only the first
+token. This function also looks past tokens without a position, because a parser can start a command
+with an atom that it made (the lists of Verso start with one). The function stops at the first token
+found. -/
 partial def firstTokenPos? : Syntax → Option String.Pos.Raw
   | .node _ _ args => args.findSome? firstTokenPos?
   | stx => stx.getPos?
@@ -137,16 +139,16 @@ partial def lastTokenTailPos? : Syntax → Option String.Pos.Raw
   | .node _ _ args => args.findSomeRev? lastTokenTailPos?
   | stx => stx.getTailPos?
 
-/-- The codepoint range of `stx` from its first to its last token that has a position
-(`firstTokenPos?`); `none` when no token has one. -/
+/-- The codepoint range of `stx`, from its first to its last token that has a position
+(`firstTokenPos?`). The result is `none` when no token has one. -/
 def tokenRange (text : FileMap) (stx : Syntax) : Option Range := do
   return ⟨Pos.ofUtf8 text (← firstTokenPos? stx), Pos.ofUtf8 text (← lastTokenTailPos? stx)⟩
 
-/-- The declarations of one command: the declaration case of the toolchain's
-`handleDocumentSymbol.toDocumentSymbols` (`declId`, anonymous `instance` named
-`instance : C α`, `isIdOrAtom?` fallback, e.g. `example`), plus `mutual` blocks, whose
-members become separate entries. Names are shown with macro scopes erased. Syntax without a
-position takes `at?` as its range and selection (`none`: it gives no entry). -/
+/-- The declarations of one command. This is the declaration case of
+`handleDocumentSymbol.toDocumentSymbols` of the toolchain (`declId`, an anonymous `instance` named
+`instance : C α`, and the `isIdOrAtom?` fallback, for example `example`). It also includes `mutual`
+blocks, whose members become separate entries. Names are shown with macro scopes erased. Syntax
+without a position takes `at?` as its range and selection (`none` gives no entry). -/
 partial def declsOfStx (text : FileMap) (stx : Syntax) (at? : Option Range := none) :
     Array RawDecl :=
   if stx.isOfKind ``Lean.Parser.Command.«mutual» then
@@ -170,8 +172,9 @@ partial def declsOfStx (text : FileMap) (stx : Syntax) (at? : Option Range := no
 
 /-! ### Classification -/
 
-/-- `inside`: visible diagnostics starting within the declaration; `silent`: tagged silent
-ones there; `axioms`: of its constants. Worst first, see `DeclState`. -/
+/-- `inside`: the visible diagnostics that start in the declaration. `silent`: the tagged silent
+diagnostics there. `axioms`: the axioms of its constants. The worst comes first (see `DeclState`).
+-/
 def classify (finished : Bool) (inside : Array Diagnostic) (silent : Array Diagnostic)
     (axioms : Array Name) : DeclState :=
   if !finished then .pending
@@ -189,8 +192,9 @@ def newConstNames (prev env : Environment) : Array Name :=
   env.toKernelEnv.constants.foldStage2 (fun acc n _ =>
     if prevK.constants.contains n then acc else acc.push n) #[]
 
-/-- Not an implementation detail: internal names (`_proof_`, `match_`, `eq_`, …; private
-names judged by their user name), auxiliary recursors, `noConfusion`, recursors. -/
+/-- Not an implementation detail. Implementation details are internal names (`_proof_`, `match_`,
+`eq_`, …, with private names judged by their user name), auxiliary recursors, `noConfusion` and
+recursors. -/
 def isUserConst (env : Environment) (n : Name) : Bool :=
   !(privateToUserName n).isInternalDetail && !isAuxRecursor env n && !isNoConfusion env n &&
     !isRecCore env n
@@ -201,55 +205,68 @@ def sortNames (ns : Array Name) : Array Name :=
 
 /-! ### What Lean elaborated for a command
 
-An `example` adds no constant: `Lean.Elab.Term.elabMutualDef` elaborates every def-like view of
-kind `.example` inside `withoutModifyingEnv`, and `Lean.Elab.Command.mkDefView` gives that kind to
-exactly the syntax `Lean.Parser.Command.example`. Such syntax reaches `elabMutualDef` only
-through the elaborators of `declaration` and `mutual`, and `Lean.Elab.Command.elabCommand` runs
-every command elaborator, and every macro step, inside `withInfoTreeContext` with a `CommandInfo`
-node holding the syntax it was given. The node is recorded wherever the command came from: the
-file, a command combinator (`open … in`), `#guard_msgs in`, a macro or `macro_rules` expansion,
-or `elabCommand` called by `run_cmd`, an `elab` command or a tactic (`liftCommandElabM` keeps
-the information trees). So the examples of a command are read from its information tree
-(`CommandElaboratingSnapshot.infoTreeSnap`, complete once the command's tasks have finished),
-not from what was written.
+An `example` adds no constant. `Lean.Elab.Term.elabMutualDef` elaborates each def-like view of kind
+`.example` in `withoutModifyingEnv`. `Lean.Elab.Command.mkDefView` gives that kind to exactly the
+syntax `Lean.Parser.Command.example`. Such syntax gets to `elabMutualDef` only through the
+elaborators of `declaration` and `mutual`.
 
-A declaration's constant is named in the tree by `Lean.Elab.addPreDefInfo` (a binder `TermInfo`
-of the constant) after `addDecl`; one that is not in the command's resulting environment was
-elaborated and put back (`recall`, a command elaborator that runs `withoutModifyingEnv`).
+`Lean.Elab.Command.elabCommand` runs each command elaborator, and each macro step, in
+`withInfoTreeContext`, with a `CommandInfo` node that holds the syntax that it was given. The node
+is recorded for all origins of the command:
 
-What the tree cannot show: a command elaborator that switches information trees off around the
-elaboration (`withEnableInfoTree false`), empties, replaces or puts back the information state,
-puts its whole saved state back (`set s`, which takes back the trees with the environment), calls
-`elabCommandTopLevel` after it (which empties the trees gathered so far), or adds a declaration
-with `addDecl` and no syntax at all. A command
-with no tree, or whose tree does not record the command itself (information trees switched off
-for the commands after it, `internal.cmdlineSnapshots`), is not seen (`CmdData.seen`). -/
+* the file;
+* a command combinator (`open … in`) or `#guard_msgs in`;
+* a macro or a `macro_rules` expansion;
+* `elabCommand` called by `run_cmd`, by an `elab` command or by a tactic (`liftCommandElabM` keeps
+  the information trees).
 
-/-- Whether `stx` is a declaration command whose declaration is an `example`. -/
+Thus, the module reads the examples of a command from its information tree, not from what was
+written. The tree is `CommandElaboratingSnapshot.infoTreeSnap`, which is complete after the tasks of
+the command are finished.
+
+`Lean.Elab.addPreDefInfo` names the constant of a declaration in the tree (a binder `TermInfo` of
+the constant), after `addDecl`. A constant that is not in the result environment of the command was
+elaborated and put back (`recall`, or a command elaborator that runs `withoutModifyingEnv`).
+
+The tree cannot show what a command elaborator does when it does one of these:
+
+* it switches information trees off around the elaboration (`withEnableInfoTree false`);
+* it empties, replaces or puts back the information state;
+* it puts back its whole saved state (`set s`, which takes back the trees with the environment);
+* it calls `elabCommandTopLevel` after it (which empties the trees gathered up to then);
+* it adds a declaration with `addDecl` and no syntax at all.
+
+A command with no tree, or whose tree does not record the command itself, is not seen
+(`CmdData.seen`). (Information trees can be switched off for the commands after a command, with
+`internal.cmdlineSnapshots`.) -/
+
+/-- `stx` is a declaration command whose declaration is an `example`. -/
 def isExampleDecl (stx : Syntax) : Bool :=
   stx.isOfKind ``Lean.Parser.Command.declaration && stx[1].isOfKind ``Lean.Parser.Command.«example»
 
-/-- Whether `stx` is a command Lean elaborates as `example`s (`elabMutualDef`'s `isExample`): an
-`example` declaration, or a `mutual` block holding one. -/
+/-- `stx` is a command that Lean elaborates as `example`s (the `isExample` of `elabMutualDef`). That
+is an `example` declaration, or a `mutual` block that holds one. -/
 def holdsExample (stx : Syntax) : Bool :=
   isExampleDecl stx ||
     (stx.isOfKind ``Lean.Parser.Command.«mutual» && stx[1].getArgs.any isExampleDecl)
 
-/-- Whether `stx` is a declaration command or a `mutual` block. -/
+/-- `stx` is a declaration command or a `mutual` block. -/
 def isDeclCmd (stx : Syntax) : Bool :=
   stx.isOfKind ``Lean.Parser.Command.declaration || stx.isOfKind ``Lean.Parser.Command.«mutual»
 
 /-- What a walk of one command's information tree found (`foundOf`). -/
 structure Found where
-  /-- The commands holding examples Lean elaborated, outermost first, not inside another one. -/
+  /-- The commands that hold examples that Lean elaborated, outermost first, and not in a different
+  such command. -/
   examples : Array Syntax := #[]
   /-- Constants a declaration (not an example) named as its own that are not in the command's
   environment, with the syntax that named them. -/
   discarded : Array (Name × Syntax) := #[]
   deriving Inhabited
 
-/-- The walk of `t` below a command (`foundOf`): `inDecl` when inside a declaration command,
-`inExample` when inside one holding examples; `env` is the command's resulting environment. -/
+/-- The walk of `t` below a command (`foundOf`). `inDecl` is true in a declaration command, and
+`inExample` is true in a declaration command that holds examples. `env` is the result environment of
+the command. -/
 partial def walkInfo (env : Environment) (t : InfoTree) (inDecl inExample : Bool)
     (acc : Found) : Found :=
   match t with
@@ -278,13 +295,16 @@ partial def infoRoot : InfoTree → InfoTree
   | .context _ t => infoRoot t
   | t => t
 
-/-- What the information tree `tree?` of the command `cmd` says Lean elaborated beyond the
-command itself (`Found`), and whether the tree records `cmd` (its root is the `CommandInfo` of
-syntax of `cmd`'s kind whose first token with a position is `cmd`'s, `firstTokenPos?`; a command
-none of whose tokens has a position is never recorded). The command's own declarations
-(`declsOfStx`) are not in `Found.examples`; a tree that does not record `cmd` is walked whole. A
-hole of the tree (information Lean never filled in, such as that of a `decreasing_by` proof)
-holds nothing to read. -/
+/-- What the information tree `tree?` of the command `cmd` says that Lean elaborated other than the
+command itself (`Found`), and a flag that is true if the tree records `cmd`.
+
+* The tree records `cmd` when its root is the `CommandInfo` of syntax of the kind of `cmd`, and its
+  first token with a position is that of `cmd` (`firstTokenPos?`). A command whose tokens have no
+  position is never recorded.
+* The own declarations of the command (`declsOfStx`) are not in `Found.examples`.
+* A tree that does not record `cmd` is walked whole.
+* A hole of the tree (information that Lean never filled in, such as that of a `decreasing_by`
+  proof) holds nothing to read. -/
 def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found × Bool :=
   match tree? with
   | none => ({}, false)
@@ -298,9 +318,9 @@ def foundOf (env : Environment) (cmd : Syntax) (tree? : Option InfoTree) : Found
       else (walkInfo env tree false false {}, false)
     | _ => (walkInfo env tree false false {}, false)
 
-/-- The data of one finished command `cmd`: its subtree's diagnostics, the user constants it added
-(`env` against `prev`) with selection start and axioms, and what its information tree says Lean
-elaborated (`foundOf`). -/
+/-- The data of one finished command `cmd`: the diagnostics of its subtree, the user constants that
+it added (`env` against `prev`) with the selection start and the axioms, and what its information
+tree says that Lean elaborated (`foundOf`). -/
 def computeCmd (text : FileMap) (prev env : Environment) (cmd : Syntax)
     (elabSnap : Language.Lean.CommandElaboratingSnapshot) : IO CmdData := do
   let (visible, silent) ← treeDiags text (toSnapshotTree elabSnap)
@@ -350,11 +370,16 @@ def cmdData (st : State) (gen idx : Nat) (compute : IO CmdData) : IO CmdData := 
     else c
   return d
 
-/-- The declaration of `raws` (one command's) a constant `n` whose selection range starts at
-`sel?` belongs to: selection containment, else range containment (`where` helpers, generated
-instances), else the only declaration of the command that can own one; among several whose
-selection contains `sel?` (the declarations one macro call made share its range) the first whose
-name `n` ends in. An `example` owns no constant. -/
+/-- The declaration of `raws` (the declarations of one command) that a constant `n` belongs to,
+where the selection range of `n` starts at `sel?`. The rules, in order:
+
+* selection containment;
+* range containment (`where` helpers, generated instances);
+* the only declaration of the command that can own a constant.
+
+If the selection of more than one declaration contains `sel?` (the declarations that one macro call
+made share its range), the result is the first one whose name `n` ends in. An `example` owns no
+constant. -/
 def ownerIn (raws : Array RawDecl) (sel? : Option Pos) (n? : Option Name := none) :
     Option Nat :=
   let owns (i : Nat) : Bool := (raws[i]?.map (·.kind != .example)).getD false
@@ -372,20 +397,24 @@ def ownerIn (raws : Array RawDecl) (sel? : Option Pos) (n? : Option Name := none
     | none => idxs.find? named
   found <|> (if idxs.length == 1 then idxs.head? else none)
 
-/-- The kind an item with left-out parts `ks` is named by: a command not seen, else a
-declaration whose constant was not kept, else `unsafe`, else `partial`, else an `example`. -/
+/-- The kind that names an item with the excluded parts `ks`. In order: a command that was not seen,
+a declaration whose constant was not kept, `unsafe`, `partial`, and an `example`. -/
 def worstUnjudged (ks : Array Kernel.Verify.UnjudgedKind) : Kernel.Verify.UnjudgedKind :=
   if ks.contains .unseenCmd then .unseenCmd
   else if ks.contains .discardedDecl then .discardedDecl
   else if ks.contains .unsafeDecl then .unsafeDecl
   else if ks.contains .partialImpl then .partialImpl else .exampleCmd
 
-/-- Statuses of the declarations of one command: `raws` (the command's own, `declsOfStx`) and
-the examples Lean elaborated for it (`CmdData.found`). A declaration's `unjudged` lists why the
-re-check does not judge all of it: the left-out constants of the command it owns (`ownerIn`), the
-constants it named that were not kept, and `exampleCmd` for an `example`. What no declaration owns
-gets an entry of its own at the command (kind `other`): a left-out or not-kept constant (named
-with macro scopes erased), and, when the command was not seen (`CmdData.seen`), the command. -/
+/-- The statuses of the declarations of one command. The inputs are `raws` (the own declarations of
+the command, `declsOfStx`) and the examples that Lean elaborated for it (`CmdData.found`).
+
+The `unjudged` of a declaration lists why the re-check does not judge all of it: the excluded
+constants of the command that it owns (`ownerIn`), the constants that it named that were not kept,
+and `exampleCmd` for an `example`.
+
+What no declaration owns gets its own entry at the command (kind `other`). This is an excluded
+constant or a constant that was not kept (named with macro scopes erased). When the command was not
+seen (`CmdData.seen`), the command itself also gets an entry. -/
 def statusesOf (raws : Array RawDecl) (data? : Option CmdData) : Array DeclStatus :=
   match data? with
   | none => raws.map fun r =>
@@ -478,8 +507,8 @@ def declsOfDoc (st : State) (d : DocState) : IO (Array DeclStatus × Nat × Bool
   let decls := out.qsort fun a b => compare a.range.start b.range.start == .lt
   return (decls, covered?.getD endLine, complete)
 
-/-- `Engine.declStatus`: after the processor hand-off (up to the goal timeout), the statuses of
-the latest version as far as it is elaborated; never waits for elaboration. -/
+/-- `Engine.declStatus`: after the processor hand-off (up to the goal timeout), the statuses of the
+latest version as far as it is elaborated. The function never waits for the elaboration. -/
 def declStatus (st : State) : IO (Option DeclStatuses) := do
   -- make sure the latest `update` has reached the processor
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
@@ -491,13 +520,20 @@ def declStatus (st : State) : IO (Option DeclStatuses) := do
     st.lastError.set (some s!"declStatus: {e}")
     return none
 
-/-- What the re-check of the fully elaborated version of `d` judges, as `(judgedDecls,
-unjudged)` (`Verdict.judgedDecls`, `Verdict.unjudged`): the declarations every constant of
-which goes into the export, and the items it leaves out, in the order of the file. An item is an
-entry of `statusesOf` with a left-out part (the most severe kind is named, `worstUnjudged`): a
-declaration with a left-out constant (`unsafe`, a `partial` body) or a constant it named that was
-not kept, an `example` written or elaborated, a left-out or not-kept constant no declaration owns,
-a command not seen. `none` while any command is unfinished. -/
+/-- What the re-check of the fully elaborated version of `d` judges, as `(judgedDecls, unjudged)`
+(`Verdict.judgedDecls`, `Verdict.unjudged`). These are the declarations whose constants all go into
+the export, and the items that the re-check does not include, in the order of the file.
+
+An item is an entry of `statusesOf` with an excluded part (the most severe kind gives the name,
+`worstUnjudged`). The items are these:
+
+* a declaration with an excluded constant (`unsafe`, the body of a `partial`), or with a named
+  constant that was not kept;
+* an `example`, written or elaborated;
+* an excluded constant, or a constant that was not kept, that no declaration owns;
+* a command that was not seen.
+
+The result is `none` when a command is not finished. -/
 def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify.Unjudged)) := do
   let text := d.dmeta.text
   let some parsed := d.snap.result? | return none
@@ -533,8 +569,8 @@ def scopeOf (st : State) (d : DocState) : IO (Option (Nat × Array Kernel.Verify
 
 /-! ### Audit -/
 
-/-- Audit kind of a constant: from its `ConstantInfo`; instances via `isInstanceCore`,
-`abbrev` via reducibility, structures via `isStructure`. -/
+/-- The audit kind of a constant, from its `ConstantInfo`. Instances come from `isInstanceCore`,
+`abbrev` from the reducibility, and structures from `isStructure`. -/
 def auditKindOf (env : Environment) (n : Name) (ci : ConstantInfo) : DeclKind :=
   if Meta.isInstanceCore env n then .instance else
   match ci with
@@ -546,7 +582,7 @@ def auditKindOf (env : Environment) (n : Name) (ci : ConstantInfo) : DeclKind :=
   | .inductInfo _ => if isStructure env n then .structure else .inductive
   | _ => .other
 
-/-- The final environment of `d` once its generation is fully reported, else `none`. -/
+/-- The final environment of `d` after its generation is fully reported, or else `none`. -/
 def finalEnvOf (st : State) (d : DocState) : IO (Option Environment) := do
   let r ← st.report.get
   unless r.done && r.gen == d.gen do return none
@@ -559,10 +595,10 @@ def finalEnvOf (st : State) (d : DocState) : IO (Option Environment) := do
     | none => break
   return some cur.elabSnap.resultSnap.get.cmdState.env
 
-/-- The file's own constants (non-internal, with a declaration range) of the fully elaborated
-current version, sorted by line then name. Types print at width 120 with the default
-`Core.Context` (root namespace, no `open`s: names fully qualified). Waits up to the goal
-timeout for elaboration to finish; `none` when it does not. -/
+/-- The own constants of the file (not internal, with a declaration range) of the fully elaborated
+current version, sorted by line and then by name. Types print at width 120 with the default
+`Core.Context` (root namespace, no `open`s, so names are fully qualified). The function waits up to
+the goal timeout for the elaboration to finish. The result is `none` when it does not finish. -/
 def auditDecls (st : State) : IO (Option (Array AuditDecl)) := do
   let _ ← waitTimeout (← st.lastRun.get) st.goalTimeoutMs
   let deadline := (← IO.monoMsNow) + st.goalTimeoutMs

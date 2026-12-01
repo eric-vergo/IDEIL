@@ -10,20 +10,19 @@ import Ideil.Engine.SrcPath
 /-!
 # Embedded engine: navigation (definition, references, rename, outline)
 
-`definitionAt` mirrors `Lean.Server.locationLinksOfInfo` (term / field /
-option / doc-elab / delab / error-name info, `import` commands, the
-elaborator fallback), but produces "module + ranges" targets and resolves the
-module to a source file with `Ideil.Engine.SrcPath`, never through
-`documentUriFromModule?` (which searches `IO.appDir/../src/lean`, IDEiL's own
-`bin`, and would silently drop every toolchain target). A module whose source
-cannot be found is still returned, with `path := ""`.
+`definitionAt` is a copy of `Lean.Server.locationLinksOfInfo` (term, field, option, doc-elab, delab
+and error-name info, `import` commands, and the elaborator fallback). But it makes "module + ranges"
+targets, and resolves the module to a source file with `Ideil.Engine.SrcPath`. It never uses
+`documentUriFromModule?`, which searches `IO.appDir/../src/lean` (the own `bin` of IDEiL) and drops
+each toolchain target silently. The function still returns a module whose source it cannot find,
+with `path := ""`.
 
-`referencesAt` / `renameAt` use `findModuleRefs` on the elaborated commands,
-this file only. `symbols` runs the toolchain's `handleDocumentSymbol`
-on the finished commands and flattens it.
+`referencesAt` and `renameAt` use `findModuleRefs` on the elaborated commands, of this file only.
+`symbols` runs the `handleDocumentSymbol` of the toolchain on the finished commands, and flattens
+the result.
 
-All four use the finished snapshots only: the whole file once the current
-version is fully reported, the finished prefix while it is still elaborating.
+All four use only the finished snapshots. That is the whole file after the current version is fully
+reported, or the finished prefix during the elaboration.
 
 ## References
 
@@ -155,9 +154,9 @@ def definitionTargets (pos : Pos) : RequestM (RequestTask (Array RawTarget)) := 
       | return #[]
     targetsOfInfo text snap.infoTree info
 
-/-- Raw targets → `Location`s (deduplicated): this file's targets get `d.path`, others the
-module's source via `SrcPath.resolve? st.srcRoots` (`""` when not found). Shared by
-`definitionAt` and `hoverGoalTerm`. -/
+/-- Raw targets → `Location`s (with duplicates removed). The targets in this file get `d.path`.
+Other targets get the source of the module, through `SrcPath.resolve? st.srcRoots` (`""` when not
+found). `definitionAt` and `hoverGoalTerm` share this function. -/
 def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Array Location) := do
   let mut out : Array Location := #[]
   for t in ts do
@@ -172,9 +171,9 @@ def resolveTargets (st : State) (d : DocState) (ts : Array RawTarget) : IO (Arra
     unless out.contains loc do out := out.push loc
   return out
 
-/-- Definition targets at `pos`. Targets in another module are resolved to its
-source with `SrcPath.resolve? st.srcRoots`; when that fails the `Location` has
-`path := ""` and `module? := some M`. -/
+/-- The definition targets at `pos`. The function resolves targets in a different module to its
+source with `SrcPath.resolve? st.srcRoots`. When that fails, the `Location` has `path := ""` and
+`module? := some M`. -/
 def definitionAt (st : State) (pos : Pos) : IO (Array Location) := do
   let some ts ← runRequest st (fun _ => definitionTargets pos) (timeoutMs := st.goalTimeoutMs)
     | return #[]
@@ -183,9 +182,8 @@ def definitionAt (st : State) (pos : Pos) : IO (Array Location) := do
 
 /-! ### Finished snapshots -/
 
-/-- The elaborated commands of `d`: all of them once the version is fully
-reported (their tasks have finished, so this does not wait for elaboration),
-else the finished prefix. -/
+/-- The elaborated commands of `d`. That is all of them after the version is fully reported (their
+tasks are finished, so this does not wait for the elaboration), or else the finished prefix. -/
 def finishedSnaps (st : State) (d : DocState) : RequestM (List Snapshots.Snapshot) := do
   let doc ← readDoc
   let r ← st.report.get
@@ -196,7 +194,7 @@ def finishedSnaps (st : State) (d : DocState) : RequestM (List Snapshots.Snapsho
 
 /-! ### References and rename -/
 
-/-- `rs` sorted ascending. -/
+/-- `rs` sorted in increasing order. -/
 def sortRanges (rs : Array Range) : Array Range :=
   rs.qsort (compare · · == .lt)
 
@@ -234,10 +232,10 @@ def isIdentComponent (s : String) : Bool :=
 def rangeText (text : FileMap) (r : Range) : String :=
   String.Pos.Raw.extract text.source (r.start.toUtf8 text) (r.stop.toUtf8 text)
 
-/-- In-file rename: replaces the last dotted component of the definition and of
-every usage; edits sorted descending (apply in order). `none` when nothing is
-under the cursor, the identifier is not defined in this file, or `newName` is
-not a single identifier component. -/
+/-- A rename in the file. It replaces the last dotted component of the definition and of each usage.
+The edits are sorted in decreasing order (apply them in order). The result is `none` when nothing is
+under the cursor, the identifier is not defined in this file, or `newName` is not a single
+identifier component. -/
 def renameAt (st : State) (pos : Pos) (newName : String) : IO (Option (Array TextEdit)) := do
   unless isIdentComponent newName do return none
   let some (ranges, true) ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d =>
@@ -262,8 +260,8 @@ def renameAt (st : State) (pos : Pos) (newName : String) : IO (Option (Array Tex
 
 /-! ### Outline -/
 
-/-- `syms` and their children appended to `acc` in preorder with their depth; a `namespace`
-named `<section>` is a section, every other kind a declaration. -/
+/-- `syms` and their children, appended to `acc` in preorder with their depth. A `namespace` named
+`<section>` is a section, and each other kind is a declaration. -/
 partial def flattenSymbols (text : FileMap) (depth : Nat) (syms : Array Lsp.DocumentSymbol)
     (acc : Array Symbol) : Array Symbol :=
   syms.foldl (init := acc) fun acc (.mk s) =>
@@ -274,10 +272,10 @@ partial def flattenSymbols (text : FileMap) (depth : Nat) (syms : Array Lsp.Docu
                           selection := Range.ofLsp text s.selectionRange, depth }
     flattenSymbols text (depth + 1) (s.children?.getD #[]) acc
 
-/-- Outline of the elaborated commands, preorder with depth. Runs the
-toolchain's `handleDocumentSymbol` on a document whose `cmdSnaps` is the
-finished list, so its `waitAll` does not wait for elaboration (its worker
-`toDocumentSymbols` is not exported). -/
+/-- The outline of the elaborated commands, in preorder with depth. The function runs the
+`handleDocumentSymbol` of the toolchain on a document whose `cmdSnaps` is the finished list. Thus,
+its `waitAll` does not wait for the elaboration. (The worker `toDocumentSymbols` of the toolchain is
+not exported.) -/
 def symbols (st : State) : IO (Array Symbol) := do
   let r ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d => do
     let snaps ← finishedSnaps st d

@@ -8,41 +8,41 @@ import Ideil.Engine.Embedded.CodeActions
 /-!
 # lean-beam over the external engine
 
-lean-beam is Lean's own language server with Beam's plugin loaded: the toolchain's `lean`, started
-as `lean --server --plugin=<toolchain>/lib/lean-beam/libbeam_Beam_LSP.dylib
--Dexperimental.module=true`. IDEiL talks LSP to it through the external engine's client
-(`Ideil.Engine.External`), as it talks to plain `lean --server` on older toolchains; this module
-holds what is Beam's own:
+lean-beam is the language server of Lean, with the plugin of Beam loaded. It is the `lean` of the
+toolchain, started as `lean --server --plugin=<toolchain>/lib/lean-beam/libbeam_Beam_LSP.dylib
+-Dexperimental.module=true`. IDEiL speaks LSP to it through the client of the external engine
+(`Ideil.Engine.External`), as it speaks to plain `lean --server` on older toolchains. This module
+holds the parts that belong to Beam:
 
-* which toolchains carry it: `leanVersion?` (the version a toolchain name names), `beamFrom`
-  (4.36.0, the first release with Beam), `pluginPath` (the plugin inside a toolchain directory);
+* the toolchains that carry it: `leanVersion?` (the version that a toolchain name names), `beamFrom`
+  (4.36.0, the first release with Beam) and `pluginPath` (the plugin in a toolchain directory);
 * how the server starts with it: `serverArgs`;
-* Beam's requests on top of Lean's (`extend`):
-  * `$/lean/goalsPrev` gives the goals before the tactic at a position as structured hypotheses
-    and targets (`goalsOfJson?`), which the infoview shows without parsing `plainGoal`'s text;
-    `$/lean/goalsAfter` marks what the tactic removes (`markRemoved`);
-  * `$/lean/todo` lists the `sorry`s and `$/lean/runAt` runs `exact?` at one without editing the
-    file: IDEiL's `Try exact? here` code action (`exactActionsAt`);
-  * `$/lean/runAt` at the end of the document runs the scratchpad's commands (`evalScratch`).
+* the requests of Beam on top of those of Lean (`extend`):
+  * `$/lean/goalsPrev` gives the goals before the tactic at a position as structured hypotheses and
+    targets (`goalsOfJson?`). The infoview shows them without a parse of the text of `plainGoal`.
+    `$/lean/goalsAfter` marks what the tactic removes (`markRemoved`).
+  * `$/lean/todo` lists the `sorry`s, and `$/lean/runAt` runs `exact?` at one of them without an
+    edit of the file. This is the `Try exact? here` code action of IDEiL (`exactActionsAt`).
+  * `$/lean/runAt` at the end of the document runs the commands of the scratchpad (`evalScratch`).
 
-  Beam's `runWith` / `releaseHandle` (continuing from a probe) and its checkpoint requests
-  (`$/beam/saveArtifacts`, …) have no use in the editor.
+  The `runWith` and `releaseHandle` of Beam (which continue from a probe) and its checkpoint
+  requests (`$/beam/saveArtifacts`, …) have no use in the editor.
 
-Beam's requests name the document's exact current version; a stale one is answered with
-`contentModified`, which `External.callDoc` retries once. Like every request about the document,
-they answer nothing at once while its worker is reported stopped (`External.callDoc`), so a
-crashed worker is never restarted by a goals request.
+The requests of Beam name the exact current version of the document. The server answers an old
+version with `contentModified`, and `External.callDoc` tries again one time. Like each request about
+the document, they answer nothing at once when its worker is reported stopped (`External.callDoc`).
+Thus, a goals request never restarts a crashed worker.
 
 ## References
 
-* `docs/design/engine-pool-and-lake.md`: how Beam was probed, what it answers, the contract.
+* `docs/design/engine-pool-and-lake.md`: how Beam was probed, what it answers, and the contract.
 -/
 
 namespace Ideil.Engine.Beam
 
 open Lean
 
-/-- The first Lean release whose toolchain ships Beam (4.36.0; its release candidates rc2 and
+/-- The first Lean release whose toolchain includes Beam (4.36.0, and its release candidates rc2 and
 later). -/
 def beamFrom : Nat × Nat × Nat := (4, 36, 0)
 
@@ -54,12 +54,13 @@ def parseVersion? (v : String) : Option (Nat × Nat × Nat) := do
   | [a, b, c] => return (← a.toNat?, ← b.toNat?, ← c.toNat?)
   | _ => none
 
-/-- The Lean version a toolchain name names (`leanprover/lean4:v4.36.0-rc2`, `v4.34.1`, `4.8.0`);
-`none` for a channel or a nightly (`stable`, `nightly-2026-11-01`) or a linked name. -/
+/-- The Lean version that a toolchain name names (`leanprover/lean4:v4.36.0-rc2`, `v4.34.1`,
+`4.8.0`). The result is `none` for a channel or a nightly (`stable`, `nightly-2026-11-01`) or for a
+linked name. -/
 def leanVersion? (toolchain : String) : Option (Nat × Nat × Nat) :=
   parseVersion? ((toolchain.splitOn ":").getLastD toolchain)
 
-/-- Whether version `v` is at least `w` (component by component). -/
+/-- Version `v` is at least `w` (component by component). -/
 def atLeast (v w : Nat × Nat × Nat) : Bool :=
   v.1 > w.1 || (v.1 == w.1 && (v.2.1 > w.2.1 || (v.2.1 == w.2.1 && v.2.2 ≥ w.2.2)))
 
@@ -72,7 +73,7 @@ def pluginPath (bin : System.FilePath) : IO (Option System.FilePath) := do
   let p := dir / pluginRel
   return if ← Ideil.Rt.IO.fileExists p then some p else none
 
-/-- Whether a toolchain named `toolchain` whose plugin is present gets Beam: its version is
+/-- A toolchain named `toolchain` whose plugin is there gets Beam. That is, its version is
 `beamFrom` or newer, or it names no version (a nightly or a linked toolchain that carries the
 plugin). -/
 def wants (toolchain : String) : Bool :=
@@ -80,8 +81,8 @@ def wants (toolchain : String) : Bool :=
   | some v => atLeast v beamFrom
   | none => true
 
-/-- The server's arguments after `--server` that load the plugin; Lean loads plugins only with
-`experimental.module` on. -/
+/-- The arguments of the server after `--server` that load the plugin. Lean loads plugins only when
+`experimental.module` is on. -/
 def serverArgs (plugin : System.FilePath) : Array String :=
   #[s!"--plugin={plugin}", "-Dexperimental.module=true"]
 
@@ -101,27 +102,32 @@ def goalOfJson? (j : Json) : Option Goal := do
   return { type, hyps, goalPrefix := (j.getObjValAs? String "goalPrefix").toOption.getD "⊢ ",
            userName? := (j.getObjValAs? String "userName").toOption }
 
-/-- The goals of a `$/lean/goalsPrev` / `$/lean/goalsAfter` answer (`{goals: [...]}`); `none` for
-anything else (`null` where there is no tactic). -/
+/-- The goals of a `$/lean/goalsPrev` or `$/lean/goalsAfter` answer (`{goals: [...]}`). The result
+is `none` for all other values (`null` where there is no tactic). -/
 def goalsOfJson? (j : Json) : Option StructuredGoals := do
   let gs ← (j.getObjValAs? (Array Json) "goals").toOption
   return { goals := ← gs.mapM goalOfJson? }
 
-/-- `Engine.goalsStructuredAt` over Beam: `$/lean/goalsPrev` at `pos` (the goals before the
-tactic there, as the infoview shows them at a tactic's start), on the exact current version; a
-timeout re-sends the document. `none` where Beam has no goals (also an empty list: the bridge then
-asks `goalsAt`, which tells a finished proof from a term's expected type). -/
+/-- `Engine.goalsStructuredAt` over Beam. It sends `$/lean/goalsPrev` at `pos` on the exact current
+version. The answer is the goals before the tactic there, as the infoview shows them at the start of
+a tactic. A timeout sends the document again. The result is `none` where Beam has no goals, also for
+an empty list. The bridge then asks `goalsAt`, which tells a finished proof from the expected type
+of a term. -/
 def goalsPrev (st : External.State) (pos : Pos) : IO (Option StructuredGoals) := do
   let r ← External.callDoc st "$/lean/goalsPrev" (External.docVersionPosParams · pos)
     st.cfg.goalTimeoutMs (recover := true)
   return (r.result?.bind goalsOfJson?).filter (!·.goals.isEmpty)
 
-/-- The goals of `before` (Beam's goals before the tactic at the cursor) marked as the embedded
-engine marks them when the cursor is at a tactic's start, against `after` (the goals after it):
-when the tactic closes every goal, each is `isRemoved`; otherwise a goal is matched by its case
-name (when both have one) or by its place, and a hypothesis bundle none of whose names is left in
-the matched goal is `isRemoved`. A goal with no match keeps no mark (Beam's answers carry no link
-between the goals before and after). -/
+/-- The goals of `before` (the goals of Beam before the tactic at the cursor), marked against
+`after` (the goals after the tactic). The marks are those that the embedded engine gives when the
+cursor is at the start of a tactic:
+
+* when the tactic closes all goals, each goal is `isRemoved`;
+* if not, a goal is matched by its case name (when both have one) or by its place. A hypothesis
+  bundle is `isRemoved` when none of its names is left in the matched goal.
+
+A goal with no match gets no mark, because the answers of Beam carry no link between the goals
+before and after. -/
 def markRemoved (before after : Array Goal) : Array Goal :=
   if after.isEmpty then before.map ({ · with isRemoved := true }) else
   before.mapIdx fun i g =>
@@ -133,8 +139,8 @@ def markRemoved (before after : Array Goal) : Array Goal :=
       { g with hyps := g.hyps.map fun h =>
           if h.names.any left.contains then h else { h with isRemoved := true } }
 
-/-- `$/lean/goalsAfter` at `pos`: the goals after the tactic there (`none` for no answer or no
-tactic; an empty list when it closes the goals). -/
+/-- `$/lean/goalsAfter` at `pos`: the goals after the tactic there. The result is `none` for no
+answer or no tactic, and an empty list when the tactic closes the goals. -/
 def goalsAfter (st : External.State) (pos : Pos) : IO (Option StructuredGoals) := do
   let r ← External.callDoc st "$/lean/goalsAfter" (External.docVersionPosParams · pos)
     st.cfg.goalTimeoutMs
@@ -176,8 +182,8 @@ def sorrySites (st : External.State) : IO (Array SorrySite) := do
   let (some j, some d) := (r.result?, d?) | return #[]
   return sorrySitesOfJson d.text j
 
-/-- `$/lean/runAt`: runs `text` (one command or tactic block) at `pos` of the current version
-without changing the document; the answer's `messages` and `success`. -/
+/-- `$/lean/runAt`: runs `text` (one command or tactic block) at `pos` of the current version,
+without a change to the document. The result is the `messages` and `success` of the answer. -/
 def runAt (st : External.State) (pos : Pos) (text : String) (timeoutMs : Nat) :
     IO External.Reply :=
   External.callDoc st "$/lean/runAt" (fun d =>
@@ -194,9 +200,9 @@ def runMessages (j : Json) : Array (Severity × String) :=
       | _ => .info
     return (sev, text)
 
-/-- The suggestions in `Try this:` messages: the text after `Try this:` on its line, or each line
-after a `Try this:` / `Try these:` line that ends there (`exact?`'s `Try this:\n  [apply] exact h`),
-without the `•` bullet and the `[apply]` marker. -/
+/-- The suggestions in `Try this:` messages. A suggestion is the text after `Try this:` on its line,
+or each line after a `Try this:` or `Try these:` line that ends there (`exact?` gives
+`Try this:\n  [apply] exact h`). The function removes the `•` bullet and the `[apply]` marker. -/
 def suggestionsOf (msgs : Array (Severity × String)) : Array String := Id.run do
   let mut out := #[]
   for (_, m) in msgs do
@@ -215,10 +221,12 @@ def suggestionsOf (msgs : Array (Severity × String)) : Array String := Id.run d
         unless r.isEmpty || out.contains r do out := out.push r
   return out
 
-/-- `Try exact? here` over Beam, as the embedded engine offers it: on each `sorry` meeting
-`range`, the action alone (choosing it asks again with the empty range at the `sorry`); for the
-empty range on a `sorry`, `exact?` run there by `runAt` (up to `exactTimeoutMs`), one action per
-suggestion replacing the `sorry`. -/
+/-- `Try exact? here` over Beam, as the embedded engine gives it:
+
+* on each `sorry` that meets `range`, only the action. When you select it, it asks again with the
+  empty range at the `sorry`;
+* for the empty range on a `sorry`, `runAt` runs `exact?` there (up to `exactTimeoutMs`). There is
+  one action for each suggestion, which replaces the `sorry`. -/
 def exactActionsAt (st : External.State) (range : Range) : IO (Array CodeAction) := do
   let mut out := #[]
   for site in ← sorrySites st do
@@ -246,8 +254,9 @@ def exactActionsAt (st : External.State) (range : Range) : IO (Array CodeAction)
                                      unavailable? := some "the text changed" }
   return out
 
-/-- The scratchpad's text as top-level commands: each starts at a line that begins in column 0
-with something other than a comment line, and runs to the next one; (first line, text). -/
+/-- The text of the scratchpad as top-level commands. Each command starts at a line that starts in
+column 0 with something other than a comment line, and continues to the next such line. The result
+is a list of (first line, text). -/
 def scratchCommands (text : String) : Array (Nat × String) := Id.run do
   let mut out : Array (Nat × Array String) := #[]
   let lines := (text.splitOn "\n").toArray
@@ -263,9 +272,9 @@ def scratchCommands (text : String) : Array (Nat × String) := Id.run do
     let t := "\n".intercalate ls.toList
     if t.trimAscii.isEmpty then none else some (n, t.trimAsciiEnd.toString)
 
-/-- `Engine.evalScratch` over Beam: each command of `text` (`scratchCommands`) run by `runAt` at
-the end of the current document (the commands do not see each other's declarations); its
-messages become diagnostics on the command's first line of `text`. -/
+/-- `Engine.evalScratch` over Beam. `runAt` runs each command of `text` (`scratchCommands`) at the
+end of the current document. The commands do not see the declarations of each other. The messages of
+a command become diagnostics on the first line of that command in `text`. -/
 def evalScratch (st : External.State) (text : String) : IO (Array Diagnostic) := do
   let some d ← External.currentDoc? st | return #[scratchError scratchNotReadyMsg]
   let lastLine := d.raw.splitOn "\n"
@@ -284,9 +293,9 @@ def evalScratch (st : External.State) (text : String) : IO (Array Diagnostic) :=
     | .failed m => out := out.push { range, severity := .error, message := m }
   return out
 
-/-- `eng` (the external engine over a server with Beam's plugin, with the navigation requests of
-`Ideil.Engine.External.Nav`) with Beam's requests: structured goals, `Try exact? here` beside the
-server's code actions, and the scratchpad. -/
+/-- `eng` with the requests of Beam: structured goals, `Try exact? here` next to the code actions of
+the server, and the scratchpad. `eng` is the external engine over a server with the plugin of Beam,
+with the navigation requests of `Ideil.Engine.External.Nav`. -/
 def extend (st : External.State) (eng : Engine) : Engine :=
   { eng with
     goalsStructuredAt := fun pos _ _ => goalsStructuredAt st pos

@@ -25,48 +25,47 @@ import Std.Time
 /-!
 # Embedded engine
 
-Elaborates in this process with `Lean.Language.Lean.process`, wrapped in
-`Lean.Language.mkIncrementalProcessor` so unchanged prefixes (and an unchanged
-header, i.e. the imported environment) are reused across `update`s. A header
-change makes `process` re-import from scratch on its own.
+This engine elaborates in this process with `Lean.Language.Lean.process`, wrapped in
+`Lean.Language.mkIncrementalProcessor`. Thus, `update`s use the unchanged prefixes again, and an
+unchanged header (that is, the imported environment). After a change of the header, `process`
+imports again from the start by itself.
 
-Each version gets a *reporter*: a dedicated background task that walks the
-snapshot tree in preorder, waiting on each child task, converting messages with
-the same toolchain code the language server uses
-(`Widget.msgToInteractiveDiagnostic` + `InteractiveDiagnostic.toDiagnostic`).
-`diagnostics` and `status` only read refs the reporter fills.
+Each version gets a *reporter*. This is a dedicated background task that walks the snapshot tree in
+preorder and waits on each child task. It converts messages with the same toolchain code that the
+language server uses (`Widget.msgToInteractiveDiagnostic` + `InteractiveDiagnostic.toDiagnostic`).
+`diagnostics` and `status` only read refs that the reporter fills.
 
-Goal lookup reuses `Lean.Server.FileWorker.findGoalsAt?` on a synthetic
-`EditableDocument`, and prints goals exactly like `$/lean/plainGoal`.
-Editor requests (hover, structured goals, definition, references, rename,
-outline, tokens, completion, declaration status, code actions) are in the
-`Ideil.Engine.Embedded.*` modules; every new version cancels the in-flight ones.
+The goal lookup uses `Lean.Server.FileWorker.findGoalsAt?` on a synthetic `EditableDocument`, and
+prints goals exactly as `$/lean/plainGoal` does. The editor requests are in the
+`Ideil.Engine.Embedded.*` modules: hover, structured goals, definition, references, rename, outline,
+tokens, completion, declaration status and code actions. Each new version cancels the requests that
+are in progress.
 
 ## Main definitions
 
 * `create`: the embedded engine.
-* `startRun`, `reportTree`: one version's elaboration and its reporter.
-* `interpDiags`: the `#eval` display through IDEiL's IR interpreter.
-* `headerAgain`: the header's messages again when Lean's processor reused the header.
+* `startRun`, `reportTree`: the elaboration of one version, and its reporter.
+* `interpDiags`: the `#eval` display through the IR interpreter of IDEiL.
+* `headerAgain`: the messages of the header again, when the processor of Lean used the header again.
 * `evalScratch`: the scratchpad.
 * `importCount`: how often this process imported a header.
 
 ## Implementation notes
 
-Imports come straight from the header (`setupImports`), without `lake setup-file`: the editor
-resolves the project's search path itself before it creates the engine. The search path is
-process-global, so the last `create` wins.
+The imports come directly from the header (`setupImports`), without `lake setup-file`. The editor
+resolves the search path of the project itself before it creates the engine. The search path is
+global to the process, so the last `create` wins.
 
-Imported environments are never freed in-process, so each header change keeps its memory; the
-editor counts imports (`importCount`) and switches engines past a limit. The supervised engine
-avoids the problem by replacing its worker instead.
+The process never frees imported environments. Thus, each change of the header keeps its memory. The
+editor counts imports (`importCount`) and changes engines past a limit. The supervised engine does
+not have this problem, because it replaces its worker.
 
 ## References
 
 * `docs/design/engine-worker.md`: imports from the header only.
 * `docs/design/engine-worker.md`: memory of repeated imports.
 * `docs/design/engine-worker.md`: the `#eval` display.
-* `docs/design/engine-worker.md`: what cancellation cannot stop.
+* `docs/design/engine-worker.md`: what a cancellation cannot stop.
 -/
 
 namespace Ideil.Engine.Embedded
@@ -76,13 +75,18 @@ open Lean Lean.Language Lean.Server
 -- `DocState`, `ReportState`, `State` and `toEditableDocument` are in
 -- `Ideil.Engine.Embedded.Requests` (shared with the request modules).
 
-/-- The elaboration options, built as the language server builds a file worker's
-(`Lean.Server.FileWorker.setupImports`): the project's options from Lake (`project`, the
-`leanOptions` of the lakefile that `lake setup-file` reports), `Elab.async` on unless they set it,
-`Elab.inServer` always. `IDEIL_ELAB_ASYNC=0` turns asynchronous elaboration off (one thread, the
-old message order). Lean's kernel checks every declaration as it is elaborated, as in the language
-server; a file that sets `debug.skipKernelTC` itself keeps its declarations from it, which only
-the re-check after a save notices. -/
+/-- The elaboration options, built as the language server builds those of a file worker
+(`Lean.Server.FileWorker.setupImports`):
+
+* the options of the project from Lake (`project`, the `leanOptions` of the lakefile that
+  `lake setup-file` reports);
+* `Elab.async` on, unless the project options set it;
+* `Elab.inServer`, always.
+
+`IDEIL_ELAB_ASYNC=0` turns asynchronous elaboration off (one thread, with the message order of
+synchronous elaboration). The kernel of Lean checks each declaration when it is elaborated, as in
+the language server. If a file sets `debug.skipKernelTC` itself, its declarations do not go through
+the kernel. Only the re-check after a save finds this. -/
 def elabOpts (project : LeanOptions := {}) : IO Options := do
   let opts := project.toOptions
   let opts := if (← IO.getEnv "IDEIL_ELAB_ASYNC") == some "0" then Elab.async.set opts false
@@ -91,16 +95,16 @@ def elabOpts (project : LeanOptions := {}) : IO Options := do
   let opts := Elab.inServer.set opts true
   return opts
 
-/-- How many times this process has imported a header. Imported environments are never freed
-in-process (the language server restarts its worker on a header change instead), so each new
-import keeps its memory, about 0.4 GB for `Init` alone; `Ideil.UI.EngineBridge` switches to the
+/-- The number of times that this process imported a header. The process never frees imported
+environments (the language server restarts its worker on a change of the header instead). Thus, each
+new import keeps its memory, about 0.4 GB for `Init` alone. `Ideil.UI.EngineBridge` changes to the
 external engine past `IDEIL_EMBEDDED_MAX_IMPORTS`. -/
 builtin_initialize importCount : IO.Ref Nat ← IO.mkRef 0
 
-/-- Header callback: imports straight from the header, no `lake setup-file`. Counts the import
-in `importCount` and runs `onImport` (the engine notes when the import started: `inputs`).
-`plugins`: the project's plugin libraries (Lake's `plugins`), loaded by the
-import as the language server's are when this process can host them, each once
+/-- The header callback. It imports directly from the header, without `lake setup-file`. It counts
+the import in `importCount` and runs `onImport` (the engine records when the import started:
+`inputs`). `plugins` are the plugin libraries of the project (the `plugins` of Lake). The import
+loads them as the language server does when this process can host them, each one time
 (`Ideil.Engine.Embedded.Plugins`). -/
 def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
     (onImport : IO Unit) (stx : Elab.HeaderSyntax) :
@@ -121,8 +125,8 @@ def setupImports (mod : Name) (opts : Options) (plugins : Array System.FilePath)
     plugins := plugins.map Lean.Plugin.ofFilePath
   }
 
-/-- A fresh incremental processor for main module `mod`, with the project's options and
-plugins (`create`); `onImport` runs as each import starts (`setupImports`). -/
+/-- A new incremental processor for the main module `mod`, with the options and plugins of the
+project (`create`). `onImport` runs when each import starts (`setupImports`). -/
 def mkProcessor (mod : Name) (project : LeanOptions := {})
     (plugins : Array System.FilePath := #[]) (onImport : IO Unit := pure ()) :
     IO (Parser.InputContext → BaseIO Lean.InitialSnapshot) := do
@@ -132,12 +136,13 @@ def mkProcessor (mod : Name) (project : LeanOptions := {})
 -- `tagOf` and `convertMessages` (visible + tagged silent diagnostics) are in
 -- `Ideil.Engine.Embedded.Status`, which `declStatus` shares.
 
-/-- The 0-based line where a snapshot's reporting range starts, if it has one. -/
+/-- The 0-based line where the report range of a snapshot starts, if it has one. -/
 def rangeLine (text : FileMap) : SnapshotTask.ReportingRange → Option Nat
   | .some r => some (text.toPosition r.start).line.pred
   | _ => none
 
-/-- Walks the tree in preorder, waiting on each child; stops once superseded. -/
+/-- Walks the tree in preorder, and waits on each child. It stops when a newer version replaces it.
+-/
 partial def reportTree (st : State) (gen : Nat) (text : FileMap) (t : SnapshotTree) : IO Unit := do
   if (← st.report.get).gen != gen then return
   let (ds, silent) ← convertMessages text t.element.diagnostics.msgLog
@@ -152,13 +157,16 @@ partial def reportTree (st : State) (gen : Nat) (text : FileMap) (t : SnapshotTr
     let child ← IO.wait c.task
     reportTree st gen text child
 
-/-- The header's messages again for a version whose header is unchanged. Lean's incremental
-processor hands such a version the old header snapshots with the messages left out (it copies the
-outer snapshot's empty log into the new leaf, not the old leaf's), so a deprecated import's
-warning would vanish at the first edit after the header. A leaf the processor made afresh has an
-info tree, a reused one none: the messages of a fresh one are kept with the header's text, and a
-reused one with the same text gets them added to this generation's report. Waits for the header
-to be processed (the reporter would wait for it first too). -/
+/-- The messages of the header again, for a version whose header did not change.
+
+The incremental processor of Lean gives such a version the old header snapshots without their
+messages. (It copies the empty log of the outer snapshot into the new leaf, not the log of the old
+leaf.) Thus, the warning of a deprecated import disappears at the first edit after the header.
+
+A leaf that the processor made new has an info tree, and a leaf that it used again has none. The
+function keeps the messages of a new leaf with the text of the header. A leaf used again with the
+same text gets those messages added to the report of this generation. The function waits until the
+header is processed (the reporter also waits for it first). -/
 def headerAgain (st : State) (gen : Nat) (text : FileMap) (snap : Lean.InitialSnapshot) :
     IO Unit := do
   let some ok := snap.result? | return
@@ -182,25 +190,30 @@ def headerAgain (st : State) (gen : Nat) (text : FileMap) (snap : Lean.InitialSn
 
 /-! ### `#eval` through `Ideil.Rt.Interp`
 
-After a version is fully reported, each `#eval t` is re-elaborated as
-`def _ideil_interp_eval : String := Std.Format.pretty (repr (t))` (or `toString (t)` when `t`
-has no `Repr`) in the command state *before* the `#eval` (so `open`s and namespaces apply),
-and the IR of that declaration is run by `Ideil.Rt.Interp` with a fuel limit. When Lean's own
-output on that line is the same text, its message is replaced by `interp: <value>`; otherwise
-an `interp: <value>` info diagnostic is added on the `#eval` keyword. Anything the interpreter
-does not support (IO, unknown externs, out of fuel) or that does not elaborate is skipped
-silently. It is off unless the editor turned it on (`interpDisplay`, set by
-`Ideil.UI.EngineBridge`), so `ideil-engine --diags` output stays Lean's own; `IDEIL_INTERP=off`
-disables it in the editor too. -/
+After a version is fully reported, each `#eval t` is elaborated again as `def _ideil_interp_eval :
+String := Std.Format.pretty (repr (t))` (or `toString (t)` when `t` has no `Repr`). This occurs in
+the command state *before* the `#eval`, so `open`s and namespaces apply. `Ideil.Rt.Interp` runs the
+IR of that declaration with a fuel limit.
 
-/-- Process-global switch for the `#eval` display; the editor sets it. -/
+* When the own output of Lean on that line is the same text, the message of Lean is replaced by
+  `interp: <value>`.
+* If not, an `interp: <value>` info diagnostic is added on the `#eval` keyword.
+* All that the interpreter does not support (IO, unknown externs, out of fuel), and all that does
+  not elaborate, is skipped silently.
+
+It is off unless the editor turned it on (`interpDisplay`, set by `Ideil.UI.EngineBridge`). Thus,
+the output of `ideil-engine --diags` stays the own output of Lean. `IDEIL_INTERP=off` also turns it
+off in the editor. -/
+
+/-- The switch for the `#eval` display, global to the process. The editor sets it. -/
 builtin_initialize interpDisplay : IO.Ref Bool ← IO.mkRef false
 
 /-- The `#eval` display is on: the editor turned it on and `IDEIL_INTERP` is not `off`. -/
 def interpEnabled : IO Bool := do
   return (← interpDisplay.get) && (← IO.getEnv "IDEIL_INTERP") != some "off"
 
-/-- Elaborate `src` after command state `st`; the environment if it has no errors. -/
+/-- Elaborates `src` after the command state `st`. Returns the environment if there are no errors.
+-/
 def elabAux (st : Elab.Command.State) (src : String) : IO (Option Environment) := do
   let inputCtx := Parser.mkInputContext src "<ideil-interp>"
   let st := { st with
@@ -253,9 +266,10 @@ def interpDiags (snap : Lean.InitialSnapshot) (text : FileMap) (ds : Array Diagn
     | none => break
   return ds
 
-/-- Starts elaborating `text` as `version` of `path`: a new generation, the in-flight requests
-cancelled, then (after the previous run returned) the processor and a reporter task. Returns at
-once; `st.report.done` is set when the reporter finished. -/
+/-- Starts the elaboration of `text` as `version` of `path`. The function makes a new generation and
+cancels the requests that are in progress. Then, after the previous run returned, it starts the
+processor and a reporter task. It returns at once. `st.report.done` is set when the reporter
+finished. -/
 def startRun (st : State) (path : System.FilePath) (version : Nat) (text : String) :
     IO Unit := do
   let gen ← st.genCounter.modifyGet fun g => (g + 1, g + 1)
@@ -338,7 +352,7 @@ def termGoal (d : DocState) (hoverPos : String.Pos.Raw) (timeoutMs : Nat) :
     Widget.goalToInteractive (← Meta.mkFreshExprMVar ty).mvarId!
   return some { goals := #[toString g.pretty], isTermGoal := true }
 
-/-- `Engine.goalsAt`: the tactic goals at `pos`, else the expected type of the term there; each
+/-- `Engine.goalsAt`: the tactic goals at `pos`, or else the expected type of the term there. Each
 step waits up to the goal timeout. -/
 def goalsAt (st : State) (pos : Pos) : IO (Option Goals) := do
   -- make sure the latest `update` has reached the processor
@@ -363,8 +377,8 @@ def waitIdle (st : State) (timeoutMs : Nat) : IO Bool := do
     IO.sleep 5
   return false
 
-/-- The header environment and each command's environment of document `d`, once its version is
-the one fully reported (all snapshot tasks have finished by then). -/
+/-- The header environment and the environment of each command of document `d`, after its version is
+the version that is fully reported. (All snapshot tasks are finished by then.) -/
 def elabResultOf (st : State) (d : DocState) : IO (Option Kernel.ElabResult) := do
   let r ← st.report.get
   unless r.done && r.gen == d.gen do return none
@@ -389,16 +403,19 @@ def elabResult (st : State) : IO (Option Kernel.ElabResult) := do
 
 /-! ### Scratchpad
 
-`evalScratch` elaborates the scratch text with `Elab.IO.processCommands` (as `elabAux` does for
-the `#eval` display) in the command state after the last command of the current version, so
-the file's `open`s, namespaces, variables and definitions are in scope; the header state when
-the file has no command. Lean's messages are converted exactly like the file's (`convertMessages`)
-with positions in the scratch text. `#eval` runs in this process (the worker when supervised):
-the run is bounded by two goal timeouts, after which `scratchTimeoutMsg` is answered while the
-task keeps running until the engine restarts (the supervised watchdog's stuck rule, Ctrl-R). -/
+`evalScratch` elaborates the scratch text with `Elab.IO.processCommands` (as `elabAux` does for the
+`#eval` display). It does this in the command state after the last command of the current version.
+Thus, the `open`s, namespaces, variables and definitions of the file are in scope. When the file has
+no command, it uses the header state. The messages of Lean are converted exactly as those of the
+file (`convertMessages`), with positions in the scratch text.
 
-/-- The command state after the last command of the current, fully reported version (the header
-state when the file has no command); `none` while elaborating or without a document. -/
+`#eval` runs in this process (the worker when supervised). Two goal timeouts limit the run. After
+them, the engine answers `scratchTimeoutMsg`, and the task continues to run until the engine
+restarts (the stuck rule of the supervised watchdog, Ctrl-R). -/
+
+/-- The command state after the last command of the current version that is fully reported (the
+header state when the file has no command). The result is `none` during the elaboration, or without
+a document. -/
 def lastCmdState (st : State) : IO (Option Elab.Command.State) := do
   let some d ← st.doc.get | return none
   let r ← st.report.get
@@ -439,12 +456,12 @@ def evalScratch (st : State) (text : String) : IO (Array Diagnostic) := do
   | some (.error e) => return #[scratchError s!"scratch: {e}"]
   | none => return #[scratchError (scratchTimeoutMsg budget)]
 
-/-- The current time in ns since the Unix epoch (the clock file modification times use). -/
+/-- The current time in ns after the Unix epoch (the clock that file modification times use). -/
 def nowNs : IO Nat :=
   return (← Std.Time.Timestamp.now).toNanosecondsSinceUnixEpoch.val.toNat
 
-/-- A file's modification time (ns since the Unix epoch) and size; `none` when it cannot be
-read. -/
+/-- The modification time (ns after the Unix epoch) and the size of a file. The result is `none`
+when it cannot be read. -/
 def fileStamp (p : System.FilePath) : IO (Option (Nat × Nat)) := do
   try
     let m ← p.metadata
@@ -455,7 +472,7 @@ def fileStamp (p : System.FilePath) : IO (Option (Nat × Nat)) := do
 tracked by `inputs`. -/
 def toolchainRoots : List Name := [`Init, `Std, `Lean, `Lake, `LeanSearchClient]
 
-/-- The `.olean` files named by the messages of a header whose imports could not be loaded
+/-- The `.olean` files that the messages of a header name when its imports could not be loaded
 ("object file 'F' of module M does not exist"), as (module, file). -/
 def missingObjects (msgs : List String) : Array (String × System.FilePath) := Id.run do
   let mut out := #[]
@@ -468,12 +485,16 @@ def missingObjects (msgs : List String) : Array (String × System.FilePath) := I
       | _ => pure ()
   return out
 
-/-- What a header whose imports could not be loaded looked for, outside the toolchain's library
-(`sysLib`): for each module the header names, its `.olean` as the search path finds it now (with
-its time and size when it exists, else as an absent file), or, when no entry of the search path
-holds its package, the file it would be in each entry; and the files the header's messages name
-as missing (`missingObjects`). Each absent file counts as changed once it appears, so a build that
-finishes after the failed import is noticed by the next question about the inputs. -/
+/-- What a header whose imports could not be loaded looked for, outside the library of the toolchain
+(`sysLib`):
+
+* for each module that the header names, its `.olean` as the search path finds it now (with its time
+  and size when it exists, or else as an absent file);
+* when no entry of the search path holds its package, the file that it would be in, for each entry;
+* the files that the messages of the header name as not there (`missingObjects`).
+
+Each absent file counts as changed when it comes into existence. Thus, the next question about the
+inputs finds a build that finishes after the failed import. -/
 def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importAt : Nat) :
     IO InputsBase := do
   let sp ← Lean.searchPathRef.get
@@ -501,11 +522,11 @@ def listLookedFor (d : DocState) (msgs : List String) (sysLib : String) (importA
       files := files.push (absent m path)
   return { importAt, files, tainted? }
 
-/-- The build products the finished header of `d` imported, outside the toolchain's library: each
-module's `.olean` as the search path finds it now, with its modification time and size. A file
-modified at or after `importAt` (the import's start) taints the list: the import may have read
-either version. A header whose imports could not be loaded lists what it looked for
-(`listLookedFor`). -/
+/-- The build products that the finished header of `d` imported, outside the library of the
+toolchain. For each module, this is its `.olean` as the search path finds it now, with its
+modification time and size. A file modified at or after `importAt` (the start of the import) taints
+the list, because it is possible that the import read either version. A header whose imports could
+not be loaded lists what it looked for (`listLookedFor`). -/
 def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
   let some parsed := d.snap.result? | return { importAt }
   let sysLib := ((← Ideil.Rt.sysroot) / "lib" / "lean").toString
@@ -526,11 +547,11 @@ def listInputs (d : DocState) (importAt : Nat) : IO InputsBase := do
     | none => if tainted?.isNone then tainted? := some (toString m)
   return { importAt, files, tainted? }
 
-/-- `Engine.inputs`: whether the `.olean` files the current, finished check imported are still
-the ones on disk (`InputsState`). The list is made once per import (`listInputs`); every later call
-is one `stat` per listed file. A file the import looked for and did not find (a header whose
-imports could not be loaded) is listed as absent, and its appearance is a change. `untracked`
-while elaborating or without a document. -/
+/-- `Engine.inputs`: the `.olean` files that the current, finished check imported are still the
+files on disk (`InputsState`). The function makes the list one time for each import (`listInputs`).
+Each later call is one `stat` for each listed file. A file that the import looked for and did not
+find (a header whose imports could not be loaded) is listed as absent, and its arrival is a change.
+The result is `untracked` during the elaboration, or without a document. -/
 def inputs (st : State) : IO InputsState := do
   let some d ← st.doc.get | return .untracked
   let r ← st.report.get
@@ -549,10 +570,9 @@ def inputs (st : State) : IO InputsState := do
     else if now != some (f.mtimeNs, f.size) then return .changed f.module
   return .unchanged (base.files.filter (!·.absent)).size
 
-/-- Cancel all outstanding elaboration of `d` (in the background: `cancelRec`
-walks the tree). Cancellation is cooperative: it stops elaboration at its next
-`checkInterrupted`, but not interpreted `#eval` code that never returns to the
-elaborator. -/
+/-- Cancels all elaboration of `d` that is not finished (in the background: `cancelRec` walks the
+tree). The cancellation is cooperative. It stops the elaboration at its next `checkInterrupted`, but
+it does not stop interpreted `#eval` code that never goes back to the elaborator. -/
 def cancelDoc (d : DocState) : IO Unit := do
   let _ ← IO.asTask (prio := .dedicated) do
     for t in (toSnapshotTree d.snap).children do t.cancelRec
@@ -567,16 +587,21 @@ def initProcess : IO Unit := do
   if ← initDone.modifyGet (fun b => (b, true)) then return
   unsafe Lean.enableInitializersExecution
 
-/-- `searchPath`: extra `.olean` roots (a Lake project's, from
-`Ideil.Project.searchPath`), put before `LEAN_PATH` and the sysroot; the
-search path is process-global, so the last `create` wins. `dynlibs` are
-loaded once (precompiled modules of the project). `srcRoots`: source
-directories of the project for go-to-definition (`Ideil.Engine.SrcPath.projectRoots`);
-`LEAN_SRC_PATH` and the sysroot's `src/lean{/lake,}` are added around them. `options`: the
-project's options from Lake (`elabOpts`); `plugins`: its plugin libraries (`setupImports`).
-`permit`: the proof that workspace trust allows an engine for the folder whose files this engine
-will elaborate (`Ideil.Rt.Permit.ask .engine`): an elaboration runs the file's code in this
-process and loads the project's native code into it, so no embedded engine exists without it. -/
+/-- The arguments are these:
+
+* `searchPath`: more `.olean` roots (those of a Lake project, from `Ideil.Project.searchPath`), put
+  before `LEAN_PATH` and the sysroot. The search path is global to the process, so the last `create`
+  wins.
+* `dynlibs`: loaded one time (the precompiled modules of the project).
+* `srcRoots`: the source directories of the project for go-to-definition
+  (`Ideil.Engine.SrcPath.projectRoots`). `LEAN_SRC_PATH` and the `src/lean{/lake,}` of the sysroot
+  are added around them.
+* `options`: the options of the project from Lake (`elabOpts`).
+* `plugins`: its plugin libraries (`setupImports`).
+* `permit`: the proof that workspace trust permits an engine for the folder whose files this engine
+  elaborates (`Ideil.Rt.Permit.ask .engine`). An elaboration runs the code of the file in this
+  process and loads the native code of the project into it. Thus, no embedded engine exists without
+  the permit. -/
 def create (permit : Ideil.Rt.Permit .engine) (goalTimeoutMs : Nat := 5000)
     (searchPath : Array System.FilePath := #[]) (dynlibs : Array System.FilePath := #[])
     (srcRoots : Array System.FilePath := #[]) (options : LeanOptions := {})

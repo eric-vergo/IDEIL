@@ -12,18 +12,22 @@ import Ideil.Engine.Embedded.GoTo
 /-!
 # Embedded engine: code actions
 
-`codeActionsAt st range` runs the toolchain's `handleCodeAction` (every registered provider:
-core's `Try this`, `#guard_msgs`, hole/command providers, and Mathlib/Batteries ones through the
-environment), resolves lazy actions with `handleCodeActionResolve` in the same request context,
-and appends IDEiL's own unused-variable fix (core 4.36 has none). Every LSP action is
-`normalise`d to this document's codepoint `TextEdit`s, sorted descending; actions that touch
-another file or carry overlapping edits stay in the list with `unavailable?` set. IDEiL also
-offers `Try exact? here` on every `sorry` (the section of that name below).
+`codeActionsAt st range` runs the `handleCodeAction` of the toolchain. This runs each registered
+provider: the `Try this` of core, `#guard_msgs`, the hole and command providers, and those of
+Mathlib and Batteries through the environment. The function resolves lazy actions with
+`handleCodeActionResolve` in the same request context. It appends the own unused-variable fix of
+IDEiL (core 4.36 has none).
 
-Lean's own fix for an unknown identifier (add the import or the namespace of a declaration
-found elsewhere, `FileWorker.handleUnknownIdentifierCodeAction`) is not offered: it asks the
-language server's watchdog for its index of the project's modules (`$/lean/queryModule`), which
-an engine that runs the elaborator itself does not have, so it always answered nothing.
+Each LSP action is normalized to the codepoint `TextEdit`s of this document, sorted in decreasing
+order. Actions that touch a different file or carry edits that overlap stay in the list, with
+`unavailable?` set. IDEiL also gives `Try exact? here` on each `sorry` (see the section of that name
+below).
+
+IDEiL does not give the own fix of Lean for an unknown identifier (add the import or the namespace
+of a declaration found in a different place, `FileWorker.handleUnknownIdentifierCodeAction`). That
+fix asks the watchdog of the language server for its index of the modules of the project
+(`$/lean/queryModule`). An engine that runs the elaborator itself does not have this index, so the
+fix always answers nothing.
 
 ## References
 
@@ -34,11 +38,13 @@ namespace Ideil.Engine.Embedded
 
 open Lean Lean.Server RequestM
 
-/-- Inclusive intersection of two ranges (a cursor range `p-p` hits a range containing `p`). -/
+/-- The inclusive intersection of two ranges (a cursor range `p-p` hits a range that contains `p`).
+-/
 def rangesMeet (a b : Range) : Bool :=
   compare a.start b.stop != .gt && compare b.start a.stop != .gt
 
-/-- `edits` sorted descending by start (then by stop); `true` when two of them overlap. -/
+/-- `edits` sorted in decreasing order by start (then by stop), and `true` when two of them overlap.
+-/
 def sortEditsDesc (edits : Array TextEdit) : Array TextEdit × Bool := Id.run do
   let es := edits.qsort fun a b =>
     match compare b.range.start a.range.start with
@@ -57,10 +63,14 @@ def sortEditsDesc (edits : Array TextEdit) : Array TextEdit × Bool := Id.run do
       overlap := true
   return (es, overlap)
 
-/-- One LSP code action as IDEiL's `CodeAction` on the document `uri` with text `text`:
-own-URI edits only (both `changes?` and `documentChanges?`), codepoints, sorted descending.
-Another URI → `edits another file`; overlapping edits → `overlapping edits`; a provider's
-`disabled?` reason is kept; no edit at all → `no edits` (command-only actions). -/
+/-- One LSP code action as a `CodeAction` of IDEiL on the document `uri` with text `text`. It keeps
+only edits on its own URI (from `changes?` and `documentChanges?`), in codepoints, sorted in
+decreasing order.
+
+* A different URI gives `edits another file`.
+* Edits that overlap give `overlapping edits`.
+* The `disabled?` reason of a provider is kept.
+* No edit at all gives `no edits` (actions with only a command). -/
 def normalise (uri : Lsp.DocumentUri) (text : FileMap) (ca : Lsp.CodeAction) :
     CodeAction := Id.run do
   let base : CodeAction :=
@@ -87,8 +97,8 @@ def normalise (uri : Lsp.DocumentUri) (text : FileMap) (ca : Lsp.CodeAction) :
   if overlap then return { base with unavailable? := some "overlapping edits" }
   return { base with edits := es }
 
-/-- IDEiL's unused-variable fix: for each visible diagnostic tagged `unusedVariable` that meets
-`range`, insert `_` before the name (not offered when it already starts with `_`). -/
+/-- The unused-variable fix of IDEiL. For each visible diagnostic tagged `unusedVariable` that meets
+`range`, it inserts `_` before the name. It is not given when the name already starts with `_`. -/
 def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range : Range) :
     Array CodeAction := Id.run do
   let mut out := #[]
@@ -101,10 +111,10 @@ def unusedVariableActionsOf (text : FileMap) (diags : Array Diagnostic) (range :
       isPreferred := true, edits := #[{ range := ⟨d.range.start, d.range.start⟩, newText := "_" }] }
   return out
 
-/-- Whether the toolchain's action `ca` makes the same change as one of IDEiL's unused-variable
-fixes `uv`: one edit that replaces the name by `_name`. With asynchronous elaboration the
-linter's hint (`[apply] _m`) reaches the toolchain's `Try this` provider as well, and the menu
-lists the fix once, under IDEiL's title. -/
+/-- The action `ca` of the toolchain makes the same change as one of the unused-variable fixes `uv`
+of IDEiL: one edit that replaces the name with `_name`. With asynchronous elaboration, the hint of
+the linter (`[apply] _m`) also gets to the `Try this` provider of the toolchain. The menu lists the
+fix one time, under the title of IDEiL. -/
 def sameAsUnusedFix (text : FileMap) (uv : Array CodeAction) (ca : CodeAction) : Bool :=
   match ca.edits with
   | #[e] => uv.any fun u => u.edits.any fun ue =>
@@ -113,14 +123,17 @@ def sameAsUnusedFix (text : FileMap) (uv : Array CodeAction) (ca : CodeAction) :
 
 /-! ### `Try exact? here`
 
-Every `sorry` (tactic or term, written in the source, not from a macro) whose range meets the
-request gives the action. For a range that spans more than the cursor (the bridge asks for the
-whole line) it is only listed (`runAt?` = the `sorry`'s start, no edit, nothing runs); for an
-empty range on the `sorry` (choosing the action, or `--code-actions L:C`) `exact?` runs at the
-`sorry`'s goal in the command's final context, bounded by `exactTimeoutMs` and cancelled by an
-edit, and its `Try this` suggestions (the `TryThisInfo` leaves the run pushes, the same as
-Lean's own `exact?` gives) are the answer. Nothing found: the action stays, unavailable with
-`exact? found nothing`. -/
+Each `sorry` (tactic or term, written in the source, not from a macro) whose range meets the request
+gives the action.
+
+* For a range that is larger than the cursor (the bridge asks for the whole line), the action is
+  only listed. `runAt?` is the start of the `sorry`, there is no edit, and nothing runs.
+* For an empty range on the `sorry` (when you select the action, or with `--code-actions L:C`),
+  `exact?` runs at the goal of the `sorry` in the final context of the command. `exactTimeoutMs`
+  limits it, and an edit cancels it. Its `Try this` suggestions are the answer. These are the
+  `TryThisInfo` leaves that the run pushes, the same as the own `exact?` of Lean gives.
+
+If `exact?` finds nothing, the action stays, unavailable, with `exact? found nothing`. -/
 
 /-- The title of the `Try exact? here` action. -/
 def tryExactTitle : String := "Try exact? here"
@@ -173,10 +186,10 @@ where
       cs.foldl go acc
     | .hole _ => acc
 
-/-- The environment before the command that contains `pos` (the previous command's result,
-or the header's), so the search never finds the declaration being proved: the info tree's
-own context is the command's final one, which already has it. Snapshots up to `pos` are done
-when its info tree is. -/
+/-- The environment before the command that contains `pos` (the result of the previous command, or
+that of the header). Thus, the search never finds the declaration that is in proof. The own context
+of the info tree is the final context of the command, which already has that declaration. The
+snapshots up to `pos` are done when its info tree is done. -/
 partial def envBefore (snap : Lean.Language.Lean.InitialSnapshot) (pos : String.Pos.Raw) :
     Option Environment := do
   let hp ← snap.processedResult.get
@@ -187,8 +200,9 @@ partial def envBefore (snap : Lean.Language.Lean.InitialSnapshot) (pos : String.
     | none => none
   go hp.cmdState.env hp.firstCmdSnap.get
 
-/-- Runs `exact?` at `site` (in its command's final context, with the document's `FileMap` so
-the suggestion's edit has the `sorry`'s range); its `Try this` (title, edit) pairs. -/
+/-- Runs `exact?` at `site`, in the final context of its command, with the `FileMap` of the
+document, so that the edit of the suggestion has the range of the `sorry`. Returns its `Try this`
+(title, edit) pairs. -/
 def runExactAt (text : FileMap) (env? : Option Environment) (site : SorrySite)
     (tk : IO.CancelToken) : IO (Array (String × Lsp.TextEdit)) := do
   let ci := site.ci
@@ -268,10 +282,10 @@ def exactActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
                                        newText := e.newText }] }
   return out
 
-/-- `Engine.codeActionsAt`: the toolchain's providers (lazy ones resolved) normalised to this
-document, IDEiL's unused-variable fix, and `Try exact? here` on the `sorry`s in `range`. Waits
-up to the goal timeout for the providers; an empty range on a `sorry` runs `exact?`, up to
-`exactTimeoutMs`. -/
+/-- `Engine.codeActionsAt`: the providers of the toolchain (with lazy ones resolved) normalized to
+this document, the unused-variable fix of IDEiL, and `Try exact? here` on the `sorry`s in `range`.
+The function waits up to the goal timeout for the providers. An empty range on a `sorry` runs
+`exact?`, up to `exactTimeoutMs`. -/
 def codeActionsAt (st : State) (range : Range) : IO (Array CodeAction) := do
   let diags := (← st.report.get).diags
   let r ← runRequest st (timeoutMs := st.goalTimeoutMs) fun d => do

@@ -8,12 +8,15 @@ import Ideil.Engine.Types
 /-!
 # Embedded engine: tagged goal text (spans)
 
-`ppExprSpans e width` prints `e` like `(← ppExpr e).pretty width` (the same string, see
-`IDEIL_SPANS_CHECK`) and returns, per printed line, the `Span`s of that line, read off the
-delaborator's tags: `ppExprWithInfos` gives a tagged `Format` plus the `Elab.Info` of every tag,
-`TaggedText.prettyTagged` lays it out exactly like `Format.pretty` (both run `prettyM w 0`), and
-`flatten` walks the result with the stack of enclosing tags. `innermostTagAt` finds the tag
-under a character, for hovers inside goals.
+`ppExprSpans e width` prints `e` as `(← ppExpr e).pretty width` does (the same string, see
+`IDEIL_SPANS_CHECK`). For each printed line, it returns the `Span`s of that line, read from the tags
+of the delaborator:
+
+* `ppExprWithInfos` gives a tagged `Format` and the `Elab.Info` of each tag;
+* `TaggedText.prettyTagged` lays it out exactly as `Format.pretty` does (both run `prettyM w 0`);
+* `flatten` walks the result with the stack of the tags around each token.
+
+`innermostTagAt` finds the tag under a character, for hovers in goals.
 
 ## References
 
@@ -24,15 +27,15 @@ namespace Ideil.Engine.Embedded
 
 open Lean Lean.Widget
 
-/-- Words that are `.keyword` when their innermost tag is not more specific (untagged text, or a
-tag whose expression is `.other`: a binder, `let`, a match, an application). -/
+/-- Words that are `.keyword` when their innermost tag is not more specific. That is untagged text,
+or a tag whose expression is `.other`: a binder, `let`, a match, an application. -/
 def spanKeywords : Array String :=
   #["fun", "λ", "↦", "let", "have", "show", "from", "match", "with", "do", "if", "then", "else",
     "∀", "∃", "Type", "Sort", "Prop", "by", "at"]
 
-/-- What a tag says about the text directly inside it: its kind and, for an application with a
-constant head (which the delaborator does not tag separately unless `pp.tagAppFns`), that head,
-so identifier tokens directly inside (`Nat.succ` in `Nat.succ n`, `.x` in `p.x`) become
+/-- What a tag says about the text directly in it: its kind and, for an application with a constant
+head, that head. (The delaborator does not tag the head separately unless `pp.tagAppFns`.) Thus,
+identifier tokens directly in the tag (`Nat.succ` in `Nat.succ n`, `.x` in `p.x`) become
 `.const head`. -/
 structure TagKind where
   /-- The kind of the tag's expression. -/
@@ -91,7 +94,7 @@ def spanTokens (s : String) : Array String := Id.run do
   unless cur.isEmpty do out := out.push cur
   return out
 
-/-- The kind of a non-blank token whose innermost enclosing tag is `inner?`. -/
+/-- The kind of a token that is not blank, whose innermost tag is `inner?`. -/
 def classifyToken (tok : String) (inner? : Option TagKind) : SpanKind :=
   let kw := spanKeywords.contains tok
   match inner? with
@@ -112,14 +115,15 @@ structure SpanSeg where
   stop : Nat
   /-- The token's kind (`other` for a blank). -/
   kind : SpanKind
-  /-- The id of the innermost enclosing tag, if any. -/
+  /-- The id of the innermost tag around the token, if there is one. -/
   tag? : Option Nat
   /-- The token is a run of spaces or tabs. -/
   blank : Bool
   deriving Inhabited
 
-/-- Adjacent non-blank tokens with the same kind and innermost tag become one span (blanks
-between them are absorbed, blanks around dropped). -/
+/-- Tokens that are next to each other, are not blank, and have the same kind and innermost tag
+become one span. The blanks between them go into the span, and the blanks around them are dropped.
+-/
 def mergeSegs (segs : Array SpanSeg) : Array Span := Id.run do
   let mut out : Array (Span × Option Nat) := #[]
   for s in segs do
@@ -131,8 +135,8 @@ def mergeSegs (segs : Array SpanSeg) : Array Span := Id.run do
     out := out.push ({ start := s.start, stop := s.stop, kind := s.kind }, s.tag?)
   return out.map (·.1)
 
-/-- `flatten`'s walk: appends the tokens of `tt` to the current line's segments, under the
-enclosing tags `stack` (innermost first); the state is the lines so far and the column. -/
+/-- The walk of `flatten`. It appends the tokens of `tt` to the segments of the current line, under
+the tags `stack` around them (innermost first). The state is the lines up to now and the column. -/
 partial def flattenGo (kindOf : Nat → TagKind) (stack : List (Nat × TagKind)) :
     TaggedText (Nat × Nat) → StateM (Array (Array SpanSeg) × Nat) Unit
   | .text s => do
@@ -156,8 +160,8 @@ def flatten (kindOf : Nat → TagKind) (tt : TaggedText (Nat × Nat)) : Array (A
   let ((), (lines, _)) := (flattenGo kindOf [] tt).run (#[#[]], 0)
   lines.map mergeSegs
 
-/-- `innermostTagAt`'s walk: the state is the current line and column and, once found, the
-innermost tag at the target (`some none`: untagged, or the line ended before `col`). -/
+/-- The walk of `innermostTagAt`. The state is the current line and column and, after it is found,
+the innermost tag at the target. `some none` means untagged, or the line ended before `col`. -/
 partial def innermostGo (line col : Nat) (stack : List (Nat × Nat)) :
     TaggedText (Nat × Nat) → StateM (Nat × Nat × Option (Option (Nat × Nat))) Unit
   | .text s => do
@@ -171,9 +175,9 @@ partial def innermostGo (line col : Nat) (stack : List (Nat × Nat)) :
   | .append as => as.forM (innermostGo line col stack)
   | .tag t a => innermostGo line col (t :: stack) a
 
-/-- For hovers inside goals: the innermost tag `(id, indent)` around the character at
-codepoint `(line, col)` of the printed `tt`; `none` for untagged text or past the line end.
-`id` keys the `infos` map of the same `ppExprWithInfos` call. -/
+/-- For hovers in goals: the innermost tag `(id, indent)` around the character at codepoint
+`(line, col)` of the printed `tt`. The result is `none` for untagged text or past the end of the
+line. `id` is a key of the `infos` map of the same `ppExprWithInfos` call. -/
 def innermostTagAt (tt : TaggedText (Nat × Nat)) (line col : Nat) : Option (Nat × Nat) :=
   let ((), (_, _, found)) := (innermostGo line col [] tt).run (0, 0, none)
   found.getD none

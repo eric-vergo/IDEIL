@@ -10,32 +10,41 @@ import Ideil.Rt.IO
 /-!
 # Engine client core
 
-What the two out-of-process engines share: `Ideil.Engine.External` (`lean --server`, LSP over
-stdio) and `Ideil.Engine.Supervised` (the `ideil-engine --serve` worker, one JSON object per
-line). Each engine keeps its own transport (the child process type, the pipe it reads, the
-message type it decodes) and its own document state; this module holds the rest of the client:
+This module holds what the two out-of-process engines share. They are `Ideil.Engine.External`
+(`lean --server`, LSP over stdio) and `Ideil.Engine.Supervised` (the `ideil-engine --serve` worker,
+one JSON object on each line). Each engine keeps its own transport (the type of the child process,
+the pipe that it reads, the message type that it decodes) and its own document state. This module
+holds the rest of the client:
 
-* **Frames**: `lspFrame` / `readLspBody` (`Content-Length` framing, the body as bytes so a
-  caller can look at it before parsing), `FrameReader` (the buffered byte source `readLspBody`
-  reads a child's pipe through) and `lineFrame` (one line per message).
-* **Request bookkeeping** (`Client`): id allocation, the table of pending requests with one
-  promise each, `await` with a timeout, `failPending` when the child goes away, the write lock
-  every frame is sent under, the generation counter of spawns and the bounded stderr tail.
-* **The child's lifetime** (`Link`): alive flag, exit code (set by one waiter task), end of its
-  stderr; `endOfOutput` (the reader's epilogue: wait briefly for the exit code, report, fail what
-  is pending), `kill` and `stop` (an orderly shutdown with bounded waits, the kill last).
-* **Tasks**: `readLoop` (the reader and stderr tasks are both one), `background`.
+* **Frames**: `lspFrame` and `readLspBody` (`Content-Length` framing, with the body as bytes, so
+  that a caller can examine it before the parse), `FrameReader` (the buffered byte source through
+  which `readLspBody` reads the pipe of a child) and `lineFrame` (one line for each message).
+* **Request records** (`Client`): the allocation of ids, the table of pending requests with one
+  promise each, and `await` with a timeout. Also `failPending` when the child goes away, the write
+  lock under which each frame is sent, the generation counter of spawns, and the bounded tail of
+  stderr.
+* **The life of the child** (`Link`): the alive flag, the exit code (set by one waiter task), and
+  the end of its stderr. Also `endOfOutput` (the last steps of the reader: a short wait for the exit
+  code, the report, and the failure of what is pending), `kill`, and `stop` (an orderly shutdown
+  with bounded waits, and the kill last).
+* **Tasks**: `readLoop` (the reader task and the stderr task are each one of these) and
+  `background`.
 
-Threading: the UI thread sends and awaits, one dedicated task per child reads its output (and
-resolves promises), one reads its stderr, one waits for its exit. Everything shared is an
-`IO.Ref` or behind `Client.writeLock`; nothing here blocks except `await`, `Link.awaitExit` and
-`stop`, each bounded by a deadline, and `write`, bounded by `Link.watchWrites` where an engine
-starts it (the child is killed when one frame takes longer than `writeDeadlineMs`).
+Threads: the UI thread sends and awaits. For each child, one dedicated task reads its output (and
+resolves promises), one task reads its stderr, and one task waits for its exit. Each shared value is
+an `IO.Ref` or is behind `Client.writeLock`. Nothing here blocks except `await`, `Link.awaitExit`,
+`stop` and `write`. A deadline bounds each of the first three. `Link.watchWrites` bounds `write`
+where an engine starts the watch: it kills the child when one frame takes longer than
+`writeDeadlineMs`.
 
-The engines differ in ways this module leaves to them (each adapter's docstrings say why): how
-ids look on the wire (`RequestID` / `Nat`, via `toId`), whether a request to a dead child is
-refused at once (`request`'s `refuse?`), what a timed-out request does (`await`'s `onTimeout`),
-how the kill is sent, and the deadlines and texts of the exit report.
+The engines are different in these points, which this module leaves to them (the docstrings of each
+adapter say why):
+
+* how ids look on the wire (`RequestID` or `Nat`, through `toId`);
+* if a request to a dead child is refused at once (`refuse?` of `request`);
+* what a request that timed out does (`onTimeout` of `await`);
+* how the kill is sent;
+* the deadlines and texts of the exit report.
 -/
 
 namespace Ideil.Engine.Client
@@ -54,12 +63,16 @@ def lineFrame (text : String) : ByteArray :=
 /-- The largest LSP message body `readLspBody` accepts: 256 MiB. -/
 def maxLspBodyBytes : Nat := 256 * 1024 * 1024
 
-/-- The next LSP message's body as bytes from a stream given by its `getLine` (a line with its
-`\n`, empty at the end) and `read` (at most that many bytes, empty at the end); `none` at the end
-of the stream, also when it ends inside a header (a last line without its `\n`) or a body. Header
-lines other than `Content-Length` are skipped; a header without one, or one announcing more than
-`maxBody` bytes (`maxLspBodyBytes`), throws before anything of the body is read. The body is read
-in as many `read`s as the stream needs. -/
+/-- The body of the next LSP message as bytes, from a stream given by its `getLine` (a line with its
+`\n`, empty at the end) and `read` (at most that many bytes, empty at the end).
+
+* The result is `none` at the end of the stream, also when the stream ends in a header (a last line
+  without its `\n`) or in a body.
+* The function skips header lines other than `Content-Length`.
+* A header without `Content-Length`, or one that announces more than `maxBody` bytes
+  (`maxLspBodyBytes`), throws before the function reads any part of the body.
+
+The function reads the body in as many `read`s as the stream requires. -/
 partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray)
     (maxBody : Nat := maxLspBodyBytes) : IO (Option ByteArray) := do
   let mut len : Option Nat := none
@@ -84,8 +97,8 @@ partial def readLspBody (getLine : IO String) (read : USize → IO ByteArray)
 `Content-Length` line). -/
 def maxHeaderLineBytes : Nat := 64 * 1024
 
-/-- A buffered byte source for `readLspBody`: `getLine` and `read` over `readSome` (a pipe's
-`Fd.readSome`: at most one read's bytes, empty at the end). -/
+/-- A buffered byte source for `readLspBody`. It gives `getLine` and `read` over `readSome` (the
+`Fd.readSome` of a pipe: at most the bytes of one read, empty at the end). -/
 structure FrameReader where
   /-- The next bytes of the stream, empty at its end. -/
   readSome : IO ByteArray
@@ -101,11 +114,11 @@ def FrameReader.new (readSome : IO ByteArray) (maxLine : Nat := maxHeaderLineByt
     IO FrameReader :=
   return { readSome, buf := ← IO.mkRef .empty, pos := ← IO.mkRef 0, maxLine }
 
-/-- The next line with its `\n` (decoded lossily), what is left without one at the end of the
-stream, `""` at the end. Throws when the line, its `\n` included, is longer than `maxLine`
-bytes, whether its newline has come or not. Each byte is looked at once: a read that brings no
-newline moves the search on past what was searched (linear in the line's length, however short
-the reads). -/
+/-- The next line with its `\n` (decoded with loss), the rest without a `\n` at the end of the
+stream, or `""` at the end. The function throws when the line, with its `\n`, is longer than
+`maxLine` bytes, also when its newline did not come yet. The function examines each byte one time. A
+read that brings no newline moves the search past what was searched. Thus, the cost is linear in the
+length of the line, for all sizes of reads. -/
 partial def FrameReader.getLine (r : FrameReader) : IO String := do
   let mut b ← r.buf.get
   let mut p ← r.pos.get
@@ -137,8 +150,8 @@ partial def FrameReader.getLine (r : FrameReader) : IO String := do
       b := b ++ more
   return ""
 
-/-- At most `n` bytes: from the buffer when it holds any, else from one `readSome`; empty at the
-end of the stream. -/
+/-- At most `n` bytes, from the buffer when it holds bytes, or else from one `readSome`. The result
+is empty at the end of the stream. -/
 def FrameReader.read (r : FrameReader) (n : USize) : IO ByteArray := do
   let b ← r.buf.get
   let p ← r.pos.get
@@ -162,9 +175,9 @@ def FrameReader.next (r : FrameReader) (maxBody : Nat := maxLspBodyBytes) :
 def background (act : IO Unit) : IO Unit :=
   discard <| IO.asTask (prio := .dedicated) act
 
-/-- Reads frames with `next` until it gives `none` (or throws, which counts as the end), folding
-each one into `s` with `step`; then runs `atEnd`. Both the reader of a child's output and the
-reader of its stderr are one of these. -/
+/-- Reads frames with `next` until it gives `none` (or throws, which counts as the end), and folds
+each frame into `s` with `step`. Then it runs `atEnd`. The reader of the output of a child and the
+reader of its stderr are each one of these. -/
 partial def readLoop {Frame σ : Type} (next : IO (Option Frame)) (step : σ → Frame → IO σ)
     (atEnd : IO Unit) (s : σ) : IO Unit := do
   match ← (try next catch _ => pure none) with
@@ -176,17 +189,18 @@ partial def readLoop {Frame σ : Type} (next : IO (Option Frame)) (step : σ →
 /-- What the client knows about one spawned child, shared by its tasks. An engine's connection
 record extends it with the child and its pipes. -/
 structure Link where
-  /-- The spawn's generation (`Client.nextGen`): output of an older child is ignored, and an
-  orderly shutdown sets it to 0 so the reader does not report the expected end as a crash. -/
+  /-- The generation of the spawn (`Client.nextGen`). The reader ignores the output of an older
+  child. An orderly shutdown sets it to 0, so the reader does not report the expected end as a
+  crash. -/
   gen : Nat
   /-- Cleared when a write fails, when the output ends and when the child is killed. -/
   alive : IO.Ref Bool
-  /-- Set once, by the waiter task (`watchExit`), the only caller of the child's `wait`. -/
+  /-- Set one time, by the waiter task (`watchExit`), the only caller of the `wait` of the child. -/
   exitCode : IO.Ref (Option UInt32)
   /-- Set when the child's stderr reached its end (for engines that wait for the whole tail). -/
   stderrDone : IO.Ref Bool
-  /-- When the frame being written to the child started (`IO.monoMsNow`); `none` while no write
-  runs (`write`, read by `watchWrites`). -/
+  /-- The time when the write of the current frame to the child started (`IO.monoMsNow`). It is
+  `none` when no write runs (`write`, read by `watchWrites`). -/
   writingSince : IO.Ref (Option Nat)
 
 /-- A fresh `Link` for generation `gen`: alive, not exited. -/
@@ -201,14 +215,15 @@ def Link.watchExit (l : Link) (wait : IO UInt32) : IO Unit :=
     let code ← try wait catch _ => pure 255
     l.exitCode.set (some code)
 
-/-- How long (ms) one frame may take to be written before the child counts as dead
-(`watchWrites`): a child that reads its input takes a frame of megabytes in far less. -/
+/-- How long (ms) the write of one frame can take before the child counts as dead (`watchWrites`). A
+child that reads its input takes a frame of megabytes in much less time. -/
 def writeDeadlineMs : Nat := 10000
 
-/-- Starts the write watch of `l`: every 250 ms, while `l` is alive, a frame that has been
-written for longer than `deadlineMs` (the child stopped reading its input, and the pipe is full)
-marks `l` dead and runs `onStuck` (which kills the child: the blocked write then fails at once and
-frees the write lock, so the other writers, a restart and the quit go on). -/
+/-- Starts the write watch of `l`. Every 250 ms, when `l` is alive, the watch examines the current
+frame. If its write started more than `deadlineMs` ago (the child stopped the read of its input, and
+the pipe is full), the watch marks `l` dead and runs `onStuck`. `onStuck` kills the child. The
+blocked write then fails at once and frees the write lock. Thus, the other writers, a restart and
+the quit continue. -/
 def Link.watchWrites (l : Link) (onStuck : IO Unit) (deadlineMs : Nat := writeDeadlineMs) :
     IO Unit :=
   background do
@@ -221,22 +236,22 @@ def Link.watchWrites (l : Link) (onStuck : IO Unit) (deadlineMs : Nat := writeDe
           try onStuck catch _ => pure ()
           break
 
-/-- Waits (polling every 10 ms) until the child's exit code is known, and with `stderr` also
-its stderr has ended, or `ms` have passed. -/
+/-- Waits (with a poll every 10 ms) until the exit code of the child is known and, with `stderr`,
+also its stderr ended, or until `ms` passed. -/
 def Link.awaitExit (l : Link) (ms : Nat) (stderr : Bool := false) : IO Unit := do
   let deadline := (← IO.monoMsNow) + ms
   while ((← l.exitCode.get).isNone || (stderr && !(← l.stderrDone.get))) &&
       (← IO.monoMsNow) < deadline do
     IO.sleep 10
 
-/-- ` (exit code N)`, or nothing while the code is unknown. -/
+/-- ` (exit code N)`, or nothing when the code is not known. -/
 def exitSuffix (code? : Option UInt32) : String :=
   match code? with
   | some code => s!" (exit code {code})"
   | none => ""
 
-/-- `<who> exited (exit code N): <tail>`: the status line for a child that went away; the code
-and the stderr tail only when known. -/
+/-- `<who> exited (exit code N): <tail>`. This is the status line for a child that went away. It has
+the code and the tail of stderr only when they are known. -/
 def exitReport (who : String) (code? : Option UInt32) (tail : String) : String :=
   s!"{who} exited{exitSuffix code?}{if tail.isEmpty then "" else ": " ++ tail}"
 
@@ -249,10 +264,14 @@ def shutdownExitMs : Nat := 2000
 /-- How many stderr lines a client keeps for its exit report. -/
 def tailLines : Nat := 20
 
-/-- Stops a child: when it is still `alive`, `orderly` (the protocol's shutdown: a request
-awaited for at most `shutdownReplyMs`, an exit notification), `detach` (so its end is not
-reported as a crash), then up to `exitMs` for it to exit by itself; `kill` in every case, last.
-Nothing to do without a child. -/
+/-- Stops a child. If it is still `alive`, the function does these steps:
+
+1. `orderly`: the shutdown of the protocol (a request awaited for at most `shutdownReplyMs`, then an
+   exit notification);
+2. `detach`, so that its end is not reported as a crash;
+3. a wait of up to `exitMs` for the child to exit by itself.
+
+In all cases, `kill` comes last. Without a child, there is nothing to do. -/
 def stop (l? : Option Link) (orderly detach kill : IO Unit) (exitMs : Nat := shutdownExitMs) :
     IO Unit := do
   let some l := l? | return
@@ -264,14 +283,15 @@ def stop (l? : Option Link) (orderly detach kill : IO Unit) (exitMs : Nat := shu
 
 /-! ## Requests -/
 
-/-- The request side of a client. `Id` is how a request id looks on the wire, `Resp` what an
-answer decodes to; ids are allocated as numbers (`toId` turns one into an `Id`). -/
+/-- The request side of a client. `Id` is how a request id looks on the wire, and `Resp` is what an
+answer decodes to. The ids are allocated as numbers, and `toId` changes one into an `Id`. -/
 structure Client (Id Resp : Type) [BEq Id] [Hashable Id] where
   /-- The next id to hand out. -/
   nextId : IO.Ref Nat
-  /-- Requests sent and not answered yet, each with the promise its answer resolves. -/
+  /-- The requests that were sent and not answered yet, each with the promise that its answer
+  resolves. -/
   pending : IO.Ref (Std.HashMap Id (IO.Promise (Except String Resp)))
-  /-- Held while a frame is written, so frames from different threads never interleave. -/
+  /-- Held when a frame is written, so frames from different threads never mix. -/
   writeLock : Std.Mutex Unit
   /-- The last generation handed out (`nextGen`). -/
   genCounter : IO.Ref Nat
@@ -297,9 +317,9 @@ def allocId (cl : Client Id Resp) : IO Nat :=
 def nextGen (cl : Client Id Resp) : IO Nat :=
   cl.genCounter.modifyGet fun g => (g + 1, g + 1)
 
-/-- Registers a request under a new id and calls `send` with it; returns the id and the promise
-its answer resolves. With `refuse? = some why` nothing is registered or sent and the promise is
-already resolved with the error `why` (the id is still used up). -/
+/-- Records a request under a new id and calls `send` with it. Returns the id and the promise that
+its answer resolves. With `refuse? = some why`, nothing is recorded or sent, and the promise is
+already resolved with the error `why` (the id is still used). -/
 def request (cl : Client Id Resp) (toId : Nat → Id) (send : Id → IO Unit)
     (refuse? : Option String := none) : IO (Id × IO.Promise (Except String Resp)) := do
   let id := toId (← cl.allocId)
@@ -311,8 +331,8 @@ def request (cl : Client Id Resp) (toId : Nat → Id) (send : Id → IO Unit)
   send id
   return (id, p)
 
-/-- Routes an answer: resolves and forgets the pending request `id`; an unknown id (timed out,
-already answered, or never sent) is ignored. -/
+/-- Routes an answer. It resolves and forgets the pending request `id`. It ignores an unknown id
+(timed out, already answered, or never sent). -/
 def resolve (cl : Client Id Resp) (id : Id) (r : Except String Resp) : IO Unit := do
   if let some p := (← cl.pending.modifyGet fun m => (m[id]?, m.erase id)) then
     p.resolve r
@@ -330,23 +350,23 @@ def await (cl : Client Id Resp) (id : Id) (p : IO.Promise (Except String Resp)) 
     onTimeout
     return none
 
-/-- Forgets the pending request `id` without resolving it. -/
+/-- Forgets the pending request `id` without a resolution. -/
 def forget (cl : Client Id Resp) (id : Id) : IO Unit :=
   cl.pending.modify (·.erase id)
 
-/-- Resolves every pending request with the error `why` and empties the table. -/
+/-- Resolves each pending request with the error `why`, and empties the table. -/
 def failPending (cl : Client Id Resp) (why : String) : IO Unit := do
   let ps ← cl.pending.modifyGet fun m => (m, {})
   for (_, p) in ps do p.resolve (.error why)
 
-/-- Whether a request is waiting for its answer. -/
+/-- A request waits for its answer. -/
 def inFlight (cl : Client Id Resp) : IO Bool :=
   return !(← cl.pending.get).isEmpty
 
-/-- Writes one frame with `act` under the write lock, unless the child is no longer alive. A
-failed write marks it dead and hands the error to `onError` (the reader reports the exit). While
-`act` runs, `Link.writingSince` says since when, so `watchWrites` can end a write the child does
-not take. -/
+/-- Writes one frame with `act` under the write lock, unless the child is no longer alive. A failed
+write marks the child dead and gives the error to `onError` (the reader reports the exit). When
+`act` runs, `Link.writingSince` tells when it started. Thus, `watchWrites` can end a write that the
+child does not take. -/
 def write (cl : Client Id Resp) (l : Link) (act : IO Unit) (onError : IO.Error → IO Unit) :
     IO Unit := do
   unless ← l.alive.get do return
@@ -359,7 +379,7 @@ def write (cl : Client Id Resp) (l : Link) (act : IO Unit) (onError : IO.Error �
     l.alive.set false
     onError e
 
-/-- Appends a line to the stderr tail, keeping the last `tailLines`. -/
+/-- Appends a line to the tail of stderr, and keeps the last `tailLines`. -/
 def pushTail (cl : Client Id Resp) (line : String) : IO Unit :=
   cl.stderrTail.modify fun a => (if a.size ≥ tailLines then a.eraseIdxIfInBounds 0 else a).push line
 
@@ -367,10 +387,15 @@ def pushTail (cl : Client Id Resp) (line : String) : IO Unit :=
 def tailText (cl : Client Id Resp) : IO String :=
   return "\n".intercalate (← cl.stderrTail.get).toList
 
-/-- The reader's epilogue when the child's output ended: the child is no longer alive; when it is
-still the `current` one, wait up to `ms` for its exit code (with `stderr` also for the end of its
-stderr), give `report` the code and the stderr tail, and fail every pending request with `why`;
-with `recheck` only when it is still the current one after that wait.
+/-- The last steps of the reader when the output of the child ended. The child is no longer alive.
+When it is still the `current` child, the function does these steps:
+
+1. It waits up to `ms` for the exit code of the child (with `stderr`, also for the end of its
+   stderr).
+2. It gives `report` the code and the tail of stderr.
+3. It fails each pending request with `why`. With `recheck`, it does this only when the child is
+   still the current one after the wait.
+
 The output of a replaced or detached child ends silently. -/
 def endOfOutput (cl : Client Id Resp) (l : Link) (current : IO Bool) (ms : Nat)
     (report : Option UInt32 → String → IO Unit) (why : String) (stderr : Bool := false)
@@ -385,9 +410,9 @@ def endOfOutput (cl : Client Id Resp) (l : Link) (current : IO Bool) (ms : Nat)
       report (← l.exitCode.get) (← cl.tailText)
       cl.failPending why
 
-/-- Ends the client's use of a child: `detach` (the engine forgets its connection), the child is
-no longer alive, `signal` (the engine's kill, closing its pipes), every pending request fails
-with `why`. -/
+/-- Ends the use of a child by the client. The steps are `detach` (the engine forgets its
+connection), the child is no longer alive, `signal` (the kill of the engine, which closes its
+pipes), and each pending request fails with `why`. -/
 def kill (cl : Client Id Resp) (l : Link) (detach signal : IO Unit) (why : String) : IO Unit := do
   detach
   l.alive.set false
