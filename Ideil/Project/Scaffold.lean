@@ -7,40 +7,50 @@ import Ideil.Project.CodeSite
 /-!
 # Blueprint: Create from Code
 
-**Blueprint: Create from Code** writes a Verso blueprint for a Lake project into a new folder beside
-the project's library (`blueprint/`, or `blueprint-2/` … when that is taken and the user agrees),
-from the data of the site generated from the project's compiled code (`CodeSite`,
-`code-site.json`), so that the user can continue it by hand:
+**Blueprint: Create from Code** writes a Verso blueprint for a Lake project into a new folder next
+to the library of the project. The folder is `blueprint/`, or `blueprint-2/` … when that is taken
+and the user agrees. The source is the data of the site generated from the compiled code of the
+project (`CodeSite`, `code-site.json`). The user can then continue the blueprint by hand. The
+folder has these parts:
 
-* one chapter per module of the generated site, a node per declaration (private ones left out)
-  with its Lean side linked (`(lean := …)`) and its statement uses (`(uses := …)`), the informal
-  statement the generator found (a blueprint's, a TeX blueprint's, a docstring), else the
-  docstring, else nothing: a node without a statement is left empty, so the new site counts it
-  as having no informal statement, which is true, instead of counting a placeholder sentence as
-  one; a proof block for each theorem, with the proof the generator found or a stub; the
-  dependency graph and the summary pages;
-* its own Lake package (`lakefile.toml`, `lake-manifest.json`, `lean-toolchain`): it requires the
-  project by path, the forks of verso-blueprint, verso and subverso at the revisions IDEiL's
-  generator is built from (`generator/lake-manifest.json`, compiled in), and takes the project's
-  own dependencies from where the project keeps them (path entries into its `.lake/packages`), so
-  building it reuses the project's build and writes nothing into the project's folders;
-* `BlueprintMain.lean`, which `lake exe vbp build` runs, so the folder is a Verso blueprint that
-  IDEiL builds and opens (`Workspace.blueprint?` in the folder). The lakefile names the project's
-  root (the weak option `verso.blueprint.projectRoot`, `projectRootOption`), so the new site's
-  Project Stats page reports on the project (its README, licence, sources and Comparator
-  challenge with its headline), not on the blueprint folder; a project whose own VersoBlueprint
-  does not know the option builds as before.
+* One chapter for each module of the generated site, with a node for each declaration (private
+  ones are not included). Each node has these parts:
+  * its Lean side, linked (`(lean := …)`), and its statement uses (`(uses := …)`);
+  * the informal statement that the generator found (from a blueprint, a TeX blueprint or a
+    docstring), else the docstring, else nothing;
+  * a proof block for each theorem, with the proof that the generator found, or a stub.
 
-Nothing outside the new folder is written; the folder is filled under a temporary name and renamed
-into place, so a failure leaves nothing behind, and deleting the folder undoes the command.
+  A node without a statement stays empty. Thus the new site counts it as a node with no informal
+  statement, which is true. It does not count a placeholder sentence as a statement. The folder
+  also has the dependency graph and the summary pages.
+* Its own Lake package (`lakefile.toml`, `lake-manifest.json`, `lean-toolchain`). It has a `require`
+  of the project by path. It has a `require` of the forks of verso-blueprint, verso and subverso at
+  the revisions that the generator of IDEiL is built from (`generator/lake-manifest.json`, compiled
+  in). It takes the dependencies of the project from where the project keeps them (path entries into
+  its `.lake/packages`). Thus its build uses the build of the project, and writes nothing into the
+  folders of the project.
+* `BlueprintMain.lean`, which `lake exe vbp build` runs. Thus the folder is a Verso blueprint that
+  IDEiL builds and opens (`Workspace.blueprint?` in the folder). The lakefile names the root of the
+  project (the weak option `verso.blueprint.projectRoot`, `projectRootOption`). Thus the Project
+  Stats page of the new site reports on the project, not on the blueprint folder. It reports the
+  README, license, sources and Comparator challenge with its headline of the project. A project
+  whose VersoBlueprint does not know the option builds as before.
 
-Every text that comes from the project (declaration and module names, docstrings, statements,
-TeX) is untrusted. It reaches the generated source only through `litOf` (a Lean string literal)
-and `textOf` / `mathOf` (Verso inline text with every ASCII punctuation character escaped, white
-space folded to single spaces, control characters dropped; a formula as an inline code span,
-which holds anything but a backtick). Labels and file names are made by IDEiL from a fixed
-alphabet (`labelOf`); module names go into `import` lines only as guillemet-quoted components
-without guillemets or control characters (`importOf?`); anything else is left out with a reason.
+Nothing outside the new folder is written. IDEiL fills the folder under a temporary name and then
+renames it into place. Thus a failure leaves nothing, and a deletion of the folder undoes the
+command.
+
+Each text that comes from the project (declaration and module names, docstrings, statements, TeX)
+is untrusted. It gets into the generated source only through these functions:
+
+* `litOf`: a Lean string literal;
+* `textOf` and `mathOf`: Verso inline text, with each ASCII punctuation character escaped, white
+  space folded to single spaces, and control characters dropped. A formula becomes an inline code
+  span, which can hold anything other than a backtick.
+
+IDEiL makes labels and file names from a fixed alphabet (`labelOf`). Module names go into `import`
+lines only as components quoted in guillemets, without guillemets or control characters
+(`importOf?`). Anything else is not included, with a reason.
 -/
 
 namespace Ideil.Project.Scaffold
@@ -48,12 +58,13 @@ namespace Ideil.Project.Scaffold
 open Lean (Json)
 open System (FilePath)
 
-/-- The name of the folder the blueprint goes into; `blueprint-2`, `blueprint-3` … when taken. -/
+/-- The name of the folder that the blueprint goes into. It is `blueprint-2`, `blueprint-3` … when
+the name is taken. -/
 def folderBase : String := "blueprint"
 
-/-- The pinned packages of IDEiL's generator (`generator/lake-manifest.json`): the forks of
-verso-blueprint, verso and subverso and their dependencies, at the revisions the generator IDEiL
-ships is built from. -/
+/-- The packages of the generator of IDEiL, each set to one revision
+(`generator/lake-manifest.json`). These are the forks of verso-blueprint, verso and subverso and
+their dependencies, at the revisions that the generator included with IDEiL is built from. -/
 def generatorManifest : String := include_str "../../generator/lake-manifest.json"
 
 /-- The most bytes of `code-site.json` read. -/
@@ -65,15 +76,15 @@ def dataCap : Nat := 64 * 1024 * 1024
 (`String.quote`). -/
 def litOf (s : String) : String := s.quote
 
-/-- Whether `c` is left out of generated text: a C0 or C1 control character or DEL (white space is
-folded, not left out). -/
+/-- `c` is not included in generated text: a C0 or C1 control character or DEL. White space is
+folded, but stays. -/
 def dropped (c : Char) : Bool := c.toNat < 0x20 || (0x7f ≤ c.toNat && c.toNat < 0xa0)
 
 /-- The ASCII punctuation characters, each escaped in Verso text (Verso reads `\c` as `c`). -/
 def punctuation : String := "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 
-/-- `s` as Verso inline text, without trimming: each ASCII punctuation character escaped with a
-backslash, each run of white space one space, other control characters dropped. -/
+/-- `s` as Verso inline text, not trimmed. Each ASCII punctuation character is escaped with a
+backslash, each run of white space becomes one space, and other control characters are dropped. -/
 def escapeText (s : String) : String := Id.run do
   let mut out := ""
   let mut space := false
@@ -88,8 +99,8 @@ def escapeText (s : String) : String := Id.run do
   if space then out := out.push ' '
   return out
 
-/-- `s` with each run of white space one space and its control characters dropped, without white
-space at either end (the text of a formula or a code span). -/
+/-- `s` with each run of white space as one space, and its control characters dropped. There is no
+white space at either end (the text of a formula or a code span). -/
 def folded (s : String) : String :=
   let t := String.ofList (s.toList.filterMap fun c =>
     if c == ' ' || c == '\t' || c == '\n' || c == '\r' then some ' '
@@ -99,16 +110,18 @@ def folded (s : String) : String :=
 /-- `s` as Verso inline text (`escapeText`), with no white space at either end. -/
 def textOf (s : String) : String := (escapeText s).trimAscii.toString
 
-/-- The TeX `tex` as a Verso formula (`$` and an inline code span; `$$` for a display formula),
-its white space folded and its control characters dropped; as text (`escapeText` of the formula
-with its dollars) when it is empty or holds a backtick, which no code span can hold. -/
+/-- The TeX `tex` as a Verso formula (`$` and an inline code span, or `$$` for a display formula).
+Its white space is folded and its control characters are dropped. If it is empty or holds a
+backtick, which no code span can hold, the result is text (`escapeText` of the formula with its
+dollars). -/
 def mathOf (tex : String) (display : Bool) : String :=
   let t := folded tex
   let d := if display then "$$" else "$"
   if t.isEmpty || t.contains '`' then escapeText (d ++ tex ++ d) else d ++ "`" ++ t ++ "`"
 
-/-- Markdown inline code `code` (between single backticks, so it holds none) as a Verso code span,
-its white space folded and its control characters dropped; as text when that leaves it empty. -/
+/-- Markdown inline code `code` (between single backticks, so it holds none) as a Verso code span.
+Its white space is folded and its control characters are dropped. The result is text when that
+leaves it empty. -/
 def codeOf (code : String) : String :=
   let t := folded code
   if t.isEmpty || t.contains '`' then escapeText ("`" ++ code ++ "`") else "`" ++ t ++ "`"
@@ -118,20 +131,25 @@ def findDelim (cs : Array Char) (pat : List Char) (i : Nat) : Option Nat :=
   (List.range' i (cs.size + 1 - min (cs.size + 1) (i + pat.length))).find? fun j =>
     (cs.extract j (j + pat.length)).toList == pat && (j == 0 || cs[j - 1]! != '\\')
 
-/-- The separator put between two spans that would touch (a formula or code span right after one
-that ends with a backtick): Verso reads a run of backticks as one delimiter, so `` $`a``b` `` is
-refused; U+2060 WORD JOINER is text that shows nothing. -/
+/-- The separator put between two spans that touch (a formula or code span immediately after one
+that ends with a backtick). Verso reads a run of backticks as one delimiter, so it refuses
+`` $`a``b` ``. U+2060 WORD JOINER is text that shows nothing. -/
 def spanJoiner : String := "\u2060"
 
 /-- `acc` followed by the formula or code span `piece`, with `spanJoiner` between them when they
-would touch (`acc` ends with a backtick). -/
+touch (`acc` ends with a backtick). -/
 def appendSpan (acc piece : String) : String :=
   if acc.endsWith "`" then acc ++ spanJoiner ++ piece else acc ++ piece
 
-/-- One paragraph of Markdown with TeX math (the generator's statement form) as one line of Verso
-inline text: `$$…$$` and `$…$` become formulas (`mathOf`), inline code a code span (`codeOf`), a
-Markdown backslash escape the character it escapes, everything else text (`escapeText`); two spans
-that would touch are kept apart (`appendSpan`). -/
+/-- One paragraph of Markdown with TeX math (the statement form of the generator) as one line of
+Verso inline text. These changes apply:
+
+* `$$…$$` and `$…$` become formulas (`mathOf`);
+* inline code becomes a code span (`codeOf`);
+* a Markdown backslash escape becomes the character that it escapes;
+* all else becomes text (`escapeText`).
+
+Two spans that touch are kept apart (`appendSpan`). -/
 def paragraphOf (md : String) : String :=
   let cs := md.toList.toArray
   -- every step moves `i` on by at least one character, so `cs.size + 1` steps reach the end
@@ -164,7 +182,7 @@ def paragraphOf (md : String) : String :=
   (go (cs.size + 1) 0 "" "").trimAscii.toString
 
 /-- The paragraphs of Markdown `md` (separated by blank lines), each as one line of Verso text
-(`paragraphOf`); empty ones left out. -/
+(`paragraphOf`). Empty paragraphs are not included. -/
 def paragraphsOf (md : String) : Array String := Id.run do
   let mut out : Array String := #[]
   let mut cur : Array String := #[]
@@ -176,12 +194,15 @@ def paragraphsOf (md : String) : Array String := Id.run do
     else cur := cur.push line
   return out
 
-/-- Whether `c` may stand in a label: ASCII letters, digits and `_`. -/
+/-- `c` can be in a label: ASCII letters, digits and `_`. -/
 def labelChar (c : Char) : Bool := c.isAlphanum && c.toNat < 128 || c == '_'
 
-/-- A label for the declaration `name`, unused in `used`: its ASCII letters, digits and
-underscores, every other run of characters one `_`, a leading `d_` when it does not start with a
-letter, a `_2`, `_3` … when taken. -/
+/-- A label for the declaration `name` that is not in `used`. It has these parts:
+
+* the ASCII letters, digits and underscores of the name, with each other run of characters as
+  one `_`;
+* a `d_` at the start when the name does not start with a letter;
+* a `_2`, `_3` … when the label is taken. -/
 def labelOf (used : Std.HashSet String) (name : String) : String := Id.run do
   let mut base := ""
   for c in name.toList do
@@ -193,9 +214,10 @@ def labelOf (used : Std.HashSet String) (name : String) : String := Id.run do
   while used.contains s!"{stem}_{k}" do k := k + 1
   return s!"{stem}_{k}"
 
-/-- The `import` line's module for the module named `m` (dot-separated): each component quoted
-in guillemets (`«…»`), so no component is read as a keyword; `none` when a component is empty or
-holds a guillemet or a control character, which no quoted component can. -/
+/-- The module of the `import` line for the module named `m` (dot-separated). Each component is
+quoted in guillemets (`«…»`), so that Lean does not read a component as a keyword. The result is
+`none` when a component is empty or holds a guillemet or a control character, which no quoted
+component can hold. -/
 def importOf? (m : String) : Option String := do
   let comps := m.splitOn "."
   guard (!comps.isEmpty)
@@ -227,15 +249,15 @@ structure Decl where
 structure Module where
   /-- The module's name. -/
   name : String
-  /-- Its declarations that the blueprint shows (private ones are left out). -/
+  /-- Its declarations that the blueprint shows (private ones are not included). -/
   decls : Array Decl
   deriving Inhabited, Repr
 
 /-- A string field of a JSON object, `none` when absent or not a string. -/
 def strField? (j : Json) (k : String) : Option String := (j.getObjValAs? String k).toOption
 
-/-- The modules of the generated site's data `data` (`verso-blueprint-code-1`), with the number of
-private declarations left out. -/
+/-- The modules of the data `data` of the generated site (`verso-blueprint-code-1`), with the number
+of private declarations not included. -/
 def modulesOf (data : Json) : Except String (Array Module × Nat) := do
   unless strField? data "format" == some CodeSite.formatTag do
     throw s!"the site data is not {CodeSite.formatTag}"
@@ -277,8 +299,8 @@ structure Project where
   /-- The project's Lake configuration file (`lakefile.toml` or `lakefile.lean`). -/
   config : String := "lakefile.toml"
 
-/-- The Lean name of the blueprint's library: the package name's ASCII letters and digits, each
-word capitalised, then `Blueprint` (`CodeBlueprint` when that leaves nothing). -/
+/-- The Lean name of the library of the blueprint. It is the ASCII letters and digits of the package
+name, each word capitalized, then `Blueprint`. It is `CodeBlueprint` when that leaves nothing. -/
 def libraryOf (package : String) : String :=
   let words := package.splitToList (fun c => !(c.isAlphanum && c.toNat < 128))
     |>.filter (!·.isEmpty)
@@ -286,10 +308,10 @@ def libraryOf (package : String) : String :=
   let base := if base.toList.head?.any Char.isAlpha then base else "Code" ++ base
   base ++ "Blueprint"
 
-/-- The node of declaration `d` labelled `label` (`labels`: the label of each declaration the
-blueprint shows), with its proof block for a theorem. A declaration without a statement or a
-docstring gets an empty statement: the author writes it, and until then the site says the node
-has none. -/
+/-- The node of declaration `d` labeled `label`, with its proof block for a theorem. `labels` is the
+label of each declaration that the blueprint shows. A declaration without a statement or a
+docstring gets an empty statement. The author writes it, and until then the site says that the
+node has none. -/
 def nodeOf (labels : Std.HashMap String String) (label : String) (d : Decl) : Array String :=
   let usesOpt (names : Array String) : String :=
     let ls := names.filterMap labels.get?
@@ -313,7 +335,7 @@ VersoBlueprint is older than the option ignores it and builds as before. -/
 def projectRootOption : String :=
   "[leanOptions]\nweak.verso.blueprint.projectRoot = \"..\"\n"
 
-/-- The header of a generated document file importing `imports`. -/
+/-- The header of a generated document file that imports `imports`. -/
 def headerOf (imports : Array String) : String :=
   String.intercalate "\n" ((#["import VersoManual", "import VersoBlueprint"] ++
     imports.map ("import " ++ ·)).toList) ++
@@ -322,8 +344,8 @@ def headerOf (imports : Array String) : String :=
 /-- A generated file: its path relative to the blueprint folder and its text. -/
 abbrev File := String × String
 
-/-- The blueprint's files for project `p` from the generated site's data `mods` (see the module
-docstring), and the modules left out with the reason. -/
+/-- The files of the blueprint for project `p`, from the data `mods` of the generated site (see the
+module docstring). The result also has the modules that were not included, with the reason. -/
 def plan (p : Project) (mods : Array Module) (privates : Nat) :
     Except String (Array File × Array String) := do
   let lib := libraryOf p.package
@@ -429,16 +451,16 @@ where
 
 /-- What `create` did. -/
 inductive Outcome where
-  /-- The blueprint was written into `dir`; `message` says what it holds. -/
+  /-- The blueprint was written into `dir`. `message` tells what it holds. -/
   | created (dir : FilePath) (message : String)
-  /-- `dir` exists already; nothing was written. `free` is the first free folder name
-  (`blueprint-2`, …), which the user is asked to accept. -/
+  /-- `dir` exists already, and nothing was written. `free` is the first free folder name
+  (`blueprint-2`, …), and IDEiL asks the user to accept it. -/
   | ask (dir : FilePath) (free : String)
   /-- Nothing was written, for the reason `message`. -/
   | refused (message : String)
   deriving Repr, BEq, Inhabited
 
-/-- Whether `name` is a folder name `create` may write: `blueprint` or `blueprint-<number>`. -/
+/-- `name` is a folder name that `create` can write: `blueprint` or `blueprint-<number>`. -/
 def validFolder (name : String) : Bool :=
   let n := (name.drop (folderBase.length + 1)).toString
   name == folderBase || (name.startsWith (folderBase ++ "-") && !n.isEmpty && n.all Char.isDigit)
