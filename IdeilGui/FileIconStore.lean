@@ -9,25 +9,35 @@ import Ideil.Rt.IO
 /-!
 # The drawn file icons in the mask store
 
-IDEiL's own file icons are drawn by PILean when the app is built (`ideil-art icons`, the Lake target
-`ideil-art-icons`) into one file, `file-icons.bin` (`IdeilGui.Raylib.fileIconsPath`: next to the
-app, or in the build folder). At start the shell reads it (`parse`), stores each bitmap in the
-backend's mask store under its key (`Ideil.UI.FileIcon.key`, `Backend.memPut`), and tells the UI
-(`UiMetrics.fileIcons`), whose `PxIcons.iconOp` then draws a `ChromeOp.bitmap` instead of the
-Codicon glyph. The store evicts its least recently used masks past its budget, so before each frame
-`ensure` puts back what was evicted: when the store's eviction count moved since the last look, it
-asks for each icon and stores the missing ones again. A frame's own work is one count comparison.
+PILean draws the file icons of IDEiL when the app is built (`ideil-art icons`, the Lake target
+`ideil-art-icons`). It writes them into one file, `file-icons.bin` (`IdeilGui.Raylib.fileIconsPath`:
+next to the app, or in the build folder). At start, the shell does these steps:
 
-The file is the build's own, but it is read as untrusted input: it is read as a control file (a
-regular file, not a link, at most `maxFileBytes`: `Ideil.Rt.IO.readControl`), and `parse` checks
-every length against the bytes that remain and caps the number of entries (`maxEntries`), a key's
-length (`maxKey`, under the C store's 64-byte keys) and a bitmap's side (`maxSide`); a file that
-breaks a rule stores nothing and the glyphs stay.
+1. It reads the file (`parse`).
+2. It stores each bitmap in the mask store of the backend under its key
+   (`Ideil.UI.FileIcon.key`, `Backend.memPut`).
+3. It tells the UI (`UiMetrics.fileIcons`). Then `PxIcons.iconOp` draws a `ChromeOp.bitmap`
+   instead of the Codicon glyph.
+
+The store evicts its least recently used masks past its budget. Thus, before each frame, `ensure`
+puts back what was evicted. When the eviction count of the store changed after the last check, it
+asks for each icon and stores the missing ones again. The work of one frame is one count
+comparison.
+
+The build makes the file, but IDEiL reads it as untrusted input. It is read as a control file (a
+regular file, not a link, at most `maxFileBytes`: `Ideil.Rt.IO.readControl`). `parse` checks each
+length against the bytes that are left. It caps these values:
+
+* the number of entries (`maxEntries`);
+* the length of a key (`maxKey`, under the 64-byte keys of the C store);
+* the side of a bitmap (`maxSide`).
+
+A file that breaks a rule stores nothing, and the glyphs stay.
 -/
 
 namespace IdeilGui.FileIconStore
 
-/-- The most entries a file may hold. -/
+/-- The most entries that a file can hold. -/
 def maxEntries : Nat := 1024
 
 /-- The longest key, in bytes. -/
@@ -54,8 +64,8 @@ structure Entry where
 def be16? (b : ByteArray) (i : Nat) : Option Nat :=
   if h : i + 1 < b.size then some (b[i].toNat * 256 + b[i + 1].toNat) else none
 
-/-- The entries of a store file (`IdeilArt.FileIcons.store` writes the format): `none` unless the
-whole file follows it within the caps. -/
+/-- The entries of a store file (`IdeilArt.FileIcons.store` writes the format). The result is `none`
+unless the full file follows the format inside the caps. -/
 def parse (b : ByteArray) : Option (Array Entry) := do
   if b.size < 10 || b.extract 0 8 != "IDEILFI1".toUTF8 then none
   let n ← be16? b 8
@@ -84,8 +94,8 @@ initialize stored : IO.Ref (Array Entry × Nat) ← IO.mkRef (#[], 0)
 def put (b : Backend) (e : Entry) : IO Unit :=
   b.memPut e.key e.px e.w e.h (e.w * 100 / Ideil.UI.FileIcon.pt)
 
-/-- Reads the file at `path` (`""`: none) and stores its icons; `true` when every entry was
-stored. -/
+/-- Reads the file at `path` (`""`: none) and stores its icons. The result is `true` when each entry
+was stored. -/
 def load (b : Backend) (path : String) : IO Bool := do
   if path.isEmpty then return false
   let bytes ← match ← Ideil.Rt.IO.readControl path maxFileBytes with
@@ -98,8 +108,8 @@ def load (b : Backend) (path : String) : IO Bool := do
   stored.set (es, ev)
   return true
 
-/-- Before a frame: when the store evicted masks since the last look, the icons it no longer holds
-are stored again. -/
+/-- Before a frame: when the store evicted masks after the last check, IDEiL stores again the icons
+that the store does not hold now. -/
 def ensure (b : Backend) : IO Unit := do
   let (es, ev0) ← stored.get
   if es.isEmpty then return

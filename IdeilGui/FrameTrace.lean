@@ -9,21 +9,31 @@ import Ideil.UI.Panel
 /-!
 # The frame trace
 
-With `IDEIL_GUI_TRACE=1` every drawn frame of the GUI logs one `ft` line on stderr (live frames
-during a window resize also with `IDEIL_GUI_LIVE_LOG=1`): when the frame's step started, when the
-idle wait before it woke, when the Lean side handed the frame to the backend and when the backend
-returned, the layout as drawn (the cell, the editor text's left x, the side bar card's width, the
-infoview's width, the scroll position, the caret) and the wheel events the reducer got. The C
-side adds its own lines (`c/ideil_gui_trace.c`): `ftc` per frame (the work's end, the swap, the
-poll's start, the frame call's end, the arrival of the frame's first input at its GLFW
-callback), `fwh` per GLFW scroll event and `ft-clock` once. `scripts/trace-stats.py` turns a
-trace into the parity metrics' figures (frame rates, input to swap, scroll distances, the
-resize's layout stability).
+With `IDEIL_GUI_TRACE=1`, each drawn frame of the GUI logs one `ft` line on stderr. Live frames
+during a window resize also log one with `IDEIL_GUI_LIVE_LOG=1`. The line has these values:
 
-The format, version 1. Each line is a tag and `key=value` words; a reader ignores keys it does not
-know, later versions only add keys at the end of a line. Times are nanoseconds of the monotonic
-clock `IO.monoNanosNow` reads (the C side reads the same clock, `CLOCK_MONOTONIC_RAW`); `0` is
-"none"; lengths are window points (the cell's in hundredths of a point).
+* when the step of the frame started;
+* when the idle wait before it woke;
+* when the Lean side gave the frame to the backend, and when the backend returned;
+* the layout as drawn: the cell, the left x of the editor text, the width of the side bar card
+  and the width of the infoview. It also has the scroll position and the caret.
+* the wheel events that the reducer got.
+
+The C side adds its own lines (`c/ideil_gui_trace.c`):
+
+* `ftc` for each frame: the end of the work, the swap and the start of the poll. It also has the
+  end of the frame call, and the arrival of the first input of the frame at its GLFW callback.
+* `fwh` for each GLFW scroll event;
+* `ft-clock` one time.
+
+`scripts/trace-stats.py` changes a trace into the figures of the parity metrics: frame rates,
+input to swap, scroll distances, and the layout stability of the resize.
+
+The format, version 1. Each line is a tag and `key=value` words. A reader ignores keys that it does
+not know, and later versions only add keys at the end of a line. Times are nanoseconds of the
+monotonic clock that `IO.monoNanosNow` reads. The C side reads the same clock,
+`CLOCK_MONOTONIC_RAW`. `0` is "none". Lengths are window points (those of the cell in hundredths of
+a point).
 
 ```
 ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> te=<backend done>
@@ -35,36 +45,46 @@ ft v=1 n=<frame> k=main|live t0=<step start> tw=<idle wake> tl=<Lean side done> 
 fi v=1 t=<return of an idle wait> ms=<its longest wait> woke=<1: an event ended it, 0: timed out>
 ```
 
-`why` lists what asked for the frame, comma-separated (`-`: nothing named): the pacing flags
-(`due`, `fade`, `want`, `answer`) and the causes the loop noted (`Ideil.UI.noteCause`): an event's
-kind (`key`, `mouse`, `resize`, `focus`, `close`, `job` for a background job's answer), and
-`engine:<fields>` (the fields an engine poll's update set, `EngineUpdate.tag`) or `goals`.
+`why` lists what asked for the frame, comma-separated (`-`: nothing named):
 
-`wv` and `wh` list the frame's wheel events as signed hundredths of a step (`+` down / right;
-`+0` and `-0`: a step of unknown size, as a scripted `wheel` step sends), `-` for none; `wrem` is
-the wheel's carried remainder in signed points (`WheelState.acc`, `remField`: what the surface
-that took the last event has travelled less than its whole rows); `sp` is the editor's scroll
-position in hundredths of a point (`State.scrollPos`: `sl` rows of the cell height and the part of
-a row below them, which a text tab with pixel chrome scrolls by); `lp` is the scroll position in
-hundredths of a point of the pane or list the last wheel event scrolled (`paneField`: the tree, a
-panel list, the quick pick, the hover, the infoview, Welcome, the completion list, the build
-output, the Library page, the OUTLINE section, the key reference, the scratchpad), `-` when that
-was the editor or nothing; `gw` is the width in points of the editor groups (the left group's,
-`groupsField`): the editor card less its border points, the width Code-OSS gives its editor part and
-holds at 220 before the side bar shrinks (`-` without pixel chrome). A main frame's `ftc` line
-comes right before its `ft` line. A main frame's `t0` is taken right after its step's event poll
-(`Backend.gatherInput`), so the live frames of a resize inside that poll are not counted as the
-frame's work.
+* the pacing flags (`due`, `fade`, `want`, `answer`);
+* the causes that the loop noted (`Ideil.UI.noteCause`): the kind of an event (`key`, `mouse`,
+  `resize`, `focus`, `close`, or `job` for the answer of a background job);
+* `engine:<fields>` (the fields that the update of an engine poll set, `EngineUpdate.tag`) or
+  `goals`.
+
+The other fields:
+
+* `wv` and `wh` list the wheel events of the frame as signed hundredths of a step (`+` down or
+  right). `+0` and `-0` are a step of unknown size, as a scripted `wheel` step sends. `-` means
+  none.
+* `wrem` is the carried remainder of the wheel in signed points (`WheelState.acc`, `remField`).
+  This is the distance that the surface that took the last event moved, less its full rows.
+* `sp` is the scroll position of the editor in hundredths of a point (`State.scrollPos`). It is
+  `sl` rows of the cell height and the part of a row below them. A text tab with pixel chrome
+  scrolls by it.
+* `lp` is the scroll position in hundredths of a point of the pane or list that the last wheel
+  event scrolled (`paneField`). The panes are the tree, a panel list, the quick pick, the hover
+  and the infoview. They are also Welcome, the completion list, the build output, the Library
+  page, the OUTLINE section, the key reference and the scratchpad. It is `-` when that was the
+  editor or nothing.
+* `gw` is the width in points of the editor groups (that of the left group, `groupsField`). It is
+  the editor card less its border points. Code-OSS gives this width to its editor part, and holds
+  it at 220 before the side bar shrinks. It is `-` without pixel chrome.
+
+The `ftc` line of a main frame comes immediately before its `ft` line. The `t0` of a main frame is
+taken immediately after the event poll of its step (`Backend.gatherInput`). Thus the live frames of
+a resize inside that poll are not counted as work of the frame.
 
 ## Main definitions
 
-* `geom`, `line`: one frame's fields and line (pure).
+* `geom`, `line`: the fields and the line of one frame (pure).
 * `noteStep`, `noteWake`, `emitMain`, `emitLive`: what `IdeilGui.Loop` calls.
 
 ## References
 
-* `scripts/trace-stats.py`: the reader, with the C lines and the figures it computes.
-* `docs/design/frame-pacing.md`: why the frame's end was taken apart and which clock.
+* `scripts/trace-stats.py`: the reader, with the C lines and the figures that it calculates.
+* `docs/design/frame-pacing.md`: why the end of the frame was split into parts, and which clock.
 -/
 
 namespace IdeilGui.FrameTrace
@@ -81,9 +101,9 @@ initialize liveOn : Bool ← return (← IO.getEnv "IDEIL_GUI_TRACE") == some "1
 structure Pending where
   /-- The start of the step that draws the frame (ns). -/
   t0 : Nat := 0
-  /-- The last idle wait's wake since the previous drawn frame (ns; 0: none). -/
+  /-- The wake of the last idle wait after the previous drawn frame (ns; 0: none). -/
   wake : Nat := 0
-  /-- The events the reducer got since the previous drawn frame. -/
+  /-- The events that the reducer got after the previous drawn frame. -/
   events : Nat := 0
   /-- The vertical wheel events (`wheelToken`). -/
   wv : Array String := #[]
@@ -96,7 +116,8 @@ initialize pending : IO.Ref Pending ← IO.mkRef {}
 /-- The frames traced so far (main and live). -/
 initialize frameNo : IO.Ref Nat ← IO.mkRef 0
 
-/-- A wheel event as `(vertical, signed hundredths of a step)`; `none` for other events. -/
+/-- A wheel event as `(vertical, signed hundredths of a step)`. The result is `none` for other
+events. -/
 def wheelToken (e : Event) : Option (Bool × String) :=
   match e with
   | .mouse m =>
@@ -116,9 +137,9 @@ def Pending.note (p : Pending) (t0 : Nat) (evs : Array Event) : Pending :=
     | some (false, t) => { p with wh := p.wh.push t }
     | none => p
 
-/-- The frame's layout fields as drawn: window, grid, the editor text's left x, the editor card,
-the side bar card's width, the infoview's width, the scroll position and the caret. Without pixel
-chrome the point fields are `-` or 0. -/
+/-- The layout fields of the frame as drawn: window, grid, the left x of the editor text and the
+editor card. They also include the width of the side bar card, the width of the infoview, the
+scroll position and the caret. Without pixel chrome, the point fields are `-` or 0. -/
 def geom (st : State) (l : Layout) : String :=
   let c := st.buf.cursor
   let (win, tx, ed, side, info) := match l.px with
@@ -142,9 +163,10 @@ def remField (st : State) : String :=
   let c := n % 100
   s!"{if a < 0 then "-" else "+"}{n / 100}.{if c < 10 then "0" else ""}{c}"
 
-/-- The scroll position in hundredths of a point of the pane or list surface the last wheel event
-scrolled (`WheelState.at?`), as the GUI draws it with pixel chrome (the rows above the first shown,
-by their heights, and the part of a row); `-` for the editor and the other surfaces. -/
+/-- The scroll position, in hundredths of a point, of the pane or list surface that the last wheel
+event scrolled (`WheelState.at?`). It is as the GUI draws it with pixel chrome: the rows above the
+first shown, by their heights, and the part of a row. It is `-` for the editor and the other
+surfaces. -/
 def paneField (st : State) : String :=
   let pick := match st.overlay with
     | some (.quickPick q) => some ((q.scroll * Wheel.pickRowPt + q.scrollSub) * 100) | _ => none
@@ -198,16 +220,23 @@ def paneField (st : State) : String :=
     | _ => none
   (pos.map toString).getD "-"
 
-/-- The editor groups' width in points (the left group's when the editor is split): the editor
-card less its border points (`Layout.Points.panes`); `-` without pixel chrome. -/
+/-- The width in points of the editor groups (that of the left group when the editor is split). It
+is the editor card less its border points (`Layout.Points.panes`). It is `-` without pixel chrome.
+-/
 def groupsField (st : State) : String :=
   match st.pxGeom with
   | some g => toString (Layout.Points.panes (st.pointInput st.layoutPrefs g)).left
   | none => "-"
 
-/-- One frame's `ft` line (frame `n`, `live` or main, the gathered `p`, the Lean side's end `tl`,
-the backend's `te`, the layout fields `g`, the wheel's remainder `wrem`, the editor's scroll
-position `sp`, the pane's `lp`, the editor groups' width `gw`). -/
+/-- The `ft` line of one frame. The inputs are these:
+
+* the frame `n`, `live` or main;
+* the gathered `p`;
+* the end of the Lean side `tl`, and that of the backend `te`;
+* the layout fields `g`;
+* the remainder of the wheel `wrem`;
+* the scroll position of the editor `sp`, and that of the pane `lp`;
+* the width of the editor groups `gw`. -/
 def line (n : Nat) (live : Bool) (p : Pending) (tl te : Nat) (g : String) (wrem := "-")
     (sp := "-") (lp := "-") (gw := "-") (why := "-") : String :=
   s!"ft v=1 n={n} k={if live then "live" else "main"} t0={p.t0} tw={p.wake} tl={tl} te={te} {g} \
@@ -221,18 +250,19 @@ def stamp : IO Nat := if mainOn then IO.monoNanosNow else pure 0
 def noteStep (t0 : Nat) (evs : Array Event) : IO Unit := do
   if mainOn then pending.modify (·.note t0 evs)
 
-/-- The idle wait of up to `ms` returned; `woke`: an event ended it. Each wait is one `fi` line
-(`woke=1`: an event ended it, `0`: it timed out), so a trace counts the loop's wakes while it
-draws nothing. -/
+/-- The idle wait of up to `ms` returned. `woke` means that an event ended it. Each wait is one `fi`
+line (`woke=1`: an event ended it, `0`: it timed out). Thus a trace counts the wakes of the loop
+when it draws nothing. -/
 def noteWake (woke : Bool) (ms : Nat := 0) : IO Unit := do
   if !mainOn then return
   let t ← IO.monoNanosNow
   IO.eprintln s!"fi v=1 t={t} ms={ms} woke={if woke then 1 else 0}"
   if woke then pending.modify fun p => { p with wake := t }
 
-/-- A main frame of `st` (layout `l`) was drawn; `tl`: when the Lean side handed it over;
-`flags`: what the pacing decision saw (`due`, `fade`, `want`, `answer`), joined with the causes
-the loop noted (`Ideil.UI.takeCauses`) into the `why` field (`-`: none named). -/
+/-- A main frame of `st` (layout `l`) was drawn. `tl` is when the Lean side gave it to the backend.
+`flags` is what the pacing decision saw (`due`, `fade`, `want`, `answer`). The flags are joined
+with the causes that the loop noted (`Ideil.UI.takeCauses`) into the `why` field (`-`: none
+named). -/
 def emitMain (st : State) (l : Layout) (tl : Nat) (flags : Array String := #[]) : IO Unit := do
   if !mainOn then return
   let te ← IO.monoNanosNow
@@ -255,8 +285,8 @@ def emitLive (st : State) (l : Layout) (t0 tl : Nat) : IO Unit := do
 /-- The trace clock when live frames are traced, else 0. -/
 def liveStamp : IO Nat := if liveOn then IO.monoNanosNow else pure 0
 
-/-- The Lean side's clock line, right after the window opened (the C side printed its own while
-opening it; the two should be within a few milliseconds). -/
+/-- The clock line of the Lean side, immediately after the window opened. The C side printed its own
+line when it opened the window. The two are usually a few milliseconds apart at most. -/
 def clockLine : IO Unit := do
   if mainOn then IO.eprintln s!"ft-clock v=1 src=lean t={← IO.monoNanosNow}"
 

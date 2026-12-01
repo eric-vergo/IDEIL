@@ -16,24 +16,26 @@ import Ideil.UI.WebPolicy
 
 The editor in a raylib window: `IdeilGui.Loop` over `IdeilGui.Raylib.backend`, wrapped by
 `IdeilGui.Script` for scripted runs, with the same engine bridge hooks as the terminal `ideil`.
-Engine and checker come from `IDEIL_ENGINE` / `IDEIL_CHECKER` (or `--engine`), as in the
-terminal; the editor font from `IDEIL_GUI_FONT` (a `.ttf` / `.ttc`). With
-`--viewer <url>` it is instead the terminal editor's blueprint viewer (`viewerMain`).
+Engine and checker come from `IDEIL_ENGINE` and `IDEIL_CHECKER` (or `--engine`), as in the
+terminal. The editor font comes from `IDEIL_GUI_FONT` (a `.ttf` or `.ttc`). With `--viewer <url>`,
+it is instead the blueprint viewer of the terminal editor (`viewerMain`).
 
-The process starts at the C trampoline of `c/ideil_gui_main.c`, which keeps the main thread for
-Cocoa and runs the root's `main` on a second thread (`IdeilGui.Raylib`, "Threads"). Two roots call
-`IdeilGui.Entry.main`: `IdeilGui/ProductMain.lean` (the product, `ideil-gui-product`, shipped as
-`IDEiL.app`) and `IdeilGui/Main.lean` (the test build `ideil-gui`, which honours the test hooks of
-`Ideil.Rt.TestHooks`: scripts, shots, a timed close, and ` — test mode` in the window title while
-one is set).
+The process starts at the C trampoline of `c/ideil_gui_main.c`. This keeps the main thread for
+Cocoa, and runs the `main` of the root on a second thread (`IdeilGui.Raylib`, "Threads"). Two
+roots call `IdeilGui.Entry.main`:
+
+* `IdeilGui/ProductMain.lean`: the product, `ideil-gui-product`, included as `IDEiL.app`;
+* `IdeilGui/Main.lean`: the test build `ideil-gui`. It obeys the test hooks of
+  `Ideil.Rt.TestHooks` (scripts, shots, a timed close). When a hook is set, the window title
+  shows ` — test mode`.
 -/
 
 namespace IdeilGui.Entry
 
 open Ideil.UI Ideil.Term IdeilGui
 
-/-- The usage message, with the environment variables `ideil-gui` reads; the test build's root
-adds the lines of its hooks (`extra`). -/
+/-- The usage message, with the environment variables that `ideil-gui` reads. The root of the test
+build adds the lines of its hooks (`extra`). -/
 def usage (extra : String := "") : String :=
   s!"IDEiL {Ideil.version} (GUI)\nusage: ideil-gui \
      [--engine embedded|supervised|external|off] [folder] [file.lean...]\n\
@@ -46,22 +48,26 @@ def usage (extra : String := "") : String :=
      temporary folder; unset: stderr as inherited)\
      {if extra.isEmpty then "" else "\n" ++ extra}"
 
-/-- `[--engine e] [<folder>] <path>...`: the engine asked for and the paths, one tab per path; no
-path at all is the Welcome tab (no usage message). `none` for an unknown `--` option. -/
+/-- `[--engine e] [<folder>] <path>...`: the requested engine and the paths, one tab for each path.
+No path at all gives the Welcome tab (no usage message). The result is `none` for an unknown `--`
+option. -/
 def parseArgs : List String → Option (Option String × List String)
   | "--engine" :: e :: paths =>
     if paths.any (·.startsWith "--") then none else some (some e, paths)
   | paths => if paths.any (·.startsWith "--") then none else some (none, paths)
 
-/-- `ideil-gui --viewer <url>` (`-`: the address is the first line of the standard input, as the
-terminal starts it): the terminal `ideil`'s blueprint viewer. No editor and no raylib
-window: one native window with the page (`webViewDetach` of tab 1, the same window a detached web
-tab gets: `◀ ▶ ⟳ Lean`), a menu bar with Quit and Close. Its events go to stdout as
-`kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button, `closed`), read by the
-terminal (`Project.Viewer`); it exits when its window closes. A `lean:` link's jump goes out only
-after a press in the page (`focus`), as in a web tab (`Ideil.UI.WebGate`), with the page shown and
-the page a navigation is going to after it (`jump\t1\t<link>\t<page>\t<next>`): the terminal
-decides whether a link of those pages may act (`Ideil.UI.WebSource`). -/
+/-- `ideil-gui --viewer <url>`: the blueprint viewer of the terminal `ideil`. With `-`, the address
+is the first line of the standard input, as the terminal starts it. There is no editor and no raylib
+window. There is one native window with the page, and a menu bar with Quit and Close. The window
+is `webViewDetach` of tab 1, the same window that a detached web tab gets: `◀ ▶ ⟳ Lean`.
+
+Its events go to stdout as `kind\tid\targ` lines (`jump` from a `lean:` link or the `Lean` button,
+and `closed`). The terminal reads them (`Project.Viewer`). The viewer exits when its window closes.
+
+The jump of a `lean:` link goes out only after a press in the page (`focus`), as in a web tab
+(`Ideil.UI.WebGate`). It carries the page shown, and the page to which a navigation goes after it
+(`jump\t1\t<link>\t<page>\t<next>`). The terminal decides if a link of those pages can act
+(`Ideil.UI.WebSource`). -/
 def viewerMain (url : String) : IO UInt32 := do
   Raylib.rlWvPump 0  -- NSApp, a regular app
   Raylib.rlMenuBuild #["IDEiL Viewer\tQuit IDEiL Viewer\t1q\tterminate:",
@@ -97,9 +103,10 @@ def viewerMain (url : String) : IO UInt32 := do
     if closed then break
   return 0
 
-/-- The GUI's entry point: the arguments and the environment as above, the engine bridge, the
-raylib backend wrapped for scripted runs (in the test build), then `IdeilGui.run`; exits with its
-code (2 for bad arguments). `extraUsage` is the test build's lines of `--help`. -/
+/-- The entry point of the GUI. It reads the arguments and the environment as above. It starts the
+engine bridge and the raylib backend (wrapped for scripted runs, in the test build). Then it calls
+`IdeilGui.run`, and exits with its code (2 for bad arguments). `extraUsage` is the lines of
+`--help` of the test build. -/
 def main (args : List String) (extraUsage : String := "") : IO UInt32 := do
   let usage := usage extraUsage
   -- the build identity (`Ideil.versionLine`) and the usage text, on stdout
