@@ -600,9 +600,9 @@ the folder of each package that Lake has on local disk for it. These packages ar
 
 * each package of the `lake-manifest.json` of the root. This is the `dir` of a path package, or
   the clone of a Git package under the packages directory, `.lake/packages`;
-* each folder that a lakefile requires by path (`lakefilePathRequires`), followed through the
-  lakefiles of those packages. Thus a dependency of a dependency counts, with or without a
-  manifest.
+* each folder that a lakefile names in a `require` by path (`lakefilePathRequires`), followed
+  through the lakefiles of those packages. Thus a dependency of a dependency counts, with or without
+  a manifest.
 
 IDEiL examines each file one time: its stamp, and a hash of its text. The scan is bounded:
 `settingsPackageCap` folders, `settingsTextCap` bytes of a file, and `settingsBytesCap` bytes in

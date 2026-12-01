@@ -253,8 +253,8 @@ structure Backend where
   setTiles : Array Nat → IO Unit := fun _ => pure ()
   /-- The text cursor at a window point this frame (instead of `drawCursor`'s cell). -/
   drawCursorPt : (x y : Nat) → IO Unit := fun _ _ => pure ()
-  /-- The grid that the point layout derives for the window, and the points that the window has in
-  addition to those `cols × rows` cells. A scripted `resize` in cells sizes the window from the
+  /-- The grid that the point layout derives for the window, and the points that the window has
+  other than those `cols × rows` cells. A scripted `resize` in cells sizes the window from the
   extras. It sizes the window again when the layout derives a different grid (a pane opened), so
   the grid of the script stays. -/
   setGrid : (cols rows extraW extraH : Nat) → IO Unit := fun _ _ _ _ => pure ()
