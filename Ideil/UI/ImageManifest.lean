@@ -6,31 +6,41 @@ import Ideil.UI.ImageSource
 import Std.Data.HashSet
 
 /-!
-# The manifest beside a generated image
+# The manifest next to a generated image
 
-Pure. PILean's site build writes `manifest.json` beside its figures (PILean's trust document, its
-section "The manifest"): one JSON object `{"format":"pilean-manifest-2","files":[ ... ]}` (or
-`pilean-manifest-1`, its earlier format; `formatNames`) whose
-`files` are objects with the keys `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`,
-`decl`, `file`, `line`, `column`, `version` and optionally `repo`, `commit`, `standing` and
-`theorems` (`proves` in PILean's earlier releases; the figure's standing,
-`ImageSource.standingOf?`). `parse` reads that
-text as untrusted input, the way PILean's own `pilean-verify` does: a small bounded JSON reader
-(nesting at most `maxDepth`, strings at most `maxString` bytes, integers of at most 15 digits, no
-repeated key in an object, nothing after the value), then every entry checked (a safe relative path,
-a known format, hashes of 64 lower-case hexadecimal digits) and no path listed twice. A manifest
-that breaks any of these is refused as a whole.
+Pure. The site build of PILean writes `manifest.json` next to its figures (the trust document of
+PILean, its section "The manifest"). It is one JSON object
+`{"format":"pilean-manifest-2","files":[ ... ]}` (or `pilean-manifest-1`, its earlier format;
+`formatNames`). Its `files` are objects with these keys:
 
-`ImageSource.manifestVerdict` says what such a manifest says about one image: the entry for its
-path, its SHA-256 compared with the hash of the bytes read, and the entry's source record compared
-with the one in those bytes. The entry's `bytes` and `format` are checked for their form only and
-not compared with the file: the hash decides.
+* `path`, `format`, `bytes`, `sha256`, `fingerprint`, `module`, `decl`, `file`, `line`, `column`
+  and `version`;
+* as an option, `repo`, `commit`, `standing` and `theorems` (`proves` in the earlier releases of
+  PILean; the standing of the figure, `ImageSource.standingOf?`).
+
+`parse` reads that text as untrusted input, as the own `pilean-verify` of PILean does. It is a
+small JSON reader with these limits:
+
+* nesting at most `maxDepth`;
+* strings at most `maxString` bytes;
+* integers of at most 15 digits;
+* no repeated key in an object;
+* nothing after the value.
+
+Then `parse` checks each entry (a safe relative path, a known format, hashes of 64 lower-case
+hexadecimal digits), and that no path is listed two times. IDEiL refuses a manifest that breaks
+any of these as a whole.
+
+`ImageSource.manifestVerdict` tells what such a manifest says about one image. It compares the
+SHA-256 of the entry for its path with the hash of the bytes read. It compares the source record of
+the entry with the one in those bytes. IDEiL checks only the form of the `bytes` and `format` of
+the entry, and does not compare them with the file: the hash decides.
 
 ## Main definitions
 
-* `Value`: the JSON values the reader keeps.
+* `Value`: the JSON values that the reader keeps.
 * `Entry`: one file of a manifest.
-* `parse`: a manifest's entries, or why it is refused.
+* `parse`: the entries of a manifest, or why IDEiL refuses it.
 * `ImageSource.manifestVerdict`: the verdict for one image.
 -/
 
@@ -38,24 +48,27 @@ namespace Ideil.UI
 
 namespace ImageManifest
 
-/-- The deepest nesting of arrays and objects read (PILean's reader's bound). -/
+/-- The deepest nesting of arrays and objects that the reader reads (the bound of the reader of
+PILean). -/
 def maxDepth : Nat := 8
 
-/-- The longest string read, in bytes of UTF-8. -/
+/-- The longest string that the reader reads, in bytes of UTF-8. -/
 def maxString : Nat := 65536
 
-/-- The most files a manifest may list (PILean's `maxManifestFiles`). -/
+/-- The maximum number of files that a manifest can list (the `maxManifestFiles` of PILean). -/
 def maxFiles : Nat := 65536
 
-/-- The formats a manifest may name: PILean's current one, which records the standing as `linked`
-with `theorems` as a JSON array of names (and, for a file a page can put inline, its theme's colour
-pairs, `darkColours` and `darkOpacities`, which IDEiL does not read); the one before, with
-`theorems` one string of names separated by single spaces; and the first, which recorded `proved`
-with `proves`. -/
+/-- The formats that a manifest can name:
+
+* the current format of PILean. It records the standing as `linked`, with `theorems` as a JSON
+  array of names. For a file that a page can put inline, it also has the color pairs of its theme,
+  `darkColours` and `darkOpacities`, which IDEiL does not read.
+* the format before it, with `theorems` as one string of names separated by single spaces;
+* the first format, which recorded `proved` with `proves`. -/
 def formatNames : List String := ["pilean-manifest-3", "pilean-manifest-2", "pilean-manifest-1"]
 
-/-- A JSON value as the reader keeps it: strings, non-negative integers, arrays, objects (fields
-in their order), and `true`, `false`, `null` alike. -/
+/-- A JSON value as the reader keeps it: strings, non-negative integers, arrays, objects (fields in
+their order), and `true`, `false` and `null` as one value. -/
 inductive Value where
   /-- A string. -/
   | str (s : String)
@@ -65,11 +78,11 @@ inductive Value where
   | lit
   /-- An array. -/
   | arr (items : Array Value)
-  /-- An object: its fields in order, no key twice. -/
+  /-- An object: its fields in order, with no key two times. -/
   | obj (fields : Array (String × Value))
 deriving Inhabited
 
-/-- The reader's state: the input and the position. -/
+/-- The state of the reader: the input and the position. -/
 private abbrev M := ReaderT ByteArray (StateT Nat (Except String))
 
 private def peek : M (Option UInt8) := do
@@ -104,8 +117,8 @@ private def hex4 : M Nat := do
     bump
   return v
 
-/-- A string after its opening quote, to its closing quote: JSON's escapes, no control
-character, valid UTF-8, at most `maxString` bytes. -/
+/-- A string after its opening quote, to its closing quote. It has the JSON escapes, no control
+character, valid UTF-8, and at most `maxString` bytes. -/
 private def str : M String := do
   let mut out := ByteArray.empty
   for _ in [0:(← read).size] do
@@ -142,8 +155,7 @@ private def str : M String := do
     out := out ++ (Char.ofNat cp).toString.toUTF8
   throw "an unterminated string"
 
-/-- A non-negative integer: at most 15 digits, no leading zero, no sign, fraction or
-exponent. -/
+/-- A non-negative integer: at most 15 digits, no leading zero, no sign, fraction or exponent. -/
 private def num : M Nat := do
   let mut v := 0
   let mut n := 0
@@ -213,63 +225,63 @@ private def value : Nat → M Value
     | some c => if 0x30 ≤ c && c ≤ 0x39 then return .num (← num) else throw "an unexpected byte"
     | none => throw "an empty value"
 
-/-- The JSON value `b` holds, whitespace around it and nothing else; why not, when it is not one
-the reader accepts. -/
+/-- The JSON value that `b` holds, with whitespace around it and nothing else. If it is not one
+that the reader accepts, the reason why. -/
 def readValue (b : ByteArray) : Except String Value := do
   let (v, i) ← ((do let v ← value maxDepth; ws; return v : M Value).run b).run 0
   if i != b.size then throw "something after the value"
   return v
 
-/-- One file a manifest lists. -/
+/-- One file that a manifest lists. -/
 structure Entry where
-  /-- The file below the manifest's folder, `/` as separator. -/
+  /-- The file below the folder of the manifest, with `/` as separator. -/
   path : String
-  /-- `svg`, `png`, `apng`, `gif` or `pdf` (PILean writes a PDF beside a figure's SVG and PNG;
-  the image tab shows none, but the manifest lists it with the others). -/
+  /-- `svg`, `png`, `apng`, `gif` or `pdf`. PILean writes a PDF next to the SVG and PNG of a figure.
+  The image tab shows none, but the manifest lists it with the others. -/
   format : String
-  /-- The file's size in bytes. -/
+  /-- The size of the file in bytes. -/
   bytes : Nat
   /-- The SHA-256 of its bytes: 64 lower-case hexadecimal digits. -/
   sha256 : String
   /-- The fingerprint recorded in the file. -/
   fingerprint : String
-  /-- The source record's module. -/
+  /-- The module of the source record. -/
   module : String
-  /-- The source record's declaration. -/
+  /-- The declaration of the source record. -/
   decl : String
-  /-- The source record's file. -/
+  /-- The file of the source record. -/
   file : String
-  /-- The source record's line. -/
+  /-- The line of the source record. -/
   line : Nat
-  /-- The source record's column. -/
+  /-- The column of the source record. -/
   column : Nat
   /-- The PILean version that wrote it. -/
   version : String
-  /-- The repository, if the build was given one. -/
+  /-- The repository, if the build got one. -/
   repo : Option String := none
-  /-- The commit, if the build was given one. -/
+  /-- The commit, if the build got one. -/
   commit : Option String := none
-  /-- The standing recorded for the file (`standing`, `theorems` or `proves`), if any. -/
+  /-- The standing recorded for the file (`standing`, `theorems` or `proves`), if there is one. -/
   standing : Option Standing := none
 deriving Repr, BEq, Inhabited
 
-/-- Whether `s` is 64 lower-case hexadecimal digits. -/
+/-- `s` is 64 lower-case hexadecimal digits. -/
 def isHash (s : String) : Bool :=
   s.length == 64 && s.all fun c => ('0' ≤ c && c ≤ '9') || ('a' ≤ c && c ≤ 'f')
 
-/-- Whether `p` is a path PILean writes: not empty, at most 1024 bytes, only ASCII letters,
-digits, `.`, `_`, `-` and `/`, no component empty, `.` or `..` (so not absolute and never
-climbing). -/
+/-- `p` is a path that PILean writes. It is not empty and has at most 1024 bytes. It has only ASCII
+letters, digits, `.`, `_`, `-` and `/`. No component is empty, `.` or `..`, so it is not absolute
+and never goes up. -/
 def safePath (p : String) : Bool :=
   !p.isEmpty && p.utf8ByteSize ≤ 1024 &&
     p.all (fun c => c.isAlphanum || c == '.' || c == '_' || c == '-' || c == '/') &&
     (p.splitOn "/").all fun c => !c.isEmpty && c != "." && c != ".."
 
-/-- The value of key `k` among `fields`. -/
+/-- The value of key `k` in `fields`. -/
 def field? (fields : Array (String × Value)) (k : String) : Option Value :=
   (fields.find? (·.1 == k)).map (·.2)
 
-/-- The entry an object describes (see the module docstring), or why not. -/
+/-- The entry that an object describes (see the module docstring), or why there is none. -/
 def Entry.ofFields (fs : Array (String × Value)) (format : String := "pilean-manifest-3") :
     Except String Entry := do
   let str (k : String) : Except String String := match field? fs k with
@@ -312,9 +324,9 @@ def Entry.ofFields (fs : Array (String × Value)) (format : String := "pilean-ma
   if !isHash e.sha256 || !isHash e.fingerprint then throw "a hash that is not 64 hex digits"
   return e
 
-/-- A manifest's entries: its text must be one JSON object with a `format` of `formatNames` and a
-`files` array of at most `maxFiles` objects that `Entry.ofFields` accepts, with no path twice;
-anything else is refused as a whole, with the reason. -/
+/-- The entries of a manifest. Its text must be one JSON object with a `format` of `formatNames`
+and a `files` array of at most `maxFiles` objects that `Entry.ofFields` accepts, with no path two
+times. IDEiL refuses all other text as a whole, with the reason. -/
 def parse (b : ByteArray) : Except String (Array Entry) := do
   let .obj top ← readValue b | throw "the manifest is not an object"
   let format ← match field? top "format" with
@@ -333,9 +345,9 @@ def parse (b : ByteArray) : Except String (Array Entry) := do
     out := out.push e
   return out
 
-/-- Whether the entry's source record is the one read from the image: every field the image's
-record carries, the fingerprint, the repository and commit as both have them, and the standing
-with its theorems. -/
+/-- The source record of the entry is the one read from the image. These agree: each field that
+the record of the image carries, the fingerprint, the repository and the commit as both have them,
+and the standing with its theorems. -/
 def Entry.agrees (e : Entry) (s : ImageSource) : Bool :=
   e.module == s.module && e.decl == s.decl && e.file == s.file && e.line == s.line &&
     e.column == s.column && e.version == s.version && some e.fingerprint == s.fingerprint &&
@@ -343,13 +355,17 @@ def Entry.agrees (e : Entry) (s : ImageSource) : Bool :=
 
 end ImageManifest
 
-/-- What the manifest `m` (its bytes) says about the image at `rel` (relative to the manifest's
-folder, `/` as separator) whose bytes hash to `sha` (lower-case hexadecimal) and carry the record
-`src`: `verified` when an entry lists `rel` with that hash and the same source record, `differs`
-when it lists the hash with another record, `stale` with another hash, `notListed` when no entry
-names `rel` (or `rel` is no path PILean writes, or the file is not PILean's manifest at all: its
-text does not start as PILean writes one), `invalid` when it starts as PILean's and
-`ImageManifest.parse` refuses it. -/
+/-- What the manifest `m` (its bytes) says about the image at `rel`. `rel` is relative to the
+folder of the manifest, with `/` as separator. The bytes of the image hash to `sha` (lower-case
+hexadecimal) and carry the record `src`. The verdict is one of these:
+
+* `verified` when an entry lists `rel` with that hash and the same source record;
+* `differs` when it lists the hash with a different record;
+* `stale` with a different hash;
+* `notListed` when no entry names `rel`. This is also the verdict when `rel` is not a path that
+  PILean writes, or when the file is not a manifest of PILean (its text does not start as PILean
+  writes one);
+* `invalid` when it starts as one of PILean and `ImageManifest.parse` refuses it. -/
 def ImageSource.manifestVerdict (m : ByteArray) (rel sha : String) (src : ImageSource) :
     ManifestVerdict :=
   let named (f : String) : Bool :=
