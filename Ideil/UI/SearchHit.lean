@@ -39,9 +39,9 @@ end Ideil.UI
 namespace Ideil.UI
 
 /-- A `sorry` found on disk (`Ideil.Project.Search.sorryHits`). It has the file (absolute), its
-0-based line and codepoint column, the text of the line, and the name of the declaration around it
-(`Sorries.declBefore`; `""` when there is none). The rows of the tracker scan an open buffer again
-instead, so a stale disk hit never shows. -/
+0-based line and codepoint column, and the text of the line. It also has the name of the declaration
+around it (`Sorries.declBefore`), or `""` when there is none. The rows of the tracker scan an open
+buffer again instead, so a stale disk hit never shows. -/
 structure SorryHit where
   /-- The file, absolute. -/
   path : System.FilePath

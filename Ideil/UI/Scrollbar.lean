@@ -230,7 +230,7 @@ def setScrollTop (s : State) (p : Layout.ScrollPane) (top : Nat) : State :=
         | _ => s.panel
       { s with panel := pn }
 
-/-- The scrollbars are shown: the GUI, with the chrome part on. -/
+/-- True if the scrollbars are shown: the GUI, with the chrome part on. -/
 def scrollbarsOn (s : State) : Bool := s.isGui && s.prefs.chrome.scrollbars
 
 /-- The tracks (`Layout.scrollbars`) with the trims of the state. The track of the tree stops above

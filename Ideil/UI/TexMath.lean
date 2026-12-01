@@ -135,9 +135,9 @@ structure ProjectMacros where
   defs : Array (String × String) := #[]
   /-- The stamp of the files from which they were read (`0`: none read yet). -/
   stamp : UInt64 := 0
-  /-- A read runs. -/
+  /-- True if a read runs. -/
   pending : Bool := false
-  /-- Another read was asked for when one ran. It starts when the running read answers. -/
+  /-- True if another read was asked for when one ran. It starts when the running read answers. -/
   again : Bool := false
   deriving Inhabited
 
@@ -526,8 +526,8 @@ def fitShown (ops : Array ChromeOp) (masks : Array MaskSpec) (dpi : Nat)
       | none => out := out.push op
   return (out, used)
 
-/-- Mask `m` is filled at all: at most `maskMaxPx` pixels and `maskMaxSide` on a side (a larger mask
-draws nothing). -/
+/-- True if mask `m` is filled at all: at most `maskMaxPx` pixels and `maskMaxSide` on a side (a
+larger mask draws nothing). -/
 def fillable (m : MaskSpec) : Bool :=
   m.w * m.h ≤ maskMaxPx && m.w ≤ maskMaxSide && m.h ≤ maskMaxSide
 

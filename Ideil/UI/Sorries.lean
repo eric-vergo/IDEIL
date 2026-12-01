@@ -76,7 +76,7 @@ def scanLines (lines : Array String) : Array (Nat × Nat) := Id.run do
       else i := i + 1
   return out
 
-/-- The name that a line declares (`theorem foo.bar (x : Nat)` → `foo.bar`; an anonymous
+/-- The name that a line declares (`theorem foo.bar (x : Nat)` → `foo.bar`, an anonymous
 `instance : C` → `instance`, an `example` → `example`). The value is none when the line declares
 nothing (`Ideil.Lang.LeanDecl.head?`: one table with Search and the outline). -/
 def declName? (line : String) : Option String :=

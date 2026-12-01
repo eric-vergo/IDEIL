@@ -95,7 +95,7 @@ deriving Repr, BEq, Inhabited
 
 namespace Ease
 
-/-- The ease is over at `now`. -/
+/-- True if the ease is over at `now`. -/
 def over (e : Ease) (now : Nat) : Bool := now ≥ e.t0 + e.dur
 
 /-- One cubic ease-out from `a` to `b` at `t` of `d`. -/
@@ -177,7 +177,7 @@ structure SmoothState where
   due : Option Nat := none
 deriving Repr, Inhabited
 
-/-- An ease is in progress (the shell then draws each refresh). -/
+/-- True if an ease is in progress (then the shell draws each refresh). -/
 def SmoothState.active (st : SmoothState) : Bool := st.editor?.isSome || !st.runs.isEmpty
 
 /-- The position of the editor at `now` from an ease, in hundredths of a point. When the ease is

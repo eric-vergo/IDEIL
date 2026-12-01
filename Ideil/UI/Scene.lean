@@ -25,7 +25,8 @@ time (no clock, no pointer, no fades), and independent of the theme.
 A scene is built and prepared one time for each (scene, size, UI metrics), and themed with `themed`
 (`State.setTheme`). A new theme on a prepared scene gives the same frame as a new preparation.
 
-- `Scene`: the id, title, minimum sizes, region table and builder of a scene; `all` in `Id` order.
+- `Scene`: the id, title, minimum sizes, region table and builder of a scene.
+- `all`: the scenes in `Id` order.
 - `regionsOf`: the named regions of a laid-out state (panes, overlays, editor lines), in points in
   the GUI and in cells otherwise. `regionAt?` names a place.
 - `refSize`, `refPreview`: the size at which each scene is measured, for each front end, from the
@@ -275,9 +276,9 @@ def sceneGrid (i : Id) (m : UiMetrics) (sz : Size) : Nat × Nat :=
   let s := (get i).build m sz
   (s.cols, s.rows)
 
-/-- Each region that the scene must show is shown at `sz`: present, not empty and inside the window
-(or the grid). The app places its overlays inside the window, and clips them to the screen of the
-terminal. Thus an overlay counts after it is drawn. -/
+/-- True if each region that the scene must show is shown at `sz`: present, not empty and inside the
+window (or the grid). The app places its overlays inside the window, and clips them to the screen of
+the terminal. Thus an overlay counts after it is drawn. -/
 def Scene.fits (sc : Scene) (m : UiMetrics) (sz : Size) : Bool :=
   let rs := sc.regions m sz
   let (w, h) := sz.area

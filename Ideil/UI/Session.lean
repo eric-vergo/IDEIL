@@ -18,12 +18,11 @@ import Ideil.UI.Panel
   of the GUI window. IDEiL saves a modified tab by path, and its content comes from disk at the
   restore (the recovery copy keeps the edits). IDEiL never saves diff, theme, Welcome, image and
   preview tabs.
-* `State.applySession sess keepActive`: first the layout (the session over the UI config; the pane
-  sizes are points, and the cells are derived: `applySessionPrefs`). Then one
-  `Cmd.openFile p (goto := some ⟨line, col⟩)` for each tab that is not already open, with the active
-  tab last. `goto` is always set, so the opens are not places in the Back history. A tab that is
-  already open keeps its cursor. With `keepActive`, the active tab stays active (it is selected
-  again last).
+* `State.applySession sess keepActive`: first the layout (the session over the UI config, see
+  `applySessionPrefs`). The pane sizes are points, and the cells are derived. Then one `Cmd.openFile
+  p (goto := some ⟨line, col⟩)` for each tab that is not already open, with the active tab last.
+  `goto` is always set, so the opens are not places in the Back history. A tab that is already open
+  keeps its cursor. With `keepActive`, the active tab stays active (it is selected again last).
 * `State.sessionKick quitting`: after each event (`State.update`, after `configKick`). A changed
   session is saved 2 s after its last change, or at once when the events carry `.quit` (the save
   goes before the quit). The shell writes synchronously (`App.runCmd`).
@@ -61,7 +60,7 @@ def panelTabOf? : String → Option PanelTab
 
 namespace State
 
-/-- A tab the session keeps. -/
+/-- True if the session keeps the tab. -/
 def sessionKeeps (d : EditorDoc) : Bool :=
   d.kind == .text && !d.untitled && d.doc.loadError.isNone && !d.doc.path.toString.isEmpty &&
   !d.roByWorkspace

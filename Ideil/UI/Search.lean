@@ -54,7 +54,7 @@ structure SearchState where
   /-- Sorted by path, then by position, and at most `Search.cap`. When the search runs, these are
   the hits of the files searched so far (`addBatch`). -/
   hits : Array SearchHit := #[]
-  /-- The cap cut the search (the tab reads `Search (20000+)`). -/
+  /-- True if the cap cut the search (the tab reads `Search (20000+)`). -/
   truncated : Bool := false
   /-- The open documents of the running search. Their disk hits are removed, and the hits of their
   buffers come from `pendingOpen`. -/
@@ -79,9 +79,9 @@ structure SearchState where
   pendingReplace : Option (Nat × Nat × Nat) := none
   /-- The `Aa` of the Search tab: match case (`none` is smart case). -/
   matchCase : Option Bool := none
-  /-- The `ab` of the Search tab: whole word. -/
+  /-- True if the `ab` of the Search tab (whole word) is on. -/
   wholeWord : Bool := false
-  /-- The `.*` of the Search tab: regular expression. -/
+  /-- True if the `.*` of the Search tab (regular expression) is on. -/
   regex : Bool := false
 deriving Repr, Inhabited
 
@@ -109,8 +109,8 @@ def grouped (n : Nat) : String :=
 /-- The row after the hits of a search the cap cut. -/
 def cutText : String := s!"Results cut at {grouped cap}: refine the query to see the rest"
 
-/-- `name` occurs in `line` as a whole identifier component. `X.name` and `name.foo` count, and
-`myname` and `name₂` do not. -/
+/-- True if `name` occurs in `line` as a whole identifier component. `X.name` and `name.foo` count,
+and `myname` and `name₂` do not. -/
 def mentionsWord (line name : String) : Bool := Id.run do
   if name.isEmpty then return false
   let parts := (line.splitOn name).toArray
@@ -138,7 +138,7 @@ def inLines (path : System.FilePath) (lines : Array String) (q : SearchQuery) (c
   let (hs, capped, _) := inLinesCut path lines q cap compiled
   (hs, capped)
 
-/-- The order of the hits: by path, then by position. -/
+/-- True if hit `a` comes before hit `b`: by path, then by position. -/
 def hitLt (a b : SearchHit) : Bool :=
   a.path.toString < b.path.toString || (a.path == b.path && decide (a.pos < b.pos))
 

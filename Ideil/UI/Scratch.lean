@@ -102,13 +102,14 @@ structure ScratchState where
   * The row above the window is shown in part at the top, and the input line cuts its last row.
   * The value is 0 in the terminal, and after a key, a run or a clear. -/
   scrollSub : Nat := 0
-  /-- The history file is in use (`IDEIL_SCRATCH_HISTORY` is not `off`). It is off in the tests. -/
+  /-- True if the history file is in use (`IDEIL_SCRATCH_HISTORY` is not `off`). It is off in the
+  tests. -/
   on : Bool := false
-  /-- The history file was read (`AppJob.loadScratchHistory` answered). -/
+  /-- True if the history file was read (`AppJob.loadScratchHistory` answered). -/
   loaded : Bool := false
-  /-- The input came from the link of a page (`setPageInput`), and nobody edited it after that.
-  Enter does not run it (the Run button does). The body shows its lines, and no recovery copy keeps
-  it. -/
+  /-- True if the input came from the link of a page (`setPageInput`) and nobody edited it after
+  that. Then Enter does not run it (the Run button does). The body shows its lines, and no recovery
+  copy keeps it. -/
   fromPage : Bool := false
 deriving Repr, BEq, Inhabited
 

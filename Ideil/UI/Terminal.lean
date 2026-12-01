@@ -47,9 +47,9 @@ structure TerminalState where
   vt : Vt.VtScreen := Vt.VtScreen.new 80 7
   /-- The rows scrolled back into the scrollback (0 = live screen). -/
   scroll : Nat := 0
-  /-- The shell answered `ptySpawned ok` and has not exited. -/
+  /-- True if the shell answered `ptySpawned ok` and did not exit. -/
   alive : Bool := false
-  /-- A `spawnShell` job is out and not answered yet. -/
+  /-- True if a `spawnShell` job is out and not answered yet. -/
   spawnRequested : Bool := false
   /-- The exit status of the last shell. -/
   exit? : Option UInt32 := none
@@ -60,9 +60,9 @@ structure TerminalState where
   selAnchor? : Option (Nat × Nat) := none
   /-- The other end of the selection: the (row, col) cell under the pointer. -/
   selHead : Nat × Nat := (0, 0)
-  /-- The left button went down in the body and is still held. -/
+  /-- True if the left button went down in the body and is still held. -/
   selecting : Bool := false
-  /-- A command runs in the shell (`AppMsg.ptyBusy`). -/
+  /-- True if a command runs in the shell (`AppMsg.ptyBusy`). -/
   busy : Bool := false
 
 instance : Inhabited TerminalState := ⟨{}⟩
@@ -104,7 +104,7 @@ def selRange (t : TerminalState) : Option ((Nat × Nat) × (Nat × Nat)) :=
     let lt (x y : Nat × Nat) := x.1 < y.1 || (x.1 == y.1 && x.2 < y.2)
     some (if lt h a then (h, a) else (a, h))
 
-/-- Body cell (`r`, `c`) is in the selection `sel` (the pair of `selRange`, with both ends
+/-- True if body cell (`r`, `c`) is in the selection `sel` (the pair of `selRange`, with both ends
 included). -/
 def inSel (sel : Option ((Nat × Nat) × (Nat × Nat))) (r c : Nat) : Bool :=
   match sel with

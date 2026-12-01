@@ -76,7 +76,7 @@ structure SessionTab where
   col : Nat := 0
   /-- The first shown line (0-based). -/
   scrollLine : Nat := 0
-  /-- The editor group, 0 left and 1 right (a fifth tab field; when it is absent, 0). -/
+  /-- The editor group, 0 left and 1 right (a fifth tab field, 0 when it is absent). -/
   group : Nat := 0
 deriving Repr, BEq, Inhabited
 
@@ -102,7 +102,7 @@ structure Session where
   /-- The height of the panel card in points (`panelHeightPt`). With `none`, the own rule of the
   panel applies. -/
   panelPt : Option Nat := none
-  /-- The panel is shown. -/
+  /-- True if the panel is shown. -/
   panelVisible : Bool := false
   /-- The `PanelTab` name (`build`, `problems`, …). `""` means no change. -/
   panelTab : String := ""
@@ -113,10 +113,10 @@ structure Session where
   yet. This is a split width that was not laid out after the user chose it. Or it is the width of a
   file in the cell form (`splitWidthPt`). With `none` and no `splitRatio`, the split is at half. -/
   splitPt : Option Nat := none
-  /-- The height of the OUTLINE section in points, with its header (`outlinePt = <n>`; written after
-  its sash was dragged; `LayoutPrefs.outlinePt`). -/
+  /-- The height of the OUTLINE section in points, with its header (`outlinePt = <n>`,
+  `LayoutPrefs.outlinePt`). It is written after its sash was dragged. -/
   outlinePt : Option Nat := none
-  /-- The size of the GUI window in points (`window = <w> <h>`; each at least 100). -/
+  /-- The size of the GUI window in points (`window = <w> <h>`). Each value is at least 100. -/
   window : Option (Nat × Nat) := none
 deriving Repr, BEq, Inhabited
 
