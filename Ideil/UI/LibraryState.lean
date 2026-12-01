@@ -6,33 +6,34 @@ import Ideil.Core.KeyValue
 import Ideil.UI.TrustState
 
 /-!
-# The Library: its catalogue, what is downloaded, and the reducer's view of them
+# The Library: its catalog, what is downloaded, and the view of the reducer
 
-The types and pure rules of the Library page (`Ideil/UI/Library.lean`, `Ideil/UI/RunLibrary.lean`),
-at the bottom of the UI core so that `AppMsg`, `AppJob` and `State` can all name them. The shell's
-side (the cache folder, the fetch, Remove) is `Ideil.Project.Library`.
+The types and pure rules of the Library page (`Ideil/UI/Library.lean`,
+`Ideil/UI/RunLibrary.lean`). They are at the bottom of the UI core, so that `AppMsg`, `AppJob` and
+`State` can all name them. The side of the shell (the cache folder, the fetch, Remove) is
+`Ideil.Project.Library`.
 
-**The catalogue** (`LibraryItem`, `Catalogue.parse`). A text file shipped with IDEiL
-(`mac/library/catalogue.txt`): one `[id]` header per item, then `key = value` lines
-(`Ideil.Core.KeyValue`), `#` comments. Each item records its title and authors and its web page;
-an item IDEiL downloads or bundles also records its licence as its files state it, its source and
-pinned revision, its toolchain and its size. The catalogue is data: a change of an item is a
-change of a row, not of code. The kinds (`LibraryKind`):
+**The catalog** (`LibraryItem`, `Catalogue.parse`). This is a text file that IDEiL supplies
+(`mac/library/catalogue.txt`). It has one `[id]` header for each item, then `key = value` lines
+(`Ideil.Core.KeyValue`), and `#` comments. Each item records its title, its authors and its web
+page. An item that IDEiL downloads or bundles also records these: its license as its files state
+it, its source and the revision that IDEiL uses, its toolchain and its size. The catalog is data:
+a change of an item is a change of a row, not of code. The kinds (`LibraryKind`) are these:
 
-* `get`: IDEiL may download it into the Library's folder (**Get**, then **Update** and
-  **Remove**); only an item whose licence is stated may be one (`Catalogue.parse` turns a `get`
-  row without a licence into a link and reports it);
-* `included`: bundled with IDEiL (built by its own Verso pipeline), nothing to download;
-* `link`: opened in the browser only; the page shows its title, its authors and the link.
+* `get`: IDEiL can download it into the folder of the Library (**Get**, then **Update** and
+  **Remove**). Only an item whose license is stated can be one. `Catalogue.parse` turns a `get`
+  row without a license into a link, and reports it.
+* `included`: bundled with IDEiL (built by its own Verso pipeline), with nothing to download.
+* `link`: opened in the browser only. The page shows its title, its authors and the link.
 
-Every kind but `get` offers no **Get** (`Library.actions`), whatever its other fields say.
+Only `get` offers **Get** (`Library.actions`), for any value of the other fields.
 
-**What is downloaded** (`LibraryInstalled`): the folder, the commit and the ref that were fetched,
-the item's own toolchain (its `lean-toolchain`), the size on disk and the folder's workspace trust
-when last read.
+**What is downloaded** (`LibraryInstalled`). It records the folder, the commit and the ref that
+IDEiL fetched, the own toolchain of the item (its `lean-toolchain`), the size on disk, and the
+workspace trust of the folder when last read.
 
-**Git's progress** (`Progress.parse`): the last `<phase>: <n>%` of a chunk of `git fetch
---progress` output, whose lines end in `\r` while they update.
+**The progress of git** (`Progress.parse`). It is the last `<phase>: <n>%` of a chunk of
+`git fetch --progress` output, whose lines end in `\r` while they update.
 
 ## References
 
@@ -43,11 +44,12 @@ namespace Ideil.UI
 
 open Ideil.Core
 
-/-- What the Library may do with an item. -/
+/-- What the Library can do with an item. -/
 inductive LibraryKind where
-  /-- Downloaded on **Get** into the Library's folder (its licence is stated and allows it). -/
+  /-- Downloaded on **Get** into the folder of the Library (its license is stated and permits it).
+-/
   | get
-  /-- Bundled with IDEiL: nothing to download. -/
+  /-- Bundled with IDEiL: there is nothing to download. -/
   | included
   /-- A link only: it opens in the browser. -/
   | link
@@ -55,7 +57,7 @@ deriving Repr, BEq, DecidableEq, Inhabited
 
 namespace LibraryKind
 
-/-- The kind of a catalogue `kind = …` value. -/
+/-- The kind of a `kind = …` value of the catalog. -/
 def ofString? : String → Option LibraryKind
   | "get" => some .get
   | "included" => some .included
@@ -64,94 +66,99 @@ def ofString? : String → Option LibraryKind
 
 end LibraryKind
 
-/-- One item of the catalogue (see the module docstring). -/
+/-- One item of the catalog (see the module docstring). -/
 structure LibraryItem where
-  /-- The item's key: lower-case letters, digits and `-` (the folder's name in the Library). -/
+  /-- The key of the item: lower-case letters, digits and `-` (the name of the folder in the
+Library). -/
   id : String
   /-- The title, as its authors give it. -/
   title : String := ""
   /-- The authors, as they name themselves. -/
   authors : String := ""
-  /-- The heading the page lists it under (`Books`, `Games`). -/
+  /-- The heading under which the page lists it (`Books`, `Games`). -/
   group : String := "Books"
-  /-- What the Library may do with it. -/
+  /-- What the Library can do with it. -/
   kind : LibraryKind := .link
-  /-- The licence's short name, as the item's files state it (`Apache-2.0`). -/
+  /-- The short name of the license, as the files of the item state it (`Apache-2.0`). -/
   licence : String := ""
-  /-- One line about the licence (what it covers, what is not stated). -/
+  /-- One line about the license (what it covers, what is not stated). -/
   licenceNote : String := ""
-  /-- Where the licence text is. -/
+  /-- Where the license text is. -/
   licenceUrl : String := ""
-  /-- The git repository a `get` item is fetched from (`https://…` or, in tests, `file://…`). -/
+  /-- The git repository from which IDEiL fetches a `get` item (`https://…` or, in tests,
+`file://…`). -/
   source : String := ""
-  /-- The item's web page (what a link opens). -/
+  /-- The web page of the item (what a link opens). -/
   page : String := ""
-  /-- The revision **Get** fetches: a tag, a branch or a commit; empty: the default branch. -/
+  /-- The revision that **Get** fetches: a tag, a branch or a commit. Empty means the default
+branch. -/
   ref : String := ""
-  /-- The commit **Get** must arrive at (empty: not checked). -/
+  /-- The commit at which **Get** must arrive (empty: not checked). -/
   commit : String := ""
-  /-- The item's own toolchain, as recorded in the catalogue. -/
+  /-- The own toolchain of the item, as recorded in the catalog. -/
   toolchain : String := ""
-  /-- The tag **Update** fetches, `{lean}` standing for IDEiL's Lean version (`v{lean}`); empty:
-  the item is not updated. -/
+  /-- The tag that **Update** fetches, with `{lean}` for the Lean version of IDEiL (`v{lean}`).
+  Empty means that the item is not updated. -/
   updateTag : String := ""
-  /-- The size of the download as the catalogue states it (`about 70 MB`). -/
+  /-- The size of the download as the catalog states it (`about 70 MB`). -/
   size : String := ""
-  /-- What the item's Lean files need that **Get** does not download, with its size (`Mathlib
-  v4.34.0 and its dependencies, about 8 GB on disk`); empty: nothing. Shown before Get and on the
-  item's row. -/
+  /-- What the Lean files of the item need that **Get** does not download, with its size (`Mathlib
+  v4.34.0 and its dependencies, about 8 GB on disk`). Empty means nothing. IDEiL shows it before
+  Get and on the row of the item. -/
   needs : String := ""
 deriving Repr, BEq, Inhabited
 
-/-- A downloaded item, as the Library's folder holds it. -/
+/-- A downloaded item, as the folder of the Library holds it. -/
 structure LibraryInstalled where
-  /-- The item's id. -/
+  /-- The id of the item. -/
   id : String
   /-- Its folder. -/
   path : String
   /-- The commit checked out. -/
   commit : String := ""
-  /-- The ref that was fetched (empty: the default branch). -/
+  /-- The ref that IDEiL fetched (empty: the default branch). -/
   ref : String := ""
-  /-- The toolchain the folder names (`lean-toolchain`; empty: none). -/
+  /-- The toolchain that the folder names (`lean-toolchain`; empty: none). -/
   toolchain : String := ""
   /-- The size of the folder on disk, in bytes. -/
   bytes : Nat := 0
-  /-- The folder's workspace trust when it was read. -/
+  /-- The workspace trust of the folder when it was read. -/
   trust : Trust := .unchecked
 deriving Repr, BEq, Inhabited
 
 /-- What the shell found when the page asked (`AppJob.libraryScan`). -/
 structure LibraryScan where
-  /-- The catalogue's items. -/
+  /-- The items of the catalog. -/
   items : Array LibraryItem := #[]
-  /-- What was wrong with the catalogue (a row's line and why, or why it could not be read). -/
+  /-- What was wrong with the catalog (the line of a row and why, or why IDEiL could not read it).
+    -/
   errors : Array String := #[]
-  /-- What could not be read in the Library's folder: a download's record (its folder and why). -/
+  /-- What IDEiL could not read in the folder of the Library: the record of a download (its folder
+and why). -/
   folderErrors : Array String := #[]
   /-- The downloaded items. -/
   installed : Array LibraryInstalled := #[]
-  /-- The Library's folder (`""`: downloads are off, `IDEIL_LIBRARY=off`). -/
+  /-- The folder of the Library (`""`: downloads are off, `IDEIL_LIBRARY=off`). -/
   dir : String := ""
   /-- Why downloads are off when `dir` is `""`: `IDEIL_LIBRARY=off`, or no settings folder
   (`Project.Library.offWhy`). -/
   offWhy : String := "IDEIL_LIBRARY=off"
-  /-- IDEiL's Lean version (`4.36.0`), for **Update**'s tag. -/
+  /-- The Lean version of IDEiL (`4.36.0`), for the tag of **Update**. -/
   lean : String := ""
-  /-- Where the catalogue was read from (`""`: none was found). -/
+  /-- Where IDEiL read the catalog from (`""`: IDEiL found none). -/
   catalogue : String := ""
-  /-- The ids of the bundled books this build serves in Help: Documentation
-  (`Ideil.Project.Docs.servedBooks`): an `included` item's **Open** shows its page there. -/
+  /-- The ids of the bundled books that this build serves in Help: Documentation
+  (`Ideil.Project.Docs.servedBooks`). The **Open** of an `included` item shows its page there. -/
   books : Array String := #[]
 deriving Repr, BEq, Inhabited
 
 /-- A Library operation. -/
 inductive LibraryOp where
-  /-- **Get**: the pinned revision into a new folder. -/
+  /-- **Get**: fetches the revision that the catalog names into a new folder. -/
   | get
-  /-- **Update**: the toolchain's tag into a fresh folder that replaces the old one. -/
+  /-- **Update**: fetches the tag of the toolchain into a new folder that replaces the old one. -/
   | update
-  /-- **Remove**: the folder to the Trash. -/
+  /-- **Remove**: moves the folder to the Trash. -/
   | remove
 deriving Repr, BEq, DecidableEq, Inhabited
 
@@ -165,39 +172,39 @@ def doing : LibraryOp → String
 
 end LibraryOp
 
-/-- A running fetch: the item, the operation, git's phase and its percentage. -/
+/-- A fetch that runs: the item, the operation, the phase of git and its percentage. -/
 structure LibraryBusy where
-  /-- The item's id. -/
+  /-- The id of the item. -/
   id : String
   /-- What runs. -/
   op : LibraryOp
-  /-- Git's phase (`Receiving objects`; `""` before the first progress line). -/
+  /-- The phase of git (`Receiving objects`; `""` before the first progress line). -/
   phase : String := ""
-  /-- The phase's percentage. -/
+  /-- The percentage of the phase. -/
   pct : Nat := 0
 deriving Repr, BEq, Inhabited
 
-/-- The reducer's view of the Library. -/
+/-- The view of the Library that the reducer has. -/
 structure LibraryView where
-  /-- The shell's answer arrived (`AppJob.libraryScan`). -/
+  /-- The answer of the shell arrived (`AppJob.libraryScan`). -/
   loaded : Bool := false
   /-- What the shell found. -/
   scan : LibraryScan := {}
   /-- The fetch that runs (at most one). -/
   busy? : Option LibraryBusy := none
-  /-- The item and operation the open Library dialog (the licence, Update, Remove) is about. -/
+  /-- The item and operation that the open Library dialog (the license, Update, Remove) is about. -/
   pending? : Option (String × LibraryOp) := none
-  /-- The folder of a finished **Get** whose trust was asked for (`AppJob.checkTrust`); `""`:
-  none. Its answer opens the trust prompt for it. -/
+  /-- The folder of a finished **Get** whose trust IDEiL asked for (`AppJob.checkTrust`). `""`
+  means none. Its answer opens the trust prompt for it. -/
   trustAsk : String := ""
-  /-- The focused button: the item it belongs to and its index in the item's `Library.actions`
-  (another item selected: its first button). -/
+  /-- The focused button: the item that it belongs to and its index in the `Library.actions` of the
+  item (when a different item is selected: its first button). -/
   focusBtn? : Option (Nat × Nat) := none
-  /-- The first row shown, where the wheel left it, with the item selected then (`none`: follow
-  the selection). -/
+  /-- The first row shown, where the wheel left it, with the item selected then (`none`: follow the
+  selection). -/
   top? : Option (Nat × Nat) := none
-  /-- (GUI) The points of the first row shown that the wheel scrolled out above the page (below
-  the row's height), while `top?` is the page's first row (`Library.subShown`). -/
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the page (below the
+  height of the row), while `top?` is the first row of the page (`Library.subShown`). -/
   sub : Nat := 0
 deriving Repr, BEq, Inhabited
 
@@ -207,7 +214,7 @@ namespace LibraryView
 def installed? (v : LibraryView) (id : String) : Option LibraryInstalled :=
   v.scan.installed.find? (·.id == id)
 
-/-- The catalogue's item `id`. -/
+/-- The item `id` of the catalog. -/
 def item? (v : LibraryView) (id : String) : Option LibraryItem :=
   v.scan.items.find? (·.id == id)
 
@@ -218,26 +225,26 @@ end LibraryView
 
 namespace Catalogue
 
-/-- An id the Library accepts: non-empty, lower-case ASCII letters, digits and `-`, not starting
-with `-` or `.` (it names a folder). -/
+/-- An id that the Library accepts. It is not empty, has lower-case ASCII letters, digits and `-`,
+and does not start with `-` or `.` (it names a folder). -/
 def idOk (s : String) : Bool :=
   !s.isEmpty && !s.startsWith "-" &&
     s.all fun c => (c ≥ 'a' && c ≤ 'z') || (c ≥ '0' && c ≤ '9') || c == '-'
 
-/-- A ref git can be given as an argument: empty, or ASCII letters, digits, `.`, `_`, `/` and
-`-`, not starting with `-` (an option) and without `..`. -/
+/-- A ref that IDEiL can give to git as an argument. It is empty, or has ASCII letters, digits,
+`.`, `_`, `/` and `-`. It does not start with `-` (an option), and has no `..`. -/
 def refOk (s : String) : Bool :=
   !s.startsWith "-" && (s.splitOn "..").length == 1 &&
     s.all fun (c : Char) =>
       c.isAlphanum && c.toNat < 128 || c == '.' || c == '_' || c == '/' || c == '-'
 
-/-- A source the Library fetches from: an `https://` URL, or a `file://` one (the tests' local
-repositories), without spaces or control characters. -/
+/-- A source from which the Library fetches: an `https://` URL, or a `file://` URL (the local
+repositories of the tests), without spaces or control characters. -/
 def sourceOk (s : String) : Bool :=
   (s.startsWith "https://" || s.startsWith "file:///") && s.all fun (c : Char) => c.toNat > 0x20 &&
     c.toNat != 0x7f
 
-/-- A web page a link opens: `http://` or `https://`. -/
+/-- A web page that a link opens: `http://` or `https://`. -/
 def pageOk (s : String) : Bool :=
   (s.startsWith "https://" || s.startsWith "http://") && s.all fun (c : Char) => c.toNat > 0x20
 
@@ -261,8 +268,8 @@ def setField (it : LibraryItem) (key value : String) : Option LibraryItem :=
   | "needs" => some { it with needs := value }
   | _ => none
 
-/-- An item as the Library uses it, with what was wrong with it: a `get` item needs a stated
-licence, a source and refs git accepts, else it is a link; a link needs a web page. -/
+/-- An item as the Library uses it, with what was wrong with it. A `get` item needs a stated
+license, a source and refs that git accepts, else it is a link. A link needs a web page. -/
 def check (it : LibraryItem) : LibraryItem × Array String := Id.run do
   let mut errs : Array String := #[]
   let mut it := it
@@ -285,8 +292,8 @@ def check (it : LibraryItem) : LibraryItem × Array String := Id.run do
     it := { it with page := "" }
   return (it, errs)
 
-/-- The items of a catalogue's text, in order, and what was wrong (with line numbers): an item
-without a valid or unique id is dropped, an unknown key or value is reported and ignored. -/
+/-- The items of the text of a catalog, in order, and what was wrong (with line numbers). IDEiL
+removes an item without a valid or unique id. It reports and ignores an unknown key or value. -/
 def parse (text : String) : Array LibraryItem × Array String := Id.run do
   let ls := KeyValue.dropBom (KeyValue.lines text)
   let mut items : Array LibraryItem := #[]
@@ -323,8 +330,8 @@ def parse (text : String) : Array LibraryItem × Array String := Id.run do
     errs := errs ++ e
   return (out, errs)
 
-/-- **Update**'s tag of item `it` for IDEiL's Lean version `lean` (`{lean}` replaced); `none`
-when the item has no update tag or the result is not a ref git takes. -/
+/-- The tag of **Update** for item `it` for the Lean version `lean` of IDEiL (`{lean}` replaced).
+It is `none` when the item has no update tag, or the result is not a ref that git takes. -/
 def updateRef? (it : LibraryItem) (lean : String) : Option String :=
   if it.updateTag.isEmpty then none else
   let r := "".intercalate ((it.updateTag.splitOn "{lean}").intersperse lean)
@@ -334,7 +341,7 @@ end Catalogue
 
 namespace Progress
 
-/-- Git's percentage in `s` (`45% (450/1000)` → 45), the digits before the first `%`. -/
+/-- The percentage of git in `s` (`45% (450/1000)` → 45), the digits before the first `%`. -/
 def pctOf? (s : String) : Option Nat :=
   match s.splitOn "%" with
   | a :: _ :: _ =>
@@ -342,9 +349,9 @@ def pctOf? (s : String) : Option Nat :=
     if ds.isEmpty then none else (String.ofList ds).toNat?
   | _ => none
 
-/-- The last `<Phase>: <n>% (` line of a chunk of `git … --progress` output (lines end in `\r` or
-`\n`; a `remote: ` prefix is dropped): its phase (words of letters, starting with a capital) and
-percentage. -/
+/-- The last `<Phase>: <n>% (` line of a chunk of `git … --progress` output. Lines end in `\r` or
+`\n`, and a `remote: ` prefix is removed. It gives its phase (words of letters, which start with a
+capital) and its percentage. -/
 def parse (chunk : String) : Option (String × Nat) := Id.run do
   let lines := (chunk.splitOn "\n").flatMap (·.splitOn "\r")
   let mut out := none
@@ -363,7 +370,7 @@ def parse (chunk : String) : Option (String × Nat) := Id.run do
 
 end Progress
 
-/-- A size in bytes as the page shows it (`64 MB`, `512 KB`, `900 bytes`; decimal units, as
+/-- A size in bytes as the page shows it (`64 MB`, `512 KB`, `900 bytes`; decimal units, as in
 Finder). -/
 def Library.sizeText (b : Nat) : String :=
   if b ≥ 1000000000 then s!"{b / 1000000000}.{b / 100000000 % 10} GB"
