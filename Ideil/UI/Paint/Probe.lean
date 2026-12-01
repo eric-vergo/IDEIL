@@ -23,9 +23,9 @@ values for each channel (3, 15, …, 243). They are scrambled so that neighborin
 colors. In some channel, each code is more than 6 from each constant that the painters draw
 (`avoid`).
 
-The tab hover mix (`PxTabs.hoverBg`, `(6f + 94g + 50) / 100` for each channel) of two lattice values
-lands exactly on the lattice when all three channel differences are in {0, ±192, ±204}. Thus no two
-codes are different in that way (`aliases`).
+The tab hover mix is `PxTabs.hoverBg`, `(6f + 94g + 50) / 100` for each channel. The mix of two
+lattice values lands exactly on the lattice when all three channel differences are in {0, ±192,
+±204}. Thus no two codes are different in that way (`aliases`).
 
 **Sides.** The code that draws tests some colors for light or dark (`sideSites`). A code of a tested
 channel answers each test as the real value does (`answers`), through one of four variants for each
@@ -95,8 +95,8 @@ def SideSite.answer (s : SideSite) (c : Color) : Bool :=
 /-- The tested channels, in a fixed order (`variant`'s first index). -/
 def sideChannels : Array (ThemeSlot × Channel) := #[(.editor, .bg), (.tabActiveBg, .bg)]
 
-/-- The answers that color `c` gives to the two tests as a two-bit class (bit 0 `sum384`, bit 1
-`luma`), with the arms for non-`.rgb` values for a color that is not `.rgb`. -/
+/-- The answers that color `c` gives to the two tests, as a two-bit class (bit 0 `sum384`, bit 1
+`luma`). A color that is not `.rgb` takes the arms for non-`.rgb` values. -/
 def answers (c : Color) : Nat :=
   match c with
   | .rgb r g b =>
@@ -106,9 +106,15 @@ def answers (c : Color) : Nat :=
 
 /-! ## Codes -/
 
-/-- The constants that the painters and the GUI palette draw (`0xRRGGBB`): the file icon colors of
-Seti, the key caps, the validation colors, the colors of the built-in theme and the built-in words
-of the palette, black and white. No code is in 6 of a constant in each channel. -/
+/-- The constants that the painters and the GUI palette draw (`0xRRGGBB`):
+
+* the file icon colors of Seti;
+* the key caps;
+* the validation colors;
+* the colors of the built-in theme, and the built-in words of the palette;
+* black and white.
+
+No code is in 6 of a constant in each channel. -/
 def avoid : Array Nat :=
   #[0x000000, 0x0DBC79, 0x11A8CD, 0x181818, 0x1E1E1E, 0x202020, 0x23D18B, 0x2472C8, 0x252526,
     0x264F78, 0x282828, 0x29B8DB, 0x2D2D2D, 0x333333, 0x352A05, 0x373D29, 0x3794FF, 0x3A1D1D,
@@ -257,8 +263,8 @@ deriving Inhabited
 def stylesOf (sp : ThemeSpec) : Array Style :=
   if sp.isComplete then sp.styles.map (·.2) else ThemeSlot.all.map sp.get
 
-/-- Codes again the channels of `sp` for which `pick` holds (it sees the slot, the channel and the
-real value), and keeps all of the rest. Returns also the code book of the codes used. -/
+/-- Codes again the channels of `sp` for which `pick` holds, and keeps all of the rest. `pick` sees
+the slot, the channel and the real value. Returns also the code book of the codes used. -/
 def recode (sp : ThemeSpec) (pick : ThemeSlot → Channel → Color → Bool) :
     ThemeSpec × CodeBook := Id.run do
   let sts := stylesOf sp
@@ -314,8 +320,8 @@ private def flagsOf (st : Style) : UInt64 :=
   (if st.bold then 1 else 0) + (if st.underline then 2 else 0) + (if st.reverse then 4 else 0) +
     (if st.italic then 8 else 0)
 
-/-- What the two probes depend on in addition to the colors: the flags, the sides of the tested
-channels, the corner radius and the color depth. -/
+/-- What the two probes depend on, in addition to the colors. These are the flags, the sides of the
+tested channels, the corner radius and the color depth. -/
 private def baseKey (sp : ThemeSpec) (sts : Array Style) (caps : Ansi.Caps) : UInt64 := Id.run do
   let mut h : UInt64 :=
     mixHash (hash sp.radiusPx) (mixHash (hash caps.truecolor) (hash caps.colors))

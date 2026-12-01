@@ -195,8 +195,8 @@ def colorOps (scr : Screen) : Nat :=
 /-- A GUI frame shows the text cursor (the backend draws it in the cursor color of the palette). -/
 def showsCursor (scr : Screen) : Bool := scr.cursor.isSome || scr.cursorPt.isSome
 
-/-- The number of elements of a frame: two for each cell, one for each op with a color and, in a GUI
-frame, one for each decoration and one for the text cursor. -/
+/-- The number of elements of a frame: two for each cell and one for each op with a color. A GUI
+frame also has one for each decoration and one for the text cursor. -/
 def elemCount (scr : Screen) (gui : Bool) : Nat :=
   2 * scr.cols * scr.rows + colorOps scr +
     (if gui then scr.decos.size + (if showsCursor scr then 1 else 0) else 0)
@@ -324,10 +324,10 @@ def classify (x : Ctx) (v r : Color) (dflt alpha : Nat) (shadow : Bool) : Source
     | .bright n => if r == v then .termAnsi (8 + n % 8) else .derived .branch
     | .idx n => if r == v then .termAnsi n else .derived .branch
 
-/-- The owner of one element: the color `v` of the probe frame, `r` of the real frame, the palette
-default and if it is a shadow. A color that no code reached is a constant. Where the program in the
-terminal writes, it is the color of the program (`decodeOwners`). A computed color is its known
-site. -/
+/-- The owner of one element. The inputs are the color `v` of the probe frame, `r` of the real
+frame, the palette default, and if it is a shadow. A color that no code reached is a constant. Where
+the program in the terminal writes, it is the color of the program (`decodeOwners`). A computed
+color is its known site. -/
 def classifyOwner (x : Ctx) (v r : Color) (dflt : Nat) (shadow : Bool) : Owner :=
   if shadow then .site .shadow else
   let w := if x.gui then rgbPart (wordIn x.probePal v dflt) else
@@ -388,10 +388,10 @@ def decoColor : Deco → Color
   | .hline _ _ _ _ c _ | .vline _ _ _ _ c _ | .box _ _ _ _ c _ _ | .boxFill _ _ _ _ c _ => c
 
 /-- The tiles of a frame (6 numbers each), at their whole point. These are the tiles of the canvas
-(`Screen.tiles`) and the blocks that its chrome draws by `tile` operations (a view that shows a row
-in part). The one-row operations are left out. They draw the rows after a view from canvas rows
-whose grid cells are of a different row (`Screen.extra`), or a fixed row that the block already
-holds. -/
+(`Screen.tiles`), and the blocks that its chrome draws by `tile` operations. Such a block is a view
+that shows a row in part. The one-row operations are left out. They draw the rows after a view from
+canvas rows whose grid cells are of a different row (`Screen.extra`). Or they draw a fixed row that
+the block already holds. -/
 def frameTiles (scr : Screen) : Array Nat :=
   scr.tiles ++ scr.chrome.flatMap fun
     | .tile c r cs rs x y => if rs ≤ 1 then #[] else
@@ -593,8 +593,8 @@ def Ctx.of (realPal probePal : Array UInt32) (book : CodeBook) : Ctx :=
 
 /-- Decodes the value probe of one frame. Each element of `value` decodes through `vb` (in the GUI,
 after it is resolved with `probePal`). An element is accepted only if the value of that slot channel
-in the real theme, resolved with `realPal` as the backend resolves it, reproduces the element of
-`real` (substitution). Else it is `derived` (with its known site) or `fixed`.
+in the real theme reproduces the element of `real` (substitution). The value is resolved with
+`realPal`, as the backend resolves it. Else it is `derived` (with its known site) or `fixed`.
 
 Owners are pending. A GUI frame is resolved with the palettes. Give empty palettes for a terminal
 frame. -/
@@ -696,10 +696,10 @@ def diffBoxes (real nudged : Screen) (realPal nudgedPal : Array UInt32) (fr : Fr
 def SlotMap.atCell? (m : SlotMap) (col row : Nat) : Option Mark :=
   if col < m.cols && row < m.rows then some (m.cellMark (row * m.cols + col)) else none
 
-/-- What paints scene point (`x`, `y`), in this order: the topmost op over the cells there, then the
-cell, then the topmost op under the cells. The point is in the units of the map: points with tiles,
-else cells. An outline paints only its line (`OpMark.hits`), so the cells in the border of a card
-answer for themselves. -/
+/-- What paints scene point (`x`, `y`). In order, it is the topmost op over the cells there, then
+the cell, then the topmost op under the cells. The point is in the units of the map: points with
+tiles, else cells. An outline paints only its line (`OpMark.hits`), so the cells in the border of a
+card answer for themselves. -/
 def SlotMap.at? (m : SlotMap) (x y : Nat) : Option Mark := Id.run do
   let band := m.index.getD (y / 16) #[]
   let mut i := band.size

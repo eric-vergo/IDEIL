@@ -20,7 +20,7 @@ The unit is the unit of the caller: points in the GUI, cells in the terminal.
 **Not proportional** (the workbench grid of VS Code: the root row and the editor column). A new
 container size goes to the views in priority order, `High` first and `Low` last, each clamped to its
 limits. Thus, on a window resize, the editor (High) takes the full change. The side bar and the
-infoview (Low) keep their widths until the editor is at its minimum, and the left edge of the editor
+infoview (Low) keep their widths until the editor is at its minimum. The left edge of the editor
 does not move.
 
 **Proportional** (the editor-group grid of VS Code). Each view keeps the share of the container that
@@ -53,8 +53,8 @@ Each function is total and pure, written with folds over lists and structural re
   `SplitView.distributeViewSizes`, `SplitView.ofViews`, `SplitView.proportionalOf`.
 * `SplitView.fixedItem`, `SplitView.item`: a fixed view, and a view shown or hidden at a size.
 * `SplitView.Drag`, `SplitView.dragStart`, `SplitView.dragTo`, `SplitView.dragEnd`: a sash drag.
-* `SplitView.Part`: the workbench part table (activity bar fixed; side bar Low, 170, snap; editor
-  High, 220 × 70; infoview Low, 170; panel Normal, height 77; editor group 220).
+* `SplitView.Part`: the workbench part table. Activity bar fixed; side bar Low, 170, snap; editor
+  High, 220 × 70; infoview Low, 170; panel Normal, height 77; editor group 220.
 
 ## Implementation notes
 
@@ -193,9 +193,9 @@ def itemAt (items : List Item) (i : Nat) : Item := items.getD i default
 def setSize (items : List Item) (i s : Nat) : List Item :=
   items.set i { itemAt items i with size := s }
 
-/-- The snap state of a sash drag (Code-OSS `ISashDragSnapState`). It has the view that can snap,
-the delta at which the visibility of the view changes (`none` means +∞), and its size at the start
-of the drag. -/
+/-- The snap state of a sash drag (Code-OSS `ISashDragSnapState`). It has the view that can snap and
+the delta at which its visibility changes (`none` means +∞). It also has its size at the start of
+the drag. -/
 structure Snap where
   /-- The view's index. -/
   index : Nat
@@ -332,9 +332,9 @@ def share (w : Nat) (rest : Int) (total : Nat) : Int :=
 
 /-- Code-OSS `SplitView.layout`: lays out the views in a container of `size`.
 
-* Not proportional (or no proportions saved yet): the change from the previous size (or from the
-  content, when it went past the container) goes through `resizeCore` at the last sash, High views
-  first and Low views last.
+* Not proportional (or no proportions saved yet): the change from the previous size goes through
+  `resizeCore` at the last sash. High views are first and Low views last. When the content went past
+  the container, the change is from the content.
 * Proportional: each view with a saved proportion gets its share of what the others leave, clamped.
 
 Then `distributeEmptySpace` runs. -/
@@ -448,8 +448,9 @@ def firstSnapIndex (items : List Item) : List Nat → Bool → Option Nat
 def findFirstSnapIndex (items : List Item) (indexes : List Nat) : Option Nat :=
   (firstSnapIndex items indexes true).orElse fun _ => firstSnapIndex items indexes false
 
-/-- A sash drag that is in progress (Code-OSS `ISashDragState`). It has the sash after view `index`,
-the sizes at the start of the drag, the bounds of the delta, and the snap views on the two sides. -/
+/-- A sash drag that is in progress (Code-OSS `ISashDragState`). It has the sash after view `index`
+and the sizes at the start of the drag. It also has the bounds of the delta and the snap views on
+the two sides. -/
 structure Drag where
   /-- The sash is after this view. -/
   index : Nat

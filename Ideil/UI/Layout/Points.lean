@@ -30,10 +30,10 @@ past the window and are clipped at its edge, as in VS Code. A resize hides nothi
 bar hidden) occurs only on a sash drag far enough below its minimum.
 
 Each split view is built again from the sizes that the panes had (`Input`). Thus the layout is a
-pure function of the sizes of the state and a window size in points (`panes`), and it can be laid
-out for any rectangle. Because the High view has no bound, the new build gives exactly the split
-view that Code-OSS keeps between layouts. The editor part takes what the others leave, or it is at
-its minimum and the content goes past the window.
+pure function of the sizes of the state and a window size in points (`panes`). It can be laid out
+for any rectangle. Because the High view has no bound, the new build gives exactly the split view
+that Code-OSS keeps between layouts. The editor part takes what the others leave, or it is at its
+minimum and the content goes past the window.
 
 The cells follow (`cells`). The columns of a pane are those that fit in its points. For the side bar
 they are rounded, because it is drawn in points and has no tile. The remainder is a padding in the
@@ -76,9 +76,9 @@ inductive Split where
   | ratio (left right : Nat)
 deriving Repr, BEq, Inhabited
 
-/-- What the point layout is laid out from: the window in points, where the cards start and end
-vertically, and the size of each pane and if it is shown. The size of a hidden pane is the size that
-it comes back at. -/
+/-- What the point layout is laid out from: the window in points, and where the cards start and end
+vertically. It also has the size of each pane, and if it is shown. The size of a hidden pane is the
+size that it comes back at. -/
 structure Input where
   /-- The window's width. -/
   winW : Nat

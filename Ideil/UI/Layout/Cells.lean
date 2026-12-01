@@ -148,9 +148,10 @@ structure LayoutPrefs where
   without the setting hides it (`State.statusBarAtLaunch`). When it is hidden, its row goes to the
   panes above, and the message line takes the last row. -/
   statusBar : Bool := true
-  /-- The height of the OUTLINE section of the side bar in points, with its header, as its sash was
-  dragged (the pane size of VS Code, which the session stores). The value 0 means the automatic
-  height: one row for each symbol, at most half the side bar. It is kept when the section is folded.
+  /-- The height in points of the OUTLINE section of the side bar, with its header, as its sash was
+  dragged. This is the pane size of VS Code, which the session stores. The value 0 means the
+  automatic height: one row for each symbol, at most half the side bar. It is kept when the section
+  is folded.
   -/
   outlinePt : Nat := 0
   /-- The width of the right group of the split in points (with its border column), as last laid
@@ -222,7 +223,7 @@ structure Layout where
   the border that far from the right edge of the groups. -/
   splitPt : Nat := 0
   /-- The width of the editor part in points. This is the editor card from its left edge to the tile
-  of the infoview, or to its right edge without an infoview (0: no pixel chrome). -/
+  of the infoview, or to its right edge without an infoview. The value 0 means no pixel chrome. -/
   editorPt : Nat := 0
   /-- The editor card's height in points (0: no pixel chrome). -/
   editorHPt : Nat := 0
@@ -434,9 +435,9 @@ def cellRow (cols sideW edMin infoW : Nat) : Nat × Nat :=
   let inf := (SplitView.itemAt sv.items 2).size
   (cols - min cols (sideW + inf), inf)
 
-/-- The editor column of the terminal in rows: the editor (High, at least `edMin`) over the panel
-(Normal, at least 2) at `panelH` (0: hidden), laid out in `h` rows. Returns the height of the panel.
-The panel is hidden when fewer than 2 rows are left under the minimum of the editor. -/
+/-- The editor column of the terminal in rows, laid out in `h` rows. The editor (High, at least
+`edMin`) is over the panel (Normal, at least 2) at `panelH` (0: hidden). Returns the height of the
+panel. The panel is hidden when fewer than 2 rows are left under the minimum of the editor. -/
 def cellColumn (h edMin panelH : Nat) : Nat :=
   if panelH == 0 || h - min h edMin < 2 then 0 else
   let ed : SplitView.Item :=
@@ -521,8 +522,9 @@ def downBy (l : Layout) (n : Nat) : Layout :=
     breadcrumbs2 := opt l.breadcrumbs2
     splitBorder := opt l.splitBorder }
 
-/-- `l` (a layout of the rows under the top rows) below the command bar (`bar`: row 0) and the trust
-banner (`ban`: the row under it), each `cols` wide. Each rectangle of `l` is that many rows lower.
+/-- `l` (a layout of the rows under the top rows) below the command bar and the trust banner, each
+`cols` wide. `bar` is row 0, and `ban` is the row under it. Each rectangle of `l` is that many rows
+lower.
 -/
 def belowTop (l : Layout) (cols : Nat) (bar ban : Bool) : Layout :=
   let top := (if bar then 1 else 0) + (if ban then 1 else 0)
@@ -587,14 +589,14 @@ def hit (l : Layout) (col row : Nat) (wide : Bool := false) : Option Region :=
   else if l.text2.contains col row then some .text2
   else none
 
-/-- The top edge of the cards in points. It is under the title row when `titled` is true (the
-command bar is shown, or the unified title bar has the traffic lights on it). Else it is the margin
+/-- The top edge of the cards in points. It is under the title row when `titled` is true. Then the
+command bar is shown, or the unified title bar has the traffic lights on it. Else it is the margin
 of the window. It is also under the trust banner when `banner` is true. -/
 def cardsTop (titled banner : Bool) : Nat :=
   (if titled then VsM.titleH else VsM.gap) + (if banner then VsM.bannerH else 0)
 
-/-- The top of the status area in a window `winH` high: `VsM.statusAreaH` over the bottom, or the
-bottom itself when the status bar is hidden (`status = false`). -/
+/-- The top of the status area in a window `winH` high: `VsM.statusAreaH` over the bottom. When the
+status bar is hidden (`status = false`), it is the bottom itself. -/
 def statusTopOf (winH : Nat) (status : Bool := true) : Nat :=
   if status then winH - min winH VsM.statusAreaH else winH
 
@@ -728,8 +730,9 @@ def hitPt (l : Layout) (x y : Nat) (wide : Bool := true) : Option Region :=
       | some (c, r) => l.hit c r wide
       | none => none
 
-/-- The rows of the side bar in the composed layout: under its 35-point title, as many 22-point rows
-(the list rows of VS Code) as its card holds. The sidebar rectangle of the reducer is cut to them.
+/-- The rows of the side bar in the composed layout. Under its 35-point title, there are as many
+22-point rows (the list rows of VS Code) as its card holds. The sidebar rectangle of the reducer is
+cut to them.
 -/
 def sidebarRowsPx (l : Layout) (g : PxGeom) : Nat :=
   let top := cardsTop (!l.commandBar.isEmpty || g.titleInset > 0) (!l.banner.isEmpty)
@@ -829,10 +832,15 @@ inductive ScrollPane
   | editor2
 deriving Repr, BEq, Inhabited
 
-/-- The 1-cell tracks at the right edge of the text of the editor, the tree (the column left of the
-border of the sidebar), the body of the infoview and the body of the panel. The empty panes are left
-out. `State.scrollTracks` trims the track of the tree above the OUTLINE section, and the track of
-the panel under its button row. -/
+/-- The 1-cell tracks at the right edge of these parts:
+
+* the text of the editor;
+* the tree (the column left of the border of the sidebar);
+* the body of the infoview;
+* the body of the panel.
+
+The empty panes are left out. `State.scrollTracks` trims the track of the tree above the OUTLINE
+section, and the track of the panel under its button row. -/
 def scrollbars (l : Layout) : Array (ScrollPane × Rect) := Id.run do
   let mut out := #[]
   if !l.text.isEmpty && l.text.w ≥ 2 then

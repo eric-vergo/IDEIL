@@ -30,8 +30,11 @@ length here is in whole points. The DPI scale is a percentage (200 on a Retina s
 
 namespace Ideil.UI
 
-/-- What the GUI shell measures in each frame: the window in points, the editor cell in hundredths
-of a point (Menlo 12: about 722 × 1800), and the DPI scale (percent). -/
+/-- What the GUI shell measures in each frame:
+
+* the window in points;
+* the editor cell in hundredths of a point (Menlo 12: about 722 × 1800);
+* the DPI scale (percent). -/
 structure PxGeom where
   /-- The window's width in points. -/
   winW : Nat
@@ -54,8 +57,8 @@ structure PxGeom where
   /-- The em of the editor font in points (Menlo 12, and zoom changes it). The code of the pixel
   popups is drawn in it (`ChromeOp.text` with `PxHover.mono`). -/
   fontPt : Nat := 12
-  /-- The text baseline of the editor row below the top of the cell, in hundredths of a point (where
-  the baseline of an inline formula goes). The value 0 means unknown: the backend then estimates
+  /-- The text baseline of the editor row below the top of the cell, in hundredths of a point. The
+  baseline of an inline formula goes there. The value 0 means unknown: the backend then estimates
   half the cell plus 0.35 em. -/
   monoBase : Nat := 0
 deriving Repr, BEq, Inhabited

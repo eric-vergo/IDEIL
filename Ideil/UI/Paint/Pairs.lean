@@ -125,8 +125,8 @@ def colorRgb? (pal : Array UInt32) (term? : Option (Array UInt32)) (c : Color) (
   | .bright n => termRgb? term? (10 + n % 8)
   | .default => termRgb? term? (if dflt == ThemePalette.defaultFg then 0 else 1)
 
-/-- The color that a paint has under the spec `sp` (its styles in the order of `ThemeSlot.all`,
-`sts`) and the palette `pal` (empty in the terminal):
+/-- The color that a paint has under the spec `sp` and the palette `pal` (empty in the terminal).
+`sts` is the styles of the spec in the order of `ThemeSlot.all`. The color is one of these:
 
 * a slot: its current value;
 * the default or ANSI entry of the palette;

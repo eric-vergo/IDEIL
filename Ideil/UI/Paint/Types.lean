@@ -136,8 +136,9 @@ def KnownSite.label : KnownSite → String
 inductive Source
   /-- The verbatim value of a slot channel. Substitution confirmed it. -/
   | slot (k : ThemeSlot) (ch : Channel)
-  /-- GUI: a `.default` that the backend palette draws as the default of the editor (the channel of
-  `editor.text`, or `chrome.borderLine` for a decoration line), when that slot is also `.default`.
+  /-- GUI: a `.default` that the backend palette draws as the default of the editor, when that slot
+  is also `.default`. The default is the channel of `editor.text`, or `chrome.borderLine` for a
+  decoration line.
   -/
   | viaDefault (k : ThemeSlot) (ch : Channel)
   /-- GUI: palette entry `n` (0–15), drawn through the `terminal.ansi*` slot `n`. -/
@@ -231,9 +232,9 @@ structure Mark where
   role : Role
 deriving BEq, Repr, Inhabited
 
-/-- A drawn op or decoration. It has its box, its role, if it is drawn over the cells, the element
-of its color and the element of the surface under it (its own element for a fill). Elements are
-positions in the element order of the frame (`SlotMap.paints`). -/
+/-- A drawn op or decoration. It has its box, its role, and if it is drawn over the cells. It also
+has the element of its color, and the element of the surface under it (its own element for a fill).
+Elements are positions in the element order of the frame (`SlotMap.paints`). -/
 structure OpMark where
   /-- Where it paints (clipped), in the map's units. -/
   box : Box
@@ -243,9 +244,9 @@ structure OpMark where
   over : Bool
   /-- The element of its color. -/
   elem : Nat
-  /-- The element of the surface under it: the topmost earlier rect of the same pass under its
-  center, else the background of the cell there, else the under-tile rect (its own element for a
-  fill). -/
+  /-- The element of the surface under it (its own element for a fill). This is the topmost earlier
+  rect of the same pass under its center. Else it is the background of the cell there, else the
+  under-tile rect. -/
   bgElem : Nat
   /-- For an outline (a stroke), the thickness of its line. It paints only that far in from the
   edges of its box. The value is 0 for all other ops, which paint their full box. -/
