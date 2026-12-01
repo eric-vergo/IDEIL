@@ -23,10 +23,9 @@ rows as VS Code does:
   * a full match gets two.
 * `Query`, `query`: the query prepared as the `prepareQuery` of VS Code does it. It removes
   spaces, quotes, `*` and `…`, and splits the query at spaces into pieces.
-* `symbolScore? q name detail`: the score of a row in the picker, as `doGetSymbolPicks`
-  calculates it. It is the full query against the name. Else, for a query of more than one piece,
-  it is the first piece against the name plus the others against the detail of the row (its
-  file).
+* `symbolScore? q name detail`: the score of a row in the picker, as `doGetSymbolPicks` calculates
+  it. It is the full query against the name. Else, for a query of more than one piece, it is the
+  first piece against the name plus the others against the detail (its file).
 * `serverQuery q`: what VS Code asks the language server for. It is the first piece of a query of
   more than one piece, else the query as typed.
 
@@ -54,7 +53,7 @@ namespace Ideil.UI.FuzzyScore
 /-- The longest pattern and word of VS Code. Characters after the first 128 are not scored. -/
 def maxLen : Nat := 128
 
-/-- The separators of VS Code (`isSeparatorAtPos`). -/
+/-- True if `c` is a separator of VS Code (`isSeparatorAtPos`). -/
 def isSepChar (c : Char) : Bool :=
   "_-. /\\'\":$<>()[]{}".contains c
 
@@ -68,14 +67,14 @@ structure Word where
 
 namespace Word
 
-/-- An upper-case character at `i` (`isUpperCaseAtPos`). -/
+/-- True if the character at `i` is upper case (`isUpperCaseAtPos`). -/
 def upper (w : Word) (i : Int) : Bool :=
   i ≥ 0 && i.toNat < w.cs.size && w.cs[i.toNat]! != w.low[i.toNat]!
 
-/-- A separator at `i` (`isSeparatorAtPos`). -/
+/-- True if the character at `i` is a separator (`isSeparatorAtPos`). -/
 def sep (w : Word) (i : Int) : Bool := i ≥ 0 && i.toNat < w.low.size && isSepChar w.low[i.toNat]!
 
-/-- A space or a tab at `i` (`isWhitespaceAtPos`). -/
+/-- True if the character at `i` is a space or a tab (`isWhitespaceAtPos`). -/
 def space (w : Word) (i : Int) : Bool :=
   i ≥ 0 && i.toNat < w.low.size && (w.low[i.toNat]! == ' ' || w.low[i.toNat]! == '\t')
 
@@ -245,7 +244,7 @@ def maxQueryLen : Nat := 8 * maxLen
 
 /-- A workspace-symbol query prepared one time for all the rows that it ranks (`symbolQuery`). -/
 structure SymbolQuery where
-  /-- Nothing typed. -/
+  /-- True if nothing is typed. -/
   empty : Bool
   /-- The full query (at most `maxQueryLen` characters). -/
   whole : Query
@@ -264,9 +263,9 @@ def symbolQuery (q : String) : SymbolQuery :=
     rest := query (" ".intercalate (pq.pieces.extract 1 pq.pieces.size |>.map (·.1)).toList) }
 
 /-- The score of a workspace symbol named `name` whose row shows `detail` (its file), for the
-prepared query `sq`, as the picker of VS Code calculates it (see the module docstring). `none`
-means that the row is not shown. The empty query shows each row that the server answered, with no
-score (`some 0`). -/
+prepared query `sq`. The picker of VS Code calculates it in the same way (see the module docstring).
+`none` means that the row is not shown. The empty query shows each row that the server answered,
+with no score (`some 0`). -/
 def symbolScoreIn? (sq : SymbolQuery) (name detail : String) : Option Int :=
   if sq.empty then some 0 else
   match sq.first? with

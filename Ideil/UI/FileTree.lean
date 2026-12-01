@@ -46,9 +46,9 @@ structure TreeNode where
   name : String
   /-- The absolute path. -/
   path : System.FilePath
-  /-- A directory. -/
+  /-- True if the row is a directory. -/
   isDir : Bool
-  /-- A directory whose children are shown. -/
+  /-- True if the row is a directory whose children are shown. -/
   expanded : Bool := false
   /-- `none`: not listed yet. -/
   children : Option (Array TreeNode) := none
@@ -67,7 +67,8 @@ def TreeRow.path (r : TreeRow) : System.FilePath := r.node.path
 
 /-- The file tree of the sidebar. -/
 structure FileTree where
-  /-- The workspace root, else the directory of the first file (absolute; `""`: no tree yet). -/
+  /-- The workspace root, else the directory of the first file (an absolute path). It is `""` when
+  there is no tree yet. -/
   root : System.FilePath := ""
   /-- The working directory of the shell. IDEiL resolves relative document paths against it. -/
   cwd : System.FilePath := ""
@@ -103,15 +104,16 @@ image tabs. -/
 def hiddenSuffixes : List String :=
   [".ideil-recover", ".olean", ".ilean", ".o", ".icns"]
 
-/-- A file name that the tree and quick open skip (`ignored`, or a `hiddenSuffixes` file). -/
+/-- True if the tree and quick open skip a file of this name (`ignored`, or a `hiddenSuffixes`
+file). -/
 def hiddenFile (name : String) : Bool :=
   let l := name.map Char.toLower
   ignored.contains name || hiddenSuffixes.any (l.endsWith ·)
 
 private def lower (s : String) : String := s.map Char.toLower
 
-/-- `p` (absolute) is outside the workspace `root`, or below a `.lake` directory in it. These are
-library sources and the files of other projects, which IDEiL opens read-only
+/-- True if `p` (absolute) is outside the workspace `root`, or below a `.lake` directory in it. Such
+paths are library sources and the files of other projects, which IDEiL opens read-only
 (`EngineBridge.readOnlyTarget`, `State.setWorkspace`). This is a plain path test. -/
 def readOnlyUnder (root p : System.FilePath) : Bool :=
   let r := root.toString
@@ -142,7 +144,7 @@ partial def rowsOf (n : TreeNode) (d : Nat) (acc : Array TreeRow) : Array TreeRo
     (n.children.getD #[]).foldl (fun acc c => rowsOf c (d + 1) acc) acc
   else acc
 
-/-- The visible rows (`rowsOf` from the root; none without a root). -/
+/-- The visible rows (`rowsOf` from the root). There are none without a root. -/
 def rows (t : FileTree) : Array TreeRow :=
   if t.root.toString.isEmpty then #[] else rowsOf t.rootNode 0 #[]
 
@@ -303,7 +305,7 @@ def nextStartingWith (t : FileTree) (c : Char) : Option Nat := Id.run do
     if (rs[i]!.node.name.toList.head?.map Char.toLower) == some c then return some i
   return none
 
-/-- The button of the empty sidebar (no folder open; a press runs Open Folder…). -/
+/-- The button of the empty sidebar (no folder is open). A press runs Open Folder…. -/
 def openFolderButton : String := "[Open Folder…]"
 
 /-- Draws into the sidebar rect: the rows, then the border column on the right. `dirty` and

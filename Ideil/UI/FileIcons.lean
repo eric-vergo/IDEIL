@@ -193,8 +193,8 @@ def folderByName : Array (String × FileIcon) :=
 /-- `s` with ASCII letters in lower case. -/
 def lower (s : String) : String := s.map Char.toLower
 
-/-- The extension of a file name in lower case: the text after the last dot, when the dot is not
-the first or the last character. It is `""` when there is none, as for `.gitignore` and
+/-- The extension of a file name in lower case. It is the text after the last dot, when the dot is
+not the first or the last character. It is `""` when there is none, as for `.gitignore` and
 `Makefile`. -/
 def extension (name : String) : String :=
   match (name.splitOn ".").reverse with
@@ -227,7 +227,8 @@ def ofName (name : String) (isDir : Bool := false) (open_ : Bool := false)
       | some .lean => some (if inBlueprint then .verso else .lean)
       | r => r
 
-/-- A path (`/`-separated) has a folder named `blueprint` (any case) above its last component. -/
+/-- True if a path (`/`-separated) has a folder named `blueprint` (any case) above its last
+component. -/
 def underBlueprint (path : String) : Bool :=
   ((path.splitOn "/").dropLast).any (lower · == "blueprint")
 

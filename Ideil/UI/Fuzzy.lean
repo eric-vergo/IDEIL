@@ -11,8 +11,8 @@ it. Each query character must occur in the candidate in order. The score has the
 
 * points for each matched character;
 * a bonus for each character that immediately follows the previous match (runs);
-* a bonus for matches at a word start (position 0, after a character that is not alphanumeric, or
-  a change from lower case to upper case).
+* a bonus for matches at a word start. A word starts at position 0, after a character that is not
+  alphanumeric, or at a change from lower case to upper case.
 
 The function tries each start position of the first character, and matches the rest greedily. The
 best score wins. The caller breaks ties with the shorter candidate (`Fuzzy.rank`).
