@@ -22,7 +22,7 @@ shortTitle := "UI.State.Layout"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing], {ref "arch-ui-views"}[Layout and Cell Views]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.State.Layout"}[The editor's scroll position]:
+*Proved properties:* {ref "proved-IdeilProofs.UI.State.Layout"}[The scroll position of the editor]:
 `scrollByPt_normal`
 
 {apiModule Ideil.UI.State.Layout}

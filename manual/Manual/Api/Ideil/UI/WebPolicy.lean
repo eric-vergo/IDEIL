@@ -22,7 +22,7 @@ shortTitle := "UI.WebPolicy"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-gui-native"}[Web Tabs and Native Integration]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.WebPolicy"}[The web tabs' gate]:
+*Proved properties:* {ref "proved-IdeilProofs.UI.WebPolicy"}[The gate of the web tabs]:
 `admit_allow_recent`, `admit_opens_bounded`, `admit_uses_press`, `allows_elsewhere`,
 `allows_scratch_book`, `bounded_empty`, `bounded_press`, `decodePart_safe`, `of_book`,
 `under?_eq_some`

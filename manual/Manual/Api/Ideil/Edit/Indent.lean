@@ -21,7 +21,7 @@ shortTitle := "Edit.Indent"
 
 *Layer:* {ref "api-layer-edit"}[Edit] · *Architecture:* {ref "arch-edit"}[Editing Operations]
 
-*Proved properties:* {ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]:
+*Proved properties:* {ref "proved-IdeilProofs.Edit.Indent"}[Enter and Backspace in the editor]:
 `backspace_def`, `cur_insertNewline`, `insertChar_backspace`, `insertNewline_backspace`,
 `insertNewline_def`, `insertNewline_eq`, `lineCount_insertNewline`, `newlineIndent_def`,
 `opensBlock_def`, `sliceOpensBlock_eq`, `valid_backspace`, `valid_insertNewline`

@@ -22,7 +22,7 @@ shortTitle := "UI.ThemeRecipe"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-ui-themes"}[Themes]
 
 *Proved properties:*
-{ref "proved-IdeilProofs.UI.ThemeRecipe"}[The theme designer's Fix and the recipe's seeds]:
+{ref "proved-IdeilProofs.UI.ThemeRecipe"}[The Fix command of the theme designer]:
 `fixJointOn_fixed`, `fixJointOn_keeps_pins`, `fixJointOn_pinned`, `fixOn_fixed`, `fixOn_keeps_pins`,
 `fixOn_pinned`, `setInk_override_of_ne`, `setInk_override_self`, `setInk_rest`
 

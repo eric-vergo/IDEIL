@@ -21,10 +21,10 @@ shortTitle := "Core.Text"
 
 *Layer:* {ref "api-layer-core"}[Core] · *Architecture:* {ref "arch-core"}[The Text Core]
 
-*Proved properties:* {ref "proved-IdeilProofs.Core.Text"}[Cutting a line at a column]: `dropCol_eq`,
-`posOfColWith_none_splits`, `posOfCol_eq`, `posOfCol_hint`, `posOfCol_splits`, `splitAtCol_eq`,
-`takeCol_eq`, `window_eq_of_not_ascii`, `window_hint`;
-{ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]: `cur_insertNewline`,
+*Proved properties:* {ref "proved-IdeilProofs.Core.Text"}[The cut of a line at a column]:
+`dropCol_eq`, `posOfColWith_none_splits`, `posOfCol_eq`, `posOfCol_hint`, `posOfCol_splits`,
+`splitAtCol_eq`, `takeCol_eq`, `window_eq_of_not_ascii`, `window_hint`;
+{ref "proved-IdeilProofs.Edit.Indent"}[Enter and Backspace in the editor]: `cur_insertNewline`,
 `insertNewline_backspace`, `insertNewline_def`, `insertNewline_eq`, `newlineIndent_def`
 
 {apiModule Ideil.Core.Text}

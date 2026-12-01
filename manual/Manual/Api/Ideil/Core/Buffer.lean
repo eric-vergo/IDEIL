@@ -29,10 +29,10 @@ shortTitle := "Core.Buffer"
 `valid_delete`, `valid_deleteRange`, `valid_insertChar`, `valid_insertInline`, `valid_insertText`,
 `valid_move`, `valid_ofString`, `valid_setCursor`;
 {ref "proved-IdeilProofs.Core.Undo"}[The undo history]: `redo_undo`, `undo_recordGrouped`;
-{ref "proved-IdeilProofs.Edit.Indent"}[The editor's Enter and Backspace]: `backspace_def`,
+{ref "proved-IdeilProofs.Edit.Indent"}[Enter and Backspace in the editor]: `backspace_def`,
 `cur_insertNewline`, `insertChar_backspace`, `insertNewline_backspace`, `insertNewline_def`,
 `insertNewline_eq`, `lineCount_insertNewline`, `newlineIndent_def`;
-{ref "proved-IdeilProofs.UI.State.Layout"}[The editor's scroll position]: `scrollByPt_normal`
+{ref "proved-IdeilProofs.UI.State.Layout"}[The scroll position of the editor]: `scrollByPt_normal`
 
 {apiModule Ideil.Core.Buffer}
 

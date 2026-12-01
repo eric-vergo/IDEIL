@@ -22,7 +22,7 @@ shortTitle := "UI.SmoothScroll"
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:*
 {ref "arch-ui-chrome"}[Pixel Chrome and Hit Testing]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.SmoothScroll"}[Smooth scrolling's ease]:
+*Proved properties:* {ref "proved-IdeilProofs.UI.SmoothScroll"}[The ease of smooth scroll]:
 `pos_done`, `pos_start`
 
 {apiModule Ideil.UI.SmoothScroll}

@@ -21,7 +21,7 @@ shortTitle := "UI.Wheel"
 
 *Layer:* {ref "api-layer-ui"}[UI] · *Architecture:* {ref "arch-gui"}[The GUI Shell]
 
-*Proved properties:* {ref "proved-IdeilProofs.UI.Wheel"}[The wheel's distance]:
+*Proved properties:* {ref "proved-IdeilProofs.UI.Wheel"}[The distance of the wheel]:
 `advance_remainder_lt`, `advance_total`, `distance_notch`, `take_total`, `wheelRun_total`
 
 {apiModule Ideil.UI.Wheel}
