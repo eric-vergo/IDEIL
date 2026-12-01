@@ -181,7 +181,7 @@ def library : Shot where
   dark := shot_targets% "library-dark"
   marks := #[
     ⟨"tab:Library", "The Library opens in a tab of its own."⟩,
-    ⟨"library:mil:Get", "Get downloads a book into IDEiL's own folder, after its licence."⟩,
+    ⟨"library:mil:Get", "Get downloads a book into IDEiL's own folder, after its license."⟩,
     ⟨"library:tpil:Open_in_Browser", "Books IDEiL does not download open in the browser."⟩,
     ⟨"library:reference:Website", "Website opens a book's own site in the browser."⟩]
 
@@ -267,8 +267,8 @@ def themeDesigner : Shot where
     ⟨"tab:Color_Theme", "The designer opens in a tab."⟩,
     ⟨"theme.button:Save", "Save writes the theme; Undo, Redo and Cancel beside it."⟩,
     ⟨"theme.mode:dark", "Edit the dark or the light variant."⟩,
-    ⟨"theme.contrast", "Contrast: the pairs of colours that are too close."⟩,
-    ⟨"theme.filter", "Filter the colours by name."⟩]
+    ⟨"theme.contrast", "Contrast: the pairs of colors that are too close."⟩,
+    ⟨"theme.filter", "Filter the colors by name."⟩]
 
 /-- A blueprint in its tab. -/
 @[figure]

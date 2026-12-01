@@ -477,19 +477,30 @@ tag := "non-lean-surface"
 %%%
 
 """
-CHAPTER_INTRO = """IDEiL is written in Lean wherever Lean can do the job. What is left is small and kept small on
-purpose: C and Objective-C files where Lean has no binding to an operating-system interface (raw
-terminal mode, a few system calls, AppKit menus and windows, WebKit views, the raylib graphics
-library), shell and Python scripts that build, bundle and test the program, the JavaScript of the
-terminal test harness, and data: third-party fonts, scripts and colours, images, test fixtures.
+CHAPTER_INTRO = """IDEiL is written in Lean wherever Lean can do the job. The remaining part is small, and is kept
+small on purpose. It has these parts:
 
-Every such file is listed below, one entry per file or per tree of data, with what it is for, why
-it is not Lean, its licence and, for code, the functions it defines at top level. IDEiL's own files
-start with the Apache 2.0 header and a comment saying what they are for, and every function in them
-has a comment. Every C and Objective-C file stays under a hundred lines. A gate in the test suite
-(`scripts/purity-check.sh`) fails when a tracked file is missing from the list, when a file lacks
-its header or a function its comment, when a listed function does not exist, or when a C file grows
-past the limit. The third-party notices are in `docs/THIRD-PARTY.md` and in the app's About panel.
+* C and Objective-C files, where Lean has no binding to an interface of the operating system: raw
+  terminal mode, a few system calls, AppKit menus and windows, WebKit views, and the raylib
+  graphics library
+* shell and Python scripts that build, bundle and test the program
+* the JavaScript of the terminal test harness
+* data: third-party fonts, scripts and colors, images, and test fixtures.
+
+The list below has each such file, with one entry for each file or for each tree of data. Each
+entry tells what the file is for, why it is not Lean, and its license. For code, it also gives the
+functions that the file defines at top level. The own files of IDEiL start with the Apache 2.0
+header and a comment that tells what they are for. Each function in them has a comment. Each C and
+Objective-C file has fewer than a hundred lines.
+
+A gate in the test suite (`scripts/purity-check.sh`) fails in these cases:
+
+* A tracked file is missing from the list.
+* A file does not have its header, or a function does not have its comment.
+* A listed function does not exist.
+* A C file grows past the limit.
+
+The third-party notices are in `docs/THIRD-PARTY.md` and in the About panel of the app.
 """
 
 
@@ -535,7 +546,7 @@ def chapter_text():
             if cells[0] != g:
                 continue
             _, purpose, why, lic, fns = cells
-            body = f"{purpose} Why not Lean: {why} Licence: {lic}."
+            body = f"{purpose} Why not Lean: {why} License: {lic}."
             names = listed_names(fns)
             if names:
                 body += " Defines " + ", ".join(f"`{n}`" for n in names) + "."

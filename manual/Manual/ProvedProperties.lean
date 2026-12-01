@@ -55,50 +55,61 @@ open IdeilManual
 tag := "proved-properties"
 %%%
 
-IDEiL carries theorems about its own code: properties of its definitions, stated and proved
-in Lean about those definitions as IDEiL's source defines them. The reach gate checks each
-statement against what the shipped programs run (`lake exe ideil-reach check`): almost every one
-is about definitions a shipped program runs; those about a definition only the tests run (the
-plain buffer's newline, which the editor's Enter does not run, and two split-view operations) are
-named in `LeanTests/Reach/Allow.lean` with why, and a few are lemmas about Lean's own string and
-list operations that IDEiL's code uses. They live in a separate
-Lake package, `proofs/`, which requires IDEiL and which IDEiL never imports, so the app is built
-without them; IDEiL's own modules hold no theorems. This chapter lists all 191 public theorems,
-in 36 groups; the lemmas the proofs share (`IdeilProofs.Support`) and private lemmas are
-checked the same way and not listed.
+IDEiL has theorems about its own code. They are properties of its definitions, stated and
+proved in Lean about those definitions as the source of IDEiL defines them. The reach gate
+(`lake exe ideil-reach check`) checks each statement against what the shipped programs run:
 
-A theorem covers what its statement says about the definition's logical value. The app runs
-that definition compiled, and core Lean's library is partly replaced in compiled code by native
-implementations, which are trusted here; no theorem is about an IDEiL definition that compiled
-code replaces (`implemented_by`, `extern`, `csimp`), and the gate refuses one that is. Code in C
-is stated as a Lean model of the C expression, and code that reads the disk or serves requests
-over a model of the disk or of the server's state, as each group says.
+* Almost each theorem is about definitions that a shipped program runs.
+* Some theorems are about a definition that only the tests run. These are the newline of the
+  plain buffer, which the Enter key of the editor does not run, and two split-view operations.
+  `LeanTests/Reach/Allow.lean` names them, with the reason.
+* A few theorems are lemmas about the string and list operations of Lean itself that the code of
+  IDEiL uses.
 
-In plain words: where IDEiL's code calls Lean's own string and array operations, a theorem is
-about Lean's definitions of them, and the running app uses the runtime's C implementations of the
-same operations instead. The theorems about cutting a line at a column (`Text.splitAtCol`) and
-about `String.extract`, for example, are about Lean's model of those operations, not the C code
-that runs. That the two agree is Lean's promise, not a theorem here; the check on the real path is
-the differential editor test (`LeanTests/EditDiff.lean`), which drives the editor through the
-compiled operations and compares every step with a list-of-characters model.
+The theorems are in a separate Lake package, `proofs/`. This package requires IDEiL, and IDEiL
+never imports it. Thus the build of the app does not include them, and the modules of IDEiL itself
+hold no theorems. This chapter lists all 191 public theorems, in 36 groups. The lemmas that
+the proofs share (`IdeilProofs.Support`) and private lemmas are checked in the same way, but are
+not listed.
 
-The `proofs` stage of IDEiL's test gate (`scripts/proofs-check.sh`) checks them on every run. The
-package is built with warnings as errors, and every declaration of the built modules is exported
-with everything it uses and checked by con-leche, the second checker of IDEiL's editor, in a
-process of its own, so no proof stands on the word of the process that elaborated it alone. The
-axioms of every declaration are read from the built environment, as `#print axioms` reads them,
-and compared with an allow-list of Lean's three standard axioms: `propext`, `Classical.choice`
-and `Quot.sound`; a `sorry` (which rests on the axiom `sorryAx`), an axiom declared in the
-package and a proof by `native_decide` (which declares an axiom trusting the compiled code that
-evaluated the statement) all fail there. The sources are scanned too, examples included:
-`sorry`, `native_decide`, `bv_decide`, the options that hide a `sorry` or skip the kernel and
-metaprograms that add declarations fail the stage, as does a theorem without a docstring.
+A theorem covers what its statement says about the logical value of the definition. The app runs
+that definition compiled. In compiled code, native implementations replace parts of the library of
+core Lean, and IDEiL trusts these implementations here. No theorem is about a definition of IDEiL
+that compiled code replaces (`implemented_by`, `extern`, `csimp`), and the gate refuses such a
+theorem. For code in C, the statement is about a Lean model of the C expression. For code that
+reads the disk or serves requests, the statement is about a model of the disk or of the state of
+the server, as each group says.
 
-Each entry shows the theorem's statement, which is what it proves, and its docstring, written to
-say the same in words and where the property stops; where the two differ, the statement is what
-the kernel checked. *About* links the API pages of the modules whose
-definitions the statement mentions; those pages link back here. The chapter is generated from the
-package (`bash scripts/proofs-check.sh --update`); new pure code is written so that properties
+In plain words: where the code of IDEiL calls the string and array operations of Lean itself, a
+theorem is about the definitions of Lean for them. The running app uses the C implementations of
+the same operations in the runtime instead. For example, the theorems about the cut of a line at a
+column (`Text.splitAtCol`) and about `String.extract` are about the model of Lean for those
+operations, not about the C code that runs. That the two agree is a promise of Lean, not a theorem
+here. The check on the real path is the differential editor test (`LeanTests/EditDiff.lean`). This
+test runs the editor through the compiled operations and compares each step with a model that uses
+lists of characters.
+
+The `proofs` stage of the test gate of IDEiL (`scripts/proofs-check.sh`) checks the theorems on
+each run:
+
+* The package is built with warnings as errors.
+* Each declaration of the built modules is exported with all that it uses. Then con-leche, the
+  second checker of the editor of IDEiL, checks it in its own process. Thus no proof stands only on
+  the word of the process that elaborated it.
+* The axioms of each declaration are read from the built environment, as `#print axioms` reads
+  them. They are compared with an allow-list of the three standard axioms of Lean: `propext`,
+  `Classical.choice` and `Quot.sound`. Thus each of these fails there: a `sorry` (which rests on
+  the axiom `sorryAx`), an axiom declared in the package, and a proof by `native_decide` (which
+  declares an axiom that trusts the compiled code that evaluated the statement).
+* The sources are also scanned, examples included. The stage fails on `sorry`, `native_decide`,
+  `bv_decide`, the options that hide a `sorry` or skip the kernel, and metaprograms that add
+  declarations. It also fails on a theorem without a docstring.
+
+Each entry shows the statement of the theorem, which is what it proves, and its docstring. The
+docstring says the same in words, and tells where the property stops. Where the two are different,
+the statement is what the kernel checked. *About* links the API pages of the modules whose
+definitions the statement mentions, and those pages link back here. The chapter is generated from
+the package (`bash scripts/proofs-check.sh --update`). New pure code is written so that properties
 like these can be proved about it (`docs/STYLE.md`, "Pure code").
 
 # The text buffer
