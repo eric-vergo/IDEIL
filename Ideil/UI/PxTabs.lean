@@ -20,7 +20,7 @@ The actions slot holds the close button 16, shown on the active tab and the hove
 shows a dot there, which changes into the close button on hover.
 
 The tabs are the tabs of the cell strip (`State.tabBarItems`). In pixel mode, `State.tabBarItems`
-gives each tab the cells that its pixel width needs. Thus a point over a tab is over the cells of
+gives each tab the cells that its pixel width takes. Thus a point over a tab is over the cells of
 that tab, and each cell rule (activate, drag, middle press, menu, `‹ ›`) applies. Only the close
 button has its own mapping (`cellAt?`: the pixel button → the `×` cell of the label). The group
 actions are commands (`actionAt?`).

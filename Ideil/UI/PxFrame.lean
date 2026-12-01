@@ -382,7 +382,7 @@ def formulaOps (p : PxLayout) (pts vts : Array PxTile) (d : FormulaDraw) :
 /-! ## The op store -/
 
 /-- The largest number of ops that the op store of the GUI holds in a frame (`MAXOPS` in
-`c/ideil_gui_px.c`). The store starts smaller and grows as a frame needs. A composed frame stays
+`c/ideil_gui_px.c`). The store starts smaller and grows as a frame uses it. A composed frame stays
 inside it (`screen`). -/
 def opMax : Nat := 262144
 

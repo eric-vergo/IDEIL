@@ -464,7 +464,7 @@ def leanSymbols (lines : Array String) : Array UISymbol := Id.run do
 
 /-- The outline `eng` of the engine, and the declarations that only the scanner found in `syn`
 (`leanSymbols` of the current text). The Lean server lists nothing inside `mutual … end`, and does
-not list the `lemma` of Mathlib. Without this merge, those rows would go away when the answer
+not list the `lemma` of Mathlib. Without this merge, those rows will go away when the answer
 arrives.
 
 A declaration of the scanner counts as listed when a declaration of the engine has its name line

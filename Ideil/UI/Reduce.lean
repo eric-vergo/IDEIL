@@ -117,7 +117,7 @@ def readOnlyMessage : String := "Read-only file: edits are disabled"
 /-- `dirty` and `savedLines` after the buffer of `d` becomes `b`.
 
 The current lines of a clean document are its saved text. They are recorded here, so the load and
-save of the shell do not need a hook. An edit, undo or redo that comes back to these lines makes the
+save of the shell do not use a hook. An edit, undo or redo that comes back to these lines makes the
 document clean again. Unchanged lines share pointers, so the comparison is cheap. The shell removes
 the recovery copy of a tab that is clean again on its next `syncRecovery` (`App.lean`).
 

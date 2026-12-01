@@ -506,7 +506,7 @@ def build (key : UInt64) (ps : Array Paint.Pair) (scored : Array (Paint.Pair × 
   { key, failures := fs, previews := fs.map fun _ => none, apart := fs.map fun _ => none,
     jobs := joint fs scored sp pal term? high, notes := notesOf scored, termKnown := term?.isSome }
 
-/-- The report with the Fix of failures `ids` calculated (with recipe `r` on spec `sp`), and whether
+/-- The report with the Fix of failures `ids` calculated (with recipe `r` on spec `sp`), and if
 Fix all leaves them as they are. That second value is only calculated where Fix alone fixes one,
 because otherwise its row already tells why. The failures of each ink share its joint solve. Nothing
 changes at a reduced depth. -/
