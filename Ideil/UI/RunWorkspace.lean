@@ -10,52 +10,60 @@ import Ideil.UI.FileTree
 import Ideil.UI.PxWelcome
 
 /-!
-# Open Folder / Open File / Open Recent and the workspace switch
+# Open Folder, Open File, Open Recent and the workspace switch
 
-* `State.setWorkspace root`: the runtime workspace switch (the rule below), used by every path
-  that opens a folder: the native dialog's answer (`pathPicked`), the path prompt's
-  `[Open this folder]`, a Welcome / Open Recent project row, the tree's `Open as Workspace`.
-* `openFolderPick` / `openFilePick` ask the shell for a native dialog (`AppJob.pickPath`); the
-  answer comes back as `AppMsg.pathPicked`. A shell without dialogs (the terminal,
-  `IDEIL_GUI_NO_DIALOGS=1`) answers `.unsupported` and `pathPrompt` takes over: a quick-pick
-  input whose rows are `[Open this folder]` (folder kind), `..` and the directory's entries
-  (`QuickPickState.pathDir?`); a press or Enter on a directory row descends into it (a new
-  `.io (.listDir d)`, the answer fills the rows in `workspaceMsg`), on `[Open this folder]` or a
-  file row accepts; Tab / Right complete from the keyboard; typing filters by the name after the
-  last `/` (and a typed directory part is listed).
-* `openRecentPick`: the recent projects (detail `project`) then files (`recent`), each with a
-  `×` that forgets it (`PickAction.forgetRecent`).
-* `closeWorkspace`: no root (`""`), tabs keep their state, the Welcome tab comes back.
+* `State.setWorkspace root`: the workspace switch at run time (the rule below). Each path that opens
+  a folder uses it: the answer of the native dialog (`pathPicked`), the `[Open this folder]` of the
+  path prompt, a project row of Welcome or Open Recent, and the `Open as Workspace` of the tree.
+* `openFolderPick` and `openFilePick` ask the shell for a native dialog (`AppJob.pickPath`). The
+  answer comes back as `AppMsg.pathPicked`.
+* A shell without dialogs (the terminal, `IDEIL_GUI_NO_DIALOGS=1`) answers `.unsupported`, and
+  `pathPrompt` takes over. This is a quick-pick input whose rows are `[Open this folder]` (folder
+  kind), `..` and the entries of the directory (`QuickPickState.pathDir?`).
+* In the path prompt, a press or Enter on a directory row goes into it (a new `.io (.listDir d)`;
+  the answer fills the rows in `workspaceMsg`). On `[Open this folder]` or a file row, it accepts.
+  Tab and Right complete from the keyboard. Typed text filters by the name after the last `/`, and a
+  typed directory part is listed.
+* `openRecentPick`: the recent projects (detail `project`), then the recent files (`recent`), each
+  with a `×` that forgets it (`PickAction.forgetRecent`).
+* `closeWorkspace`: no root (`""`). The tabs keep their state, and the Welcome tab comes back.
 
-Workspace switch rule: the tree is re-rooted and the quick-open scan reset (it rescans on
-demand); clean text tabs outside the new root become read-only (`EditorDoc.roByWorkspace`;
-writable again when a later root contains them; read-only definition targets never flip);
-modified ones stay writable until saved (`markSaved` re-applies the rule); git state reset;
-`recentProjects` gets the root, `.io (.recordProject root)` writes it; `.docSwitched`. The old
-root's session is saved first and the new root's is loaded (`.io (.loadSession root)`).
+The rule of the workspace switch:
+
+* The tree gets the new root, and the quick-open scan is reset (it scans again when necessary).
+* Clean text tabs outside the new root become read-only (`EditorDoc.roByWorkspace`). They become
+  writable again when a later root contains them. Read-only definition targets never change.
+* Modified tabs stay writable until they are saved (`markSaved` applies the rule again).
+* The git state is reset.
+* `recentProjects` gets the root, and `.io (.recordProject root)` writes it. Then `.docSwitched`
+  follows.
+* The session of the old root is first saved, and the session of the new root is loaded
+  (`.io (.loadSession root)`).
 -/
 
 namespace Ideil.UI
 
 open Ideil.Core Ideil.Term
 
-/-- The path the prompt's query names: an absolute path typed after the prefilled
-directory (`/private/tmp//tmp/rok`, a `/` right after a `/`) starts again at `/` (`/tmp/rok`). -/
+/-- The path that the query of the prompt names. An absolute path typed after the prefilled
+directory (`/private/tmp//tmp/rok`, a `/` immediately after a `/`) starts again at `/` (`/tmp/rok`).
+-/
 def typedPath (q : String) : String :=
   let parts := q.splitOn "//"
   if parts.length > 1 then "/" ++ parts.getLast! else q
 
 namespace State
 
-/-- Where a pick starts: the workspace root, else the active file's folder, else the directory
-IDEiL was started in (`/` from Finder). -/
+/-- Where a pick starts: the workspace root, otherwise the folder of the active file, otherwise the
+directory in which IDEiL started (`/` from Finder). -/
 def pickStartDir (s : State) : System.FilePath :=
   if !s.tree.root.toString.isEmpty then s.tree.root else
   let p := s.doc.path
   if s.cur.kind == .text && !s.cur.isUntitled && p.isAbsolute then (p.parent.getD "/") else
   if s.tree.cwd.toString.isEmpty then "/" else s.tree.cwd
 
-/-- The workspace rule for one tab and root `root` (`""`: no root, nothing changes). -/
+/-- The workspace rule for one tab and root `root` (`""` means no root, and then nothing changes).
+-/
 def _root_.Ideil.UI.EditorDoc.underRoot (d : EditorDoc) (root abs : System.FilePath) : EditorDoc :=
   -- the Close Tab placeholder (`untitled.lean`, never on disk) is no tab "outside"
   if root.toString.isEmpty || d.kind != .text || d.isUntitled || d.doc.path.toString.isEmpty then
@@ -70,14 +78,14 @@ def _root_.Ideil.UI.EditorDoc.underRoot (d : EditorDoc) (root abs : System.FileP
 def pushPath (xs : Array System.FilePath) (p : System.FilePath) : Array System.FilePath :=
   (#[p] ++ xs.filter (· != p)).extract 0 20
 
-/-- Git marks of the old root are dropped; a status of the new one is asked for. -/
+/-- Removes the git marks of the old root, and asks for a status of the new root. -/
 def gitReset (s : State) : State :=
   let g : GitState :=
     { s.git with root? := none, branch := "", marks := #[], dirs := #[], want := true,
                                    pending := none, again := false, diffPending := none }
   { s with git := g }
 
-/-- The runtime workspace switch (module doc). -/
+/-- The workspace switch at run time (see the module doc). -/
 def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id.run do
   let root := Path.normPath root
   -- the whole disk is not a workspace (nor a recent project)
@@ -119,7 +127,8 @@ def setWorkspace (root : System.FilePath) (s : State) : State × Array Cmd := Id
   let load := if s.recoveryOn then load.push (.io (.loadBackups root)) else load
   return (s.ensureVisible, saveOld ++ #[.io (.recordProject root), .docSwitched, .redraw] ++ load)
 
-/-- `File: Close Folder`: no workspace root; the tabs keep their state; the Welcome tab opens. -/
+/-- `File: Close Folder`: no workspace root. The tabs keep their state, and the Welcome tab opens.
+-/
 def closeWorkspace (s : State) : State × Array Cmd :=
   if s.tree.root.toString.isEmpty then
     let (s, c) := s.openWelcome
@@ -137,17 +146,17 @@ def closeWorkspace (s : State) : State × Array Cmd :=
   let (s, c) := s.gitReset.openWelcome
   (s.withMessage s!"Closed folder {name}", saveFirst ++ c.push .redraw)
 
-/-- Ask the shell for the native Open Folder dialog. -/
+/-- Asks the shell for the native Open Folder dialog. -/
 def openFolderPick (s : State) : State × Array Cmd := (s, #[.io (.pickPath .folder s.pickStartDir)])
 
-/-- Ask the shell for the native Open File dialog. -/
+/-- Asks the shell for the native Open File dialog. -/
 def openFilePick (s : State) : State × Array Cmd := (s, #[.io (.pickPath .file s.pickStartDir)])
 
-/-- A directory as the prompt's query: with its trailing `/`. -/
+/-- A directory as the query of the prompt, with its `/` at the end. -/
 def dirText (d : System.FilePath) : String :=
   Path.withSlash d.toString
 
-/-- The path prompt's title. -/
+/-- The title of the path prompt. -/
 def pathTitle : PickKind → String
   | .folder => "Open folder (a click or Tab descends, Enter opens, Esc cancels)"
   | .file => "Open file (a click or Tab descends, Enter opens, Esc cancels)"
@@ -156,7 +165,7 @@ def pathTitle : PickKind → String
   | .themeExport =>
     "Export Color Theme for VS Code: the .json file to write (Enter writes, Esc cancels)"
 
-/-- Show the path prompt `q` on directory `d` (rows filled when the listing arrives). -/
+/-- Shows the path prompt `q` on directory `d`. The rows fill when the listing arrives. -/
 def pathShow (s : State) (q : QuickPickState) (d : System.FilePath) (query : String) :
     State × Array Cmd :=
   let q := { q with pathDir? := some d, pathEntries := #[], query, selectAll := false }.refresh
@@ -181,8 +190,8 @@ def pathDescend (s : State) (q : QuickPickState) (d : System.FilePath) : State �
   let d := Path.normPath d
   s.pathShow q d (dirText d)
 
-/-- The typed directory part `dp` of the path prompt listing `d`, as
-an absolute directory: `~` / `~/…` under `home`, a relative one (`../sB/`, `sub/`) under `d`;
+/-- The typed directory part `dp` of the path prompt that lists `d`, as an absolute directory. `~`
+and `~/…` go under `home`, and a relative part (`../sB/`, `sub/`) goes under `d`. The value is
 `none` when there is no directory part (or `~` with no home). -/
 def resolveTypedDir (d home : System.FilePath) (dp : String) : Option System.FilePath :=
   if dp.isEmpty then none else
@@ -192,10 +201,10 @@ def resolveTypedDir (d home : System.FilePath) (dp : String) : Option System.Fil
       none else some (Path.normPath (home.toString ++ "/" ++ (dp.drop 2).toString))
   else some (Path.normPath (d / dp))
 
-/-- After a key in the path prompt: a typed directory part that is not the listed one is listed.
-A relative or `~` directory part is resolved (`resolveTypedDir`) and the
-query rewritten to the absolute directory (the typed name kept), so the rows, Tab and Enter
-follow it and the next key resolves against nothing stale. -/
+/-- After a key in the path prompt, IDEiL lists a typed directory part that is not the listed
+directory. IDEiL resolves a relative or `~` directory part (`resolveTypedDir`), and writes the query
+again as the absolute directory, with the typed name kept. Thus the rows, Tab and Enter follow it,
+and the next key resolves against nothing stale. -/
 def pathKick (s : State) : State × Array Cmd :=
   match s.overlay with
   | some (.quickPick q) =>
@@ -217,7 +226,7 @@ def pathKick (s : State) : State × Array Cmd :=
     | none => (s, #[])
   | _ => (s, #[])
 
-/-- The answer of a pick (dialog or prompt): a folder becomes the workspace, a file opens;
+/-- The answer of a pick (dialog or prompt). A folder becomes the workspace, and a file opens.
 `.unsupported` opens the path prompt. -/
 def pathPicked (k : PickKind) (r : PickResult) (s : State) : State × Array Cmd :=
   match r, k with
@@ -251,8 +260,8 @@ def openPaths (ps : Array (System.FilePath × Bool)) (s : State) : State × Arra
     let (s, c) := if dir then s.setWorkspace (s.absPath p) else s.openPath (s.absPath p)
     (s, cs ++ c)
 
-/-- The folder typed in the path prompt does not exist: the prompt again, on its
-parent, with the typed path kept. -/
+/-- The folder typed in the path prompt does not exist. The prompt opens again on its parent, with
+the typed path kept. -/
 def pathMissing (p : System.FilePath) (s : State) : State × Array Cmd :=
   let (s, c) := s.pathPrompt .folder (some (p.parent.getD "/"))
   let s := s.withMessage s!"No such folder: {p}"
@@ -262,7 +271,7 @@ def pathMissing (p : System.FilePath) (s : State) : State × Array Cmd :=
                 (.quickPick { q with query := p.toString, selectAll := false }.refresh) }, c)
   | _ => (s, c)
 
-/-- Open Recent: the projects, then the files; each row's `×` forgets it. -/
+/-- Open Recent: the projects, then the files. The `×` of each row forgets it. -/
 def openRecentPick (s : State) (sel : Nat := 0) : State × Array Cmd :=
   let ps : Array PickItem := s.recentProjects.map fun p =>
     { label := p.toString, detail := "project", action := .openFolder p,
@@ -281,9 +290,10 @@ def openRecentPick (s : State) (sel : Nat := 0) : State × Array Cmd :=
     ({ s with overlay := some (.quickPick q) }, #[])
   | _ => (s, #[])
 
-/-- The workspace rows in `quickPickAccept` (before the generic actions): the path prompt's rows,
-a recent project, a forgotten recent entry. `none`: not ours (a typed path goes on to the input's
-`acceptPathPick`). `s` has the pick closed already. -/
+/-- The workspace rows in `quickPickAccept` (before the generic actions): the rows of the path
+prompt, a recent project, or a forgotten recent entry. `none` means that the row is not for this
+module (a typed path goes on to `acceptPathPick` of the input). In `s`, the pick is already closed.
+-/
 def workspacePickAccept? (s : State) (q : QuickPickState) : Option (State × Array Cmd) :=
   match (q.selected?.map (·.action) : Option PickAction) with
   | some (.openFolder p) => some (s.pathPicked .folder (.picked p))
@@ -296,8 +306,8 @@ def workspacePickAccept? (s : State) (q : QuickPickState) : Option (State × Arr
     some ((if s'.overlay.isSome then s' else s), c ++ c2)
   | _ => none
 
-/-- Tab / Right in the path prompt: a directory row descends, a file row completes the query.
-`none`: not the path prompt, or nothing to complete. -/
+/-- Tab or Right in the path prompt. A directory row opens, and a file row completes the query.
+`none` means that this is not the path prompt, or that there is nothing to complete. -/
 def pathPickKey? (s : State) (q : QuickPickState) (k : Key) : Option (State × Array Cmd) :=
   if q.pathDir?.isNone || !(k == .tab || k == .right) then none else
   match (q.selected?.map (·.action) : Option PickAction) with
@@ -321,8 +331,8 @@ def acceptTypedPath (s : State) : State × Array Cmd :=
     if s.pathPickKind == .folder then
       (s, #[.io (.checkPath .folder p)]) else s.pathPicked s.pathPickKind (.picked p)
 
-/-- The workspace shell answers: the dialog's answer, the projects file written, a listing for the
-path prompt (the tree gets every listing too). -/
+/-- The workspace answers of the shell: the answer of the dialog, the projects file written, and a
+listing for the path prompt (the tree also gets each listing). -/
 def workspaceMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
   match m with
   | .pathPicked k r => some (s.pathPicked k r)
@@ -339,10 +349,11 @@ def workspaceMsg (s : State) (m : AppMsg) : Option (State × Array Cmd) :=
     | _ => none
   | _ => none
 
-/-! ### The Welcome tab's input -/
+/-! ### The input of the Welcome tab -/
 
-/-- Activate item `i` of the Welcome tab: an action runs (`run` is `Command.run`), a project
-becomes the workspace, a file opens (replacing the Welcome tab when it is active, `openDoc`). -/
+/-- Activates item `i` of the Welcome tab. An action runs (`run` is `Command.run`), a project
+becomes the workspace, or a file opens. The file replaces the Welcome tab when that tab is active
+(`openDoc`). -/
 def welcomeActivate (run : Command → State → State × Array Cmd) (i : Nat) (s : State) :
     State × Array Cmd :=
   let s := (s.setBuf (s.buf.setCursor ⟨i, 0⟩)).setAnchor none
@@ -352,8 +363,8 @@ def welcomeActivate (run : Command → State → State × Array Cmd) (i : Nat) (
   | some (.file p) => s.openPath p
   | _ => (s, #[])
 
-/-- Keys of the Welcome tab: Enter activates the selected row, Esc closes the tab when another
-one exists. `none`: the usual handling (movement keys move the selection). -/
+/-- The keys of the Welcome tab. Enter activates the selected row. Esc closes the tab when another
+tab exists. `none` means the usual handler (movement keys move the selection). -/
 def welcomeKey (run : Command → State → State × Array Cmd) (s : State) (k : Key) (m : Mods) :
     Option (State × Array Cmd) :=
   if s.focus != .editor || s.cur.kind != .welcome || s.overlay.isSome || s.mode != .normal then
@@ -364,9 +375,9 @@ def welcomeKey (run : Command → State → State × Array Cmd) (s : State) (k :
   | .esc => if s.docs.size > 1 then some (s.closeTabNow s.active) else some (s, #[])
   | _ => none
 
-/-- The mouse on the Welcome tab: a left press on a row selects and activates it, on a recent
-row's `×` forgets the entry; the wheel scrolls the page and leaves the selection alone. `none`
-elsewhere. -/
+/-- The mouse on the Welcome tab. A left press on a row selects and activates it. A left press on
+the `×` of a recent row forgets the entry. The wheel scrolls the page, and does not change the
+selection. The value is `none` in other places. -/
 def welcomeMouse (run : Command → State → State × Array Cmd) (s : State) (m : Mouse) :
     Option (State × Array Cmd) :=
   if s.cur.kind != .welcome || s.overlay.isSome || s.mode != .normal then none else
@@ -418,7 +429,7 @@ end State
 
 namespace RunWorkspace
 
-/-- The workspace commands; `none`: not ours. -/
+/-- The workspace commands, or `none` if the command is not of this family. -/
 def handle (c : Command) (s : State) : Option (State × Array Cmd) :=
   match c with
   | .openFolder => some s.openFolderPick
