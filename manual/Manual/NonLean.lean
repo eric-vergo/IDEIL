@@ -833,6 +833,19 @@ file := "Build-bundle-and-gate-scripts"
 
   License: Apache-2.0.
 
+: `scripts/docs-publish.sh` (code)
+
+  The script publishes the IDEiL manual to GitHub Pages, on the branch gh-pages. It refuses a
+  working tree with changes or untracked files, and a HEAD that is not `origin/main`. It runs
+  `scripts/docs-build.sh`, refuses a site with an address from the server's root, a file: address
+  or a path of this machine, and commits the site with .nojekyll in a temporary worktree of
+  gh-pages. Then it pushes the commit as a fast-forward.
+
+  Why not Lean: Shell, not Lean: it controls git, `scripts/docs-build.sh` and grep over the
+  generated site, and must run without a built IDEiL.
+
+  License: Apache-2.0. The file defines `free_slot`, `cleanup`.
+
 : `scripts/docs-reference.sh` (code)
 
   The script generates the Key Reference and Command Reference chapters of the manual from the

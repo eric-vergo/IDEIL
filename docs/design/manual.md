@@ -175,6 +175,18 @@ in `build-manifests.md`.
 It is shell, not Lean, because it must run before anything is built and its inputs are plain files.
 `scripts/bundle-app.sh` runs it and copies the site; `--no-docs` skips both.
 
+### Publishing the site
+
+`scripts/docs-publish.sh` publishes the site to GitHub Pages at <https://eric-vergo.github.io/IDEIL/>, from
+the branch `gh-pages`. It refuses a working tree with a modified or untracked file, and a HEAD that is not
+`origin/main`, so the site always comes from a pushed commit; the commit on `gh-pages` ("Manual built from
+<sha>") names it. It runs `scripts/docs-build.sh` with a gate place (the fingerprint covers every input and
+the tracked paths, so a fresh site needs no second build; the site checks and the coverage gate always run),
+then refuses a page or style sheet with an address from the server's root (the site is served below
+`/IDEIL/`), a `file:` address, or this machine's home or repository path. It copies the site into a temporary
+worktree of `gh-pages`, adds `.nojekyll` (Jekyll would hide the folders whose names start with `-`, such as
+`-verso-search/`), commits and pushes as a fast-forward. `--no-push` keeps the worktree to inspect.
+
 ### Serving in the app
 
 **Help ▸ Documentation** (`helpDocs`; also the activity bar's Documentation item) asks the shell for the
@@ -208,6 +220,10 @@ and palette titles as they are) and prefer a checked reference to plain backtick
 - **The manual as a target of IDEiL's own package**: every build of the app would resolve Verso.
 - **A Lean fingerprint for the docs build** (as the blueprint's): the docs build must run before any IDEiL
   binary exists.
+- **Publishing from CI** (a GitHub Actions workflow building the site): the tests and builds of this project
+  run locally, and the manual's first build needs the local clones of the pinned packages.
+- **A forced rebuild before each publication**: the fingerprint already names every input, and the site checks
+  run on a fresh site too, so a rebuild would add a long build and no check.
 - **Hand-written API pages**: a new, renamed or removed module or declaration could be missing; generated pages
   with a diff gate cannot.
 

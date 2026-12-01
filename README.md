@@ -75,6 +75,9 @@ bash scripts/generator-build.sh     # the site generator (generator/)
 bash scripts/bundle-app.sh --no-books
 ```
 
+`bash scripts/docs-publish.sh` builds the manual and publishes it to GitHub Pages (the `gh-pages`
+branch). It runs only on a clean tree at `origin/main`.
+
 The manual and the generator are Lake packages of their own, with their own pinned dependencies.
 Without `--no-books` the app also holds the Lean Language Reference to read offline
 (`scripts/books-build.sh`, whose header says how to build it). [`docs/MAC-APP.md`](docs/MAC-APP.md)
