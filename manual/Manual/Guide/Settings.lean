@@ -14,28 +14,29 @@ tag := "settings"
 htmlSplit := .never
 %%%
 
-IDEiL has no settings dialog: what you change in the window — the sizes of the panes, which of
-them are shown, the math preview, rebuilding the blueprint on save — it remembers by itself, and
-what you choose explicitly is a command. Everything it remembers lives in small text files under
-`~/.config/ideil/` that you can read, edit, copy to another machine or delete. For a single run,
-{ref "environment"}[environment variables] override them.
+IDEiL has no settings dialog. IDEiL remembers by itself what you change in the window. These are
+the sizes of the panes, which panes are shown, the math preview and the rebuild of the blueprint on
+save. What you choose explicitly is a command. IDEiL keeps everything that it remembers in small
+text files under `~/.config/ideil/`. You can read, edit, copy to another machine or delete these
+files. For a single run, {ref "environment"}[environment variables] override them.
 
-Every file is written whole: IDEiL writes the new text beside the file and renames it over the
-old one, so a crash or a power cut never leaves half a file (a file that is a symbolic link is
-written through the link). Settings are written when they change, not only when IDEiL quits; a
-`kill` (SIGTERM), a closed terminal (SIGHUP) or an interrupt (SIGINT) also makes it write them,
-and the open tabs, before it ends.
+IDEiL writes every file whole. It writes the new text beside the file and renames it over the old
+one. Thus a crash or a power cut never leaves half a file. If a file is a symbolic link, IDEiL
+writes it through the link.
+
+IDEiL writes settings when they change, not only when it quits. A `kill` (SIGTERM), a closed
+terminal (SIGHUP) or an interrupt (SIGINT) also makes IDEiL write the settings, and the open tabs,
+before it ends.
 
 # The Settings File
 %%%
 tag := "config-file"
 %%%
 
-`~/.config/ideil/config` holds the window's layout and a few switches, one `key = value` per
-line. IDEiL writes it two seconds after the last change, when it quits and when it is told to
-end (above); it reads it at start.
-Unknown keys and bad values are skipped, so an old or hand-edited file never stops IDEiL from
-starting. A typical file:
+`~/.config/ideil/config` holds the layout of the window and a few switches, one `key = value` for
+each line. IDEiL writes the file two seconds after the last change, when it quits and when a signal
+tells it to end (see above). It reads the file at start. IDEiL skips unknown keys and bad values.
+Thus IDEiL always starts, also with an old or hand-edited file. This is a typical file:
 
 ```
 version = 1
@@ -53,39 +54,40 @@ infoWidthPt = 280
 * * Key
   * Value
 * * `version`
-  * the file's format, `1`
+  * the format of the file, `1`
 * * `sidebarWidth`, `infoWidth`
-  * the side bar's and the infoview's width in columns (in the terminal; the app writes the same
-    value for its default font)
+  * the width of the side bar and of the infoview in columns, used in the terminal. The app writes
+    the same value for its default font.
 * * `panelRows`
-  * the panel's height in rows, or `auto` for its own rule (in the terminal a third of the
-    window, at most ten rows; in the app a third of the window when it opened, kept when the
-    window changes size)
+  * the height of the panel in rows, or `auto` for the rule of the panel itself. In the terminal,
+    the rule is a third of the window, at most ten rows. In the app, it is a third of the window
+    when the window opened. The app keeps this height when the window changes size.
 * * `sidebar`, `infoview`
-  * `on` or `off`: whether the side bar and the infoview are shown
+  * `on` or `off`. This sets if the side bar and the infoview are shown.
 * * `chrome`
-  * `on` or `off`: the VS Code style chrome (title row, activity bar, breadcrumbs, status items);
-    on in the app and off in the terminal unless set
+  * `on` or `off`. This sets the VS Code style chrome (title row, activity bar, breadcrumbs,
+    status items). The default is on in the app and off in the terminal.
 * * `splitWidth`
-  * the right editor group's width in columns, when you moved the border
+  * the width of the right editor group in columns, if you moved the border
 * * `sidebarWidthPt`, `infoWidthPt`, `panelHeightPt`, `splitWidthPt`
-  * the same sizes in points, as the app keeps them across zoom levels
+  * the same sizes in points. The app keeps them across zoom levels.
 * * `mathPreview`
-  * `on` or `off`: {ref "math"}[the math preview] (on unless set)
+  * `on` or `off` for {ref "math"}[the math preview]. The default is on.
 * * `smoothScrolling`
-  * `on` or `off`: {ref "smooth-scrolling"}[smooth scrolling] in the app (off unless set, as VS
-    Code's `editor.smoothScrolling`)
+  * `on` or `off` for {ref "smooth-scrolling"}[smooth scrolling] in the app. The default is off,
+    as for `editor.smoothScrolling` in VS Code.
 * * `blueprintAutoRebuild`
-  * `on` or `off`: {ref "blueprint-freshness"}[rebuilding the blueprint on save] (on unless set)
+  * `on` or `off` for {ref "blueprint-freshness"}[the rebuild of the blueprint on save]. The
+    default is on.
 * * `askToSaveOnQuit`
-  * `on` or `off`: whether quitting asks about files with unsaved changes
-    ({ref "quitting"}[Quitting]; off unless set: they are kept as recovery copies and restored at
-    the next start)
+  * `on` or `off`. This sets if IDEiL asks about files with unsaved changes when you quit
+    ({ref "quitting"}[Quitting]). The default is off. Then IDEiL keeps the files as recovery
+    copies and restores them at the next start.
 * * `webFrame`
-  * read and written back unchanged; IDEiL does not use it
+  * IDEiL reads and writes this key back unchanged. IDEiL does not use it.
 :::
 
-`IDEIL_CONFIG=<path>` uses another file, and `IDEIL_CONFIG=off` neither reads nor writes one.
+`IDEIL_CONFIG=<path>` uses another file. `IDEIL_CONFIG=off` does not read or write a config file.
 
 # Files IDEiL Keeps
 %%%
@@ -102,55 +104,74 @@ tag := "config-dir"
 * * `~/.config/ideil/recent`, `~/.config/ideil/projects`
   * the recent files and the recent folders of the Welcome tab and {menu}[Open Recent…]
 * * `~/.config/ideil/sessions/`
-  * one file per folder you opened: its open tabs, cursors and layout
+  * one file for each folder that you opened, with its open tabs, cursors and layout
     ({ref "sessions"}[Sessions])
 * * `~/.config/ideil/commands`
-  * the command palette's recently used commands (at most ten)
+  * the recently used commands of the command palette (at most ten)
 * * `~/.config/ideil/scratch`
-  * the scratchpad's history, the last 200 commands
+  * the history of the scratchpad, the last 200 commands
 * * `~/.config/ideil/recover/`
-  * the recovery copies of tabs with unsaved changes, one per tab, readable by you only
+  * the recovery copies of tabs with unsaved changes, one for each tab, that only you can read
     ({ref "recovery"}[Recovery of Unsaved Changes])
 :::
 
-The folder itself moves with `IDEIL_HOME=<folder>`: every file of the table is then kept there, and
-so is the blueprint cache (below); `IDEIL_HOME=off` keeps none of them, except that the
-recovery copies then go to your temporary folder ({ref "recovery"}[Recovery of Unsaved Changes]).
-`IDEIL_CONFIG=<folder>/config` moves the folder the same way: the other files go next to that config
-file. Each file can still be moved or turned off on its own with an environment variable
-({env}`IDEIL_RECENT`, {env}`IDEIL_SESSION`, {env}`IDEIL_SCRATCH_HISTORY`, {env}`IDEIL_THEME`,
-{env}`IDEIL_RECOVERY`); see
-{ref "environment"}[Environment Variables]. With `IDEIL_THEME=off` the theme editor's {menu}[Save]
-writes nothing and says so. Deleting a file resets what it held.
+`IDEIL_HOME=<folder>` moves the folder. IDEiL then keeps every file of the table there, and the
+blueprint cache (see below) too. `IDEIL_HOME=off` keeps none of them. But the recovery copies then
+go to your temporary folder ({ref "recovery"}[Recovery of Unsaved Changes]).
+`IDEIL_CONFIG=<folder>/config` moves the folder in the same way. The other files then go next to
+that config file.
 
-Each of these files is read only when it is a regular file (a symbolic link to one is followed),
-holds UTF-8 text and is within its size: 1 MiB for `config`, `commands`, `scratch`, `recent`,
-`projects` and `trust`, 4 MiB for a session and for `theme.conf`. Otherwise the message line says
-once what was not read, why, and what is used instead (`theme.conf not read: it is larger than 4
-MiB; the default theme is used`), and the default is used. IDEiL writes each file to a temporary
-file beside it (`<file>.<pid>-<n>.tmp`), flushes it to the disk and renames it into place, so a
-crash or a power cut leaves the old file or the new one, never a part; files it creates can be read
-by you only (mode 0600). Temporary files left by an IDEiL that is gone are removed.
+You can also move each file on its own, or set it to `off`, with an environment variable:
+
+* {env}`IDEIL_RECENT`
+* {env}`IDEIL_SESSION`
+* {env}`IDEIL_SCRATCH_HISTORY`
+* {env}`IDEIL_THEME`
+* {env}`IDEIL_RECOVERY`.
+
+See {ref "environment"}[Environment Variables]. If `IDEIL_THEME=off`, the {menu}[Save] button of
+the theme editor writes nothing and says so. If you delete a file, you reset what it held.
+
+IDEiL reads each of these files only if it meets all of these conditions:
+
+* It is a regular file. IDEiL follows a symbolic link to a regular file.
+* It holds UTF-8 text.
+* It is not larger than its size limit. The limit is 1 MiB for `config`, `commands`, `scratch`,
+  `recent`, `projects` and `trust`. The limit is 4 MiB for a session and for `theme.conf`.
+
+If a file does not meet a condition, the message line says once what IDEiL did not read, why, and
+what it uses instead. An example is
+`theme.conf not read: it is larger than 4 MiB; the default theme is used`. IDEiL then uses the
+default.
+
+IDEiL writes each file to a temporary file beside it (`<file>.<pid>-<n>.tmp`). It flushes the
+temporary file to the disk and renames it into place. Thus a crash or a power cut leaves the old
+file or the new one, never a part. Only you can read the files that IDEiL creates (mode 0600).
+IDEiL removes temporary files that belong to an IDEiL process that stopped.
 
 # Without a Settings Folder
 %%%
 tag := "no-settings-folder"
 %%%
 
-IDEiL has no settings folder when `IDEIL_HOME=off`, or when `HOME` is unset, empty or not an
-absolute path (it never makes a `.config/ideil/` under the folder it was started in). It then
-writes nothing outside the files you edit, and each feature that would keep something says so
-once, with the reason (`HOME is not set`, `HOME is empty`, `HOME is not an absolute path` or
-`IDEIL_HOME=off`):
+IDEiL has no settings folder in these cases:
 
-* the first setting you switch: "Settings are kept only until IDEiL quits: no settings folder
-  (…)";
-* {menu}[Trust] in the workspace trust prompt trusts the folder for this run and says "Trust is
-  kept only until IDEiL quits: no settings folder (…)";
-* {cmd}[Preferences: Save Theme] says "Theme not saved: no settings folder (…)";
-* the Library page says "Downloads are off (no settings folder: …): the links still open".
+* `IDEIL_HOME=off`.
+* `HOME` is unset, empty or not an absolute path. IDEiL never makes a `.config/ideil/` under the
+  folder where it started.
 
-Recovery copies of unsaved changes still protect against a crash: they go to your own temporary
+IDEiL then writes nothing outside the files that you edit. Each feature that normally keeps
+something says so once, with the reason (`HOME is not set`, `HOME is empty`,
+`HOME is not an absolute path` or `IDEIL_HOME=off`). These are the messages:
+
+* The first setting that you change gives "Settings are kept only until IDEiL quits: no settings
+  folder (…)".
+* {menu}[Trust] in the workspace trust prompt trusts the folder for this run. It says "Trust is
+  kept only until IDEiL quits: no settings folder (…)".
+* {cmd}[Preferences: Save Theme] says "Theme not saved: no settings folder (…)".
+* The Library page says "Downloads are off (no settings folder: …): the links still open".
+
+Recovery copies of unsaved changes still protect against a crash. They go to your own temporary
 folder ({ref "recovery"}[Recovery of Unsaved Changes]).
 
 # Caches
@@ -158,24 +179,20 @@ folder ({ref "recovery"}[Recovery of Unsaved Changes]).
 tag := "caches"
 %%%
 
-The blueprint's freshness records — the fingerprints the built sites came from — are kept in
-`~/Library/Caches/ideil/blueprint/` on macOS (elsewhere under `$XDG_CACHE_HOME` or `~/.cache`).
-They are only a cache: deleting them makes the next {cmd}[Blueprint: Open] check the site
-against its sources again. {env}`IDEIL_BLUEPRINT_CACHE` moves them, and `off` keeps them in memory;
-with {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set they are kept in `blueprint-cache/` of that
-folder.
+IDEiL keeps the freshness records of the blueprint in `~/Library/Caches/ideil/blueprint/` on
+macOS (on other systems under `$XDG_CACHE_HOME` or `~/.cache`). The records are the fingerprints
+that the built sites came from. They are only a cache. If you delete them, the next
+{cmd}[Blueprint: Open] checks the site against its sources again. {env}`IDEIL_BLUEPRINT_CACHE`
+moves them, and `off` keeps them in memory. If {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` is set,
+IDEiL keeps them in `blueprint-cache/` of that folder.
 
-The declarations {cmd}[Blueprint: Extract from Code] reads are kept in
-`~/Library/Caches/ideil/autobp/`, one folder per project; {env}`IDEIL_AUTOBP` moves them, `off`
-keeps
-them in memory, and with {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set they are kept in `autobp/` of
-that
-folder.
+IDEiL keeps the declarations that {cmd}[Blueprint: Extract from Code] reads in
+`~/Library/Caches/ideil/autobp/`, with one folder for each project. {env}`IDEIL_AUTOBP` moves
+them, and `off` keeps them in memory. If {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` is set, IDEiL
+keeps them in `autobp/` of that folder.
 
-What {cmd}[Help: Library] downloads is kept in `~/Library/Caches/ideil/library/`, one folder per
-item ({ref "library"}[The Library]); {env}`IDEIL_LIBRARY` moves it, `off` turns downloads off, and
-with
-{env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` set it is `library/` of that folder. Unlike the other
-caches it
-holds your copies of the books, with any changes you made in them: remove an item with its
-*Remove* button.
+IDEiL keeps what {cmd}[Help: Library] downloads in `~/Library/Caches/ideil/library/`, with one
+folder for each item ({ref "library"}[The Library]). {env}`IDEIL_LIBRARY` moves the cache, and
+`off` stops the downloads. If {env}`IDEIL_HOME` or {env}`IDEIL_CONFIG` is set, the cache is
+`library/` in that folder. Unlike the other caches, this cache holds your copies of the books, with
+any changes that you made in them. To remove an item, click its *Remove* button.

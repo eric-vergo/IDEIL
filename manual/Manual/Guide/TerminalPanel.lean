@@ -14,26 +14,32 @@ tag := "terminal-panel"
 htmlSplit := .never
 %%%
 
-The panel's *Terminal* tab is a shell in the project's folder: run `lake exe cache get`, `git`, a
-script, without leaving IDEiL. It is a full terminal emulator, so programs that draw on the
-screen (`less`, `top`, an editor) work in it.
+The *Terminal* tab of the panel is a shell in the folder of the project. In this shell, you can run
+`lake exe cache get`, `git` or a script. You stay in IDEiL. The tab is a full terminal emulator.
+Thus programs that draw on the screen work in it, for example `less`, `top` or an editor.
 
-{kbd}[Ctrl-\`] ({cmd}[View: Toggle Terminal], also {kbd}[Option-\`] and
-{menu}[Terminal ▸ Toggle Terminal])
-shows the tab, starts the shell the first time, and gives it the keys; pressed again while the
-terminal has the keys, it hides the panel. The shell is your login shell (`$SHELL`, run with
-`-l`, so your profile is read); {env}`IDEIL_SHELL` and {env}`IDEIL_SHELL_ARGS` choose another one
-(see
-{ref "environment"}[Environment Variables]). The shell's environment has `IDEIL=1`, so a profile
-can tell it runs inside IDEiL.
+Press {kbd}[Ctrl-\`] to show the tab. The other ways are {cmd}[View: Toggle Terminal],
+{kbd}[Option-\`] and {menu}[Terminal ▸ Toggle Terminal]. The first press also starts the shell.
+The terminal then gets the keys. If you press the key again while the terminal has the keys,
+IDEiL hides the panel.
 
-While the terminal has the focus, the keys go to the shell, {kbd}[Esc] and {kbd}[Ctrl-C]
-included. A few keys still reach IDEiL: every {kbd}[Cmd] key in the app (so {kbd}[Cmd-C] and
-{kbd}[Cmd-V] copy and paste, {kbd}[Cmd-W] and {kbd}[Cmd-Q] work), {kbd}[F6] and {kbd}[Shift-F6]
-to move the focus away, the toggle key itself and the zoom keys. The wheel scrolls back through the
-output; the terminal follows the panel's size.
+The shell is your login shell. IDEiL runs `$SHELL` with `-l`, so the shell reads your profile.
+{env}`IDEIL_SHELL` and {env}`IDEIL_SHELL_ARGS` choose another shell (see
+{ref "environment"}[Environment Variables]). The environment of the shell has `IDEIL=1`. Thus a
+profile can detect that it runs inside IDEiL.
 
-{menu}[Terminal ▸ New Shell] ({cmd}[Terminal: New Shell], or the {menu}[+] button in the panel's
-header) ends the running shell and starts a fresh one; {menu}[Terminal ▸ Kill Shell]
-({cmd}[Terminal: Kill Shell]) ends it. Quitting IDEiL while a command runs in the terminal asks
-first.
+When the terminal has the focus, the keys go to the shell. This includes {kbd}[Esc] and
+{kbd}[Ctrl-C]. These keys still go to IDEiL:
+
+* every {kbd}[Cmd] key of the app, so {kbd}[Cmd-C] and {kbd}[Cmd-V] copy and paste, and
+  {kbd}[Cmd-W] and {kbd}[Cmd-Q] work
+* {kbd}[F6] and {kbd}[Shift-F6], which move the focus away
+* the toggle key itself
+* the zoom keys.
+
+The wheel scrolls back through the output. The terminal follows the size of the panel.
+
+{menu}[Terminal ▸ New Shell] ends the running shell and starts a new one. The alternatives are
+{cmd}[Terminal: New Shell] and the {menu}[+] button in the header of the panel.
+{menu}[Terminal ▸ Kill Shell] ({cmd}[Terminal: Kill Shell]) ends the shell. If you quit IDEiL
+while a command runs in the terminal, IDEiL asks you first.

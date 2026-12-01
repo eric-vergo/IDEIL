@@ -15,46 +15,57 @@ tag := "markdown"
 htmlSplit := .never
 %%%
 
-READMEs, notes and design documents are Markdown, and IDEiL edits them with Markdown's
+READMEs, notes and design documents are Markdown files. IDEiL edits them with Markdown
 highlighting, an outline of the headings, the Unicode abbreviations and the math preview. A
-rendered preview sits beside the source and follows it as you type.
+rendered preview sits beside the source. The preview follows the source while you type.
 
-{kbd}[Cmd-Shift-V] ({cmd}[Markdown: Open Preview]) opens the preview of the active Markdown file
-in a tab of its own, `Preview: README.md`; {kbd}[Cmd-K V]
-({cmd}[Markdown: Open Preview to the Side]) opens it in the other editor group, so source and
-preview are side by side. Both are also in the Markdown file's context menu and in its tab's
-menu.
+Press {kbd}[Cmd-Shift-V] ({cmd}[Markdown: Open Preview]) to open the preview of the active
+Markdown file. The preview opens in a tab of its own, `Preview: README.md`. Press {kbd}[Cmd-K V]
+({cmd}[Markdown: Open Preview to the Side]) to open the preview in the other editor group. Then
+the source and the preview are side by side. Both commands are also in the context menu of the
+Markdown file and in the menu of its tab.
 
 :::annotated IdeilManual.Figures.Shots.markdownPreview
-A README and its preview side by side; the formula is typeset in both.
+A README and its preview side by side. The formula is typeset in both.
 :::
 
-The preview shows headings, paragraphs, lists (nested too), block quotes, rules, tables, code
-blocks (Lean code with Lean's colours) and inline code, emphasis and links; an image is shown as
-`[image: …]` with its description. Formulas are typeset as in the editor (see
-{ref "markdown-math"}[the Markdown preview of the math chapter]).
+The preview shows these elements:
 
-: Following the source
+* headings and paragraphs
+* lists, also nested lists
+* block quotes and rules
+* tables
+* code blocks, with Lean code in the colors of Lean, and inline code
+* emphasis and links.
 
-  A moment after you stop typing in the source, the preview renders again; it also re-flows when
-  its width changes.
+The preview shows an image as `[image: …]` with its description. It typesets formulas as the
+editor does (see {ref "markdown-math"}[the Markdown preview of the math chapter]).
 
-: Folding
+: Updates
 
-  A click on a heading (or {kbd}[Enter] on its row) folds the section below it, up to the next
-  heading of the same or a higher level; again unfolds it.
+  The preview renders again when you do not type in the source for a moment. It also lays out
+  the text again when its width changes.
+
+: Folds
+
+  Click a heading, or press {kbd}[Enter] on its row, to fold the section below the heading. The
+  section ends at the next heading of the same or a higher level. Repeat the action to unfold the
+  section.
 
 : Links
 
-  A click on a link (or {kbd}[Enter] on its row) follows it: a web or mail address opens in your
-  browser or mail program, a `#heading` link scrolls to that heading, and a relative link opens
-  the file in IDEiL. A link's percent escapes are decoded first, so `My%20Notes.md` opens
-  `My Notes.md`.
+  Click a link, or press {kbd}[Enter] on its row, to follow the link. IDEiL first decodes the
+  percent escapes of the link. Thus `My%20Notes.md` opens `My Notes.md`. Then IDEiL does one of
+  these:
+
+  * A web or mail address opens in your browser or mail program.
+  * A `#heading` link scrolls to that heading.
+  * A relative link opens the file in IDEiL.
 
 : The toolbar
 
-  {menu}[Edit source] goes back to the source tab (opening it again if you closed it) and
-  {menu}[Open to the side] moves the preview into the other group.
+  {menu}[Edit source] returns to the source tab. If you closed the source tab, the button opens it
+  again. {menu}[Open to the side] moves the preview to the other group.
 
-The preview is read-only and scrolls like any tab; {kbd}[Esc] closes it. Closing the source keeps
-the preview with the last text it showed.
+The preview is read-only and scrolls like any tab. Press {kbd}[Esc] to close the preview. If you
+close the source, the preview stays with the last text that it showed.

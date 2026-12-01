@@ -14,52 +14,60 @@ tag := "infoview"
 htmlSplit := .never
 %%%
 
-The infoview, at the right of the window, shows what Lean knows at the cursor: the goals of the
-proof you are in, the expected type of a term, and the messages of the line. It is IDEiL's
-version of the Lean 4 extension's infoview in VS Code, with the same sections and the same
-colours, and it follows the cursor as you move and type.
+The infoview is at the right of the window. It shows what Lean knows at the cursor. These are the
+goals of the proof that you are in, the expected type of a term and the messages of the line. It is
+the IDEiL version of the infoview of the Lean 4 extension in VS Code. It has the same sections and
+the same colors. It follows the cursor as you move and type.
 
 # What It Shows
 %%%
 tag := "infoview-goals"
 %%%
 
-The title strip names the position the infoview shows (`Basic.lean:12:5`) and says `(updating…)`
-while Lean does not have the text you typed yet. While the check has not reached that line, the
-infoview says `Waiting for Lean…` in place of the goals. Below it come the sections:
+The title strip names the position that the infoview shows (`Basic.lean:12:5`). It says
+`(updating…)` while Lean does not have the text that you typed yet. Before the check reaches that
+line, the infoview says `Waiting for Lean…` instead of the goals. Below the strip are these
+sections:
 
 : Tactic state
 
-  One block per open goal, as Lean prints it: the hypotheses, then the target after `⊢`. The
-  section's heading counts the goals; `No goals` once the proof is done. Each goal can be folded.
+  The section has one block for each open goal, as Lean prints it. A block has the hypotheses,
+  then the target after `⊢`. The heading of the section counts the goals. It says `No goals` when
+  the proof is done. You can fold each goal.
 
 : Expected type
 
-  In term mode, the type the term at the cursor must have.
+  In term mode, this section shows the type that the term at the cursor must have.
 
 : Messages
 
-  The full text of the messages that cover the cursor's line.
+  This section shows the full text of the messages that cover the line of the cursor.
 
 : All Messages
 
-  Every message of the file, folded at first.
+  This section shows every message of the file. The messages are folded at first.
 
-The names and types are drawn in Lean's colours. In the terminal editor, move into a goal with
-{kbd}[F6] and the arrow keys and {kbd}[F4] shows the hover of the name under the cursor; in the
-app, rest the mouse on a name in a goal.
+IDEiL draws the names and types in the colors of Lean. In the terminal editor, press {kbd}[F6] and
+the arrow keys to move into a goal. Press {kbd}[F4] to show the hover of the name under the
+cursor. In the app, put the mouse pointer on a name in a goal to show its hover.
 
 # Working in the Infoview
 %%%
 tag := "infoview-use"
 %%%
 
-A click on a section's or goal's heading folds or unfolds it; a click on a message jumps to its
-place in the text ({cmd}[Go Back] returns). From the keyboard, give the infoview the focus
-({kbd}[F6], or a click), then {kbd}[Up] and {kbd}[Down] move between its rows, {kbd}[Enter]
-folds a heading or follows a message, {kbd}[Left] and {kbd}[Right] fold and unfold, and
-{kbd}[Esc] returns to the editor. The wheel scrolls it. The {menu}[Restart File] button at the
-bottom restarts the engine and checks the file again, as {kbd}[Cmd-R] does.
+Click the heading of a section or a goal to fold or unfold it. Click a message to go to its place
+in the text. {cmd}[Go Back] returns.
+
+To use the keyboard, give the infoview the focus with {kbd}[F6] or a click. Then these keys work:
+
+* {kbd}[Up] and {kbd}[Down] move between the rows.
+* {kbd}[Enter] folds a heading or follows a message.
+* {kbd}[Left] and {kbd}[Right] fold and unfold.
+* {kbd}[Esc] returns to the editor.
+
+The wheel scrolls the infoview. The {menu}[Restart File] button at the bottom restarts the engine
+and checks the file again, as {kbd}[Cmd-R] does.
 
 # Pinning and Pausing
 %%%
@@ -68,29 +76,37 @@ tag := "infoview-pin"
 
 : Pin
 
-  {cmd}[Infoview: Pin/Unpin] (the pin button in the title strip, {menu}[Pin / Unpin] in the
-  infoview's context menu, or {kbd}[Ctrl-K Ctrl-P] in the terminal; the app leaves VS Code's
-  {kbd}[Cmd-K Cmd-P] to nothing) keeps the infoview at the current position:
-  you can move elsewhere, to look up a lemma for instance, while it keeps showing the goals you
-  pinned. The same key unpins it.
+  {cmd}[Infoview: Pin/Unpin] keeps the infoview at the current position. To run it, use one of
+  these:
+
+  * the pin button in the title strip
+  * {menu}[Pin / Unpin] in the context menu of the infoview
+  * {kbd}[Ctrl-K Ctrl-P] in the terminal.
+
+  In the app, the {kbd}[Cmd-K Cmd-P] key of VS Code does nothing. After you pin, you can move
+  elsewhere, for example to find a lemma. The infoview still shows the goals that you pinned. The
+  same key unpins the infoview.
 
 : Pause
 
-  The pause button (`‖`) next to the pin stops the infoview from asking Lean for new goals; the
-  goals shown stay as they are until you press it again.
+  The pause button (`‖`) next to the pin stops the requests of the infoview to Lean for new goals.
+  The goals that the infoview shows stay the same until you press the button again.
 
 # Showing, Hiding and Sizing
 %%%
 tag := "infoview-layout"
 %%%
 
-{kbd}[Cmd-Shift-Enter] (the Lean extension's key in VS Code; {cmd}[Lean: Toggle Infoview], the
-right-hand layout button of the title row, or {kbd}[F9] in the terminal) shows or hides the
-infoview. It opens by itself the first time a file has
-goals to show, if the window leaves the editor enough room; once you hide it by hand it stays
-hidden for that file. It is hidden on the Welcome tab.
+Press {kbd}[Cmd-Shift-Enter] to show or hide the infoview. This is the key of the Lean extension
+in VS Code. The other ways are {cmd}[Lean: Toggle Infoview], the right-hand layout button of the
+title row, and {kbd}[F9] in the terminal.
 
-Drag its left edge to resize it (a double click returns it to 40 columns), or use
-{cmd}[Infoview: Wider] and {cmd}[Infoview: Narrower] ({kbd}[Ctrl-Alt-Left] and
-{kbd}[Ctrl-Alt-Right] in the terminal; in the app these keys go to the next and previous tab,
-as in VS Code), two columns at a time. IDEiL remembers the width and whether the infoview is shown.
+The infoview opens by itself the first time a file has goals to show, if the window leaves enough
+room for the editor. If you hide the infoview by hand, it stays hidden for that file. It is hidden
+on the Welcome tab.
+
+Drag the left edge of the infoview to resize it. A double click returns it to 40 columns.
+{cmd}[Infoview: Wider] and {cmd}[Infoview: Narrower] change the width by two columns at a time. In
+the terminal, the keys are {kbd}[Ctrl-Alt-Left] and {kbd}[Ctrl-Alt-Right]. In the app, these keys
+go to the next and previous tab, as in VS Code. IDEiL remembers the width and if the infoview is
+shown.
