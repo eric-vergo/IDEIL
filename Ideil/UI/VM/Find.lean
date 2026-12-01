@@ -11,19 +11,26 @@ import Ideil.UI.VM.Types
 /-!
 # The find bar's view model
 
-What the find bar shows, for both painters (`docs/design/view-models.md`): the two fields
-(text, cursor, which one is active, a selected query), the match count and whether it is an error,
-the buttons with their on state, and the key that opens the replace row. No geometry: the terminal's
-bar (`CellFind`: ` Find:` and ` Replace:` rows, `[↑] [↓] [Aa] …` right-aligned, the hint shortened
-before the count) and the GUI's widget (`PxFind`: VS Code's 419 point widget with the option toggles
-inside the input) place them in their own units.
+This view model gives what the find bar shows, for the two painters (`docs/design/view-models.md`):
 
-The two views differ on purpose in three places, and the view model carries both sides:
+* the two fields (text, cursor, which field is active, a selected query);
+* the match count, and if it is an error;
+* the buttons with their on state;
+* the key that opens the replace row.
+
+The view model has no geometry. Each view puts the items in its own units:
+
+* the bar of the terminal (`CellFind`): ` Find:` and ` Replace:` rows, `[↑] [↓] [Aa] …` aligned on
+  the right, the hint made shorter before the count;
+* the widget of the GUI (`PxFind`): the 419-point widget of VS Code, with the option toggles in the
+  input.
+
+The two views are different on purpose in three places, and the view model carries the two sides:
 
 - each button has a terminal label (`[Aa]`) and a codicon (`case-sensitive`);
-- the option buttons (`[Aa] [ab] [.*]`) sit in the button row of the terminal bar and inside the
-  find input in the GUI (`ButtonVM.option`);
-- an empty query has no count in the terminal and VS Code's `No results` in the GUI (`empty`).
+- the option buttons (`[Aa] [ab] [.*]`) are in the button row of the terminal bar, and in the find
+  input in the GUI (`ButtonVM.option`);
+- an empty query has no count in the terminal, and the `No results` of VS Code in the GUI (`empty`).
 -/
 
 namespace Ideil.UI.VM.Find
@@ -57,7 +64,7 @@ instance : Named Target where
 structure FieldVM where
   /-- The field's text. -/
   text : String
-  /-- The text cursor (a codepoint index) while this field is the active one, else 0. -/
+  /-- The text cursor (a codepoint index) when this field is the active field, else 0. -/
   cursor : Nat
   /-- The keys go to this field. -/
   active : Bool
@@ -73,7 +80,7 @@ structure ButtonVM where
   replaceRow : Bool
   /-- A search option (match case, whole word, regular expression): inside the GUI's find input. -/
   option : Bool
-  /-- An option that is on (`[Aa]` also while smart case finds a capital). -/
+  /-- An option that is on (`[Aa]` also when smart case finds a capital). -/
   on : Bool
   /-- The terminal's label. -/
   label : String
@@ -91,11 +98,11 @@ structure FindVM where
   showReplace : Bool
   /-- The bar has the keys (else the editor has them and no field shows a cursor). -/
   focused : Bool
-  /-- `3/12`, `?/12`, `No results`, `Error: …`; empty for an empty query. -/
+  /-- `3/12`, `?/12`, `No results`, `Error: …`. It is empty for an empty query. -/
   count : String
   /-- The query is empty (the GUI then shows `No results`). -/
   empty : Bool
-  /-- The query matches nothing (the GUI shows the count in the error colour). -/
+  /-- The query matches nothing (the GUI shows the count in the error color). -/
   countIsError : Bool
   /-- The find row's buttons in the terminal's order, then the replace row's. -/
   buttons : Array ButtonVM

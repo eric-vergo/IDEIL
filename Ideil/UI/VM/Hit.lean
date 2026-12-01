@@ -8,34 +8,56 @@ import Ideil.UI.VM.Types
 /-!
 # The GUI's hit map
 
-One hit-testing path for the pixel GUI (`docs/design/view-models.md`, "Hit testing"). The
-shell builds one `Map` per frame state (`Map.of`): the layout once, then every surface's layer in a
-fixed priority (topmost first: the status area, the modal dialog and key reference, the title bar,
-an open menu or quick pick, the find widget, the popups, the sliders, the tab strips, the side bar,
-the breadcrumbs, the pages, the infoview, the panel; last the canvas), the press actions, and the
-named targets. Every pointer question of the frame is a lookup in it:
+One path for hit tests in the pixel GUI (`docs/design/view-models.md`, "Hit testing"). The shell
+builds one `Map` for each frame state (`Map.of`). The map has these parts:
+
+* the layout, computed one time;
+* the layer of each surface, in a fixed priority;
+* the press actions;
+* the named targets.
+
+The layers are in this priority, topmost first:
+
+1. the status area;
+2. the modal dialog and the key reference;
+3. the title bar;
+4. an open menu or quick pick;
+5. the find widget;
+6. the popups;
+7. the sliders;
+8. the tab strips;
+9. the side bar;
+10. the breadcrumbs;
+11. the pages;
+12. the infoview;
+13. the panel;
+14. the canvas.
+
+Each pointer question of the frame is a lookup in the map:
 
 - `pointAt?`: what a pointer at a window point stands for (`none`: a gap between the cards);
-- `cellAt?`: the same as the grid cell of a mouse event (no cell: the cell just outside the grid);
-- `actionAt?`: the pixel action of a left press (the find widget's chevron, the tab strips' group
-  actions, the panel's overflow button, the activity bar and the side bar's title actions);
-- `frac`: where a point lies inside its text cell;
+- `cellAt?`: the same, as the grid cell of a mouse event (no cell: the cell immediately outside the
+  grid);
+- `actionAt?`: the pixel action of a left press (the chevron of the find widget, the group actions
+  of the tab strips, the overflow button of the panel, the activity bar and the title actions of the
+  side bar);
+- `frac`: where a point is in its text cell;
 - `targets`, `find?`, `lines`: the named targets (`PxTargets`).
 
-A surface on its view model contributes a layer made from its painter's hit rectangles
-(`VM.Layer.ofHits`, `VM.Layer.modal`: the title bar, the find widget, the key reference do); the
-others still answer through their own point-to-cell functions (`VM.Layer.ofCellAt`), with the
-frame's layout handed to them. -/
+A surface on its view model adds a layer made from the hit rectangles of its painter
+(`VM.Layer.ofHits`, `VM.Layer.modal`). The title bar, the find widget and the key reference do this.
+The other surfaces answer through their own point-to-cell functions (`VM.Layer.ofCellAt`), and they
+get the layout of the frame. -/
 
 namespace Ideil.UI.VM.Hit
 
 open Ideil.Term
 
-/-- One frame's hit map (see the module docstring). -/
+/-- The hit map of one frame (see the module docstring). -/
 structure Map where
   /-- The state the map is of. -/
   s : State
-  /-- Its layout, computed once. -/
+  /-- Its layout, computed one time. -/
   l : Layout
   /-- The pointer layers, topmost first. -/
   layers : Array Layer
@@ -123,8 +145,8 @@ def layersOf (s : State) (l : Layout) (p : PxLayout) (strips : Thunk (Array PxTa
   out := out.push { surface := .canvas, answer := fun x y strict => answerOf (plain x y strict) }
   return out
 
-/-- The press actions of state `s` (layout `l`, tab strips `strips`, the find widget `find`);
-`gitPt`: where Source Control's press goes. -/
+/-- The press actions of state `s` (layout `l`, tab strips `strips`, the find widget `find`).
+`gitPt` is where the press of Source Control goes. -/
 def actionsOf (s : State) (l : Layout) (strips : Thunk (Array PxTabs.Strip))
     (find : Option (Find.FindVM × Hits Find.Target)) (gitPt : Unit → Option (Nat × Nat)) : Array
       ActionLayer :=
@@ -155,8 +177,8 @@ def Map.of (s : State) : Map :=
 
 namespace Map
 
-/-- What a pointer at window point (x, y) stands for (`strict`: a press; `none`: a gap between the
-cards, or no pixel geometry). -/
+/-- What a pointer at window point (x, y) stands for. `strict` means a press. The value is `none`
+for a gap between the cards, or when there is no pixel geometry. -/
 def pointAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option PointHit := Id.run do
   for ly in h.layers do
     match ly.answer x y strict with
@@ -165,8 +187,8 @@ def pointAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option PointHit :=
     | .hit ph => return some ph
   return none
 
-/-- The surface whose layer answers a pointer at (x, y) (`strict`: a press); `none` when no layer
-does. -/
+/-- The surface whose layer answers a pointer at (x, y) (`strict`: a press). The value is `none`
+when no layer answers. -/
 def surfaceAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option Surface := Id.run do
   for ly in h.layers do
     match ly.answer x y strict with
@@ -174,10 +196,10 @@ def surfaceAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option Surface :
     | _ => return some ly.surface
   return none
 
-/-- Whether a pointer at (x, y) is on the row a list scrolled by part of a row shows in part under
-its last whole row (`Mouse.nextRow`): the cell `cellAt?` gives is the last whole row's, and the
-event stands for the row that many after it (0: none). Asked of the surface that answers the
-point. -/
+/-- The number of rows after the cell of `cellAt?` that a pointer at (x, y) stands for (0: none).
+This applies to a list scrolled by part of a row. Such a list shows a part of the next row under its
+last whole row (`Mouse.nextRow`). For a pointer on that part, `cellAt?` gives the cell of the last
+whole row. Only the surface that answers the point is asked. -/
 def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Nat :=
   match h.surfaceAt? x y strict with
   | some .pick => if PxPick.nextRow? h.s x y h.l then 1 else 0
@@ -189,8 +211,9 @@ def nextRow (h : Map) (x y : Nat) (strict : Bool := false) : Nat :=
       (h.l.px.map fun p => p.nextRowAt (PxFrame.tiles h.s (l := h.l)) x y).getD 0
   | _ => 0
 
-/-- The grid cell a pointer at (x, y) stands for (`strict`: a press). No cell: `none` in a gap,
-the cell just outside the grid on a surface (where the reducer ignores the event). -/
+/-- The grid cell that a pointer at (x, y) stands for (`strict`: a press). If there is no cell, the
+value is `none` in a gap. On a surface, it is the cell immediately outside the grid, and the reducer
+ignores the event. -/
 def cellAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat) :=
   (h.pointAt? x y strict).map (·.toCell h.s.cols h.s.rows)
 
@@ -198,8 +221,8 @@ def cellAt? (h : Map) (x y : Nat) (strict : Bool := false) : Option (Nat × Nat)
 def actionAt? (h : Map) (x y : Nat) : Option Action :=
   h.actions.findSome? (·.action? x y)
 
-/-- Where point `x` lies inside text cell (`c`, `r`), in hundredths of the
-cell's width (1..99; 0 outside the editor text, where the cell rules stay). -/
+/-- Where point `x` is in text cell (`c`, `r`), in hundredths of the width of the cell (1..99). It
+is 0 outside the editor text, where the cell rules stay. -/
 def frac (h : Map) (x c r : Nat) : Nat := Id.run do
   let l := h.l
   let some p := l.px | return 0

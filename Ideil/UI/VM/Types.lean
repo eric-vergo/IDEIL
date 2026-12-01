@@ -8,16 +8,21 @@ import Ideil.UI.Commands
 /-!
 # View-model types
 
-The shared vocabulary of the view models (`docs/design/view-models.md`). A surface's view
-model carries its content and its *semantic* targets (what an item is: a find button, a tab's close
-button, a title bar control), never geometry. Each painter keeps its own geometry (the cell painter
-in cells, the pixel painter in VS Code's points) and returns, with its drawing, the rectangles of
-its targets (`Hits`, `CellHits`). The GUI shell asks one hit map per frame (`Ideil/UI/VM/Hit.lean`):
-its layers, one per surface in a fixed priority, answer a window point with a `PointHit` (the grid
-cell the point stands for, or no cell), and its action layers answer a left press with an `Action`.
+The shared vocabulary of the view models (`docs/design/view-models.md`). The view model of a surface
+carries its content and its *semantic* targets, but never geometry. A semantic target is what an
+item is: a find button, the close button of a tab, a title bar control.
 
-A target's name (`Named.name`) is its scripted-GUI `@name` and its line in the targets file
-(`PxTargets.lines`); names never change when a surface moves onto its view model.
+Each painter keeps its own geometry: the cell painter in cells, the pixel painter in the points of
+VS Code. With what it draws, a painter returns the rectangles of its targets (`Hits`, `CellHits`).
+
+The GUI shell asks one hit map for each frame (`Ideil/UI/VM/Hit.lean`). The map has these parts:
+
+* its layers, one for each surface in a fixed priority. A layer answers a window point with a
+  `PointHit` (the grid cell that the point stands for, or no cell).
+* its action layers. An action layer answers a left press with an `Action`.
+
+The name of a target (`Named.name`) is its `@name` in the scripted GUI and its line in the targets
+file (`PxTargets.lines`). Names never change when a surface moves onto its view model.
 -/
 
 namespace Ideil.UI.VM
@@ -54,8 +59,8 @@ inductive Surface
   | welcome
   /-- The Library tab. -/
   | library
-  /-- The theme editor's slot list and its buttons (a point on the colour picker falls through to
-  the cell grid). -/
+  /-- The slot list of the theme editor and its buttons. A point on the color picker falls through
+  to the cell grid. -/
   | themeEditor
   /-- The infoview's header strip. -/
   | infoStrip
@@ -82,13 +87,14 @@ deriving Repr, BEq, Inhabited
 
 namespace PointHit
 
-/-- The hit as the grid cell of a mouse event: `offGrid` is the cell just outside a `cols × rows`
-grid. -/
+/-- The hit as the grid cell of a mouse event: `offGrid` is the cell immediately outside a
+`cols × rows` grid. -/
 def toCell (cols rows : Nat) : PointHit → Nat × Nat
   | .cell c r => (c, r)
   | .offGrid => (cols, rows)
 
-/-- A cell of a `cols × rows` grid as a hit (`(cols, rows)`, just outside the grid, is `offGrid`).
+/-- A cell of a `cols × rows` grid as a hit. `(cols, rows)`, immediately outside the grid, is
+`offGrid`.
 -/
 def ofCell (cols rows : Nat) (c : Nat × Nat) : PointHit :=
   if c == (cols, rows) then .offGrid else .cell c.1 c.2
@@ -99,18 +105,21 @@ end PointHit
 inductive Answer
   /-- Not this surface's point: the next layer answers. -/
   | pass
-  /-- This surface's point, and nothing stands for it (a press in the gap between the cards while a
-  menu is open). -/
+  /-- The point of this surface, with nothing that it stands for (a press in the gap between the
+  cards when a menu is open). -/
   | gap
   /-- This surface's point, and what it stands for. -/
   | hit (h : PointHit)
 deriving Repr, BEq, Inhabited
 
-/-- What a left press at a point does when it is a pixel action rather than a cell: a command, a
-right press on a cell (the tab strip's `…`: the active tab's menu), a press at another point (Source
-Control: the status bar's branch), a press on a cell (the gear: the `≡` button). -/
+/-- What a left press at a point does when it is a pixel action and not a cell:
+
+* a command;
+* a right press on a cell (the `…` of the tab strip: the menu of the active tab);
+* a press at a different point (Source Control: the branch of the status bar);
+* a press on a cell (the gear: the `≡` button). -/
 inductive Action
-  /-- Run the command `c`. -/
+  /-- Runs the command `c`. -/
   | cmd (c : Command)
   /-- A right press on the cell (`col`, `row`). -/
   | rightCell (col row : Nat)
@@ -159,19 +168,19 @@ class Named (τ : Type) where
 def Hits.named {τ : Type} [Named τ] (hs : Hits τ) : Array (String × PxRect) :=
   hs.map fun (t, r) => (Named.name t, r)
 
-/-- One surface's part of the GUI hit map: its answer for window point (x, y) (`strict`: a press,
-which may land in a gap). -/
+/-- The part of one surface in the hit map of the GUI. It gives the answer of the surface for window
+point (x, y). `strict` means a press, which can land in a gap. -/
 structure Layer where
   /-- The surface the layer belongs to. -/
   surface : Surface
-  /-- The answer for window point (`x`, `y`); `strict` for a press. -/
+  /-- The answer for window point (`x`, `y`). `strict` is set for a press. -/
   answer : (x y : Nat) → (strict : Bool) → Answer
 
 namespace Layer
 
-/-- A layer from a painter's hit rectangles: the topmost rectangle (the last in order) holding the
-point gives its target's hit; elsewhere inside `region` `inside` (by default the point stands for no
-cell); outside `region` the next layer answers. -/
+/-- A layer from the hit rectangles of a painter. The topmost rectangle (the last in order) that
+holds the point gives the hit of its target. At other points in `region`, the answer is `inside`. By
+default, the point stands for no cell there. Outside `region`, the next layer answers. -/
 def ofHits {τ : Type} (surface : Surface) (region : PxRect) (hits : Hits τ) (hitOf : τ → PointHit)
     (inside : Answer := .hit .offGrid) : Layer where
   surface
@@ -181,9 +190,9 @@ def ofHits {τ : Type} (surface : Surface) (region : PxRect) (hits : Hits τ) (h
     | some t => .hit (hitOf t)
     | none => inside
 
-/-- A modal layer from a painter's hit rectangles: it answers every point, the topmost rectangle
-holding it with its target's hit, any other point with `outside` (by default no cell: a press there
-lands outside the grid). -/
+/-- A modal layer from the hit rectangles of a painter. It answers each point. The topmost rectangle
+that holds the point gives the hit of its target. Each other point gets `outside`. By default this
+is no cell, and a press there lands outside the grid. -/
 def modal {τ : Type} (surface : Surface) (hits : Hits τ) (hitOf : τ → PointHit)
     (outside : Answer := .hit .offGrid) : Layer where
   surface
@@ -192,8 +201,8 @@ def modal {τ : Type} (surface : Surface) (hits : Hits τ) (hitOf : τ → Point
     | some t => .hit (hitOf t)
     | none => outside
 
-/-- A layer from a surface's point-to-cell function in the shape the pixel modules had before their
-view models (`none`: not this surface's point; the cell `(cols, rows)`: no cell). -/
+/-- A layer from the point-to-cell function of a surface. The function gives `none` for a point that
+is not on this surface, and the cell `(cols, rows)` for no cell. -/
 def ofCellAt (surface : Surface) (cols rows : Nat) (f : Nat → Nat → Option (Nat × Nat)) :
     Layer where
   surface
@@ -207,7 +216,8 @@ end Layer
 structure ActionLayer where
   /-- The surface the layer belongs to. -/
   surface : Surface
-  /-- The action of a left press at window point (`x`, `y`); `none` when there is none. -/
+  /-- The action of a left press at window point (`x`, `y`). It is `none` when there is no action.
+  -/
   action? : (x y : Nat) → Option Action
 
 end Ideil.UI.VM
