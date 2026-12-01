@@ -45,7 +45,7 @@ jobs are these:
 - `runReach` (`AppJob.themeReach`): the reach of the selection, when the step already drew the
   visible frame again. This occurs after a color edit, a different scene, or a map decoded again.
   Thus no step pays for both. Until the job answers, the outlines are pending: none are drawn, and
-  never those of a different slot. The reach is kept when it is what the visible cache needs
+  never those of a different slot. The reach is kept when it is what the visible cache must have
   (`reachMsg`).
 
 The scenes shown before at the visible size stay parked with their port and cache
@@ -492,7 +492,8 @@ def runReach (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp nudg
   | .error _ => #[]
 
 /-- `AppMsg.themeReach`: keeps the reach of the selection when it was made for what the visible
-cache needs now (`key`, `ReachKey.digest`). Else it drops the reach, and the next step asks again.
+cache must have now (`key`, `ReachKey.digest`). Else it drops the reach, and the next step asks
+again.
 -/
 def reachMsg (s : State) (key : UInt64) (boxes : Array Paint.Box) : State × Array Cmd :=
   (s.mapAllDocs fun d =>

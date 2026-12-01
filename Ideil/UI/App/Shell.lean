@@ -30,7 +30,7 @@ open Ideil.Core Ideil.Term
 /-- Extension points for the engine integration (see `Ideil.UI.EngineBridge`). None of them can
 block. Long work goes to background tasks. -/
 structure Hooks where
-  /-- Called one time with the state that was just loaded, before the first frame. -/
+  /-- Called one time with the newly loaded state, before the first frame. -/
   onOpen : State → IO Unit := fun _ => pure ()
   /-- Called one time in each tick (about every 100 ms) with the current state, so that the bridge
   can see cursor moves. Returns engine updates to merge into the state. -/
@@ -162,7 +162,7 @@ structure Shell where
   crashTextStale : Bool := false
   /-- The quit came from a signal (`Loop.signalQuit`): the recovery copies stay. -/
   sigQuit : Bool := false
-  /-- What the message line already said about recovery copies that IDEiL could not write
+  /-- What the message line already said about recovery copies that IDEiL was unable to write
   (`Files.noteCopyResults`). The entry is `""` for the recovery folder, else the name of a tab. Each
   is said one time, and the folder again after a write succeeded. -/
   copyWarned : Array String := #[]

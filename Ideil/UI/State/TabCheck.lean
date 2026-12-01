@@ -16,11 +16,11 @@ and the count follows it. The states for which VS Code has no item show as one c
 place. These states are: checking, the verdict of the re-check pending, rejected or not given,
 checked, stopped, and restricted.
 
-A tab never shows a positive mark for something that the status bar would have qualified. It also
-never shows one for a version of its text or a set of imports that the engine did not report on.
-There is one positive state, and one state that only reports the absence of bad news. They have
-different shapes. **Only the followed tab** (the active tab of the focused editor group,
-`State.follows`) can have either. Its engine is the engine that the bridge reads on each poll.
+A tab never shows a positive mark for something that the status bar qualifies. It also never shows
+one for a version of its text or a set of imports that the engine did not report on. There is one
+positive state, and one state that only reports the absence of bad news. They have different shapes.
+**Only the followed tab** (the active tab of the focused editor group, `State.follows`) can have
+either. Its engine is the engine that the bridge reads on each poll.
 
 * `passed route` (the double tick). The kernel of Lean also checked the declarations when the file
   was elaborated, but IDEiL takes no mark from that. For this state, all of these are true:
@@ -71,8 +71,8 @@ header imported (outside the library of the toolchain itself). The bridge asks t
 followed tab every few seconds if they are still the same files (`Engine.InputsState`). It asks each
 engine immediately when a build that IDEiL started ends.
 
-An imported source file that was edited but not built again changes nothing. Lean itself would still
-import the old `.olean`, so the mark continues to say what Lean would say. The mark changes when the
+An imported source file that was edited but not built again changes nothing. Lean itself still
+imports the old `.olean`, so the mark continues to say what Lean says. The mark changes when the
 import is built. The external engine (a project on a different toolchain) does not list its imports.
 Its documents are checked again when a build that IDEiL started ends, and it does not notice a build
 made outside IDEiL.

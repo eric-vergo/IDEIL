@@ -23,7 +23,7 @@ Keys when the designer has the focus (before the key map, which never sees them)
   pin, and uses the other side of the surface when its own side cannot reach the target. `a` fixes
   each failing pair on the page in the same way;
 - `z` / `Z` undo / redo, `s` / `S` next / previous scene, `Ctrl-S` save;
-- `c`: the colour-blindness view, not available yet;
+- `c`: the color-blindness view, which IDEiL does not have yet;
 - `m`: the Mode switch. The other mode is shown and edited, live (generated from this mode the first
   time). `o` generates the other mode again from this mode. `M` follows the macOS appearance with
   this pair, or stops. `P` is the Pair view, the scene in the two modes side by side;

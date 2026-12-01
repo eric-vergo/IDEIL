@@ -320,7 +320,7 @@ private def flagsOf (st : Style) : UInt64 :=
   (if st.bold then 1 else 0) + (if st.underline then 2 else 0) + (if st.reverse then 4 else 0) +
     (if st.italic then 8 else 0)
 
-/-- What the two probes depend on, in addition to the colors. These are the flags, the sides of the
+/-- What the two probes depend on, other than the colors. These are the flags, the sides of the
 tested channels, the corner radius and the color depth. -/
 private def baseKey (sp : ThemeSpec) (sts : Array Style) (caps : Ansi.Caps) : UInt64 := Id.run do
   let mut h : UInt64 :=
@@ -332,7 +332,7 @@ private def baseKey (sp : ThemeSpec) (sts : Array Style) (caps : Ansi.Caps) : UI
     h := mixHash h (hash (answers (if ch == .fg then st.fg else st.bg)))
   return h
 
-/-- What the value probe depends on in addition to the scene. For each slot channel, this is
+/-- What the value probe depends on, other than the scene. For each slot channel, this is
 `.default`, relative to the palette, or explicit. It also includes the flags, the side of each
 tested color, and the radius and depth. -/
 def valueKey (sp : ThemeSpec) (caps : Ansi.Caps) : UInt64 := Id.run do

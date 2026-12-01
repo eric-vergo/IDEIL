@@ -90,7 +90,7 @@ structure Local where
   switchEpoch : Nat := 0
   /-- The text was edited and not sent yet. `poll` sends the text of the state (`stateText`) after
   the edits stopped for `Config.debounceMs`. Only the mark is kept, not the buffer. Thus an edit
-  never shares the lines of the tab with this record (the next edit would copy the full array). -/
+  never shares the lines of the tab with this record (else the next edit copies the full array). -/
   pending : Bool := false
   /-- When the last edit came (ms): `pending` goes out `Config.debounceMs` after it. -/
   lastEditMs : Nat := 0
@@ -380,7 +380,7 @@ structure Shared where
   opBusy : IO.Ref Bool
   /-- When the op in flight started (ms). -/
   opSinceMs : IO.Ref Nat
-  /-- The exception thrown by the last op (for example, the engine could not be created). -/
+  /-- The exception thrown by the last op (for example, the engine was not created). -/
   opError : IO.Ref (Option String)
   /-- Incremented after each op on the active document or its engine. It is not incremented when the
   text of a hidden tab goes to its kept engine. It is part of the goals key, so goals refresh after
@@ -430,8 +430,8 @@ structure Shared where
   declAnswer : IO.Ref (Option (Nat × Array String × Option Engine.DeclStatuses))
   /-- Last finished checker verdict, with the op epoch it ran at (`checkAnswer` is its label). -/
   verdictAnswer : IO.Ref (Option (Nat × Kernel.Verify.Verdict))
-  /-- The supervised engine could not be started (`some msg` until `poll` shows it, then
-  `some none`). Later tabs that ask for it get the embedded engine (`effKind`). -/
+  /-- The supervised engine did not start (`some msg` until `poll` shows it, then `some none`).
+  Later tabs that ask for it get the embedded engine (`effKind`). -/
   supervisedFailed : IO.Ref (Option (Option String))
   /-- The blueprint detected for `blueprintRoot` (`none` means not looked up yet, and `some none`
   means none). -/

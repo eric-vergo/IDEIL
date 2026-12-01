@@ -123,7 +123,7 @@ Returns the engine name to use and a message for the message line. The guards ar
 * A file with `#eval` follows `IDEIL_EVAL_GUARD`. With `warn` (default), it stays embedded and says
   so one time. With `external`, it uses the external engine (a deep recursion there stops only a
   `lean` child, and Ctrl-R stops a runaway loop). With `off`, it says nothing.
-* The supervised engine does not need a warning.
+* The supervised engine gets no warning.
 
 `lines?` is the text of the file as the tab holds it, one entry for each line (the `Buffer.lines` of
 a tab). Without it, the file is read from the disk.

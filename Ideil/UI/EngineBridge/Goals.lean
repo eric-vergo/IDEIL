@@ -20,8 +20,8 @@ the status that it read immediately before.
 `pollGoals` reads no engine. Only `poll` reads the status of the engine, because the read takes the
 one-shot note of the supervised engine. `pollGoals` decides from what the last `poll` saw
 (`Local.elaborating`, `Local.progressAt`, `Local.shownError`). It also uses the refs that change
-between polls (an op in flight, an unsent edit, a tab switch). Thus it never asks when `poll` would
-not.
+between polls (an op in flight, an unsent edit, a tab switch). Thus it asks only when `poll` also
+asks.
 
 When the engine elaborates, these rules apply:
 

@@ -44,7 +44,7 @@ On each page, these keys apply:
   pairs of that rendition, and labels the 16-color border swap "16-colour fallback";
 * `F` fits the recipe to the theme again.
 
-There is no color-blindness view: `c` says that it is not available.
+There is no color-blindness view: `c` says that the view is not there.
 
 ## References
 

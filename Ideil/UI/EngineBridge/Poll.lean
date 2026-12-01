@@ -557,9 +557,10 @@ def frontKey (br : Bridge) : IO String := return (← br.sh.activeKey.get).getD 
 its document is not the document that `loc` follows. The engine gave no answer when its key is among
 the silent keys, or what its record holds was taken back with `noAnswerWhy`.
 
-That answer would not be taken (a tab left when its re-check runs owes it, and it runs again when
-the tab is shown). Thus the re-check of the shown tab does not wait behind a worker that is stopped
-or hangs. The re-check that was given up leaves no answer when it ends (`Shared.checkOwner`). -/
+That answer is not taken in any case (a tab left when its re-check runs owes it, and it runs again
+when the tab is shown). Thus the re-check of the shown tab does not wait behind a worker that is
+stopped or hangs. The re-check that was given up leaves no answer when it ends
+(`Shared.checkOwner`). -/
 def dropSilentCheck (br : Bridge) (loc : Local) : IO Unit := do
   if !(← br.sh.checkBusy.get) then return
   let some (_, g?, path, key) ← br.sh.checkOwner.get | return

@@ -497,8 +497,8 @@ def onDocSwitched (br : Bridge) (s : State) : IO Unit := do
     staleUntilIdle := false, stopped := false }
 
 /-- `Hooks.onDocChanged`: marks the text as edited and remembers the time. `poll` sends the text of
-the state after the debounce. The buffer itself is not kept here. A record shared with the
-background tasks would hold the lines of the tab, and each next edit would copy the full array. -/
+the state after the debounce. The buffer itself is not kept here. Else a record shared with the
+background tasks holds the lines of the tab, and each next edit copies the full array. -/
 def onDocChanged (br : Bridge) (_s : State) : IO Unit := do
   let now ← IO.monoMsNow
   br.loc.modify fun l => { l with pending := true, lastEditMs := now }
