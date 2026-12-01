@@ -19,8 +19,8 @@ The reducer side of the code actions of the engine:
   `EditorDoc.codeActions (line, generation, actions)` for the line and generation of the request.
   `currentCodeActions` shows it only while both are still those of the cursor.
 * The lightbulb (`View`) and the status part `N fixes (Alt-Enter)` (`fixesStatus`).
-* The "Quick Fix…" command (Alt-Enter, or Ctrl-. or Cmd-. in the GUI) and its quick pick. Preferred actions
-  come first, and unavailable actions show their reason.
+* The "Quick Fix…" command (Alt-Enter, or Ctrl-. or Cmd-. in the GUI) and its quick pick. Preferred
+  actions come first, and unavailable actions show their reason.
 * `applyCodeAction` (one undo group, with the cursor at the end of the first edit in the document).
 * `Try exact? here` (`CodeActions.tryExactTitle`): an action without edits that asks again at the
   `sorry` (`UICodeAction.runAt?`), where the engine runs `exact?`. Its answer comes first and

@@ -186,9 +186,9 @@ inductive AppMsg where
   /-- `AppJob.findOwnSource`: the file of the source of IDEiL under `root` (empty: no source tree)
   and the 0-based line. It is `none` when the link names no such file. -/
   | ownSourceFound (rel : String) (root : String) (loc? : Option (System.FilePath × Nat))
-  /-- The shell got the quit signal `sig` (SIGTERM, SIGHUP or SIGINT, see `Ideil.Rt.Signal`). IDEiL quits
-  immediately, without the prompt for unsaved changes. First it writes the recovery copies of the
-  dirty tabs. The quit writes the settings and the session as a normal quit does. -/
+  /-- The shell got the quit signal `sig` (SIGTERM, SIGHUP or SIGINT, see `Ideil.Rt.Signal`). IDEiL
+  quits immediately, without the prompt for unsaved changes. First it writes the recovery copies of
+  the dirty tabs. The quit writes the settings and the session as a normal quit does. -/
   | signalQuit (sig : Nat)
   /-- The terminal answered the color query at start-up (`Ideil.Term.ColorQuery`). The words are its
   default foreground, its default background and 16 palette entries, as palette words. An entry
