@@ -455,7 +455,8 @@ def thumbEvents (s : State) (ms : Array Ideil.Term.Mouse) : State × Array Ideil
       else (s, out.push m)
     | none, _ => (s, out.push m)
 
-/-- The strip `k` that has tabs that do not fit, and is hovered (its scrollbar is shown). -/
+/-- The strip that has tabs that do not fit and is hovered, so that its scrollbar is shown. It is 0
+for the focused group, 1 for the other group, and `none` when there is no such strip. -/
 def barShown (s : State) : Option Nat :=
   ((strips s).find? fun st => (scrollThumb st).isSome && PxIcons.hovered s st.rect).map fun st =>
     if st.focused then 0 else 1
