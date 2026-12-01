@@ -14,9 +14,9 @@ import Ideil.Project.JsonCap
 # The informal statements of a generated blueprint site
 
 A site generated from the compiled code (`Ideil.Project.CodeSite`) shows the informal statement
-of a declaration next to its Lean side. This occurs when the project has such a statement. `gather` looks in
-four places, in this order of trust. It takes the first place that has a statement for a
-declaration:
+of a declaration next to its Lean side. This occurs when the project has such a statement.
+`gather` looks in four places, in this order of trust. It takes the first place that has a
+statement for a declaration:
 
 1. **The blueprint manifest** of a built Verso blueprint, in the `-verso-data` folder of its site.
    There, `blueprint-manifest.json` names the Lean declarations of each node, and
