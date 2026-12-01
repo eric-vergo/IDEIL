@@ -251,8 +251,8 @@ modules, with the title of each module's docstring:
 
 * {ref "api-Ideil.UI.AppMsg"}[`Ideil.UI.AppMsg`] — Async shell answers
 * {ref "api-Ideil.UI.BackupText"}[`Ideil.UI.BackupText`] — Recovery copy text
-* {ref "api-Ideil.UI.BlueprintFresh"}[`Ideil.UI.BlueprintFresh`] — Blueprint freshness: the
-  reducer's data
+* {ref "api-Ideil.UI.BlueprintFresh"}[`Ideil.UI.BlueprintFresh`] — Blueprint freshness: the data of
+  the reducer
 * {ref "api-Ideil.UI.BuildPanel"}[`Ideil.UI.BuildPanel`] — Build panel
 * {ref "api-Ideil.UI.CellFind"}[`Ideil.UI.CellFind`] — The find bar in cells
 * {ref "api-Ideil.UI.CellHelp"}[`Ideil.UI.CellHelp`] — The key reference in cells
@@ -260,10 +260,10 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.CodeActions"}[`Ideil.UI.CodeActions`] — Code actions in the UI
 * {ref "api-Ideil.UI.Codicon"}[`Ideil.UI.Codicon`] — Codicons name → code point
   (generated; do not edit)
-* {ref "api-Ideil.UI.ColorPicker"}[`Ideil.UI.ColorPicker`] — Colour picker
+* {ref "api-Ideil.UI.ColorPicker"}[`Ideil.UI.ColorPicker`] — Color picker
 * {ref "api-Ideil.UI.Commands"}[`Ideil.UI.Commands`] — Commands
-* {ref "api-Ideil.UI.ComparatorText"}[`Ideil.UI.ComparatorText`] — What IDEiL says of Comparator
-  files off the generator's layout
+* {ref "api-Ideil.UI.ComparatorText"}[`Ideil.UI.ComparatorText`] — What IDEiL says about Comparator
+  files outside the layout of the generator
 * {ref "api-Ideil.UI.Completion"}[`Ideil.UI.Completion`] — Completion popup
 * {ref "api-Ideil.UI.Config"}[`Ideil.UI.Config`] — UI config
 * {ref "api-Ideil.UI.ContextMenu"}[`Ideil.UI.ContextMenu`] — Context menus
@@ -273,7 +273,7 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Dialog"}[`Ideil.UI.Dialog`] — Shared dialog
 * {ref "api-Ideil.UI.Diff"}[`Ideil.UI.Diff`] — Tab kinds, diff documents and the Comparator audit:
   pure data
-* {ref "api-Ideil.UI.DisplayMap"}[`Ideil.UI.DisplayMap`] — The editor's display map
+* {ref "api-Ideil.UI.DisplayMap"}[`Ideil.UI.DisplayMap`] — The display map of the editor
   (inline math preview)
 * {ref "api-Ideil.UI.DocsUrl"}[`Ideil.UI.DocsUrl`] — Hosted documentation URLs
 * {ref "api-Ideil.UI.Draw.Embed"}[`Ideil.UI.Draw.Embed`] — The theme designer's preview as an
@@ -286,18 +286,18 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Event"}[`Ideil.UI.Event`] — Events
 * {ref "api-Ideil.UI.FileIcons"}[`Ideil.UI.FileIcons`] — Drawn file icons: the set and the mapping
 * {ref "api-Ideil.UI.FileTree"}[`Ideil.UI.FileTree`] — File tree
-* {ref "api-Ideil.UI.Find"}[`Ideil.UI.Find`] — Find / replace bar
+* {ref "api-Ideil.UI.Find"}[`Ideil.UI.Find`] — Find and replace bar
 * {ref "api-Ideil.UI.Fuzzy"}[`Ideil.UI.Fuzzy`] — Fuzzy matching
-* {ref "api-Ideil.UI.FuzzyScore"}[`Ideil.UI.FuzzyScore`] — VS Code's fuzzy score, for the workspace
-  symbols
+* {ref "api-Ideil.UI.FuzzyScore"}[`Ideil.UI.FuzzyScore`] — The fuzzy score of VS Code, for the
+  workspace symbols
 * {ref "api-Ideil.UI.Git"}[`Ideil.UI.Git`] — Git marks: the pure side
 * {ref "api-Ideil.UI.Highlight"}[`Ideil.UI.Highlight`] — Syntax-highlight cache
 * {ref "api-Ideil.UI.Hover"}[`Ideil.UI.Hover`] — Hover peek
-* {ref "api-Ideil.UI.HoverFlow"}[`Ideil.UI.HoverFlow`] — The pixel hover's contents laid out
-* {ref "api-Ideil.UI.HoverItems"}[`Ideil.UI.HoverItems`] — The pixel hover's laid-out contents
+* {ref "api-Ideil.UI.HoverFlow"}[`Ideil.UI.HoverFlow`] — The contents of the pixel hover, laid out
+* {ref "api-Ideil.UI.HoverItems"}[`Ideil.UI.HoverItems`] — The laid-out contents of the pixel hover
 * {ref "api-Ideil.UI.IconGap"}[`Ideil.UI.IconGap`] — Icon–label gaps
-* {ref "api-Ideil.UI.Image"}[`Ideil.UI.Image`] — Images: header probing and the zoom state
-* {ref "api-Ideil.UI.ImageManifest"}[`Ideil.UI.ImageManifest`] — The manifest beside a generated
+* {ref "api-Ideil.UI.Image"}[`Ideil.UI.Image`] — Images: header probe and the zoom state
+* {ref "api-Ideil.UI.ImageManifest"}[`Ideil.UI.ImageManifest`] — The manifest next to a generated
   image
 * {ref "api-Ideil.UI.ImageSource"}[`Ideil.UI.ImageSource`] — The source record of a generated image
 * {ref "api-Ideil.UI.Infoview"}[`Ideil.UI.Infoview`] — Infoview
@@ -309,10 +309,10 @@ modules, with the title of each module's docstring:
 * {ref "api-Ideil.UI.Layout.Rect"}[`Ideil.UI.Layout.Rect`] — Rectangles
 * {ref "api-Ideil.UI.Layout.SplitView"}[`Ideil.UI.Layout.SplitView`] — The split view: VS Code's
   layout of a row or a column of panes
-* {ref "api-Ideil.UI.LexAhead"}[`Ideil.UI.LexAhead`] — The lexer's catch-up, off the frame
+* {ref "api-Ideil.UI.LexAhead"}[`Ideil.UI.LexAhead`] — The catch-up of the lexer, outside the frame
 * {ref "api-Ideil.UI.Library"}[`Ideil.UI.Library`] — The Library tab
-* {ref "api-Ideil.UI.LibraryState"}[`Ideil.UI.LibraryState`] — The Library: its catalogue, what is
-  downloaded, and the reducer's view of them
+* {ref "api-Ideil.UI.LibraryState"}[`Ideil.UI.LibraryState`] — The Library: its catalog, what is
+  downloaded, and the view of the reducer
 * {ref "api-Ideil.UI.ListSlider"}[`Ideil.UI.ListSlider`] — The overlay slider of a list in points
 * {ref "api-Ideil.UI.Markdown"}[`Ideil.UI.Markdown`] — Markdown rendering
 * {ref "api-Ideil.UI.MarkdownState"}[`Ideil.UI.MarkdownState`] — Markdown preview tab state
