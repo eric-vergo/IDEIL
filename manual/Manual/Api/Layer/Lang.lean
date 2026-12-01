@@ -39,14 +39,14 @@ each module's docstring:
   (generated; do not edit)
 * {ref "api-Ideil.Lang.Chars"}[`Ideil.Lang.Chars`] — Character-array helpers for the line scanners
 * {ref "api-Ideil.Lang.JsonLex"}[`Ideil.Lang.JsonLex`] — JSON line scanner
-* {ref "api-Ideil.Lang.Lang"}[`Ideil.Lang.Lang`] — Per-type languages
+* {ref "api-Ideil.Lang.Lang"}[`Ideil.Lang.Lang`] — Languages for each file type
 * {ref "api-Ideil.Lang.LeanDecl"}[`Ideil.Lang.LeanDecl`] — Lean declaration heads
 * {ref "api-Ideil.Lang.Lex"}[`Ideil.Lang.Lex`] — Lean 4 lexer for syntax highlighting
 * {ref "api-Ideil.Lang.MarkdownLex"}[`Ideil.Lang.MarkdownLex`] — Markdown line scanner
 * {ref "api-Ideil.Lang.MathScan"}[`Ideil.Lang.MathScan`] — Math spans in comments, Markdown and
   Verso text
 * {ref "api-Ideil.Lang.PythonLex"}[`Ideil.Lang.PythonLex`] — Python line scanner
-* {ref "api-Ideil.Lang.Scan"}[`Ideil.Lang.Scan`] — Per-language line scanning
+* {ref "api-Ideil.Lang.Scan"}[`Ideil.Lang.Scan`] — Line scanners for each language
 * {ref "api-Ideil.Lang.ScanUtil"}[`Ideil.Lang.ScanUtil`] — Helpers shared by the non-Lean line
   scanners
 * {ref "api-Ideil.Lang.ShellLex"}[`Ideil.Lang.ShellLex`] — Shell line scanner

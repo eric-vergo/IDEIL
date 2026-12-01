@@ -31,7 +31,7 @@ modules, with the title of each module's docstring:
 
 * {ref "api-Ideil.Term.Ansi"}[`Ideil.Term.Ansi`] — ANSI output
 * {ref "api-Ideil.Term.Base64"}[`Ideil.Term.Base64`] — Base64 (RFC 4648, with padding)
-* {ref "api-Ideil.Term.ColorQuery"}[`Ideil.Term.ColorQuery`] — The terminal's colours
+* {ref "api-Ideil.Term.ColorQuery"}[`Ideil.Term.ColorQuery`] — The colors of the terminal
 * {ref "api-Ideil.Term.Encode"}[`Ideil.Term.Encode`] — Key encoder for the integrated terminal
 * {ref "api-Ideil.Term.Input"}[`Ideil.Term.Input`] — Input decoding
 * {ref "api-Ideil.Term.Raw"}[`Ideil.Term.Raw`] — Raw terminal mode

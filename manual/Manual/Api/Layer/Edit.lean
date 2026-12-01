@@ -29,7 +29,7 @@ docstring:
 
 * {ref "api-Ideil.Edit.Abbrev"}[`Ideil.Edit.Abbrev`] — Unicode abbreviations: lookup and the pure
   input state machine
-* {ref "api-Ideil.Edit.Brackets"}[`Ideil.Edit.Brackets`] — Matching bracket pair
+* {ref "api-Ideil.Edit.Brackets"}[`Ideil.Edit.Brackets`] — Bracket pairs
 * {ref "api-Ideil.Edit.Comment"}[`Ideil.Edit.Comment`] — Line comments
 * {ref "api-Ideil.Edit.Diff"}[`Ideil.Edit.Diff`] — Line diff
 * {ref "api-Ideil.Edit.Indent"}[`Ideil.Edit.Indent`] — Auto-indent

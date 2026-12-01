@@ -43,23 +43,23 @@ module's docstring:
 * {ref "api-Ideil.Core.Buffer"}[`Ideil.Core.Buffer`] — Text buffer
 * {ref "api-Ideil.Core.CaseFold"}[`Ideil.Core.CaseFold`] — Unicode simple case folding
   (generated; do not edit)
-* {ref "api-Ideil.Core.Color"}[`Ideil.Core.Color`] — Colour science
-* {ref "api-Ideil.Core.CssColor"}[`Ideil.Core.CssColor`] — CSS colours
+* {ref "api-Ideil.Core.Color"}[`Ideil.Core.Color`] — Color science
+* {ref "api-Ideil.Core.CssColor"}[`Ideil.Core.CssColor`] — CSS colors
 * {ref "api-Ideil.Core.Document"}[`Ideil.Core.Document`] — Documents
 * {ref "api-Ideil.Core.Hex"}[`Ideil.Core.Hex`] — Hexadecimal digits
 * {ref "api-Ideil.Core.Ident"}[`Ideil.Core.Ident`] — Identifier characters
 * {ref "api-Ideil.Core.Invisible"}[`Ideil.Core.Invisible`] — Bidirectional and invisible characters
 * {ref "api-Ideil.Core.JsonDepth"}[`Ideil.Core.JsonDepth`] — JSON nesting depth
 * {ref "api-Ideil.Core.KeyValue"}[`Ideil.Core.KeyValue`] — The `key = value` text format
-* {ref "api-Ideil.Core.LineDiff"}[`Ideil.Core.LineDiff`] — What changed between two versions of a
-  document's lines
+* {ref "api-Ideil.Core.LineDiff"}[`Ideil.Core.LineDiff`] — What changed between two versions of the
+  lines of a document
 * {ref "api-Ideil.Core.Num"}[`Ideil.Core.Num`] — Small numeric helpers
 * {ref "api-Ideil.Core.Path"}[`Ideil.Core.Path`] — Path helpers (pure, no file system)
-* {ref "api-Ideil.Core.PathFill"}[`Ideil.Core.PathFill`] — Filling SVG paths
+* {ref "api-Ideil.Core.PathFill"}[`Ideil.Core.PathFill`] — Fill of SVG paths
 * {ref "api-Ideil.Core.Regex"}[`Ideil.Core.Regex`] — Regular expressions without backtracking
-* {ref "api-Ideil.Core.SaveCheck"}[`Ideil.Core.SaveCheck`] — May a save write?
+* {ref "api-Ideil.Core.SaveCheck"}[`Ideil.Core.SaveCheck`] — Can a save write?
 * {ref "api-Ideil.Core.Text"}[`Ideil.Core.Text`] — Small string helpers
-* {ref "api-Ideil.Core.Undo"}[`Ideil.Core.Undo`] — Undo/redo
+* {ref "api-Ideil.Core.Undo"}[`Ideil.Core.Undo`] — Undo and redo
 * {ref "api-Ideil.Core.Url"}[`Ideil.Core.Url`] — URL text
 * {ref "api-Ideil.Core.Version"}[`Ideil.Core.Version`] — Version
 

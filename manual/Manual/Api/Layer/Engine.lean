@@ -56,13 +56,13 @@ module's docstring:
 * {ref "api-Ideil.Engine.Embedded.GoTo"}[`Ideil.Engine.Embedded.GoTo`] — Embedded engine: navigation
   (definition, references, rename, outline)
 * {ref "api-Ideil.Engine.Embedded.GoalHover"}[`Ideil.Engine.Embedded.GoalHover`] — Embedded engine:
-  hover inside goals
+  hover in goals
 * {ref "api-Ideil.Engine.Embedded.Goals"}[`Ideil.Engine.Embedded.Goals`] — Embedded engine:
   structured goals
-* {ref "api-Ideil.Engine.Embedded.Plugins"}[`Ideil.Engine.Embedded.Plugins`] — Embedded engine:
-  Lake's plugin libraries
+* {ref "api-Ideil.Engine.Embedded.Plugins"}[`Ideil.Engine.Embedded.Plugins`] — Embedded engine: the
+  plugin libraries of Lake
 * {ref "api-Ideil.Engine.Embedded.Requests"}[`Ideil.Engine.Embedded.Requests`] — Embedded engine:
-  shared state and request plumbing
+  shared state and request infrastructure
 * {ref "api-Ideil.Engine.Embedded.Spans"}[`Ideil.Engine.Embedded.Spans`] — Embedded engine: tagged
   goal text (spans)
 * {ref "api-Ideil.Engine.Embedded.Status"}[`Ideil.Engine.Embedded.Status`] — Embedded engine:
@@ -70,14 +70,14 @@ module's docstring:
 * {ref "api-Ideil.Engine.Embedded.Tokens"}[`Ideil.Engine.Embedded.Tokens`] — Embedded engine:
   semantic tokens
 * {ref "api-Ideil.Engine.External"}[`Ideil.Engine.External`] — External engine
-* {ref "api-Ideil.Engine.External.Limits"}[`Ideil.Engine.External.Limits`] — What a project on
-  another toolchain gets, and how IDEiL says so
+* {ref "api-Ideil.Engine.External.Limits"}[`Ideil.Engine.External.Limits`] — What a project on a
+  different toolchain gets, and how IDEiL tells this
 * {ref "api-Ideil.Engine.External.Nav"}[`Ideil.Engine.External.Nav`] — Navigation and completion
-  over Lean's language server
+  over the language server of Lean
 * {ref "api-Ideil.Engine.Pool"}[`Ideil.Engine.Pool`] — Document pool
 * {ref "api-Ideil.Engine.Protocol"}[`Ideil.Engine.Protocol`] — Worker protocol
-* {ref "api-Ideil.Engine.RuntimePins"}[`Ideil.Engine.RuntimePins`] — The runtime libraries IDEiL was
-  built against, pinned
+* {ref "api-Ideil.Engine.RuntimePins"}[`Ideil.Engine.RuntimePins`] — The runtime libraries that
+  IDEiL was built against, pinned
 * {ref "api-Ideil.Engine.SharedRuntime"}[`Ideil.Engine.SharedRuntime`] — The shared-runtime worker:
   which worker a supervised engine runs
 * {ref "api-Ideil.Engine.SrcPath"}[`Ideil.Engine.SrcPath`] — Module → source file

@@ -23,9 +23,9 @@ shortTitle := "Kernel"
 
 The Kernel layer: the verified re-check. Its modules, with the title of each module's docstring:
 
-* {ref "api-Ideil.Kernel.BuildHash"}[`Ideil.Kernel.BuildHash`] — Hashes taken while IDEiL compiles
-* {ref "api-Ideil.Kernel.CheckerPins"}[`Ideil.Kernel.CheckerPins`] — The checker programs IDEiL was
-  built with, pinned
+* {ref "api-Ideil.Kernel.BuildHash"}[`Ideil.Kernel.BuildHash`] — Hashes taken when IDEiL is compiled
+* {ref "api-Ideil.Kernel.CheckerPins"}[`Ideil.Kernel.CheckerPins`] — The checker programs that IDEiL
+  was built with, pinned
 * {ref "api-Ideil.Kernel.Types"}[`Ideil.Kernel.Types`] — Kernel data
 * {ref "api-Ideil.Kernel.Verify"}[`Ideil.Kernel.Verify`] — On-save verified re-check
 

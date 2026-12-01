@@ -37,7 +37,7 @@ shortTitle := "Rt"
 The Rt layer: IDEiL's own runtime calls over C shims (the only raw IO), the IR interpreter. Its
 modules, with the title of each module's docstring:
 
-* {ref "api-Ideil.Rt.CheckedWrite"}[`Ideil.Rt.CheckedWrite`] — The checked write of a user's file
+* {ref "api-Ideil.Rt.CheckedWrite"}[`Ideil.Rt.CheckedWrite`] — The checked write of a user file
 * {ref "api-Ideil.Rt.IO"}[`Ideil.Rt.IO`] — `Ideil.Rt.IO`: files, directories, processes and the
   clock over POSIX
 * {ref "api-Ideil.Rt.Interp"}[`Ideil.Rt.Interp`] — `Ideil.Rt.Interp`: a Lean IR interpreter written
@@ -49,18 +49,19 @@ modules, with the title of each module's docstring:
   table
 * {ref "api-Ideil.Rt.Interp.Value"}[`Ideil.Rt.Interp.Value`] — `Ideil.Rt.Interp.Value`: run-time
   values of the IR interpreter
-* {ref "api-Ideil.Rt.Net"}[`Ideil.Rt.Net`] — `Ideil.Rt.Net`: loopback TCP listen / accept
-* {ref "api-Ideil.Rt.Permit"}[`Ideil.Rt.Permit`] — Permits: the proof that workspace trust allowed a
-  start
-* {ref "api-Ideil.Rt.Proc"}[`Ideil.Rt.Proc`] — Process sampling
+* {ref "api-Ideil.Rt.Net"}[`Ideil.Rt.Net`] — `Ideil.Rt.Net`: loopback TCP listen and accept
+* {ref "api-Ideil.Rt.Permit"}[`Ideil.Rt.Permit`] — Permits: the proof that workspace trust permitted
+  a start
+* {ref "api-Ideil.Rt.Proc"}[`Ideil.Rt.Proc`] — Process samples
 * {ref "api-Ideil.Rt.Pty"}[`Ideil.Rt.Pty`] — `Ideil.Rt.Pty`: pseudo-terminals and `poll(2)`
-* {ref "api-Ideil.Rt.Qos"}[`Ideil.Rt.Qos`] — Scheduling classes of IDEiL's threads and processes
-* {ref "api-Ideil.Rt.SharedRuntime"}[`Ideil.Rt.SharedRuntime`] — The runtime calls of the
-  shared-runtime worker's check
-* {ref "api-Ideil.Rt.Signal"}[`Ideil.Rt.Signal`] — Quit signals and the process's children
-* {ref "api-Ideil.Rt.Sysroot"}[`Ideil.Rt.Sysroot`] — IDEiL's own Lean toolchain
-* {ref "api-Ideil.Rt.TestBuild"}[`Ideil.Rt.TestBuild`] — The test build's hook table
-* {ref "api-Ideil.Rt.TestHooks"}[`Ideil.Rt.TestHooks`] — Test hooks, honoured by the test build only
+* {ref "api-Ideil.Rt.Qos"}[`Ideil.Rt.Qos`] — Scheduling classes of the threads and processes of
+  IDEiL
+* {ref "api-Ideil.Rt.SharedRuntime"}[`Ideil.Rt.SharedRuntime`] — The runtime calls for the check of
+  the shared-runtime worker
+* {ref "api-Ideil.Rt.Signal"}[`Ideil.Rt.Signal`] — Quit signals and the children of the process
+* {ref "api-Ideil.Rt.Sysroot"}[`Ideil.Rt.Sysroot`] — The Lean toolchain of IDEiL
+* {ref "api-Ideil.Rt.TestBuild"}[`Ideil.Rt.TestBuild`] — The hook table of the test build
+* {ref "api-Ideil.Rt.TestHooks"}[`Ideil.Rt.TestHooks`] — Test hooks, which only the test build obeys
 
 {include 1 Manual.Api.Ideil.Rt.CheckedWrite}
 
