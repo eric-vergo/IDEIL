@@ -47,34 +47,37 @@ import Ideil.UI.Panel
 import Ideil.UI.Search
 
 /-!
-# Running a command
+# How a command runs
 
-`Command.run c s` asks each handler of `Command.handlers` in turn; the first that returns `some`
-wins, and a command nobody implements reports "Not available yet: <title>" in the status line.
+`Command.run c s` asks each handler of `Command.handlers` in turn. The first handler that returns
+`some` wins. A command that no handler makes reports "Not available yet: <title>" in the status
+line.
 
-A command family lives in its own `Ideil/UI/Run<Area>.lean` with
-`def handle (c : Command) (s : State) : Option (State × Array Cmd)`, matching only its own
-constructors (`| _ => none` for the rest); it is imported here and added to `handlers` (one line),
-so neither `Commands.lean` nor `RunCore.lean` changes. Handlers earlier in the list take
-precedence: a family that overrides a core behaviour (`RunPanel`'s next / previous diagnostic, the
-image tab's zoom) comes before `RunCore.handle`.
+A command family is in its own `Ideil/UI/Run<Area>.lean`, with
+`def handle (c : Command) (s : State) : Option (State × Array Cmd)`. It matches only its own
+constructors (`| _ => none` for the rest). It is imported here and added to `handlers` (one line),
+so `Commands.lean` and `RunCore.lean` do not change.
+
+Handlers earlier in the list have precedence. A family that overrides a core behavior comes before
+`RunCore.handle` (for example, the next and previous diagnostic of `RunPanel`, and the zoom of the
+image tab).
 
 ## Main definitions
 
-* `CommandHandler`: the shape of a family's `handle`.
+* `CommandHandler`: the shape of the `handle` of a family.
 * `Command.handlers`: the families, highest precedence first.
-* `Command.run`: one command, plus the two follow-ups every command shares (re-reading tabs whose
-  file changed on disk, repeating a search after an undo).
-* `Command.available`: whether any family implements a command.
+* `Command.run`: one command, and the two follow-up steps that all commands share. These steps read
+  again the tabs whose file changed on disk, and do a search again after an undo.
+* `Command.available`: a family makes a command.
 -/
 namespace Ideil.UI
 
-/-- A command handler: `none` when it does not implement the command. -/
+/-- A command handler: `none` when it does not make the command. -/
 abbrev CommandHandler := Command → State → Option (State × Array Cmd)
 
 namespace Command
 
-/-- The command families' handlers, highest precedence first. -/
+/-- The handlers of the command families, highest precedence first. -/
 def handlers : List CommandHandler := [
   RunPanel.handle,  -- find, panel tabs, next / previous diagnostic (before core), back / forward
   RunEdit.handle,  -- editing operations, the abbreviation toggle
@@ -120,8 +123,8 @@ def handlers : List CommandHandler := [
   RunVerify.handle,  -- Help: Verify This Build
   RunCore.handle]
 
-/-- The state after command `c` and the effects to run: the first handler that implements it, or
-the "Not available yet" status message. -/
+/-- The state after command `c`, and the effects to run. This comes from the first handler that
+makes the command, or it is the "Not available yet" status message. -/
 def run (c : Command) (s : State) : State × Array Cmd :=
   match handlers.findSome? (· c s) with
   | some (s, cs) =>
@@ -137,7 +140,7 @@ def run (c : Command) (s : State) : State × Array Cmd :=
     else (s, cs)
   | none => s.say c.notAvailable
 
-/-- Whether some handler implements `c` in state `s`. -/
+/-- A handler makes `c` in state `s`. -/
 def available (c : Command) (s : State) : Bool := (handlers.findSome? (· c s)).isSome
 
 end Command

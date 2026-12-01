@@ -17,17 +17,22 @@ import Ideil.Core.Text
 /-!
 # QuickPick
 
-One widget for the command palette (F1), quick open (Ctrl-P, with the `>` commands, `@`
-symbols, `#` workspace symbols and `:` line prefixes), the outline (Ctrl-T), go to line (Ctrl-G),
-the Open Folder /
-Open File path prompt and one-line input prompts (rename, Find in Files, the commit message, …).
-This file holds the state, the filtering and the drawing; the keys are handled in
-`Ideil/UI/Update.lean` (Enter runs a `Command`, which needs `Command.run`).
+One widget for these pickers:
 
-The box is centred, `min 70 (cols - 4)` wide, with a title row, the input row and up to 12
-item rows (fewer when the window is small). With the command bar shown it hangs under the bar's
-centre box instead (`drawAnchored`), the input on the bar's row. `geometry` gives the rows both
-the drawing and the mouse use.
+* the command palette (F1);
+* quick open (Ctrl-P), with the `>` commands, `@` symbols, `#` workspace symbols and `:` line
+  prefixes;
+* the outline (Ctrl-T) and go to line (Ctrl-G);
+* the Open Folder and Open File path prompt;
+* one-line input prompts (rename, Find in Files, the commit message, and others).
+
+This file holds the state, the filter and the drawing. `Ideil/UI/Update.lean` handles the keys,
+because Enter runs a `Command`, and that must have `Command.run`.
+
+The box is centered and `min 70 (cols - 4)` wide, with a title row, the input row and up to 12 item
+rows (fewer when the window is small). When the command bar is shown, the box hangs under the center
+box of the bar instead (`drawAnchored`), with the input on the row of the bar. `geometry` gives the
+rows that both the drawing and the mouse use.
 -/
 
 namespace Ideil.UI
@@ -40,19 +45,19 @@ inductive QuickPick.Mode where
   | commands
   /-- Quick open: files. -/
   | files
-  /-- The active document's symbols. -/
+  /-- The symbols of the active document. -/
   | symbols
   /-- Go to line. -/
   | line
   /-- The declarations of the whole workspace (`#`, Go to Symbol in Workspace). -/
   | wsSymbols
-  /-- A one-line prompt; Enter runs the command `onAccept` gives for the text. -/
+  /-- A one-line prompt. Enter runs the command that `onAccept` gives for the text. -/
   | input (prompt : String) (onAccept : String → Option Command)
 deriving Inhabited
 
 namespace QuickPick.Mode
 
-/-- A number per mode, for `BEq` (an `input` mode's function is not comparable). -/
+/-- A number for each mode, for `BEq` (the function of an `input` mode is not comparable). -/
 def tag : Mode → Nat
   | .commands => 0 | .files => 1 | .symbols => 2 | .line => 3 | .input _ _ => 4
   | .wsSymbols => 5
@@ -86,48 +91,48 @@ inductive PickAction where
   | codeAction (i : Nat)
   /-- Nothing (a hint row). -/
   | none
-  /-- Make `p` the workspace folder (the path prompt's `[Open this folder]`, a recent
-  project). -/
+  /-- Make `p` the workspace folder (`[Open this folder]` of the path prompt, or a recent project).
+  -/
   | openFolder (p : System.FilePath)
   /-- The path prompt lists directory `p` (a directory row, `..`). -/
   | descend (p : System.FilePath)
   /-- Forget a recent project (`project`) or file (a `×` of Open Recent). -/
   | forgetRecent (p : System.FilePath) (project : Bool)
-  /-- An MRU row's `×`: drop `key` from the recently used commands. -/
+  /-- The `×` of an MRU row: remove `key` from the recently used commands. -/
   | forgetMru (key : String)
-  /-- Jump to declaration `name` of the project at `root` (a web page's `Lean`). -/
+  /-- Jump to declaration `name` of the project at `root` (the `Lean` of a web page). -/
   | leanDecl (root : System.FilePath) (name : String)
-  /-- Open a workspace symbol (`WsRow`): file `p` at the name on 0-based `line`, column `col`
-  in UTF-16 code units when `utf16`, else in codepoints. -/
+  /-- Open a workspace symbol (`WsRow`): file `p` at the name on 0-based `line`. Column `col` is in
+  UTF-16 code units when `utf16`, and otherwise in codepoints. -/
   | openSymbol (p : System.FilePath) (line col : Nat) (utf16 : Bool) (readOnly : Bool)
 deriving Repr, BEq, Inhabited
 
 /-- One row of a quick pick. -/
 structure PickItem where
-  /-- The row's text (what the query filters). -/
+  /-- The text of the row (what the query filters). -/
   label : String
   /-- Right-aligned, dimmed (the keys of a command, the path of a file). -/
   detail : String := ""
   /-- What Enter (or a click) on the row does. -/
   action : PickAction := .none
-  /-- A trailing `×` cell on the row; a press there runs this action and keeps the pick open
-  (forget an MRU entry, forget a recent path). `none`: no `×`. -/
+  /-- A `×` cell at the end of the row. A press there runs this action, and the pick stays open
+  (forget an MRU entry, forget a recent path). `none` means that there is no `×`. -/
   closeAction : Option PickAction := none
 deriving Repr, BEq, Inhabited
 
-/-- Where a quick pick's rows are on the screen (`QuickPickState.geometry`). -/
+/-- Where the rows of a quick pick are on the screen (`QuickPickState.geometry`). -/
 structure PickGeo where
   /-- The box, in screen cells. -/
   box : Rect
-  /-- The input row's screen row. -/
+  /-- The screen row of the input row. -/
   inputRow : Nat
-  /-- The first item row's screen row. -/
+  /-- The screen row of the first item row. -/
   firstItem : Nat
   /-- The number of item rows. -/
   nRows : Nat
-  /-- The width of a row's text, in cells. -/
+  /-- The width of the text of a row, in cells. -/
   inner : Nat
-  /-- The column a row's text starts at. -/
+  /-- The column at which the text of a row starts. -/
   x0 : Nat
 deriving Repr, BEq, Inhabited
 
@@ -139,7 +144,7 @@ structure QuickPickState where
   quickOpen : Bool := false
   /-- The query as shown. -/
   query : String := ""
-  /-- The rows before filtering. -/
+  /-- The rows before the filter. -/
   items : Array PickItem := #[]
   /-- (item index, score), best first. -/
   filtered : Array (Nat × Nat) := #[]
@@ -147,84 +152,86 @@ structure QuickPickState where
   sel : Nat := 0
   /-- The first row shown, an index into `filtered`. -/
   scroll : Nat := 0
-  /-- (GUI) The points of the first row shown that the wheel scrolled out above the list (below
-  the row height): the list scrolls by points (`scrollByPt`); 0 at rest, after a key and in the
-  terminal. -/
+  /-- (GUI) The points of the first shown row that the wheel scrolled out above the list (less than
+  the row height). The list scrolls by points (`scrollByPt`). The value is 0 at rest, after a key
+  and in the terminal. -/
   scrollSub : Nat := 0
-  /-- Cursor before a go-to-line preview; Esc restores it. -/
+  /-- The cursor before a go-to-line preview. Esc puts it back. -/
   previewOrigin? : Option Pos := none
-  /-- Files quick open lists: the open tabs and the workspace scan. -/
+  /-- The files that quick open lists: the open tabs and the workspace scan. -/
   files : Array PickItem := #[]
-  /-- Shown instead of `files` while the query is empty (recent files). -/
+  /-- Shown instead of `files` when the query is empty (recent files). -/
   recent : Array PickItem := #[]
-  /-- The workspace scan is running. -/
+  /-- The workspace scan runs. -/
   scanning : Bool := false
-  /-- Symbols of the active document. -/
+  /-- The symbols of the active document. -/
   symbols : Array PickItem := #[]
   /-- The outline was asked for and has not arrived yet. -/
   symbolsLoading : Bool := false
-  /-- Line count of the active document (go-to-line hints). -/
+  /-- The line count of the active document (go-to-line hints). -/
   lineCount : Nat := 1
-  /-- The cursor's 0-based line in the active document (go-to-line hints). -/
+  /-- The 0-based line of the cursor in the active document (go-to-line hints). -/
   curLine : Nat := 0
-  /-- The query is selected from `selFrom` on (a pre-filled input such as rename's old name):
-  typing replaces the selected part, Backspace clears it, Left/Right/Home/End keep it. -/
+  /-- The query is selected from `selFrom` on (a pre-filled input, such as the old name for rename).
+  Typed text replaces the selected part, Backspace clears it, and Left, Right, Home and End keep it.
+  -/
   selectAll : Bool := false
-  /-- Where the selection starts in the query, in characters, while `selectAll`: 0, the whole
-  query; the export prompt selects only the file name after its folder. -/
+  /-- Where the selection starts in the query, in characters, when `selectAll` is set. The value 0
+  selects the whole query. The export prompt selects only the file name after its folder. -/
   selFrom : Nat := 0
-  /-- The query as prefilled with a file name (the export prompt; `""`: none): a `/` typed or an
-  absolute path pasted at its end while it is unchanged starts the text again, so an absolute
-  path replaces it. -/
+  /-- The query as prefilled with a file name (the export prompt; `""` means none). When the query
+  is unchanged, a `/` typed or an absolute path pasted at its end starts the text again. Thus an
+  absolute path replaces the prefilled name. -/
   prefill : String := ""
-  /-- Opened in the GUI: the palette shows the GUI's keys and its own commands. -/
+  /-- Opened in the GUI: the palette shows the keys of the GUI and its own commands. -/
   gui : Bool := false
-  /-- A title in place of the mode's (the Color Theme list). -/
+  /-- A title instead of the title of the mode (the Color Theme list). -/
   titleOverride? : Option String := none
-  /-- Enter came in Go to File while the workspace scan was running and nothing matched yet: the
-  scan's answer opens the query's top match (`State.scanArrived`); typing clears it. -/
+  /-- Enter came in Go to File when the workspace scan ran and nothing matched yet. The answer of
+  the scan then opens the top match of the query (`State.scanArrived`). Typed text clears this flag.
+  -/
   acceptOnScan : Bool := false
-  /-- An Open Folder / Open File path prompt (`.input` mode) listing this directory
-  (`State.pathPrompt`): its rows are `[Open this folder]` (folder kind), `..`, the entries. -/
+  /-- An Open Folder or Open File path prompt (`.input` mode) that lists this directory
+  (`State.pathPrompt`). Its rows are `[Open this folder]` (folder kind), `..` and the entries. -/
   pathDir? : Option System.FilePath := none
   /-- What the path prompt picks. -/
   pathKind : PickKind := .folder
-  /-- The listing of `pathDir?` (`(name, isDir)`, sorted), once it arrived. -/
+  /-- The listing of `pathDir?` (`(name, isDir)`, sorted), after it arrived. -/
   pathEntries : Array (String × Bool) := #[]
-  /-- The recently used command keys, newest first (`State.commandMru`); the palette
-  lists them first (`commandItems`). -/
+  /-- The recently used command keys, newest first (`State.commandMru`). The palette lists them
+  first (`commandItems`). -/
   mru : Array String := #[]
-  /-- An input prompt's one item row (this label, the query as its detail): a click
-  on it accepts the query as Enter does (mouse parity). `none`: no row. -/
+  /-- The one item row of an input prompt (this label, with the query as its detail). A click on it
+  accepts the query as Enter does (mouse parity). `none` means that there is no row. -/
   inputRow? : Option String := none
   /-- The workspace symbols found for the newest answered query (`withWsAnswer`). -/
   wsItems : Array PickItem := #[]
-  /-- The row above them: the modules not built (`WsAnswer.unbuiltText`), or why there is no
-  answer. -/
+  /-- The row above them: the modules that are not built (`WsAnswer.unbuiltText`), or the reason
+  that there is no answer. -/
   wsNote : Option String := none
   /-- The id and query of the newest workspace symbol request (`State.wsSymReq?`). -/
   wsAsked : Option (Nat × String) := none
   /-- The id of the newest answer shown. -/
   wsGot : Nat := 0
-  /-- The query typed but not yet asked for and the time (`nowMs`) it last changed: it is asked
+  /-- The query typed but not yet sent, and the time (`nowMs`) of its last change. It is sent
   `QuickPick.wsDelayMs` after the last key. -/
   wsPending : Option (String × Nat) := none
 deriving Repr, BEq, Inhabited
 
 namespace QuickPick
 
-/-- Go to Symbol in Workspace asks its provider this long (ms) after the last key: the delay of
-VS Code's workspace symbol quick access. -/
+/-- Go to Symbol in Workspace sends its request this long (ms) after the last key. This is the delay
+of the workspace symbol quick access of VS Code. -/
 def wsDelayMs : Nat := 200
 
-/-- Most item rows shown. -/
+/-- The largest number of shown item rows. -/
 def maxRows : Nat := 12
 
-/-- The command palette's title. -/
+/-- The title of the command palette. -/
 def commandsTitle : String := "IDEiL commands (type to filter, Esc closes)"
 
-/-- Palette items: every command with its keys; the terminal's keys and no
-GUI-only command (zoom) in the TUI; the GUI's keys (`Cmd-…`) in the GUI. -/
+/-- The palette items: each command with its keys. In the TUI, these are the keys of the terminal,
+and there is no GUI-only command (zoom). In the GUI, these are the keys of the GUI (`Cmd-…`). -/
 def commandItems (gui : Bool := false) (mru : Array String := #[]) : Array PickItem :=
   let shown := fun (c : Command) => (gui || !c.guiOnly) && !c.hidden
   let item := fun (c : Command) =>
@@ -241,9 +248,15 @@ def commandItems (gui : Bool := false) (mru : Array String := #[]) : Array PickI
   let others := ((Command.all.filter shown).filter fun c => !recent.contains c).map item
   firsts ++ others.modify 0 (tag · "other commands")
 
-/-- The workspace symbols that match query `q`, as VS Code's picker orders them: its fuzzy score
-(`FuzzyScore.symbolScore?`), then the name in lower case, the name, the file, the server's order
-(`compareSymbols` after `getWorkspaceSymbols`' order); the empty query lists nothing. -/
+/-- The workspace symbols that match query `q`, in the order of the picker of VS Code. The order
+comes from these values, in turn:
+
+* the fuzzy score (`FuzzyScore.symbolScore?`);
+* the name in lower case, then the name;
+* the file;
+* the order of the server (`compareSymbols` after the order of `getWorkspaceSymbols`).
+
+The empty query lists nothing. -/
 def wsRank (q : String) (items : Array PickItem) : Array (Nat × Nat) :=
   if q.isEmpty then #[] else
   -- the query prepared once, not for every row
@@ -259,7 +272,7 @@ def wsRank (q : String) (items : Array PickItem) : Array (Nat × Nat) :=
     if x.detail != y.detail then x.detail < y.detail else i < j
   sorted.map fun (i, sc, _) => (i, sc.toNat)
 
-/-- Parse `N` or `N:C` (1-based) for go to line. -/
+/-- Parses `N` or `N:C` (1-based) for go to line. -/
 def parseLine (t : String) : Option (Nat × Option Nat) :=
   match (t.trimAscii.toString.splitOn ":").map String.toNat? with
   | [some n] => some (n, none)
@@ -273,7 +286,7 @@ namespace QuickPickState
 
 open QuickPick
 
-/-- The mode actually shown: quick open switches on the query's first character. -/
+/-- The mode that is shown. Quick open changes the mode by the first character of the query. -/
 def effMode (q : QuickPickState) : QuickPick.Mode :=
   if !q.quickOpen then q.mode else
   match q.query.toList with
@@ -283,7 +296,7 @@ def effMode (q : QuickPickState) : QuickPick.Mode :=
   | ':' :: _ => .line
   | _ => .files
 
-/-- The text the list is filtered with (the query without its mode prefix). -/
+/-- The text that filters the list (the query without its mode prefix). -/
 def filterText (q : QuickPickState) : String :=
   if q.quickOpen &&
       (match q.query.toList with
@@ -297,7 +310,7 @@ def wsWaiting (q : QuickPickState) : Bool :=
   | some (id, _) => q.wsGot < id
   | none => false
 
-/-- The title row's text (`titleOverride?`, else the mode's). -/
+/-- The text of the title row (`titleOverride?`, otherwise the title of the mode). -/
 def title (q : QuickPickState) : String :=
   if let some t := q.titleOverride? then t else
   match q.effMode with
@@ -308,7 +321,7 @@ def title (q : QuickPickState) : String :=
   | .line => "Go to line (Enter jumps, Esc returns)"
   | .input p _ => p
 
-/-- Shown in place of the items when there are none. -/
+/-- Shown instead of the items when there are none. -/
 def emptyText (q : QuickPickState) : String :=
   match q.effMode with
   | .commands => "No matching commands"
@@ -330,18 +343,20 @@ def lineTarget? (q : QuickPickState) : Option Pos :=
     some ⟨min l (q.lineCount - 1), (c.getD 1) - 1⟩
   | none => none
 
-/-- The path prompt's query split at its last `/`: the directory part (with the `/`)
-and the name typed after it. -/
+/-- The query of the path prompt, split at its last `/`: the directory part (with the `/`) and the
+name typed after it. -/
 def pathSplit (query : String) : String × String :=
   let cs := query.toList
   match (List.range cs.length).reverse.find? (fun i => cs[i]! == '/') with
   | some i => (String.ofList (cs.take (i + 1)), String.ofList (cs.drop (i + 1)))
   | none => ("", query)
 
-/-- The path prompt's rows for directory `d`: `[Open this folder]` (folder kind) and
-`..` while no name is typed, then the entries (directories as `name/`; files only for the file
-kind) filtered by the typed name (`Fuzzy.rank`). The first component is the number of fixed
-rows (they stay first, unfiltered). -/
+/-- The rows of the path prompt for directory `d`. The first component is the number of fixed rows,
+which stay first and are not filtered.
+
+* When no name is typed, the fixed rows are `[Open this folder]` (folder kind) and `..`.
+* Then come the entries, filtered by the typed name (`Fuzzy.rank`). Directories show as `name/`, and
+  files show only for the file kind. -/
 def pathRows (q : QuickPickState) (d : System.FilePath) : Nat × Array PickItem :=
   let base := (pathSplit q.query).2
   let ds := d.toString
@@ -357,7 +372,7 @@ def pathRows (q : QuickPickState) (d : System.FilePath) : Nat × Array PickItem 
     else { label := n, action := .openPath (d / n) }
   (fixed.size, fixed ++ items)
 
-/-- Recompute the items and the filtered list after the query changed. -/
+/-- Calculates the items and the filtered list again after the query changed. -/
 def refresh (q : QuickPickState) : QuickPickState :=
   match q.pathDir? with  -- the path prompt
   | some d =>
@@ -394,8 +409,9 @@ def refresh (q : QuickPickState) : QuickPickState :=
     | _, _ => (items, filtered, 0)
   { q with items, filtered, sel, scroll := 0, scrollSub := 0 }
 
-/-- The bridge's answer `a` to a workspace symbol request: its rows (an answer older than the one
-shown is dropped; one older than the newest request is shown until that one's arrives). -/
+/-- The answer `a` of the bridge to a workspace symbol request: its rows. An answer older than the
+shown answer is removed. An answer older than the newest request is shown until the answer of that
+request arrives. -/
 def withWsAnswer (q : QuickPickState) (a : WsAnswer) : QuickPickState :=
   if a.id ≤ q.wsGot || !(q.wsAsked.any (a.id ≤ ·.1)) then q else
   let items := a.rows.map fun r =>
@@ -410,12 +426,13 @@ def withWsAnswer (q : QuickPickState) (a : WsAnswer) : QuickPickState :=
 def selected? (q : QuickPickState) : Option PickItem :=
   q.filtered[q.sel]?.bind fun (i, _) => q.items[i]?
 
-/-- Item rows the box shows in a window with `rows` rows (at least 1 for the empty text). -/
+/-- The item rows that the box shows in a window with `rows` rows (at least 1 for the empty text).
+-/
 def itemRows (q : QuickPickState) (rows : Nat) : Nat :=
   let room := (rows - 1) - min (rows - 1) 4
   max 1 (min (min maxRows (max q.filtered.size 1)) room)
 
-/-- Move the selection by `d` (clamped) and keep it in the window of `rows` item rows. -/
+/-- Moves the selection by `d` (clamped), and keeps it in the window of `rows` item rows. -/
 def moveSel (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
   let n := q.filtered.size
   if n == 0 then q else
@@ -433,7 +450,7 @@ def rect (q : QuickPickState) (cols rows : Nat) : Nat × Nat × Nat × Nat :=
   let h := min (q.itemRows rows + 4) (rows - min rows 1)
   ((cols - w) / 2, (rows - 1 - min (rows - 1) h) / 2, w, h)
 
-/-- Greedy word wrap of `t` into lines of at most `w` columns (a longer word is cut). -/
+/-- A greedy word wrap of `t` into lines of at most `w` columns (a longer word is cut). -/
 def wrapWords (w : Nat) (t : String) : Array String := Id.run do
   let w := max w 1
   let mut out : Array String := #[]
@@ -449,27 +466,30 @@ def wrapWords (w : Nat) (t : String) : Array String := Id.run do
   out := out.push cur
   return out
 
-/-- In the command bar the title goes on the bar row (dim, on the right) when it
-fits next to the query; otherwise (the input prompts: Replace / Find in Files, the commit
-message, the replace confirmation with its match count) it is drawn on its own rows under the
-input, wrapped to the box (at most 3 rows). These are those rows (empty when it fits). -/
+/-- In the command bar, the title goes on the bar row (dim, on the right) when it fits next to the
+query. Otherwise, it is drawn on its own rows under the input, wrapped to the box (at most 3 rows).
+This occurs for the input prompts: Replace and Find in Files, the commit message, and the replace
+confirmation with its match count. These are those rows (empty when the title fits). -/
 def anchoredTitleRows (q : QuickPickState) (w : Nat) : Array String :=
   let inner := w - min w 4
   let tw := Ideil.Term.listWidth q.title.toList
   if q.title.isEmpty || q.query.length + tw + 6 ≤ inner then #[]
   else (wrapWords inner q.title).extract 0 3
 
-/-- The box hung under the command bar's centre box `(x, y, w)`: the input row on the bar's row,
-then the title rows (`anchoredTitleRows`) and the item rows (x, y, w, h). -/
+/-- The box (x, y, w, h) that hangs under the center box `(x, y, w)` of the command bar. The input
+row is on the row of the bar. Then come the title rows (`anchoredTitleRows`) and the item rows. -/
 def anchoredRect (q : QuickPickState) (anchor : Nat × Nat × Nat) (rows : Nat) :
     Nat × Nat × Nat × Nat :=
   let (x, y, w) := anchor
   (x, y, w, min (q.itemRows rows + 1 + (q.anchoredTitleRows w).size) (rows - min rows (y + 2)))
 
-/-- The rows `drawCursor` draws for a `cols × rows` window (`anchor`: the command bar's
-centre box, `Layout.barAnchor?`); `none` when the box is too small to draw. Centred: the title
-on `y + 1`, the input on `y + 2`, items from `y + 3` (`h - 4` rows). Anchored: the input on the
-bar row, the title rows that do not fit there, then `h - 1 - titleRows` item rows. -/
+/-- The rows that `drawCursor` draws for a `cols × rows` window. `anchor` is the center box of the
+command bar (`Layout.barAnchor?`). The value is `none` when the box is too small to draw.
+
+* Centered: the title is on `y + 1`, the input on `y + 2`, and the items from `y + 3` (`h - 4`
+  rows).
+* Anchored: the input is on the bar row, then the title rows that do not fit there, then
+  `h - 1 - titleRows` item rows. -/
 def geometry (q : QuickPickState) (cols rows : Nat)
     (anchor : Option (Nat × Nat × Nat) := none) : Option PickGeo :=
   match anchor with
@@ -485,13 +505,15 @@ def geometry (q : QuickPickState) (cols rows : Nat)
     some { box := ⟨x, y, w, h⟩, inputRow := y + 2, firstItem := y + 3, nRows := h - 4,
            inner := w - 4, x0 := x + 2 }
 
-/-- The column of a row's `×` cell (`PickItem.closeAction`). -/
+/-- The column of the `×` cell of a row (`PickItem.closeAction`). -/
 def _root_.Ideil.UI.PickGeo.closeCol (g : PickGeo) : Nat := g.box.x + g.box.w - 3
 
-/-- The filtered index of the item drawn under screen cell (col, row), and whether the
-cell is the row's `×` (only for an item with a `closeAction`); `none` on the title and input
-rows, an empty row or outside the box. `next`: the point is on the row after the last whole row,
-shown in part while the list is scrolled by part of a row (`Mouse.nextRow`; `row` the last's). -/
+/-- The filtered index of the item drawn under screen cell (col, row), and `true` if the cell is the
+`×` of the row (only for an item with a `closeAction`). The value is `none` on the title and input
+rows, on an empty row, or outside the box.
+
+With `next`, the point is on the row after the last whole row. This row is shown in part when the
+list is scrolled by part of a row (`Mouse.nextRow`). Then `row` is the row of the last whole row. -/
 def rowAt (q : QuickPickState) (g : PickGeo) (col row : Nat) (next : Bool := false) :
     Option (Nat × Bool) :=
   if !g.box.contains col row || row < g.firstItem || row ≥ g.firstItem + g.nRows then none else
@@ -502,18 +524,18 @@ def rowAt (q : QuickPickState) (g : PickGeo) (col row : Nat) (next : Bool := fal
     some (k, onClose)
   | none => none
 
-/-- The wheel: move the window of `rows` item rows by `d` (clamped to the list); the selection
-stays where it is, also outside the window (VS Code: the wheel moves the view, a key brings the
-selection back). -/
+/-- The wheel moves the window of `rows` item rows by `d` (clamped to the list). The selection stays
+where it is, also outside the window. In VS Code, the wheel also moves the view, and a key brings
+the selection back. -/
 def scrollBy (q : QuickPickState) (d : Int) (rows : Nat) : QuickPickState :=
   let n := q.filtered.size
   let rows := max rows 1
   if n ≤ rows then q else
   { q with scroll := min (n - rows) (Int.toNat (Int.ofNat q.scroll + d)), scrollSub := 0 }
 
-/-- The wheel with pixel chrome: the list's position moved by `d` points over rows of `h` points
-(`RowScroll.move`), between the top and the first row of the last window of `rows` rows; the
-selection stays where it is. -/
+/-- The wheel with pixel chrome. The position of the list moves by `d` points over rows of `h`
+points (`RowScroll.move`). It stays between the top and the first row of the last window of `rows`
+rows. The selection stays where it is. -/
 def scrollByPt (q : QuickPickState) (d : Int) (rows h : Nat) : QuickPickState :=
   let n := q.filtered.size
   let rows := max rows 1
@@ -521,9 +543,12 @@ def scrollByPt (q : QuickPickState) (d : Int) (rows h : Nat) : QuickPickState :=
   let (scroll, scrollSub) := RowScroll.move (fun _ => h) (n - rows) q.scroll q.scrollSub d
   { q with scroll, scrollSub }
 
-/-- One item row at screen row `y`: the label, the detail right-aligned when it fits (in
-`dst`), and the `×` cell at `PickGeo.closeCol` for an item with a `closeAction` (the
-detail then ends 2 cells earlier; the `×` bold on the selected row). -/
+/-- One item row at screen row `y`:
+
+* the label;
+* the detail, right-aligned when it fits (in `dst`);
+* for an item with a `closeAction`, the `×` cell at `PickGeo.closeCol`. Then the detail ends 2 cells
+  earlier, and the `×` is bold on the selected row. -/
 def drawItem (scr : Screen) (g : PickGeo) (y : Nat) (it : PickItem) (st dst : Style)
     (sel : Bool := false) : Screen := Id.run do
   let inner := g.inner
@@ -544,8 +569,8 @@ def drawItem (scr : Screen) (g : PickGeo) (y : Nat) (it : PickItem) (st dst : St
     scr := scr.set y g.closeCol { ch := '×', style := { dst with bold := sel } }
   return scr
 
-/-- The quick pick in the command bar: `> query` inside the bar's centre box (the title
-dim on its right when it fits), the items under it at the same width, in popup colours. -/
+/-- The quick pick in the command bar: `> query` inside the center box of the bar (with the title
+dim on its right when it fits). The items are under it, at the same width, in popup colors. -/
 def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
     (anchor : Nat × Nat × Nat) : Screen × Option (Nat × Nat) := Id.run do
   -- the rows come from `geometry` (the mouse uses the same numbers)
@@ -589,9 +614,9 @@ def drawAnchored (scr : Screen) (q : QuickPickState) (th : Theme) (rows : Nat)
         (if isSel then st else { th.popup with fg := th.dim.fg }) isSel
   return (scr, some (g.inputRow, x + 4 + qs.length - off))
 
-/-- Draw the box; also returns the input cursor (row, col). With `anchor` (the command
-bar's centre box) it is `drawAnchored`; in the GUI the `+--+` border cells are blank (the view
-draws a rounded outline there). -/
+/-- Draws the box, and also returns the input cursor (row, col). With `anchor` (the center box of
+the command bar), this is `drawAnchored`. In the GUI, the `+--+` border cells are blank, because the
+view draws a rounded outline there. -/
 def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat)
     (anchor : Option (Nat × Nat × Nat) := none) : Screen × Option (Nat × Nat) := Id.run do
   if let some a := anchor then return q.drawAnchored scr th rows a
@@ -638,7 +663,7 @@ def drawCursor (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat
 
 end QuickPickState
 
-/-- Draw a quick pick into `scr` (the overlay hook of `View.render`). -/
+/-- Draws a quick pick into `scr` (the overlay hook of `View.render`). -/
 def QuickPick.draw (scr : Screen) (q : QuickPickState) (th : Theme) (cols rows : Nat) : Screen :=
   (q.drawCursor scr th cols rows).1
 
