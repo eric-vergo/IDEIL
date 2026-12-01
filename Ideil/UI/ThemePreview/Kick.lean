@@ -9,41 +9,47 @@ import Ideil.UI.Panel
 /-!
 # Filling the theme designer's preview cache
 
-`kick` runs at the end of the reducer's step (`update`) and in the GUI's live resize. It does
-nothing unless the active tab is the theme designer; then, when the visible scene's key is stale,
-it re-themes the built scene, draws it, and decodes it with the value probe (`Paint.valueProbe`,
-`Paint.decode`), keeping the previous map when the probe keys are unchanged (a colour edit). It
-draws the selection's reach (the elements that change when it, and the values that follow it
-through a link, are nudged: where an edit of it shows) when the selection or the keys changed,
-and re-scores the measured pairs from their provenance (`Paint.Pair.ratio`)
-after a colour edit. In a live resize (`live`) it only draws the scene at the new size; the probes,
-the reach and the jobs wait for the reducer's next step. With the Pair view it also draws the scene
-in the recipe's other mode at the same size (`otherStep`), for display only.
+`kick` runs at the end of the step of the reducer (`update`) and in the live resize of the GUI. It
+does nothing unless the active tab is the theme designer. Then it does these tasks:
 
-In the GUI with pixel chrome the scene is composed by the app's own pipeline (`render` and
-`PxFrame.screen`) at the preview's size in points, with the window's cell metrics and UI metrics,
-and resolved with the scene's own palette for the window frame to embed (`Cache.shown`); its map
-and reach are in scene points. In the terminal and the GUI drawn in cells it is the scene's cells.
+* When the key of the visible scene is stale, it themes the built scene again, draws it, and decodes
+  it with the value probe (`Paint.valueProbe`, `Paint.decode`). It keeps the previous map when the
+  probe keys did not change (a color edit).
+* When the selection or the keys changed, it draws the reach of the selection. The reach is the
+  elements that change when the selection, and the values that follow it through a link, are nudged.
+  This is where an edit of the selection shows.
+* After a color edit, it scores the measured pairs again from their provenance (`Paint.Pair.ratio`).
 
-Two pure computations run off the main thread through the job runner, carrying plain data only
-(scene ids, size, front end, spec, colour depth, UI metrics and the keys they were made for); the
-runner rebuilds the scenes, which is exact because scenes are pure and independent of the theme:
+In a live resize (`live`), it only draws the scene at the new size. The probes, the reach and the
+jobs wait for the next step of the reducer. With the Pair view, it also draws the scene in the other
+mode of the recipe at the same size (`otherStep`), only to show it.
 
-- `runOwner` (`AppJob.themeOwner`): the visible scene's owner column (`Paint.decodeOwners`) with
-  the real frame's shape digest; merged only into a map of the same shape, while its owner key is
-  current (`ownerMsg`);
-- `runProbe` (`AppJob.themeProbe`): the measured pairs of every scene at the reference size of the
-  front end in use (GUI pairs from the composed GUI scene, `guiCells` pairs from the cell rendition
-  under the GUI palette, terminal pairs otherwise); kept while its keys are current
-  (`pairsMsg`);
-- `runReach` (`AppJob.themeReach`): the selection's reach when the step already drew the visible
-  frame again (a colour edit, another scene, a map decoded again), so that no step pays for both;
-  until it answers the outlines are pending (none drawn, never another slot's); kept while it is
-  what the visible cache needs (`reachMsg`).
+In the GUI with pixel chrome, the pipeline of the app composes the scene (`render` and
+`PxFrame.screen`). The scene has the size of the preview in points, with the cell metrics and UI
+metrics of the window. It is resolved with its own palette, for the window frame to embed
+(`Cache.shown`). Its map and reach are in scene points. In the terminal and the GUI drawn in cells,
+the preview is the cells of the scene.
+
+Pure computations run off the main thread through the job runner. They carry only plain data: scene
+ids, size, front end, spec, color depth, UI metrics and the keys that they were made for. The runner
+builds the scenes again. This is exact, because scenes are pure and do not depend on the theme. The
+jobs are these:
+
+- `runOwner` (`AppJob.themeOwner`): the owner column of the visible scene (`Paint.decodeOwners`),
+  with the shape digest of the real frame. It is merged only into a map of the same shape, when its
+  owner key is current (`ownerMsg`);
+- `runProbe` (`AppJob.themeProbe`): the measured pairs of each scene at the reference size of the
+  front end in use. GUI pairs come from the composed GUI scene, and `guiCells` pairs come from the
+  cell rendition under the GUI palette. Else they are terminal pairs. They are kept when their keys
+  are current (`pairsMsg`);
+- `runReach` (`AppJob.themeReach`): the reach of the selection, when the step already drew the
+  visible frame again (a color edit, a different scene, a map decoded again). Thus no step pays for
+  both. Until the job answers, the outlines are pending: none are drawn, and never those of a
+  different slot. The reach is kept when it is what the visible cache needs (`reachMsg`).
 
 The scenes shown before at the visible size stay parked with their port and cache
-(`ThemeEditorState.parked`): showing one again draws it under the theme of the moment and keeps
-its map, owners and reach while their keys hold.
+(`ThemeEditorState.parked`). When the designer shows one of these scenes again, it draws the scene
+under the current theme. It keeps the map, owners and reach of the scene when their keys hold.
 
 ## References
 
@@ -54,8 +60,8 @@ namespace Ideil.UI.ThemePreview
 
 open Ideil.Term Ideil.UI.Scene
 
-/-- Scene `id` built for front end `fe` at `size`: the GUI with pixel chrome (`Size.px`), the GUI
-drawn in cells (a GUI state without pixel geometry), or the terminal. -/
+/-- Scene `id` built for front end `fe` at `size`. The front end is the GUI with pixel chrome
+(`Size.px`), the GUI drawn in cells (a GUI state without pixel geometry), or the terminal. -/
 def buildFor (id : Scene.Id) (fe : ThemeSlot.FrontEnd) (size : Size) (m : UiMetrics) : State :=
   let sc := Scene.get id
   match fe with
@@ -68,7 +74,7 @@ def frameOf (st : State) : Screen :=
   let scr := render st st.cols st.rows
   if st.pxGeom.isSome then PxFrame.screen st scr else scr
 
-/-- The palette a front end resolves a themed state with (empty in the terminal). -/
+/-- The palette that a front end uses to resolve a themed state (empty in the terminal). -/
 def palFor (fe : ThemeSlot.FrontEnd) (st : State) : Array UInt32 :=
   if fe == .terminal then #[] else ThemePalette.ofTheme st.theme
 
@@ -90,9 +96,9 @@ def portOf (id : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (m : UiMetric
     pal := fun sp => palFor fe (themed base sp {}), regions := regionsOf base,
     program := programOf base, placement := placementOf base }
 
-/-- The owner job's work: build the scene, draw it real and with the owner probe, decode the owner
-column. Returns the real frame's shape digest, so that the column is merged only into a map of the
-same shape (an empty column when the shape gate refuses the probe frame). -/
+/-- The work of the owner job: build the scene, draw it real and with the owner probe, and decode
+the owner column. It returns the shape digest of the real frame, so that the column is merged only
+into a map of the same shape. The column is empty when the shape gate refuses the probe frame. -/
 def runOwner (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec)
     (caps : Ansi.Caps) (m : UiMetrics) : UInt64 × Paint.OwnerColumn :=
   let base := buildFor scene fe size m
@@ -105,7 +111,7 @@ def runOwner (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : Th
   | .error _ => (Paint.shapeDigest real, #[])
 
 /-- The pairs of one scene built for `fe` at `size` under `sp`: real, value and owner frames,
-decoded and paired (none when the shape gate refuses a probe frame). -/
+decoded and paired. There are none when the shape gate refuses a probe frame. -/
 def scenePairs (id : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec)
     (caps : Ansi.Caps) (m : UiMetrics) : Array Paint.Pair :=
   let base := buildFor id fe size m
@@ -125,9 +131,10 @@ def runProbe (ids : Array Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp 
     (caps : Ansi.Caps) (m : UiMetrics) : Array Paint.Pair :=
   ids.flatMap fun id => scenePairs id size fe sp caps m
 
-/-- The pairs' ratios under `sp` from their provenance (`Paint.Pair.ratio` with the styles and the
-palette computed once): the GUI palette of `sp` unless the front end is the terminal, where the
-terminal's own colours come from `term?` (what it answered at start-up; `none`: not measurable). -/
+/-- The ratios of the pairs under `sp` from their provenance (`Paint.Pair.ratio`, with the styles
+and the palette computed one time). The palette is the GUI palette of `sp`, unless the front end is
+the terminal. In the terminal, the colors of the terminal itself come from `term?`. These are what
+the terminal answered at start-up, and `none` means that they cannot be measured. -/
 def score (ps : Array Paint.Pair) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd)
     (term? : Option (Array UInt32) := none) : Array (Option Float) :=
   let sts := Paint.stylesOf sp
@@ -137,13 +144,14 @@ def score (ps : Array Paint.Pair) (sp : ThemeSpec) (fe : ThemeSlot.FrontEnd)
     | some a, some b => some (Ideil.Core.Color.contrast a b)
     | _, _ => none
 
-/-- The terminal's answered colours the designer measures with on front end `fe`: the state's in
-the terminal, none in the GUI (which resolves every colour with its own palette). -/
+/-- The answered colors of the terminal that the designer measures with on front end `fe`. In the
+terminal, these are the colors of the state. In the GUI there are none, because the GUI resolves
+each color with its own palette. -/
 def termFor (s : State) (fe : ThemeSlot.FrontEnd) : Option (Array UInt32) :=
   if fe == .terminal then s.termColors? else none
 
-/-- The slot channels a seed's colour is carried by (`ThemeRules.carries`): what its reach
-nudges. -/
+/-- The slot channels that carry the color of a seed (`ThemeRules.carries`): what its reach nudges.
+-/
 def seedChannels (sd : ThemeRules.Seed) : Array (ThemeSlot × Paint.Channel) :=
   (ThemeRules.feeds sd).flatMap fun sl =>
     (if (ThemeRules.carries ThemeRules.fuelSlots sl .fg).contains sd then #[(sl, .fg)] else #[]) ++
@@ -154,10 +162,11 @@ preview (the recipe is the replaced theme's then). -/
 def reachRecipe? (te : ThemeEditorState) : Option ThemeRecipe :=
   if te.importing?.isSome then none else te.recipe?
 
-/-- The slot channels an edit of the selection changes: its own (every channel a seed feeds, for a
-seed) and, with the designer's recipe `r?`, every channel that follows one of them through a link
-of the recipe or of the rules (`ThemeRecipe.followers`). Without a recipe (while it is prepared, or
-for an imported theme in the preview) the selection's own channels. -/
+/-- The slot channels that an edit of the selection changes. These are its own channels (for a seed,
+each channel that the seed feeds). With the recipe `r?` of the designer, they also include each
+channel that follows one of them through a link of the recipe or of the rules
+(`ThemeRecipe.followers`). Without a recipe (when it is prepared, or for an imported theme in the
+preview), they are only the channels of the selection itself. -/
 def reachChannels (r? : Option ThemeRecipe) (sel : Selection) :
     Array (ThemeSlot × Paint.Channel) :=
   let start := match sel with
@@ -194,16 +203,17 @@ def mapDigest (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (spec v
     UInt64 :=
   mixHash (mixHash (hash scene) (hash size)) (mixHash (hash (reprStr fe)) (mixHash spec vk))
 
-/-- Whether a port (or a cache) was made for the scene, size and front end of `key`. -/
+/-- A port (or a cache) was made for the scene, size and front end of `key`. -/
 def Port.fits (p : Port) (key : Key) : Bool := p.scene == key.scene && p.size == key.size &&
   p.fe == key.fe
 
 /-- The most scenes kept parked (`ThemeEditorState.parked`): every scene. -/
 def parkedMax : Nat := Scene.Id.all.size
 
-/-- The designer state with the visible scene's port and cache parked when `key` shows another
-scene (or size, or rendition): parked entries of another size are dropped, and so is the one
-for `key`, which becomes the visible scene's. Returns that entry, when there was one. -/
+/-- The designer state with the port and cache of the visible scene parked when `key` shows a
+different scene (or size, or rendition). Parked entries of a different size are dropped. The entry
+for `key` is also dropped, because it becomes the entry of the visible scene. Returns that entry,
+when there was one. -/
 def park (te : ThemeEditorState) (key : Key) :
     ThemeEditorState × Option (Port × Cache) :=
   let out : Array (Port × Cache) := match te.port, te.preview with
@@ -215,13 +225,18 @@ def park (te : ThemeEditorState) (key : Key) :
   let kept := (out ++ rest).filter fun (p, _) => p.size == key.size
   ({ te with parked := kept.extract 0 parkedMax }, back)
 
-/-- The visible frame and its map for `key`: the port taken from the visible scene, else from a
-parked one (`park`), else built; the scene's previous map kept when the value-probe key is
-unchanged (only colours changed), else the value probe decoded again, with the owner column merged
-again when the owner key and the shape are unchanged; with `defer` the decode is left to the map
-job (`runMap`: the map pending, empty, until it answers). The measured pairs and their scores are
-the visible cache's (they are every scene's). The flag says whether the frame changed in more than
-its colours (another scene, size or rendition, or a map decoded again). -/
+/-- The visible frame and its map for `key`. It is made in these steps:
+
+* The port comes from the visible scene, else from a parked scene (`park`). Else it is built.
+* When the key of the value probe did not change (only colors changed), the previous map of the
+  scene is kept. Else the value probe is decoded again. The owner column is then merged again when
+  the owner key and the shape did not change.
+* With `defer`, the decode is left to the map job (`runMap`). The map is pending, and empty, until
+  the job answers.
+
+The measured pairs and their scores are those of the visible cache, because they are of each scene.
+The flag tells if the frame changed in more than its colors (a different scene, size or rendition,
+or a map decoded again). -/
 def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64)
     (m : UiMetrics) (live : Bool := false) (defer : Bool := false) :
     ThemeEditorState × Cache × Bool :=
@@ -281,9 +296,10 @@ def refresh (te : ThemeEditorState) (key : Key) (sp : ThemeSpec) (vk ok : UInt64
         scored := base.scored, termMeasured := base.termMeasured,
         reach := if same then own.reach else none }, moved || !same)
 
-/-- The size the visible scene is laid out at: in the GUI with pixel chrome the preview's points
-with the window's cell metrics (its geometry otherwise, in focus: a scene is frozen), else the
-preview's cells; zero while the preview is hidden. -/
+/-- The size that the visible scene is laid out at. In the GUI with pixel chrome, it is the points
+of the preview with the other geometry of the window (with the cell metrics), in focus because a
+scene is frozen. In the terminal, it is the cells of the preview. In other cases, and when the
+preview is hidden, the size is zero. -/
 def previewSize (s : State) (l : Layout := layout s) : Size :=
   let rg := s.themeRegions l
   match s.frontEnd, s.pxGeom, ThemeEditor.previewPt? s l with
@@ -291,11 +307,14 @@ def previewSize (s : State) (l : Layout := layout s) : Size :=
   | .gui, _, _ => .cells 0 0
   | _, _, _ => .cells rg.preview.w rg.preview.h
 
-/-- The Pair view's second preview for the designer state `te` of `s`, whose visible scene's key
-is `key`: the scene themed with the recipe's other mode (`ThemeEditor.otherSpec`, derived again
-only where the recipe changed for that mode) and drawn by the same port, so at the same size,
-then resolved with the other mode's own palette (the terminal keeps its colours). Kept while its
-key is unchanged; none without the Pair view, its region, the recipe or the port. -/
+/-- The second preview of the Pair view, for the designer state `te` of `s`. The key of the visible
+scene of `te` is `key`. The second preview is the scene themed with the other mode of the recipe
+(`ThemeEditor.otherSpec`), which is derived again only where the recipe changed for that mode. The
+same port draws it, so it has the same size. Then it is resolved with the palette of the other mode
+itself, and the terminal keeps its colors.
+
+The preview is kept when its key did not change. There is none without the Pair view, its region,
+the recipe or the port. -/
 def otherStep (s : State) (te : ThemeEditorState) (key : Key) : ThemeEditorState :=
   let rg := s.themeRegions
   match te.pairView && !rg.other.isEmpty, te.recipe?, te.port with
@@ -311,11 +330,16 @@ def otherStep (s : State) (te : ThemeEditorState) (key : Key) : ThemeEditorState
               other? := some { key := okey, mode := r.mode.other, frame, shown } }
   | _, _, _ => { te with other? := none }
 
-/-- The preview's step: refresh the visible frame when its key is stale, draw the selection's reach
-when it changed, re-score the measured pairs after a colour edit, and issue the owner job and the
-pair job when their keys are stale and no job for the same keys is running. Nothing unless the
-active tab is the theme designer. In a live resize (`live`: the GUI's, where no command runs) only
-the visible frame is drawn again, at its new size. -/
+/-- The step of the preview. It does nothing unless the active tab is the theme designer. Else it
+does these tasks:
+
+* refresh the visible frame when its key is stale;
+* draw the reach of the selection when it changed;
+* score the measured pairs again after a color edit;
+* issue the owner job and the pair job when their keys are stale and no job for the same keys runs.
+
+In a live resize (`live`: that of the GUI, where no command runs), it only draws the visible frame
+again, at its new size. -/
 def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
   if s.cur.kind != .themeEditor then return (s, #[])
   let te := s.cur.themeEd
@@ -405,8 +429,8 @@ def kick (s : State) (live : Bool := false) : State × Array Cmd := Id.run do
   -- the Pair view's other mode
   return (s.setThemeEd (otherStep s { te with preview := some c } key), cmds)
 
-/-- `AppMsg.themeOwner`: merge the owner column into the visible map when its owner key, scene and
-shape are the cache's; drop it otherwise. -/
+/-- `AppMsg.themeOwner`: merges the owner column into the visible map when its owner key, scene and
+shape are those of the cache. Else it drops the column. -/
 def ownerMsg (s : State) (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
     (owners : Paint.OwnerColumn) : State × Array Cmd :=
   (s.mapAllDocs fun d =>
@@ -423,8 +447,8 @@ def ownerMsg (s : State) (ownerKey : UInt64) (scene : Scene.Id) (shape : UInt64)
       else { d with themeEd := te }
     | none => { d with themeEd := te }, #[])
 
-/-- The map job's work: the scene built for `fe` at `size`, drawn under `sp` and under its value
-probe, decoded (`Paint.decode`), with the real frame's shape digest. -/
+/-- The work of the map job: the scene built for `fe` at `size`, drawn under `sp` and under its
+value probe, and decoded (`Paint.decode`), with the shape digest of the real frame. -/
 def runMap (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : ThemeSpec)
     (m : UiMetrics) : Paint.SlotMap × UInt64 :=
   let p := portOf scene size fe m
@@ -435,10 +459,10 @@ def runMap (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp : Them
     | .error _ => default
   (mp, Paint.shapeDigest frame)
 
-/-- `AppMsg.themeMap`: the visible scene's decoded map and its frame's shape digest, taken when the
-visible cache still waits for the map it was made for (`mapDigest`), with the owner column merged
-again when it was made for the same owner key and shape; dropped otherwise (the next step asks
-again). -/
+/-- `AppMsg.themeMap`: the decoded map of the visible scene and the shape digest of its frame. They
+are taken when the visible cache still waits for the map it was made for (`mapDigest`). The owner
+column is merged again when it was made for the same owner key and shape. Else the map is dropped,
+and the next step asks again. -/
 def mapMsg (s : State) (key : UInt64) (map : Paint.SlotMap) (shape : UInt64) :
     State × Array Cmd :=
   (s.mapAllDocs fun d =>
@@ -456,9 +480,9 @@ def mapMsg (s : State) (key : UInt64) (map : Paint.SlotMap) (shape : UInt64) :
       { d with themeEd := { te with preview := some { c with map, shape, mapPending := false } } }
     | none => { d with themeEd := te }, #[])
 
-/-- The reach job's work: the scene built for `fe` at `size`, drawn under `sp` and under `nudged`
-(`sp` with the reach's channels nudged, `reachChannels`), and the merged boxes of what differs
-(`reachOf`). -/
+/-- The work of the reach job: the scene built for `fe` at `size`, drawn under `sp` and under
+`nudged`. `nudged` is `sp` with the channels of the reach nudged (`reachChannels`). The result is
+the merged boxes of what is different (`reachOf`). -/
 def runReach (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp nudged : ThemeSpec)
     (m : UiMetrics) : Array Paint.Box :=
   let p := portOf scene size fe m
@@ -466,8 +490,9 @@ def runReach (scene : Scene.Id) (size : Size) (fe : ThemeSlot.FrontEnd) (sp nudg
   | .ok bs => bs
   | .error _ => #[]
 
-/-- `AppMsg.themeReach`: keep the selection's reach when it was made for what the visible cache
-needs now (`key`, `ReachKey.digest`); drop it otherwise (the next step asks again). -/
+/-- `AppMsg.themeReach`: keeps the reach of the selection when it was made for what the visible
+cache needs now (`key`, `ReachKey.digest`). Else it drops the reach, and the next step asks again.
+-/
 def reachMsg (s : State) (key : UInt64) (boxes : Array Paint.Box) : State × Array Cmd :=
   (s.mapAllDocs fun d =>
     if d.kind != .themeEditor then d else
@@ -488,8 +513,9 @@ def reachMsg (s : State) (key : UInt64) (boxes : Array Paint.Box) : State × Arr
         else { d with themeEd := te }
       | none => { d with themeEd := te }, #[])
 
-/-- `AppMsg.themePairs`: keep the measured pairs when their keys are the edited theme's; drop them
-otherwise (the theme changed while the job ran: the next step issues a new one). -/
+/-- `AppMsg.themePairs`: keeps the measured pairs when their keys are those of the edited theme.
+Else it drops them, because the theme changed when the job ran, and the next step issues a new job.
+-/
 def pairsMsg (s : State) (keys : UInt64 × UInt64) (pairs : Array Paint.Pair) :
     State × Array Cmd :=
   let now := (Paint.valueKey s.themeSpec {}, Paint.ownerKey s.themeSpec {})

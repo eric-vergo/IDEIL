@@ -8,22 +8,28 @@ import Ideil.Core.Color
 /-!
 # The theme designer's preview cache
 
-What the designer holds about its preview, as plain data that names no `State`, so the designer's
-state (`Ideil/UI/ColorPicker.lean`) can hold it:
+What the designer holds about its preview, as plain data that names no `State`. Thus the state of
+the designer (`Ideil/UI/ColorPicker.lean`) can hold it:
 
-- `PreviewView`: what the preview shows (the scene as drawn; colour-blindness and colour-depth
-  views come later);
-- `Selection`: what the designer has selected (a slot's channel or a seed);
-- `Key`, `ReachKey`: what the visible frame and the selection's reach were made from;
-- `Port`: the visible scene, built once per scene and size, reached through closures over the
-  built state (the record's opaque handle: the closures' types name no `State`);
-- `OtherView`: the Pair view's second preview, the scene in the other mode;
-- `Cache`: the visible frame, its decoded map, the owner column once the owner job returns, the
-  measured pairs of every scene once the pair job returns, their scores under the edited theme,
-  and the selection's reach.
+- `PreviewView`: what the preview shows (the scene as drawn, as a person with a color-vision
+  deficiency sees it, or at a reduced color depth);
+- `Selection`: what the designer has selected (the channel of a slot, or a seed);
+- `Key`, `ReachKey`: what the visible frame and the reach of the selection were made from;
+- `Port`: the visible scene, built one time for each scene and size. It is reached through closures
+  over the built state (the opaque handle of the record: the types of the closures name no `State`);
+- `OtherView`: the second preview of the Pair view, the scene in the other mode;
+- `Cache`: the cache itself.
 
-The cache is filled by `ThemePreview.kick` (`Ideil/UI/ThemePreview/Kick.lean`), which runs at the
-end of the reducer's step; drawing only reads it.
+The cache holds these items:
+
+* the visible frame and its decoded map;
+* the owner column, after the owner job returns;
+* the measured pairs of each scene, after the pair job returns, and their scores under the edited
+  theme;
+* the reach of the selection.
+
+`ThemePreview.kick` (`Ideil/UI/ThemePreview/Kick.lean`) fills the cache. It runs at the end of the
+step of the reducer. The code that draws only reads the cache.
 
 ## References
 
@@ -38,9 +44,9 @@ open Ideil.Term
 inductive PreviewView
   /-- The scene as the app draws it. -/
   | normal
-  /-- The scene as a person with colour-vision deficiency `k` sees it. -/
+  /-- The scene as a person with color-vision deficiency `k` sees it. -/
   | cvd (k : Ideil.Core.Color.Cvd)
-  /-- The scene as a terminal of colour depth `c` draws it. -/
+  /-- The scene as a terminal of color depth `c` draws it. -/
   | depth (c : Ansi.Caps)
 deriving BEq, Repr, Inhabited
 
@@ -52,7 +58,7 @@ inductive Selection
   | seed (s : ThemeRules.Seed)
 deriving BEq, Repr, Inhabited
 
-/-- A digest of a spec's colours and flags (the slots by position). -/
+/-- A digest of the colors and flags of a spec (the slots by position). -/
 def specHash (sp : ThemeSpec) : UInt64 := Id.run do
   let mut h : UInt64 := mixHash (hash sp.name) (hash sp.radiusPx)
   for (_, st) in sp.styles do
@@ -71,7 +77,7 @@ structure Key where
   size : Scene.Size
   /-- The front end the designer runs in. -/
   fe : ThemeSlot.FrontEnd
-  /-- The host's colour depth. -/
+  /-- The color depth of the host. -/
   caps : Ansi.Caps
   /-- A digest of the UI metrics. -/
   metrics : UInt64
@@ -91,8 +97,9 @@ structure ReachKey where
   valueKey : UInt64
   /-- The spec's owner-probe key (`Paint.ownerKey`). -/
   ownerKey : UInt64
-  /-- A digest of the slot channels nudged: the selection's and those that follow it through a
-  link (a link made or removed changes the reach though no colour changes). -/
+  /-- A digest of the slot channels that are nudged: the channel of the selection and those that
+  follow it through a link. A link that is made or removed changes the reach, although no color
+  changes. -/
   follow : UInt64 := 0
 deriving BEq, Inhabited
 
@@ -101,8 +108,8 @@ def ReachKey.digest (k : ReachKey) : UInt64 :=
   mixHash (mixHash (hash (reprStr k.sel)) (hash k.scene))
     (mixHash (hash k.size) (mixHash k.valueKey (mixHash k.ownerKey k.follow)))
 
-/-- The visible scene, built and prepared once per scene, size and front end, reached through
-closures over the built state, so that this type names no `State`. -/
+/-- The visible scene, built and prepared one time for each scene, size and front end. It is reached
+through closures over the built state, so that this type names no `State`. -/
 structure Port where
   /-- The scene. -/
   scene : Scene.Id
@@ -110,10 +117,10 @@ structure Port where
   size : Scene.Size
   /-- The front end of the rendition. -/
   fe : ThemeSlot.FrontEnd
-  /-- The scene themed with a spec and drawn (truecolour caps: probes keep their codes). -/
+  /-- The scene themed with a spec and drawn (truecolor caps: probes keep their codes). -/
   frame : ThemeSpec → Screen
-  /-- The palette the rendition resolves a spec with (empty in the terminal, which never
-  resolves). -/
+  /-- The palette that the rendition uses to resolve a spec. It is empty in the terminal, which
+  never resolves a spec. -/
   pal : ThemeSpec → Array UInt32
   /-- The scene's named regions (`Scene.regionsOf`). -/
   regions : Array (Paint.Box × String)
@@ -130,40 +137,40 @@ instance : Inhabited Port :=
 structure Cache where
   /-- What the visible frame was made from. -/
   key : Key
-  /-- The visible scene's frame as its front end draws it (an empty frame while the preview is
-  hidden): in the GUI with pixel chrome the scene composed at the preview's size in points
-  (`render` and `PxFrame.screen`), else its cells as `render` gives them; palette-relative colours
-  kept. -/
+  /-- The frame of the visible scene as its front end draws it, with the colors relative to the
+  palette. In the GUI with pixel chrome, it is the scene composed at the size of the preview in
+  points (`render` and `PxFrame.screen`). Else it is the cells of the scene as `render` gives them.
+  The frame is empty when the preview is hidden. -/
   frame : Screen
-  /-- In the GUI with pixel chrome, `frame` resolved with the scene's own palette
-  (`Screen.resolve`), as the window frame embeds it (`Draw.designerEmbed`); an empty frame
-  otherwise. -/
+  /-- In the GUI with pixel chrome, `frame` resolved with the palette of the scene itself
+  (`Screen.resolve`), as the window frame embeds it (`Draw.designerEmbed`). Else an empty frame. -/
   shown : Screen := Screen.blank 0 0
-  /-- Provenance of the visible frame (in scene points for the composed scene, else in cells),
-  valid for `mapKeys`; owners merged from the owner job when it returns. -/
+  /-- The provenance of the visible frame (in scene points for the composed scene, else in cells),
+  valid for `mapKeys`. The owners are merged from the owner job when it returns. -/
   map : Paint.SlotMap
   /-- The value-probe and owner-probe keys `map` was decoded for. -/
   mapKeys : UInt64 × UInt64
-  /-- Whether `map` is being decoded by the map job (`AppJob.themeMap`): it is empty meanwhile,
-  so nothing is pointed at in the preview until it arrives. -/
+  /-- The map job (`AppJob.themeMap`) decodes `map` now. In this time `map` is empty, so nothing in
+  the preview is pointed at until the map arrives. -/
   mapPending : Bool := false
   /-- The visible frame's shape digest (`Paint.shapeDigest`): an owner column is merged only into a
   map of this shape. -/
   shape : UInt64
-  /-- The owner column of the visible frame once the owner job returned, with the owner key and
-  shape it was made for (kept so that a value re-decode merges it again without a job). -/
+  /-- The owner column of the visible frame, after the owner job returned, with the owner key and
+  shape that it was made for. These are kept so that a new decode of the values merges the column
+  again without a job. -/
   owners : Option (UInt64 × UInt64 × Paint.OwnerColumn) := none
-  /-- The measured pairs of every scene at the reference size for the front end in use; `none`
-  while the pair job runs. -/
+  /-- The measured pairs of each scene at the reference size for the front end in use. The value is
+  `none` when the pair job runs. -/
   pairs : Option (Array Paint.Pair) := none
   /-- The probe keys the pairs were made for. -/
   pairsKeys : UInt64 × UInt64 := (0, 0)
   /-- The pairs' ratios under the edited spec (`Paint.Pair.ratio`), in `pairs` order. -/
   ratios : Array (Option Float) := #[]
-  /-- The spec digest the ratios were scored under (mixed with the terminal's colours when they
-  were used). -/
+  /-- The digest of the spec that the ratios were scored under (mixed with the colors of the
+  terminal when they were used). -/
   scored : UInt64 := 0
-  /-- Whether some ratio is measured only thanks to the terminal's reported colours. -/
+  /-- Some ratio is measured only because of the reported colors of the terminal. -/
   termMeasured : Bool := false
   /-- Where the selection paints in the visible scene: the merged boxes of the elements that change
   when it alone is nudged (`Paint.diffBoxes`). -/
@@ -177,21 +184,24 @@ structure OtherView where
   key : Key
   /-- Its mode. -/
   mode : ThemeRules.ThemeMode
-  /-- The frame as its front end draws it (palette-relative colours kept). -/
+  /-- The frame as its front end draws it (with the colors relative to the palette). -/
   frame : Screen
-  /-- The frame resolved with the other mode's own palette (the GUI: the embed; the GUI drawn in
-  cells: the cells copied); the terminal keeps `frame`'s colours, which its palette draws. -/
+  /-- The frame resolved with the palette of the other mode itself:
+
+  * the GUI: the embed;
+  * the GUI drawn in cells: the cells copied;
+  * the terminal: it keeps the colors of `frame`, which its palette draws. -/
   shown : Screen
 deriving Inhabited
 
 instance : Inhabited Cache :=
   ⟨{ key := default, frame := Screen.blank 0 0, map := default, mapKeys := (0, 0), shape := 0 }⟩
 
-/-- Whether the cache holds the scene composed in points (the GUI with pixel chrome): its map, its
-reach and the probe are in scene points, else in scene cells. -/
+/-- The cache holds the scene composed in points (the GUI with pixel chrome). Then its map, its
+reach and the probe are in scene points. Else they are in scene cells. -/
 def Cache.inPoints (c : Cache) : Bool := c.key.fe == .gui
 
-/-- Whether the visible frame's map has its owner column. -/
+/-- The map of the visible frame has its owner column. -/
 def Cache.owned (c : Cache) : Bool := c.map.owned
 
 /-- The scored pairs: each measured pair with its ratio under the edited spec. -/
@@ -200,13 +210,13 @@ def Cache.scoredPairs (c : Cache) : Array (Paint.Pair × Option Float) :=
   | none => #[]
   | some ps => ps.zipIdx.map fun (p, i) => (p, c.ratios.getD i none)
 
-/-- Whether a scored pair fails its target: it is measurable, it has ink (not a surface) and its
-ratio is below its role's target (`high`: the high targets). -/
+/-- A scored pair fails its target. This is true when the pair is measurable, it has ink (it is not
+a surface), and its ratio is below the target of its role (`high`: the high targets). -/
 def failing (p : Paint.Pair) (r : Option Float) (high : Bool := false) : Bool :=
   p.role != .surface && (r.any fun x => x < p.role.target high)
 
-/-- The slot channel a paint belongs to for counting and Fix: its owner, else the slot whose value
-is drawn. -/
+/-- The slot channel that a paint belongs to for the counts and for Fix: its owner, else the slot
+whose value is drawn. -/
 def paintSlot? (p : Paint.Paint) : Option (ThemeSlot × Paint.Channel) :=
   match p.owner? with
   | some kc => some kc
