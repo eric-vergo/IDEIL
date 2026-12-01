@@ -9,31 +9,32 @@ import Ideil.Lang.TexUnicode
 import Ideil.Term.Width
 
 /-!
-# The editor's display map (inline math preview)
+# The display map of the editor (inline math preview)
 
-Pure. Where the editor's buffer columns and lines land on screen when the inline math preview
-replaces formulas by their rendered images.
+Pure. Where the buffer columns and lines of the editor go on screen when the inline math preview
+replaces formulas with their rendered images.
 
 * `LineMap`: one visible line as segments from the horizontal scroll (`origin`, a buffer column)
-  on: `text` runs of buffer columns drawn as text, and `conceal` spans drawn as `cells` cells of
-  rendered math. `toDisplay` / `toBuffer` convert a buffer column to the cell offset from `origin`
-  and back. The identity map (one text segment, the math preview off or no span on the line)
-  computes exactly what plain text layout computes (`listWidth`, `listColAtWidth`,
-  `listColNearest`). A line longer than the editor draws (`Ideil.Core.Text.renderLimit`, VS
-  Code's `editor.stopRenderingLineAfter`) is mapped from its drawn part only and ends with VS
-  Code's marker (`overflowMark`): a column past that part is drawn after the marker, a cell past it
-  stands for the line's end (as VS Code places the caret and a click there), so every pass over the
-  map costs what a line of `renderLimit` codepoints costs. With the limit turned off for the
-  editor (a press on the marker, `EditorDoc.renderAll`, VS Code's `stopRenderingLineAfter` of -1)
-  such a line is drawn whole as the horizontal scroll reaches each part of it: the map holds a
-  window of `2 * renderLimit` codepoints from `base`, the multiple of `renderLimit` at or before
-  the scroll (`identityAll`), so a frame still costs what that window costs whatever the line's
-  length.
-* `ViewRows`: screen rows of the editor from `scrollLine` on; a line holding display math gets
-  `extraRows` rows below it (one per display span ending on it). Without math every row is its
-  own line (`rowAt r = (scrollLine + r, 0)`).
-* `spanRevealed`: the rule that shows a span's source (caret inside, selection, diagnostic or
-  current find match touching it, or cut by the horizontal scroll).
+  on. `text` runs are buffer columns drawn as text. `conceal` spans are drawn as `cells` cells of
+  rendered math. `toDisplay` and `toBuffer` convert a buffer column to the cell offset from
+  `origin`, and back. The identity map (one text segment: the math preview is off, or the line
+  has no span) calculates exactly what plain text layout calculates (`listWidth`,
+  `listColAtWidth`, `listColNearest`).
+* A line that is longer than the editor draws (`Ideil.Core.Text.renderLimit`, the
+  `editor.stopRenderingLineAfter` of VS Code) is mapped from its drawn part only. It ends with the
+  marker of VS Code (`overflowMark`). A column past that part is drawn after the marker. A cell
+  past the marker stands for the end of the line (as VS Code puts the caret and a click there).
+  Thus each pass over the map costs what a line of `renderLimit` codepoints costs.
+* The user can turn the limit off for the editor (a press on the marker, `EditorDoc.renderAll`,
+  the `stopRenderingLineAfter` of -1 of VS Code). Then such a line is drawn in full as the
+  horizontal scroll gets to each part of it. The map holds a window of `2 * renderLimit`
+  codepoints from `base`, the multiple of `renderLimit` at or before the scroll (`identityAll`).
+  Thus a frame still costs what that window costs, for any length of the line.
+* `ViewRows`: the screen rows of the editor from `scrollLine` on. A line that holds display math
+  gets `extraRows` rows below it (one for each display span that ends on it). Without math, each
+  row is its own line (`rowAt r = (scrollLine + r, 0)`).
+* `spanRevealed`: the rule that shows the source of a span. The caret is in it, or the
+  selection, a diagnostic or the current find match touches it, or the horizontal scroll cuts it.
 
 ## References
 
@@ -50,7 +51,7 @@ open Ideil.Term (charWidth listWidth listColAtWidth listColNearest)
 inductive Seg where
   /-- Buffer columns `[bufFrom, bufTo)` drawn as text. -/
   | text (bufFrom bufTo : Nat)
-  /-- A concealed span drawn as `cells` cells of rendered math. -/
+  /-- A concealed span, drawn as `cells` cells of rendered math. -/
   | conceal (span : MathSpan) (cells : Nat)
 deriving BEq, Repr, Inhabited
 
@@ -60,34 +61,38 @@ structure LineMap where
   line : Nat
   /-- The segments from `origin` on, left to right. -/
   segs : Array Seg
-  /-- Rows of display math below the line. -/
+  /-- The rows of display math below the line. -/
   extraRows : Nat := 0
-  /-- The first buffer column shown (the editor's `scrollCol`). -/
+  /-- The first buffer column shown (the `scrollCol` of the editor). -/
   origin : Nat := 0
-  /-- The buffer column of `chars[0]`: 0, or with the render limit off the start of the window
-  drawn (`identityAll`). -/
+  /-- The buffer column of `chars[0]`. It is 0, or, with the render limit off, the start of the
+  drawn window (`identityAll`). -/
   base : Nat := 0
-  /-- The characters of the line's drawn part (`Ideil.Core.Text.shownPart`), from `base`. -/
+  /-- The characters of the drawn part of the line (`Ideil.Core.Text.shownPart`), from `base`. -/
   chars : Array Char := #[]
-  /-- The line's length in codepoints: more than `chars.size` when the line is cut at
+  /-- The length of the line in codepoints. It is more than `chars.size` when the line is cut at
   `Ideil.Core.Text.renderLimit` (`isCut`). -/
   len : Nat := 0
-  /-- The cells of the marker drawn after a cut line's text (`overflowMark`; 0 otherwise, also for
-  a line drawn whole with the render limit off). -/
+  /-- The cells of the marker drawn after the text of a cut line (`overflowMark`). It is 0 in other
+  cases, and also for a line drawn in full with the render limit off. -/
   markCells : Nat := 0
 deriving Inhabited
 
-/-- The span's start and end as positions. -/
+/-- The start and the end of the span as positions. -/
 def spanRange (sp : MathSpan) : Pos × Pos := (⟨sp.line, sp.start⟩, ⟨sp.stopLine, sp.stop⟩)
 
-/-- The cells a concealed span takes when it is not drawn (the terminal): the approximation's width
-(at least 1) for inline math, nothing for a one-line display span (its block shows it). -/
+/-- The cells that a concealed span takes when it is not drawn (the terminal). This is the width of
+the approximation (at least 1) for inline math. It is nothing for a one-line display span, because
+its block shows it. -/
 def placeholderCells (sp : MathSpan) : Nat :=
   if sp.display then 0 else max 1 (listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList)
 
-/-- Whether a span shows its source: the caret in `[start, stop]`, the selection intersecting it,
-a range in `touch` (diagnostics, the current find match) touching it, or (for a one-line span)
-its start left of the horizontal scroll `origin`. -/
+/-- A span shows its source. One of these is true:
+
+* the caret is in `[start, stop]`;
+* the selection intersects the span;
+* a range in `touch` (diagnostics, the current find match) touches it;
+* (for a one-line span) its start is left of the horizontal scroll `origin`. -/
 def spanRevealed (sp : MathSpan) (caret : Pos) (sel : Option (Pos × Pos))
     (touch : Array (Pos × Pos)) (origin : Nat := 0) : Bool :=
   let (a, b) := spanRange sp
@@ -96,30 +101,31 @@ def spanRevealed (sp : MathSpan) (caret : Pos) (sel : Option (Pos × Pos))
   touch.any (fun (x, y) => x ≤ b && a ≤ y) ||
   (sp.start < origin)
 
-/-- VS Code's marker after a line it stops drawing (`mtkoverflow`): `Show more (1.9 MB)` for a line
-of `len` codepoints, the size of the part not drawn (`Ideil.Core.Text.overflowCount`). -/
+/-- The marker of VS Code after a line that it stops drawing (`mtkoverflow`). It is
+`Show more (1.9 MB)` for a line of `len` codepoints, with the size of the part that is not drawn
+(`Ideil.Core.Text.overflowCount`). -/
 def overflowMark (len : Nat) : String :=
   s!"Show more ({Text.overflowCount (len - Text.renderLimit)})"
 
-/-- The cells `overflowMark` takes in the editor: its text and a blank on each side (VS Code draws
-it as a button with padding), 0 for a line that is drawn whole. -/
+/-- The cells that `overflowMark` takes in the editor: its text and a blank on each side (VS Code
+draws it as a button with padding). It is 0 for a line that is drawn in full. -/
 def overflowCells (len : Nat) : Nat :=
   if len > Text.renderLimit then (overflowMark len).length + 2 else 0
 
 namespace LineMap
 
-/-- The identity map of `text` from `origin`: its drawn part (`Ideil.Core.Text.shownPart`), in time
-proportional to that part. -/
+/-- The identity map of `text` from `origin`: its drawn part (`Ideil.Core.Text.shownPart`). The
+time to build it is proportional to that part. -/
 def identity (line : Nat) (text : String) (origin : Nat) : LineMap :=
   let chars := (Text.shownPart text).toList.toArray
   let len := text.length
   { line, origin, chars, len, markCells := overflowCells len,
     segs := if origin < chars.size then #[.text origin chars.size] else #[] }
 
-/-- The identity map of `text` from `origin` with the render limit off: a window of
-`2 * renderLimit` codepoints from `base`, the multiple of `renderLimit` at or before `origin`
-(more than any text area shows past `origin`), and no marker; built in time proportional to the
-window (`Ideil.Core.Text.window`), whatever the line's length. -/
+/-- The identity map of `text` from `origin` with the render limit off. It is a window of
+`2 * renderLimit` codepoints from `base`, the multiple of `renderLimit` at or before `origin`. This
+is more than any text area shows past `origin`. It has no marker. The time to build it is
+proportional to the window (`Ideil.Core.Text.window`), for any length of the line. -/
 def identityAll (line : Nat) (text : String) (origin : Nat) : LineMap :=
   let len := text.length
   if len ≤ Text.renderLimit then identity line text origin else
@@ -129,9 +135,9 @@ def identityAll (line : Nat) (text : String) (origin : Nat) : LineMap :=
   { line, origin, base, chars, len,
     segs := if origin < stop then #[.text origin stop] else #[] }
 
-/-- Build the map of line `line` (text `text`) shown from `origin`: the one-line spans of `spans`
-(those ending on the line) that are not `shown` are concealed in `cells sp` cells; every display
-span ending on the line adds a row below it. -/
+/-- Builds the map of line `line` (text `text`) shown from `origin`. The one-line spans of `spans`
+(those that end on the line) that are not `shown` are concealed in `cells sp` cells. Each display
+span that ends on the line adds a row below it. -/
 def build (line : Nat) (text : String) (spans : Array MathSpan) (origin : Nat)
     (shown : MathSpan → Bool) (cells : MathSpan → Nat := placeholderCells) : LineMap := Id.run do
   let chars := (Text.shownPart text).toList.toArray
@@ -149,11 +155,11 @@ def build (line : Nat) (text : String) (spans : Array MathSpan) (origin : Nat)
   return { line, segs, extraRows, origin, chars, len := text.length,
            markCells := overflowCells text.length }
 
-/-- Whether the map shows the line as plain text. -/
+/-- The map shows the line as plain text. -/
 def isIdentity (m : LineMap) : Bool := m.segs.all fun | .text .. => true | .conceal .. => false
 
-/-- Whether the line is longer than the editor draws: its text stops after `chars` and the marker
-follows (`overflowMark`). -/
+/-- The line is longer than the editor draws. Its text stops after `chars`, and the marker follows
+(`overflowMark`). -/
 def isCut (m : LineMap) : Bool := m.markCells > 0
 
 /-- The buffer column after the last character of `chars`. -/
@@ -164,8 +170,8 @@ private def width (m : LineMap) (a b : Nat) : Nat := Id.run do
   for i in [a:b] do w := w + charWidth (m.chars.getD (i - m.base) ' ')
   return w
 
-/-- `toDisplay` over the drawn text: the cell offset of buffer column `bufCol`, past the text's
-end a cell a column. -/
+/-- `toDisplay` over the drawn text: the cell offset of buffer column `bufCol`. Past the end of the
+text, each column is one cell. -/
 private def textDisplay (m : LineMap) (bufCol : Nat) : Nat := Id.run do
   let mut acc := 0
   for s in m.segs do
@@ -178,16 +184,16 @@ private def textDisplay (m : LineMap) (bufCol : Nat) : Nat := Id.run do
       acc := acc + cells
   return acc + (bufCol - max m.drawnEnd m.origin)
 
-/-- The cell offset (from `origin`) of buffer column `bufCol` (`bufCol ≥ origin`); columns past
-the end of the line count one cell each; a column inside a concealed span maps to its first
-cell. On a cut line (`isCut`) a column past the drawn text is drawn after the marker, the end of
-what is drawn (VS Code's visible range of a column past `stopRenderingLineAfter`). -/
+/-- The cell offset (from `origin`) of buffer column `bufCol` (`bufCol ≥ origin`). Columns past the
+end of the line count one cell each. A column in a concealed span maps to its first cell. On a cut
+line (`isCut`), a column past the drawn text is drawn after the marker, at the end of what is
+drawn. This is the visible range of VS Code for a column past `stopRenderingLineAfter`. -/
 def toDisplay (m : LineMap) (bufCol : Nat) : Nat :=
   if m.isCut && bufCol > m.drawnEnd then m.textDisplay m.drawnEnd + m.markCells
   else m.textDisplay bufCol
 
-/-- `toBuffer` over the drawn text: the buffer column under cell offset `dispCol`, past the text's
-end a column a cell. -/
+/-- `toBuffer` over the drawn text: the buffer column under cell offset `dispCol`. Past the end of
+the text, each cell is one column. -/
 private def textBuffer (m : LineMap) (dispCol : Nat) (frac : Nat) : Nat := Id.run do
   let mut acc := 0
   let n := m.segs.size
@@ -209,39 +215,42 @@ private def textBuffer (m : LineMap) (dispCol : Nat) (frac : Nat) : Nat := Id.ru
       acc := acc + cells
   return max m.drawnEnd m.origin + (dispCol - acc)
 
-/-- The buffer column under cell offset `dispCol` (from `origin`). `frac = 0` (the terminal): the
-glyph covering the cell; `frac > 0` (the GUI, the point inside the cell in percent): the nearest
-glyph boundary. A cell of a concealed span gives the span's start on its left half and its end
-on its right half. Past the end: the end plus the remaining cells; on a cut line (`isCut`) a cell
-past the drawn text, the marker's included, gives the line's end (as a click after a line's text
-in VS Code). -/
+/-- The buffer column under cell offset `dispCol` (from `origin`).
+
+* `frac = 0` (the terminal): the glyph that covers the cell.
+* `frac > 0` (the GUI, the point in the cell in percent): the nearest glyph boundary.
+
+A cell of a concealed span gives the start of the span on its left half, and its end on its right
+half. Past the end, it gives the end plus the remaining cells. On a cut line (`isCut`), a cell
+past the drawn text, with the marker, gives the end of the line (as a click after the text of a
+line in VS Code). -/
 def toBuffer (m : LineMap) (dispCol : Nat) (frac : Nat := 50) : Nat :=
   let c := m.textBuffer dispCol frac
   if m.isCut && c > m.drawnEnd then m.len else c
 
-/-- Cells of the whole displayed line from `origin`, a cut line's marker included. -/
+/-- The cells of the full displayed line from `origin`, with the marker of a cut line. -/
 def cells (m : LineMap) : Nat := m.textDisplay (max m.drawnEnd m.origin) + m.markCells
 
-/-- Whether display cell `dispCol` (from `origin`) is on the marker of a cut line: a press there
-turns the render limit off for the editor (`State.showWholeLines`). -/
+/-- Display cell `dispCol` (from `origin`) is on the marker of a cut line. A press there turns the
+render limit off for the editor (`State.showWholeLines`). -/
 def onMark (m : LineMap) (dispCol : Nat) : Bool :=
   m.isCut && (let a := m.textDisplay m.drawnEnd; a ≤ dispCol && dispCol < a + m.markCells)
 
 end LineMap
 
-/-- The editor's screen rows from `top` (`scrollLine`): `rows[r] = (line, subRow)`, `subRow = 0`
-the line itself, `k > 0` its `k`-th display block row. -/
+/-- The screen rows of the editor from `top` (`scrollLine`): `rows[r] = (line, subRow)`.
+`subRow = 0` is the line itself, and `k > 0` is its `k`-th display block row. -/
 structure ViewRows where
   /-- The first line shown (`scrollLine`). -/
   top : Nat := 0
-  /-- Each screen row's `(line, subRow)`. -/
+  /-- The `(line, subRow)` of each screen row. -/
   rows : Array (Nat × Nat) := #[]
 deriving Inhabited
 
 namespace ViewRows
 
-/-- Rows for a screen of `h` rows from line `top` of `lineCount` lines, `extra l` block rows below
-line `l`. -/
+/-- The rows for a screen of `h` rows from line `top` of `lineCount` lines, with `extra l` block
+rows below line `l`. -/
 def build (top h lineCount : Nat) (extra : Nat → Nat := fun _ => 0) : ViewRows := Id.run do
   let mut rows : Array (Nat × Nat) := Array.mkEmpty h
   let mut l := top
@@ -259,7 +268,7 @@ def rowAt (v : ViewRows) (r : Nat) : Option (Nat × Nat) := v.rows[r]?
 def rowOf? (v : ViewRows) (line : Nat) : Option Nat :=
   if line < v.top then none else v.rows.findIdx? (· == (line, 0))
 
-/-- Rows holding content. -/
+/-- The rows that hold content. -/
 def total (v : ViewRows) : Nat := v.rows.size
 
 end ViewRows

@@ -18,71 +18,70 @@ import Ideil.UI.EngineBridge.Poll
 /-!
 # Engine bridge
 
-Owns one `Ideil.Engine.Engine` and implements the editor's `Hooks`.
+Owns one `Ideil.Engine.Engine` and implements the `Hooks` of the editor.
 
-## Threading
+## Threads
 
-The hooks run on the UI thread and never call an engine function that can
-block (`openDoc`/`update`/`restart` on the external engine write to a pipe and
-`restart` waits for the `initialize` handshake; `goalsAt` waits up to 5 s).
-Those run in `IO.asTask (prio := .dedicated)` tasks:
+The hooks run on the UI thread. They never call an engine function that can block. On the external
+engine, `openDoc`, `update` and `restart` write to a pipe, and `restart` waits for the
+`initialize` handshake. `goalsAt` waits up to 5 s. These functions run in
+`IO.asTask (prio := .dedicated)` tasks:
 
-* **ops** (create + `openDoc`, `update`, `restart`): at most one in flight. The
-  UI thread starts the next one from `poll` only when the previous one has
-  finished, so engine mutations stay serialised as the engine contract asks.
-* **goals** (`goalsAt`): at most one in flight, tagged with a request id and the
-  key (cursor, op epoch, width) it was asked for; an answer whose key no longer
-  matches the editor is dropped and a fresh request goes out on the next tick
-  (`pollGoals` runs every tick; a moving cursor is asked for once it rests,
-  `GoalsPace`).
+* **ops** (create and `openDoc`, `update`, `restart`): at most one in progress. The UI thread
+  starts the next one from `poll` only when the previous one is finished. Thus engine mutations
+  stay serialized, as the engine contract asks.
+* **goals** (`goalsAt`): at most one in progress. It has a request id and the key (cursor, op
+  epoch, width) that it was asked for. IDEiL discards an answer whose key does not agree with the
+  editor now, and a new request goes out on the next tick. `pollGoals` runs on each tick. IDEiL
+  asks about a cursor that moves only when it stops (`GoalsPace`).
 
 `status` and `diagnostics` only read refs, so `poll` calls them directly.
 
 ## Cursor moves
 
-The reducer emits no command for cursor moves. `Hooks.pollGoals` (every tick) and
-`Hooks.poll` receive the `State` instead, and the bridge compares `s.buf.cur` with
-the position of the last goals request (`docs/design/product-build.md`).
+The reducer emits no command for cursor moves. `Hooks.pollGoals` (on each tick) and `Hooks.poll`
+receive the `State` instead. The bridge compares `s.buf.cur` with the position of the last goals
+request (`docs/design/product-build.md`).
 
 ## The re-check
 
-After Ctrl-S, and once after open when the file has no errors (`Config.checker`), the next idle
-`poll` with nothing pending starts one background task that exports the file's constants and runs
-con-leche on them (`Ideil.Kernel.Verify`). The result becomes `checkLabel`. Lean's own kernel checks
-every declaration while the file is elaborated, as in the language server; IDEiL shows no mark of
-its own for that.
+The re-check starts after Ctrl-S, and one time after the open when the file has no errors
+(`Config.checker`). The next idle `poll` with nothing pending starts one background task. The task
+exports the constants of the file and runs con-leche on them (`Ideil.Kernel.Verify`). The result
+becomes `checkLabel`. The own kernel of Lean checks each declaration while the file is elaborated,
+as in the language server. IDEiL shows no mark of its own for that check.
 
 ## Lake projects
 
-`createEngine` goes through `Ideil.Project.createExternal`/`createEmbedded`
-(workspace root as cwd and the project's toolchain for the external server;
-Lake's search path for the embedded engine). Its `ProjectInfo` lands in
-`Shared.project`; `poll` shows the warning once and appends a foreign
-toolchain tag to the engine label. F7 (`onBuild`) starts `lake build` in
-the root (`Ideil.Project.Build`, background tasks); `poll` turns the run's
-output into `EngineUpdate.build` while it changes. When a build finishes and
-the open file had a setup warning or an import error, the engine restarts so
-the fresh `.olean`s are imported.
+`createEngine` goes through `Ideil.Project.createExternal` or `createEmbedded`. The external
+server gets the workspace root as cwd and the toolchain of the project. The embedded engine gets
+the search path of Lake. Its `ProjectInfo` goes into `Shared.project`. `poll` shows the warning
+one time, and appends a foreign toolchain tag to the engine label.
+
+F7 (`onBuild`) starts `lake build` in the root (`Ideil.Project.Build`, background tasks). `poll`
+turns the output of the run into `EngineUpdate.build` while the output changes. When a build
+finishes and the open file had a setup warning or an import error, the engine restarts. Thus the
+engine imports the new `.olean`s.
 
 ## Modules
 
-The bridge is split by responsibility; importing this module imports all of it, and everything
-stays in the namespace `Ideil.UI.EngineBridge`. Bottom first:
+The bridge is split by responsibility. An import of this module imports all of it, and each name
+stays in the namespace `Ideil.UI.EngineBridge`. The lowest module is first:
 
 * `EngineBridge/Config.lean`: `EngineKind`, `Config`, the guards, `createEngine`.
 * `EngineBridge/Convert.lean`: engine data to UI data (diagnostics, goals, tokens, positions).
-* `EngineBridge/Guard.lean`: the record that travels with each engine (what it says of its
+* `EngineBridge/Guard.lean`: the record that goes with each engine (what it says about its
   documents), and the engine wrapped with it.
 * `EngineBridge/Types.lean`: `Shared`, `Local`, `Bridge`.
-* `EngineBridge/Ops.lean`: the serialised ops and the document hooks.
+* `EngineBridge/Ops.lean`: the serialized ops and the document hooks.
 * `EngineBridge/Kernel.lean`: kernel checks and declaration status.
 * `EngineBridge/Build.lean`: `lake build` and the blueprint.
 * `EngineBridge/Requests.lean`: goals, semantic tokens and navigation requests.
-* `EngineBridge/GoalsPace.lean`, `EngineBridge/Goals.lean`: when the goals at the cursor are asked
-  for, on every tick (`pollGoals`).
-* `EngineBridge/Poll.lean`: `poll`, the per-tick work.
+* `EngineBridge/GoalsPace.lean`, `EngineBridge/Goals.lean`: when IDEiL asks for the goals at the
+  cursor, on each tick (`pollGoals`).
+* `EngineBridge/Poll.lean`: `poll`, the work of each tick.
 
-This module assembles them into the editor's `Hooks` (`hooks`, and `offHooks` for
+This module assembles them into the `Hooks` of the editor (`hooks`, and `offHooks` for
 `IDEIL_ENGINE=off`).
 -/
 
@@ -92,7 +91,7 @@ open Ideil.Core
 
 namespace EngineBridge
 
-/-- The editor's `Hooks`, implemented by bridge `br`. -/
+/-- The `Hooks` of the editor, implemented by bridge `br`. -/
 def hooks (br : Bridge) : Hooks where
   onOpen := onOpen br
   poll := poll br
@@ -106,8 +105,8 @@ def hooks (br : Bridge) : Hooks where
   onDocSwitched := onDocSwitched br
   onQuit := onQuit br
 
-/-- `IDEIL_ENGINE=off` / `--engine off`: no engine, but the workspace features
-that never needed one still run: the blueprint's detection, build, serve and freshness, and
+/-- `IDEIL_ENGINE=off` or `--engine off`. There is no engine, but the workspace features that do
+not need one still run: the detection, build, serve and freshness of the blueprint, and
 `lake build` (the Build panel). `poll` only mirrors the build slot and the blueprint. -/
 def pollOff (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let loc0 ← br.loc.get
@@ -119,8 +118,8 @@ def pollOff (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   return if d?.isSome || bp?.isSome then #[{ build := d?, blueprint := bp?, message := msg? }] else
     #[]
 
-/-- The `Hooks` for `IDEIL_ENGINE=off`: `pollOff`, the Lake and blueprint builds, the quit; no
-engine is ever created. -/
+/-- The `Hooks` for `IDEIL_ENGINE=off`: `pollOff`, the Lake and blueprint builds, the quit. IDEiL
+never creates an engine. -/
 def offHooks (br : Bridge) : Hooks where
   poll := pollOff br
   onBuild := onBuild br

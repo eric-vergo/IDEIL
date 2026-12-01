@@ -6,37 +6,42 @@ import Ideil.Core.Path
 /-!
 # Hosted documentation URLs
 
-Pure: from the source file a definition lives in (as the engine's go-to-definition resolves it)
-to the page of the Mathlib documentation site that documents it, with the declaration's full
-name as the anchor:
+Pure. It maps the source file of a definition (as the go-to-definition of the engine resolves it)
+to the page of the Mathlib documentation site that documents it. The anchor is the full name of
+the declaration:
 
 ```
 <docsBase><Module/Path>.html#<Full.Name>
 ```
 
-The site (`docsBase`, `https://leanprover-community.github.io/mathlib4_docs/`) hosts one page per
-module for Mathlib and the libraries it depends on, and for the toolchain's own `Init`, `Std`,
-`Lean` and `Lake`. The module → page table is `hostedRoots` (the only place it lives). Verified on
-the live site on 2026-11-08 (`curl -sI` 200 on a module page of each root; anchors `id="…"` present
-for `Nat.add_comm` on `Init/Data/Nat/Basic.html`, `Nat` on `Init/Prelude.html`,
-`Std.HashMap.insert` on `Std/Data/HashMap/Basic.html`, `Function.const_injective` on
-`Mathlib/Logic/Function/Basic.html`). `ImportGraph` is not hosted (404), so it is not listed.
+The site (`docsBase`, `https://leanprover-community.github.io/mathlib4_docs/`) hosts one page for
+each module of Mathlib and of the libraries that Mathlib depends on. It also hosts the `Init`,
+`Std`, `Lean` and `Lake` of the toolchain. `hostedRoots` is the table from module to page (the
+only place that has it). A check of the live site on 2026-11-08 found these results:
 
-Where a source file comes from:
+* `curl -sI` gave 200 on a module page of each root;
+* anchors `id="…"` were present for `Nat.add_comm` on `Init/Data/Nat/Basic.html`, `Nat` on
+  `Init/Prelude.html`, `Std.HashMap.insert` on `Std/Data/HashMap/Basic.html`, and
+  `Function.const_injective` on `Mathlib/Logic/Function/Basic.html`;
+* `ImportGraph` is not hosted (404), so it is not in the list.
 
-* a Lake dependency: `<root>/.lake/packages/<pkg>/<Module>/<Path>.lean` (the package directory's
-  name is Lake's: `mathlib`, `batteries`, `aesop`, `plausible`, `proofwidgets`, `Qq`,
-  `LeanSearchClient`; the module path after it is what counts);
+A source file comes from one of these places:
+
+* a Lake dependency: `<root>/.lake/packages/<pkg>/<Module>/<Path>.lean`. The name of the package
+  directory is the name of Lake: `mathlib`, `batteries`, `aesop`, `plausible`, `proofwidgets`,
+  `Qq`, `LeanSearchClient`. The module path after it is what counts.
 * the toolchain: `<sysroot>/src/lean/{Init,Std,Lean}/…` and `<sysroot>/src/lean/lake/Lake/…`
-  (`Ideil.Engine.SrcPath` resolves them there);
-* the project's own files (under `root`, not in `.lake`) and anything else: no hosted page (`none`),
-  and the reducer says `No hosted docs for <name> (project-local)`.
+  (`Ideil.Engine.SrcPath` resolves them there).
+* the own files of the project (under `root`, not in `.lake`) and all other places. These have
+  no hosted page (`none`), and the reducer says `No hosted docs for <name> (project-local)`.
 
-`moduleOfName?` is the fallback when the module's source was not found on disk: the engine still
-names the module (`UILocation.module?`, `Init.Prelude`), which maps to the same page.
+`moduleOfName?` is the fallback when IDEiL did not find the source of the module on disk. The
+engine still names the module (`UILocation.module?`, `Init.Prelude`), and the name maps to the
+same page.
 
-`fullNameOfSignature` takes the declaration's full name from a hover's code block (the first
-non-blank line, attributes `@[…]`, modifiers and declaration keywords skipped, `«…»` kept).
+`fullNameOfSignature` takes the full name of the declaration from the code block of a hover. It
+reads the first line that is not blank, skips attributes `@[…]`, modifiers and declaration
+keywords, and keeps `«…»`.
 -/
 
 namespace Ideil.UI.DocsUrl
@@ -44,8 +49,8 @@ namespace Ideil.UI.DocsUrl
 /-- The documentation site. -/
 def docsBase : String := "https://leanprover-community.github.io/mathlib4_docs/"
 
-/-- The top-level module roots the site hosts a page per module for (see the module doc for
-what was verified and when). -/
+/-- The top-level module roots for which the site hosts one page for each module. The module doc
+tells what was checked, and when. -/
 def hostedRoots : Array String :=
   #["Mathlib", "Batteries", "Aesop", "Plausible", "ProofWidgets", "Qq", "LeanSearchClient",
     "Init", "Std", "Lean", "Lake"]
@@ -64,10 +69,14 @@ def moduleOfRel? (rel : String) : Option String :=
   if m.isEmpty || top.isEmpty || !hostedRoots.contains top then none else some m
 
 /-- The hosted module page (`Mathlib/Data/Nat/Defs`) of the source file `path` of a definition,
-seen from workspace root `root`: a Lake package under some `.lake/packages/<pkg>/` (any spelling
-of the root: the marker is found anywhere in the path), a toolchain source under `src/lean/`
-(`src/lean/lake/` for Lake), else `none` (the project's own files, unknown places). A relative
-`path` is taken relative to `root`. -/
+seen from workspace root `root`. It is one of these:
+
+* a Lake package under a `.lake/packages/<pkg>/` (any form of the root: the function finds the
+  marker anywhere in the path);
+* a toolchain source under `src/lean/` (`src/lean/lake/` for Lake);
+* else `none` (the own files of the project, unknown places).
+
+A relative `path` is relative to `root`. -/
 def moduleOfPath (root path : String) : Option String :=
   let path := if path.startsWith "/" || root.isEmpty then path
     else Ideil.Core.Path.withSlash root ++ path
@@ -84,8 +93,8 @@ def moduleOfPath (root path : String) : Option String :=
       moduleOfRel? rest
     | none => none
 
-/-- The hosted module page of a module name (`Init.Prelude` → `Init/Prelude`); `none` when its
-root is not hosted. -/
+/-- The hosted module page of a module name (`Init.Prelude` → `Init/Prelude`). It is `none` when
+its root is not hosted. -/
 def moduleOfName? (name : String) : Option String :=
   let parts := (name.splitOn ".").filter (!·.isEmpty)
   match parts with
@@ -101,17 +110,18 @@ def urlOf (base m fullName : String) : String :=
 def docsUrl? (root path fullName : String) : Option String :=
   (moduleOfPath root path).map (urlOf docsBase · fullName)
 
-/-- Words a hover signature may start with before the name. -/
+/-- The words that a hover signature can start with before the name. -/
 def skipWords : Array String :=
   #["protected", "private", "noncomputable", "unsafe", "partial", "nonrec", "scoped", "local",
     "theorem", "lemma", "def", "abbrev", "structure", "class", "inductive", "instance", "axiom",
     "opaque", "example", "constant", "where"]
 
-/-- Characters that end a name token (binders, the type colon). -/
+/-- The characters that end a name token (binders, the type colon). -/
 def nameStop (c : Char) : Bool :=
   c == '(' || c == '[' || c == '{' || c == '⦃' || c == ':' || c == ',' || c.isWhitespace
 
-/-- The leading name of `s`: up to the first binder / colon / blank, with `«…»` taken whole. -/
+/-- The leading name of `s`: up to the first binder, colon or blank, with `«…»` taken as one
+token. -/
 partial def leadingName (s : String) : String :=
   go s.toList [] false
 where
@@ -124,9 +134,9 @@ where
       else if nameStop c || (c == '.' && cs.head? == some '{') then String.ofList acc.reverse
       else go cs (c :: acc) false
 
-/-- The declaration's full name in a hover signature: the first non-blank line, `@[…]`
-attributes and the words of `skipWords` dropped, then the leading name (`«weird name»` kept).
-`""` when the line has no name (an anonymous `instance : …`). -/
+/-- The full name of the declaration in a hover signature. The function takes the first line that
+is not blank, removes `@[…]` attributes and the words of `skipWords`, then takes the leading name
+(it keeps `«weird name»`). It is `""` when the line has no name (an anonymous `instance : …`). -/
 partial def fullNameOfSignature (sig : String) : String :=
   let line := ((sig.splitOn "\n").find? fun l => !l.trimAscii.isEmpty).getD ""
   strip (line.trimAscii.toString)
