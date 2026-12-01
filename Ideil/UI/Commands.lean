@@ -199,7 +199,7 @@ inductive Command where
   | openThemeEditor
   /-- Preferences: Reset Theme. -/
   | resetTheme
-  /-- The code actions of the cursor line (Alt-Enter; GUI Ctrl-. or Cmd-.). -/
+  /-- The code actions of the cursor line (Alt-Enter, or Ctrl-. or Cmd-. in the GUI). -/
   | quickFix
   /-- Reloads the active file from disk, and discards its changes. -/
   | revertFile
@@ -303,7 +303,7 @@ inductive Command where
   | scratchHistory
   /-- Scratchpad: Use `<text>`. -/
   | scratchFill (text : String)
-  /-- The `[Aa]` of the find bar (match case on, off or smart; Alt-C in the bar). -/
+  /-- The `[Aa]` of the find bar (match case on, off or smart). Alt-C in the bar does it too. -/
   | findToggleCase
   -- The Explorer's New File… / New Folder… / Rename… / Delete… (the selected tree row, else the
   -- active file; `RunTreeOps`); `treeOpAccept` is the name prompt's Enter (hidden).
@@ -329,7 +329,7 @@ inductive Command where
   | blueprintWorkQueue
   /-- Lean: Sorry Tracker. -/
   | sorryTracker
-  /-- Shows or hides the GUI scrollbars (`ChromePrefs.scrollbars`; View menu). -/
+  /-- Shows or hides the GUI scrollbars (`ChromePrefs.scrollbars`, in the View menu). -/
   | toggleScrollbars
   -- Web tabs (`RunWebTab`): move the active web page into its own window / dock the last one back;
   -- `blueprintReveal`: the blueprint node of the declaration at the cursor (`RunWebJump`).
@@ -395,8 +395,8 @@ inductive Command where
   | trustManage
   /-- Workspace: Trust (the button of the prompt). -/
   | trustGrant
-  /-- Lean: Show Engine Workers. It shows the workers kept for the open documents and their memory,
-  on the message line (in the GUI, in the hover of the engine item). -/
+  /-- Lean: Show Engine Workers. It shows the workers kept for the open documents and their memory.
+  It shows them on the message line, and in the GUI in the hover of the engine item. -/
   | showEngineWorkers
   /-- Notifications: Show Recent Messages. It shows, in a dialog, the recent messages that the
   message line or a toast showed, the newest first, each in full. The message line cuts a
@@ -408,7 +408,7 @@ inductive Command where
   /-- Preferences: IDEiL Light Theme. -/
   | themeIdeilLight
   /-- Preferences: Follow macOS Appearance. It uses the dark theme while the system is dark, and the
-  light theme while it is light (on or off; GUI). -/
+  light theme while it is light (on or off, GUI only). -/
   | themeFollowMac
   /-- Preferences: Import VS Code Color Theme…. It reads a VS Code color theme file, and shows it in
   the preview of the theme designer until the user accepts or cancels it. -/
@@ -426,7 +426,7 @@ inductive Command where
   full workspace (`RunSymbols`). -/
   | workspaceSymbols
   /-- View: Toggle Status Bar Visibility (the `statusBarVisible` setting, the
-  `workbench.statusBar.visible` of VS Code; View > Status Bar). -/
+  `workbench.statusBar.visible` of VS Code). The menu item is View > Status Bar. -/
   | toggleStatusBar
   /-- View: Open Web Page in Browser. It opens the page of the active web tab in the system browser
   (Open in Browser of the full toolbar). The slim row of the own sites of IDEiL has it only in
@@ -498,7 +498,8 @@ def all : Array Command := #[
   workspaceSymbols,
   toggleStatusBar, webOpenBrowser, panelTabsMore]
 
-/-- The commands that only the GUI shell can do (the palette hides them in the terminal). -/
+/-- True if the command is one that only the GUI shell can do (the palette hides these commands in
+the terminal). -/
 def guiOnly : Command → Bool
   | zoomIn | zoomOut | zoomReset => true
   | openUrlInWebView | closeWebView => true
@@ -510,7 +511,7 @@ def guiOnly : Command → Bool
   | manageMenu => true  -- the activity bar's gear
   | _ => false
 
-/-- The commands that the palette never lists (internal steps of a prompt). -/
+/-- True if the palette never lists the command (an internal step of a prompt). -/
 def hidden : Command → Bool
   | acceptPathPick => true
   | setLanguage _ => true  -- a pick's accept, never in the palette or its MRU
@@ -710,12 +711,12 @@ def key (c : Command) : String :=
 /-- The command of `key` in `all` (`none`: unknown or not listable). -/
 def ofKey? (k : String) : Option Command := all.find? (·.key == k)
 
-/-- The commands that never go into the recently used list. They are these:
+/-- True if the command never goes into the recently used list. These commands are:
 
 * the commands that carry an argument (`setLanguage`: the accept of a pick, not in `all`);
 * `clearCommandMru` itself;
-* the two that are always at the top of the list from the menu bar, and that a repeat does not
-  help (`palette`: View ▸ Command Palette…; `quit`).
+* `palette` (View ▸ Command Palette…) and `quit`. These two are always at the top of the list
+  from the menu bar, and a repeat does not help them.
 
 The `hidden` commands are also not in the list. -/
 def noMru : Command → Bool

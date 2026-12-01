@@ -12,16 +12,19 @@ reads and writes the file). It keeps these values:
 
 * the pane widths and the panel height, and which panes are shown;
 * the geometry of the split and of the web window;
-* four switches: blueprint rebuild on save, the math preview, smooth scrolling
-  (`smoothScrolling`, off by default as the `editor.smoothScrolling` of VS Code), and if a quit
-  asks to save unsaved buffers (`askToSaveOnQuit`, off by default);
+* four switches:
+  * blueprint rebuild on save;
+  * the math preview;
+  * smooth scrolling (`smoothScrolling`, off by default as the `editor.smoothScrolling` of VS
+    Code);
+  * if a quit asks to save unsaved buffers (`askToSaveOnQuit`, off by default);
 * if the theme follows the macOS appearance, and the theme for each appearance
   (`autoDetectColorScheme`, `preferredDarkColorTheme`, `preferredLightColorTheme`, the VS Code
   settings of those names);
 * if the status bar is shown (`statusBarVisible`, the `workbench.statusBar.visible` of VS Code).
   It is off when the file does not say, so a file written before the key existed also hides it;
-* which file icons the GUI draws (`fileIcons = drawn | glyph`; `drawn` when the file does not
-  say).
+* which file icons the GUI draws (`fileIcons = drawn | glyph`, and `drawn` when the file does
+  not say).
 
 The file has one `key = value` on each line. IDEiL skips unknown keys and bad values, so an old
 or hand-edited file never stops the editor at start.
@@ -93,46 +96,51 @@ structure UIConfig where
   infoWidth : Nat := 40
   /-- `none`: the own rule of the panel (`auto` in the file). -/
   panelRows : Option Nat := none
-  /-- `none`: the default of each shell (the GUI shows the sidebar, and the terminal hides it). -/
+  /-- True if the sidebar is shown. `none` means the default of each shell (the GUI shows the
+  sidebar, and the terminal hides it). -/
   sidebar : Option Bool := none
-  /-- `none`: the default of each shell. -/
+  /-- True if the infoview is shown. `none` means the default of each shell. -/
   infoview : Option Bool := none
-  /-- The VS Code chrome on or off when `IDEIL_CHROME` does not say (`State.chromeOn`). `none`:
-  the default of each shell (on in the GUI, off in the terminal). -/
+  /-- True if the VS Code chrome is on when `IDEIL_CHROME` does not say (`State.chromeOn`). `none`
+  means the default of each shell (on in the GUI, off in the terminal). -/
   chrome : Option Bool := none
   /-- The version of the file format. -/
   version : Nat := 1
-  /-- The width of the right group of the split editor (0: half; written only when set). -/
+  /-- The width of the right group of the split editor (0 means half). It is written only when it
+  is set. -/
   splitWidth : Nat := 0
-  /-- The frame `x y w h` of the web window (Cocoa points; written only when set). -/
+  /-- The frame `x y w h` of the web window, in Cocoa points. It is written only when it is set. -/
   webFrame : Option (Nat × Nat × Nat × Nat) := none
-  /-- Rebuild the blueprint on save (`none`: on; written only when set). -/
+  /-- True if IDEiL rebuilds the blueprint on save (`none` means true). It is written only when it
+  is set. -/
   blueprintAutoRebuild : Option Bool := none
   /-- The pane sizes of the GUI in points (`sidebarWidthPt`, `infoWidthPt`, `panelHeightPt`,
-  `splitWidthPt`; written when known). The cell keys above stay for the terminal. The GUI writes
-  them as the cells at the default editor font (Menlo 12). For a file without the point keys,
-  IDEiL reads its cell keys. -/
+  `splitWidthPt`). They are written when they are known. The cell keys above stay for the terminal.
+  The GUI writes them as the cells at the default editor font (Menlo 12). For a file without the
+  point keys, IDEiL reads its cell keys. -/
   panePts : PanePts := {}
-  /-- The inline math preview (`none`: the default, `mathPreviewDefault`, which is on). It is
-  written only when it is different from the saved value. -/
+  /-- True if the inline math preview is on. `none` means the default, `mathPreviewDefault`, which
+  is on. It is written only when it is different from the saved value. -/
   mathPreview : Option Bool := none
-  /-- Smooth scrolling (`none`: off, the default, as the `editor.smoothScrolling` of VS Code). It is
-  written only when it is different from the saved value. -/
+  /-- True if smooth scrolling is on. `none` means off, the default, as the
+  `editor.smoothScrolling` of VS Code. It is written only when it is different from the saved
+  value. -/
   smoothScrolling : Option Bool := none
-  /-- A quit asks to save unsaved buffers, as before hot exit (`askToSaveOnQuit = on`). `none` means
-  off, the default: a quit keeps them as recovery copies, and the next start restores them. It is
-  written back as it was read. -/
+  /-- True if a quit asks to save unsaved buffers, as before hot exit (`askToSaveOnQuit = on`).
+  `none` means false, the default: a quit keeps them as recovery copies, and the next start restores
+  them. It is written back as it was read. -/
   askToSaveOnQuit : Option Bool := none
-  /-- The theme follows the macOS appearance (`autoDetectColorScheme`, the
-  `window.autoDetectColorScheme` of VS Code; `none`: off). It is written after the first switch
-  to on. -/
+  /-- True if the theme follows the macOS appearance (`autoDetectColorScheme`, the
+  `window.autoDetectColorScheme` of VS Code). `none` means false. It is written after the first
+  switch to on. -/
   autoDetectColorScheme : Option Bool := none
   /-- The theme for a dark appearance, by name (`preferredDarkColorTheme`, the
   `workbench.preferredDarkColorTheme` of VS Code). It is written when it is known. -/
   preferredDarkColorTheme : Option String := none
   /-- The theme for a light appearance, by name (`preferredLightColorTheme`). -/
   preferredLightColorTheme : Option String := none
-  /-- The status bar is shown (`statusBarVisible`, the `workbench.statusBar.visible` of VS Code).
+  /-- True if the status bar is shown (`statusBarVisible`, the `workbench.statusBar.visible` of VS
+  Code).
   `none` means hidden, the default of IDEiL. It is written after a toggle away from the value of
   the file. -/
   statusBarVisible : Option Bool := none

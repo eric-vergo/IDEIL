@@ -20,9 +20,9 @@ the cursor. `prefixStart` is the start of the identifier component under the cur
 `.`. Items whose label starts with the prefix (with case ignored) come first, then the other fuzzy
 matches. Each group is in the order of the engine.
 
-Up and Down select, Tab and Enter accept, and Esc closes. Backspace keeps the popup while the
-prefix is not empty. Enter on a popup that has no Up or Down yet, whose selected item is exactly
-the typed word, inserts a newline instead, as in VS Code (`navigated`).
+Up and Down select, Tab and Enter accept, and Esc closes. Backspace keeps the popup while the prefix
+is not empty. Enter inserts a newline instead in one case, as in VS Code (`navigated`): the popup
+has no Up or Down yet, and its selected item is exactly the typed word.
 
 An accept replaces `[start, cursor)` with the `insertText?` of the item (else its label). `start` is
 the `replace?` start of the item when it has one on the cursor line, else `prefixStart`.
@@ -61,13 +61,13 @@ structure CompletionState where
   sel : Nat := 0
   /-- The first row shown, an index into `filtered`. -/
   scroll : Nat := 0
-  /-- (GUI) The points of the first row shown that the wheel scrolled out above the list (below the
-  height of a row), as the suggest widget of VS Code scrolls by pixels. A key or a new filter
-  shows full rows again. -/
+  /-- (GUI) The points of the first row shown that the wheel scrolled out above the list. The value
+  is less than the height of a row, because the suggest widget of VS Code scrolls by pixels. A key
+  or a new filter shows full rows again. -/
   scrollSub : Nat := 0
   /-- The start of the identifier component that the popup completes (the anchor of the popup). -/
   prefixStart : Pos
-  /-- Up or Down moved the selection (Enter then always accepts). -/
+  /-- True if Up or Down moved the selection. Then Enter always accepts. -/
   navigated : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -80,7 +80,7 @@ def maxRows : Nat := 10
 /-- The width of the box in cells. -/
 def width : Nat := 40
 
-/-- The identifier characters of one name component (no `.`). -/
+/-- True if `c` is an identifier character of one name component (not `.`). -/
 def isIdChar (c : Char) : Bool := Buffer.isWordChar c
 
 /-- The start of the identifier component that ends at the cursor `p` (it stops at `.`). It is at

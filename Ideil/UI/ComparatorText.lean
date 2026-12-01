@@ -7,8 +7,8 @@ Authors: Eric Vergo (Two-Circle Solutions), Claude (Anthropic)
 # What IDEiL says about Comparator files outside the layout of the generator
 
 Pure. The blueprint generator refuses a project whose Comparator challenges are not in its layout
-(one folder `Comparator/<Name>/` for each challenge; `Ideil.Project.ComparatorLayout`). It prints
-a sentence and one line for each broken rule, `<file>: rule <code> (<title>): <change>`.
+(one folder `Comparator/<Name>/` for each challenge, see `Ideil.Project.ComparatorLayout`). It
+prints a sentence and one line for each broken rule, `<file>: rule <code> (<title>): <change>`.
 
 This file gives the words that the message line of IDEiL shows for such a refusal, read from those
 lines (`refused`, `firstViolation?`, `layoutMessage`). For the single-challenge layout, it also
@@ -47,8 +47,9 @@ def legacyText (file : String) : String :=
 def firstViolation? (lines : Array String) : Option String :=
   (lines.map (·.trimAscii.toString)).find? fun l => (l.splitOn ": rule ").length > 1
 
-/-- The lines `lines` of the generator say that the Comparator files of the project do not follow
-the layout (the sentence that its check starts with). -/
+/-- True if the lines `lines` of the generator say that the Comparator files of the project do not
+follow the layout. The function looks for the sentence that the check of the generator starts
+with. -/
 def refused (lines : Array String) : Bool :=
   lines.any fun l => (l.splitOn "Comparator files do not follow the layout").length > 1
 
