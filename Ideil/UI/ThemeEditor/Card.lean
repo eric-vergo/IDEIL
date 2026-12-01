@@ -7,13 +7,20 @@ import Ideil.UI.ThemeEditor.List
 /-!
 # The theme designer's card
 
-The selected value's card opens in the list column under its row, over the rows below it, never
-over the preview. For a slot's channel it shows the value and where it comes from, then its
-contrast against every surface it is drawn on in the scenes (the measured pairs grouped by the
-other side, each with its worst ratio, the verdict against its target and one place), and the
-pairs it reaches through another slot that follows it ("via token.ident"): an edit of this value
-changes those too. A slot no scene draws says so. For a seed it shows the colour, its ratio
-against the background and how many slots it feeds.
+The card of the selected value opens in the list column under its row, over the rows below it, never
+over the preview.
+
+For the channel of a slot, the card shows these items:
+
+* the value, and where it comes from;
+* its contrast against each surface that it is drawn on in the scenes. These are the measured pairs
+  grouped by the other side, each with its worst ratio, the verdict against its target and one
+  place;
+* the pairs that it reaches through a different slot that follows it ("via token.ident"). An edit of
+  this value also changes those pairs.
+
+A slot that no scene draws says so. For a seed, the card shows the color, its ratio against the
+background and how many slots it feeds.
 -/
 
 namespace Ideil.UI
@@ -37,8 +44,9 @@ structure CardPair where
   via : String := ""
 deriving Inhabited
 
-/-- The measured pairs of slot channel `k`/`ch`, grouped by the other side, worst first; then the
-pairs whose drawn value is this channel but whose owner is another slot (the "via" rows). -/
+/-- The measured pairs of slot channel `k`/`ch`, grouped by the other side, worst first. Then come
+the pairs whose drawn value is this channel, but whose owner is a different slot (the "via" rows).
+-/
 def cardPairs (c : Cache) (k : ThemeSlot) (ch : Paint.Channel) (high : Bool := false) :
     Array CardPair := Id.run do
   let mut own : Array CardPair := #[]
@@ -65,19 +73,19 @@ def cardPairs (c : Cache) (k : ThemeSlot) (ch : Paint.Channel) (high : Bool := f
 
 /-- What a control of the card's last row does. -/
 inductive CardAct
-  /-- Open the colour picker (`Enter`). -/
+  /-- Opens the color picker (`Enter`). -/
   | colour
-  /-- Reset the slot to its rule (`r`). -/
+  /-- Resets the slot to its rule (`r`). -/
   | reset
-  /-- Pin or unpin the slot (`p`). -/
+  /-- Pins or unpins the slot (`p`). -/
   | pin
   /-- Link the slot to the value it follows, or unlink it (`l`). -/
   | link
-  /-- Select the value the slot follows (`g`). -/
+  /-- Selects the value that the slot follows (`g`). -/
   | source
-  /-- Fix the worst failing pair (`f`). -/
+  /-- Fixes the worst pair that fails (`f`). -/
   | fix
-  /-- Close the card (`Esc`). -/
+  /-- Closes the card (`Esc`). -/
   | close
 deriving BEq, Repr, Inhabited
 
@@ -87,17 +95,17 @@ def CardAct.texts : CardAct → String × String
   | .pin => ("p pin", "Pin") | .link => ("l link", "Link") | .source => ("g source", "Source")
   | .fix => ("f fix", "Fix") | .close => ("Esc close", "Close")
 
-/-- The card's control rows for a selection, last row last: a seed's `Enter colour · Esc close`;
-a slot's `Enter colour · r reset · p pin` and `l link · g source · f fix` (two rows, so that both
-fit the list column's width). -/
+/-- The control rows of the card for a selection, last row last. For a seed, this is
+`Enter colour · Esc close`. For a slot, it is `Enter colour · r reset · p pin` and
+`l link · g source · f fix` (two rows, so that the two fit the width of the list column). -/
 def cardRows (sel : Selection) : Array (Array CardAct) :=
   match sel with
   | .seed _ => #[#[.colour, .close]]
   | .slot .. => #[#[.colour, .reset, .pin], #[.link, .source, .fix]]
 
-/-- The controls at the foot of the card: (row counted from the card's last, 0 the last; column
-in the card; width in cells; action). The rows' text is `cardKeys`; the controls are its
-` · `-separated parts. -/
+/-- The controls at the foot of the card: (row counted from the last row of the card, 0 the last;
+column in the card; width in cells; action). The text of the rows is `cardKeys`. The controls are
+its parts, separated by ` · `. -/
 def cardActions (sel : Selection) : Array (Nat × Nat × Nat × CardAct) := Id.run do
   let rs := cardRows sel
   let mut out := #[]
@@ -136,11 +144,11 @@ def Comp.top : Comp → Float | .l => 1 | .c => 0.37 | .h => 360
 /-- A component's nudge by `◂` and `▸`. -/
 def Comp.step : Comp → Float | .l => 0.01 | .c => 0.005 | .h => 2
 
-/-- A component of an OKLCH colour. -/
+/-- A component of an OKLCH color. -/
 def Comp.get (k : Comp) (o : Ideil.Core.Color.OkLch) : Float :=
   match k with | .l => o.l | .c => o.c | .h => o.h
 
-/-- An OKLCH colour with component `k` set to `v` (clamped to its range). -/
+/-- An OKLCH color with component `k` set to `v` (clamped to its range). -/
 def Comp.set (k : Comp) (o : Ideil.Core.Color.OkLch) (v : Float) : Ideil.Core.Color.OkLch :=
   let v := if v < 0 then 0 else if v > k.top then k.top else v
   match k with | .l => { o with l := v } | .c => { o with c := v } | .h => { o with h := v }
@@ -158,12 +166,12 @@ def Comp.row (k : Comp) : Nat := 2 + ((Comp.all.findIdx? (· == k)).getD 0)
 /-- The card's first row of pair lines in the GUI (after the three strips). -/
 def stripRows : Nat := 3
 
-/-- A strip's columns in a card of width `w`: the strip's first column and width, then the
+/-- The columns of a strip in a card of width `w`: the first column and width of the strip, then the
 columns of `◂` and `▸` (one cell each, with a cell between). -/
 def stripCols (w : Nat) : Nat × Nat × Nat × Nat :=
   (3, w - min w 16, w - min w 5, w - min w 3)
 
-/-- The selection's colour as RGB, when it is an explicit colour. -/
+/-- The color of the selection as RGB, when it is an explicit color. -/
 def selRgb? (s : State) : Option Ideil.Core.Color.Rgb :=
   match s.cur.themeEd.sel with
   | .seed sd => s.seedRgb? sd
@@ -213,8 +221,8 @@ def cardLines (s : State) : Array String := Id.run do
             out := out.push s!"  {termMark}"
     return out ++ cardKeys te.sel
 
-/-- The card's rectangle: under the selected row in the list column, over the rows below it
-(`none` when it is closed or the row is not in view). -/
+/-- The rectangle of the card: under the selected row in the list column, over the rows below it
+(`none` when the card is closed or the row is not in view). -/
 def cardRect? (s : State) (rg : Regions) : Option Rect := do
   if !s.cur.themeEd.cardOpen || rg.list.isEmpty then none
   let y ← selRowY? s rg
@@ -222,7 +230,7 @@ def cardRect? (s : State) (rg : Regions) : Option Rect := do
   if below == 0 then none
   some ⟨rg.list.x, y + 1, rg.list.w, min cardH below⟩
 
-/-- Draw the card over the list column. -/
+/-- Draws the card over the list column. -/
 def drawCard (scr : Screen) (s : State) (rg : Regions) : Screen := Id.run do
   let some r := cardRect? s rg | return scr
   let th := s.theme

@@ -7,27 +7,44 @@ import Ideil.UI.ThemeEditor.Preview
 /-!
 # The theme designer's Check page
 
-Page 9 lists the contrast failures of the theme (`ThemeCheck`): the judged measured pairs below
-their WCAG 2 target, worst first, then the declared pairs of the slots no scene draws. Contrast
-failures are flagged and fixable; they never block saving.
+Page 9 lists the contrast failures of the theme (`ThemeCheck`). These are the judged measured pairs
+below their WCAG 2 target, worst first, then the declared pairs of the slots that no scene draws.
+Contrast failures are flagged and can be fixed. They never block a save.
 
-The list column shows, under the page's heading and its controls (`[q 24-bit]` the colour depth,
-`[a Fix all]`, `[F Fit]`), two lines per failure: the ratio now and after Fix with the ink's name,
-then the surface, where the pair is seen and the `[Fix]` button. A failure Fix leaves alone says
-why on a third line (pinned; no lightness reaches the target on that surface; Fix all cannot meet
-all the ink's surfaces at one lightness); a Fix that gives a default colour its own colour says so
-before it is applied. Under the failures, what is measured but not judged: pairs in the terminal
-program's own colours, outlines in their own fill's colour, fixed colours, computed colours, and
-the pairs drawn in the terminal's own colours ("N pairs use your terminal's own colours"; measured
-against them when the terminal reports them).
+The list column shows the heading of the page and its controls: `[q 24-bit]` the color depth,
+`[a Fix all]` and `[F Fit]`. Under them, it shows two lines for each failure:
 
-Keys on the page: `↑` `↓` the failures, `f` or a press on `[Fix]` fixes the selected one (the ink's
-lightness only, on the channel actually drawn, never a pin), `a` fixes all on the page, `Enter`
-shows the ink's value on its page with its card; on every page `q` steps the colour depth
-(24-bit, 256, 16: the preview shows the scene's terminal rendition at that depth, captioned "as a
-256-colour terminal shows it", and the Check page lists that rendition's pairs, the 16-colour
-border swap labelled "16-colour fallback"), `F` fits the recipe to the theme again. There is no
-colour-blindness view: `c` says it is not available.
+1. the ratio now and after Fix, with the name of the ink;
+2. the surface, where the pair is seen, and the `[Fix]` button.
+
+A failure that Fix leaves alone tells why on a third line: pinned, no lightness reaches the target
+on that surface, or Fix all cannot meet all the surfaces of the ink at one lightness. A Fix that
+gives a default color its own color says so before it is applied.
+
+Under the failures is what is measured but not judged:
+
+* pairs in the colors of the terminal program itself;
+* outlines in the color of their own fill;
+* fixed colors and computed colors;
+* the pairs drawn in the colors of the terminal itself ("N pairs use your terminal's own colours").
+  These are measured against those colors when the terminal reports them.
+
+The keys on the page are these:
+
+* `↑` `↓`: the failures;
+* `f`, or a press on `[Fix]`: fixes the selected failure. It changes only the lightness of the ink,
+  on the channel that is really drawn, and never a pin;
+* `a`: fixes all failures on the page;
+* `Enter`: shows the value of the ink on its page, with its card.
+
+On each page, these keys apply:
+
+* `q` steps the color depth (24-bit, 256, 16). The preview shows the terminal rendition of the scene
+  at that depth, with the caption "as a 256-colour terminal shows it". The Check page lists the
+  pairs of that rendition, and labels the 16-color border swap "16-colour fallback";
+* `F` fits the recipe to the theme again.
+
+There is no color-blindness view: `c` says that it is not available.
 
 ## References
 
@@ -40,22 +57,22 @@ namespace ThemeEditor
 
 open Ideil.Core Ideil.Term ThemePreview ThemeRules
 
-/-- The colour depth's label: `24-bit`, `256`, `16`. -/
+/-- The label of the color depth: `24-bit`, `256`, `16`. -/
 def depthLabel : Option Ansi.Caps → String
   | none => "24-bit"
   | some c => if c.has256 then "256" else "16"
 
-/-- The caption of a colour depth's view: `as a 256-colour terminal shows it`. -/
+/-- The caption of the view of a color depth: `as a 256-colour terminal shows it`. -/
 def depthCaption (c : Ansi.Caps) : String := s!"as a {depthLabel (some c)}-colour terminal shows it"
 
-/-- The next colour depth of `q`: 24-bit, 256, 16, then 24-bit again. -/
+/-- The next color depth of `q`: 24-bit, 256, 16, then 24-bit again. -/
 def nextDepth : Option Ansi.Caps → Option Ansi.Caps
   | none => some Ansi.Caps.c256
   | some c => if c.has256 then some Ansi.Caps.c16 else none
 
 /-- A control of the Check page's controls row. -/
 inductive Control
-  /-- `q`: the next colour depth. -/
+  /-- `q`: the next color depth. -/
   | depth
   /-- `a`: fix all on the page. -/
   | fixAll
@@ -71,7 +88,7 @@ def controls (te : ThemeEditorState) : Array (Nat × String × Control) :=
 /-- The `[Fix]` button's width and its offset from the right edge of a row of width `w`. -/
 def fixButton (w : Nat) : Nat × Nat := (5, w - min w 6)
 
-/-- The report's failure `i`, its Fix and whether Fix all leaves it. -/
+/-- The failure `i` of the report, its Fix, and if Fix all leaves it. -/
 def failureAt? (te : ThemeEditorState) (i : Nat) :
     Option (ThemeCheck.Failure × Option ThemeCheck.Preview × Bool) := do
   let rp ← te.check?
@@ -99,13 +116,13 @@ def checkOnLine (te : ThemeEditorState) (i : Nat) : String :=
     let fb := if f.fallback then "16-colour fallback · " else ""
     s!"{fb}on {f.surfaceName} · {f.place}"
 
-/-- Whether failure `i` has a Fix to apply (24 bits, a slot holds its ink, Fix moves it). -/
+/-- Failure `i` has a Fix to apply (24 bits, a slot holds its ink, Fix moves it). -/
 def fixable (te : ThemeEditorState) (i : Nat) : Bool :=
   te.depthCaps?.isNone && (failureAt? te i).any fun (_, pv?, _) =>
     pv?.any fun pv => pv.result matches .fixed ..
 
-/-- Draw a Check page row (`row`) at screen row `y` of the list column `r`; `sel`: it belongs to
-the selected failure. -/
+/-- Draws a Check page row (`row`) at screen row `y` of the list column `r`. `sel` means that it
+belongs to the selected failure. -/
 def drawCheckRow (scr : Screen) (s : State) (r : Rect) (y : Nat) (row : Row) (sel : Bool) :
     Screen := Id.run do
   let th := s.theme
@@ -140,8 +157,8 @@ namespace State
 
 open Ideil.Core Ideil.Term ThemeEditor ThemeRules ThemePreview
 
-/-- Select failure `i` of the Check list: its ink's slot becomes the designer's selection (the
-preview outlines where it paints) and the preview shows the failure's scene. -/
+/-- Selects failure `i` of the Check list. The slot of its ink becomes the selection of the designer
+(the preview outlines where it paints), and the preview shows the scene of the failure. -/
 def selectCheck (s : State) (i : Nat) : State :=
   let te := s.cur.themeEd
   match failureAt? te i with
@@ -154,7 +171,7 @@ def selectCheck (s : State) (i : Nat) : State :=
     s.setThemeEd { te with checkSel := i, sel, scene, wheelTop? := none, probe? := none,
                            step? := none, hint := "" }
 
-/-- Move the Check page's selection `d` failures. -/
+/-- Moves the selection of the Check page by `d` failures. -/
 def moveCheck (s : State) (d : Int) : State :=
   let te := s.cur.themeEd
   let n := (te.check?.map (·.failures.size)).getD 0
@@ -170,9 +187,10 @@ def fixedNote (f : ThemeCheck.Failure) (pv : ThemeCheck.Preview) : String :=
   let own := if pv.makesOverride then "; it gets its own colour, an override" else ""
   s!"Fixed {f.inkName} on {f.surfaceName}: lightness only{side}{after.getD ""}{own}"
 
-/-- Fix failure `f`: the ink's lightness on the channel actually drawn, from the measured colours
-(`ThemeCheck.preview`); never a pin; a default colour becomes an override and the hint row says so.
-Kept until the recipe arrives when it is being prepared. -/
+/-- Fixes failure `f`: the lightness of the ink on the channel that is really drawn, from the
+measured colors (`ThemeCheck.preview`). It never changes a pin. A default color becomes an override,
+and the hint row says so. When the recipe is in preparation, the fix is kept until the recipe
+arrives. -/
 def fixFailure (s : State) (f : ThemeCheck.Failure) : State × Array Cmd :=
   if s.cur.themeEd.depthCaps?.isSome then
     (s.hintMsg "Fix acts on the 24-bit colours: q returns to them", #[]) else
@@ -205,10 +223,10 @@ def rescore (ps : Array Paint.Pair) (sp : ThemeSpec) (pal : Array UInt32)
 /-- The most passes Fix all makes over a page (a fix can move the surface of another ink). -/
 def fixAllPasses : Nat := 3
 
-/-- `a`: fix every failure on the page as one edit: each failing ink once (slot and channel),
-against all its judged pairs and its failures together (`ThemeCheck.joint`, `fixJointOn`:
-lightness only, never a pin, keeping the pairs that already meet their targets). The hint row
-counts what was fixed and what Fix all cannot fix; the Check page says why for each. -/
+/-- `a`: fixes each failure on the page as one edit. Each failing ink (slot and channel) is fixed
+one time, against all its judged pairs and its failures together (`ThemeCheck.joint`, `fixJointOn`).
+Only the lightness changes, never a pin, and the pairs that already meet their targets are kept. The
+hint row counts what was fixed and what Fix all cannot fix. The Check page tells why for each. -/
 def fixAll (s : State) : State × Array Cmd :=
   let te := s.cur.themeEd
   if te.depthCaps?.isSome then
@@ -276,7 +294,7 @@ def fixSelected (s : State) : State × Array Cmd :=
       | some f => s.fixFailure f
       | none => (s.hintMsg s!"{te.sel.name}: no failing pair", #[])
 
-/-- `q`: the next colour depth of the preview and the Check page. -/
+/-- `q`: the next color depth of the preview and the Check page. -/
 def stepDepth (s : State) : State :=
   let te := s.cur.themeEd
   let d := nextDepth te.depthCaps?
@@ -286,8 +304,8 @@ def stepDepth (s : State) : State :=
   (s.setThemeEd { te with depthCaps? := d, checkSel := 0, probe? := none, step? := none }).hintMsg
     msg
 
-/-- `F`: fit the recipe to the theme as it is now (seeds read off it, overrides only where needed),
-in the recipe job; the colours do not change and `z` takes the old recipe back. -/
+/-- `F`: fits the recipe to the theme as it is now (seeds read from it, overrides only where
+necessary), in the recipe job. The colors do not change, and `z` takes the old recipe back. -/
 def fitToTheme (s : State) : State × Array Cmd :=
   let te := s.cur.themeEd
   match s.recipeNow? with

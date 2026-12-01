@@ -11,8 +11,9 @@ import Ideil.Core.Color
 What the designer holds about its preview, as plain data that names no `State`. Thus the state of
 the designer (`Ideil/UI/ColorPicker.lean`) can hold it:
 
-- `PreviewView`: what the preview shows (the scene as drawn, as a person with a color-vision
-  deficiency sees it, or at a reduced color depth);
+- `PreviewView`: what the preview shows: the scene as drawn, as a person with a color-vision
+  deficiency sees it, or at a reduced color depth. The designer does not offer the color-vision view
+  yet;
 - `Selection`: what the designer has selected (the channel of a slot, or a seed);
 - `Key`, `ReachKey`: what the visible frame and the reach of the selection were made from;
 - `Port`: the visible scene, built one time for each scene and size. It is reached through closures
