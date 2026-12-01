@@ -72,8 +72,8 @@ inductive Kind
   | terminal
 deriving BEq, Repr, Inhabited
 
-/-- A paint is an ANSI palette color. In the GUI, this is the `terminal.ansi*` slot through which it
-is drawn. In the terminal, it is the own entry of the terminal. -/
+/-- True if paint `p` is an ANSI palette color. In the GUI, this is the `terminal.ansi*` slot
+through which it is drawn. In the terminal, it is the own entry of the terminal. -/
 def isAnsi (p : Paint.Paint) : Bool :=
   match p.drawn with
   | .ansi _ | .termAnsi _ => true
@@ -125,15 +125,15 @@ structure Failure where
   ratio : Float
   /-- The target. -/
   target : Float
-  /-- At a reduced color depth, the color of the pair comes from a source other than at 24 bits (the
-  16-color border swap). -/
+  /-- True if the color of the pair comes from a source other than at 24 bits, at a reduced color
+  depth (the 16-color border swap). -/
   fallback : Bool := false
 deriving Inhabited
 
 /-- The page on which a failure is: the page of its ink slot (where Fix acts). -/
 def Failure.page? (f : Failure) : Option ThemeSlot.Tab := f.ink?.map (·.1.tab)
 
-/-- A failure is a declared pair (no scene draws its slot). -/
+/-- True if the failure is a declared pair (no scene draws its slot). -/
 def Failure.declared (f : Failure) : Bool := f.pair?.isNone
 
 /-- The identity of a pair across scenes: its paints and role. -/
@@ -265,7 +265,8 @@ structure Preview where
   result : ThemeRecipe.FixResult
   /-- The color of the ink after Fix, when Fix moves it. -/
   after? : Option Rgb := none
-  /-- The slot of the ink now holds the default color. Thus Fix gives it its own color, an override.
+  /-- True if the slot of the ink now holds the default color. Then Fix gives it its own color, an
+  override.
   -/
   makesOverride : Bool := false
 deriving Inhabited
@@ -274,7 +275,7 @@ deriving Inhabited
 def Preview.ratio? (pv : Preview) (f : Failure) : Option Float :=
   pv.after?.map (contrast · f.surfRgb)
 
-/-- The ink channel of slot `sl` holds the default color in `sp`. -/
+/-- True if the ink channel of slot `sl` holds the default color in `sp`. -/
 def isDefault (sp : ThemeSpec) (sl : ThemeSlot) (inkBg : Bool) : Bool :=
   (if inkBg then (sp.get sl).bg else (sp.get sl).fg) == .default
 
@@ -440,9 +441,9 @@ structure Report where
   depth? : Option Ideil.Term.Ansi.Caps := none
   /-- At a reduced depth: the pairs drawn with the 16-color fallback, with their ratio there. -/
   fallbacks : Array (Paint.Pair × Option Float) := #[]
-  /-- At a reduced depth: IDEiL still measures its pairs. -/
+  /-- True if IDEiL still measures its pairs at a reduced depth. -/
   measuring : Bool := false
-  /-- The own colors of the terminal were known (the terminal reported them). -/
+  /-- True if the own colors of the terminal were known (the terminal reported them). -/
   termKnown : Bool := false
   /-- The Fix previews and Fix all verdicts calculated so far, by what they depend on (`previewKey`,
   `jointKey`). They are carried into the next report, so that an edit solves again only what it
@@ -453,8 +454,8 @@ deriving Inhabited
 /-- The digest of an 8-bit color. -/
 def rgbKey (c : Rgb) : UInt64 := hash (c.r.toNat * 65536 + c.g.toNat * 256 + c.b.toNat)
 
-/-- What the Fix of failure `f` depends on: the slot and channel of its ink, and if that slot is
-pinned and holds the default color. Also its colors and its target. -/
+/-- What the Fix of failure `f` depends on. These are the slot and channel of its ink, and if that
+slot is pinned and holds the default color. Also its colors and its target. -/
 def previewKey (r : ThemeRecipe) (sp : ThemeSpec) (f : Failure) : UInt64 :=
   let ink := match f.ink? with
     | some (k, b) => mixHash (hash k.index) (mixHash (hash b)
@@ -480,11 +481,11 @@ def jointKey (r : ThemeRecipe) (jobs : Array (ThemeSlot × Bool × Rgb × Array 
 /-- The Fix of failure `i`, when it was calculated. -/
 def Report.preview? (rp : Report) (i : Nat) : Option Preview := rp.previews[i]?.join
 
-/-- Fix all leaves failure `i` as it is, when this was calculated. -/
+/-- True if Fix all leaves failure `i` as it is, when this was calculated. -/
 def Report.apartAt (rp : Report) (i : Nat) : Bool := (rp.apart[i]?.join).getD false
 
-/-- Fix all leaves failure `f` as it is. That is, its ink, at one lightness, cannot meet all its
-surfaces together, or it is pinned. `jobs` are the jobs of `joint`. -/
+/-- True if Fix all leaves failure `f` as it is. That is, its ink, at one lightness, cannot meet all
+its surfaces together, or it is pinned. `jobs` are the jobs of `joint`. -/
 def apartOf (r : ThemeRecipe) (sp : ThemeSpec)
     (jobs : Array (ThemeSlot × Bool × Rgb × Array (Rgb × Float))) (f : Failure) : Bool :=
   match f.ink? with

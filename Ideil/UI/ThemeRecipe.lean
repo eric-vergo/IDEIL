@@ -35,7 +35,7 @@ The parts of a recipe:
 
 * `Seeds`, `ThemeRecipe`, `ThemeRecipe.ideil` (the default recipe).
 * `ThemeRecipe.derive`: the spec of a recipe in a mode.
-* `ThemeRecipe.fit`: a spec to a recipe; `derive (fit sp m) m == sp.complete` for each spec.
+* `ThemeRecipe.fit`: a spec to a recipe. For each spec, `derive (fit sp m) m == sp.complete`.
 * `ThemeRecipe.setOverride`, `reset`, `pin`, `unpin`, `link?`, `unlink`, `setSeed`: edits.
 * `ThemeRecipe.fixOn`: the Fix of the designer for one measured pair. It changes the lightness only,
   on either side of the surface, on the channel that draws the ink.
@@ -59,8 +59,8 @@ foreground. It follows links with fuel. The edit functions keep the lists in a r
 (`index`) and free of duplicates. Thus two recipes that mean the same are equal (`==`).
 
 `fit` takes the seeds from their anchor slots (`Seed.anchor`). It chooses the controls by a
-coordinate search over a grid (fewest slots that are different; ties keep the value of the base
-recipe). Then it adds overrides:
+coordinate search over a grid (fewest slots that are different). Ties keep the value of the base
+recipe. Then it adds overrides:
 
 * first for each slot whose background is different;
 * then, along the links, for each slot whose foreground or flags are different, unless a link to an
@@ -184,11 +184,11 @@ structure ThemeRecipe where
   pins : Array ThemeSlot := #[]
   /-- The links: a slot, and the slot whose colors it follows, sorted by the first. -/
   links : Array (ThemeSlot × ThemeSlot) := #[]
-  /-- The recipe is a light and dark pair. Its other mode was generated from the shown mode
+  /-- True if the recipe is a light and dark pair. Its other mode was generated from the shown mode
   (`pairUp`), or edited. Thus a switch of the mode never generates it again. -/
   paired : Bool := false
-  /-- The theme follows the macOS appearance: the dark mode when the system is dark, and the light
-  mode when it is light. -/
+  /-- True if the theme follows the macOS appearance: the dark mode when the system is dark, and the
+  light mode when it is light. -/
   follow : Bool := false
 deriving Repr, BEq, Inhabited
 
@@ -222,7 +222,7 @@ def override? (r : ThemeRecipe) (m : ThemeMode) (sl : ThemeSlot) : Option Style 
 def linkOf? (r : ThemeRecipe) (sl : ThemeSlot) : Option ThemeSlot :=
   (r.links.find? (·.1 == sl)).map (·.2)
 
-/-- The slot is pinned. -/
+/-- True if the slot is pinned. -/
 def isPinned (r : ThemeRecipe) (sl : ThemeSlot) : Bool := r.pins.contains sl
 
 /-- The number of overrides in mode `m`. -/
@@ -649,7 +649,7 @@ def followers (r : ThemeRecipe) (m : ThemeMode) (start : Array (ThemeSlot × Ch)
     if !more then break
   return (chs.zip set).filterMap fun (p, b) => if b then some p else none
 
-/-- The links (of the recipe and of the rules), followed from `x`, reach `target`. -/
+/-- True if the links (of the recipe and of the rules), followed from `x`, reach `target`. -/
 def reaches (r : ThemeRecipe) (target : ThemeSlot) : Nat → ThemeSlot → Bool
   | 0, _ => true  -- out of fuel: treat as a cycle
   | n + 1, x => x == target || (r.follows x).any (reaches r target n)
@@ -1075,7 +1075,8 @@ def rgb? (v : String) : Option Rgb :=
   | some (.rgb a b c) => some ⟨a, b, c⟩
   | _ => none
 
-/-- `on` or `off` as a flag. -/
+/-- `on` or `off` as a flag: `some true` for `on`, `some false` for `off`, and `none` for other
+text. -/
 def onOff? : String → Option Bool
   | "on" => some true
   | "off" => some false
@@ -1167,8 +1168,8 @@ inductive Edit where
   | contrast (c : Contrast)
 deriving Repr, BEq, Inhabited
 
-/-- Edit `b` replaces edit `a` when it comes immediately after it (a color dragged in the picker).
-That is, both set the style of the same slot, or the color of the same seed. -/
+/-- True if edit `b` replaces edit `a` when it comes immediately after it (a color dragged in the
+picker). That is, both set the style of the same slot, or the color of the same seed. -/
 def Edit.supersedes : Edit → Edit → Bool
   | .override a _, .override b _ => a == b
   | .seed a _, .seed b _ => a == b
@@ -1257,7 +1258,7 @@ tells if the rule is on, and gives the theme for each appearance. These are
 `workbench.preferredDarkColorTheme` and `workbench.preferredLightColorTheme`, Dark 2026 and Light
 2026 until the user picks one. -/
 structure ThemeFollow where
-  /-- The theme follows the appearance of the system. -/
+  /-- True if the theme follows the appearance of the system. -/
   on : Bool := false
   /-- The theme when the system is dark. -/
   dark : ThemeChoice := .spec .dark2026
@@ -1288,7 +1289,7 @@ def withRecipe (f : ThemeFollow) (r : ThemeRecipe) : ThemeFollow :=
     | c => c
   { f with dark := up f.dark, light := up f.light }
 
-/-- A choice of the follow is a recipe (the pair that the designer edits). -/
+/-- True if a choice of the follow is a recipe (the pair that the designer edits). -/
 def ofRecipe (f : ThemeFollow) : Bool :=
   (f.dark matches .recipe _) || (f.light matches .recipe _)
 
@@ -1304,7 +1305,7 @@ def customName : String := "Custom (theme.conf)"
 
 /-- The name by which choice `c` for mode `m` is remembered:
 
-* the name of a preset (`named`; the own pair of IDEiL by the theme of the mode);
+* the name of a preset (`named`, and the own pair of IDEiL by the theme of the mode);
 * `customName` for the spec `custom?` of the theme file;
 * `none` for any other theme (an edited theme, a pair of the designer that is not saved), which is
   then not remembered.
@@ -1341,9 +1342,9 @@ structure Work where
   shown? : Option (ThemeRecipe × ThemeRecipe × ThemeSpec × Env) := none
 deriving Repr, BEq, Inhabited
 
-/-- Edit `ed` of recipe `r` is one of the heavier edits that the recipe job does (`work`). Each one
-derives the whole theme, or generates the other mode (more than one derive). These are the heavier
-edits:
+/-- True if edit `ed` of recipe `r` is one of the heavier edits that the recipe job does (`work`).
+Each one derives the whole theme, or generates the other mode (more than one derive). These are the
+heavier edits:
 
 * a mode switch;
 * the other mode generated;

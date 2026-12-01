@@ -186,13 +186,13 @@ structure Theme where
   findEdge : Color := .rgb 0x45 0x45 0x45
   /-- The corner radius of the decorations in points (0 = square). -/
   radiusPx : Nat := 6
-  /-- The sidebar background (`default` in the terminal; Dark+ `#252526` in `Theme.gui`). -/
+  /-- The sidebar background (`default` in the terminal, and Dark+ `#252526` in `Theme.gui`). -/
   sidebarBg : Color := .default
   /-- The `▎` of the gutter, from the line in elaboration down (`EditorDoc.progressLine`). -/
   progress : Style := { fg := .rgb 0xE0 0x90 0x30 }
   /-- The error lens text after a line with a diagnostic (`State.errorLens`). -/
   lens : Severity → Style := Theme.lensDefault
-  /-- A border when it is dragged (terminal cells; the GUI draws a thick `accent` line). Also the
+  /-- A border when it is dragged (terminal cells). The GUI draws a thick `accent` line. Also the
   center box of the command bar, and the active layout glyphs of the bar. -/
   borderActive : Style := { fg := .rgb 0x37 0x94 0xFF }
   /-- The center box of the command bar. -/

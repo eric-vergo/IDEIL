@@ -43,7 +43,7 @@ open Ideil.Core Ideil.Term
 
 namespace ThemeEditor
 
-/-- The text of the theme sample (`tests/fixtures/theme_sample.lean`; a unit test keeps them equal).
+/-- The text of the theme sample (`tests/fixtures/theme_sample.lean`). A unit test keeps them equal.
 The editor of the workbench scene shows it. -/
 def sampleText : String :=
 "/-- Adding zero changes nothing. -/
@@ -111,7 +111,7 @@ def decos (s : State) (l : Layout) : Array Deco :=
     if r.isEmpty then #[] else #[.box r.x r.y r.w r.h s.theme.borderLine s.theme.radiusPx .all]
   | none => #[]
 
-/-- The cell is a click target of the designer (the pointing hand of the GUI). These are the
+/-- True if the cell is a click target of the designer (the pointing hand of the GUI). These are the
 targets:
 
 * the controls of the picker;

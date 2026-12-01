@@ -11,7 +11,7 @@ import Ideil.Core.Color
 
 The colors with which the raylib back end draws, taken from the theme as 20 `0xRRGGBBAA` words:
 
-* the default text and background color of a cell (`.default`; the background is also the clear
+* the default text and background color of a cell (`.default`, whose background is also the clear
   color of the window) from `editor.text`;
 * the text cursor from `editor.cursor`;
 * a decoration line left at `default` from `chrome.borderLine`;
