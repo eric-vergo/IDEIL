@@ -14,31 +14,32 @@ import Ideil.Rt.TestHooks
 /-!
 # On-save verified re-check
 
-Exports the constants the file itself defines (the exporter closes the set under dependencies;
-never the whole import closure, see `docs/design/second-checker.md`) as NDJSON with
-`LeanExport`, writes it into a fresh private folder, reads it back, and runs
-`con-leche --verified --jobs=N FILE` on it. `check` never throws; every outcome is a `Verdict`,
-decided by `judge`:
+This module exports the constants that the file itself defines as NDJSON with `LeanExport`. The
+exporter closes the set under dependencies, but it never exports the whole import closure (see
+`docs/design/second-checker.md`). The module writes the export into a new private folder and reads
+it back. Then it runs `con-leche --verified --jobs=N FILE` on it. `check` never throws. Each outcome
+is a `Verdict`, and `judge` decides it:
 
-* exit 0 is an acceptance only when the checker's output has its line
-  `con-leche: accepted N declarations` with `N` at least the number of declarations IDEiL
-  wrote, counted as con-leche counts them (`Census.declarations`: one per declaration record, the
-  quotient package's `quot` records together one), and IDEiL confirmed before the run that the
-  file read back holds a record of every declaration of the file it means to judge and ends with
-  a complete last line (con-leche accepts an empty file, a file with only the metadata line and a
-  file cut at a line boundary, with exit 0 and a smaller count);
-* exit 1 is a rejection only with the checker's rejection wording (`invalid:`); exit 1 with
-  anything else (an uncaught exception, such as a missing file) is an error;
-* exit 2 is a decline (a use of `sorryAx`, another axiom it does not take);
-* exit 3 is no answer (a usage or parse error, its fuel ran out), never a rejection;
-* anything else, an incomplete export and an exception while exporting are errors.
+* Exit 0 is an acceptance only if two conditions are true. First, the output of the checker has its
+  line `con-leche: accepted N declarations`, and `N` is at least the number of declarations that
+  IDEiL wrote. IDEiL counts them as con-leche counts them (`Census.declarations`). That is, each
+  declaration record counts one, and all the `quot` records of the quotient package together count
+  one. Second, before the run, IDEiL confirmed two facts about the file that it read back. The file
+  holds a record of each declaration that IDEiL means to judge, and the file ends with a complete
+  last line. (con-leche accepts these files with exit 0 and a smaller count: an empty file, a file
+  with only the metadata line, and a file cut at a line boundary.)
+* Exit 1 is a rejection only with the rejection text of the checker (`invalid:`). Exit 1 with a
+  different output (an uncaught exception, such as a file that is not there) is an error.
+* Exit 2 is a decline (a use of `sorryAx`, or a different axiom that the checker does not accept).
+* Exit 3 is no answer (a usage or parse error, or its fuel ran out). It is never a rejection.
+* All other exit codes, an incomplete export and an exception during the export are errors.
 
-A verdict is taken only from the checker program IDEiL was built with (`checkerPins`: its size
-and sha256, recorded at build time). The program is read once, its bytes are compared with the
-pin, and those same bytes are written into the run's private folder (mode 0700) and run from
-there (`stageChecker`): what runs is what was compared. A program that differs gives
-`unavailable` with the reason, which the editor shows as "no second checker" and never as a
-tick.
+IDEiL takes a verdict only from the checker program that IDEiL was built with (`checkerPins`: its
+size and sha256, recorded at build time). IDEiL reads the program one time and compares its bytes
+with the pin. Then it writes the same bytes into the private folder of the run (mode 0700) and runs
+them from there (`stageChecker`). Thus, the program that runs is the program that IDEiL compared. A
+program that is different gives `unavailable` with the reason. The editor shows this as "no second
+checker", and never as a tick.
 -/
 
 namespace Ideil.Kernel.Verify
@@ -62,23 +63,25 @@ def parse? : String → Option Checker
 
 end Checker
 
-/-- The constants added after the imports: the file's own declarations
-(including auxiliary ones such as `match_1` and equation lemmas). -/
+/-- The constants added after the imports. These are the declarations of the file itself, with the
+auxiliary ones such as `match_1` and the equation lemmas. -/
 def localConstants (env : Environment) : Array Name :=
   env.constants.foldStage2 (fun acc n _ => acc.push n) #[]
 
-/-- Whether constant `ci` is one the re-check leaves out: an unsafe one (the exporter writes none)
-or a `partial` definition (such as the `_unsafe_rec` helper the compiler adds beside a recursive
-definition). Lean's kernel lets no safe declaration use either, so no theorem rests on them. -/
+/-- Constant `ci` is one that the re-check does not include. It is an unsafe constant (the exporter
+writes none), or a `partial` definition. An example of a `partial` definition is the `_unsafe_rec`
+helper that the compiler adds next to a recursive definition. The kernel of Lean lets no safe
+declaration use either one. Thus, no theorem rests on them. -/
 def notJudged (ci : ConstantInfo) : Bool :=
   ci.isUnsafe || match ci with
     | .defnInfo d => d.safety == .partial
     | _ => false
 
-/-- Whether `n` is the compiler's copy of a safe definition: `X._unsafe_rec` beside a definition
-`X` of `safe` safety (structural or well-founded recursion adds one). Its equations are those of
-`X`, which the re-check judges; the copy is only what compiled code runs. The helper of a
-`partial def` is not one: `X` is then an opaque constant and the helper holds the only body. -/
+/-- `n` is the copy that the compiler makes of a safe definition: `X._unsafe_rec` next to a
+definition `X` of `safe` safety. Structural or well-founded recursion adds such a copy. Its
+equations are those of `X`, which the re-check judges. The copy is only what compiled code runs. The
+helper of a `partial def` is not such a copy, because `X` is then an opaque constant and the helper
+holds the only body. -/
 def compilerCopy (env : Environment) (n : Name) : Bool :=
   match n with
   | .str p "_unsafe_rec" =>
@@ -87,18 +90,22 @@ def compilerCopy (env : Environment) (n : Name) : Bool :=
     | _ => false
   | _ => false
 
-/-- Why the re-check leaves the file's own constant `n` (with info `ci`) out, as the editor names
-it (`UnjudgedKind`); `none` when the re-check judges it (`notJudged` is false) or it is the
-compiler's copy of a judged definition (`compilerCopy`). -/
+/-- The reason why the re-check does not include the constant `n` of the file (with info `ci`). The
+editor uses this name for it (`UnjudgedKind`). The result is `none` in two cases:
+
+* the re-check judges the constant (`notJudged` is false);
+* the constant is the copy that the compiler makes of a judged definition (`compilerCopy`). -/
 def unjudgedKind? (env : Environment) (n : Name) (ci : ConstantInfo) : Option UnjudgedKind :=
   if !notJudged ci || compilerCopy env n then none
   else if ci.isUnsafe then some .unsafeDecl
   else some .partialImpl
 
-/-- The constants of `names` (constants of the file, of one command) the re-check leaves out
-(`unjudgedKind?`), each given to the declaration it belongs to: the longest of `owners` (the
-command's user-facing constants) that is a prefix of its name, else itself. One entry per such
-declaration, `unsafeDecl` when any of its left-out constants is unsafe. -/
+/-- The constants of `names` that the re-check does not include (`unjudgedKind?`). `names` holds the
+constants of the file from one command. Each constant goes to the declaration that it belongs to.
+That declaration is the longest of `owners` that is a prefix of the name of the constant, or else
+the constant itself. (`owners` are the constants of the command that the user sees.) The result has
+one entry for each such declaration. The entry is `unsafeDecl` when one of its excluded constants is
+unsafe. -/
 def unjudgedOf (env : Environment) (names owners : Array Name) :
     Array (Name × UnjudgedKind) := Id.run do
   let mut out : Array (Name × UnjudgedKind) := #[]
@@ -122,9 +129,9 @@ out (`notJudged`). -/
 def judgedConstants (env : Environment) : Array Name :=
   env.constants.foldStage2 (fun acc n ci => if notJudged ci then acc else acc.push n) #[]
 
-/-- `LeanExport.dumpEnv env (some names)`, but with small initial hash maps:
-`dumpEnv`'s default state preallocates room for ten million expressions (sized
-for whole-library exports), which alone costs about 0.4 s per call. -/
+/-- `LeanExport.dumpEnv env (some names)`, but with small initial hash maps. The default state of
+`dumpEnv` allocates space for ten million expressions in advance (for exports of whole libraries).
+This allocation alone costs about 0.4 s for each call. -/
 def dumpConstants (env : Environment) (names : Array Name) : IO Unit := do
   let st : LeanExport.State := {
     visitedNames := (Std.HashMap.emptyWithCapacity 4096).insert .anonymous 0
@@ -139,8 +146,8 @@ def dumpConstants (env : Environment) (names : Array Name) : IO Unit := do
       LeanExport.dumpConstant c
   let _ ← StateT.run (ReaderT.run act { env }) st
 
-/-- NDJSON for `names` and their dependency closure. The exporter prints with
-`IO.println`; the output is captured on this thread only. -/
+/-- NDJSON for `names` and their dependency closure. The exporter prints with `IO.println`. The
+output is captured on this thread only. -/
 def exportNdjson (env : Environment) (names : Array Name) : IO String := do
   let (out, _) ← IO.FS.withIsolatedStreams (isolateStderr := false) (dumpConstants env names)
   return out
@@ -154,32 +161,33 @@ structure Census where
   /-- Of `records`, the `quot` records (the exporter writes one per constant of the quotient
   package: `Quot`, `Quot.mk`, `Quot.lift`, `Quot.ind`). -/
   quotRecords : Nat := 0
-  /-- Whether a `quot` record of kind `type` (the record of `Quot` itself) is among them. -/
+  /-- A `quot` record of kind `type` (the record of `Quot` itself) is one of them. -/
   quotType : Bool := false
   /-- Of `records`, the `axiom` records of `Quot.sound` and `sorryAx`. -/
   builtinAxioms : Nat := 0
   /-- The constants the declaration records name (an inductive record names its types,
   constructors and recursors). -/
   declared : Std.HashSet Name := {}
-  /-- Whether the file is not empty, ends with a newline, and its last line is a JSON object. -/
+  /-- The file is not empty, ends with a newline, and its last line is a JSON object. -/
   complete : Bool := false
-  /-- Why the file could not be read as an export (a line that is not JSON where one is needed,
-  a name record that refers to a name not yet given), if so. -/
+  /-- The reason why the file cannot be read as an export, if there is one. An example is a line
+  that is not JSON where JSON is necessary. Another example is a name record that refers to a name
+  that is not given yet. -/
   problem? : Option String := none
 deriving Inhabited
 
-/-- The declarations of the export as con-leche counts them in its verdict line ("the stream's
-accepted declaration records", its `--help` says, a copy of a record of its built-in prelude
-counted): one per declaration record, except that
+/-- The declarations of the export as con-leche counts them in its verdict line. The `--help` of
+con-leche calls them "the stream's accepted declaration records", and it counts a copy of a record
+of its built-in prelude. The count is one for each declaration record, with these exceptions:
 
-* the `quot` records are one declaration together, counted when the record of `Quot` itself is
-  among them: con-leche installs the quotient package as one block of its prelude and drops the
-  export's copy of it;
-* the `axiom` records of `Quot.sound` (part of that block) and `sorryAx` (which it tolerates and
-  never takes as a declaration of the file) are not counted.
+* All the `quot` records together are one declaration. They are counted when the record of `Quot`
+  itself is one of them. con-leche installs the quotient package as one block of its prelude and
+  drops the copy in the export.
+* The `axiom` records of `Quot.sound` (part of that block) and of `sorryAx` are not counted.
+  con-leche tolerates `sorryAx` and never takes it as a declaration of the file.
 
-Each exception was measured on the con-leche and con-ron of Lean 4.36.0, on exports with and
-without each record (`docs/design/second-checker.md`, "The count"). -/
+Each exception was measured on the con-leche and con-ron of Lean 4.36.0, on exports with and without
+each record (`docs/design/second-checker.md`, "The count"). -/
 def Census.declarations (c : Census) : Nat :=
   c.records - c.quotRecords + (if c.quotType then 1 else 0) - c.builtinAxioms
 
@@ -203,8 +211,8 @@ private def declNames (names : Std.HashMap Nat Name) (k : String) (body : Json) 
     return out
   return #[← nameAt names (← (body.getObjVal? "name").toOption)]
 
-/-- What export text `nd` holds (`Census`). Only the name records, the declaration records and the
-last line are parsed; expression and level records are passed over by their first key. -/
+/-- The contents of the export text `nd` (`Census`). Only the name records, the declaration records
+and the last line are parsed. The function skips expression and level records by their first key. -/
 def census (nd : String) : Census := Id.run do
   let lines := nd.splitOn "\n"
   -- a complete file ends with a newline: the text after the last newline is empty
@@ -251,9 +259,9 @@ def census (nd : String) : Census := Id.run do
     | none => false
   return { out with complete := complete0 && lastOk }
 
-/-- Why the export with census `c` does not cover the constants `judged` (the file's own, safe
-ones): it is not complete, cannot be read, or lacks a record of one of them. `none` when it
-covers them all. -/
+/-- The reason why the export with census `c` does not cover the constants `judged` (the safe
+constants of the file itself). The export is not complete, or it cannot be read, or it has no record
+of one of them. The result is `none` when the export covers all of them. -/
 def coverageProblem? (c : Census) (judged : Array Name) : Option String :=
   if let some p := c.problem? then some s!"the export could not be read back: {p}"
   else if !c.complete then some "the export file does not end with a complete line"
@@ -274,16 +282,18 @@ def coverageProblemNamed? (c : Census) (names : Array String) : Option String :=
 
 /-! ### The checker program -/
 
-/-- Path of a bundled checker: the sysroot's `bin`; in the test build the toolchain hook's `bin`
-when it is set (`Ideil.Rt.TestHooks.Hook.toolchain`: the product runs no checker an environment
-variable names, since its answer is shown as a verified check). -/
+/-- The path of a bundled checker. It is in the `bin` folder of the sysroot. In the test build, when
+the toolchain hook is set, it is in the `bin` folder of the hook
+(`Ideil.Rt.TestHooks.Hook.toolchain`). The product runs no checker that an environment variable
+names, because the product shows its answer as a verified check. -/
 def checkerPath (exe : String) : IO System.FilePath := do
   if let some tc ← Ideil.Rt.TestHooks.get .toolchain then
     return (tc : System.FilePath) / "bin" / exe
   return (← Ideil.Rt.sysroot) / "bin" / exe
 
-/-- Why the bytes `b`, read from `path`, are not the checker `exe` IDEiL was built with (the size
-and sha256 of `pins`, default `checkerPins`), or `none` when they are. -/
+/-- The reason why the bytes `b`, read from `path`, are not the checker `exe` that IDEiL was built
+with. The pins `pins` (by default `checkerPins`) give the size and the sha256. The result is `none`
+when the bytes are the pinned checker. -/
 def pinMismatch? (exe : String) (path : System.FilePath) (b : ByteArray)
     (pins : Array CheckerPin := checkerPins) : Option String :=
   match pins.find? (·.name == exe) with
@@ -294,12 +304,15 @@ def pinMismatch? (exe : String) (path : System.FilePath) (b : ByteArray)
     else if Ideil.Rt.sha256Bytes b != pin.sha256 then some s!"{differs} (its sha256 differs)"
     else none
 
-/-- The program to run as the checker `exe` in the private folder `dir` (mode 0700), or why there
-is none. The program at `checkerPath exe` is read once; when its bytes are the pinned ones
-(`pinMismatch?`) those same bytes are written to `dir/exe`, made executable for this user only,
-and that copy is what runs: a program put in the toolchain's place after the comparison is never
-run. In the test build with the toolchain hook set the program is the hook's stand-in, run where
-it is and not compared. -/
+/-- The program to run as the checker `exe` in the private folder `dir` (mode 0700), or the reason
+why there is none.
+
+The function reads the program at `checkerPath exe` one time. Then it compares the bytes with the
+pins (`pinMismatch?`). If they are the pinned bytes, the function writes the same bytes to `dir/exe`
+and makes that file executable for this user only. That copy is the program that runs. Thus, IDEiL
+never runs a program that was put in the place of the toolchain program after the comparison. In the
+test build, with the toolchain hook set, the program is the stand-in of the hook. IDEiL runs it
+where it is and does not compare it. -/
 def stageChecker (exe : String) (dir : System.FilePath)
     (pins : Array CheckerPin := checkerPins) : IO (Except String System.FilePath) := do
   let path ← checkerPath exe
@@ -335,8 +348,9 @@ def jobs : Nat := jobsFor (System.Platform.Internal.getHardwareConcurrency ()).t
 private def clip (s : String) (n : Nat := 160) : String :=
   if s.length ≤ n then s else (s.take n).toString ++ "…"
 
-/-- The count of con-leche's verdict line `con-leche: accepted N declarations …` in `out`: the
-line must start with exactly that and `N` be a decimal numeral; `none` without such a line. -/
+/-- The count from the verdict line `con-leche: accepted N declarations …` of con-leche in `out`.
+The line must start with exactly that text, and `N` must be a decimal numeral. The result is `none`
+if there is no such line. -/
 def parseAccepted? (out : String) : Option Nat := do
   let pre := "con-leche: accepted "
   let line ← (out.splitOn "\n").find? (·.startsWith pre)
@@ -347,26 +361,31 @@ def parseAccepted? (out : String) : Option Nat := do
   if !(tail.head? == some "declarations") then none
   n.toNat?
 
-/-- Whether `l` is one of the checker's informational lines (its progress heartbeat, `--progress`),
-which never carry a verdict's reason. -/
+/-- `l` is one of the informational lines of the checker (its progress heartbeat, `--progress`).
+These lines never carry the reason for a verdict. -/
 def informational (l : String) : Bool :=
   ["con-leche: parse done", "con-leche: install ", "con-leche: check ", "con-leche: done:",
     "progress"].any (l.startsWith ·)
 
-/-- Whether line `l` carries the checker's rejection wording. -/
+/-- Line `l` carries the rejection text of the checker. -/
 def rejectionLine (l : String) : Bool := l.startsWith "con-leche: invalid: "
 
-/-- Whether line `l` carries the checker's decline wording: `declined: REASON`, `not implemented
-yet: REASON`, or the summary of a run that skipped the declarations resting on an axiom it
-tolerates (`sorryAx`): `declined (N declarations checked, K skipped for tolerated axioms)
-(--verified): K via sorryAx; first skipped: NAMES`. -/
+/-- Line `l` carries the decline text of the checker. This text is one of these:
+
+* `declined: REASON`
+* `not implemented yet: REASON`
+* the summary of a run that skipped the declarations that rest on an axiom that the checker
+  tolerates (`sorryAx`). An example of this summary is `declined (N declarations checked, K skipped
+  for tolerated axioms) (--verified): K via sorryAx; first skipped: NAMES`.
+-/
 def declineLine (l : String) : Bool :=
   l.startsWith "con-leche: declined: " || l.startsWith "con-leche: declined (" ||
     l.startsWith "con-leche: not implemented yet: "
 
-/-- `s` with the macro scopes of every name in it erased, as `Name.eraseMacroScopes` erases them:
-each `._@.` up to the end of the `._hyg.N` that follows it is dropped (`hid._@.M._hyg.3` ↦ `hid`;
-the main module there can be a file's address). Text without a whole such tail is kept as it is. -/
+/-- `s` with the macro scopes of each name in it erased, as `Name.eraseMacroScopes` erases them. The
+function drops each `._@.` up to the end of the `._hyg.N` that follows it (`hid._@.M._hyg.3` ↦
+`hid`). The main module there can be the address of a file. The function keeps text without a whole
+tail of this form as it is. -/
 partial def eraseMacroScopesIn (s : String) : String :=
   match s.splitOn "._@." with
   | [] | [_] => s
@@ -385,12 +404,15 @@ partial def eraseMacroScopesIn (s : String) : String :=
       if n == 0 || !(cs.headD ' ').isDigit then s
       else head ++ eraseMacroScopesIn (String.ofList (cs.drop n))
 
-/-- The reason in line `l`: a `con-leche: ` prefix, its location and mode tail
-(` [at theorem bad, …] (--verified) t=0.1s`) and the verdict word (`declined: `, `invalid: `,
-`internal error: `) dropped, and every name in it shown with its macro scopes erased
-(`eraseMacroScopesIn`). The summary of skipped declarations (`declineLine`) becomes its detail
-followed by its counts: `1 via sorryAx; first skipped: bad (295 declarations checked, 1 skipped
-for tolerated axioms)`. -/
+/-- The reason in line `l`. The function drops these parts:
+
+* a `con-leche: ` prefix;
+* the location and mode tail (` [at theorem bad, …] (--verified) t=0.1s`);
+* the verdict word (`declined: `, `invalid: `, `internal error: `).
+
+It shows each name in the reason with its macro scopes erased (`eraseMacroScopesIn`). The summary of
+the skipped declarations (`declineLine`) becomes its detail followed by its counts:
+`1 via sorryAx; first skipped: bad (295 declarations checked, 1 skipped for tolerated axioms)`. -/
 def reasonOf (l : String) : String :=
   let l := l.trimAscii.toString
   let l := if l.startsWith "con-leche: " then (l.drop "con-leche: ".length).toString else l
@@ -410,10 +432,11 @@ def reasonOf (l : String) : String :=
     if l.startsWith p then (l.drop p.length).toString else l
   clip (eraseMacroScopesIn l)
 
-/-- The reason of a run that ended with exit code `code`, from its standard error `err` and output
-`out`: the first line that carries the wording the code calls for (a rejection for 1, a decline
-for 2), else the first line that is neither informational (`informational`) nor a verdict line of
-an acceptance, standard error first. -/
+/-- The reason of a run that ended with exit code `code`, from its standard error `err` and its
+output `out`. The reason is the first line that carries the text that the code calls for (a
+rejection for 1, a decline for 2). If there is no such line, the reason is the first line that is
+not informational (`informational`) and is not the verdict line of an acceptance. The function reads
+the standard error first. -/
 def parseReason (code : UInt32) (out err : String) : String :=
   let lines := ((err.splitOn "\n") ++ (out.splitOn "\n")).map (·.trimAscii.toString)
     |>.filter (!·.isEmpty)
@@ -421,9 +444,10 @@ def parseReason (code : UInt32) (out err : String) : String :=
   let any := lines.find? fun l => !informational l && !l.startsWith "con-leche: accepted "
   reasonOf ((wanted <|> any).getD "")
 
-/-- The declaration con-leche names in its location tag:
-`… [at theorem bad, fold position 302] …` ↦ `bad` (`Foo.bar` for a dotted name); without a tag,
-the first it names as skipped (`… first skipped: second, first` ↦ `second`). -/
+/-- The declaration that con-leche names in its location tag:
+`… [at theorem bad, fold position 302] …` ↦ `bad` (`Foo.bar` for a dotted name). If there is no tag,
+the result is the first declaration that con-leche names as skipped
+(`… first skipped: second, first` ↦ `second`). -/
 def parseFailingDecl? (out : String) : Option Name := do
   let rest ← match out.splitOn "[at " with
     | _ :: r :: _ => some r
@@ -443,13 +467,20 @@ def parseFailingDecl? (out : String) : Option Name := do
   let n := w.toName
   if n.isAnonymous then none else some n
 
-/-- **The rule of the re-check's verdict.** What a con-leche run on an export of `records`
-declarations (`Census.declarations`, con-leche's unit of count), covering the `judged` constants
-of the file (`coverageProblem?` found nothing), says: exit code `code?` (`none`: killed at the
-time limit), output `out` and standard error `err`. Decided by the exit code first and the
-wording second: 0 with the verdict line's count at least `records` accepts, 0 without it or
-with a rejection, decline or failure in its output is an error; 1 with the rejection wording
-rejects, 1 without it is an error; 2 declines; 3 is no answer; anything else is an error. -/
+/-- **The rule of the verdict of the re-check.** This function tells what a con-leche run says. The
+run is on an export of `records` declarations (`Census.declarations`, the unit of count of
+con-leche). The export covers the `judged` constants of the file (`coverageProblem?` found nothing).
+The inputs are the exit code `code?` (`none`: killed at the time limit), the output `out` and the
+standard error `err`.
+
+The function decides by the exit code first and by the text second:
+
+* 0 with a verdict line whose count is at least `records` accepts.
+* 0 without that line, or with a rejection, a decline or a failure in its output, is an error.
+* 1 with the rejection text rejects. 1 without it is an error.
+* 2 declines.
+* 3 is no answer.
+* All other codes are errors. -/
 def judge (records judged : Nat) (code? : Option UInt32) (out err : String) : Verdict :=
   let base : Verdict := { outcome := .error, code := code?, records, judged }
   match code? with
@@ -481,9 +512,9 @@ def judge (records judged : Nat) (code? : Option UInt32) (out err : String) : Ve
   | some 3 => { base with outcome := .noAnswer, reason := parseReason 3 out err }
   | some c => { base with reason := s!"exit code {c}: {parseReason c out err}" }
 
-/-- Runs `cmd args` with a timeout; `none` on timeout (the child is killed). Every `DYLD_` variable
-of this process is unset for the child (as `Ideil.Engine.SharedRuntime.loaderEnv` does for the
-worker): the dynamic loader would otherwise load other libraries into the checker. -/
+/-- Runs `cmd args` with a timeout. The result is `none` on timeout, and the child is killed. Each
+`DYLD_` variable of this process is unset for the child (as `Ideil.Engine.SharedRuntime.loaderEnv`
+does for the worker). If not, the dynamic loader can load other libraries into the checker. -/
 def runWithTimeout (cmd : String) (args : Array String) (timeoutMs : Nat) :
     IO (Option (UInt32 × String × String)) := do
   let env := (← Ideil.Rt.IO.environ).filterMap fun (k, _) =>
@@ -492,10 +523,10 @@ def runWithTimeout (cmd : String) (args : Array String) (timeoutMs : Nat) :
     | return none
   return some (o.exitCode, o.stdout, o.stderr)
 
-/-- Runs `checker` on the NDJSON file `file` in the private folder `dir`, written with `records`
-declarations (`Census.declarations`) covering `judged` constants, and judges the run (`judge`).
-No verdict is taken from a program that is not the one IDEiL was built with (`stageChecker`): the
-outcome is then `unavailable` with the reason. -/
+/-- Runs `checker` on the NDJSON file `file` in the private folder `dir`, and judges the run
+(`judge`). The file was written with `records` declarations (`Census.declarations`) and covers the
+`judged` constants. IDEiL takes no verdict from a program that is not the one that IDEiL was built
+with (`stageChecker`). The outcome is then `unavailable` with the reason. -/
 def runChecker (checker : Checker) (dir file : System.FilePath) (records judged : Nat)
     (timeoutMs : Nat := 30000) : IO Verdict := do
   let exe := checker.name
@@ -508,10 +539,11 @@ def runChecker (checker : Checker) (dir file : System.FilePath) (records judged 
     | none => judge records judged none "" ""
   return { v with checker }
 
-/-- The re-check of an export another program wrote (`file`) of the constants printed in `names`
-(the proofs gate's: `scripts/proofs-check.sh`), by the rule of the editor's re-check: the file is
-read and its census taken (`census`, `coverageProblemNamed?`) before con-leche runs on it, from a
-private copy (`runChecker`, with its folder made here), with the time limit `timeoutMs`. -/
+/-- The re-check of an export `file` that a different program wrote, of the constants printed in
+`names`. The proofs gate uses this function (`scripts/proofs-check.sh`). It applies the rule of the
+re-check of the editor. Before con-leche runs, the function reads the file and takes its census
+(`census`, `coverageProblemNamed?`). con-leche runs on a private copy (`runChecker`, with its folder
+made here), with the time limit `timeoutMs`. -/
 def checkExport (file : System.FilePath) (names : Array String) (timeoutMs : Nat := 600000) :
     IO Verdict := do
   let t0 ← Ideil.Rt.IO.monoMs
@@ -531,8 +563,8 @@ def checkExport (file : System.FilePath) (names : Array String) (timeoutMs : Nat
 /-- Why there is nothing to check: the file declares no constant the re-check judges. -/
 def nothingToCheck : String := "the file declares no constant for the re-check to check"
 
-/-- The re-check of export text `nd` of the constants `names` in the private folder `dir`
-(`check`'s middle; `t0`: when the export started). -/
+/-- The re-check of the export text `nd` of the constants `names` in the private folder `dir`. This
+is the middle part of `check`. `t0` is the time when the export started. -/
 private def inDir (checker : Checker) (timeoutMs : Nat) (dir : System.FilePath) (nd : String)
     (names : Array Name) (t0 : Nat) : IO Verdict := do
   let file := dir / "check.ndjson"
@@ -545,9 +577,9 @@ private def inDir (checker : Checker) (timeoutMs : Nat) (dir : System.FilePath) 
     | none => runChecker checker dir file c.declarations names.size timeoutMs
   return { v with exportBytes := nd.utf8ByteSize, exportMs := t1 - t0 }
 
-/-- Export the file's constants from `env` and check them: the export is written into a fresh
-private folder, read back and confirmed to cover the file's own constants (`census`,
-`coverageProblem?`) before the checker runs. -/
+/-- Exports the constants of the file from `env` and checks them. The function writes the export
+into a new private folder and reads it back. Before the checker runs, it confirms that the export
+covers the constants of the file itself (`census`, `coverageProblem?`). -/
 def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
     IO Verdict := do
   if checker == .off then return { outcome := .unavailable, checker }
@@ -565,14 +597,14 @@ def check (checker : Checker) (env : Environment) (timeoutMs : Nat := 30000) :
     return { outcome := .error, reason := clip (toString e), checker,
              ms := (← Ideil.Rt.IO.monoMs) - t0 }
 
-/-- Whether a checker's reason for declining is that the file uses `sorry`: the checker names
-the axiom a `sorry` elaborates to. -/
+/-- The reason of a checker for a decline is that the file uses `sorry`. That is, the checker names
+the axiom that a `sorry` elaborates to. -/
 def declinedForSorry (reason : String) : Bool :=
   (reason.splitOn "sorryAx").length > 1
 
-/-- The badge of a file the checker declined because it uses `sorry`. The checker's own words
-("not implemented yet: use of the sorryAx axiom") read as a limit of the checker; what the user
-needs to know is that nothing was re-checked, and why. -/
+/-- The badge of a file that the checker declined because the file uses `sorry`. The words of the
+checker ("not implemented yet: use of the sorryAx axiom") read as a limit of the checker. The user
+must know that nothing was re-checked, and why. -/
 def sorryLabel : String := "check: skipped: the file uses sorry"
 
 /-- The words of a run that gave no answer (exit 3), for the badge and the marks: never a
@@ -590,10 +622,13 @@ def Unjudged.text (u : Unjudged) : String :=
     else s!"{u.name}, whose constant was not kept (line {u.line + 1})"
   | .unseenCmd => s!"a command with no record of what it elaborated (line {u.line + 1})"
 
-/-- The status-bar badge. It says what the checker did: `✓` with a count when it accepted that
-many declarations and the file holds nothing it does not judge; `partly judged:` with the counts,
-and no tick, when it accepted what it was given and the file holds items it does not judge
-(`Verdict.unjudged`); for a decline that nothing was re-checked. -/
+/-- The badge in the status bar. It tells what the checker did:
+
+* `✓` with a count, when the checker accepted that many declarations and the file holds nothing that
+  the re-check does not judge.
+* `partly judged:` with the counts, and no tick, when two conditions are true. The checker accepted
+  what it was given, and the file holds items that the re-check does not judge (`Verdict.unjudged`).
+* For a decline, that nothing was re-checked. -/
 def Verdict.label (v : Verdict) : String :=
   match v.outcome with
   | .accepted =>
