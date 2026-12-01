@@ -6,9 +6,9 @@ import Ideil.Core.Path
 /-!
 # Hosted documentation URLs
 
-Pure. It maps the source file of a definition (as the go-to-definition of the engine resolves it)
-to the page of the Mathlib documentation site that documents it. The anchor is the full name of
-the declaration:
+Pure. It maps the source file of a definition to the page of the Mathlib documentation site that
+documents it. The source file is the one that the go-to-definition of the engine resolves. The
+anchor is the full name of the declaration:
 
 ```
 <docsBase><Module/Path>.html#<Full.Name>
@@ -116,7 +116,7 @@ def skipWords : Array String :=
     "theorem", "lemma", "def", "abbrev", "structure", "class", "inductive", "instance", "axiom",
     "opaque", "example", "constant", "where"]
 
-/-- The characters that end a name token (binders, the type colon). -/
+/-- True if `c` ends a name token (binders, the type colon). -/
 def nameStop (c : Char) : Bool :=
   c == '(' || c == '[' || c == '{' || c == '⦃' || c == ':' || c == ',' || c.isWhitespace
 
@@ -134,8 +134,8 @@ where
       else if nameStop c || (c == '.' && cs.head? == some '{') then String.ofList acc.reverse
       else go cs (c :: acc) false
 
-/-- The full name of the declaration in a hover signature. The function takes the first line that
-is not blank, removes `@[…]` attributes and the words of `skipWords`, then takes the leading name
+/-- The full name of the declaration in a hover signature. The function takes the first line that is
+not blank and removes `@[…]` attributes and the words of `skipWords`. Then it takes the leading name
 (it keeps `«weird name»`). It is `""` when the line has no name (an anonymous `instance : …`). -/
 partial def fullNameOfSignature (sig : String) : String :=
   let line := ((sig.splitOn "\n").find? fun l => !l.trimAscii.isEmpty).getD ""

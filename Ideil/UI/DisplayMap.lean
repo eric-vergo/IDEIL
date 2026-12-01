@@ -14,11 +14,11 @@ import Ideil.Term.Width
 Pure. Where the buffer columns and lines of the editor go on screen when the inline math preview
 replaces formulas with their rendered images.
 
-* `LineMap`: one visible line as segments from the horizontal scroll (`origin`, a buffer column)
-  on. `text` runs are buffer columns drawn as text. `conceal` spans are drawn as `cells` cells of
+* `LineMap`: one visible line as segments from the horizontal scroll (`origin`, a buffer column) on.
+  `text` runs are buffer columns drawn as text. `conceal` spans are drawn as `cells` cells of
   rendered math. `toDisplay` and `toBuffer` convert a buffer column to the cell offset from
-  `origin`, and back. The identity map (one text segment: the math preview is off, or the line
-  has no span) calculates exactly what plain text layout calculates (`listWidth`,
+  `origin`, and back. The identity map has one text segment (the math preview is off, or the line
+  has no span). It calculates exactly what plain text layout calculates (`listWidth`,
   `listColAtWidth`, `listColNearest`).
 * A line that is longer than the editor draws (`Ideil.Core.Text.renderLimit`, the
   `editor.stopRenderingLineAfter` of VS Code) is mapped from its drawn part only. It ends with the
@@ -87,7 +87,7 @@ its block shows it. -/
 def placeholderCells (sp : MathSpan) : Nat :=
   if sp.display then 0 else max 1 (listWidth (Ideil.Lang.TexUnicode.approx sp.tex).toList)
 
-/-- A span shows its source. One of these is true:
+/-- True if a span shows its source. This is true when one of these is true:
 
 * the caret is in `[start, stop]`;
 * the selection intersects the span;
@@ -155,11 +155,11 @@ def build (line : Nat) (text : String) (spans : Array MathSpan) (origin : Nat)
   return { line, segs, extraRows, origin, chars, len := text.length,
            markCells := overflowCells text.length }
 
-/-- The map shows the line as plain text. -/
+/-- True if the map shows the line as plain text. -/
 def isIdentity (m : LineMap) : Bool := m.segs.all fun | .text .. => true | .conceal .. => false
 
-/-- The line is longer than the editor draws. Its text stops after `chars`, and the marker follows
-(`overflowMark`). -/
+/-- True if the line is longer than the editor draws. Then its text stops after `chars`, and the
+marker follows (`overflowMark`). -/
 def isCut (m : LineMap) : Bool := m.markCells > 0
 
 /-- The buffer column after the last character of `chars`. -/
@@ -221,9 +221,9 @@ private def textBuffer (m : LineMap) (dispCol : Nat) (frac : Nat) : Nat := Id.ru
 * `frac > 0` (the GUI, the point in the cell in percent): the nearest glyph boundary.
 
 A cell of a concealed span gives the start of the span on its left half, and its end on its right
-half. Past the end, it gives the end plus the remaining cells. On a cut line (`isCut`), a cell
-past the drawn text, with the marker, gives the end of the line (as a click after the text of a
-line in VS Code). -/
+half. Past the end, it gives the end plus the remaining cells. On a cut line (`isCut`), a cell past
+the drawn text, with the marker, gives the end of the line. A click after the text of a line in VS
+Code does the same. -/
 def toBuffer (m : LineMap) (dispCol : Nat) (frac : Nat := 50) : Nat :=
   let c := m.textBuffer dispCol frac
   if m.isCut && c > m.drawnEnd then m.len else c
@@ -231,8 +231,8 @@ def toBuffer (m : LineMap) (dispCol : Nat) (frac : Nat := 50) : Nat :=
 /-- The cells of the full displayed line from `origin`, with the marker of a cut line. -/
 def cells (m : LineMap) : Nat := m.textDisplay (max m.drawnEnd m.origin) + m.markCells
 
-/-- Display cell `dispCol` (from `origin`) is on the marker of a cut line. A press there turns the
-render limit off for the editor (`State.showWholeLines`). -/
+/-- True if display cell `dispCol` (from `origin`) is on the marker of a cut line. A press there
+turns the render limit off for the editor (`State.showWholeLines`). -/
 def onMark (m : LineMap) (dispCol : Nat) : Bool :=
   m.isCut && (let a := m.textDisplay m.drawnEnd; a ≤ dispCol && dispCol < a + m.markCells)
 

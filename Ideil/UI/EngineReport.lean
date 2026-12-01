@@ -19,10 +19,10 @@ of the label. Thus both have one source.
 
 `DocVerdict` is the two items of one document, each with the generation of the text that it is
 about. IDEiL never keeps it with a tab. `Board` is what the engines of the open documents say now,
-as the engine bridge last published it. It has one row for each tab, under the path by which the
-tab names its file, and for the tab that gave its engine the text (`Board.Row.uid`). IDEiL derives
-the marks of a tab from its row when it draws them (`Board.find?`, `State.verdictOf`). A tab has
-no verdict if it has a different path, is a different tab, or holds a different text than the
+as the engine bridge last published it. It has one row for each tab, under the path by which the tab
+names its file. Each row is for the tab that gave its engine the text (`Board.Row.uid`). IDEiL
+derives the marks of a tab from its row when it draws them (`Board.find?`, `State.verdictOf`). A tab
+has no verdict if it has a different path, is a different tab, or holds a different text than the
 row names.
 -/
 
@@ -30,7 +30,8 @@ namespace Ideil.UI
 
 /-- What the engine of the active document does. -/
 inductive EngineRun where
-  /-- No engine checks the file (the engine is off; not a Lean file; untitled; no toolchain). -/
+  /-- No engine checks the file. The engine is off, the file is not a Lean file or is untitled, or
+  there is no toolchain. -/
   | none
   /-- The folder is in restricted mode. Nothing is checked until the folder is trusted. -/
   | restricted
@@ -159,13 +160,13 @@ deriving Repr, BEq, Inhabited
 
 namespace CheckRun
 
-/-- The verdict of the re-check is still to come. -/
+/-- True if the verdict of the re-check is still to come. -/
 def isPending : CheckRun → Bool
   | .pending | .running => true
   | _ => false
 
-/-- It is the verdict of the re-check on one version of the text (accepted, declined, rejected,
-failed, no answer). The alternative is a state of the item (none asked for, set to off, waits,
+/-- True if the item is the verdict of the re-check on one version of the text (accepted, declined,
+rejected, failed, no answer). False if it is a state of the item (none asked for, set to off, waits,
 runs, no checker). -/
 def isVerdict : CheckRun → Bool
   | .accepted | .acceptedExcept .. | .declined _ | .rejected _ | .failed _ | .noAnswer _ => true
@@ -182,9 +183,9 @@ def recheckWhen : String :=
 version. -/
 def recheckAgain : String := "it runs again after a save or an engine restart"
 
-/-- Why the re-check gave no acceptance although nothing went wrong (none asked for yet, set to
-off, no checker on this route), if this is the case. The file is then elaborated but not
-re-checked. -/
+/-- Why the re-check gave no acceptance although nothing went wrong, if this is the case. The
+reasons are these: none asked for yet, set to off, no checker on this route. The file is then
+elaborated but not re-checked. -/
 def notRun? : CheckRun → Option String
   | .none => some s!"not re-checked yet ({recheckWhen})"
   | .off => some "the re-check is switched off"
@@ -217,33 +218,37 @@ structure DocVerdict where
   (`UIDeclStatuses.run?`). -/
   run : Option Nat := none
   /-- The run in which the engine first stated a finished check of the text of the tab that the
-  bridge confirmed (`EngineRun.ready`). This is since one of these events: the tab was last shown,
-  its engine started a different run, or what the engine said was taken back (`record`). It is
-  `none` until then.
+  bridge confirmed (`EngineRun.ready`). It is the first such run after the last of these events:
 
-  While the engine checks the text again after an edit, a mark next to a declaration whose
-  statuses were asked for in this run or a later one is the word of an engine that confirmed this
-  visit (`confirmsStatuses`). It is never set for a tab that is not the followed one
-  (`notFollowed`). -/
+  * the tab was last shown;
+  * its engine started a different run;
+  * what the engine said was taken back (`record`).
+
+  It is `none` until then.
+
+  The statuses of a declaration can be asked for in this run or a later one. Then the mark next to
+  the declaration is the word of an engine that confirmed this visit (`confirmsStatuses`). This is
+  also true while the engine checks the text again after an edit. It is never set for a tab that is
+  not the followed one (`notFollowed`). -/
   confirmed : Option Nat := none
 deriving Repr, BEq, Inhabited
 
 namespace DocVerdict
 
-/-- `v` with the items of an engine report recorded. Each item that the report carries replaces
-the kept item, at the text generation that the report names (`gen?`, the generation of the text
-that the engine holds).
+/-- `v` with the items of an engine report recorded. Each item that the report carries replaces the
+kept item. It is recorded at the text generation that the report names (`gen?`, the generation of
+the text that the engine holds).
 
-An item that asserts something about one version of the text (`EngineRun.ready`, a verdict of a
-re-check) is recorded only with the generation that the report names. Without one, IDEiL discards
-it. IDEiL never marks it with the current text of the document (`fallback`). `fallback` is for the
-items that assert nothing about a version: busy, stopped, pending, set to off.
+Some items assert something about one version of the text (`EngineRun.ready`, a verdict of a
+re-check). Such an item is recorded only with the generation that the report names. Without one,
+IDEiL discards it. IDEiL never marks it with the current text of the document (`fallback`).
+`fallback` is for the items that assert nothing about a version: busy, stopped, pending, set to off.
 
-With an engine item, IDEiL also records the run in which it was reported (`run?`). The first
-`ready` of a known generation sets the run of the confirmation (`confirmed`). `busy` keeps it (the
-engine checks an edit, or nothing was reported). Each other engine item clears it: the engine
-stopped, is not confirmed, is refused by trust, is missing, or finished without the settings of
-the project. -/
+With an engine item, IDEiL also records the run in which it was reported (`run?`). The first `ready`
+of a known generation sets the run of the confirmation (`confirmed`). `busy` keeps it (the engine
+checks an edit, or nothing was reported). Each other engine item clears it. These items say that the
+engine stopped, is not confirmed, is refused by trust, is missing, or finished without the settings
+of the project. -/
 def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option EngineRun)
     (c? : Option CheckRun) (run? : Option Nat := none) : DocVerdict :=
   let at_ {α : Type} (versioned : α → Bool) (x? : Option α) (old : Option (α × Nat)) :
@@ -261,30 +266,31 @@ def record (v : DocVerdict) (gen? : Option Nat) (fallback : Nat) (e? : Option En
       | some .ready, none | some .busy, _ | none, _ => v.confirmed
       | some _, _ => none }
 
-/-- The engine item says that a running engine finished the text at generation `gen`, against
-inputs that it confirmed and with the settings of its project (`EngineRun.ready`, reported for that
-generation). Each positive statement about a document starts from this. IDEiL reads `ready` only
-of the followed tab (`State.verdictOf`), so no other tab has a positive mark. -/
+/-- True if the engine item says that a running engine finished the text at generation `gen`
+(`EngineRun.ready`, reported for that generation). The engine finished it against inputs that it
+confirmed and with the settings of its project. Each positive statement about a document starts from
+this. IDEiL reads `ready` only of the followed tab (`State.verdictOf`), so no other tab has a
+positive mark. -/
 def finishedAt (v : DocVerdict) (gen : Nat) : Bool := v.engine == some (.ready, gen)
 
-/-- The re-check item `c?` is an acceptance of the text at generation `gen`, of a saved buffer
-(`dirty`: it has unsaved changes). The item is one value. While a re-check is asked for or runs,
-it reads `pending` or `running`. Thus an acceptance here is one with no pending or running
+/-- True if the re-check item `c?` is an acceptance of the text at generation `gen`, of a saved
+buffer (`dirty`: it has unsaved changes). The item is one value. While a re-check is asked for or
+runs, it reads `pending` or `running`. Thus an acceptance here is one with no pending or running
 re-check of this text behind it. -/
 def checkAccepts (c? : Option (CheckRun × Nat)) (gen : Nat) (dirty : Bool) : Bool :=
   !dirty && c? == some (.accepted, gen)
 
-/-- The re-check item `c?` is an acceptance of what the re-check judged of the text at generation
-`gen`, of a saved buffer. It is `checkAccepts`, or an acceptance of a file that holds items that
-the re-check does not judge (`CheckRun.acceptedExcept`). -/
+/-- True if the re-check item `c?` is an acceptance of what the re-check judged of the text at
+generation `gen`, of a saved buffer. It is true when `checkAccepts` is true, and for an acceptance
+of a file that holds items that the re-check does not judge (`CheckRun.acceptedExcept`). -/
 def judgedAccepts (c? : Option (CheckRun × Nat)) (gen : Nat) (dirty : Bool) : Bool :=
   !dirty && match c? with
     | some (.accepted, g) | some (.acceptedExcept .., g) => g == gen
     | _ => false
 
-/-- **The rule of the tick.** IDEiL can show the acceptance of a second checker for a document
-whose text is at generation `gen` (`dirty`: it has unsaved changes) exactly when all of these are
-true:
+/-- **The rule of the tick.** True if IDEiL can show the acceptance of a second checker for a
+document whose text is at generation `gen`. `dirty` means that the buffer has unsaved changes. The
+function is true exactly when all of these are true:
 
 * the engine item says that a running engine finished that generation against confirmed inputs
   and with the settings of the project (`finishedAt`);
@@ -298,9 +304,9 @@ read this one function. The tick next to a declaration reads its weaker form for
 def recheckAccepted (v : DocVerdict) (gen : Nat) (dirty : Bool) : Bool :=
   v.finishedAt gen && checkAccepts v.check gen dirty
 
-/-- **The rule of the judged part.** It is the same as the rule of the tick (`recheckAccepted`),
-but with an acceptance of what the re-check judged (`judgedAccepts`) instead of the acceptance of
-the full file. These read it:
+/-- **The rule of the judged part.** True if the rule of the tick (`recheckAccepted`) holds with one
+change. The re-check item must be an acceptance of what the re-check judged (`judgedAccepts`), not
+the acceptance of the full file. These read it:
 
 * the tick next to a declaration of which each constant was judged;
 * the words and the counts of the bar for a file whose other items were not judged.
@@ -309,11 +315,11 @@ the full file. These read it:
 def judgedAccepted (v : DocVerdict) (gen : Nat) (dirty : Bool) : Bool :=
   v.finishedAt gen && judgedAccepts v.check gen dirty
 
-/-- Declaration statuses asked for in engine run `run?` are the word of an engine that confirmed
-the current visit of the tab. The run of that confirmation is known, and the statuses are of it or
-of a later run of the same visit. The run is `confirmed`. A verdict whose engine item is `ready`
-and that names no run (one made by hand, as the sample of the Color Theme tab) is confirmed in the
-run of that item. These statuses are not confirmed:
+/-- True if declaration statuses asked for in engine run `run?` are the word of an engine that
+confirmed the current visit of the tab. The run of that confirmation is known, and the statuses are
+of it or of a later run of the same visit. The run is `confirmed`. Some verdicts have the engine
+item `ready` and name no run (one made by hand, as the sample of the Color Theme tab). Such a
+verdict is confirmed in the run of that item. These statuses are not confirmed:
 
 * statuses of an earlier visit;
 * statuses of a run before a restart;
@@ -327,7 +333,7 @@ def confirmsStatuses (v : DocVerdict) (run? : Option Nat) : Bool :=
   | _, _ => false
 
 /-- `v` as it reads for a tab that is not the followed one. An engine item `ready` is `seen`
-(checked when its tab was last the followed one; not confirmed now). No confirmation of a visit
+(checked when its tab was last the followed one, but not confirmed now). No confirmation of a visit
 stays (`confirmed`). All other values stay as they are. -/
 def notFollowed (v : DocVerdict) : DocVerdict :=
   let v := { v with confirmed := none }

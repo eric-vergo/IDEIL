@@ -105,9 +105,9 @@ def hooks (br : Bridge) : Hooks where
   onDocSwitched := onDocSwitched br
   onQuit := onQuit br
 
-/-- `IDEIL_ENGINE=off` or `--engine off`. There is no engine, but the workspace features that do
-not need one still run: the detection, build, serve and freshness of the blueprint, and
-`lake build` (the Build panel). `poll` only mirrors the build slot and the blueprint. -/
+/-- `IDEIL_ENGINE=off` or `--engine off`. There is no engine, but the workspace features that do not
+need one still run. These are the detection, build, serve and freshness of the blueprint, and `lake
+build` (the Build panel). `poll` only mirrors the build slot and the blueprint. -/
 def pollOff (br : Bridge) (s : State) : IO (Array EngineUpdate) := do
   let loc0 ← br.loc.get
   let (loc1, d?, firstDone) ← pollBuild br s loc0
