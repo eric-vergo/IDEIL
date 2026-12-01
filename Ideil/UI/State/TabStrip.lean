@@ -7,18 +7,20 @@ import Ideil.UI.State.TabCheck
 /-!
 # Tab strip metrics
 
-The tab bar's labels and widths in both units: the cell label (`EditorDoc.tabLabel`,
-`tabLabelMax`), the pixel strip's metrics (`pxTab*`, `EditorDoc.pxTabName`, `pxTabWidth`,
-`pxTabRoom`, `pxTabScroll`, `fitCells`) and `tabBarItems`, which tabs a strip of a given width
-shows and where. Read by the cell tab bar, the pixel tabs (`Ideil.UI.PxTabs`) and the tab
-reducer.
+The labels and widths of the tab bar in the two units:
+
+* the cell label (`EditorDoc.tabLabel`, `tabLabelMax`);
+* the metrics of the pixel strip (`pxTab*`, `EditorDoc.pxTabName`, `pxTabWidth`, `pxTabRoom`,
+  `pxTabScroll`, `fitCells`);
+* `tabBarItems`: which tabs a strip of a given width shows, and where.
+
+The cell tab bar, the pixel tabs (`Ideil.UI.PxTabs`) and the tab reducer read them.
 
 ## Implementation notes
 
-The pixel strip is measured in points, the cell strip in cells. With pixel chrome `tabBarItems`
-gives each tab in view the cells of its part in view (rounded down, at least 3), so the cell
-hit-testing and the pixel drawing agree on which tab is where. A `PxGeom` cell size is in
-points × 100.
+The pixel strip is measured in points, and the cell strip in cells. With pixel chrome, `tabBarItems`
+gives each tab in view the cells of its part in view (rounded down, at least 3). Thus the cell hit
+tests and the pixel painter agree on which tab is where. A `PxGeom` cell size is in points × 100.
 -/
 
 namespace Ideil.UI
@@ -30,14 +32,14 @@ namespace State
 /-- Most cells a tab label takes. -/
 def tabLabelMax : Nat := 24
 
-/-- The mark of a tab restored from its recovery copy while it has unsaved changes
+/-- The mark of a tab restored from its recovery copy when it has unsaved changes
 (`EditorDoc.restored`): `↺`. -/
 def _root_.Ideil.UI.EditorDoc.restoredMark (d : EditorDoc) : String :=
   if d.restored.isSome && d.doc.dirty then "↺" else ""
 
-/-- Tab bar label of a document: ` name ` or ` name* ` when dirty (` name*↺ ` when restored from
-its recovery copy), then its check state's `mark` when one is given (` name ⊗2 `); a long name is
-cut with `…` so the label takes at most `tabLabelMax` cells. -/
+/-- The tab bar label of a document: ` name `, or ` name* ` when it is dirty (` name*↺ ` when it is
+restored from its recovery copy). Then comes the `mark` of its check state when one is given
+(` name ⊗2 `). A long name is cut with `…`, so that the label takes at most `tabLabelMax` cells. -/
 def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) (close : Bool := false)
     (mark : String := "") : String :=
   let star := (if d.doc.dirty then "*" else "") ++ d.restoredMark ++
@@ -50,9 +52,9 @@ def _root_.Ideil.UI.EditorDoc.tabLabel (d : EditorDoc) (close : Bool := false)
 
 /-! ### The pixel tab strip's widths (`Ideil/UI/PxTabs.lean` draws it) -/
 
-/-- VS Code's tab (connected tabs, `sizing-fit`, measured on the reference capture): padding 8, the
-file icon 16 and 6, the label (13 points, at most `pxTabLabelMax`), the actions slot 28. This is
-the left padding, in points. -/
+/-- The tab of VS Code (connected tabs, `sizing-fit`, measured on the reference capture): padding 8,
+the file icon 16 and 6, the label (13 points, at most `pxTabLabelMax`), and the actions slot 28.
+This is the left padding, in points. -/
 def pxTabPadL : Nat := 8
 /-- The file icon's width in a pixel tab, in points. -/
 def pxTabIcon : Nat := 16
@@ -77,13 +79,13 @@ def pxTabWidth (m : UiMetrics) (d : EditorDoc) : Nat :=
   max pxTabMin (pxTabPadL + pxTabIcon + pxTabIconGap +
     min pxTabLabelMax (m.widthPt 13 400 d.pxTabName) + pxTabActions)
 
-/-- The room a pixel tab keeps for its check state (`TabCheck`) after the label while tabs show it:
-6 points and a 16 point codicon or a count up to `99+`. -/
+/-- The room that a pixel tab keeps for its check state (`TabCheck`) after the label, when tabs show
+it: 6 points and a 16-point codicon, or a count up to `99+`. -/
 def pxTabCheckW : Nat := 26
 
-/-- The width in points of document `i`'s pixel tab: `pxTabWidth`, and `pxTabCheckW` for a Lean
-file (or a read-only one) while tabs show their check state (`tabChecksShown`), whatever its state,
-so a tab keeps its width as its check goes on. -/
+/-- The width in points of the pixel tab of document `i`. It is `pxTabWidth`, plus `pxTabCheckW` for
+a Lean file (or a read-only file) when tabs show their check state (`tabChecksShown`). This is for
+any state, so that a tab keeps its width as its check continues. -/
 def pxTabW (s : State) (i : Nat) : Nat :=
   let d := s.docs.getD i default
   pxTabWidth s.uiMetrics d +
@@ -107,15 +109,15 @@ def fitCells (l : String) (n : Nat) : String :=
   else if l.endsWith "× " && n ≥ 3 then ellipsize (l.dropEnd 2).toString (n - 2) ++ "× "
   else ellipsize l n
 
-/-- The pixel strip's room for tabs in a strip of `w` cells, in points: the strip less the
-group actions pinned at its right (the tabs are clipped under them). -/
+/-- The room of the pixel strip for tabs in a strip of `w` cells, in points. It is the strip less
+the group actions fixed at its right (the tabs are clipped under them). -/
 def pxTabRoom (g : PxGeom) (w : Nat) : Nat :=
   w * g.cellW / 100 - min (w * g.cellW / 100) pxGroupActionsW
 
-/-- The pixel strip's scroll (points) in a room `room` wide: the stored offset while
-the active tab is the one it was set for (the user scrolled; the active tab may be out of view),
-else the least change of it that shows the active tab whole (VS Code reveals the active tab);
-clamped to the strip's overflow. -/
+/-- The scroll (points) of the pixel strip in a room `room` wide. It is the stored offset when the
+active tab is the tab that it was set for (the user scrolled, and it is possible that the active tab
+is out of view). Else it is the least change of the offset that shows the full active tab (VS Code
+reveals the active tab). It is clamped to the overflow of the strip. -/
 def pxTabScroll (s : State) (room : Nat) : Nat := Id.run do
   let ws := s.pxTabWs
   let total := ws.foldl (· + ·) 0
@@ -129,9 +131,9 @@ def pxTabScroll (s : State) (room : Nat) : Nat := Id.run do
     else if x + w > off + room then off := x + w - min (x + w) room
   return min off (total - room)
 
-/-- What the tab bar shows in `w` cells: whether tabs are hidden on the left
-(`‹`) and on the right (`›`), and the visible tabs as (index, x offset, label). The bar scrolls
-so the active tab is always on it; each marker takes one cell. -/
+/-- What the tab bar shows in `w` cells: if tabs are hidden on the left (`‹`) and on the right
+(`›`), and the visible tabs as (index, x offset, label). The bar scrolls so that the active tab is
+always on it. Each marker takes one cell. -/
 def tabBarItems (s : State) (w : Nat) : Bool × Bool × Array (Nat × Nat × String) := Id.run do
   let labels := (List.range s.docs.size).toArray.map fun i =>
     (s.docs.getD i default).tabLabel s.prefs.chrome.tabClose

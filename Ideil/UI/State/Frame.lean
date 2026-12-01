@@ -10,17 +10,21 @@ import Ideil.UI.PanelRows
 /-!
 # Frame preparation
 
-The step before each frame and the decoration hooks it serves: the find matches and the current
-match, the pending unicode abbreviation, the symbols enclosing the cursor (`enclosingScan`,
-`EditorDoc.enclosingSyms`, `EditorDoc.refreshEnc`), and `prepareFrame`, which brings the
-highlight data of both editor groups up to date for the next `render`.
+The step before each frame and the decoration hooks that it serves:
+
+* the find matches and the current match;
+* the pending unicode abbreviation;
+* the symbols around the cursor (`enclosingScan`, `EditorDoc.enclosingSyms`,
+  `EditorDoc.refreshEnc`);
+* `prepareFrame`, which brings the highlight data of the two editor groups up to date for the next
+  `render`.
 
 ## Implementation notes
 
-The views are pure functions of the state and do no lexing: everything expensive that a frame
-needs (the lexer cache, the visible rows' spans, the bracket match, the math spans, the enclosing
-symbols) is computed once here, before `render`, and cached in the tab. The "layer" numbers in the
-docstrings are the decoration layers of `View.decorations`.
+The views are pure functions of the state, and they do not run the lexer. All expensive data that a
+frame must have is computed one time here, before `render`, and cached in the tab. This is the lexer
+cache, the spans of the visible rows, the bracket match, the math spans and the symbols around the
+cursor. The "layer" numbers in the docstrings are the decoration layers of `View.decorations`.
 -/
 
 namespace Ideil.UI
@@ -31,8 +35,8 @@ namespace State
 
 /-! ### Decoration hooks -/
 
-/-- Find matches to highlight (layer 7): those on the visible rows, while the bar is open and
-its matches are for the active document. -/
+/-- The find matches to highlight (layer 7): those on the visible rows, when the bar is open and its
+matches are for the active document. -/
 def findMatches? (s : State) : Option (Array (Pos × Pos)) :=
   s.find?.bind fun f =>
     if f.query.isEmpty || f.forPath != s.doc.path then none
@@ -53,7 +57,7 @@ def pendingAbbrev? (s : State) : Option (Pos × Nat) :=
   | some p => if s.abbrevOn && p.valid s.buf then some (p.start, p.len) else none
   | none => none
 
-/-! ### Enclosing symbols -/
+/-! ### Symbols around the cursor -/
 
 /-- A cheap fingerprint of a symbol array (its size and five spread rows). -/
 def symbolsFp (ss : Array UISymbol) : UInt64 := Id.run do
@@ -65,11 +69,13 @@ def symbolsFp (ss : Array UISymbol) : UInt64 := Id.run do
         (mixHash (hash x.range.1.line) (mixHash (hash x.range.2.line) (hash x.depth))))
   return h
 
-/-- The indices into `ss` of the symbols around `p`, outermost first: the innermost symbol
-(preorder: the last one) whose range contains `p`, and its ancestors (earlier symbols of smaller
-depth containing it). The symbols are in preorder, so sorted by their start: a binary search finds
-the last one starting at or before `p`, the walk goes back from there and stops at a top-level
-symbol that ends before `p` (no earlier symbol can contain it then). -/
+/-- The indices into `ss` of the symbols around `p`, outermost first. These are the innermost symbol
+whose range contains `p` (in preorder, the last such symbol) and its ancestors. The ancestors are
+earlier symbols of smaller depth that contain it.
+
+The symbols are in preorder, so they are sorted by their start. A binary search finds the last
+symbol that starts at or before `p`. The walk goes back from there. It stops at a top-level symbol
+that ends before `p`, because then no earlier symbol can contain `p`. -/
 def enclosingIdx (ss : Array UISymbol) (p : Pos) : Array Nat := Id.run do
   let mut out : Array Nat := #[]
   let mut depth : Option Nat := none
@@ -95,8 +101,8 @@ def enclosingIdx (ss : Array UISymbol) (p : Pos) : Array Nat := Id.run do
 def enclosingScan (ss : Array UISymbol) (p : Pos) : Array UISymbol :=
   (enclosingIdx ss p).map (ss[·]!)
 
-/-- The cache entry for the cursor `p` and the symbols `ss` of fingerprint `fp`: the enclosing
-symbols and the innermost one's index. -/
+/-- The cache entry for the cursor `p` and the symbols `ss` of fingerprint `fp`: the symbols around
+the cursor and the index of the innermost one. -/
 def encEntry (ss : Array UISymbol) (fp : UInt64) (p : Pos) :
     Pos × UInt64 × Array UISymbol × Option Nat :=
   let ix := enclosingIdx ss p
@@ -109,8 +115,9 @@ def _root_.Ideil.UI.EditorDoc.enclosingSyms (d : EditorDoc) : Array UISymbol :=
     if p == d.buf.cur && fp == symbolsFp d.symbols then xs else enclosingScan d.symbols d.buf.cur
   | none => enclosingScan d.symbols d.buf.cur
 
-/-- The index into `symbols` of the innermost symbol the cursor is in, from the frame's cache when
-it is current (a binary search otherwise, never a scan of the symbols before it). -/
+/-- The index into `symbols` of the innermost symbol that the cursor is in. It comes from the cache
+of the frame when that is current. Else a binary search finds it, never a scan of the symbols before
+it. -/
 def _root_.Ideil.UI.EditorDoc.currentSymIdx? (d : EditorDoc) : Option Nat :=
   match d.encCache with
   | some (p, fp, _, i?) =>
@@ -118,7 +125,7 @@ def _root_.Ideil.UI.EditorDoc.currentSymIdx? (d : EditorDoc) : Option Nat :=
     else (enclosingIdx d.symbols d.buf.cur).back?
   | none => (enclosingIdx d.symbols d.buf.cur).back?
 
-/-- Recompute the cache when the cursor or the symbols changed. -/
+/-- Computes the cache again when the cursor or the symbols changed. -/
 def _root_.Ideil.UI.EditorDoc.refreshEnc (d : EditorDoc) : EditorDoc :=
   let fp := symbolsFp d.symbols
   match d.encCache with
@@ -129,10 +136,11 @@ def _root_.Ideil.UI.EditorDoc.refreshEnc (d : EditorDoc) : EditorDoc :=
 
 /-! ### The frame step -/
 
-/-- Bring the active document's highlight data up to date for the next `render`: lex the
-lines up to the last visible row (and the cursor line), compute the visible rows' spans with
-the semantic overlay, and the matching bracket pair at the cursor. The only place that lexes;
-both shells call it right before `render` (`App.tickOnce`). -/
+/-- Brings the highlight data of the active document up to date for the next `render`. It runs the
+lexer on the lines up to the last visible row (and the cursor line). It computes the spans of the
+visible rows with the semantic overlay, and the matching bracket pair at the cursor. This is the
+only place that runs the lexer. The two shells call it immediately before `render` (`App.tickOnce`).
+-/
 def prepareFrameGroup (s : State) : State :=
   (s.modifyDoc fun d =>
     let d := d.refreshEnc
@@ -186,11 +194,12 @@ def prepareFrameGroup (s : State) : State :=
         ((s'.viewRows h).rowOf? p.line).isSome then s'
     else s'.ensureVisible
 
-/-- Every text tab's scan of bidirectional and invisible characters brought up to its text
-(only lines that changed since the last frame are read again). A tab whose scan describes its very
-lines (one pointer comparison: `Invisible.Scan.update` keeps the lines it was brought to) is not
-read at all, so a tab reloaded from the disk while another is shown is compared once, in the first
-frame after the reload, not on every tick until it is shown. -/
+/-- The scan of bidirectional and invisible characters of each text tab, brought up to its text.
+Only lines that changed after the last frame are read again. A tab whose scan describes its same
+lines is not read (one pointer comparison: `Invisible.Scan.update` keeps the lines that it was
+brought to). Thus a tab that was loaded again from the disk when a different tab was shown is
+compared one time, in the first frame after the reload. It is not compared on each tick until it is
+shown. -/
 def refreshInvisible (s : State) : State :=
   s.mapAllDocs fun d =>
     if d.kind != .text then d else
@@ -206,8 +215,8 @@ def refreshInvisible (s : State) : State :=
 
 /-! ### Formulas LeAnTeX lays out -/
 
-/-- Formula `tex` laid out into `texCache`, its ops made for the em it is drawn at (`texEmFor`);
-the state unchanged when they are there already. -/
+/-- Formula `tex` laid out into `texCache`, with its ops made for the em that it is drawn at
+(`texEmFor`). The state does not change when the ops are already there. -/
 def texEnsure (s : State) (tex : String) (display : Bool) : State :=
   let k := TexMath.key tex display
   let old := s.texCache[k]?
@@ -221,9 +230,9 @@ def texEnsure (s : State) (tex : String) (display : Bool) : State :=
         { s with texCache := s.texCache.insert k (.ok (l.ensure em dpi)) }
     | _, _ => { s with texCache := s.texCache.insert k (.ok (l.ensure em dpi)) }
 
-/-- The formulas on rows `[first, first + n)` of a pane's rows (`spans`: `Infoview.Built.spans`,
-the Markdown preview's or the infoview's) laid out (`texEnsure`), so that a frame drawing those
-rows finds them in `texCache` whatever the cache dropped. -/
+/-- The formulas on rows `[first, first + n)` of the rows of a pane, laid out (`texEnsure`). `spans`
+is `Infoview.Built.spans`, that of the Markdown preview or of the infoview. Thus a frame that draws
+those rows finds them in `texCache`, whatever the cache dropped. -/
 def texEnsureRows (s : State) (spans : Array (Array (Nat × Nat × SpanRef)))
     (first n : Nat) : State := Id.run do
   let mut s := s
@@ -233,14 +242,17 @@ def texEnsureRows (s : State) (spans : Array (Array (Nat × Nat × SpanRef)))
         if let some (t, d) := ref.name?.bind TexMath.ofKey? then s := s.texEnsure t d
   return s
 
-/-- The formulas of the active tab that the next frame draws laid out (`texEnsure`): the editor's
-from the first row on screen to the rows after the text area, line by line, so that the block rows
-a line's display formulas take are known before the rows below it are counted; a Markdown
-preview's, all once after each render (unless it has more than half of `texKeep`), and those of
-its rows on screen in every frame (`texEnsureRows`: after the cache started over, and in a preview
-of more formulas). The work is the lines on screen, whatever the document's length. Past `texKeep`
-formulas the cache starts over.
-The caret is kept on screen when new block rows above it pushed it off. -/
+/-- The formulas of the active tab that the next frame draws, laid out (`texEnsure`):
+
+* those of the editor, from the first row on screen to the rows after the text area, line by line.
+  Thus the block rows that the display formulas of a line take are known before the rows below it
+  are counted;
+* those of a Markdown preview: all of them one time after each render (unless it has more than half
+  of `texKeep`), and those of its rows on screen in each frame (`texEnsureRows`). The second covers
+  the time after the cache started again, and a preview of more formulas.
+
+The work is the lines on screen, whatever the length of the document. Past `texKeep` formulas, the
+cache starts again. The caret is kept on screen when new block rows above it pushed it off. -/
 def prepareTexGroup (s : State) : State := Id.run do
   if !s.mathLeanOn || !s.mathPreview then return s
   let n0 := s.texCache.size
@@ -269,10 +281,11 @@ def prepareTexGroup (s : State) : State := Id.run do
       ((s.viewRows th).rowOf? p.line).isSome then return s
   return s.ensureVisible
 
-/-- The active tab's infoview laid out for the next frame when its last layout does not fit (its
-contents, width, theme or formulas' drawing changed: `Infoview.layFits`), its messages' formulas
-laid out first (`texEnsure`). An infoview that is only scrolled lays nothing out: the frame takes
-the layout kept in the tab (`Infoview.buildAll`). -/
+/-- The infoview of the active tab, laid out for the next frame when its last layout does not fit.
+This occurs when its contents, width, theme or the way formulas are drawn changed
+(`Infoview.layFits`). The formulas of its messages are laid out first (`texEnsure`). An infoview
+that is only scrolled lays out nothing: the frame takes the layout kept in the tab
+(`Infoview.buildAll`). -/
 def prepareInfoLay (s : State) : State := Id.run do
   let rc := (layout s).infoview
   if rc.isEmpty || rc.w < 2 then return s
@@ -296,8 +309,9 @@ def prepareInfoLay (s : State) : State := Id.run do
   return infoRowsLaid (s.modifyDoc fun d => { d with info := { d.info with lay? := some lay } })
     rc.h w
 where
-  /-- The formulas of the infoview's rows on screen (the title row and the body rows from the
-  scroll, as `drawInfoview` takes them) laid out (`texEnsureRows`), `h` rows `w` cells wide. -/
+  /-- The formulas of the rows of the infoview on screen, laid out (`texEnsureRows`), `h` rows `w`
+  cells wide. These are the title row and the body rows from the scroll, as `drawInfoview` takes
+  them. -/
   infoRowsLaid (s : State) (h w : Nat) : State :=
     let st := s.infoState
     if !s.mathLeanOn || st.look?.isNone then s else
@@ -306,11 +320,17 @@ where
     let first := 1 + min st.scroll (body - min body (h - 1))
     (s.texEnsureRows b.spans 0 1).texEnsureRows b.spans first (h - min h 1)
 
-/-- `prepareFrameGroup` and `prepareTexGroup` for the focused group and the other group's visible
-tab, every text tab's `refreshInvisible`, the infoview's layout (`prepareInfoLay`), the hover's
-(`PxHover.prepareHoverFlow`) and the panel list's wheel view in its normal form against the list
-shown (`panelViewNorm`); first every position kept as a row and a part of it in its normal form
-(`normRowSubs`: a zoom changes the row height). -/
+/-- This function does these steps:
+
+1. It puts each position kept as a row and a part of it in its normal form (`normRowSubs`, because a
+   zoom changes the row height).
+2. It runs `prepareFrameGroup` and `prepareTexGroup` for the focused group and for the visible tab
+   of the other group.
+3. It runs `refreshInvisible` for each text tab.
+4. It lays out the infoview (`prepareInfoLay`).
+5. It puts the wheel view of the panel list in its normal form against the list shown
+   (`panelViewNorm`).
+6. It lays out the hover (`PxHover.prepareHoverFlow`). -/
 def prepareFrame (s : State) : State :=
   let s := s.normRowSubs.prepareFrameGroup.prepareTexGroup
   let s := if s.isSplit then s.swapped.prepareFrameGroup.prepareTexGroup.swapped else s

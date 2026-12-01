@@ -7,16 +7,20 @@ import Ideil.UI.State.Layout
 /-!
 # Applying engine updates
 
-How the engine bridge's `EngineUpdate`s reach the state: the active document's infoview
-(`infoWidth`, `infoBodyRows`, `infoState`, `setInfo`, `applyInfoUpdate`), the queued navigation
-answers (`queueNavAnswers`) and `applyEngineUpdate`; and the diagnostics helpers (`diagsOnLine`,
-`mapPos`, `shiftDiags`) that keep stale diagnostics aligned while the engine catches up.
+How the `EngineUpdate`s of the engine bridge reach the state:
+
+* the infoview of the active document (`infoWidth`, `infoBodyRows`, `infoState`, `setInfo`,
+  `applyInfoUpdate`);
+* the queued navigation answers (`queueNavAnswers`);
+* `applyEngineUpdate`;
+* the diagnostics helpers (`diagsOnLine`, `mapPos`, `shiftDiags`), which keep stale diagnostics
+  aligned until the engine is current.
 
 ## Implementation notes
 
-Navigation answers cannot be handled inside `applyEngineUpdate`, which returns a `State` and no
-commands, while an answer may need one (`Cmd.openFile` for a definition): they are queued in
-`State.navInbox` and handled on the next `Event.tick`.
+Navigation answers cannot be handled in `applyEngineUpdate`, which returns a `State` and no
+commands. But it is possible that an answer must have a command (`Cmd.openFile` for a definition).
+Thus the answers are queued in `State.navInbox` and handled on the next `Event.tick`.
 -/
 
 namespace Ideil.UI
@@ -27,7 +31,8 @@ namespace State
 
 /-! ### The infoview -/
 
-/-- Text width of the infoview (its rectangle minus the border column); the pref when hidden. -/
+/-- The text width of the infoview (its rectangle minus the border column). When the infoview is
+hidden, it is the preference. -/
 def infoWidth (s : State) : Nat :=
   let w := (layout s).infoview.w
   (if w == 0 then s.prefs.infoWidth else w) - 1
@@ -38,8 +43,9 @@ def infoBodyRows (s : State) : Nat := (layout s).infoview.h - 1
 /-- The line whose messages the infoview shows: the pinned one, else the cursor's. -/
 def infoLine (s : State) : Nat := (s.cur.info.pinned.map (·.line)).getD s.buf.cur.line
 
-/-- The active document's infoview with the message sections for `infoLine`, the focus flag, the
-title's fields and the formulas' drawing: what `render`, `rowToggles` and the pane keys see. -/
+/-- The infoview of the active document, with the message sections for `infoLine`, the focus flag,
+the fields of the title and the drawn formulas. This is what `render`, `rowToggles` and the pane
+keys see. -/
 def infoState (s : State) : Infoview.InfoviewState :=
   let st := s.cur.info
   let l := s.infoLine
@@ -60,17 +66,17 @@ def infoState (s : State) : Infoview.InfoviewState :=
             gui := s.pxGeom.isSome, look? := if s.pxGeom.isSome then s.mathLook? else none,
             mathSig := s.mathSig }
 
-/-- Goal requests are allowed (not while the infoview is paused with `‖`). -/
+/-- Goal requests are permitted (not when the infoview is paused with `‖`). -/
 def goalsAllowed (s : State) : Bool := !s.cur.info.paused
 
-/-- `s` with the active document's infoview state `st` (the focus flag and the formulas' drawing
-are not stored: `infoState` derives them from the state). -/
+/-- `s` with the infoview state `st` of the active document. The focus flag and the drawn formulas
+are not stored, because `infoState` derives them from the state. -/
 def setInfo (s : State) (st : Infoview.InfoviewState) : State :=
   -- the formulas' drawing is the frame's (`infoState`), never kept: it holds the state it came from
   s.modifyDoc fun d => { d with info := { st with focused := false, look? := none } }
 
-/-- Doc-level infoview fields of an engine update (already checked to be for the active
-document). Auto-show: the first non-empty goals of a document show the hidden pane once,
+/-- The infoview fields at document level of an engine update (already checked to be for the active
+document). Automatic show: the first non-empty goals of a document show the hidden pane one time,
 when the window is wide enough. -/
 def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
   let s := match u.infoStale with
@@ -108,7 +114,7 @@ def applyInfoUpdate (s : State) (u : EngineUpdate) : State :=
 
 /-! ### Engine updates -/
 
-/-- Queue the navigation answers of an update (for the active document) for the next tick. -/
+/-- Queues the navigation answers of an update (for the active document) for the next tick. -/
 def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
   let a : Array NavAnswer :=
     (u.hover.map fun (i, h) => NavAnswer.hover i h).toArray ++
@@ -127,15 +133,18 @@ def queueNavAnswers (s : State) (u : EngineUpdate) : State :=
     (u.scratch.map fun (i, d) => NavAnswer.scratch i d).toArray
   if a.isEmpty then s else { s with navInbox := s.navInbox ++ a }
 
-/-- The message for `feature` when the active engine cannot do it (`engineRefusals`, written by
-the engine side: `Ideil.Engine.External.Limits`); `none` when it can. -/
+/-- The message for `feature` when the active engine cannot do it (`engineRefusals`, written by the
+engine side: `Ideil.Engine.External.Limits`). The value is `none` when the engine can do it. -/
 def engineRefusal? (s : State) (feature : String) : Option String :=
   (s.engineRefusals.find? (·.1 == feature)).map (·.2)
 
-/-- Merge an engine update into the state: the labels, the message, the build output and the
-blueprint mirror always; the board of the engines' statements as a whole when the update carries
-one (`EngineUpdate.board`); the doc-level fields only when the update is for the active document
-(`EngineUpdate.path`), with the infoview update and the navigation answers queued. -/
+/-- Merges an engine update into the state:
+
+* always the labels, the message, the build output and the blueprint mirror;
+* the board of the statements of the engines, as a whole, when the update carries one
+  (`EngineUpdate.board`);
+* the fields at document level only when the update is for the active document
+  (`EngineUpdate.path`), with the infoview update and the navigation answers queued. -/
 def applyEngineUpdate (s : State) (u : EngineUpdate) : State :=
   -- a new negative verdict after a save replaces "Saved …" with its full text: the status
   -- bar may only have room for `check: declined`. Not otherwise: the message row
@@ -213,18 +222,17 @@ later line does not cover that line. -/
 def _root_.Ideil.UI.Diag.lastLine (d : Diag) : Nat :=
   if d.stop.col == 0 && d.stop.line > d.start.line then d.stop.line - 1 else d.stop.line
 
-/-- Diagnostics touching buffer line `l`, most severe first. -/
+/-- The diagnostics that touch buffer line `l`, most severe first. -/
 def diagsOnLine (s : State) (l : Nat) : Array Diag :=
   let ds := s.diagnostics.filter fun d => d.start.line ≤ l && l ≤ d.lastLine
   let rank : Severity → Nat := fun | .error => 0 | .warning => 1 | .info => 2
   ds.qsort fun a b => rank a.severity < rank b.severity
 
 /--
-Keep stale diagnostics aligned while the engine catches up. An edit moved the
-cursor from `o` to `n`, changed the line count by `delta` (at most one line is
-removed per edit: Backspace/Delete join two lines), and, when `delta = 0`,
-changed the length of line `o.line` by `lenDelta`. Positions after the edit
-point move with their text.
+Keeps stale diagnostics aligned until the engine is current. An edit moved the cursor from `o` to
+`n` and changed the line count by `delta`. At most one line is removed for each edit, because
+Backspace/Delete join two lines. When `delta = 0`, the edit changed the length of line `o.line` by
+`lenDelta`. Positions after the edit point move with their text.
 -/
 def mapPos (o n : Pos) (delta lenDelta : Int) (p : Pos) : Pos :=
   let add (x : Nat) (d : Int) : Nat := (Int.ofNat x + d).toNat
@@ -245,8 +253,8 @@ def mapPos (o n : Pos) (delta lenDelta : Int) (p : Pos) : Pos :=
   else
     if p.col ≥ n.col + lenDelta.natAbs then { p with col := add p.col lenDelta } else p
 
-/-- `ds` with every position moved by `mapPos` for one edit (see there); unchanged when the edit
-changed neither the line count nor the line's length. -/
+/-- `ds` with each position moved by `mapPos` for one edit (see there). It does not change when the
+edit changed neither the line count nor the length of the line. -/
 def shiftDiags (ds : Array Diag) (o n : Pos) (delta lenDelta : Int) : Array Diag :=
   if delta == 0 && lenDelta == 0 then ds else
   let mv := mapPos o n delta lenDelta

@@ -11,13 +11,17 @@ import Ideil.UI.Search
 /-!
 # State accessors
 
-The `State` accessors the rest of the UI is written against: the active document (`cur`, `buf`,
-`doc`, scroll, anchor, diagnostics, goals text, read-only) and its setters, `ofDoc`, the dialog
-overlay (`openDialog`, `dialog?`), the status-line message (`withMessage`, `say`, `addMessage`,
-`clearMessage`), the selection, the gutter widths and the infoview preference.
+The `State` accessors that the rest of the UI is written against:
 
-The active document is `docs[active]`; every accessor here reads it and every setter replaces it
-through `modifyDoc`, so a reducer written against `s.buf`, `s.doc`, `s.scrollLine` never indexes
+* the active document (`cur`, `buf`, `doc`, scroll, anchor, diagnostics, goals text, read-only) and
+  its setters;
+* `ofDoc`;
+* the dialog overlay (`openDialog`, `dialog?`);
+* the status-line message (`withMessage`, `say`, `addMessage`, `clearMessage`);
+* the selection, the gutter widths and the infoview preference.
+
+The active document is `docs[active]`. Each accessor here reads it, and each setter replaces it
+through `modifyDoc`. Thus a reducer written against `s.buf`, `s.doc`, `s.scrollLine` never indexes
 `docs` itself.
 
 ## References
@@ -35,7 +39,7 @@ namespace State
 turns it off for a run). -/
 def mathPreviewDefault : Bool := true
 
-/-- Show a dialog (`Overlay.prompt`). -/
+/-- Shows a dialog (`Overlay.prompt`). -/
 def openDialog (s : State) (d : Dialog) : State := { s with overlay := some (.prompt d) }
 
 /-- The open dialog, if any. -/
@@ -79,14 +83,14 @@ def setDoc (s : State) (doc : Document) : State := s.modifyDoc fun d => { d with
 /-- The active document's scroll position below its first shown line, in hundredths of a point
 (`EditorDoc.scrollSub`). -/
 def scrollSub (s : State) : Nat := s.cur.scrollSub
-/-- `s` with the active document scrolled to `line` and `col`; a new line starts at its top (the
-part below it, `scrollSub`, is kept only when the line stays). -/
+/-- `s` with the active document scrolled to `line` and `col`. A new line starts at its top. The
+part below the line (`scrollSub`) is kept only when the line stays. -/
 def setScroll (s : State) (line col : Nat) : State :=
   s.modifyDoc fun d =>
     { d with scrollLine := line, scrollCol := col,
              scrollSub := if line == d.scrollLine then d.scrollSub else 0 }
-/-- `s` with the active document scrolled to `line` (the column kept; the part below the line as in
-`setScroll`). -/
+/-- `s` with the active document scrolled to `line`. The column is kept, and the part below the line
+is as in `setScroll`. -/
 def setScrollLine (s : State) (line : Nat) : State :=
   s.modifyDoc fun d =>
     { d with scrollLine := line, scrollSub := if line == d.scrollLine then d.scrollSub else 0 }
@@ -101,13 +105,13 @@ def setDiagnostics (s : State) (ds : Array Diag) : State :=
 /-- `s` with the active document's goals pane lines `g`. -/
 def setGoalsText (s : State) (g : Array String) : State :=
   s.modifyDoc fun d => { d with goalsText := g }
-/-- `s` with the active document's overwrite armed or disarmed (disarming also forgets what the
-conflict found, `EditorDoc.conflictFound`). -/
+/-- `s` with the overwrite of the active document armed or disarmed. A disarm also forgets what the
+conflict found (`EditorDoc.conflictFound`). -/
 def setOverwriteArmed (s : State) (b : Bool) : State :=
   s.modifyDoc fun d =>
     { d with overwriteArmed := b, conflictFound := if b then d.conflictFound else none }
 
-/-- A state showing one document (tests and the shells). -/
+/-- A state that shows one document (tests and the shells). -/
 def ofDoc (d : EditorDoc) (cols : Nat := 80) (rows : Nat := 24) : State :=
   { docs := #[d], cols, rows }
 
@@ -122,10 +126,10 @@ def say (s : State) (m : String) : State × Array Cmd := (s.withMessage m, #[])
 /-- How many short forms `State.messageShorts` keeps (the current toast and the stacked ones). -/
 def shortsMax : Nat := 4
 
-/-- `s` with the message `m` and its short form `short`: the form the message line and a toast
-show when `m` does not fit whole in their rows (`shortOf?`). A message whose meaning rests on a
-qualification supplies one that says the qualification first, so a cut of the short form never
-leaves the positive half alone. An empty `short` sets the message only. -/
+/-- `s` with the message `m` and its short form `short`. The message line and a toast show the short
+form when `m` does not fit fully in their rows (`shortOf?`). A message whose meaning depends on a
+qualification supplies a short form that gives the qualification first. Thus a cut of the short form
+never leaves the positive half alone. An empty `short` sets only the message. -/
 def withMessageShort (s : State) (m short : String) : State :=
   if short.isEmpty || m.isEmpty then s.withMessage m else
   let ks := s.messageShorts.filter (·.1 != m) |>.push (m, short)
@@ -139,9 +143,10 @@ def shortOf? (s : State) (m : String) : Option String :=
 /-- How many messages `State.recentMessages` keeps. -/
 def recentMax : Nat := 6
 
-/-- `s` with its message, when it is not empty and not the newest of `recentMessages`, added to
-them (`update` calls it after every event): what Notifications: Show Recent Messages shows after
-the message line was cleared or replaced, a message replaced at once included. -/
+/-- `s` with its message added to `recentMessages`, when the message is not empty and not the newest
+of them (`update` calls this function after each event). Notifications: Show Recent Messages shows
+these messages after the message line was cleared or replaced. This includes a message that was
+replaced immediately. -/
 def noteRecentMessage (s : State) : State :=
   let m := s.message
   if m.isEmpty then s else
@@ -154,9 +159,10 @@ where
     let rs := s.recentMessages.push m
     { s with recentMessages := rs.extract (rs.size - min rs.size recentMax) rs.size }
 
-/-- With no settings folder (`settingsNote` says why), the note that `what` is kept only until
-IDEiL quits, once per run for each `what`: the note and `s` marked as having said it; `none` with a
-settings folder or once said. -/
+/-- With no settings folder (`settingsNote` tells why), the note that `what` is kept only until
+IDEiL quits. It is given one time in each run for each `what`: the result is the note and `s`,
+marked as having given it. The value is `none` with a settings folder, or when the note was given
+before. -/
 def noSettingsNote (s : State) (what : String) : Option (String × State) :=
   if s.settingsNote.isEmpty || s.settingsSaid.contains what then none
   else some (s!"{what} kept only until IDEiL quits: no settings folder ({s.settingsNote})",
@@ -165,7 +171,8 @@ def noSettingsNote (s : State) (what : String) : Option (String × State) :=
 /-- `s` with the status-line message cleared. -/
 def clearMessage (s : State) : State := { s with message := "" }
 
-/-- Append `m` to the message line (`; ` between; an empty `m` changes nothing). -/
+/-- Adds `m` at the end of the message line (`; ` between them, and an empty `m` changes nothing).
+-/
 def addMessage (s : State) (m : String) : State :=
   if m.isEmpty then s else s.withMessage (if s.message.isEmpty then m else s!"{s.message}; {m}")
 

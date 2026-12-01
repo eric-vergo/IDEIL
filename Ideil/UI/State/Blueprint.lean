@@ -7,23 +7,23 @@ import Ideil.UI.BlueprintFresh
 /-!
 # Blueprint mirror
 
-What the UI knows about the workspace's Verso blueprint: `BlueprintUpdate` (the engine bridge's
-partial update, carried in `EngineUpdate.blueprint`) and `BlueprintState` with `apply` and
-`port?`. The bridge builds, serves and polls; the reducer only reads and updates this mirror.
+What the UI knows about the Verso blueprint of the workspace: `BlueprintUpdate` (the partial update
+of the engine bridge, carried in `EngineUpdate.blueprint`) and `BlueprintState` with `apply` and
+`port?`. The bridge builds, serves and polls. The reducer only reads and updates this mirror.
 -/
 
 namespace Ideil.UI
 
-/-- What the engine bridge mirrors about the blueprint (`EngineUpdate.blueprint`);
-`none` fields are left unchanged. `url?` / `exit?` are `some none` to clear. -/
+/-- What the engine bridge mirrors about the blueprint (`EngineUpdate.blueprint`). Fields that are
+`none` are left unchanged. `url?` / `exit?` are `some none` to clear them. -/
 structure BlueprintUpdate where
   /-- The workspace has a Verso blueprint (`Workspace.blueprint?`). -/
   detected? : Option Bool := none
   /-- Its `_out/site/html-multi` directory (empty when none). -/
   outDir? : Option String := none
-  /-- The preview server's URL while it runs. -/
+  /-- The URL of the preview server when it runs. -/
   url? : Option (Option String) := none
-  /-- `vbp build --serve` runs (building or serving). -/
+  /-- `vbp build --serve` runs (it builds or serves). -/
   serving? : Option Bool := none
   /-- A `vbp build` runs (also the serve run's build phase, until its URL is printed). -/
   building? : Option Bool := none
@@ -31,7 +31,7 @@ structure BlueprintUpdate where
   exit? : Option (Option UInt32) := none
   /-- `<outDir>/index.html` exists. -/
   outExists? : Option Bool := none
-  /-- A blueprint build finished (once per run: its `seq`). -/
+  /-- A blueprint build finished (one time for each run: its `seq`). -/
   finished? : Option BlueprintFinished := none
   /-- The workspace has a LaTeX blueprint (leanblueprint's layout,
   `Workspace.latexBlueprint?`) and no Verso one. -/
@@ -43,14 +43,14 @@ deriving Repr, BEq, Inhabited
 structure BlueprintState where
   /-- The workspace has a Verso blueprint. -/
   detected : Bool := false
-  /-- The workspace has a LaTeX blueprint (leanblueprint) and no Verso one: IDEiL does not build
-  it (`latexMsg`); its Blueprint commands take the site generated from the compiled code. -/
+  /-- The workspace has a LaTeX blueprint (leanblueprint) and no Verso blueprint. IDEiL does not
+  build it (`latexMsg`). Its Blueprint commands take the site generated from the compiled code. -/
   latex : Bool := false
   /-- Its `_out/site/html-multi` directory (empty when none). -/
   outDir : String := ""
-  /-- The preview server's URL while it runs. -/
+  /-- The URL of the preview server when it runs. -/
   url? : Option String := none
-  /-- `vbp build --serve` runs (building or serving). -/
+  /-- `vbp build --serve` runs (it builds or serves). -/
   serving : Bool := false
   /-- A `vbp build` runs (also the serve run's build phase, until its URL is printed). -/
   building : Bool := false
@@ -58,7 +58,7 @@ structure BlueprintState where
   lastExit? : Option UInt32 := none
   /-- `<outDir>/index.html` exists. -/
   outExists : Bool := false
-  /-- Whether the site is up to date with its sources (`RunBlueprintFresh`). -/
+  /-- The site is up to date with its sources (`RunBlueprintFresh`). -/
   freshness : Freshness := .unknown
   /-- The last finished build the bridge reported (the reducer acts on a new `seq`). -/
   finished? : Option BlueprintFinished := none
@@ -68,7 +68,7 @@ deriving Repr, BEq, Inhabited
 
 namespace BlueprintState
 
-/-- Apply a mirror update. -/
+/-- Applies a mirror update. -/
 def apply (b : BlueprintState) (u : BlueprintUpdate) : BlueprintState :=
   { b with detected := u.detected?.getD b.detected, outDir := u.outDir?.getD b.outDir,
            url? := u.url?.getD b.url?, serving := u.serving?.getD b.serving,

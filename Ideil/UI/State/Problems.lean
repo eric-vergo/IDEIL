@@ -9,10 +9,12 @@ import Ideil.UI.Panel
 /-!
 # Problems rows and the outline's empty text
 
-Lists derived from the open documents for the panel and the side bar: the Problems tab's rows
-(`problems`: every open document's diagnostics and its bidirectional or invisible characters,
-then the build entries about files that are not open; `problemLabel`, `invisibleMessage`) and
-`outlineEmptyText`, what the OUTLINE section says when the active tab has no symbols.
+Lists derived from the open documents for the panel and the side bar:
+
+* the rows of the Problems tab (`problems`, `problemLabel`, `invisibleMessage`). These are the
+  diagnostics of each open document and its bidirectional or invisible characters, then the build
+  entries about files that are not open;
+* `outlineEmptyText`, what the OUTLINE section says when the active tab has no symbols.
 -/
 
 namespace Ideil.UI
@@ -31,16 +33,16 @@ def problemLabel (s : State) (p : System.FilePath) : String :=
   if !root.toString.isEmpty && Path.isStrictlyUnder abs root then Path.relToOr abs root
   else if p.toString.startsWith "/" then p.fileName.getD p.toString else p.toString
 
-/-- The Problems message of a tab holding bidirectional or invisible characters. -/
+/-- The Problems message of a tab that holds bidirectional or invisible characters. -/
 def invisibleMessage (f : Ideil.Core.Invisible.Found) : String :=
   let what := if f.count == 1 then "1 bidirectional or invisible Unicode character"
     else s!"{f.count} bidirectional or invisible Unicode characters"
   s!"{what} (first: {Ideil.Core.Invisible.describe f.first}): the text may read differently \
     from what Lean reads"
 
-/-- Problems: every open document's diagnostics and, when its text holds bidirectional or
-invisible characters (as of the last `prepareFrame`), one warning at the first of them (tab
-order, by position); then the build entries about files that are not open. -/
+/-- Problems: the diagnostics of each open document, in tab order. When the text of a document holds
+bidirectional or invisible characters (as of the last `prepareFrame`), there is also one warning at
+the first of them, by position. Then come the build entries about files that are not open. -/
 def problems (s : State) : Array Problem := Id.run do
   let mut out : Array Problem := #[]
   -- both groups' tabs
@@ -69,10 +71,12 @@ def problems (s : State) : Array Problem := Id.run do
 
 /-! ### The outline's empty text -/
 
-/-- What the sidebar's OUTLINE says when the tab has no symbols: nothing
-on a tab that is not text (web page, Welcome, theme editor, diff, image: no outline to have);
-`(symbols unavailable)` only before a text tab's first outline (no engine request); otherwise
-`(no symbols)` / `(no symbols yet)`. -/
+/-- What the OUTLINE of the sidebar says when the tab has no symbols:
+
+* nothing on a tab that is not text (web page, Welcome, theme editor, diff, image), because such a
+  tab has no outline;
+* `(symbols unavailable)` only before the first outline of a text tab (no engine request);
+* else `(no symbols)` / `(no symbols yet)`. -/
 def outlineEmptyText (s : State) : Option String :=
   if !(s.cur.kind matches .text) then none else
   let noEngine := s.readOnly || s.engineLabel.startsWith "engine: off"
